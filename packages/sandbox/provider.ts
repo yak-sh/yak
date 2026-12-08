@@ -1,6 +1,7 @@
 // Sandbox lifecycle is independent of computer connections and session defaults.
 // A resource id is allocated before provisioning and kept while its writable storage is in the trash.
 import type { Workspace } from '@yaks/machine'
+import { CallError } from '@yaks/tools/errors'
 
 /** A durable sandbox locator; address is never a computer connection address. */
 export type SandboxRef = { id: string; address?: string }
@@ -15,8 +16,15 @@ export type SandboxConnection = {
 }
 /** One exported file, read inside the sandbox, not through a host symlink. */
 export type SandboxFile = { path: string; bytes: Uint8Array }
-/** The provider retained this id in trash. A fresh request needs another id. */
-export class SandboxReleased extends Error {}
+/** The provider retained this id in trash. A fresh request needs another id.
+ * It refuses the caller: a sandbox released under a running command answers
+ * that command with this, not a defect. */
+export class SandboxReleased extends CallError {
+  constructor(message: string) {
+    super('missing', message)
+    this.name = 'SandboxReleased'
+  }
+}
 
 /** Configured sandbox lifecycle on an explicit computer (or a backend that
  * cannot disclose placement). connect never creates a replacement resource.

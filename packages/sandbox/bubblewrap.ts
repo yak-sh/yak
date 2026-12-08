@@ -141,7 +141,22 @@ export let sandboxProvider = (
       error: new TextDecoder().decode(output.stderr).trim(),
     }
   }
+  let marker = (ref: SandboxRef) => `${root}/.${ref.id}.released`
+  // A sandbox released under a call (its supervisor killed, its directory
+  // archived) fails that call however the socket went; the marker, written
+  // before either, says why.
   let rpc = async <T>(
+    ref: SandboxRef,
+    request: Record<string, unknown>,
+  ): Promise<T> => {
+    try {
+      return await ask<T>(ref, request)
+    } catch (e) {
+      if (e instanceof CallError || !await exists(marker(ref))) throw e
+      throw new SandboxReleased(`sandbox: ${ref.id} was released`)
+    }
+  }
+  let ask = async <T>(
     ref: SandboxRef,
     request: Record<string, unknown>,
   ): Promise<T> => {
@@ -242,7 +257,6 @@ export let sandboxProvider = (
       await lock.status
     }
   }
-  let marker = (ref: SandboxRef) => `${root}/.${ref.id}.released`
   // A stopped sandbox needs none of overlayfs's scratch: the next start makes
   // it again.
   let unmount = (ref: SandboxRef) =>

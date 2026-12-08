@@ -58,7 +58,9 @@ let office = async (diff: string | ((id: string) => string) = PATCH) => {
   let sandbox: SandboxProvider = {
     request: (r) => {
       requested.push(r)
-      if (disposed.includes(r.id)) return Promise.reject(new SandboxReleased())
+      if (disposed.includes(r.id)) {
+        return Promise.reject(new SandboxReleased('released'))
+      }
       let workspace = workspaces.get(r.id)
       if (!workspace) {
         let files = new Map<string, string>()
