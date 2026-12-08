@@ -24,6 +24,7 @@ import {
   ge,
   le,
   lt,
+  or,
   present,
 } from '@yaks/query'
 import {
@@ -31,6 +32,7 @@ import {
   INTERACTION,
   type InteractionSummary,
   interactionSummary,
+  OPEN,
   SLOW,
 } from '@yaks/timing/interaction'
 
@@ -134,9 +136,21 @@ let on = (b: Bundle) => str(comp(b, 'taken').task) || (b.taken ? 'taken' : '')
 let table = (head: string[], rows: string[][]) =>
   [head, head.map(() => '---'), ...rows].map((r) => `| ${r.join(' | ')} |`)
     .join('\n')
-let interactions = ({ n, under16, under100, kinds }: InteractionSummary) => {
+// How the day's pages reached their final layout: the share that held still
+// after their first paint, and the mean time to it, which is their load.
+let laidOut = ({ n, still, total }: InteractionSummary['layout']) =>
+  n
+    ? `${(still * 100 / n).toFixed(1)}% of ${
+      n.toLocaleString('en-US')
+    } page loads and switches held still after their first paint; their final layout came at ${
+      Math.round(total / n)
+    } ms on average.\n\n`
+    : ''
+let interactions = (
+  { n, under16, under100, kinds, layout }: InteractionSummary,
+) => {
   let share = (count: number) => `${(count * 100 / n).toFixed(1)}%`
-  let head = '## yaks.app interactions\n\n'
+  let head = '## yaks.app interactions\n\n' + laidOut(layout)
   if (!n) return head + 'No interactions recorded in the last 24 hours.'
   return head + `${n.toLocaleString('en-US')} in the last 24 hours. ` +
     `${share(under16)} under ${FRAME} ms and ${
@@ -354,7 +368,7 @@ export let send = async (
   let timings = store == 'platform' || store == PLATFORM
     ? interactionSummary(
       await g.read(and(
-        eq('timing.op', INTERACTION),
+        or(eq('timing.op', INTERACTION), eq('timing.op', OPEN)),
         ge('timing.at', new Date(now - DAY).toISOString()),
         le('timing.at', new Date(now).toISOString()),
         every(),

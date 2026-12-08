@@ -6,7 +6,9 @@ import { interactionSummary, phases } from '@yaks/timing/interaction'
 import { options, platform, store, vocab } from './core.ts'
 import { batch, consume } from './queue.ts'
 
-let now = Date.parse('2026-11-24T20:20:01Z')
+// A second into this minute: a warning older than the digest's chart is
+// cleared against the clock (@yaks/tracker/group `faded`).
+let now = Math.floor(Date.now() / 60_000) * 60_000 + 1_000
 let g = store(ram(vocab, options), { sink: () => {}, store: platform })
 let point = (target: string, ms: number) => ({
   page: 'home',

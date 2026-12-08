@@ -307,15 +307,33 @@ export type InteractionSummary = {
   under16: number
   under100: number
   kinds: InteractionKind[]
+  // Page loads and presses to a page or pane timed to their final layout:
+  // how many, how many held still after their first paint, and their whole
+  // time to it.
+  layout: { n: number; still: number; total: number }
 }
 
-/** Merge all interaction batches in a window and rank kinds by their peak. */
+// A row timing a load or press to its final layout (`settledName`, an open's
+// `settled` milestone), and not one left before it painted.
+let settles = (name: string) =>
+  name.endsWith(' settled') && !name.endsWith(' no settled')
+
+/** Merge all interaction batches in a window and rank kinds by their peak.
+ * The times to final layout, of presses and of opens, are summed apart. */
 export let interactionSummary = (rows: Bundle[]): InteractionSummary => {
   let kinds = new Map<string, InteractionKind>()
   let total = { n: 0, under16: 0, under100: 0 }
+  let layout = { n: 0, still: 0, total: 0 }
   for (let row of rows) {
     let t = row.timing as Partial<TimingRow['timing']> | undefined
-    if (t?.op != INTERACTION || !t.name || !t.n) continue
+    if (!t?.name || !t.n) continue
+    if ((t.op == INTERACTION || t.op == OPEN) && settles(t.name)) {
+      layout.n += t.n
+      layout.still += t.n - (t.counts?.shifted ?? 0)
+      layout.total += t.total ?? 0
+      continue
+    }
+    if (t.op != INTERACTION) continue
     let held = kinds.get(t.name) ?? { name: t.name, n: 0, max: 0, total: 0 }
     held.n += t.n
     held.max = Math.max(held.max, t.max ?? 0)
@@ -327,6 +345,7 @@ export let interactionSummary = (rows: Bundle[]): InteractionSummary => {
   }
   return {
     ...total,
+    layout,
     kinds: [...kinds.values()].sort((a, b) =>
       b.max - a.max || b.total / b.n - a.total / a.n ||
       a.name.localeCompare(b.name)
