@@ -556,8 +556,20 @@ export let mountTalk = (
           (c) => ({
             entity: { eid: c.line },
             entry: { session: c.task },
-            notice: {},
-            operator_call: { call: c.call, via: c.via, app: c.app },
+            ...c.said
+              ? {
+                notice: { own: true },
+                operator_call: {
+                  call: c.call,
+                  via: c.via,
+                  app: c.app,
+                  said: true,
+                },
+              }
+              : {
+                notice: {},
+                operator_call: { call: c.call, via: c.via, app: c.app },
+              },
             channel: { name: c.via == BROWSER_VOICE ? BROWSER_VOICE : 'voice' },
             content: { body: c.text },
           }),

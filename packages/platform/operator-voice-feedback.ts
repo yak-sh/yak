@@ -19,11 +19,14 @@ type Turn = {
 }
 
 /** Give a spoken tool turn its first sound before dispatch, then fill one
- * longer wait. Models can supply the first line through their own audio. */
+ * longer wait. Models can supply the first line through their own audio.
+ * `ends` says when the audio given to the call so far has played, which is
+ * later than when it was given wherever it comes faster than it plays. */
 export let voiceFeedback = (
   say: (text: string, signal: AbortSignal) => void | Promise<void>,
   report: (error: Error) => void,
   time: Clock = system,
+  ends: () => number = () => time.now(),
 ): {
   begin: () => void
   played: (synthesized?: boolean) => void
@@ -91,10 +94,11 @@ export let voiceFeedback = (
     })
   }
   // The progress line, said once the call has been quiet `PROGRESS_AFTER`
-  // since its last sound: never over or right after the model's own words.
+  // since its last sound played: never over or right after the model's own
+  // words.
   let arm = (mine: Turn) => {
     mine.progress?.()
-    mine.since ??= time.now()
+    mine.since ??= ends()
     mine.progress = time.after(
       Math.max(0, mine.since + PROGRESS_AFTER - time.now()),
       () => {
@@ -122,7 +126,7 @@ export let voiceFeedback = (
       turn.played = true
       turn.release?.()
       if (turn.updated) return
-      turn.since = time.now()
+      turn.since = ends()
       if (turn.progress) arm(turn)
     },
     before,

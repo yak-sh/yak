@@ -1038,6 +1038,8 @@ export type Talked = {
   heard?: (text: string, key?: string) => void
   /** audio to play to the caller */
   audio: (bytes: Uint8Array) => void
+  /** the model's words so far in one line, as they come */
+  saying?: (text: string) => void
   /** what the model said, once said */
   said?: (text: string) => void
   /** a tool the model asked for, answered with its output */
@@ -1694,8 +1696,10 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   }
   // The stream's seconds and what its backend's work cost.
   let bytes = 0, backed = 0
-  // Each side's words since the other last spoke, and the caller's since the
-  // model last handed work over.
+  // Each side's words in the line it is saying, each kept once that side
+  // pauses: never ended by the other's words, which a transcript brings late
+  // and out of step with the audio. And the caller's since the model last
+  // handed work over.
   let hearing = '', saying = '', asked = '', latest = ''
   // Whether the caller made a sound since the model last began to, and for
   // how many seconds they have been quiet.
@@ -1775,7 +1779,6 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       if (x.ready && held) { for (let m of held.splice(0)) s.send(m) }
       if (x.ready) held = undefined
       if (x.hearing) {
-        said()
         hearing += x.hearing
         o.told.hearing?.(hearing)
         heardPause()
@@ -1785,8 +1788,8 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         }
       }
       if (x.saying) {
-        if (quiet >= QUIET) heard()
         saying += x.saying
+        o.told.saying?.(saying)
         spokenPause()
       }
       if (x.audio) {
@@ -1830,7 +1833,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       let id = x.delegated
       if (id) {
         stop()
-        heard(), said()
+        heard()
         let request = asked.trim()
         asked = ''
         if (!request) continue

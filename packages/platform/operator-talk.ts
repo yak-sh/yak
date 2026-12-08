@@ -77,6 +77,8 @@ export type VoiceLine = {
   call: string
   via: string
   app?: string
+  /** the Operator's voice says it, not the person */
+  said?: boolean
 }
 export type Hearing = VoiceLine & { task: string; text: string }
 

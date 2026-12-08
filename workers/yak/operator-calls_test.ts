@@ -33,6 +33,7 @@ import {
   greeting,
   instructed,
   MINUTES,
+  paged,
   saying,
   streamDoor,
   type Talking,
@@ -971,12 +972,62 @@ test('in a voice room, the model is told who is speaking and what it heard is ke
   equal(c.noted, [['Ann: Is the barn open?', false]])
 })
 
-// Beside a tab, the talking model answers much itself, so it is told the page
-// the caller is on, as the Operator is with each ask.
-test('a browser call tells its talking model the page the caller is on', () => {
-  let c = talkingCall(false, {}, browserLine)
-  c.call.viewing!(pageWords({ page: 'https://a.com/soup', title: 'Soup' }))
-  equal(c.known, ['The caller is on the page "Soup" (https://a.com/soup).'])
+// Told the page as the caller moves, GPT-Live announced it: a browser call
+// reads it when asked, and its model is told never to bring it up.
+test('a browser call reads the page beside it when asked, and its model never brings it up', async () => {
+  let page = { page: 'https://a.com/soup', title: 'Soup' }
+  equal(await paged({ browser: { page } }).read(), pageWords(page))
+  equal(
+    await paged({ browser: {} }).read(),
+    'They have no page open beside the chat that you can see.',
+  )
+  let told = (duplex: boolean, browser: boolean) =>
+    instructed('Ember', duplex, undefined, browser)
+  equal(told(true, true).includes('never bring it up yourself'), true)
+  equal(told(true, false).includes('page open beside the chat'), false)
+})
+
+// Its audio comes faster than it plays: the progress line waits for quiet
+// after it has played, and is said by the model itself, as everything else.
+test('a progress line on a talking call waits until the acknowledgement has played, and the model says it', async () => {
+  let time = clock()
+  let c = talkingCall(false, { time }, browserLine)
+  let seconds = (n: number) => new Uint8Array(n * 48_000).fill(16)
+  c.told().stopped!()
+  c.told().audio(seconds(3))
+  let answer = c.told().call('ask', '{"request":"Rename Card Box."}')
+  await time.advance(6900)
+  equal(c.said, [])
+  await time.advance(100)
+  equal(c.said, ['I’m still working on that.'])
+  c.call.answered('Renamed.')
+  equal(replyText(await answer), 'Renamed.')
+  c.frame('end')
+  await c.call.ended
+})
+
+test('what a talking model says is captioned as its audio plays, and kept once it has', async () => {
+  let time = clock()
+  let captions: [string, string][] = []
+  let c = talkingCall(false, {
+    time,
+    saying: (text, key) => void captions.push([text, key]),
+  }, browserLine)
+  let second = new Uint8Array(48_000).fill(16)
+  c.told().audio(second)
+  c.told().saying!('One')
+  c.told().audio(second)
+  c.told().saying!('One, two')
+  c.told().said!('One, two.')
+  c.told().heard!('Mm.')
+  equal([captions, c.noted], [[], []])
+  await time.advance(1000)
+  equal([captions, c.noted], [[['One', 'said 1']], []])
+  await time.advance(1000)
+  equal(captions.at(-1), ['One, two', 'said 1'])
+  equal(c.noted, [['One, two.', true], ['Mm.', false]])
+  c.frame('end')
+  await c.call.ended
 })
 
 test('a recorded call answers small talk itself, keeping it in the conversation, and asks the Operator what needs a tool', async () => {

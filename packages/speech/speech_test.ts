@@ -1186,8 +1186,10 @@ test('OpenAI’s webhook says which call rang, with its headers', () => {
 
 test('GPT-Live is started, takes its own turns, keeps each side’s words as lines, and hands work over', async () => {
   let s = socket()
+  let time = clock()
   let told: unknown[] = []
   let partials: string[] = []
+  let saying: string[] = []
   let done = 0
   let stream = talk({
     provider: OPENAI,
@@ -1196,9 +1198,11 @@ test('GPT-Live is started, takes its own turns, keeps each side’s words as lin
     format: { encoding: 'mulaw', rate: 8000 },
     instructions: 'Be brief.',
     open: s.open,
+    time,
     told: {
       stopped: (ago) => told.push(`stopped ${ago}`),
       hearing: (text) => partials.push(text),
+      saying: (text) => saying.push(text),
       heard: (text) => told.push({ heard: text }),
       said: (text) => told.push({ said: text }),
       done: () => void done++,
@@ -1248,11 +1252,16 @@ test('GPT-Live is started, takes its own turns, keeps each side’s words as lin
   ) {
     event({ type: 'session.output_transcript.delta', delta })
   }
+  equal(saying.at(-1), ' One moment. [clear throat]Let me check.Stay here.')
+  // Handing work over settles what the caller said, never the model's line
+  // still being said.
   event({ type: 'session.delegation.created', delegation: { id: 'd1' } })
   await until(() => s.sent.length == 4)
   equal(told, [2, 'stopped 0.4', 2, { heard: 'Move it to Friday.' }, {
-    said: 'One moment. Let me check. Stay here.',
-  }, { delegate: 'Move it to Friday.' }])
+    delegate: 'Move it to Friday.',
+  }])
+  await time.advance(600)
+  equal(told.at(-1), { said: 'One moment. Let me check. Stay here.' })
   equal(s.json().at(-1), {
     type: 'session.commentary.append',
     delegation_id: 'd1',
@@ -1305,6 +1314,37 @@ test('GPT-Live refused before its session started opens again on the next model,
     'refused: Too long.',
     'lost: the stream closed',
   ])
+})
+
+test('GPT-Live keeps each side’s line whole, however their words interleave', async () => {
+  let time = clock()
+  let s = socket()
+  let lines: string[] = []
+  let stream = talk({
+    provider: OPENAI,
+    key: 'k1',
+    model: 'gpt-live-1',
+    format: MULAW,
+    instructions: 'Be brief.',
+    open: s.open,
+    time,
+    told: {
+      audio: () => {},
+      heard: (text) => void lines.push(`heard ${text}`),
+      said: (text) => void lines.push(`said ${text}`),
+      call: () => Promise.resolve(''),
+    },
+  })
+  s.fire('open')
+  let event = (type: string, delta?: string) =>
+    s.fire('message', JSON.stringify({ type, delta }))
+  event('session.started')
+  event('session.output_transcript.delta', 'Sure. Keeping it high')
+  event('session.input_transcript.delta', 'Mm.')
+  event('session.output_transcript.delta', '-level.')
+  stream.send(new Uint8Array(6400).fill(0xff))
+  await time.advance(600)
+  equal(lines, ['said Sure. Keeping it high-level.', 'heard Mm.'])
 })
 
 test('GPT-Live keeps its final reply while the caller stays quiet', async () => {

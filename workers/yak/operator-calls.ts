@@ -55,6 +55,7 @@ import {
   type Backend,
   first,
   heardAs,
+  perSecond,
   type Provider,
   type Setup,
   type Socket,
@@ -345,8 +346,6 @@ export type Call = {
   ended: Promise<void>
   /** on a line many share, `name` began speaking */
   spoke?: (name: string) => void
-  /** beside a tab in the browser, the page the caller is on now, in words */
-  viewing?: (page: string) => void
 }
 
 /** How long one of the caller's turns waited, in milliseconds from their
@@ -437,6 +436,9 @@ export type Talking = Around & {
    * their conversation, settled once it is kept there */
   note: NonNullable<Talk['note']>
   hearing?: Talked['hearing']
+  /** the model's words so far in the line it is saying, `key` the line's,
+   * which its kept line (`note`) is given too */
+  saying?: (text: string, key: string) => void
   /** that someone asked for notes of the call (`TAKE_NOTES`), kept so they
    * are written once it ends */
   notes?: () => Promise<void>
@@ -619,6 +621,11 @@ let carry = (
     turn.timed.first ??= ms
     if (answer) turn.timed.answer ??= ms
   }
+  // When the audio given to the line so far has played: it plays as fast as
+  // it is spoken, from when it reaches the line or the end of what came
+  // before, whichever is later.
+  let rate = line && perSecond(line.format)
+  let ends = 0
   return {
     report,
     ended,
@@ -641,12 +648,22 @@ let carry = (
     play: (audio: Uint8Array, answer = true, audible = true) => {
       if (!audio.length || over || !wire) return
       wire.send(line!.play(audio))
+      if (rate) {
+        ends = Math.max(ends, time.now()) +
+          Math.round(audio.length / rate * 1000)
+      }
       if (audible) timed(answer)
     },
+    /** when what was given to the line has played: now, where nothing
+     * plays or the line is the talking model's own */
+    ends: () => Math.max(ends, time.now()),
     /** audio began playing on a line the talking model carries */
     plays: (answer: boolean) => !over && timed(answer),
     /** stop what is playing */
-    clear: () => wire?.send(line!.clear()),
+    clear: () => {
+      ends = 0
+      wire?.send(line!.clear())
+    },
     /** at the time limit, `goodbye` said and the call hung up */
     limit: (goodbye: () => void) =>
       later((o.minutes ?? MINUTES) * 60_000, () => {
@@ -849,6 +866,22 @@ export let TAKE_NOTES = {
   parameters: { type: 'object', properties: {} },
 }
 
+/** The status tool a call beside a tab reads the caller's page with: it is
+ * never told the page as they move, which a talking model would speak up
+ * about. */
+export let paged = (ticket: Pick<Ticket, 'browser'>): Look => ({
+  name: 'page',
+  description:
+    'The web page they have open beside the chat now: its title, address and what they selected there. Use it when they ask about what they are looking at.',
+  parameters: { type: 'object', properties: {} },
+  read: () =>
+    Promise.resolve(
+      ticket.browser?.page
+        ? pageWords(ticket.browser.page)
+        : 'They have no page open beside the chat that you can see.',
+    ),
+})
+
 // Who a talking model is and how it sounds, said to both kinds: on the
 // phone with one person, or in a chat platform's voice room with several.
 let butler = (name: string, room?: string, browser = false) =>
@@ -916,6 +949,13 @@ export let instructed = (
     timePolicy,
     'For a question about the current time, ask the Operator for a fresh reading.',
     LISTENING(name, duplex),
+    ...browser
+      ? [
+        `They may have a web page open beside the chat, which you cannot see: never bring it up yourself. When they ask about it, ${
+          duplex ? 'hand the question over' : 'read it with the page tool'
+        }, never guess.`,
+      ]
+      : [],
   ].join('\n\n')
 
 /** What a larger model a talking model hands hard requests to on its
@@ -944,13 +984,43 @@ export let talking = (o: Talking): Call => {
   let who: string | undefined
   // What the response under way heard and said, kept in the conversation in
   // the order it was said: once the response ends, or before what it asks
-  // the Operator, so the caller's words come before the request made of
-  // them. What it says of an answer is what the caller heard of it.
-  let lines: { text: string; said: boolean; key?: string }[] = []
+  // the Operator (`all`), so the caller's words come before the request made
+  // of them. What it says of an answer is what the caller heard of it. A
+  // line it said is kept once its audio has played (`due`), and the lines
+  // after it wait for it, so the chat shows its words as they are heard.
+  let time = o.time ?? system
+  let lines: { text: string; said: boolean; key?: string; due?: number }[] = []
   let kept = Promise.resolve()
-  let keep = () => {
-    for (let l of lines.splice(0)) kept = o.note(l.text, l.said, l.key)
+  let waiting: (() => void) | undefined
+  // The keys of its lines kept, whose captions are over.
+  let settled = new Set<string>()
+  let keep = (all = true) => {
+    waiting?.()
+    waiting = undefined
+    let now = time.now()
+    let at = all || c.over() ? -1 : lines.findIndex((l) => (l.due ?? 0) > now)
+    for (let l of lines.splice(0, at < 0 ? lines.length : at)) {
+      if (l.key) settled.add(l.key)
+      kept = o.note(l.text, l.said, l.key)
+    }
+    if (lines.length) {
+      waiting = time.after(lines[0].due! - now, () => void keep(false))
+    }
     return kept
+  }
+  // The words it is saying, captioned in the chat as the audio carrying
+  // them plays: each part once what reached the line before it has played.
+  let says = 0, saying: string | undefined
+  let captions: (() => void)[] = []
+  let caption = (text: string) => {
+    if (!o.saying) return
+    let key = saying ??= `said ${++says}`
+    let show = () => {
+      if (!settled.has(key)) o.saying!(text, key)
+    }
+    let wait = c.ends() - time.now()
+    if (wait > 0) captions.push(time.after(wait, show))
+    else show()
   }
   let c = carry(
     o,
@@ -990,7 +1060,7 @@ export let talking = (o: Talking): Call => {
       }
     }
   }
-  let feedback = voiceFeedback(speak, c.report, o.time)
+  let feedback = voiceFeedback(speak, c.report, time, c.ends)
   let asking = false, latest = ''
   let activity = (state: VoiceState) => {
     if (!c.over()) o.activity?.(state)
@@ -1007,8 +1077,8 @@ export let talking = (o: Talking): Call => {
     }
   }
   let line = (text: string, said: boolean, key?: string) => {
-    lines.push({ text, said, key })
-    if (said || o.activity || o.hearing) void keep()
+    lines.push({ text, said, key, ...said ? { due: c.ends() } : {} })
+    if (said || o.activity || o.hearing) void keep(false)
   }
   let looks = new Map((o.looks ?? []).map((l) => [l.name, l]))
   // What the caller asked, in their words, put to the Operator: its answer
@@ -1036,6 +1106,7 @@ export let talking = (o: Talking): Call => {
       generation++
       feedback.clear()
       c.clear()
+      for (let cancel of captions.splice(0)) cancel()
     },
     stopped: (ago) => {
       generation++
@@ -1049,9 +1120,14 @@ export let talking = (o: Talking): Call => {
       latest = text
       line(who ? `${who}: ${text}` : text, false, key)
     },
-    said: (text) => line(text, true),
+    saying: caption,
+    said: (text) => {
+      line(text, true, saying)
+      saying = undefined
+      captions = []
+    },
     done: () => {
-      void keep()
+      void keep(false)
       if (!asking) activity('listening')
     },
     audio: (bytes) => {
@@ -1132,9 +1208,6 @@ export let talking = (o: Talking): Call => {
     spoke: (name) => {
       who = name
       if (!c.over()) talker?.tell(`${name} is speaking.`)
-    },
-    viewing: (page) => {
-      if (!c.over()) talker?.tell(page)
     },
   }
 }
@@ -1401,7 +1474,9 @@ export let calling = async (
   let noted = Promise.resolve()
   let captions = new Map<string | undefined, VoiceLine>()
   let notify = operator.hearing?.({ person: ticket.person }, space)
-  let hearing = (text: string, key?: string) => {
+  // A line being said, the caller's or (`said`) its voice's, captioned in
+  // their conversation until it is kept.
+  let hearing = (text: string, key?: string, said = false) => {
     if (!notify) return
     let line = captions.get(key)
     if (!text.trim()) {
@@ -1413,6 +1488,7 @@ export let calling = async (
         call: ticket.call,
         via: ticket.via,
         app: ticket.browser?.app,
+        ...said ? { said } : {},
       }
       captions.set(key, line)
     }
@@ -1448,7 +1524,8 @@ export let calling = async (
     return noted
   }
   let transcribed = (text: string, said: boolean, key?: string) => {
-    let caption = said ? undefined : captions.get(key)?.line
+    // A line its voice said is captioned under its own key, never none.
+    let caption = said && key == undefined ? undefined : captions.get(key)?.line
     if (caption) captions.delete(key)
     return note(text, {
       said,
@@ -1475,7 +1552,7 @@ export let calling = async (
         return undefined
       }) ?? Promise.resolve(undefined),
   }
-  let looked = looks(glance)
+  let looked = [...looks(glance), ...ticket.browser ? [paged(ticket)] : []]
   let name = space.operator ?? 'the Operator'
   // The platform whose voice room the call is, which changes when it speaks.
   let roomTitle = ticket.room
@@ -1578,6 +1655,7 @@ export let calling = async (
         ask: asking(CALL_MODELS[0], ticket.call),
         note: transcribed,
         hearing,
+        saying: (text, key) => hearing(text, key, true),
         notes: () => keeping('', { notes: true }),
         tools: own,
         talk,
@@ -1761,7 +1839,6 @@ let openCall = async (
   },
 ) => {
   let { setup, speech, seen, browser } = options
-  let viewed: string | undefined
   let held = ticket.browser
     ? {
       line: {
@@ -1771,15 +1848,9 @@ let openCall = async (
           if (app !== undefined) ticket.browser!.app = app || undefined
           let page = browserPage(data)
           if (page !== undefined) {
+            // Read when asked (`PAGE`): told to a talking model as it moves,
+            // GPT-Live speaks up about it.
             ticket.browser!.page = page ?? undefined
-            // A talking model answers much itself, so it is told the page
-            // as the caller moves, as the Operator is with each ask.
-            let words = pageWords(page)
-            let call = callOf(space.eid, ticket.person)
-            if (words != viewed && call?.id == ticket.call) {
-              viewed = words
-              call.viewing?.(words)
-            }
             return {}
           }
           return browserLine.frame(data)
@@ -1844,19 +1915,26 @@ let openCall = async (
     }
     c.begin(
       setup.talks
-        ? c.talks({ stream, say }, (told, opens) =>
-          talk({
-            ...speech,
-            ...c.how,
-            format: line.format,
-            model: setup.model,
-            voice: setup.voice,
-            speed: setup.speed,
-            interruptible: !!browser,
-            told,
-            opens,
-            open: upgraded,
-          }))
+        // A duplex model says its own filler lines too, in the voice and
+        // manner it says everything else; synthesized by another model, they
+        // sounded like someone else. A turned model says nothing while its
+        // tool runs, so another model says them in its voice.
+        ? c.talks(
+          { stream, ...setup.duplex ? {} : { say } },
+          (told, opens) =>
+            talk({
+              ...speech,
+              ...c.how,
+              format: line.format,
+              model: setup.model,
+              voice: setup.voice,
+              speed: setup.speed,
+              interruptible: !!browser,
+              told,
+              opens,
+              open: upgraded,
+            }),
+        )
         : c.converses({
           stream,
           // A provider that hears no stream (ElevenLabs) speaks the call

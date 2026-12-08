@@ -27,6 +27,11 @@
           "$id": "urn:uuid:0b8f222a-9983-449f-a553-985c0d470efd",
           "type": "string"
         },
+        "said": {
+          "$id": "urn:uuid:1a72b55a-20c6-490c-a77c-aab5b95400a8",
+          "type": "boolean",
+          "description": "The Operator's voice says it, not the person."
+        },
         "text": {
           "$id": "urn:uuid:ba9a5b0e-32e3-4d6e-b192-ba90951c8580",
           "type": "string"
