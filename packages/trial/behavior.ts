@@ -24,6 +24,9 @@ export type Behavior = {
   /** The person's next message, given once the session's first tool call has
    * returned: words that arrive while its turn is still at work. */
   then?: string
+  /** Whose words the case's messages are, by name, as a person's are named;
+   * without it they come from an unknown sender. */
+  by?: string
   require: { label: string; action: MatchAction; after?: MatchAction[] }[]
   forbid?: { label: string; action: MatchAction }[]
 }

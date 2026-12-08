@@ -1017,9 +1017,10 @@
     {
       "key": "two-asks",
       "title": "Two asks back to back, both done",
-      "body": "Rename my Card Box app to Flash Cards.",
+      "body": "From Jeff (verified: signed in; owner of jeff), in the chat on their yaks.app page. Their words: Rename my Card Box app to Flash Cards.",
       "behavior": {
-        "then": "Add John Piper to Church History.",
+        "by": "Jeff",
+        "then": "From Jeff (verified: signed in; owner of jeff), in the chat on their yaks.app page. Their words: Add John Piper to Church History.",
         "tools": [
           {
             "name": "app_list",

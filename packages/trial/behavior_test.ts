@@ -91,7 +91,9 @@ test("a case's next message reaches the session while its turn is at work", asyn
   let model: Model = (req) => {
     heard.push(
       req.items.flatMap((i) =>
-        i.kind == 'user' ? [i.text.split('\n').at(-1)!] : []
+        i.kind == 'user'
+          ? [i.text.split('\n')[0], i.text.split('\n').at(-1)!]
+          : []
       ),
     )
     return Promise.resolve({
@@ -113,11 +115,16 @@ test("a case's next message reaches the session while its turn is at work", asyn
     provider: 'standin',
     instructions: 'Use the current context.',
     prompt: 'Update the screen.',
-    spec: { ...spec, then: 'Add a note too.' },
+    spec: { ...spec, then: 'Add a note too.', by: 'Ada' },
   })
   equal((ended.trace as Trace).requests, 2)
-  equal(heard, [['Update the screen.'], [
+  // Both are the named person's words, the second given mid-turn.
+  let ada = heard[0][0]
+  equal(ada.startsWith('From Ada ('), true)
+  equal(heard, [[ada, 'Update the screen.'], [
+    ada,
     'Update the screen.',
+    ada,
     'Add a note too.',
   ]])
 })

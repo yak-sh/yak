@@ -167,7 +167,9 @@ catch-all reply. A call without a matching fixture is recorded as a refusal.
 `behavior.then` is the person's next message, given once the session's first
 tool call returns, so it arrives while the turn is still at work: the standing
 suite's `two-asks` case sends a second, unrelated ask that way and requires both
-done.
+done. `behavior.by` names whose words the case's messages are, as a person's are
+named; without it they come from an unknown sender, whom a persona may rightly
+refuse.
 
 `behavior.require` and `behavior.forbid` list named checks, each with a `label`
 and an `action`. An action names a `tool` and can match selected `args` or check

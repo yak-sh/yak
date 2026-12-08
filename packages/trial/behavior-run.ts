@@ -1,7 +1,7 @@
 // The native harness runs fixture tools on a fresh in-memory graph for each
 // attempt. Only the model provider is lent by the host.
 import { compose, type Host } from '@yaks/cli/host'
-import type { Bundle, Comp } from '@yaks/graph'
+import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { agent } from '@yaks/harness'
 import { here, hosted } from '@yaks/harness/local'
 import {
@@ -87,6 +87,12 @@ export let attempt = async (o: {
   let incomplete: string | undefined
   // The case's next message, given after the first tool call returns.
   let then = o.spec.then
+  // Whose words the case's messages are, named as a person's are: without
+  // one they come from an unknown sender, whom a persona may rightly refuse.
+  let by = o.spec.by ? mint() : undefined
+  if (by) {
+    await host.graph.apply([{ entity: { eid: by }, doc: { title: o.spec.by } }])
+  }
   let session: Promise<string> | undefined
   let a: ReturnType<typeof agent>
   let tools = o.spec.tools.map(({ fixtures, ...tool }) => ({
@@ -96,7 +102,7 @@ export let attempt = async (o: {
       if (then) {
         let words = then
         then = undefined
-        await a.send(await session!, words)
+        await a.send(await session!, words, by)
       }
       if (found == null) {
         throw new CallError('fixture', 'No fixture matches these arguments')
@@ -141,7 +147,7 @@ export let attempt = async (o: {
     tools,
   })
   try {
-    session = a.start(o.prompt, { effort: o.effort })
+    session = a.start(o.prompt, { effort: o.effort, by })
     let s = await session
     await a.idle(s)
     let entries = await a.transcript(s)
