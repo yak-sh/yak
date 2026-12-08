@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-read --allow-write --allow-net=registry.cloudflare.com,api.cloudflare.com,yourname.yaks.app,yourname.yaks.fyi --allow-env --allow-sys=uid --allow-run=deno,node,pnpm,git,pgrep,kill,docker,env
+#!/usr/bin/env -S deno run --allow-read --allow-write --allow-net=registry.cloudflare.com,api.cloudflare.com,yourname.yaks.app,yourname.yaks.fyi,yaks.app,yaks.fyi --allow-env --allow-sys=uid --allow-run=deno,node,pnpm,git,pgrep,kill,docker,env
 // The one door to this Worker's wrangler: `deno task deploy:yak`,
 // `deno task dev:yak` and their `-staging` variants come through here, so the
 // pinned version is written once
@@ -1612,6 +1612,46 @@ export let PROBES: Record<string, string> = {
   staging: 'https://yourname.yaks.fyi/recipes/api/me',
 }
 
+// Exercise the gateway as soon as a promotion can be routed. A signed-out
+// dashboard HEAD loads its route without opening a store or a person's page.
+let DASHBOARD_WARM: Record<string, { url: string; worker: string }> = {
+  production: { url: 'https://yaks.app/checks', worker: 'yak' },
+  staging: { url: 'https://yaks.fyi/checks', worker: 'yak-staging' },
+}
+
+export let warmDashboard = async (
+  at: string,
+  version: string,
+  get: typeof fetch = fetch,
+  note = console.log,
+) => {
+  let target = DASHBOARD_WARM[at]
+  if (!target) return
+  let started = Date.now()
+  try {
+    let response = await get(target.url, {
+      method: 'HEAD',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(2_000),
+      headers: {
+        'Cloudflare-Workers-Version-Overrides': `${target.worker}="${version}"`,
+      },
+    })
+    let served = /dashboard_version;desc="([^"]+)"/.exec(
+      response.headers.get('server-timing') ?? '',
+    )?.[1]
+    let ms = Date.now() - started
+    note(
+      `Dashboard warm ${at}: HTTP ${response.status}, ${ms} ms, version ${
+        served ?? 'unreported'
+      }`,
+    )
+    await response.body?.cancel()
+  } catch {
+    note(`Dashboard warm ${at}: no response in ${Date.now() - started} ms`)
+  }
+}
+
 /** How long the probe waits for an answer. It runs beside a minute of
  * preparation, so waiting costs the deploy nothing. */
 export let PROBE_WAIT = 10_000
@@ -1729,6 +1769,7 @@ export let stagedDeploy = async (
   run: (args: string[]) => Promise<number>,
   declined: () => boolean,
   note = console.log,
+  wentLive?: (version: string) => void,
 ): Promise<number> => {
   let steps = staged(args)
   let { code, output } = await upload(steps.upload)
@@ -1743,7 +1784,9 @@ export let stagedDeploy = async (
     return 1
   }
   let promoted = await run(steps.promote(version))
-  return promoted || declined() ? promoted : await run(steps.triggers)
+  if (promoted || declined()) return promoted
+  wentLive?.(version)
+  return await run(steps.triggers)
 }
 
 /** The deploy guard looks beside preparation (`first`) and reads fresh live
@@ -1895,6 +1938,7 @@ if (import.meta.main) {
     })
   // The kernel's deploy goes live in a step of its own, the guard's look
   // right before it (`staged`), in the update mode its graph and probe chose.
+  let promoted: string | undefined
   let deploy = async (argv: string[]) => {
     let override = deploying(argv) ? await mode : []
     let args = override.length
@@ -1910,6 +1954,8 @@ if (import.meta.main) {
           }),
         run,
         door.declined,
+        console.log,
+        (version) => promoted = version,
       )
       : run(args)
   }
@@ -2107,5 +2153,11 @@ if (import.meta.main) {
   for (let result of completed) {
     if (result.status == 'rejected') throw result.reason
   }
-  system.exit((completed[0] as PromiseFulfilledResult<number>).value)
+  let code = (completed[0] as PromiseFulfilledResult<number>).value
+  // A refreshed front binding can reach the new kernel. Warm it when the
+  // normal deployment is already finished, regardless of the probe's result.
+  if (!code && promoted && !door?.declined()) {
+    await warmDashboard(environment(argv), promoted)
+  }
+  system.exit(code)
 }

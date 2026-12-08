@@ -41,6 +41,7 @@ import {
   uploadDigest,
   uploadSibling,
   urgency,
+  warmDashboard,
 } from './wrangler.ts'
 import type { Reads, Version } from '@yaks/cloudflare/deployed'
 import { pendingFixes } from '@yaks/admin/deploy-fixes'
@@ -1433,6 +1434,9 @@ test('a staged deploy uploads, puts its version live, then applies its triggers'
       },
       () => declined,
       () => {},
+      (version) => {
+        ran.push(`live ${version}`)
+      },
     )
     return [result, ...ran]
   }
@@ -1440,6 +1444,7 @@ test('a staged deploy uploads, puts its version live, then applies its triggers'
   assertEquals(await deploy(uploaded), [
     0,
     `versions deploy ${id}@100%`,
+    `live ${id}`,
     'triggers deploy -c',
   ])
   assertEquals(await deploy(uploaded, 0, true), [
@@ -1452,6 +1457,23 @@ test('a staged deploy uploads, puts its version live, then applies its triggers'
   )
   assertEquals(await deploy('Authentication error', 1), [1])
   assertEquals(await deploy('Uploaded yak'), [1])
+})
+
+test('the dashboard warm targets the promoted version without signing in', async () => {
+  let version = crypto.randomUUID()
+  let calls: Request[] = []
+  await warmDashboard('production', version, (at, init) => {
+    calls.push(new Request(at, init))
+    return Promise.resolve(new Response(null, { status: 302 }))
+  }, () => {})
+  assertEquals(calls.map((req) => [req.method, req.url, req.redirect]), [
+    ['HEAD', 'https://yaks.app/checks', 'manual'],
+  ])
+  assertEquals(calls[0].headers.get('cookie'), null)
+  assertEquals(
+    calls[0].headers.get('cloudflare-workers-version-overrides'),
+    `yak="${version}"`,
+  )
 })
 
 test('a failed production probe requests immediate updates', async () => {

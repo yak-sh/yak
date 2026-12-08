@@ -85,7 +85,8 @@
 //                             segment, the front page answers what is left
 import { PILOT_ROOT } from '@yaks/platform/managed-browser-pilot'
 import { compose, type WorkerFacet } from '@yaks/workerd/compose'
-import { caught, defect } from './defects.ts'
+import { headed } from '@yaks/workerd/upgrade'
+import { background, caught, defect } from './defects.ts'
 import { gateway, type HostRoute } from './gateway.ts'
 import { Stale } from '@yaks/graph/errors'
 import * as apps from './apps.ts'
@@ -97,6 +98,8 @@ import { anonymousPage, copyOf } from './directory-copy.ts'
 import type { Step } from './domains.ts'
 import { bound, type Env, type Inbound } from './env.ts'
 import { lost, provisioning } from './pages.ts'
+import { conversionOf, keep } from './arrival.ts'
+import { badgeFollowed, isPage } from './view-point.ts'
 import {
   aim,
   appGuideRead,
@@ -108,6 +111,7 @@ import {
   ready,
   type Route,
   route,
+  spaced,
   spaceDoor,
 } from '@yaks/platform/routes'
 
@@ -116,14 +120,46 @@ import {
 let at = (req: Request, env: Env): Route =>
   route(hostOf(req, env), new URL(req.url).pathname, env)
 
-/** The apex's pages and doors (apex.ts), and nothing on a space's hostname.
- * Every answer there leaves through apex.ts `seen`, so whichever page a link
- * lands a person on keeps its arrival and tells its view. */
+let seen = (req: Request, env: Env, page: Response) => {
+  let conversion = isPage(req, page) && conversionOf('view', req)
+  if (conversion) {
+    background(
+      import('./ads.ts').then(({ told }) => told(env, conversion))
+        .catch((error) => caught(error, { request: 'apex view conversion' })),
+    )
+  }
+  let app = badgeFollowed(req, page)
+  if (app) {
+    background(
+      import('./funnel.ts').then(({ step }) =>
+        step(env, 'badge', req, { button: app })
+      )
+        .catch((error) => caught(error, { request: 'apex badge visit' })),
+    )
+  }
+  return keep(req, page)
+}
+
+/** A space's bare dashboard has already passed the apex's reserved names
+ * (`spaced`). It goes straight to the same apps binding as the other space
+ * pages, without loading the apex's payment, phone and listing doors. */
 export let atApex = async (req: Request, env: Env) => {
   let r = at(req, env)
-  return r.space == null
-    ? (await import('./apex.ts')).answer(req, env, r.path)
-    : null
+  if (r.space != null) return null
+  let atSpace = spaced(r.path)
+  let dashboard = atSpace && 'view' in atSpace && atSpace.view == 'dashboard'
+  let answer = dashboard
+    ? await bound(env.APPS, apps.fetch, env).fetch(req)
+    : await (await import('./apex.ts')).answer(req, env, r.path)
+  if (dashboard && env.CF_VERSION_METADATA?.id) {
+    let headers = new Headers(answer.headers)
+    headers.append(
+      'server-timing',
+      `dashboard_version;desc="${env.CF_VERSION_METADATA.id}"`,
+    )
+    answer = headed(answer, headers)
+  }
+  return seen(req, env, answer)
 }
 
 /** A space's hostname, and nothing at the apex. */

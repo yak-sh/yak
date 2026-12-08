@@ -786,6 +786,7 @@ let serving = async (
     }
   }
   if (!query) waiting('kernel_wait')
+  let kernelAt = Date.now()
   let res = fallback ?? query ?? (grace != null
     ? await hedged(
       env.KERNEL,
@@ -796,6 +797,9 @@ let serving = async (
       env.CLOCK,
     )
     : await resending(env.KERNEL, forwarded, env.CLOCK, retry))
+  if (!fallback && !query && res.headers.has('server-timing')) {
+    said.push(`kernel_binding;dur=${Date.now() - kernelAt}`)
+  }
   routed(req, res, env, ctx, query ? 'query' : 'kernel')
   if (socket) {
     console.log({
