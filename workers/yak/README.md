@@ -53,8 +53,10 @@ checks for its file requests. Its Purger sends directory invalidations to both
 Site caches under one account quota.
 
 For anonymous app pages and addressed release files, the front gives Site 60 ms
-before starting the kernel read. The first response goes to the visitor, and
-Site can finish a cache fill behind a kernel response.
+before starting the kernel read, and every other app file 250 ms, whether a
+browser or a crawler asks. The first response goes to the visitor, and Site can
+finish a cache fill behind a kernel response. No other Site hop holds a request
+longer than 2 s before the kernel answers it.
 
 `yak-query` deploys after the kernel and `yak-front` deploys last. The pinned
 Wrangler bundles once, including node compatibility code and source maps; the
