@@ -175,6 +175,7 @@ let turns = async (
     name: 'drop',
     args: '{"ids":["c1"]}',
   },
+  summarizes = true,
 ) => {
   let g = world()
   let summaries = 0
@@ -231,7 +232,9 @@ let turns = async (
       holder: 'runner',
       model,
       tools: [echo, dropTool(g), summarizeTool(g)],
-      compactModel: { model: summarizer, name: 'fake-1' },
+      ...summarizes
+        ? { compactModel: { model: summarizer, name: 'fake-1' } }
+        : {},
     })
   await run()
   if (context) await g.apply([{ entity: { eid: m }, model: { context } }])
@@ -328,6 +331,12 @@ test('without a start, a summary starts after the one in force; a call still run
   equal(said.split('\n')[1], 'Still running, so kept: c3.')
 })
 
+test('naming neither end, a summary stands in for everything since the one in force but this call and what runs', async () => {
+  let { said, marked } = await summarizing({ summary: 'all of it' })
+  equal(marked.length, 7)
+  equal(said.split('\n')[1], 'Still running, so kept: c3.')
+})
+
 test('a stretch already summarized, reversed or of another session is refused', async () => {
   for (
     let [args, why] of [
@@ -358,11 +367,11 @@ test('expand reads back the lines a summary stands in for, in order', async () =
   )
 })
 
-let summarized = (expires: string, context?: number) =>
+let summarized = (expires: string, context?: number, summarizes = true) =>
   turns(expires, context, {
     name: 'summarize',
     args: '{"through":"c1","summary":"I echoed hi."}',
-  })
+  }, summarizes)
 
 test('a request after the cache has gone cold sends the summary in place of its lines', async () => {
   let { sent, summary, archived } = await summarized(COLD)
@@ -374,4 +383,15 @@ test('a request after the cache has gone cold sends the summary in place of its 
 test("where a summary falls due while warm, the model's own summary leaves its lines first and none is written", async () => {
   let { sent, summaries } = await summarized(WARM, 3000)
   equal([sent.at(-1), summaries], [false, 0])
+})
+
+test('with no summarizer, a request past the limit while warm still leaves the summarized lines out', async () => {
+  let { sent, summary, archived } = await summarized(WARM, 3000, false)
+  equal([sent.at(-1), summary.at(-1)], [false, true])
+  equal(archived, ['input', 'call', 'result'])
+})
+
+test('with no summarizer and room under the limit, a warm request keeps the summarized lines', async () => {
+  let { sent, archived } = await summarized(WARM, undefined, false)
+  equal([sent.at(-1), archived], [true, []])
 })

@@ -200,9 +200,11 @@ moments:
    (`cold`, from the ask's recorded `cache_expires_at`). The request pays for
    its whole context either way, so the drop costs nothing. An ask whose
    provider recorded no expiry is not cold.
-2. A summary is due while the cache is warm. The drop is done first and costs
-   one cache write; the summary follows only if what is left still passes the
-   limit.
+2. The next request would pass the limit while the cache is warm. The drop is
+   done first and costs one cache write; where a summarizer is set, the summary
+   follows only if what is left still passes the limit. A session with no
+   summarizer (@yaks/harness `compact: false`) is never summarized, but its
+   marks still leave here.
 
 Any session also says for itself what it no longer needs, with the `drop` tool
 (`sessionTools()`, ./drop.ts): a finished call, named by the id it carries, with
@@ -218,16 +220,18 @@ reason.
 A session can also put its own summary in place of a stretch of its context,
 with the `summarize` tool (./summarize.ts): every line it reads from `from`
 through `through` (a call's id or a line's id at each end; without `from`, from
-the oldest line after the summary in force), a person's words and its own
-replies included, and a call with every answer to it. Each is marked
-`droppable{}` and `summarized{call}`, and the same two moments archive them. The
-summary is the call's own `summary` argument, so it stays in the transcript
-where the model wrote it and needs no line of its own. `expand` with that call's
-id answers with the lines as they were said, and leaves the cached prefix as it
-is. A call still running stays, and is named in the answer. A session that
-summarizes as it goes keeps itself under the limit: the drop before a checkpoint
-takes those lines first, and the checkpoint follows only if what is left still
-passes it.
+the oldest line after the summary in force, and without `through`, through the
+newest), a person's words and its own replies included, and a call with every
+answer to it. Each is marked `droppable{}` and `summarized{call}`, and the same
+two moments archive them. The summary is the call's own `summary` argument, so
+it stays in the transcript where the model wrote it and needs no line of its
+own. `expand` with that call's id answers with the lines as they were said, and
+leaves the cached prefix as it is. A call still running stays, and is named in
+the answer. Each result a model reads names its call's id
+(`From the read tool (call c1):`, ./project.ts), so the model has an id to name.
+A session that summarizes as it goes keeps itself under the limit: the drop
+before a checkpoint takes those lines first, and the checkpoint follows only if
+what is left still passes it.
 
 A drop changes the archive marks, so the next request replays the conversation
 with no provider anchor. A checkpoint stands while the lines it read keep their

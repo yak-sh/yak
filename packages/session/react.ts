@@ -2240,18 +2240,18 @@ export let react = async (
   let summarizer = deps.compactWithCurrent?.(using)
     ? resolved
     : deps.compactModel
-  // Where this turn compacts (./compact.ts `compactPoint`), with a
-  // summarizer to compact through.
-  let point = summarizer
-    ? {
-      output: (sending?.tokens ? Number(sending.tokens) : undefined) ??
-        (Number(served?.output) || undefined),
-      share: deps.compactShare?.(using, modelName) ??
-        (coldTurn ? undefined : deps.compactAt),
-      cap: await sized(g, 'compact_at', served, using?.provider) ??
-        COMPACT_AT,
-    }
-    : undefined
+  // Where this turn's context reaches its limit (./compact.ts
+  // `compactPoint`): past it, what the session marked leaves, and where a
+  // summarizer is set, a summary follows. The meter names it only then.
+  let limits = {
+    output: (sending?.tokens ? Number(sending.tokens) : undefined) ??
+      (Number(served?.output) || undefined),
+    share: deps.compactShare?.(using, modelName) ??
+      (coldTurn ? undefined : deps.compactAt),
+    cap: await sized(g, 'compact_at', served, using?.provider) ??
+      COMPACT_AT,
+  }
+  let point = summarizer ? limits : undefined
   try {
     media = deps.contextItems
       ? await deps.contextItems(window, entries, {
@@ -2306,13 +2306,11 @@ export let react = async (
     inputText: inputs,
     resultUpdatesAsUser: !providerModel.lateResults,
     turnItems,
-    projected: deps.compactModel
-      ? (entry, items) => {
-        if (!entry.prompt && !entry.task_context && !entry.checkpoint) {
-          historyWeight += itemsTokens(items)
-        }
+    projected: (entry, items) => {
+      if (!entry.prompt && !entry.task_context && !entry.checkpoint) {
+        historyWeight += itemsTokens(items)
       }
-      : undefined,
+    },
   })
   if (turnItems) {
     let available = catalog(tools)
@@ -2396,35 +2394,45 @@ export let react = async (
   // of the newest request since the last checkpoint, which includes whatever
   // history an anchor kept there, plus the lines since; text estimates it
   // before the first count.
-  let measured = summarizer ? requestTokens(req) : 0
-  let cut = summarizer
-    ? {
-      g,
-      session,
-      entries,
-      said: reads.filter((b) => !b.prompt && !b.task_context),
-      tools: toolEntities,
-      model: modelEid,
-      window: await windowOf(g, served, using?.provider),
-      reads: await windowOf(
+  let measured = requestTokens(req)
+  let ownWindow = await windowOf(g, served, using?.provider)
+  let cut = {
+    g,
+    session,
+    entries,
+    said: reads.filter((b) => !b.prompt && !b.task_context),
+    tools: toolEntities,
+    model: modelEid,
+    window: ownWindow,
+    reads: summarizer
+      ? await windowOf(
         g,
         comp(
           (await g.get([identityEid(MODEL, [summarizer.name])]))[0] ??
             {} as Bundle,
           MODEL,
         ),
-      ),
-      measured,
-      fixed: Math.max(0, measured - historyWeight),
-      ...point!,
-      media,
-      resultText: deps.resultText,
-      inputText: inputs,
-    }
-    : undefined
-  let summarizing = cut && !from && sending?.window == null
+      )
+      : ownWindow,
+    measured,
+    fixed: Math.max(0, measured - historyWeight),
+    ...limits,
+    media,
+    resultText: deps.resultText,
+    inputText: inputs,
+  }
+  let summarizing = !from && sending?.window == null
     ? await compaction(cut)
     : undefined
+  // With no summarizer, the limit is a drop point all the same: what the
+  // session marked leaves (its own drops and summaries), and nothing is
+  // summarized for it.
+  if (summarizing && !summarizer) {
+    if (!dropped && await drop(g, session, entries, deps.drops)) {
+      return react(g, session, deps, undefined, true)
+    }
+    summarizing = undefined
+  }
   // A summary is of what came before the anchor too.
   if (summarizing && anchored) return whole()
   // Where a summary is due while the cache is warm, a session drops what it
@@ -2436,8 +2444,8 @@ export let react = async (
   }
   if (summarizing && !checkpoint) {
     held = await tasksOf(g, session)
-    cut!.fixed += itemsTokens(taskItems(snapshot(held)))
-    summarizing = await compaction(cut!)
+    cut.fixed += itemsTokens(taskItems(snapshot(held)))
+    summarizing = await compaction(cut)
   }
   if (summarizing) {
     let { chunk, results: historyResults } = summarizing
@@ -2794,7 +2802,7 @@ export let react = async (
           model: { enforced },
         }], { trusted: true })
       }
-      if (cut && !retrying && !stream.size) {
+      if (summarizer && !retrying && !stream.size) {
         // A summary is of the whole conversation, which a turn read from
         // its anchor on has not read.
         if (anchored) {

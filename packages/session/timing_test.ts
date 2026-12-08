@@ -53,7 +53,7 @@ test('portable timing survives result bounding without changing raw JSON', () =>
   assertEquals(items.at(-1), {
     kind: 'result',
     id: 'provider-call',
-    output: 'From the tool:\nbounded preview\ntook 4m12s',
+    output: 'From the tool (call provider-call):\nbounded preview\ntook 4m12s',
   })
   assertEquals(entries[1].content?.body, '{"ok":true}')
 })

@@ -173,8 +173,8 @@ test('calls that answer within their patience start no turn while they run', () 
     'ask',
     'output',
   ])
-  equal(answers(s.next), [['From the read tool:', 'FINAL_1'], [
-    'From the read tool:',
+  equal(answers(s.next), [['From the read tool (call call1):', 'FINAL_1'], [
+    'From the read tool (call call2):',
     'FINAL_2',
   ]])
 })
@@ -186,12 +186,12 @@ test('calls that outlast their patience get a Pending, and the model goes on', (
     ['From the system:', PENDING],
     ['From the system:', PENDING],
     [
-      'From the read tool:',
+      'From the read tool (call call1):',
       'The pending read call call1 {"n":1} finished:',
       'FINAL_1',
     ],
     [
-      'From the read tool:',
+      'From the read tool (call call2):',
       'The pending read call call2 {"n":2} finished:',
       'FINAL_2',
     ],

@@ -78,7 +78,7 @@ export let stretch = (
 export let summarizeTool = (g: Graph): Tool => ({
   name: 'summarize',
   description:
-    "Replace a stretch of your context with your own summary of it: every line from `from` through `through`, the person's words, your replies, and calls with their results alike. Name each end by a call's id or a line's id; without `from`, the stretch starts at the oldest line you still have. The lines leave your context at the next moment that costs no extra cache, and this call, holding your summary, stays where you made it. Write the summary to work from: what was asked, decided and found, and any id or detail you may need again. `expand` with this call's id reads the lines again.",
+    "Replace a stretch of your context with your own summary of it: every line from `from` through `through`, the person's words, your replies, and calls with their results alike. Name each end by a call's id, as each result names it; without `from`, the stretch starts at the oldest line you still have, and without `through`, it runs through your newest finished call. The lines leave your context at the next moment that costs no extra cache, and this call, holding your summary, stays where you made it. Write the summary to work from: what was asked, decided and found, and any id or detail you may need again. `expand` with this call's id reads the lines again.",
   parameters: {
     type: 'object',
     properties: {
@@ -89,7 +89,7 @@ export let summarizeTool = (g: Graph): Tool => ({
         description: 'what stands in for the lines',
       },
     },
-    required: ['through', 'summary'],
+    required: ['summary'],
   },
   run: async (args, context?: ToolContext) => {
     if (!context) throw new ToolError('caller', 'summarize requires a caller')
@@ -105,11 +105,15 @@ export let summarizeTool = (g: Graph): Tool => ({
     let first = args.from == null
       ? (behind ? summarized(behind) : 0) + 1
       : end(args.from, 'from')
-    let last = end(args.through, 'through')
+    let last = args.through == null
+      ? Math.max(0, ...entries.filter((b) => line(b, session)).map(seqOf))
+      : end(args.through, 'through')
     if (first > last) {
       throw new ToolError('from', '`from` comes after `through`')
     }
-    let { lines, running } = stretch(entries, session, first, last)
+    let { lines, running: open } = stretch(entries, session, first, last)
+    // This call runs as it is made, and goes unsaid.
+    let running = open.filter((b) => b.entity.eid != call.entity.eid)
     if (!lines.length) {
       throw new ToolError(
         'through',

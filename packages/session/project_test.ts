@@ -29,7 +29,11 @@ for (let source of [undefined, 'ask']) {
           name: 'tool',
           args: '{}',
         }],
-        { kind: 'result', id: 'item_0', output: 'From the tool:\ndone' },
+        {
+          kind: 'result',
+          id: 'item_0',
+          output: 'From the tool (call item_0):\ndone',
+        },
       ])
     })
   }

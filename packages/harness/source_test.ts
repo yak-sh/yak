@@ -76,7 +76,7 @@ let expected = [
   ['your conversation with Ana', 'escalation'],
   ['your voice on the call', 'voice'],
   ['the system', 'progress'],
-  ['the echo tool', 'refused'],
+  ['the echo tool (call c)', 'refused'],
   ['the attached document', 'source file'],
 ]
 
@@ -122,7 +122,7 @@ test('a late tool refusal in a user turn retains the tool source', () => {
   let last = items.at(-1)!
   equal(last.kind, 'user')
   ok(
-    'text' in last && last.text.startsWith('From the echo tool:\n') &&
+    'text' in last && last.text.startsWith('From the echo tool (call c):\n') &&
       last.text.endsWith('\nr'),
   )
 })

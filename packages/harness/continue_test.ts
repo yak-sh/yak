@@ -100,7 +100,7 @@ test('a message naming a model takes over an imported conversation in place', ()
   assertEquals(items.slice(1, 5), [
     'assistant Reading the config.',
     'call edit_file call_7',
-    'result call_7 From the edit_file tool:\nwritten',
+    'result call_7 From the edit_file tool (call call_7):\nwritten',
     'assistant I added a build task.',
   ])
   assertStringIncludes(items[5], 'Until here this conversation ran on grok')

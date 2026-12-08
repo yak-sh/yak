@@ -332,7 +332,11 @@ for (let legacy of [false, true]) {
         name: 'echo',
         args: '{"text":"exact arguments"}',
       },
-      { kind: 'result', id: 'c', output: 'From the echo tool:\nexact result' },
+      {
+        kind: 'result',
+        id: 'c',
+        output: 'From the echo tool (call c):\nexact result',
+      },
       { kind: 'user', text: 'From an unknown sender:\ninput during tool' },
       { kind: 'assistant', text: 'From your parent session:\nreply' },
       { kind: 'user', text: 'From an unknown sender:\ntyped current request' },

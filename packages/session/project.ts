@@ -356,11 +356,12 @@ export let project = (
       let text = opts.results?.get(b.entity.eid) ?? textOf(b)
       let ms = comp(b, RESULT)?.ms
       let output = typeof ms == 'number' ? took(text, ms) : text
-      let from = source(b) ??
-        (spelled(call).name == 'tool'
-          ? 'the tool'
-          : `the ${spelled(call).name} tool`)
       let { id, name, args } = spelled(call)
+      // A result names its call's id, which is how a session names the call
+      // again (to drop or summarize it).
+      let from = source(b) ??
+        (name == 'tool' ? 'the tool' : `the ${name} tool`) +
+          (id ? ` (call ${id})` : '')
       if (late(b, eid)) {
         // Strict routes take one tool output per call; the rest take it again.
         let named = `The pending ${name} call ${id} ${clip(args)} finished:\n` +

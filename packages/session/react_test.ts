@@ -199,7 +199,7 @@ test('an input is asked, a tool call is run, the transcript settles', async () =
   assertEquals(asked[1].items, [{
     kind: 'result',
     id: 'c1',
-    output: 'From the echo tool:\n' +
+    output: 'From the echo tool (call c1):\n' +
       took('echo: hi', Number((entries[3].result as Comp).ms)),
   }])
 })
@@ -622,7 +622,11 @@ test('an anchored ask can include a late result from an earlier call', async () 
   assertEquals(await rest(g, ids.s, { model, tools: [echo] }), 'settled')
   assertEquals(asked[0].anchor, 'anchor')
   assertEquals(asked[0].items, [
-    { kind: 'result', id: 'c1', output: 'From the echo tool:\necho: hi' },
+    {
+      kind: 'result',
+      id: 'c1',
+      output: 'From the echo tool (call c1):\necho: hi',
+    },
     { kind: 'user', text: 'From an unknown sender:\nContinue.' },
   ])
 })
@@ -971,7 +975,11 @@ test('a checkpoint keeps a call whose result followed an input', async () => {
       text: 'From the checkpoint summarizer:\nThe user asked to echo hi.',
     },
     { kind: 'call', id: 'c1', name: 'echo', args: '{"text":"hi"}' },
-    { kind: 'result', id: 'c1', output: 'From the echo tool:\necho: hi' },
+    {
+      kind: 'result',
+      id: 'c1',
+      output: 'From the echo tool (call c1):\necho: hi',
+    },
     { kind: 'user', text: 'From an unknown sender:\nOne more thing.' },
   ])
 })
@@ -2955,7 +2963,7 @@ test('an anchored continuation includes a tool final committed during its preced
     {
       kind: 'user',
       text:
-        'From the echo tool:\nThe pending echo call async-c1 {"text":"hi"} finished:\n' +
+        'From the echo tool (call async-c1):\nThe pending echo call async-c1 {"text":"hi"} finished:\n' +
         'FINAL_DURING_ANCHORED_ASK',
     },
   ])
@@ -3013,7 +3021,7 @@ let finalFirst = await resend('fast-final')
 
 test('a Pending is resent only when an earlier request sent it', () => {
   assertEquals(pendingSent, ['From the system:\nPending.'])
-  assertEquals(finalFirst, ['From the echo tool:\nFAST'])
+  assertEquals(finalFirst, ['From the echo tool (call fast-c1):\nFAST'])
 })
 
 const pendingSession = world()
