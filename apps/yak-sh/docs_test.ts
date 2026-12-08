@@ -1,5 +1,7 @@
 // What an agent reads at yak.sh, asked of the app's worker as yaks.app asks it.
 import { equal, match, test } from '@yaks/testing'
+import { fences } from '@yaks/testing/examples'
+import * as io from '@yaks/file/io'
 import worker from './worker.ts'
 import { INSTALL, SECTIONS } from './site.ts'
 import { INSTALLER } from './install.ts'
@@ -103,7 +105,7 @@ test('a post is a page with its own title, description and canonical link', asyn
   match(text, /<h2 [^>]*class="Body_Heading Body_Heading-2">/)
   match(
     text,
-    /<pre class="Body_Source"><code class="Body_Code language-sh">\$ git/,
+    /<pre class="Body_Source"><code class="Body_Code language-\w+">/,
   )
 })
 
@@ -117,6 +119,22 @@ test("a post's Markdown names its page as the canonical address", async () => {
   )
   match(await res.text(), new RegExp(`^# ${RegExp.escape(post.title)}\n`))
 })
+
+// A post's TypeScript, written beside this file so its imports resolve as a
+// checkout's do, and run.
+for (let p of POSTS) {
+  for (let f of fences(p.body).filter((f) => f.lang == 'ts' && !f.skip)) {
+    test(`the example at line ${f.line} of the post ${p.slug} runs`, async () => {
+      let file = new URL(`./.${p.slug}.${f.line}.example.ts`, import.meta.url)
+      await io.writeTextFile(file.pathname, f.code)
+      try {
+        await import(file.href)
+      } finally {
+        await io.remove(file.pathname)
+      }
+    })
+  }
+}
 
 test('the blog links under the address the visitor asked for', async () => {
   let { text } = await get(`https://jeff.yaks.app/yak-sh/blog/${post.slug}`)

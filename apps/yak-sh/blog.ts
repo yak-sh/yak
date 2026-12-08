@@ -99,8 +99,122 @@ let packages: Post = {
   ].join('\n\n'),
 }
 
+// The commit the watched post's links and example were checked at.
+let TRACED = 'da22cbda68743b34540f4b609227c8a034d8093b'
+let AT = `${REPO}/blob/${TRACED}`
+let at = (path: string, from: number, to = from) =>
+  `[${path.split('/').at(-1)}:${from}](${AT}/${path}#L${from}${
+    to == from ? '' : `-L${to}`
+  })`
+
+let watched: Post = {
+  slug: 'write-to-watch',
+  title: 'From apply() to a listener: how a write reaches a watching reader',
+  description:
+    'A runnable example traced through the source: a write committed by @yaks/graph, its effect phase, and the watch registry in @yaks/client that tells a listener what changed.',
+  date: '2026-12-08',
+  body: [
+    "A page that shows a list of records has to show it again when a record changes. In the @yaks packages the list is a **watch**: a query held open, with a `value` that is its current answer and a `subscribe()` that is called with each later answer. This post follows one write from `apply()` to a watch's listener, in one process with the graph in memory. Each step links to the source at commit [`" +
+    TRACED.slice(0, 9) + '`](' + `${REPO}/tree/${TRACED}).`,
+    '## The example',
+    'Save this as a file at the root of a checkout of [the repository](' +
+    REPO +
+    ') and run it with `deno run --no-check <file>`. It makes a graph that stores `note` components, watches the pinned notes, then makes four writes:',
+    fence(
+      'ts',
+      "import { watches } from '@yaks/client'",
+      "import { graph } from '@yaks/graph'",
+      "import { ram } from '@yaks/ram'",
+      "import { equal } from '@yaks/testing'",
+      "import { loadVocab } from '@yaks/vocab'",
+      '',
+      'let vocab = loadVocab({',
+      '  $defs: {',
+      '    note: {',
+      '      component: true,',
+      "      type: 'object',",
+      "      properties: { text: { type: 'string' }, pinned: { type: 'boolean' } },",
+      '    },',
+      '  },',
+      '})',
+      'let g = graph({ vocab, storage: ram(vocab) })',
+      "await g.apply([{ entity: { eid: 'a' }, note: { text: 'milk', pinned: true } }])",
+      '',
+      "let pinned = watches(g).watch('.note.pinned=true')",
+      'let heard: string[][] = []',
+      'pinned.subscribe((rows) => heard.push(rows.map((b) => b.note.text)))',
+      "equal(pinned.value.map((b) => b.note.text), ['milk'])",
+      '',
+      '// 1. A new note that matches the query.',
+      "await g.apply([{ entity: { eid: 'b' }, note: { text: 'eggs', pinned: true } }])",
+      '// 2. A note the query does not match.',
+      "await g.apply([{ entity: { eid: 'c' }, note: { text: 'bread', pinned: false } }])",
+      '// 3. A value the graph already holds.',
+      "await g.apply([{ entity: { eid: 'a' }, note: { text: 'milk' } }])",
+      '// 4. A member that stops matching.',
+      "await g.apply([{ entity: { eid: 'a' }, note: { pinned: false } }])",
+      '',
+      "equal(heard, [['milk', 'eggs'], ['eggs']])",
+    ),
+    'The listener is called twice, not four times. Write 1 adds `eggs` to the answer and write 4 takes `milk` out of it. Write 2 commits but changes no answer, and write 3 never commits. `equal` is the assertion from @yaks/testing; the example throws if any of this is not so. Since `heard` is complete once each `await` returns, the listener ran before `apply()` resolved. The sections below say why.',
+    '## 1. apply() commits the batch',
+    `\`apply()\` takes a **batch**, a list of bundles, and runs it through a list of phases. The list is written out at the top of ${
+      at('packages/graph/graph.ts', 11, 33)
+    }: the checks and id assignment first, then a transaction in which the patches are written and stamped, then, after the transaction commits, the \`effect\` phase. The transaction is opened at ${
+      at('packages/graph/graph.ts', 1534, 1550)
+    } through the storage adapter's \`tx()\`, here @yaks/ram's.`,
+    `Write 3 stops early. A patch whose every property equals the stored value leaves the batch before the rules run and again before the write (${
+      at('packages/graph/unchanged.ts', 1, 6)
+    }). An entity left with nothing to write is not stamped, not journaled and not passed to any effect, so nothing downstream learns it was written.`,
+    '## 2. The effect phase passes the committed bundles to each plugin',
+    `Once the transaction has committed, \`observe\` runs the effect phase (${
+      at('packages/graph/graph.ts', 1551, 1563)
+    }). \`effects\` (${
+      at('packages/graph/graph.ts', 1125)
+    }) runs the plugins' effect rules, then calls the \`effect\` hook of every plugin registered on the graph with the bundles the transaction wrote (${
+      at('packages/graph/graph.ts', 1180, 1205)
+    }). Each call is wrapped by \`observed\` (${
+      at('packages/graph/graph.ts', 1096, 1111)
+    }): a hook that throws is reported, and the commit stands.`,
+    'Unless the graph or the call sets `deferEffects`, `apply()` returns the result of this phase, so its promise resolves after every hook has finished. That is why the example can check `heard` right after each `await`.',
+    '## 3. watches() is a plugin with one effect hook',
+    `\`watches(g)\` registers a plugin named \`@yaks/client\` whose only hook is \`effect\` (${
+      at('packages/client/watch.ts', 242, 245)
+    }). The hook calls \`commit\` (${
+      at('packages/client/watch.ts', 231, 240)
+    }), which collects the eids the batch touched and reads those entities whole, once, with \`graph.get\`. A whole read matters: a patch names only the properties it changed, and write 4 does not say whether \`a\` still has its text.`,
+    "When a watch opens, it reads its query's first answer and keeps each member's whole record (" +
+    at('packages/client/watch.ts', 265, 283) +
+    '). That first read is why `pinned.value` already holds `milk` before any write.',
+    '## 4. Each changed entity is routed to the watches it moved',
+    `Most queries ask only about each entity by itself, like \`.note.pinned=true\`. Those join a **network** from [@yaks/match](${AT}/packages/match/README.md#query-routing), which compiles the clauses of every such query once and remembers which entities each query matched. \`route\` (${
+      at('packages/client/watch.ts', 171, 199)
+    }) passes each entity the commit read through the network once. The network's \`move\` returns \`into\`, the queries the entity matches now, and \`out\`, the queries it matched before and no longer does.`,
+    [
+      '- Write 1: `b` comes back in `into` for the pinned watch, which did not hold it, so the watch moves.',
+      '- Write 2: `c` matches no query, so `into` and `out` are both empty and nothing moves.',
+      '- Write 4: `a` comes back in `out`, so the watch drops it and moves.',
+    ].join('\n'),
+    'An entity that is in `into` for a watch that already holds it, with the same whole record (`same` from @yaks/fp), does not move that watch. A write that changes a member in a way its query does not see, such as editing only its text, still moves the watch, since the row the listener gets has changed.',
+    `A query that orders, limits, counts or follows a reference can change when an entity it never names changes. Those cannot be routed, so \`refresh\` (${
+      at('packages/client/watch.ts', 204, 221)
+    }) runs the query again after each commit and compares the answer with the one it held. The header comment of ${
+      at('packages/client/watch.ts', 1, 34)
+    } describes both modes.`,
+    '## 5. publish calls the listeners',
+    `For each watch that moved, \`publish\` (${
+      at('packages/client/watch.ts', 156, 159)
+    }) replaces the watch's \`value\` and calls every listener with it. A listener receives the whole new answer, not a diff. A routed answer keeps the order entities first matched in, with new matches at the end; a query that needs an order says so with \`.order=\`, which makes it a refreshed watch.`,
+    '## What this path costs',
+    'With routed queries, a commit costs one `graph.get` of the entities it wrote and one pass of each through the network, however many watches are open. Refreshed queries cost one read each per commit. A commit that touches nothing a watch holds or matches calls no listener.',
+    `The same hook is how changes from a server reach a page's watches: the header comment of watch.ts says the batches @yaks/sync applies when the server pushes them are committed through the same graph, so they reach the same effect hook. This post does not trace that path. [@yaks/client's README](${AT}/packages/client/README.md#reactive-queries) describes watches with a server, signals and React.`,
+    '## Checking the example',
+    `The example above is run as a test by [apps/yak-sh/docs_test.ts](${MAIN}/apps/yak-sh/docs_test.ts), which runs the TypeScript examples of every post on this blog. If a change to @yaks/graph or @yaks/client makes the listener hear something else, that test fails.`,
+  ].join('\n\n'),
+}
+
 /** Every post, newest first. */
-export let POSTS: Post[] = [packages]
+export let POSTS: Post[] = [watched, packages]
 
 export let escaped = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
