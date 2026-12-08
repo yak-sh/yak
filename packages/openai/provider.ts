@@ -98,6 +98,8 @@ export type Options = {
   web?: boolean
   /** allow acknowledged Responses calls to be recovered after a disconnect */
   background?: boolean
+  /** Reuse a Worker WebSocket for saved Responses continuations. */
+  socket?: readonly string[]
   /** an OpenAI-compatible endpoint to call instead of OpenAI's own, opened
    * by `OPENAI_API_KEY`, else the lent `openai` key, else by nothing, which
    * leaves the endpoint to authenticate the call (an AI Gateway's own key) */
@@ -224,6 +226,7 @@ export let providers = (
           images,
           web: options.web ?? lent.env('HARNESS_WEB') != '0',
           background: options.background,
+          socket: options.socket,
           receipts: lent.receipts,
           scope: lent.scope,
           hold: lent.hold,

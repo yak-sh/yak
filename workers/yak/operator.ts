@@ -114,7 +114,7 @@ import {
   PROJECTION,
   showing,
 } from './operator-inputs.ts'
-import { agents, operatorProviders } from './config.ts'
+import { agents, operatorProviders, operatorSocketProviders } from './config.ts'
 import { inputSchemaOf } from '@yaks/tools/schema'
 import {
   CallError,
@@ -322,6 +322,7 @@ export type Options = {
   providers?: Record<string, Model>
   name?: string
   price?: Price
+  responseSocket?: boolean
   // The machine that answers a person's steps in a space, where not the
   // space's tunnel ({@link machineFor}).
   machine?: (
@@ -2105,9 +2106,11 @@ export let operating = (
     return forwarding({ fetch })(req)
   }
   let implementations: Record<string, Model> = {
-    ...options.model
-      ? { [provider]: options.model }
-      : served(env, () => platform(env), operatorProviders),
+    ...options.model ? { [provider]: options.model } : served(
+      env,
+      () => platform(env),
+      options.responseSocket ? operatorSocketProviders : operatorProviders,
+    ),
     [MACHINE]: machine(),
     [MACHINE_ONLY]: machine(true),
     ...options.providers,

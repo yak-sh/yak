@@ -5,6 +5,7 @@ import { type Clock, sleep, system } from '@yaks/fp'
 import { CODEX, type Credential as ProviderCredential } from './credential.ts'
 import { jsonFrames } from '@yaks/model/sse'
 import { STALL_TIMEOUT, watchdog } from '@yaks/model/stall'
+import { responsesSocket } from './socket.ts'
 
 /** A bearer; omitted base uses the public API (or the transport's base). */
 export type TransportCredential = Omit<ProviderCredential, 'base'> & {
@@ -57,6 +58,7 @@ export type ResponseResult = {
   usage?: ResponseUsage
   response: Record<string, unknown>
   limits: RateLimits
+  transport?: 'websocket'
   /** The response stopped at `max_output_tokens`: its last item is unfinished. */
   cut?: boolean
 }
@@ -88,6 +90,8 @@ export type ResponseOptions = {
   authentication?: 'required' | 'optional'
   base?: string
   fetch?: typeof fetch
+  /** Reuse a Worker WebSocket for saved continuations on the public API. */
+  socket?: readonly string[]
   headers?: Record<string, string>
   /** Additional attempts for credential loads and transient HTTP failures;
    * default 2 (three total attempts). Wire backoff is 1s, 4s, then capped at
@@ -499,15 +503,13 @@ let usage = (value: unknown): ResponseUsage | undefined => {
 }
 
 let terminal = async (
-  response: Response,
+  events: AsyncIterable<ResponseEvent>,
+  headers: Headers,
   secrets: string[],
   clock: Clock,
   notify?: RunOptions['event'],
   kick?: () => void,
 ): Promise<ResponseResult> => {
-  if (!response.body) {
-    throw fault('no_stream', 'responses: provider returned no stream')
-  }
   // Headers arrived; reset the deadline for the wait on the first frame, then on
   // every frame the gap to the next one.
   kick?.()
@@ -516,7 +518,7 @@ let terminal = async (
   let completed: Record<string, unknown> | undefined
   let ended: ResponseEvent | undefined
   let cut = false
-  for await (let parsed of frames(response.body)) {
+  for await (let parsed of events) {
     let frame =
       (secrets.length ? safe(parsed, secrets) : parsed) as ResponseEvent
     kick?.()
@@ -552,10 +554,11 @@ let terminal = async (
     // A request that failed or stopped short says what it used.
     let answered = frame?.response
     let used = record(answered) ? answered.usage : frame?.usage
-    let kept = limits(response.headers)
+    let kept = limits(headers)
     let wait = waitOf(kept, reason ?? '', clock.now())
     let rate = limited(200, code) ? wait : undefined
     return fault(kind, said(kind, [code, reason], rate), {
+      ...typeof frame?.status == 'number' ? { status: frame.status } : {},
       code,
       limits: kept,
       wait,
@@ -587,7 +590,7 @@ let terminal = async (
     unknownItems: items.filter((item) => !knownItems.has(item.type)),
     usage: usage(completed.usage),
     response: completed,
-    limits: limits(response.headers),
+    limits: limits(headers),
     ...cut ? { cut } : {},
   }
 }
@@ -675,6 +678,7 @@ export let transport = (options: ResponseOptions): {
   let patienceMs = Math.max(0, options.patienceMs ?? 0)
   let stallMs = Math.max(0, options.stallMs ?? STALL_TIMEOUT * 1000)
   let clock = options.clock ?? system
+  let connect = options.socket?.length && responsesSocket(fetcher, clock)
   let pause = options.pause ?? ((ms: number) => sleep(ms, undefined, clock))
   let id = options.id ?? (() => crypto.randomUUID())
   // Refresh replaces the credential at the HTTP edge, but completed provider
@@ -739,8 +743,28 @@ export let transport = (options: ResponseOptions): {
       run.signal?.throwIfAborted()
       let { endpoint, payload, headers } = prepared
 
-      if (!corrected) await run.submit?.(JSON.parse(payload))
-      run.signal?.throwIfAborted()
+      let socket: Awaited<ReturnType<ReturnType<typeof responsesSocket>>>
+      if (
+        connect && typeof shaped.model == 'string' &&
+        options.socket?.includes(shaped.model) &&
+        !corrected && endpoint == 'https://api.openai.com/v1' &&
+        run.conversation && options.store && shaped.store !== false &&
+        shaped.previous_response_id && !shaped.background
+      ) {
+        let opening = watchdog(800, clock, run.signal)
+        try {
+          socket = await connect(endpoint, headers, opening.signal)
+        } finally {
+          opening.close()
+        }
+      }
+      try {
+        if (!corrected) await run.submit?.(JSON.parse(payload))
+        run.signal?.throwIfAborted()
+      } catch (error) {
+        socket?.release(true)
+        throw error
+      }
 
       // One deadline spans this whole exchange — the connect, the wait on the
       // first frame, and every mid-stream gap — each frame pushing it forward.
@@ -751,7 +775,38 @@ export let transport = (options: ResponseOptions): {
         clock,
         run.signal,
       )
+      let notify = async (event: ResponseEvent) => {
+        try {
+          await run.event?.(event)
+        } catch (error) {
+          hookFailed = true
+          throw error
+        }
+      }
       try {
+        if (socket) {
+          let complete = false
+          try {
+            let reply = await terminal(
+              socket.events(shaped, dog.signal),
+              socket.headers,
+              secrets,
+              clock,
+              notify,
+              dog.kick,
+            )
+            complete = true
+            return { ...reply, transport: 'websocket' }
+          } catch (error) {
+            if (error instanceof ResponseError || hookFailed) throw error
+            throw fault(
+              'disconnected',
+              'responses: socket closed during generation',
+            )
+          } finally {
+            socket.release(complete)
+          }
+        }
         let response: Response
         try {
           response = await fetcher(`${endpoint}/responses`, {
@@ -835,14 +890,17 @@ export let transport = (options: ResponseOptions): {
             },
           )
         }
-        return await terminal(response, secrets, clock, async (event) => {
-          try {
-            await run.event?.(event)
-          } catch (error) {
-            hookFailed = true
-            throw error
-          }
-        }, dog.kick)
+        if (!response.body) {
+          throw fault('no_stream', 'responses: provider returned no stream')
+        }
+        return await terminal(
+          frames(response.body),
+          response.headers,
+          secrets,
+          clock,
+          notify,
+          dog.kick,
+        )
       } catch (error) {
         if (run.signal?.aborted || hookFailed) throw error
         let fail = error
@@ -856,7 +914,7 @@ export let transport = (options: ResponseOptions): {
         // the same way, and a caller that states how long it can wait rides one
         // out instead of failing in five seconds.
         if (
-          run.submit ||
+          run.submit || socket ||
           (typeof run.noRetry == 'function' ? run.noRetry() : run.noRetry) ||
           !(fail instanceof ResponseError) || !transient(fail) ||
           (failures >= retries && waited >= patienceMs)

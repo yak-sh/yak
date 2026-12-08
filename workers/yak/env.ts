@@ -391,6 +391,8 @@ export type Env = {
   REGIONAL_ROUTE_SPACES?: string
   /** Comma-separated space IDs using experimental Operator reply threads. */
   OPERATOR_THREAD_SPACES?: string
+  /** Comma-separated space IDs using persistent OpenAI Responses connections. */
+  OPERATOR_RESPONSE_SOCKET_SPACES?: string
   // The spaces, by slug and comma between, whose apps release each script as
   // a module of its own and packages from /__m/ (D-499), beside the
   // compiler's container, until it serves every app.

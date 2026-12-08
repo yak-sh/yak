@@ -495,11 +495,17 @@ let workersAi: Plug = {
 // whole conversation into the cache (T-2432). A deploy gives a running
 // Operator thirty minutes to finish (wrangler.toml), which is what kept turns
 // from being cut.
-let openai = (key = 'OPENAI_API_KEY', web = false, textKey?: string): Plug => ({
+let openai = (
+  key = 'OPENAI_API_KEY',
+  web = false,
+  textKey?: string,
+  socket?: readonly string[],
+): Plug => ({
   use: '@yaks/openai',
   with: {
     key: { secret: key },
     ...textKey ? { textKey: { secret: textKey } } : {},
+    ...socket ? { socket } : {},
     base: { binding: 'OPENAI_API' },
     credentialFallback: false,
     web,
@@ -511,11 +517,15 @@ let openai = (key = 'OPENAI_API_KEY', web = false, textKey?: string): Plug => ({
  * each a plugin exporting `./provider` (@yaks/model `ProviderFacet`), with
  * the options it is given. No layer imports one; it asks for a model by the
  * provider name it serves under. */
-let supplied = (key: string, web = false): Config => ({
+let supplied = (
+  key: string,
+  web = false,
+  socket?: readonly string[],
+): Config => ({
   plugins: [
     workersAi,
     { use: '@yaks/anthropic', with: { key: { secret: 'ANTHROPIC_API_KEY' } } },
-    openai(key, web),
+    openai(key, web, undefined, socket),
   ],
 })
 
@@ -526,6 +536,11 @@ export let providing: Config = supplied('OPENAI_API_KEY')
  * OpenAI only where the Worker holds that key, searching the web as Claude
  * does. Image generation and apps keep `providing`'s. */
 export let operatorProviders: Config = supplied('OPENAI_OPERATOR_API_KEY', true)
+export let operatorSocketProviders: Config = supplied(
+  'OPENAI_OPERATOR_API_KEY',
+  true,
+  ['gpt-6.2-sol'],
+)
 
 /** What the platform's own agents run on, each a model of a provider
  * `providing` (the Operator's, `operatorProviders`) names: the Operator's

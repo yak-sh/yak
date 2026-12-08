@@ -597,6 +597,7 @@ let ask =
       let limits = planLimits(out.limits, opts.account)
       return {
         ...reply,
+        ...out.transport ? { transport: out.transport } : {},
         ...req.cachePrefix && explicitCache(req.model) &&
             reply.cacheExpiresAt === undefined
           ? { cacheExpiresAt: new Date(started + 1_800_000).toISOString() }
@@ -639,10 +640,10 @@ let ask =
 
 // The API's refusal of a `previous_response_id` it does not hold.
 let unanchored = (error: unknown) =>
-  error instanceof ResponseError && error.status != null &&
-  error.status < 500 &&
+  error instanceof ResponseError &&
   (error.code == 'previous_response_not_found' ||
-    /previous[ _]response/i.test(`${error.message} ${error.body ?? ''}`))
+    error.status != null && error.status < 500 &&
+      /previous[ _]response/i.test(`${error.message} ${error.body ?? ''}`))
 
 let delivered = (receipt: MediaReceipt, opts: Options): Promise<Reply> => {
   let data = receipt.response

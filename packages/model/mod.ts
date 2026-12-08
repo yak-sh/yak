@@ -388,6 +388,8 @@ export type Reply = {
   /** the answer to each of the request's questions, by the question's name */
   answers?: Record<string, Answer>
   usage?: Usage
+  /** Where the adapter uses a persistent connection for this reply. */
+  transport?: 'websocket'
   /** Effective cached-prefix expiry, not response/credential retention. Adapters
    * supply explicit expiry; the resolver applies documented retention. Null
    * means the provider sent an invalid value; it must not gain a fallback. */

@@ -293,6 +293,7 @@ export let measuredModel = (
             model: reply?.model || req.model,
             at,
             ms: end - at,
+            ...reply?.transport ? { stages: `${reply.transport};dur=0` } : {},
             ...first == null ? {} : { first: Math.max(0, first - at) },
             ...last == null ? {} : { last: Math.max(0, last - at) },
             ...tokensOf(reply),
