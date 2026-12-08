@@ -29,8 +29,10 @@ let FILLS = [
 export let letter = (name: string) =>
   (/[\p{L}\p{N}]/u.exec(name)?.[0] ?? '').toLocaleUpperCase()
 
-// A small, steady hash: the same seed always lands on the same colour.
-let pick = (seed: string) => {
+/** The square's colour for `seed`: a small, steady hash, so the same seed
+ * always lands on the same colour. */
+/// fill('ad11278e') == fill('ad11278e') -> true
+export let fill = (seed: string) => {
   let n = 0
   for (let c of seed) n = (n * 31 + c.codePointAt(0)!) >>> 0
   return FILLS[n % FILLS.length]
@@ -39,7 +41,7 @@ let pick = (seed: string) => {
 /** The SVG standing for `name`, its colour picked by `seed`. */
 export let monogram = (name: string, seed: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">` +
-  `<rect width="64" height="64" rx="14" fill="${pick(seed)}"/>` +
+  `<rect width="64" height="64" rx="14" fill="${fill(seed)}"/>` +
   `<text x="32" y="43" fill="#fff" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" ` +
   `font-size="30" font-weight="700" text-anchor="middle">${
     esc(letter(name))

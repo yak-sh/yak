@@ -13,7 +13,7 @@
  * @module
  */
 import { placeAt } from '@yaks/ui/placement'
-import { HOLD, ITEM, moved, opensMenu, SLOP } from './context-menu.ts'
+import { HOLD, ITEM, moved, opensMenu, SLOP, WANTED } from './context-menu.ts'
 
 // The items of an open menu a person can press.
 let items = (menu: HTMLElement) => [
@@ -78,8 +78,15 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
   // A link made whole against the page: a path, the page's own address's.
   let whole = (link: string) => new URL(link, doc.URL).href
 
-  let menuFor = (item: Element) =>
-    doc.getElementById(item.getAttribute(ITEM) ?? '')
+  // The item's menu, asked of the script that draws it where it is not on
+  // the page yet (`WANTED`).
+  let menuFor = (item: Element) => {
+    let id = item.getAttribute(ITEM) ?? ''
+    let menu = doc.getElementById(id)
+    if (menu || !id) return menu
+    item.dispatchEvent(new CustomEvent(WANTED, { bubbles: true, detail: id }))
+    return doc.getElementById(id)
+  }
 
   let show = (
     menu: HTMLElement,

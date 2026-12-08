@@ -2,7 +2,7 @@ import { clock, equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { ActionMenu, menuOf, MoreButton } from './context-menu.ts'
+import { ActionMenu, ITEM, menuOf, MoreButton, WANTED } from './context-menu.ts'
 import { contextMenus } from './context-menu-browser.ts'
 
 // One app's row, its ⋯ and its menu, as a page draws them beside a field
@@ -127,6 +127,46 @@ test('closing gives the focus to the item, not back to what held it before', () 
   field.focus()
   menu.hidePopover()
   equal(state().focused, 'Recipes')
+})
+
+test('a menu not on the page is asked for as it is wanted, then opened', () => {
+  let { document, window, Event, CustomEvent } = parseHTML(
+    `<html><body><a href="/recipes/" ${ITEM}="menu-recipes">Recipes</a></body></html>`,
+  )
+  Object.assign(window, { innerWidth: 1000, innerHeight: 800 })
+  let asked: string[] = []
+  let shown = false
+  document.addEventListener(WANTED, (e) => {
+    let id = (e as CustomEvent<string>).detail
+    asked.push(id)
+    let actions = { open: { label: 'Open', href: '/recipes/' } }
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      renderToString(h(ActionMenu, { id, label: 'Recipes', actions })),
+    )
+    Object.assign(document.getElementById(id)!, {
+      matches: (s: string) => s == ':popover-open' && shown,
+      showPopover: () => void (shown = true),
+    })
+  })
+  Object.assign(globalThis, { CustomEvent })
+  contextMenus(document as unknown as Document, clock().after)
+  let click = () =>
+    document.querySelector('a')!.dispatchEvent(
+      Object.assign(
+        new Event('contextmenu', { bubbles: true, cancelable: true }),
+        {
+          clientX: 10,
+          clientY: 10,
+        },
+      ),
+    )
+  // Taken: dispatchEvent answers false for the browser's menu prevented.
+  equal(click(), false)
+  equal([asked, shown], [['menu-recipes'], true])
+  // Once drawn, it is the page's: a second right-click asks for nothing.
+  click()
+  equal(asked, ['menu-recipes'])
 })
 
 test('a right-click in a field is the browser’s', () => {

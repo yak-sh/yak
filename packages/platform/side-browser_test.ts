@@ -4,6 +4,7 @@ import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { client } from '@yaks/client'
 import { SHOWN } from '@yaks/ui/navigate'
+import { ITEM, WANTED } from '@yaks/ux/context-menu'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { pair } from '../sync/testing.ts'
@@ -203,6 +204,45 @@ test('space links follow an app or Updates shown in place before the watches ans
       )
       equal(link.getAttribute('href'), to)
     }
+  } finally {
+    stop()
+  }
+})
+
+test('an app’s menu is not drawn with the side, but as its link wants it', () => {
+  let root = drawn(talk, [ada], [app('notes', 'Notes'), app('lists')])
+  let doc = root.ownerDocument
+  equal(root.querySelector('[role=menu]'), null)
+  let stop = bindSide(doc, () => ({
+    watch: (query) => ({
+      query,
+      value: [],
+      ready: false,
+      subscribe: () => () => {},
+      close: () => {},
+    }),
+  }))
+  try {
+    let link = root.querySelector<HTMLElement>('[data-side-app]')!
+    let id = link.getAttribute(ITEM)!
+    link.dispatchEvent(
+      new doc.defaultView!.CustomEvent(WANTED, { bubbles: true, detail: id }),
+    )
+    let menu = doc.getElementById(id)!
+    equal(menu.getAttribute('aria-label'), 'Notes')
+    equal(
+      [...menu.querySelectorAll('[role=menuitem]')].map((i) => [
+        i.textContent,
+        i.getAttribute('href') ?? i.getAttribute('data-link') ??
+          i.getAttribute('data-share'),
+      ]),
+      [
+        ['Open', 'https://ada.yaks.app/notes/'],
+        ['Edit', link.getAttribute('href')],
+        ['Share', 'https://ada.yaks.app/notes/'],
+        ['Copy link', 'https://ada.yaks.app/notes/'],
+      ],
+    )
   } finally {
     stop()
   }

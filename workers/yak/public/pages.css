@@ -1863,8 +1863,23 @@
 }
 
 @layer sections {
+  /* An app's monogram (@yaks/platform/monogram) until its image can show:
+     its letter, white on its colour, at the size the SVG draws it. */
+  :is(.Rows_Mark, .Sidebar_Icon, .Dash_Icon)[data-app-mark] {
+    position: relative;
+    container-type: size;
+  }
   :is(.Rows_Mark, .Sidebar_Icon, .Dash_Icon)[data-app-mark]:not(:has(.AppMark_Image[data-app-mark-ready])) {
-    background: var(--app-mark) center / cover no-repeat;
+    background: var(--app-mark);
+  }
+  :is(.Rows_Mark, .Sidebar_Icon, .Dash_Icon)[data-app-mark]:not(:has(.AppMark_Image[data-app-mark-ready]))::before {
+    content: attr(data-app-mark);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font: 700 47cqh / 1 system-ui, -apple-system, 'Segoe UI', sans-serif;
   }
   .AppMark_Image {
     display: block;

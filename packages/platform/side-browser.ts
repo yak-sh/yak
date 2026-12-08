@@ -8,7 +8,8 @@
  * selector, its Updates across spaces and its apps are drawn from them and
  * laid over the ones on screen (@yaks/ui/navigate `morph`), and every
  * Updates badge on the page, the space's Updates and the phone's Menu among
- * them, is counted again (`countAcross`). The rest of the side is the page's.
+ * them, is counted again (`countAcross`). An app's menu is drawn here when
+ * its link first wants it. The rest of the side is the page's.
  *
  * A watch that has not answered leaves what the server drew: the badges
  * keep the counts the page was drawn with (`SideView` `counts`) until the
@@ -26,9 +27,12 @@ import {
   countOf,
   type Counts,
   section,
+  sideMenu,
   sideParts,
   type SideView,
 } from './side-parts.ts'
+import { ActionMenu, WANTED } from '@yaks/ux/context-menu'
+import type { MarkedApp } from './routes.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
 import { UPDATE_WAITING, waitingCounts } from './update-waiting.ts'
 import { switchPage } from './space-switch.ts'
@@ -195,12 +199,28 @@ export let bindSide = (
       )
     }
   }
+  // An app's menu, drawn as its link first wants it (./side-parts.ts
+  // `sideMenu`), beside the side's parts, which its redraws leave alone.
+  let wanted = (event: Event) => {
+    let item = (event.target as Element).closest('[data-side-app]') as
+      | HTMLElement
+      | null
+    let root = item?.closest<HTMLElement>(SIDE)
+    let view = viewOf(root ?? null)
+    if (!item || !root || !view) return
+    let menu = sideMenu(view, JSON.parse(item.dataset.sideApp!) as MarkedApp)
+    if (menu?.id == (event as CustomEvent<string>).detail) {
+      root.append(made(doc, h(ActionMenu, menu)))
+    }
+  }
   page()
   doc.addEventListener(PAGE, page)
   doc.addEventListener(SHOWN, shown)
+  doc.addEventListener(WANTED, wanted)
   return () => {
     doc.removeEventListener(PAGE, page)
     doc.removeEventListener(SHOWN, shown)
+    doc.removeEventListener(WANTED, wanted)
     close()
   }
 }

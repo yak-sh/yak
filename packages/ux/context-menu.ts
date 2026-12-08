@@ -10,7 +10,8 @@
  * (`Menu.More`). The menu is @yaks/ui's `Menu.Context`, a popover: Escape and
  * a press elsewhere close it, the arrow keys walk its items, and the focus
  * goes back to the item. The page's script binds it all once
- * (./context-menu-browser.ts `contextMenus`).
+ * (./context-menu-browser.ts `contextMenus`). A menu need not be on the page
+ * until it is wanted (`WANTED`).
  *
  * A press does one of:
  * - `href`: opens a page, in a new tab with `tab`;
@@ -80,6 +81,13 @@ export type Actions = Record<string, Action | undefined>
 
 /** The attribute naming the menu an item opens. */
 export let ITEM = 'data-context-menu'
+
+/** What an item whose menu is not on the page is sent as it wants it, as a
+ * bubbling event naming the menu (`detail`): a list of many like items draws
+ * each one's menu only then, rather than all of them with the page. The
+ * script that draws the list answers it by putting the menu on the page
+ * before the event returns. */
+export let WANTED = 'yak-menu-wanted'
 
 /** How long a finger rests on an item before its menu opens, ms. */
 export let HOLD = 500

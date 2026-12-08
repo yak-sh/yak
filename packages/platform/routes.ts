@@ -21,7 +21,7 @@
 import { knocks } from '@yaks/git/address'
 import { upgrading } from './app-outbound.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
-import { letter, monogram } from './monogram.ts'
+import { fill, letter } from './monogram.ts'
 import { PLATFORM, RESERVED, ROOT, SLUG } from './names.ts'
 import type { LogoSize } from './space-logo.ts'
 import { releaseId } from './versions.ts'
@@ -386,10 +386,29 @@ export let appMark = (at: string, app: MarkedApp): string => {
   }`
 }
 
-/** An app list's image and the mark it can paint before the image arrives.
- * An image a list shows on its first screen is `eager`: one the browser
- * holds paints with the page, where a lazy one waits a frame for its place
- * in view and the mark shows meanwhile. The rest stay lazy. */
+/** An app list's image and the mark it can paint before the image arrives:
+ * the app's monogram (@yaks/platform/monogram), drawn by the stylesheet from
+ * its letter and colour, so a list of many apps carries a few bytes for each
+ * rather than a picture. An image a list shows on its first screen is
+ * `eager`: one the browser holds paints with the page, where a lazy one waits
+ * a frame for its place in view and the mark shows meanwhile. The rest stay
+ * lazy.
+ *
+ * ```ts
+ * import { appMarkImage } from '@yaks/platform/routes'
+ * import { fill } from '@yaks/platform/monogram'
+ * import { assertEquals } from '@std/assert'
+ * let { backdrop } = appMarkImage('https://ada.yaks.app/box', {
+ *   eid: 'e1',
+ *   slug: 'box',
+ *   title: 'recipe box',
+ * })
+ * assertEquals(backdrop, {
+ *   'data-app-mark': 'R',
+ *   style: { '--app-mark': fill('e1') },
+ * })
+ * ```
+ */
 export let appMarkImage = (at: string, app: MarkedApp, eager = false): {
   backdrop: { 'data-app-mark': string; style: { '--app-mark': string } }
   image: {
@@ -401,12 +420,8 @@ export let appMarkImage = (at: string, app: MarkedApp, eager = false): {
   }
 } => ({
   backdrop: {
-    'data-app-mark': '',
-    style: {
-      '--app-mark': `url("data:image/svg+xml,${
-        encodeURIComponent(monogram(app.title || app.slug, app.eid))
-      }")`,
-    },
+    'data-app-mark': letter(app.title || app.slug),
+    style: { '--app-mark': fill(app.eid) },
   },
   image: {
     src: appMark(at, app),
