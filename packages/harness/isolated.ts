@@ -16,7 +16,6 @@ import { Refused, Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { sha256, token } from '@yaks/graph/sha256'
 import * as io from '@yaks/file/io'
-import { settle, type Workspace } from '@yaks/machine'
 import { machineTools } from '@yaks/machine/tools'
 import { processWorkspace } from '@yaks/machine/targets'
 import { checkpointed, patches, submitPatch } from './patch.ts'
@@ -28,7 +27,7 @@ import {
   SandboxReleased,
   type SandboxRequest,
 } from '@yaks/sandbox'
-import type { Layer } from '@yaks/sandbox/bubblewrap'
+import { type Layer, WORKSPACE } from '@yaks/sandbox/bubblewrap'
 import type { Runner, Tool } from '@yaks/session'
 
 /** The host tools an exposed session is offered where the isolation names
@@ -101,16 +100,6 @@ export let exposed = async (g: Graph, session: Eid): Promise<boolean> => {
   }
   return !!at
 }
-
-let run = async (machine: Workspace, script: string) => {
-  let id = await machine.start(script, '/workspace')
-  let proc = await settle(machine, id)
-  let text = (await machine.tail(id, Number.MAX_SAFE_INTEGER)).join('\n')
-  if (proc?.exit?.code !== 0) throw new Error(text)
-  return text
-}
-
-let git = 'git -c core.hooksPath=/dev/null'
 
 // The environment a command runs in on the host.
 let BARE = { PATH: '/usr/bin:/bin', HOME: '/nonexistent' }
@@ -212,16 +201,19 @@ let shared = async (root: string, at = ''): Promise<string[]> => {
 }
 
 /** What an exposed session's sandbox is made of, for the bubblewrap provider:
- * the committed `from` of the checkout at `source`, checked out in the
- * workspace (`prepare`) over layers the host makes of it once and every
- * sandbox shares read-only (`layers`):
+ * the committed `from` of the checkout at `source`, as layers the host makes
+ * of it once and every sandbox shares read-only (`layers`):
  *
  * - the commit's objects, fetched at depth one into a store of their own;
+ * - the commit checked out, a git work tree over that store, which is the
+ *   workspace's starting files: a sandbox keeps only what it changes, so
+ *   sessions started together don't each write the whole tree to the disk
+ *   the servers read from;
  * - what `setup` (an offline `deno install`, say) made of the commit, run with
  *   `env` once for every set of manifests, each SHARED directory bound at its
  *   place in the workspace.
  *
- * Both are made on the host, under `dir`: the commit is the host's own code,
+ * All are made on the host, under `dir`: the commit is the host's own code,
  * and on the host's disk an install hardlinks its cache, which a sandbox's
  * cannot. Nothing a sandbox writes reaches the host. */
 export let snapshot = (
@@ -278,6 +270,29 @@ export let snapshot = (
     })
     return [{ source: path, target: STORE }]
   }
+  // The work tree is in `files`, so the `.used` mark stays out of it.
+  let tree = async (commit: string, kept: string[]): Promise<Layer[]> => {
+    let path = `${o.dir}/${commit}.tree`
+    kept.push(path)
+    await made(path, async (at) => {
+      let files = `${at}/files`
+      await io.mkdir(files)
+      let git = (args: string[]) =>
+        host('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+          cwd: files,
+        })
+      await git(['init', '-q'])
+      let alternates = `${files}/.git/objects/info/alternates`
+      await io.writeTextFile(alternates, `${o.dir}/${commit}.git/objects\n`)
+      await io.writeTextFile(`${files}/.git/shallow`, `${commit}\n`)
+      await git(['read-tree', commit])
+      await git(['checkout-index', '-a', '-u', '-f'])
+      await git(['update-ref', 'HEAD', commit])
+      // Where a sandbox finds the objects, not where the host does.
+      await io.writeTextFile(alternates, `${STORE}/objects\n`)
+    })
+    return [{ source: `${path}/files`, target: WORKSPACE }]
+  }
   let installed = async (commit: string, kept: string[]): Promise<Layer[]> => {
     let { setup } = o
     if (!setup) return []
@@ -308,7 +323,7 @@ export let snapshot = (
     )
     return paths.map((shared) => ({
       source: `${path}/${shared}`,
-      target: `/workspace/${shared}`,
+      target: `${WORKSPACE}/${shared}`,
     }))
   }
   return {
@@ -321,30 +336,11 @@ export let snapshot = (
       let kept: string[] = []
       let layers = [
         ...await store(commit, kept),
+        ...await tree(commit, kept),
         ...await installed(commit, kept),
       ]
       await prune(kept)
       return layers
-    },
-    // The commit is the store's, so the workspace and the layers agree. A
-    // preparation cut off partway (its host process ended) leaves no `ready`
-    // mark, and the next request prepares the same workspace again, over the
-    // files the first already wrote: so each step runs as well a second time,
-    // the checkout overwriting what it finds.
-    prepare: async (_from: string, machine: Workspace): Promise<void> => {
-      await run(
-        machine,
-        [
-          'set -e',
-          `at=$(git --git-dir=${STORE} rev-parse HEAD)`,
-          'git init -q',
-          `echo ${STORE}/objects > .git/objects/info/alternates`,
-          'echo "$at" > .git/shallow',
-          `${git} read-tree "$at"`,
-          `${git} checkout-index -a -u -f`,
-          `${git} update-ref HEAD "$at"`,
-        ].join('\n'),
-      )
     },
   }
 }

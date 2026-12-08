@@ -9,7 +9,9 @@ import { SandboxReleased } from '@yaks/sandbox'
 import type { SandboxProvider, SandboxRequest } from '@yaks/sandbox'
 import type { Runner, Tool } from '@yaks/session'
 import { line } from '@yaks/query'
-import { exposed, isolate, layerKey, setupLayer } from './isolated.ts'
+import * as io from '@yaks/file/io'
+import { command } from '@yaks/process/command'
+import { exposed, isolate, layerKey, setupLayer, snapshot } from './isolated.ts'
 import { at } from './testing.ts'
 
 let BUG = '55555555-5555-4555-8555-555555555555'
@@ -444,4 +446,40 @@ test('a dependency layer fills a cold cache before retrying its offline install'
   await setupLayer(setup, shell)
   equal(installs, [needed.slice(0, -1), needed, needed])
   equal(warmups, 2)
+})
+
+test('a sandbox starts from one shared checkout of its commit, made once', async () => {
+  let dir = await io.makeTempDir({ prefix: 'yaks-snapshot-' })
+  let git = async (args: string[], cwd = `${dir}/source`) => {
+    let out = await command('git', {
+      args: ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+      cwd,
+      stdout: 'piped',
+      stderr: 'piped',
+    }).output()
+    ok(out.success, new TextDecoder().decode(out.stderr))
+    return new TextDecoder().decode(out.stdout).trim()
+  }
+  try {
+    await io.mkdir(`${dir}/source/src`, { recursive: true })
+    await io.writeTextFile(`${dir}/source/src/a.ts`, 'a')
+    await git(['init', '-q'])
+    await git(['add', '.'])
+    await git(['commit', '-qm', 'one'])
+    let commit = await git(['rev-parse', 'HEAD'])
+    let base = async () =>
+      (await snapshot(`${dir}/source`, { dir: `${dir}/layers` })
+        .layers('HEAD')).find((l) => l.target == '/workspace')!.source
+    let files = await base()
+    equal(await io.readTextFile(`${files}/src/a.ts`), 'a')
+    equal(await git(['rev-parse', 'HEAD'], files), commit)
+    equal(
+      await io.readTextFile(`${files}/.git/objects/info/alternates`),
+      '/snapshot.git/objects\n',
+    )
+    let ino = (await io.stat(`${files}/src/a.ts`)).ino
+    equal((await io.stat(`${await base()}/src/a.ts`)).ino, ino)
+  } finally {
+    await io.remove(dir, { recursive: true })
+  }
 })

@@ -28,8 +28,13 @@ export type SandboxLimits = {
 }
 
 /** A host tree a sandbox reads and never writes, bound read-only at `target`
- * in the guest (inside /workspace, say). */
+ * in the guest (inside /workspace, say). A layer at /workspace itself is the
+ * workspace's starting files: the sandbox writes over it (overlayfs) and keeps
+ * only what it changes, so making a sandbox copies none of them. */
 export type Layer = { source: string; target: string }
+
+/** Where a sandbox's workspace is, in the guest. */
+export const WORKSPACE = '/workspace'
 
 /** Provider data plus the host's optional commit preparation and grants.
  * The default filesystem is the host's read-only /usr, /bin, /lib and /lib64,
@@ -46,8 +51,8 @@ export type SandboxProviderOpts = {
    * (a toolchain's prefix, its download cache) */
   binds?: string[]
   /** What the host made of commit `from` that the sandbox shares rather than
-   * copies (a dependency tree, say), asked once as the sandbox is made, before
-   * `prepare` */
+   * copies (its files, a dependency tree), asked once as the sandbox is made,
+   * before `prepare` */
   layers?: (from: string) => Promise<Layer[]>
   env?: (session?: string) => Record<string, string>
   prepare?: (from: string, workspace: Workspace, cwd: string) => Promise<void>
@@ -113,7 +118,16 @@ export let sandboxProvider = (
       )
     }
     let unit = `yak-sandbox-${derivedEid(dir)}.scope`
-    return { dir, control, socket, unit, workspace: `${dir}/workspace` }
+    // overlayfs's own scratch, beside the writes it keeps in `workspace`
+    let overlay = `${dir}/overlay`
+    return {
+      dir,
+      control,
+      socket,
+      unit,
+      workspace: `${dir}/workspace`,
+      overlay,
+    }
   }
   let systemctl = async (args: string[]) => {
     let output = await processCommand('/usr/bin/systemctl', {
@@ -229,8 +243,20 @@ export let sandboxProvider = (
     }
   }
   let marker = (ref: SandboxRef) => `${root}/.${ref.id}.released`
+  // overlayfs leaves its scratch unreadable, and a stopped sandbox needs none
+  // of it: the next start makes it again.
+  let unmount = async (ref: SandboxRef) => {
+    let { overlay } = location(ref)
+    if (!await exists(overlay)) return
+    if (await exists(`${overlay}/work`)) {
+      await io.chmod(`${overlay}/work`, 0o700)
+    }
+    await io.remove(overlay, { recursive: true })
+  }
   let archiveStopped = async (ref: SandboxRef) => {
-    if (archive) await transfer(location(ref).dir, archive, ref.id)
+    if (!archive) return
+    await unmount(ref)
+    await transfer(location(ref).dir, archive, ref.id)
   }
   let configuration = async (ref: SandboxRef) => {
     let { control } = location(ref)
@@ -246,7 +272,7 @@ export let sandboxProvider = (
     return config
   }
   let ensure = async (ref: SandboxRef) => {
-    let { control, socket, unit } = location(ref)
+    let { control, socket, unit, overlay } = location(ref)
     try {
       await rpc<Hello>(ref, { op: 'hello' })
       return
@@ -262,6 +288,10 @@ export let sandboxProvider = (
     // cannot be trusted, and commands must not outlive a lost control socket.
     await stop(ref)
     if (await exists(socket)) await io.remove(socket)
+    let { bwrap } = await configuration(ref)
+    if (bwrap.includes('--overlay')) {
+      await io.mkdir(overlay, { recursive: true, mode: 0o700 })
+    }
     let argv = [
       '/usr/bin/systemd-run',
       '--user',
@@ -321,7 +351,7 @@ export let sandboxProvider = (
       )}`,
     )
   }
-  let guestPath = (path: string) => resolve('/workspace', path)
+  let guestPath = (path: string) => resolve(WORKSPACE, path)
   let lend = (ref: SandboxRef): SandboxConnection => {
     let commandId = (call: string) =>
       derivedEid(`sandbox ${ref.id} call ${call}`)
@@ -374,16 +404,16 @@ export let sandboxProvider = (
         writeBytes(path, new TextEncoder().encode(content)),
       writeBytes,
     }
-    return { workspace, root: '/workspace' }
+    return { workspace, root: WORKSPACE }
   }
   return {
     request: async (request) => {
-      let { dir, control, workspace } = location(request)
+      let { dir, control, workspace, overlay } = location(request)
       if (request.image != null) {
         throw new Error('sandbox: this provider cannot boot images')
       }
-      if (request.from != null && !o.prepare) {
-        throw new Error('sandbox: a commit needs a prepare function')
+      if (request.from != null && !o.prepare && !o.layers) {
+        throw new Error('sandbox: a commit needs layers or a prepare function')
       }
       return await locked(request, async () => {
         if (await exists(`${root}/.${request.id}.released`)) {
@@ -425,17 +455,27 @@ export let sandboxProvider = (
               '/dev',
               '--tmpfs',
               '/tmp',
-              '--bind',
-              workspace,
-              '/workspace',
             )
             let layers = request.from != null && o.layers
               ? await o.layers(request.from)
               : []
+            if (layers.some(({ target }) => !target.startsWith('/'))) {
+              throw new Error('sandbox: a layer target must be absolute')
+            }
+            let base = layers.find((l) => resolve(l.target) == WORKSPACE)
+            if (base) {
+              await io.mkdir(`${staging}/overlay`, { mode: 0o700 })
+              bwrap.push(
+                '--overlay-src',
+                resolve(base.source),
+                '--overlay',
+                workspace,
+                overlay,
+                WORKSPACE,
+              )
+            } else bwrap.push('--bind', workspace, WORKSPACE)
             for (let { source, target } of layers) {
-              if (!target.startsWith('/')) {
-                throw new Error('sandbox: a layer target must be absolute')
-              }
+              if (resolve(target) == WORKSPACE) continue
               bwrap.push('--ro-bind', resolve(source), resolve(target))
             }
             bwrap.push(
@@ -445,7 +485,7 @@ export let sandboxProvider = (
               '/usr/bin:/bin',
               '--setenv',
               'HOME',
-              '/workspace',
+              WORKSPACE,
             )
             await io.writeTextFile(
               `${stagedControl}/runner.py`,
@@ -478,8 +518,8 @@ export let sandboxProvider = (
         await ensure(request)
         let lent = lend(request)
         if (!await exists(`${control}/ready`)) {
-          if (request.from != null) {
-            await o.prepare!(request.from, lent.workspace, lent.root!)
+          if (request.from != null && o.prepare) {
+            await o.prepare(request.from, lent.workspace, lent.root!)
           }
           await io.writeTextFile(`${control}/ready`, '', { mode: 0o600 })
         }
@@ -536,7 +576,7 @@ export let sandboxProvider = (
       for (let path of paths) {
         let guest = guestPath(path)
         if (
-          path.startsWith('/') || guest == '/workspace' ||
+          path.startsWith('/') || guest == WORKSPACE ||
           !guest.startsWith('/workspace/')
         ) {
           throw new Error(
