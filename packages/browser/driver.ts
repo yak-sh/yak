@@ -698,7 +698,7 @@ export let managedDriver = async (
           return id
         },
       },
-      time.now() + OPEN,
+      time.now() + (sessions.opening?.total ?? OPEN),
       time,
       {
         hold,

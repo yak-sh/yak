@@ -1,12 +1,17 @@
 import { equal, test } from '@yaks/testing'
 import { machineRelay } from './machine-relay.ts'
-import { MACHINE_BROWSER_PROTOCOL, packet } from './machine-wire.ts'
+import {
+  EXTENSION_UNAVAILABLE,
+  MACHINE_BROWSER_PROTOCOL,
+  packet,
+} from './machine-wire.ts'
 
 type Socket = Parameters<ReturnType<typeof machineRelay>['webSocketMessage']>[0]
 
 test('the machine relay keeps CDP in its run and closes it when the controller leaves', () => {
   let sockets = new Map<Socket, string[]>()
   let received = new Map<Socket, string[]>()
+  let closed = new Map<Socket, number | undefined>()
   let open: Socket
   let relay = machineRelay({
     acceptWebSocket: (socket, tags = []) => sockets.set(socket, tags),
@@ -20,7 +25,10 @@ test('the machine relay keeps CDP in its run and closes it when the controller l
     let socket = {
       readyState: WebSocket.OPEN,
       send: (message: string) => inbox.push(message),
-      close: () => sockets.delete(socket),
+      close: (code?: number) => {
+        sockets.delete(socket)
+        closed.set(socket, code)
+      },
       serializeAttachment: (value: string) => id = value,
       deserializeAttachment: () => id,
     } as unknown as Socket
@@ -79,6 +87,13 @@ test('the machine relay keeps CDP in its run and closes it when the controller l
     { kind: 'data', id, data: '{"id":1,"method":"Browser.getVersion"}' },
     { kind: 'close', id },
   ])
+  relay.webSocketMessage(
+    machine,
+    JSON.stringify({ kind: 'close', id: other, reason: 'extension' }),
+  )
+  equal(closed.get(second), EXTENSION_UNAVAILABLE)
+  openRun(id)
+  let third = open!
   request('/attach')
-  equal(sockets.has(second), false)
+  equal(sockets.has(third), false)
 })

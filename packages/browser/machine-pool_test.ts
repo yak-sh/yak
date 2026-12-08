@@ -8,10 +8,11 @@ let fixture = (initial = ['pilot.example']) => {
     messages: string[]
     closed: boolean
     receive(data: string): void
-    exit(): void
+    exit(reason?: 'extension'): void
   }[] = []
   let received: string[][] = []
   let ended: string[] = []
+  let failed: string[] = []
   let pool = machinePool(
     2,
     (hosts, receive, exit, extension) => {
@@ -31,10 +32,13 @@ let fixture = (initial = ['pilot.example']) => {
       }
     },
     (id, data) => received.push([id, data]),
-    (id) => ended.push(id),
+    (id, reason) => {
+      ended.push(id)
+      if (reason == 'extension') failed.push(id)
+    },
     initial,
   )
-  return { pool, processes, received, ended }
+  return { pool, processes, received, ended, failed }
 }
 
 test('a blank Chromium is assigned once and replaced within capacity', () => {
@@ -83,4 +87,14 @@ test('a run with an extension gets its own Chromium and leaves the spare warm', 
   ])
   equal(pool.start('next', ['pilot.example']), 'warm')
   equal(processes.length, 2)
+})
+
+test('an extension load failure frees its slot and tells the controller which run failed', () => {
+  let { pool, processes, ended, failed } = fixture()
+  let build = 'https://yaks.app/extension.zip'
+  pool.start('panel', ['pilot.example'], build)
+  processes[1].exit('extension')
+  equal(ended, ['panel'])
+  equal(failed, ['panel'])
+  equal(pool.start('next', ['pilot.example']), 'warm')
 })

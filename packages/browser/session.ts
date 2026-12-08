@@ -1,8 +1,11 @@
 // A browser session belongs to the visit from allocation through release.
 import { type Clock, type Hold, sleep } from '@yaks/fp'
+import { BrowserActionError } from './mod.ts'
 import { bounded, BrowserTimeout } from './time.ts'
 
 export type Sessions<B> = {
+  /** A backend may need longer to start than an already running browser. */
+  opening?: { total: number; connect: number }
   acquire(signal: AbortSignal): Promise<string>
   connect(session: string, signal: AbortSignal): Promise<B>
   release(session: string): Promise<void>
@@ -122,7 +125,7 @@ export let openSession = async <B>(
       progress?.('connecting to the browser session')
       let browser = await bounded(
         time,
-        Math.min(CONNECT, left()),
+        Math.min(sessions.opening?.connect ?? CONNECT, left()),
         () => 'Connecting to the browser session',
         (signal) =>
           retried(
@@ -130,11 +133,13 @@ export let openSession = async <B>(
             [250, 500, 1000],
             time,
             signal,
+            (error) => !(error instanceof BrowserActionError),
           ),
       )
       return { id, browser }
     } catch (e) {
       await release(id)
+      if (e instanceof BrowserActionError) throw e
       if (replace && left() > 0) {
         // A timed-out transport was aborted, so the next connection needs a
         // fresh session. Both attempts share the original opening deadline.

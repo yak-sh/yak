@@ -4,6 +4,8 @@ type Process = {
   ready(): boolean
 }
 
+type StopReason = 'extension'
+
 type Slot = {
   key: string
   process?: Process
@@ -18,11 +20,11 @@ export let machinePool = (
   open: (
     hosts: string[],
     receive: (data: string) => void,
-    ended: () => void,
+    ended: (reason?: StopReason) => void,
     extension?: string,
   ) => Process,
   receive: (id: string, data: string) => void,
-  ended: (id: string) => void,
+  ended: (id: string, reason?: StopReason) => void,
   initial: string[],
 ) => {
   let sessions = new Map<string, Slot>()
@@ -36,11 +38,11 @@ export let machinePool = (
     else spare = slot
     slot.process = open(key.split(','), (data) => {
       if (slot.id && sessions.get(slot.id) === slot) receive(slot.id, data)
-    }, () => {
+    }, (reason) => {
       if (spare === slot) spare = undefined
       if (!slot.id || sessions.get(slot.id) !== slot) return
       sessions.delete(slot.id)
-      ended(slot.id)
+      ended(slot.id, reason)
       warm()
     }, extension)
   }

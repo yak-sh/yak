@@ -5,6 +5,7 @@ import type { Duplex } from 'node:stream'
 import { StringDecoder } from 'node:string_decoder'
 import {
   browserHosts,
+  EXTENSION_DOWNLOAD,
   MACHINE_BROWSER_PROTOCOL,
   MACHINE_CAPACITY,
   MAX_FRAME,
@@ -32,8 +33,14 @@ if (warmHosts.length && !browserHosts(warmHosts)) {
 
 // The build is fetched and unpacked for each run that names it, so a run
 // never sees another run's extension or its storage.
-let unpacked = async (address: string, profile: string) => {
-  let response = await fetch(address, { signal: AbortSignal.timeout(20_000) })
+let unpacked = async (
+  address: string,
+  profile: string,
+  signal: AbortSignal,
+) => {
+  let response = await fetch(address, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(EXTENSION_DOWNLOAD)]),
+  })
   if (!response.ok || !response.body) {
     throw new Error(`Extension build returned HTTP ${response.status}`)
   }
@@ -48,6 +55,7 @@ let unpacked = async (address: string, profile: string) => {
   chunks.reduce((at, chunk) => (zip.set(chunk, at), at + chunk.length), 0)
   let directory = profile + '/extension'
   for (let { path, data } of await extensionFiles(zip)) {
+    signal.throwIfAborted()
     let file = directory + '/' + path
     await Deno.mkdir(file.slice(0, file.lastIndexOf('/')), { recursive: true })
     await Deno.writeFile(file, data)
@@ -58,7 +66,7 @@ let unpacked = async (address: string, profile: string) => {
 let launch = (
   hosts: string[],
   receive: (data: string) => void,
-  ended: () => void,
+  ended: (reason?: 'extension') => void,
   extension?: string,
 ) => {
   let started = performance.now()
@@ -68,17 +76,21 @@ let launch = (
   let input: Duplex | undefined
   let waiting: string[] = []
   let stopping = false
-  let discard = () => {
+  let loading = new AbortController()
+  let discard = (reason?: 'extension') => {
     try {
       Deno.removeSync(profile, { recursive: true })
     } finally {
-      ended()
+      ended(reason)
     }
   }
   let stop = () => {
     if (stopping) return
     stopping = true
-    if (!child?.pid) return
+    if (!child?.pid) {
+      loading.abort()
+      return
+    }
     try {
       process.kill(-child.pid, 'SIGKILL')
     } catch (error) {
@@ -164,10 +176,13 @@ let launch = (
   }
   if (!extension) run()
   else {
-    unpacked(extension, profile).then(run, (error) => {
-      console.error(`Could not load the extension build: ${error.message}`)
+    unpacked(extension, profile, loading.signal).then(run, () => {
+      let reason: 'extension' | undefined = stopping ? undefined : 'extension'
+      if (reason) {
+        console.error('Could not download or unpack the extension build')
+      }
       stopping = true
-      discard()
+      discard(reason)
     })
   }
   return { send, close: stop, ready: () => ready }
@@ -192,7 +207,7 @@ let oneConnection = (ready: () => void) =>
       (id, data) => {
         if (!send({ kind: 'data', id, data })) pool.close(id)
       },
-      (id) => send({ kind: 'close', id }),
+      (id, reason) => send({ kind: 'close', id, reason }),
       warmHosts,
     )
     let ping = setInterval(() => {

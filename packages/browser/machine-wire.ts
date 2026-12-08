@@ -1,11 +1,13 @@
 export let MACHINE_BROWSER_PATH = '/api/managed-browser/machine'
 export let MACHINE_BROWSER_PROTOCOL = 'yak-browser'
 export let MACHINE_CAPACITY = 2
+export let EXTENSION_DOWNLOAD = 20_000
+export let EXTENSION_UNAVAILABLE = 4400
 export let MAX_FRAME = 2 * 1024 * 1024
 
 export type Packet =
   | { kind: 'open'; id: string; hosts: string[]; extension?: string }
-  | { kind: 'close'; id: string }
+  | { kind: 'close'; id: string; reason?: 'extension' }
   | { kind: 'data'; id: string; data: string }
 
 export let browserHosts = (hosts: unknown): hosts is string[] =>
@@ -40,7 +42,13 @@ export let packet = (raw: unknown): Packet | undefined => {
       let { id, hosts, extension } = message
       return { kind: 'open', id, hosts, ...extension ? { extension } : {} }
     }
-    if (message.kind == 'close') return { kind: 'close', id: message.id }
+    if (message.kind == 'close') {
+      return {
+        kind: 'close',
+        id: message.id,
+        ...message.reason == 'extension' ? { reason: 'extension' } : {},
+      }
+    }
     if (message.kind == 'data' && typeof message.data == 'string') {
       return { kind: 'data', id: message.id, data: message.data }
     }

@@ -1,5 +1,6 @@
 import {
   browserHosts,
+  EXTENSION_UNAVAILABLE,
   extensionAddress,
   MACHINE_BROWSER_PROTOCOL,
   MACHINE_CAPACITY,
@@ -95,7 +96,9 @@ export let machineRelay = (
         for (let target of state.getWebSockets(message.id)) {
           if (target.readyState != WebSocket.OPEN) continue
           if (message.kind == 'data') tell(target, message.data)
-          else target.close(1000, 'Browser closed')
+          else if (message.reason == 'extension') {
+            target.close(EXTENSION_UNAVAILABLE, 'Extension unavailable')
+          } else target.close(1000, 'Browser closed')
         }
       } else {
         let id = socket.deserializeAttachment()

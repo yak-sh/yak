@@ -47,14 +47,16 @@ travels over a pipe inside the guest.
 
 A machine run can load an extension. `browser_start` takes `extension`, an https
 address of a ZIP of the unpacked build, with `manifest.json` at its root or in
-one folder. The connector fetches it, unpacks it into the run's profile and
-starts Chromium with `--load-extension`. The run's tabs share the extension's
-context, and `browser_act` `{kind: 'extension'}` opens its side panel page in a
-tab (`path` names another of its pages). Without `connection`, the run signs in
-to no site: its web pages are yaks.app's own, the only host it reaches, and
-`browser_act` takes the `connection` reference `browser_start` returned. A site
-with no `login` opens on its first page. Cloudflare's browser loads no
-extensions.
+one folder. The address must be reachable from the browser machine, not just
+from the caller. The supplied firewall blocks private networks, so a private
+file-share URL (such as `shared.yak.sh` on the box's setup) won't work there.
+The connector fetches it, unpacks it into the run's profile and starts Chromium
+with `--load-extension`. The run's tabs share the extension's context, and
+`browser_act` `{kind: 'extension'}` opens its side panel page in a tab (`path`
+names another of its pages). Without `connection`, the run signs in to no site:
+its web pages are yaks.app's own, the only host it reaches, and `browser_act`
+takes the `connection` reference `browser_start` returned. A site with no
+`login` opens on its first page. Cloudflare's browser loads no extensions.
 
 Space Settings lists registered machines and their browser capability. The same
 `browser_start` and `browser_act` tools use the registered backend and the same
