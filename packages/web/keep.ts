@@ -474,8 +474,16 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
     seeded = true
     changed = false
   }
+  // The first picture waits for an idle moment, as every later one does: it
+  // copies the whole page, 60–170 ms at a phone's speed, and the worker's
+  // claim and a fresh page's arrival come while the page is still busy
+  // loading, where a press beside it waits it out.
   let seed = () => {
-    if (loaded && !seeded) send()
+    if (!loaded || seeded) return
+    if (!win.requestIdleCallback) return send()
+    win.requestIdleCallback(() => {
+      if (!seeded) send()
+    }, { timeout: QUIET })
   }
   // Keep the loaded page even if the browser later discards it without
   // running a leave handler. Start registration after the page's own files.

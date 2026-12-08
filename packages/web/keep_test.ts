@@ -6,7 +6,12 @@ import { BUILD, KEPT, LIVE, OWN, picture, SCROLL } from './picture.ts'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
 
 // A page in a browser with a worker, and what it sent the worker.
-let tab = (html: string, controlled = true, pending?: string) => {
+let tab = (
+  html: string,
+  controlled = true,
+  pending?: string,
+  idle?: (run: () => void) => void,
+) => {
   let { document, window } = parseHTML(html)
   let sent: { keep: string; html: string; shell?: string; build?: string }[] =
     []
@@ -59,6 +64,7 @@ let tab = (html: string, controlled = true, pending?: string) => {
     getComputedStyle,
     MutationObserver: window.MutationObserver,
     addEventListener: window.addEventListener.bind(window),
+    ...idle ? { requestIdleCallback: idle } : {},
   } as unknown as Window
   keep(win, '/worker.js', pending)
   let hide = () => {
@@ -527,4 +533,18 @@ test('a picture carries only the rules of its sheets that may match something in
       '<link rel="stylesheet" href="https://elsewhere.example/a.css"></head>' +
       '<body><p class="row md:wide">Hi</p></body></html>',
   )
+})
+
+test('the first picture waits for the page to be idle', () => {
+  let idle: (() => void)[] = []
+  let t = tab(
+    '<html><body><p>Loaded</p></body></html>',
+    true,
+    undefined,
+    (run) => idle.push(run),
+  )
+  t.load()
+  assertEquals(t.sent, [])
+  for (let run of idle.splice(0)) run()
+  assertEquals(t.sent.map((s) => s.keep), ['https://yaks.app/checks'])
 })
