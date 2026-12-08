@@ -73,14 +73,21 @@ let intercept = (
   own: (url: string) => boolean,
 ) =>
 (request: HTTPRequest) => {
-  if (own(request.url())) {
+  let navigation = request.isNavigationRequest()
+  let top = navigation && request.frame() === page.mainFrame()
+  // An extension's own pages load freely, and may frame the site's pages, as
+  // the yaks.app side panel frames its Operator chat.
+  if (
+    own(request.url()) ||
+    navigation && !top && own(page.url()) && request.method() == 'GET' &&
+      URL.canParse(request.url()) &&
+      new URL(request.url()).origin == site.origin
+  ) {
     void request.continue().catch((error) =>
       report('applying a site request policy', error)
     )
     return
   }
-  let navigation = request.isNavigationRequest()
-  let top = navigation && request.frame() === page.mainFrame()
   let allow = (!top || signingIn() || readable(site, request.url())) &&
     requestAllowed(
       site,
@@ -301,21 +308,7 @@ let from = async (
     selectedId = id
     await switchCast()
   }
-  // Page.navigate refuses an extension's pages, so its tab is created at one.
-  let opening = async (url: string) => {
-    let cdp = await browser.target().createCDPSession()
-    try {
-      await cdp.send('Target.createTarget', { url })
-    } finally {
-      await cdp.detach()
-    }
-    let target = await browser.waitForTarget(
-      (target) => target.type() == 'page' && target.url() == url,
-      { timeout: WAIT },
-    )
-    return (await target.page())!
-  }
-  let add = async (url?: string, id = serial + 1, created?: string) => {
+  let add = async (url?: string, id = serial + 1) => {
     if (tabs.size >= TABS) {
       throw new BrowserActionError(
         'Tab limit reached. Use closeTab before opening another.',
@@ -324,7 +317,7 @@ let from = async (
     context ??= extension
       ? browser.defaultBrowserContext()
       : await browser.createBrowserContext()
-    let page = created ? await opening(created) : await context.newPage()
+    let page = await context.newPage()
     let item: Tab = { page }
     page.on(
       'request',
@@ -419,7 +412,8 @@ let from = async (
         'No extension is running. Start the browser with an extension build that has a service worker.',
       )
     }
-    origin = new URL(worker.url()).origin
+    // URL gives an extension's address the opaque origin "null".
+    origin = 'chrome-extension://' + new URL(worker.url()).host
     let panel = path ??
       await (await worker.worker())?.evaluate(() =>
         (globalThis as unknown as {
@@ -499,11 +493,7 @@ let from = async (
         else await select(action.tab)
         return
       case 'extension':
-        return void await add(
-          undefined,
-          undefined,
-          await extensionPage(action.path),
-        )
+        return void await add(await extensionPage(action.path))
       case 'closeTab': {
         if (tabs.size < 2) {
           throw new BrowserActionError(
