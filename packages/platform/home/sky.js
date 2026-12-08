@@ -158,6 +158,7 @@
       let [x, y] = arc.point(q), [x0, y0] = arc.point(rest)
       drift[name] = [x - x0, y - y0]
       group.style.translate = `${n1((x - x0) / u)}px ${n1((y - y0) / u)}px`
+      if (name == 'moon' && moon) moon.style.rotate = lean(arc, [x, y])
     }
   }
   let place = () => {
@@ -189,7 +190,8 @@
     arc = sunSlot && moonSlot && sunGroup && moonGroup
       ? arcOf(spot(moonSlot), spot(sunSlot), feet, 90 * u)
       : null
-    face()
+    let way = across()
+    if (moon) moon.style.rotate = lean(way, way.point(way.m))
     scroll()
     ready = null
     later()
@@ -570,15 +572,13 @@
   }
   let glow = sky?.querySelector('.Sky_Glow')
   // The moon is a crescent whose lit side faces where the sun went under
-  // the line (sky.tsx `moon`, lit to its left).
-  let face = () => {
-    let g = moon?.parentNode, { point, m, d } = across()
-    let [mx, my] = point(m), [sx, sy] = point(d)
-    let turn = n1(Math.atan2(my - sy, mx - sx) * 180 / Math.PI)
-    g?.setAttribute(
-      'transform',
-      g.getAttribute('transform').replace(/rotate\([^)]*\)/, `rotate(${turn})`),
-    )
+  // the line (sky.tsx `moon`, lit to its left), from wherever the moon
+  // stands on the way. It turns a third as far as the sun lies below level,
+  // so it stands up like a C, its horns to the upper right, and does not lie
+  // on its back like a U; it still turns as the moon goes.
+  let lean = ({ point, d }, [mx, my]) => {
+    let [sx, sy] = point(d)
+    return n1(Math.atan2(my - sy, mx - sx) * 60 / Math.PI) + 'deg'
   }
   let stars = [...(sky?.querySelectorAll('.Sky_Star') ?? [])]
 
@@ -672,10 +672,20 @@
       })
       return els.filter(Boolean).map((el) => stage(el, frames, TURN))
     }
+    // the moon's crescent turning as it goes, to keep facing the sun
+    let turn = (start) =>
+      stage(
+        moon,
+        Array.from({ length: STEPS + 1 }, (_, i) => ({
+          rotate: lean(path, path.point(start + ease(i / STEPS))),
+        })),
+        TURN,
+      )
     let sunlit = glow?.getAttribute('cy') == sun.getAttribute('cy')
     return [
       ...ride([sun, sunlit && glow], sunQ, sunQ + (day ? 0 : .5)),
       ...ride([moon.parentNode, halo], moonQ, moonQ + (day ? .5 : 0)),
+      turn(moonQ + (day ? .5 : 0)),
     ]
   }
   // The stars on the wheel: they go round its hub at the lights' rate and

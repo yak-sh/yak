@@ -266,8 +266,8 @@ let Luna = () => (
       cy={MOON.y}
       r='80'
     />
-    <g transform={`translate(${MOON.x} ${MOON.y}) rotate(-150)`}>
-      <path className='Sky_Moon' d={moon(PHASE)} />
+    <g transform={`translate(${MOON.x} ${MOON.y})`}>
+      <path className='Sky_Moon' d={moon(PHASE)} style={{ rotate: '-20deg' }} />
     </g>
   </>
 )
