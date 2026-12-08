@@ -3529,7 +3529,7 @@ export let operating = (
         return meterLine(rest)
       }
     },
-    turnItems: async (_, __, { session, background }) => {
+    turnItems: async ({ session, background }) => {
       reached('turn_items_start', null)
       if (background) {
         let work = await workFor(session)

@@ -488,11 +488,10 @@ export type Deps = {
   ) => Promise<Item[]>
   /** Current context, read again for each request and kept beside the
    * transcript, so changes reach the model without breaking the cached prefix.
-   * An anchored request compares these items with the preceding ask. */
+   * Read beside tools and the transcript, and compared with the preceding ask
+   * when the request is anchored. */
   turnItems?: (
-    window: Bundle[],
-    entries: Bundle[],
-    current: { session: Eid; background?: boolean },
+    current: { session: Eid; background: boolean },
   ) => Promise<Item[]>
   /** The turn's meter line (./meter.ts), from its figures: `meterLine` of
    * them by default. A host words them its own way or adds its own, as the
@@ -1821,6 +1820,19 @@ export let react = async (
     ])
     : undefined
   requesting?.catch(() => {})
+  // The host can read its current context before the tool offer or the
+  // model's transcript window is known.
+  const willAsk = !deps.runCall && !open.length && status != 'running'
+  const from = !willAsk
+    ? undefined
+    : unfinished && executor
+    ? comp(unfinished, 'sending')?.from
+    : backgroundFrom(entries, deps.background)
+  const turnItemsOf = deps.turnItems
+  const currentItems = turnItemsOf && willAsk && using?.model != null
+    ? Promise.resolve().then(() => turnItemsOf({ session, background: !!from }))
+    : undefined
+  currentItems?.catch(() => {})
   // Tools a host cannot assemble end the step at once, as a defect preparing
   // its context does: asking again finds the same tools. A refusal of the
   // caller's own (no model chosen) is said; a defect (two tools of one name)
@@ -2243,9 +2255,6 @@ export let react = async (
     await drop(g, session, entries, deps.drops, deps.elideCold)
   ) return react(g, session, deps, undefined, true)
   let checkpoint = checkpointOf(entries)
-  let from = unfinished && executor
-    ? comp(unfinished, 'sending')?.from
-    : backgroundFrom(entries, deps.background)
   const sameModel = asked && !coldTurn &&
     (comp(asked, 'sending')?.from ?? undefined) === (from ?? undefined) &&
     comp(asked, ASK)?.pruning === pruning(entries) &&
@@ -2395,9 +2404,7 @@ export let react = async (
         name: spelled,
       }),
       deps.requestItems?.(window, entries, { session, tools }),
-      deps.turnItems
-        ? deps.turnItems(window, entries, { session, background: !!from })
-        : undefined,
+      currentItems,
       metered(g, session, entries, {
         model: served,
         provider: using?.provider,

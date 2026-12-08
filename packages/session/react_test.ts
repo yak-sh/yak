@@ -276,7 +276,7 @@ test('a background turn uses the brief and its own inputs, then direct chat can 
     tools: [echo],
     mint,
     background: (entry) => (entry.channel as Comp | undefined)?.name == 'watch',
-    turnItems: (_, __, { background }) =>
+    turnItems: ({ background }) =>
       Promise.resolve(
         background ? [{ kind: 'instruction', text: 'Standing brief' }] : [],
       ),
@@ -401,6 +401,32 @@ test("a host words the meter line from the turn's figures, beside the transcript
   assertEquals(
     asked.map((r) => metered({ ...r, items: [] })),
     [['Meter: 9% of the budget is left.']],
+  )
+})
+
+test('current context reads while the tool offer is assembled', async () => {
+  let g = world()
+  let { model, asked } = scripted([says('r1', 'Done')])
+  let reading = false
+  await rest(g, ids.s, {
+    model,
+    tools: [],
+    mint,
+    toolSnapshot: async () => {
+      await Promise.resolve()
+      assertEquals(reading, true)
+      return []
+    },
+    turnItems: () => {
+      reading = true
+      return Promise.resolve([{ kind: 'instruction', text: 'Where Ada is' }])
+    },
+  })
+  assertEquals(
+    asked[0]?.items.some((i) =>
+      i.kind == 'instruction' && i.text.includes('Where Ada is')
+    ),
+    true,
   )
 })
 
