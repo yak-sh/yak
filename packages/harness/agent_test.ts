@@ -44,8 +44,8 @@ test('a request reuses context during refresh and calls only its current binding
     },
     instructions: async () => (await pending, value),
     remote: async () => {
-      await pending
       let binding = value
+      await pending
       return [{
         name: 'lookup',
         binding,
@@ -75,6 +75,24 @@ test('a request reuses context during refresh and calls only its current binding
     await Promise.all(retained)
     assertEquals((await asked())[0].binding, 'second')
     assertEquals((await said()).instructions, 'second')
+    let older = Promise.withResolvers<void>()
+    let newer = Promise.withResolvers<void>()
+    try {
+      pending = older.promise
+      value = 'older refresh'
+      assertEquals((await asked())[0].binding, 'second')
+      let olderSaved = retained.at(-1)!
+      pending = newer.promise
+      value = 'newer refresh'
+      assertEquals((await asked())[0].binding, 'second')
+      older.resolve()
+      await olderSaved
+      assertEquals((await asked())[0].binding, 'older refresh')
+    } finally {
+      older.resolve()
+      newer.resolve()
+      await Promise.all(retained)
+    }
     scope = 'reader'
     value = 'reader'
     assertEquals((await asked())[0].binding, 'reader')

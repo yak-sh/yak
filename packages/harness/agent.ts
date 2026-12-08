@@ -305,22 +305,26 @@ let refreshed = <T>(
 ) => {
   let held = new Map<Eid, {
     scope: string
-    value?: { current: T }
+    value?: { current: T; revision: number }
   }>()
+  let revision = 0
   return async (session: Eid) => {
+    let started = ++revision
     let fresh = read(session)
     fresh.catch(() => {})
     let scope = await cache.scope(session)
     let last = held.get(session)
-    let prior = last?.scope === scope ? last.value : undefined
-    let next = { scope, value: prior }
+    let next = last?.scope === scope ? last : { scope, value: undefined }
+    let prior = next.value
     held.delete(session)
     held.set(session, next)
     if (held.size > 64) held.delete(held.keys().next().value!)
     cache.seen?.(part, !!prior)
     let saved = fresh.then(
       (current) => {
-        next.value = { current }
+        if (started > (next.value?.revision ?? 0)) {
+          next.value = { current, revision: started }
+        }
       },
       (error) => {
         if (prior) report(error, { phase: `refresh-${part}`, session })
