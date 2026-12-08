@@ -698,12 +698,13 @@ let serving = async (
   let publicData = host != apex(env) && (read == 'query' || read == 'vocab') &&
     browser(req, env) &&
     dataAtEdge(req, path) && shareable(req, path) && settled(req, at, env)
+  // Signed-in subresources need the same bounded Site head start. `kept`
+  // still uses the legacy Site for a session and rejects stranger-only hits.
   let assetRace = appFile && !uploaded(path) && loadsAsset(req)
-  let race = !session(req, env) &&
-    !req.headers.has('Cloudflare-Workers-Version-Overrides') &&
-    (assetRace ||
-      appLoad && publicSite(env, host) && !foreign(host, env) &&
-        splitPath(path))
+  let pageRace = appLoad && !session(req, env) && publicSite(env, host) &&
+    !foreign(host, env) && splitPath(path)
+  let race = (assetRace || pageRace) &&
+    !req.headers.has('Cloudflare-Workers-Version-Overrides')
   let refused: number | null = null
   let fallback: Response | undefined
   if (race) {

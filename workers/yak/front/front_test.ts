@@ -202,6 +202,67 @@ test('a custom-domain image that Site holds does not start a kernel read', async
   assertEquals([f.asked.length, f.forwarded.length], [1, 0])
 })
 
+test('a signed-in icon redirect does not wait for a slow Site pass', async () => {
+  let time = clock()
+  let fill = Promise.withResolvers<Response>()
+  let kernel = Promise.withResolvers<Response>()
+  let f = front(() => fill.promise, () => kernel.promise)
+  f.env.CLOCK = time
+  let cookie = `yak_session=${body({ person: 'p', via: 'v', exp: days(80) })}`
+  let pending = f.go(`${at}icon.png?display&v=old`, {
+    headers: { cookie, 'sec-fetch-dest': 'image' },
+  })
+  await time.advance(249)
+  assertEquals([f.asked.length, f.forwarded.length], [1, 0])
+  await time.advance(1)
+  assertEquals(f.forwarded.length, 1)
+  assertEquals(f.forwarded[0].headers.get(SITE_CHECKED), '1')
+  assertEquals(f.forwarded[0].headers.get('cookie'), cookie)
+
+  let location = '/cookbook/icon.png?display&v=current'
+  await time.advance(700)
+  kernel.resolve(new Response(null, { status: 307, headers: { location } }))
+  // Site has still not replied; the browser has the kernel's redirect.
+  let answer = await pending
+  assertEquals([answer.status, answer.headers.get('location')], [307, location])
+  fill.resolve(new Response(null, { status: 204 }))
+  await Promise.all(f.retained)
+  assertEquals(f.errors, [])
+})
+
+test('a signed-in asset uses Site only when its answer is for that visitor', async () => {
+  let cookie = `yak_session=${body({ person: 'p', via: 'v', exp: days(80) })}`
+  for (let stranger of [true, false]) {
+    let kept = page({
+      'content-type': 'image/png',
+      [SEEN]: JSON.stringify({
+        app: 'signed-icon-app',
+        space: 'ada',
+        slug: 'cookbook',
+        stranger,
+      }),
+    })
+    let f = front(() => kept)
+    let publicReads = 0
+    f.env.PUBLIC_SITE = {
+      fetch: () => {
+        publicReads++
+        return Promise.resolve(page())
+      },
+    }
+    let answer = await f.go(`${at}icon.png?display&v=current`, {
+      headers: { cookie, 'sec-fetch-dest': 'image' },
+    })
+    assertEquals(await answer.text(), stranger ? 'kernel' : '<body>kept</body>')
+    assertEquals([f.asked.length, publicReads, f.forwarded.length], [
+      1,
+      0,
+      stranger ? 1 : 0,
+    ])
+    if (stranger) assertEquals(f.forwarded[0].headers.get('cookie'), cookie)
+  }
+})
+
 test("the front routes the style guide's sheet directly to the kernel", async () => {
   let f = front(() => page(), () =>
     new Response('guide', {
