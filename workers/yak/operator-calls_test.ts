@@ -345,6 +345,28 @@ test('a line that sends nothing is lost, and the call lets its sockets go', asyn
   equal((lost[0] as Error).message, "A call's line went quiet before it ended")
 })
 
+test("a browser's line that never sent a frame was left before it was answered: the call ends, and nothing is lost", async () => {
+  for (let framed of [false, true]) {
+    let lost: unknown[] = []
+    let time = clock()
+    let c = calling(undefined, {
+      time,
+      quiet: 10,
+      back: 5,
+      browser: true,
+      report: (e) => void lost.push(e),
+    })
+    if (framed) {
+      c.frame({ event: 'media', media: { track: 'inbound', payload: 'AQI=' } })
+    }
+    await time.advance(10)
+    await c.call.ended
+    equal(c.done[0].ended, framed ? 'quiet' : 'left')
+    await time.advance(5)
+    equal(lost.length, framed ? 1 : 0)
+  }
+})
+
 test('a line opened again for a call ends the one it replaced, which is not lost', async () => {
   let lost: unknown[] = []
   let time = clock()

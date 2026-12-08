@@ -371,7 +371,8 @@ export type Around = {
    * the dollars of what it heard, every CHARGED and as it ends */
   charge: (used: { seconds: number; heard: number }) => Promise<void>
   /** what the call used in all, how its turns were timed, and what ended
-   * it (`stop`, `close 1000`, `error`, `quiet`, `again`, `ended` or `us`),
+   * it (`stop`, `close 1000`, `error`, `quiet`, `left`, `again`, `ended`
+   * or `us`),
    * once it ends */
   done: (
     call: { seconds: number; heard: number; turns: Timed[]; ended: string },
@@ -388,6 +389,9 @@ export type Around = {
   /** how long a line sends nothing before the call is lost, in
    * milliseconds: QUIET */
   quiet?: number
+  /** the caller's browser opened the line: nobody opens it again, and one
+   * that never sent a frame was left before the call was answered */
+  browser?: boolean
   report?: (error: unknown) => void
   /** the clock its timers and turns run on: the runtime's */
   time?: Clock
@@ -512,7 +516,10 @@ let held = (socket: Socket) => tied(socket, CALL)
 // every deploy restarts it, and the call says it is back, ending the line it
 // replaced if this object still carries it. A line that goes quiet is lost
 // the same way: the stream its provider opened again may have been given
-// up before it was answered, whose socket never closes. A restarted
+// up before it was answered, whose socket never closes. A browser that gives
+// up its socket before it is answered (End pressed, the page left) leaves
+// one the same way, but it never sent a frame and opens no other: the
+// caller left, and the call ends without a loss. A restarted
 // object's wait dies with it; a stream it cannot open again is refused at
 // the door, which reports it.
 let carry = (
@@ -577,11 +584,12 @@ let carry = (
       .finally(finished)
   }
   let again = () => finish('again')
-  let heardAt = time.now()
+  let heardAt = time.now(), sent = false
   let listening = (ms: number) =>
     later(ms, () => {
       let left = heardAt + (o.quiet ?? QUIET) - time.now()
       if (left > 0) return listening(left)
+      if (o.browser && !sent) return finish('left')
       lost(new Error(`A call's line went quiet before it ended`))
       finish('quiet')
     })
@@ -592,6 +600,7 @@ let carry = (
   let draining = false
   wire?.addEventListener('message', (event) => {
     heardAt = time.now()
+    sent = true
     if (draining || over) return
     let frame: Frame = line!.frame(String(event.data))
     if (frame.audio) hear(frame.audio)
@@ -1431,6 +1440,7 @@ export let calling = async (
     hello: opens.hello,
     minutes: opens.minutes,
     drain: o.drain,
+    ...ticket.browser ? { browser: true } : {},
     charge: o.charge ??
       (({ seconds, heard }: Parameters<Around['charge']>[0]) =>
         countedSpend(
