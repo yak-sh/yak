@@ -1,0 +1,196 @@
+/* A printed text, in parts, each with its margin, on a `Sheet` whose width
+   the margin's place is measured by. The text column is one
+   sheet: the card's paper with a hairline round it, painted behind the whole
+   column, so the parts read as one document; the words are in the code face,
+   as written. The margin sits outside the sheet in the page's own type,
+   small and muted, top-aligned with its part and kept in view while a long
+   part scrolls past. A part with a proposal wears
+   the accent down its edge; one a proposal takes out is struck through and
+   faded. A part a link lands on flashes its paper. At a phone's width each
+   margin sits over its part as a line of its own, outside the sheet. */
+.Printed {
+  container: printed / inline-size;
+  min-width: 0;
+}
+.Printed_Sheet {
+  --printed-margin: 15rem;
+  --printed-sheet: calc(100% - var(--printed-margin) - var(--gap));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--printed-margin);
+  column-gap: var(--gap);
+  min-width: 0;
+  padding-block: var(--gap);
+  background:
+    linear-gradient(var(--card), var(--card)) 1px 1px /
+    calc(var(--printed-sheet) - 2px) calc(100% - 2px) no-repeat,
+    linear-gradient(var(--border), var(--border)) 0 0 /
+    var(--printed-sheet) 100% no-repeat;
+}
+.Printed_Part {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-content: start;
+  scroll-margin-block: var(--gap);
+}
+.Printed_Part > :not(.Printed_Margin),
+.Printed_Rule {
+  grid-column: 1;
+  min-width: 0;
+  margin: 0;
+  padding-inline: calc(var(--gap) * 1.5);
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 1.6;
+  color: var(--text);
+}
+.Printed_Text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  transition: color var(--motion) var(--ease-out),
+    opacity var(--motion) var(--ease-out);
+}
+.Printed_Rule {
+  padding-block: calc(var(--gap) * .75);
+  color: var(--dim);
+  user-select: none;
+}
+.Printed_Margin {
+  grid-column: 2;
+  grid-row: 1 / span 64;
+  align-self: start;
+  position: sticky;
+  inset-block-start: var(--gap);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--gap) / 3);
+  min-width: 0;
+  font-size: var(--small);
+  color: var(--muted);
+  line-height: 1.4;
+}
+/* A line of the margin: its words and marks wrap together, a gap apart. */
+.Printed_Fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: calc(var(--gap) / 2);
+  min-width: 0;
+}
+.Printed_Fact-why {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font-style: italic;
+}
+
+/* A part with a change waiting: the accent down its edge of the sheet. */
+.Printed_Part-pending > :not(.Printed_Margin) {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+/* A part a proposal takes out: struck and faded, still legible. */
+.Printed_Part-gone > .Printed_Text {
+  text-decoration: line-through;
+  text-decoration-color: var(--negative);
+  opacity: .55;
+}
+@keyframes printed-landed {
+  from {
+    background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+.Printed_Part:target > :not(.Printed_Margin) {
+  animation: printed-landed calc(var(--motion-slow) * 5) var(--ease-out);
+}
+
+/* What a part is to become: under its words, set apart by a wash. */
+@keyframes printed-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.Printed_Proposal {
+  display: grid;
+  gap: calc(var(--gap) / 2);
+  padding-block: calc(var(--gap) / 2) var(--gap);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  animation: printed-arrive var(--motion) var(--ease-out);
+}
+.Printed_Label {
+  font-family: var(--font);
+  font-size: var(--small);
+  font-style: italic;
+  color: var(--caution);
+}
+
+/* A line naming what is not printed in full: pressed, it opens. */
+.Printed_Line {
+  display: block;
+  inline-size: 100%;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Printed_Line::after {
+  content: ' ▸';
+  color: var(--dim);
+  display: inline-block;
+  transition: transform var(--motion-fast) var(--ease-spring);
+}
+.Printed_Line-open::after {
+  transform: rotate(90deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .Printed_Line:hover {
+    background-color: var(--hover, var(--soft));
+  }
+}
+.Printed_Peek {
+  display: grid;
+  gap: calc(var(--gap) / 3);
+  margin-inline: calc(var(--gap) * 1.5) !important;
+  padding-block: calc(var(--gap) / 2) !important;
+  border-inline-start: 2px dashed var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted) !important;
+  animation: printed-arrive var(--motion) var(--ease-out);
+}
+
+/* A phone's width: one column, each margin over its part, off the sheet. */
+@container printed (max-width: 40rem) {
+  .Printed_Part,
+  .Printed_Sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .Printed_Sheet {
+    background: none;
+    padding-block: 0;
+  }
+  .Printed_Part > :not(.Printed_Margin),
+  .Printed_Rule {
+    background-color: var(--card);
+    border-inline: 1px solid var(--border);
+    padding-inline: var(--gap);
+  }
+  .Printed_Part > .Printed_Text {
+    padding-block-start: calc(var(--gap) / 2);
+  }
+  .Printed_Margin {
+    position: static;
+    grid-row: auto;
+    grid-column: 1;
+    order: -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--gap);
+    padding-block: var(--gap) calc(var(--gap) / 2);
+  }
+}

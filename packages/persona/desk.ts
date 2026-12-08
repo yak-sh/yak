@@ -4,10 +4,10 @@
  * page the sidebar offers as Context, is the desk alone, each persona with the
  * project it works for and each skill with its description. `Context`, the tab
  * a persona or a skill opens on, sets it beside the desk, titles only, with
- * its Full page in the middle, where what it says and every document it
- * carries are typed into (./carried.ts), and, on the right, what an agent
- * gets: the conversation that tries it, where the host draws one
- * (`Conversation`), and the text it is given. Stacked, as on a phone, the one
+ * what an agent gets: a persona's text as printed, in its parts, to read
+ * and propose changes to (./printed-page.ts), with the session that tries it
+ * beside that where the host draws one (`Conversation`); a skill's Full page
+ * and its SKILL.md. Stacked, as on a phone, the one
  * open comes first and the desk last.
  *
  * A row of the desk drags its entity (@yaks/ux `drag`), so it can be dropped
@@ -254,13 +254,17 @@ export let DeskPage = ({ io }: Props): JSX.Element => {
   )
 }
 
-/** A persona or a skill opened at the desk: the desk, its Full page without
- * the chat a page has beside it, and what an agent gets beside that: a
- * session to try it where the host draws a conversation, and the text it is
- * given. */
+/** A persona or a skill opened at the desk: the desk, and beside it what an
+ * agent gets. A persona's is its text as printed, in its parts, to read and
+ * propose changes to (`Context.Printed`, ./printed-page.ts), with the session
+ * that tries it beside that where the host draws one (`Conversation`); a
+ * skill's is its Full page, without the chat a page has beside it, and the
+ * SKILL.md an agent loads. */
 export let Workshop = ({ e, io }: Props): JSX.Element => {
   let d = useDesk(io)
   let eid = e.entity.eid
+  let persona = !!e[PERSONA]
+  let tries = io.can(e, 'Conversation')
   return h(
     ui.Panes,
     { 'data-workshop': eid },
@@ -272,16 +276,25 @@ export let Workshop = ({ e, io }: Props): JSX.Element => {
     ),
     h(
       ui.Panes.Pane,
-      { mod: 'main', 'aria-label': 'Full' },
-      h(ui.Panes.Body, {}, io.show(e, 'Full', { chat: false })),
-    ),
-    h(
-      ui.Panes.Pane,
-      { mod: 'side', 'aria-label': 'What an agent gets' },
+      {
+        mod: 'main',
+        'aria-label': persona ? 'What an agent is given' : 'Full',
+      },
       h(
         ui.Panes.Body,
         {},
-        io.can(e, 'Conversation')
+        persona
+          ? io.show(e, 'Context.Printed', {})
+          : io.show(e, 'Full', { chat: false }),
+      ),
+    ),
+    persona && !tries ? null : h(
+      ui.Panes.Pane,
+      { mod: 'side', 'aria-label': persona ? 'Try it' : 'What an agent gets' },
+      h(
+        ui.Panes.Body,
+        {},
+        tries
           ? h(
             ui.Section,
             { 'data-section': 'Try it' },
@@ -289,7 +302,7 @@ export let Workshop = ({ e, io }: Props): JSX.Element => {
             io.show(e, 'Conversation', {}),
           )
           : null,
-        h(
+        persona ? null : h(
           ui.Section,
           { 'data-section': 'What an agent is given' },
           h(ui.Section.Title, {}, 'What an agent is given'),

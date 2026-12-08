@@ -11,7 +11,7 @@ import { act as flush } from '@yaks/react/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { equal, lend, ok, test } from '@yaks/testing'
-import { loadVocab } from '@yaks/vocab'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
 import { and } from '@yaks/query'
 import { define, resolve } from '@yaks/render'
@@ -24,7 +24,7 @@ import { taskDoc } from '@yaks/task/vocab'
 import { projectDoc } from '@yaks/project/vocab'
 import { memoryDoc } from '@yaks/memory/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
-import { type Host as UxHost, Ux } from '@yaks/ux'
+import { heldDrafts, type Host as UxHost, Ux } from '@yaks/ux'
 import { docs as uxDocs } from '@yaks/ux/vocab'
 import {
   all,
@@ -40,6 +40,50 @@ import { FINDING } from './desk.ts'
 import { voice } from './voice.ts'
 import { served, wear } from './worn.ts'
 import { renderSkill } from './skill-text.ts'
+import { draftAt } from './printed-page.ts'
+
+// What a persona's page reads of @yaks/trial, which depends on this package:
+// a proposal's `variant`, and the behaviors a part `shapes`, as trial
+// declares them.
+let trialish = {
+  $id: 'urn:uuid:ea9c19e2-5172-4542-a283-2aec314b6f5b',
+  $vocabulary: {
+    'https://yak.sh/vocab/core': true,
+    'https://yak.sh/vocab/edge': true,
+  },
+  title: 'trial',
+  $defs: {
+    variant: {
+      $id: 'urn:uuid:83b9db92-d33b-46a8-a618-0477a6cb48e2',
+      component: true,
+      type: 'object',
+      properties: {
+        body: {
+          $id: 'urn:uuid:d956903e-75a0-4a57-aef5-0682c1cc7765',
+          type: 'string',
+        },
+        sets: {
+          $id: 'urn:uuid:72eff389-ad19-43ca-ac97-04df163472ec',
+          type: 'array',
+          items: { type: 'object' },
+        },
+      },
+    },
+    behavior: {
+      $id: 'urn:uuid:7c7fbd85-8a03-4bad-8ec7-df4fcc156b10',
+      component: true,
+      type: 'object',
+      properties: {},
+    },
+    shapes: {
+      $id: 'urn:uuid:5af1984e-830d-403a-abbd-ab64e35a820e',
+      component: true,
+      type: 'object',
+      edge: 'shapes',
+      properties: {},
+    },
+  },
+} as unknown as VocabDoc
 
 let vocab = loadVocab([
   kernelDoc,
@@ -51,6 +95,7 @@ let vocab = loadVocab([
   toolsDoc,
   memoryDoc,
   personaDoc,
+  trialish,
 ], [kernelKeywords, edgeKeywords])
 
 let doc = (eid: string, title: string, more: Bundle = { entity: { eid } }) => ({
@@ -81,7 +126,22 @@ let seed = [
     skill: {},
     content: { body: 'Build with the kit.' },
   }),
-  memory('m1', 'signal over noise', 'tasks'),
+  { ...memory('m1', 'signal over noise', 'tasks'), feedback: { by: 'jeff' } },
+  { entity: { eid: 'jeff' }, person: {}, doc: { title: 'Jeff' } },
+  // a correction m1 was the fact for, the behavior it shapes, and an edit
+  // proposed to m22
+  { entity: { eid: 'c1' }, miss: { entry: 'e1', needed: 'm1' } },
+  { entity: { eid: 'asks' }, behavior: {}, doc: { title: 'Every ask done' } },
+  link('m1', 'shapes', 'asks'),
+  {
+    entity: { eid: 'edit' },
+    doc: { title: 'Edit map' },
+    variant: {
+      body: 'the persona as it would be',
+      sets: [{ entity: { eid: 'm22' }, doc: { body: 'A shorter map.' } }],
+    },
+    proposed: {},
+  },
   memory('m22', 'map', 'tasks'),
   memory('m333', 'one idea', 'tasks'),
   memory('m4444', 'not linked', 'tasks'),
@@ -136,7 +196,11 @@ type Page = ReturnType<typeof client>
 let page = (): Page =>
   client(loadVocab([...uxDocs]), [], { vault: false, wireVault: false })
 
-let host = (front: Page, wrote: Bundle[][] = []): Io => {
+let host = (
+  front: Page,
+  wrote: Bundle[][] = [],
+  redraw = () => {},
+): Io => {
   let answers = (asks: Asks) =>
     Object.fromEntries(
       Object.entries(asks).map((
@@ -155,7 +219,10 @@ let host = (front: Page, wrote: Bundle[][] = []): Io => {
     },
     can: (e, view) => !!resolve(registry, e, view, vocab),
     state: (eid) => front.ent(eid),
-    set: (bs) => void front.mutate(bs),
+    set: (bs) => {
+      front.mutate(bs)
+      redraw()
+    },
     apply: (bs) => {
       wrote.push(bs)
     },
@@ -170,21 +237,22 @@ let host = (front: Page, wrote: Bundle[][] = []): Io => {
   }
   return io
 }
-let typing = (said: string, front: Page) =>
-  ({
-    vocab,
-    write: () => {},
-    front,
-    drafts: {
-      text: (at: string) => at == FINDING ? said : '',
-      type: () => {},
-      spend: () => {},
-    },
-  }) as unknown as UxHost
-let tree = (eid: string, view: string, said: string, front: Page, io: Io) =>
+let typing = (said: string, front: Page) => {
+  let drafts = heldDrafts()
+  drafts.type(FINDING, said)
+  return { vocab, write: () => {}, front, drafts } as unknown as UxHost
+}
+let tree = (
+  eid: string,
+  view: string,
+  said: string,
+  front: Page,
+  io: Io,
+  ux = typing(said, front),
+) =>
   h(
     Ux,
-    { host: typing(said, front) },
+    { host: ux },
     h('main', {}, io.show(store.get([eid])[0] ?? { entity: { eid } }, view)),
   )
 let drawn = (eid: string, view: string, said = '') => {
@@ -211,6 +279,7 @@ let desk = drawn('context', 'Context.Page')
 let found = drawn('context', 'Context.Page', 'BUILD')
 let none = drawn('context', 'Context.Page', 'zzz')
 let opened = drawn('common', 'Context')
+let body = drawn('common', 'Full.Body')
 let skill = drawn('testing', 'Context')
 
 // A view mounted on a page, as a browser mounts it: its effects run, and
@@ -221,19 +290,22 @@ let settle = async () => {
 let mounted = async (
   eid: string,
   view: string,
-  act: (root: Element) => unknown = () => {},
+  act: (root: Element, ux: UxHost) => unknown = () => {},
   wrote: Bundle[][] = [],
 ) => {
   let { document } = parseHTML('<html><body><main></main></body></html>')
   let back = lend('document', document)
   let root = document.querySelector('main')!
   let front = page()
+  let ux = typing('', front)
+  // The inspector's own state is drawn again as it is written, as a host
+  // that reads it reactively draws it.
+  let draw = (): void => render(tree(eid, view, '', front, io, ux), root)
+  let io = host(front, wrote, draw)
   try {
-    await flush(() =>
-      render(tree(eid, view, '', front, host(front, wrote)), root)
-    )
+    await flush(draw)
     await settle()
-    let did = await act(root)
+    let did = await act(root, ux)
     await settle()
     return { html: root.innerHTML, did }
   } finally {
@@ -251,7 +323,9 @@ let source = (html: string) =>
     .querySelector('[data-markdown] pre')?.textContent
 let personaMd = source((await mounted('common', 'Markdown')).html)
 let skillMd = source((await mounted('testing', 'Markdown')).html)
-let workshopMd = source((await mounted('common', 'Context')).html)
+let shown = parseHTML(
+  `<main>${(await mounted('common', 'Context')).html}</main>`,
+).document.querySelector('main')!
 let said = voice(vocab)((await wear(store, vocab)('common'))!)
 
 // A persona's lists, read from a store: the far ends of each, in the order
@@ -313,19 +387,19 @@ test('what is typed finds a persona or a skill by its words', () => {
   ok(none.textContent?.includes('none fits “zzz”'))
 })
 
-test('a persona opens beside the desk, lit, its Full page and its try-out beside', () => {
+test('a persona opens beside the desk, lit, as it is printed, its try-out beside', () => {
   let lit = opened.querySelector('[data-given="common"] > .Tile')
   equal(lit?.getAttribute('aria-current'), 'page')
-  let full = opened.querySelector('[data-full="common"]')
-  equal(full?.getAttribute('data-beside'), 'false')
+  ok(opened.querySelector('[data-printed="common"]'))
+  equal(opened.querySelector('[data-full]'), null)
   ok(opened.querySelector('[data-chat="common"]'))
-  ok(opened.textContent?.includes('works for Task Graph'))
+  ok(opened.textContent?.includes('Works for Task Graph'))
 })
 
 test("a persona's page shows each document it contains and reads, title and body, in the order an agent is given them", () => {
-  equal(carried(opened, 'Contains'), ['m1', 'fleet', 'm22'])
-  equal(carried(opened, 'Reads'), ['m22', 'm333'])
-  let doc = part(opened, 'Contains')?.querySelector('[data-carried="m1"]')
+  equal(carried(body, 'Contains'), ['m1', 'fleet', 'm22'])
+  equal(carried(body, 'Reads'), ['m22', 'm333'])
+  let doc = part(body, 'Contains')?.querySelector('[data-carried="m1"]')
   ok(doc?.textContent?.includes('signal over noise'))
   ok(doc?.textContent?.includes('What signal over noise says.'))
 })
@@ -369,12 +443,62 @@ test("a skill's Markdown view is its SKILL.md", () => {
   )
 })
 
-test('what an agent reads sits beside the Full page at the desk', () => {
-  equal(workshopMd, said)
+test("a persona's page draws the very text an agent is given, part by part, each Read as its one line", () => {
+  let texts = [...shown.querySelectorAll('.Printed_Text')].map((n) =>
+    n.textContent
+  )
+  let lines = [...shown.querySelectorAll('[data-read]')].map((n) =>
+    n.textContent
+  )
+  let rules = shown.querySelectorAll('.Printed_Rule').length
+  let [own, ...rest] = texts.slice(0, -1)
+  equal(
+    [own, ...rest].join('\n\n---\n\n') +
+      '\n\n---\n\n' + texts.at(-1) + '\n\n' + lines.join('\n') + '\n',
+    said,
+  )
+  equal(rules, texts.length - 1)
+  equal(shown.querySelector('[data-peek]'), null)
+})
+
+test("each part's margin says what it costs, whose words they are and the corrections that needed it", () => {
+  let margin = (eid: string) =>
+    shown.querySelector(`[data-part="${eid}"] .Printed_Margin`)!
+  let cost = Number(margin('m1').querySelector('[data-cost]')!
+    .getAttribute('data-cost'))
+  equal(
+    cost,
+    Math.ceil(
+      shown.querySelector('[data-part="m1"] .Printed_Text')!
+        .textContent!.length / 4,
+    ),
+  )
+  ok(margin('m1').textContent?.includes('Jeff’s correction'))
+  ok(
+    margin('m1').querySelector('[data-holds="m1"]')?.textContent
+      ?.includes('1 correction needed it'),
+  )
+  ok(margin('common').textContent?.includes('its own words'))
+  equal(margin('common').querySelector('[data-remove]'), null)
+})
+
+test('a proposal waits under the part it would replace, as a diff, and the bar marks it', () => {
+  let p = shown.querySelector('[data-part="m22"]')!
+  ok(p.classList.contains('Printed_Part-pending'))
+  ok(
+    p.querySelector('[data-proposal="edit"] .Diff_Line-added')?.textContent
+      ?.includes('A shorter map.'),
+  )
+  ok(shown.querySelector('.Shares_Share-pending[href="#part-m22"]'))
+  ok(
+    shown.querySelector('[data-facts]')?.textContent?.includes(
+      '1 proposal waiting',
+    ),
+  )
 })
 
 test('a persona and a skill are typed into where they stand, with no edit view', () => {
-  for (let page of [opened, skill]) {
+  for (let page of [body, skill]) {
     equal(page.querySelectorAll('[data-body] [aria-pressed]').length, 0)
     equal(page.querySelectorAll('[data-body] select').length, 0)
     ok(page.querySelector('[data-body] [data-words="doc.body"].Body-typed'))
@@ -384,4 +508,70 @@ test('a persona and a skill are typed into where they stand, with no edit view',
       '[data-section="Instructions"] [data-words="content.body"]',
     ),
   )
+})
+
+// Edit on a part, words typed over it, Save: a proposal, never a write to
+// what the persona says; Remove proposes it with no words; Withdraw deletes
+// a proposal; a Read pressed opens what it names, marked as not given.
+let proposed = await (async () => {
+  let wrote: Bundle[][] = []
+  let { did } = await mounted('common', 'Context', async (root, ux) => {
+    press(root, root.querySelector('[data-edit="m1"]'))
+    await settle()
+    let field = root.querySelector('[data-editing="m1"] textarea')
+    ux.drafts.type(draftAt('common', 'm1'), 'Signal, shorter.')
+    await settle()
+    press(root, root.querySelector('[data-save="m1"]'))
+    await settle()
+    press(root, root.querySelector('[data-remove="fleet"]'))
+    press(root, root.querySelector('[data-withdraw="edit"]'))
+    press(root, root.querySelector('[data-read="m333"]'))
+    await settle()
+    return {
+      field: !!field,
+      closed: !root.querySelector('[data-editing]'),
+      draft: ux.drafts.text(draftAt('common', 'm1')),
+      peek: root.querySelector('[data-peek="m333"]')?.textContent ?? '',
+    }
+  }, wrote)
+  return {
+    ...did as { field: boolean; closed: boolean; draft: string; peek: string },
+    wrote,
+  }
+})()
+
+test('an edit saves as a proposal: the persona as it would be printed, and what adopting it sets', async () => {
+  let [[made]] = proposed.wrote
+  let worn = (await wear(store, vocab)('common'))!
+  let m1 = worn.contains.find((b) => b.entity.eid == 'm1')!
+  let then = voice(vocab)({
+    ...worn,
+    contains: worn.contains.map((b) =>
+      b == m1
+        ? { ...b, doc: { ...b.doc as object, body: 'Signal, shorter.' } }
+        : b
+    ),
+  })
+  equal(made.variant, {
+    body: then,
+    sets: [{ entity: { eid: 'm1' }, doc: { body: 'Signal, shorter.' } }],
+  })
+  equal(made.proposed, {})
+  equal([proposed.field, proposed.closed, proposed.draft], [true, true, ''])
+  equal(said.includes('Signal, shorter.'), false)
+})
+
+test('Remove proposes taking contains off the edge that says the part, and Withdraw deletes a proposal', () => {
+  let [, [remove], withdraw] = proposed.wrote
+  let [edge] = store.read('.edge.from=common&.edge.to=fleet&.contains')
+  equal((remove.variant as { sets: unknown }).sets, [
+    { entity: { eid: edge.entity.eid }, contains: null },
+  ])
+  ok(!String((remove.variant as { body: string }).body).includes('fleet base'))
+  equal(withdraw, [{ entity: { eid: 'edit' }, $delete: true }])
+})
+
+test('a Read opens what it names, marked as not given', () => {
+  ok(String(proposed.peek).startsWith('Not given'))
+  ok(String(proposed.peek).includes('What one idea says.'))
 })

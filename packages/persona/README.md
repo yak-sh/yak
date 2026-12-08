@@ -349,8 +349,8 @@ the name is sent is the host's (yaks.app's Operator page posts it to `?name`).
 
 `@yaks/persona/views` draws what agents are given wherever the browsing app
 ([@yaks/browse](../browse)) does, in a browser and a terminal alike, as a
-writer's desk: every persona and skill on one side, the one being written in the
-middle, and what an agent gets on the other.
+writer's desk: every persona and skill on one side, and the one open beside it,
+as an agent gets it.
 
 The sidebar offers it as **Context** (`destinations`), at `/?page=context`:
 every persona with the project it works for and every skill with its description
@@ -359,11 +359,38 @@ description; Enter opens the first, and Escape clears it. What is typed there is
 the person's draft, through the UX host's `drafts` (@yaks/ux).
 
 A persona or a skill opens on its `Context` tab: the desk, titles only, the one
-open lit; its Full page in the middle, without the chat a page has beside it;
-and on the right, as wide as a chat beside any page, what an agent gets: a
-session to try it, where the host draws a conversation (`Conversation`; browse's
-chat), and the text it is given. Stacked, as on a phone, the Full page comes
-first and the desk last.
+open lit, and beside it what an agent gets.
+
+A persona's is its text as it is printed for an agent (`Context.Printed`,
+./printed-page.ts): `wear` and `printed` (./voice.ts), the code `voice` joins
+for every session, run over what the page holds, so what shows in full is what
+an agent is given in full, and a Read shows as the one line it is given. The
+text sits on its own sheet in the code face (@yaks/ui's `Printed`), part by
+part; what the page says about each part is in the margin beside it, in the
+page's own type:
+
+- what it costs, in tokens at four characters a token, and its share of the
+  whole; a bar over the text (@yaks/ui's `Shares`) draws every part by its cost,
+  each a link down to it;
+- where it came from: its id, a link to the original, whose correction it
+  records (`feedback{by}`) and the context it was saved in (`memory{context}`);
+- what it holds up: the corrections that needed it (`miss{needed}`), and a place
+  for the behaviors and trial results the context workshop measures (T-6460);
+- **Edit** and **Remove**. A change is a proposal, never a write to what agents
+  wear: the words typed are the person's draft until **Save proposal** writes a
+  document carrying `proposed` with a `supersedes` edge to the part
+  (`proposing`), and Remove proposes one with no words, which takes the part
+  out. A proposal waits under its part as a diff, with its change in tokens,
+  until it is decided or withdrawn; a persona never says one, so nothing an
+  agent is given moves until one is adopted.
+
+A Read opens, when pressed, to what it names, marked as not given. The session
+that tries the persona sits beside it where the host draws one (`Conversation`;
+browse's chat). Stacked, as on a phone, each margin sits over its part and the
+desk comes last.
+
+A skill's is its Full page, without the chat a page has beside it, and the
+SKILL.md an agent loads beside that.
 
 The body of its Full page (`Full.Body`, and a card's face, `Card.Context`) is
 where it is written, every part typed into where it shows:

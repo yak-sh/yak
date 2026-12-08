@@ -69,10 +69,12 @@ import * as palette from './Palette.ts'
 import * as layer from './Layer.ts'
 import * as dock from './Dock.ts'
 import * as setup from './Setup.ts'
+import * as shares from './Shares.ts'
 import * as overlay from './Overlay.ts'
 import * as pager from './Pager.ts'
 import * as pairs from './Pairs.ts'
 import * as passage from './Passage.ts'
+import * as printed from './Printed.ts'
 import * as peek from './Peek.ts'
 import * as panes from './Panes.ts'
 import * as prop from './Prop.ts'
@@ -133,6 +135,7 @@ let modules = {
     Doc: doc,
     Quote: quote,
     Diff: diff,
+    Printed: printed,
   },
   Marks: {
     Dot: dot,
@@ -149,6 +152,7 @@ let modules = {
     Match: match,
     Value: value,
     Meter: meter,
+    Shares: shares,
     Spark: spark,
     Chart: chart,
     Tip: tip,

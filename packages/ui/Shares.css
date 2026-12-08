@@ -1,0 +1,53 @@
+/* A whole as one bar of its shares, each as wide as its part, a
+   hairline of the ground between neighbours, every other one a lighter ink
+   of the accent so two beside each other tell apart. A share with a change
+   waiting is the caution colour; one a change takes out is hatched. On load
+   the shares grow in from the start, a beat apart; under the pointer one
+   stands a little taller. */
+.Shares {
+  display: flex;
+  gap: 2px;
+  inline-size: 100%;
+  block-size: 0.75rem;
+}
+@keyframes shares-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.Shares_Share {
+  flex: var(--share) 1 0;
+  min-inline-size: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: shares-grow var(--motion-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--motion-stagger));
+  transition: transform var(--motion-fast) var(--ease-out),
+    filter var(--motion-fast) var(--ease-out);
+}
+.Shares_Share:nth-child(even) {
+  background: color-mix(in srgb, var(--accent) 55%, var(--bg));
+}
+.Shares_Share-pending,
+.Shares_Share-pending:nth-child(even) {
+  background: var(--caution);
+}
+.Shares_Share-gone,
+.Shares_Share-gone:nth-child(even) {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--negative) 0 3px,
+    transparent 3px 6px
+  );
+}
+@media (hover: hover) and (pointer: fine) {
+  .Shares_Share:hover {
+    transform: scaleY(1.35);
+    filter: brightness(1.1);
+  }
+}
+.Shares_Share:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}

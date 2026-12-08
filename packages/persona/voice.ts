@@ -106,6 +106,34 @@ let prop = (b: Bundle, name: string): string => {
  * decision, which is why nothing here writes a file.
  */
 export let voice = (vocab: Vocab): (worn: Worn) => string => {
+  let print = printed(vocab)
+  return (worn) => {
+    let { said, reads } = print(worn)
+    return [
+      ...said.map((p) => p.text),
+      ...reads
+        ? [[reads.head, reads.lines.map((l) => l.text).join('\n')].join('\n\n')]
+        : [],
+    ].join(PART) + '\n'
+  }
+}
+
+/** One part of a persona as {@link voice} prints it: the text of the
+ * persona's own body or of a document it contains, and the bundle it came
+ * from. */
+export type Said = { b: Bundle; text: string }
+
+/** A persona as {@link voice} prints it, in parts: what it says in full,
+ * in order, and the Reads it names by title, each line beside the bundle it
+ * names. `voice` joins these and nothing else, so a page drawing them draws
+ * the very text an agent is given. */
+export type Printed = {
+  said: Said[]
+  reads?: { head: string; lines: Said[] }
+}
+
+/** A persona as {@link voice} prints it, in its parts. */
+export let printed = (vocab: Vocab): (worn: Worn) => Printed => {
   let id = human(vocab)
   let head = (b: Bundle): string => safe(`${id(b)} ${prop(b, TITLE)}`).trim()
   return ({ persona, contains, names }) => {
@@ -115,19 +143,23 @@ export let voice = (vocab: Vocab): (worn: Worn) => string => {
       [persona, ...contains, ...names].filter((b) => b.entity.num)
         .map((b) => [b.entity.eid, id(b)]),
     )
-    let part = (b: Bundle): string =>
-      [`# ${head(b)}`, drawn(prop(b, BODY).trim(), (eid) => own.get(eid))]
-        .filter(Boolean).join('\n\n')
-    return [
-      part(persona),
-      ...contains.map(part),
+    let part = (b: Bundle): Said => ({
+      b,
+      text: [
+        `# ${head(b)}`,
+        drawn(prop(b, BODY).trim(), (eid) => own.get(eid)),
+      ].filter(Boolean).join('\n\n'),
+    })
+    return {
+      said: [persona, ...contains].map(part),
       ...names.length
-        ? [
-          `${NAMED}\n\n${ASK}\n\n${
-            names.map((b) => `- ${head(b)}`).join('\n')
-          }`,
-        ]
-        : [],
-    ].join(PART) + '\n'
+        ? {
+          reads: {
+            head: `${NAMED}\n\n${ASK}`,
+            lines: names.map((b) => ({ b, text: `- ${head(b)}` })),
+          },
+        }
+        : {},
+    }
   }
 }
