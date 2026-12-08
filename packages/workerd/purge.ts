@@ -39,6 +39,7 @@
  * @module
  */
 import { Durable, type State } from '@yaks/durable-object/object'
+import { jittered, retried, unserved } from '@yaks/durable-object/resets'
 
 /** What Cloudflare answers a purge with. */
 export type Purged = {
@@ -276,15 +277,24 @@ export type Purgers = {
  * `purgers`, and with `spread`, wait until they are gone from every colo's;
  * `held` hears once that the purge waits for the account's bucket. Where
  * there is no cache (a test run, `wrangler dev`) none is bound, so there is
- * nothing to do. */
+ * nothing to do.
+ *
+ * The runtime can cut the call to the Purger off (`Network connection
+ * lost.`, `retryable`) or drop it from a busy Purger's queue. Purging a tag
+ * twice takes nothing more out of the cache, so the call is sent again on a
+ * fresh stub with the backoff a store's call takes (@yaks/durable-object
+ * `retried`), each pause waited out as `wait` waits one. */
 export let purge = (
   purgers: Purgers | undefined,
   tags: string[],
   spread = false,
   held?: Held,
+  wait: (ms: number) => Promise<void> = jittered(),
 ): Promise<void> => {
   if (!purgers || !tags.length) return Promise.resolve()
-  return purgers.get(purgers.idFromName('purger')).purge(tags, spread, held)
+  let send = () =>
+    purgers.get(purgers.idFromName('purger')).purge(tags, spread, held)
+  return retried(send, true, unserved, wait)
 }
 
 /**

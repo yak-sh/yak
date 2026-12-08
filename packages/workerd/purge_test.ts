@@ -2,7 +2,14 @@
 // wait a token out when it is empty, and carry every tag owed meanwhile.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { Purger, purger, SPREAD, Unpurged } from './purge.ts'
+import {
+  purge,
+  Purger,
+  purger,
+  type Purgers,
+  SPREAD,
+  Unpurged,
+} from './purge.ts'
 import { durable } from '../durable-object/testing.ts'
 
 // A Site that refuses the purges `refuses` names (by count) for rate, on a
@@ -118,4 +125,40 @@ test('the Purger object purges through its site, and throws a refusal on to its 
   ok = false
   await assertRejects(() => made.purge(['app:b']), Unpurged)
   assertEquals(sent, [['app:a'], ['app:b']])
+})
+
+// A binding whose calls fail with `failures` in turn, then land; each call
+// counts the stub it was sent on.
+let binding = (...failures: Error[]) => {
+  let stubs = 0, sends: number[] = []
+  let purgers: Purgers = {
+    idFromName: () => 'purger',
+    get: () => {
+      let stub = ++stubs
+      return {
+        purge: () => {
+          sends.push(stub)
+          let failure = failures.shift()
+          return failure ? Promise.reject(failure) : Promise.resolve()
+        },
+      }
+    },
+  }
+  return { purgers, sends }
+}
+
+test('a purge the runtime cut off is sent again on a fresh stub, and a refusal is not', async () => {
+  let cut = Object.assign(new Error('Network connection lost.'), {
+    retryable: true,
+  })
+  let now = () => Promise.resolve()
+  let lost = binding(cut)
+  await purge(lost.purgers, ['app:a'], false, undefined, now)
+  assertEquals(lost.sends, [1, 2])
+  let refused = binding(new Unpurged('no'))
+  await assertRejects(
+    () => purge(refused.purgers, ['app:a'], false, undefined, now),
+    Unpurged,
+  )
+  assertEquals(refused.sends, [1])
 })
