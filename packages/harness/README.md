@@ -345,7 +345,10 @@ yak graph apply --bundles '[{"entity": {"eid": "8b429c76-beb1-8dcf-82fc-c68f7f0e
 A host that keeps its default elsewhere lends `lend` its own reader as
 `defaultUsing`, which compaction reads before every ask where the agent is lent
 no `name`; yaks.app's Operator reads the model its directory's persona names
-(@yaks/platform/operator-model).
+(@yaks/platform/operator-model). `compact: false` writes no summary checkpoint
+at all, so a session keeps its context with its own `drop` and `summarize`
+(@yaks/session) or meets its window; the standing suite measures sessions run
+that way.
 
 The default may be routed instead. Each `routes` edge from that row to an
 offering (the `serves` edge of a provider and a model) is one model the default
@@ -951,7 +954,8 @@ third-party MCP tools. Programs and connector clients receive complete answers.
 User messages and instruction snapshots are unchanged. Set `outputLimit` on
 `agent()` or `local()` to change the threshold. `result_query` also reads a
 result line by its own id, the way a session reads again a result it dropped
-(@yaks/session `drop`).
+(@yaks/session `drop`); `expand` reads back what one of its summaries stands in
+for (@yaks/session `summarize`).
 
 Read accepts `entity`, `component`, `property`, `start`, `count`, and optional
 `revision`. Search accepts the same address with a literal `query` and bounded
