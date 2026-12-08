@@ -1088,12 +1088,13 @@ execution belongs to `@yaks/process`; command-line agent execution belongs to
 
 ## Watching a task
 
-A task's watchers hear it change. They are the session that filed it, each
-session whose own entries mention its id (what it said or was told; a tool's
-result is what it read), the writer of any task, comment or letter whose body
-mentions it, and each actor a `subscription` (@yaks/notify) has watching it; an
-actor muting it hears nothing. When the task is completed, cancelled or
-answered, or someone comments on it, `session_watch` knocks each watcher once:
+A task's watchers hear it change. They are the session that filed it, the
+session holding its claim (a run spawned on it takes one), the people who
+commented on it, and each actor a `subscription` (@yaks/notify) has watching it,
+which is how a session asks to watch; an actor muting it hears nothing.
+Mentioning a task's id, or being told it, watches nothing. When the task is
+completed, cancelled or answered, or someone comments on it, `session_watch`
+knocks each watcher once:
 
 ```text
 knock K-9 at S-4: T-8 completed by Jeff: Give the Worker a token

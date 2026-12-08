@@ -1,8 +1,9 @@
 // Who hears a task change. A task's watchers are the session that filed it,
-// every session whose own words mention its id (what it said, or what it was
-// told; a tool's result is what it read, not what it said), the writer of any
-// task, comment or letter whose text mentions it, and each actor whose
-// @yaks/notify `subscription` watches it; an actor muting it hears nothing.
+// the session holding it (its claim, which a run spawned on it takes), and
+// each actor whose @yaks/notify `subscription` watches it, which is how a
+// session asks to watch; an actor muting it hears nothing. Mentioning a task,
+// or being told its id, watches nothing: that would wake every helper and
+// lander that ever read it on each later comment.
 // A person who commented on it watches it too: they spoke to that work.
 // When the task is completed, cancelled or answered, or someone comments on
 // it, `session_watch` knocks each of them once (./listen.ts says the knock).
@@ -61,7 +62,7 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { addressed, argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
-import { HUMAN, human, mentions } from '@yaks/id'
+import { human } from '@yaks/id'
 import { CLAIM, SESSION } from './comp.ts'
 import { ended, type Projects, projects, taken } from './listen.ts'
 import { HELPING } from './routine.ts'
@@ -78,35 +79,9 @@ let fold = (text: string, max = 200): string => {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line
 }
 
-/** The sessions and actors that mention the task `id` names: the sessions
- * whose own entries do, and the writer of each other entity whose `doc.body`
- * does, by the session it came through or else the actor. An entry keeps the
- * id as it was typed; a body stores the task's eid (@yaks/graph `prose`), or
- * the id where it was written before, and a search for the id finds both. */
-let mentioners = async (g: G, task: Eid, id: string): Promise<Eid[]> => {
-  // A human id, a prefix and a number: a bare hash is not how anyone
-  // mentions a task.
-  if (!HUMAN.test(id)) return []
-  let said = g.vocab.prop('content', 'body') && g.vocab.comp('entry')
-    ? await g.read(
-      line`.content.body~=${id}&.entry&!result&!notice&.fields=entry.session,content.body&.limit=500`,
-    )
-    : []
-  let written = g.vocab.prop('doc', 'body')
-    ? await g.read(
-      line`${id}&.doc&.fields=created.by,created.via,doc.body&.limit=200`,
-    )
-    : []
-  return [
-    ...said.filter((b) => mentions(str(comp(b, 'content').body), id))
-      .map((b) => str(comp(b, 'entry').session)),
-    ...written.filter((b) => {
-      let body = str(comp(b, 'doc').body)
-      return b.entity.eid != task &&
-        (mentions(body, task) || mentions(body, id))
-    }).map((b) => str(comp(b, 'created').via) || str(comp(b, 'created').by)),
-  ].filter(Boolean)
-}
+/** The session holding `task`: the one that claimed it, or the run
+ * spawned on it, which claims it as it starts. */
+let holder = (task: Bundle): Eid => str(comp(task, CLAIM).session)
 
 /** The actors whose subscription to `task` is in `mode`. */
 let subscribed = async (g: G, task: Eid, mode: string): Promise<Eid[]> =>
@@ -161,7 +136,7 @@ export let watchers = async (
     watching: [
       ...new Set([
         str(made.via) || str(made.by),
-        ...await mentioners(g, task.entity.eid, human(g.vocab)(task)),
+        holder(task),
         ...await spoke(g, task.entity.eid),
         ...await subscribed(g, task.entity.eid, 'watch'),
       ].filter(Boolean)),

@@ -1,5 +1,5 @@
-// A task's watchers hear it change: the session that filed it, sessions that
-// mention it, people who commented on it and actors subscribed to it, each once, through a knock its bus
+// A task's watchers hear it change: the session that filed it, the session
+// holding it, people who commented on it and actors subscribed to it, each once, through a knock its bus
 // says (./listen.ts `hear`), committed and run as `session_watch` is.
 
 import { type Bundle, graph } from '@yaks/graph'
@@ -152,11 +152,13 @@ test("a mark naming nobody who made it, another store's act at its time, knocks 
   equal(await o.g.read('.knock'), [])
 })
 
-test('a session whose own words mention the task hears it; one that only read it does not', async () => {
+test('the session holding the task hears it; one told or mentioning its id does not', async () => {
   let o = await office()
   await o.g.apply([
+    agent('holder'),
     agent('talker'),
-    agent('reader'),
+    agent('helper'),
+    { entity: { eid: 't' }, claim: { session: 'holder', at: 'now' } },
     {
       entity: { eid: 'said' },
       entry: { session: 'talker', seq: 1 },
@@ -164,15 +166,15 @@ test('a session whose own words mention the task hears it; one that only read it
       content: { body: `${o.id} still waits on Jeff` },
     },
     {
-      entity: { eid: 'read' },
-      entry: { session: 'reader', seq: 1 },
-      result: {},
-      content: { body: `[{"id": "${o.id}"}]` },
+      entity: { eid: 'told' },
+      entry: { session: 'helper', seq: 1 },
+      content: { body: `land ${o.id}` },
     },
   ], { trusted: true })
   await o.write(done)
-  equal((await o.heard('talker')).length, 1)
-  equal(await o.heard('reader'), [])
+  equal((await o.heard('holder')).length, 1)
+  equal(await o.heard('talker'), [])
+  equal(await o.heard('helper'), [])
 })
 
 for (
