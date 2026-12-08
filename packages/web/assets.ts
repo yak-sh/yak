@@ -134,8 +134,8 @@ let POINTED =
   /url\((?!["']?(?:data:|[a-z]+:\/\/))["']?([^"')#]+)(#[^"')]*)?["']?\)/g
 
 /** Each named asset's address of its bytes, and the bytes to write there:
- * a sheet with its imports in place, each passed through `sheet`, and what
- * it points at named too. */
+ * a sheet with its imports in place (one into a layer, in that layer), each
+ * passed through `sheet`, and what it points at named too. */
 export let plan = (
   assets: Asset[],
   read: Read,
@@ -149,10 +149,14 @@ export let plan = (
     names[name] = at
     return at.slice(NAMED.length + 1)
   }
+  // An import into a layer is written in place in that layer.
   let inlined = (name: string): string =>
     new TextDecoder().decode(read(name)).replace(
-      /@import url\('([^']+)'\);/g,
-      (_, imported) => inlined(imported),
+      /@import url\('([^']+)'\)(?: layer\(([\w-]+)\))?;/g,
+      (_, imported, layer) =>
+        layer
+          ? `@layer ${layer} {\n${inlined(imported)}\n}`
+          : inlined(imported),
     )
   for (let { name } of assets.filter((asset) => asset.named)) {
     if (!name.endsWith('.css')) {

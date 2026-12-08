@@ -208,6 +208,16 @@ ${
     // first paint on this enhancement, especially when the side is closed.
     main.includes('data-fit-list')
       ? `\n<script type="module" src="${module('_fit-list.js')}"></script>`
+      : ''}${
+    // The home page's sky (@yaks/platform/home/sky), on a page that draws
+    // it: its sheet in the page's own layer, as the site's (style.css), so
+    // the page's rules for what stands in it answer to the cascade as there.
+    main.includes(' data-sink=')
+      ? `\n<style>@import url('${
+        file('_sky.css')
+      }') layer(sections);</style>\n<script src="${
+        file('sky.js')
+      }" defer></script>`
       : ''}${head ? `\n${head}` : ''}
 </head>
 <body${layout ? ` class="${layout}"` : ''}><main class="${

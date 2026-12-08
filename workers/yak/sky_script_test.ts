@@ -7,7 +7,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { homeStyle, skyScript } from '@yaks/platform/home/assets'
+import { skyScript, skyStyle } from '@yaks/platform/home/assets'
 import { page as home } from './site/mod.ts'
 import { DEPTH, HILLS, MOON, SINK, SUN } from '@yaks/platform/home/sky'
 
@@ -15,7 +15,7 @@ import { DEPTH, HILLS, MOON, SINK, SUN } from '@yaks/platform/home/sky'
 let file = (path: string) =>
   path == '/' ? 'index.html' : `${path.slice(1)}.html`
 let code = await Deno.readTextFile(skyScript)
-let style = await Deno.readTextFile(homeStyle)
+let style = await Deno.readTextFile(skyStyle)
 
 test('the homepage foreground hill fades into the page color in both themes', () => {
   let { document } = parseHTML(home('index.html'))

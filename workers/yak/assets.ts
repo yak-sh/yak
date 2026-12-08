@@ -29,6 +29,7 @@ import {
   homeScript,
   homeStyle,
   skyScript,
+  skyStyle,
 } from '@yaks/platform/home/assets'
 import { playerStyle } from '@yaks/replay/assets'
 import { kit } from './sheet-assets.ts'
@@ -340,6 +341,7 @@ export let ASSETS: Asset[] = [
   { name: '_home.js', bundle: homeScript, named: true },
   ...homeFigures,
   { name: 'sky.js', file: skyScript, named: true },
+  { name: '_sky.css', file: skyStyle, named: true },
   {
     name: '_connected-activity.css',
     file: here('../../packages/platform/connected-activity.css'),

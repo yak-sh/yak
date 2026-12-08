@@ -1,0 +1,494 @@
+/* The home page's sky (sky.tsx draws it, sky.js lays it out), shared by
+   every page that stands under it: the site's home pages (style.css, and
+   style.css here for the landscape) and the sign-in (workers/yak
+   signin-pages.ts). Laid behind the page from its top down to the pencil
+   line under the hero (.Sky_End), and cut off there. sky.js measures where
+   he sits and sets the lengths it is laid out from on it: --u is a 128th of
+   his slot, --x and --feet the middle of his figure and the line he sits
+   on, --rule the pencil line above the section after the hero. Dusk when
+   the page is light, night when it is dark; a touch on the sun or the moon
+   turns it through the other and back (sky.js `spin`). The words over it
+   open with the hero's kicker. */
+
+/* The kicker is underlined twice by hand. */
+.Hello_Kicker {
+  position: relative;
+  width: fit-content;
+  padding-bottom: 0.4rem;
+  color: var(--accent);
+  font-size: var(--small);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.Hello_Kicker::after {
+  content: '';
+  position: absolute;
+  inset: auto -0.4rem 0 -0.15rem;
+  height: 0.55rem;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath d='M2 5.5C40 3.6 95 3.2 198 4.2' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M14 8.2C70 6.4 130 6.2 188 6.9' stroke-width='1.2' stroke-opacity='.7' vector-effect='non-scaling-stroke'/%3E%3C/g%3E%3C/svg%3E")
+    0 0 / 100% 100% no-repeat;
+}
+
+.Sky {
+  --air: linear-gradient(#c3cfee 0%, #d9d6ea 42%, #eed9d3 74%, #f8dfc4 100%);
+  --set: linear-gradient(#e3c6cf 0%, #f1c4b4 40%, #f7b78e 74%, #fbc387 100%);
+  --night: linear-gradient(#151a2c 0%, #1c2340 50%, #2a2e4d 85%, #35345a 100%);
+  --twilight: linear-gradient(#3d4170 0%, #7d5d86 45%, #d9837a 80%, #f6ad73 100%);
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--rule, 0px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.Sky > *,
+.Sky_Grass > * {
+  position: absolute;
+}
+
+.Sky :is(path, circle, line) {
+  vector-effect: non-scaling-stroke;
+}
+
+/* The air, from the top of the page to just under the line. At dusk it
+   starts blue and turns orange as the page scrolls (sky.js --dusk); the
+   night's air lies over it, and the twilight's over that, each as clear
+   as the hour makes it. */
+.Sky_Air {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(var(--feet) + 40 * var(--u));
+  background: var(--air);
+  translate: 0 calc(var(--sink, 0) * var(--u));
+}
+.Sky_Air::before,
+.Sky_Air > * {
+  position: absolute;
+  inset: 0;
+}
+.Sky_Air::before {
+  content: '';
+  background: var(--set);
+  opacity: var(--dusk, 0);
+}
+.Sky_Dark {
+  background: var(--night);
+  opacity: 0;
+}
+.Sky_Twilight {
+  background: var(--twilight);
+  opacity: 0;
+}
+
+/* Each layer of the far scene sinks by its share of the scroll (sky.js
+   --sink, in his units), so it goes up the window by less the farther
+   back it is. */
+.Sky_Far [data-depth] {
+  translate: 0 calc(var(--sink, 0) * 1px);
+}
+
+/* What stands in the sky and on the horizon, drawn in his units around
+   him (viewBox -3000 -800 6000 860). */
+.Sky_Far {
+  left: calc(var(--x) - 3000 * var(--u));
+  top: calc(var(--feet) - 800 * var(--u));
+  width: calc(6000 * var(--u));
+  height: calc(860 * var(--u));
+}
+
+/* The line and the grass under it (viewBox -3000 -60 6000 300), which
+   fades into the page. */
+/* Under the turf it is the page, over whatever has sunk below the line. */
+.Sky_Grass {
+  left: 0;
+  width: 100%;
+  top: calc(var(--feet) - 60 * var(--u));
+  bottom: 0;
+  background: linear-gradient(transparent calc(299 * var(--u)), var(--bg) 0);
+}
+
+.Sky_Turf {
+  left: calc(var(--x) - 3000 * var(--u));
+  top: 0;
+  width: calc(6000 * var(--u));
+  height: calc(300 * var(--u));
+}
+
+.Sky_Glow0 {
+  stop-color: #fff3d6;
+  stop-opacity: 0.95;
+}
+.Sky_Glow1 {
+  stop-color: #fde3bd;
+  stop-opacity: 0.55;
+}
+.Sky_Glow2 {
+  stop-color: #fbe0bf;
+  stop-opacity: 0;
+}
+.Sky_Sun {
+  fill: #fff0cc;
+}
+.Sky_Wisp {
+  fill: #f7cdbb;
+  opacity: 0.85;
+}
+.Sky_Wisp-far {
+  fill: #ecc6d6;
+  opacity: 0.8;
+}
+.Sky_Halo0 {
+  stop-color: #f6efd9;
+  stop-opacity: 0.32;
+}
+.Sky_Halo1 {
+  stop-color: #f6efd9;
+  stop-opacity: 0;
+}
+.Sky_Moon {
+  fill: #f6efd9;
+}
+.Sky_Star {
+  fill: #f1e6d8;
+}
+.Sky_Fly {
+  opacity: 0;
+}
+.Sky_Fly0 {
+  stop-color: #e2f25a;
+}
+.Sky_Fly1 {
+  stop-color: #b9e02e;
+  stop-opacity: 0.85;
+}
+.Sky_Fly2 {
+  stop-color: #9fd41f;
+  stop-opacity: 0;
+}
+.Sky_Farthest {
+  fill: light-dark(#d9c9df, #272e4f);
+}
+.Sky_Farther {
+  fill: light-dark(#c9b5cf, #222a43);
+}
+.Sky_Near {
+  fill: light-dark(#b8a1bd, #1f2a37);
+}
+.Sky_Base {
+  fill: var(--bg);
+}
+.Sky_Turf0 {
+  stop-color: light-dark(#e6deae, #2b3a2c);
+}
+.Sky_Turf1 {
+  stop-color: light-dark(#d9dfbe, #2b3a2c);
+  stop-opacity: 0;
+}
+.Sky_Line {
+  fill: none;
+  stroke: light-dark(#8a9659, #6f8b58);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+@media (prefers-color-scheme: dark) {
+  .Sky_Dark {
+    opacity: 1;
+  }
+}
+@media not (prefers-color-scheme: dark) {
+  .Sky_Night {
+    display: none;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .Sky_Day {
+    display: none;
+  }
+}
+/* While the sky turns, both scenes are drawn, each as clear as the hour
+   makes it, and the stars ride the wheel on a canvas of their own under
+   the scene (sky.js `wheel`). */
+.Sky[data-turn] :is(.Sky_Day, .Sky_Night) {
+  display: revert;
+}
+.Sky_Trails {
+  display: none;
+  top: 0;
+  left: 0;
+}
+.Sky[data-turn='wheel'] .Sky_Trails {
+  display: block;
+}
+.Sky[data-turn='wheel'] .Sky_Stars {
+  visibility: hidden;
+}
+
+/* A touch on the sky (sky.js): the sun's glow and the moon's halo swell
+   under a mouse, which shows they answer one, and the stars it passes
+   brighten. */
+:root:has(.Sky[data-over]) {
+  cursor: pointer;
+}
+.Sky_Glow,
+.Sky_Halo,
+.Sky_Star {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.Sky[data-over='sun'] .Sky_Glow,
+.Sky[data-over='moon'] .Sky_Halo {
+  scale: 1.15;
+}
+.Sky_Star.Sky_Star-near {
+  opacity: 1;
+  scale: 1.8;
+}
+
+/* A shooting star (sky.js `shoot`), drawn along its way with its head at
+   the origin: what runs is hidden until it does, and the tail is drawn out
+   from the head. */
+.Sky_Run {
+  opacity: 0;
+}
+.Sky_Tail {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+}
+.Sky_Tail0 {
+  stop-color: #f1e6d8;
+  stop-opacity: 0;
+}
+.Sky_Tail1 {
+  stop-color: #fff6e6;
+  stop-opacity: 0.95;
+}
+.Sky_Head {
+  fill: #fffaf0;
+}
+
+/* Birds (sky.js): each a filled shape drawn in the dusk, with a hair of
+   outline so a wing seen edge on is still a line. */
+.Sky_Bird {
+  fill: #8a705c;
+  stroke: #8a705c;
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .Sky_Drift {
+    animation: Sky-drift 200s ease-in-out infinite alternate;
+  }
+  .Sky_Star-blink {
+    animation: Sky-blink 5s ease-in-out infinite;
+  }
+  .Sky_Fly {
+    animation: Sky-fly 9s ease-in-out infinite;
+  }
+  .Sky_Glow,
+  .Sky_Halo {
+    transition: scale 0.8s ease;
+  }
+  .Sky_Star {
+    transition: opacity 1.2s ease, scale 1.2s ease;
+  }
+  .Sky_Star-near {
+    transition-duration: 0.25s;
+  }
+}
+@keyframes Sky-drift {
+  to {
+    transform: translateX(90px);
+  }
+}
+@keyframes Sky-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+@keyframes Sky-fly {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.25;
+    transform: translate(16px, -10px);
+  }
+  75% {
+    opacity: 0.9;
+    transform: translate(26px, 2px);
+  }
+}
+
+/* The pencil line under the hero, where the sky is cut off. */
+.Sky_End {
+  min-height: 2.2rem;
+}
+
+/* The ink and the links of the words laid in the landscape's sky. */
+:root:has(.Sky[data-landscape]) {
+  --sky-ink: light-dark(#374450, #e0e6f2);
+  --sky-accent: light-dark(#315342, #b8dbad);
+}
+
+/* The landscape (<.Sky data-landscape>): hills painted in earth and green,
+   clouds, fog and motes, its turf reaching the page's color beyond the
+   hero. */
+.Sky[data-landscape] {
+  --hill-green: light-dark(#a0ac73, #566d47);
+  --hill-earth: light-dark(#d6c1ac, #544138);
+  height: max(var(--rule, 0px), calc(var(--feet, 0px) + 240 * var(--u, 0px)));
+  contain: layout paint;
+}
+
+.Sky[data-landscape] .Sky_FarthestTop {
+  stop-color: light-dark(#c9b5cf, #4b526f);
+}
+
+.Sky[data-landscape] .Sky_FarthestFoot,
+.Sky[data-landscape] .Sky_Turf1 {
+  stop-color: var(--bg);
+}
+
+.Sky[data-landscape] .Sky_FartherTop {
+  stop-color: color-mix(in srgb, var(--hill-green) 14%, var(--hill-earth));
+}
+
+.Sky[data-landscape] .Sky_FartherFoot {
+  stop-color: var(--hill-earth);
+}
+
+.Sky[data-landscape] .Sky_NearTop {
+  stop-color: color-mix(in srgb, var(--hill-green) 57%, var(--hill-earth));
+}
+
+.Sky[data-landscape] .Sky_NearFoot {
+  stop-color: color-mix(in srgb, var(--hill-green) 28%, var(--hill-earth));
+}
+
+.Sky[data-landscape] .Sky_Turf0 {
+  stop-color: var(--hill-green);
+}
+
+.Sky[data-landscape] .Sky_Turf1 {
+  stop-opacity: 1;
+}
+
+.Sky[data-landscape] .Sky_Far {
+  overflow: visible;
+}
+
+/* The dusk's clouds (sky.tsx `cloud`): cool on top, warm toward the base,
+   and lit gold along it by the low sun. */
+.Sky_Cloud {
+  opacity: .85;
+}
+
+.Sky_Cloud0 {
+  stop-color: #d6c8e0;
+  stop-opacity: .55;
+}
+
+.Sky_Cloud1 {
+  stop-color: #efc6cb;
+  stop-opacity: .85;
+}
+
+.Sky_Cloud2 {
+  stop-color: #f9cca4;
+}
+
+.Sky_CloudLight {
+  fill: #ffe0b0;
+  opacity: .6;
+}
+
+@media (width < 64rem) {
+  .Sky_Cloud-wide {
+    display: none;
+  }
+}
+
+@media (width >= 64rem) {
+  .Sky_Cloud-narrow {
+    display: none;
+  }
+}
+
+/* The night's fog, faint enough for the stars to show through it. */
+.Sky_Fog0 {
+  stop-color: #b4bedd;
+  stop-opacity: .16;
+}
+
+.Sky_Fog1 {
+  stop-color: #b4bedd;
+  stop-opacity: 0;
+}
+
+.Sky_SunSlot {
+  left: 58.5%;
+  top: calc(var(--feet) - clamp(9.5rem, 14.5vw, 14rem));
+}
+
+@media (width < 64rem) {
+  .Sky_SunSlot {
+    left: 90%;
+    top: calc(var(--feet) - 4.9rem);
+  }
+}
+
+.Sky_Motes {
+  inset-inline: 0;
+  top: var(--feet);
+}
+
+.Sky_Mote {
+  position: absolute;
+  left: var(--x-at);
+  top: calc(var(--y-at) * var(--u));
+  width: 8px;
+  height: 8px;
+  background: radial-gradient(circle, #fff5c9 0 12%, #f9e8a9 26%, transparent
+    70%);
+  opacity: .65;
+}
+
+.Sky_Mote:nth-child(even) {
+  --drift: -16px;
+  width: 6px;
+  height: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .Sky_Mote {
+    animation: Sky-mote var(--time) var(--lead) ease-in-out infinite alternate;
+  }
+}
+
+@keyframes Sky-mote {
+  0% {
+    opacity: .15;
+  }
+  42% {
+    opacity: .85;
+    transform: translate(calc(var(--drift, 16px) * .45), -7px);
+  }
+  100% {
+    opacity: .3;
+    transform: translate(var(--drift, 16px), 2px);
+  }
+}

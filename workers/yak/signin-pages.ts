@@ -8,6 +8,8 @@ import { SENT } from '@yaks/ux/sending'
 import { createElement as h, Fragment } from 'react'
 import type { Face, Shown } from '@yaks/platform/connections-page'
 import { tile } from './render/mod.ts'
+import { Sky } from '@yaks/platform/home/sky'
+import { Idle } from './mascot.ts'
 import { shown } from '@yaks/phone'
 import { CODE_NOTE, texted } from './signin.ts'
 import { beginPath, type Offered } from './oidc.ts'
@@ -25,15 +27,63 @@ import {
   home,
   howTo,
   keyBox,
+  type Kids,
   logo,
   type Offer,
   page,
   run,
+  type Said,
   said,
   send,
   signingIn,
   status,
 } from './pages.ts'
+
+/** The sign-in's door: the home page's hero (@yaks/platform/home), its sky
+ * over it and the yak on its line, with the sign-in's words laid out in the
+ * sky as the hero's are, and no card. The lead, when it is the pitch, is the
+ * hero's kicker over the title; any other lead is said under it. The words
+ * and the parts are the page's own, so this is only how they look
+ * (pages.css `.Door`). Its id is what the home page swaps in when somebody
+ * on it goes to sign in (@yaks/platform/home door.js). */
+let door = (env: Host, at: Said & { lead: string }, ...parts: Kids[]) => {
+  let kicker = at.lead == PITCH
+  return page(
+    env,
+    {
+      ...at,
+      lead: undefined,
+      layout: 'Door',
+      preview: at.preview ?? {
+        title: `${at.title} · yaks.app`,
+        description: at.lead,
+      },
+    },
+    Sky({ landscape: true }),
+    h(
+      'section',
+      { className: 'Door', id: 'door', 'aria-labelledby': 'door-title' },
+      // The words in a frame of their own, so a frame a send draws
+      // (@yaks/ux/sending `SENT`) stands in their place under the same sky.
+      h(
+        'div',
+        { className: 'Door_Words' },
+        kicker
+          ? h('p', { className: 'Hello_Kicker' }, at.lead.replace(/\.$/, ''))
+          : null,
+        h('h1', { className: 'Door_Title', id: 'door-title' }, at.title),
+        kicker ? null : h('p', { className: 'Door_Lead' }, at.lead),
+        ...parts,
+      ),
+      h(
+        'div',
+        { className: 'Hello_Yak' },
+        h(Idle, { className: 'Wander_Image' }),
+      ),
+      h('div', { className: 'Sky_End', 'aria-hidden': 'true' }),
+    ),
+  )
+}
 
 // The path of an address, whole or bare; nothing, for one that is neither.
 let pathOf = (href: string) => {
@@ -132,7 +182,7 @@ export let askEmail = (at: {
 }, env: Host = {}) => {
   let copy = at.copy && copying(at.copy)
   let invite = at.by == null ? null : inviteCard(at.by)
-  return page(
+  return door(
     env,
     {
       title: invite?.title ?? copy?.title ?? 'Sign in or sign up',
@@ -173,6 +223,7 @@ export let askEmail = (at: {
           ? ''
           : ` Signing up is free, with $${STARTER} of building credit.`,
       ),
+      // The box and its button on one line, as the hero's box is.
       h(
         Form.Field,
         null,
@@ -181,23 +232,37 @@ export let askEmail = (at: {
           { htmlFor: 'sign-in-address' },
           at.texts ? 'Email or mobile number' : 'Email',
         ),
+        h(
+          Form.Line,
+          { className: 'Door_Line' },
+          h(Field, {
+            id: 'sign-in-address',
+            className: 'Door_Field',
+            name: 'address',
+            required: true,
+            autofocus: true,
+            autocomplete: 'email',
+            ...at.texts
+              ? {
+                type: 'text',
+                autocapitalize: 'off',
+                spellcheck: 'false',
+                placeholder: 'you@example.com or 269-555-0142',
+                'aria-label': 'Your email or mobile number',
+                'aria-describedby': 'by-text',
+              }
+              : {
+                type: 'email',
+                placeholder: 'you@example.com',
+                'aria-label': 'Your email',
+              },
+          }),
+          send('Send me a code'),
+        ),
         at.texts
           ? h(
             Fragment,
             null,
-            h(Field, {
-              id: 'sign-in-address',
-              name: 'address',
-              type: 'text',
-              required: true,
-              autofocus: true,
-              autocomplete: 'email',
-              autocapitalize: 'off',
-              spellcheck: 'false',
-              placeholder: 'you@example.com or 269-555-0142',
-              'aria-label': 'Your email or mobile number',
-              'aria-describedby': 'by-text',
-            }),
             h(
               Form.Hint,
               { id: 'by-text' },
@@ -207,21 +272,11 @@ export let askEmail = (at: {
               h('a', { href: url(env, '/privacy') }, 'yaks.app/privacy'),
             ),
             run(
-              "{let n=document.currentScript.previousElementSibling,f=n.previousElementSibling,s=()=>n.hidden=f.value.includes('@');f.addEventListener('input',s);s()}",
+              "{let n=document.currentScript.previousElementSibling,f=document.getElementById('sign-in-address'),s=()=>n.hidden=f.value.includes('@');f.addEventListener('input',s);s()}",
             ),
           )
-          : h(Field, {
-            id: 'sign-in-address',
-            name: 'address',
-            type: 'email',
-            required: true,
-            autofocus: true,
-            autocomplete: 'email',
-            placeholder: 'you@example.com',
-            'aria-label': 'Your email',
-          }),
+          : null,
       ),
-      send('Send me a code'),
     ),
     at.providers?.length
       ? h(
@@ -316,7 +371,7 @@ export let askCode = (at: {
           (left.told ? ' We have been told.' : ''),
       )
       : null
-  return page(
+  return door(
     env,
     {
       title: text ? 'Check your texts' : 'Check your email',
@@ -344,22 +399,26 @@ export let askCode = (at: {
         Form.Field,
         null,
         h(Form.Label, { htmlFor: 'sign-in-code' }, 'Your six-digit code'),
-        h(Field, {
-          id: 'sign-in-code',
-          className: 'Code',
-          placeholder: '6 digits from your code',
-          name: 'code',
-          inputmode: 'numeric',
-          // Or a standing link's twenty-digit password (link.ts), which a
-          // directory's reviewer types here.
-          pattern: '[0-9]{6}|[0-9]{4}([ \\-]?[0-9]{4}){4}',
-          maxlength: 24,
-          required: true,
-          autofocus: true,
-          autocomplete: 'one-time-code',
-        }),
+        h(
+          Form.Line,
+          { className: 'Door_Line' },
+          h(Field, {
+            id: 'sign-in-code',
+            className: 'Code Door_Field',
+            placeholder: '6 digits from your code',
+            name: 'code',
+            inputmode: 'numeric',
+            // Or a standing link's twenty-digit password (link.ts), which a
+            // directory's reviewer types here.
+            pattern: '[0-9]{6}|[0-9]{4}([ \\-]?[0-9]{4}){4}',
+            maxlength: 24,
+            required: true,
+            autofocus: true,
+            autocomplete: 'one-time-code',
+          }),
+          send('Sign in'),
+        ),
       ),
-      send('Sign in'),
     ),
     h(
       Form,

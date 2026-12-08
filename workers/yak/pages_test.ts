@@ -125,8 +125,8 @@ test('pages: a stranger signing in for a copy reads which app it is of', async (
   assertEquals(sold.says[1], 'At your own address, with your own data.')
   assertEquals(sold.picture, undefined)
   assertEquals((await reads(askEmail({}, env))).says.slice(0, 2), [
+    'Build, host and share web apps',
     'Sign in or sign up',
-    'Build, host and share web apps.',
   ])
 })
 

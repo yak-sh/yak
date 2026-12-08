@@ -34,6 +34,20 @@ test('assets: a named sheet holds its imports in place and names what it points 
   )
 })
 
+test('assets: a sheet imported into a layer is held in place in that layer', () => {
+  let { files, names } = plan(
+    [{ name: 'style.css', named: true }],
+    encoded({
+      'style.css': "@import url('sky.css') layer(sections);\na { color: red }",
+      'sky.css': '.Sky { top: 0 }',
+    }),
+  )
+  equal(
+    decoded(files.get(names['style.css'])),
+    '@layer sections {\n.Sky { top: 0 }\n}\na { color: red }',
+  )
+})
+
 test('assets: a name changes with the bytes and only then, and only a named asset has one', () => {
   let name = (js: string) =>
     plan(
