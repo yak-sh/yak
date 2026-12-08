@@ -18,6 +18,7 @@ import { opening } from '@yaks/platform/opening'
 import { OPEN_PATH } from '@yaks/timing/interaction'
 import { openScript, plainAddress } from '@yaks/platform/open-script'
 import { keptDraftScript } from '@yaks/platform/operator-early-draft'
+import { keptLiftScript } from '@yaks/platform/operator-box-lift'
 import { ADMIN, framed, LOGOUT } from '@yaks/platform/routes'
 
 // @yaks/platform's page report door (workers/yak/page-report.ts `PATH`).
@@ -38,7 +39,9 @@ keeping(globalThis as unknown as Scope, {
   shellOnly: { [ADMIN]: shell },
   genericShell: shell,
   opening: (source) =>
-    `(${keptDraftScript()}, ${openScript(OPEN_PATH, source)})`,
+    `(${keptDraftScript()}, ${keptLiftScript()}, ${
+      openScript(OPEN_PATH, source)
+    })`,
   report: OPEN_PATH,
   broke: BROKE,
   failed: (why) => failurePage(look, why),

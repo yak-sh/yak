@@ -339,7 +339,17 @@
     flex: auto;
   }
   .Frame_Menu {
+    position: relative;
     display: none;
+  }
+  /* What waits is worn on the icon's corner, taking no room of the bar's:
+     the count comes after the page (operator-page.ts streams it without),
+     and the title beside it stays where it was first drawn. */
+  .Frame_Menu > .Badge {
+    position: absolute;
+    top: -.25rem;
+    right: -.25rem;
+    min-width: 1.1rem;
   }
   .Frame_MenuWord {
     position: absolute;

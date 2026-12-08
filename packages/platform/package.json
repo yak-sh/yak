@@ -131,6 +131,7 @@
     "./operator-talk-browser": "./operator-talk-browser.ts",
     "./operator-opening-browser": "./operator-opening-browser.ts",
     "./operator-early-draft": "./operator-early-draft.ts",
+    "./operator-box-lift": "./operator-box-lift.ts",
     "./operator-copy-browser": "./operator-copy-browser.ts",
     "./entry-actions": "./entry-actions.ts",
     "./entry-actions-browser": "./entry-actions-browser.ts",

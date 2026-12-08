@@ -78,6 +78,7 @@ import {
 import { FRAME } from '@yaks/ui/navigate'
 import { apex, spaceHost, url } from '@yaks/platform/host'
 import { earlyDraftScript } from '@yaks/platform/operator-early-draft'
+import { liftScript } from '@yaks/platform/operator-box-lift'
 import { BROWSER_ZONE, timeZone } from '@yaks/platform/local-time'
 import {
   backTo,
@@ -2122,7 +2123,11 @@ let askBox = (
       'data-ask': '',
       'data-early-draft': scope,
     }, h(Ask, { asking, place })),
-    h('script', { dangerouslySetInnerHTML: { __html: earlyDraftScript() } }),
+    h('script', {
+      dangerouslySetInnerHTML: {
+        __html: `${earlyDraftScript()};${liftScript()}`,
+      },
+    }),
   ]
 }
 
@@ -3214,14 +3219,12 @@ let foot = sticky && window.ResizeObserver && new ResizeObserver(() => {
   footing ??= requestAnimationFrame(() => {
     footing = null
     askRoot.closest('[data-talk-view]')?.style.setProperty('--transcript-foot', sticky.offsetHeight + 'px')
-    document.documentElement.style.setProperty('--talk-box', sticky.offsetHeight + 'px')
   })
 })
 foot?.observe(sticky)
 signal.addEventListener('abort', () => {
   foot?.disconnect()
   if (footing != null) cancelAnimationFrame(footing)
-  document.documentElement.style.removeProperty('--talk-box')
 }, { once: true })
 // The conversation is threaded about the app chosen once the press's frame
 // has painted the app beside it: drawing it again is most of a press's time,
