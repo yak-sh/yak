@@ -28,7 +28,7 @@ import {
   type SandboxRequest,
 } from '@yaks/sandbox'
 import { type Layer, WORKSPACE } from '@yaks/sandbox/bubblewrap'
-import type { Runner, Tool } from '@yaks/session'
+import { currentStatus, openOf, type Runner, type Tool } from '@yaks/session'
 
 /** The host tools an exposed session is offered where the isolation names
  * none: reads, among them the box's read-only reads of yaks.app's Workers
@@ -102,6 +102,39 @@ export let exposed = async (g: Graph, session: Eid): Promise<boolean> => {
     at = comp(row, 'spawned')?.parent as Eid | undefined
   }
   return !!at
+}
+
+// A lander is over once it settles holding no open task and owing no call, not
+// after the quiet that ends a session with no process (@yaks/session/ended):
+// until then it watches every task it was told of, and each note on one wakes
+// it for a paid turn. Whatever is said to it by name reopens it.
+let resting = async (
+  g: Graph,
+  session: Eid,
+  runner: Runner,
+): Promise<Runner> => {
+  let [row] = g.vocab.comp('lands') ? await g.get([session], ['lands']) : []
+  if (!row?.lands) return runner
+  return {
+    ...runner,
+    ended: async (s) => {
+      await runner.ended?.(s)
+      if (await currentStatus(g, s) != 'settled') return
+      if ((await openOf(g, s)).some((b) => comp(b, 'entry')?.session == s)) {
+        return
+      }
+      let held = g.vocab.comp('claim')
+        ? await g.read(
+          line`.claim.session=${s}&.task&!completed&!cancelled&.limit=1`,
+        )
+        : []
+      if (held.length) return
+      await g.apply([{ entity: { eid: s }, session: { ended: true } }], {
+        trusted: true,
+        stamp: false,
+      })
+    },
+  }
 }
 
 // The environment a command runs in on the host.
@@ -427,8 +460,8 @@ let NOTE =
 
 /** The runner an exposed session is answered with: the registry above in
  * place of the host's tools, persona tool lists and remote servers, and the
- * runner's instructions with {@link NOTE} after them. Every other session
- * keeps `runner`. */
+ * runner's instructions with {@link NOTE} after them. A lander keeps `runner`
+ * and is ended once its work is done; every other session keeps `runner`. */
 export let isolate = (
   g: Graph,
   isolation: Isolation = {},
@@ -437,7 +470,7 @@ export let isolate = (
   let box = isolation.sandbox && sandboxed(g, isolation.sandbox)
   let allowed = new Set(isolation.tools ?? READS)
   return async (session: Eid, runner: Runner): Promise<Runner> => {
-    if (!await exposed(g, session)) return runner
+    if (!await exposed(g, session)) return resting(g, session, runner)
     let host = new Map(
       [...runner.tools, ...runner.named?.() ?? []]
         .filter((t) => allowed.has(t.name))

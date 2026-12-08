@@ -118,6 +118,45 @@ test('a fixer, a helper and what they start are exposed; a lander and a personâ€
   }
 })
 
+test('a settled lander is over at once, unless it holds open work', async () => {
+  let o = await office()
+  try {
+    await o.g.apply([
+      { entity: { eid: 'task' }, task: {} },
+      { entity: { eid: 'task' }, claim: { session: 'landing' } },
+      {
+        entity: { eid: 'in' },
+        entry: { session: 'landing' },
+        content: { body: 'Land it.' },
+      },
+      {
+        entity: { eid: 'ask' },
+        entry: { session: 'landing' },
+        ask: { through: 'in' },
+        attempt: {},
+      },
+      {
+        entity: { eid: 'out' },
+        entry: { session: 'landing' },
+        output: { source: 'ask' },
+        content: { body: 'Landed.' },
+      },
+    ], { trusted: true })
+    let over = async () => {
+      await (await o.scope('landing', o.runner)).ended!('landing')
+      let [row] = await o.g.read('.entity.eid=landing&.fields=session.ended')
+      return (row.session as Comp | undefined)?.ended === true
+    }
+    equal(await over(), false)
+    await o.g.apply([{ entity: { eid: 'task' }, completed: {} }], {
+      trusted: true,
+    })
+    equal(await over(), true)
+  } finally {
+    await o.host.close()
+  }
+})
+
 test('an exposed session holds its sandbox, submit_patch and the named reads, nothing else of the host', async () => {
   let o = await office()
   try {

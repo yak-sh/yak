@@ -250,7 +250,9 @@ patch if the checkout is empty. Submission queues the handoff for the current
 claim holder when another session holds the task. When the fixer holds it, the
 new lander takes the claim in the same write as the handoff. Landers record
 their reason when rejecting a patch and release the claim if they are done
-working on the task.
+working on the task. A lander that settles holding no open task and owing no
+call is ended at once, so notes on tasks it was told of do not wake it; what is
+said to it by name reopens it.
 
 The sandbox is disposed when the transcript ends or hands off its patch. Its
 instructions are the runner's with a note on where it works. An exposed fixer
