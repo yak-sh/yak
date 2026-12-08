@@ -1273,8 +1273,8 @@ Operators receive namespaced tools; the connector discovers the same commands at
 mode lists them under its `mcp` object while the connector's published tool
 roster stays fixed. Discovery failures report to the tracker and leave a
 retryable connection status command. Calls recheck ownership and the current
-configuration, and never retry a remote mutation after a missing response or a
-sign-in challenge.
+configuration of the named server without discovering other servers. They never
+retry a remote mutation after a missing response or a sign-in challenge.
 
 Connecting a server finds what it takes, as Claude's and ChatGPT's connectors
 do: only its address is needed. Unnamed, it is called what its `serverInfo`
@@ -1776,7 +1776,10 @@ and its admin trace address. The tracker groups it by phase or tool so the same
 issue reaches the fixer as one bug. A step several turns share is recorded in
 each, and files one occurrence. A tool's `waited` stage, such as the `wait`s an
 `app_preview` was asked for, is its caller's choice rather than latency, and the
-budget does not count it.
+budget does not count it. For a connected MCP tool, `mcp_call` measures the SDK
+call through receipt of the result, including protocol setup if the SDK session
+was cold. The full tool time includes platform access checks and credential
+lookup; for a cached client those happen before `mcp_call`.
 
 An outlasting tool reports `outlast_rpc` from the caller beside the stages
 returned by Outlast. The RPC includes the run, so these times are not additive.

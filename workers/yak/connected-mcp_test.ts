@@ -43,6 +43,7 @@ import type { D1Like } from '@yaks/d1'
 import { vaultOf } from './vault.ts'
 import { PLATFORM_OBJECT } from './door.ts'
 import { KERNEL, meta } from './meta.ts'
+import { spansOf, type Tally, tallying, traced } from './lib/hops.ts'
 
 // The machine, and the gateway in the apps' namespace that reaches it while
 // it is `up`.
@@ -143,10 +144,14 @@ test('Operator steps reuse the connected MCP client and send each call as its ow
   assertEquals(first.tools.map((tool) => tool.name), ['tasks__publish_mockup'])
   assertEquals(second.tools.map((tool) => tool.name), ['tasks__publish_mockup'])
   assertEquals(await first.instructions, await second.instructions)
-  await second.tools[0].run({
-    entity: { eid: mint() },
-    call: { args: { html: '<b>x</b>' } },
-  }, store.g)
+  let tally: Tally = new Map()
+  traced(tally)
+  await tallying(tally, () =>
+    second.tools[0].run({
+      entity: { eid: mint() },
+      call: { args: { html: '<b>x</b>' } },
+    }, store.g))
+  assertEquals(spansOf(tally).filter(([name]) => name == 'mcp_call').length, 1)
   assertEquals(
     box.calls.slice(before).filter((call) =>
       call.method != 'notifications/initialized'

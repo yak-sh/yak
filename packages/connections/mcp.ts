@@ -16,7 +16,7 @@
 // space is, and to anyone else it is not connected.
 import { line } from '@yaks/query'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { type Bundle, type Comp, mint } from '@yaks/graph'
+import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { after } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
@@ -86,6 +86,8 @@ type Host = Ctx & {
   every?: boolean
   /** A caller that owns an isolate can keep its connected clients there. */
   clients?: ConnectedClients
+  /** Observe the SDK call, including any work its token callback performs. */
+  measureCall?: <T>(run: () => Promise<T>) => Promise<T>
 }
 /** A person's seat in a space, as the servers reached there ask it: one who
  * owns it, one who writes there, one who only reads, or none. */
@@ -538,13 +540,17 @@ export let remoteCommands = (
   // they own it: owning it is what let them share it, and their calls carry
   // that person's credential. One who leaves or is demoted shares nothing
   // there, and owning it again shares it again; the row stays as it was.
+  let sharedIn = (r: Bundle) => {
+    let c = comp(r, 'mcp_server')
+    return !!host.space && !host.every && c.space == host.space &&
+      c.everyone === true && !c.machine
+  }
   let shared = async () => {
     if (!host.space || !person || host.every) return []
     let found = (await host.graph.read(
       line`.mcp_server.space=${host.space}&.mcp_server.everyone=true&*`,
     )).filter((r) =>
-      !r.trashed && comp(r, 'mcp_server').owner != person &&
-      !comp(r, 'mcp_server').machine
+      !r.trashed && comp(r, 'mcp_server').owner != person && sharedIn(r)
     )
     let by = [...new Set(found.map((r) => String(comp(r, 'mcp_server').owner)))]
     let seats = await Promise.all(by.map((p) => host.seat?.(p) ?? null))
@@ -579,11 +585,29 @@ export let remoteCommands = (
     checkNamespaces(all.map((s) => s.server))
     return all
   }
+  // A call names a server by eid, not namespace. Read just that server and
+  // the caller's seat in parallel, rather than discovering everyone's tools
+  // or opening tunnels to servers the call doesn't use. The roster conveys
+  // no authority: sharing, seats, settings and tunnel reach are checked now.
   let owned = async (id: string) => {
-    let found = (await servers()).find((s) => s.id == id)
-    if (!found) {
-      throw refuse('access', 'This MCP server is not connected for you.')
-    }
+    let missing = () =>
+      refuse('access', 'This MCP server is not connected for you.')
+    if (!person || !minted(id)) throw missing()
+    let [held, [row]] = await Promise.all([
+      seat(),
+      host.graph.read(line`.entity.eid=${id}&.mcp_server&*`),
+    ])
+    if (!held || !row || row.trashed) throw missing()
+    let owner = String(comp(row, 'mcp_server').owner)
+    if (
+      owner == person
+        ? !here(row)
+        : !writing(held) || !sharedIn(row) || await host.seat?.(owner) != 'owns'
+    ) throw missing()
+    let server = serverOf(row)
+    let found = server && await reached(server)
+    if (!found) throw missing()
+    owners.set(id, owner)
     return found
   }
   let afterServer = (id: string, owner: string, rows: Bundle[]) =>
@@ -865,7 +889,8 @@ export let remoteCommands = (
     }
     let reply: Awaited<ReturnType<typeof c.call>>
     try {
-      reply = await c.call(name, args)
+      let run = () => c.call(name, args)
+      reply = await (host.measureCall ? host.measureCall(run) : run())
     } catch (e) {
       let tools = await c.list().catch(() => null)
       if (tools && !tools.some((t) => t.name == name)) {

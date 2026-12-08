@@ -47,6 +47,7 @@ import {
 } from '@yaks/graph'
 import { MCPError, nameOf } from '@yaks/mcp-client'
 import { CallError } from '@yaks/tools/errors'
+import { spanned } from './lib/hops.ts'
 
 // The tunnel's code is loaded by the first server on a machine, which almost
 // nobody has. A server is connected in a space (@yaks/connections/mcp
@@ -87,6 +88,7 @@ let serversOf = (
       : {},
     ...every ? { every } : {},
     clients,
+    measureCall: (run) => spanned('mcp_call', run),
     report: (e) => caught(e, { request: 'connected MCP' }),
     signIn: space
       ? async () => {

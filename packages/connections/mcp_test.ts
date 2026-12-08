@@ -26,7 +26,7 @@ import { provenanceDoc } from '@yaks/provenance'
 import { edgeDoc } from '@yaks/edge'
 import { mcpDoc } from '@yaks/mcp-client/vocab'
 import { fixture } from '../../packages/mcp-client/testing.ts'
-import { hostKey, remoteCommands, type Seat } from './mcp.ts'
+import { connectedClients, hostKey, remoteCommands, type Seat } from './mcp.ts'
 
 let setup = async () => {
   let vocab = loadVocab([
@@ -119,6 +119,55 @@ test('connected MCP discovery and dispatch retain exact schemas, names and struc
     Error,
     'not connected for you',
   )
+})
+
+test('a connected tool rechecks its own server, without looking up unrelated servers', async () => {
+  let { host, person, other } = await setup()
+  let f = fixture(), space = mint(), machine = mint()
+  let opened: string[] = [], read: string[] = []
+  let graphHost: typeof host.graph = {
+    ...host.graph,
+    read: (q) => {
+      read.push(String(q))
+      return host.graph.read(q)
+    },
+  }
+  let settings = {
+    ...host,
+    graph: graphHost,
+    space,
+    machine: (id: string) => {
+      opened.push(id)
+      return Promise.resolve(f.fetcher)
+    },
+  }
+  let owner = remoteCommands(person, settings, { fetch: f.fetcher })
+  let target = await owner.configure({
+    name: 'Books',
+    url: 'https://books.test/mcp',
+    everyone: true,
+  })
+  let clients = connectedClients(0)
+  let member = remoteCommands(other, { ...settings, clients }, {
+    fetch: f.fetcher,
+  })
+  await member.configure({ name: 'Local', url: '/mcp', machine })
+  let { commands } = await member.catalogue()
+  let tool = commands.find((c) => c.namespace == 'Books')!
+  opened.length = read.length = 0
+  let answer = await member.call(tool.at, tool.name, { html: 'hello' })
+  assertEquals(answer.value?.structuredContent, { saved: 'hello' })
+  assertEquals(opened, [])
+  assertEquals(read.filter((q) => q.includes('.mcp_server')), [
+    `.entity.eid=${target.server}&.mcp_server&*`,
+  ])
+  await owner.set(target.server, { everyone: false })
+  await assertRejects(
+    () => member.call(tool.at, tool.name, {}),
+    Error,
+    'not connected for you',
+  )
+  assertEquals(f.calls.filter((call) => call.method == 'tools/call').length, 1)
 })
 
 test('configuration is idempotent, namespace collisions are visible and removing access stops calls', async () => {
