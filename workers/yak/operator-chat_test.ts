@@ -387,14 +387,16 @@ test('the sidebar and Apps page ask for the same app icons', () => {
     [...page.querySelectorAll(selector)].map((mark) => [
       mark.querySelector('img')?.getAttribute('src') ?? '',
       mark.getAttribute('style') ?? '',
+      mark.getAttribute('data-app-mark') ?? '',
     ]).sort(([a], [b]) => a.localeCompare(b))
   let sidebar = (doc: Document) => sources(doc, '[data-fit-list] .Sidebar_Icon')
   let icons = sidebar(owner.document)
   assertEquals(icons, sources(library, '#apps .Rows_Mark'))
   assertEquals(icons, sidebar(chosen.document))
   assert(
-    icons.every(([src, style]) =>
-      src.includes('?display&v=') && style.includes('data:image/svg+xml,')
+    icons.every(([src, style, letter]) =>
+      src.includes('?display&v=') && /--app-mark:\s*#[0-9a-f]{6}/.test(style) &&
+      /^\S$/u.test(letter)
     ),
   )
 })
