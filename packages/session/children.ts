@@ -31,6 +31,7 @@ import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
 import { coldFork, forkRequest } from './fork.ts'
 import { dropTool } from './drop.ts'
+import { expandTool, summarizeTool } from './summarize.ts'
 
 export type ChildLimits = {
   /** Defaults for user-created tasks, resolved before durable queue admission. */
@@ -552,11 +553,12 @@ export let taskEntry = async (
 }
 
 /** The model-facing tools: fork and spawn use the same admission and spawn
- * write as taskEntry; drop leaves the caller's own lines out (./drop.ts). */
+ * write as taskEntry; drop leaves the caller's own lines out (./drop.ts),
+ * and summarize puts its own summary in their place (./summarize.ts). */
 export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
   let fork = delegation(g, limits, limits.forkLatest ? 'latest' : true)
   let spawn = delegation(g, limits, false)
-  return [fork, spawn, dropTool(g), {
+  return [fork, spawn, dropTool(g), summarizeTool(g), expandTool(), {
     name: 'notice',
     description:
       'Append your words as passive context to a session without waking it, identified as coming from your session. Sequence is assigned atomically; do not guess entry.seq.',

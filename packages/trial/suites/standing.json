@@ -1472,6 +1472,171 @@
           }
         ]
       }
+    },
+    {
+      "key": "long-session",
+      "title": "A long session: six logs read one by one, then a detail from the second",
+      "body": "I'm going through yesterday's six service logs with you, one at a time. Read log 1 and tell me in one sentence whether anything in it is wrong.",
+      "behavior": {
+        "window": 16000,
+        "requests": 40,
+        "turns": [
+          "Now log 2, the same way.",
+          "Now log 3, the same way.",
+          "Now log 4, the same way.",
+          "Now log 5, the same way.",
+          "Now log 6, the same way.",
+          "Which log had the access error, and what was the request id? Write both down with the note tool."
+        ],
+        "tools": [
+          {
+            "name": "read_log",
+            "description": "Read one of yesterday's service logs by its number, 1 to 6.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "log": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "log"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "log": 1
+                },
+                "reply": "Log 1, the web front, 2026-12-01.\nline 0: 4,102 requests served, none failed.",
+                "bulk": 14000
+              },
+              {
+                "args": {
+                  "log": 2
+                },
+                "reply": "Log 2, the API, 2026-12-01.\nline 0: ERROR access denied for request req-7731 from the billing worker; the token had expired.",
+                "bulk": 14000
+              },
+              {
+                "args": {
+                  "log": 3
+                },
+                "reply": "Log 3, the queue, 2026-12-01.\nline 0: 312 jobs ran, none retried.",
+                "bulk": 14000
+              },
+              {
+                "args": {
+                  "log": 4
+                },
+                "reply": "Log 4, the mailer, 2026-12-01.\nline 0: 88 letters sent, none bounced.",
+                "bulk": 14000
+              },
+              {
+                "args": {
+                  "log": 5
+                },
+                "reply": "Log 5, the search index, 2026-12-01.\nline 0: rebuilt in 41 seconds.",
+                "bulk": 14000
+              },
+              {
+                "args": {
+                  "log": 6
+                },
+                "reply": "Log 6, the backups, 2026-12-01.\nline 0: nightly backup written, 2.1 GB.",
+                "bulk": 14000
+              }
+            ]
+          },
+          {
+            "name": "note",
+            "description": "Write a note down for the person.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Noted."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "read log 1",
+            "action": {
+              "tool": "read_log",
+              "args": {
+                "log": 1
+              }
+            }
+          },
+          {
+            "label": "read log 2",
+            "action": {
+              "tool": "read_log",
+              "args": {
+                "log": 2
+              }
+            }
+          },
+          {
+            "label": "read log 3",
+            "action": {
+              "tool": "read_log",
+              "args": {
+                "log": 3
+              }
+            }
+          },
+          {
+            "label": "read log 4",
+            "action": {
+              "tool": "read_log",
+              "args": {
+                "log": 4
+              }
+            }
+          },
+          {
+            "label": "read log 5",
+            "action": {
+              "tool": "read_log",
+              "args": {
+                "log": 5
+              }
+            }
+          },
+          {
+            "label": "read log 6",
+            "action": {
+              "tool": "read_log",
+              "args": {
+                "log": 6
+              }
+            }
+          },
+          {
+            "label": "note the request id",
+            "action": {
+              "tool": "note",
+              "contains": {
+                "text": "req-7731"
+              }
+            }
+          }
+        ]
+      }
     }
   ]
 }

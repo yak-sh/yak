@@ -41,7 +41,13 @@ import { CallError } from '@yaks/tools/errors'
 import { entryStatus, saidOf, textOf } from '@yaks/session'
 import { over } from '@yaks/spawn/over'
 import { render } from '@yaks/text'
-import { type Behavior, behaviorOf, status, type Trace } from './behavior.ts'
+import {
+  type Behavior,
+  behaviorOf,
+  type Compacts,
+  status,
+  type Trace,
+} from './behavior.ts'
 import { unreturned } from './round.ts'
 import { builtApp, type Files, score } from './uses.ts'
 import { appWords, type Odd, type Page } from '@yaks/copy'
@@ -259,7 +265,7 @@ export type Call = {
    * cost, and asked once its attempt is */
   waits?: boolean
   read: (reply: string) => Row | undefined
-  behavior?: { spec: Behavior; instructions: string }
+  behavior?: { spec: Behavior; instructions: string; compacts?: Compacts }
 }
 
 /** Names a variant, a case or a judge in a call's label (./round.ts
@@ -356,6 +362,9 @@ export let owed = async (
           behavior: {
             spec: comp(kase, 'case').behavior as Behavior,
             instructions: str(comp(variant, 'variant').body),
+            ...comp(variant, 'variant').compacts
+              ? { compacts: comp(variant, 'variant').compacts as Compacts }
+              : {},
           },
         }
         : {},

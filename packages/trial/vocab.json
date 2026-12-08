@@ -307,6 +307,12 @@
             "additionalProperties": true
           },
           "description": "the rows adopting it writes where the fleet reads it, each an entity patch: a persona's text or the `contains` on an edge to one of its documents, the model a role reads (a project's `helper{provider, model, effort}`, a persona's or a step's `using{provider, model, effort}`), or a technique's switch. Empty sets nothing; absent, adopting it sets its skill's text"
+        },
+        "compacts": {
+          "$id": "urn:uuid:828e96b8-0ad3-49cd-a214-f48f6c2987fc",
+          "type": "string",
+          "enum": ["harness", "model", "both"],
+          "description": "who keeps its behavior attempts' context under their window: `harness`, the runner's summary checkpoint (absent means this); `model`, the model with its own `drop`, `summarize` and `expand` and no checkpoint; `both`"
         }
       }
     },

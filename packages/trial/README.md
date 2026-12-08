@@ -174,6 +174,23 @@ of the person's earlier messages with the replies it got (`said`, `answered`),
 already answered when the case begins: the standing suite's `ask-after-topic`
 case asks for a person right after an exchange about another topic.
 
+A long session is a case with `behavior.turns`, the person's messages after the
+case's, each given once the session has settled after the one before.
+`behavior.window` gives the attempt's model a smaller context window, in tokens,
+so the session outgrows it in a few turns, and `behavior.requests` raises the
+limit of six requests. A fixture's `bulk` adds that many characters of numbered
+filler lines after its reply, a long answer the file need not hold. The standing
+suite's `long-session` case reads six logs of about 3,500 tokens each on a
+16,000-token window, a turn each, then asks for the request id the second held.
+Its trace records the most input one request carried (`peak`), the `window`, and
+how many summaries the harness wrote (`checkpoints`), and the tally prints them
+under the attempt with its input per request.
+
+A variant's `compacts` says who keeps its attempts' context under the window:
+`harness` (the default), the runner's summary checkpoint; `model`, the model
+with its own `drop`, `summarize` and `expand` (@yaks/session) and no checkpoint;
+or `both`. `yak trial recall` honors it too.
+
 `behavior.require` and `behavior.forbid` list named checks, each with a `label`
 and an `action`. An action names a `tool` and can match selected `args` or check
 `contains` on individual string or array arguments. Required actions must

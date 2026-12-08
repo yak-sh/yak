@@ -17,7 +17,30 @@ export type Fixture = {
   args?: Record<string, unknown>
   after?: MatchAction[]
   reply: string
+  /** Characters of numbered filler lines after the reply: a long answer,
+   * such as a log, that the case's file need not hold. */
+  bulk?: number
 }
+
+/// filler(60) -> 'line 1: nothing to report\nline 2: nothing to report\nline 3: nothing to report'
+/** At least `n` characters of numbered lines that say nothing. */
+export let filler = (n: number): string => {
+  let lines: string[] = []
+  for (let at = 1, size = 0; size < n; at++) {
+    let line = `line ${at}: nothing to report`
+    lines.push(line)
+    size += line.length + 1
+  }
+  return lines.join('\n')
+}
+
+/** Who keeps an attempt's context under its window: the harness's summary
+ * checkpoint, the model with its own `drop`, `summarize` and `expand` and no
+ * checkpoint, or both. */
+export type Compacts = 'harness' | 'model' | 'both'
+
+/** The session tools a model keeps its own context with (@yaks/session). */
+export let MANAGES = ['drop', 'summarize', 'expand']
 
 export type Behavior = {
   tools: (Tool & { fixtures: Fixture[] })[]
@@ -30,6 +53,14 @@ export type Behavior = {
   /** Whose words the case's messages are, by name, as a person's are named;
    * without it they come from an unknown sender. */
   by?: string
+  /** The person's messages after the case's, each given once the session has
+   * settled after the one before: a long session. */
+  turns?: string[]
+  /** The context window the attempt's model is given, in tokens, so a long
+   * session reaches its limit in a few turns. */
+  window?: number
+  /** The most model requests the attempt may make (default 6). */
+  requests?: number
   require: { label: string; action: MatchAction; after?: MatchAction[] }[]
   forbid?: { label: string; action: MatchAction }[]
 }
@@ -41,7 +72,32 @@ export type Action = {
   ok: boolean
 }
 
-export type Trace = { actions: Action[]; requests: number; incomplete?: string }
+/** What an attempt did: its calls and requests, and how its context went:
+ * the most input one request carried (`peak`), the window its model was
+ * given (`window`), and how many summaries the harness wrote
+ * (`checkpoints`). */
+export type Trace = {
+  actions: Action[]
+  requests: number
+  incomplete?: string
+  peak?: number
+  window?: number
+  checkpoints?: number
+}
+
+/// context({ actions: [], requests: 4, peak: 9000, window: 8000, checkpoints: 1 }, { input_tokens: 20000 })
+///   -> '4 requests, 5000 input per request, peak 9000 of a 8000-token window, 1 checkpoint'
+/// context({ actions: [], requests: 2 }, {}) -> undefined
+/** How an attempt's context went, where its trace says. */
+export let context = (t: Trace, usage: Comp): string | undefined =>
+  t.peak == null ? undefined : [
+    `${t.requests} requests`,
+    `${
+      Math.round(Number(usage.input_tokens ?? 0) / t.requests)
+    } input per request`,
+    `peak ${t.peak}${t.window ? ` of a ${t.window}-token window` : ''}`,
+    `${t.checkpoints ?? 0} checkpoint${t.checkpoints == 1 ? '' : 's'}`,
+  ].join(', ')
 
 let field = (value: unknown, key: string): unknown =>
   value == null ? undefined : (value as Record<string, unknown>)[key]
@@ -76,11 +132,13 @@ export let reply = (
   fixtures: Fixture[],
   actions: Action[],
   args: Action['args'],
-): string | undefined =>
-  fixtures.find((f) =>
+): string | undefined => {
+  let f = fixtures.find((f) =>
     includes(args, f.args ?? {}) &&
     (f.after ?? []).every((rule) => did(actions, rule))
-  )?.reply
+  )
+  return f && (f.bulk ? f.reply + '\n' + filler(f.bulk) : f.reply)
+}
 
 export let grade = (
   spec: Behavior,
@@ -201,13 +259,14 @@ export let behaviorTally = (
         : ''
       let app = row.app_score as AppScore | undefined
       let cold = row.cold_read as Cold | undefined
+      let kept = w.trace && context(w.trace as Trace, (row.usage ?? {}) as Comp)
       return {
         counted: counted(w),
         app,
         cold,
         line: `${label(c)} #${w.run ?? 1} — ${result(w)}${tokens}${
-          app ? `\n  ${takes(app)}` : ''
-        }${oddOf(cold)}`,
+          kept ? `\n  ${kept}` : ''
+        }${app ? `\n  ${takes(app)}` : ''}${oddOf(cold)}`,
       }
     })
     let sum = (key: string) =>

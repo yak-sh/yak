@@ -1440,12 +1440,28 @@
       "properties": {},
       "description": "on a session, or on the persona it wears: its requests leave out what it has replied past. When a request starts after the provider’s cache of the one before has expired, each of its earlier calls with their results, and each worker’s report (`delivery`, `attention{worker}`), that came before the request its newest reply answered is marked `archived`, with no model call; where a summary checkpoint is due while the cache is warm, the same is done first. A person’s words and the session’s own replies always stay, and an archived entry keeps its row"
     },
+    "summarized": {
+      "$id": "urn:uuid:9859a42f-9c73-4743-ab67-5df7485da248",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "call": {
+          "$id": "urn:uuid:01213499-78ba-4485-9760-f6513e0858fb",
+          "type": "string",
+          "ref": "call",
+          "death": "keep",
+          "description": "the session's `summarize` call, whose summary stands in for this line"
+        }
+      },
+      "required": ["call"],
+      "description": "on a line of a session's transcript, beside `droppable`: the session's own summary stands in for it once it leaves (its `summarize` tool), and `expand` with that call reads the line again"
+    },
     "droppable": {
       "$id": "urn:uuid:d63af924-ac51-43c1-9324-6ec599a5bab7",
       "component": true,
       "type": "object",
       "properties": {},
-      "description": "on a line of a session's transcript: the session no longer needs it in what it sends (its `drop` tool, on a finished call with every answer to it, or a worker's report). The line is marked `archived` at the next moment a drop costs least: a request that starts after the provider's cache has expired, or, while it is warm, before a summary checkpoint falls due. Until then it is still sent"
+      "description": "on a line of a session's transcript: the session no longer needs it in what it sends (its `drop` tool, on a finished call with every answer to it, or a worker's report; its `summarize` tool, on each line its summary stands in for, `summarized`). The line is marked `archived` at the next moment a drop costs least: a request that starts after the provider's cache has expired, or, while it is warm, before a summary checkpoint falls due. Until then it is still sent"
     },
     "tool_async": {
       "$id": "urn:uuid:dafafece-9011-4204-bd7b-c634715055eb",

@@ -5,15 +5,31 @@ import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { agent } from '@yaks/harness'
 import { here, hosted } from '@yaks/harness/local'
 import {
+  MODEL,
   type Model,
   ModelError,
   type Price,
   type Usage,
   weigh,
 } from '@yaks/model'
-import { CONTENT, ENTRY, said, statusOf, textOf } from '@yaks/session'
+import {
+  CONTENT,
+  ENTRY,
+  said,
+  sessionTools,
+  statusOf,
+  textOf,
+} from '@yaks/session'
+import { identityEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
-import { type Action, type Behavior, reply, type Trace } from './behavior.ts'
+import {
+  type Action,
+  type Behavior,
+  type Compacts,
+  MANAGES,
+  reply,
+  type Trace,
+} from './behavior.ts'
 import { tokens as estimateTokens } from './mod.ts'
 import type { Asking, Call, Said } from './run.ts'
 import { coldReader } from '@yaks/copy'
@@ -40,7 +56,7 @@ let plugins = [
   '@yaks/harness',
 ]
 
-let requests = 6
+let REQUESTS = 6
 let tokens = 768
 
 let comp = (b: Bundle, key: string) => (b[key] ?? {}) as Comp
@@ -76,6 +92,7 @@ export let attempt = async (o: {
   spec: Behavior
   signal?: AbortSignal
   price?: Price
+  compacts?: Compacts
 }): Promise<Said> => {
   let host = await compose(
     { db: ':memory:', plugins },
@@ -84,6 +101,7 @@ export let attempt = async (o: {
     { process: false },
   )
   let count = 0
+  let limit = o.spec.requests ?? REQUESTS
   let incomplete: string | undefined
   // The case's next message, given after the first tool call returns.
   let then = o.spec.then
@@ -111,7 +129,7 @@ export let attempt = async (o: {
     },
   }))
   let model: Model = async (req) => {
-    if (count == requests) {
+    if (count == limit) {
       incomplete = 'request limit reached'
       throw new ModelError('behavior_limit', incomplete)
     }
@@ -138,13 +156,27 @@ export let attempt = async (o: {
       throw new ModelError(error.code, error.message)
     }
   }
+  // A window set by hand stands over the catalog's (@yaks/model `windows`),
+  // beside the longest reply an attempt asks for, which is where the harness
+  // summarizes under it.
+  if (o.spec.window) {
+    await host.graph.apply([{
+      entity: { eid: identityEid(MODEL, [o.name]) },
+      [MODEL]: { name: o.name, context: o.spec.window, output: tokens },
+    }])
+  }
+  let compacts = o.compacts ?? 'harness'
+  let own = compacts == 'harness'
+    ? []
+    : sessionTools(host.graph).filter((t) => MANAGES.includes(t.name))
   a = agent({
     h: { g: host.graph, fx: host.fx, vocab: host.vocab, me: host.me },
     model,
     provider: o.provider,
     name: o.name,
     instructions: o.instructions,
-    tools,
+    tools: [...tools, ...own],
+    ...compacts == 'model' ? { compact: false } : {},
   })
   // The conversation so far: a session holding its model until the case's
   // message, with each earlier message and its replies already in it.
@@ -177,6 +209,11 @@ export let attempt = async (o: {
     session = begun()
     let s = await session
     await a.idle(s)
+    for (let words of o.spec.turns ?? []) {
+      if (incomplete) break
+      await a.send(s, words, by)
+      await a.idle(s)
+    }
     let entries = await a.transcript(s)
     let paid = entries.filter((row) => row.usage)
     let phase = statusOf(entries)
@@ -184,6 +221,16 @@ export let attempt = async (o: {
       actions: actionsOf(entries),
       requests: count,
       ...phase != 'settled' ? { incomplete: incomplete ?? phase } : {},
+      ...o.spec.turns || o.spec.window
+        ? {
+          peak: Math.max(
+            0,
+            ...paid.map((b) => Number(comp(b, 'usage').input_tokens) || 0),
+          ),
+          ...o.spec.window ? { window: o.spec.window } : {},
+          checkpoints: entries.filter((b) => b.checkpoint).length,
+        }
+        : {},
     }
     return {
       // What the session said, beside what it did: why an attempt that
@@ -219,9 +266,11 @@ export let fixtureAsking = (
       let price = priceOf(await modelRow(call))
       if (!price) return
       let { instructions, spec } = call.behavior
+      let requests = spec.requests ?? REQUESTS
       let offered = spec.tools.map(({ fixtures: _fixtures, ...tool }) => tool)
       let opening = estimateTokens(
         instructions + call.text + (spec.then ?? '') +
+          (spec.turns ?? []).join('') +
           JSON.stringify(spec.earlier ?? []) + JSON.stringify(offered),
       )
       let largest = Math.max(
@@ -282,6 +331,7 @@ export let fixtureAsking = (
         name,
         price: priceOf(m),
         effort: call.using.effort as string | undefined,
+        compacts: call.behavior.compacts,
         prompt: call.text,
         signal: host.stopping,
       })

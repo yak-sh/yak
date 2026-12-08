@@ -74,8 +74,8 @@ last checkpoint, the window is the model's (`windowOf`), the summary point is
 present where a summarizer is set, and the spend sums the session's `cost` rows.
 `meterLine(figures, more)` words it; a host words it its own way through
 `Deps.meter`, as the Operator gives spend as a share of its space's budget. The
-model reads it to choose for itself to fork, script or drop before a summary
-must.
+model reads it to choose for itself to fork, script, drop or summarize before a
+summary must.
 
 ## Storage model
 
@@ -214,6 +214,20 @@ intent and the runner picks the moment: a marked line is still sent until then.
 A person's words, the session's own replies, a call still running, a line of
 another session and a line already behind a summary are refused, each with its
 reason.
+
+A session can also put its own summary in place of a stretch of its context,
+with the `summarize` tool (./summarize.ts): every line it reads from `from`
+through `through` (a call's id or a line's id at each end; without `from`, from
+the oldest line after the summary in force), a person's words and its own
+replies included, and a call with every answer to it. Each is marked
+`droppable{}` and `summarized{call}`, and the same two moments archive them. The
+summary is the call's own `summary` argument, so it stays in the transcript
+where the model wrote it and needs no line of its own. `expand` with that call's
+id answers with the lines as they were said, and leaves the cached prefix as it
+is. A call still running stays, and is named in the answer. A session that
+summarizes as it goes keeps itself under the limit: the drop before a checkpoint
+takes those lines first, and the checkpoint follows only if what is left still
+passes it.
 
 A drop changes the archive marks, so the next request replays the conversation
 with no provider anchor. A checkpoint stands while the lines it read keep their

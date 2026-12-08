@@ -1,6 +1,7 @@
-// A session marks lines of its own context it no longer needs (`drop`), and
-// the runner leaves them out where that costs least: a cold request, or before
-// a summary falls due while warm.
+// A session marks lines of its own context it no longer needs (`drop`), or
+// that its own summary stands in for (`summarize`), and the runner leaves them
+// out where that costs least: a cold request, or before a summary falls due
+// while warm.
 import { equal, test, throws } from '@yaks/testing'
 import { graph, identityEid } from '@yaks/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
@@ -22,6 +23,7 @@ import { seedIdentities } from './testing.ts'
 import { settle } from './run.ts'
 import { transcript } from './transcript.ts'
 import { dropTool } from './drop.ts'
+import { expandTool, summarizeTool } from './summarize.ts'
 import { kindOf } from './state.ts'
 
 let fakeDoc: VocabDoc = {
@@ -166,7 +168,14 @@ let echo = {
 // A session whose first turn echoes, then drops the echo and replies; then a
 // second input, on a provider whose cache expires at `expires`. `context`
 // shrinks the window before the second turn, so a summary falls due.
-let turns = async (expires: string, context?: number) => {
+let turns = async (
+  expires: string,
+  context?: number,
+  second: { name: string; args: string } = {
+    name: 'drop',
+    args: '{"ids":["c1"]}',
+  },
+) => {
   let g = world()
   let summaries = 0
   let summarizer: Model = () => {
@@ -180,7 +189,10 @@ let turns = async (expires: string, context?: number) => {
   await g.apply([
     { entity: { eid: m }, model: { name: 'fake-1' } },
     { entity: { eid: toolEid('echo') }, tool: { name: 'echo' } },
-    { entity: { eid: toolEid('drop') }, tool: { name: 'drop' } },
+    ...['drop', 'summarize'].map((name) => ({
+      entity: { eid: toolEid(name) },
+      tool: { name },
+    })),
     { entity: { eid: 's' }, session: {} },
     {
       entity: { eid: 'first' },
@@ -198,7 +210,7 @@ let turns = async (expires: string, context?: number) => {
     {
       id: 'r2',
       model: 'fake-1',
-      items: [{ kind: 'call', id: 'c2', name: 'drop', args: '{"ids":["c1"]}' }],
+      items: [{ kind: 'call', id: 'c2', ...second }],
     },
     ...['done', 'done again'].map((text, i): Reply => ({
       id: 'r' + (i + 3),
@@ -218,7 +230,7 @@ let turns = async (expires: string, context?: number) => {
     settle(g, 's', {
       holder: 'runner',
       model,
-      tools: [echo, dropTool(g)],
+      tools: [echo, dropTool(g), summarizeTool(g)],
       compactModel: { model: summarizer, name: 'fake-1' },
     })
   await run()
@@ -230,9 +242,11 @@ let turns = async (expires: string, context?: number) => {
   }])
   await run()
   let sent = asked.map((r) => JSON.stringify(r.items).includes('echo: hi'))
+  let summary = asked.map((r) => JSON.stringify(r.items).includes('I echoed'))
   let entries = await transcript(g, 's')
   return {
     sent,
+    summary,
     summaries,
     archived: entries.filter((b) => b.archived).map(kindOf),
   }
@@ -254,4 +268,110 @@ test('where a summary falls due while warm, the marked lines leave first and no 
   let { sent, archived, summaries } = await turns(WARM, 3000)
   equal([sent.at(-1), summaries], [false, 0])
   equal(archived, ['call', 'result'])
+})
+
+let summarizing = async (args: Record<string, unknown>) => {
+  let w = world()
+  await w.apply([
+    { entity: { eid: 's' }, session: {} },
+    { entity: { eid: 'other' }, session: {} },
+    ...lines,
+    line('sum', 13, { call: { id: 'c9', name: 'summarize' } }),
+  ])
+  let context = {
+    session: 's',
+    call: (await w.get(['sum']))[0],
+    entries: await transcript(w, 's'),
+  }
+  let said = String(await summarizeTool(w).run(args, context))
+  let marked = (await w.get(lines.map((b) => b.entity.eid), ['summarized']))
+    .filter((b) => (b.summarized as { call?: string })?.call == 'sum')
+    .map((b) => b.entity.eid)
+  return { said, marked, w, context }
+}
+
+test('a summary stands in for every line of its stretch, words and replies too, and a call goes with its answers', async () => {
+  let { said, marked } = await summarizing({
+    from: 'c1',
+    through: 'reply',
+    summary: 'Took a shot, read a long listing, and said it is fixed.',
+  })
+  equal(marked, [
+    'shot',
+    'shot-progress',
+    'shot-result',
+    'long',
+    'long-result',
+    'knock',
+    'reply',
+  ])
+  equal(
+    said,
+    'Summarizing 7 lines. They leave your context at the next moment that costs no extra cache; expand c9 reads them again.',
+  )
+})
+
+test('without a start, a summary starts after the one in force; a call still running stays', async () => {
+  let { said, marked } = await summarizing({
+    through: 'c3',
+    summary: 'all of it',
+  })
+  equal(marked, [
+    'shot',
+    'shot-progress',
+    'shot-result',
+    'long',
+    'long-result',
+    'knock',
+    'reply',
+  ])
+  equal(said.split('\n')[1], 'Still running, so kept: c3.')
+})
+
+test('a stretch already summarized, reversed or of another session is refused', async () => {
+  for (
+    let [args, why] of [
+      [{ from: 'c0', through: 'old-result' }, 'nothing to summarize'],
+      [{ from: 'reply', through: 'c1' }, 'comes after'],
+      [{ through: 'c4' }, 'not a line of this session'],
+    ] as const
+  ) {
+    await throws(
+      () => summarizing({ ...args, summary: 'x' }),
+      why,
+    )
+  }
+})
+
+test('expand reads back the lines a summary stands in for, in order', async () => {
+  let { w, context } = await summarizing({
+    from: 'knock',
+    through: 'reply',
+    summary: 'done',
+  })
+  equal(
+    await expandTool().run({ id: 'c9' }, {
+      ...context,
+      entries: await transcript(w, 's'),
+    }),
+    'Said to you: done\n\nYou said: It is fixed.',
+  )
+})
+
+let summarized = (expires: string, context?: number) =>
+  turns(expires, context, {
+    name: 'summarize',
+    args: '{"through":"c1","summary":"I echoed hi."}',
+  })
+
+test('a request after the cache has gone cold sends the summary in place of its lines', async () => {
+  let { sent, summary, archived } = await summarized(COLD)
+  equal(sent, [false, true, false, false])
+  equal(summary, [false, false, true, true])
+  equal(archived, ['input', 'call', 'result'])
+})
+
+test("where a summary falls due while warm, the model's own summary leaves its lines first and none is written", async () => {
+  let { sent, summaries } = await summarized(WARM, 3000)
+  equal([sent.at(-1), summaries], [false, 0])
 })

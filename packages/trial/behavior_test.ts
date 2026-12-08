@@ -1,6 +1,12 @@
 import { equal, test } from '@yaks/testing'
 import type { Model } from '@yaks/model'
-import { type Behavior, grade, type Trace } from './behavior.ts'
+import {
+  type Behavior,
+  type Compacts,
+  grade,
+  MANAGES,
+  type Trace,
+} from './behavior.ts'
 import { attempt } from './behavior-run.ts'
 
 let spec: Behavior = {
@@ -167,4 +173,67 @@ test("a case's earlier conversation is already answered when its message comes",
     { kind: 'assistant', text: 'Done.' },
     { kind: 'user', text: 'Add Wright.' },
   ]])
+})
+
+// A long session of three asks, each answered by reading a long file, on a
+// window it outgrows: who keeps it under the window is the variant's choice.
+let long = async (compacts: Compacts) => {
+  let offered = new Set<string>()
+  let n = 0
+  let model: Model = (req) => {
+    n++
+    req.tools.forEach((t) => offered.add(t.name))
+    let asked = req.items.at(-1)?.kind == 'user'
+    return Promise.resolve({
+      id: String(n),
+      model: req.model,
+      items: asked && req.tools.length
+        ? [{
+          kind: 'call',
+          id: 'c' + n,
+          name: 'file_read',
+          args: '{}',
+        }]
+        : [{ kind: 'assistant', text: 'Nothing wrong.' }],
+      usage: { input_tokens: Math.ceil(JSON.stringify(req.items).length / 4) },
+    })
+  }
+  let ended = await attempt({
+    model,
+    name: 'fixture',
+    provider: 'standin',
+    instructions: '',
+    prompt: 'Read the file.',
+    compacts,
+    spec: {
+      tools: [{
+        ...spec.tools[0],
+        fixtures: [{ reply: 'A long file.', bulk: 6000 }],
+      }],
+      require: [],
+      turns: ['And again.', 'Once more.'],
+      window: 6000,
+      requests: 20,
+    },
+  })
+  let trace = ended.trace as Trace
+  return {
+    reads: trace.actions.length,
+    checkpoints: trace.checkpoints,
+    manages: MANAGES.filter((n) => offered.has(n)),
+  }
+}
+
+test('a long session runs every turn, and the harness keeps it under its window', async () => {
+  let { reads, checkpoints, manages } = await long('harness')
+  equal([reads, manages], [3, []])
+  equal(checkpoints! > 0, true)
+})
+
+test('a session whose model keeps its own context is offered its tools and summarized by no checkpoint', async () => {
+  equal(await long('model'), {
+    reads: 3,
+    checkpoints: 0,
+    manages: ['drop', 'summarize', 'expand'],
+  })
 })

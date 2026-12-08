@@ -49,6 +49,8 @@ import {
   writing,
 } from './recall.ts'
 import { gather, keyed, unreturned } from './round.ts'
+import { type Compacts, MANAGES } from './behavior.ts'
+import { sessionTools } from '@yaks/session'
 import paper from './recall-paper.json' with { type: 'json' }
 
 /** Where LongMemEval-S is published (https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned). */
@@ -146,14 +148,21 @@ let session = async (o: {
   instructions: string
   prompt: string
   tools: ReturnType<typeof graphTools>
+  compacts?: Compacts
 }) => {
+  let compacts = o.compacts ?? 'harness'
   let a = agent({
     h: hosted(o.host),
     model: o.model,
     provider: o.provider,
     name: o.name,
     instructions: o.instructions,
-    tools: o.tools,
+    tools: [
+      ...o.tools,
+      ...compacts == 'harness' ? [] : sessionTools(o.host.graph)
+        .filter((t) => MANAGES.includes(t.name)),
+    ],
+    ...compacts == 'model' ? { compact: false } : {},
   })
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
@@ -181,6 +190,7 @@ let answer = async (
     effort?: string
     instructions: string
     providers: readonly string[]
+    compacts?: Compacts
   },
 ): Promise<Answered> => {
   let host = await fresh(o.providers)
@@ -321,6 +331,9 @@ export let recall = async (
             String(comp(variant, 'variant').body ?? ''),
             String(comp(kase, 'case').body ?? ''),
           ),
+          ...comp(variant, 'variant').compacts
+            ? { compacts: comp(variant, 'variant').compacts as Compacts }
+            : {},
         },
         judging: {
           host: judges,

@@ -48,7 +48,7 @@
 import type { Bundle, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Game, rate } from './rating.ts'
-import type { Behavior } from './behavior.ts'
+import type { Behavior, Compacts } from './behavior.ts'
 import type { Rubric } from './contest.ts'
 import { shown } from './sides.ts'
 
@@ -99,6 +99,9 @@ export type RoundFile = {
     /** the rows adopting it writes where the fleet reads it, by eid
      * (`variant{sets}`) */
     sets?: Bundle[]
+    /** who keeps a behavior attempt's context under its window
+     * (`variant{compacts}`, ./behavior-run.ts `Compacts`) */
+    compacts?: Compacts
   }[]
   cases?: {
     key: string
@@ -375,6 +378,7 @@ export let rows = (file: RoundFile): Bundle[] => {
         licence: v.licence,
         from: v.from && variant(v.from),
         sets: v.sets,
+        compacts: v.compacts,
       }),
       ...v.using ? { using: using(v.using) } : {},
       doc: { title: v.title },
