@@ -26,10 +26,19 @@
 }
 
 .AppShell_Bar {
+  z-index: 1;
   flex-wrap: wrap;
   min-height: 3rem;
   padding-block: calc(.375rem + env(safe-area-inset-top)) .375rem;
   border-bottom: 1px solid var(--border, light-dark(#ddd, #444));
+}
+
+/* Drawn by the kit, the bar and the status are a surface's head and foot,
+   ruled off from what scrolls under them in the skin's own line
+   (Surface.css); a page that loads this sheet alone keeps the border. */
+.AppShell_Bar.Surface_Head,
+.AppShell_Status.Surface_Foot {
+  border-block: 0;
 }
 
 .AppShell_Label {

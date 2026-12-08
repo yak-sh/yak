@@ -1,7 +1,7 @@
 /** The frame around an Operator conversation beside a page: an app's
  * thread, or the person's whole conversation beside a tab they lend. @module */
 import { createElement as h, type ReactNode } from 'react'
-import { Button, ErrorNotice, IconButton, State } from '@yaks/ui/parts'
+import { Button, ErrorNotice, IconButton, State, Surface } from '@yaks/ui/parts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
 import { LightboxShell } from '@yaks/ux/lightbox'
 import { closeIcon } from '@yaks/ui/modal-head'
@@ -29,8 +29,9 @@ body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_Problem[hidden] { display: none; }
 .OperatorPanel_Actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 /* Beside a tab in the yaks.app extension: the space it talks in, and how its
-   connection stands. Chrome's side panel closes it. */
-.OperatorPanel_Head { flex: none; display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .25rem var(--panel-gutter); }
+   connection stands, ruled off from the conversation scrolling under it
+   (Surface.Head). Chrome's side panel closes it. */
+.OperatorPanel_Head { flex: none; z-index: 1; display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .25rem var(--panel-gutter); }
 .OperatorPanel_Head > :first-child { min-width: 0; }
 .OperatorPanel_Link { margin-inline-start: auto; white-space: nowrap; }
 .OperatorPanel_Link.State-positive > :not(.Dot) { display: none; }
@@ -103,8 +104,8 @@ export let panelView = (
     h(LightboxShell, null),
     space &&
       h(
-        'div',
-        { className: 'OperatorPanel_Head' },
+        Surface.Head,
+        { as: 'div', className: 'OperatorPanel_Head' },
         space,
         h(
           State,

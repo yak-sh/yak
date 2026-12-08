@@ -31,6 +31,7 @@
 
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
+import { Surface } from './Surface.ts'
 import { block, type Part } from './el.ts'
 import { Field } from './Field.ts'
 import { layer } from './Layer.ts'
@@ -70,7 +71,7 @@ export let Shell:
     Count: 'span',
     Shade: 'button',
     Main: 'div',
-    Bar: 'header',
+    Bar: Surface.Head,
     Menu: 'span',
     Title: 'div',
     Tools: 'div',

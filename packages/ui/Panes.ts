@@ -3,8 +3,8 @@
  * and the `Pane-main` page beside it, or any column that takes the rest; a
  * `Pane-side` after the page holds what sits beside it (a chat), as wide as
  * a chat beside any page is.
- * What stays at a pane's top is its `Top`; its `Body` scrolls on its own
- * beneath. `Pane-on` is the pane that has the keyboard.
+ * What stays at a pane's top is its `Top`, ruled off as a surface's head;
+ * its `Body` scrolls on its own beneath. `Pane-on` is the pane that has the keyboard.
  *
  * A browser fills the window with the columns, and a phone-width one stacks
  * them in the order they are written, but for a `Pane-aside`: a way on from
@@ -21,6 +21,7 @@
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
+import { Surface } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 /** The panes. */
@@ -29,7 +30,7 @@ export let Panes: Part & Record<'Pane' | 'Top' | 'Body', Part> = block(
   'Panes',
   {
     Pane: 'section',
-    Top: 'div',
+    Top: (p) => h(Surface.Head, { ...p, as: 'div' }),
     Body: 'div',
   },
 )

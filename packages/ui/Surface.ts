@@ -25,7 +25,7 @@ export let tagged = (look: Part, tag: string): Part => ({ as, ...props }) =>
   h(look, { ...props, as: as ?? tag })
 
 export let description =
-  'Shared surfaces: flat, raised, pressed and inset. Pencil draws a thing: its outline and the rule between its parts. A fine line sits between like things.'
+  'Shared surfaces: flat, raised, pressed and inset. Pencil draws a thing: its outline and the rule between its parts, such as the edge of every bar that content scrolls under. A fine line sits between like things.'
 export let sheet = (c: Colors): Sheet => ({
   Surface: { bg: c.card },
   Surface_Raised: { bg: c.card },
@@ -52,4 +52,33 @@ export let specimens = (): Specimen[] => [
       h(Surface.Foot, { style: { padding: '.5rem .75rem' } }, 'Foot'),
     ),
   ],
+  [
+    'Surface.Head, Foot over what scrolls',
+    h(
+      Surface,
+      { style: { display: 'flex', flexDirection: 'column', height: '12rem' } },
+      h(Surface.Head, { style: { padding: '.5rem .75rem' } }, 'A bar'),
+      h(
+        'div',
+        {
+          style: { flex: 1, minHeight: 0, overflow: 'auto', padding: '.75rem' },
+        },
+        ...lines.map((l) =>
+          h('p', { key: l, style: { margin: '0 0 .5rem' } }, l)
+        ),
+      ),
+      h(Surface.Foot, { style: { padding: '.5rem .75rem' } }, 'A message box'),
+    ),
+  ],
+]
+
+// What scrolls under the bars in the specimen.
+let lines = [
+  'What a bar sits over scrolls under it,',
+  'and the bar is ruled off from it,',
+  'so a line never runs on beneath it',
+  'without an edge to pass under.',
+  'Scroll this pane to see it pass',
+  'under the head above',
+  'and the foot below.',
 ]

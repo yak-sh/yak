@@ -1,5 +1,6 @@
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
+import { Surface } from './Surface.ts'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 
@@ -10,14 +11,14 @@ export let AppShell:
     'Bar' | 'Label' | 'Body' | 'Main' | 'Canvas' | 'Float' | 'Panel' | 'Status',
     Part
   > = block('div', 'AppShell', {
-    Bar: 'header',
+    Bar: Surface.Head,
     Label: 'span',
     Body: 'div',
     Main: 'main',
     Canvas: 'section',
     Float: 'div',
     Panel: 'aside',
-    Status: 'footer',
+    Status: Surface.Foot,
   })
 
 export let description =

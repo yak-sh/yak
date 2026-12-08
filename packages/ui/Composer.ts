@@ -59,6 +59,9 @@ let sending = (F: FunctionComponent<FieldProps>) => (p: FieldProps) =>
 let Attach: Part = ({ children, ...p }) =>
   h('label', p, h(Icon, { of: paperclip }), children)
 
+// The form is ruled off from what scrolls above it, a surface's foot.
+let footed: Part = (p) => h(Form, { ...p, class: 'Surface_Foot' })
+
 /** A message field, attachments and controls for sending it. */
 export let Composer:
   & Part
@@ -83,7 +86,7 @@ export let Composer:
     Bare: FunctionComponent<FieldProps>
   } = Object.assign(
     block(Gather, 'Composer', {
-      Form,
+      Form: footed,
       Figure: 'img',
       Tools: 'div',
       Well,

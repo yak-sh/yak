@@ -127,7 +127,9 @@
 /* A surface's head and foot, ruled off from what it holds: the rule is one
    of the thing's own lines, so the skin draws it as it draws the outline
    (--rule, --drawn); with none, a line of --border2. A hairline between
-   like things inside (rows, a table's lines) is not this rule. */
+   like things inside (rows, a table's lines) is not this rule. Every bar
+   that what scrolls passes under (a page's bar, a pane's top, a toolbar,
+   the message box) is one, so its edge is always this line. */
 :where(.Surface_Head, .Surface_Foot) {
   position: relative;
 }

@@ -126,7 +126,7 @@
     calc(var(--gap) + env(safe-area-inset-right, 0px)) var(--half-gap)
     calc(var(--gap) + env(safe-area-inset-left, 0px));
   background: var(--surface-fill, var(--surface));
-  border-bottom: 1px solid var(--border);
+  z-index: 1;
 }
 .Shell_Menu {
   display: none;
