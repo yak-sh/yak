@@ -46,7 +46,7 @@ import { background, caught } from './defects.ts'
 import { CallError } from '@yaks/tools/errors'
 import { fullFiles } from './usage.ts'
 import type { Operator } from './operator.ts'
-import { counted } from './lib/hops.ts'
+import { counted, reached } from './lib/hops.ts'
 import { phoneTexts } from './phone-move.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { fromApp, NEW_APP, onPage } from './operator-view.ts'
@@ -587,19 +587,29 @@ export let hear = async (
   await g.apply([item], { trusted: true })
   let { channel } = request
   try {
-    let [about] = request.about ? await g.get([request.about]) : []
-    let who = await speakerOf(env, space, request)
-    let framing = BY[channel]
-      ? fromWhom(who, BY[channel](request, id, about))
-      : await chatFraming(g, request, item, who)
-    let open = await operator.listening(
-      { person: request.person, administrative: request.administrative },
-      space,
-      {
-        ...request.model ? { model: request.model } : {},
-        ...request.provider ? { provider: request.provider } : {},
-      },
-    )
+    let framed = async () => {
+      let [who, [about]] = await Promise.all([
+        speakerOf(env, space, request).then((who) =>
+          reached('intake_speaker', who)
+        ),
+        request.about ? g.get([request.about]) : [],
+      ])
+      let text = BY[channel]
+        ? fromWhom(who, BY[channel](request, id, about))
+        : await chatFraming(g, request, item, who)
+      return reached('intake_framing', text)
+    }
+    let [framing, open] = await Promise.all([
+      framed(),
+      operator.listening(
+        { person: request.person, administrative: request.administrative },
+        space,
+        {
+          ...request.model ? { model: request.model } : {},
+          ...request.provider ? { provider: request.provider } : {},
+        },
+      ),
+    ])
     let from = FROM[channel]?.(request)
     let words: Intake = {
       session: open.session,
@@ -613,18 +623,19 @@ export let hear = async (
       using: open.using,
       system: OWN.has(channel),
     }
+    let [beside, inherited] = await Promise.all([
+      open.beside(words, { files, said: text }),
+      unsaid(
+        g,
+        leads.map((lead, n) =>
+          led(open.session, id, channel, lead, words.by, n)
+        ),
+      ),
+    ])
     let { fresh } = await take(
       g,
       words,
-      [
-        ...await open.beside(words, { files, said: text }),
-        ...await unsaid(
-          g,
-          leads.map((lead, n) =>
-            led(open.session, id, channel, lead, words.by, n)
-          ),
-        ),
-      ],
+      [...beside, ...inherited],
       { trusted: true },
     )
     open.told()

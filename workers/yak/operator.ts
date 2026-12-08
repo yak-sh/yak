@@ -4116,20 +4116,19 @@ export let operating = (
   // been, or the one a sign-up by text has; the model chosen for them; and
   // what is written beside them.
   let listening: Operator['listening'] = async (held, space, o = {}) => {
-    let selected = reached(
-      'admit_ready',
-      await readying(
+    let [selected, session] = await Promise.all([
+      readying(
         held,
         space,
         o.model,
         o.provider,
         UNASKED.has(o.channel ?? ''),
-      ),
-    )
-    let session = o.resume ??
-      (o.signup
-        ? derivedEid(`operator-signup|${space.eid}|${held.person}`)
-        : await rootAt(store, space.eid, held.person))
+      ).then((model) => reached('admit_ready', model)),
+      o.resume ??
+        (o.signup
+          ? derivedEid(`operator-signup|${space.eid}|${held.person}`)
+          : rootAt(store, space.eid, held.person)),
+    ])
     if (!await conversed(store, session)) {
       await started(session, held.person, space)
     }
