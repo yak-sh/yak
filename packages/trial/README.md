@@ -210,11 +210,12 @@ A case measures one response wherever its behavior shows in one:
 `behavior.requests: 1` ends the attempt after its first response, and its checks
 score that response's tool calls (answered from the fixtures). A case that sets
 `requests` is measured over that many; only an attempt cut off at the default
-six is incomplete. The standing suite's `kits-empty-state`, `sprig-preview` and
-`digest-schedule` are one response each: the reads, the preview or the search a
-first response should make, and the guesses it should not. The cases that need a
-later response (a second message mid-turn, a fix and then its test, a write
-after a read) keep the default.
+six is incomplete. The standing suite's `kits-empty-state` and `digest-schedule`
+are one response each: the reads or the search a first response should make, and
+the guesses it should not. `sprig-preview` allows two, since reading the guide
+or listing apps before a preview is what a builder is told to do. The cases that
+need a later response (a second message mid-turn, a fix and then its test, a
+write after a read) keep the default.
 
 `behavior.require` and `behavior.forbid` list named checks, each with a `label`
 and an `action`. An action names a `tool` and can match selected `args` or check
