@@ -12,6 +12,7 @@ import { operating } from './operator.ts'
 import { conversationOf, frameOf } from './operator-host.ts'
 import { reply } from '@yaks/session/conversation'
 import { sentRows } from './operator-testing.ts'
+import { drawLines } from './operator-draw.ts'
 import { spawnChild, transcript } from '@yaks/session'
 import { PART } from '@yaks/persona'
 import { agents } from './config.ts'
@@ -298,6 +299,27 @@ test("a helper's end is the Operator's step in the conversation, never the perso
       assertStringIncludes(all('.Transcript_Error pre').join(), REFUSED)
     }
   }
+})
+
+// A helper stepping long after the step that started it, that step older
+// than the newest lines its conversation's frame is drawn from: the step
+// comes with what answered it, so the conversation is told nothing is
+// starting, as Jeff's was under a helper two days done.
+test('a helper stepping long after its start tells its conversation nothing is starting', async () => {
+  let store = operatorMemory()
+  let { session } = await operating(store, env, { model, name: SOL })
+    .ask({ person: owner }, space, { say: 'The page is broken; fix it.' })
+  await drain(store)
+  let [child] = await store.g.read(line`.spawned.parent=${session}&*`)
+  await store.g.apply(Array.from({ length: 70 }, (_, i) => ({
+    entity: { eid: crypto.randomUUID() },
+    entry: { session },
+    content: { body: `Note ${i}` },
+    notice: {},
+  })))
+  let { operator } = (await frameOf(store, child.entity.eid))!.frame
+  assertEquals(operator.now, '')
+  assertEquals(drawLines(operator.lines).filter((l) => l.tone == 'on'), [])
 })
 
 // Helpers refused while the Operator prepares its next request are heard in

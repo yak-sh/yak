@@ -570,9 +570,11 @@ export let aloud = (entries: Bundle[], names: Names, from: number) => {
 }
 
 /** One task's frame: the lines a step changed, as the entries each draws
- * (operator-draw.ts `Lines`), what it is doing now, the apps it changed,
- * worked on and started, what it says aloud, and for a helper's own
- * conversation, its row (`helping`). */
+ * (operator-draw.ts `Lines`), what it is doing now, read off `stands` (the
+ * entries its status reads, @yaks/session `statusEntries`) where `entries`
+ * are only its newest lines, the apps it changed, worked on and started,
+ * what it says aloud, and for a helper's own conversation, its row
+ * (`helping`). */
 export let frame = (
   task: string,
   entries: Bundle[],
@@ -580,6 +582,7 @@ export let frame = (
   from: number,
   seen: Seen = {},
   line?: HelperLine,
+  stands: Bundle[] = entries,
 ) => ({
   operator: {
     task,
@@ -588,7 +591,7 @@ export let frame = (
     worked: worked(entries, from),
     started: started(entries, from),
     said: aloud(entries, names, from),
-    ...doingNow(entries, names),
+    ...doingNow(stands, names),
     ...line ? { helping: line } : {},
   },
 })
@@ -597,8 +600,9 @@ export let frame = (
  * that started it (that step drawn again) or, for a helper no step drawn
  * started, on its own; the apps it changed, worked on and started, and the
  * changes it landed said aloud, never its replies, which are the Operator's
- * to hear; what the Operator that started it is doing now; and the
- * helper's row (`helping`), which the step that started it draws too. */
+ * to hear; what the Operator that started it is doing now, read off
+ * `stands` as {@link frame} reads it; and the helper's row (`helping`), which
+ * the step that started it draws too. */
 export let helperFrame = (
   task: string,
   helper: Helper,
@@ -606,6 +610,7 @@ export let helperFrame = (
   names: Names,
   from: number,
   seen: Seen = {},
+  stands: Bundle[] = entries,
 ) => {
   let seq = (id: string) =>
     Number(
@@ -635,7 +640,7 @@ export let helperFrame = (
       worked: worked(helper.entries, from),
       started: started(helper.entries, from),
       said: aloud(helper.entries.filter((b) => !b.output), names, from),
-      ...doingNow(entries, names),
+      ...doingNow(stands, names),
       ...helper.line ? { helping: helper.line } : {},
     },
   }

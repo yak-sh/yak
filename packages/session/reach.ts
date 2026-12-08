@@ -581,6 +581,25 @@ const STATUS = [
   'lines',
 ]
 
+/** The entries a transcript's status reads ({@link reach}), with `also` of
+ * each: what it is doing now is read off these, never off a window of its
+ * newest lines, which can hold a call without its answer or no turn at all.
+ *
+ * ```ts
+ * import { statusEntries, statusOf } from '@yaks/session'
+ *
+ * // statusOf(await statusEntries(graph, session, ['created']))
+ * ```
+ */
+export let statusEntries = (
+  g: Graph,
+  session: Eid,
+  also: string[] = [],
+): Promise<Bundle[]> =>
+  reach(g, session, {
+    comps: [...STATUS, ...also].filter((name) => g.vocab.comp(name)),
+  })
+
 /** What a transcript is doing, read off the entries a status looks at. The
  * adapter's derived `session.status` is this rule too, but it computes it over
  * every entry each time it is asked, so the cost of asking grows with the
@@ -598,9 +617,7 @@ export let entryStatus = async (
     run.length ? g.get([session], run) : [],
   ])
   return statusOf(
-    await reach(g, session, {
-      comps: STATUS.filter((name) => g.vocab.comp(name)),
-    }),
+    await statusEntries(g, session),
     { ...marksOf(ran), ended: row?.['session.ended'] === true },
   )
 }

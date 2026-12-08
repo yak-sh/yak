@@ -1838,28 +1838,39 @@ export let frameOf = async (
       ),
     )
     let helpers = await helpersBy(store, calls)
-    let naming = await namingOf(store, entries, named)
+    // What it is doing now, read off what its status reads: its newest lines
+    // can hold a call without its answer, or no turn at all.
+    let stands = await standsOf(store, session)
+    let naming = await namingOf(store, [...entries, ...stands], named)
     let names = namer(naming)
     return hushed(
       from,
-      frame(await keyOf(store, session), entries, names, since, {
-        helpers: await lined(store, helpers, names, opens),
-        threads: await threadsOf(store, changed, named, called, opens),
-        ...await roomsBy(store, changed),
-        ...await askedOf(store, withHelpers(entries, helpers)),
-        files: await drawnFiles(store, changed),
-        ...(threaded || comp(row, 'operator_session')?.person) &&
-            changed.some((b) =>
-              b.intake || b.operator_call || b.call ||
-              b.output && !b.reasoning
-            )
-          ? { chat: await chatMarks(store.g, entries, store.chatApps) }
-          : {},
-        calls: await drawnCalls(store, changed),
-        called,
-        opens,
-        ...naming,
-      }, line),
+      frame(
+        await keyOf(store, session),
+        entries,
+        names,
+        since,
+        {
+          helpers: await lined(store, helpers, names, opens),
+          threads: await threadsOf(store, changed, named, called, opens),
+          ...await roomsBy(store, changed),
+          ...await askedOf(store, withHelpers(entries, helpers)),
+          files: await drawnFiles(store, changed),
+          ...(threaded || comp(row, 'operator_session')?.person) &&
+              changed.some((b) =>
+                b.intake || b.operator_call || b.call ||
+                b.output && !b.reasoning
+              )
+            ? { chat: await chatMarks(store.g, entries, store.chatApps) }
+            : {},
+          calls: await drawnCalls(store, changed),
+          called,
+          opens,
+          ...naming,
+        },
+        line,
+        stands,
+      ),
     )
   }
   let parent = String(comp(row, 'spawned')?.parent ?? '')
@@ -1879,14 +1890,31 @@ export let frameOf = async (
     call,
     entries: told && call ? await linesOf(store, session, SHOWN) : entries,
   }
-  // The step that started it, though older than the newest lines.
+  // The step that started it, though older than the newest lines, with what
+  // answered it: alone, it reads as a helper still starting, and the
+  // conversation as still at work.
   let started = await linesOf(store, parent, TAIL)
   if (call && !started.some((b) => b.entity.eid == call)) {
     let [step] = await store.g.get([call])
-    if (comp(step, 'entry')?.session == parent) started.unshift(step)
+    if (comp(step, 'entry')?.session == parent) {
+      started.unshift(
+        step,
+        ...await drawnOf(
+          store,
+          q`.entry.session=${parent}&.result.call=${call}&.order=entry.seq`,
+        ),
+      )
+    }
   }
+  // what the Operator that started it is doing now, read as its own frame
+  // reads it
+  let stands = await standsOf(store, parent)
   // its own steps named as well as the one that started it
-  let naming = await namingOf(store, [...started, ...lines.entries], named)
+  let naming = await namingOf(
+    store,
+    [...started, ...stands, ...lines.entries],
+    named,
+  )
   let names = namer(naming)
   let line = await listedOf(store, lines, names, opens) ?? undefined
   let helper = { ...lines, line }
@@ -1907,11 +1935,17 @@ export let frameOf = async (
           opens,
           ...naming,
         },
+        stands,
       ),
     ),
     own: await own(line),
   }
 }
+
+// What a session's status reads, and when each line of it came, which a
+// frame says what it is doing now from (@yaks/session `statusEntries`).
+let standsOf = async (store: Store, session: string) =>
+  (await import('@yaks/session')).statusEntries(store.g, session, ['created'])
 
 let hushed = <F extends { operator: { said: string[] } }>(
   from: number | undefined,
