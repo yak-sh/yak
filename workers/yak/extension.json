@@ -3,5 +3,6 @@
   "origin": "https://yaks.app",
   "socket": "wss://yaks.app/manage/{space}/operator?browser=1",
   "panel": "https://yaks.app/_operator-panel",
+  "icon": "public/icon-512.png",
   "description": "Talk to your yaks.app Operator beside any page, and let it see the page you're on."
 }

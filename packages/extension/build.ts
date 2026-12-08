@@ -3,11 +3,12 @@
 // esbuild with the configuration in them, the panel's page, its stylesheet
 // (@yaks/ui's parts it wears, in the linen theme and pencil skin the host's
 // own pages wear, then its own rules) with the files that points at, and the
-// icons.
+// icons drawn from the host's mark.
 //
 //   deno run -A packages/extension/build.ts <config.json> <outdir>
 
 import { build as bundle, stop } from 'esbuild'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type Config, configOf } from './connect.ts'
 import { manifest, SIZES } from './manifest.ts'
@@ -60,10 +61,11 @@ let styles = async (): Promise<Record<string, Uint8Array | string>> => {
 }
 
 let script = async (config: Config, name: string, starts: string) => {
+  let { icon: _, ...held } = config
   let out = await bundle({
     stdin: {
       contents: `import { ${starts} } from './${name}.ts'\n` +
-        `${starts}(${JSON.stringify(config)})\n`,
+        `${starts}(${JSON.stringify(held)})\n`,
       resolveDir: HERE,
       sourcefile: `${name}.entry.ts`,
       loader: 'ts',
@@ -90,7 +92,10 @@ export let build = async (config: Config, dir: string): Promise<string[]> => {
   for (let [name, starts] of Object.entries(ENTRIES)) {
     files[`${name}.js`] = await script(config, name, starts)
   }
-  for (let n of SIZES) files[`icon${n}.png`] = await png(n)
+  if (config.icon) {
+    let mark = await Deno.readFile(config.icon)
+    for (let n of SIZES) files[`icon${n}.png`] = await png(mark, n)
+  }
   await stop()
   for (let [name, bytes] of Object.entries(files)) {
     typeof bytes == 'string'
@@ -111,6 +116,7 @@ if (import.meta.main) {
     console.error(`${from}: ${config}`)
     Deno.exit(1)
   }
+  if (config.icon) config.icon = resolve(dirname(from), config.icon)
   let wrote = await build(config, dir)
   console.log(`${dir}: ${wrote.join(' ')}`)
 }

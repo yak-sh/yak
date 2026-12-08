@@ -4437,7 +4437,8 @@
             "npm:preact-render-to-string@6.7.0",
             "npm:preact@10.29.7",
             "npm:react-dom@19.3.0",
-            "npm:react@19.3.0"
+            "npm:react@19.3.0",
+            "npm:sharp@0.35.5"
           ]
         }
       },

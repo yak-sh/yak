@@ -1,7 +1,7 @@
 // The connection: which host an extension is made for, the socket it holds
 // to one space there once the person signed in, and the host's chat it frames
 // in its side panel. A **configuration** is the host as data (`{name, origin,
-// socket, panel?, description?}`), the one thing two of these extensions
+// socket, panel?, description?, icon?}`), the one thing two of these extensions
 // differ by. A **space** is where the person's agent runs, served at
 // `<space>.<host>`.
 
@@ -23,6 +23,10 @@ export type Config = {
   panel?: string
   /** One line saying what the extension does, for the browser's listing. */
   description?: string
+  /** The host's mark, the image file its favicon and app icon are drawn
+   * from, which the build draws the extension's icons from. A file named in
+   * a configuration file is found beside it. */
+  icon?: string
 }
 
 /** A person signed in, with the space they chose. */
@@ -32,9 +36,10 @@ export type Signed = { token: string; space: string }
  * with it. */
 export let configOf = (v: unknown): Config | string => {
   if (!v || typeof v != 'object') return 'A configuration is a JSON object.'
-  let { name, origin, socket, panel, description }: Record<string, unknown> = {
-    ...v,
-  }
+  let { name, origin, socket, panel, description, icon }: Record<
+    string,
+    unknown
+  > = { ...v }
   if (typeof name != 'string' || !name) return 'It needs a `name`.'
   if (typeof origin != 'string' || !origin) return 'It needs an `origin`.'
   let at: URL
@@ -56,12 +61,16 @@ export let configOf = (v: unknown): Config | string => {
   if (description != null && typeof description != 'string') {
     return 'Its `description` is a sentence.'
   }
+  if (icon != null && (typeof icon != 'string' || !icon)) {
+    return 'Its `icon` names an image file.'
+  }
   return {
     name,
     origin,
     socket,
     ...(panel ? { panel } : {}),
     ...(description ? { description } : {}),
+    ...(icon ? { icon } : {}),
   }
 }
 

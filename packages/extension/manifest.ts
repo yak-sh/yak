@@ -6,7 +6,8 @@
 import pkg from './package.json' with { type: 'json' }
 import type { Config } from './connect.ts'
 
-/** The sizes the icons are drawn at, as the browser asks for them. */
+/** The sizes the icons are drawn at: the toolbar's 16 and 32, the
+ * extensions page's 48, and the store's 128. */
 export let SIZES = [16, 32, 48, 128]
 
 let icons = Object.fromEntries(SIZES.map((n) => [n, `icon${n}.png`]))
@@ -17,8 +18,8 @@ export type Manifest = {
   name: string
   version: string
   description: string
-  icons: Record<string, string>
-  action: { default_title: string; default_icon: Record<string, string> }
+  icons?: Record<string, string>
+  action: { default_title: string; default_icon?: Record<string, string> }
   side_panel: { default_path: string }
   background: { service_worker: string; type: 'module' }
   permissions: string[]
@@ -35,8 +36,11 @@ export let manifest = (config: Config): Manifest => {
     version: pkg.version,
     description: config.description ??
       `Lets your agent on ${config.name} see the page you're on.`,
-    icons,
-    action: { default_title: config.name, default_icon: icons },
+    ...(config.icon ? { icons } : {}),
+    action: {
+      default_title: config.name,
+      ...(config.icon ? { default_icon: icons } : {}),
+    },
     side_panel: { default_path: 'panel.html' },
     background: { service_worker: 'background.js', type: 'module' },
     permissions: [

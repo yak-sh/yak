@@ -290,8 +290,10 @@ deno run -A packages/extension/build.ts <config.json> <outdir>
 writes `manifest.json`, `background.js` and `panel.js` (bundled by esbuild with
 the configuration in them), `panel.html`, `panel.css` (@yaks/ui's parts the
 panel wears, in the linen theme and pencil skin, then `./panel.css`) with the
-files it points at under `ui/`, and icons drawn by code. Load the directory at
-`chrome://extensions` with Developer mode on, through **Load unpacked**.
+files it points at under `ui/`, and `icon16.png` to `icon128.png` drawn from the
+configuration's `icon`, the host's own mark (a file found beside the
+configuration). Load the directory at `chrome://extensions` with Developer mode
+on, through **Load unpacked**.
 
 The manifest asks for `activeTab`, `scripting`, `storage`, `identity`, `tabs`,
 `sidePanel` and `alarms` (which wakes the service worker each minute to
