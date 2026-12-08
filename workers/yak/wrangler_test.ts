@@ -46,7 +46,6 @@ import {
 import type { Reads, Version } from '@yaks/cloudflare/deployed'
 import { pendingFixes } from '@yaks/admin/deploy-fixes'
 import { DASHBOARD_WARM_VERSION } from '@yaks/platform/routes'
-import { ASSETS } from './assets.ts'
 
 let apiFailure =
   'A request to the Cloudflare API (/accounts/a/workers/scripts/yak) failed.'
@@ -1968,14 +1967,16 @@ let checkSiblingPreparation = async () => {
 // Prepare the disposable kernel artifact once, then check what its upload sees.
 let kernelRoot = Deno.makeTempDirSync()
 Deno.mkdirSync(join(kernelRoot, 'public'))
-// Every file named by its bytes, in the order they are named.
-let NAMED = ASSETS.filter((a) => a.named).map((a) => a.name)
-// And the split bundles, with one shared chunk in this release.
-for (let { name } of ASSETS.filter((a) => a.named || a.split)) {
-  Deno.writeTextFileSync(join(kernelRoot, 'public', name), 'a{}')
-}
 Deno.mkdirSync(join(kernelRoot, 'public/_yak'))
-Deno.writeTextFileSync(join(kernelRoot, 'public/_yak/chunk.RU7X3MKX.js'), 'a{}')
+for (
+  let file of [
+    'chunk.RU7X3MKX.js',
+    'pages.5f546eb460.css',
+    'line.8cb224310c.svg',
+  ]
+) {
+  Deno.writeTextFileSync(join(kernelRoot, 'public/_yak', file), 'a{}')
+}
 Deno.writeTextFileSync(
   join(kernelRoot, 'wrangler.toml'),
   'main="index.ts"\ntsconfig="tsconfig.json"\ncompatibility_flags=["nodejs_compat"]\nupload_source_maps=true\n[assets]\ndirectory="public"',
@@ -2020,10 +2021,9 @@ test('a kernel upload uses its prepared bundle and retains source maps and modul
       directory: 'public',
       run_worker_first: [
         '/*',
+        '!/_yak/pages.5f546eb460.css',
         '!/_yak/chunk.RU7X3MKX.js',
-        ...NAMED.map((file) =>
-          `!/_yak/${file.replace(/(\.\w+)$/, '.5f546eb460$1')}`
-        ),
+        '!/_yak/line.8cb224310c.svg',
       ],
     })
     assertEquals(

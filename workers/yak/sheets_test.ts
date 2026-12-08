@@ -7,7 +7,6 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { test } from '@yaks/testing'
-import { halved } from '@yaks/ui'
 import { fresh, kernel } from './probe.ts'
 import type { Env } from './env.ts'
 import { lost } from './pages.ts'
@@ -16,7 +15,7 @@ import { WHO } from '@yaks/platform/site-nav'
 import { parseHTML } from 'linkedom'
 import { plan, reading } from '@yaks/web/assets'
 import { releaseAssetKey } from '@yaks/web/release-assets'
-import { ASSETS } from './assets.ts'
+import { ASSETS, publishedStyle } from './assets.ts'
 import { PUBLIC, readAsset } from './site-assets-probe.ts'
 import { kit } from './sheet-assets.ts'
 import { asset, assetFile, client, links, named, sheeted } from './sheets.ts'
@@ -38,7 +37,7 @@ let made = new Map(
   ),
 )
 let read = (name: string) => made.get(name) ?? disk(name)
-let { files, names } = plan(ASSETS, read, halved)
+let { files, names } = plan(ASSETS, read, publishedStyle)
 let sheet = (root: string) => new TextDecoder().decode(files.get(names[root])!)
 
 // Every sheet a head blocks on.
@@ -51,17 +50,18 @@ for (let root of ['style.css', 'pages.css']) {
     let css = sheet(root)
     assert(!css.includes('@import'))
     assertStringIncludes(css, '--font:')
-    assertStringIncludes(css, "font-family: 'Nunito'")
-    let order = ['@layer tokens, base', '--font:', ':where(html)::after']
+    assertMatch(css, /font-family:["']?Nunito["']?(?:[;}])/)
+    let order = ['@layer tokens,base', '--font:', ':where(html)::after']
       .map((text) => css.indexOf(text))
+    assert(order.every((at) => at >= 0))
     assertEquals(order, order.toSorted((a, b) => a - b))
   })
 
   test(`sheets: ${root} says every light-dark() pair again in halves`, () => {
     let css = sheet(root)
-    assertStringIncludes(css, '--mine: #f8e0c8;')
-    assertStringIncludes(css, '--accent: #a7c080;')
-    assertEquals(halved(css), css)
+    assertMatch(css, /--mine:\s*#f8e0c8[;}]/)
+    assertMatch(css, /--accent:\s*#a7c080[;}]/)
+    assertMatch(css, /@supports not\s*\(color:\s*light-dark\(/)
   })
 
   test(`sheets: everything ${root} points at is a content-named file beside it`, () => {

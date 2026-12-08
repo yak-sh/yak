@@ -22,7 +22,6 @@ import type { Metafile } from 'esbuild'
 import { parse, stringify } from 'smol-toml'
 import { imaged } from './sandbox/base.ts'
 import { installed } from '@yaks/cli/dependencies'
-import { planned } from './assets.ts'
 import { releaseAssetKey, releaseScript } from '@yaks/web/release-assets'
 import { once, sleep } from '@yaks/fp'
 import {
@@ -103,10 +102,12 @@ let servingObjects = async (
 
 type R2Config = { r2_buckets?: { binding: string; bucket_name: string }[] }
 
+let assetFiles = (folder: string) =>
+  [...io.readDirSync(folder)].filter(({ isFile }) => isFile)
+    .map(({ name }) => name).sort()
+
 let browserModules = (folder: string) =>
-  [...io.readDirSync(folder)].filter(({ isFile, name }) =>
-    isFile && releaseScript.test('/_yak/' + name)
-  ).map(({ name }) => name).sort()
+  assetFiles(folder).filter((name) => releaseScript.test('/_yak/' + name))
 
 /** Publish the files a release's pages may still need after it leaves.
  * The same public bytes can also seed the archive from a past build. A module
@@ -1113,11 +1114,16 @@ export let bundled = async (
     let upload = args.filter((_, i) =>
       metaAt < 0 || i != metaAt && (!next || i != metaAt + 1)
     )
-    let publicDir = join(root, 'public')
+    let assets = assetFiles(join(root, 'public', '_yak'))
+    // Keep the render-blocking styles among Wrangler's direct asset routes,
+    // even when the shared modules fill the remaining slots.
     let names = [
-      ...browserModules(join(publicDir, '_yak')).map((file) => '_yak/' + file),
-      ...Object.values(planned(publicDir).names),
-    ]
+      ...assets.filter((file) =>
+        /^(pages|style)\.[0-9a-f]{10}\.css$/.test(file)
+      ),
+      ...assets.filter((file) => releaseScript.test('/_yak/' + file)),
+      ...assets,
+    ].map((file) => '_yak/' + file)
     config = await unbundled(
       'wrangler.toml',
       { entry: join(output, 'index.js'), output },

@@ -23,6 +23,7 @@ import { type Asset, plan, reading, write } from '@yaks/web/assets'
 import { CHUNK } from '@yaks/cli/page'
 import { parse } from 'es-module-lexer/js'
 import { halved } from '@yaks/ui'
+import { compactStyle } from '@yaks/esbuild/inline'
 import {
   homeFigures,
   homeScript,
@@ -368,7 +369,10 @@ export let ASSETS: Asset[] = [
 
 /** Each named file's address of its bytes, and the bytes, as the build left
  * them in `dir`. */
-export let planned = (dir: string) => plan(ASSETS, reading(dir), halved)
+/** The stylesheet as published at its content-made address. */
+export let publishedStyle = (css: string): string => compactStyle(halved(css))
+
+export let planned = (dir: string) => plan(ASSETS, reading(dir), publishedStyle)
 
 /** What each page script imports beside itself, by path from the site's
  * root: its chunks, the shared modules it leaves to the page's import map
@@ -436,7 +440,7 @@ export let drawn = async (): Promise<Asset[]> => {
 export let build = async (to = here('./public/').pathname) =>
   write(to, [...ASSETS, ...await drawn()], {
     fresh: ['_ui', '_docs'],
-    sheet: halved,
+    sheet: publishedStyle,
   })
 
 if (import.meta.main) await build()

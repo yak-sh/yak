@@ -1,4 +1,4 @@
-import { transform } from 'esbuild'
+import { transform, transformSync } from 'esbuild'
 
 /** Minify a function expression for embedding in an HTML script. */
 export let inline = async (source: string): Promise<string> => {
@@ -10,3 +10,11 @@ export let inline = async (source: string): Promise<string> => {
   })
   return code.trim().slice(assignment.length, -1)
 }
+
+/** Pack a stylesheet without lowering its syntax or changing its cascade. */
+export let compactStyle = (source: string): string =>
+  transformSync(source, {
+    loader: 'css',
+    target: 'esnext',
+    minifyWhitespace: true,
+  }).code
