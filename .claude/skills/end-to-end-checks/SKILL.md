@@ -36,9 +36,10 @@ behavior with @yaks/tui's `lay`, in process. Once a change is live, a page of
 yaks.app is seen and driven in Cloudflare's browser, off the box ("A live page
 in a browser" below). A check that needs a real Chrome (an extension, a flow
 Cloudflare's browser can't run) runs on a yaks.app browser machine on another
-host, such as the jeff space's on pve, driven through yaks.app's
-`browser_start` and `browser_act` for the space that owns it; `browser_start`
-with `extension` loads an extension build (packages/browser/README.md).
+host, driven through yaks.app's `browser_start` and `browser_act` for the
+space that owns it: the checks space (the box's default account) and the jeff
+space each have one on pve. `browser_start` with `extension` loads an extension
+build (packages/browser/README.md).
 
 He would rather recover than gate (M-37965). Run the tests of what changed, in
 seconds, then land with `yak land`. Main's CI runs after the push and files a
