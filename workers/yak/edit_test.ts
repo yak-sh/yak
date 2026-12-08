@@ -1,9 +1,10 @@
-// The corner of an app's pages, its badge, note to the Operator and
-// its pencil: who is sent it, how it is woven, and that it draws beside the
-// page rather than in it. Edit mode itself is edit-mode_test.ts.
+// The corner of an app's pages, its badge and yaks.app's side-car: who is
+// sent which, how they are woven, and that the corner draws beside the page
+// rather than in it, off the app's own controls. Edit mode itself is
+// edit-mode_test.ts.
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { aloneOf, editOf } from './apps.ts'
+import { aloneOf, editOf, seenBadge } from './apps.ts'
 import type { App, Space } from './directory.ts'
 import { pageScript } from './page-script.ts'
 import { assets } from './binding-probe.ts'
@@ -29,6 +30,14 @@ test('the pencil is sent to whoever the file door lets write the app', () => {
   equal(edit({ person: 'p', role: 'owner' }, installed), null)
 })
 
+test('the badge is for a visitor not signed in, but a preview says what it is to everyone', () => {
+  let badge: { badge: string | null } = { badge: 'https://yaks.app/' }
+  equal(seenBadge(badge, { person: null }), badge)
+  equal(seenBadge(badge, { person: 'p' }), { badge: null })
+  let preview = { badge: 'https://yaks.app/', preview: 'bakery.example' }
+  equal(seenBadge(preview, { person: 'p' }), preview)
+})
+
 test('Site can share the view drawn for a stranger', () => {
   equal(aloneOf({ person: null }), 'stranger')
   equal(aloneOf({ person: 'p' }), null)
@@ -43,7 +52,7 @@ let woven = async (edit?: string) => {
   return { scripts, hashes }
 }
 
-test('the pencil is woven after the badge, saying where the chat is', async () => {
+test('the side-car is woven after the badge, saying where the chat is', async () => {
   let { scripts, hashes } = await woven(CHAT)
   let pencil = scripts.at(-1)!
   equal(pencil.textContent, code)
@@ -58,12 +67,10 @@ let box = (left: number, top: number, right: number, bottom: number) =>
   ({ left, top, right, bottom }) as DOMRect
 
 let drawn = (
-  attrs: string,
-  { badged = false, position = 'static', barBottom = 800, pageHeight = 800 } =
-    {},
+  { position = 'static', barBottom = 800, pageHeight = 800 } = {},
 ) => {
   let win = parseHTML(
-    `<html><head><script data-yak-at="/cookbook/" ${attrs}></script></head><body><h2>Dues</h2><p>Paid in May.</p><footer><button>Save</button></footer></body></html>`,
+    `<html><head><script data-yak-at="/cookbook/" data-yak-badge="https://yaks.app/"></script></head><body><h2>Dues</h2><p>Paid in May.</p><footer><button>Save</button></footer></body></html>`,
   )
   let doc = win.document
   Object.defineProperty(doc, 'currentScript', {
@@ -119,9 +126,7 @@ let drawn = (
     }),
   }
   try {
-    for (let source of badged ? [badge, code] : [code]) {
-      new Function(...Object.keys(world), source)(...Object.values(world))
-    }
+    new Function(...Object.keys(world), badge)(...Object.values(world))
   } finally {
     win.HTMLElement.prototype.attachShadow = attach
   }
@@ -129,40 +134,29 @@ let drawn = (
   return { doc, host, root: roots.get(host)!, roots }
 }
 
-test('the chat is a button on the app corner', () => {
-  let { root, roots } = drawn(`data-yak-edit="${CHAT}"`)
-  let tools = roots.get(root.querySelector('yaks-edit')!)!
-  let button = tools.querySelector<HTMLButtonElement>('.chat')!
-  equal(button.getAttribute('aria-label'), 'Chat with the Operator')
-  equal(button.getAttribute('aria-expanded'), 'false')
-})
-
 test('it draws beside the body, where a page redrawing its body leaves it', () => {
-  let { doc, host } = drawn(`data-yak-edit="${CHAT}"`)
+  let { doc, host } = drawn()
   equal(host.parentNode, doc.documentElement)
   equal(host.getAttribute('at'), 'br')
   doc.body.innerHTML = '<p>Redrawn</p>'
   equal(doc.querySelector('yaks-corner'), host)
 })
 
-test('the badge and pencil share the placement above a pinned bottom bar', () => {
-  let { doc, host, root } = drawn(
-    `data-yak-badge="https://yaks.app/" data-yak-edit="${CHAT}"`,
-    { badged: true, position: 'fixed' },
-  )
+test('the corner stands above a pinned bottom bar', () => {
+  let { doc, host, root } = drawn({ position: 'fixed' })
   equal(doc.querySelectorAll('yaks-corner').length, 1)
   equal(host.getAttribute('at'), 'raised')
   equal(host.style.getPropertyValue('--yaks-corner-rise'), '50px')
   equal(
     [...root.children].filter((el) => el.localName.startsWith('yaks-'))
       .map((el) => el.localName),
-    ['yaks-edit', 'yaks-badge'],
+    ['yaks-badge'],
   )
 })
 
 test('the corner avoids a sticky bar only when it is at its inset', () => {
   let at = (barBottom: number) =>
-    drawn(`data-yak-edit="${CHAT}"`, { position: 'sticky', barBottom })
+    drawn({ position: 'sticky', barBottom })
       .host.getAttribute('at')
   equal(at(800), 'raised')
   equal(at(795), 'br')
@@ -170,7 +164,7 @@ test('the corner avoids a sticky bar only when it is at its inset', () => {
 
 test('the corner avoids absolute controls anchored inside a full-screen workspace', () => {
   let at = (pageHeight: number) =>
-    drawn(`data-yak-edit="${CHAT}"`, { position: 'absolute', pageHeight })
+    drawn({ position: 'absolute', pageHeight })
       .host.getAttribute('at')
   equal(at(800), 'raised')
   equal(at(1200), 'br')

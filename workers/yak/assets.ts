@@ -19,7 +19,7 @@
 // again in halves (@yaks/ui `halved`); what a sheet points at (the pencil,
 // the paper, the fonts); and the scripts and icons the pages name. Each
 // keeps answering at its own address too, as pages already shipped name it.
-import { type Asset, plan, reading, write } from '@yaks/web/assets'
+import { type Asset, make, plan, reading, write } from '@yaks/web/assets'
 import { CHUNK } from '@yaks/cli/page'
 import { parse } from 'es-module-lexer/js'
 import { halved } from '@yaks/ui'
@@ -118,7 +118,24 @@ export let ASSETS: Asset[] = [
   cornerPiece('edit.js'),
   // Edit mode on an app's page, loaded by its pencil.
   { name: '_edit.js', bundle: of('@yaks/platform/edit-mode') },
-  { name: '_operator-corner.js', bundle: of('@yaks/platform/operator-corner') },
+  // The side-car on an app's page (edit.js loads it), with its look drawn
+  // from the kit as the deploy builds it.
+  {
+    name: '_sidecar.js',
+    body: async (signal) => {
+      let code = await make({
+        name: '_sidecar.js',
+        bundle: of('@yaks/platform/app-sidecar'),
+      }, signal)
+      let { appSidecarLook } = await import('@yaks/platform/app-sidecar-view')
+      let text = typeof code == 'string'
+        ? code
+        : new TextDecoder().decode(code as Uint8Array)
+      return `${text}\nexport let look = ${
+        JSON.stringify(await appSidecarLook())
+      };\n`
+    },
+  },
   {
     name: '_operator-page-image.js',
     bundle: of('@yaks/platform/operator-page-image'),

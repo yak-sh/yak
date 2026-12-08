@@ -69,6 +69,7 @@ import * as palette from './Palette.ts'
 import * as layer from './Layer.ts'
 import * as dock from './Dock.ts'
 import * as setup from './Setup.ts'
+import * as sidecar from './Sidecar.ts'
 import * as shares from './Shares.ts'
 import * as overlay from './Overlay.ts'
 import * as pager from './Pager.ts'
@@ -225,6 +226,7 @@ let modules = {
     Layer: layer,
     Dock: dock,
     Setup: setup,
+    Sidecar: sidecar,
     Overlay: overlay,
     Peek: peek,
     Palette: palette,

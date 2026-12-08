@@ -24,7 +24,6 @@ import {
   type Drafted,
   drafting,
   draftsOf,
-  type GitEdit,
   goingBack,
   guessed,
   history,
@@ -82,7 +81,6 @@ let vocab = loadVocab({
         at: 'string',
         previewed: 'string',
         branch: 'number',
-        commit: 'string',
       },
       written: {
         app: 'string',
@@ -90,7 +88,6 @@ let vocab = loadVocab({
         path: 'string',
         sha: 'string',
         was: 'string',
-        commit: 'string',
         size: 'number',
         at: 'string',
         by: 'string',
@@ -257,7 +254,6 @@ let made = () => {
     act: Parameters<typeof modifying<T>>[5],
     who = WHO,
     asked?: Asked,
-    git?: GitEdit,
   ) =>
     modifying(
       raw,
@@ -269,7 +265,6 @@ let made = () => {
       (news) => Promise.resolve(void heard.push(news)),
       asked,
       { ...time, now: () => time.now() + skew },
-      git,
     )
   let write = (sent: Record<string, string>, who = WHO, asked?: Asked) =>
     edit(
@@ -317,7 +312,6 @@ let made = () => {
   let remove = (path: string) =>
     edit((d, _app, attempt) => answer(() => deleting(d, path, attempt)))
   return {
-    edit,
     write,
     read,
     puts,
@@ -517,24 +511,6 @@ test('a write goes ahead while a release of another draft, or of no draft, holds
     assertEquals((await write({ 'a.txt': text })).wrote, ['a.txt'])
     assertEquals(await read('a.txt'), text)
   }
-})
-
-test('many writes at once, each moving the draft’s commit, all land', async () => {
-  let { edit } = made()
-  let wrote = await Promise.all(
-    Array.from({ length: 12 }, (_, i) =>
-      edit(
-        () =>
-          Promise.resolve({
-            changes: [{ path: `${i}.txt`, ...contents.one }],
-            value: null,
-          }),
-        WHO,
-        undefined,
-        { commit: `c${i}` },
-      )),
-  )
-  assertEquals(wrote.flatMap((w) => w.wrote).length, 12)
 })
 
 let concurrentWrites = made()

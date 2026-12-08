@@ -1,19 +1,18 @@
 /**
  * Friends over every signed-in page of yaks.app (T-3528), drawn from the
- * person's rows (./account-rows.ts): a launcher pinned to the corner, saying
- * who is online and how many messages wait, and the panel it opens over the
- * page. The panel lists each friend, online first, with their last message
- * or when they were last on; pressed, a friend's conversation opens in its
- * place, with a box to write in; and a friend is asked by their email, in
- * a box the press beside the list's close opens. What can be done with a
+ * person's rows (./account-rows.ts): a tab of the side-car (./sidecar-view.ts)
+ * saying who is online and how many messages wait, and the pane it opens
+ * over the page. The pane lists each friend, online first, with their last
+ * message or when they were last on; pressed, a friend's conversation opens
+ * in its place, with a box to write in; and a friend is asked by their
+ * email, in a box the list's Add a friend opens. What can be done with a
  * friend (`friendActions`) is declared once: their row's press and their
  * menu (a right-click or a long press on the row, @yaks/ux/context-menu, and
  * the ⋯ in their conversation's head) are drawn from it.
  *
  * It is drawn again from the tab's page graph each time a row moves or the
  * person moves in it (./friends-dock-browser.ts), from what the tab holds,
- * so opening it and changing conversations draw in one frame. A phone keeps
- * the launcher in the page's bar (`barLauncher`) instead of the corner.
+ * so opening it and changing conversations draw in one frame.
  *
  * @module
  */
@@ -38,7 +37,7 @@ import { Icon } from '@yaks/ui/Icon'
 import { Identity } from '@yaks/ui/Identity'
 import { Loading } from '@yaks/ui/Loading'
 import { Modal } from '@yaks/ui/Modal'
-import { closeStyle, iconStyle } from '@yaks/ui/modal-head'
+import { pane, Sidecar } from '@yaks/ui/Sidecar'
 import { Rows } from '@yaks/ui/Rows'
 import { SideNav } from '@yaks/ui/SideNav'
 import { Transcript } from '@yaks/ui/Transcript'
@@ -71,14 +70,19 @@ export type DockAt = {
 /** A message as the dock holds it. */
 export type Held = FriendMessage & { eid: string }
 
-/** The dock's element, which a swap leaves as it stands (@yaks/ui/navigate
- * `KEPT`). */
-export let DOCK = 'friends'
+/** The side-car's tab and pane the dock draws into. */
+export let FRIENDS_TAB = 'friends'
 
-/** The panel the launchers open. */
-export let PANEL = 'friends-panel'
+/** The dock's element, its pane of the side-car. */
+export let DOCK = pane(FRIENDS_TAB)
 
-/** How many online friends' faces a launcher shows. */
+/** The mark on the tab's face, which the dock draws into. */
+export let FACE = 'data-dock-face'
+
+/** The mark on the side-car's toasts, which the dock draws into. */
+export let TOASTS = 'data-dock-toasts'
+
+/** How many online friends' faces the tab shows. */
 let FACES = 3
 
 let glyph = (of: IconNode) => h(Icon, { of })
@@ -100,18 +104,18 @@ export let between = (messages: Held[], me: string, friend: string): Held[] =>
 let tone = { active: 'positive', away: 'caution', offline: 'offline' }
 let status = { active: 'Active', away: 'Away', offline: 'Offline' }
 
-// The launcher uses the strongest presence among the friends it can see.
-let launcherParts = (friends: Befriended[], waiting: number, word: boolean) => {
+/** The friends tab: what it says to a reader who cannot see it, and its
+ * face, the faces of a few friends online (else the friends glyph), the
+ * strongest presence among them, and how many messages wait. */
+export let dockTab = (
+  friends: Befriended[] = [],
+  messages: Held[] = [],
+  me = '',
+): { label: string; face: ReactNode } => {
+  let waiting = unread(messages, me).length
   let here = friends.filter((f) => online(f.seen))
   let active = here.filter((f) => activityOf(f.seen) == 'active').length
   let away = here.length - active
-  let dot = here.length
-    ? h(Dot, {
-      mod: tone[active ? 'active' : 'away'],
-      className: 'Dock_Here Dock_Presence',
-      'aria-hidden': 'true',
-    })
-    : null
   let said = [
     waiting ? `${waiting} unread` : '',
     active ? `${active} active` : '',
@@ -122,59 +126,42 @@ let launcherParts = (friends: Befriended[], waiting: number, word: boolean) => {
   ].filter(Boolean).join(', ')
   return {
     label: said ? `Friends: ${said}` : 'Friends',
-    kids: [
-      word
-        ? [
-          h(
-            Dock.Faces,
-            { 'aria-hidden': 'true' },
-            here.slice(0, FACES).map((f) =>
-              h(
-                Dock.Face,
-                { key: f.person, person: f.person, title: f.name },
-                initial(f.name),
-              )
-            ),
+    face: [
+      here.length
+        ? h(
+          Sidecar.Faces,
+          { key: 'faces', 'aria-hidden': 'true' },
+          here.slice(0, FACES).map((f) =>
+            h(
+              Identity.Avatar,
+              { key: f.person, person: f.person, title: f.name },
+              initial(f.name),
+            )
           ),
-          h(
-            Dock.Word,
-            null,
-            here.length ? `Friends · ${here.length} online` : 'Friends',
-          ),
-        ]
-        : glyph(Users),
-      dot,
-      waiting ? h(Badge, { 'data-dock-waiting': '' }, String(waiting)) : null,
+        )
+        : h('span', { key: 'glyph', className: 'Sidecar_Face' }, glyph(Users)),
+      waiting
+        ? h(Badge, { key: 'waiting', 'data-dock-waiting': '' }, String(waiting))
+        : null,
     ],
   }
 }
 
-/** The launcher a phone keeps in the page's bar, opening the dock's panel. */
-export let barLauncher = (
-  friends: Befriended[] = [],
-  messages: Held[] = [],
-  me = '',
-) => {
-  let { label, kids } = launcherParts(
-    friends,
-    unread(messages, me).length,
-    false,
-  )
-  return h(
-    Dock.Launcher,
+/** The friends tab as a page draws it before its rows are in. */
+export let friendsTab = () =>
+  h(
+    Sidecar.Item,
     {
-      mod: 'bar',
       type: 'button',
-      popovertarget: PANEL,
-      'data-dock-bar': '',
-      title: label,
-      'aria-label': label,
+      role: 'tab',
+      'data-item': FRIENDS_TAB,
+      'aria-selected': 'false',
+      'aria-controls': DOCK,
+      'aria-label': 'Friends',
     },
-    kids,
+    h('span', { [FACE]: '', style: { display: 'contents' } }, dockTab().face),
+    h(Sidecar.Tip, { 'aria-hidden': 'true' }, 'Friends'),
   )
-}
-
-let close = { popovertarget: PANEL, popovertargetaction: 'hide' }
 
 /** The id of the menu of the friend `person`. */
 export let friendMenuId = (person: string) => `friend-menu-${person}`
@@ -257,22 +244,20 @@ let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
   )
 }
 
-// The press in the list's head that opens the box to ask a friend by their
-// email: the head's own button, as its close is, beside it.
+// The press at the top of the list that opens the box to ask a friend by
+// their email.
 let adding = (open: boolean) =>
   h(
-    Modal.Close,
+    Button,
     {
       type: 'button',
-      mod: 'quiet',
-      style: closeStyle,
+      mod: 'add',
       'data-dock-ask': '',
-      'data-tip': 'Add a friend',
-      'aria-label': 'Add a friend',
       'aria-expanded': String(open),
       'aria-controls': open ? 'dock-friend-ask' : undefined,
     },
-    h(Icon, { of: UserPlus, style: iconStyle }),
+    glyph(UserPlus),
+    'Add a friend',
   )
 
 // The box their email goes in, at the top of the list while open.
@@ -308,26 +293,12 @@ let list = (
   ask: boolean,
   refused?: string,
 ) => {
-  let mates = friends?.filter((f) => !f.asking) ?? []
-  let here = mates.filter((f) => online(f.seen)).length
   return [
-    h(Modal.Head, {
-      as: Dock.Head,
-      title: h(
-        Identity.Text,
-        { className: 'Dock_Title' },
-        h(Identity.Name, null, 'Friends'),
-        mates.length
-          ? h(Identity.Note, null, `${here} of ${mates.length} online`)
-          : null,
-      ),
-      actions: adding(ask),
-      close,
-    }),
     h(
       Dock.Body,
       null,
       refused ? h(ErrorNotice, null, refused) : null,
+      adding(ask),
       ask ? asking() : null,
       !friends ? h(Loading, null, 'Finding your friends…') : friends.length
         ? [
@@ -445,7 +416,6 @@ let conversation = (
           actions: { remove: friendActions(f).remove },
         })
         : null,
-      close,
     }),
     h(
       Dock.Body,
@@ -522,8 +492,8 @@ let conversation = (
   ]
 }
 
-/** What the dock holds: its panel, the list or a friend's conversation, a
- * toast where one is said, and the launcher. */
+/** What the dock holds: its pane's name and what it shows, the list or a
+ * friend's conversation, and a toast where one is said. */
 export let dockView = (
   view: DockView,
   friends: Befriended[] | undefined,
@@ -537,24 +507,15 @@ export let dockView = (
     (at.friend && at.name
       ? { person: at.friend, name: at.name, shared: [] }
       : undefined)
-  let waiting = unread(messages, view.person)
-  let { label, kids } = launcherParts(friends ?? [], waiting.length, true)
   let toast = at.toast && messages.find((m) => m.eid == at.toast)
   let from = toast && friends?.find((f) => f.person == toast.from)
-  return [
-    h(
-      Dock.Panel,
-      {
-        id: PANEL,
-        popover: 'manual',
-        'aria-label': open ? `${open.name} and you` : 'Friends',
-        'data-dock-on': open ? open.person : '',
-      },
-      open
-        ? conversation(view, open, messages, now, !!current)
-        : list(view, friends, messages, now, !!at.asking, at.refused),
-    ),
-    from && toast
+  return {
+    label: open ? `${open.name} and you` : 'Friends',
+    on: open ? open.person : '',
+    pane: open
+      ? conversation(view, open, messages, now, !!current)
+      : list(view, friends, messages, now, !!at.asking, at.refused),
+    toast: from && toast
       ? h(
         Dock.Toast,
         {
@@ -568,28 +529,25 @@ export let dockView = (
         toast.words,
       )
       : null,
-    h(
-      Dock.Launcher,
-      {
-        type: 'button',
-        popovertarget: PANEL,
-        title: label,
-        'aria-label': label,
-      },
-      kids,
-    ),
-  ]
+  }
 }
 
-/** The dock as a page draws it before its rows are in: the launcher, and the
- * panel it will draw into. */
+/** The dock as a page draws it before its rows are in: the side-car's
+ * friends pane, shut, saying they are coming. */
 export let dock = (view: DockView) =>
   h(
-    Dock,
+    Sidecar.Pane,
     {
       id: DOCK,
-      'data-kept': '',
+      mod: 'tall',
+      role: 'tabpanel',
+      hidden: true,
+      'aria-label': 'Friends',
+      'data-pane': FRIENDS_TAB,
       'data-friends-dock': JSON.stringify(view),
     },
-    dockView(view, undefined, []),
+    ...dockView(view, undefined, []).pane,
   )
+
+/** Where a toast about a message that just came stands, beside the tabs. */
+export let dockToasts = () => h(Sidecar.Toasts, { [TOASTS]: '' })

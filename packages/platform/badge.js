@@ -1,5 +1,6 @@
-// Apps at yaks.app addresses show "Made with yaks.app" by default. The
-// fixed corner (corner.js) holds the badge and any writer controls. Its
+// Apps at yaks.app addresses show "Made with yaks.app" to a visitor who is
+// not signed in. The fixed corner (corner.js) holds the badge, or, for a
+// member who may write the app, the side-car (edit.js). Its
 // link opens the published app's page or yaks.app itself, in a new tab.
 // A site's preview identifies where it was made and the site it resembles.
 // An optional "Website by yaks.app" byline sits in the page's flow, linking

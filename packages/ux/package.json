@@ -29,6 +29,7 @@
     "./context-menu-browser": "./context-menu-browser.ts",
     "./fit-list": "./fit-list.ts",
     "./swipe": "./swipe.ts",
+    "./sidecar": "./sidecar.ts",
     "./resize": "./resize.ts",
     "./image-fallback": "./image-fallback.ts",
     "./upload": "./upload-browser.ts",
@@ -67,6 +68,9 @@
       "browser"
     ],
     "./lightbox-browser": [
+      "browser"
+    ],
+    "./sidecar": [
       "browser"
     ],
     "./keys": [

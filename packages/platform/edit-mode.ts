@@ -614,9 +614,12 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   message.placeholder = 'What changed and why?'
   message.setAttribute('aria-label', 'Release message')
   message.dataset.releaseMessage = ''
-  let button = (says: string, press: () => void) => {
+  message.className = 'Field'
+  // The kit's press (@yaks/ui Button), as the side-car's sheet draws it.
+  let button = (says: string, press: () => void, mod = 'quiet') => {
     let b = doc.createElement('button')
     b.type = 'button'
+    b.className = `Button Button-${mod}`
     b.textContent = says
     b.addEventListener('click', press)
     return b
@@ -872,7 +875,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
         timed(now - began, now - asked)
       }
     })
-  })
+  }, 'go')
   save.dataset.save = ''
   let undo = button('Undo', () => {
     let was = last

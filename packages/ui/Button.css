@@ -1,7 +1,7 @@
 /* A press: a small bordered word in the accent, as tall as every control
    (Surface.css). The variants re-point its colour and its border, never its
    size. */
-:is(.Button, :where([data-yak-kit]) :where(button:not(.Modal_Backdrop, .Tabs_Tab, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
+:is(.Button, :where([data-yak-kit]) :where(button:not(.Modal_Backdrop, .Tabs_Tab, .Sidecar_Item, .Sidecar_Yak, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
   --button-ink: var(--accent);
   --button-line: var(--border2);
   --pencil: var(--button-outline);

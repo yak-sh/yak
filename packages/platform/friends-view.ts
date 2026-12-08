@@ -14,7 +14,6 @@ import { Card } from '@yaks/ui/Card'
 import { Select } from '@yaks/ui/Select'
 import { Form } from '@yaks/ui/Form'
 import type { Account } from './account-rows.ts'
-import { PANEL } from './friends-dock-view.ts'
 import { fieldsOf, heading, labeled, option, saving } from './page-parts.ts'
 import { managePath } from './routes.ts'
 
@@ -50,14 +49,14 @@ export let friendsView = (
     h(
       Form.Hint,
       { as: 'p' },
-      'Your friends and your messages with them are on every page, under Friends.',
+      'Your friends and your messages with them are on every page, under the Friends tab at the corner.',
     ),
     h(
       'div',
       null,
       h(
         Button,
-        { type: 'button', popovertarget: PANEL },
+        { type: 'button', 'data-dock-open': '' },
         'Open friends',
       ),
     ),

@@ -1,13 +1,14 @@
 import { equal, test } from '@yaks/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
 import { client, WriteRefused } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { graph as fixture } from './page-graph_fixture_test.ts'
 import { bindDock, PHONE, start, type Typed } from './friends-dock-browser.ts'
-import { barLauncher, dock, PANEL } from './friends-dock-view.ts'
+import { DOCK } from './friends-dock-view.ts'
+import { SIDECAR, sidecarView } from './sidecar-view.ts'
+import { sidecar } from '@yaks/ux/sidecar'
 import {
   accountWords,
   type Befriended,
@@ -44,18 +45,17 @@ let said = (eid: string, from: string, to: string, words: string, n = 0) =>
     operator: false,
   }])
 
-// A page holding the dock, and the bar's launcher, as the server draws them.
+// A page holding the side-car and its friends pane, as the server draws
+// them.
 let page = () => {
-  let html = renderToString(
-    h(
-      'div',
-      null,
-      h('header', null, barLauncher()),
-      dock({ person: ME, apex: 'yaks.app' }),
-    ),
-  )
+  let html = renderToString(sidecarView({ person: ME, apex: 'yaks.app' }))
   let { document, window } = parseHTML(`<html><body>${html}</body></html>`)
-  return { document, window, root: document.getElementById('friends')! }
+  return {
+    document,
+    window,
+    root: document.getElementById(DOCK)!,
+    car: () => sidecar(document.getElementById(SIDECAR)!),
+  }
 }
 
 // What the person typed to each friend, as a draft desk keeps it.
@@ -110,6 +110,14 @@ let phone = (doc: Document, Made: typeof Event) => {
       scrollTo: () => {},
       location: { href: 'https://yaks.app/settings' },
       matchMedia: (q: string) => ({ matches: q == PHONE }),
+      // The page's own events, as its window makes them.
+      CustomEvent: class extends Made {
+        detail: unknown
+        constructor(type: string, o?: CustomEventInit) {
+          super(type, o)
+          this.detail = o?.detail
+        }
+      },
       history: {
         get state() {
           return steps[at]
@@ -175,15 +183,12 @@ let bound = async (
     now: () => Date.parse(at(30)),
     timer: (fn) => timers.push(fn),
   })
-  let panel = p.document.getElementById(PANEL)!
-  let toggle = (state: 'open' | 'closed') => {
-    let e = new p.window.Event('toggle')
-    Object.assign(e, { newState: state })
-    panel.dispatchEvent(e)
-  }
-  Object.assign(panel, { hidePopover: () => toggle('closed') })
+  let toggle = (state: 'open' | 'closed') =>
+    p.car().move(
+      state == 'open' ? { type: 'open', name: 'friends' } : { type: 'close' },
+    )
   let press = (selector: string) =>
-    p.root.querySelector<HTMLElement>(selector)!.dispatchEvent(
+    p.document.querySelector<HTMLElement>(selector)!.dispatchEvent(
       new p.window.Event('click', { bubbles: true }),
     )
   let send = (words: string) => {
@@ -205,16 +210,15 @@ let bound = async (
 let text = (el: Element | null) => el?.textContent?.trim() ?? ''
 let flush = () => new Promise((r) => setTimeout(r, 0))
 
-test('the launcher says who is online and how many messages wait, in the corner and the bar', async () => {
-  let d = await bound(said('m1', 'person-cy', ME, 'Hi Ada'))
-  let launcher = d.root.querySelector('.Dock > .Dock_Launcher')!
-  equal(launcher.getAttribute('aria-label'), 'Friends: 1 unread, 1 active')
-  equal(text(launcher.querySelector('.Dock_Word')), 'Friends · 1 online')
-  equal(text(launcher.querySelector('.Badge')), '1')
-  let bar = d.document.querySelector('[data-dock-bar]')!
-  equal(text(bar.querySelector('.Badge')), '1')
-  equal(bar.getAttribute('aria-label'), 'Friends: 1 unread, 1 active')
-  equal(!!bar.querySelector('.Dock_Here.Dot-positive'), true)
+test('the friends tab says who is online and how many messages wait', async () => {
+  let d = await bound(said('m1', 'person-cy', ME, 'Hi Ada', 1))
+  let tab = d.document.querySelector('[data-item="friends"]')!
+  equal(tab.getAttribute('aria-label'), 'Friends: 1 unread, 1 active')
+  equal(text(tab.querySelector('.Badge')), '1')
+  equal(
+    [...tab.querySelectorAll('.Sidecar_Faces .Identity_Avatar')].map(text),
+    ['B'],
+  )
   equal(
     [...d.root.querySelectorAll('[data-dock-friend] .SideNav_Label')].map((l) =>
       l.firstChild?.textContent
@@ -223,12 +227,11 @@ test('the launcher says who is online and how many messages wait, in the corner 
   )
 })
 
-test('away and offline update the launchers, the list and an open conversation', async () => {
+test('away and offline update the tab, the list and an open conversation', async () => {
   let d = await bound()
   let indicator = (where: string) => d.document.querySelector(where)
   let bo = '[data-dock-friend="person-bo"]'
-  let corner = '.Dock > .Dock_Launcher'
-  let bar = '[data-dock-bar]'
+  let tab = '[data-item="friends"]'
   let who = '.Dock_Who'
   let avatarTone = (where: string) =>
     indicator(`${where} .Identity_Avatar`)?.getAttribute('class')
@@ -242,9 +245,7 @@ test('away and offline update the launchers, the list and an open conversation',
   }
   try {
     await change('away')
-    equal(!!indicator(`${bar} .Dock_Here.Dot-caution`), true)
-    equal(!!indicator(`${corner} .Dock_Here.Dot-caution`), true)
-    equal(indicator(bar)?.getAttribute('aria-label'), 'Friends: 1 away')
+    equal(indicator(tab)?.getAttribute('aria-label'), 'Friends: 1 away')
     equal(
       indicator(`${bo} .Friend_Dot.Dot-caution`)?.getAttribute('aria-label'),
       'Away',
@@ -252,7 +253,7 @@ test('away and offline update the launchers, the list and an open conversation',
     equal(indicator('[data-dock-friend="person-cy"] .Friend_Dot'), null)
     let tone = avatarTone(bo)
     equal(!!tone, true)
-    equal(avatarTone(corner), tone)
+    equal(avatarTone(tab), tone)
     d.toggle('open')
     d.press(bo)
     equal(
@@ -260,8 +261,8 @@ test('away and offline update the launchers, the list and an open conversation',
       'Away',
     )
     await change('offline', 'Bea')
-    equal(indicator(`${bar} .Dock_Here`), null)
-    equal(indicator(bar)?.getAttribute('aria-label'), 'Friends: 0 online')
+    equal(indicator(`${tab} .Identity_Avatar`), null)
+    equal(indicator(tab)?.getAttribute('aria-label'), 'Friends: 0 online')
     equal(
       indicator(`${who} .Friend_Dot.Dot-offline`)?.getAttribute('aria-label'),
       'Offline',
@@ -317,7 +318,7 @@ test('a friend pressed outside the dock opens their conversation, one no longer 
   }
 })
 
-test('opening a friend draws the conversation in the same call, and reads theirs once the panel shows', async () => {
+test('opening a friend draws the conversation in the same call, and reads theirs once the pane shows', async () => {
   let d = await bound([
     ...said('m1', 'person-cy', ME, 'Hi Ada', 1),
     ...said('m2', ME, 'person-cy', 'Hello', 2),
@@ -326,7 +327,7 @@ test('opening a friend draws the conversation in the same call, and reads theirs
   d.press('[data-dock-friend="person-cy"]')
   equal(d.lines(), ['< Hi Ada', '> Hello'])
   equal(
-    d.root.querySelector('#friends-panel')?.getAttribute('aria-label'),
+    d.root.getAttribute('aria-label'),
     'cy and you',
   )
   await flush()
@@ -342,7 +343,7 @@ test('opening a friend draws the conversation in the same call, and reads theirs
       operator: false,
     },
   )
-  equal(d.root.querySelector('.Dock > .Dock_Launcher .Badge'), null)
+  equal(d.document.querySelector('[data-item="friends"] .Badge'), null)
   d.press('[data-dock-back]')
   equal(d.lines(), [])
 })
@@ -356,24 +357,21 @@ test('one press on a friend whose messages wait opens their conversation, which 
   equal(d.lines(), ['< Hi Ada'])
   await flush()
   equal(d.lines(), ['< Hi Ada'])
-  equal(d.root.querySelector('.Dock > .Dock_Launcher .Badge'), null)
+  equal(d.document.querySelector('[data-item="friends"] .Badge'), null)
   d.press('[data-dock-back]')
   equal(d.root.querySelector(`${cy} .Badge`), null)
 })
 
-test('a friend is added from a press beside the list’s close, which opens the box their email goes in', async () => {
+test('a friend is added from the press atop the list, which opens the box their email goes in', async () => {
   let d = await bound()
   d.toggle('open')
-  let head = d.root.querySelector('.Dock_Head')!
-  equal(
-    !!head.querySelector('[data-dock-ask][aria-label="Add a friend"]'),
-    true,
-  )
+  equal(text(d.root.querySelector('[data-dock-ask]')), 'Add a friend')
   equal(d.root.querySelector('[data-friend-ask]'), null)
   d.press('[data-dock-ask]')
   let body = () => [...d.root.querySelector('.Dock_Body')!.children]
-  equal(body()[0].matches('[data-friend-ask]'), true)
-  equal(body()[1].matches('.Dock_Friends'), true)
+  equal(body()[0].matches('[data-dock-ask]'), true)
+  equal(body()[1].matches('[data-friend-ask]'), true)
+  equal(body()[2].matches('.Dock_Friends'), true)
   let asked = d.g.watch('.friendAsk')
   let form = d.root.querySelector<HTMLFormElement>('[data-friend-ask]')!
   form.querySelector('input')!.value = 'cy@example.com'
@@ -397,10 +395,6 @@ test('someone asked is listed after the friends, pending until they accept, with
   }]))
   await flush()
   d.toggle('open')
-  equal(
-    text(d.root.querySelector('.Dock_Title .Identity_Note')),
-    '1 of 2 online',
-  )
   let di = d.root.querySelector('[data-dock-asking="person-di"]')!
   equal(text(di.querySelector('.SideNav_Note')), 'Pending until they accept')
   equal(di.localName == 'button', false)
@@ -485,15 +479,15 @@ test('a message shows as sent at once, its draft spent, and a refusal puts the w
 test('a message that comes while its conversation is not on screen says so quietly, then goes', async () => {
   let d = await bound()
   await d.g.mutate(said('m3', 'person-bo', ME, 'Are you there?', 29))
-  let toast = d.root.querySelector('[data-dock-toast]')!
+  let toast = d.document.querySelector('[data-dock-toast]')!
   equal(text(toast), 'bo: Are you there?')
   equal(toast.getAttribute('role'), 'status')
   d.timers.shift()!()
-  equal(d.root.querySelector('[data-dock-toast]'), null)
+  equal(d.document.querySelector('[data-dock-toast]'), null)
   d.toggle('open')
   d.press('[data-dock-friend="person-bo"]')
   await d.g.mutate(said('m4', 'person-bo', ME, 'Ah, here', 30))
-  equal(d.root.querySelector('[data-dock-toast]'), null)
+  equal(d.document.querySelector('[data-dock-toast]'), null)
   equal(d.lines(), ['< Are you there?', '< Ah, here'])
 })
 
@@ -532,23 +526,19 @@ test('a toast pressed in another conversation opens its own, with its own draft'
   })
 })
 
-test('at a phone’s width the open panel stands on a step of history at the same address, which back closes', async () => {
+test('at a phone’s width the open pane stands on a step of history at the same address, which back closes', async () => {
   let ph: ReturnType<typeof phone>
   let d = await bound([], (doc, made) => ph = phone(doc, made))
-  let closed = 0
-  d.document.getElementById(PANEL)!.addEventListener('toggle', (e) => {
-    if ((e as ToggleEvent).newState == 'closed') closed++
-  })
   d.toggle('open')
-  equal(ph!.steps(), [null, { [PANEL]: true }])
+  equal(ph!.steps(), [null, { 'friends-pane': true }])
   ph!.back()
-  equal([closed, ph!.steps()], [1, [null]])
+  equal([d.car().state().open, ph!.steps()], [undefined, [null]])
   d.toggle('open')
   d.toggle('closed')
   equal(ph!.steps(), [null])
 })
 
-test('while the panel is open a keyboard shortens it to what shows, and the newest message stays in view', async () => {
+test('while the pane is open a keyboard shortens it to what shows, and the newest message stays in view', async () => {
   let ph: ReturnType<typeof phone>
   let d = await bound(
     said('m1', 'person-bo', ME, 'Hi', 1),
@@ -586,10 +576,7 @@ test('a page from a newer release runs its copy of the dock beside the one runni
   })
   start(p.document, docking)
   start(p.document, docking)
-  let panel = p.document.getElementById(PANEL)!
-  panel.dispatchEvent(
-    Object.assign(new p.window.Event('toggle'), { newState: 'open' }),
-  )
+  p.car().move({ type: 'open', name: 'friends' })
   let cy = '[data-dock-friend="person-cy"]'
   p.root.querySelector(cy)!.dispatchEvent(
     new p.window.Event('click', { bubbles: true }),
@@ -597,5 +584,5 @@ test('a page from a newer release runs its copy of the dock beside the one runni
   await flush()
   let lines = [...p.root.querySelectorAll('.Transcript_Bubble')].map(text)
   equal(lines, ['Hi Ada'])
-  equal(p.root.querySelector('.Dock > .Dock_Launcher .Badge'), null)
+  equal(p.document.querySelector('[data-item="friends"] .Badge'), null)
 })

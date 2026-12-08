@@ -1,32 +1,34 @@
 /**
- * A space's blockers (./blockers.ts) as the card in the corner of its pages:
- * shut, a line saying how far the person is ("1 of 4"); open, each step with
- * what it holds up and how it stands. Done steps sit checked and shut at the
+ * A space's blockers (./blockers.ts) as the side-car's Setup tab and pane on
+ * its pages (./sidecar-view.ts): the tab says how far the person is ("1/4"),
+ * and the pane opens on each step with what it holds up and how it stands. Done steps sit checked and shut at the
  * top, the next step that can be done opens by itself, and the steps waiting
  * on another sit shut below, saying what they wait on, so the person never
  * rereads the list to find their place. A step opens to the asker's
  * directions, any records to add elsewhere with their names and values to
  * copy, and its button, inside its own pane: a link to the page where
  * it is done, or a press that does it there (`NEED`). With nothing left to
- * do there is no card, unless the person just finished, when it says the
- * space is set up.
+ * do there is no tab, unless the person just finished, when the pane says
+ * the space is set up.
  *
  * The page draws an empty slot naming the space (`blockersSlot`), and the
- * browser fills it from the tab's page graph as the rows come and move
- * (./blockers-browser.ts), so a step done anywhere is checked off at once.
- * An address naming the card open, or one step in it (./blockers.ts
- * `blockersPath`), draws it so, and as a sheet in the middle of the page
- * (`Setup-sheet`) rather than the card in the corner: a link sent to the
- * person opens on what it is for. The sheet minimizes back into the corner
- * card, and the corner card expands into the sheet (`SIZE`).
+ * browser fills the side-car's Setup tab and pane from the tab's page graph
+ * as the rows come and move (./blockers-browser.ts), so a step done
+ * anywhere is checked off at once. An address naming the pane open, or one
+ * step in it (./blockers.ts `blockersPath`), opens it so: a link sent to
+ * the person opens on what it is for.
  *
  * @module
  */
 import { createElement as h, type ReactNode } from 'react'
 import { Markdown } from '@yaks/markdown'
 import { Button } from '@yaks/ui/Button'
-import { Check, Progress, Records, Resize, Setup } from '@yaks/ui/Setup'
+import { Icon } from '@yaks/ui/Icon'
+import { Check, Records, Setup } from '@yaks/ui/Setup'
+import { pane, Sidecar } from '@yaks/ui/Sidecar'
 import { State } from '@yaks/ui/State'
+// @ts-types="@yaks/ui/lucide"
+import listChecks from 'lucide/dist/esm/icons/list-checks.mjs'
 import type { Blocker, Standing } from './blockers.ts'
 
 /** Which space's card a slot holds, by its eid, its address and its title,
@@ -44,9 +46,8 @@ export let SLOT = 'data-blockers'
 /** The mark on a press that does its step there, naming the need. */
 export let NEED = 'data-need'
 
-/** The mark on what turns the card into the sheet (`sheet`) or back
- * (`corner`), naming the one it turns into. */
-export let SIZE = 'data-size'
+/** The side-car's tab and pane the steps draw into. */
+export let SETUP = 'setup'
 
 /** The name every step's fold shares, so opening one shuts the others. */
 let STEPS = 'blocker-step'
@@ -136,67 +137,81 @@ let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
   )
 }
 
-/** What a card shows besides its steps: the steps that turned done since
- * the person has been looking (`fresh`), once the last of them did the
- * title of the space it says is set up (`finished`), and whether it stands
- * as the sheet in the middle of the page (`sheet`). */
+/** What the pane shows besides its steps: the steps that turned done since
+ * the person has been looking (`fresh`), and once the last of them did the
+ * title of the space it says is set up (`finished`). */
 export type Seen = {
   fresh?: ReadonlySet<string>
   finished?: string
-  sheet?: boolean
 }
 
+/** How far the person is, as the Setup tab says it: done of all. */
+export let setupCount = (all: Blocker[]) => ({
+  done: all.filter((b) => b.state == 'done').length,
+  of: all.length,
+})
+
 /**
- * The card of `all`, or nothing when none is left to do and the person did
- * not just finish: open when `open` names it (`true`, opening the next step
- * that can be done) or one of its steps (that step's request).
+ * The steps of `all` as the Setup pane holds them, or nothing when none is
+ * left to do and the person did not just finish, `open` naming the step to
+ * stand open (`true`, the next that can be done).
  */
-export let blockersCard = (
+export let blockersSteps = (
   all: Blocker[],
   open?: true | string,
-  { fresh = new Set(), finished, sheet = false }: Seen = {},
+  { fresh = new Set(), finished }: Seen = {},
 ): ReactNode => {
-  let done = all.filter((b) => b.state == 'done').length
+  let { done } = setupCount(all)
   let over = done == all.length
   if (!all.length || over && finished == undefined) return null
   let opening = open === true ? next(all)?.request : open
-  let card = h(
+  return h(
     Setup,
-    {
-      key: 'card',
-      mod: over
-        ? [sheet ? 'sheet' : 'corner', 'done']
-        : sheet
-        ? 'sheet'
-        : 'corner',
-      open: sheet || !!open || over,
-      'aria-label': 'Finish setting up',
-      ...(sheet ? { role: 'dialog', 'aria-modal': true } : {}),
-    },
-    h(
-      Setup.Head,
-      null,
-      over ? h(Check, null) : null,
-      h(
-        Setup.Title,
-        null,
-        over ? `${finished} is set up` : 'Finish setting up',
-      ),
-      sheet ? h(Progress, { done, of: all.length }) : null,
-      h(Setup.Count, null, `${done} of ${all.length}`),
-      over ? null : h(Resize, { sheet, [SIZE]: sheet ? 'corner' : 'sheet' }),
-    ),
+    { as: 'div', mod: over ? ['pane', 'done'] : 'pane' },
+    over
+      ? h(
+        Setup.Head,
+        { as: 'div' },
+        h(Check, null),
+        h(Setup.Title, null, `${finished} is set up`),
+      )
+      : null,
     h(
       Setup.List,
       null,
       all.map((b) => step(b, opening == b.request, fresh.has(b.request))),
     ),
   )
-  return sheet
-    ? [h(Setup.Backdrop, { key: 'backdrop', [SIZE]: 'corner' }), card]
-    : card
 }
 
-/** The empty slot a page holds for the card of `view`'s space. */
+/** The Setup tab, shut and hidden until there are steps to show. */
+export let setupTab = () =>
+  h(
+    Sidecar.Item,
+    {
+      type: 'button',
+      role: 'tab',
+      hidden: true,
+      'data-item': SETUP,
+      'aria-selected': 'false',
+      'aria-controls': pane(SETUP),
+      'aria-label': 'Finish setting up',
+    },
+    h(Sidecar.Face, null, h(Icon, { of: listChecks })),
+    h(Sidecar.Of, null),
+    h(Sidecar.Tip, { 'aria-hidden': 'true' }, 'Finish setting up'),
+  )
+
+/** The Setup pane, shut and empty until the steps come. */
+export let setupPane = () =>
+  h(Sidecar.Pane, {
+    id: pane(SETUP),
+    role: 'tabpanel',
+    hidden: true,
+    'aria-label': 'Finish setting up',
+    'data-pane': SETUP,
+  })
+
+/** The empty slot a page holds for the steps of `view`'s space. */
 export let blockersSlot = (view: BlockersView): ReactNode =>
-  h('div', { [SLOT]: JSON.stringify(view) })
+  h('div', { [SLOT]: JSON.stringify(view), hidden: true })

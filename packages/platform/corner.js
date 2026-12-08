@@ -1,4 +1,4 @@
-// Shared by the classic badge and pencil scripts. Each can run by itself,
+// Shared by the classic badge and side-car scripts. Each can run by itself,
 // including the pencil the home page adds after checking who is signed in.
 export let cornerTools = () => {
   let withBody = (run) => {
@@ -212,7 +212,7 @@ export let cornerTools = () => {
     }
     let mounted = false
     return (piece) => {
-      if (piece.localName == 'yaks-edit') root.prepend(piece)
+      if (piece.localName == 'yaks-sidecar') root.prepend(piece)
       else root.append(piece)
       if (host.isConnected) place()
       else if (!mounted) {

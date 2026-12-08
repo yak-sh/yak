@@ -18,12 +18,10 @@
 // What differs between pages is handed in: the side's title and Back
 // are its own (sidebar.ts `Sidebar`), and the panes beside are the page's.
 //
-// A signed-in person's page holds their friends one press away over it
-// (@yaks/platform/friends-dock-view): the dock at the window's corner, and on
-// a phone its launcher in the bar, both drawn from the tab's page graph. A
-// page of a space holds a slot for what an owner must still set up there
-// (@yaks/platform/blockers-view), a card above the dock's launcher that the
-// tab's page graph fills, and leaves empty for anyone else.
+// A signed-in person's page holds yaks.app's side-car at the window's corner
+// (@yaks/platform/sidecar-view): their friends one press away, and on a page
+// of a space what an owner must still set up there, whose slot names the
+// space (@yaks/platform/blockers-view), both drawn from the tab's page graph.
 import { createElement as h, type ReactNode as Kids } from 'react'
 import {
   Button,
@@ -41,11 +39,8 @@ import { ACCOUNT, MANAGE, managePath } from '@yaks/platform/routes'
 import { FRAME, TITLE } from '@yaks/ui/navigate'
 import { OWN, SCROLL } from '@yaks/web/picture'
 import { icons } from './icons.ts'
-import {
-  barLauncher,
-  dock,
-  type DockView,
-} from '@yaks/platform/friends-dock-view'
+import type { DockView } from '@yaks/platform/friends-dock-view'
+import { sidecarView } from '@yaks/platform/sidecar-view'
 import { blockersSlot, type BlockersView } from '@yaks/platform/blockers-view'
 import { acrossBadge } from './sidebar.ts'
 import type { Across } from '@yaks/platform/side-parts'
@@ -303,7 +298,6 @@ export let frame = (at: {
               : null,
           ),
           at.tools,
-          at.friends ? barLauncher() : null,
           at.aside ? asideTools(at.aside) : null,
         ),
         h(
@@ -342,6 +336,6 @@ export let frame = (at: {
       at.beside,
     ),
     at.blockers ? blockersSlot(at.blockers) : null,
-    at.friends ? dock(at.friends) : null,
+    at.friends ? sidecarView(at.friends) : null,
   ]
 }

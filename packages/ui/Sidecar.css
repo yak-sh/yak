@@ -1,0 +1,495 @@
+/* yaks.app's controls in the window's corner, where a thumb reaches: a pill
+   of tabs and the yak, a round button beside it, as a phone's floating tab
+   bar sets its search apart. A tab opens its pane over the pill, growing out
+   of the tab; the open tab is a raised capsule in the pill, which slides
+   along under the tabs as another opens, and the panes slide the same way,
+   in the tabs' order. Scrolled down, or with the yak pressed, the tabs tuck
+   into the yak, last out first in, and spring back out one after another.
+   Every move runs on the motion tokens (derived.css), so a reader who asked
+   for less motion sees each change drawn at once. */
+.Sidecar {
+  --sidecar-edge: max(1rem, env(safe-area-inset-right));
+  /* A page with a bar of its own at the window's foot (a chat's box) lifts
+     it over the bar by the bar's height (--sidecar-lift). */
+  --sidecar-foot: calc(max(1rem, env(safe-area-inset-bottom)) +
+    var(--sidecar-lift, 0px));
+  --sidecar-yak: 52px;
+  position: fixed;
+  right: var(--sidecar-edge);
+  bottom: var(--sidecar-foot);
+  z-index: 60;
+  display: grid;
+  justify-items: end;
+  gap: .75rem;
+  font: var(--size)/1.25 var(--font);
+  color: var(--text);
+  pointer-events: none;
+}
+.Sidecar > * > * {
+  pointer-events: auto;
+}
+.Sidecar[hidden] {
+  display: none;
+}
+.Sidecar-held {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+}
+@media print {
+  .Sidecar {
+    display: none;
+  }
+}
+
+/* ---- The panes ---------------------------------------------------------
+   One at a time, in one place over the pill, a card wide (the screen's
+   width, less its edges, on a phone). The leaving pane and the coming one
+   share the place while they pass. A pane has no head of its own: its tab
+   names it. What it holds scrolls inside it, so its outline stays. */
+.Sidecar_Panes {
+  display: grid;
+  width: min(24rem, 100vw - 2 * var(--sidecar-edge));
+}
+.Sidecar_Panes:not(:has(> .Sidecar_Pane:not([hidden]))) {
+  display: none;
+}
+.Sidecar_Pane {
+  grid-area: 1 / 1;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: min(36rem, 100dvh - var(--sidecar-foot) - var(--sidecar-yak) -
+    2.5rem);
+  margin: 0;
+  padding: 0;
+  background: var(--card-fill, var(--card));
+  transform-origin: var(--sidecar-from, 100%) 100%;
+  animation: Sidecar-rise var(--motion-slow) var(--ease-spring) both;
+}
+.Sidecar_Pane[hidden] {
+  display: none;
+}
+/* A pane holding a conversation stands as tall as it may, so its box stays
+   at the foot as messages come. */
+.Sidecar_Pane-tall {
+  height: min(36rem, 100dvh - var(--sidecar-foot) - var(--sidecar-yak) -
+    2.5rem);
+}
+.Sidecar_Pane > * {
+  min-height: 0;
+}
+.Sidecar_Pane > :only-child {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.Sidecar_Pane[data-going] {
+  pointer-events: none;
+  animation: Sidecar-sink var(--motion) var(--ease-in) forwards;
+}
+.Sidecar[data-slide='right'] .Sidecar_Pane:not([data-going]) {
+  animation: Sidecar-from-right var(--motion-slow) var(--ease-out) both;
+}
+.Sidecar[data-slide='left'] .Sidecar_Pane:not([data-going]) {
+  animation: Sidecar-from-left var(--motion-slow) var(--ease-out) both;
+}
+.Sidecar[data-slide='right'] .Sidecar_Pane[data-going] {
+  animation: Sidecar-to-left var(--motion-slow) var(--ease-out) forwards;
+}
+.Sidecar[data-slide='left'] .Sidecar_Pane[data-going] {
+  animation: Sidecar-to-right var(--motion-slow) var(--ease-out) forwards;
+}
+@keyframes Sidecar-rise {
+  from {
+    opacity: 0;
+    scale: .85;
+    translate: 0 1rem;
+  }
+}
+@keyframes Sidecar-sink {
+  to {
+    opacity: 0;
+    scale: .85;
+    translate: 0 1rem;
+  }
+}
+@keyframes Sidecar-from-right {
+  from {
+    opacity: 0;
+    translate: 3rem 0;
+  }
+}
+@keyframes Sidecar-from-left {
+  from {
+    opacity: 0;
+    translate: -3rem 0;
+  }
+}
+@keyframes Sidecar-to-left {
+  to {
+    opacity: 0;
+    translate: -3rem 0;
+  }
+}
+@keyframes Sidecar-to-right {
+  to {
+    opacity: 0;
+    translate: 3rem 0;
+  }
+}
+
+/* A quiet word about what just came, over the tabs, and nothing where there
+   is none. */
+.Sidecar_Toasts {
+  display: grid;
+  justify-items: end;
+}
+.Sidecar_Toasts:empty {
+  display: none;
+}
+
+/* ---- The bar: the pill and the yak -------------------------------------- */
+
+.Sidecar_Bar {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.Sidecar_Pill {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--card-fill, var(--card));
+  transform-origin: right center;
+  transition: opacity var(--motion) var(--ease-out),
+    scale var(--motion-slow) var(--ease-spring),
+    translate var(--motion-slow) var(--ease-spring);
+}
+/* Tucked, the pill goes into the yak after its tabs have. */
+.Sidecar[data-tucked] .Sidecar_Pill {
+  opacity: 0;
+  scale: .4;
+  translate: calc(var(--sidecar-yak) / 2) 0;
+  pointer-events: none;
+  transition-duration: var(--motion);
+  transition-timing-function: var(--ease-in);
+  transition-delay: calc(var(--n, 1) * var(--motion-stagger));
+}
+
+/* A tab: its face, what waits on it, and its name under the pointer. Its
+   size never changes as the pointer rests on it, only its ink. */
+.Sidecar_Item {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  box-sizing: border-box;
+  min-width: 44px;
+  max-width: 9rem;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 .65rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  /* Out of the yak, nearest first, each a beat after the one before, past
+     its place and back. */
+  transition: max-width var(--motion-slow) var(--ease-spring) calc(var(--i, 0) *
+    2 * var(--motion-stagger)),
+    min-width var(--motion-slow) var(--ease-out) calc(var(--i, 0) * 2 *
+    var(--motion-stagger)),
+    padding var(--motion-slow) var(--ease-out) calc(var(--i, 0) * 2 *
+    var(--motion-stagger)),
+    opacity var(--motion) linear calc(var(--i, 0) * 2 * var(--motion-stagger)),
+    scale var(--motion-slow) var(--ease-spring) calc(var(--i, 0) * 2 *
+    var(--motion-stagger)),
+    color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+.Sidecar_Item[hidden] {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .Sidecar_Item:hover {
+    color: var(--accent);
+  }
+  .Sidecar_Item:hover > .Sidecar_Tip {
+    opacity: 1;
+  }
+}
+.Sidecar_Item:focus-visible,
+.Sidecar_Yak:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* Into the yak, farthest first, quickly. */
+.Sidecar[data-tucked] .Sidecar_Item,
+.Sidecar[data-editing] .Sidecar_Item {
+  max-width: 0;
+  min-width: 0;
+  padding-inline: 0;
+  opacity: 0;
+  scale: .4;
+  overflow: hidden;
+  pointer-events: none;
+  transition-duration: var(--motion);
+  transition-timing-function: var(--ease-in);
+  transition-delay: calc((var(--n, 1) - 1 - var(--i, 0)) *
+    var(--motion-stagger));
+}
+/* The open tab, raised: a capsule under its face, which slides from the
+   tab it was under (@yaks/ux/sidecar). */
+.Sidecar_Capsule {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--card-fill, var(--card));
+  box-shadow: 0 0 0 var(--stroke, 1px) var(--graphite, var(--border2)),
+    0 2px 6px color-mix(in srgb, var(--text) 18%, transparent);
+  pointer-events: none;
+}
+.Sidecar[data-editing] .Sidecar_Capsule {
+  display: none;
+}
+/* A mode turned on (edit) is lit, as a pressed tab. */
+.Sidecar_Item[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--bg);
+}
+.Sidecar_Face {
+  display: inline-flex;
+  align-items: center;
+}
+.Sidecar_Face > .Icon {
+  width: 20px;
+  height: 20px;
+}
+.Sidecar_Faces {
+  display: inline-flex;
+}
+.Sidecar_Faces > .Identity_Avatar {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: .75rem;
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.Sidecar_Faces > * + * {
+  margin-left: -.4rem;
+}
+.Sidecar_Of {
+  color: var(--muted);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+.Sidecar_Item[aria-pressed='true'] .Sidecar_Of {
+  color: inherit;
+}
+.Sidecar_Item .Badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.Sidecar_Unread.Dot {
+  --dot: var(--negative);
+}
+.Sidecar_Item .Sidecar_Unread.Dot {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.Sidecar_Tip {
+  position: absolute;
+  bottom: calc(100% + .6rem);
+  padding: .2rem .5rem;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--small);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-fast);
+}
+.Sidecar[data-open] .Sidecar_Tip {
+  display: none;
+}
+
+/* Edit mode has the pill: how many changes, Save and Done, in place of the
+   tabs, while the tabs are tucked away. */
+.Sidecar_Edit {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem;
+  max-width: min(30rem, 100vw - 2 * var(--sidecar-edge) - var(--sidecar-yak) -
+    1rem);
+  padding: .25rem .25rem .25rem .85rem;
+}
+.Sidecar[data-editing] .Sidecar_Edit {
+  display: flex;
+  transform-origin: right center;
+  animation: Sidecar-rise var(--motion-slow) var(--ease-spring) both;
+}
+.Sidecar_Edit:empty {
+  display: none;
+}
+/* What edit mode says and offers wraps onto more lines where there is more
+   to say, and the pill rounds to hold them. */
+.Sidecar[data-editing] .Sidecar_Pill {
+  border-radius: calc(var(--sidecar-yak) / 2);
+}
+.Sidecar_Edit > [hidden] {
+  display: none;
+}
+.Sidecar_Edit > p {
+  margin: 0;
+}
+.Sidecar_Edit > .Field {
+  flex: 1 1 12rem;
+}
+.Sidecar_Words {
+  font-size: var(--small);
+}
+
+/* ---- The yak -------------------------------------------------------------
+   A round button with the yak on it. It turns a whole turn as the tabs tuck
+   into it and back as they come out, and shows what waits only while they
+   are tucked. As a tab opens it plays that tab's own turn (data-yak); the
+   rest of the time it breathes. */
+.Sidecar_Yak {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--sidecar-yak);
+  height: var(--sidecar-yak);
+  flex: none;
+  margin: 0;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--card-fill, var(--card));
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: rotate calc(2 * var(--motion-slow)) var(--ease-spring),
+    transform var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+.Sidecar[data-tucked] .Sidecar_Yak {
+  rotate: -1turn;
+}
+.Sidecar_Mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  animation: Sidecar-breathe calc(14 * var(--motion-slow)) ease-in-out infinite;
+}
+.Sidecar_Yak > .Badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  transition: opacity var(--motion), scale var(--motion) var(--ease-spring);
+}
+.Sidecar:not([data-tucked]) .Sidecar_Yak > .Badge {
+  opacity: 0;
+  scale: .5;
+}
+.Sidecar[data-yak='setup'] .Sidecar_Mark {
+  animation: Sidecar-hop calc(3 * var(--motion-slow)) var(--ease-out);
+}
+.Sidecar[data-yak='friends'] .Sidecar_Mark {
+  animation: Sidecar-wave calc(3 * var(--motion-slow)) var(--ease-out);
+}
+.Sidecar[data-yak='chat'] .Sidecar_Mark {
+  animation: Sidecar-nod calc(3 * var(--motion-slow)) var(--ease-out);
+}
+.Sidecar[data-yak='edit'] .Sidecar_Mark {
+  animation: Sidecar-scribble calc(3 * var(--motion-slow)) var(--ease-out);
+}
+@keyframes Sidecar-breathe {
+  50% {
+    scale: 1.04;
+    translate: 0 -1px;
+  }
+}
+/* Setup: a hop, as a step ticks off. */
+@keyframes Sidecar-hop {
+  30% {
+    translate: 0 -7px;
+    scale: .96 1.06;
+  }
+  55% {
+    translate: 0 0;
+    scale: 1.06 .94;
+  }
+  75% {
+    scale: .98 1.02;
+  }
+}
+/* Friends: a wave of the head, side to side. */
+@keyframes Sidecar-wave {
+  20% {
+    rotate: -12deg;
+  }
+  45% {
+    rotate: 10deg;
+  }
+  70% {
+    rotate: -6deg;
+  }
+}
+/* The Operator's chat: a nod. */
+@keyframes Sidecar-nod {
+  25% {
+    rotate: 8deg;
+    translate: 0 2px;
+  }
+  50% {
+    rotate: 0deg;
+    translate: 0 0;
+  }
+  70% {
+    rotate: 6deg;
+    translate: 0 2px;
+  }
+}
+/* Edit: a scribble. */
+@keyframes Sidecar-scribble {
+  15% {
+    translate: -2px 0;
+    rotate: -6deg;
+  }
+  35% {
+    translate: 2px -1px;
+    rotate: 4deg;
+  }
+  55% {
+    translate: -2px 1px;
+    rotate: -4deg;
+  }
+  75% {
+    translate: 1px 0;
+    rotate: 2deg;
+  }
+}

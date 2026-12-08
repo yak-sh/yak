@@ -1,12 +1,12 @@
 import { inPage } from '@yaks/ui/in-page'
 import { overlays } from '@yaks/ui/overlays'
 /**
- * The friends dock in the browser (T-3528): drawn from the tab's page graph
- * (./page-graph.ts) as its rows move and as the person moves in it, over
- * every signed-in page. The dock is the tab's, not a page's: a swap leaves it
- * as it stands (@yaks/ui/navigate `KEPT`), open, in a conversation, typed in,
- * and this goes on drawing it; the page's bar launcher, which each page
- * brings, is drawn again on each.
+ * The friends dock in the browser (T-3528): the side-car's friends tab and
+ * pane (./sidecar-view.ts), drawn from the tab's page graph (./page-graph.ts)
+ * as its rows move and as the person moves in it, over every signed-in page.
+ * The side-car is the tab's, not a page's: a swap leaves it as it stands
+ * (@yaks/ui/navigate `KEPT`), open, in a conversation, typed in, and this
+ * goes on drawing it.
  *
  * Opening a friend draws their conversation from the messages the tab holds,
  * in the same frame, and marks theirs read. A message is written through the
@@ -14,14 +14,14 @@ import { overlays } from '@yaks/ui/overlays'
  * shows at once and the directory's answer is the same row; a refusal puts
  * the words back. What is typed is a draft (@yaks/draft), one a friend, kept
  * across pages, tabs and devices. A message that comes while its
- * conversation is not on screen raises a quiet toast and the launcher's
- * count, never a dialog.
+ * conversation is not on screen raises a quiet toast and the tab's count,
+ * never a dialog.
  *
- * While the panel is open it holds the page to what a person sees, as the
+ * While the pane is open it holds the page to what a person sees, as the
  * Operator's chat does (@yaks/ux/conversation `fit`): a phone's keyboard
  * shortens the panel rather than scrolling the page, so the box sits on the
  * keyboard, and a conversation at its newest stays there as it shortens. At
- * a phone's width the open panel is a screen of its own, and the phone's
+ * a phone's width the open pane is a sheet of its own, and the phone's
  * back closes it: opening it adds a step to history at the same address,
  * which navigation leaves be, and closing it any other way takes that step
  * back.
@@ -29,12 +29,14 @@ import { overlays } from '@yaks/ui/overlays'
  * @module
  */
 import { fragment } from '@yaks/html/dom'
+import { createElement as h, Fragment } from 'react'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { hold, morph, PAGE } from '@yaks/ui/navigate'
 import { fit } from '@yaks/ux/conversation'
 import { type Anchored, anchored } from '@yaks/ux/anchored'
 import { composing } from '@yaks/ux/composer'
+import { type Change, sidecar } from '@yaks/ux/sidecar'
 import {
   accountWords,
   FRIEND_MESSAGES,
@@ -44,13 +46,15 @@ import {
 } from './account-rows.ts'
 import { refusal, tell } from './account-browser.ts'
 import {
-  barLauncher,
   DOCK,
   type DockAt,
+  dockTab,
   type DockView,
   dockView,
+  FACE,
+  FRIENDS_TAB,
   type Held,
-  PANEL,
+  TOASTS,
   unread,
 } from './friends-dock-view.ts'
 import { pageGraph } from './page-graph.ts'
@@ -62,8 +66,11 @@ export let TOAST = 6_000
 /** The dock's element. */
 export let VIEW = `#${DOCK}[data-friends-dock]`
 
-/** Where the open panel takes the screen (@yaks/ui/Dock.css). */
+/** Where the open pane is a sheet over the screen (@yaks/ui/Sidecar.css). */
 export let PHONE = '(max-width: 700px)'
+
+/** The step in history an open pane stands on at a phone's width. */
+let STEP = 'friends-pane'
 
 /** The drafts the dock keeps what is typed to each friend in, by the
  * friend's eid. */
@@ -82,11 +89,14 @@ export type Docking = {
   timer?: (fn: () => void, ms: number) => unknown
 }
 
-/** Keep the dock `root` drawn from its graph and moved by the person; the
- * answer lets go. */
+/** Keep the dock `root`, the side-car's friends pane, drawn from its graph
+ * and moved by the person, with its tab; the answer lets go. */
 export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   let doc = root.ownerDocument
   overlays(doc)
+  let car = root.closest<HTMLElement>('.Sidecar')!
+  let side = sidecar(car)
+  let tab = car.querySelector<HTMLElement>(`[data-item="${FRIENDS_TAB}"]`)
   let view = JSON.parse(root.dataset.friendsDock!) as DockView
   let me = view.person
   let now = o.now ?? Date.now
@@ -97,9 +107,8 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   let known: Set<string> | undefined
   let asked = new Set<string>()
   let field: { el: HTMLTextAreaElement; stop: () => void } | undefined
-  let panel = () => doc.getElementById(PANEL) as HTMLElement | null
-  // Whether the panel is open, as its last `toggle` said.
-  let opened = false
+  // Whether the pane is open, as the side-car last said.
+  let opened = side.state().open == FRIENDS_TAB
   let shown = () => opened
   let held = () => messagesOf(messages.value) as Held[]
   let listed = () => friends.ready ? friendsOf(friends.value) : undefined
@@ -131,13 +140,13 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   let step = () => {
     if (stepped || !win?.matchMedia?.(PHONE).matches) return
     let state = win.history.state
-    win.history.pushState({ ...state, [PANEL]: true }, '', win.location.href)
+    win.history.pushState({ ...state, [STEP]: true }, '', win.location.href)
     stepped = true
   }
   let unstep = () => {
     if (!stepped) return
     stepped = false
-    if (win!.history.state?.[PANEL]) win!.history.back()
+    if (win!.history.state?.[STEP]) win!.history.back()
   }
 
   // The open conversation's messages to the person, read once it shows.
@@ -173,13 +182,25 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     let current = at.friend &&
       people?.find((f) => f.person == at.friend && !f.asking)
     if (current) at.name = current.name
+    let drawn = dockView(view, people, rows, at, now())
     let next = root.cloneNode(false) as HTMLElement
-    next.append(fragment(doc, dockView(view, people, rows, at, now())))
+    next.append(fragment(doc, h(Fragment, null, ...drawn.pane)))
     morph(root, next)
-    for (let bar of doc.querySelectorAll('[data-dock-bar]')) {
-      let fresh = fragment(doc, barLauncher(people, rows, me))
-        .firstElementChild!
-      morph(bar, fresh)
+    root.setAttribute('aria-label', drawn.label)
+    root.setAttribute('data-dock-on', drawn.on)
+    let toasts = car.querySelector<HTMLElement>(`[${TOASTS}]`)
+    if (toasts) {
+      let fresh = toasts.cloneNode(false) as HTMLElement
+      fresh.append(fragment(doc, drawn.toast))
+      morph(toasts, fresh)
+    }
+    let face = tab?.querySelector<HTMLElement>(`[${FACE}]`)
+    if (tab && face) {
+      let { label, face: kids } = dockTab(people, rows, me)
+      tab.setAttribute('aria-label', label)
+      let fresh = face.cloneNode(false) as HTMLElement
+      fresh.append(fragment(doc, kids))
+      morph(face, fresh)
     }
     keep()
     hold(body())
@@ -210,7 +231,7 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
 
   let open = (friend: string | undefined, name?: string) => {
     at = { friend, name }
-    if (!shown()) panel()?.showPopover?.()
+    if (!shown()) side.move({ type: 'open', name: FRIENDS_TAB })
     draw()
     if (friend && globalThis.matchMedia?.('(pointer: fine)').matches) {
       field?.el.focus()
@@ -246,15 +267,17 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
 
   // A friend pressed in the dock, or anywhere on the page (an Updates card's
   // Open chat), opens their conversation: one no longer a friend by the name
-  // it was pressed with, to read.
+  // it was pressed with, to read. Open friends (the account's Friends page)
+  // opens the list.
   let click = (e: Event) => {
     let hit = (e.target as Element).closest?.(
-      '[data-dock-friend], [data-dock-back], [data-dock-ask], [data-friend-remove]',
+      '[data-dock-friend], [data-dock-back], [data-dock-ask], [data-friend-remove], [data-dock-open]',
     ) as HTMLElement | null
-    if (!hit || !root.contains(hit) && hit.dataset.dockFriend == undefined) {
-      return
-    }
-    if (hit.hasAttribute('data-dock-ask')) ask()
+    let anywhere = hit?.dataset.dockFriend != undefined ||
+      hit?.hasAttribute('data-dock-open')
+    if (!hit || !root.contains(hit) && !anywhere) return
+    if (hit.hasAttribute('data-dock-open')) open(undefined)
+    else if (hit.hasAttribute('data-dock-ask')) ask()
     else if (hit.dataset.friendRemove) void remove(hit.dataset.friendRemove)
     else open(hit.dataset.dockFriend, hit.dataset.dockName)
   }
@@ -311,13 +334,14 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     }
   }
 
-  let toggled = (e: Event) => {
+  let moved = (e: Event) => {
     let was = opened
-    opened = (e as ToggleEvent).newState == 'open'
-    if (opened && !was) {
+    opened = (e as CustomEvent<Change>).detail.state.open == FRIENDS_TAB
+    if (opened == was) return
+    if (opened) {
       unfit = fit(doc)
       step()
-    } else if (!opened && was) {
+    } else {
       unfit()
       unfit = () => {}
       unstep()
@@ -326,11 +350,11 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     draw()
   }
 
-  // Back to the step under the panel's own closes it.
+  // Back to the step under the pane's own closes it.
   let popped = () => {
-    if (!stepped || win!.history.state?.[PANEL]) return
+    if (!stepped || win!.history.state?.[STEP]) return
     stepped = false
-    panel()?.hidePopover()
+    side.move({ type: 'close' })
   }
 
   let off = [
@@ -343,7 +367,7 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   composing(doc)
   doc.addEventListener('click', click)
   root.addEventListener('submit', submit)
-  panel()?.addEventListener('toggle', toggled)
+  car.addEventListener('sidecar', moved)
   win?.addEventListener('popstate', popped)
   let page = () => draw()
   doc.addEventListener(PAGE, page)
@@ -353,7 +377,7 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     doc.removeEventListener(PAGE, page)
     doc.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
-    panel()?.removeEventListener('toggle', toggled)
+    car.removeEventListener('sidecar', moved)
     win?.removeEventListener('popstate', popped)
     list?.held.stop()
     unfit()

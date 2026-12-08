@@ -16,12 +16,15 @@ import {
   type Pointing,
 } from './blockers.ts'
 import {
-  blockersCard,
   blockersSlot,
+  blockersSteps,
   NEED,
-  SIZE,
+  setupCount,
   stepId,
 } from './blockers-view.ts'
+import { createElement as h } from 'react'
+import { sidecar } from '@yaks/ux/sidecar'
+import { SIDECAR, sidecarView } from './sidecar-view.ts'
 import { bindBlockers } from './blockers-browser.ts'
 import type { Bundle } from '@yaks/graph'
 
@@ -327,19 +330,18 @@ let four = blockersOf(asked({ needs: grove, seller: ready }))
 
 let html = (all: Blocker[], open?: true | string, finished?: string) =>
   parseHTML(
-    `<body>${renderToString(blockersCard(all, open, { finished }))}</body>`,
+    `<body>${renderToString(blockersSteps(all, open, { finished }))}</body>`,
   )
     .document
 
-test('no steps, or every step done with nobody just finishing, draw no card', () => {
-  equal(blockersCard([]), null)
-  equal(blockersCard(four.map((b) => ({ ...b, state: 'done' }))), null)
+test('no steps, or every step done with nobody just finishing, draw nothing', () => {
+  equal(blockersSteps([]), null)
+  equal(blockersSteps(four.map((b) => ({ ...b, state: 'done' }))), null)
 })
 
-test('the card says how far the person is, and opens on the next step to do', () => {
-  let shut = html(four)
-  equal(shut.querySelector('.Setup')!.hasAttribute('open'), false)
-  equal(shut.querySelector('.Setup_Count')!.textContent, '1 of 4')
+test('the tab says how far the person is, and the pane opens on the next step to do', () => {
+  equal(setupCount(four), { done: 1, of: 4 })
+  equal(html(four).querySelectorAll('details[data-blocker][open]').length, 0)
   let open = (to: true | string) =>
     [...html(four, to).querySelectorAll('details[data-blocker][open]')]
       .map((d) => d.id)
@@ -388,12 +390,21 @@ test('every step done just now says the space is set up', () => {
   equal(doc.querySelector('.Setup')!.className.includes('Setup-done'), true)
 })
 
-// A page holding the slot, its window's address and the tab's graph, its
-// timers run when the test says.
+// A page holding the slot and the side-car, its window's address and the
+// tab's graph, its timers run when the test says.
 let page = (href: string) => {
   let view = { space: 'S', slug: 'grove', title: 'Grove', person: 'ada' }
   let { document } = parseHTML(
-    `<html><body>${renderToString(blockersSlot(view))}</body></html>`,
+    `<html><body><p id=page>Page</p>${
+      renderToString(
+        h(
+          'div',
+          null,
+          blockersSlot(view),
+          sidecarView({ person: 'ada', apex: 'yaks.app' }),
+        ),
+      )
+    }</body></html>`,
   )
   let win = {
     location: { href },
@@ -407,11 +418,14 @@ let page = (href: string) => {
   }
   let g = fixture((b) => Promise.resolve(b))
   let slot = document.querySelector<HTMLElement>('[data-blockers]')!
+  let pane = document.querySelector<HTMLElement>('[data-pane="setup"]')!
+  let tab = document.querySelector<HTMLElement>('[data-item="setup"]')!
+  let car = sidecar(document.getElementById(SIDECAR)!)
   let timers: (() => void)[] = []
   let stop = bindBlockers(slot, g, win as never, (go) => timers.push(go))
   let set = (all: Blocker[]) =>
     g.set(blockers('S'), blockerRows('ada', 'S', all))
-  return { document, win, g, slot, stop, set, timers }
+  return { document, win, g, slot, pane, tab, car, stop, set, timers }
 }
 
 // A fold turned. linkedom has no capture phase, so the toggle a browser
@@ -429,10 +443,10 @@ let undone = blockersOf(asked({
   uses: [{ app: 'mail', connection: 'c' }],
 }))
 let opened = (p: ReturnType<typeof page>) =>
-  p.slot.querySelector<HTMLElement>('details[data-blocker][open]')?.dataset
+  p.pane.querySelector<HTMLElement>('details[data-blocker][open]')?.dataset
     .blocker
 let ticked = (p: ReturnType<typeof page>) =>
-  [...p.slot.querySelectorAll<HTMLElement>('.Setup_Item-fresh [data-blocker]')]
+  [...p.pane.querySelectorAll<HTMLElement>('.Setup_Item-fresh [data-blocker]')]
     .map((d) => d.dataset.blocker)
 
 test('a step done while shown ticks, and the next one opens by itself', () => {
@@ -447,9 +461,10 @@ test('a step done while shown ticks, and the next one opens by itself', () => {
   })))
   equal(ticked(p), ['p'])
   equal(opened(p), 'b')
-  equal(p.slot.querySelector('.Setup_Count')!.textContent, '1 of 5')
+  equal(p.tab.querySelector('.Sidecar_Of')!.textContent, '1/5')
   p.stop()
   equal(p.g.open, [])
+  equal([p.tab.hidden, p.car.state().open], [true, undefined])
 })
 
 test('a connection that leaves the rows once connected stays, checked', () => {
@@ -457,26 +472,26 @@ test('a connection that leaves the rows once connected stays, checked', () => {
   p.set(undone)
   p.set(undone.filter((b) => b.of != 'connection'))
   equal(ticked(p), ['c'])
-  equal(p.slot.querySelectorAll('.Setup_Item').length, 5)
+  equal(p.pane.querySelectorAll('.Setup_Item').length, 5)
 })
 
-test('the last step done says the space is set up, then the card goes', () => {
+test('the last step done says the space is set up, then the tab goes', () => {
   let p = page('https://yaks.app/grove')
   let last = four.map((b) =>
     b.request == 'm' ? b : { ...b, state: 'done' as const }
   )
   p.set(last)
-  equal(p.slot.querySelector('.Setup-done'), null)
+  equal(p.pane.querySelector('.Setup-done'), null)
   p.set(four.map((b) => ({ ...b, state: 'done' })))
-  equal(p.slot.querySelector('.Setup_Title')!.textContent, 'Grove is set up')
+  equal(p.pane.querySelector('.Setup_Title')!.textContent, 'Grove is set up')
   p.timers.forEach((go) => go())
-  equal(p.slot.querySelector('.Setup'), null)
+  equal([p.pane.querySelector('.Setup'), p.tab.hidden], [null, true])
 })
 
 test('a press does its step through the tab’s graph', async () => {
   let p = page('https://yaks.app/grove?blocker=l')
   p.set(four)
-  let go = p.slot.querySelector<HTMLButtonElement>(`[${NEED}="l"]`)!
+  let go = p.pane.querySelector<HTMLButtonElement>(`[${NEED}="l"]`)!
   let { Event } = p.document.defaultView!
   go.dispatchEvent(new Event('click', { bubbles: true }))
   await Promise.resolve()
@@ -487,17 +502,17 @@ test('an address naming a step opens it, and opening folds writes the address', 
   let p = page('https://yaks.app/grove/updates?blocker=m')
   p.set(four)
   equal(opened(p), 'm')
-  toggle(p.slot.querySelector(`#${stepId('m')}`)!, false)
+  toggle(p.pane.querySelector(`#${stepId('m')}`)!, false)
   equal(p.win.location.href, 'https://yaks.app/grove/updates?blockers')
-  toggle(p.slot.querySelector(`#${stepId('l')}`)!, true)
+  toggle(p.pane.querySelector(`#${stepId('l')}`)!, true)
   equal(p.win.location.href, 'https://yaks.app/grove/updates?blocker=l')
-  toggle(p.slot.querySelector('.Setup')!, false)
+  p.car.move({ type: 'close' })
   equal(p.win.location.href, 'https://yaks.app/grove/updates')
   equal(p.win.history.state, { kept: 1 })
   // A redraw keeps what the person opened.
-  toggle(p.slot.querySelector('.Setup')!, true)
+  p.car.move({ type: 'tab', name: 'setup' })
   p.set(four)
-  equal(p.slot.querySelector('.Setup')!.hasAttribute('open'), true)
+  equal([p.car.state().open, p.pane.hidden], ['setup', false])
 })
 
 test('an app called what the space is goes unnamed in what a step holds up', () => {
@@ -512,73 +527,31 @@ test('an app called what the space is goes unnamed in what a step holds up', () 
   )
 })
 
-test('the card opened by hand opens on the next step that can be done', () => {
+test('the pane opened by its tab opens on the next step that can be done', () => {
   let p = page('https://yaks.app/grove')
   p.set(four)
-  toggle(p.slot.querySelector('.Setup')!, true)
-  equal(opened(p), 'b')
+  equal([p.tab.hidden, p.pane.hidden], [false, true])
+  p.car.move({ type: 'tab', name: 'setup' })
+  equal([p.pane.hidden, opened(p)], [false, 'b'])
+  equal(p.win.location.href, 'https://yaks.app/grove?blockers')
 })
 
-let size = (p: ReturnType<typeof page>) =>
-  p.slot.querySelector('.Setup-sheet')
-    ? 'sheet'
-    : p.slot.querySelector('.Setup-corner')
-    ? 'corner'
-    : undefined
-let press = (p: ReturnType<typeof page>, at: string) => {
-  let { Event } = p.document.defaultView!
-  let click = new Event('click', { bubbles: true, cancelable: true })
-  p.slot.querySelector(at)!.dispatchEvent(click)
-  return click.defaultPrevented
-}
-
-test('a link opens the sheet on its step, which minimizes into the corner card', () => {
+test('a link opens the pane on its step, and a press elsewhere shuts it', () => {
   let p = page('https://yaks.app/grove?blocker=m')
   p.set(four)
-  equal([size(p), opened(p)], ['sheet', 'm'])
-  equal(!!p.slot.querySelector('.Setup_Backdrop'), true)
-  equal(p.slot.querySelector('.Setup')!.getAttribute('role'), 'dialog')
-  equal(press(p, `[${SIZE}="corner"].Setup_Resize`), true)
-  equal([size(p), p.slot.querySelector('.Setup')!.hasAttribute('open')], [
-    'corner',
-    false,
-  ])
-  equal(p.slot.querySelector('.Setup_Backdrop'), null)
-  equal(p.win.location.href, 'https://yaks.app/grove')
-  // The corner card expands it again, on the step it was open on.
-  press(p, `[${SIZE}="sheet"]`)
-  equal([size(p), opened(p)], ['sheet', 'm'])
-  equal(p.win.location.href, 'https://yaks.app/grove?blocker=m')
-  // Done meanwhile, it expands on the next step to do.
-  press(p, `[${SIZE}="corner"]`)
-  p.set(four.map((b) => b.request == 'm' ? { ...b, state: 'done' } : b))
-  press(p, `[${SIZE}="sheet"]`)
-  equal([size(p), opened(p)], ['sheet', 'b'])
-})
-
-test('the sheet’s head, the page around it and Escape minimize it', () => {
-  let p = page('https://yaks.app/grove?blockers')
-  p.set(four)
-  equal(press(p, '.Setup_Title'), true)
-  equal(size(p), 'corner')
-  press(p, `[${SIZE}="sheet"]`)
-  press(p, '.Setup_Backdrop')
-  equal(size(p), 'corner')
-  press(p, `[${SIZE}="sheet"]`)
+  equal([p.car.state().open, opened(p)], ['setup', 'm'])
   let { Event } = p.document.defaultView!
-  p.document.dispatchEvent(
-    Object.assign(new Event('keydown'), { key: 'Escape' }),
+  p.document.getElementById('page')!.dispatchEvent(
+    new Event('pointerdown', { bubbles: true }),
   )
-  equal(size(p), 'corner')
+  equal([p.car.state().open, p.pane.hidden], [undefined, true])
+  equal(p.win.location.href, 'https://yaks.app/grove')
 })
 
-test('a page opened with nothing named draws the corner card, opened by hand in place', () => {
+test('a page opened with nothing named leaves the pane shut', () => {
   let p = page('https://yaks.app/grove')
   p.set(four)
-  equal(size(p), 'corner')
-  equal(press(p, '.Setup_Title'), false)
-  toggle(p.slot.querySelector('.Setup')!, true)
-  equal([size(p), opened(p)], ['corner', 'b'])
+  equal([p.car.state().open, p.pane.hidden], [undefined, true])
 })
 
 // A domain attachment's step, as the host reads it live.

@@ -1,24 +1,21 @@
 import { inPage } from '@yaks/ui/in-page'
 /**
- * A space's blockers in the browser: the corner card (./blockers-view.ts)
- * drawn into its page's slot from the tab's page graph as the rows come and
- * move. A step that turns done while the person looks, whether they pressed
- * it or the provider said so, ticks where it stands, and the next step that
- * can be done opens by itself; a connection, which leaves the rows once
- * connected, stays checked until the page goes. When the last step is done
- * the card says the space is set up, and goes a moment later.
+ * A space's blockers in the browser: the side-car's Setup tab and pane
+ * (./blockers-view.ts) drawn from the tab's page graph as the rows come and
+ * move, for the space its page's slot names. A step that turns done while
+ * the person looks, whether they pressed it or the provider said so, ticks
+ * where it stands, and the next step that can be done opens by itself; a
+ * connection, which leaves the rows once connected, stays checked until the
+ * page goes. When the last step is done the pane says the space is set up,
+ * and the tab goes a moment later.
  *
  * A press that does its step here (`NEED`) writes `need_request` through the
  * tab's graph, and the directory does it as the space's owner.
  *
- * What is open is in the address: opening the card puts `?blockers` on it
+ * What is open is in the address: opening the pane puts `?blockers` on it
  * and opening a step `?blocker=<request>` (./blockers.ts `blockersPath`),
  * replacing the address in place, so it can be copied and opened again to
- * the same view. A page opened at either draws it so, as the sheet in the
- * middle of the page. Minimizing the sheet (its press, its head, the page
- * around it, or Escape) shuts it into the corner card, and the corner
- * card's press expands it again where it was, the card moving between the
- * two as it turns.
+ * the same view. A page opened at either opens the pane so.
  *
  * @module
  */
@@ -26,8 +23,8 @@ import { fragment } from '@yaks/html/dom'
 import { mint } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { openOverlay } from '@yaks/ui/overlays'
 import { copying, shown as copiable } from '@yaks/ui/copy-browser'
+import { type Change, sidecar } from '@yaks/ux/sidecar'
 import { pageGraph } from './page-graph.ts'
 import { actionFailure } from './account-browser.ts'
 import {
@@ -41,23 +38,26 @@ import {
   opened,
 } from './blockers.ts'
 import {
-  blockersCard,
+  blockersSteps,
   type BlockersView,
   NEED,
   next,
-  SIZE,
+  SETUP,
+  setupCount,
   SLOT,
   stepId,
 } from './blockers-view.ts'
+import { SIDECAR } from './sidecar-view.ts'
 
-/** The part of a window the card keeps its address in. */
+/** The part of a window the pane keeps its address in. */
 export type Addressed = Pick<Window, 'location' | 'history'>
 
-/** How long the card says the space is set up before it goes. */
+/** How long the pane says the space is set up before the tab goes. */
 export let FINISHED = 4000
 
-/** Keep the card in `slot` drawn from `graph`, and the address of `win`
- * saying what of it is open; the answer lets go. */
+/** Keep the side-car's Setup tab and pane drawn for the space `slot` names,
+ * from `graph`, and the address of `win` saying what of it is open; the
+ * answer lets go, putting the tab away. */
 export let bindBlockers = (
   slot: HTMLElement,
   graph: Pick<Client, 'watch' | 'mutate'>,
@@ -65,21 +65,40 @@ export let bindBlockers = (
   wait: (go: () => void, ms: number) => unknown = setTimeout,
 ): () => void => {
   let doc = slot.ownerDocument
+  let car = doc.getElementById(SIDECAR)
+  let tab = car?.querySelector<HTMLElement>(`[data-item="${SETUP}"]`)
+  let pane = car?.querySelector<HTMLElement>(`[data-pane="${SETUP}"]`)
+  if (!car || !tab || !pane) return () => {}
+  let side = sidecar(car)
   let view = JSON.parse(slot.getAttribute(SLOT)!) as BlockersView
   let rows = graph.watch(blockers(view.space))
   let open = win ? opened(win.location.href) : undefined
-  // An address naming something open draws it as the sheet.
-  let sheet = open != undefined
-  // Each step as last drawn, and whether the card says it is all done.
+  // An address naming something open opens the pane once there are steps.
+  let asked = open != undefined
+  // Each step as last drawn, and whether the pane says it is all done.
   let last = new Map<string, Blocker>()
   let finished: string | undefined
   let gone = false
   let paint = (all: Blocker[], fresh: Set<string>) => {
-    let drawn = slot.cloneNode(false) as HTMLElement
-    let card = gone ? null : blockersCard(all, open, { fresh, finished, sheet })
-    drawn.append(fragment(doc, card))
-    morph(slot, drawn)
-    copiable(slot)
+    let steps = gone ? null : blockersSteps(all, open, { fresh, finished })
+    let drawn = pane.cloneNode(false) as HTMLElement
+    drawn.append(fragment(doc, steps))
+    morph(pane, drawn)
+    copiable(pane)
+    let { done, of } = setupCount(all)
+    tab.hidden = !steps
+    tab.querySelector('.Sidecar_Of')!.textContent = `${done}/${of}`
+    tab.setAttribute(
+      'aria-label',
+      done == of
+        ? `${finished} is set up`
+        : `Finish setting up, ${done} of ${of}`,
+    )
+    if (!steps && side.state().open == SETUP) side.move({ type: 'close' })
+    if (steps && asked) {
+      asked = false
+      side.move({ type: 'open', name: SETUP })
+    }
     // A browser shuts a fold put in open beside an open one of its name,
     // which a step moving up the list as it is done leaves for a moment;
     // opening it once in place shuts the other instead.
@@ -118,20 +137,22 @@ export let bindBlockers = (
     }
     paint(all, fresh)
   }
-  // What the card shows open, read from its folds once one turned.
-  let shown = (): true | string | undefined => {
-    let card = slot.querySelector('details.Setup')
-    if (!card?.hasAttribute('open')) return undefined
-    let step = card.querySelector<HTMLElement>('details[data-blocker][open]')
-    return step?.dataset.blocker ?? true
-  }
+  // The step open in the pane, once one turned.
   let toggled = () => {
-    let was = open
-    open = shown()
-    // The card opened by hand opens on the next step that can be done.
-    let step = open === true && was === undefined &&
-      next([...last.values()])?.request
-    if (step) doc.getElementById(stepId(step))?.setAttribute('open', '')
+    if (side.state().open != SETUP) return
+    let step = pane.querySelector<HTMLElement>('details[data-blocker][open]')
+    open = step?.dataset.blocker ?? true
+    address()
+  }
+  // The pane opened, on the next step that can be done unless one is named,
+  // or shut.
+  let moved = (e: Event) => {
+    let { state, was } = (e as CustomEvent<Change>).detail
+    if (state.open == SETUP && was.open != SETUP) {
+      open ??= true
+      paint([...last.values()], new Set())
+    } else if (was.open == SETUP && state.open != SETUP) open = undefined
+    else return
     address()
   }
   // The address saying what is open.
@@ -147,36 +168,8 @@ export let bindBlockers = (
       win.history.replaceState(win.history.state, '', href)
     }
   }
-  // The sheet turned into the corner card, shut, or the card into the
-  // sheet, open on the step open in the card, else the one open when it was
-  // minimized, else the next to do; the card moving from one place to the
-  // other where the browser can show it.
-  let kept: true | string | undefined
-  let resize = (to: boolean) => {
-    if (to == sheet) return
-    sheet = to
-    if (!sheet) kept = open
-    let still = typeof kept == 'string' && last.get(kept)?.state != 'done'
-    open = sheet ? open ?? (still ? kept : true) : undefined
-    let redraw = () => paint([...last.values()], new Set())
-    let move = doc.startViewTransition
-    if (move) move.call(doc, redraw)
-    else redraw()
-    address()
-  }
-  // A press on what turns it, or, in the sheet, on its head (which would
-  // otherwise shut it in place).
-  let sized = (e: Event) => {
-    let at = e.target as Element
-    let to = at.closest(`[${SIZE}]`)?.getAttribute(SIZE) ??
-      (sheet && at.closest('.Setup_Head') ? 'corner' : undefined)
-    if (!to) return
-    e.preventDefault()
-    resize(to == 'sheet')
-  }
   // A press doing its step here: the rows say when it is done.
   let pressed = async (e: Event) => {
-    sized(e)
     let go = (e.target as Element).closest<HTMLButtonElement>(`[${NEED}]`)
     if (!go || go.disabled) return
     go.disabled = true
@@ -197,24 +190,23 @@ export let bindBlockers = (
     }
     go.disabled = false
   }
-  // A fold's toggle does not bubble, so the slot hears it on the way down.
-  slot.addEventListener('toggle', toggled, true)
-  slot.addEventListener('click', pressed)
-  let uncopy = copying(slot)
-  // On the page's stack of what Escape closes, while it is the sheet.
-  let unstack = openOverlay(slot, () => resize(false), {
-    opener: null,
-    shown: () => sheet && !!slot.querySelector('.Setup-sheet'),
-  })
+  // A fold's toggle does not bubble, so the pane hears it on the way down.
+  pane.addEventListener('toggle', toggled, true)
+  pane.addEventListener('click', pressed)
+  car.addEventListener('sidecar', moved)
+  let uncopy = copying(pane)
   let off = rows.subscribe(draw)
   draw()
   return () => {
-    slot.removeEventListener('toggle', toggled, true)
-    slot.removeEventListener('click', pressed)
+    pane.removeEventListener('toggle', toggled, true)
+    pane.removeEventListener('click', pressed)
+    car.removeEventListener('sidecar', moved)
     uncopy()
-    unstack()
     off()
     rows.close()
+    if (side.state().open == SETUP) side.move({ type: 'close' })
+    tab.hidden = true
+    pane.replaceChildren()
   }
 }
 

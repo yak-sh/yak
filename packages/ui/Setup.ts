@@ -19,16 +19,10 @@
  * (`Item-waiting`). With every step done the card says so (`Setup-done`)
  * before it goes.
  *
- * `Setup-corner` pins it at the window's foot, at its right above the Dock's
- * launcher, a card wide. It is shut as a line and grows upward as it opens;
- * once taller than the window allows it scrolls, its head staying put.
- *
- * `Setup-sheet` stands it open in the middle of the page as a to-do sheet,
- * over a `Backdrop` dimming the page, its head carrying a bar of how far the
- * person is (`Progress`); on a phone it takes the screen, rising from the
- * foot. Its head shuts it no more: a press in the head (`Resize`) turns a
- * sheet back into the corner card and the corner card into the sheet, and
- * the card moves between the two places as it turns (a view transition).
+ * `Setup-pane` is the steps alone, drawn as a `div` in a pane that holds
+ * them (yaks.app's side-car, @yaks/ui `Sidecar`): no card round them and no
+ * head, as the tab that opened the pane says how far the person is. Done,
+ * its `Head` says so as a line.
  *
  * Whether it and each step start open is the caller's (`open`), so an
  * address can name either.
@@ -37,21 +31,15 @@
  */
 import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactNode } from 'react'
-import { block, type Part, type Props } from './el.ts'
+import { block, type Part } from './el.ts'
 import { Button } from './Button.ts'
 import { Copy } from './Copy.ts'
 import { Dot } from './Dot.ts'
-import { IconButton } from './IconButton.ts'
 import { Logo } from './Logo.ts'
-import { Meter } from './Meter.ts'
 import { Pairs } from './Pairs.ts'
 import { State } from './State.ts'
 import { Surface, tagged } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
-// @ts-types="./lucide.d.ts"
-import maximize from 'lucide/dist/esm/icons/maximize-2.mjs'
-// @ts-types="./lucide.d.ts"
-import minimize from 'lucide/dist/esm/icons/minimize-2.mjs'
 
 /** The card, its head and the steps in it. */
 export let Setup:
@@ -71,8 +59,7 @@ export let Setup:
     | 'Unblocks'
     | 'Detail'
     | 'Directions'
-    | 'Records'
-    | 'Backdrop',
+    | 'Records',
     Part
   > = block(tagged(Surface.Raised, 'details'), 'Setup', {
     Head: 'summary',
@@ -90,36 +77,12 @@ export let Setup:
     Detail: 'div',
     Directions: 'div',
     Records: 'div',
-    Backdrop: 'div',
   })
 
 /** The check a done step wears where its logo was, and the head of a card
  * whose steps are all done: the kit's checked `Dot`, a logo's size. */
 export let Check = (): ReactNode =>
   h(Dot, { mod: ['check', 'positive'], className: 'Setup_Check' })
-
-/** The press in a head turning the sheet back into the corner card
- * (`sheet`), or the corner card into the sheet. */
-export let Resize = (
-  { sheet, ...props }: Props & { sheet: boolean },
-): ReactNode =>
-  h(IconButton, {
-    of: sheet ? minimize : maximize,
-    label: sheet ? 'Minimize' : 'Expand',
-    mod: 'quiet',
-    className: 'Setup_Resize',
-    ...props,
-  })
-
-/** How far the person is, `done` of `of` steps, as a bar. */
-export let Progress = (
-  { done, of }: { done: number; of: number },
-): ReactNode =>
-  h(Meter, {
-    value: of ? done / of : 0,
-    width: 8,
-    className: 'Setup_Progress',
-  })
 
 /** A record to type in somewhere else: its type, name and value. */
 export type Entry = { type: string; name: string; value: string }
@@ -256,11 +219,7 @@ let card = (
       null,
       mod == 'done' ? h(Check, null) : null,
       h(Setup.Title, null, title),
-      mod == 'sheet' ? h(Progress, { done, of: steps.length }) : null,
       h(Setup.Count, null, `${done} of ${steps.length}`),
-      mod == 'sheet' || mod == 'corner'
-        ? h(Resize, { sheet: mod == 'sheet' })
-        : null,
     ),
     h(Setup.List, null, steps),
   )
@@ -317,8 +276,7 @@ let gmail = step(
 
 /** Shut; open on the step to do now, the rest waiting on it; a step done
  * and the next open; a step just ticked; one with no directions; every step
- * done; and the corner's card and the sheet, over its backdrop, held in
- * the page's flow. */
+ * done; and the steps alone, as a side-car's pane holds them. */
 export let specimens = (): Specimen[] => (group = 0, [
   ['Setup, shut', card(false, [stripe(), waiting('Turn on ACH Direct Debit')])],
   [
@@ -388,22 +346,11 @@ export let specimens = (): Specimen[] => (group = 0, [
     }),
   ],
   [
-    'Setup-corner',
-    card(true, [stripe('done'), ach(true), pricing(false)], {
-      done: 1,
-      mod: 'corner',
-    }),
-  ],
-  [
-    'Setup-sheet',
+    'Setup-pane',
     h(
-      'div',
-      { style: { position: 'relative', display: 'grid', padding: '2rem' } },
-      h(Setup.Backdrop, { style: { position: 'absolute' } }),
-      card(true, [stripe('done'), ach(true), pricing(false), gmail], {
-        done: 1,
-        mod: 'sheet',
-      }),
+      Setup,
+      { as: 'div', mod: 'pane', 'data-group': group++ },
+      h(Setup.List, null, [stripe('done'), ach(true), pricing(false), gmail]),
     ),
   ],
 ])

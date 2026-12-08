@@ -1,0 +1,145 @@
+import { equal, test } from '@yaks/testing'
+import { parseHTML } from 'linkedom'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { item, Sidecar, yak } from '@yaks/ui/Sidecar'
+import { bindSidecar, type SidecarState, step } from './sidecar.ts'
+
+let at = (s: Partial<SidecarState> = {}): SidecarState => ({
+  tucked: false,
+  editing: false,
+  ...s,
+})
+
+test('a tab opens its pane and shuts it; another tab takes its place', () => {
+  equal(step(at(), { type: 'tab', name: 'friends' }).open, 'friends')
+  equal(
+    step(at({ open: 'friends' }), { type: 'tab', name: 'friends' }).open,
+    undefined,
+  )
+  equal(
+    step(at({ open: 'friends' }), { type: 'tab', name: 'setup' }).open,
+    'setup',
+  )
+})
+
+test('the yak folds the tabs, shutting an open pane, and unfolds them', () => {
+  equal(step(at(), { type: 'yak' }), at({ tucked: true }))
+  equal(step(at({ open: 'chat' }), { type: 'yak' }), at({ tucked: true }))
+  equal(step(at({ tucked: true }), { type: 'yak' }), at())
+})
+
+test('scrolling folds the tabs only while nothing is open or being edited', () => {
+  let down = { type: 'scroll', down: true } as const
+  equal(step(at(), down).tucked, true)
+  equal(step(at({ open: 'chat' }), down).tucked, false)
+  equal(step(at({ editing: true }), down).tucked, false)
+  equal(
+    step(at({ tucked: true }), { type: 'scroll', down: false }).tucked,
+    false,
+  )
+})
+
+let page = () => {
+  let tabs = [
+    { name: 'setup', label: 'Finish setting up', face: 'S' },
+    { name: 'friends', label: 'Friends', face: 'F' },
+    { name: 'edit', label: 'Edit', face: 'E', mode: true },
+  ]
+  let { document } = parseHTML(
+    `<html><body><p id=page>Page</p>${
+      renderToStaticMarkup(
+        h(
+          Sidecar,
+          null,
+          h(
+            Sidecar.Panes,
+            null,
+            h(Sidecar.Pane, { 'data-pane': 'setup' }, 'Steps'),
+            h(Sidecar.Pane, { 'data-pane': 'friends' }, 'People'),
+          ),
+          h(
+            Sidecar.Bar,
+            null,
+            h(Sidecar.Pill, null, tabs.map((t) => item(t))),
+            yak('/yak.webp'),
+          ),
+        ),
+      )
+    }</body></html>`,
+  )
+  let root = document.querySelector<HTMLElement>('.Sidecar')!
+  let press = (sel: string) =>
+    document.querySelector<HTMLElement>(sel)!.dispatchEvent(
+      new document.defaultView!.Event('click', { bubbles: true }),
+    )
+  let shown = () =>
+    [...document.querySelectorAll<HTMLElement>('.Sidecar_Pane')]
+      .filter((p) => !p.hidden).map((p) => p.dataset.pane)
+  return { document, root, press, shown, bound: bindSidecar(root) }
+}
+
+test('pressing tabs shows one pane at a time, selected in the pill', () => {
+  let { root, press, shown } = page()
+  equal(shown(), [])
+  press('[data-item=friends]')
+  equal([root.getAttribute('data-open'), shown()], ['friends', ['friends']])
+  equal(
+    root.querySelector('[data-item=friends]')!.getAttribute('aria-selected'),
+    'true',
+  )
+  press('[data-item=setup]')
+  equal([
+    root.getAttribute('data-open'),
+    shown(),
+    root.getAttribute('data-slide'),
+  ], [
+    'setup',
+    ['setup'],
+    'left',
+  ])
+  press('.Sidecar_Yak')
+  equal([
+    root.getAttribute('data-open'),
+    shown(),
+    root.hasAttribute('data-tucked'),
+  ], [
+    null,
+    [],
+    true,
+  ])
+})
+
+test('a tab with no pane asks the page, and edit mode lights it', () => {
+  let { root, press, bound } = page()
+  let asked: string[] = []
+  root.addEventListener('sidecar-press', (e) => {
+    asked.push((e as CustomEvent).detail.name)
+    bound.move({ type: 'edit', on: true })
+  })
+  press('[data-item=edit]')
+  equal(asked, ['edit'])
+  equal(root.hasAttribute('data-editing'), true)
+  equal(
+    root.querySelector('[data-item=edit]')!.getAttribute('aria-pressed'),
+    'true',
+  )
+})
+
+test('a press elsewhere on the page shuts the open pane', () => {
+  let { document, root, press, shown } = page()
+  press('[data-item=friends]')
+  document.getElementById('page')!.dispatchEvent(
+    new document.defaultView!.Event('pointerdown', { bubbles: true }),
+  )
+  equal([root.getAttribute('data-open'), shown()], [null, []])
+})
+
+test('tucked, the yak says how many wait on the tabs', () => {
+  let { document, press } = page()
+  let tab = document.querySelector('[data-item=friends]')!
+  tab.insertAdjacentHTML('beforeend', '<span class="Badge">2</span>')
+  press('.Sidecar_Yak')
+  let mark = document.querySelector<HTMLElement>('.Sidecar_Yak > .Badge')!
+  equal([mark.textContent, mark.hidden], ['2', false])
+})

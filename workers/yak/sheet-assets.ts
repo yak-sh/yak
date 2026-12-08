@@ -58,6 +58,7 @@ export let WORN = [
   'Dock',
   'Meter',
   'Setup',
+  'Sidecar',
   'Dot',
   'State',
   'Badge',

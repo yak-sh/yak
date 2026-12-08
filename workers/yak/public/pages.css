@@ -1479,13 +1479,6 @@
     .Talk-app .Frame_Column {
       min-width: 20rem;
     }
-    /* The app owns its whole pane, including its bottom-right controls. */
-    .Talk-app .Dock_Launcher-bar {
-      display: inline-flex;
-    }
-    .Talk-app + .Dock > .Dock_Launcher {
-      display: none;
-    }
   }
   .Talk_App {
     flex: 1.4 1 0;
@@ -1560,6 +1553,10 @@
     z-index: 1;
     margin-top: 0;
     padding-block: .5rem 1rem;
+  }
+  /* yaks.app's side-car stands over the box, clear of its Send. */
+  :root:has(.Talk_Box) {
+    --sidecar-lift: 4rem;
   }
   @media (max-width: 700px) {
     .Talk_Column,

@@ -43,7 +43,8 @@ let Frame = block(layer('dialog'), 'Modal', {
 })
 let Header = Frame.Head
 
-/** The title wraps in its own column. The caller supplies how Close acts. */
+/** The title wraps in its own column. The caller supplies how Close acts,
+ * or no Close where what holds the head shuts it (a side-car's pane). */
 let Head = (
   { title, titleId, mark, status, leading, subtitle, actions, close, ...at }: {
     title: ReactNode
@@ -53,10 +54,10 @@ let Head = (
     leading?: ReactNode
     subtitle?: ReactNode
     actions?: ReactNode
-    close: Props
+    close?: Props
   } & Omit<Props, 'title'>,
 ): ReactElement => {
-  let closing = h(
+  let closing = close && h(
     Frame.Close,
     {
       ...close.href ? {} : { type: 'button' },

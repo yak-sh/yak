@@ -2,7 +2,8 @@
    as tall as the line it sits in. */
 .Badge {
   display: inline-block;
-  min-width: 1.3em;
+  box-sizing: border-box; /* one digit is a circle: as wide as it is tall */
+  min-width: 1.4em;
   padding: 0 .35em;
   border-radius: 99px;
   background: var(--negative);

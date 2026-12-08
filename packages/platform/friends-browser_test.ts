@@ -6,7 +6,6 @@ import { graph } from './page-graph_fixture_test.ts'
 import { bindFriends } from './friends-browser.ts'
 import { type FriendsView, friendsView } from './friends-view.ts'
 import { ACCOUNT, accountRow } from './account-rows.ts'
-import { PANEL } from './friends-dock-view.ts'
 
 let ADA = 'person-ada'
 let view: FriendsView = { person: ADA }
@@ -36,7 +35,7 @@ test('the Friends page holds its setting as the account row moves, and opens fri
   ])
   equal(chosen(root), 'No')
   equal(
-    root.querySelector(`[popovertarget="${PANEL}"]`)?.textContent,
+    root.querySelector('[data-dock-open]')?.textContent,
     'Open friends',
   )
 })

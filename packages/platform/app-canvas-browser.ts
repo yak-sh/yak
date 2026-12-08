@@ -21,6 +21,8 @@ import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { afterPaint, leaving, morph, PAGE } from '@yaks/ui/navigate'
+import { sidecar } from '@yaks/ux/sidecar'
+import { SIDECAR } from './sidecar-view.ts'
 import { pageGraph } from './page-graph.ts'
 import { appsOf, sideApps, sideWords } from './side-rows.ts'
 import {
@@ -334,6 +336,10 @@ export let chooseCanvas = (
     frame.querySelector('.Talk_Show')?.remove()
     old?.remove()
     frame.classList.toggle('Talk-app', !!app)
+    // The app owns its whole pane, its corner too: the side-car tucks into
+    // the yak, a press away.
+    let car = app && doc.getElementById(SIDECAR)
+    if (car) sidecar(car).move({ type: 'tuck' })
     let root: HTMLElement | undefined
     if (app) {
       let view: CanvasRoot = { ...scope, app, tab }
@@ -350,7 +356,7 @@ export let chooseCanvas = (
       let bar = frame.querySelector('.Frame_Bar')
       bar?.insertBefore(
         element(doc, showing(app)),
-        bar.querySelector('.Frame_AsideTools, [data-dock-bar]'),
+        bar.querySelector('.Frame_AsideTools'),
       )
     }
     bind(old, root)

@@ -29,7 +29,7 @@
 }
 /* A chevron at the far side of the head and of each step that opens,
    pointing where it goes as it opens: the card up, a step down. */
-.Setup:not(.Setup-sheet) > .Setup_Head::after,
+summary.Setup_Head::after,
 summary.Setup_Line::after {
   content: '';
   flex: none;
@@ -95,7 +95,7 @@ summary.Setup_Line::after {
    (Surface.css). */
 @media (hover: hover) and (pointer: fine) {
   summary.Setup_Line:hover,
-  .Setup_Head:hover {
+  summary.Setup_Head:hover {
     background: color-mix(in srgb, var(--card-fill, var(--card)),
       var(--press-wash) var(--press-wash-weight));
   }
@@ -164,123 +164,20 @@ summary.Setup_Line::after {
   color: var(--positive);
 }
 
-/* Pinned at the window's foot at its right, above the Dock's launcher, and
-   growing upward as it opens. Taller than the window allows, what the head
-   opens scrolls beneath it. That is the details' own content box (a
-   browser lays a details' children in it, not in the details' grid), so
-   nothing in a step, its button least of all, is drawn past the card's
-   edge. */
-.Setup-corner,
-.Setup-sheet {
-  view-transition-name: setup;
-  grid-template-rows: auto minmax(0, 1fr);
+/* The steps alone, in a pane that holds them (a side-car's): no card, no
+   head to open them by, the pane's own outline round them. */
+.Setup-pane {
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
-.Setup-corner::details-content,
-.Setup-sheet::details-content {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.Setup-pane::before,
+.Setup-pane::after {
+  content: none;
 }
-.Setup-corner {
-  position: fixed;
-  right: 1rem;
-  bottom: 4.25rem;
-  z-index: 59;
-  width: min(23rem, 100vw - 2rem);
-  max-height: calc(100dvh - 6rem);
-}
-@media (max-width: 700px) {
-  .Setup-corner {
-    bottom: 1rem;
-  }
-}
-
-/* The press in a head turning the sheet and the corner card into each
-   other, quiet beside the count. */
-.Setup_Resize {
-  flex: none;
-  margin-block: calc(var(--half-gap) / 2);
-}
-.Setup-corner > .Setup_Head > .Setup_Resize,
-.Setup_Progress {
-  margin-left: auto;
-}
-.Setup-corner > .Setup_Head:has(> .Setup_Resize)::after {
-  margin-left: 0;
-}
-
-/* The sheet: open in the middle of the page over the page dimmed, the to-do
-   list a person was linked to; what is around it minimizes it. A little
-   larger than the corner's card, it rises into place as a dialog does
-   (Modal.css). On a phone it takes the screen and slides up from the foot,
-   as a Layer does. Between the two places the card moves as a view
-   transition, on the motion tokens. */
-.Setup-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 101;
-  width: min(34rem, 100vw - 2rem);
-  height: fit-content;
-  max-height: calc(100dvh - 4rem);
-  margin: auto;
-  font-size: 1.0625rem;
-}
-.Setup-sheet > .Setup_Head {
-  min-height: calc(var(--tap) + var(--gap));
+.Setup-pane > .Setup_Head {
+  border-bottom: 1px solid var(--border2);
   cursor: default;
-}
-.Setup-sheet .Setup_Line,
-.Setup-sheet > .Setup_Head {
-  padding-inline: calc(var(--gap) * 1.5);
-}
-.Setup-sheet .Setup_Detail {
-  padding: 0 calc(var(--gap) * 1.5) calc(var(--gap) * 1.5)
-    calc(var(--gap) * 2.5 + var(--setup-mark));
-}
-.Setup_Backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  background: color-mix(in srgb, var(--bg, Canvas) 80%, transparent);
-}
-@media (max-width: 700px) {
-  .Setup-sheet {
-    width: 100%;
-    height: 100dvh;
-    max-height: none;
-    border-radius: 0;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .Setup-sheet {
-    transition: scale var(--motion-slow) var(--ease-out),
-      translate var(--motion-slow) var(--ease-out),
-      opacity var(--motion-slow) var(--ease-out);
-  }
-  .Setup_Backdrop {
-    transition: opacity var(--motion-slow) var(--ease-out);
-  }
-  @starting-style {
-    .Setup-sheet {
-      opacity: 0;
-      scale: .96;
-      translate: 0 1rem;
-    }
-    .Setup_Backdrop {
-      opacity: 0;
-    }
-  }
-  @media (max-width: 700px) {
-    @starting-style {
-      .Setup-sheet {
-        opacity: 1;
-        scale: none;
-        translate: 0 100%;
-      }
-    }
-  }
-}
-::view-transition-group(setup) {
-  animation-duration: var(--motion-slow);
-  animation-timing-function: var(--ease-out);
 }

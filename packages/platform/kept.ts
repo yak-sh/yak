@@ -538,7 +538,7 @@ export let CLIENT: string[] = [
   '/_outbox.js',
   '/_wire.js',
   '/_edit.js',
-  '/_operator-corner.js',
+  '/_sidecar.js',
   '/_operator-page-image.js',
 ]
 

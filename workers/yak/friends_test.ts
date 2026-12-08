@@ -474,7 +474,7 @@ test('a friend’s row holds the apps they let you into, and every page holds fr
     headers: { cookie: fay.cookie },
   })).text()
   assertStringIncludes(talk, 'data-friends-dock=')
-  assertStringIncludes(talk, 'data-dock-bar')
+  assertStringIncludes(talk, 'data-item="friends"')
 })
 
 test('someone who hides their status is seen by no friend and sees none', async () => {

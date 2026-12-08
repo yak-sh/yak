@@ -102,7 +102,7 @@
    and padding sit inside that height, so neither changes it, and no part or
    skin sets its own: any two controls side by side line up. A bare one has
    no box to stand in, and a textarea grows from it. */
-:is(.Button, .Field, .Select, .Select_Button, :where([data-yak-kit]) :where(button:not(.Modal_Backdrop, .Tabs_Tab, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), select:not(.Select_Native), input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='image']))):not(textarea, .Field-bare, .Select-bare) {
+:is(.Button, .Field, .Select, .Select_Button, :where([data-yak-kit]) :where(button:not(.Modal_Backdrop, .Tabs_Tab, .Sidecar_Item, .Sidecar_Yak, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), select:not(.Select_Native), input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='image']))):not(textarea, .Field-bare, .Select-bare) {
   box-sizing: border-box;
   block-size: max(var(--control-height), var(--tap));
 }

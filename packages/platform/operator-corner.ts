@@ -1,5 +1,12 @@
-/** The Operator's panel on an app page. @module */
-import { dismissOverlay, openOverlay } from '@yaks/ui/overlays'
+/**
+ * The Operator's chat on an app's page, in the side-car's chat pane
+ * (./app-sidecar.ts): the platform's chat page in a frame, told what the
+ * person sees and asked for a picture of it. The pane stays open across the
+ * tab's loads of the app, and its tab says when a reply waits.
+ *
+ * @module
+ */
+import type { Bound, Change } from '@yaks/ux/sidecar'
 import { slideAddress } from '@yaks/ui/slide'
 import { attentive, editing } from './operator-go-browser.ts'
 import { destination, goUrl, type Home } from './operator-go.ts'
@@ -11,90 +18,28 @@ import {
   PANEL_START,
 } from './operator-panel.ts'
 
-let css = `
-:host {
-  all: initial !important;
-  position: fixed !important;
-  z-index: 2147483647 !important;
-  right: calc(16px + env(safe-area-inset-right, 0px)) !important;
-  bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important;
-  width: min(26rem, calc(100vw - 32px)) !important;
-  height: calc(100dvh - 134px) !important;
-}
-:host([hidden]) { display: none !important }
-.Frame {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  border: 1px solid #e3d3bf;
-  border-radius: 16px;
-  background: #fffbf5;
-  box-shadow: 0 8px 36px rgb(50 33 25 / 0.25);
-}
-@media (max-width: 620px), (max-height: 440px), (max-device-width: 620px) {
-  :host {
-    top: var(--operator-top, 15dvh) !important;
-    right: var(--operator-right, 0px) !important;
-    bottom: auto !important;
-    width: var(--operator-width, 100%) !important;
-    height: var(--operator-height, 85dvh) !important;
-    transform: scale(var(--operator-scale, 1)) !important;
-    transform-origin: bottom right !important;
-  }
-  .Frame { border-radius: 16px 16px 0 0 }
-}
-@media (prefers-color-scheme: dark) {
-  .Frame { background: #2b231f; border-color: #4d3d34 }
-}
-@media print {
-  :host { display: none !important }
-}
-`
-
-/** Where a phone's sheet stands in what is seen of the page (its
- * `visualViewport`): `share` of its height, its foot on the foot of what is
- * seen, so above a keyboard when one is open, wherever the browser has
- * scrolled the page to show the field. Some apps leave their layout viewport
- * zoomed out on a phone, so the sheet is sized in screen pixels (drawn at
- * `scale`, its foot fixed) and leaves the app and its viewport alone. None
- * while the page is zoomed in. */
-export let sheetAt = (
-  view: Pick<
-    VisualViewport,
-    'width' | 'height' | 'offsetTop' | 'offsetLeft' | 'scale'
-  >,
-  inner: { width: number },
-  share = .85,
-): Record<string, string> | null => {
-  if (view.scale > 1) return null
-  let scale = Math.min(view.scale, 1)
-  let height = Math.round(view.height * scale * share)
-  return {
-    '--operator-top': Math.round(view.offsetTop + view.height - height) + 'px',
-    '--operator-right':
-      Math.max(0, inner.width - view.width - view.offsetLeft) + 'px',
-    '--operator-width': Math.round(view.width * scale) + 'px',
-    '--operator-height': height + 'px',
-    '--operator-scale': String(1 / scale),
-  }
-}
-
 type Corner = {
-  button: HTMLButtonElement
+  /** The side-car's chat pane, which the chat's frame fills. */
+  pane: HTMLElement
+  /** The tab that opens it, which says when a reply waits. */
+  tab: HTMLElement
+  /** The side-car, which opens and shuts the pane. */
+  side: Bound
+  /** What holds the side-car in the page, which has the focus while the
+   * chat does. */
+  host: HTMLElement
   api: string
   /** The app's mount, absolute: a view of this app opens here, in place. */
   at?: string
   ask: string
   context: () => PageContext
-  shade: (host: HTMLElement, css: string) => ShadowRoot
 }
 
 /** The app's panel persists across document loads in the same tab. */
 export let operatorCorner = (
-  { button, api, at: mount, ask, context, shade }: Corner,
+  { pane, tab, side, host, api, at: mount, ask, context }: Corner,
 ) => {
-  let doc = button.ownerDocument
+  let doc = pane.ownerDocument
   let win = doc.defaultView!
   let chat = new URL(ask)
   let platform = chat.origin
@@ -105,8 +50,8 @@ export let operatorCorner = (
   let isEditing = editing(doc, new AbortController().signal)
   let key = 'yaks:operator-panel:' + ask
   let snapshot = snapshotOf(doc, ask)
-  let host = doc.createElement('yaks-operator-chat')
-  let root = shade(host, css)
+  let unread = tab.querySelector<HTMLElement>('.Sidecar_Unread')
+  let label = tab.getAttribute('aria-label') ?? ''
   let frame = doc.createElement('iframe')
   frame.className = 'Frame'
   frame.title = 'Chat with the Operator'
@@ -119,7 +64,6 @@ export let operatorCorner = (
   let ready = false
   let restored = false
   let page = context()
-  let off: (() => void) | undefined
   let post = () =>
     frame.contentWindow?.postMessage({
       name: PANEL_MESSAGE,
@@ -133,22 +77,19 @@ export let operatorCorner = (
     ready = false
     frame.src = api + 'api' + PANEL_START
   }
+  let waiting = (on: boolean) => {
+    if (unread) unread.hidden = !on
+    tab.setAttribute(
+      'aria-label',
+      on ? 'Chat with the Operator, unread reply' : label,
+    )
+  }
   let show = (next: boolean, at = page) => {
     page = at
     open = next
-    host.hidden = !open
-    button.setAttribute('aria-expanded', String(open))
     if (open) {
       painter().catch((error) => globalThis.reportError?.(error))
-      button.removeAttribute('data-unread')
-      button.setAttribute('aria-label', button.title)
-      off ??= openOverlay(host, () => show(false), {
-        opener: button,
-        blur: false,
-      })
-    } else {
-      off?.()
-      off = undefined
+      waiting(false)
     }
     try {
       win.sessionStorage.setItem(key, String(open))
@@ -208,23 +149,12 @@ export let operatorCorner = (
         post()
         break
       case 'escape':
-        dismissOverlay(doc)
-        break
       case 'close':
-        show(false)
-        button.focus()
+        side.move({ type: 'close' })
+        tab.focus()
         break
       case 'unread':
-        button.toggleAttribute(
-          'data-unread',
-          !open && event.data.unread === true,
-        )
-        button.setAttribute(
-          'aria-label',
-          button.hasAttribute('data-unread')
-            ? 'Chat with the Operator, unread reply'
-            : button.title,
-        )
+        waiting(!open && event.data.unread === true)
         break
       case 'snapshot':
         if (open && typeof event.data.id == 'string') {
@@ -264,12 +194,12 @@ export let operatorCorner = (
     page = next
     if (ready) post()
   }
-  let resize = () => {
-    let view = win.visualViewport
-    let at = view && sheetAt(view, { width: win.innerWidth })
-    for (let [name, value] of Object.entries(at ?? {})) {
-      host.style.setProperty(name, value)
-    }
+  // The side-car opened the pane or shut it: the context is the page as it
+  // stood when its tab was pressed.
+  let turned = (e: Event) => {
+    let { state, was } = (e as CustomEvent<Change>).detail
+    let now = state.open == CHAT
+    if (now != (was.open == CHAT)) show(now, now ? context() : page)
   }
   win.addEventListener('message', tell)
   win.addEventListener('popstate', moved)
@@ -277,8 +207,7 @@ export let operatorCorner = (
   let navigation = (win as Window & { navigation?: EventTarget }).navigation
   navigation?.addEventListener('currententrychange', () => setTimeout(moved))
   doc.addEventListener('yak-page', moved)
-  win.visualViewport?.addEventListener('resize', resize)
-  win.visualViewport?.addEventListener('scroll', resize)
+  side.root.addEventListener('sidecar', turned)
   let title = doc.querySelector('title')
   let Observe = win.MutationObserver
   if (title && Observe) {
@@ -289,12 +218,14 @@ export let operatorCorner = (
     })
   }
   launch()
-  root.append(frame)
+  pane.append(frame)
+  let kept = false
   try {
-    open = win.sessionStorage.getItem(key) == 'true'
+    kept = win.sessionStorage.getItem(key) == 'true'
   } catch { /* optional storage */ }
-  doc.documentElement.append(host)
-  show(open)
-  resize()
-  return { toggle: (at: PageContext) => show(!open, at) }
+  if (kept) side.move({ type: 'open', name: CHAT })
+  else show(false)
 }
+
+/** The side-car's tab and pane the chat draws into. */
+export let CHAT = 'chat'

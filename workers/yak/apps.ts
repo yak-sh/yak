@@ -812,12 +812,20 @@ export let wearing = (
 ): Scripts => {
   let api = req.headers.get(API_AT)
   return {
-    ...badged(space, app, env, req.headers.get(ADDRESS)),
+    ...seenBadge(badged(space, app, env, req.headers.get(ADDRESS)), who),
     ...cornerOf(space, app, env, who),
     ...api ? { api } : {},
     bar: barOf(env, app, who),
   }
 }
+
+/** The "Made with yaks.app" badge is for a visitor who is not signed in;
+ * a person signed in has yaks.app's side-car, or nothing there. A preview's
+ * badge, saying the page is not the site it resembles, stays for everyone. */
+export let seenBadge = <B extends { badge: string | null; preview?: string }>(
+  b: B,
+  who: Pick<Who, 'person'>,
+): B => who.person && !b.preview ? { ...b, badge: null } : b
 
 /** The Operator's chat for this app, which the corner of its pages offers
  * with its panel and pencil (public/edit.js), or null where it wears none: for whoever the file
@@ -3301,7 +3309,10 @@ let aheadOfApp = async (
         ),
         early.app.version ?? 0,
         {
-          ...badged(space, early.app, env, req.headers.get(ADDRESS)),
+          ...seenBadge(
+            badged(space, early.app, env, req.headers.get(ADDRESS)),
+            who,
+          ),
           ...cornerOf(space, early.app, env, who),
         },
         appPreview(early.app, '/'),
