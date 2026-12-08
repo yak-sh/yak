@@ -188,6 +188,10 @@ It accepts a single nonempty `text` string, uses its size to bound the charge
 even when the catalogue gives no context window, and settles at the reserved
 amount if no usage is reported.
 
+Native ResNet-50 image classification takes `{ image: number[] }`, one image as
+bytes. It reserves the model page's per-request rate before calling Workers AI
+and charges that rate on success. If the rate is missing, it does not run.
+
 ## Embedding
 
 `@yaks/workers-ai/graph` lends the host an embedder named `workers-ai`

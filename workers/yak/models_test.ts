@@ -1334,6 +1334,67 @@ test('./api/ai/run returns classifications and holds their input cost without a 
   assertEquals(v.asked, [{ model, input, options: undefined }])
 })
 
+let RESNET = '@cf/microsoft/resnet-50'
+let resnetPage = (units: string) =>
+  `# resnet-50
+
+Image Classification • Microsoft
+
+| Model Info | |
+| --- | --- |
+| Unit Pricing | ${units} |`
+
+test('./api/ai/run classifies one image and charges the published per-request rate', async () => {
+  // Deliberately different from Cloudflare's current rate: use the page, not
+  // a baked-in price. The reply has labels, not token usage.
+  let rate = 0.00000457
+  let input = { image: [255, 216, 255, 217] }
+  let answer = [{ label: 'bicycle', score: 0.99 }]
+  let v = await direct(() => answer, {
+    models: MONTH - 1.5 * rate,
+    env: {
+      MODEL_FETCH: (url) =>
+        Promise.resolve(
+          new Response(
+            String(url).endsWith('/resnet-50/index.md')
+              ? resnetPage(`$${rate.toFixed(8)} per inference request`)
+              : 'Text Embeddings • Qwen\n$0 per M input tokens',
+          ),
+        ),
+    },
+  })
+  cleanup(v.close)
+  for (
+    let invalid of [
+      {},
+      { image: [] },
+      { image: [[255], [216]] },
+      { image: [256] },
+      { image: [0.5] },
+      { ...input, requests: [input] },
+      { ...input, n: 2 },
+    ]
+  ) {
+    let bad = await v.run({ model: RESNET, input: invalid })
+    assertEquals(bad.status, 400)
+    assertEquals(bad.said.error.code, 'bad_request')
+  }
+  assertEquals(v.asked, [])
+  assertAlmostEquals((await v.spent()).meter!.models, MONTH - 1.5 * rate, 1e-9)
+  assertEquals(await v.run({ model: RESNET, input }), {
+    status: 200,
+    said: answer,
+  })
+  assertAlmostEquals((await v.spent()).meter!.models, MONTH - 0.5 * rate, 1e-9)
+  assertAlmostEquals(
+    await sourceTotal(v.env, (await v.spent()).eid, 'workers-ai'),
+    rate,
+    0.0000005,
+  )
+  assertEquals((await v.run({ model: RESNET, input })).status, 429)
+  assertEquals(v.asked, [{ model: RESNET, input, options: undefined }])
+})
+
 test('./api/ai/run returns speech bytes and charges for the submitted text', async () => {
   let audio = Uint8Array.of(0x49, 0x44, 0x33)
   let cost = 0.03
@@ -1733,20 +1794,19 @@ test('./api/ai/run reports an unpriced model once and never purchases inference'
       ERRORS: { send: (rows) => (reports.push(...rows), Promise.resolve()) },
     },
   })
-  for (let model of ['@cf/llava-hf/llava-1.5-7b-hf', FLASH]) {
+  let models = ['@cf/llava-hf/llava-1.5-7b-hf', FLASH, RESNET]
+  for (let model of models) {
+    let input = model == RESNET ? { image: [255, 216, 255, 217] } : {}
     for (let n = 0; n < 2; n++) {
-      let result = await within(v.env, {}, () => v.run({ model, input: {} }))
+      let result = await within(v.env, {}, () => v.run({ model, input }))
       assertEquals(result.status, 400)
+      assertEquals(result.said.error.code, 'model')
     }
   }
   let errors = reports.filter((r) => r.exception)
-  assertEquals(errors.length, 2)
   assertEquals(
     errors.map((r) => (r.error as Comp).tags).map((t) => (t as Comp).model),
-    [
-      '@cf/llava-hf/llava-1.5-7b-hf',
-      FLASH,
-    ],
+    models,
   )
   assertEquals(v.asked, [])
   assertEquals((await v.spent()).meter?.models ?? 0, 0)

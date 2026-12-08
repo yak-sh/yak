@@ -31,6 +31,7 @@ import {
   modelInfo,
   ModelPageMissing,
   type Published,
+  resnet,
   singleTextClassifier,
 } from './list.ts'
 import {
@@ -206,10 +207,29 @@ export let native = (
       : track
       ? { name: model }
       : await nativeInfo(model, ai, lent)
-    let { price, speechPerThousand } = info
+    let { price, imageClassificationPerRequest: classificationCost } = info
+    let speechPerThousand = model == resnet ? undefined : info.speechPerThousand
     let image = imageInput && imageRate &&
       { rate: imageRate, input: imageInput }
-    if (
+    if (model == resnet) {
+      if (classificationCost == null) {
+        throw priceless(model, lent.fetch, spending)
+      }
+      // The rate covers one image, not arbitrary binding inputs.
+      let bytes = Array.isArray(sent.image) ? Array.from(sent.image) : []
+      if (
+        Object.keys(sent).length != 1 || !Object.hasOwn(sent, 'image') ||
+        !bytes.length || !bytes.every((byte) =>
+          Number.isInteger(byte) && byte >= 0 && byte <= 255
+        )
+      ) {
+        throw new ModelError(
+          'bad_request',
+          'ResNet-50 needs one image as an array of bytes',
+        )
+      }
+      input = sent = { image: bytes }
+    } else if (
       speechPerThousand == null && (melo || !track && !price && !image)
     ) {
       throw priceless(model, lent.fetch, spending)
@@ -257,6 +277,7 @@ export let native = (
       }
       speechCost = sent.text.length / 1000 * speechPerThousand
     }
+    let fixedCost = classificationCost ?? speechCost
     let hold = await spending.hold((remaining) => {
       if (image) {
         let dollars = schnellCost(image.rate, image.input.steps)
@@ -264,10 +285,8 @@ export let native = (
           ? { dollars, tokens: 0 }
           : null
       }
-      if (speechCost != null) {
-        return speechCost <= remaining
-          ? { dollars: speechCost, tokens: 0 }
-          : null
+      if (fixedCost != null) {
+        return fixedCost <= remaining ? { dollars: fixedCost, tokens: 0 } : null
       }
       if (track) return musicQuote(model, sent, remaining)
       // For classification only the single text can incur a charge. Its
@@ -290,7 +309,7 @@ export let native = (
     })
     if (image) {
       input = image.input
-    } else if (speechCost == null && !track && !structured && price!.output) {
+    } else if (fixedCost == null && !track && !structured && price!.output) {
       input = {
         ...sent,
         max_tokens: hold.value.tokens,
@@ -340,6 +359,11 @@ export let native = (
         : answer
     }
     let out = said(answer)
+    if (classificationCost != null) {
+      await hold.settle(classificationCost, false)
+      await spending.answered?.(model, { name: model, modalities: ['image'] })
+      return out
+    }
     if (image) {
       let size = schnellSize(out)
       // Inference succeeded; keep the quote if the reply cannot be measured.

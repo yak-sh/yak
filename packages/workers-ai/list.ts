@@ -62,8 +62,24 @@ export let pagePrice = (body: string, name = ''): Price | undefined => {
     : undefined
 }
 
-/** The rate of a native speech call, in dollars per thousand input characters. */
-export type Published = Listed & { speechPerThousand?: number }
+export type Published = Listed & {
+  /** Dollars per thousand input characters for a native speech call. */
+  speechPerThousand?: number
+  /** Dollars per native ResNet-50 image classification. */
+  imageClassificationPerRequest?: number
+}
+
+export const resnet = '@cf/microsoft/resnet-50'
+
+let imageClassificationPrice = (body: string): number | undefined => {
+  if (!/^Image Classification[^\S\r\n]*•/im.test(body)) return
+  let rate = Number(
+    body.match(
+      /^\| Unit Pricing[^\S\r\n]*\|[^\S\r\n]*\$(\d+(?:\.\d+)?) per inference request[^\S\r\n]*\|[^\S\r\n]*$/im,
+    )?.[1],
+  )
+  if (Number.isFinite(rate)) return rate
+}
 
 let speechPrice = (body: string): number | undefined => {
   if (!/^Text[- ]to[- ]Speech\s*•/im.test(body)) return
@@ -122,6 +138,9 @@ let readInfo = async (
   let context = body.match(/Context Window[^\n]*?([\d,]+) tokens/i)
   let price = pagePrice(body, name)
   let speechPerThousand = speechPrice(body)
+  let imageClassificationPerRequest = name == resnet
+    ? imageClassificationPrice(body)
+    : undefined
   return {
     reads: pageReads(body),
     model: {
@@ -129,6 +148,9 @@ let readInfo = async (
       ...context ? { context: Number(context[1].replaceAll(',', '')) } : {},
       ...price ? { price } : {},
       ...speechPerThousand != null ? { speechPerThousand } : {},
+      ...imageClassificationPerRequest != null
+        ? { imageClassificationPerRequest }
+        : {},
     },
   }
 }
@@ -156,7 +178,7 @@ let described = (
   })
 }
 
-/** Published model metadata. The speech rate is used by the native door. */
+/** Published model metadata, including unit rates for the native door. */
 export let modelInfo = async (
   name: string,
   fetcher: typeof fetch = fetch,

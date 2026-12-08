@@ -1,7 +1,7 @@
 // Model metadata follows the published page, without any inference call.
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { modelInfo, pagePrice } from './list.ts'
+import { modelInfo, pagePrice, resnet } from './list.ts'
 import { modelReads } from '@yaks/model'
 import { workersAi } from './mod.ts'
 
@@ -111,6 +111,35 @@ Text Classification • Hugging Face
       name,
     ),
     undefined,
+  )
+})
+
+test('ResNet-50 pricing is per image, not a token rate or any per-request price', async () => {
+  let page = (units: string, name = resnet) =>
+    modelInfo(
+      name,
+      () =>
+        Promise.resolve(
+          new Response(`Image Classification • Microsoft
+| Unit Pricing | ${units} |`),
+        ),
+    )
+  assertEquals(await page('$0.00000251 per inference request'), {
+    name: resnet,
+    imageClassificationPerRequest: 0.00000251,
+  })
+  for (
+    let units of [
+      'Not published',
+      '$2.51 per M images',
+      '$0.00000251 per inference request, plus a variable charge',
+    ]
+  ) {
+    assertEquals(await page(units), { name: resnet })
+  }
+  assertEquals(
+    await page('$0.00000251 per inference request', '@cf/vendor/other'),
+    { name: '@cf/vendor/other' },
   )
 })
 
