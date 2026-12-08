@@ -389,9 +389,11 @@ let mount = (root) => {
   play(playing)
 }
 
+// Warming and the hero's box come first: neither needs the story, and a
+// story that throws as it mounts must not leave the sign-in card cold.
 if (inPage()) {
-  for (let story of document.querySelectorAll('[data-story]')) mount(story)
   warmAhead(globalThis)
   // The hero's box sends on Enter, as a chat's does; Shift+Enter is a line.
   composing(document)
+  for (let story of document.querySelectorAll('[data-story]')) mount(story)
 }
