@@ -1,33 +1,88 @@
 import { equal, test } from '@yaks/testing'
 import { type SeenTurnPart, turnClock } from './operator-timing-browser.ts'
 
-test('Send measures the first displayed words and still records a later receipt', async () => {
-  let at = 100, shown = true
+let clock = () => {
+  let at = 100
   let frames: FrameRequestCallback[] = []
   let parts: SeenTurnPart[] = []
+  let doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
   let turns = turnClock((part) => parts.push(part), {
     performance: { now: () => at, timeOrigin: 1000 } as Performance,
-    document: { visibilityState: 'visible' } as Document,
+    document: doc as unknown as Document,
     requestAnimationFrame: (frame) => frames.push(frame),
   })
-  let frame = (ms: number) => {
-    at += ms
-    frames.splice(0).forEach((fn) => fn(at))
+  return {
+    turns,
+    parts,
+    wait: (ms: number) => at += ms,
+    frame: (ms: number) => {
+      at += ms
+      frames.splice(0).forEach((fn) => fn(at))
+    },
+    showing: (visible: boolean) => {
+      doc.visibilityState = visible ? 'visible' : 'hidden'
+      doc.dispatchEvent(new Event('visibilitychange'))
+    },
   }
+}
+
+test('Send measures the first displayed words and still records a later receipt', async () => {
+  let { turns, parts, wait, frame, showing } = clock()
   turns.start('turn')
-  let reply = turns.visible('turn', 'reply', () => shown)
+  let reply = turns.visible('turn', 'reply')
   frame(20)
   equal(parts, [])
   frame(20)
   await reply
-  at += 20
+  showing(false)
+  wait(20)
   turns.received('turn')
   await turns.visible('turn', 'acknowledgment')
   equal(parts, [
     { turn: 'turn', name: 'reply', at: 1100, ms: 40, received: 60 },
   ])
-  turns.start('hidden')
-  shown = false
-  await turns.visible('hidden', 'acknowledgment', () => shown)
-  equal(parts.length, 1)
+})
+
+test('a tab hidden between paint frames reports the receipt, not time until the tab reopened', async () => {
+  let { turns, parts, wait, frame, showing } = clock()
+  turns.start('turn')
+  wait(1780)
+  turns.received('turn')
+  let ack = turns.visible('turn', 'acknowledgment')
+  frame(13)
+  equal(parts, [])
+  showing(false)
+  wait(202825)
+  showing(true)
+  frame(0)
+  await ack
+  equal(parts, [{ turn: 'turn', at: 1100, name: 'received', ms: 1780 }])
+})
+
+test('a conversation hidden before its receipt does not measure a paint after it reopens', async () => {
+  let { turns, parts, wait } = clock()
+  turns.start('turn')
+  turns.obscured()
+  wait(1300)
+  turns.received('turn')
+  await turns.visible('turn', 'acknowledgment')
+  equal(parts, [{ turn: 'turn', at: 1100, name: 'received', ms: 1300 }])
+})
+
+test('a slow receipt and acknowledgment in a visible conversation are still reported', async () => {
+  let { turns, parts, wait, frame } = clock()
+  turns.start('turn')
+  wait(2772)
+  turns.received('turn')
+  let ack = turns.visible('turn', 'acknowledgment')
+  frame(17)
+  frame(16)
+  await ack
+  equal(parts, [{
+    turn: 'turn',
+    at: 1100,
+    name: 'acknowledgment',
+    ms: 2805,
+    received: 2772,
+  }])
 })

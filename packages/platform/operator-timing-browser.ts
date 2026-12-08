@@ -9,10 +9,13 @@ export type SeenTurnPart = {
 type Send = {
   at: number
   received?: number
+  obscured?: boolean
   first?: Pick<SeenTurnPart, 'name' | 'ms'>
 }
 
-/** Clock Send, its receipt, and the first displayed Operator words. */
+/** Clock Send, its receipt, and the first displayed Operator words. A send
+ * that goes out of sight before its first paint keeps the receipt alone;
+ * a frame that resumes when the user returns is not a slow first word. */
 export let turnClock = (
   post: (part: SeenTurnPart) => void,
   win: Pick<Window, 'performance' | 'requestAnimationFrame' | 'document'> =
@@ -20,9 +23,9 @@ export let turnClock = (
 ) => {
   let pending = new Map<string, Send>()
   let now = () => win.performance.now()
-  let visible = () => win.document.visibilityState == 'visible'
+  let shown = () => win.document.visibilityState == 'visible'
   let report = (turn: string, sent: Send) => {
-    if (sent.received == null || !sent.first && visible()) return
+    if (sent.received == null || !sent.first && !sent.obscured) return
     pending.delete(turn)
     post({
       turn,
@@ -32,8 +35,23 @@ export let turnClock = (
         : { name: 'received', ms: sent.received },
     })
   }
+  let obscured = () => {
+    for (let [id, sent] of pending) {
+      if (!sent.first) sent.obscured = true
+      report(id, sent)
+    }
+  }
+  let visibility = () => {
+    if (!shown()) obscured()
+  }
+  win.document.addEventListener('visibilitychange', visibility)
   return {
-    start: (id: string) => pending.set(id, { at: now() }),
+    start: (id: string) => pending.set(id, { at: now(), obscured: !shown() }),
+    obscured,
+    close: () => {
+      win.document.removeEventListener('visibilitychange', visibility)
+      pending.clear()
+    },
     received: (id: string) => {
       let sent = pending.get(id)
       if (!sent || sent.received != null) return
@@ -47,14 +65,15 @@ export let turnClock = (
       showing = () => true,
     ) => {
       let sent = pending.get(id)
-      if (!visible() || !showing() || !sent || sent.first) {
+      if (!sent || sent.first || sent.obscured || !shown() || !showing()) {
         return Promise.resolve()
       }
       return new Promise<void>((resolve) => {
         win.requestAnimationFrame(() =>
           win.requestAnimationFrame(() => {
             if (
-              pending.get(id) == sent && !sent.first && visible() && showing()
+              pending.get(id) == sent && !sent.first && !sent.obscured &&
+              shown() && showing()
             ) {
               sent.first = { name, ms: Math.round(now() - sent.at) }
               report(id, sent)

@@ -1762,15 +1762,16 @@ have first output and completion but no last text delta. Cache status is known
 when the provider reports its cached input count.
 
 Server and browser durations use their own clocks. Browser first-word
-measurements require the conversation to be visible. The trace keeps model and
-tool names, timings and token counts. The browser sends one small report per
-observed Send, and timing uses the existing tracker queue and no model tokens. A
-budget breach files a `Slow turn: …` occurrence with the turn ID and its admin
-trace address. The tracker groups it by phase or tool so the same issue reaches
-the fixer as one bug. A step several turns share is recorded in each, and files
-one occurrence. A tool's `waited` stage, such as the `wait`s an `app_preview`
-was asked for, is its caller's choice rather than latency, and the budget does
-not count it.
+measurements require the conversation to stay visible from Send through the
+first paint. If the tab or conversation is hidden first, only the store receipt
+is reported. The trace keeps model and tool names, timings and token counts. The
+browser sends one small report per observed Send, and timing uses the existing
+tracker queue and no model tokens. A budget breach files a `Slow turn: …`
+occurrence with the turn ID and its admin trace address. The tracker groups it
+by phase or tool so the same issue reaches the fixer as one bug. A step several
+turns share is recorded in each, and files one occurrence. A tool's `waited`
+stage, such as the `wait`s an `app_preview` was asked for, is its caller's
+choice rather than latency, and the budget does not count it.
 
 An outlasting tool reports `outlast_rpc` from the caller beside the stages
 returned by Outlast. The RPC includes the run, so these times are not additive.

@@ -629,6 +629,7 @@ export let mountPanel = (
     if (event.data.type != 'view') return
     let was = shown
     shown = event.data.open === true
+    if (!shown && was) turns.obscured()
     page = pageContext(event.data.page, parentOrigin)
     if (shown && !was && !problem.hidden) readAgain()
     newest()
@@ -669,6 +670,7 @@ export let mountPanel = (
   }, { signal: signal.signal })
   signal.signal.addEventListener('abort', () => {
     clearTimeout(renewal)
+    turns.close()
     observer.disconnect()
     for (let image of images) URL.revokeObjectURL(image)
   }, { once: true })

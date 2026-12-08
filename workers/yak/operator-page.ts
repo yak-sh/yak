@@ -3480,6 +3480,9 @@ let hear = (o) => {
 // page again), and a reply's words as written so far, drawn as a settled
 // reply until the step that wrote it lands.
 let chatShowing = () => !signal.aborted && !box.closest('[hidden], [inert]')
+box.closest('[data-talk-view]')?.addEventListener('yak-viewed', () => {
+  if (!chatShowing()) turns.obscured()
+}, { signal })
 let answer, stepped = 0, replying = ''
 let unhear = conversation.hear((told) => {
   if (told.opened != answer) {
@@ -3578,6 +3581,7 @@ signal.addEventListener('abort', () => {
   clearInterval(datesBeat)
   unhear()
   unlive()
+  turns.close()
   conversation.close()
   for (let id of timers) cancel(id)
   boxed?.close()
