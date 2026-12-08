@@ -59,8 +59,7 @@ test('a request reuses context during refresh and calls only its current binding
     runner.toolSnapshot!('ask', session, boundary, [])
   let said = () => runner.requestInstructions!(session)
   try {
-    assertEquals((await asked())[0].binding, 'first')
-    assertEquals((await said()).instructions, 'first')
+    await runner.warmContext(session)
     pending = change.promise
     value = 'second'
     let boundary = identityEid('entry', ['warm context'])

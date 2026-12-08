@@ -309,8 +309,9 @@ let refreshed = <T>(
     scope: string
     value?: { current: T; revision: number }
   }>()
+  let warming = new Set<Eid>()
   let revision = 0
-  return async (session: Eid) => {
+  let open = async (session: Eid) => {
     let started = ++revision
     let fresh = read(session)
     fresh.catch(() => {})
@@ -335,6 +336,17 @@ let refreshed = <T>(
     cache.retain(saved)
     return { prior, fresh }
   }
+  return Object.assign(open, {
+    warm: async (session: Eid) => {
+      if (held.get(session)?.value || warming.has(session)) return
+      warming.add(session)
+      try {
+        await (await open(session)).fresh
+      } finally {
+        warming.delete(session)
+      }
+    },
+  })
 }
 
 // A cached declaration can be sent to the model immediately. Its call uses
@@ -544,7 +556,9 @@ let unserved: Model = () =>
  * // h.fx.handle(running(h.g, lend({ h, model })))
  * ```
  */
-export let lend = <H extends Host>(opts: Opts<H>): Runner => {
+export let lend = <H extends Host>(
+  opts: Opts<H>,
+): Runner & { warmContext: (session: Eid) => Promise<void> } => {
   let h = opts.h
   let report = reporter(opts)
   const provider = opts.provider
@@ -620,6 +634,12 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
   }
   return {
     holder: h.me,
+    warmContext: async (session) => {
+      await Promise.all([
+        remoteContext && remoteContext.warm(session),
+        instructionContext && instructionContext.warm(session),
+      ])
+    },
     asyncTools: true,
     ...opts.patience == null ? {} : { patience: opts.patience },
     gone: h.gone,

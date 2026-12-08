@@ -1415,9 +1415,10 @@ export class Builder extends Durable {
       if (said && person) {
         let { tab, warm } = said
         if (!warm) ws.serializeAttachment({ ...held, tab })
-        if (tab.visible && tab.focused && !this.#operator) {
+        if (tab.visible && tab.focused && (!warm || !this.#operator)) {
           this.#ctx.waitUntil?.(
-            this.#work().catch((e) => caught(e, { request: 'operator warm' })),
+            this.#work().then((operator) => operator.warm(person))
+              .catch((e) => caught(e, { request: 'operator warm' })),
           )
         }
         if (warm) return

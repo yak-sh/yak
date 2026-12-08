@@ -4603,6 +4603,15 @@ export let operating = (
   )
 
   return {
+    warm: async (person) => {
+      let space = await spaceOf(store)
+      if (!space) return
+      let session = await rootAt(store, space, person)
+      let held = await workingOf(store, session)
+      if (held?.person != person || !held.conversation || held.signup) return
+      await base()
+      await tallying(new Map(), () => runner.warmContext(session))
+    },
     store,
     confirmContact: async (held, id, number, agreed, code) => {
       let space = (await dir().at(held.space))!
@@ -4699,6 +4708,8 @@ export type Asking = {
 type Asker = Pick<Held, 'person' | 'administrative' | 'actor'>
 export type Operator = {
   store: Store
+  /** Prepare the held context of a person's existing conversation. */
+  warm: (person: string) => Promise<void>
   confirmContact: (
     held: Held,
     id: string,
