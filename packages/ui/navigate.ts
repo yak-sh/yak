@@ -927,12 +927,22 @@ export let start = (
   // with the frame of `to` drawn in the press's own frame where it holds one:
   // the next document takes 150 ms or more to paint, more after a deploy.
   // The address and the page's scripts are the next document's to move.
+  // A page asked for and still on its way is let go of first: the browser
+  // holds its own load of an address while a request for it is open, then
+  // asks again for a page it may not keep, as a support thread opened from a
+  // staying Updates page waited 1.5 s on its own look ahead before being
+  // asked for again.
   let leave = (
     to: URL,
     pop: boolean,
     pressed?: Result,
     names?: string | null,
   ) => {
+    let held = pages.get(page(to))
+    if (held && !held.received) {
+      held.stop.abort()
+      pages.delete(page(to))
+    }
     let frame = frameOf(doc, to)
     try {
       if (frame) framed(frame, names)
@@ -1161,7 +1171,9 @@ export let start = (
     let link = (e.target as Element | null)?.closest?.(`a[${WARM}][href]`)
     if (link && !e.defaultPrevented) warmLink(link)
     let to = followed(e, win.location.href, here, !!win.enter, win.follows)
-    if (!to || pages.has(page(to)) || drawing(to)) return
+    // A page that stays is left by loading the next whole (`leave`), so
+    // nothing asked ahead would be drawn.
+    if (!to || stays(doc) || pages.has(page(to)) || drawing(to)) return
     drop()
     let key = page(to), held = ask(to, true)
     looking = { key, held }

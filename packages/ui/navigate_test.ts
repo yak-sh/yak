@@ -831,10 +831,22 @@ test('a page holding a script that stays draws the frame of the page it loads at
     if (ahead) b.press('mousedown', `a[${NAMES}]`)
     b.click(`a[${NAMES}]`)
     assertEquals(b.loaded, ['https://y.test/desk/b'])
+    assertEquals(b.fetched, [], 'nothing asked ahead it would not draw')
     assertEquals(b.entries, [], 'the next document moves the address')
     assertEquals(b.doc.querySelector('.Body > h1')?.textContent, 'Bee')
     assertEquals(b.doc.querySelector('.Body > p'), null)
   }
+})
+
+test('a page come to stay lets go of a page asked ahead before loading it', () => {
+  let b = browsing(site)
+  b.slow()
+  b.press('mousedown', 'a[href="/updates"]')
+  b.doc.body.append(b.doc.createElement('script'))
+  b.doc.body.lastElementChild!.setAttribute('data-stays', '')
+  b.click('a[href="/updates"]')
+  assertEquals(b.stopped, ['https://y.test/updates'])
+  assertEquals(b.loaded, ['https://y.test/updates'])
 })
 
 test('switching Connections to another space shows loading before its page arrives', async () => {
