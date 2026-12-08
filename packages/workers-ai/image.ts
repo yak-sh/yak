@@ -44,12 +44,12 @@ export let schnellRate = (
 }
 
 export let schnellInput = (
-  { prompt, steps = 4, seed, ...rest }: Record<string, unknown>,
+  { prompt, steps = 4, ...rest }: Record<string, unknown>,
 ) => {
   if (Object.keys(rest).length) {
     throw new ModelError(
       'bad_request',
-      'FLUX.1 Schnell takes only prompt, steps and seed',
+      'FLUX.1 Schnell takes only prompt and steps',
     )
   }
   if (
@@ -67,17 +67,7 @@ export let schnellInput = (
   ) {
     throw new ModelError('bad_request', 'FLUX.1 Schnell takes 1–8 steps')
   }
-  // The binding's example passes a seed. It does not affect the quote.
-  if (
-    seed !== undefined &&
-    (typeof seed != 'number' || !Number.isSafeInteger(seed) || seed < 0)
-  ) {
-    throw new ModelError(
-      'bad_request',
-      'FLUX.1 Schnell takes a nonnegative integer seed',
-    )
-  }
-  return { prompt, steps, ...seed === undefined ? {} : { seed } }
+  return { prompt, steps }
 }
 
 // Each tile incurs the base rate plus the rate for its diffusion steps.

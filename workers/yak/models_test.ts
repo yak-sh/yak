@@ -1400,8 +1400,8 @@ test('./api/ai/run returns a FLUX.1 Schnell image and meters its tiles and steps
     },
   })
   cleanup(v.close)
-  let input = { prompt: 'A red bicycle', seed: 9 }
-  for (let fields of [{ steps: 9 }, { n: 2 }, { width: 2048 }, { seed: 1.5 }]) {
+  let input = { prompt: 'A red bicycle' }
+  for (let fields of [{ steps: 9 }, { n: 2 }, { width: 2048 }, { seed: 9 }]) {
     let bad = await v.run({ model: SCHNELL, input: { ...input, ...fields } })
     assertEquals(bad.status, 400)
     assertEquals(bad.said.error.code, 'bad_request')
