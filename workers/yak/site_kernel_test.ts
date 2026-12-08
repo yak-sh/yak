@@ -170,7 +170,7 @@ test('public Site serves the same fallback guide when it keeps a release page', 
     withFiles: () => ({
       host: {
         ASSETS: assets(),
-        reporter: () => '/report.js',
+        script: (name) => `/${name}`,
         client: () => null,
         releaseAssets: () => Promise.resolve({}),
         pageLinks: () => Promise.resolve((url: string) => url),
