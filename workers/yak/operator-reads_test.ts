@@ -3,7 +3,12 @@
 // someone up always opens the Read on signing up.
 import { equal, test } from '@yaks/testing'
 import { batched, type Embedder } from '@yaks/embedding'
-import { opened, readNoteParts, SIGNING_UP } from './operator-reads.ts'
+import {
+  opened,
+  readNoteParts,
+  SIGNING_UP,
+  warmReads,
+} from './operator-reads.ts'
 
 // Each text a point on the axes of the words it holds.
 let AXES = ['voice', 'icon', 'text', 'app']
@@ -68,4 +73,16 @@ test('a cold Reads lookup can batch the message and uncached titles together', a
     ['icon'],
   )
   equal(batches, [['make the icon blue']])
+})
+
+test('a warmed conversation embeds only the message when it opens a Read', async () => {
+  let batches: string[][] = []
+  let warm = batched('warm-reads', (texts) => {
+    batches.push(texts)
+    return Promise.all(texts.map((text) => embed.embed(text)))
+  })
+  await warmReads(names, warm)
+  let found = await opened(names, 'make the icon blue', warm)
+  equal(found.map((read) => read.entity.eid), ['icon'])
+  equal(batches, [names.map((read) => read.doc.title), ['make the icon blue']])
 })

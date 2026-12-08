@@ -6,12 +6,15 @@
 // them instead, as the earlier words recall puts there (operator.ts `before`),
 // so that turn needs no call to open it. A message signing someone up always
 // carries the Read on signing up.
+import { sharing } from '@yaks/fp'
 import type { Bundle, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { cosine, type Embedder } from '@yaks/embedding'
 import type { Reads } from '@yaks/persona'
 import { readsOf, readText } from '@yaks/harness/worn'
+import { invocationKey } from './defects.ts'
 import { FLOORS } from './embedding.ts'
+import { reached } from './lib/hops.ts'
 
 /** How many Reads one turn's words open at most. */
 let MOST = 2
@@ -23,17 +26,30 @@ export let SIGNING_UP = derivedEid('operator-persona|starting')
 // A title's vector, kept while the isolate lives: the titles are few and
 // change with a deploy, and the model with a new vector space.
 let kept = new Map<string, Float32Array>()
-let vector = async (embed: Embedder, text: string) => {
-  let key = embed.model + '\n' + text
-  let held = kept.get(key)
-  if (held) return held
-  let made = await embed.embed(text)
-  kept.set(key, made)
-  return made
-}
+let vector = (embed: Embedder, text: string) =>
+  sharing(
+    kept,
+    embed.model + '\n' + text,
+    () => Promise.resolve(embed.embed(text)),
+    {
+      scope: invocationKey,
+    },
+  )
 
 let titleOf = (b: Bundle) =>
   String((b.doc as { title?: unknown } | undefined)?.title ?? '')
+
+let vectors = (names: Bundle[], embed: Embedder) =>
+  Promise.all(names.map((read) => vector(embed, titleOf(read))))
+
+/** Prepare the titles the signed-in conversation can open. The query's own
+ * embedding still uses the person's message only when they send it. */
+export let warmReads = async (
+  names: Bundle[],
+  embed: Embedder | null,
+): Promise<void> => {
+  if (embed) await vectors(names, embed)
+}
 
 /** The Reads `words` open: those whose title they match in meaning at the
  * recall floor or nearer (embedding.ts `FLOORS`), nearest first, and on a
@@ -48,7 +64,9 @@ export let opened = async (
   if (!embed || !words.trim() || !names.length) return forced
   let [said, titles] = await Promise.all([
     embed.embed(words),
-    Promise.all(names.map((b) => vector(embed, titleOf(b)))),
+    vectors(names, embed).then((titles) =>
+      reached('admit_read_titles', titles)
+    ),
   ])
   let near = names.map((b, i) => ({ b, near: cosine(said, titles[i]) }))
   let matched = near.filter((n) => n.near >= FLOORS.floor)

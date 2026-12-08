@@ -197,9 +197,9 @@ import {
 } from './lib/hops.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { embedder, FLOORS, withheld } from './embedding.ts'
-import { type Embedder, sharingText } from '@yaks/embedding'
+import { type Embedder, sharingText, Withheld } from '@yaks/embedding'
 import { embeddings } from './metered.ts'
-import { readNoteParts, readsNote } from './operator-reads.ts'
+import { readNoteParts, readsNote, warmReads } from './operator-reads.ts'
 import {
   ANSWERING,
   confirmOf,
@@ -4665,7 +4665,19 @@ export let operating = (
             implementations[provider]?.warm?.(model)
           )
           : undefined
-        await Promise.all([context, warming])
+        let titles = options.latencyTrial && env.AI
+          ? Promise.all([
+            workFor(session).then((work) => work.space),
+            readsOf(g, session, { bases: heldBases(env) }),
+          ]).then(([space, names]) =>
+            warmReads(names, textEmbedding(space, '').embed)
+          ).catch((error) => {
+            if (!(error instanceof Withheld)) {
+              caught(error, { request: 'operator warm Reads', session })
+            }
+          })
+          : undefined
+        await Promise.all([context, warming, titles])
       })
     },
     store,
