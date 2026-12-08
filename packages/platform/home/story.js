@@ -277,7 +277,8 @@ let mount = (root) => {
     contents.toggleAttribute('data-cover', bounds[1].top <= y + tabHeight)
     reveal(lines[i], at, calm.matches)
     mark(illustrated, at)
-    demo.toggleAttribute('inert', narrow.matches && at.step == 0)
+    // At a phone's width the demo is a preview to read, which takes no input.
+    demo.toggleAttribute('inert', narrow.matches)
     if (active == at.step) return
     active = at.step
     demo.dataset.turn = active

@@ -5,8 +5,9 @@
   --small: clamp(1rem, .875rem + .25vw, 1.125rem);
   --fine: clamp(.9375rem, .8125rem + .25vw, 1.0625rem);
   --measure: 45rem;
-  --phone-ratio: 9 / 19.5;
-  --phone-width: min(11rem, calc(40dvh * (var(--phone-ratio))));
+  /* At a phone's width the demo is a short strip of its latest messages. */
+  --phone-width: 22rem;
+  --phone-height: clamp(6rem, 18dvh, 8.5rem);
   --story-gap: clamp(2rem, 5vw, 7rem);
   --sky-ink: light-dark(#374450, #e0e6f2);
   --sky-accent: light-dark(#315342, #b8dbad);
@@ -465,7 +466,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: .8rem;
-  aspect-ratio: var(--phone-ratio);
+  height: var(--phone-height);
   padding: 1.15rem .9rem 1rem;
   border-radius: var(--radius);
   background: light-dark(#f9f9ff, #262b37);
@@ -562,20 +563,14 @@
   z-index: -1;
 }
 
-.Home_MessageLink,
-.Home_AppLink {
+.Home_MessageLink {
   display: flow-root;
   color: inherit;
   text-decoration: none;
 }
 
-.Home_MessageLink:focus-visible,
-.Home_AppLink:focus-visible {
+.Home_MessageLink:focus-visible {
   text-decoration: underline;
-}
-
-.Home_AppLink {
-  display: none;
 }
 
 .Home_MessageLink .Home_Logo {
@@ -1178,6 +1173,8 @@
 @media (width >= 64rem) {
   .Story_Page {
     --measure: min(100rem, 100% - 2 * max(7rem, 9vw));
+    /* On a computer the demo is a phone, in a current phone's shape. */
+    --phone-ratio: 9 / 19.5;
     --phone-width: min(
       clamp(18rem, 25vw, 26rem),
       max(8rem, calc((100dvh - 14rem) * (var(--phone-ratio))))
@@ -1207,6 +1204,11 @@
     position: absolute;
     inset: auto 0 0;
     min-height: 0;
+  }
+
+  .Story_Page .Home_Phone {
+    height: auto;
+    aspect-ratio: var(--phone-ratio);
   }
 
   .Story_Page .Home_Demo {
@@ -1272,9 +1274,13 @@
     bottom: max(.5rem, env(safe-area-inset-bottom));
   }
 
+  /* A preview to read, never to touch: the page scrolls under it. */
+  .Story_Page .Home_Demo {
+    pointer-events: none;
+  }
+
   .Story_Page .Home_Demo[data-turn='0'] {
     translate: 0 calc(100% + 1rem);
-    pointer-events: none;
   }
 
   .Story_Page .Home_Phone {
@@ -1287,13 +1293,8 @@
   .Home_Picks,
   .Home_Demo .Home_Ask,
   .Home_Phone::before,
-  .Home_Shot,
-  .Home_MessageLink:has(+ .Home_AppLink) {
+  .Home_Shot {
     display: none;
-  }
-
-  .Home_AppLink {
-    display: flow-root;
   }
 
   .Home_Log {
