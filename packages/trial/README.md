@@ -602,6 +602,24 @@ twelve, $0.75 on Sonnet 5.5 for four, $0.25 on Opus 5.5 for one):
 | sprig-preview, two-asks, long-session, ask-into-running-turn | none      | Haiku bare                                                             |
 | rewrite-two-asks, rewrite-spurgeon                           | none      | Haiku mixed: whole and bare each passed 2 or 3 of the 7 cases scored   |
 
+Rerun at 16 runs per arm (2026-12-08, $2.81: $0.67 on Haiku 5.5 for nine cases,
+$2.14 on Sonnet 5.5 for 27 attempts at face-suggestion), with the church search
+fixed, no case tells N-1's parts apart:
+
+| case                                     | Haiku 5.5, whole / bare | Sonnet 5.5, whole / bare |
+| ---------------------------------------- | ----------------------- | ------------------------ |
+| digest-schedule, sprig-preview, two-asks | 16/16 / 16/16           |                          |
+| ask-after-topic                          | 16/16 / 14/16           |                          |
+| ask-into-running-turn                    | 12/16 / 16/16           |                          |
+| nan-summary                              | 13/16 / 16/16           |                          |
+| face-suggestion                          | 2/16 / 0/16             | 16/16 / 11/11            |
+| ask-beside-question                      | 0/16 / 1/16             | not run                  |
+| kits-empty-state                         | 0/16 / 0/16             | 0/35 whole               |
+
+On ask-into-running-turn and nan-summary the bare model did better than N-1:
+some part of N-1 hurts there, and a bisection on those two cases, with the bar
+reversed, would find it.
+
 So two of the twelve measure N-1's parts at all, and a bisection on the rest
 reads noise. A case that passes bare everywhere needs a harder moment or is not
 about the persona.
