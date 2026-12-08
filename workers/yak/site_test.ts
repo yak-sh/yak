@@ -800,6 +800,12 @@ test('every public page hands a stranger sign-in, never /connect', () => {
     GET_PLAN,
     GET_PLAN,
   ], 'a home-page door misses sign-in')
+  // Beside the hero's box, a way to sign up without typing an idea.
+  assertEquals(
+    parsed('index.html').querySelector('.Hello a[data-cta="signup"]')
+      ?.getAttribute('href'),
+    '/login',
+  )
 })
 
 // Each page that asks for an idea posts it to be built, under the button its

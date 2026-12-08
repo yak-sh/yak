@@ -183,6 +183,7 @@ export let STAGES = [
  * its hero's and closing card's alike. */
 export let CTAS = [
   { name: 'start', say: 'Start free, the code or Build it, in the hero' },
+  { name: 'signup', say: "Or sign up first, under the hero's box" },
   { name: 'examples', say: 'See examples' },
   { name: 'walk', say: "Start free, beside a demo's walkthrough" },
   { name: 'walk-ask', say: "Ask for your own change to a demo's step" },

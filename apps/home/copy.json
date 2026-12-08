@@ -35,6 +35,8 @@
       "title": "Build your ideas by asking.",
       "hint": "Type what you need, like “Make me a menu for my farmer’s market bakery”",
       "go": "Build my app",
+      "first": "Or %{signup} first",
+      "signup": "sign up",
       "note": "Free, no card: 5 apps and $20 of building credit for the AI. When it runs out, your apps stay online. The Plus plan is %{price}.",
       "price": "$12 per month",
       "examples": "See examples"

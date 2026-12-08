@@ -160,6 +160,19 @@ let Hero = (
         {...copy.text('home.story.lead')}
       />
       <Ask copy={copy} action={action} id='say' cta='start' />
+      <p
+        className='Note Note-small Home_Lead Hello_SignUp'
+        {...copy.text('home.hello.first', {
+          signup: (
+            <a
+              href='/login'
+              {...warmed('/login')}
+              data-cta='signup'
+              {...copy.text('home.hello.signup')}
+            />
+          ),
+        })}
+      />
       {offer && (
         <p className='Note Home_Lead'>
           <b {...copy.text('home.hello.offer')} />
