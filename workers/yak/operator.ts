@@ -158,6 +158,7 @@ import { inReach } from './declared.ts'
 import { connected, reaching } from './agent.ts'
 import { coded } from './agent-code.ts'
 import { connectedCatalogue, connectedTools } from './connected-mcp.ts'
+import { connectedClients } from '@yaks/connections/mcp'
 import { decisionRelay, relayTools, waitingOn } from './operator-relay.ts'
 import { listsOf } from './operator-lists.ts'
 import { ledger } from './ledger.ts'
@@ -2014,6 +2015,7 @@ export let operating = (
 ): Operator => {
   let { g, fx, vocab } = store
   let dir = () => options.directory?.() ?? directoryOf(env.STORE)
+  let clients = connectedClients()
   let workFor = (session: string) =>
     recallHop(
       PLATFORM_STORE,
@@ -2027,7 +2029,8 @@ export let operating = (
     recallHop(
       PLATFORM_STORE,
       `operator catalogue ${session}`,
-      () => connectedCatalogue(here, operatorAsking(store, eid, session)),
+      () =>
+        connectedCatalogue(here, operatorAsking(store, eid, session), clients),
     )
   // What a subscription watches, read as the person its wake is set for:
   // over the space through their reach, as their graph_query reads it, or

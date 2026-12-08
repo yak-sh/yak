@@ -20,7 +20,12 @@ import {
   runConnectedCommand,
 } from './connected-mcp.ts'
 import { ctxOf } from './connections.ts'
-import { DESCRIBED, SAID, TITLED } from '@yaks/connections/mcp'
+import {
+  connectedClients,
+  DESCRIBED,
+  SAID,
+  TITLED,
+} from '@yaks/connections/mcp'
 import { platform } from './directory-probe.ts'
 import { directoryOf, stamp } from './directory.ts'
 import type { Env } from './env.ts'
@@ -119,6 +124,38 @@ test('one MCP initialization supplies instructions and tool declarations', async
   assertStringIncludes(await instructions, 'The MCP server tasks')
   let methods = box.calls.slice(before).map((call) => call.method)
   assertEquals(methods.filter((method) => method == 'initialize').length, 1)
+})
+
+test('Operator steps reuse the connected MCP client and send each call as its own conversation', async () => {
+  let clients = connectedClients()
+  let before = box.calls.length
+  let next = mint()
+  let first = await connectedCatalogue(owner.ctx, {
+    caller: 'operator',
+    space: eid,
+    via: () => talk,
+  }, clients)
+  let second = await connectedCatalogue(owner.ctx, {
+    caller: 'operator',
+    space: eid,
+    via: () => next,
+  }, clients)
+  assertEquals(first.tools.map((tool) => tool.name), ['tasks__publish_mockup'])
+  assertEquals(second.tools.map((tool) => tool.name), ['tasks__publish_mockup'])
+  assertEquals(await first.instructions, await second.instructions)
+  await second.tools[0].run({
+    entity: { eid: mint() },
+    call: { args: { html: '<b>x</b>' } },
+  }, store.g)
+  assertEquals(
+    box.calls.slice(before).filter((call) =>
+      call.method != 'notifications/initialized'
+    )
+      .map((call) => call.method),
+    ['initialize', 'tools/list', 'tools/call'],
+  )
+  let sent = box.requests.findLast((r) => r.method == 'POST')
+  assertEquals(sent?.headers.get('x-via'), next)
 })
 
 test('the Operator reads its own conversations as its own, never through the connector', async () => {

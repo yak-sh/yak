@@ -10,6 +10,7 @@ import { writes } from '@yaks/member'
 import { manageAt } from '@yaks/platform/routes'
 import {
   type Ask,
+  type ConnectedClients,
   type Offered,
   type RemoteCommand,
   remoteCommands,
@@ -65,6 +66,7 @@ let serversOf = (
   space?: string,
   asking?: Calling,
   every = false,
+  clients?: ConnectedClients,
 ) =>
   remoteCommands(person, {
     ...ctxOf(env, who),
@@ -84,6 +86,7 @@ let serversOf = (
       }
       : {},
     ...every ? { every } : {},
+    clients,
     report: (e) => caught(e, { request: 'connected MCP' }),
     signIn: space
       ? async () => {
@@ -101,7 +104,12 @@ let serversOf = (
 // An Operator reaches the servers of its own space (the space it asks for, or
 // its directory is narrowed to), and an app's code those the person granted
 // it, wherever they are; the person's connector, those kept without a space.
-let commands = async (ctx: Ctx, asking?: Calling, space?: string) =>
+let commands = async (
+  ctx: Ctx,
+  asking?: Calling,
+  space?: string,
+  clients?: ConnectedClients,
+) =>
   serversOf(
     ctx.env,
     ctx.dir,
@@ -112,6 +120,7 @@ let commands = async (ctx: Ctx, asking?: Calling, space?: string) =>
       : (await ctx.dir.narrowedTo())?.eid),
     asking,
     !!ctx.app,
+    clients,
   )
 /** A person's servers in `space` as its connections page shows and changes
  * them: that page is at the platform's address, which no credential narrowed
@@ -265,8 +274,13 @@ export let runConnectedCommand = async (
   name: string,
   args: Record<string, unknown>,
   asking?: Calling,
+  clients?: ConnectedClients,
 ): Promise<Out> => ({
-  ...await (await commands(ctx, asking)).call(said, name, args),
+  ...await (await commands(ctx, asking, undefined, clients)).call(
+    said,
+    name,
+    args,
+  ),
   heard: true,
 })
 /** Several commands of one connected server, asked at once on one
@@ -336,13 +350,15 @@ export let connectedTools = async (
 export let connectedCatalogue = async (
   ctx: Ctx,
   asking?: Calling,
+  clients?: ConnectedClients,
 ): Promise<{ tools: GraphTool[]; instructions: Promise<string> }> => {
-  let { commands: listed, instructions } = await (await commands(ctx, asking))
-    .catalogue()
+  let { commands: listed, instructions } =
+    await (await commands(ctx, asking, undefined, clients))
+      .catalogue()
   let said = instructionsOf(ctx, instructions)
   said.catch(() => {})
   return {
-    tools: listed.map((one) => connectedTool(ctx, one, asking)),
+    tools: listed.map((one) => connectedTool(ctx, one, asking, clients)),
     instructions: said,
   }
 }
@@ -351,6 +367,7 @@ let connectedTool = (
   ctx: Ctx,
   command: RemoteCommand,
   asking?: Calling,
+  clients?: ConnectedClients,
 ): GraphTool => ({
   name: nameOf(command.namespace, command.name),
   title: command.title,
@@ -372,6 +389,7 @@ let connectedTool = (
       command.name,
       argsOf(call),
       asking,
+      clients,
     )
     return [{
       entity: { eid: '$said' },

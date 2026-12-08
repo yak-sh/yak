@@ -218,7 +218,7 @@ export type Connection = {
   ) => Promise<CallToolResult>
   refresh: () => void
   tools: () => Promise<Tool[]>
-  close: () => Promise<void>
+  close: (terminate?: boolean) => Promise<void>
 }
 export type Clients = {
   tools: () => Promise<Tool[]>
@@ -449,7 +449,7 @@ export const connect = (server: Server, options: Options = {}): Connection => {
         },
       })))
     },
-    close: (): Promise<void> =>
+    close: (terminate = true): Promise<void> =>
       closePromise ??= (async () => {
         closed = true
         // Never used, nothing was opened; an opening under way ends first.
@@ -457,7 +457,9 @@ export const connect = (server: Server, options: Options = {}): Connection => {
         const [sdk, transport] = await opened
         // A transport failure must not strand the local event stream.
         try {
-          if (transport.sessionId) await transport.terminateSession()
+          if (terminate && transport.sessionId) {
+            await transport.terminateSession()
+          }
         } finally {
           await sdk.close()
         }

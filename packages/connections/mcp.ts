@@ -15,6 +15,7 @@
 // to the space's owner alone, so such a server is its person's only while the
 // space is, and to anyone else it is not connected.
 import { line } from '@yaks/query'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { after } from '@yaks/fp'
@@ -24,6 +25,7 @@ import {
   checkNamespaces,
   checkToolNames,
   connect as client,
+  type Connection,
   MACHINE,
   MCPAuthorizationRequired,
   MCPError,
@@ -82,6 +84,8 @@ type Host = Ctx & {
   /** Reaches the person's servers in every space: an app's code, which
    * calls only the ones the person granted it (@yaks/connections `grant`). */
   every?: boolean
+  /** A caller that owns an isolate can keep its connected clients there. */
+  clients?: ConnectedClients
 }
 /** A person's seat in a space, as the servers reached there ask it: one who
  * owns it, one who writes there, one who only reads, or none. */
@@ -157,6 +161,113 @@ export type RemoteCommand = Command & { namespace: string; machine?: string }
 type Listed = Awaited<ReturnType<ReturnType<typeof client>['list']>>
 // A server with the way to its machine, where it is on one.
 type Reached = GraphServer & { fetch?: typeof fetch }
+
+type Wire = Pick<Options, 'fetch' | 'token'>
+export type ConnectedClients = <T>(
+  key: string,
+  server: Reached['server'],
+  options: Options,
+  wire: Wire,
+  run: (connection: Connection) => Promise<T>,
+  report: Host['report'],
+) => Promise<T>
+
+type Lease = { wire?: Wire; broken?: boolean }
+type Idle = {
+  connection: Connection
+  timer: ReturnType<typeof setTimeout>
+  until: number
+  listedUntil: number
+}
+
+/** Keep completed connections in their caller's isolate. Each operation
+ * lends its own transport and credential, including the origin of a tunnel
+ * call. An idle connection holds no request's I/O or credential. */
+export let connectedClients = (idleMs = 60_000): ConnectedClients => {
+  let current = new AsyncLocalStorage<Lease>()
+  let idle = new Map<string, Idle>()
+  let idleEnd = (key: string, held: Idle) => {
+    clearTimeout(held.timer)
+    if (idle.get(key) == held) idle.delete(key)
+    // Ending the local stream needs no I/O from the request that opened it.
+    return held.connection.close(false)
+  }
+  let fetching: typeof fetch = async (input, init) => {
+    let lease = current.getStore()
+    if (!lease?.wire) return new Response(null, { status: 405 })
+    try {
+      let response = await (lease.wire.fetch ?? fetch)(input, init)
+      if (
+        response.status == 401 || response.status == 403 ||
+        response.status == 404 &&
+          new Headers(init?.headers).has('mcp-session-id')
+      ) lease.broken = true
+      return response
+    } catch (error) {
+      if (!init?.signal?.aborted) lease.broken = true
+      throw error
+    }
+  }
+  return async <T>(
+    key: string,
+    server: Reached['server'],
+    options: Options,
+    wire: Wire,
+    run: (connection: Connection) => Promise<T>,
+    report: Host['report'],
+  ): Promise<T> => {
+    let held = idle.get(key)
+    let now = Date.now()
+    if (held && held.until <= now) {
+      idleEnd(key, held).catch(report)
+      held = undefined
+    }
+    if (held) {
+      clearTimeout(held.timer)
+      idle.delete(key)
+    }
+    let connection = held?.connection ?? client(server, {
+      ...options,
+      fetch: fetching,
+      token: (server) => current.getStore()?.wire?.token?.(server) ?? null,
+    })
+    // A notification refreshes immediately. A connection that missed one
+    // while its request slept still gets a fresh listing after this window.
+    let listedUntil = held?.listedUntil ?? 0
+    if (listedUntil <= now) {
+      connection.refresh()
+      listedUntil = now + idleMs
+    }
+    let lease: Lease = { wire }
+    let reusable = false
+    try {
+      let answer = await current.run(lease, () => run(connection))
+      reusable = !lease.broken
+      return answer
+    } finally {
+      lease.wire = undefined
+      // A second request can open its own connection instead of borrowing
+      // I/O in progress. Only one idle connection per key is kept.
+      if (reusable && !idle.has(key)) {
+        let next: Idle = {
+          connection,
+          listedUntil,
+          until: Date.now() + idleMs,
+          timer: setTimeout(
+            () => idleEnd(key, next).catch(report),
+            idleMs,
+          ),
+        }
+        idle.set(key, next)
+      } else {
+        // The current request can explicitly terminate an unused or failed
+        // connection while it still has a transport of its own.
+        await current.run({ wire }, () => connection.close(!lease.broken))
+          .catch(report)
+      }
+    }
+  }
+}
 /** How much of what one server says to read before its tools an Operator is
  * told, in characters: about 16k tokens. A server's instructions are its own
  * text, which a stranger's server writes, and they are sent with every ask of
@@ -620,30 +731,53 @@ export let remoteCommands = (
     run: (c: ReturnType<typeof client>) => Promise<T>,
     every = false,
   ) => {
+    let server = every ? { ...s.server, allow: undefined } : s.server
+    let opening = (owner: string) => async () => {
+      let name = integration(s.id)
+      let [i, held] = await Promise.all([
+        known(host.graph.read, name),
+        pick(host.graph.read, owner, name),
+      ])
+      if (i && (i.owner != owner || i.resource != s.server.url)) {
+        throw refuse(
+          'access',
+          'This MCP credential belongs to another connection.',
+        )
+      }
+      if (!held || comp(held, 'connection').status != 'connected') return null
+      return await credential(host, held.entity.eid) ?? null
+    }
+    let owner = whose(s)
+    let credentialFor = opening(owner)
+    if (host.clients && !every) {
+      // The server was just reached by this person. Key its SDK session by
+      // the effective credential too, since it can change what the server offers.
+      let key = s.fetch ? null : await credentialFor()
+      return await host.clients(
+        JSON.stringify([person, owner, s.id, server, token(key)]),
+        server,
+        options,
+        { fetch: s.fetch ?? options.fetch, token: () => key },
+        run,
+        host.report,
+      )
+    }
     let c = client(
-      every ? { ...s.server, allow: undefined } : s.server,
+      server,
       s.fetch ? { ...options, fetch: s.fetch } : {
         ...options,
         token: async () => {
           let current = await owned(s.id)
-          if (JSON.stringify(current.server) != JSON.stringify(s.server)) {
+          if (
+            whose(current) != owner ||
+            JSON.stringify(current.server) != JSON.stringify(s.server)
+          ) {
             throw refuse(
               'access',
               'The MCP connection changed; discover its tools again.',
             )
           }
-          let i = await known(host.graph.read, integration(s.id))
-          if (i && (i.owner != whose(s) || i.resource != s.server.url)) {
-            throw refuse(
-              'access',
-              'This MCP credential belongs to another connection.',
-            )
-          }
-          let held = await pick(host.graph.read, whose(s), integration(s.id))
-          if (!held || comp(held, 'connection').status != 'connected') {
-            return null
-          }
-          return await credential(host, held.entity.eid) ?? null
+          return await credentialFor()
         },
       },
     )
@@ -819,15 +953,25 @@ export let remoteCommands = (
   // Keep the same separate outcomes for a listing or an instruction failure.
   let catalogue = async () => {
     let all = await servers()
-    let found = await Promise.all(all.map((s) =>
-      using(s, (c) =>
-        Promise.all(
+    let found = await Promise.all(all.map(async (s) => {
+      try {
+        return await using(s, (c) =>
+          Promise.all(
+            [
+              listing(s, () => c.list()),
+              instructions(s, () => c.instructions()),
+            ] as const,
+          ))
+      } catch (error) {
+        let failed = () => Promise.reject(error)
+        return await Promise.all(
           [
-            listing(s, () => c.list()),
-            instructions(s, () => c.instructions()),
+            listing(s, failed),
+            instructions(s, failed),
           ] as const,
-        ))
-    ))
+        )
+      }
+    }))
     return {
       commands: distinctCommands(all, found.flatMap(([tools]) => tools)),
       instructions: found.flatMap(([, told]) => told),
