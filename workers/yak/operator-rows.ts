@@ -73,6 +73,10 @@ export { pageDrafts } from '@yaks/platform/operator-drafts-browser'
 export { pageTalk } from '@yaks/platform/operator-talk-browser'
 export { covers } from '@yaks/platform/operator-talk'
 
-export { turnClock } from '@yaks/platform/operator-timing-browser'
+export {
+  keepTurn,
+  takeTurn,
+  turnClock,
+} from '@yaks/platform/operator-timing-browser'
 
 export { pageGo } from '@yaks/platform/operator-go-browser'

@@ -2936,7 +2936,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock } from '${
+import { afterPaint, asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, keepTurn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, takeTurn, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3039,15 +3039,8 @@ let submission
 let turns = turnClock((part) => {
   navigator.sendBeacon?.('${at}?turn-timing=1', JSON.stringify(part))
 })
-let turnKey = (request) => 'operator-turn:${space.eid}:${who.person}:' + request
-try {
-  let key = turnKey(open)
-  let sentAt = sessionStorage.getItem(key)
-  if (sentAt) {
-    sessionStorage.removeItem(key)
-    turns.resume(open, Number(sentAt))
-  }
-} catch { /* Timing is optional when the tab disallows storage. */ }
+let sentAt = takeTurn(window, '${space.eid}', '${who.person}', open)
+if (sentAt != null) turns.resume(open, sentAt)
 let draftClient = {
   ...page.store,
   apply: async (bundles) => {
@@ -3651,9 +3644,7 @@ let send = async (b) => {
       return void (refresh(), poll())
     }
     let sentAt = turns.handoff(request)
-    try {
-      if (sentAt != null) sessionStorage.setItem(turnKey(request), String(sentAt))
-    } catch { /* Timing is optional when the tab disallows storage. */ }
+    if (sentAt != null) keepTurn(window, '${space.eid}', '${who.person}', request, sentAt)
     let app = canvas()
     location.assign(chats + request + (app ? '?app=' + encodeURIComponent(app.dataset.app) : ''))
   } catch (error) {

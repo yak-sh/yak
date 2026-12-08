@@ -14,6 +14,37 @@ type Send = {
   acknowledgment?: number
 }
 
+let turnKey = (space: string, person: string, request: string) =>
+  `operator-turn:${space}:${person}:${request}`
+
+/** Carry Send through a same-origin navigation in this tab. */
+export let keepTurn = (
+  win: Pick<Window, 'sessionStorage'>,
+  space: string,
+  person: string,
+  request: string,
+  at: number,
+): void => {
+  try {
+    win.sessionStorage.setItem(turnKey(space, person, request), String(at))
+  } catch { /* Timing is optional when the tab disallows storage. */ }
+}
+
+export let takeTurn = (
+  win: Pick<Window, 'sessionStorage'>,
+  space: string,
+  person: string,
+  request: string,
+): number | undefined => {
+  try {
+    let key = turnKey(space, person, request)
+    let at = win.sessionStorage.getItem(key)
+    if (at == null) return
+    win.sessionStorage.removeItem(key)
+    return Number(at)
+  } catch { /* Timing is optional when the tab disallows storage. */ }
+}
+
 /** Clock Send, its receipt, and the first displayed Operator words. A send
  * that goes out of sight before its first paint keeps the receipt alone;
  * a frame that resumes when the user returns is not a slow first word. */

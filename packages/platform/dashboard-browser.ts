@@ -39,6 +39,7 @@ import {
 } from './dashboard-view.ts'
 import { spaceApps, spaceAppsWords } from './space-apps.ts'
 import { updateCards, updateOffers, updateWords } from './update-rows.ts'
+import { keepTurn } from './operator-timing-browser.ts'
 import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
 
 /** The Dashboard's view. */
@@ -127,11 +128,27 @@ export let bindDashboard = (
       globalThis.reportError?.(error)
     )
   }
+  let sent = (e: FormDataEvent) => {
+    if (!(e.target as Element).matches('.Dash_AskForm')) return
+    let win = root.ownerDocument.defaultView
+    if (!win || win.document.visibilityState != 'visible') return
+    let request = win.crypto.randomUUID()
+    e.formData.set('request', request)
+    keepTurn(
+      win,
+      eid,
+      view.person,
+      request,
+      win.performance.timeOrigin + win.performance.now(),
+    )
+  }
   root.addEventListener('click', click)
+  root.addEventListener('formdata', sent, true)
   let offs = watches.map((w) => w.subscribe(draw))
   draw()
   return () => {
     root.removeEventListener('click', click)
+    root.removeEventListener('formdata', sent, true)
     for (let off of offs) off()
     for (let w of watches) w.close()
   }

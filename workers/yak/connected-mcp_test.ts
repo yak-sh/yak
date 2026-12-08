@@ -12,6 +12,7 @@ import { toolEid } from '@yaks/tools'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { fixture } from '../../packages/mcp-client/testing.ts'
 import {
+  connectedCatalogue,
   connectedInstructions,
   connectedTools,
   heardFrom,
@@ -107,6 +108,18 @@ let made = await mcpConnect.run(owner.ctx, {
   allow: ['publish_mockup'],
 })
 let at = `mcp:${made.value!.server}`
+
+test('one MCP initialization supplies instructions and tool declarations', async () => {
+  let before = box.calls.length
+  let { tools, instructions } = await connectedCatalogue(owner.ctx, {
+    caller: 'operator',
+    space: eid,
+  })
+  assertEquals(tools.map((tool) => tool.name), ['tasks__publish_mockup'])
+  assertStringIncludes(await instructions, 'The MCP server tasks')
+  let methods = box.calls.slice(before).map((call) => call.method)
+  assertEquals(methods.filter((method) => method == 'initialize').length, 1)
+})
 
 test('the Operator reads its own conversations as its own, never through the connector', async () => {
   let { names } = await turn(ada)

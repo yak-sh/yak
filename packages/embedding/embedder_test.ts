@@ -3,11 +3,28 @@
 
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertNotEquals } from '@std/assert'
-import { hash, hashEmbedder } from './embedder.ts'
+import { hash, hashEmbedder, sharingText } from './embedder.ts'
 import { cosine } from './vector.ts'
 
 let e = hashEmbedder()
 let vec = (t: string) => e.embed(t) as Float32Array
+
+test('searches share one embedding for the same text and vector space', async () => {
+  let share = sharingText('dragons')
+  let asked: string[] = []
+  let embed = (text: string) => (asked.push(text), vec(text))
+  let first = share({ model: e.model, embed })
+  let next = share({ model: e.model, embed })
+  let other = share({ model: 'another-space', embed })
+  let values = await Promise.all([
+    first.embed('dragons'),
+    next.embed('dragons'),
+    next.embed('cooks'),
+    other.embed('dragons'),
+  ])
+  assertEquals(values, ['dragons', 'dragons', 'cooks', 'dragons'].map(vec))
+  assertEquals(asked.sort(), ['cooks', 'dragons', 'dragons'])
+})
 
 test('the same text always embeds to the same vector', () => {
   assertEquals([...vec('a burglar and a dragon')], [...vec(

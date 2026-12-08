@@ -2261,17 +2261,13 @@ export let react = async (
   }
   let point = summarizer ? limits : undefined
   try {
-    media = deps.contextItems
-      ? await deps.contextItems(window, entries, {
+    let [attachments, request, own, meter] = await Promise.all([
+      deps.contextItems?.(window, entries, {
         session,
         model: providerModel,
         name: spelled,
-      })
-      : undefined
-    dynamic = deps.requestItems
-      ? await deps.requestItems(window, entries, { session, tools }) ?? []
-      : []
-    let [own, meter] = await Promise.all([
+      }),
+      deps.requestItems?.(window, entries, { session, tools }),
       deps.turnItems
         ? deps.turnItems(window, entries, { session, background: !!from })
         : undefined,
@@ -2282,6 +2278,8 @@ export let react = async (
         word: deps.meter,
       }),
     ])
+    media = attachments
+    dynamic = request ?? []
     moment = (own ?? []).map((item) => message(item, item.from ?? 'the system'))
     gauge = message({ kind: 'instruction', text: meter }, 'the system')
   } catch (error) {

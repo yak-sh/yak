@@ -2993,8 +2993,10 @@ export let operating = (
     let { space: at, here, ctx: context, files, held: work } = working
     // The person's servers need only them and the space's eid, so they are
     // asked beside the reach and the space.
-    let channel = await channelAt(store, session, work)
-    let confirm = o.confirm ?? await confirmAt(store, session, work)
+    let [channel, confirm] = await Promise.all([
+      channelAt(store, session, work),
+      o.confirm ?? confirmAt(store, session, work),
+    ])
     // A turn started by words nobody in the space wrote (operator-channels.ts
     // `HEARSAY`) holds only what keeps the space's data with its person. A
     // turn the person started keeps every tool they hold: what others said in
@@ -3488,7 +3490,10 @@ export let operating = (
             return turn ? [turn.turn] : []
           }),
         )),
-    context: shown,
+    context: async (...args) => {
+      reached('reading_files', null)
+      return reached('files_read', await shown(...args))
+    },
     inputSource,
     inputBody,
     // The conversation forks for its work.

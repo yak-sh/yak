@@ -371,7 +371,9 @@ export let operatorGraph = (plan: Assembly, bound: Bound) => {
         singleOwner: true,
         startup: 'join',
         defer: true,
-        max: 8,
+        // A response's ten reads can use ten slots while its model and the
+        // next inbound message are still running.
+        max: 12,
         disabled,
         write: (bundles) => host.graph.apply(bundles, { trusted: true }),
         // No request waits on the pool, so none counts its trips (hops.ts).

@@ -46,13 +46,11 @@ export let opened = async (
 ): Promise<Bundle[]> => {
   let forced = signup ? names.filter((b) => b.entity.eid == SIGNING_UP) : []
   if (!embed || !words.trim() || !names.length) return forced
-  let said = await embed.embed(words)
-  let near = await Promise.all(
-    names.map(async (b) => ({
-      b,
-      near: cosine(said, await vector(embed, titleOf(b))),
-    })),
-  )
+  let [said, titles] = await Promise.all([
+    embed.embed(words),
+    Promise.all(names.map((b) => vector(embed, titleOf(b)))),
+  ])
+  let near = names.map((b, i) => ({ b, near: cosine(said, titles[i]) }))
   let matched = near.filter((n) => n.near >= FLOORS.floor)
     .sort((a, b) => b.near - a.near).map((n) => n.b)
   return [...new Set([...forced, ...matched])].slice(0, MOST + forced.length)

@@ -229,10 +229,7 @@ export let fileContext = (
     _entries: Bundle[],
     current: { model: Model; name: string; session: string },
   ) => {
-    let reads: Shown = {
-      reads: await modelReads(current.model, current.name),
-      converts: !!current.model.converts,
-    }
+    let shown: Shown | undefined
     let out = new Map<string, Item[]>()
     let room = SHOWN
     let wanted = new Set<string>()
@@ -242,6 +239,10 @@ export let fileContext = (
     for (let entry of [...window].reverse()) {
       let { message, files: attached = [] } = sent.get(entry.entity.eid) ?? {}
       if (!attached.length) continue
+      let reads = shown ??= {
+        reads: await modelReads(current.model, current.name),
+        converts: !!current.model.converts,
+      }
       let at = await (space ??= spaceOf(current.session))
       let files = attached.map((file) => keptOf(at, file))
       let extracted = files.some((file) => !asIs(reads, file) && !file.text)
