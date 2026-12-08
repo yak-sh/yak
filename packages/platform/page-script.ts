@@ -27,6 +27,7 @@ import { inline, type Script, type Sourced, tagged } from '@yaks/platform/woven'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { openScript } from '@yaks/platform/open-script'
 import { EARLY_REPORT } from '@yaks/platform/early-report'
+import { holdProgram } from '@yaks/platform/hold'
 import { SEEN } from '@yaks/platform/ladder'
 
 type Assets = { fetch: (req: Request) => Promise<Response> }
@@ -169,9 +170,12 @@ export let pageScript = async (
         'data-yak-keep-says': bar.says,
       }])
     }
-    // The early error buffer and the observer of the page's opening, which
-    // must see it from its start, before the reporter they hand to.
-    let open = await (opening ??= inline(`${EARLY_REPORT}\n;${openScript()}`))
+    // The early error buffer, the hold on its first paint until its sheets
+    // are in (@yaks/platform/hold) and the observer of the page's opening,
+    // which must see it from its start, before the reporter they hand to.
+    let open = await (opening ??= inline(
+      `${EARLY_REPORT}\n;${holdProgram}\n;${openScript()}`,
+    ))
     return tagged(at, version, [
       [open, { 'data-yak-open': `${timings}?open=1` }],
       [report, {}],

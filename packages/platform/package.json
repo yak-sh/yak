@@ -365,6 +365,7 @@
     "./interaction-report": "./interaction-report.ts",
     "./open-script": "./open-script.ts",
     "./early-report": "./early-report.ts",
+    "./hold": "./hold.ts",
     "./opening": "./opening.ts",
     "./splash": "./splash.ts",
     "./visitor": "./visitor.ts",

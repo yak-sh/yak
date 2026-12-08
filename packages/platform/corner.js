@@ -34,6 +34,7 @@ export let cornerTools = () => {
       `
 :host {
   all: initial !important;
+  visibility: inherit !important;
   position: fixed !important;
   display: flex !important;
   flex-direction: column !important;
