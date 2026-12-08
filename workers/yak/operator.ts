@@ -197,7 +197,7 @@ import {
 } from './lib/hops.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { embedder, FLOORS, withheld } from './embedding.ts'
-import { sharingText } from '@yaks/embedding'
+import { type Embedder, sharingText } from '@yaks/embedding'
 import { embeddings } from './metered.ts'
 import { readNoteParts, readsNote } from './operator-reads.ts'
 import {
@@ -2936,7 +2936,7 @@ export let operating = (
     // Only a writer's authenticated channels can reach personal accounts.
     let accounts = googleTools(env, here, space)
     accounts.catch(() => {})
-    let persona = await spaced(g.storage, bases(env), space, env)
+    let persona = await spaced(g.storage, heldBases(env), space, env)
     if (persona.length) await g.apply(persona, { trusted: true })
     reached('persona', persona)
     let ctx = await context
@@ -3458,6 +3458,7 @@ export let operating = (
     // The skills the space keeps, by title and description, for a session
     // offered skill_read: the same rule as the box's (@yaks/harness).
     requestItems: async (window, entries, current) => {
+      reached('request_items_start', null)
       let turn = entries.slice(-100)
       let input = turn.findLastIndex((row) =>
         kindOf(row) == 'input' && !row.notice
@@ -3473,7 +3474,7 @@ export let operating = (
         servedIn(g, current.session),
         topOf(store.g, current.session),
       ])
-      return [
+      return reached('request_items', [
         ...skills ?? [],
         {
           kind: 'instruction',
@@ -3490,7 +3491,7 @@ export let operating = (
               'If you delegate this request, use spawn with a concise brief. This conversation is long or uses a different model from its helpers.',
           }]
           : [],
-      ]
+      ])
     },
     // Where the person of the conversation is now, for them alone, sent
     // after the conversation and never kept in it (whereabouts.ts). The turn
@@ -3526,6 +3527,7 @@ export let operating = (
       }
     },
     turnItems: async (_, __, { session, background }) => {
+      reached('turn_items_start', null)
       if (background) {
         let work = await workFor(session)
         let ctx = await work.ctx
@@ -3537,7 +3539,7 @@ export let operating = (
           }),
           { person: ctx.person, session },
         )
-        return [{ kind: 'instruction', text }]
+        return reached('turn_items', [{ kind: 'instruction', text }])
       }
       let [{ space, ctx, held: o }, [row], asked] = await Promise.all([
         workFor(session),
@@ -3573,7 +3575,7 @@ export let operating = (
           ? undefined
           : ctx.then((c) =>
             writes(c.role) ? oracleMap(c, g, o.space) : undefined
-          ),
+          ).then((map) => reached('app_map', map)),
         whereaboutsItem(env, o.person, o.space).catch(
           failed('operator whereabouts'),
         ),
@@ -3604,8 +3606,11 @@ export let operating = (
           ).catch(failed('operator person name'))
           : undefined,
       ])
-      return texts.flatMap((text) =>
-        text ? [{ kind: 'instruction' as const, text }] : []
+      return reached(
+        'turn_items',
+        texts.flatMap((text) =>
+          text ? [{ kind: 'instruction' as const, text }] : []
+        ),
       )
     },
     // A child works for the same space and person as the session that
@@ -3931,11 +3936,15 @@ export let operating = (
     held: Asker,
     space: Space,
     share: ReturnType<typeof sharingText>,
+    role?: Role | null,
   ): Promise<Bundle[]> => {
     // Read as the person reads the store: someone outside the space recalls
     // only what is theirs (operator-access.ts `sight`).
-    let seat = await dir().seat(space.eid, held.person, held.administrative)
-    let member = !!seat.administrative || writes(seat.role ?? null)
+    let member = role === undefined
+      ? await dir().seat(space.eid, held.person, held.administrative).then(
+        (seat) => !!seat.administrative || writes(seat.role ?? null),
+      )
+      : writes(role)
     let body = await recalling({ person: held.person, member }, share).said(
       text,
       new Date().toISOString(),
@@ -3954,6 +3963,29 @@ export let operating = (
       }]
       : []
   }
+  let textEmbedding = (space: Space, text: string) => {
+    let share = sharingText(text)
+    let model = env.AI
+      ? embedder({
+        ...env,
+        AI: withheld(embeddings(env, () => Promise.resolve(space))),
+      })
+      : null
+    let embed = model && share({
+      ...model,
+      embed: (said) =>
+        said == text
+          ? Promise.resolve(model.embed(said)).then((vector) =>
+            reached('admit_embedded', vector)
+          )
+          : model.embed(said),
+    })
+    return {
+      embed,
+      share: (other: Embedder) =>
+        embed?.model == other.model ? embed : share(other),
+    }
+  }
   // The Reads the person's words open, as a note beside them, held to the
   // space's budget like recall (operator-reads.ts). A failure to embed opens
   // none and is reported; the turn goes on, and read_open still opens them.
@@ -3962,22 +3994,14 @@ export let operating = (
     text: string,
     space: Space,
     signup: boolean,
-    share = sharingText(text),
+    embed = textEmbedding(space, text).embed,
   ): Promise<Bundle[]> => {
-    let embed = env.AI
-      ? embedder({
-        ...env,
-        AI: withheld(
-          embeddings(env, async (d) => await d.at(space.eid) ?? null),
-        ),
-      })
-      : null
     let body = await readsNote(
       store.g,
       heldBases(env),
       session,
       text,
-      embed && share(embed),
+      embed,
       signup,
     ).catch((e) => {
       caught(e, { request: 'operator reads' })
@@ -4043,10 +4067,17 @@ export let operating = (
 
   let preparing = async (held: Asker, space: Space) => {
     await base()
-    await g.apply([
-      ...await spaced(g.storage, bases(env), space, env),
-      { entity: { eid: held.person }, person: {} },
-    ], { trusted: true })
+    let [persona, [person]] = await Promise.all([
+      spaced(g.storage, heldBases(env), space, env),
+      g.get([held.person], ['person']),
+    ])
+    if (!person?.person) {
+      persona.push({
+        entity: { eid: held.person },
+        person: {},
+      })
+    }
+    if (persona.length) await g.apply(persona, { trusted: true })
   }
 
   let readying = async (
@@ -4101,7 +4132,9 @@ export let operating = (
         let channel = words.channel?.name
         let theirs = words.by == held.person && !o.signup && !words.system &&
           !UNASKED.has(channel ?? '')
-        let share = sharingText(said)
+        let { embed, share } = theirs || o.signup
+          ? textEmbedding(space, said)
+          : { embed: null, share: sharingText(said) }
         // Each is read apart from the others, at once: the session's row,
         // and the notes beside the words (recall, decisions, Reads).
         let none = Promise.resolve<Bundle[]>([])
@@ -4120,7 +4153,7 @@ export let operating = (
             !o.signup && !o.resume,
           ).then((b) => reached('admit_carried', b)),
           theirs
-            ? before(session, said, held, space, share).then((b) =>
+            ? before(session, said, held, space, share, o.seat).then((b) =>
               reached('admit_recalled', b)
             )
             : none,
@@ -4131,7 +4164,7 @@ export let operating = (
             : none,
           theirs || o.signup
             ? prepared.then(() =>
-              readsBeside(session, said, space, !!o.signup, share)
+              readsBeside(session, said, space, !!o.signup, embed)
             )
               .then((b) => reached('admit_reads', b))
             : none,
@@ -4437,7 +4470,7 @@ export let operating = (
         // The agent's words are its own, said for the person (M-31958).
         let said = { ...words, by: held.actor ?? words.by }
         let changes = await reopened(said)
-        let share = sharingText(words.body)
+        let { embed, share } = textEmbedding(space, words.body)
         return {
           words: {
             ...said,
@@ -4460,7 +4493,7 @@ export let operating = (
                 words.body,
                 space,
                 false,
-                share,
+                embed,
               )
               : [],
           ],
@@ -4613,6 +4646,8 @@ export type Listening = {
 }
 
 export type Asking = {
+  /** The directory seat already read for the person in this space. */
+  seat?: Role | null
   // Who the task and its session are by: the person asking, unless the
   // Operator started the work itself (a break, unseen.ts `fix`).
   by?: string
@@ -4698,6 +4733,7 @@ export type Operator = {
       | 'recordApp'
       | 'confirm'
       | 'channel'
+      | 'seat'
     >,
   ) => Promise<Listening>
   /** `held`'s one conversation in `space` (operator-root.ts `rootAt`)

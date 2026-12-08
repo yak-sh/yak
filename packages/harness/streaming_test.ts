@@ -54,12 +54,11 @@ test('streaming records the ask and first words, then batches later tokens in th
     const id = await a.start('hello')
     await sent
     // Wait on the observable frame, not guessed scheduler time.
-    if (frames.filter((f) => f.op == 'append').length < 100) {
+    let spoken = () => frames.map((f) => f.text ?? '').join('')
+    if (spoken().length < 100) {
       await new Promise<void>((r) => {
         const off = transient(h.g).subscribe(() => {
-          if (
-            frames.filter((f) => f.op == 'append').length == 100
-          ) {
+          if (spoken().length == 100) {
             off()
             r()
           }

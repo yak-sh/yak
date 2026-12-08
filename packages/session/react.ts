@@ -2800,6 +2800,8 @@ export let react = async (
           throw new Error('Invalid streamed item index')
         }
         let active = stream.get(key)
+        let first = !beganText && !!text.trim()
+        let initial = first && checkpointMs > 0 && !stream.size
         if (!active) {
           let landed = await g.apply([
             {
@@ -2809,12 +2811,14 @@ export let react = async (
               },
             },
             line({
-              [CONTENT]: { body: '' },
+              [CONTENT]: { body: initial ? text : '' },
               stream_item: { index, ...id == null ? {} : { id } },
               [OUTPUT]: { source: ask.entity.eid },
             }),
           ], { trusted: true })
           let entry = landed.find((b) => b.entity.eid != ask.entity.eid)!
+          // The first visible text can be stored with its output row.
+          if (initial) deps.typed?.(session, text, typedInputs)
           active = {
             entry,
             writer: await transient(g).begin(
@@ -2823,17 +2827,21 @@ export let react = async (
               'body',
               entry.entity.eid,
             ),
-            text: '',
-            stored: 0,
+            text: initial ? text : '',
+            stored: initial ? text.length : 0,
           }
           stream.set(key, active)
         }
         pendingDeltas--
+        if (initial) {
+          beganText = true
+          return
+        }
         active.writer.append(text)
         active.text += text
         // Put the first visible token on the wire as soon as it is durable.
         // Batch subsequent deltas at the normal checkpoint cadence.
-        if (!beganText && text.trim()) {
+        if (first) {
           beganText = true
           if (checkpointMs > 0) {
             clearTimeout(due)

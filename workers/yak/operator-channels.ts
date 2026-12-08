@@ -2093,6 +2093,7 @@ export let handleChannels = (
               ...request.channel == HANDOFF && request.task ? { task } : {},
             },
             {
+              ...person == request.person ? { seat: role } : {},
               request: row.entity.eid,
               input: request.retry,
               task,
