@@ -723,8 +723,8 @@ let moved = async (g: Graph, session: Eid, seen: Bundle | undefined) => {
 // other is the provider's no: its ask completed, its code on the line. One
 // that may pass leaves its ask interrupted. The pool asks it again
 // (`Deps.attempt`) under the provider's code, until the run's attempts are
-// spent; it never asks again once text was shown (the answer is no longer
-// private) or for audio (the provider may have made paid media). One that
+// spent; it never retries after showing text, recording a call, or asking
+// for audio (the provider may have made paid media). One that
 // stands is the `interrupted` line a person continues from (T-62140).
 let lost =
   /^(transport|media_response|media_payload|media_storage|http_408|http_5\d\d)$/
@@ -2663,16 +2663,11 @@ export let react = async (
     .filter((b) => b.entity.eid == ask.entity.eid)
   if (deps.streaming && deps.asyncTools && !executor) {
     let names = new Set(req.tools.map((tool) => tool.name))
-    let reads = new Set(
-      tools.filter((tool) =>
-        tool.readOnly && !tool.withheld && names.has(tool.name)
-      ).map((tool) => tool.name),
-    )
     let heldForReply = false
     req.onCall = (item) => {
       if (!accepting || heldForReply) return
       let args = objectIn(item.args)
-      if (!reads.has(item.name) || !args) {
+      if (!names.has(item.name) || !args) {
         // Keep later calls in response order behind an earlier call that
         // must wait for completion.
         heldForReply = true
@@ -2807,7 +2802,8 @@ export let react = async (
     }
     let phase = 'model'
     await ending()
-    let e = !submitted && !stream.size
+    let partial = stream.size > 0 || streamedCalls.size > 0
+    let e = !submitted && !partial
       ? retryingStep(deps, error, session, phase) ?? error
       : error
     // Text streamed before the failure stays, unless recovery took the
@@ -2847,7 +2843,7 @@ export let react = async (
     }
     // The provider no longer holds the reply the anchor named: the ask ends
     // interrupted, and the next turn sends the whole conversation.
-    if (e instanceof ModelError && e.code == UNANCHORED && !stream.size) {
+    if (e instanceof ModelError && e.code == UNANCHORED && !partial) {
       let failed = await unanchored(ask, e)
       await kept(failed)
       return failed ?? await current()
@@ -2873,7 +2869,7 @@ export let react = async (
           model: { enforced },
         }], { trusted: true })
       }
-      if (summarizer && !retrying && !stream.size) {
+      if (summarizer && !retrying && !partial) {
         // A summary is of the whole conversation, which a turn read from
         // its anchor on has not read.
         if (anchored) {
@@ -2954,7 +2950,7 @@ export let react = async (
     // a line saying so: the attempt asked again reads it, and so does every
     // turn after, until a person chooses another.
     let from = resolved.provider ?? using?.provider
-    let moved = e instanceof ModelError && !overflow && !stream.size &&
+    let moved = e instanceof ModelError && !overflow && !partial &&
         !modalities?.includes('audio') && spent(e) && deps.onward
       ? await deps.onward(
         from ? { ...using, provider: from } : using,
@@ -2974,7 +2970,7 @@ export let react = async (
       ? e
       : undefined
     let retried = !overflow && passing(e) && !modalities?.includes('audio') &&
-      !stream.size && !!deps.attempt &&
+      !partial && !!deps.attempt &&
       (deferring(e) || !!moved || !deps.attempt.last())
     let defect = !(e instanceof ModelError) &&
       !(e instanceof Error && e.name == 'AbortError')

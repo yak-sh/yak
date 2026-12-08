@@ -147,12 +147,14 @@ let windowed = (g: Graph, context: number) =>
 let kinds = async (g: Graph, s: string) =>
   (await transcript(g, s)).map((b) => kindOf(b))
 
-test('complete reads dispatch during a streamed reply and finish only once', async () => {
+test('complete tools dispatch together during a streamed reply and finish only once', async () => {
   let g = world()
   let ended = Promise.withResolvers<void>()
-  let read = Promise.withResolvers<void>()
-  let landed = Promise.withResolvers<Bundle>()
-  let tool = { ...echo, readOnly: true, run: () => (read.resolve(), 'read') }
+  let landed = [
+    Promise.withResolvers<Bundle>(),
+    Promise.withResolvers<Bundle>(),
+  ]
+  let tool = { ...echo, readOnly: true }
   let write = { ...echo, name: 'write' }
   let early = {
     kind: 'call' as const,
@@ -164,10 +166,12 @@ test('complete reads dispatch during a streamed reply and finish only once', asy
   let apply = g.apply.bind(g)
   g.apply = async (...args) => {
     let rows = await apply(...args)
-    let call = rows.find((row) =>
-      (row.call as Comp | undefined)?.id == early.id
-    )
-    if (call) landed.resolve(call)
+    for (let [i, item] of [early, later].entries()) {
+      let call = rows.find((row) =>
+        (row.call as Comp | undefined)?.id == item.id
+      )
+      if (call) landed[i].resolve(call)
+    }
     return rows
   }
   let deps: Deps = {
@@ -183,10 +187,13 @@ test('complete reads dispatch during a streamed reply and finish only once', asy
   }
   let step = react(g, ids.s, deps)
   try {
-    let first = await landed.promise
-    await react(g, ids.s, { ...deps, runCall: first.entity.eid })
-    await read.promise
-    assertEquals((await transcript(g, ids.s)).filter((b) => b.call).length, 1)
+    let calls = await Promise.all(landed.map((slot) => slot.promise))
+    await Promise.all(
+      calls.map((call) =>
+        react(g, ids.s, { ...deps, runCall: call.entity.eid })
+      ),
+    )
+    assertEquals((await transcript(g, ids.s)).filter((b) => b.result).length, 2)
   } finally {
     ended.resolve()
     await step
@@ -196,7 +203,7 @@ test('complete reads dispatch during a streamed reply and finish only once', asy
     early.id,
     later.id,
   ])
-  assertEquals(rows.filter((b) => b.result).length, 1)
+  assertEquals(rows.filter((b) => b.result).length, 2)
 })
 
 let calls = (...calls: [string, string][]): Reply => ({
