@@ -1,10 +1,14 @@
 // A page and an agent invoke the same declared app command with their caller's
 // authority. The page door exercises the stored declaration and HTTP result.
 import { test } from '@yaks/testing'
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { parseTools } from '@yaks/tools/declared'
 import * as apps from './apps.ts'
 import { appStore, releaseOf } from './directory.ts'
+import { running } from './agent.ts'
+import { TOOLS } from './tools.ts'
+import { foresee, noted } from './unseen.ts'
+import { tallying } from './lib/hops.ts'
 import { keepDeclaration } from './declaration.ts'
 import { listCommands } from './declared.ts'
 import { errorsAt } from './app-errors.ts'
@@ -43,6 +47,12 @@ let words = {
       description: 'Ask the app owner for a record',
       floor: 'owner',
       worker: '/owner-json',
+    },
+    read_word: {
+      tool: true,
+      description: 'Read a word from the worker',
+      readOnly: true,
+      worker: '/read-word',
     },
     owner_fail: {
       tool: true,
@@ -197,4 +207,85 @@ test('a page invokes declared commands as its owner; the command door refuses an
   assertEquals(editor.status, 403)
   assertEquals(editor.body.error.code, 'access')
   assertEquals(editor.body.error.message, 'owner_word requires the app owner')
+})
+
+test('command leaves unseen errors alone on reads and starts reading them before a write', async () => {
+  await using p = platform(SECRET)
+  let { env } = p
+  lifecycleStores(env)
+  let { dir, space, app } = await seeded(env, 'private', p.dir)
+  await keepDeclaration(env, space, app, releaseOf(app), {
+    vocab: {},
+    tools: parseTools(words, ['doc']),
+  })
+  env.DISPATCH = {
+    get: () => ({ fetch: () => Promise.resolve(new Response('welcome')) }),
+  } as Dispatch
+  await noted({
+    request: 'page /cookbook/',
+    message: 'a fresh break',
+    version: 1,
+  }, {
+    env,
+    space,
+    app,
+  })
+
+  let events: string[] = []
+  let tracker = env.TRACKER!
+  env.TRACKER = {
+    fetch: (request) => {
+      events.push(request.method)
+      return tracker.fetch(request)
+    },
+  }
+  let store = env.STORE
+  env.STORE = {
+    ...store,
+    get: (...args) => {
+      let stub = store.get(...args)
+      return {
+        ...stub,
+        fetch: (request: Request) => {
+          if (new URL(request.url).pathname == '/apply') events.push('apply')
+          return stub.fetch(request)
+        },
+      }
+    },
+  }
+  let command = TOOLS.find((t) => t.name == 'command')!
+  let run = (name: string, args = {}) =>
+    tallying(new Map(), () =>
+      running({
+        env,
+        dir,
+        person: ADA,
+        reopen: () => dir,
+        ahead: (space, who) => {
+          events.push('ahead')
+          foresee(env, space, who)
+        },
+      }, command)({ app: 'ada/cookbook', name, args }))
+
+  for (
+    let [name, expected] of [['notes', '0 rows'], ['read_word', 'welcome']]
+  ) {
+    let [reply] = await run(name)
+    assertStringIncludes(String((reply.content as Comp)?.body), expected)
+    assertEquals(
+      String((reply.content as Comp)?.body).includes('unseen errors'),
+      false,
+    )
+    assertEquals(events, [])
+  }
+  let [reply] = await run('note', { title: 'A note' })
+  assertStringIncludes(String((reply.content as Comp)?.body), 'wrote 1 entity')
+  assertStringIncludes(String((reply.content as Comp)?.body), 'a fresh break')
+  assertEquals(events[0], 'ahead')
+  assertEquals(events.filter((event) => event != 'apply'), [
+    'ahead',
+    'GET',
+    'POST',
+  ])
+  assertEquals(events.filter((event) => event == 'apply').length, 1)
 })

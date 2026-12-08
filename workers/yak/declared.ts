@@ -448,6 +448,9 @@ let outside = async (ctx: PoolCtx, said: string): Promise<Command[]> => {
   return lists.flat()
 }
 
+// A hosted command declares its actual effect after `command` resolves it.
+let readsOnly = (tool: ToolDef) => tool.query != null || tool.readOnly === true
+
 /**
  * One command, run. `said` names the app where the caller named one, and is ''
  * where they left it out — which works whenever one app of theirs declares the
@@ -517,8 +520,16 @@ export let runCommand = async (
       }. commands lists them with their arguments.`,
     )
   }
-  let { space, app, role, tool } = found[0]
+  let { space, app, role, guest, tool } = found[0]
   let who = asCaller(actor, role)
+  let lookup = readsOnly(tool)
+  // Start the optional reply's tracker read beside the app's work, as the
+  // other writing tools do. `answered` still rechecks the seat before using
+  // it. Administrative reach can supply a role without a seat.
+  if (
+    !lookup && !guest && !actor.operatorScope?.administrative &&
+    mayCall(tool.floor, who.person, who.role)
+  ) actor.ahead?.(space, who)
   return {
     ...await commandAt(
       ctx.env,
@@ -530,7 +541,9 @@ export let runCommand = async (
       args,
       acting(ctx.env, space, app, who),
     ),
-    space,
+    // The space on an answer is for the news rider, which reads and marks
+    // unseen errors. A declared lookup must leave that news untouched.
+    ...!lookup ? { space } : {},
   }
 }
 
@@ -605,7 +618,7 @@ export let commandListing = async (
         // writes here leaves the platform, so none of them is open-world, and
         // a template carrying nulls can drop a component — so a writer takes
         // the destructive default rather than a promise this side cannot keep.
-        readOnly: tool.query != null || tool.readOnly === true,
+        readOnly: readsOnly(tool),
         input,
         ...(Object.keys(options).length ? { options } : {}),
         ...(tool.positional ? { positional: tool.positional } : {}),
