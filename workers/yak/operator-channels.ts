@@ -510,13 +510,18 @@ export let speaker = (
 /** The speaker of a request's words ({@link speaker}), read from the
  * directory: nothing for words that are the Operator's or the platform's
  * own, or a wake's or subscription's. */
-export let speakerOf = async (env: Env, space: Space, request: Request) => {
+export let speakerOf = async (
+  env: Env,
+  space: Space,
+  request: Request,
+  seated?: Role | null,
+) => {
   if (OWN.has(request.channel) || UNASKED.has(request.channel)) return ''
   let dir = directoryOf(env.STORE)
   let who = writerOf(request)
   let [called, role] = await Promise.all([
     dir.nameAt(who),
-    dir.role(space, who),
+    seated === undefined ? dir.role(space, who) : seated,
   ])
   let name = called || request.address || 'someone'
   return speaker(name, proofOf(request), role ?? null, space)
@@ -1928,7 +1933,23 @@ export let handleChannels = (
       let request = part<Request>(row, 'operator_request')
       let began = Date.now()
       let dir = directoryOf(env.STORE)
-      let space = await dir.at(request.space)
+      // A shared room routes answers through its guest. Its newest words
+      // carry the speaker's identity, and guests can ask with guest tools.
+      let chat = chatPlatformOf(request)
+      let person = chat ? writerOf(request) : request.person
+      let access = request.channel == 'app'
+        ? {
+          space: await dir.at(request.space),
+          role: null,
+          administrative: false,
+        }
+        : await dir.seat(
+          request.space,
+          person,
+          person == request.person && request.administrative === true,
+        )
+      let { space } = access
+      let intake = [`at_seat;dur=${Date.now() - began}`]
       if ((!space || space.trashed) && request.channel != HANDOFF) {
         throw refuse('missing', 'That space is gone.')
       }
@@ -1957,15 +1978,6 @@ export let handleChannels = (
         )
         return
       }
-      // A shared room routes answers through its guest. Its newest words
-      // carry the speaker's identity, and guests can ask with guest tools.
-      let chat = chatPlatformOf(request)
-      let person = chat ? writerOf(request) : request.person
-      let access = await dir.seat(
-        space.eid,
-        person,
-        person == request.person && request.administrative === true,
-      )
       let role = access.administrative ? 'owner' as const : access.role ?? null
       // A break is a task the Operator starts itself, one for each app, and a
       // fixed bug takes up the task it stopped; a person's words go to their
@@ -1991,28 +2003,49 @@ export let handleChannels = (
           let wait = await buildSlot(env, g, row, request)
           if (wait != null) return await attempt.defer(wait)
         }
+        intake.push(`at_build_slot;dur=${Date.now() - began}`)
         // What the model reads as it is goes to it as it is (operator.ts
         // `shown`); the rest goes with the words read from it, kept on its
         // attachment beside the words (@yaks/session `take`).
-        let shown = request.files?.length
-          ? await operator.reads(
+        let attachments = async (request: Request) => {
+          if (!request.files?.length) return []
+          let shown = await operator.reads(
             request.model,
             request.provider,
             { person: request.person, administrative: access.administrative },
             space,
           )
-          : { reads: {} }
-        let files = await Promise.all(
-          (request.files ?? []).map(async (file) =>
-            asIs(shown, file)
-              ? file
-              : { ...file, text: await fileText(env, space, file) }
-          ),
-        )
-        let [subject] = request.about ? await g.get([request.about]) : []
-        if (request.group?.length) request = await heeded(request)
+          let files = await Promise.all(
+            request.files.map(async (file) =>
+              asIs(shown, file)
+                ? file
+                : { ...file, text: await fileText(env, space, file) }
+            ),
+          )
+          intake.push(`at_intake_files;dur=${Date.now() - began}`)
+          return files
+        }
+        let framed = async (request: Request) => {
+          let [marked, [subject]] = await Promise.all([
+            request.group?.length ? heeded(request) : request,
+            request.about ? g.get([request.about]) : [],
+          ])
+          let speaker = await speakerOf(
+            env,
+            space,
+            marked,
+            writerOf(marked) == person ? access.role ?? null : undefined,
+          )
+          intake.push(`at_intake_speaker;dur=${Date.now() - began}`)
+          return { marked, subject, speaker }
+        }
+        let [files, { marked, subject, speaker }] = await Promise.all([
+          attachments(request),
+          framed(request),
+        ])
+        request = marked
         let framing = fromWhom(
-          await speakerOf(env, space, request),
+          speaker,
           BY[request.channel]?.(request, row.entity.eid, subject) ?? '',
         )
         let body = String(part<Comp>(row, 'doc')?.body ?? '')
@@ -2106,6 +2139,7 @@ export let handleChannels = (
             phase: 'intake context',
             at: began,
             ms: starting - began,
+            stages: intake.join(', '),
           },
           {
             phase: fork ? 'conversation admission' : 'session admission',
