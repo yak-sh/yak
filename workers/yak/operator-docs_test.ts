@@ -202,3 +202,16 @@ test('recovered notes sourced from a call line open at that call', async () => {
     [['Discord call, under a minute · Notes', true]],
   )
 })
+
+test("a call from the browser's voice mode is drawn as a Voice call", async () => {
+  let { store, operator, space, person } = await fixture()
+  let note = (text: string, o: { began?: boolean; via?: string }) =>
+    operator.note({ person }, space, text, { call: 'b1', ...o })
+  await note('', { began: true, via: 'browser' })
+  await note('The barn opens Friday.', {})
+  let { html } = await conversationOf(store, '/at', rootOf(space.eid, person))
+  let { document } = parseHTML(`<div>${html}</div>`)
+  let lines = [...document.querySelectorAll('.Notice, summary')]
+    .map((l) => l.textContent?.trim())
+  equal(lines, ['Voice call, under a minute'])
+})

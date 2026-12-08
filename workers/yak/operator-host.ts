@@ -651,14 +651,17 @@ let askedOf = async (
 // that name a call's line load only for lines holding one.
 let drawnCalls = async (store: Store, entries: Bundle[]) => {
   if (!entries.some((b) => comp(b, 'operator_call')?.began)) return {}
-  let [{ callsOf }, { PLATFORMS }] = await Promise.all([
+  let [{ callsOf }, { PLATFORMS }, { BROWSER_VOICE }] = await Promise.all([
     import('@yaks/platform/operator-docs'),
     import('./chat.ts'),
+    import('@yaks/platform/operator-voice'),
   ])
+  // A browser's call is named as the Voice button that placed it.
   return callsOf(
     store.g,
     entries,
-    (via) => PLATFORMS.get(via)?.title ?? 'Phone',
+    (via) =>
+      via == BROWSER_VOICE ? 'Voice' : PLATFORMS.get(via)?.title ?? 'Phone',
   )
 }
 
