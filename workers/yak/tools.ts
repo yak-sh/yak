@@ -883,6 +883,8 @@ let shaped = <T extends Pick<Tool, 'run'>>(tool: T): T => ({
       if (!(e instanceof CallError) || e.code != 'arguments' || e.detail) {
         throw e
       }
+      // Which space was meant is no question about what the op takes.
+      if (e.summary.startsWith('space: ')) throw e
       if (!OPS.includes(op) || e.summary.includes(TAKES[op])) throw e
       throw new CallError(
         'arguments',

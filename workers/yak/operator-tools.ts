@@ -336,7 +336,7 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
           type: 'string',
           format: 'date-time',
           description:
-            'Read entries created at or after this timestamp. On repeat reads, pass the newest entry time and deduplicate by entry id.',
+            'Read entries of the task or conversation named in task, which since needs, created at or after this timestamp. On repeat reads, pass the newest entry time and deduplicate by entry id.',
         },
       },
     },

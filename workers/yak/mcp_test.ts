@@ -755,11 +755,12 @@ test(
         slug: 'garden',
         title: 'Work garden',
       })
-      await assertRejects(
+      let which = await assertRejects(
         () => agent.tool('app_files', { app: 'garden', op: 'list' }),
         Error,
         `name one of ${jeff54}, ${jeff_work54} — each has an app garden`,
       )
+      assert(!which.message.includes('list takes'), which.message)
       await agent.tool('app_delete', { space: jeff_work54, app: 'garden' })
       assertEquals(
         paths(await agent.tool('app_files', { app: 'garden', op: 'list' })),
