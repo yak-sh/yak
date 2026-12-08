@@ -7,6 +7,15 @@ type Door = {
   at: string
   worklet: string
   style: string
+  /** the subprotocols its socket bears its credential in, in a frame that
+   * signs in by ticket (./socket-bearer.ts) */
+  protocols?: string[]
+  /** the page the call is beside, which goes to the Operator as it starts
+   * and each time it changes (`voicePage`) */
+  page?: () => unknown
+  /** Chrome would not let the page hear the person, which a frame in the
+   * yaks.app extension asks the extension to allow */
+  denied?: () => void
 }
 
 type CallFrame = {
@@ -59,14 +68,18 @@ let draw = (template: HTMLTemplateElement, style: string) => {
 let active: {
   bar: HTMLElement
   move: (next: URL) => void
+  page: (page: unknown) => void
 } | undefined
 
 /** Tell the call which app the conversation now has open. */
 export let moveVoice = (next: URL): void => active?.move(next)
 
+/** Tell the call the page now beside it, or null for none. */
+export let voicePage = (page: unknown): void => active?.page(page)
+
 let start = async (
   template: HTMLTemplateElement,
-  { at, worklet, style }: Door,
+  { at, worklet, style, protocols, page, denied }: Door,
   trigger: HTMLElement,
 ) => {
   let ui = draw(template, style)
@@ -131,7 +144,12 @@ let start = async (
     app = shown
     if (wire?.readyState == WebSocket.OPEN) wire.send('app:' + app)
   }
-  active = { bar: ui.bar, move }
+  let beside = (now: unknown) => {
+    if (live && wire?.readyState == WebSocket.OPEN) {
+      wire.send('page:' + JSON.stringify(now ?? null))
+    }
+  }
+  active = { bar: ui.bar, move, page: beside }
   ui.end.onclick = end
   addEventListener('pagehide', () => release(), {
     signal: released.signal,
@@ -163,7 +181,7 @@ let start = async (
     })
     let socket = new URL(address)
     socket.protocol = location.protocol == 'https:' ? 'wss:' : 'ws:'
-    wire = new WebSocket(socket)
+    wire = new WebSocket(socket, protocols)
     let timer = setTimeout(() => release(unavailable), 15_000)
     released.signal.addEventListener('abort', () => clearTimeout(timer))
     wire.addEventListener('message', ({ data }) => {
@@ -178,6 +196,7 @@ let start = async (
         if (app != (address.searchParams.get('app') ?? '')) {
           wire!.send('app:' + app)
         }
+        if (page) beside(page())
       }
       if (frame.state) state = frame.state
       if (frame.audio) output.play(frame.audio)
@@ -204,6 +223,14 @@ let start = async (
     if (released.signal.aborted) return
     let message = microphoneError(error)
     if (!message) reportError(error)
+    if (
+      denied && error instanceof DOMException && error.name == 'NotAllowedError'
+    ) {
+      denied()
+      return release(
+        'Allow the microphone in the tab that opened, then press Voice again.',
+      )
+    }
     release(message ?? unavailable)
   }
 }

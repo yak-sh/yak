@@ -66,7 +66,7 @@ import { PROTOCOL, protocolled, upgrading } from './protocol.ts'
 import { esc, type Picked, run, script, shell } from './pages.ts'
 import { asset, chatPreloads, preloads } from './sheets.ts'
 import { aboutPath, talkSide } from './talk-sidebar.ts'
-import { countOf, type Counts } from '@yaks/platform/side-parts'
+import { choice, countOf, type Counts } from '@yaks/platform/side-parts'
 import { type Ways, Ways as Reaching } from './operator-ways.ts'
 import { accountFrame, deskTemplate, frame, FRAMED } from './frame.ts'
 import { FRAME } from '@yaks/ui/navigate'
@@ -867,16 +867,6 @@ export let operatorAnswer = async (
       status: 303,
       headers: { location: to },
     })
-  }
-  // A browser lent to the Operator (operator-browser.ts), signed in by the
-  // token it bears (apps.ts `manage`).
-  if (q.has('browser')) {
-    if (!upgrading(req)) {
-      return new Response("This is the Operator's browser WebSocket.", {
-        status: 426,
-      })
-    }
-    return socketTo(env, space, req, who, '/operator/browser')
   }
   if (q.has('counts')) {
     let { updates } = await operatorDoor(env, space, who, 'conversation', {
@@ -1953,9 +1943,45 @@ post(why == 'restore' ? 'restore' : 'problem')
     `<style>${panelStyles}</style>`,
   )
 
+// The spaces the person may talk in beside a tab in the yaks.app extension,
+// holding `here`: each opens the panel again in that space, for the
+// extension at `parent`.
+let lentSpaces = async (
+  env: Env,
+  here: Space,
+  person: string,
+  parent: string,
+) => {
+  let seats = (await directoryOf(env.STORE).seated(person))
+    .filter((s) => !s.space.trashed && writes(s.role))
+    .sort((a, b) => Number(b.own) - Number(a.own))
+  let picked = seats.map(({ space, role, own }) => ({
+    slug: space.slug,
+    title: space.title ?? '',
+    owner: role == 'owner',
+    own: !!own,
+    operator: space.operator,
+  }))
+  let at = picked.find((s) => s.slug == here.slug) ?? {
+    slug: here.slug,
+    title: here.title ?? '',
+    owner: false,
+    own: false,
+  }
+  return choice(
+    at,
+    picked,
+    (s) => `${PANEL}?${new URLSearchParams({ parent, space: s.slug })}`,
+    null,
+    (s) => s.operator ?? '',
+    'Which space do you want to talk in?',
+  )
+}
+
 /** An Operator conversation drawn in a frame without the dashboard around
  * it: an app's thread, or with no app the person's whole conversation, beside
- * a tab their browser lends (`lent`, @yaks/extension). */
+ * a tab their browser lends (`lent`, @yaks/extension), with the spaces they
+ * may talk in. */
 export let panelPage = async (
   env: Env,
   space: Space,
@@ -2012,9 +2038,17 @@ export let panelPage = async (
         ? `No messages about ${app.title} yet.`
         : `Ask ${space.operator} about the page you’re on.`,
       chat: here,
-      composer: h(Ask, { asking, place }),
+      composer: lent
+        ? [
+          h(Ask, { asking, place }),
+          h(VoiceControls, { operator: space.operator }),
+        ]
+        : h(Ask, { asking, place }),
       conversation: talked.html,
       closable: !lent,
+      ...lent
+        ? { space: await lentSpaces(env, space, who.person!, parentOrigin) }
+        : {},
     })) + `<script type="module">
 // Each line's menu (@yaks/ux/context-menu), drawn before a line may be.
 import ${script(asset(env, '_overlays.js'))}
@@ -2023,10 +2057,23 @@ import { browserDrafts, dates, mountAsk, mountTalk } from ${
       script(asset(env, '_talk.js'))
     }
 import words from ${script(asset(env, '_words.js'))}
+${
+      lent
+        ? `import { mountVoice, voicePage } from ${
+          script(asset(env, 'voice.js'))
+        }`
+        : ''
+    }
 history.replaceState(null, '', ${script(PANEL)})
 mountPanel(${
       script(given)
-    }, { browserDrafts, dates, mountAsk, mountTalk, words })
+    }, { browserDrafts, dates, mountAsk, mountTalk, words, ${
+      lent
+        ? `voice: { mount: mountVoice, page: voicePage, worklet: ${
+          script(asset(env, '_operator-mic.js'))
+        }, style: ${script(asset(env, '_operator-voice.css'))} }`
+        : ''
+    } })
 </script>`,
     {
       'cache-control': 'private, no-store',

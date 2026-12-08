@@ -4,7 +4,7 @@
 // door so an object accepting a socket answers the subprotocol without
 // loading the door.
 
-import { bearerOf, PROTOCOL } from '@yaks/extension/wire'
+import { bearerOf, PROTOCOL } from '@yaks/platform/socket-bearer'
 
 export { PROTOCOL }
 
@@ -22,7 +22,7 @@ export let protocolled = (req: Request): boolean =>
 
 /// carried(new Request('https://yaks.app/', { headers: { upgrade: 'websocket', 'sec-websocket-protocol': 'yaks, bearer.YTpiOmM' } })) -> 'a:b:c'
 /** The token an upgrade carries in its subprotocol beside {@link PROTOCOL}
- * (@yaks/extension `bearerOf`): '' for one that does not decode, nothing
+ * (@yaks/platform/socket-bearer `bearerOf`): '' for one that does not decode, nothing
  * where none is offered. */
 export let carried = (req: Request): string | undefined => {
   let said = offered(req)

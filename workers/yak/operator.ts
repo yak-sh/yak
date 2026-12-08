@@ -286,7 +286,7 @@ import {
   wakeTools,
   type Watching,
 } from './operator-schedules.ts'
-import { type Browsers, browserTools } from './operator-browser.ts'
+import { type BrowsersLent, browserTools } from './operator-browser.ts'
 import {
   based,
   bases,
@@ -337,8 +337,8 @@ export type Options = {
   // asked for, or its answer).
   stepped?: (session: string, willCall: boolean) => void | Promise<void>
   // The browsers people lend this Operator (operator-browser.ts): while a
-  // person has one connected, their sessions are offered its tools.
-  browsers?: Browsers
+  // person's side panel is open, their sessions are offered its tools.
+  browsers?: BrowsersLent
 }
 // Bookkeeping belongs to the invocation's agent and session as much as its
 // calls do. Direct provenance also keeps visibility independent of nesting.

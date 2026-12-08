@@ -1181,7 +1181,13 @@ let BY: Record<
   voice: (request) =>
     request.via == BROWSER_VOICE
       ? `On a voice call in chat${
-        request.app ? ` beside the app ${request.app}` : ''
+        request.page && request.context
+          ? ` beside the page ${request.page}, which gave this context: ${
+            JSON.stringify(request.context)
+          }`
+          : request.app
+          ? ` beside the app ${request.app}`
+          : ''
       }. Your voice asks for the person and tells them your reply. Use the same tools you use in writing and answer in a sentence or two of plain speech: `
       : roomOf(request)
       ? `In a ${

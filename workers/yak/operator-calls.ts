@@ -38,9 +38,13 @@ import {
   BROWSER_VOICE,
   browserApp,
   browserLine,
+  browserPage,
   type VoiceState,
 } from '@yaks/platform/operator-voice'
 import { voiceFeedback } from '@yaks/platform/operator-voice-feedback'
+import type { PageContext } from '@yaks/platform/operator-panel'
+import { headed } from '@yaks/workerd/upgrade'
+import { PROTOCOL, protocolled } from './protocol.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { line as q } from '@yaks/query'
 import { CallError } from '@yaks/tools'
@@ -153,8 +157,9 @@ export type Ticket = {
   room?: { via: string; connection: string; server: string; room: string }
   /** how many minutes it lasts, where not MINUTES */
   minutes?: number
-  /** A call opened by a signed-in browser, with the app beside its chat. */
-  browser?: { app?: string }
+  /** A call opened by a signed-in browser, with the app beside its chat, or
+   * the page beside it in the yaks.app extension's side panel. */
+  browser?: { app?: string; page?: PageContext }
 }
 
 let secretOf = (env: Env) => {
@@ -1322,6 +1327,7 @@ export let calling = async (
     let id = requestId(space.eid, opens.turn(++turn))
     let asker = speaker
     let app = ticket.browser?.app
+    let { page: beside, ...context } = ticket.browser?.page ?? {}
     let heard = !!asker && others!.asks(asker.account)
     let writer = await asker?.known
     await receive(
@@ -1334,6 +1340,7 @@ export let calling = async (
         reply_to: ticket.to,
         via: ticket.via,
         ...app ? { app } : {},
+        ...beside ? { page: beside, context } : {},
         ...ticket.attested ? { attested: true } : {},
         ...writer
           ? {
@@ -1760,6 +1767,11 @@ let openCall = async (
         frame: (data: string) => {
           let app = browserApp(data)
           if (app !== undefined) ticket.browser!.app = app || undefined
+          let page = browserPage(data)
+          if (page !== undefined) {
+            ticket.browser!.page = page ?? undefined
+            return {}
+          }
           return browserLine.frame(data)
         },
       },
@@ -1854,7 +1866,7 @@ let openCall = async (
 }
 
 /** The browser's signed-in door to the same call a phone opens. */
-export let browserCall = (
+export let browserCall = async (
   env: Env,
   operator: Operator,
   space: Space,
@@ -1863,7 +1875,7 @@ export let browserCall = (
   armed: () => Promise<void> | undefined,
 ): Promise<Response> => {
   let app = new URL(request.url).searchParams.get('app') ?? ''
-  return answering(env, operator, space, {
+  let answer = await answering(env, operator, space, {
     space: space.eid,
     person,
     call: mint(),
@@ -1873,6 +1885,12 @@ export let browserCall = (
     at: Date.now(),
     browser: SLUG.test(app) ? { app } : {},
   }, armed)
+  // A frame's socket bears its ticket beside the platform's subprotocol,
+  // which the 101 names, as a browser requires (protocol.ts).
+  if (answer.status != 101 || !protocolled(request)) return answer
+  let headers = new Headers(answer.headers)
+  headers.set('sec-websocket-protocol', PROTOCOL)
+  return headed(answer, headers)
 }
 
 /**

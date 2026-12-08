@@ -1,5 +1,5 @@
-// Carry an app writer's existing browser session into the platform frame,
-// or a browser extension's sign-in into the frame it shows in its side
+// Carry a person's existing browser session into the platform frame, an app
+// writer's beside their app or anyone's in the yaks.app extension's side
 // panel (@yaks/extension): a ticket the frame bears on every request.
 import { writes } from '@yaks/member'
 import { minted } from '@yaks/graph'
@@ -12,7 +12,6 @@ import {
 } from '@yaks/platform/routes'
 import {
   PANEL,
-  PANEL_LEND,
   PANEL_START,
   type PanelProblem,
 } from '@yaks/platform/operator-panel'
@@ -25,15 +24,13 @@ import { opened, seal } from './lib/token.ts'
 import { carried } from './protocol.ts'
 import { sessionAt, type Who } from './session.ts'
 import { held, sessionId } from './browser-sessions.ts'
-import { held as granted } from './grant-rows.ts'
-import { asking } from './asking.ts'
 import { caught } from './defects.ts'
 
 /** What a frame's ticket says: whose it is and what it came in on, the
  * parent it sits in (`origin`), and the space and app it shows. A ticket
- * with no app shows the person's whole conversation beside a browser
- * extension's tab, and stands as long as the extension's sign-in (`grant`)
- * does; one with an app, as long as the browser session it came from. */
+ * with no app shows the person's whole conversation beside the yaks.app
+ * extension's tab. A ticket stands as long as the browser session it came
+ * from. */
 type Ticket = {
   person: string
   via: string
@@ -43,7 +40,6 @@ type Ticket = {
   origin: string
   space: string
   app?: string
-  grant?: string
 }
 
 // The longest a ticket stands before its frame asks for another, seconds.
@@ -112,53 +108,45 @@ export let startPanel: Answer = async ({ env, req, path, space, app, who }) => {
   return launch(env, { ticket })
 }
 
-/** A ticket for a browser extension signed in to the platform: its OAuth
- * token, borne as a bearer, traded for the frame of the person's own
- * conversation in the space it names (`space`), to sit in the extension's
- * side panel (`parent`, its origin). Answers `{ticket, until}`, `until` in
- * unix seconds; the frame asks its parent for another before then. */
-let lend = async (req: Request, env: Env): Promise<Response> => {
-  let refuse = (status: number, message: string) =>
-    Response.json({ message }, { status, headers: privatePage })
-  if (req.method != 'POST') return refuse(405, 'Ask with POST.')
-  let q = new URL(req.url).searchParams
+/** The yaks.app extension's side panel opens the person's own conversation,
+ * signed in as they are on yaks.app: the frame's first load names the
+ * extension it sits in (`parent`) and, once they chose one, the space
+ * (`space`), and it is sent on with a ticket as an app's frame is
+ * (`startPanel`). They talk in the space they chose, else their own. */
+let lendPanel = async (
+  req: Request,
+  env: Env,
+  q: URLSearchParams,
+): Promise<Response> => {
+  let { panelProblemPage } = await import('./operator-page.ts')
   let parent = q.get('parent') ?? ''
-  let origin = req.headers.get('origin')
-  if (!EXTENSION.test(parent) || origin && origin != parent) {
-    return refuse(403, 'Only a browser extension lends its panel.')
-  }
-  let { who } = await asking(env, req)
-  if (!who || who.via != 'oauth' || !who.grant) {
-    return refuse(401, 'Sign in again.')
-  }
+  if (!EXTENSION.test(parent)) return denied()
   if (!env.SESSION_SECRET) {
     caught(new Error('Operator panel cannot sign a ticket'), { lend: parent })
-    return refuse(503, 'The chat cannot open now. Try again.')
+    return panelProblemPage(env, 'connect')
   }
   let dir = directoryAt(env)
-  let found = await dir.space(q.get('space') ?? '')
-  let { space, role } = found
-    ? await dir.target(found.eid, who.person)
-    : { space: null, role: null }
-  if (
-    !space || space.trashed || !writes(role) ||
-    who.spaceEid && who.spaceEid != space.eid
-  ) return refuse(403, 'You cannot talk to the Operator in that space.')
-  let now = Math.floor(Date.now() / 1000)
-  let until = Math.min(who.until ?? now + TICKET, now + TICKET)
+  let claims = await sessionAt(req, env, null, dir)
+  if (!claims) return panelProblemPage(env, 'signin')
+  let seats = (await dir.seated(claims.person))
+    .filter((s) => !s.space.trashed && writes(s.role))
+    .sort((a, b) => Number(b.own) - Number(a.own))
+  let seat = seats.find((s) => s.space.slug == q.get('space')) ?? seats[0]
+  if (!seat) return panelProblemPage(env, 'connect')
   let ticket = await seal(
     'operator-panel',
     {
-      person: who.person,
-      via: `oauth-grant:${who.grant}`,
-      grant: who.grant,
-      exp: until,
+      person: claims.person,
+      via: claims.via,
+      session: claims.session,
+      ...claims.render ? { render: true as const } : {},
+      exp: Math.min(claims.exp, Math.floor(Date.now() / 1000) + TICKET),
       origin: parent,
-      space: space.eid,
+      space: seat.space.eid,
     } satisfies Ticket,
     env.SESSION_SECRET,
   )
-  return Response.json({ ticket, until }, { headers: privatePage })
+  return launch(env, { ticket })
 }
 
 let route = (path: string): StoreDoor | '' | null =>
@@ -178,9 +166,6 @@ export let answerPanel = async (
   env: Env,
 ): Promise<Response | null> => {
   let address = new URL(req.url)
-  if (address.pathname == PANEL_LEND && hostOf(req, env) == apex(env)) {
-    return lend(req, env)
-  }
   let door = route(address.pathname)
   if (door == null || hostOf(req, env) != apex(env)) return null
   let opening = door == '' && navigation(req)
@@ -189,6 +174,9 @@ export let answerPanel = async (
   let bearer = credential ??
     (opening ? address.searchParams.get('ticket') : null)
   opening &&= !credential
+  if (opening && !bearer && address.searchParams.has('parent')) {
+    return lendPanel(req, env, address.searchParams)
+  }
   let problem = async (why: PanelProblem, status = 403) =>
     opening
       ? (await import('./operator-page.ts')).panelProblemPage(env, why)
@@ -211,9 +199,7 @@ export let answerPanel = async (
   let lent = !ticket.app
   let [{ space, app, role }, signed] = await Promise.all([
     dir.target(ticket.space, ticket.person, ticket.app),
-    ticket.grant
-      ? granted(dir, ticket.grant, ticket.person).then((g) => !!g)
-      : held(env, ticket, dir),
+    held(env, ticket, dir),
   ])
   if (!signed) return problem('signin', 401)
   if (
@@ -224,7 +210,7 @@ export let answerPanel = async (
     person: ticket.person,
     role: role ?? null,
     via: instrumentEid(ticket.via),
-    ...ticket.grant ? {} : { session: sessionId(ticket) },
+    session: sessionId(ticket),
     until: ticket.exp,
   }
   let { panelPage, operatorAnswer, storeAnswer } = await import(

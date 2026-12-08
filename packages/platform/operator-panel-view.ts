@@ -1,7 +1,7 @@
 /** The frame around an Operator conversation beside a page: an app's
  * thread, or the person's whole conversation beside a tab they lend. @module */
 import { createElement as h, type ReactNode } from 'react'
-import { Button, ErrorNotice, IconButton } from '@yaks/ui/parts'
+import { Button, ErrorNotice, IconButton, State } from '@yaks/ui/parts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
 import { LightboxShell } from '@yaks/ux/lightbox'
 import { closeIcon } from '@yaks/ui/modal-head'
@@ -28,6 +28,12 @@ body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_History > .OperatorPanel_Problem { padding: 0; }
 .OperatorPanel_Problem[hidden] { display: none; }
 .OperatorPanel_Actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+/* Beside a tab in the yaks.app extension: the space it talks in, and how its
+   connection stands. Chrome's side panel closes it. */
+.OperatorPanel_Head { flex: none; display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .25rem var(--panel-gutter); }
+.OperatorPanel_Head > :first-child { min-width: 0; }
+.OperatorPanel_Link { margin-inline-start: auto; white-space: nowrap; }
+.OperatorPanel_Link.State-positive > :not(.Dot) { display: none; }
 `
 
 export let panelProblem = (signIn: boolean, chat?: string) =>
@@ -72,19 +78,45 @@ export type PanelView = {
   composer: ReactNode
   /** whether it draws its own close; Chrome's side panel has one already */
   closable?: boolean
+  /** the space picker, beside a tab in the yaks.app extension, over which
+   * the panel says how its connection stands */
+  space?: ReactNode
 }
+
+/** How the panel's connection stands, in a word beside a dot: only the dot
+ * while it is connected. */
+export let panelLink = (connected: boolean) => ({
+  mod: connected ? 'positive' : 'caution',
+  title: connected ? 'Connected' : 'Reconnecting…',
+})
 
 /** The same conversation and message box, and what closes it. The app it
  * sits over goes with every message as its context, so the panel names it
  * only in its box's placeholder. */
 export let panelView = (
-  { empty, chat, conversation, composer, closable = true }: PanelView,
+  { empty, chat, conversation, composer, closable = true, space }: PanelView,
 ) =>
   h(
     'section',
     { className: 'OperatorPanel_Chat', 'aria-label': 'Operator chat' },
     h(EntityPopup, null),
     h(LightboxShell, null),
+    space &&
+      h(
+        'div',
+        { className: 'OperatorPanel_Head' },
+        space,
+        h(
+          State,
+          {
+            ...panelLink(true),
+            className: 'OperatorPanel_Link',
+            role: 'status',
+            'data-panel-link': '',
+          },
+          panelLink(true).title,
+        ),
+      ),
     closable && h(IconButton, {
       of: closeIcon,
       label: 'Close',

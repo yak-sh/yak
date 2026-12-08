@@ -1,6 +1,6 @@
-// The extension's icons, drawn at build time from the host's own mark (the
-// configuration's `icon`), so the toolbar wears the same picture as the
-// host's favicon and app icon.
+// The extension's icons, drawn at build time from yaks.app's own mark
+// (./build.ts `MARK`), so the toolbar wears the same picture as its favicon
+// and app icon.
 
 import sharp from 'sharp'
 

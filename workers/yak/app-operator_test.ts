@@ -8,15 +8,7 @@ import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { derivedEid } from '@yaks/graph/identity'
-import {
-  bearerFor,
-  connector,
-  fresh,
-  kernel,
-  seed,
-  signIn,
-  unique,
-} from './probe.ts'
+import { connector, fresh, kernel, seed, signIn, unique } from './probe.ts'
 import { storeName } from './directory.ts'
 import { GRANT, owning } from './dispatch.ts'
 import { platform } from './directory-rows-probe.ts'
@@ -34,7 +26,7 @@ import { blobKey } from './uploads.ts'
 import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
 import { pageModule } from './page-module-probe.ts'
-import { PANEL_LEND, PANEL_MESSAGE } from '@yaks/platform/operator-panel'
+import { PANEL, PANEL_MESSAGE } from '@yaks/platform/operator-panel'
 import { fetch as directoryFetch } from './directory.ts'
 import { servingCopy } from './serving-probe.ts'
 
@@ -692,36 +684,33 @@ test('the app’s browser session opens its platform frame and sends into the sa
   assertEquals(mark?.getAttribute('href'), `?attachment=${request}&file=0`)
 })
 
-test("a browser extension's sign-in opens the frame of the person's whole conversation, which carries any page it sits beside", async () => {
+test("the extension's side panel opens the person's whole conversation on their yaks.app sign-in, carrying any page it sits beside", async () => {
   let parent = 'chrome-extension://' + 'abcdefghijklmnop'.repeat(2)
-  let bearer = await bearerFor(k, cookie)
-  let lend = (
-    headers: Record<string, string>,
-    q = `?space=${slug}&parent=${parent}`,
-    method = 'POST',
-  ) => k.at('yaks.app', PANEL_LEND + q, { method, headers })
-  let refused = await Promise.all([
-    lend({ cookie }),
-    lend(
-      { authorization: 'Bearer ' + bearer },
-      `?space=${slug}&parent=https://${appHost}`,
-    ),
-    lend({ authorization: 'Bearer ' + bearer, origin: 'https://' + appHost }),
-    lend(
-      { authorization: 'Bearer ' + bearer },
-      `?space=nowhere&parent=${parent}`,
-    ),
-    lend({ authorization: 'Bearer ' + bearer }, undefined, 'GET'),
-  ].map(async (asked) => {
-    let r = await asked
-    await r.body?.cancel()
-    return r.status
-  }))
-  assertEquals(refused, [401, 403, 403, 403, 405])
-  let lent = await lend({ authorization: 'Bearer ' + bearer, origin: parent })
-  assertEquals(lent.status, 200)
-  let { ticket, until } = await lent.json()
-  assertEquals(until > Date.now() / 1000, true)
+  let open = async (headers: Record<string, string>, q: string) => {
+    let r = await k.at('yaks.app', `${PANEL}?${q}`, {
+      headers: { ...embedded, ...headers },
+      redirect: 'manual',
+    })
+    let page = await r.text()
+    return { status: r.status, page, to: r.headers.get('location') }
+  }
+  let ours = new URLSearchParams({ parent, space: slug }).toString()
+  // Signed out, the frame asks the person to sign in; framed by a page that
+  // is no extension, it is refused.
+  let [signedOut, stranger] = await Promise.all([
+    open({}, ours),
+    open({ cookie }, `parent=https://${appHost}`),
+  ])
+  assertStringIncludes(signedOut.page, 'Sign in')
+  assertEquals(stranger.status, 403)
+  // Signed in, it is sent on with a ticket for their space, which a space
+  // they hold no seat in falls back to.
+  let [opened, elsewhere] = await Promise.all([
+    open({ cookie }, ours),
+    open({ cookie }, new URLSearchParams({ parent, space: 'nowhere' }) + ''),
+  ])
+  assertEquals([opened.status, elsewhere.status], [303, 303])
+  let ticket = new URL(opened.to!).searchParams.get('ticket')!
   let frame = await k.at('yaks.app', `/_operator-panel?ticket=${ticket}`, {
     headers: embedded,
   })
@@ -733,6 +722,9 @@ test("a browser extension's sign-in opens the frame of the person's whole conver
   let page = await frame.text()
   assertStringIncludes(page, 'about the page you’re on')
   assertStringIncludes(page, '"lent":true')
+  // Its head names the space it talks in, and how its connection stands.
+  assertStringIncludes(page, 'OperatorPanel_Head')
+  assertStringIncludes(page, 'data-panel-link')
   let request = crypto.randomUUID()
   let form = new FormData()
   form.set('request', request)

@@ -24,26 +24,14 @@
     ]
   },
   "license": "Apache-2.0",
-  "description": "A browser extension that holds a person's agent beside any page in the browser's side panel, and lends it the tab: reading and acting on the page with per-site consent, a Do it before any step that sends, buys, posts or deletes, and an unpacked Chrome extension built from a configuration.",
+  "description": "The yaks.app browser extension: yaks.app's Operator chat in Chrome's side panel, signed in as the person is on yaks.app, with a small bridge that lets the Operator read and act on the tab beside it.",
   "dependencies": {
-    "@yaks/blob": "0.2.36",
-    "@yaks/fp": "0.2.36",
-    "@yaks/oauth": "0.2.36",
-    "@yaks/ui": "0.2.36",
     "esbuild": "0.28.1",
-    "preact": "10.29.7",
-    "preact-render-to-string": "6.7.0",
-    "react-dom": "19.3.0",
     "sharp": "0.35.5"
   },
   "devDependencies": {
-    "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@types/chrome": "^0.3.7",
     "@yaks/testing": "0.2.36",
-    "linkedom": "^0.18.12",
-    "react": "19.3.0"
-  },
-  "peerDependencies": {
-    "react": "^18.3.0 || ^19.0.0"
+    "linkedom": "^0.18.12"
   }
 }

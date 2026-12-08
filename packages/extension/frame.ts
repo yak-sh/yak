@@ -1,10 +1,13 @@
-// The host's chat, framed in the side panel: the messages between the panel
-// and the frame it holds, and what the tab the person is on says of itself
-// beside each message they send. The frame and its credential are the
-// host's; only these messages cross into it. A **glance** is the page as a
-// message carries it: its address and title, what is selected, where it is
-// scrolled and how big it is, and its first headings. Only a site the person
-// allowed is glanced at; on any other the frame is told of no page.
+// yaks.app's Operator chat, framed in the side panel: the messages between
+// the panel and the frame it holds, and what the tab the person is on says of
+// itself beside each message they send. The frame, its sign-in and every
+// screen in it are yaks.app's; only these messages cross into it. A
+// **glance** is the page as a message carries it: its address and title, what
+// is selected, where it is scrolled and how big it is, and its first
+// headings. A site Chrome keeps from the extension (its site-access menu) is
+// not glanced at, and the frame is told of no page.
+
+import type { Answer, Call } from './wire.ts'
 
 /** The name every message between the panel and its frame carries. */
 export let FRAME = 'yaks:operator-panel'
@@ -21,11 +24,12 @@ export type Glance = {
 
 /** What the frame asks of its parent, by `type`: `ready` once it is drawn,
  * `snapshot` (with an `id`) for the page and its picture as a message
- * leaves, `renew` when its ticket is spent, `restore` when it lost one,
- * `problem` when it could not connect, `signin` when the sign-in it came
- * from ended, `close` and `escape` to be put away. Anything else it says
- * (`unread`, `go`) the panel has no use for. */
-export type Heard = { type: string; id?: string }
+ * leaves, `call` (with a `call`) for a browser tool's call to answer,
+ * `microphone` when Chrome would not let it hear them, `renew` and
+ * `restore` for a new ticket, `problem` when it could not connect, `signin`
+ * to sign in to yaks.app, `close` and `escape` to be put away. Anything else
+ * it says (`unread`, `go`) the panel has no use for. */
+export type Heard = { type: string; id?: string; call?: Call['call'] }
 
 /// heard({ name: 'yaks:operator-panel', type: 'snapshot', id: 'a' }) -> { type: 'snapshot', id: 'a' }
 /// heard({ name: 'other', type: 'ready' }) -> null
@@ -33,7 +37,14 @@ export type Heard = { type: string; id?: string }
 export let heard = (data: unknown): Heard | null => {
   let d = data as Record<string, unknown> | null
   if (d?.name != FRAME || typeof d.type != 'string') return null
-  return { type: d.type, ...typeof d.id == 'string' ? { id: d.id } : {} }
+  let c = d.call as Call['call'] | undefined
+  return {
+    type: d.type,
+    ...typeof d.id == 'string' ? { id: d.id } : {},
+    ...c && typeof c.id == 'string' && typeof c.tool == 'string'
+      ? { call: { id: c.id, tool: c.tool, args: c.args ?? {} } }
+      : {},
+  }
 }
 
 /// viewing(null) -> { name: 'yaks:operator-panel', type: 'view', open: true, page: null }
@@ -45,6 +56,13 @@ export let viewing = (page: Glance | null) => ({
   type: 'view',
   open: true,
   page,
+})
+
+/** The panel's answer to a `call`. */
+export let replied = (answer: Answer['answer']) => ({
+  name: FRAME,
+  type: 'answer',
+  answer,
 })
 
 /** The panel's answer to a `snapshot`: the glance at the page now, and its

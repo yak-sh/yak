@@ -2,12 +2,8 @@
 
 export let PANEL = '/_operator-panel'
 export let PANEL_START = '/operator/panel'
-/** Where a browser extension signed in to the platform trades its token for
- * a panel's ticket to the person's own conversation in a space, the panel
- * it shows beside any page (@yaks/extension). */
-export let PANEL_LEND = PANEL + '/lend'
 /** The name each message between the frame and its parent carries: an app's
- * page, or a browser extension's side panel, whose half of them is
+ * page, or the yaks.app extension's side panel, whose half of them is
  * @yaks/extension/frame. */
 export { FRAME as PANEL_MESSAGE } from '@yaks/extension/frame'
 /** The most a page snapshot sent with a message may weigh, in bytes: the

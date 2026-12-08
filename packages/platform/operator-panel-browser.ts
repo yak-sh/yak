@@ -3,7 +3,10 @@ import { type Client, shared } from '@yaks/client'
 import type { Filed } from '@yaks/session/conversation'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { BrowserDrafts } from '@yaks/draft/browser'
-import { protocols } from '@yaks/extension/wire'
+import { protocols } from './socket-bearer.ts'
+import { lending } from './operator-lend-browser.ts'
+import type { mountVoice, voicePage } from './operator-voice-browser.ts'
+import { panelLink } from './operator-panel-view.ts'
 import type { VocabDoc } from '@yaks/vocab'
 import { entityPopups, openEntity } from '@yaks/ux/entity-popup-browser'
 import { entryPresses } from './entry-actions-browser.ts'
@@ -89,6 +92,14 @@ type Talk = {
 
 export type PanelParts = {
   words: VocabDoc[]
+  /** voice beside a tab in the yaks.app extension
+   * (./operator-voice-browser.ts) */
+  voice?: {
+    mount: typeof mountVoice
+    page: typeof voicePage
+    worklet: string
+    style: string
+  }
   dates: (doc: Document) => void
   browserDrafts: (
     client: ReturnType<typeof pageDrafts>['store'],
@@ -136,9 +147,10 @@ export type PanelParts = {
  * boundary. The conversation and its backing credential stay inside it. */
 export let mountPanel = (
   panel: Panel,
-  { words, dates, browserDrafts, mountAsk, mountTalk }: PanelParts,
+  { words, dates, browserDrafts, mountAsk, mountTalk, voice }: PanelParts,
 ): void => {
-  let { at, ticket, app, root, person, space, place, parentOrigin } = panel
+  let { at, ticket, app, root, person, space, place, parentOrigin, slug } =
+    panel
   // The pages its parent may say it sits over: the app's, or any.
   let pages = panel.lent ? null : parentOrigin
   // What the panel follows: its app's, or with none everything.
@@ -237,12 +249,19 @@ export let mountPanel = (
     globalThis.reportError?.(error)
   }
   // A spent ticket is no fault: the parent loads the panel again with a new
-  // one, and this one stands down, so nothing it was doing reports.
+  // one, and this one stands down, so nothing it was doing reports. Beside a
+  // tab in the extension, it opens itself again in its space, signed in by
+  // the person's session.
   let renew = () => {
     if (signal.signal.aborted) return
-    post('renew')
+    if (panel.lent) {
+      let again = new URLSearchParams({ parent: parentOrigin, space: slug })
+      location.replace(`${at}?${again}`)
+    } else post('renew')
     signal.abort()
   }
+  // Beside a tab in the extension, the chat's socket lends the browser.
+  let lent = panel.lent ? lending((call) => post('call', { call })) : null
   let ticketing = ticketed(ticket, panel.until, renew)
   let sendTo = (url: string | Request, init: RequestInit = {}) =>
     ticketing.fetch(url, { signal: signal.signal, ...init })
@@ -308,7 +327,10 @@ export let mountPanel = (
       vault: false,
       wireVault: false,
       fetch: (request) => sendTo(request),
-      connect: (address) => new WebSocket(address, protocols(ticket)),
+      connect: (address) =>
+        lent
+          ? lent.connect(address, protocols(ticket))
+          : new WebSocket(address, protocols(ticket)),
     })
   let newest = () => {
     let latest = talk.latestReply(app?.slug)
@@ -638,11 +660,13 @@ export let mountPanel = (
       pending.get(event.data.id)?.(event.data)
       return
     }
+    if (event.data.type == 'answer') return lent?.answered(event.data.answer)
     if (event.data.type != 'view') return
     let was = shown
     shown = event.data.open === true
     if (!shown && was) turns.obscured()
     page = pageContext(event.data.page, pages)
+    voice?.page(page)
     if (shown && !was && !problem.hidden) readAgain()
     newest()
   }, { signal: signal.signal })
@@ -686,6 +710,26 @@ export let mountPanel = (
     observer.disconnect()
     for (let image of images) URL.revokeObjectURL(image)
   }, { once: true })
+  // How the panel's connection stands, beside a tab in the extension.
+  let link = doc.querySelector<HTMLElement>('[data-panel-link]')
+  let unlink = link && graph([]).wire?.onConnection((open) => {
+    let { mod, title } = panelLink(open)
+    link.className = `State State-${mod} OperatorPanel_Link`
+    link.querySelector('.Dot')!.className = `Dot Dot-${mod}`
+    link.lastChild!.textContent = title
+  })
+  if (unlink) signal.signal.addEventListener('abort', unlink, { once: true })
+  // Voice beside a tab in the extension: the call bears the ticket, and the
+  // page goes with what the person says. Chrome asks for the microphone only
+  // in a tab, so a refusal asks the extension to open one that asks.
+  voice?.mount(ask.querySelector('[data-voice]'), {
+    at: `${at}?voice=1`,
+    worklet: voice.worklet,
+    style: voice.style,
+    protocols: protocols(ticket),
+    page: () => page,
+    denied: () => post('microphone'),
+  }, signal.signal)
   showImages()
   box.hidden = false
   post('ready')

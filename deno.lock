@@ -4426,19 +4426,10 @@
       "packages/extension": {
         "packageJson": {
           "dependencies": [
-            "npm:@jsr/std__assert@1",
             "npm:@types/chrome@~0.3.7",
-            "npm:@yaks/blob@0.2.36",
-            "npm:@yaks/fp@0.2.36",
-            "npm:@yaks/oauth@0.2.36",
             "npm:@yaks/testing@0.2.36",
-            "npm:@yaks/ui@0.2.36",
             "npm:esbuild@0.28.1",
             "npm:linkedom@~0.18.12",
-            "npm:preact-render-to-string@6.7.0",
-            "npm:preact@10.29.7",
-            "npm:react-dom@19.3.0",
-            "npm:react@19.3.0",
             "npm:sharp@0.35.5"
           ]
         }

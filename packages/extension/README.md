@@ -1,38 +1,38 @@
 # @yaks/extension
 
-A browser extension that holds a person's agent beside any page, in Chrome's
-side panel, and lends it the tab they are on. The panel frames the host's chat
-with the agent and tells it of the page beside it. The agent calls a browser
-tool, the host sends the call down a socket to the extension, and the extension
-answers from the tab: its address and title, its visible text, what the person
-selected, a screenshot, or its links, buttons and fields; and it clicks, types
-and navigates there. Nothing is read or done on a site until the person allows
-that site, and a step that sends, buys, posts or deletes waits for the person to
-press **Do it**.
-
-The package is the extension's core and knows no host. A host is a
-**configuration**, given as data, and `build.ts` makes an unpacked Chrome
-extension (Manifest V3) for it.
+The yaks.app browser extension: the person's Operator beside any page, in
+Chrome's side panel. The panel is a frame of yaks.app's Operator chat, signed in
+as the person already is on yaks.app, in their own space; every screen in it
+(signing in, the space picker, the conversation, voice) is yaks.app's. The
+extension's own code is a small bridge between that frame and the tab beside it:
+it tells the chat which page the person is on, and answers the Operator's
+browser tools from the tab: its address and title, its visible text, what the
+person selected, a screenshot, or its links, buttons and fields; and it clicks,
+types and navigates there.
 
 ## Terms
 
-- A **configuration** (`Config`) is the host an extension is made for:
-  `{name, origin, description?}`, such as
-  `{"name": "yaks.app", "origin": "https://yaks.app"}`.
-- A **space** is where the person's agent runs on the host, served at
-  `<space>.<host>`. The extension holds one socket, to one space.
-- A **call** is a tool call the host sends the browser, and an **answer** is
+- The **panel** is the extension's side panel, one per window, following the tab
+  active in it. It frames yaks.app's **chat** with the Operator (`./frame`).
+- A **glance** is the page beside the chat as a message carries it: its address
+  and title, what is selected, where it is scrolled and how big it is, and its
+  first headings.
+- A **call** is a browser tool's call from the Operator, and an **answer** is
   what the browser sends back with the call's id: text, an image beside it, or
   an error (`./wire`).
-- A **site** is a page's origin, `https://example.com`. **Consent** is the list
-  of sites the person allowed, and the one site the agent is asking about.
-- The **panel** is the extension's side panel, one per window, following the tab
-  active in it. It frames the host's **chat** with the agent, and a **glance**
-  is the page beside it as a message carries it (`./frame`).
+- A **site** is a page's origin, `https://example.com`.
 
-## Example
+## How a call travels
 
-A call for the page's text, answered from a page the person allowed:
+The chat holds a socket to the Operator's store. In the panel, that socket says
+it lends the person's browser (`LENDS`), each time it opens. While it is open
+the Operator is offered the browser tools, and sends each call down that socket.
+The chat hands the call to the panel over postMessage, the panel answers it from
+the tab with `chrome.scripting`, and the chat sends the answer back up the
+socket. Close the panel and the socket closes, so the Operator uses the browser
+only while the panel is open.
+
+A call the Operator answered as the tab would:
 
 ````ts
 import { equal } from '@yaks/testing'
@@ -49,74 +49,48 @@ let { answer } = answering(asked, { url: page.url, allowed: true, page })
 equal(answer.id, 'c1')
 equal(answer.text?.endsWith('```\nHello.\n```'), true)
 
-// The same call on a site the person has not allowed is refused, and says
-// the extension is asking them.
-let refused = answering(asked, { url: page.url, allowed: false }).answer
-equal(refused.error?.startsWith('The person has not allowed you'), true)
+// A site the person keeps from the extension in Chrome is refused, and says
+// where they can allow it.
+let kept = answering(asked, { url: page.url, allowed: false }).answer
+equal(kept.error?.includes("Chrome's site-access menu"), true)
 ````
 
 ## Exports
 
-| Import                  | What it offers                                                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `@yaks/extension`       | everything below except the build                                                                                                    |
-| `@yaks/extension/wire`  | `call`, `answer`, `callOf`, `answerOf`, `PING`, and `protocols` and `bearerOf` for the socket's bearer                               |
-| `@yaks/extension/tools` | `TOOLS`, `toolOf` and `PERSON`: the browser tools a host declares to its model, and how long one that `waits` may wait on the person |
-| `@yaks/extension/frame` | `FRAME`, `heard`, `viewing`, `snapped` and `glance`: the messages between the panel and the chat it frames                           |
-| `@yaks/extension/build` | `build(config, dir)`: the unpacked extension                                                                                         |
+| Import                  | What it offers                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `@yaks/extension`       | everything below except the build                                                                   |
+| `@yaks/extension/wire`  | `call`, `answer`, `callOf`, `answerOf`, and `LENDS` and `lendsOf` for a socket that lends           |
+| `@yaks/extension/tools` | `TOOLS` and `toolOf`: the browser tools yaks.app declares to the Operator                           |
+| `@yaks/extension/frame` | `FRAME`, `heard`, `viewing`, `replied`, `snapped` and `glance`: the messages between panel and chat |
+| `@yaks/extension/build` | `build(dir)`: the unpacked extension                                                                |
 
 From `@yaks/extension`:
 
 - `read(doc?, selected?, limit?)` is the `Page` a document shows:
   `{url, title, text, selection}`, and `touch(t, doc?, held?)` lists its
   controls or acts on one.
-- `confirms(call, control)`, `weighty`, `named`, `aims` and `doing` decide a
-  step.
-- `answering(call, seen)`, `needs(tool)`, `asks(call, seen)`,
-  `lends(call, seen)`, `unlent(failed)` and `line(control)` decide an answer
-  from what the tab gave.
-- `site`, `allow`, `revoke`, `allowed`, `ask`, `dismiss` and `pattern` are
-  consent.
-- `configOf`, `socket`, `spaceOf` and `spaceHost` are the connection, and
-  `lending`, `framed` and `ticketOf` the chat's ticket.
-- `registration`, `register`, `provider` and `kept` are signing in.
-- `manifest(config)` is the extension's `manifest.json`, `screen(config, state)`
-  the panel's own part as HTML, `chatting(config,
-  state)` whether it frames
-  the chat, and `asked(state)` whether the badge shows.
+- `aims`, `named` and `doing` read a step.
+- `answering(call, seen)`, `needs(tool)`, `unlent(failed)` and `line(control)`
+  decide an answer from what the tab gave.
+- `site`, `host` and `pattern` name a site and Chrome's permission for it.
+- `ORIGIN` and `chatAt(parent)` are where the panel opens the chat.
 
-## The host's side
+## Signing in and the space
 
-A host declares `TOOLS` to its model, sends each call with
-`call(id, tool,
-args)`, and reads answers with `answerOf`. The socket is the
-host's: the extension opens the configuration's `socket`, `{space}` replaced by
-the person's space, with two subprotocols, a plain `yaks` and
-`bearer.<base64url of the token>`, because a browser's WebSocket can set no
-header. `bearerOf` reads the token back out of the `sec-websocket-protocol`
-header, and the host answers with `yaks`. The extension sends `PING` every 20
-seconds, which the host ignores, so neither the socket nor the browser's service
-worker goes idle.
-
-```ts
-import { equal } from '@yaks/testing'
-import { bearerOf, socket } from '@yaks/extension'
-
-let { url, protocols } = socket(
-  {
-    name: 'yaks.app',
-    origin: 'https://yaks.app',
-    socket: 'wss://yaks.app/manage/{space}/operator?browser=1',
-  },
-  { token: 'secret', space: 'jeff' },
-)
-equal(url, 'wss://yaks.app/manage/jeff/operator?browser=1')
-equal(bearerOf(protocols.join(', ')), 'secret')
-```
+The panel frames
+`https://yaks.app/_operator-panel?parent=<the extension's
+origin>`. yaks.app
+reads the person's own sign-in cookie, which Chrome sends to a frame in an
+extension page on a site the extension may reach, and opens their conversation
+in the space they chose in the chat, else their own. Signed out, the frame says
+so, and its Sign in button opens yaks.app's sign-in in a tab; the chat opens
+again as the person comes back. The chat's head is the space picker and how its
+connection stands.
 
 ## Reading a page
 
-`read` runs inside the page: the extension hands it to
+`read` runs inside the page: the panel hands it to
 `chrome.scripting.executeScript({func: read})`, which sends the function's
 source to the tab, so it closes over nothing in its module. It skips scripts,
 styles, form fields and hidden elements (the `hidden` attribute,
@@ -144,43 +118,19 @@ equal([page.title, page.text, page.selection], [
 ```
 
 Every word the page wrote reaches the model between backtick fences longer than
-any run of backticks inside it, introduced as written by the site.
+any run of backticks inside it, introduced as written by the site, and nowhere
+else.
 
-## Consent
+## Sites
 
-Every call waits for the site it aims at to be allowed: the tab's site, or for
-`browser_navigate` the site it goes to (`aims`). On a site the person has not
-allowed, the extension raises its badge, and the panel asks **Share
-example.com?**; the browser grants a site's permission only during a click
-(`chrome.permissions.request` with `pattern(site)`). The call waits for their
-answer, at most `PERSON` (two minutes), and is then answered: what it asked for,
-or that they said no or did not answer. The panel says whether the tab's site is
-shared, with a button to share it or stop, and lists every shared site under the
-space's name, each with a button to remove it. Every tool is declared with
-`waits`, so a host waits `PERSON` longer than it would for the browser alone.
-
-```ts
-import { equal } from '@yaks/testing'
-import { allow, allowed, ask, NONE, revoke } from '@yaks/extension'
-
-let asking = ask('https://example.com')(NONE)
-equal(asking, { sites: [], asking: 'https://example.com' })
-let yes = allow('https://example.com')(asking)
-equal(allowed('https://example.com')(yes), true)
-equal(revoke('https://example.com')(yes), { sites: [] })
-```
-
-## Screenshots
-
-Chrome's `chrome.tabs.captureVisibleTab` captures a tab only under `activeTab`
-or the permission for every site (`<all_urls>`); a site's own permission is not
-enough. `activeTab` is what the person grants a tab by clicking the extension's
-button on it, and it lasts while that tab stays on the same site. So a
-screenshot keeps per-site consent: when Chrome refuses one (`unlent`), the
-extension waits for the person's click, at most `PERSON`, with its badge raised
-and the panel saying where to click. Opening the panel is the click, and the
-screenshot is taken then. A person who does not click is an answer telling the
-agent to ask them to.
+The extension may use every site from its install (`<all_urls>`), so the page
+the person is on is the Operator's context without a question, as with other AI
+browser extensions. Consent is Chrome's own: the person can keep a site from the
+extension in Chrome's site-access menu. On such a site Chrome won't say the
+tab's address, the chat is told of no page, and a call is refused with where to
+allow it, while Chrome's own request to use the site shows on the toolbar button
+(`chrome.permissions.addHostAccessRequest`). Nothing keeps a copy of Chrome's
+answer.
 
 ## Controlling the tab
 
@@ -211,107 +161,38 @@ equal(controls.map((c) => [c.ref, c.role, c.name, !!c.submits]), [
 ])
 ```
 
-### Do it
+Whether to take a step is the Operator's, as everywhere: it does what the person
+asked ("order it" places the order), and asks them in the conversation first
+about a step that can't be undone and that they didn't ask for.
 
-A step that sends, buys, posts or deletes waits for the person to press **Do
-it** in the panel, with the badge raised until they answer. The rule is the
-extension's own (`confirms`), read from the element and the action:
+## Voice
 
-- a click on a submit button, or on an element whose name has a word such as
-  send, buy, pay, order, post, publish, delete or confirm (`weighty`);
-- Enter typed into a field, unless the field is a search whose name has none of
-  those words;
-- any step the agent passed `confirm: true`.
-
-The agent's `confirm` only adds a question: `confirm: false` removes none, and
-nothing else a page says reaches the rule. A person who presses **Don't**, or
-does not answer within `PERSON`, is an answer the agent reads, and nothing is
-done.
-
-```ts
-import { equal } from '@yaks/testing'
-import { confirms } from '@yaks/extension'
-
-let send = { ref: 'e2', role: 'button', name: 'Send', submits: true }
-let click = (args = {}) => ({ id: 'c', tool: 'browser_click', args })
-equal(confirms(click(), send), true)
-equal(confirms(click({ confirm: false }), send), true)
-equal(confirms(click(), { ref: 'e3', role: 'link', name: 'Next' }), false)
-```
-
-## The side panel
-
-The toolbar button opens the panel
-(`chrome.sidePanel.setPanelBehavior({openPanelOnActionClick: true})`). At its
-top it says which space it is signed in to and how the socket to it stands, the
-site of the tab it follows and whether that site is shared, and what the agent
-waits on the person for; under that it frames the host's chat, once the person
-signed in and chose a space on a host whose configuration names a `panel`.
-
-The chat is the host's page, on the host's origin, and opens with a ticket: the
-background, bearing its token, asks
-`POST <panel>/lend?space=<space>&parent=<the
-extension's origin>` for
-`{ticket, until}` (`lending`, `ticketOf`), and the panel frames
-`<panel>?ticket=<ticket>` (`framed`). The frame asks again when it says its
-ticket is spent (`renew`). Only `./frame` messages cross into it: the panel
-tells it of the page beside it as the person moves (`viewing`), and answers each
-`snapshot` it asks for as a message leaves with a glance and a JPEG of the tab
-(`snapped`). On a site the person has not shared, it tells it of no page.
-
-```ts
-import { equal } from '@yaks/testing'
-import { heard, viewing } from '@yaks/extension/frame'
-
-equal(viewing(null).page, null)
-equal(heard({ name: 'yaks:operator-panel', type: 'renew' }), { type: 'renew' })
-```
-
-## Signing in
-
-The extension registers itself with the host as a public OAuth client
-(`POST <origin>/oauth/register`, `token_endpoint_auth_method: 'none'`) for its
-browser redirect, `https://<id>.chromiumapp.org/`. It then signs in with the
-authorization-code flow and PKCE through `chrome.identity.launchWebAuthFlow`,
-asking for scope `graph` at `<origin>/oauth/authorize` and trading the code at
-`<origin>/oauth/token`. `provider(config, client)` is that door as a
-[@yaks/oauth](../oauth/README.md) provider, which runs the flow and refreshes
-the grant; `kept(area)` keeps the grant in `chrome.storage.local`.
-
-The host's sign-in names no space, so after signing in the person types their
-space's name, or pastes its address (`spaceOf`).
+The chat's Voice button talks to the Operator while the person browses, and the
+call goes on as they move between tabs. Chrome asks for the microphone only on a
+page in a tab, never in a side panel, so the first time, the chat asks the panel
+to open `mic.html`, which asks once for the extension and closes.
 
 ## Building
 
 ```sh
-deno run -A packages/extension/build.ts <config.json> <outdir>
+deno run -A packages/extension/build.ts <outdir>
 ```
 
-writes `manifest.json`, `background.js` and `panel.js` (bundled by esbuild with
-the configuration in them), `panel.html`, `panel.css` (@yaks/ui's parts the
-panel wears, in the linen theme and pencil skin, then `./panel.css`) with the
-files it points at under `ui/`, and `icon16.png` to `icon128.png` drawn from the
-configuration's `icon`, the host's own mark (a file found beside the
-configuration). Load the directory at `chrome://extensions` with Developer mode
-on, through **Load unpacked**.
+copies `manifest.json`, `panel.html`, `panel.css`, `mic.html` and `mic.css`,
+bundles `background.js`, `panel.js` and `mic.js` with esbuild, and draws
+`icon16.png` to `icon128.png` from yaks.app's mark (`MARK`, the picture its
+favicon and app icons come from). Load the directory at `chrome://extensions`
+with Developer mode on, through **Load unpacked**.
 
-The manifest asks for `activeTab`, `scripting`, `storage`, `identity`, `tabs`,
-`sidePanel` and `alarms` (which wakes the service worker each minute to
-reconnect). It may reach the host and its spaces (`https://<host>/*`,
-`https://*.<host>/*`), and every other site is an optional permission
-(`*://*/*`), asked for one site at a time.
+The manifest asks for `scripting` and `sidePanel`, and may reach every site.
 
 ## Limits
 
-- Chrome only: the glue (`background.ts`, `panel.ts`) uses `chrome.*`, and the
-  side panel is Chrome's (114 and later).
-- Chrome opens the side panel only on a click, so an ask that comes while it is
-  closed raises the badge, and the person opens the panel to answer it.
-- It uses the top frame of the active tab in the last focused window; frames
-  inside the page and shadow roots are neither read nor touched, and `read`
-  skips form fields, which `browser_elements` lists.
-- A screenshot of a tab needs the person's click on the extension's button on
-  it, once per tab and site (see Screenshots).
+- Chrome only (133 and later): the bridge uses `chrome.*`, and the side panel is
+  Chrome's.
+- It uses the top frame of the active tab in the panel's window; frames inside
+  the page and shadow roots are neither read nor touched, and `read` skips form
+  fields, which `browser_elements` lists.
 - A click is the element's `click()`, and typing sets its value and sends
   `input` and `change` events; a page that only listens for trusted key presses
   or pointer events may not respond.

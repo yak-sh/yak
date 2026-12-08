@@ -1,12 +1,9 @@
-// The frames between a host's agent and a browser that lends it a tab, said
-// once for every host: a call goes to the browser, an answer comes back with
-// the call's id. The socket they travel on is the host's; how a browser opens
-// it with its bearer token is said here too (`protocols`, `bearerOf`), since
-// both ends must agree on it.
+// The frames between the Operator and the browser that lends it a tab, said
+// once for both ends: a call goes to the browser, an answer comes back with
+// the call's id. They ride the socket the Operator's chat already holds to the
+// Operator's store, once the chat said it lends the browser (`LENDS`).
 
-import { fromBase64url, toBase64url } from '@yaks/fp'
-
-/** A tool call the host sends the browser. */
+/** A tool call the Operator sends the browser. */
 export type Call = { call: { id: string; tool: string; args: Args } }
 
 /** The arguments a call carries, as the model gave them. */
@@ -53,39 +50,11 @@ export let answerOf = (data: unknown): Answer['answer'] | null => {
   return a && typeof a.id == 'string' ? a : null
 }
 
-/** A frame the browser sends every so often to keep its socket open. A host
- * answers nothing and ignores it, as it ignores every frame that is not an
- * answer. */
-export let PING = '{"ping":true}'
+/** The frame a chat sends on its socket, each time it opens, to lend the
+ * person's browser through it: calls then come down that socket. */
+export let LENDS = '{"lends":true}'
 
-// A browser's WebSocket can set no header, so the bearer token rides in the
-// subprotocol list beside the plain `yaks` the host answers with. base64url
-// without padding, because a subprotocol is an HTTP token and `=` is not one.
-/** The subprotocol the socket speaks, and the one the host's 101 names. */
-export let PROTOCOL = 'yaks'
-
-let BEARER = 'bearer.'
-
-/// protocols('abc') -> ['yaks', 'bearer.YWJj']
-/** The subprotocols a browser opens its socket with, for a bearer token. */
-export let protocols = (token: string): string[] => [
-  PROTOCOL,
-  BEARER + toBase64url(new TextEncoder().encode(token)),
-]
-
-/// bearerOf('yaks, bearer.YWJj') -> 'abc'
-/// bearerOf('yaks') -> null
-/// bearerOf(null) -> null
-/** The bearer token a socket's `sec-websocket-protocol` header carries, or
- * null when it carries none. */
-export let bearerOf = (header: string | null): string | null => {
-  let named = header?.split(',').map((p) => p.trim())
-    .find((p) => p.startsWith(BEARER))
-  if (!named) return null
-  try {
-    return new TextDecoder('utf-8', { fatal: true })
-      .decode(fromBase64url(named.slice(BEARER.length))) || null
-  } catch {
-    return null
-  }
-}
+/// lendsOf('{"lends":true}') -> true
+/// lendsOf('{"tab":{}}') -> false
+/** Whether a frame says its socket lends the browser. */
+export let lendsOf = (data: unknown): boolean => parsed(data)?.lends === true

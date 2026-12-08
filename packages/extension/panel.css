@@ -1,84 +1,12 @@
-/* The side panel: its own part over the host's chat, which fills the rest.
-   Everything else it wears is @yaks/ui's, in the theme and skin the host's
-   own pages wear (build.ts). */
+/* The side panel is yaks.app's Operator chat, and nothing else. */
 html,
-body {
+body,
+#chat {
   height: 100%;
   margin: 0;
 }
-body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-#top {
-  flex: none;
-  padding: .75rem 1rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
 #chat {
-  flex: 1 1 auto;
-  min-height: 0;
+  display: block;
   width: 100%;
   border: 0;
-  background: var(--bg);
-}
-#chat[hidden] {
-  display: none;
-}
-.Panel_Top {
-  display: flex;
-  flex-direction: column;
-  gap: .75rem;
-}
-.Panel_Space > summary {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  cursor: pointer;
-}
-.Panel_Space > summary strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.Panel_Account {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem;
-  margin-top: .5rem;
-}
-.Panel_Site {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .25rem .5rem;
-}
-.Panel_Host {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.Panel_Site > .Button {
-  margin-inline-start: auto;
-}
-.Panel_Name {
-  display: flex;
-  align-items: center;
-  gap: .25rem;
-}
-.Panel_Name > .Field {
-  flex: 1;
-  min-width: 0;
-}
-form.Panel_Space {
-  display: flex;
-  flex-direction: column;
-  gap: .5rem;
-  align-items: flex-start;
-}
-.Panel_Doing {
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }

@@ -1,8 +1,8 @@
-// What the browser answers a call, decided from what the tab gave. The glue
-// asks the tab for what a tool `needs` (the page read, a screenshot, its
-// controls, a step done), and only on a site the person allowed; `answering`
+// What the browser answers a call, decided from what the tab gave. The side
+// panel asks the tab for what a tool `needs` (the page read, a screenshot, its
+// controls, a step done), on any site Chrome lets it use; `answering`
 // turns that into the answer frame's fields. Every word from the page reaches
-// the model fenced, as the page's.
+// the model fenced, as the page's, and only here.
 
 import type { Page } from './read.ts'
 import type { Control } from './touch.ts'
@@ -10,19 +10,16 @@ import type { Answer, Call, Shot } from './wire.ts'
 import { host, site } from './consent.ts'
 import { aims, doing, named } from './act.ts'
 
-/** How the person answered a question a call waited on, when it was not yes:
- * they said no, or nothing in time. */
-export type Answered = 'no' | 'none'
-
-/** What the tab gave for one call: its address and title, whether the person
- * allowed the site the call aims at (./act.ts `aims`), and what the tool
- * needed, or why that failed. */
+/** What the tab gave for one call: its address and title, whether Chrome
+ * lets the extension use the site the call aims at (./act.ts `aims`), and
+ * what the tool needed, or why that failed. Chrome won't say a tab's address
+ * on a site the person kept from the extension in its site-access menu, so
+ * one it would not say is `hidden`. */
 export type Seen = {
   url: string
   title?: string
+  hidden?: true
   allowed: boolean
-  /** The person's answer when asked to allow the site, or to press Do it. */
-  answered?: Answered
   page?: Page
   /** A screenshot, as the `data:` URL the browser captures. */
   shot?: string
@@ -30,8 +27,8 @@ export type Seen = {
   controls?: Control[]
   /** Why a listing is not the whole page. */
   more?: string
-  /** Where the tab is after a step, and whether the person allowed its
-   * site, without which nothing of it is said. */
+  /** Where the tab is after a step, and whether Chrome lets the extension
+   * use its site, without which nothing of it is said. */
   now?: { url: string; title?: string; allowed: boolean }
   failed?: string
 }
@@ -91,8 +88,8 @@ export let line = (c: Control): string =>
     ].filter(Boolean).join(', '),
   ].filter(Boolean).join(' ')
 
-// Where a step left the tab: its address and title on a site the person
-// allowed, and only the site's name on one they have not.
+// Where a step left the tab: its address and title on a site the extension
+// may use, and only the site's name on one the person kept from it.
 let after = ({ now }: Seen) =>
   !now
     ? ''
@@ -103,7 +100,7 @@ let after = ({ now }: Seen) =>
     : site(now.url)
     ? `The tab is now on ${
       host(site(now.url)!)
-    }, which the person has not allowed, so nothing of it is read.`
+    }, which the person keeps from yaks.app in Chrome, so nothing of it is read.`
     : `The tab is now at ${now.url}.`
 
 let did = (call: Call['call'], s: Seen) =>
@@ -174,19 +171,12 @@ let GIVES: Record<Need, keyof Seen | undefined> = {
   go: 'now',
 }
 
-// Why the site a call aims at is not open to it.
-let unallowed = (s: Seen, on: string) =>
-  s.answered == 'no'
-    ? `The person chose not to let you use ${
-      host(on)
-    }. Ask them in the conversation before trying it again.`
-    : s.answered == 'none'
-    ? `The person has not answered whether you may use ${
-      host(on)
-    }. The extension still asks them in its side panel; ask them to open it and choose.`
-    : `The person has not allowed you to use ${
-      host(on)
-    } yet. The extension is asking them now; try again once they allow it.`
+// Why the site a call aims at is not open to it: `on` names it, or none
+// names the tab's own, which Chrome would not say.
+let kept = (on: string | null) =>
+  `The person keeps ${
+    on ? host(on) : 'the site of their tab'
+  } from yaks.app in Chrome's site-access menu, so you can't use it. If they want you to, they can allow it there: Chrome shows the request on the yaks.app button in the toolbar.`
 
 // Why a step on a control was not done.
 let undone = (call: Call['call'], s: Seen): string | undefined => {
@@ -200,14 +190,13 @@ let undone = (call: Call['call'], s: Seen): string | undefined => {
     } but the ${c.role} named below. List the elements again with browser_elements and use the ref of what you mean.\n${
       quoted('Its name', c.name)
     }`
-    : s.answered == 'no'
-    ? `The person pressed Don't, so nothing was done: ${doing(call, c)}.`
-    : s.answered == 'none'
-    ? `The person did not press Do it in time, so nothing was done: ${
-      doing(call, c)
-    }. Ask them in the conversation, then try again.`
     : undefined
 }
+
+// Whether the site a call aims at is a web page's, or the tab's own while
+// Chrome won't say it.
+let onWeb = (call: Call['call'], s: Seen, on: string | null) =>
+  !!on || !!s.hidden && call.tool != 'browser_navigate'
 
 // Why a call can't be answered.
 let refusal = (call: Call['call'], s: Seen): string | undefined => {
@@ -217,24 +206,20 @@ let refusal = (call: Call['call'], s: Seen): string | undefined => {
   let need = needs(tool)
   return !TOLD[tool]
     ? `This browser has no tool called ${tool}.`
-    : !on
+    : !onWeb(call, s, on)
     ? tool == 'browser_navigate'
       ? `${aimed || 'No address'} is not a web address the browser opens.`
       : `The person's tab (${
         s.url || 'no address'
       }) is not a web page, so the browser can't use it.`
-    : !s.allowed
-    ? unallowed(s, on)
+    : !s.allowed || !on
+    ? kept(on)
     : need == 'shot' && unlent(s.failed)
-    ? `Chrome lets the extension take a screenshot of a tab only after the person clicks the extension's button in their browser's toolbar while on that tab, and they have not yet. Ask them to click it on ${
+    ? `Chrome lets the extension take a screenshot of a tab only after the person clicks the yaks.app button in their browser's toolbar while on that tab, and they have not yet. Ask them to click it on ${
       host(on)
     }, then try again; it then works on that site in that tab until the tab leaves it. browser_text reads the page without it.`
     : need == 'act' && undone(call, s)
     ? undone(call, s)
-    : tool == 'browser_navigate' && s.answered
-    ? `The person ${
-      s.answered == 'no' ? "pressed Don't" : 'did not press Do it in time'
-    }, so the tab did not go to ${aimed}.`
     : s.failed
     ? `The browser could not do ${tool} on ${s.url}: ${s.failed}`
     : need && GIVES[need] && !s[GIVES[need]!]
@@ -251,19 +236,4 @@ export let answering = (call: Call['call'], seen: Seen): Answer => {
       ...(refused ? { error: refused } : TOLD[call.tool].says(seen, call)),
     },
   }
-}
-
-/** Whether a call waits on the person's consent for the site it aims at: the
- * glue keeps the question for the side panel, and waits for their answer. */
-export let asks = (call: Call['call'], seen: Seen): string | null => {
-  let on = site(aims(call, seen.url))
-  return TOLD[call.tool] && on && !seen.allowed && !seen.answered ? on : null
-}
-
-/** Whether a screenshot waits on the person's click on the extension's
- * button, on the site it names: the glue keeps it for the side panel, and takes it
- * again once the panel opens. */
-export let lends = (call: Call['call'], seen: Seen): string | null => {
-  let on = site(seen.url)
-  return needs(call.tool) == 'shot' && on && unlent(seen.failed) ? on : null
 }

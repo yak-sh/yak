@@ -1,0 +1,12 @@
+/* The page that asks once for the microphone, for voice in the side panel. */
+body {
+  font: 16px/1.5 system-ui, sans-serif;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+main {
+  max-width: 28rem;
+  padding: 1.5rem;
+}

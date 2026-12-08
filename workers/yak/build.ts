@@ -33,8 +33,12 @@ import { caught, refusing, stopped } from './defects.ts'
 import { refuse } from '@yaks/api/refuse'
 import { elapsed, hop, reported, type Tally, tallying } from './lib/hops.ts'
 import { headed } from '@yaks/workerd/upgrade'
-import { type Browsers, browsers, type Lent } from './operator-browser.ts'
-import { PROTOCOL, protocolled } from './protocol.ts'
+import {
+  type Browsers,
+  browsers,
+  type Lent,
+} from '@yaks/platform/operator-browser'
+import { lendsOf } from '@yaks/extension/wire'
 import { managePath } from '@yaks/platform/routes'
 import type { Handoff } from '@yaks/platform/operator-handoff'
 import { HEARD, WAKE, WARM } from './door.ts'
@@ -91,12 +95,14 @@ let tabOf = (data: string | ArrayBuffer) => {
   } catch { /* not a tab's say */ }
 }
 
-// Who is at a socket of the Operator's own: a browser lent to it
-// (operator-browser.ts).
-type Socket = Lent
-// A page reading the Operator's store (operator-api.ts), and where its tab
-// is, once it said.
-type Paged = { read?: { person?: string }; tab?: Tab }
+// A page reading the Operator's store (operator-api.ts), where its tab is,
+// once it said, and who lends their browser through it, once it said that
+// (@yaks/platform/operator-browser).
+type Paged = {
+  read?: { person?: string; administrative?: boolean }
+  tab?: Tab
+  lends?: Lent
+}
 
 let storeParts = () =>
   Promise.all([
@@ -146,7 +152,7 @@ export class Builder extends Durable {
   })
   // The browsers people lend the Operator, and the calls asked of them that
   // wait for an answer: in memory, as the step waiting on one is.
-  #lent: Browsers
+  #lent: Browsers<Wire>
 
   constructor(ctx: State, env: Env) {
     // What it opens is the Operator, whose works its alarm runs; what its
@@ -160,6 +166,7 @@ export class Builder extends Durable {
     this.#env = keysOn(env)
     this.#lent = browsers(
       () => ctx.getWebSockets(),
+      (ws) => (ws.deserializeAttachment() as Paged | null)?.lends ?? null,
       (held) => this.#writes(held),
       env.CLOCK,
     )
@@ -684,14 +691,6 @@ export class Builder extends Durable {
     let tasks = new URL(request.url).pathname == '/operator/tasks'
     if (!writes(role) && !(tasks && role == 'viewer')) {
       return no(403, NOT_A_WRITER)
-    }
-    if (new URL(request.url).pathname == '/operator/browser') {
-      return this.#accept({
-        browser: true,
-        person,
-        space: spaceId,
-        administrative: access.administrative,
-      }, request)
     }
     let read = await reading
     let awake = Date.now()
@@ -1355,25 +1354,6 @@ export class Builder extends Durable {
     },
   })
 
-  // The 101, and the socket handed to the runtime so it outlives this object:
-  // a browser lent to the Operator, which speaks the platform's subprotocol,
-  // which the 101 names as a browser requires (identity.ts `PROTOCOL`).
-  #accept(held: Socket, request?: Request): Response {
-    let pair = new WebSocketPair()
-    this.#ctx.acceptWebSocket(pair[1])
-    pair[1].serializeAttachment(held)
-    return new Response(
-      null,
-      {
-        status: 101,
-        webSocket: pair[0],
-        headers: request && protocolled(request)
-          ? { 'sec-websocket-protocol': PROTOCOL }
-          : {},
-      } as ResponseInit & { webSocket: unknown },
-    )
-  }
-
   // Where `person` is on this Operator, across their tabs watching a
   // conversation of theirs here (all but `closing`), each a socket of its
   // store that said its tab, kept as their whereabouts (whereabouts.ts).
@@ -1398,13 +1378,36 @@ export class Builder extends Durable {
     })
   }
 
-  /** A frame from a page reading the Operator's store, or from a browser
-   * lent to it. A page saying where its tab is (`{tab}`) says where its
-   * person is. */
+  // The person at a page's socket lends their browser through it: the
+  // Operator's calls to it go down that socket.
+  async #lends(ws: Wire, held: Paged) {
+    let { person, administrative } = held.read ?? {}
+    if (!person || held.lends) return
+    let { store } = await this.#stored()
+    let { spaceOf } = await import('./operator-root.ts')
+    let space = this.ctx.id?.name ?? await spaceOf(store)
+    if (!space) return
+    // Read again: the store may have kept a subscription on it meanwhile.
+    ws.serializeAttachment({
+      ...ws.deserializeAttachment() as Paged,
+      lends: { person, space, ...administrative ? { administrative } : {} },
+    })
+  }
+
+  /** A frame from a page reading the Operator's store. A page saying where
+   * its tab is (`{tab}`) says where its person is; one saying it lends their
+   * browser (@yaks/extension/wire `LENDS`) is sent the Operator's browser
+   * calls, and answers them. */
   override webSocketMessage(ws: Wire, data: string | ArrayBuffer): void {
-    let held = ws.deserializeAttachment() as Socket | Paged | null
+    let held = ws.deserializeAttachment() as Paged | null
     // A page reading the Operator's store through @yaks/api.
     if (paged(held)) {
+      if (lendsOf(data)) {
+        return void this.#lends(ws, held!).catch((e) =>
+          caught(e, { request: 'operator browser' })
+        )
+      }
+      if (this.#lent.heard(ws, data)) return
       let said = tabOf(data)
       let person = (held as Paged).read?.person
       if (said && person) {
@@ -1423,20 +1426,15 @@ export class Builder extends Durable {
       return void this.#stored().then(({ door }) => door.message(ws, data))
         .catch((e) => caught(e, { request: 'operator socket' }))
     }
-    // A lent browser answers the calls asked of it (operator-browser.ts).
-    if (held && 'browser' in held) {
-      this.#lent.heard(held, data).catch((e) =>
-        caught(e, { request: 'operator browser' })
-      )
-    }
   }
 
-  /** A socket closed. A lent browser's calls fail at once, rather than
-   * waiting out the person. */
+  /** A socket closed. The calls asked of a browser lent through it fail at
+   * once, rather than waiting out their time. */
   override webSocketClose(ws: Wire): void {
-    let held = ws.deserializeAttachment() as Socket | Paged | null
+    let held = ws.deserializeAttachment() as Paged | null
     if (paged(held)) {
-      let { tab, read } = held as Paged
+      let { tab, read, lends } = held as Paged
+      if (lends) this.#lent.gone(ws)
       if (tab && read?.person) {
         void this.#present(read.person, ws).catch((e) =>
           caught(e, { request: 'operator whereabouts' })
@@ -1445,7 +1443,6 @@ export class Builder extends Durable {
       return void this.#stored().then(({ door }) => door.close(ws))
         .catch((e) => caught(e, { request: 'operator socket' }))
     }
-    if (held && 'browser' in held) this.#lent.gone(ws)
   }
 }
 

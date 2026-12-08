@@ -1,0 +1,100 @@
+// The calls the Operator asks of a browser lent through a chat's socket:
+// each goes to its person's newest, an answer settles the call it names, and
+// a socket gone or a seat lost fails them.
+import { assertEquals, assertRejects } from '@std/assert'
+import { clock, test, until } from '@yaks/testing'
+import { answer, callOf } from '@yaks/extension/wire'
+import { CallError } from '@yaks/tools/errors'
+import { browsers, GONE, type Lent, NONE, WAIT } from './operator-browser.ts'
+
+// A socket its host holds: what it was sent, and who lends through it.
+let socket = (lends: Lent | null) => ({
+  lends,
+  sent: [] as string[],
+  closed: false,
+  send(data: string) {
+    this.sent.push(data)
+  },
+  close() {
+    this.closed = true
+  },
+})
+type Held = ReturnType<typeof socket>
+
+let ADA = 'ada'
+let lent: Lent = { person: ADA, space: 's' }
+let time = clock()
+let open: Held[] = []
+// Who writes in the space, as the directory has it now.
+let seats = new Set<string>([ADA])
+let tab = browsers(
+  () => open,
+  (ws) => ws.lends,
+  (held) => Promise.resolve(seats.has(held.person)),
+  time,
+)
+
+test('a call goes to the person’s newest browser and its answer settles it', async () => {
+  let older = socket(lent), newer = socket(lent)
+  let theirs = socket({ ...lent, person: 'someone else' })
+  let reading = socket(null)
+  open.splice(0, open.length, older, theirs, newer, reading)
+  let asked = tab.ask(ADA, 'browser_text', {})
+  await until(() => newer.sent.length > 0)
+  let sent = callOf(newer.sent[0])!
+  assertEquals([older.sent, sent.tool], [[], 'browser_text'])
+  // Another person's browser can't answer it, and a socket that lends
+  // nothing hears no answer at all.
+  assertEquals(tab.heard(theirs, answer({ id: sent.id })), true)
+  assertEquals(tab.heard(reading, answer({ id: sent.id })), false)
+  tab.heard(newer, answer({ id: sent.id, text: 'Hello' }))
+  assertEquals(await asked, { id: sent.id, text: 'Hello' })
+})
+
+test('no browser is a refusal, and a browser that never answers an error', async () => {
+  open.splice(0, open.length, socket(null))
+  let none = await assertRejects(() => tab.ask(ADA, 'browser_text', {}))
+  assertEquals([none instanceof CallError, (none as Error).message], [
+    true,
+    NONE,
+  ])
+  open.push(socket(lent))
+  let quiet = tab.ask(ADA, 'browser_page', {})
+  await time.advance(WAIT)
+  let late = await assertRejects(() => quiet)
+  assertEquals(late instanceof CallError, false)
+})
+
+test('a socket gone fails the calls asked of it', async () => {
+  let ws = socket(lent)
+  open.splice(0, open.length, ws)
+  let shot = tab.ask(ADA, 'browser_screenshot', {})
+  await until(() => ws.sent.length > 0)
+  tab.gone(ws)
+  let gone = await assertRejects(() => shot)
+  assertEquals([gone instanceof CallError, (gone as Error).message], [
+    true,
+    GONE,
+  ])
+})
+
+test('a browser whose person no longer writes in the space answers nothing more, and closes', async () => {
+  let ws = socket(lent)
+  open.splice(0, open.length, ws)
+  let shot = tab.ask(ADA, 'browser_screenshot', {})
+  await until(() => ws.sent.length > 0)
+  let { id } = callOf(ws.sent[0])!
+  seats.delete(ADA)
+  try {
+    tab.heard(ws, answer({ id, text: 'Hello' }))
+    let gone = await assertRejects(() => shot)
+    let none = await assertRejects(() => tab.ask(ADA, 'browser_text', {}))
+    assertEquals(
+      [(gone as Error).message, (none as Error).message, ws.sent.length],
+      [GONE, NONE, 1],
+    )
+    assertEquals(ws.closed, true)
+  } finally {
+    seats.add(ADA)
+  }
+})

@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "yaks.app",
+  "version": "0.3.0",
+  "description": "Talk to your yaks.app Operator beside any page, about the page you're on.",
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_title": "yaks.app",
+    "default_icon": {
+      "16": "icon16.png",
+      "32": "icon32.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "side_panel": { "default_path": "panel.html" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["scripting", "sidePanel"],
+  "host_permissions": ["<all_urls>"]
+}
