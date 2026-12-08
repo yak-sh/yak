@@ -348,6 +348,33 @@ test('a stalled picture cache cannot hold the cold document or cause a second fe
   }
 })
 
+test('a shelled page with no picture in time opens at once as the generic shell, which takes the page the worker asked for', async () => {
+  let time = clock()
+  let stalled = Promise.withResolvers<void>()
+  let w = worker(2, { genericShell: page('opening the site') }, {
+    open: () => stalled.promise,
+  }, time)
+  w.site.set('/manage/updates', page('the updates'))
+  w.site.set('/pricing', page('prices'))
+  let opened = w.open('/manage/updates')
+  let elsewhere = w.open('/pricing')
+  await time.advance(250)
+  let drawn = (await opened)!
+  equal([drawn.includes('opening the site'), drawn.includes(SHELL)], [
+    true,
+    true,
+  ])
+  equal(await w.ask('/manage/updates', { fresh: true }), page('the updates'))
+  // Only where the shell stands for the page, and only online.
+  equal(await elsewhere, page('prices'))
+  w.navigator.onLine = false
+  let offline = w.open('/manage/updates')
+  stalled.resolve()
+  equal(await offline, page('the updates'))
+  equal(w.asked, ['/manage/updates', '/pricing', '/manage/updates'])
+  await w.settled()
+})
+
 test('an offline open still uses its picture when Cache Storage is slow', async () => {
   let time = clock()
   let stalled = Promise.withResolvers<void>()

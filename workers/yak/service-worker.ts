@@ -2,7 +2,8 @@
 // site pushes (@yaks/push/worker), and its pages and files kept so opening
 // one again draws at once (@yaks/web/worker), the page a notification opens
 // kept as the push arrives, and the frame's shell drawn at once for every
-// other page in it (@yaks/platform/routes `framed`). Signing out (`LOGOUT`),
+// other page in it (@yaks/platform/routes `framed`), or the site's opening
+// shell where neither comes in time. Signing out (`LOGOUT`),
 // and the sign-in page, forget every kept page and each person's page graph
 // (@yaks/platform/page-graph `pageDatabase`, said here as the name it is,
 // since importing it would bring all it imports into the worker). An open it
@@ -22,6 +23,7 @@ import { ADMIN, framed, LOGOUT } from '@yaks/platform/routes'
 // @yaks/platform's page report door (workers/yak/page-report.ts `PATH`).
 let BROKE = '/api/report'
 let look = opening('/apple-touch-icon.png', BROKE)
+let shell = openingShell(look)
 
 keeping(globalThis as unknown as Scope, {
   forget: [LOGOUT, '/login'],
@@ -33,7 +35,8 @@ keeping(globalThis as unknown as Scope, {
   // A static navigation route checks the cache outside the fetch handler's
   // 250 ms online deadline. On iPhone, keep pictures but look them up there.
   staticPictures: !/\biPhone\b/.test(globalThis.navigator.userAgent),
-  shellOnly: { [ADMIN]: openingShell(look) },
+  shellOnly: { [ADMIN]: shell },
+  genericShell: shell,
   opening: (source) =>
     `(${keptDraftScript()}, ${openScript(OPEN_PATH, source)})`,
   report: OPEN_PATH,

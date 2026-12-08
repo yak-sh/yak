@@ -7,8 +7,9 @@
  *   asks it (`FRESH`), for the bootstrap to take.
  * - A page opened with no picture of its own, at an address the site's
  *   shell stands for (`shelled`), is answered with the shell the same way:
- *   the newest one a page sent. A slow picture lookup falls back to the
- *   original network navigation when online.
+ *   the newest one a page sent. When neither comes in time online, it is
+ *   answered with the site's generic shell (`genericShell`), which no cache
+ *   holds, and any other page with the original network navigation.
  * - A page sends snapshots while open (./keep.ts), and its picture is kept
  *   under its address, the newest `pages` of them.
  * - A file named by its bytes (`named`, a path prefix) never changes, so it
@@ -92,6 +93,11 @@ export type Keeping = {
   report?: string
   broke?: string
   pictures?: boolean
+  /** The shell drawn at once for an address `shelled` stands for when no
+   * picture comes in time: on an iPhone opened cold, Cache Storage can take
+   * seconds, and the page itself draws nothing until the server, its sheet
+   * and its head scripts are in. */
+  genericShell?: string
   /** Let the browser check the picture cache before starting a stopped
    * worker. Set false to apply the worker's own lookup deadline to opens. */
   staticPictures?: boolean
@@ -542,17 +548,19 @@ export let keeping = (
       headers,
     })
   }
+  // A shell drawn from the worker's own code, never a cache, whose page is
+  // read live.
+  let generic = (html: string) =>
+    stored(picture(html, Date.now(), {
+      opening: opts.opening?.('shell'),
+      door: opts.broke,
+      shell: true,
+      live: true,
+    }))
   // A page's own picture, else the shell where it stands for the page.
   let kept = async (key: string) => {
     let shellOnly = shellAt(key)
-    if (shellOnly != null) {
-      return stored(picture(shellOnly, Date.now(), {
-        opening: opts.opening?.('shell'),
-        door: opts.broke,
-        shell: true,
-        live: true,
-      }))
-    }
+    if (shellOnly != null) return generic(shellOnly)
     let pages = await caches.open(PAGES)
     let draw = async (key: string) => {
       let res = await pages.match(key)
@@ -608,19 +616,21 @@ export let keeping = (
     })
     let cancel: (() => void) | undefined
     // Offline, a slow picture may be the only way to show this page.
-    let drawn = scope.navigator?.onLine == false
-      ? await lookup
-      : await Promise.race([
-        lookup,
-        new Promise<undefined>((done) =>
-          cancel = time.after(PICTURE_WAIT, () => done(undefined))
-        ),
-      ]).finally(() => cancel?.())
+    let offline = scope.navigator?.onLine == false
+    let drawn = offline ? await lookup : await Promise.race([
+      lookup,
+      new Promise<undefined>((done) =>
+        cancel = time.after(PICTURE_WAIT, () => done(undefined))
+      ),
+    ]).finally(() => cancel?.())
     if (!drawn) {
       // No picture was sent, so don't fetch a separate replacement if the
       // cache wakes up later. Let go of the unread picture body instead.
       void lookup.then((res) => res?.body?.cancel()).catch(() => {})
-      return network()
+      if (offline || !opts.genericShell || !opts.shelled?.(key)) {
+        return network()
+      }
+      drawn = generic(opts.genericShell)
     }
     // The picture's bootstrap reads its page whole before writing it over
     // the picture, at the address redirects end at, so the page is asked as
