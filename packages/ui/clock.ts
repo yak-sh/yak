@@ -3,7 +3,7 @@
  * @module
  */
 import { useStore } from './store.ts'
-import { createContext, useCallback, useContext } from 'react'
+import { type Context, createContext, useCallback, useContext } from 'react'
 import { type Clock, system } from '@yaks/fp'
 
 type Ticker = { at: number; readers: Set<() => void>; cancel?: () => void }
@@ -28,7 +28,9 @@ let start = (clock: Clock, every: number, t: Ticker): void => {
  * the server's said, and reads the host clock once it has hydrated. A page
  * learns the moment from the drawing (@yaks/ux Conversation `drawnAt`); a
  * date drawn about one moment draws its ages and dividers alike. */
-export let DrawnAt = createContext<number | undefined>(undefined)
+export let DrawnAt: Context<number | undefined> = createContext<
+  number | undefined
+>(undefined)
 
 /** A host clock read `every` so many milliseconds (a minute unless said),
  * subscribed only while the date is mounted. On a server, and hydrating, it
