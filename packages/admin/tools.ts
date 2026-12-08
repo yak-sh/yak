@@ -79,7 +79,8 @@ import {
   supportAnswer,
   supportContracts,
   supportNow,
-  supportWaiting,
+  type SupportThread,
+  supportThreads,
   tunnelNow,
   unlink,
   usesIn,
@@ -145,6 +146,18 @@ let within = (cwd: string | undefined, path: string) => {
     )
   }
   return resolve(cwd, path)
+}
+
+// One support thread in a list: its id and title, then whether it is
+// completed, and the fixes it was answered with.
+let listing = (t: SupportThread) => {
+  let fixes = (t.messages ?? []).flatMap((m) => m.fixes)
+    .map((f) => f.title ?? f.eid)
+  return [
+    `${t.eid}  ${t.title}`,
+    t.completed ? `completed ${t.completed.at ?? ''}`.trim() : 'open',
+    ...fixes.length ? [`fix ${fixes.join('; ')}`] : [],
+  ].join('  ·  ')
 }
 
 let out = (line: string) => console.log(line)
@@ -796,18 +809,26 @@ export let runs = (
       let thread = word(a, 'thread')
       let text = word(a, 'text'), reply_to = word(a, 'reply_to')
       let named = word(a, 'fix'), complete = a.complete === true
+      let open = a.open === true
+      let words = word(a, 'words'), person = word(a, 'person')
       if (!thread && (text || reply_to || named || complete)) {
         throw new CallError('thread', 'name the thread to answer')
       }
       let writes = !!(text || reply_to || named || complete)
       let at = await (writes ? writing(a) : acting(a))
       if (!thread) {
-        let { threads } = await supportWaiting(at.bearer)
+        let { threads } = await supportThreads(at.bearer, {
+          open,
+          words,
+          person,
+        })
         return [said(
           call,
           threads.length
-            ? threads.map((t) => `${t.eid}  ${t.title}`)
-            : 'no thread is waiting',
+            ? threads.map(listing)
+            : open
+            ? 'no thread is waiting'
+            : 'no thread',
         )]
       }
       let fix = named

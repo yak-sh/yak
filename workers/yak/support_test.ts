@@ -303,6 +303,11 @@ let support = (fields?: Record<string, string>, cookie = k.owner.cookie) =>
       }
       : { headers: { cookie } }),
   })
+// The threads TaskMaster's list names, narrowed by `of`.
+let threadIds = async (of: Record<string, string> = {}) =>
+  ((await (await k.at(k.host, `/api/support?${new URLSearchParams(of)}`, {
+    headers: { cookie: k.owner.cookie },
+  })).json()).threads as { eid: string }[]).map((t) => t.eid)
 let letterOf = async (about: string, at: Kernel = k) => {
   await at.settled()
   return (await meta(at).query(
@@ -363,6 +368,13 @@ test('a thread is opened, answered and read in the same place', async () => {
   equal(read.value.messages[0].fixes.length, 1)
   ok(read.value.completed)
   assertStringIncludes(read.text, 'Fixed: the board wraps now.')
+  // Completed, it leaves the open list; the whole list, its words and its
+  // person still find it.
+  ok(!(await threadIds({ open: 'true' })).includes(thread))
+  ok((await threadIds()).includes(thread))
+  ok((await threadIds({ words: 'scrolls sideways' })).includes(thread))
+  ok(!(await threadIds({ words: 'never said' })).includes(thread))
+  ok(!(await threadIds({ person: 'nobody@example.com' })).includes(thread))
   assertStringIncludes(read.text, 'Completed')
 
   // And adds to it, which TaskMaster is told of in a letter of its own, and
@@ -372,8 +384,7 @@ test('a thread is opened, answered and read in the same place', async () => {
   equal([mine.from, mine.words], ['person', 'Thank you!'])
   ok((await letterOf(mine.message))?.delivered)
   equal(more.value.completed, null)
-  let waiting = (await (await support()).json()).threads
-  ok(waiting.some((t: { eid: string }) => t.eid == thread), 'reopened')
+  ok((await threadIds({ open: 'true' })).includes(thread), 'reopened')
 })
 
 test('nobody else reads a thread, and nobody writes its owner', async () => {

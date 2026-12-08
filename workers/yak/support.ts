@@ -28,7 +28,7 @@
 // tool and the thread's page (support-page.ts) both go through them, and
 // each platform answer is carried to whoever the thread is for
 // (support-reply.ts).
-import { line, sub } from '@yaks/query'
+import { joined, line, sub } from '@yaks/query'
 import { type Bundle, mint, minted } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { link as linked } from '@yaks/edge'
@@ -406,11 +406,34 @@ export let read = async (
   return threadOf(row, messages, edges, kept)
 }
 
-/** The threads the platform has not completed, newest first. */
-export let waiting = async (store: Meta, limit = 20): Promise<Thread[]> =>
-  (await store.query(
-    line`${sub(THREAD)}&!completed&.order=-created.at&.limit=${limit}`,
-  )).map((row) => threadOf(row, [], []))
+/** What a list of threads is narrowed to: those not yet completed, those
+ * whose words contain `words`, those `person` opened. */
+export type Listing = {
+  open?: boolean
+  words?: string | null
+  person?: string | null
+  limit?: number
+}
+
+/** The threads, newest first, each whole, so its outcome and the fix it was
+ * answered with show beside it. */
+export let listed = async (
+  store: Meta,
+  { open, words, person, limit = 20 }: Listing = {},
+): Promise<Thread[]> => {
+  let rows = await store.query(
+    line`${
+      sub(joined([
+        THREAD,
+        ...open ? [line`!completed`] : [],
+        ...words ? [line`.doc.body~=${words}`] : [],
+        ...person ? [line`.support.person=${person}`] : [],
+      ], '&'))
+    }&.order=-created.at&.limit=${limit}&.fields=entity.eid`,
+  )
+  let all = await Promise.all(rows.map((r) => read(store, r.entity.eid)))
+  return all.filter((t): t is Thread => !!t)
+}
 
 // The batch written as the platform about its own words: support{} is
 // server-owned, so only this door writes it.

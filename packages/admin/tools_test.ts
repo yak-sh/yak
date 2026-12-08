@@ -293,7 +293,7 @@ test("funnel reads the platform's counts from a time or a duration back", async 
   }
 })
 
-test('support lists waiting threads and answers one, its fix named by this graph', async () => {
+test('support lists threads with their outcome and fixes, narrowed on request, and answers one, its fix named by this graph', async () => {
   let { host, kept, ask } = await box()
   try {
     await kept('own@example.com', 'own-bearer')
@@ -309,14 +309,37 @@ test('support lists waiting threads and answers one, its fix named by this graph
     let asked: (string | null)[] = []
     let accounts: (string | null)[] = []
     let thread = { eid: 't1', title: 'It scrolls', link: 'L', text: 'T' }
+    let done = {
+      ...thread,
+      eid: 't0',
+      completed: { at: 'A', by: null },
+      messages: [{ fixes: [{ eid: 'f', title: 'Wrap the board' }] }],
+    }
     await answering((url, init) => {
-      asked.push(init?.body ? String(init.body) : new URL(url).search)
+      let search = new URL(url).search
+      asked.push(init?.body ? String(init.body) : search)
       accounts.push(new Headers(init?.headers).get('authorization'))
       return Response.json(
-        new URL(url).search || init?.body ? thread : { threads: [thread] },
+        search.includes('thread=') || init?.body
+          ? thread
+          : { threads: search ? [thread] : [thread, done] },
       )
     }, async () => {
-      equal(body(await ask('admin_support')), 't1  It scrolls')
+      equal(
+        body(await ask('admin_support')),
+        't1  It scrolls  ·  open\n' +
+          't0  It scrolls  ·  completed A  ·  fix Wrap the board',
+      )
+      equal(
+        body(
+          await ask('admin_support', {
+            open: true,
+            words: 'kit',
+            person: 'jeff@yak.sh',
+          }),
+        ),
+        't1  It scrolls  ·  open',
+      )
       equal(body(await ask('admin_support', { thread: 't1' })), 'T\nL')
       await ask('admin_support', {
         thread: 't1',
@@ -336,11 +359,13 @@ test('support lists waiting threads and answers one, its fix named by this graph
     })
     equal(asked, [
       '',
+      '?open=true&words=kit&person=jeff%40yak.sh',
       '?thread=t1',
       `thread=t1&text=Wrapped.&fix=${fix.entity.eid}&fix_title=Wrap+the+board&complete=true`,
       'thread=t1&fix=abc123&fix_message=T-1+Wrap+the+board%0A%0AWhy.',
     ])
     equal(accounts, [
+      'Bearer own-bearer',
       'Bearer own-bearer',
       'Bearer own-bearer',
       'Bearer admin-bearer',

@@ -1,5 +1,5 @@
-// TaskMaster's door to the support threads (support.ts): the threads still
-// waiting, one thread whole, and an answer in it. Only an owner of the
+// TaskMaster's door to the support threads (support.ts): the recent threads,
+// narrowed to those still open, by words or by whose they are, one thread whole, and an answer in it. Only an owner of the
 // platform's own space is answered, the seat every platform act answers to
 // (comp.ts), and an answer is written as that person through their verified
 // instrument, never as anyone the request names.
@@ -13,10 +13,10 @@ import {
   answer,
   context,
   link,
+  listed,
   read,
   type Thread,
   transcript,
-  waiting,
 } from './support.ts'
 
 export let PATH = '/api/support'
@@ -58,9 +58,16 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   let eid = said('thread')
   if (!eid) {
     if (form) return no(400, 'no_thread', 'name the thread to answer')
-    return Response.json({
-      threads: (await waiting(store)).map((t) => whole(t, env)),
+    // Whose threads, by the email they signed in with: someone the platform
+    // has never met opened none.
+    let email = said('person')
+    let person = email ? await dir.personAt(email) : null
+    let threads = email && !person ? [] : await listed(store, {
+      open: said('open') == 'true',
+      words: said('words'),
+      person,
     })
+    return Response.json({ threads: threads.map((t) => whole(t, env)) })
   }
   let t = await read(store, eid)
   if (!t) return no(404, 'no_thread', `no thread ${eid}`)

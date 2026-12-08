@@ -616,13 +616,23 @@ export type SupportThread = {
   link: string
   text: string
   completed: { at: string | null; by: string | null } | null
+  messages?: { fixes: { eid: string; title: string | null }[] }[]
 }
 export let SUPPORT = '/api/support'
 
-/** The threads not yet completed. */
-export let supportWaiting = (
+/** The recent threads, newest first, each with its outcome and fixes:
+ * narrowed to those not yet completed (`open`), to those whose words contain
+ * `words`, or to those a person opened, by email. */
+export let supportThreads = (
   session: string,
-): Promise<{ threads: SupportThread[] }> => said(sent(apex(SUPPORT), session))
+  of: { open?: boolean; words?: string; person?: string } = {},
+): Promise<{ threads: SupportThread[] }> => {
+  let q = new URLSearchParams()
+  if (of.open) q.set('open', 'true')
+  if (of.words) q.set('words', of.words)
+  if (of.person) q.set('person', of.person)
+  return said(sent(apex(q.size ? `${SUPPORT}?${q}` : SUPPORT), session))
+}
 
 /** One thread whole. */
 export let supportNow = (
