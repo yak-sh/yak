@@ -21,6 +21,9 @@ export type Fixture = {
 
 export type Behavior = {
   tools: (Tool & { fixtures: Fixture[] })[]
+  /** The person's next message, given once the session's first tool call has
+   * returned: words that arrive while its turn is still at work. */
+  then?: string
   require: { label: string; action: MatchAction; after?: MatchAction[] }[]
   forbid?: { label: string; action: MatchAction }[]
 }

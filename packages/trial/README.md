@@ -164,6 +164,10 @@ tool fixtures. Each `behavior.tools` entry is a model tool declaration (`name`,
 `description`, `parameters`) with a `fixtures` array. The first fixture matching
 its `args` and optional `after` actions returns its `reply`. Omit `args` for a
 catch-all reply. A call without a matching fixture is recorded as a refusal.
+`behavior.then` is the person's next message, given once the session's first
+tool call returns, so it arrives while the turn is still at work: the standing
+suite's `two-asks` case sends a second, unrelated ask that way and requires both
+done.
 
 `behavior.require` and `behavior.forbid` list named checks, each with a `label`
 and an `action`. An action names a `tool` and can match selected `args` or check

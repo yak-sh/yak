@@ -85,10 +85,19 @@ export let attempt = async (o: {
   )
   let count = 0
   let incomplete: string | undefined
+  // The case's next message, given after the first tool call returns.
+  let then = o.spec.then
+  let session: Promise<string> | undefined
+  let a: ReturnType<typeof agent>
   let tools = o.spec.tools.map(({ fixtures, ...tool }) => ({
     ...tool,
-    run: (args: Action['args'], ctx?: { entries: Bundle[] }) => {
+    run: async (args: Action['args'], ctx?: { entries: Bundle[] }) => {
       let found = reply(fixtures, actionsOf(ctx?.entries ?? []), args)
+      if (then) {
+        let words = then
+        then = undefined
+        await a.send(await session!, words)
+      }
       if (found == null) {
         throw new CallError('fixture', 'No fixture matches these arguments')
       }
@@ -123,7 +132,7 @@ export let attempt = async (o: {
       throw new ModelError(error.code, error.message)
     }
   }
-  let a = agent({
+  a = agent({
     h: { g: host.graph, fx: host.fx, vocab: host.vocab, me: host.me },
     model,
     provider: o.provider,
@@ -132,7 +141,8 @@ export let attempt = async (o: {
     tools,
   })
   try {
-    let s = await a.start(o.prompt, { effort: o.effort })
+    session = a.start(o.prompt, { effort: o.effort })
+    let s = await session
     await a.idle(s)
     let entries = await a.transcript(s)
     let paid = entries.filter((row) => row.usage)
@@ -176,7 +186,7 @@ export let fixtureAsking = (
       let { instructions, spec } = call.behavior
       let offered = spec.tools.map(({ fixtures: _fixtures, ...tool }) => tool)
       let opening = estimateTokens(
-        instructions + call.text + JSON.stringify(offered),
+        instructions + call.text + (spec.then ?? '') + JSON.stringify(offered),
       )
       let largest = Math.max(
         0,

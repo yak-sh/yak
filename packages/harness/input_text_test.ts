@@ -59,10 +59,32 @@ test('model messages distinguish input during a reply from input after its end',
       content: [{
         type: 'input_text',
         text:
-          'From an unknown sender:\n[Sent 2026-10-16T10:00:15Z; previous reply ended 2026-10-16T10:00:10Z]\nhaving read that',
+          'From an unknown sender:\n[Sent 2026-10-16T10:00:15Z, before the message ahead of it was answered; previous reply ended 2026-10-16T10:00:10Z]\nhaving read that',
       }],
     },
   ])
+})
+
+test('an input given before the one ahead of it was answered says so', () => {
+  // Two asks back to back: the second arrives while the turn the first began
+  // is still at work, with no reply to either.
+  let second = row('second', 3, {
+    content: { body: 'and another thing' },
+    created: { at: '2026-10-16T10:00:04Z' },
+  })
+  let text = (entries: Bundle[], entry: Bundle) =>
+    (project(entries, [entry], new Map(), {
+      inputText: inputText(entries),
+    })[0] as { text: string }).text
+  equal(
+    text([first, { ...ask, attempt: { by: 'worker' } }, second], second),
+    'From an unknown sender:\n[Sent 2026-10-16T10:00:04Z, before the message ahead of it was answered; previous reply ended none]\nand another thing',
+  )
+  // Once a reply has answered what came before, the next words are not.
+  equal(
+    text([first, ask, output, after], after).includes('before the message'),
+    false,
+  )
 })
 
 test('an input arriving before non-streamed output still sees that reply end', () => {

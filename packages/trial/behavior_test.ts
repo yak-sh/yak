@@ -82,3 +82,41 @@ test('behavior trials record fixture calls and refusals from the native transcri
   })
   equal(ended.usage, { input_tokens: 22, output_tokens: 14, cached_tokens: 6 })
 })
+
+test("a case's next message reaches the session while its turn is at work", async () => {
+  // Request 1 calls a tool; the next message is given as it returns, so
+  // request 2 hears it inside the same turn, after the tool's result.
+  let heard: string[][] = []
+  let model: Model = (req) => {
+    heard.push(
+      req.items.flatMap((i) =>
+        i.kind == 'user' ? [i.text.split('\n').at(-1)!] : []
+      ),
+    )
+    return Promise.resolve({
+      id: String(heard.length),
+      model: req.model,
+      items: heard.length == 1
+        ? [{
+          kind: 'call',
+          id: 'a',
+          name: 'file_read',
+          args: '{"path":"guide.md"}',
+        }]
+        : [{ kind: 'assistant', text: 'Read the guide; adding the note.' }],
+    })
+  }
+  let ended = await attempt({
+    model,
+    name: 'fixture',
+    provider: 'standin',
+    instructions: 'Use the current context.',
+    prompt: 'Update the screen.',
+    spec: { ...spec, then: 'Add a note too.' },
+  })
+  equal((ended.trace as Trace).requests, 2)
+  equal(heard, [['Update the screen.'], [
+    'Update the screen.',
+    'Add a note too.',
+  ]])
+})

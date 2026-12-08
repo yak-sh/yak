@@ -153,6 +153,12 @@ let named = (g: Graph, title: unknown) =>
 let FORK_LATEST =
   'You are a fork of this conversation; do the work the latest message asks for, then report'
 
+// A fork for one of several asks waiting: the person's words name it, and the
+// others are not its work.
+let forkAsk = (ask: string) =>
+  'You are a fork of this conversation; do the work of this ask of theirs, then report. Their other asks are taken up apart from it:\n\n' +
+  ask
+
 let forkStarted = (
   child: Eid,
   request: Bundle,
@@ -184,7 +190,7 @@ let delegation = (
     ? { doing: 'Starting work…', done: 'Started work', icon: 'run' }
     : { doing: 'Starting a helper…', done: 'Started a helper', icon: 'run' },
   description: fork == 'latest'
-    ? 'Default for delegating the latest request. The fork sees your conversation through that request and reports back automatically. Give it a short title. The harness supplies its only instruction.'
+    ? 'Default for delegating the latest request. The fork sees your conversation through that request and reports back automatically. Give it a short title. The harness supplies its only instruction. When the person has more than one ask waiting, fork once for each one that needs the work, naming it with ask.'
     : fork
     ? 'Fork your transcript before this tool turn with a prompt OR atomically claimed task (original title/body). Returns the concurrent child session id; completion is delivered automatically. For work of many steps or parts that run side by side; do what takes a call or two yourself.'
     : 'Start a fresh subagent with a prompt OR a task id. A task is claimed atomically and its title/body become the input. Returns a child ID immediately; a shared worker pool queues excess work durably and delivers completion automatically. For work of many steps or that needs a clean start; do what takes a call or two yourself.',
@@ -209,6 +215,15 @@ let delegation = (
         description:
           'A short name for the job, 3 to 6 words, as a person would name it. Lists of helpers show it.',
       },
+      ...fork == 'latest'
+        ? {
+          ask: {
+            type: 'string',
+            description:
+              'The ask this fork takes, quoted word for word from the person, when they have more than one waiting. Omit it to take their latest message.',
+          },
+        }
+        : {},
       ...fork != 'latest'
         ? {
           report: {
@@ -226,7 +241,10 @@ let delegation = (
     let ctx = caller(context)
     let latest = fork == 'latest'
     // A cached offer or a replay can still send the earlier tool's fields.
-    if (latest) args = { title: args.title, report: 'record' }
+    if (latest) {
+      let ask = typeof args.ask == 'string' && args.ask.trim()
+      args = { title: args.title, ...ask ? { ask } : {}, report: 'record' }
+    }
     if (
       !latest && (args.task != null) == (args.prompt != null)
     ) {
@@ -248,7 +266,8 @@ let delegation = (
     }
     let eid = childOf(ctx.call.entity.eid)
     let at = latest ? calledFrom(ctx).anchor : undefined
-    let request = at && forkRequest(ctx.session, at, ctx.entries)
+    let request = at &&
+      forkRequest(ctx.session, at, ctx.entries, args.ask as string | undefined)
     let started = at ? forkStarted(eid, request ?? at, args.title) : eid
     if (await row(g, eid)) return started
     // An older request or a model guessing the tool name can still call it.
@@ -269,7 +288,7 @@ let delegation = (
       let parents = work.length ? work.map((b) => b.entity.eid) : [ctx.session]
       let doc = comp(task, 'doc')
       let prompt = latest
-        ? FORK_LATEST
+        ? args.ask ? forkAsk(String(args.ask)) : FORK_LATEST
         : minted
         ? doc?.body || doc?.title || ''
         : task

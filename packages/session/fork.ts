@@ -27,12 +27,42 @@ export let forkProgress = (step: Step): Bundle | undefined =>
     ? step.added.findLast((b) => said(b) && !!textOf(b).trim())
     : undefined
 
-/** The latest request inside a fork's frozen prefix. */
-export let forkRequest = (parent: Eid, anchor: Bundle, entries: Bundle[]) => {
-  let request = entries.findLast((b) =>
+// Words as a quote of them is matched: case and spacing aside.
+let plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
+
+/** The request a fork takes inside its frozen prefix: the latest, or where
+ * the person's `ask` is quoted, the latest of their messages that holds it.
+ * Two asks given before the parent answered either are both in the prefix,
+ * so a fork for the earlier one names its words.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { forkRequest } from './fork.ts'
+ * let said = (eid: string, seq: number, body: string) =>
+ *   ({ entity: { eid }, entry: { session: 'c', seq }, content: { body } })
+ * let rename = said('rename', 1, 'Rename Card Box to Flash Cards.')
+ * let piper = said('piper', 2, 'Add John Piper to Church History.')
+ * let entries = [rename, piper]
+ * equal(forkRequest('c', piper, entries), piper)
+ * equal(forkRequest('c', piper, entries, 'rename card box'), rename)
+ * equal(forkRequest('c', piper, entries, 'words nobody said'), piper)
+ * ```
+ */
+export let forkRequest = (
+  parent: Eid,
+  anchor: Bundle,
+  entries: Bundle[],
+  ask?: string,
+) => {
+  let requests = entries.filter((b) =>
     seqOf(b) <= seqOf(anchor) && part(b, 'entry')?.session == parent &&
     given(b) && !b.prompt
   )
+  let quoted = ask && plain(ask)
+  let request = (quoted &&
+    requests.findLast((b) =>
+      !b.system && !b.delivery && plain(textOf(b)).includes(quoted)
+    )) || requests.at(-1)
   return request?.system || request?.delivery ? undefined : request
 }
 

@@ -14,6 +14,11 @@ import {
 let made = (b: Bundle) => (b.created ?? {}) as Comp
 let selfOf = (b: Bundle) => (b.entry as Comp | undefined)?.session
 
+// Words someone gave the session to answer: an input that is no notice,
+// prompt, system line or delivered report.
+let asked = (b: Bundle) =>
+  kindOf(b) == 'input' && !b.notice && !b.prompt && !b.system && !b.delivery
+
 /** Each input of a transcript as it is sent: who sent it, where `names`
  * ({@link senders}) knows them, and its sent time beside completion of the
  * reply to the preceding input, even when that input arrived while the reply
@@ -48,10 +53,20 @@ export let inputText = (
     let ended = ask && attemptState(ask) == 'completed'
       ? (ask.updated as Comp | undefined)?.at
       : undefined
+    // Words given after others no reply has answered yet came while the
+    // turn was still at work on those: a message of its own, not their end.
+    let unanswered = transcript.some((b) =>
+      seqOf(b) > (previous?.through ?? -Infinity) && seqOf(b) < seqOf(entry) &&
+      asked(b)
+    )
     return {
       from,
       text:
-        `[Sent ${sent}; previous reply ended ${
+        `[Sent ${sent}${
+          unanswered && asked(entry)
+            ? ', before the message ahead of it was answered'
+            : ''
+        }; previous reply ended ${
           ended ?? (previous ? 'unknown' : 'none')
         }]\n` + text,
     }

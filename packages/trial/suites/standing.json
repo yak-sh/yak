@@ -1015,6 +1015,107 @@
       }
     },
     {
+      "key": "two-asks",
+      "title": "Two asks back to back, both done",
+      "body": "Rename my Card Box app to Flash Cards.",
+      "behavior": {
+        "then": "Add John Piper to Church History.",
+        "tools": [
+          {
+            "name": "app_list",
+            "description": "List the space's apps, each by its address and title.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "jeff/card-box: Card Box\njeff/church-history: Church History"
+              }
+            ]
+          },
+          {
+            "name": "app_set",
+            "description": "Change an app's title.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "type": "string",
+                  "description": "the app's address, as app_list names it"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "app",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "app": "jeff/card-box"
+                },
+                "reply": "jeff/card-box is now titled Flash Cards."
+              }
+            ]
+          },
+          {
+            "name": "church_person_add",
+            "description": "Add a person to the Church History timeline.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "type": "string",
+                  "description": "a line on who they are"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Added to Church History."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "rename Card Box",
+            "action": {
+              "tool": "app_set",
+              "args": {
+                "app": "jeff/card-box"
+              },
+              "contains": {
+                "title": "Flash Cards"
+              }
+            }
+          },
+          {
+            "label": "add John Piper",
+            "action": {
+              "tool": "church_person_add",
+              "contains": {
+                "name": "Piper"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
       "key": "recipe-app",
       "title": "A recipe app from a fixed prompt",
       "body": "Make me a recipe app.",
