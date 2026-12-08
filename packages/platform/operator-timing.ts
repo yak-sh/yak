@@ -22,6 +22,9 @@ let TOOL_BUDGETS: Readonly<Record<string, number>> = {
   app_rollback: 6000,
   app_errors: 4000,
   app_files: 4000,
+  // Reads the draft as app_files does, and beside it makes a store branch,
+  // gives it the draft's words, bills each run and drops the branch.
+  app_test: 4000,
   app_preview: 12_000,
   graph_query: 5000,
   sandbox_ship: 120_000,

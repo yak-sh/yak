@@ -18,6 +18,7 @@ import { APP, inApp, refuse, runOf, SPACE, str } from './tool.ts'
 import type { Row } from './tool-words.ts'
 import { anew, drafting, draftsOf, selecting } from './written.ts'
 import { configured } from './deploy_worker.ts'
+import { clock } from './timing.ts'
 
 let bridgeFor = (
   store: ReturnType<typeof appStore>,
@@ -67,6 +68,14 @@ let bridgeFor = (
   },
 })
 
+// A suite compiled, or the refusal that is its failing test.
+type Built = { module: { code: string } } | { error: unknown }
+
+// A refusal of the app's own code, which fails its suite and lets the rest
+// run, not one of the platform's or a limit, which ends the call.
+let failing = (error: unknown) =>
+  error instanceof CallError && error.code != 'limit'
+
 export let appTest: Row = {
   name: 'app_test',
   destructive: false,
@@ -95,21 +104,23 @@ export let appTest: Row = {
     if (!evaluate) {
       throw refuse('unavailable', 'The app test runner is unavailable')
     }
-    let { space, app, who } = await inApp(ctx, args, true)
+    let c = ctx.clock ?? clock()
+    let { space, app, who } = await c.time(
+      'inApp',
+      () => inApp(ctx, args, true),
+    )
     let target = typeof args.draft == 'string' ? anew(args.draft) : undefined
-    let picked = await selecting(
-      ctx.dir,
-      app,
-      await draftsOf(ctx.dir, app),
-      who,
-      target,
-    )
-    let draft = await drafting(
-      r2RawObjects(ctx.env.BLOBS),
-      ctx.dir,
-      app,
-      picked,
-    )
+    // The serving build is read while the directory picks the draft
+    // (written.ts `drafting`), as app_files reads it.
+    let draft = await c.time('draft', () =>
+      drafting(
+        r2RawObjects(ctx.env.BLOBS),
+        ctx.dir,
+        app,
+        draftsOf(ctx.dir, app).then((drafts) =>
+          selecting(ctx.dir, app, drafts, who, target)
+        ),
+      ))
     let paths = Object.keys(draft.files)
     let asked = args.paths as string[] | undefined
     let suite = testPaths(paths, asked)
@@ -121,33 +132,54 @@ export let appTest: Row = {
     let read = (path: string) => draft.view.read(`${draft.root}/${path}`)
     let { config, refused } = await configured(read)
     if (refused.length) throw refuse('arguments', refused.join('\n'))
-    let tests: TestResult[] = []
-    let fork = branches(ctx.env, space, app)
-    let branch = await fork.make()
-    let store = appStore(ctx.env.STORE, space, { ...app, branch }, ctx.env)
     let signal = AbortSignal.timeout(HOSTED_LIMITS.wallMs)
-    let bridge = bridgeFor(store, vouched(who), signal)
-    try {
-      if (picked) {
+    // The branch the tests write on and the suites they run need nothing of
+    // each other, so the store makes the branch and takes the draft's words
+    // while the compiler builds the suites, one after another as a deploy's
+    // are, so the compiler's stage is time it alone spent.
+    let fork = branches(ctx.env, space, app)
+    let made = fork.make()
+    let ready = c.time('branch', async () => {
+      let store = appStore(ctx.env.STORE, space, { ...app, branch: await made })
+      if (draft.of) {
         await branchWords(ctx.env, space, app, store, who, paths, read)
       }
+      return store
+    })
+    ready.catch(() => {})
+    let built = (async () => {
+      let modules: Built[] = []
       for (let path of suite) {
+        let module = await compileEntry(ctx, space, app, {
+          paths,
+          read,
+          main: path,
+          flags: config.compatibility_flags,
+        }).then((module) => ({ module }), (error: unknown) => ({ error }))
+        modules.push(module)
+        if ('error' in module && !failing(module.error)) break
+        if (signal.aborted) break
+      }
+      return modules
+    })()
+    let tests: TestResult[] = []
+    try {
+      let bridge = bridgeFor(await ready, vouched(who), signal)
+      let modules = await built
+      for (let [i, path] of suite.entries()) {
         ctx.doing?.(`running ${path}`)
         try {
           signal.throwIfAborted()
-          let module = await compileEntry(ctx, space, app, {
-            paths,
-            read,
-            main: path,
-            flags: config.compatibility_flags,
-          })
+          let module = modules[i]
+          if (!module) break
+          if ('error' in module) throw module.error
           // The app's own test code running, as sandbox_shell's command is:
           // its time is the app's doing, so the call's budget leaves it out.
-          let run = () =>
+          let result = await c.sum(RAN)(() =>
             evaluate(
               {
                 'script.js': testProgram(path, 'test.js'),
-                'test.js': module.code,
+                'test.js': module.module.code,
               },
               bridge,
               signal,
@@ -156,20 +188,21 @@ export let appTest: Row = {
                 isolated: true,
               },
             )
-          let result = await (ctx.clock ? ctx.clock.sum(RAN)(run) : run())
+          )
           tests.push(...JSON.parse(result) as TestResult[])
         } catch (error) {
           if (signal.aborted) {
             throw refuse('limit', 'The app test run exceeded two minutes')
           }
-          if (!(error instanceof CallError) || error.code == 'limit') {
-            throw error
-          }
-          tests.push({ path, name: path, error: error.message })
+          if (!failing(error)) throw error
+          tests.push({ path, name: path, error: (error as Error).message })
         }
       }
     } finally {
-      await fork.drop(branch)
+      // A compile still running when a refusal leaves counts its seconds.
+      await built
+      let branch = await made.catch(() => undefined)
+      if (branch != null) await fork.drop(branch)
     }
     let failed = tests.filter((test) => test.error).length
     return {
