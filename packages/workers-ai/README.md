@@ -92,6 +92,16 @@ that passes its caller's input through whole.
 
 Tests use a stand-in binding, not paid inference.
 
+## Native image generation
+
+For `@cf/black-forest-labs/flux-1-schnell`, the native `run` door (including an
+app's `./api/ai/run`) accepts `prompt` and optional `steps` (default 4,
+maximum 8) and `seed`. It returns the binding's `{image: "<base64>"}` object and
+reads Cloudflare's published tile and step rates, reserves the charge for one
+1024×1024 image before generation, and settles against the returned size. It
+does not send inference if the current rate is missing or the budget cannot
+cover the quote.
+
 ## Music artifacts
 
 `workersAi(binding, {media: {store}, fetch?})` supports the Workers AI music

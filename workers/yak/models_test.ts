@@ -1371,6 +1371,127 @@ test('./api/ai/run returns speech bytes and charges for the submitted text', asy
   }])
 })
 
+let SCHNELL = '@cf/black-forest-labs/flux-1-schnell'
+// The image tariff is published in Cloudflare's platform pricing Markdown, not
+// as input/output token rates on the model page.
+let imagePricing = `## Image model pricing
+
+| Model | Price in Tokens | Price in Neurons |
+| --- | --- | --- |
+| @cf/black-forest-labs/flux-1-schnell | $0.0000528 per 512x512 tile <br> $0.0001056 per step | 4.80 neurons per 512x512 tile <br> 9.60 neurons per step |
+| @cf/leonardo/lucid-origin | $0.006996 per 512x512 tile <br> $0.000132 per step | 636.00 neurons per 512x512 tile <br> 12.00 neurons per step |`
+
+test('./api/ai/run returns a FLUX.1 Schnell image and meters its tiles and steps', async () => {
+  // The start of a JPEG with a 1024×1024 frame, enough to read the size.
+  let answer = {
+    image: btoa('\xff\xd8\xff\xc0\x00\x11\x08\x04\x00\x04\x00\x03'),
+  }
+  let cost = 0.0019008 // 4 tiles × ($0.0000528 + 4 steps × $0.0001056)
+  let v = await direct(() => answer, {
+    models: MONTH - 1.5 * cost,
+    env: {
+      MODEL_FETCH: (url) => {
+        assertEquals(
+          new URL(String(url)).pathname,
+          '/workers-ai/platform/pricing/index.md',
+        )
+        return Promise.resolve(new Response(imagePricing))
+      },
+    },
+  })
+  cleanup(v.close)
+  let input = { prompt: 'A red bicycle', seed: 9 }
+  for (let fields of [{ steps: 9 }, { n: 2 }, { width: 2048 }, { seed: 1.5 }]) {
+    let bad = await v.run({ model: SCHNELL, input: { ...input, ...fields } })
+    assertEquals(bad.status, 400)
+    assertEquals(bad.said.error.code, 'bad_request')
+  }
+  assertEquals(
+    (await v.run({ model: SCHNELL, input: { ...input, steps: 8 } })).status,
+    429,
+  )
+  assertEquals(v.asked, [])
+  assertEquals(await v.run({ model: SCHNELL, input }), {
+    status: 200,
+    said: answer,
+  })
+  assertEquals(v.asked, [{
+    model: SCHNELL,
+    input: { ...input, steps: 4 },
+    options: undefined,
+  }])
+  assertAlmostEquals((await v.spent()).meter!.models, MONTH - 0.5 * cost)
+  assertAlmostEquals(
+    await sourceTotal(v.env, (await v.spent()).eid, 'workers-ai'),
+    0.001901, // The usage trend rounds to millionths of a dollar.
+  )
+})
+
+test('./api/ai/run settles FLUX.1 Schnell at the returned size and current rates', async () => {
+  // Quote for four tiles; the binding returns a one-tile image this time.
+  let answer = {
+    image: btoa('\xff\xd8\xff\xc0\x00\x11\x08\x02\x00\x02\x00\x03'),
+  }
+  let v = await direct(() => answer, {
+    env: {
+      MODEL_FETCH: () =>
+        Promise.resolve(
+          new Response(
+            imagePricing.replace('$0.0000528', '$0.001').replace(
+              '$0.0001056',
+              '$0.002',
+            ),
+          ),
+        ),
+    },
+  })
+  cleanup(v.close)
+  let input = { prompt: 'A red bicycle', steps: 2 }
+  assertEquals(await v.run({ model: SCHNELL, input }), {
+    status: 200,
+    said: answer,
+  })
+  assertEquals(v.asked, [{ model: SCHNELL, input, options: undefined }])
+  assertAlmostEquals((await v.spent()).meter!.models, 0.005)
+})
+
+test('./api/ai/run keeps the FLUX.1 Schnell quote if the provider reply cannot be measured', async () => {
+  let v = await direct(() => ({ image: 'not an image' }), {
+    env: { MODEL_FETCH: () => Promise.resolve(new Response(imagePricing)) },
+  })
+  cleanup(v.close)
+  let { status, said } = await v.run({
+    model: SCHNELL,
+    input: { prompt: 'A red bicycle' },
+  })
+  assertEquals(status, 502)
+  assertEquals(said.error.code, 'model_failed')
+  assertEquals(v.asked.length, 1)
+  assertAlmostEquals((await v.spent()).meter!.models, 0.0019008)
+})
+
+test('./api/ai/run never generates a FLUX.1 Schnell image without its own published rate', async () => {
+  let v = await direct(() => ({ image: 'must not run' }), {
+    env: {
+      MODEL_FETCH: () =>
+        Promise.resolve(
+          new Response(
+            imagePricing.replaceAll(SCHNELL, '@cf/vendor/not-schnell'),
+          ),
+        ),
+    },
+  })
+  cleanup(v.close)
+  let { status, said } = await v.run({
+    model: SCHNELL,
+    input: { prompt: 'A red bicycle' },
+  })
+  assertEquals(status, 400)
+  assertEquals(said.error.code, 'model')
+  assertEquals(v.asked, [])
+  assertEquals((await v.spent()).meter?.models ?? 0, 0)
+})
+
 for (let priced of [false, true]) {
   test(`./api/ai/run checks pricing before inference (${priced ? 'fetch failed' : 'no price'})`, async () => {
     let v = await direct(() => ({ response: 'must not run' }), {

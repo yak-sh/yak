@@ -19,6 +19,13 @@ import {
   type Spending,
 } from '@yaks/model'
 import { music, musicQuote, pricedAudio } from './audio.ts'
+import {
+  schnell,
+  schnellCost,
+  schnellInput,
+  schnellRate,
+  schnellSize,
+} from './image.ts'
 import { modelInfo, type Published, singleTextClassifier } from './list.ts'
 import {
   type Binding,
@@ -114,7 +121,7 @@ let speechResponse = async (answer: unknown): Promise<Response> => {
 /**
  * The binding's own door. A model the catalogue does not price is refused
  * before anything is spent, and so is an input whose price has no bound (a
- * batch, a hosted tool, a modality beside text). Over what `spending` holds
+ * batch, a hosted tool, an unsupported modality). Over what `spending` holds
  * it is refused with its `ModelError` coded `limit`. The account's own
  * credits spent are a ceiling too ({@link failure}), refused the same way
  * and reported, since only the host can buy more. An input the model refuses
@@ -131,17 +138,24 @@ export let native = (
     let model = successor(options.successors)(asked)
     let ai = options.ai
     if (!ai) throw unbound()
-    let track = music(model)
-    let info: Published = track
-      ? { name: model }
-      : await modelInfo(model, lent.fetch, { scope: lent.scope })
-    let { price, speechPerThousand } = info
-    if (!track && !price && speechPerThousand == null) {
-      throw priceless(model, lent.fetch, spending)
-    }
     let sent = input && typeof input == 'object'
       ? input as Record<string, unknown>
       : {}
+    let track = music(model)
+    let imageInput = model == schnell ? schnellInput(sent) : undefined
+    let reading = { scope: lent.scope }
+    let imageRate = imageInput ? await schnellRate(lent.fetch, reading) : null
+    let info: Published = imageInput
+      ? { name: model, modalities: ['image'] }
+      : track
+      ? { name: model }
+      : await modelInfo(model, lent.fetch, reading)
+    let { price, speechPerThousand } = info
+    let image = imageInput && imageRate &&
+      { rate: imageRate, input: imageInput }
+    if (!track && !price && speechPerThousand == null && !image) {
+      throw priceless(model, lent.fetch, spending)
+    }
     let classifier = singleTextClassifier(model) && price?.output == 0
     if (classifier) {
       let text = sent.text
@@ -186,6 +200,12 @@ export let native = (
       speechCost = sent.text.length / 1000 * speechPerThousand
     }
     let hold = await spending.hold((remaining) => {
+      if (image) {
+        let dollars = schnellCost(image.rate, image.input.steps)
+        return Number.isFinite(dollars) && dollars <= remaining
+          ? { dollars, tokens: 0 }
+          : null
+      }
       if (speechCost != null) {
         return speechCost <= remaining
           ? { dollars: speechCost, tokens: 0 }
@@ -210,7 +230,9 @@ export let native = (
       )
       return structured && quote?.tokens != desired ? null : quote
     })
-    if (speechCost == null && !track && !structured && price!.output) {
+    if (image) {
+      input = image.input
+    } else if (speechCost == null && !track && !structured && price!.output) {
       input = {
         ...sent,
         max_tokens: hold.value.tokens,
@@ -253,8 +275,21 @@ export let native = (
       await hold.settle(speechCost, false)
       return answer
     }
-    await spending.answered?.(model, info)
     let out = said(answer)
+    if (image) {
+      let size = schnellSize(out)
+      // Inference succeeded; keep the quote if the reply cannot be measured.
+      await hold.settle(
+        size
+          ? schnellCost(image.rate, image.input.steps, size)
+          : hold.value.dollars,
+        false,
+      )
+      if (!size) throw new Error('FLUX.1 Schnell returned no readable image')
+      await spending.answered?.(model, info)
+      return out
+    }
+    await spending.answered?.(model, info)
     let cost = track
       ? (await pricedAudio(model, input, out)).cost
       : charged({ usage: usageOf(answer) }, price, hold.value.dollars).dollars
