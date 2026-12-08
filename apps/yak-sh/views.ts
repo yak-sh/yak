@@ -28,7 +28,8 @@ import type { EntityProps } from '@yaks/react'
 import type { Yak } from './yak.ts'
 import type { Line, Term } from './term.ts'
 import { type Figure, SHEET, WIDER } from './figure.ts'
-import { INSTALL, proseOf, scriptOf, shown } from './site.ts'
+import { ANCHORS, INSTALL, proseOf, scriptOf, shown } from './site.ts'
+import { Tabs } from '@yaks/ui/parts'
 import { Logo } from './idle.ts'
 import { Copy, parts } from './parts.ts'
 import { Stack } from './bands.ts'
@@ -75,14 +76,14 @@ let Page: FunctionComponent<Ctx & { e: Bundle }> = (ctx) => {
     .sort((a, b) =>
       Number(text(a, 'pane', 'order')) - Number(text(b, 'pane', 'order'))
     )
-  // The hero and the steps after it share one story: the words on the left,
+  // The lede and the steps after it share one story: the words on the left,
   // and the drawing and the prompt beside them.
   let parts: ReactNode[] = [h(Nav, { key: 'nav' })]
-  let story: { hero?: string; steps: string[] } | undefined
+  let story: { lede?: string; steps: string[] } | undefined
   let flush = () => {
     if (story) {
       parts.push(
-        h(Story, { ...ctx, ...story, key: story.hero ?? story.steps[0] }),
+        h(Story, { ...ctx, ...story, key: story.lede ?? story.steps[0] }),
       )
     }
     story = undefined
@@ -90,9 +91,9 @@ let Page: FunctionComponent<Ctx & { e: Bundle }> = (ctx) => {
   for (let p of panes) {
     let content = text(p, 'pane', 'content')
     let view = text(p, 'pane', 'view')
-    if (view == 'Hero') {
+    if (view == 'Lede') {
       flush()
-      story = { hero: content, steps: [] }
+      story = { lede: content, steps: [] }
       continue
     }
     if (view == 'Step') {
@@ -120,19 +121,12 @@ let Nav = () =>
     ]),
     h('span', { className: 'Nav_Links' }, [
       h('a', { className: 'Nav_Link', href: '#install' }, 'Install'),
-      h('a', { className: 'Nav_Link', href: '#yaks-app' }, 'Hosting'),
-      ...words('yaks.app', 'Nav_Link'),
-      h(
-        'a',
-        { className: 'Nav_Link', href: 'https://jsr.io/@yaks' },
-        'Packages',
-      ),
-      h(
-        'a',
-        { className: 'Nav_Link', href: 'https://github.com/yak-sh/yak' },
-        'GitHub',
-      ),
+      h('a', { className: 'Nav_Link', href: '#packages' }, 'Packages'),
       h('a', { className: 'Nav_Link', href: 'blog' }, 'Blog'),
+      h('a', {
+        className: 'Nav_Link Nav_Link-wide',
+        href: 'https://github.com/yak-sh/yak',
+      }, 'GitHub'),
     ]),
   ])
 
@@ -140,7 +134,7 @@ let Hero: FunctionComponent<Ctx & { e: Bundle }> = ({ e }) =>
   h('header', { className: 'Hero', 'data-eid': e.entity.eid }, [
     h('p', { className: 'Kicker' }, [
       h('span', { className: 'Kicker_Dot' }),
-      'yak and the @yaks packages · open source',
+      ...words('the command line for yaks.app · open source'),
     ]),
     h('h1', null, words(text(e, 'doc', 'title'))),
     h(
@@ -149,11 +143,23 @@ let Hero: FunctionComponent<Ctx & { e: Bundle }> = ({ e }) =>
       h(Prose, { source: proseOf(text(e, 'doc', 'body')) }),
     ),
     h(Copy, { line: INSTALL }),
-    h(
-      'p',
-      { className: 'Hint' },
-      'Scroll to run each step in this tab and see what it adds to the graph.',
-    ),
+    h('p', { className: 'Hint' }, [
+      'Then run ',
+      h('code', null, 'yak start'),
+      ' in your project. ',
+      h('a', { href: '#install' }, 'Every step'),
+    ]),
+  ])
+
+/** What opens the walk through the graph, beside its drawing. */
+let Lede: FunctionComponent<Ctx & { e: Bundle }> = ({ e }) =>
+  h('header', {
+    className: 'Lede',
+    id: ANCHORS[e.entity.eid],
+    'data-eid': e.entity.eid,
+  }, [
+    h('h2', null, words(text(e, 'doc', 'title'))),
+    h(Prose, { source: proseOf(text(e, 'doc', 'body')) }),
   ])
 
 // ------------------------------------------------------------------ the story
@@ -169,10 +175,10 @@ type Pen = {
 let narrow = '(max-width: 899px)'
 let panels = ['Graph', 'Terminal', 'Query'] as const
 
-let Story: FunctionComponent<Ctx & { hero?: string; steps: string[] }> = (
+let Story: FunctionComponent<Ctx & { lede?: string; steps: string[] }> = (
   ctx,
 ) => {
-  let { yak, term, figure, Entity, hero, steps } = ctx
+  let { yak, term, figure, Entity, lede, steps } = ctx
   let pen = useRef<Pen>({ steps: [] }).current
   let [panel, show] = useState<typeof panels[number]>('Graph')
   let bodies = () =>
@@ -218,7 +224,7 @@ let Story: FunctionComponent<Ctx & { hero?: string; steps: string[] }> = (
   }, [steps.join()])
   return h('section', { className: 'Plot' }, [
     h('div', { className: 'Plot_Words' }, [
-      hero ? h(Entity, { ...ctx, eid: hero, view: 'Hero', key: hero }) : null,
+      lede ? h(Entity, { ...ctx, eid: lede, view: 'Lede', key: lede }) : null,
       h(
         'ol',
         { className: 'Steps' },
@@ -240,10 +246,12 @@ let Story: FunctionComponent<Ctx & { hero?: string; steps: string[] }> = (
       ref: (el: HTMLElement | null) => void (pen.side = el),
     }, [
       h(
-        'div',
+        Tabs,
         { className: 'Plot_Panels', role: 'group', 'aria-label': 'Live demo' },
         panels.map((name) =>
-          h('button', {
+          h(Tabs.Tab, {
+            key: name,
+            mod: panel == name ? 'on' : undefined,
             className: 'Plot_Panel',
             type: 'button',
             'data-panel': name,
@@ -460,6 +468,7 @@ let Figure: FunctionComponent<Ctx & { pen: Pen; shown: () => void }> = (
   let [asked, setAsked] = useState(figure.query())
   let [fault, setFault] = useState('')
   let [closer, setCloser] = useState(false)
+  let [drawn, setDrawn] = useState(0)
   useEffect(() => {
     let el = sheet.current
     if (!el) return
@@ -527,6 +536,7 @@ let Figure: FunctionComponent<Ctx & { pen: Pen; shown: () => void }> = (
         paint()
       },
       drawn: (layout) => {
+        setDrawn(layout.nodes.length)
         figure.saw(layout, performance.now())
         paint()
       },
@@ -564,7 +574,11 @@ let Figure: FunctionComponent<Ctx & { pen: Pen; shown: () => void }> = (
         h('b', { className: 'Figure_Label' }, 'fig. 1'),
         ' · the graph in this tab',
       ]),
-      h('span', { className: 'Figure_State' }, `${yak.rows().length} entities`),
+      h(
+        'span',
+        { className: 'Figure_State' },
+        `${drawn} ${drawn == 1 ? 'entity' : 'entities'} shown`,
+      ),
       h('div', { className: 'Figure_Zoom' }, [
         h('button', {
           type: 'button',
@@ -631,6 +645,7 @@ let doc = parse('.doc')
 export let views = define([
   { view: 'Page', match: parse('.layout'), Render: Page },
   { view: 'Hero', match: doc, Render: Hero },
+  { view: 'Lede', match: doc, Render: Lede },
   { view: 'Step', match: doc, Render: Step },
   { view: 'Stack', match: doc, Render: Stack },
   { view: 'Doors', match: doc, Render: Doors },

@@ -4,10 +4,11 @@
 // painting, and plays once, so going into one and back is seamless. A person
 // who asks for less motion keeps it still.
 //
-// The next loop is fetched while the logo waits for it, at the width the
-// browser chose for the painting, and decoded before it is shown, so nothing
-// flickers. A loop that cannot be fetched rejects, and is fetched again when
-// it next comes round.
+// A loop is fetched when its turn comes, not while the page loads, at the
+// width the browser chose for the painting, and decoded before it is shown,
+// so nothing flickers. A loop that cannot be fetched rejects, and is fetched
+// again when it next comes round. A browser asked to save data keeps the
+// painting still.
 import { createElement as h, useEffect, useRef } from 'react'
 import { IDLE, LOGO, painted } from './site.ts'
 
@@ -73,8 +74,6 @@ let idle = (img: HTMLImageElement, still: MediaQueryList) => {
   let coming = next()
   let wait = () => {
     timer = setTimeout(play, 5000 + Math.random() * 4000)
-    let loop = coming
-    if (!still.matches) fetched(loop)?.catch(() => blobs.delete(loop))
   }
   let play = async () => {
     let loop = coming
@@ -125,7 +124,10 @@ export let Logo = (
   useEffect(() => {
     let img = ref.current
     let still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
-    if (!img || !still) return
+    let saving =
+      (globalThis.navigator as { connection?: { saveData?: boolean } })
+        ?.connection?.saveData
+    if (!img || !still || saving) return
     let stop: (() => void) | undefined
     let begin = () => stop = idle(img, still)
     if (img.complete) begin()

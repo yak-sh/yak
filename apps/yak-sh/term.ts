@@ -38,7 +38,13 @@ export let reported = (line: string, out: string[]) =>
     new Error(`yak.sh: ${line} failed: ${out.join(' ').slice(0, 500)}`),
   )
 
-export let term = (yak: Yak, pace: Pace = { key: 0, pause: 0 }) => {
+/** `before` is awaited before the first line the visitor enters runs: what
+ * only their own commands could read is fetched then, not on every visit. */
+export let term = (
+  yak: Yak,
+  pace: Pace = { key: 0, pause: 0 },
+  before?: () => Promise<void>,
+) => {
   let lines: Line[] = []
   let history: string[] = []
   let typed = (line: string) => {
@@ -157,6 +163,7 @@ export let term = (yak: Yak, pace: Pace = { key: 0, pause: 0 }) => {
   let waiting: string[] = []
   let story = Infinity
   let entered = 0
+  let reading: Promise<void> | undefined
   // One command, drawn in stage `drawn` as command `i` of `step`: its
   // comment printed, then the line typed or the call made.
   let run = (c: Command, drawn: number, step: number, i: number) => {
@@ -195,12 +202,17 @@ export let term = (yak: Yak, pace: Pace = { key: 0, pause: 0 }) => {
     /** Type a line the visitor wrote and run it. */
     enter: (text: string) => {
       queued()
-      return queue(() => {
-        behind--
-        stage = LIVE + entered++
-        at = { step: stage, line: 0 }
-        return submit(text)
-      })
+      // What `before` reads is written while nothing runs, so the drawing
+      // never takes it for the line's own write.
+      let ready = reading ??= (before?.() ?? Promise.resolve()).catch(() => {})
+      return ready.then(() =>
+        queue(() => {
+          behind--
+          stage = LIVE + entered++
+          at = { step: stage, line: 0 }
+          return submit(text)
+        })
+      )
     },
     /** How far the reader has played each of the story's commands, 0 to 1:
      * each is typed as far. */
@@ -244,6 +256,6 @@ export let term = (yak: Yak, pace: Pace = { key: 0, pause: 0 }) => {
     /** Settles once the whole story has run, and the bands queued by then. */
     story: () => storied.then(() => chain),
     /** Settles once everything queued has run. */
-    idle: () => chain,
+    idle: () => (reading ?? Promise.resolve()).then(() => chain),
   }
 }

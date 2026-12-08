@@ -139,8 +139,8 @@ h2 {
   margin: 0 0 .5em;
 }
 h1 {
-  font-size: clamp(2.2rem, 6vw, 4rem);
-  max-width: 14ch;
+  font-size: clamp(2.1rem, 5.2vw, 3.6rem);
+  max-width: 20ch;
 }
 h2 {
   font-size: clamp(1.5rem, 3vw, 2.1rem);
@@ -205,45 +205,54 @@ h2 {
   margin-top: 2.5rem;
 }
 
+.Hint code {
+  color: var(--text);
+}
+
+/* A command to copy is the kit's Copy (packages/ui/Copy.css), drawn as a
+   card on the paper: its words at the page's reading size, the kit's button
+   beside them. */
 .Copy {
-  display: flex;
-  align-items: stretch;
   max-width: 40rem;
   margin: 1.4rem 0 .5rem;
+  padding: .3rem .3rem .3rem .9rem;
   border: 1px solid var(--border2);
   border-radius: 8px;
   background: var(--card);
-  overflow: hidden;
 }
-.Copy .Copy_Code {
-  flex: 1;
-  min-width: 0;
-  padding: .75rem .9rem;
+.Copy .Copy_Text {
+  padding: .45rem 0;
+  background: none;
+  font-size: .9rem;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  user-select: text;
+}
+.Copy .Copy_Go {
+  align-self: stretch;
+  min-width: 44px;
+  justify-content: center;
 }
 .Copy_Sign {
   color: var(--accent);
-}
-.Copy .Copy_Button {
-  flex: 0 0 5.5rem;
-  border: 0;
-  min-height: 44px;
-  padding: 0 .55rem;
-  font: 500 .85rem var(--font);
-  color: var(--card);
-  background: var(--accent);
-  cursor: pointer;
-  transition: background .2s;
-}
-.Copy .Copy_Button:hover {
-  background: var(--border2);
+  user-select: none;
 }
 
 /* ---------------------------------------------------------------- plot */
 /* #11's plot: the hero and the steps scroll on the left while the drawing
    and the prompt stay on the right, the drawing beside the hero from the
    start. */
+.Hero {
+  margin: 0 var(--gutter);
+}
+/* What opens the walk through the graph, at the top of its words. */
+.Lede {
+  padding: 5rem 0 2rem;
+  border-top: 1px solid var(--border);
+}
+.Lede .Body_Paragraph {
+  color: var(--muted);
+  max-width: 36rem;
+}
 .Plot {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
@@ -622,19 +631,11 @@ h2 {
     display: flex;
     gap: .35rem;
   }
+  /* The kit's tabs (packages/ui/Tabs.css), sharing the row. */
   .Plot_Panel {
     flex: 1;
     min-height: 44px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--muted);
     font: 500 .875rem var(--font);
-    cursor: pointer;
-  }
-  .Plot_Panel[aria-pressed='true'] {
-    color: var(--text);
-    border-color: var(--accent);
   }
   .Plot_Side[data-panel='Terminal'] .Figure,
   .Plot_Side:not([data-panel='Terminal']) .Prompt,
@@ -724,18 +725,22 @@ h2 {
   }
 }
 
+/* On a phone the nav is one row: the mark and its name, then the links,
+   GitHub's left to the title block where the row is too narrow for it. */
 @media (max-width: 560px) {
   .Nav {
-    flex-wrap: wrap;
-    gap: 0;
+    gap: .5rem;
     padding-block: .5rem;
   }
+  .Nav_Mark {
+    gap: .5rem;
+    font-size: 1rem;
+  }
   .Nav_Logo {
-    width: 56px;
+    width: 44px;
   }
   .Nav_Links {
-    justify-content: space-between;
-    width: 100%;
+    flex-wrap: nowrap;
     gap: 0;
   }
   .Nav_Links .Nav_Link {
@@ -746,7 +751,7 @@ h2 {
     font: 500 .875rem var(--font);
   }
   .Hero {
-    padding-block: 1rem 1.25rem;
+    padding-block: .5rem 1.25rem;
   }
   .Hero h1 {
     max-width: none;
@@ -757,6 +762,12 @@ h2 {
   .Hint {
     font: .9rem/1.5 var(--font);
     margin: 1rem 0 0;
+  }
+}
+
+@media (max-width: 400px) {
+  .Nav_Link-wide {
+    display: none;
   }
 }
 
@@ -2221,4 +2232,44 @@ h2 {
   .Caret {
     animation: none;
   }
+}
+
+/* ---------------------------------------------------------------- packages
+   Every @yaks package as JSR lists it (packages.ts), folded until opened. */
+.Packages {
+  margin: 0 0 2rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.Packages_Head {
+  min-height: 44px;
+  padding: .7rem .9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.Packages_Note {
+  margin: 0;
+  padding: 0 .9rem .9rem;
+  color: var(--muted);
+}
+.Packages_List {
+  margin: 0;
+  padding: 0 .9rem .9rem;
+  list-style: none;
+  columns: 2 22rem;
+  column-gap: 2rem;
+}
+.Packages_Row {
+  display: grid;
+  break-inside: avoid;
+  padding: .45rem 0;
+  border-top: 1px solid var(--border);
+  font-size: .9rem;
+}
+.Packages_Name {
+  font-family: var(--mono);
+}
+.Packages_What {
+  color: var(--muted);
 }

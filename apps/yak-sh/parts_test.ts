@@ -28,7 +28,13 @@ test('a part body is its heading words, then prose, commands, files and items', 
   })
 })
 
-test('the page draws its parts from the graph: numbered steps, package tables, the title block', async () => {
+test('a packages block is where the page lists every package', () => {
+  equal(partOf('Head.\n\n---\n\n```packages\njsr.io/@yaks\n```').pieces, [
+    { kind: 'packages' },
+  ])
+})
+
+test('the page draws its parts from the graph: numbered steps, the package list, the title block', async () => {
   let dir = new URL('./', import.meta.url)
   let { document } = parseHTML(
     await Deno.readTextFile(new URL('index.html', dir)),
@@ -49,11 +55,12 @@ test('the page draws its parts from the graph: numbered steps, package tables, t
     '3',
     '4',
     '5',
+    '6',
   ])
-  equal(all('#setup h2')[0].textContent, 'Get set up on yaks.app')
   equal(
-    all('#yaks-app h2')[0].textContent,
-    'yaks.app hosts web apps on the same packages',
+    all('.Part h2').map((h) => h.textContent),
+    SECTIONS.filter((s) => ['Part', 'Setup'].includes(s.view))
+      .map((s) => s.title),
   )
   let install = SECTIONS.find((s) => ANCHORS[s.eid] == 'install')!
   equal(
@@ -61,7 +68,7 @@ test('the page draws its parts from the graph: numbered steps, package tables, t
     [...install.body.matchAll(/^### (.+)$/gm)].map((m) => m[1]),
   )
   equal(all('#install .Copy code')[0].textContent, `$ ${INSTALL}`)
-  equal(all('#packages table').length, 4)
+  equal(all('#packages details.Packages').length, 1)
   equal(all('#packages .File_Bar').map((b) => b.textContent), ['main.ts'])
   equal(all('.Block dt').map((d) => d.textContent)[0], 'runs on')
   page.page.close()

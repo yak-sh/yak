@@ -4,22 +4,22 @@
     <meta charset="utf-8">
     <meta name="viewport"
       content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
-    <title>yak.sh · A shared graph for your data, tools, and agents</title>
+    <title>yak.sh · Build and host web apps on yaks.app with Claude Code or Codex</title>
     <meta name="description"
-      content="yak is a command line, and @yaks a set of open-source TypeScript packages, for one graph that you and your agents both read and write.">
+      content="yak signs you in to yaks.app, connects your agent to it, and runs its tasks on your machine with your own Claude or Codex subscription.">
     <link rel="canonical" href="https://yak.sh/">
     <meta name="theme-color" content="#f6f1e7">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://yak.sh/">
     <meta property="og:title"
-      content="yak.sh · A shared graph for your data, tools, and agents">
+      content="yak.sh · Build and host web apps on yaks.app with Claude Code or Codex">
     <meta property="og:description"
-      content="yak is a command line, and @yaks a set of open-source TypeScript packages, for one graph that you and your agents both read and write.">
+      content="yak signs you in to yaks.app, connects your agent to it, and runs its tasks on your machine with your own Claude or Codex subscription.">
     <meta property="og:image" content="https://yak.sh/og.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt"
-      content="yak.sh, A shared graph for your data, tools, and agents, beside its painted yak on the site's paper">
+      content="yak.sh, Build and host web apps on yaks.app with Claude Code or Codex, beside its painted yak on the site's paper">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="icon.png">
     <link rel="apple-touch-icon" href="icon.png">
@@ -32,7 +32,12 @@
     <link rel="alternate" type="text/plain" href="llms.txt"
       title="llms.txt: yak.sh for agents">
     <link rel="stylesheet" href="gouache.css">
+    <link rel="stylesheet" href="derived.css">
     <link rel="stylesheet" href="paper.css">
+    <link rel="stylesheet" href="Icon.css">
+    <link rel="stylesheet" href="Button.css">
+    <link rel="stylesheet" href="Copy.css">
+    <link rel="stylesheet" href="Tabs.css">
     <link rel="stylesheet" href="style.css">
     <script type="module" src="main.ts"></script>
     <script type="module" src="views.ts"></script>
@@ -45,35 +50,27 @@
             href="./"><img class="Nav_Logo" src="yak.webp" srcset="yak.webp 320w, yak-480.webp 480w, yak-880.webp 880w" sizes="(max-width: 480px) 72px, 15vw" width="200" height="200" alt="">yak.sh</a>
           <span class="Nav_Links">
             <a class="Nav_Link" href="#install">Install</a>
-            <a class="Nav_Link" href="#yaks-app">Hosting</a>
-            <a class="Nav_Link" href="https://yaks.app" target="_blank"
-              rel="noopener">yaks.app</a>
-            <a class="Nav_Link" href="https://jsr.io/@yaks">Packages</a>
-            <a class="Nav_Link" href="https://github.com/yak-sh/yak">GitHub</a>
+            <a class="Nav_Link" href="#packages">Packages</a>
             <a class="Nav_Link" href="blog">Blog</a>
+            <a class="Nav_Link Nav_Link-wide"
+              href="https://github.com/yak-sh/yak">GitHub</a>
           </span>
         </nav>
-        <section class="Plot">
-          <div class="Plot_Words">
-            <header class="Hero">
+        <header class="Hero">
+          <p
+            class="Kicker"><span class="Kicker_Dot"></span>the command line for <a class="Body_Link" href="https://yaks.app" target="_blank" rel="noopener">yaks.app</a> · open source</p>
+          <h1>Build and host web apps on <a class="Body_Link" href="https://yaks.app" target="_blank" rel="noopener">yaks.app</a> with Claude Code or Codex.</h1>
+          <div class="Lead">
+            <div class="Markdown">
               <p
-                class="Kicker"><span class="Kicker_Dot"></span>yak and the @yaks packages · open source</p>
-              <h1>A shared graph for your data, tools, and agents.</h1>
-              <div class="Lead">
-                <div class="Markdown">
-                  <p
-                    class="Body_Paragraph"><code class="Body_Code">yak</code> is a command line, and <code class="Body_Code">@yaks</code> a set of open-source TypeScript packages, for one graph that you and your agents both read and write.</p>
-                </div>
-              </div>
-              <div
-                class="Copy"><code class="Copy_Code"><span class="Copy_Sign">$ </span>curl -fsSL https://yak.sh/install | sh</code><button class="Copy_Button" type="button">Copy</button></div>
-              <p
-                class="Hint">Scroll to run each step in this tab and see what it adds to the graph.</p>
-            </header>
-            <ol class="Steps"></ol>
+                class="Body_Paragraph"><code class="Body_Code">yak</code> signs you in to yaks.app, connects your agent to it, and runs its tasks on your machine with your own Claude or Codex subscription.</p>
+            </div>
           </div>
-          <div class="Plot_Side"></div>
-        </section>
+          <span
+            class="Copy"><span class="Copy_Text"><code class="Copy_Code"><span class="Copy_Sign">$ </span>curl -fsSL https://yak.sh/install | sh</code></span></span>
+          <p class="Hint">Then run <code>yak start</code> in your project. <a
+              href="#install">Every step</a></p>
+        </header>
       </div>
     </main>
   </body>

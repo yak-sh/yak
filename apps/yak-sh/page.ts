@@ -35,7 +35,18 @@ export let start = async (
   let y = await yak({ retry: opts.retry, fetch: opts.post, stash: opts.stash })
   await y.graph.apply([...seed(), ...fileList()])
   await y.settled()
-  let t = term(y, opts.pace ?? { key: 28, pause: 380 })
+  // The site's files are listed at once, and their contents read only for
+  // the visitor's own commands (or the editor), the one thing that reads
+  // them: a phone that only scrolls never fetches the page's source.
+  let wear = restyled(y, doc)
+  let reading: Promise<void> | undefined
+  let sourced = () =>
+    reading ??= files(read).then(async (sources) => {
+      wear(sources.find((b) => b.file?.path == 'style.css')?.content?.body)
+      await fill(y.graph, sources)
+      await y.settled()
+    })
+  let t = term(y, opts.pace ?? { key: 28, pause: 380 }, sourced)
   let f = figure(y, t)
   let d = turns(y, t)
   let style = doc.createElement('style')
@@ -62,12 +73,7 @@ export let start = async (
   // The static first screen has links to parts the graph draws on startup.
   let hash = doc.defaultView?.location?.hash
   if (hash) doc.getElementById(hash.slice(1))?.scrollIntoView?.()
-  let sources = await files(read)
-  await fill(y.graph, sources)
-  await y.settled()
-  let original = sources.find((b) => b.file?.path == 'style.css')
-  restyled(y, doc, original?.content?.body)
-  return { yak: y, term: t, figure: f, turns: d, page }
+  return { yak: y, term: t, figure: f, turns: d, page, sourced }
 }
 
 // Text arrives after the page can be used. A change or deletion the reader
@@ -90,12 +96,13 @@ let fill = async (graph: Graph, sources: Awaited<ReturnType<typeof files>>) => {
 }
 
 /** The page wears the style.css its graph holds: a change to that file's
- * contents restyles the page in place of the one it loaded. */
+ * contents restyles the page in place of the one it loaded. What it loaded
+ * is told once the file is read. */
 let restyled = (
   y: Awaited<ReturnType<typeof yak>>,
   doc: Document,
-  loaded?: string,
 ) => {
+  let loaded: string | undefined
   let eid = fileOf(SITE, 'style.css')
   let body = () => (y.row(eid)?.content as { body?: string } | undefined)?.body
   let paint = () => {
@@ -115,4 +122,5 @@ let restyled = (
   }
   y.watch(eid, paint)
   paint()
+  return (css?: string) => void (loaded ??= css)
 }

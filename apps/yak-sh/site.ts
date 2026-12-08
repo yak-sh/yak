@@ -39,7 +39,12 @@ export let LOGO = WIDTHS.map((w) => `${painted(w)} ${w}w`).join(', ')
 export let FILES = [
   'index.html',
   'gouache.css',
+  'derived.css',
   'paper.css',
+  'Icon.css',
+  'Button.css',
+  'Copy.css',
+  'Tabs.css',
   'style.css',
   'main.ts',
   'page.ts',
@@ -65,6 +70,7 @@ export let FILES = [
   'outbox.ts',
   'docs.ts',
   'install.ts',
+  'packages.ts',
   'idle.ts',
   'signin.ts',
   'setup.ts',
@@ -117,17 +123,16 @@ let part = (head: string, ...held: string[]) =>
 /** A file's code, with its name. */
 let code = (name: string, ...lines: string[]) =>
   '```ts ' + name + '\n' + lines.join('\n') + '\n```'
-/** A group of packages as a table: each name linked to its source. */
-let packages = (group: string, rows: [string, string][]) =>
-  [
-    `| ${group} | |`,
-    '| --- | --- |',
-    ...rows.map(([name, what]) =>
-      `| [${name}](https://github.com/yak-sh/yak/tree/main/packages/${name}) | ${what} |`
-    ),
-  ].join('\n')
+/** Where the page lists every @yaks package: each one's name and what it
+ * does, as JSR has them from the package itself (packages.ts). */
+let packages = () => '```packages\njsr.io/@yaks\n```'
 
 export let HERO = '6f166202-b881-400d-84c7-dd8620dc7826'
+/** The section that opens the walk through the graph, beside its drawing. */
+export let LEDE = 'c41d7a2e-58b3-4f0e-9a6c-2e7b1d9f4a38'
+let INSTALL_PART = 'd15f7ff7-ada4-4202-9874-f523e797d35a'
+let OWN = '9b2e4c71-6d8a-4f35-b1e0-3a7c5d2f8e64'
+let PACKAGES = '3e7b9c21-6a4d-4c85-b0f2-9d18e5a4c3b7'
 export let SELF = '525ab3f6-bdc3-48a6-b2f3-e88fa2d06a1b'
 let YAKS_APP = 'a3c9e1f4-7b2d-4e68-9f05-1d8b6c4a2e93'
 let SETUP = 'e8b1d4a7-3c6f-4e29-b5d0-7a2c9f1e6b43'
@@ -137,15 +142,95 @@ export let SECTIONS: Section[] = [
     eid: HERO,
     pane: '68496d50-1f05-4653-a937-2bd2f96455c9',
     view: 'Hero',
-    title: 'A shared graph for your data, tools, and agents.',
+    title: 'Build and host web apps on yaks.app with Claude Code or Codex.',
     body:
-      '`yak` is a command line, and `@yaks` a set of open-source TypeScript packages, for one graph that you and your agents both read and write.',
+      '`yak` signs you in to yaks.app, connects your agent to it, and runs its tasks on your machine with your own Claude or Codex subscription.',
+  },
+  {
+    eid: INSTALL_PART,
+    pane: '156e61d0-9281-41ac-a1b3-19aa77f1c2be',
+    view: 'Part',
+    title: 'Install yak, then start it in your project.',
+    body: part(
+      'yak runs on [Deno](https://deno.com). The installer installs Deno first where it is missing, then puts `yak` on your PATH, at one release with every package it loads.',
+      '### Install yak',
+      sh(INSTALL),
+      'It installs the newest release at least a day old, since Deno waits a day for a new one. To update to the newest, even one published today:',
+      sh(UPDATE),
+      '### Start it in your project',
+      sh('cd ~/code/my-app', 'yak start'),
+      "It opens yaks.app in your browser to sign in, and the terminal carries on once you have. It adds yaks.app's tools to the `claude` and `codex` it finds, as the MCP server `yaks`. Then it keeps a runner going on this machine, which runs the sessions your space asks of it with your own Claude or Codex, each in a worktree of this checkout.",
+      '### Hand your agent a task',
+      sh(
+        "yak task new 'Add a sign-up page'",
+        "yak session spawn T-1 --provider 'claude on my-laptop'",
+      ),
+      'The task is kept in your space on yaks.app, and the session runs on your machine. Its transcript and its report go back to the space, where every later session can read them.',
+      '### Put an app online',
+      sh(
+        'yak app_new --slug notes --title Notes',
+        'yak app_files --app notes --path index.html --content @index.html',
+        'yak app_deploy --app notes',
+      ),
+      'With an `index.html` in this folder, these make the app, write that file as its page, and put it online at `yourname.yaks.app/notes`. Your agent calls the same tools.',
+      '### Or push it with Git',
+      sh(
+        'git clone https://yourname.yaks.app/.git',
+        'git push origin HEAD:main',
+      ),
+      'Your space is a Git repository with each app under `apps/<slug>/`, and a push to `main` releases the apps it changes. `yak` hands Git a short-lived sign-in when it asks.',
+      '### See what broke',
+      sh('yak app_errors --app notes'),
+      "Lists the failures your app's visitors hit, for you or your agent to fix.",
+      '### Connect an agent yourself',
+      sh(
+        'yak auth yaks.app',
+        'claude mcp add --transport http --scope user yaks https://yaks.app/mcp',
+        'codex mcp add yaks --url https://yaks.app/mcp',
+      ),
+      '`yak start` adds the server to both for you. Where you only want the tools, `yak auth yaks.app` signs this terminal in, and each agent signs in on its own: `/mcp` in Claude Code, then **Authenticate**, or `codex mcp login yaks`. [The setup page for each agent](https://yaks.app/agent) has the steps for Cursor, VS Code, Claude and ChatGPT too.',
+    ),
+  },
+  {
+    eid: YAKS_APP,
+    pane: '0b6f3e2a-8d41-4c57-9a1e-6c2d7f9b3a84',
+    view: 'Part',
+    title: 'Your space on yaks.app keeps the work, and your machine does it.',
+    body: part(
+      'yaks.app builds, hosts and shares web apps. Signing in gives you a space there: your apps, at addresses like `yourname.yaks.app/notes`, and everything your agents need to keep working on them.',
+      [
+        '- **Tasks, goals and memories.** `yak task`, `yak goal` and `yak memory` read and write the ones kept in your space, and so does every agent you connect, so what one session learns the next one knows.',
+        '- **Sessions.** Each session `yak start` runs on your machine keeps its transcript and its report in the space, beside the task it worked on.',
+        '- **Your own subscription.** The agents run on your machine with your own Claude or Codex sign-in. yaks.app never asks for it.',
+        "- **Apps and their history.** Every release is a commit in your space's Git repository, with its message as the release note, and any release can be rolled back.",
+        '- **Errors.** A failure a visitor hits in one of your apps is kept for you, and `yak app_errors` lists them.',
+        '- **Sandboxes.** `yak sandbox_shell` runs commands in a private Linux container in your space, for a build or tests.',
+      ].join('\n'),
+    ),
+  },
+  {
+    eid: SETUP,
+    pane: '4f7c2a9e-1b5d-4c83-a6e0-9d3b8f2c7a15',
+    view: 'Setup',
+    title: 'Get set up on yaks.app.',
+    body: part(
+      "Type your email address, and the Operator, yaks.app's assistant, writes to you. Its letter has a code and a link that signs you in. Reply to it, and the Operator sets you up: `yak` installed and signed in, yaks.app added to Claude or ChatGPT, and your first app online.",
+      "This is the one thing on this page that leaves the tab. What you type becomes a bundle in the graph here and goes through `apply()` like every command in the walk through the graph below; its effect then posts your address to the same sign-in yaks.app's own page uses. Nothing more is sent until you reply.",
+    ),
+  },
+  {
+    eid: LEDE,
+    pane: '5d0a3f8c-7e21-4b96-a4c3-1f8e2d6b9a70',
+    view: 'Lede',
+    title: 'Under it all is one graph that you and your agents share.',
+    body:
+      "Your tasks, memories and sessions on yaks.app, and each app's data, are entities in a graph built from the open-source `@yaks` packages. Scroll to run each step in this tab and see what it adds to the graph.",
   },
   {
     eid: '35cd004b-ca47-4090-9d3c-285a1f8de275',
     pane: 'eea2335c-b3d2-40ae-8ab4-a166ec45f33b',
     view: 'Step',
-    title: 'Everything in the graph is an entity',
+    title: 'Everything in the graph is an entity.',
     body: [
       "The graph is one database, here a SQLite file, that you and your agents share. Everything in it is an **entity**: an id, its **eid**, and the components it carries. A **component** is one named set of properties, written `name{property, …}`: `doc{title, body}` holds text, and `task{}`, a component with no properties, makes an entity a piece of work. An entity has no type of its own; its components make it what it is. This page brings in yak's ideas one at a time, and each comes with an example: a business you start, whose product your agents build. The tasks, letters and memories in the example are not ideas of yak itself. Each is a set of components that one of the `@yaks` packages declares. In the example, `task new` writes an entity with `doc{title}` and `task{}`, and the graph gives it a short number for people to type, T-1.",
       sh(
@@ -158,7 +243,7 @@ export let SECTIONS: Section[] = [
     eid: '599e735a-c838-49d8-9299-bbc8d005d047',
     pane: '329d0f98-94c8-455e-bb62-08fe643e1e27',
     view: 'Step',
-    title: 'An edge is an entity too',
+    title: 'An edge is an entity too.',
     body: [
       "An **edge** is an entity that ties one entity to another. It carries `edge{from, to}`, and a second component beside it says what the tie means. In the example, some work only a person can do, such as signing up with a payment processor, so that task is assigned to you, the graph's first person, U-1. `--requires` writes an edge with `requires{}`: the checkout requires the sign-up.",
       sh(
@@ -175,7 +260,7 @@ export let SECTIONS: Section[] = [
     eid: 'b0bc4ecf-d1a1-4beb-87a4-b13205a7a679',
     pane: 'd82ec80a-577a-401c-8787-934b8edf4196',
     view: 'Step',
-    title: 'Your agent calls the same tools',
+    title: 'Your agent calls the same tools.',
     body: [
       "A **tool** is a named operation on the graph, declared by a package. Every tool is a `yak` command, and also an MCP tool, which an agent calls over the Model Context Protocol at `/mcp` once `yak serve` runs. A write records who made it, so an agent's writes carry its own id. In the example, an agent finishes the sign-up page, says so in a comment on the task, and marks the task done.",
       mcp(
@@ -190,7 +275,7 @@ export let SECTIONS: Section[] = [
     eid: '52fba5d7-8abb-41cd-a743-ca88cca351ee',
     pane: '7001b339-96f5-4ad8-9e73-928e3163ab06',
     view: 'Step',
-    title: 'One query finds them',
+    title: 'One query finds them.',
     body: [
       "A **query** finds entities by their components: `.task.status=open` matches every entity carrying `task{}` that is still open (a task's status is worked out from the components it carries, such as `completed{}`), and `?doc` adds each one's `doc` to the answer. The same queries read the graph in the terminal, over MCP and in the browser. In the example, what's left is the payments sign-up only you can do, and the checkout that waits on it.",
       sh(
@@ -203,7 +288,7 @@ export let SECTIONS: Section[] = [
     eid: SELF,
     pane: 'f8eb267e-b1df-4754-b6b8-7d7f25ddcd25',
     view: 'Step',
-    title: 'This page is a graph',
+    title: 'This page is a graph.',
     body: [
       'Its sections, its files and each command you type are entities in the graph running in this tab, and the page draws itself from them. Change this section and it redraws. Reloading starts over.',
       sh(
@@ -218,7 +303,7 @@ export let SECTIONS: Section[] = [
     eid: '69f51fa0-442e-4bcc-b440-9665c93fec06',
     pane: 'd57ac900-730b-417c-8798-5cafc5c891d5',
     view: 'Stack',
-    title: 'A write is a list of bundles, applied in one transaction',
+    title: 'A write is a list of bundles, applied in one transaction.',
     body: [
       "A **bundle** is one entity's eid and the components to write on it, and a **write** is a list of bundles. Each package declares its components in a **vocabulary**, with the checks and rules that run on every write: a check refuses a write that breaks it. In the example, your agent writes you a letter: one bundle, its `doc` the words, `mail` the task it is about and `deliver` who it goes to.",
       "`apply()` takes the list through the phases below. As you scroll past each, it does its work on the letter: the short number T-2 becomes that task's eid, `$letter`, a name for an entity not yet written, is given a new eid, a rule fills in the sender, and after the commit an effect hands the letter to a mail service. The next section says what rules and effects are. The phases in the box are one transaction: the list is stored whole at commit, or not at all.",
@@ -232,7 +317,7 @@ export let SECTIONS: Section[] = [
     eid: 'daf368d7-bfd4-4fe4-ae77-3545d58f4cd7',
     pane: 'e3705147-f576-424a-8ef2-6e0718ee0875',
     view: 'Doors',
-    title: 'Every interface reaches the same graph',
+    title: 'Every interface reaches the same graph.',
     body: [
       'The terminal, your agents over MCP and a page in the browser call the same tools on one graph. Scroll, and each makes its own change to the graph drawn above. `--host` points the same commands at another machine, or at yaks.app once you run `yak auth yaks.app`.',
       '### In the browser',
@@ -250,7 +335,7 @@ export let SECTIONS: Section[] = [
     eid: '196d0ca4-ea4c-4126-861c-d7a93d646aed',
     pane: '30236dd0-a5d0-4615-9fbf-c0e24b224a5f',
     view: 'Rules',
-    title: 'Rules change a write as it is made, and effects do what it leaves',
+    title: 'Rules change a write as it is made, and effects do what it leaves.',
     body: [
       "You don't write code that watches the graph. A **rule** is a query a vocabulary declares, and the graph runs it inside every write, whichever interface the write came through: what it matches, it changes before the write is stored, so nothing ever reads the graph without it. An **effect** is work a write leaves behind. The commit records it in the same transaction, so it can't be lost, and after the commit it runs on its own, tried again until it succeeds.",
       '### Your agent asks you',
@@ -286,7 +371,7 @@ export let SECTIONS: Section[] = [
     eid: '6b8ad916-987c-4ae0-933b-f9b32ba39a9d',
     pane: 'ce5827a4-c426-45f3-a720-d81c61ace6d0',
     view: 'Memory',
-    title: 'What one agent learns, every agent after it knows',
+    title: 'What one agent learns, every agent after it knows.',
     body: [
       "A **session** is one agent's conversation, kept as an entity. What an agent knows is gone when its session ends, so what it learns is kept in the graph, by three more sets of components the packages declare. A **memory** marks words a person said, verbatim, where they said them. A **persona** is the instructions an agent wears: edges tie docs and memories to it, and every session that wears it starts with all of them, after the personas it is built on. A **topic** gathers what is known about one subject with edges the same way, and a session opened on a topic starts with all of it. In the example, you tell your agent why once, and every agent after it knows.",
       '### You say it once',
@@ -313,7 +398,7 @@ export let SECTIONS: Section[] = [
     eid: '8d0c64a5-4f1e-4b8e-9a51-0c3e2f6a7b19',
     pane: 'c2f4e0a1-3b6d-4f7e-8a90-5d1c2b3e4f60',
     view: 'Part',
-    title: 'yak is a command line for the tools your graph declares',
+    title: 'yak is a command line for the tools your graph declares.',
     body: part(
       'A config names a SQLite file and a list of plugins. Each plugin is an `@yaks` package, and every tool it declares is a `yak` command and an MCP tool.',
       [
@@ -327,42 +412,12 @@ export let SECTIONS: Section[] = [
     ),
   },
   {
-    eid: YAKS_APP,
-    pane: '0b6f3e2a-8d41-4c57-9a1e-6c2d7f9b3a84',
+    eid: OWN,
+    pane: '2a6f9d4e-8b13-4c70-95e2-7d1c3b8a6f05',
     view: 'Part',
-    title: 'yaks.app hosts web apps on the same packages',
+    title: 'Run your own graph on your own machine.',
     body: part(
-      'yaks.app builds, hosts and shares web apps. You ask Claude or ChatGPT for an app, and yaks.app keeps it online at its own address, with its data in a graph made of these packages.',
-      [
-        "- **One toolkit in two places.** On your machine, `yak` keeps a graph in a SQLite file. On yaks.app, the same `@yaks/graph` keeps each app's data in a Cloudflare Durable Object.",
-        '- **Your assistant builds the app.** Add yaks.app to Claude or ChatGPT and ask for what you need. It writes the app, and yaks.app serves it at an address like `yourname.yaks.app/recipes`.',
-        '- **The same `yak` reaches it.** `yak auth yaks.app` signs you in. Then `yak app_list` lists your apps and `yak app_errors --app recipes` shows what broke in one, from the command line that runs your own graph.',
-        "- **An app's commands run in your terminal.** A yaks app can declare commands of its own, and `yak <app> <command>` runs them as you.",
-        "- **Your graph passes on what it doesn't have.** A command your own graph doesn't declare goes to yaks.app, so `yak app_list` works on a machine that keeps a graph of its own.",
-      ].join('\n'),
-    ),
-  },
-  {
-    eid: SETUP,
-    pane: '4f7c2a9e-1b5d-4c83-a6e0-9d3b8f2c7a15',
-    view: 'Setup',
-    title: 'Get set up on yaks.app',
-    body: part(
-      "Type your email address, and the Operator, yaks.app's assistant, writes to you. Its letter has a code and a link that signs you in. Reply to it, and the Operator sets you up: `yak` installed and signed in, yaks.app added to Claude or ChatGPT, and your first app online.",
-      "This is the one thing on this page that leaves the tab. What you type becomes a bundle in the graph here and goes through `apply()` like everything above; its effect then posts your address to the same sign-in yaks.app's own page uses. Nothing more is sent until you reply.",
-    ),
-  },
-  {
-    eid: 'd15f7ff7-ada4-4202-9874-f523e797d35a',
-    pane: '156e61d0-9281-41ac-a1b3-19aa77f1c2be',
-    view: 'Part',
-    title: 'Install yak, then start your graph',
-    body: part(
-      'yak runs on [Deno](https://deno.com). The installer installs Deno first where it is missing, then puts `yak` on your PATH, at one release with every package it loads.',
-      '### Install yak',
-      sh(INSTALL),
-      'It installs the newest release at least a day old, since Deno waits a day for a new one. To update to the newest, even one published today:',
-      sh(UPDATE),
+      "The same `yak` keeps a graph of its own in a SQLite file, with no account anywhere. A command your own graph doesn't declare still goes to yaks.app.",
       '### Start your graph',
       sh('yak init'),
       "It writes `~/.yak/yak.json`, with the graph's SQLite file beside it, and never replaces a config that is already there.",
@@ -377,100 +432,16 @@ export let SECTIONS: Section[] = [
       '### Bring your agents',
       sh('yak hooks install'),
       "Each Claude Code session becomes a session entity in the graph. Any MCP client can call the graph's tools at `http://127.0.0.1:8787/mcp`.",
-      '### Reach yaks.app',
-      sh('yak auth yaks.app'),
-      'Prints an address to open in a browser. Sign in there with your email, then paste back the address the browser lands on, and the same `yak` calls your yaks.app account.',
-      '### Connect Claude or ChatGPT',
-      'Add yaks.app to your assistant as a connector at `https://yaks.app/mcp`, and sign in with your email. [Its setup page](https://yaks.app/agent) has the steps for each assistant, written so the assistant can follow them.',
-      '### Put an app online',
-      sh(
-        'yak app_new --slug notes --title Notes',
-        'yak app_files --app notes --path index.html --content @index.html',
-        'yak app_deploy --app notes',
-      ),
-      'With an `index.html` in this folder, these make the app, write that file as its page, and put it online at `yourname.yaks.app/notes`. Or ask Claude or ChatGPT for the app you want, and it calls the same tools.',
     ),
   },
   {
-    eid: '3e7b9c21-6a4d-4c85-b0f2-9d18e5a4c3b7',
+    eid: PACKAGES,
     pane: '7a2d5e8f-1c4b-4e93-a6d0-2f8b9c7e1d45',
     view: 'Part',
-    title: 'Use the packages on their own',
+    title: 'Use the packages on their own.',
     body: part(
-      'yak is built from TypeScript packages on [JSR](https://jsr.io/@yaks). Many build on others, and each README says what it exports, how to set it up and where it stops.',
-      packages('The graph', [
-        [
-          'graph',
-          'Entities, components and `apply()`, which checks a batch and commits it through a storage adapter.',
-        ],
-        [
-          'vocab',
-          'Components and their properties, declared as JSON Schema and read at runtime.',
-        ],
-        [
-          'query',
-          'Query strings such as `.task.status=open`, parsed into a syntax tree.',
-        ],
-        ['id', 'Entity ids, and the short numbers people type, such as T-2.'],
-        [
-          'edge',
-          'Edges between entities, stored as entities, and walks across them.',
-        ],
-        [
-          'doc',
-          '`doc{title, body}`, the text a task, a letter and a recipe share.',
-        ],
-      ]),
-      packages('Storage', [
-        [
-          'sqlite',
-          'Storage in SQLite, with the database driver supplied by the caller.',
-        ],
-        [
-          'ram',
-          'Storage in memory, for browsers and tests. The graph in this tab uses it.',
-        ],
-        ['d1', 'Storage in Cloudflare D1, each transaction sent as one batch.'],
-        ['durable-object', "Storage in a Cloudflare Durable Object's SQLite."],
-        [
-          'journal',
-          'Every committed transaction, for history, undo and a change feed.',
-        ],
-        ['fts', 'Full-text search with SQLite FTS5.'],
-      ]),
-      packages('Ways in', [
-        ['cli', "The `yak` command, whose subcommands are a graph's tools."],
-        [
-          'api',
-          'HTTP: `/apply`, `/query`, and `/ws` subscriptions that push changed results.',
-        ],
-        ['mcp', "The graph's tools for agents, at `/mcp` or over stdio."],
-        [
-          'client',
-          'A graph in the browser, connected to its server, with queries that update.',
-        ],
-        [
-          'sync',
-          'Send local changes to a server, and reconcile or revert optimistic writes.',
-        ],
-        ['workerd', 'The same HTTP handler as a Cloudflare Worker.'],
-      ]),
-      packages('Agents and work', [
-        ['task', 'Tasks, with a status computed from their marks.'],
-        [
-          'session',
-          'Agent transcripts as entities, and claims on what a session works on.',
-        ],
-        [
-          'tools',
-          'One registry of tools; each call and its result are stored in the graph.',
-        ],
-        ['effects', 'Code that runs after a commit, with retries and backoff.'],
-        [
-          'harness',
-          'A local agent: model calls, shell and graph tools, and a terminal interface.',
-        ],
-      ]),
+      'yak and yaks.app are built from open-source TypeScript packages on [JSR](https://jsr.io/@yaks). Many build on others, and each README says what it exports, how to set it up and where it stops.',
+      packages(),
       '### The same graph in your own code',
       'This example keeps a document in memory and reads it back with a query. `@yaks/sqlite` keeps the same data in a file.',
       sh(
@@ -500,9 +471,9 @@ export let SECTIONS: Section[] = [
     view: 'Block',
     title: 'yak.sh',
     body: [
-      'The yak command line and the @yaks packages.',
+      'The yak command line for yaks.app, and the @yaks packages.',
       '- runs on: [Deno](https://deno.com)',
-      '- stored in: `~/.yak/yak.db`',
+      '- hosts on: [yaks.app](https://yaks.app)',
       '- license: Apache-2.0',
       '- source: [github.com/yak-sh/yak](https://github.com/yak-sh/yak)',
       '- packages: [jsr.io/@yaks](https://jsr.io/@yaks)',
@@ -516,8 +487,10 @@ export let ANCHORS: Record<string, string> = {
   '8d0c64a5-4f1e-4b8e-9a51-0c3e2f6a7b19': 'yak',
   [YAKS_APP]: 'yaks-app',
   [SETUP]: 'setup',
-  'd15f7ff7-ada4-4202-9874-f523e797d35a': 'install',
-  '3e7b9c21-6a4d-4c85-b0f2-9d18e5a4c3b7': 'packages',
+  [INSTALL_PART]: 'install',
+  [LEDE]: 'graph',
+  [OWN]: 'own-graph',
+  [PACKAGES]: 'packages',
 }
 
 /** The page's own rows: the site, its layout, a pane per section in order,

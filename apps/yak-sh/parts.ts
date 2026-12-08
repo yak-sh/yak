@@ -4,6 +4,8 @@
 // holds, where an `sh` block is commands to copy, a `ts` block is a file, and a
 // `###` heading starts a numbered item. The title block signs the page off.
 import { createElement as h, type FunctionComponent, useState } from 'react'
+import { Copy as Copied } from '@yaks/ui/parts'
+import { Packages } from './packages.ts'
 import { Prose, words } from './prose.ts'
 import type { Bundle } from '@yaks/graph'
 import type { Ctx } from './views.ts'
@@ -11,24 +13,27 @@ import { text } from './told.ts'
 import { ANCHORS } from './site.ts'
 import { Logo } from './idle.ts'
 
-/** A command with a button that copies it. */
+/** A command, and the kit's button that copies it. */
 export let Copy = ({ line }: { line: string }) => {
   let [done, set] = useState(false)
-  return h('div', { className: 'Copy' }, [
+  return h(
+    Copied,
+    {
+      mod: done ? 'copied' : undefined,
+      what: 'the command',
+      go: {
+        onClick: () =>
+          navigator.clipboard?.writeText(line).then(() => {
+            set(true)
+            setTimeout(() => set(false), 1500)
+          }),
+      },
+    },
     h('code', { className: 'Copy_Code' }, [
-      h('span', { className: 'Copy_Sign' }, '$ '),
+      h('span', { className: 'Copy_Sign', key: 's' }, '$ '),
       line,
     ]),
-    h('button', {
-      className: 'Copy_Button',
-      type: 'button',
-      onClick: () =>
-        navigator.clipboard?.writeText(line).then(() => {
-          set(true)
-          setTimeout(() => set(false), 1500)
-        }),
-    }, done ? 'Copied' : 'Copy'),
-  ])
+  )
 }
 
 /** A piece of what a part holds. */
@@ -37,6 +42,7 @@ export type Piece =
   | { kind: 'sh'; lines: string[] }
   | { kind: 'file'; name: string; text: string }
   | { kind: 'item'; title: string }
+  | { kind: 'packages' }
 
 /** A part's body as its heading's words and the pieces it holds, in order. */
 export let partOf = (body: string) => {
@@ -59,6 +65,8 @@ export let partOf = (body: string) => {
     pieces.push(
       lang == 'sh'
         ? { kind: 'sh', lines: code.split('\n').filter(Boolean) }
+        : lang == 'packages'
+        ? { kind: 'packages' }
         : { kind: 'file', name: name.trim() || lang, text: code },
     )
   }
@@ -67,7 +75,11 @@ export let partOf = (body: string) => {
 }
 
 let piece = (p: Piece) =>
-  p.kind == 'md' ? h(Prose, { source: p.text }) : p.kind == 'sh'
+  p.kind == 'packages'
+    ? h(Packages, {})
+    : p.kind == 'md'
+    ? h(Prose, { source: p.text })
+    : p.kind == 'sh'
     ? h(
       'div',
       { className: 'Part_Lines' },

@@ -81,30 +81,16 @@ test('the page paints in its drawn layout before its scripts run', async () => {
   page.page.close()
 })
 
-test('the terminal is usable while the page source files are still loading', async () => {
-  let reading = Promise.withResolvers<void>()
-  let release = Promise.withResolvers<void>()
-  let opening = open({
-    fetch: async (path) => {
-      reading.resolve()
-      await release.promise
-      return await fetch(new URL(path, dir))
-    },
+test("the page reads its own files only for the visitor's first command", async () => {
+  let read: string[] = []
+  let { root, page, settle } = await open({
+    fetch: (path) => (read.push(path), fetch(new URL(path, dir))),
   })
-  await reading.promise
-  let input = document.querySelector<HTMLInputElement>('.Prompt_Input')!
-  let E = document.defaultView!.Event
-  try {
-    input.value = 'task list'
-    input.dispatchEvent(new E('input', { bubbles: true }))
-    await tick()
-    input.parentElement!.dispatchEvent(new E('submit', { bubbles: true }))
-  } finally {
-    release.resolve()
-  }
-  let { root, page, settle } = await opening
+  equal(read, [])
+  page.term.enter('graph query \'.file.path="install.ts" ?content\'')
   await settle()
-  match(root.querySelector('.Prompt_Screen')!.textContent!, /\$ task list/)
+  equal(read.includes('install.ts'), true)
+  match(root.querySelector('.Prompt_Screen')!.textContent!, /yak\.sh\/install/)
   page.page.close()
 })
 

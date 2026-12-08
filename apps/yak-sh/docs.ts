@@ -41,7 +41,7 @@ export let reading = (name: string, doc: Doc, base: string) =>
 
 // The blocks only the page acts on: what a beat shows, its letters and the
 // session it starts. The commands and calls around them stay.
-const STAGED = /\n*```(declared|outbox|reply|session)\n[\s\S]*?\n```/g
+const STAGED = /\n*```(declared|outbox|reply|session|packages)\n[\s\S]*?\n```/g
 
 /** A section's body as Markdown: a part's rule between its heading's words
  * and what it holds is dropped, and so are the page's own blocks. */
@@ -56,7 +56,7 @@ let part = (anchor: string) => SECTIONS.find((s) => ANCHORS[s.eid] == anchor)!
 
 /** A part's heading, then what it says beside it. */
 let said = (anchor: string) =>
-  `${part(anchor).title}. ${body(part(anchor)).split('\n\n')[0]}`
+  `${part(anchor).title} ${body(part(anchor)).split('\n\n')[0]}`
 
 let [hero, ...rest] = SECTIONS
 
@@ -98,16 +98,18 @@ let llms = (base: string) =>
     '',
     `> ${hero.body}`,
     '',
-    said('yak'),
+    said('install'),
     '',
     said('yaks-app'),
+    '',
+    said('yak'),
     '',
     '## Set up',
     '',
     link([
       `${base}setup.md`,
       'Set up yak and yaks.app',
-      'install yak, start a graph, sign in to yaks.app, connect Claude or ChatGPT and put a first app online, with a command for each step',
+      'install yak, start it in a project, sign in to yaks.app, connect Claude Code or Codex, put a first app online, and run a graph of your own, with a command for each step',
     ]),
     '',
     '## Read more',
@@ -135,10 +137,11 @@ let setup = (base: string) =>
   [
     '# Set up yak and yaks.app',
     `> ${hero.body}`,
-    'This page is for an agent setting up yak and yaks.app, for itself or for the person it works for. Run each command as written, in order; `yak serve` keeps running, so start it in the background. Two steps need the person: signing in to yaks.app opens a page in their browser, and adding a connector to Claude or ChatGPT on the web is done in their settings. For those, tell them the one thing to open, click or paste.',
-    section(part('yak')),
-    section(part('yaks-app')),
+    'This page is for an agent setting up yak and yaks.app, for itself or for the person it works for. Run each command as written, in order. Two steps need the person: signing in to yaks.app opens a page in their browser, and an agent such as Claude Code signs in to yaks.app in theirs. For those, tell them the one thing to open, click or paste.',
     section(part('install')),
+    section(part('yaks-app')),
+    section(part('yak')),
+    section(part('own-graph')),
     '## Read more',
     more(base).join('\n'),
     '',

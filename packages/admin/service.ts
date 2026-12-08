@@ -175,7 +175,12 @@ export let RELEASED: Release[] = [
     app: 'yak-sh',
     space: 'jeff',
     as: 'jeff@yak.sh',
-    links: ['packages/ui/gouache.css', 'packages/ui/paper/base.css'],
+    links: [
+      'packages/ui/gouache.css',
+      'packages/ui/derived.css',
+      'packages/ui/paper/base.css',
+      ...['Icon', 'Button', 'Copy', 'Tabs'].map((p) => `packages/ui/${p}.css`),
+    ],
   },
   ...repoApps('jeff', [
     'yak-sh-v2',

@@ -21,7 +21,7 @@ let get = async (url: string, headers: HeadersInit = {}) => {
 test('llms.txt says what yak is and links pages the site answers', async () => {
   let { status, type, text } = await get('https://yak.sh/llms.txt')
   equal([status, type], [200, 'text/plain; charset=utf-8'])
-  match(text, /^# yak\.sh\n\n> `yak` is a command line/)
+  match(text, /^# yak\.sh\n\n> `yak` signs you in to yaks\.app/)
   let own = [...text.matchAll(/\]\((https:\/\/yak\.sh\/[^)]*)\)/g)]
     .map((m) => m[1])
   equal(own, [
@@ -46,7 +46,13 @@ test('the pages link under the address the visitor asked for', async () => {
 test('setup.md holds the steps from installing yak to an app online', async () => {
   let { text } = await get('https://yak.sh/setup.md')
   for (
-    let line of [INSTALL, 'yak init', 'yak auth yaks.app', 'yak app_deploy']
+    let line of [
+      INSTALL,
+      'yak start',
+      'yak auth yaks.app',
+      'yak app_deploy',
+      'yak init',
+    ]
   ) match(text, new RegExp(`\n${line}`))
   match(text, /https:\/\/yaks\.app\/agent\.md/)
 })
@@ -56,7 +62,7 @@ test("index.md is every section, without the page's own blocks", async () => {
   for (let s of SECTIONS) {
     match(text, new RegExp(`^#+ ${RegExp.escape(s.title)}$`, 'm'))
   }
-  equal(/```(declared|outbox|reply|session)/.test(text), false)
+  equal(/```(declared|outbox|reply|session|packages)/.test(text), false)
   match(text, /```mcp\ntask_update/)
 })
 

@@ -23,13 +23,14 @@
     "@yaks/provenance": "platform",
     "@yaks/query": "platform",
     "@yaks/ram": "platform",
+    "@yaks/react": "platform",
     "@yaks/render": "platform",
     "@yaks/secrets": "platform",
     "@yaks/task": "platform",
     "@yaks/tools": "platform",
+    "@yaks/ui": "platform",
     "@yaks/ux": "platform",
     "@yaks/vocab": "platform",
-    "react": "^19.3.0",
-    "@yaks/react": "platform"
+    "react": "^19.3.0"
   }
 }
