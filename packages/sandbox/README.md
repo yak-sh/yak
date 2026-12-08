@@ -216,12 +216,12 @@ Files read and written through Workspace use the same restricted filesystem;
 absolute paths are guest paths, not host paths. Export resolves symlinks in that
 filesystem, so a symlink cannot expose a host file.
 
-The provider requires Linux, `/usr/bin/bwrap`, `/usr/bin/python3`, bash, a
-`flock`, a systemd user manager, usable unprivileged namespaces and delegated
-cgroup v2 CPU, memory and pids controllers. It refuses to lend a sandbox if
-bubblewrap cannot execute or the scope's limits are absent. It never falls back
-to the unrestricted process provider. No Docker daemon, image, or installation
-by this package is involved.
+The provider requires Linux, `/usr/bin/bwrap`, `/usr/bin/python3`, bash,
+`flock`, `choom`, a systemd user manager, usable unprivileged namespaces and
+delegated cgroup v2 CPU, memory and pids controllers. It refuses to lend a
+sandbox if bubblewrap cannot execute or the scope's limits are absent. It never
+falls back to the unrestricted process provider. No Docker daemon, image, or
+installation by this package is involved.
 
 The host supplies these **sandbox limits** for the whole sandbox:
 
@@ -236,10 +236,12 @@ The host supplies these **sandbox limits** for the whole sandbox:
 All commands and the detached supervisor share one systemd scope. Starting
 another command does not grant another quota. CPU quota must be finite and at
 least 1; memory must be an integer of at least 16 MiB; tasks must be an integer
-of at least 16. The host chooses workable limits for its workload. An OOM kills
-the scope; `connect` replaces its supervisor, keeps the workspace and marks
-unfinished receipts with an unknown exit code. Connecting with different limits
-or network policy is refused rather than silently changing a running sandbox.
+of at least 16. The host chooses workable limits for its workload. A command
+that runs out of memory is killed alone (exit 137); the supervisor and the other
+commands keep running. If the supervisor itself dies, `connect` replaces it with
+the host's current runner, keeps the workspace and marks unfinished receipts
+with an unknown exit code. Connecting with different limits or network policy is
+refused rather than silently changing a running sandbox.
 
 This example requires the Linux namespace and systemd configuration above:
 

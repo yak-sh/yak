@@ -57,8 +57,10 @@ if (quota == 'max' or int(quota) / int(period) > limits['cpuQuota'] / 100 + 0.00
         or tasks == 'max' or int(tasks) > limits['tasksMax']):
     raise RuntimeError('sandbox scope did not apply its CPU, memory and task limits')
 
+# Every guest process is the kernel's first choice when the scope runs out of
+# memory, so an out-of-memory kill takes the command, never this supervisor.
 def argv(args, cwd='/workspace', env=None):
-    result = list(config['bwrap'])
+    result = ['/usr/bin/choom', '-n', '1000', '--'] + config['bwrap']
     for key, value in (env or {}).items():
         result += ['--setenv', key, value]
     return result + ['--chdir', cwd, '--'] + args

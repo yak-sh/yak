@@ -283,6 +283,11 @@ export let sandboxProvider = (
     await stop(ref)
     if (await exists(socket)) await io.remove(socket)
     let { bwrap } = await configuration(ref)
+    // Every supervisor runs this host's runner, not the one its sandbox was
+    // made with.
+    await io.writeTextFile(`${control}/runner.py`, sandboxRunner, {
+      mode: 0o600,
+    })
     if (bwrap.includes('--overlay')) {
       await io.mkdir(overlay, { recursive: true, mode: 0o700 })
     }
@@ -302,8 +307,11 @@ export let sandboxProvider = (
       'MemorySwapMax=0',
       '-p',
       `TasksMax=${o.limits.tasksMax}`,
+      // A command that runs out of memory dies alone: the runner makes every
+      // command the kernel's first choice, and the supervisor and the other
+      // commands go on.
       '-p',
-      'OOMPolicy=kill',
+      'OOMPolicy=continue',
       '-p',
       'TimeoutStopSec=5s',
       '/usr/bin/python3',
