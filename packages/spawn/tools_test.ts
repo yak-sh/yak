@@ -176,6 +176,63 @@ test('a burst of spawns shares five-hour headroom across Claude and Codex', asyn
   assertEquals((await spawn(tasks[3], claude)).account, jeff)
 })
 
+test('spawns skip spent windows and refuse exhausted choices before claiming the task', async () => {
+  let { g } = host()
+  let claude = identityEid('provider', ['claude'])
+  let codex = identityEid('provider', ['codex'])
+  let task = mint(), other = mint()
+  let plans = [
+    { provider: claude, home: '/u/.claude-bob', window: 300, used: 100 },
+    { provider: claude, home: '/u/.claude-jeff', window: 10080, used: 100 },
+    { provider: codex, home: '/u/.codex', window: 10080, used: 70 },
+  ]
+  let meters = plans.map(() => mint())
+  await g.apply([
+    ...[claude, codex].map((eid, i) => ({
+      entity: { eid },
+      provider: { name: i ? 'codex' : 'claude', transport: 'process' },
+    })),
+    ...plans.flatMap(({ provider, home, window, used }, i) => [
+      {
+        entity: { eid: accountEid(home) },
+        account: { provider, home, offered: true },
+      },
+      {
+        entity: { eid: meters[i] },
+        rate_limit: { account: accountEid(home), provider, used, window },
+      },
+    ]),
+    ...[task, other].map((eid) => ({ entity: { eid }, task: {} })),
+  ])
+  let spawn = (args: Record<string, unknown>) =>
+    through(g, 'session_spawn', args)
+  for (
+    let args of [{ provider: claude }, {
+      provider: claude,
+      account: '.claude-jeff',
+    }]
+  ) {
+    await assertRejects(
+      () => spawn({ task, ...args }),
+      Error,
+      'No eligible account has plan capacity',
+    )
+  }
+  assertEquals((await g.get([task], ['claim']))[0].claim, undefined)
+  await spawn({ task })
+  let [claimed] = await g.get([task], ['claim'])
+  let session = String(comp(claimed, 'claim')?.session)
+  let [request] = await g.read(line`.entry.session=${session} .using *`)
+  assertEquals(comp(request, 'using')?.account, accountEid('/u/.codex'))
+  await g.apply([{ entity: { eid: meters[2] }, rate_limit: { used: 100 } }])
+  await assertRejects(
+    () => spawn({ task: other }),
+    Error,
+    'No eligible account has plan capacity',
+  )
+  assertEquals((await g.get([other], ['claim']))[0].claim, undefined)
+})
+
 test('a duration is what a person says', () => {
   assertEquals(every('45m', 0), 45 * 60_000)
   assertEquals(every('2h', 0), 2 * 3600_000)

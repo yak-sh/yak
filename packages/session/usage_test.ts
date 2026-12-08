@@ -2,7 +2,7 @@
 import { equal, test } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
 import { accountEid } from '@yaks/model'
-import { read } from './budget.ts'
+import { read } from './usage.ts'
 
 test("each account's newest status-line reading is kept as its own", async () => {
   let { graph } = await compose({
@@ -22,7 +22,7 @@ test("each account's newest status-line reading is kept as its own", async () =>
     file('b.claude-teams', 5, 1792531228, '/u/.claude-teams')
     Deno.writeTextFileSync(
       `${dir}/plan.claude-teams`,
-      'FIVE_HOUR_PCT=42\nFIVE_HOUR_RESET=1792534900\nUPDATED_AT=1792531229\n',
+      'SEVEN_DAY_PCT=100\nSEVEN_DAY_RESET=1793098800\nFIVE_HOUR_PCT=42\nFIVE_HOUR_RESET=1792534900\nUPDATED_AT=1792531229\n',
     )
     await read(graph, dir)
     await read(graph, dir)
@@ -36,7 +36,7 @@ test("each account's newest status-line reading is kept as its own", async () =>
         return [`${r.account}/${r.window}`, r.used]
       }),
     )
-    equal(used.get(`${accountEid('/u/.claude-teams')}/10080`), 5)
+    equal(used.get(`${accountEid('/u/.claude-teams')}/10080`), 100)
     equal(used.get(`${accountEid('/u/.claude-teams')}/300`), 42)
     equal(used.size, 4)
   } finally {

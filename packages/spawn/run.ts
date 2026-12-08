@@ -77,6 +77,7 @@ import {
 import { pull, recount, type Tail, tail } from '@yaks/session/tail'
 import { home as signedIn, moveThread } from '@yaks/session/files'
 import { accountEid, signingIn } from '@yaks/model'
+import { cached } from '@yaks/session/usage'
 import { kept } from '@yaks/session/service'
 import {
   clean,
@@ -106,7 +107,15 @@ import {
 import { owed } from '@yaks/persona'
 import { promptEntry, snapshot } from '@yaks/context'
 import { type Adapter, adapters as known } from './adapters.ts'
-import { type Account, assigning, offered } from './accounts.ts'
+import {
+  type Account,
+  assigning,
+  best,
+  offered,
+  PLAN_SPENT,
+  PlanSpent,
+  spentPlan,
+} from './accounts.ts'
 import { continuing } from './brief.ts'
 import { complete } from './completion.ts'
 import { type Asked, asked, carry, going, proc } from './asked.ts'
@@ -157,6 +166,8 @@ export type Opts = {
   room?: () => Promise<Room>
   /** the clock for account limit resets and weekly pace (default system time) */
   clock?: Clock
+  /** the Claude usage cache directory */
+  usage?: string
   /** mint an entry's eid (default a uuid) */
   mint?: () => string
   /** where a failure that has nobody to throw at goes: the host's tracker
@@ -299,10 +310,38 @@ export let accountFor = async (
   adapter: Adapter,
   job: Asked,
   now: number = systemClock.now(),
+  usage?: string,
 ): Promise<Account | undefined> => {
-  if (job.account || !adapter.account) return job.account
-  let chosen = await offered(g, adapter.account, now)
+  if (!adapter.account || job.recorded && job.account) return job.account
+  let readUsage = (g: Graph) => cached(g, usage)
+  let chosen = job.account
+    ? await best(g, await g.get([job.account.eid], ['account']), now, readUsage)
+    : await offered(g, adapter.account, now, undefined, readUsage)
+  if (chosen?.full && !job.recorded) throw new PlanSpent(spentPlan(chosen))
+  if (job.account) return job.account
   return chosen && { eid: chosen.eid, home: chosen.home }
+}
+
+let outOfPlan = async (g: Graph, session: string, error: PlanSpent) => {
+  let request = await latestRequest(g, session)
+  if (!request || await answered(g, session, request)) return
+  let row = await ran(g, session)
+  if (going(row) || unlaunched(row) && await watcherOf(g, row) != 'over') {
+    return
+  }
+  await g.apply([
+    ...unlaunched(row) ? [{ entity: { eid: session }, [PROCESS]: null }] : [],
+    {
+      entity: { eid: derivedEid(`spawn spent ${request.entity.eid}`) },
+      entry: { session },
+      ask: { through: request.entity.eid },
+      stop: {},
+      failed: { reason: PLAN_SPENT },
+      content: { body: error.message },
+      output: { source: session },
+    },
+  ], { trusted: true })
+  await complete(g, session)
 }
 
 // What a run its plan's limit ended is told as it carries on elsewhere.
@@ -330,7 +369,13 @@ let moveOn = async (
   let now = (o.clock ?? systemClock).now()
   let fromAccount = from && accountEid(from)
   let to = fromAccount &&
-    await offered(g, runner, now, (eid) => eid != fromAccount)
+    await offered(
+      g,
+      runner,
+      now,
+      (eid) => eid != fromAccount,
+      (g) => cached(g, o.usage),
+    )
   if (!from || !to || to.full) return false
   let thread = comp(await one(g, session), SESSION)?.id
   if (
@@ -577,7 +622,11 @@ export let start = async (
   if (!job) return null
   let adapter = adapterOf(job, o)
   if (!adapter) return null
-  if (row[PROCESS] && !await requested(g, session)) return null
+  if (
+    row[PROCESS]
+      ? !await requested(g, session)
+      : await answered(g, session, await latestRequest(g, session))
+  ) return null
   if (admit && !await admit()) return null
   let request = job
   let thread = comp(row, SESSION)?.id
@@ -606,7 +655,14 @@ export let start = async (
   // Resolve unstamped requests and reserve their account in the same write
   // that takes the run. The next pick sees this one before checkout or launch.
   let account = await assigning(g, async () => {
-    let chosen = await accountFor(g, adapter, request, o.clock?.now())
+    let chosen
+    try {
+      chosen = await accountFor(g, adapter, request, o.clock?.now(), o.usage)
+    } catch (error) {
+      if (!(error instanceof PlanSpent)) throw error
+      await outOfPlan(g, session, error)
+      return false as const
+    }
     if (adapter.offeredOnly && !chosen) {
       throw new Error(
         `no ${adapter.account} account is offered to runs, so ${session} ` +
@@ -656,6 +712,9 @@ export let start = async (
       mcp: o.mcp,
       without: o.without?.[job.provider],
     })
+    if (account && !job.recorded) {
+      await accountFor(g, adapter, job, o.clock?.now(), o.usage)
+    }
     // Placed before the child writes a line: a log cleaned since the last run
     // is new, and its lines are numbered on from where the transcript stands.
     t = await tail(g, paths(session, o).out, { session })
@@ -670,6 +729,10 @@ export let start = async (
     })
   } catch (e) {
     await g.apply([{ entity: { eid: session }, ...held(row) }])
+    if (e instanceof PlanSpent) {
+      await outOfPlan(g, session, e)
+      return null
+    }
     throw e
   }
   // A stop can land while the wrapper starts, before its process row exists.

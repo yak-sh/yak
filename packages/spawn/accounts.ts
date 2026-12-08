@@ -12,6 +12,12 @@ import { line } from '@yaks/query'
 /** An account a run signs in with: its row, and its directory. */
 export type Account = { eid: string; home: string }
 
+type Choice = Account & { full?: true; why: string }
+export type ReadUsage = (g: Graph) => Promise<Bundle[]>
+
+export let spentPlan = (choice: Choice): string =>
+  `No eligible account has plan capacity. ${choice.why}.`
+
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
 
@@ -107,15 +113,22 @@ export let best = async (
   g: Graph,
   rows: Bundle[],
   now: number,
-): Promise<(Account & { full?: true }) | undefined> => {
+  readUsage?: ReadUsage,
+): Promise<Choice | undefined> => {
   if (!rows.length) return
   let homes = new Map(
     rows.map((b) => [b.entity.eid, String(comp(b, 'account')!.home)]),
   )
-  let [readings, kept, running] = await Promise.all([
+  let [readings, cache, kept, running] = await Promise.all([
     g.read(line`.rate_limit.account=${[...homes.keys()]} .fields=rate_limit`),
-    operated(g, homes),
-    assigned(g),
+    readUsage &&
+      rows.some((b) =>
+        comp(b, 'account')?.provider == identityEid('provider', ['claude'])
+      )
+      ? readUsage(g)
+      : [],
+    rows.length > 1 ? operated(g, homes) : [],
+    rows.length > 1 ? assigned(g) : new Map<string, number>(),
   ])
   let chosen = freest({
     accounts: [...homes].map(([account, home]) => ({
@@ -123,13 +136,15 @@ export let best = async (
       name: home.slice(home.lastIndexOf('/') + 1),
       running: running.get(account),
     })),
-    readings: readings.map((b) => b.rate_limit as Reading),
+    readings: [...cache.filter((b) => b.rate_limit), ...readings]
+      .map((b) => b.rate_limit as Reading),
     now,
     kept,
   })
   return chosen && {
     eid: chosen.account,
     home: homes.get(chosen.account)!,
+    why: chosen.why,
     ...chosen.full ? { full: chosen.full } : {},
   }
 }
@@ -142,12 +157,17 @@ export let offered = async (
   runner: string,
   now: number,
   accepts: (eid: string) => boolean = () => true,
-): Promise<(Account & { full?: true }) | undefined> => {
+  readUsage?: ReadUsage,
+): Promise<Choice | undefined> => {
   let rows = (await offeredTo(g, runner, now)).filter((b) =>
     accepts(b.entity.eid)
   )
-  return best(g, rows, now)
+  return best(g, rows, now, readUsage)
 }
+
+export let PLAN_SPENT = 'Plan capacity unavailable'
+
+export class PlanSpent extends Error {}
 
 /** Whether the offered account for a local process model is already full.
  * Remote machines, recordings and transports that do not use a local CLI

@@ -369,6 +369,24 @@ test('a first run passes over an account whose five hours are spent', async () =
   assertEquals([env.HOME, env.CLAUDE_CONFIG_DIR], ['/u', undefined])
 })
 
+test('a queued run whose selected account spent its week records why without launching', async () => {
+  let { g } = tracked(false)
+  let { own } = await accounts(g)
+  await g.apply([
+    ...asking('S1', 'E1', 'fix it'),
+    { entity: { eid: 'E1' }, using: { account: own } },
+    { entity: { eid: 'L1' }, rate_limit: { used: 100 } },
+  ])
+  assertEquals(await started(g, 'S1'), undefined)
+  let [session] = await g.get(['S1'])
+  assertEquals(session.process, undefined)
+  let [receipt] = (await entries(g)).filter((row) => row.stop)
+  assertEquals(
+    comp(receipt, 'content').body,
+    'No eligible account has plan capacity. .claude has used 100% of its week.',
+  )
+})
+
 test("a run its five hours end carries on in another account with room, its thread and the session's account moved there", async () => {
   let { g } = tracked(false)
   let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })
@@ -407,6 +425,7 @@ test("a run its five hours end carries on in another account with room, its thre
       dir,
       env: { HOME: dir },
       clock: clock(ACCOUNT_TIME),
+      usage: dir,
       detach,
       report: (error) => void errors.push(error),
       launch: (store, spec, o) => {

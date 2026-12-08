@@ -16,6 +16,7 @@ import { Stale } from '@yaks/graph/errors'
 import { signed } from '@yaks/graph/provenance'
 import { human } from '@yaks/id'
 import { settled, statusOf } from '@yaks/task'
+import { PLAN_SPENT } from './accounts.ts'
 import {
   children,
   cleanEnd,
@@ -67,24 +68,32 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
     'stop',
     'brief',
   ])
-  if (!row?.process || !row.exit) return
+  if (!row || row.process && !row.exit) return
   if (comp(row, 'exit')?.reason == 'reboot' && !row.stop) return
   if (cleanEnd(row) && await parked(g, session)) return
   let end = await receiptOf(g, session)
   if (!end) return
+  let [ending] = await g.get([end.entity.eid], ['failed', 'content'])
+  let spent = comp(ending, 'failed')?.reason == PLAN_SPENT
+  if (!spent && !row.process) return
   let { tasks, to } = await reported(g, session)
   let notify = to && g.vocab.comp('knock') ? to : ''
   if (!tasks.length && !notify) return
   let name = human(g.vocab)
   let cut = await unfinished(g, session)
-  let [ending] = await g.get([end.entity.eid], ['failed', 'content'])
   let interrupted = row.stop ||
     comp(ending, 'failed')?.reason == 'Asked to stop'
   // A run somebody stopped ended as they asked: the title says so first, so
   // its reader does not take the signal's exit code for a crash.
   let exited = `exited ${str(comp(row, 'exit')?.code)}`
   let title =
-    `${name(row)} — ${interrupted ? `asked to stop, ${exited}` : exited}` +
+    `${name(row)} — ${
+      spent
+        ? 'plan capacity unavailable'
+        : interrupted
+        ? `asked to stop, ${exited}`
+        : exited
+    }` +
     (cut.length ? `, ${cut.length} unfinished subagent${s(cut.length)}` : '')
   let line = ({ row, status }: { row: Bundle; status: string }) =>
     `- ${name(row)} ${str(comp(row, 'doc')?.title)} (${status})`
@@ -96,7 +105,8 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
   // A run that failed says why first, as its ending recorded it (./run.ts
   // `ended`): its last words are what it was doing, not what stopped it.
   let why = ending?.failed ? str(comp(ending, 'content')?.body) : ''
-  let body = [title, why && `Ended: ${why}`, stopped, await reportOf(g, row)]
+  let report = await reportOf(g, row)
+  let body = [title, why && `Ended: ${why}`, stopped, report != why && report]
     .filter(Boolean).join('\n\n')
   let reports = tasks.length ? tasks : ['']
   let actor = await speaking(g, row)

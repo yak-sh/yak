@@ -40,6 +40,7 @@ import {
   ordered,
   OUTPUT,
   parkedLine,
+  receiptOf,
   SESSION,
   sessionFor,
   sessionViews,
@@ -48,7 +49,14 @@ import {
 import { render } from '@yaks/text'
 import { CallError } from '@yaks/tools/errors'
 import { changes } from '@yaks/session/wait'
-import { assigning, best, offeredTo } from './accounts.ts'
+import {
+  assigning,
+  best,
+  offeredTo,
+  PLAN_SPENT,
+  type ReadUsage,
+  spentPlan,
+} from './accounts.ts'
 import { spelling } from './asked.ts'
 import { adapters } from './adapters.ts'
 import { briefs } from './brief.ts'
@@ -100,13 +108,14 @@ let automatic = async (
     return offeredTo(g, cli, now, defaultCodex)
   }))
   let accounts = eligible.flat()
-  let choice = await best(g, accounts, now)
+  let choice = await best(g, accounts, now, readUsage)
   if (!choice) {
     throw new CallError(
       'provider',
       'no local CLI account is available for this spawn; name a provider or offer an account',
     )
   }
+  if (choice.full) throw new CallError('account', spentPlan(choice))
   let row = accounts.find((b) => b.entity.eid == choice.eid)!
   return { provider: str(comp(row, 'account')?.provider), account: choice.eid }
 }
@@ -123,6 +132,11 @@ let box = (): Promise<{
     importing(import.meta.resolve('@yaks/file/io')),
     importing(import.meta.resolve('@yaks/process/env')),
   ]).then(([disk, { env }]) => ({ disk, env }))
+
+let readUsage: ReadUsage = async (g) => {
+  let { cached } = await importing(import.meta.resolve('@yaks/session/usage'))
+  return cached(g)
+}
 
 /**
  * A duration written the way a person writes one: `45m`, `2h`, or bare
@@ -272,7 +286,12 @@ export let runs = (
     let stands = await parkedLine(graph, row.entity.eid, row) ?? status
     let head = `${human(graph.vocab)(row)} — ${stands}` +
       (code == null ? '' : `, exited ${code}`)
-    return [head, await briefOf(graph, row)].filter(Boolean).join('\n')
+    let receipt = status == 'failed' && await receiptOf(graph, row.entity.eid)
+    let end = receipt && await one(graph, receipt.entity.eid)
+    let why = end && comp(end, 'failed')?.reason == PLAN_SPENT &&
+      comp(end, 'content')?.body
+    let brief = await briefOf(graph, row)
+    return [head, why, brief != why && brief].filter(Boolean).join('\n')
   }
 
   // Re-read only when the committed revision changes, until the run is over,
@@ -446,15 +465,21 @@ export let runs = (
           )
           provider = choice.provider
           account = choice.account
-        } else if (!account && !served?.machine && adapters[cli]?.account) {
+        } else if (
+          !served?.machine && !served?.recorded && adapters[cli]?.account
+        ) {
           let defaultCodex = cli == 'codex'
             ? accountHome('codex', (await box()).env.get)
             : undefined
-          account = (await best(
+          let rows = await offeredTo(graph, cli, now, defaultCodex)
+          let choice = await best(
             graph,
-            await offeredTo(graph, cli, now, defaultCodex),
+            account ? rows.filter((b) => b.entity.eid == account) : rows,
             now,
-          ))?.eid
+            readUsage,
+          )
+          if (choice?.full) throw new CallError('account', spentPlan(choice))
+          account = choice?.eid ?? account
           if (!account && adapters[cli]?.offeredOnly) {
             throw new CallError(
               'account',

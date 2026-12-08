@@ -99,22 +99,24 @@ choose across local CLI accounts, including the box's existing Codex login. The
 picker combines weekly pace, five-hour usage, and the number of running or
 queued sessions assigned to each account
 (`rate_limit{account, window,
-used, resets}`, @yaks/model `freest`). The
-five-hour reading can come from the cache that `claude-budget` uses. A fresh or
-unread window counts as unused, and a spent account goes last. An account a
-person's live session runs on (`session{operator}` not `ended`, whose transcript
-file sits in its directory) is left to them while another account has room and
-is under pace. The choice is recorded on the request, so every later run of the
-session carries on its thread in the same account. A run its plan's limit ends
-moves instead, where another offered account has room: its thread moves to that
-account's transcripts (@yaks/session `moveThread`), the request names the new
-account, and a request telling it to carry on starts its next run there, on the
-same thread and in the same checkout. The run is started with that account's
-variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`), and without it for
-the CLI's default directory, which Claude Code reads its `~/.claude.json`
-beside. A provider that offers no account runs on the server's own environment,
-except Claude and Grok, which start nothing without an offered account. An
-account whose plan ends, such as a subscription taken for a trial, carries
+used, resets}`, @yaks/model `freest`). The picker
+reads both Claude windows from the cache that `claude-budget` uses and weighs
+the newest readings. A fresh or unread window counts as unused. The picker skips
+spent accounts and reports when none has room. The launcher checks that the
+selected account still has room before starting. An account a person's live
+session runs on (`session{operator}` not `ended`, whose transcript file sits in
+its directory) is left to them while another account has room and is under pace.
+The choice is recorded on the request, so every later run of the session carries
+on its thread in the same account. A run its plan's limit ends moves instead,
+where another offered account has room: its thread moves to that account's
+transcripts (@yaks/session `moveThread`), the request names the new account, and
+a request telling it to carry on starts its next run there, on the same thread
+and in the same checkout. The run is started with that account's variable
+(`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`), and without it for the CLI's
+default directory, which Claude Code reads its `~/.claude.json` beside. A
+provider that offers no account runs on the server's own environment, except
+Claude and Grok, which start nothing without an offered account. An account
+whose plan ends, such as a subscription taken for a trial, carries
 `account{expires}`: from then on no run is given it, so its provider starts
 nothing more.
 

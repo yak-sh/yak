@@ -11,8 +11,8 @@ import * as io from '@yaks/file/io'
  * one `yak serve`'s environment signs in with. Only an interactive session has a
  * status line: a `claude -p` run reports its limits in its stream, read with
  * the run (@yaks/session's `claude` reader), and the newer of the two
- * readings is the one kept. The five-hour meter cached by claude-budget
- * (`plan` or `plan.<account>`) is read the same way. Codex's arrive with its sessions, each account's
+ * readings is the one kept. Both windows cached by claude-budget
+ * (`plan` or `plan.<account>`) are read the same way. Codex's arrive with its sessions, each account's
  * in its own (@yaks/session's importer). A native session's requests carry
  * theirs on each reply (@yaks/model `Reply.limits`), kept as it is recorded.
  *
@@ -21,7 +21,7 @@ import * as io from '@yaks/file/io'
 import type { Bundle, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { accountEid, limitEid } from '@yaks/model'
-import { home } from '@yaks/session/files'
+import { home } from './files.ts'
 import { accountHome } from '@yaks/model'
 import { line } from '@yaks/query'
 
@@ -33,7 +33,7 @@ let iso = (s?: string) =>
  * account in `dir`.
  *
  * ```ts
- * import { limits } from './budget.ts'
+ * import { limits } from './usage.ts'
  * import { accountEid } from '@yaks/model'
  * import { identityEid } from '@yaks/graph/identity'
  * import { equal } from '@yaks/testing'
@@ -110,14 +110,10 @@ let statusLines = (dir: string): string[] => {
 
 // claude-plan-usage names the default account's cache 'plan' and every other
 // account's cache by its directory name.
-let planHours = async (g: Graph, dir: string): Promise<Bundle[]> => {
-  let claude = identityEid('provider', ['claude'])
+let plans = (dir: string, accounts: Bundle[]): Bundle[] => {
   let standard = accountHome(
     'claude',
     (key) => key == 'HOME' ? env.get(key) : undefined,
-  )
-  let accounts = await g.read(
-    line`.account.provider=${claude} .fields=account.home`,
   )
   let names = new Map<string, string[]>()
   for (let row of accounts) {
@@ -131,9 +127,8 @@ let planHours = async (g: Graph, dir: string): Promise<Bundle[]> => {
     // Two homes with one basename share a cache filename; its owner is unknown.
     if (homes.length != 1) return []
     try {
-      return limits(io.readTextFileSync(`${dir}/${name}`), homes[0]).filter((
-        b,
-      ) => (b.rate_limit as { window?: number } | undefined)?.window == 300)
+      return limits(io.readTextFileSync(`${dir}/${name}`), homes[0])
+        .filter((b) => b.rate_limit)
     } catch (error) {
       if (error instanceof io.errors.NotFound) return []
       throw error
@@ -141,20 +136,40 @@ let planHours = async (g: Graph, dir: string): Promise<Bundle[]> => {
   })
 }
 
-/** Keep each account's newest reading as rows, where it is newer than the
- * one kept. */
-export let read = async (g: Graph, dir = usageDir()): Promise<void> => {
-  if (!dir) return
-  let rows = statusLines(dir).flatMap((text) => limits(text, home('claude')))
-  let at = (b?: Bundle) =>
-    String((b?.rate_limit as { at?: string } | undefined)?.at ?? '')
+let at = (b?: Bundle) =>
+  String((b?.rate_limit as { at?: string } | undefined)?.at ?? '')
+
+/** Read the newest local Claude meters, including both windows in each plan
+ * cache. A plan cache wins a tie with a status line. */
+export let cached = async (
+  g: Graph,
+  dir: string | undefined = usageDir(),
+): Promise<Bundle[]> => {
+  if (!dir) return []
+  let claude = identityEid('provider', ['claude'])
+  let accounts = await g.read(
+    line`.account.provider=${claude} .fields=account.home`,
+  )
   let latest = new Map<string, Bundle>()
   for (
-    let b of [...rows.filter((b) => b.rate_limit), ...await planHours(g, dir)]
+    let b of [
+      ...statusLines(dir).flatMap((text) => limits(text, home('claude'))),
+      ...plans(dir, accounts),
+    ]
   ) {
     if (at(b) >= at(latest.get(b.entity.eid))) latest.set(b.entity.eid, b)
   }
-  let readings = [...latest.values()]
+  return [...latest.values()]
+}
+
+/** Keep each account's newest reading as rows, where it is newer than the
+ * one kept. */
+export let read = async (
+  g: Graph,
+  dir: string | undefined = usageDir(),
+): Promise<void> => {
+  let rows = await cached(g, dir)
+  let readings = rows.filter((b) => b.rate_limit)
   if (!readings.length) return
   let kept = new Map(
     (await g.get(readings.map((b) => b.entity.eid), ['rate_limit']))
