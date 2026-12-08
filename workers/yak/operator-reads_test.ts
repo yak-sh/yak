@@ -2,7 +2,7 @@
 // first and two at most; words matching none open none, and a message signing
 // someone up always opens the Read on signing up.
 import { equal, test } from '@yaks/testing'
-import type { Embedder } from '@yaks/embedding'
+import { batched, type Embedder } from '@yaks/embedding'
 import { opened, SIGNING_UP } from './operator-reads.ts'
 
 // Each text a point on the axes of the words it holds.
@@ -32,4 +32,28 @@ test('words open the Read whose title they match, and none when they match none'
 
 test('a message signing someone up opens the Read on signing up', async () => {
   equal(await eids('hi, I am new here', true), [SIGNING_UP])
+})
+
+test('a cold Reads lookup can batch the message and uncached titles together', async () => {
+  let batches: string[][] = []
+  let cold = batched('cold-reads', (texts) => {
+    batches.push(texts)
+    return Promise.all(texts.map((text) => embed.embed(text)))
+  })
+  equal(
+    (await opened(names, 'what voice can you use?', cold)).map((b) =>
+      b.entity.eid
+    ),
+    ['voices'],
+  )
+  equal(batches, [[
+    'what voice can you use?',
+    ...names.map((b) => b.doc.title),
+  ]])
+  batches.length = 0
+  equal(
+    (await opened(names, 'make the icon blue', cold)).map((b) => b.entity.eid),
+    ['icon'],
+  )
+  equal(batches, [['make the icon blue']])
 })

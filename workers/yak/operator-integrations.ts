@@ -24,6 +24,8 @@ import {
   CONNECTION,
   type Integration,
   known,
+  knownAll,
+  knownIn,
   request,
   requestable,
 } from '@yaks/connections'
@@ -45,6 +47,7 @@ export let LIMIT = 30_000
 
 let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
 let str = (v: unknown) => typeof v == 'string' ? v.trim() : ''
+let integrationName = (b: Bundle) => String(comp(b, CONNECTION).integration)
 
 /** The address an integration's API paths are under.
  *
@@ -102,11 +105,9 @@ export let connectedFor = (
     async () => {
       let { read } = ctxOf(env).graph
       let held = [...(await ownConnections(env, ctx, space)).values()]
-      let found = await Promise.all(
-        held.map((b) => known(read, String(comp(b, CONNECTION).integration))),
-      )
-      return held.flatMap((b, n) => {
-        let i = found[n]
+      let integrations = await knownAll(read, held.map(integrationName))
+      return held.flatMap((b) => {
+        let i = knownIn(integrations, integrationName(b))
         return requestable(i) ? [{ held: b, i }] : []
       })
     },

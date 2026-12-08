@@ -13,7 +13,8 @@ import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { operatorContext } from './operator.ts'
 import { listCommands, runCommand } from './declared.ts'
-import { apiCall } from './operator-integrations.ts'
+import { apiCall, integrationsTold } from './operator-integrations.ts'
+import { spansOf, tallying, traced } from './lib/hops.ts'
 import {
   eventBody,
   googleTools,
@@ -439,6 +440,22 @@ test('the same Google tools are in the pool of tools, at the connection that off
   })
   assertStringIncludes(out.text, 'Standup')
   assertEquals(out.heard, true)
+})
+
+test('the Operator reads the catalog for its connected services in one directory request', async () => {
+  let ctx = await operatorContext(env, { person }, space)
+  let tally = new Map<string, number>()
+  traced(tally)
+  let instructions = await tallying(
+    tally,
+    () => integrationsTold(env, ctx, space),
+  )
+  assertStringIncludes(instructions, '(google-calendar)')
+  assertStringIncludes(instructions, '(gmail)')
+  let catalog = spansOf(tally).filter(([name, , , what]) =>
+    name == 'directory_wait' && what?.includes('&.integration')
+  )
+  assertEquals(catalog.length, 1)
 })
 
 test('an unusual read with no tool of its own, free/busy, is one api_call', async () => {
