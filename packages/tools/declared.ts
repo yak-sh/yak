@@ -525,7 +525,7 @@ let args = (tool: ToolDef, sent: Record<string, unknown>) => {
 
 /** Every argument a command takes, as a refusal says them: `title: string,
  * body?: string`, a `?` on each one a call may leave out. */
-export let takes = (tool: ToolDef) =>
+export let takes = (tool: ToolDef): string =>
   Object.entries(tool.input).map(([arg, schema]) =>
     `${arg}${needed(tool).includes(arg) ? '' : '?'}${
       schema.type ? `: ${[schema.type].flat().join(' | ')}` : ''
