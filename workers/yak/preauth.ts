@@ -13,9 +13,9 @@
 //
 // This file is the half of that surface with nothing to look up, and the seam
 // is physical rather than a check: `answer` takes a method and its params —
-// never a person, never a Ctx (tools.ts) — and the only binding it holds is
-// `Site`, the static assets. No store, no directory, no blob and no stream is
-// in reach of it, so nothing here can forget to check who is asking. What it
+// never a person, never a Ctx (tools.ts) — and all it holds is `Site`, the
+// address it answers at. No store, no directory, no blob and no stream is in
+// reach of it, so nothing here can forget to check who is asking. What it
 // cannot answer it answers `null`, and mcp.ts either serves that method off
 // the anonymous door (anon.ts — the tools a stranger may call, which do read
 // data: the gallery, and one public app at a time) or meets the caller with
@@ -42,13 +42,12 @@ import type { Env } from './env.ts'
 import { PAGES, uriOf, whole } from './guide.ts'
 import { apex, type Host, hosted, spaceHost, url } from '@yaks/platform/host'
 import { IDEAS } from './prompts.ts'
-import { elapsed } from './lib/hops.ts'
 import { connector } from './seo.ts'
 
-// The whole world a public answer can see: the static site, which serves the
-// guide at the very addresses the listing names. Everything else in `Env` is
-// a way to read somebody's data, and none of it is here.
-export type Site = Pick<Env, 'ASSETS' | 'APEX'>
+// The whole world a public answer can see: the address it answers at, which
+// the guide's own links are said in. Everything else in `Env` is a way to read
+// somebody's data, and none of it is here.
+export type Site = Pick<Env, 'APEX'>
 
 // The versions this door speaks, newest first. A client asks for one in
 // initialize; we answer with the same when we know it, else with ours, and
@@ -157,17 +156,15 @@ export let NOAUTH: Security[] = [{ type: 'noauth' }]
 export let SIGNIN: Security[] = [{ type: 'oauth2', scopes: ['graph'] }]
 export let EITHER: Security[] = [...NOAUTH, ...SIGNIN]
 
-// What a resource of this door's own is: a listing entry, plus the address
-// its bytes come off the assets at (`page`), which for everything here is the
-// address in `uri` — a client may read it through this door or simply follow
-// the link.
+// What a resource of this door's own is: a listing entry, whose `uri` is the
+// address the web serves the same file at — a client may read it through this
+// door or simply follow the link.
 export type Doc = {
   uri: string
   name: string
   title: string
   description: string
   mimeType: string
-  page: string
 }
 
 // The guide is how an app is built here, and how its pages save and list
@@ -182,7 +179,6 @@ let guide = (env: Host = {}): Doc => ({
     'through ./api/client.js, and a passage on every feature there is. ' +
     'Read it first; read a page below for the depth on one of them.',
   mimeType: 'text/markdown',
-  page: whole(env),
 })
 
 // And the pages that go deep, one per subject (guide.ts, T-32982). They are
@@ -195,7 +191,6 @@ let deep = (env: Host = {}): Doc[] =>
     title: p.title,
     description: hosted(p.description, env),
     mimeType: 'text/markdown',
-    page: uriOf(p.slug, env),
   }))
 
 // The public resources: the guide and its pages, and nothing else. An app's
@@ -204,49 +199,18 @@ let deep = (env: Host = {}): Doc[] =>
 export let docs = (env: Host = {}): Doc[] => [guide(env), ...deep(env)]
 export let DOCS = docs()
 
-// One resource's bytes, from the assets the apex serves. A redirect is
-// followed once: in production the assets binding drops a page's `.html` and
-// answers 307, and a resource that came back as an empty redirect would be a
-// view that renders nothing.
-//
-// A deployment's assets never change under it, so a page read once is kept
-// for the isolate's life: the guide tool once waited 9.5 s on this binding
-// (bug d4d0dcc9), and a page the isolate already holds costs no wait at all.
-// The wait is named `assets_wait` on the call's stages, so a slow first read
-// says it was the binding.
-export let asset = async (site: Site, url: string): Promise<Response> => {
-  let key = `${site.APEX ?? ''}|${url}`
-  let kept = read.get(key)
-  if (kept) return new Response(kept.text, kept.init)
-  let page = await elapsed('assets_wait', () => fetched(site, url), url)
-  if (!page.ok) return page
-  let text = await page.text()
-  let init = { status: page.status, headers: [...page.headers] }
-  read.set(key, { text, init })
-  return new Response(text, init)
+// One resource's text: the file the web serves at its address, said for the
+// apex it is read at. The files are in the bundle (guide-text.ts, which gen.ts
+// writes from public/), so the guide costs no wait: read back off the assets
+// binding, one cold read held an Operator turn 9.5 s (bug d4d0dcc9). The
+// module is imported on first use, so an isolate that never reads the guide
+// never parses it.
+export let guideText = async (site: Site, uri: string): Promise<string> => {
+  let { TEXT } = await import('./guide-text.ts')
+  let text = TEXT[new URL(uri).pathname]
+  if (text == undefined) throw new Error(`the guide has no file at ${uri}`)
+  return hosted(text, site)
 }
-
-let read = new Map<string, { text: string; init: ResponseInit }>()
-
-let fetched = async (site: Site, url: string) => {
-  let page = await site.ASSETS.fetch(new Request(url))
-  let to = page.status > 299 && page.status < 400 &&
-    page.headers.get('location')
-  if (to) {
-    await page.body?.cancel()
-    page = await site.ASSETS.fetch(new Request(new URL(to, url).href))
-  }
-  if (!site.APEX || !page.ok) return page
-  return new Response(hosted(await page.text(), site), page)
-}
-
-let listed = ({ uri, name, title, description, mimeType }: Doc) => ({
-  uri,
-  name,
-  title,
-  description,
-  mimeType,
-})
 
 // The part of the pre-auth surface that looks nothing up: a result for a
 // method answered out of this file's own words and the static assets, or null
@@ -312,16 +276,15 @@ export let answer = async (
       }],
     }
   }
-  if (method == 'resources/list') return { resources: available.map(listed) }
+  if (method == 'resources/list') return { resources: available }
   if (method == 'resources/read') {
     let want = available.find((d) => d.uri == params.uri)
     if (!want) return null
-    let page = await asset(site, want.page)
     return {
       contents: [{
         uri: want.uri,
         mimeType: want.mimeType,
-        text: await page.text(),
+        text: await guideText(site, want.uri),
       }],
     }
   }

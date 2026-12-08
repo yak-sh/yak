@@ -105,7 +105,7 @@ import {
 } from '@yaks/platform/connected-activity'
 import { argsOf, type Bundle, mint } from '@yaks/graph'
 import { inReach, listViews, readView } from './declared.ts'
-import { answer, asset, docs, SIGNIN } from './preauth.ts'
+import { answer, docs, guideText, SIGNIN } from './preauth.ts'
 import { at, type Reach } from './reach.ts'
 import { PROMPTS, WORK } from './prompts.ts'
 import { says } from '@yaks/platform/routes'
@@ -204,7 +204,7 @@ async (
       contents: [{
         uri: doc.uri,
         mimeType: doc.mimeType,
-        text: await (await asset(ctx.env, doc.page)).text(),
+        text: await guideText(ctx.env, doc.uri),
       }],
     }))
   }

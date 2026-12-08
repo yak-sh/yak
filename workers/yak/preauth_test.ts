@@ -1,13 +1,15 @@
 // The half of the pre-auth surface with nothing to look up, held to the two
 // things that make it safe to serve to nobody (preauth.ts): it answers out of
-// the static site alone, and what it answers is a subset of what a signed-in
-// caller already sees. Both are checked here rather than over HTTP because
-// both are properties of the module — `answer` is handed a `Site` one binding
-// wide, so a test can watch every fetch it makes and know there is nothing
-// else it could have made. mcp_test.ts holds the rest: the tools a stranger
+// its own words and the guide's files alone, and what it answers is a subset
+// of what a signed-in caller already sees. Both are checked here rather than
+// over HTTP because both are properties of the module — `answer` is handed a
+// `Site` that holds no binding at all, so there is nothing else it could read.
+// mcp_test.ts holds the rest: the tools a stranger
 // may call, which do read data (anon.ts), and the 401 and its challenge for
 // everything neither surface answers.
 import { test } from '@yaks/testing'
+import * as io from '@yaks/file/io'
+import { hosted } from '@yaks/platform/host'
 import { assert, assertEquals } from '@std/assert'
 import { WORDS } from './content.ts'
 import { PAGES, uriOf, WHOLE } from './guide.ts'
@@ -15,23 +17,12 @@ import { answer, DOCS, NO_ARGS, PUBLIC } from './preauth.ts'
 import { IDEAS } from './prompts.ts'
 import { TOOLS } from './tools.ts'
 
-// The whole world a public answer may touch, and a note of what it touched.
-// A handler wanting a store, the directory, blobs or a stream would have to
+// The whole world a public answer may touch: the address it answers at. A
+// handler wanting a store, the directory, blobs or a stream would have to
 // invent one: there is no binding here to reach it through.
-let site = () => {
-  let asked: string[] = []
-  return {
-    asked,
-    ASSETS: {
-      fetch: (req: Request) => {
-        asked.push(req.url)
-        return Promise.resolve(new Response(`# ${new URL(req.url).pathname}`))
-      },
-    },
-  }
-}
+let site = (APEX?: string) => ({ APEX })
 
-test('every public method answers, out of the site and nothing else', async () => {
+test('every public method answers, out of its words and the guide alone', async () => {
   let s = site()
   let init = await answer('initialize', { protocolVersion: '2025-03-26' }, s)
   assertEquals(
@@ -57,23 +48,23 @@ test('every public method answers, out of the site and nothing else', async () =
   }
   assertEquals(ideas.messages[0].role, 'user')
   assert(ideas.messages[0].content.text.includes('https://yaks.app/login'))
-  // Nothing so far read anything at all; the one read that follows is the
-  // page the caller named, from the address the listing already gave them.
-  // A page read once is kept for the isolate's life, keyed by its apex, so
-  // the read goes to an apex no other test reads: whatever ran first in this
-  // runtime, this site is the first asked.
-  assertEquals(s.asked, [])
-  let cold = { ...site(), APEX: 'preauth-read.test' }
-  let uri = uriOf('querying', cold)
-  let read = await answer('resources/read', { uri }, cold) as {
+  // A page read is the file the web serves at its address, said for the apex
+  // it is read at.
+  let fyi = site('yaks.fyi')
+  let uri = uriOf('querying', fyi)
+  let read = await answer('resources/read', { uri }, fyi) as {
     contents: { text: string }[]
   }
-  assertEquals(cold.asked, [uri])
-  assertEquals(read.contents[0].text, '# /docs/querying.md')
+  let file = await io.readTextFile(
+    new URL('public/docs/querying.md', import.meta.url),
+  )
+  assertEquals(read.contents[0].text, hosted(file, fyi))
+  assert(file.includes('https://yaks.app/'))
+  assert(!read.contents[0].text.includes('https://yaks.app/'))
 })
 
 test('public MCP words and resources use the configured apex', async () => {
-  let env = { ...site(), APEX: 'yaks.fyi' }
+  let env = site('yaks.fyi')
   let init = await answer('initialize', {}, env) as {
     serverInfo: { websiteUrl: string; icons: { src: string }[] }
     instructions: string
@@ -133,8 +124,6 @@ test('a protected method, tool or page is not answered here', async () => {
   ) {
     assertEquals(await answer(method, params, s), null, `${method} answered`)
   }
-  // And none of them so much as looked at a file.
-  assertEquals(s.asked, [])
 })
 
 test('the public tools are the signed-in ones, word for word', async () => {
@@ -158,10 +147,8 @@ test('the public resources are the guide, and only the guide', () => {
     ...PAGES.map((p) => uriOf(p.slug)),
   ])
   for (let d of DOCS) {
-    // Its bytes come off the same address the listing names, which is the
-    // address the web already answers to anybody — so this door hands over
-    // nothing the internet does not.
-    assertEquals(d.page, d.uri)
+    // Its address is one the web already answers to anybody — so this door
+    // hands over nothing the internet does not.
     assert(d.uri.startsWith('https://yaks.app/'), d.uri)
     assertEquals(d.mimeType, 'text/markdown')
   }

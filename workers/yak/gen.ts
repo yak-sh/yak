@@ -13,7 +13,7 @@
 // Two kinds of output, by who reads them.
 //
 // 1. The modules the Worker imports are made, never kept: content.ts (the
-//    words), load.ts, operator-load.ts and gateway-load.ts (facets as literal
+//    words), guide-text.ts (the guide's files, whole), load.ts, operator-load.ts and gateway-load.ts (facets as literal
 //    imports esbuild can bundle) and worker-facets.ts (the Worker's own).
 //    They are gitignored, and bin/workspace-dependencies writes them
 //    (`--modules`) wherever the Worker is checked out, built, type-checked or
@@ -28,9 +28,10 @@
 //    hook (.githooks/pre-commit) runs this whole and stages them, so they go
 //    with the commit that changed what they are drawn from.
 //
-// The guide pages' bytes already ship, under public/, and are served at the
-// address the guide tool reads them back from. What is projected is only the
-// row: the slug, title, description and brief the connector lists a page by.
+// The guide's files ship twice: under public/, which the web serves, and
+// whole in guide-text.ts, which the guide tool and the connector's resources
+// hand over without a wait on the assets binding. content.ts carries only each
+// page's row: the slug, title, description and brief the connector lists it by.
 import * as io from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
@@ -63,6 +64,7 @@ import * as toolkit from '@yaks/platform/toolkit'
 
 let HERE = new URL('.', import.meta.url)
 let TARGET = new URL('content.ts', HERE)
+let GUIDE_TEXT = new URL('guide-text.ts', HERE)
 let LOAD = new URL('load.ts', HERE)
 let GATEWAY = new URL('gateway-load.ts', HERE)
 let OPERATED = new URL('operator-load.ts', HERE)
@@ -269,6 +271,26 @@ let body = () =>
       JSON.stringify(persona(), null, 2)
     }\n`,
   ].join('\n')
+
+/** The guide's files whole, by the path the web serves each at (preauth.ts
+ * `guideText`): the map and every page that says a `guide` row. */
+let guideText = () => {
+  let file = (path: string) => [
+    path,
+    io.readTextFileSync(new URL(`public${path}`, HERE)),
+  ]
+  let text = Object.fromEntries([
+    file('/docs.md'),
+    ...guides().map(({ slug }) => file(`/docs/${slug}.md`)),
+  ])
+  return `// Generated — do not edit. The guide's files, public/docs.md and
+// public/docs/*.md, whole: gen.ts writes this wherever the Worker is built or
+// tested, and it is never committed.
+
+/** The guide's files, by the path the web serves each at. */
+export let TEXT: Record<string, string> = ${JSON.stringify(text, null, 2)}
+`
+}
 
 // A committed page as deno fmt would leave it, so a regeneration that changed
 // nothing writes nothing. It formats through stdin from inside the project,
@@ -589,3 +611,6 @@ if (!system.args.includes('--modules')) {
     for (let d of OWNED) rewrote(new URL(`${d}/`, PLUGIN))
   }
 }
+
+// Last, once every committed page above is what it will be.
+await put(GUIDE_TEXT, guideText())

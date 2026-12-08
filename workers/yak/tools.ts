@@ -316,7 +316,7 @@ import {
 import { mail } from './mail.ts'
 import { requested } from './confirm.ts'
 import { NARROW, PAGES, uriOf, whole } from './guide.ts'
-import { asset, EITHER, NO_ARGS, PUBLIC, publics, what } from './preauth.ts'
+import { EITHER, guideText, NO_ARGS, PUBLIC, publics, what } from './preauth.ts'
 import { BUDGET, paid, seconds, spending, workbench } from './sandbox.ts'
 import { CWD } from '@yaks/sandbox/cloudflare'
 import {
@@ -10002,9 +10002,8 @@ let OURS: Row[] = [
   // The guide, handed over rather than linked (T-34284). Every description
   // here points at a page of it, and an agent that cannot fetch yaks.app —
   // which is most of them, on their default allowlists — could not follow one.
-  // The bytes are the very files the web serves, read back off the assets
-  // binding (preauth.ts `asset`), so this door and that address can never
-  // disagree.
+  // The text is the very files the web serves, out of the bundle (preauth.ts
+  // `guideText`), so this door and that address can never disagree.
   {
     name: 'guide',
     // The one row whose words are not a constant: the pages there are today,
@@ -10029,17 +10028,10 @@ let OURS: Row[] = [
         ? args.page.trim().toLowerCase().replace(/\.md$/, '')
         : ''
       let page = PAGES.find((p) => p.slug == asked)
-      let got = await asset(
+      let markdown = await guideText(
         ctx.env,
         page ? uriOf(page.slug, ctx.env) : whole(ctx.env),
       )
-      if (!got.ok) {
-        await got.body?.cancel()
-        throw new Error(
-          `the guide is not being served just now — ${whole(ctx.env)}`,
-        )
-      }
-      let markdown = await got.text()
       // A page nobody has is a typo, not a refusal: the map is what they
       // wanted anyway, and one line above it says what the names are.
       if (asked && !page) {
