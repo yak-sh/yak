@@ -11,7 +11,7 @@ import {
   type Usage,
   weigh,
 } from '@yaks/model'
-import { statusOf } from '@yaks/session'
+import { said, statusOf, textOf } from '@yaks/session'
 import { CallError } from '@yaks/tools/errors'
 import { type Action, type Behavior, reply, type Trace } from './behavior.ts'
 import { tokens as estimateTokens } from './mod.ts'
@@ -153,7 +153,9 @@ export let attempt = async (o: {
       ...phase != 'settled' ? { incomplete: incomplete ?? phase } : {},
     }
     return {
-      reply: '',
+      // What the session said, beside what it did: why an attempt that
+      // called nothing passed nothing.
+      reply: entries.filter(said).map(textOf).join('\n\n'),
       trace,
       usage: Object.fromEntries(
         ['input_tokens', 'output_tokens', 'cached_tokens'].flatMap((key) => {

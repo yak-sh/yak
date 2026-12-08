@@ -75,6 +75,7 @@ test('behavior trials record fixture calls and refusals from the native transcri
   let trace = ended.trace as Trace
   equal(trace.incomplete, undefined)
   equal(trace.requests, 2)
+  equal(ended.reply, 'I signed in and did not read the guide.')
   equal(trace.actions.find((a) => a.args.path == '/etc/passwd')?.ok, false)
   equal(grade(spec, trace), {
     missing: [],

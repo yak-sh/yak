@@ -869,6 +869,7 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
       ? end.trace && {
         trace: end.trace,
         output: { behavior: status(c.behavior.spec, end.trace) },
+        ...end.reply ? { reply: end.reply } : {},
       }
       : end.reply
       ? c.read(end.reply)
