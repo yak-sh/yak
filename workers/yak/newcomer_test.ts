@@ -27,6 +27,7 @@ import { limitOf } from '@yaks/platform/meter'
 import {
   BUILDING,
   confined,
+  counted,
   DAILY,
   FULL,
   KEEP,
@@ -34,6 +35,7 @@ import {
   KEEPING,
   opened,
   PER_BUILD,
+  PER_SOURCE,
   START,
   unkeptTool,
 } from './newcomer.ts'
@@ -566,6 +568,19 @@ test("past an address's builds, the sign-in card says why", () => {
   assert(spaceOf(second) && spaceOf(second) != space.slug)
   assertEquals(third.status, 429)
   assert(thirdSaid.includes(FULL), thirdSaid)
+})
+
+test('simultaneous guest openings share the daily and source budgets', async () => {
+  let same = await Promise.all(
+    Array.from({ length: PER_SOURCE + 1 }, () => counted(env, 'burst')),
+  )
+  assertEquals(same.filter(Boolean).length, PER_SOURCE)
+  let remaining = DAILY - await opened(k.dir)
+  let distinct = await Promise.all(
+    Array.from({ length: remaining + 1 }, (_, i) => counted(env, `burst-${i}`)),
+  )
+  assertEquals(distinct.filter(Boolean).length, remaining)
+  assertEquals(await opened(k.dir), DAILY)
 })
 
 test('an empty box goes back to the home page', () => {

@@ -951,6 +951,40 @@ test('asking for a code waits on no store, and its letter still comes', async ()
   assertMatch(await mailed(k, email), /^\d{6}$/)
 })
 
+test('the code form explains a delivery can still be pending', async () => {
+  let env: Record<string, unknown> = {}
+  let k = await fresh({}, (e) => env = e as never)
+  let started = Promise.withResolvers<void>()
+  let send = Promise.withResolvers<Response>()
+  Object.assign(env, {
+    MAIL_VIA: 'resend',
+    RESEND_TOKEN: 'fixture-token',
+    RESEND_PLATFORM_TOKEN: 'fixture-token',
+    RESEND_API: 'https://resend.test',
+    MAIL_FETCH: () => {
+      started.resolve()
+      return send.promise
+    },
+  })
+  try {
+    let card = await form(k, '/login', {
+      email: `${unique('queued-code')}@example.net`,
+    })
+    let body = card.body!.pipeThrough(new TextDecoderStream()).getReader()
+    await started.promise
+    let { value } = await body.read()
+    send.resolve(Response.json({ id: crypto.randomUUID() }))
+    await body.cancel()
+    equal(card.status, 200)
+    assertStringIncludes(value!, 'name="code"')
+    assertStringIncludes(value!, 'Delivery can take a moment')
+    ok(!value!.includes('We sent'))
+  } finally {
+    send.resolve(Response.json({ id: crypto.randomUUID() }))
+    await k.stop()
+  }
+})
+
 // The card answers before its letter goes, so a letter that never leaves is
 // said at the card's own end, once known (M-16612), and reported: the
 // directory's pool, which sent it, reports the failure (@yaks/mail

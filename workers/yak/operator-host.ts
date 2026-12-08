@@ -2097,7 +2097,7 @@ export let operatorFrames = (
   }
   // What is told goes out in the order it was told.
   let line: Promise<unknown> = Promise.resolve()
-  let inOrder = <T>(work: () => Promise<T>): Promise<T> => {
+  let inOrder = <T>(work: () => T | Promise<T>): Promise<T> => {
     let done = line.then(work)
     line = done.catch(() => {})
     return done
@@ -2221,6 +2221,21 @@ export let operatorFrames = (
     name: 'operator-entry-marks',
     hooks: {
       effect: async (bundles) => {
+        let slots = bundles.filter((b) => 'build_slot' in b)
+        if (slots.length && all().length) {
+          let rows = await store.g.get(slots.map((b) => b.entity.eid), [
+            'operator_request',
+          ])
+          for (let r of rows) {
+            let person = comp(r, 'operator_request')?.person
+            await inOrder(() =>
+              step(
+                all().filter((w) => w.person == person),
+                { task: r.entity.eid, refresh: true },
+              )
+            )
+          }
+        }
         let ids = bundles.filter((b) =>
           'archived' in b || comp(b, 'delivery')?.through ||
           'operator_contact' in b || 'verified' in b || 'cancelled' in b ||

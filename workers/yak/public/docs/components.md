@@ -877,9 +877,9 @@ The complete list of reserved names:
     archetype archived arrived artifact ask asks attachment attempt
     attribute_writes authorship badge_hidden belief binding blob bounced
     browser browser_clock browser_login browser_run browser_session budget
-    build build_of builder builder_answer builder_dep builder_edit
-    builder_model_answer builder_open builder_ring built byline call
-    call_ready call_woken called calls cancel cancelled chat_account
+    build build_of build_slot builder builder_answer builder_dep
+    builder_edit builder_model_answer builder_open builder_ring built byline
+    call call_ready call_woken called calls cancel cancelled chat_account
     chat_hears chat_message chat_post chat_private chat_room chat_serves
     checkout chosen cites clear_face_templates cli_grant code_review comment
     commit comp compat completed connection connection_given connection_gone

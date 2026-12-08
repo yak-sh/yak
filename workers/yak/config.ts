@@ -312,7 +312,7 @@ export let operatorConfig: Config = {
     {
       use: '@yaks/platform',
       facets: ['vocab'],
-      words: ['installed', 'upstream'],
+      words: ['installed', 'upstream', 'build_slot'],
     },
     // The rounds a skill is compared and improved in (operator-trials.ts),
     // which its public page shows (skill-page.ts), and the names a round's

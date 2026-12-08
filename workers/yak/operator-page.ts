@@ -23,6 +23,11 @@ import { ErrorNotice, Loading, Notice, Transcript } from '@yaks/ui/parts'
 import { wordsPage } from '@yaks/ui/parts'
 import type { Bundle } from '@yaks/graph'
 import {
+  buildPosition,
+  type BuildSlot,
+  buildWait,
+} from '@yaks/platform/build-queue'
+import {
   Children,
   cloneElement,
   createElement as h,
@@ -316,7 +321,7 @@ export let alertsOffer = (
  * the lines a settled one is drawn with: what was asked with the files sent
  * with it, under the id its line will have once taken, and what became of it
  * in plain words, never the error. */
-export let conversation = (rows: Bundle[]) =>
+export let conversation = (rows: Bundle[], now = Date.now()) =>
   html(rows.map((asked) => {
     let request = asked.operator_request as Intake
     let doc = asked.doc as { title?: string; body?: string }
@@ -334,8 +339,10 @@ export let conversation = (rows: Bundle[]) =>
       'Your request is saved, but the Operator could not finish the work. Send the request again to retry.'
     let unsent =
       'The Operator’s answer could not be delivered. A copy is saved in the conversation.'
-    let saved =
-      'Your request is saved. The Operator will start the request soon.'
+    let slot = asked.build_slot as BuildSlot | undefined
+    let saved = slot
+      ? buildWait(buildPosition(slot, now))
+      : 'Your request is saved. The Operator will start the request soon.'
     let [node, text] = answer?.text
       ? [
         h(
@@ -348,7 +355,19 @@ export let conversation = (rows: Bundle[]) =>
       ]
       : failed
       ? [trouble(kept, failed), kept]
-      : [h(Notice, {}, saved), saved]
+      : [
+        h(
+          Notice,
+          {},
+          slot
+            ? h('span', {
+              'data-build-at': slot.at,
+              'data-build-interval': slot.interval,
+            }, saved)
+            : saved,
+        ),
+        saved,
+      ]
     let lines: Line[] = [
       {
         id,
@@ -3306,7 +3325,20 @@ let helped = (helper) => {
 // Every time on the page is the kit's (\`Time\`), said again in the person's
 // clock and zone each second, so a duration counts up, and at once after
 // anything is drawn here.
-let datesBeat = setInterval(() => (dates(document), lengthy()), 1000)
+let buildPosition = ${buildPosition.toString()}
+let buildWait = ${buildWait.toString()}
+let building = () => {
+  let now = Date.now()
+  for (let slot of box.querySelectorAll('[data-build-at]')) {
+    let place = buildPosition({
+      at: Number(slot.dataset.buildAt),
+      interval: Number(slot.dataset.buildInterval),
+    }, now)
+    let said = buildWait(place)
+    if (slot.textContent != said) slot.textContent = said
+  }
+}
+let datesBeat = setInterval(() => (dates(document), lengthy(), building()), 1000)
 // The yak beside the box shows what the Operator is doing, and once the
 // conversation rests, what its helpers are (operator-aside.ts \`showing\`,
 // over the helpers the aside lists): a pose he holds while it lasts (mascot.ts

@@ -277,18 +277,17 @@ let inviteCard = (by: string) => ({
     `It's free, with $${STARTER} of building credit.`,
 })
 
-// Ask for the code just sent, and nothing else (T-34236). Signing up is two
+// Ask for the code, and nothing else (T-34236). Signing up is two
 // steps and both are the address: give it, then prove it. What a person is
 // called and where their apps live are theirs to set on their own space page,
 // once they are standing on it — a question in front of the door is a step
 // somebody has to get past to see anything at all. `why` is the soft refusal,
 // when there was one. A code that expired while they looked for the letter, or
 // one that never came, is answered by a second door to the same address: the
-// first step again, without typing it again. A number was texted, and the
-// card says so.
+// first step again, without typing it again.
 //
-// `letter` is what became of the letter this card says was sent: why it
-// never left and whether we were told, or null (M-16612). The card is answered before its letter goes
+// `letter` is why the code never left and whether we were told, or null
+// (M-16612). The card is answered before its letter goes
 // (T-149702), so it is said at the card's end once known, everything above it
 // shown and pressable meanwhile (pages.ts `later`): nobody waits on it, and no
 // later card has to ask (T-150301).
@@ -322,8 +321,8 @@ export let askCode = (at: {
     {
       title: text ? 'Check your texts' : 'Check your email',
       lead: at.why ??
-        `We ${text ? 'texted' : 'sent'} a six-digit code to ${to}. ` +
-          'It lasts ten minutes.',
+        `Look for a six-digit code at ${to}. Delivery can take a moment. ` +
+          'The code is valid for ten minutes.',
       status: at.status ?? 200,
       later: at.letter?.then(failed),
     },

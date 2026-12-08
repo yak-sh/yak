@@ -872,7 +872,7 @@ export let met = async (env: Env, email: string) => {
 // (M-16612): it is reported, unless a carrier's block (expected until the
 // texting campaign is approved) or the provider's refusal of the address
 // itself, which is the person's to fix; and answered, why it never left and
-// whether we were told, for the card that said it was sent to say
+// whether we were told, for the code card to say
 // (signin-pages.ts `askCode`). A deploy with no sender says so the same way.
 // A write that fails is reported, and nothing was sent to say anything
 // about. Answers null for a letter that left, one

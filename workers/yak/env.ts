@@ -113,6 +113,8 @@ export type Env = {
   // runtime's. Only a test sets it, so it moves its own kernel's time instead
   // of the runtime's, which every test in the process shares.
   CLOCK?: Clock
+  // In-process build fixtures can exercise the same queue at a shorter pace.
+  BUILD_START_INTERVAL_MS?: number
   STORE: Namespace
   UPLOAD_PERMISSIONS?: Namespace
   // The directory's store answered in-process, set only by the object that IS

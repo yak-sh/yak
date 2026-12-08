@@ -462,8 +462,8 @@ export let mint = async (
 }
 
 /** A code about to be asked for: its digits and when it dies, drawn before
- * the write that keeps it, so the card saying it was sent answers without
- * waiting on that write. */
+ * the write that keeps it, so the code card answers without waiting on
+ * that write. */
 export type Ask = { code: string; expires: string }
 
 export let drawn = (now = Date.now()): Ask => ({

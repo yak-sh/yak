@@ -21,16 +21,21 @@
 // (agent.ts `platform`), since mail, texts, numbers, members, domains and
 // publishing reach people who never asked to hear from a stranger.
 import { line } from '@yaks/query'
-import { token } from '@yaks/graph'
+import { IDEMPOTENCY } from '@yaks/api/headers'
+import { mint } from '@yaks/graph'
 import type { Bundle, Comp, Tool } from '@yaks/graph'
-import { Stale } from '@yaks/graph/errors'
-import { derivedEid } from '@yaks/graph/identity'
+import {
+  buildsOn,
+  dayOf,
+  NEWCOMER_BUILD,
+  tallyEid,
+} from '@yaks/platform/newcomer-builds'
 import { type Directory, idOf, newcomerIs, stamp } from './directory.ts'
 import type { Preview, Row, Space } from './directory.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Env as Platform } from './env.ts'
 import { handover, naming } from './handover.ts'
-import { meta } from './meta.ts'
+import { KERNEL, meta } from './meta.ts'
 import { type Ctx, refuse } from './tool.ts'
 
 type Env = { STORE: Namespace }
@@ -41,10 +46,7 @@ type Env = { STORE: Namespace }
  * `requestBound`), and a turn that does not fit what is left is refused, so
  * a build spends up to this, less one such hold. */
 export let PER_BUILD = 5
-/** Newcomers' spaces opened a day (UTC), across everybody. */
-export let DAILY = 10
-/** The same, from one address. */
-export let PER_SOURCE = 2
+export { DAILY, PER_SOURCE } from '@yaks/platform/newcomer-builds'
 
 /** How long a newcomer's space waits to be kept. Past it the daily sweep
  * (erase.ts `collected`) puts the space in the trash, where it can be
@@ -359,15 +361,6 @@ let handed = (a: NonNullable<Row['arrived']>) => ({
   ...a.inviter ? { inviter: idOf(a.inviter) } : {},
 })
 
-let dayOf = (now: Date) => now.toISOString().slice(0, 10)
-let tallyEid = (day: string, source = '') =>
-  derivedEid('newcomer-builds|' + day + (source ? '|' + source : ''))
-// The builds a tally's row counts on `day`: none once its day has passed.
-let buildsOn = (row: Bundle | undefined, day: string) => {
-  let had = row?.newcomer_builds as Comp | undefined
-  return had?.day == day ? Number(had.builds ?? 0) : 0
-}
-
 /** The newcomers' spaces opened today (UTC) across everybody, against
  * DAILY: what the platform admin's Visitor builds page says (admin.ts). */
 export let opened = async (dir: Pick<Directory, 'read'>, now = new Date()) => {
@@ -378,41 +371,14 @@ export let opened = async (dir: Pick<Directory, 'read'>, now = new Date()) => {
 /**
  * Count one more newcomer's space today, from `source` (signin.ts `visitor`,
  * the address as a keyed hash): false when the day's or the address's builds
- * are taken. Both counts are one write, guarded on what was read, so two at
- * once never count as one.
+ * are taken. The directory decides both counts inside the write.
  */
-export let counted = async (env: Env, source: string, now = new Date()) => {
-  let day = dayOf(now)
-  let store = meta(env)
-  while (true) {
-    let rows = await Promise.all(
-      [tallyEid(day), ...source ? [tallyEid(day, source)] : []].map(
-        async (eid) => ({
-          eid,
-          row: (await store.query(line`.entity.eid=${eid}`))[0],
-        }),
-      ),
-    )
-    let builds = rows.map(({ row }) => buildsOn(row, day))
-    if (builds[0] >= DAILY || (builds[1] ?? 0) >= PER_SOURCE) return false
-    try {
-      await stamp(env, {
-        entities: rows.map(({ eid, row }, i) => ({
-          entity: { eid },
-          $was: {
-            newcomer_builds: {
-              day: token((row?.newcomer_builds as Comp)?.day ?? null),
-              builds: token((row?.newcomer_builds as Comp)?.builds ?? null),
-            },
-          },
-          newcomer_builds: { day, builds: builds[i] + 1 },
-        })),
-      })
-      return true
-    } catch (e) {
-      if (!(e instanceof Stale)) throw e
-    }
-  }
+export let counted = async (env: Env, source: string): Promise<boolean> => {
+  let rows = await meta(env).apply([{
+    entity: { eid: NEWCOMER_BUILD },
+    [NEWCOMER_BUILD]: { source },
+  }], { ...KERNEL, [IDEMPOTENCY]: mint() })
+  return rows.some((row) => !!row.newcomer_builds)
 }
 
 /** A newcomer's space, held to one build's dollars: its budget is PER_BUILD,

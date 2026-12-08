@@ -6,6 +6,24 @@
   },
   "title": "platform",
   "$defs": {
+    "build_slot": {
+      "$id": "urn:uuid:a132e060-cbc9-4e96-ac2a-c82f4be2a1a8",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "When the platform schedules a space's first build to start. The directory also keeps the tail of the schedule.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:4432813b-d6a8-49c2-9027-5343bcecc4d7",
+          "type": "number"
+        },
+        "interval": {
+          "$id": "urn:uuid:f2632ba2-a895-4b96-b320-a10df7f4d76b",
+          "type": "number",
+          "description": "Milliseconds between starts once the initial burst is used."
+        }
+      }
+    },
     "yaks_account": {
       "$id": "urn:uuid:64c1f3e6-0dfb-42af-9dc1-027c5c839085",
       "component": true,

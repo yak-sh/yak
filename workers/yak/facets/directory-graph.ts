@@ -46,6 +46,11 @@ import {
 } from '@yaks/platform/domain-transfer'
 import { friendsPlugin } from '@yaks/platform/friends'
 import {
+  countBuild,
+  dayOf,
+  NEWCOMER_BUILD,
+} from '@yaks/platform/newcomer-builds'
+import {
   directorySeed,
   idOf,
   inside,
@@ -60,6 +65,7 @@ import { type Letter, letterRows } from '../mail.ts'
 import { KERNEL, meta as directoryStore } from '../meta.ts'
 import { legacySeat, ownerSeats } from '../number-voice.ts'
 import type { Options } from './store.ts'
+import { BOOK_BUILD, bookBuild } from '@yaks/platform/build-queue'
 
 type Own = { person: string; want?: string }
 
@@ -412,6 +418,25 @@ let directSeat = (tx: Tx, { via, account }: Comp) => {
 
 export let plugins = (_host: unknown, options: Options): Plugin[] => [
   {
+    name: 'yak/build-queue',
+    requests: [BOOK_BUILD],
+    authorize: hook(
+      [BOOK_BUILD],
+      (bundles, tx, _err, context) =>
+        each(bundles, [] as Bundle[], (out, b) => {
+          if (!b[BOOK_BUILD]) return [...out, b]
+          if (!context?.trusted || !options.store.meta) {
+            throw new Refused('only the platform schedules first builds')
+          }
+          let { interval } = b[BOOK_BUILD] as { interval?: number }
+          return after(
+            bookBuild(tx, b.entity.eid, options.store.now(), interval),
+            (wrote) => [...out, ...wrote],
+          )
+        }),
+    ),
+  },
+  {
     name: 'yak/directory',
     requests: ['$own', SEED_DIRECTORY],
     authorize: hook(['$own', SEED_DIRECTORY], (bundles, tx, _err, context) => {
@@ -439,6 +464,24 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
           )
         },
       )
+    }),
+  },
+  {
+    name: 'yak/newcomer-intake',
+    requests: [NEWCOMER_BUILD],
+    authorize: hook([NEWCOMER_BUILD], (bundles, tx, _err, context) => {
+      if (!context?.trusted) {
+        throw new Refused('only the platform counts newcomer builds')
+      }
+      let day = dayOf(new Date(options.store.now()))
+      return each(bundles, [] as Bundle[], (out, b) => {
+        if (!b[NEWCOMER_BUILD]) return [...out, b]
+        let { source } = b[NEWCOMER_BUILD] as { source: string }
+        return after(countBuild(tx, day, source, out), (rows) => [
+          ...out,
+          ...rows,
+        ])
+      })
     }),
   },
   {

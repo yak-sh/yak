@@ -645,7 +645,8 @@ let held = () => {
   }
   // A request the directory decides inside the write (`$own`) is decided by
   // its own hook, over these rows.
-  let [decides] = plugins(undefined, { store: {} } as Options)
+  let decides = plugins(undefined, { store: {} } as Options)
+    .find((plugin) => plugin.requests?.includes('$own'))!
   let tx = { read: (q: string) => answer(`?q=${encodeURIComponent(q)}`) }
   let apply = async (body: string) => {
     let entities = await decides.authorize!(

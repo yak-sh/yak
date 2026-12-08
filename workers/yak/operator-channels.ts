@@ -3,7 +3,7 @@ import { possessive } from '@yaks/text'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 import { line } from '@yaks/query'
 import { HANDOFF, handoffTask } from '@yaks/platform/operator-handoff'
-import { addressed, type Bundle, type Comp } from '@yaks/graph'
+import { addressed, type Bundle, type Comp, type Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { short } from '@yaks/id'
 import { decisionRequest } from '@yaks/platform/operator-decisions'
@@ -25,7 +25,7 @@ import { sha256 } from '@yaks/graph/sha256'
 import { attachments } from './attachments.ts'
 import { attachmentKey } from './attachment-key.ts'
 import { type Put, smallObject, stage } from '@yaks/blob'
-import { sleep } from '@yaks/fp'
+import { sleep, system } from '@yaks/fp'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { attachedOf, type File } from './operator-files.ts'
 import { type Ctx, inApp, refuse } from './tool.ts'
@@ -38,7 +38,8 @@ import {
 import { sendable, Unsent } from '@yaks/mail'
 import { Blocked, Denied } from '@yaks/phone'
 import { appStore } from './directory.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, meta, metaOf } from './meta.ts'
+import { BOOK_BUILD, type BuildSlot } from '@yaks/platform/build-queue'
 import { vouched } from './session.ts'
 import { countedTexts } from './meter.ts'
 import { background, caught } from './defects.ts'
@@ -1748,6 +1749,35 @@ export let unverifiedOf = (
 /** The channels answered by a text to the number the words came to. */
 let TEXTED = new Set(['text', 'rcs', 'texted', 'signup', 'group'])
 
+// The first top-level web request in a space is the first chance to start a
+// build. Its words already stand in the Builder; only its start is scheduled.
+let buildSlot = async (env: Env, g: Graph, row: Bundle, request: Request) => {
+  if (request.channel != 'chat' || request.app || request.resume) return
+  let [first] = await g.read(
+    line`.operator_request.channel=chat&!operator_request.app&!operator_request.resume&.order=created.at&.limit=1&.fields=operator_request,failed,build_slot`,
+  )
+  if (!first || first.failed || part<Comp>(first, 'operator_request').session) {
+    return
+  }
+  let slot = (row.build_slot ?? first.build_slot) as BuildSlot | undefined
+  if (!slot) {
+    let rows = await meta(env).apply([{
+      entity: { eid: request.space },
+      [BOOK_BUILD]: { interval: env.BUILD_START_INTERVAL_MS },
+    }], KERNEL)
+    slot = rows.find((b) => b.entity.eid == request.space)?.build_slot as
+      | BuildSlot
+      | undefined
+    if (!slot) throw new Error('The directory returned no build slot')
+  }
+  let wait = slot.at - (env.CLOCK ?? system).now()
+  if (wait <= 0) return
+  if (!row.build_slot) {
+    await g.apply([{ entity: row.entity, build_slot: slot }], { trusted: true })
+  }
+  return wait
+}
+
 export let handleChannels = (
   operator: Operator,
   env: Env,
@@ -1851,7 +1881,7 @@ export let handleChannels = (
       }
       await operator.scheduled(row, at)
     },
-    operator_receive: async (event) => {
+    operator_receive: async (event, _g, _mark, attempt) => {
       let [row] = await g.get([event.entity.eid])
       let request = part<Request>(row, 'operator_request')
       let began = Date.now()
@@ -1914,6 +1944,10 @@ export let handleChannels = (
             'access',
             'Only a member can ask the operator.',
           )
+        }
+        if (role == 'owner' && !access.administrative && attempt?.defer) {
+          let wait = await buildSlot(env, g, row, request)
+          if (wait != null) return await attempt.defer(wait)
         }
         // What the model reads as it is goes to it as it is (operator.ts
         // `shown`); the rest goes with the words read from it, kept on its
