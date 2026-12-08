@@ -5577,7 +5577,9 @@ let OURS: Row[] = [
             starter
               ? "\nThe UI kit starter is staged. Keep its index.html and draw the app's views in main.tsx from @yaks/ui. Its page module asks for the kit's controls (wearStock from @yaks/ui/stock). A look of its own is its theme: open style-guide in the draft, then set the tokens in theme.css (guide with page kits)." +
                 landedIn(app, who, starter.draft, starter.drafts)
-              : `\nThe app is blank, for a site built elsewhere. ${withoutKit(TOOLKIT)}`
+              : `\nThe app is blank, for a site built elsewhere. ${
+                withoutKit(TOOLKIT)
+              }`
           }`,
         space,
         value: {
