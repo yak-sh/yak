@@ -275,6 +275,36 @@ test('directory reads stay in the run and computed imports compete by distance',
   }
 })
 
+test('a file read for itself stays in the run; one read in a set, or a listing an edit leaves alone, competes', async () => {
+  let files = ['fixture_test.ts', 'bundle_test.ts', 'listing_test.ts']
+  let s = await importing([...files, 'loaded.ts'], files)
+  let dir = await Deno.makeTempDir()
+  try {
+    let reads = `${dir}/reads.json`
+    let kit = Array.from({ length: 8 }, (_, i) => `kit/${i}.css`)
+    note({
+      'fixture_test.ts': ['kit/0.css'],
+      'bundle_test.ts': kit,
+      'listing_test.ts': ['kit'],
+    }, reads)
+    let pick = async (listed: string[]) =>
+      (await choose(files, {
+        changed: ['kit/0.css'],
+        listed,
+        all: true,
+        observed: true,
+        reads,
+        budget: 0,
+        cost: () => 1,
+        inspect: () => Promise.resolve(s),
+      })).run
+    equal(await pick([]), ['fixture_test.ts'])
+    equal(await pick(['kit/0.css']), ['fixture_test.ts', 'listing_test.ts'])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
 test('an edit inside one declaration of a shared module keeps only the direct tests naming it', async () => {
   let files = ['page_test.ts', 'other_test.ts']
   let s = await importing(files)

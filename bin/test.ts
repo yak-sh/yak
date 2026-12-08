@@ -1,9 +1,11 @@
 // Tests run on Deno, with a separate document for the terminal UI. Page
 // behavior runs in process on linkedom. With no paths, the dependency graph
 // selects tests reached by branch and working changes. Changed tests, tests
-// naming edited code, direct consumers of other changes, and tests whose
-// recorded reads reach the change stay in the run. Nearby consumers share
-// the rest of the budget. Main's CI runs with `--reached`: every test the
+// naming edited code, direct consumers of other changes, tests that read a
+// changed file for itself, and tests listing a directory the change adds to or
+// removes from stay in the run. Nearby consumers, those reading a changed file
+// among a set (a bundle, the kit's stylesheets) first, share the rest of the
+// budget. Main's CI runs with `--reached`: every test the
 // push reaches, with no budget, so a farther consumer left out here runs there.
 // Cached passes leave out tests already passed unchanged.
 // Paths narrow an explicit run.
@@ -67,7 +69,7 @@ if (driver) {
 let { relative } = await import('node:path')
 let { fileURLToPath } = await import('node:url')
 let { choose } = await import('@yaks/testing/choose')
-let { changes, edits, member } = await import('./test-changes.ts')
+let { changes, edits, listed, member } = await import('./test-changes.ts')
 let { check, format } = await import('./test-checks.ts')
 let { excluded, sourceSurvey } = await import(
   './check-types.ts'
@@ -456,9 +458,11 @@ export let chosen = async (
   parsed?: ReadonlyMap<string, Examples>,
   edited?: Record<string, string[]>,
   reached = false,
+  entries?: string[],
 ) =>
   await choose(files, {
     edits: edited,
+    listed: entries,
     budget: reached ? undefined : SECONDS,
     cost: expected((await budget()).tests, took()),
     all,
@@ -489,8 +493,21 @@ export let source = (path: string) =>
 export let prepare = async (
   args: string[],
   sqlite: string,
-  effects = {
+  effects: {
+    changes: typeof changes
+    listed?: typeof listed
+    edits: typeof edits
+    format: typeof format
+    find: (paths: string[]) => ReturnType<typeof discover>
+    chosen: typeof chosen
+    check: (
+      changed: string[],
+      snapshot?: Promise<Survey | undefined>,
+      bodiesOnly?: boolean,
+    ) => ReturnType<typeof check>
+  } = {
     changes,
+    listed,
     edits,
     format,
     find: (paths: string[]) => discover(paths, PAGES),
@@ -519,6 +536,11 @@ export let prepare = async (
   let all = flags.includes('--all')
   let comparison = { at: Deno.env.get('TASKS_TEST_BASE') }
   let changedPaths = all ? [] : await effects.changes(comparison)
+  // What the change adds or removes changes its directories' listings; an
+  // edit leaves them as they were.
+  let entries = all || paths.length
+    ? undefined
+    : await effects.listed?.(comparison)
   let changedFiles = await effects.format(changedPaths)
   // What a whole change edits, which ranks the files naming it
   // (@yaks/testing/names); a run of named paths is no change's.
@@ -584,6 +606,7 @@ export let prepare = async (
       parsed,
       declarations,
       reached,
+      entries,
     )
     if (!inspected) snapshot.resolve(undefined)
     return { flags, paths, tags, files, keys, run, beyond, ok }

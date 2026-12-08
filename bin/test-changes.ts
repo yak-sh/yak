@@ -25,13 +25,23 @@ export let git: Run = async (args) => {
 
 /** Paths changed on this branch, including staged, unstaged and untracked
  * files. On main, the latest commit supplies the committed changes. */
-export let changes = async (
-  { run = git, at }: Comparison = {},
+export let changes = (comparison: Comparison = {}): Promise<string[]> =>
+  diffed(comparison)
+
+/** The changed paths added or removed, untracked files among them: the ones
+ * that change their directory's listing. */
+export let listed = (comparison: Comparison = {}): Promise<string[]> =>
+  diffed(comparison, ['--diff-filter=AD'])
+
+let diffed = async (
+  { run = git, at }: Comparison,
+  filter: string[] = [],
 ): Promise<string[]> => {
   let tracked = await run([
     'diff',
     '--name-only',
     '--no-renames',
+    ...filter,
     '-z',
     at ?? await base(run),
   ])

@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { changes, edits } from './test-changes.ts'
+import { changes, edits, git, listed } from './test-changes.ts'
 
 let changed = async (branch: string) => {
   let called: string[][] = []
@@ -151,4 +151,32 @@ test('deployment comments leave the test bindings alone and binding edits reach 
   equal(await compared('# A credential used by a deploy\n' + original), [])
   equal(await compared(original.replace('limit = 5', 'limit = 2')), ['*'])
   equal(await compared('[[ratelimits]'), ['*'])
+})
+
+test('a listing changes with the paths a change adds or removes, not those it edits', async () => {
+  let dir = await Deno.makeTempDir()
+  try {
+    let run = (args: string[]) => git(['-C', dir, ...args])
+    await Deno.writeTextFile(`${dir}/edited.ts`, '1')
+    await Deno.writeTextFile(`${dir}/removed.ts`, '1')
+    await run(['init', '-q'])
+    await run(['add', '.'])
+    await run([
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-qm',
+      'a',
+    ])
+    let at = (await run(['rev-parse', 'HEAD'])).trim()
+    await Deno.writeTextFile(`${dir}/edited.ts`, '2')
+    await Deno.remove(`${dir}/removed.ts`)
+    await Deno.writeTextFile(`${dir}/added.ts`, '1')
+    equal(await listed({ run, at }), ['removed.ts', 'added.ts'])
+    equal(await changes({ run, at }), ['edited.ts', 'removed.ts', 'added.ts'])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
 })

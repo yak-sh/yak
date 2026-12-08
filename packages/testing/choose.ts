@@ -1,5 +1,5 @@
 import * as io from '@yaks/file/io'
-import { dirname } from 'node:path'
+import { dirname, extname } from 'node:path'
 // Which of its files a run runs: each test module and example page is keyed
 // by what it depends on (./deps.ts), and one whose pass is kept is left out,
 // unless the run asks for all. A page is keyed by a module importing what its
@@ -59,6 +59,23 @@ export let within = (
   return files.filter((f) => kept.has(f))
 }
 
+/** How many files of one directory and extension a file reads before it
+ * reads them as a set. */
+export let SET = 8
+
+/// alone(['ui/a.css', 'b.json'], 'ui/a.css') -> true
+/// alone(['ui/0.css', 'ui/1.css', 'ui/2.css', 'ui/3.css', 'ui/4.css', 'ui/5.css', 'ui/6.css', 'ui/7.css'], 'ui/0.css') -> false
+/// alone(['ui/0.css', 'ui/1.ts', 'ui/2.ts', 'ui/3.ts', 'ui/4.ts', 'ui/5.ts', 'ui/6.ts', 'ui/7.ts'], 'ui/0.css') -> true
+/** Whether `reads` takes `path` for itself, as a test reads its fixture:
+ * fewer than `SET` files of its directory and extension. A file reading more
+ * read them as a set (a bundle's module graph, a kit's stylesheets), and a
+ * change to one of them is as far from it as an import behind an index. */
+export let alone = (reads: string[], path: string): boolean => {
+  let dir = dirname(path), ext = extname(path)
+  return reads.filter((p) => dirname(p) == dir && extname(p) == ext).length <
+    SET
+}
+
 let ranked = (
   files: string[],
   rank: (file: string) => number,
@@ -76,7 +93,10 @@ let ranked = (
  * narrows the files to those reached by these paths, even with no cache.
  * A narrowed run with a `budget` keeps changed files, files naming edited
  * code directly or through re-exports, direct consumers of other runtime
- * changes, and files that read the changed file or list its directory.
+ * changes, files that read the changed file for itself (`alone`), and files
+ * that list the directory of a path the change adds or removes (`listed`,
+ * every changed path unless given): editing a file leaves its listing as it
+ * was. A file that read the changed one as part of a set ranks nearest instead.
  * Nearby and named consumers compete for the remaining time by expected cost.
  * A change to shared runtime dependencies also keeps a sample of their files.
  * A narrowed run with no `budget` (main's CI) keeps every file it reaches.
@@ -97,6 +117,7 @@ export let choose = async (
     runner = [],
     sources = [],
     changed,
+    listed = changed,
     budget,
     cost = () => 0,
     owner,
@@ -114,6 +135,9 @@ export let choose = async (
     runner?: string[]
     sources?: string[]
     changed?: string[]
+    /** The changed paths added or removed, which change a directory's
+     * listing. */
+    listed?: string[]
     budget?: number
     cost?: (file: string) => number
     owner?: (path: string) => string | undefined
@@ -229,11 +253,13 @@ export let choose = async (
       let dependency = s.distance(changed)
       let far = s.distance(changed, owner)
       let touched = new Set(changed)
-      let directories = new Set(changed.map((file) => dirname(file)))
+      let directories = new Set((listed ?? []).map((file) => dirname(file)))
       let required = new Set(
         candidates.filter((f) =>
           touched.has(f) || direct(root(f)) <= 1 || named.get(f) == 0 ||
-          reads(f)?.some((p) => dependency(p) == 0 || directories.has(p))
+          reads(f)?.some((p, _, all) =>
+            dependency(p) == 0 && alone(all, p) || directories.has(p)
+          )
         ),
       )
       let rank = (f: string) =>
