@@ -242,6 +242,60 @@ test("the sessions page lists every space's Operator conversations, each by its 
   assertEquals(notYours.status, 404)
 })
 
+test('the admin sessions page recovers a space listing without auditing it twice', async () => {
+  let legacy = crypto.randomUUID()
+  await service.store.g.apply([{
+    entity: { eid: legacy },
+    operator_text: { from: '+12695550100', person: jeff },
+  }], { trusted: true })
+  let beforeText = (await service.store.g.get([legacy]))[0].operator_text
+  let builder = p.env.BUILDER
+  let sends = 0
+  let actions = () =>
+    meta(p.env).query(
+      line`.admin_action.space=${eid}&.admin_action.operation=operator_work&*`,
+    )
+  let before = (await actions()).length
+  p.env.BUILDER = {
+    idFromName: (name) => builder.idFromName(name),
+    get: (name) => {
+      let stub = builder.get(name)
+      return {
+        fetch: (req) => {
+          if (new URL(req.url).pathname == '/operator/work') {
+            if (name != eid) return Promise.resolve(Response.json([]))
+            if (++sends == 1) {
+              throw new Error('internal error; reference = moving')
+            }
+          }
+          return stub.fetch(req)
+        },
+      }
+    },
+  }
+  try {
+    let page = await get('/admin/sessions')
+    assertEquals(page.status, 200)
+    assertEquals(texts(page.document, '.Rows_Name'), [
+      'Add a calendar.',
+      'Conversation with Jeff',
+    ])
+    assertEquals(texts(page.document, 'h2.Group'), [])
+    assertEquals(sends, 2)
+    assertEquals((await actions()).length, before + 1)
+    assertEquals(
+      (await service.store.g.get([legacy]))[0].operator_text,
+      beforeText,
+    )
+  } finally {
+    p.env.BUILDER = builder
+    await service.store.g.apply([{
+      entity: { eid: legacy },
+      $delete: true,
+    }], { trusted: true })
+  }
+})
+
 // operator_read, asked by the admin, finds each conversation as the admin
 // page does: the person's conversation, and a request no session has taken.
 let read = async (task: string, more = {}) => {

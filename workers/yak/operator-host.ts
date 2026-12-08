@@ -2608,6 +2608,14 @@ export let operatorRequest = async (
     let { tasksFromPage } = await import('./operator-tasks.ts')
     return Response.json(await tasksFromPage(store, held, args, armed))
   }
+  if (path == '/operator/work') {
+    // Keep this listing read-only: the gateway can repeat it if its answer
+    // is lost. It does not need either of the legacy transcript migrations.
+    let everyone = args.everyone === true && held.administrative
+      ? operator.named
+      : undefined
+    return Response.json(await workOf(store, spaceId, person, everyone))
+  }
   await phoneTexts(store.g)
   await channeled(store.g, store.marks)
   let access = held
@@ -3058,9 +3066,6 @@ export let operatorRequest = async (
         status: 409,
       })
     }
-  }
-  if (path == '/operator/work') {
-    return Response.json(await workOf(store, spaceId, person, everyone))
   }
   // What its Operator spent, for the platform's admin alone.
   if (path == '/operator/spending') {

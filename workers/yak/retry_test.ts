@@ -1,7 +1,7 @@
 // Retry the public callers, not just the helper: stubs consume POST bodies
 // before failing, and each new stub permits only one call.
 import { clock, test } from '@yaks/testing'
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertStrictEquals } from '@std/assert'
 import { operatorDoor, WALKED, WALKTHROUGH, wiped } from './build-door.ts'
 import type { Space } from './directory.ts'
 import { space as spaceOf } from './directory-fixture.ts'
@@ -184,6 +184,61 @@ test('the Operator conversation survives a remote reset and a cut-off reply', as
   assertEquals(await settled(answer), { root: 'chat' })
   assertEquals(ns.sent.map((s) => s.body), Array(3).fill(JSON.stringify(args)))
   assertEquals(ns.gets.length, 3)
+})
+
+let opaque = () => new Error('internal error; reference = moving')
+
+test('the Operator work listing retries opaque failures on a fresh stub', async () => {
+  let ns = namespace([
+    opaque(),
+    Response.json({ message: opaque().message }, { status: 500 }),
+    new Response(opaque().message, { status: 502 }),
+    interrupted(opaque()),
+    Response.json([{ open: 'chat' }]),
+  ])
+  let { env } = platform('test', { CLOCK: time, BUILDER: ns })
+  let args = { everyone: true }
+  let admin = { ...who, administrative: true }
+  assertEquals(
+    await settled(operatorDoor(env, space, admin, 'work', args)),
+    [{ open: 'chat' }],
+  )
+  assertEquals(ns.gets.length, 5)
+  assertEquals(ns.sent.map((s) => s.body), Array(5).fill(JSON.stringify(args)))
+  assertEquals(
+    ns.sent.map((s) => s.headers.get('x-yak-administrative')),
+    Array(5).fill('1'),
+  )
+})
+
+test('the Operator work listing propagates a persistent internal failure', async () => {
+  let errors = Array.from({ length: backoff.pauses.length + 1 }, opaque)
+  let last = errors.at(-1)
+  let ns = namespace(errors)
+  let { env } = platform('test', { CLOCK: time, BUILDER: ns })
+  assertStrictEquals(
+    await assertRejects(() =>
+      settled(operatorDoor(env, space, who, 'work', {}))
+    ),
+    last,
+  )
+  assertEquals(ns.gets.length, backoff.pauses.length + 1)
+})
+
+test('Operator chat intake is not resent on an opaque internal error, even with an ID', async () => {
+  let ns = namespace([opaque(), Response.json({ request: 'another' })])
+  let { env } = platform('test', { CLOCK: time, BUILDER: ns })
+  await assertRejects(
+    () =>
+      settled(operatorDoor(env, space, who, 'receive', {
+        request: { channel: 'chat' },
+        options: { id: 'chat' },
+        say: 'hello',
+      })),
+    Error,
+    opaque().message,
+  )
+  assertEquals(ns.sent.length, 1)
 })
 
 test('Operator chat intake without a request ID is sent once after a remote reset', async () => {

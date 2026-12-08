@@ -387,7 +387,8 @@ export { IDEMPOTENCY }
  * the runtime resets mid-request can still answer, and it answers the reset as
  * it answers any error, in a 500's refusal body (@yaks/api `refuse`), so the
  * words the runtime meant as "fetch again" would reach the caller as a
- * failure. An object that ran out of memory answers the same way.
+ * failure. An object that ran out of memory answers the same way. For a
+ * read-only call, the runtime's opaque internal error also warrants a retry.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -397,10 +398,18 @@ export { IDEMPOTENCY }
  * assertEquals(await reset(new Response('Network connection lost.')), null)
  * ```
  */
-export let reset = async (r: Response): Promise<Error | null> => {
+export let reset = async (
+  r: Response,
+  readOnly = false,
+): Promise<Error | null> => {
   if (r.status < 500) return null
-  let said: { message?: unknown; retryable?: unknown } | null = await r
-    .clone().text().then((t) => JSON.parse(t)).catch(() => null)
+  let text = await r.clone().text().catch(() => '')
+  let said: { message?: unknown; retryable?: unknown } | null = null
+  try {
+    said = JSON.parse(text)
+  } catch {
+    if (readOnly) said = { message: text }
+  }
   // The whole body rides along as `said`, for a caller that reads more of it.
   let e = typeof said?.message == 'string'
     ? Object.assign(new Error(said.message), {
@@ -408,12 +417,15 @@ export let reset = async (r: Response): Promise<Error | null> => {
       said,
     })
     : null
-  return evicted(e) || starved(e) ? e : null
+  return evicted(e) || starved(e) || (readOnly && opaque(e)) ? e : null
 }
 
 /** An answer, with a reset in it thrown as the runtime throws one. */
-export let thrown = async (r: Response): Promise<Response> => {
-  let e = await reset(r)
+export let thrown = async (
+  r: Response,
+  readOnly = false,
+): Promise<Response> => {
+  let e = await reset(r, readOnly)
   if (e) throw e
   return r
 }

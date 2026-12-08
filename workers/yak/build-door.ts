@@ -3,7 +3,7 @@
 import { audit } from './admin-action.ts'
 import { jittered, retried } from '@yaks/durable-object/resets'
 import { type Level, level } from '@yaks/member'
-import { ahead, fetchOf, HEARD, WAKE, WARM } from './door.ts'
+import { ahead, type FetchCall, fetchOf, HEARD, WAKE, WARM } from './door.ts'
 import { apart } from './lib/hops.ts'
 import { background, caught } from './defects.ts'
 import type { Space } from './directory.ts'
@@ -12,9 +12,9 @@ import type { Env } from './env.ts'
 import { acting, vouched, type Who } from './session.ts'
 import { url } from '@yaks/platform/host'
 import { chatPath, managePath } from '@yaks/platform/routes'
-import { replayableOperatorCall } from '@yaks/platform/operator-door'
+import { operatorCall } from '@yaks/platform/operator-door'
 import { answered } from './meta.ts'
-import { type Call, type Door, finite } from '@yaks/durable-object/door'
+import { type Door, finite } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
 import { rejected } from './tool.ts'
 
@@ -141,7 +141,10 @@ export let OWED = 'x-yak-owed'
  * once its last byte has passed. */
 export let builderOf = (env: Env, space: string) => {
   let ask = fetchOf(env.BUILDER, space, jittered(env.CLOCK), 'operator_wait')
-  return async (make: () => Request, options?: Call): Promise<Response> => {
+  return async (
+    make: () => Request,
+    options?: FetchCall,
+  ): Promise<Response> => {
     let answer = await ask(make, options)
     if (!answer.headers.has(OWED)) return answer
     let live = !answer.body || answer.status == 101 ||
@@ -446,7 +449,7 @@ export let operatorDoor = async (
         },
         body,
       }),
-    replayableOperatorCall(path, args) ? { replayable: true } : undefined,
+    operatorCall(path, args),
   )
   if (!response.ok) throw await answered(response)
   return response.json()

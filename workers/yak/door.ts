@@ -39,7 +39,12 @@ import { FILED } from '@yaks/api/refuse'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY, routedWrite } from '@yaks/platform/route-memory'
 import { KERNEL, objectOf, placed } from '@yaks/platform/store-wake'
-import { retried, unserved, untouched } from '@yaks/durable-object/resets'
+import {
+  opaque,
+  retried,
+  unserved,
+  untouched,
+} from '@yaks/durable-object/resets'
 import {
   type Call,
   type Door,
@@ -289,11 +294,15 @@ export let doorOf = (
     )
   }, VOUCH)
 
+/** A POST that only reads may also be retried on opaque runtime failures. */
+export type FetchCall = Call & { readOnly?: boolean }
+
 /** A request factory, not a spent Request: every send gets its own body.
  * Each carries the caller's deploy (running.ts `stamp`). Named an `as`, each
  * round trip is counted and timed under it, with the costs its answer
  * reports (`metered`). Finite read answers are received inside the retry; a
- * POST that reads or is idempotent opts in with `replayable: true`. Other
+ * POST can opt in with `replayable: true`, or, if it only reads, with
+ * `readOnly: true` to also retry opaque runtime failures. Other
  * POST bodies stay with their caller, since receiving their headers already
  * says their work may have applied. Such a POST carries no idempotency key, so
  * it is sent again only when the runtime says the object never ran it
@@ -305,7 +314,7 @@ export let fetchOf = (
   wait?: (ms: number) => Promise<void>,
   as?: string,
 ) =>
-(make: () => Request, options: Call = {}): Promise<Response> => {
+(make: () => Request, options: FetchCall = {}): Promise<Response> => {
   // A read, or a POST its caller says reads or is idempotent.
   let safe = false
   let send = () =>
@@ -313,12 +322,15 @@ export let fetchOf = (
       async () => {
         let req = stamped(make())
         let read = req.method == 'GET' || req.method == 'HEAD'
-        safe = options.replayable ?? read
+        safe = options.replayable ?? (read || options.readOnly === true)
         let answer = await stubOf(ns, objectOf(name)).fetch(req)
-        return safe ? received(await thrown(answer)) : answer
+        return safe ? received(await thrown(answer, options.readOnly)) : answer
       },
       options.replayable !== false,
-      (e) => safe ? unserved(e) : untouched(e),
+      (e) =>
+        safe
+          ? unserved(e) || (options.readOnly === true && opaque(e))
+          : untouched(e),
       wait,
     )
   return as ? metered(as, send) : send()
