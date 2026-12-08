@@ -126,6 +126,8 @@ export type Asked = {
       submitted: boolean
       bankDebit?: boolean
       house?: boolean
+      /** what the provider is waiting for, in plain words */
+      due?: string[]
     }
     | null
   /** the space's apps, by title (else slug), any in the trash marked */
@@ -239,13 +241,16 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     }
     if (of == 'payments') {
       let state = ready ? 'done' : paymentsState(seller)
+      let begun = state == 'unfinished' || state == 'reviewing'
+      let due = !ready && waitingOn(provider, seller?.due)
       return {
         ...base,
-        title: state == 'unfinished' || state == 'reviewing'
-          ? `Finish ${provider} setup`
-          : `Set up ${provider}`,
+        ...due
+          ? { directions: [due, base.directions].filter(Boolean).join('\n\n') }
+          : {},
+        title: begun ? `Finish ${provider} setup` : `Set up ${provider}`,
         state,
-        go: 'Set up payments',
+        go: begun ? 'Continue setup' : 'Set up payments',
         href: managePath('selling', slug),
       }
     }
@@ -333,6 +338,12 @@ let said = (bodies: (string | undefined)[]) => {
   let all = unique(bodies.filter((b): b is string => !!b?.trim()))
   return all.length ? { directions: all.join('\n\n') } : {}
 }
+
+// What the provider is waiting for before it takes payments, as a list.
+let waitingOn = (provider: string, due: string[] = []) =>
+  due.length
+    ? `${provider} is waiting for:\n\n${due.map((d) => `- ${d}`).join('\n')}`
+    : undefined
 
 /** A read of the directory: a filter line to the rows it selects. */
 export type Read = (q: Built) => Promise<Bundle[]>

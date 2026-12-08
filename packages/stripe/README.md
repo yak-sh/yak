@@ -112,8 +112,9 @@ names one, read on asking; one Stripe does not hold reads as `null`.
 accounts under the "charge merchants directly" model. An account is opened with
 its four controller properties written out (the account pays Stripe's fees,
 Stripe carries lost disputes, a full dashboard, Stripe collects the
-requirements) and the tags as metadata; `charges_enabled` reads as `ready` and
-`details_submitted` as `submitted`. Onboarding is an `account_onboarding`
+requirements) and the tags as metadata; `charges_enabled` reads as `ready`,
+`details_submitted` as `submitted`, and the requirements past and currently due
+as `due`, in plain words (`dueOf`). Onboarding is an `account_onboarding`
 Account Link returning and refreshing to the same address. A checkout is a
 payment-mode session on the account (`Stripe-Account`), its lines inline
 `price_data`, the fee `payment_intent_data[application_fee_amount]` (none when

@@ -117,6 +117,13 @@ test('a redelivered account.updated moves no property at all', () => {
   assertEquals(moved(now, seller(true, true)), {})
   assertEquals(moved(now, seller(false, true)), { ready: false })
   assertEquals(moved(space().seller, seller(true, true)), seller(true, true))
+  // What the provider waits for moves when an item does, and a row written
+  // before it was kept has not moved while nothing is due.
+  let due = (...items: string[]) => ({ ...seller(false, false), due: items })
+  assertEquals(moved(seller(false, false), due()), {})
+  assertEquals(moved(due('A bank account'), due('A bank account')), {})
+  assertEquals(moved(due('A bank account'), due()), { due: [] })
+  assertEquals(moved(due(), due('Your name')), { due: ['Your name'] })
 })
 
 test('ready is charges_enabled and nothing else', () => {

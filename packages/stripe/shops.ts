@@ -71,6 +71,9 @@ export type Account = {
   /** `is_controller` true for an account the platform made; unset for one
    * a seller connected */
   controller?: { is_controller?: boolean }
+  /** what Stripe is waiting for, by its own names for the fields
+   * (`company.tax_id`): `past_due` stops payments now, `currently_due` will */
+  requirements?: { currently_due?: string[]; past_due?: string[] }
 }
 
 /** Stripe's host for Connect's OAuth, and where a seller whose account the
@@ -219,7 +222,96 @@ export let sellerOf = (a: Account): Seller => ({
   ready: !!a.charges_enabled,
   submitted: !!a.details_submitted,
   bankDebit: a.capabilities?.us_bank_account_ach_payments == 'active',
+  due: dueOf([
+    ...a.requirements?.past_due ?? [],
+    ...a.requirements?.currently_due ?? [],
+  ]),
 })
+
+// What each of Stripe's names for a field is, to the person filling in its
+// form: the thing it is about, and the detail of that thing, in the order of
+// Stripe's form, each more particular name before the one it falls under.
+let FIELDS: [name: string, about: string, detail?: string][] = [
+  ['business_profile.mcc', 'The kind of business'],
+  ['business_profile.product_description', 'What it sells, or its website'],
+  ['business_profile.url', 'What it sells, or its website'],
+  ['business_profile.support_phone', 'A phone number for customers'],
+  ['business_profile', 'More about the business'],
+  ['business_type', 'The kind of business'],
+  ['company.name', 'The organization’s', 'legal name'],
+  ['company.address', 'The organization’s', 'address'],
+  ['company.phone', 'The organization’s', 'phone number'],
+  ['company.tax_id', 'The organization’s', 'tax ID (EIN)'],
+  ['company', 'The organization’s', 'other details'],
+  ['representative.first_name', 'The representative’s', 'name'],
+  ['representative.last_name', 'The representative’s', 'name'],
+  ['representative.dob', 'The representative’s', 'date of birth'],
+  ['representative.address', 'The representative’s', 'home address'],
+  ['representative.phone', 'The representative’s', 'phone number'],
+  ['representative.email', 'The representative’s', 'email'],
+  ['representative.relationship', 'The representative’s', 'job title'],
+  ['representative.ssn_last_4', 'The representative’s', 'last 4 of SSN'],
+  ['representative.id_number', 'The representative’s', 'SSN'],
+  ['representative.verification', 'The representative’s', 'photo ID'],
+  ['representative', 'The representative’s', 'other details'],
+  ['individual.first_name', 'Your', 'name'],
+  ['individual.last_name', 'Your', 'name'],
+  ['individual.dob', 'Your', 'date of birth'],
+  ['individual.address', 'Your', 'home address'],
+  ['individual.phone', 'Your', 'phone number'],
+  ['individual.email', 'Your', 'email'],
+  ['individual.ssn_last_4', 'Your', 'last 4 of SSN'],
+  ['individual.id_number', 'Your', 'SSN'],
+  ['individual.verification', 'Your', 'photo ID'],
+  ['individual', 'Your', 'other details'],
+  ['owners', 'Who owns it'],
+  ['directors', 'Who directs it'],
+  ['executives', 'Who runs it'],
+  ['external_account', 'A bank account for payouts'],
+  [
+    'settings.payments.statement_descriptor',
+    'The name on customers’ card statements',
+  ],
+  ['settings', 'More settings'],
+  ['tos_acceptance', 'Agreement to Stripe’s terms'],
+]
+
+/// dueOf(['company.tax_id', 'company.name', 'external_account']) -> ['The organization’s legal name and tax ID (EIN)', 'A bank account for payouts']
+/// dueOf(['representative.dob.day', 'representative.dob.year', 'representative.first_name']) -> ['The representative’s name and date of birth']
+/// dueOf(['tos_acceptance.date', 'tos_acceptance.ip', 'something.new']) -> ['Agreement to Stripe’s terms', 'Other details Stripe asks for']
+/// dueOf(['person_1Uk.ssn_last_4', 'person_1Uk.first_name']) -> ['The representative’s name and last 4 of SSN']
+/// dueOf([]) -> []
+/** What Stripe is waiting for, from its names for the fields, in plain words:
+ * one item for each thing, its details said together, in the order of
+ * Stripe's own form. A name Stripe adds that this does not know yet still
+ * says something is due. */
+export let dueOf = (names: string[]): string[] => {
+  let said = new Map<string, string[]>()
+  for (let i of [...new Set(names)].map(field).sort((a, b) => a - b)) {
+    let [, about, detail] = FIELDS[i] ?? ['', 'Other details Stripe asks for']
+    let details = said.get(about) ?? []
+    if (detail && !details.includes(detail)) details.push(detail)
+    said.set(about, details)
+  }
+  return [...said].map(([about, details]) =>
+    details.length ? `${about} ${listed(details)}` : about
+  )
+}
+
+// Where a name sits in FIELDS: the first, so the most particular, it is or
+// falls under, else past the end. A person Stripe names by its own id
+// (`person_1Uk….dob.day`) is the one representing the account.
+let field = (name: string) => {
+  let named = name.replace(/^person_[^.]+\./, 'representative.')
+  let i = FIELDS.findIndex(([f]) => named == f || named.startsWith(`${f}.`))
+  return i < 0 ? FIELDS.length : i
+}
+
+// Words said in a row: "a", "a and b", "a, b and c".
+let listed = (words: string[]) =>
+  words.length < 2
+    ? words.join('')
+    : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
 
 /** What Stripe charges a seller in the United States, from its pricing page
  * (stripe.com/pricing) and help pages, read 2026-11-23: 2.9% + 30¢ a

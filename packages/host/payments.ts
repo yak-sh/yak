@@ -272,6 +272,9 @@ export type Seller = {
   submitted: boolean
   bankDebit?: boolean
   house?: boolean
+  /** what the provider is waiting for before it takes money, in plain
+   * words, one item each; empty once it waits on nothing */
+  due?: string[]
 }
 
 /** One line of a sale: what the buyer reads it as, its price in the

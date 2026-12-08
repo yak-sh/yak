@@ -81,6 +81,14 @@
           "$id": "urn:uuid:da692a8c-d7af-4821-8f39-1ccbd1a867b1",
           "type": "boolean"
         },
+        "due": {
+          "$id": "urn:uuid:fd36697d-a9a4-4da0-ab07-88d77ee34ccc",
+          "description": "what the provider is waiting for before the account takes payments, in plain words, one item each",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "provider": {
           "$id": "urn:uuid:2b449ac6-3d89-4d64-a393-49ea62a1e878",
           "type": "string"

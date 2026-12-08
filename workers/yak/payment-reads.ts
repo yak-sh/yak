@@ -77,10 +77,13 @@ export let paymentRead = async (
       space.seller?.house ? 0 : feeOf(dir, space),
       donationAccounts ?? donationsOf(dir, space, via),
     ])
+    let state = selling(space)
+    let due = state == 'setup' ? space.seller?.due ?? [] : []
     return [sellingRow(space.eid, {
-      state: selling(space),
+      state,
       house: !!space.seller?.house,
       linkable: linked,
+      ...due.length ? { due } : {},
       provider: pay.name,
       ...pay.shops.costs ? { costs: pay.shops.costs } : {},
       fee,

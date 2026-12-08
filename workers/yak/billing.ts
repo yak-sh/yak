@@ -168,18 +168,25 @@ export let stale = (now: Plan | null, next: Plan, stands: Stands) => {
 // write, not because a second write happened to be harmless. Over any row of
 // properties, because sell.ts derives a seller's row the same way and the rule
 // is the rule rather than the plan's own.
-// A flag a row never held reads false, so a row written before the flag
-// existed has not moved when the next one says false (sell.ts `bankDebit`).
+// A flag a row never held reads false, and a list it never held reads empty,
+// so a row written before either existed has not moved when the next one says
+// false or nothing (sell.ts `bankDebit`, `due`). A list moves when an item
+// does.
 export let moved = <T extends Record<string, unknown>>(
   now: T | null,
   next: T,
 ) => {
   let out: Record<string, unknown> = {}
   for (let [k, v] of Object.entries(next)) {
-    if (!now || (v === false ? !!now[k] : now[k] !== v)) out[k] = v
+    if (!now || (v === false ? !!now[k] : !same(now[k], v))) out[k] = v
   }
   return out
 }
+
+let same = (was: unknown, is: unknown) =>
+  Array.isArray(is)
+    ? JSON.stringify(was ?? []) == JSON.stringify(is)
+    : was === is
 
 // Whether this row moves a space onto a paid plan it was not on: the funnel's
 // plan bought (funnel.ts). A duplicate or a stale event never gets this far,

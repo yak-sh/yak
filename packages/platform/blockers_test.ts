@@ -167,6 +167,31 @@ test('each step says what its button does and where it goes', () => {
   )
 })
 
+test('payments begun and left say what the provider is waiting for, first', () => {
+  let pay = (seller: Asked['seller']) =>
+    blockersOf(asked({
+      needs: [{ eid: 'p', of: 'payments', directions: 'Use the church EIN.' }],
+      seller,
+    }))[0]
+  let due = ['The organization’s tax ID (EIN)', 'A bank account for payouts']
+  let begun = pay({ ready: false, submitted: false, due })
+  equal([begun.title, begun.state, begun.go, begun.directions], [
+    'Finish Stripe setup',
+    'unfinished',
+    'Continue setup',
+    'Stripe is waiting for:\n\n- The organization’s tax ID (EIN)\n- A bank account for payouts\n\nUse the church EIN.',
+  ])
+  // Sent, with nothing more due, and done: only the asker's directions.
+  equal(
+    pay({ ready: false, submitted: true, due: [] }).directions,
+    'Use the church EIN.',
+  )
+  equal(
+    pay({ ready: true, submitted: true, due }).directions,
+    'Use the church EIN.',
+  )
+})
+
 test('asks for one setup by several apps are one step, each marked need its own', () => {
   let all = blockersOf(asked({
     needs: [

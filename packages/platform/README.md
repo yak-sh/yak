@@ -110,6 +110,13 @@ provider's application reviewed by email, the need is `of: 'marked'` with a
 `title`, and the person marks it done from its pane; that `done{at, by}` mark is
 the record.
 
+A `payments` step begun and not done opens to what the provider is still waiting
+for (`seller.due`, in plain words, one item each), before the asker's
+directions, so the person knows what to have at hand. The provider's word on the
+account arrives as a webhook, which rewrites the seller row, and the card on an
+open page redraws from it: the step turns done seconds after the provider says
+the account can take payments.
+
 Filing one, write each step as its own `need` row in the directory, with
 `requires` on every step that must wait, and directions only where a step leaves
 yaks.app:

@@ -643,6 +643,14 @@ let paymentAccount = (view: PaymentView, at: Selling, plan: PlanCard) => {
         : status('Not connected'),
       actions: actions.map((control) => withFeedback(control, true)),
     }),
+    at.due?.length
+      ? h(
+        'div',
+        null,
+        h('p', null, `${by} is waiting for:`),
+        h('ul', null, at.due.map((d) => h('li', { key: d }, d))),
+      )
+      : null,
     h(
       'p',
       null,

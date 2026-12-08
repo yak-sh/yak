@@ -59,6 +59,7 @@ test('an account is the charge-merchants-directly model, in full', async () => {
     ready: false,
     submitted: true,
     bankDebit: false,
+    due: [],
   })
   equal(s.asked[0].path, '/v1/accounts')
   // No `capabilities` (a dashboard of their own requests them, and
@@ -143,6 +144,7 @@ test('a code is traded once for the account it connected', async () => {
     ready: true,
     submitted: true,
     bankDebit: false,
+    due: [],
   })
   equal(s.asked[0].path, 'https://connect.stripe.com/oauth/token')
   equal(s.asked[0].body, { grant_type: 'authorization_code', code: 'ac_1' })
@@ -426,8 +428,32 @@ test('an account event is the seller, an absent flag false', () => {
         ready: true,
         submitted: false,
         bankDebit: false,
+        due: [],
       },
     },
+  )
+  // What Stripe is waiting for, in plain words, whether it stops payments
+  // now or will.
+  let due = (requirements: Record<string, string[]>) =>
+    (event('account.updated', { id: 'acct_1', requirements }) as {
+      seller: { due: string[] }
+    }).seller.due
+  equal(
+    due({
+      past_due: ['external_account', 'tos_acceptance.date'],
+      currently_due: [
+        'external_account',
+        'tos_acceptance.date',
+        'company.tax_id',
+        'person_1Uk.dob.day',
+      ],
+    }),
+    [
+      'The organization’s tax ID (EIN)',
+      'The representative’s date of birth',
+      'A bank account for payouts',
+      'Agreement to Stripe’s terms',
+    ],
   )
   // ACH Direct Debit counts once its capability is active, not before.
   let debit = (status: string) =>

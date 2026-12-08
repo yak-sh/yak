@@ -222,13 +222,14 @@ export type Plan = {
   at: string
 }
 
-/** A space's connected account, as the directory holds it (sell.ts). Four
- * properties and no more: the merchant's own books are their provider's, and
- * the platform keeps only which provider it is (`via`), the id every call
- * names them by and the provider's two answers on whether they are ready —
- * `submitted` is "they finished the form", `ready` is "it will take money for
- * them", and the checkout door reads the second one alone — and whether it
- * can take US bank debits (`bankDebit`). */
+/** A space's connected account, as the directory holds it (sell.ts). The
+ * merchant's own books are their provider's, and the platform keeps only
+ * which provider it is (`via`), the id every call names them by, the
+ * provider's two answers on whether they are ready (`submitted` is "they
+ * finished the form", `ready` is "it will take money for them", and the
+ * checkout door reads the second one alone), whether it can take US bank
+ * debits (`bankDebit`), and what the provider is waiting for before it takes
+ * money (`due`). */
 export type Seller = {
   via: string
   account: string
@@ -237,6 +238,8 @@ export type Seller = {
   bankDebit?: boolean
   /** it sells on the platform's own account, and `account` is '' */
   house?: boolean
+  /** what the provider is waiting for, in plain words, one item each */
+  due?: string[]
 }
 
 /** A space as the directory reads it: what its plan and meter read
@@ -1125,6 +1128,7 @@ export type Row = MeteredRow & {
     submitted?: boolean | null
     bankDebit?: boolean | null
     house?: boolean | null
+    due?: string[] | null
   }
   trend?: {
     requests?: ByDay
@@ -1770,6 +1774,7 @@ let sellerOf = (r: Row): Seller | null =>
       submitted: !!r.seller.submitted,
       ...(r.seller.bankDebit ? { bankDebit: true } : {}),
       ...(r.seller.house ? { house: true } : {}),
+      ...(r.seller.due?.length ? { due: r.seller.due } : {}),
     }
     : null
 

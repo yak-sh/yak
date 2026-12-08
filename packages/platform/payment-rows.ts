@@ -63,11 +63,15 @@ export type PlanCard = {
 
 /** Where a space stands with selling, where the provider takes sellers: its
  * account's state, whether it sells as the house, whether its owner may
- * connect an account they already have, and what selling costs. */
+ * connect an account they already have, what the provider is waiting for,
+ * and what selling costs. */
 export type Selling = {
   state: 'none' | 'setup' | 'ready'
   house: boolean
   linkable: boolean
+  /** what the provider is waiting for before the account takes payments,
+   * in plain words, while it is being set up */
+  due?: string[]
   provider: string
   costs?: Costs
   /** what the platform takes from each sale, in basis points */
