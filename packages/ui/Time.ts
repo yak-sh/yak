@@ -11,7 +11,7 @@ import { type Props } from './el.ts'
 import { type Face, said, tip } from './relative.ts'
 import { MOVES } from './interaction.ts'
 import type { Colors, Specimen } from './theme.ts'
-export { useNow } from './clock.ts'
+export { DrawnAt, useNow } from './clock.ts'
 
 /** The moment and, for a controlled rendering, the clock it is read against.
  * `written` says its day instead of its age, `lasting` how long it has

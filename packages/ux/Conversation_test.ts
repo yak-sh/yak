@@ -20,6 +20,7 @@ import {
   conversingOf,
   Disclosure,
   DisclosureMark,
+  drawnAt,
   Fold,
   type Line,
   seen,
@@ -30,6 +31,7 @@ import {
   VIEWPORT,
 } from './Conversation.ts'
 import { docs } from './vocab.ts'
+import { DrawnAt } from '@yaks/ui/Time'
 
 let lines = (n: number, from = 0): Line[] =>
   Array.from({ length: n }, (_, i) => ({
@@ -674,7 +676,9 @@ let served = () => {
 
 test('it mounts over the page a server drew, whose folds are closed details that open with no script', () => {
   using p = served()
-  equal(p.main.innerHTML, p.html)
+  // but for the moment it says it was drawn about, the page's own from then
+  let unstamped = (html: string) => html.replace(/ data-drawn-at="\d+"/, '')
+  equal(unstamped(p.main.innerHTML), unstamped(p.html))
   equal(p.folds(), [false, false])
   equal(p.main.querySelectorAll('details .More_Body').length, 2)
 })
@@ -720,6 +724,53 @@ test("a mark opens and closes its fold, on the server's line as on one drawn aga
   pressed()
   equal(p.folds(), [false, false])
   equal(p.mark().getAttribute('aria-expanded'), 'false')
+})
+
+test('it hydrates over a server drawing from an earlier minute with its ages and dividers, then says them as of now', async () => {
+  // Drawn when its lines were 50 and 5 minutes old, two runs of an age;
+  // hydrated days later, when both are 3 days old, one run.
+  let drew = Date.now() - 3 * 86_400_000
+  let props = {
+    e: { entity: { eid: conversationAt('page', 's') } },
+    onChange: () => {},
+    lines: [50, 5].map((ago, i) => ({
+      id: `l${i}`,
+      at: new Date(drew - ago * 60_000).toISOString(),
+      node: h('p', {}, `line ${i}`),
+    })),
+  }
+  let html = renderToString(
+    h(DrawnAt.Provider, { value: drew }, h(Conversation, props)),
+  )
+  let { document } = parseHTML(`<html><body><main>${html}</main></body></html>`)
+  let main = document.querySelector('main')!
+  let prior = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  Object.defineProperty(globalThis, 'document', {
+    value: document,
+    configurable: true,
+  })
+  let failed: string[] = []
+  let failing = (e: ErrorEvent) => (e.preventDefault(), failed.push(e.message))
+  addEventListener('error', failing)
+  let dividers = () =>
+    [...main.querySelectorAll('.Transcript_Divider')].map((d) => d.textContent)
+  try {
+    equal(drawnAt(main), drew)
+    equal(dividers(), ['50 minutes ago', '5 minutes ago'])
+    await act(() =>
+      hydrate(
+        h(DrawnAt.Provider, { value: drawnAt(main) }, h(Conversation, props)),
+        main,
+      )
+    )
+    equal(failed, [])
+    equal(dividers(), ['3 days ago'])
+  } finally {
+    removeEventListener('error', failing)
+    render(null, main)
+    if (prior) Object.defineProperty(globalThis, 'document', prior)
+    else Reflect.deleteProperty(globalThis, 'document')
+  }
 })
 
 // A box on a linkedom page, its words kept in drafts held in memory, and

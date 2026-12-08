@@ -47,7 +47,7 @@ import {
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Transcript } from '@yaks/ui/parts'
-import { useNow } from '@yaks/ui/Time'
+import { DrawnAt, useNow } from '@yaks/ui/Time'
 import {
   type DatedRow,
   datedRows,
@@ -626,50 +626,65 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       list?.hold()
     }
   })
+  // Every date in it is drawn about one moment, which it says
+  // (`drawnAt`), so a page hydrating over a server's drawing draws the
+  // same ages and dividers before it reads its own clock.
   return h(
     Held.Provider,
     { value: { state, onChange } },
     h(
-      Transcript,
-      {
-        ...rest,
-        elRef: root,
-        // Nothing drawn, nothing earlier to bring and nothing going on: its
-        // owner's empty state shows only then.
-        'data-empty':
-          drawn.lines.length || drawn.hidden || more || now != null ||
-            activity.length
-            ? undefined
-            : '',
-      },
-      beforeLines,
+      DrawnAt.Provider,
+      { value: clock },
       h(
-        Transcript.Lines,
-        {},
-        display
-          ? display(drawn.lines, transcriptRow, clock)
-          : datedRows(drawn.lines, transcriptRow, clock),
-      ),
-      h(
-        Transcript.Activity,
-        {},
-        now == null ? null : h(Transcript.Status, { role: 'status' }, now),
-        activityRows(lines, visible),
-      ),
-      away
-        ? h(
-          Transcript.Jump,
+        Transcript,
+        {
+          ...rest,
+          elRef: root,
+          'data-drawn-at': clock,
+          // Nothing drawn, nothing earlier to bring and nothing going on: its
+          // owner's empty state shows only then.
+          'data-empty':
+            drawn.lines.length || drawn.hidden || more || now != null ||
+              activity.length
+              ? undefined
+              : '',
+        },
+        beforeLines,
+        h(
+          Transcript.Lines,
           {},
-          h(Transcript.Newest, {
-            type: 'button',
-            mod: 'quiet',
-            onClick: () => {
-              say(false)
-              newest()
-            },
-          }, unread ? 'New message' : 'Newest'),
-        )
-        : null,
+          display
+            ? display(drawn.lines, transcriptRow, clock)
+            : datedRows(drawn.lines, transcriptRow, clock),
+        ),
+        h(
+          Transcript.Activity,
+          {},
+          now == null ? null : h(Transcript.Status, { role: 'status' }, now),
+          activityRows(lines, visible),
+        ),
+        away
+          ? h(
+            Transcript.Jump,
+            {},
+            h(Transcript.Newest, {
+              type: 'button',
+              mod: 'quiet',
+              onClick: () => {
+                say(false)
+                newest()
+              },
+            }, unread ? 'New message' : 'Newest'),
+          )
+          : null,
+      ),
     ),
   )
 }, { Box })
+
+/** The moment the conversation a server drew under `at` was drawn about,
+ * which a page hydrating over it gives its dates (@yaks/ui `DrawnAt`). */
+export let drawnAt = (at: ParentNode): number | undefined => {
+  let said = at.querySelector('[data-drawn-at]')?.getAttribute('data-drawn-at')
+  return said ? Number(said) : undefined
+}

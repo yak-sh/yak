@@ -3,7 +3,7 @@
  * @module
  */
 import { useStore } from './store.ts'
-import { useCallback } from 'react'
+import { createContext, useCallback, useContext } from 'react'
 import { type Clock, system } from '@yaks/fp'
 
 type Ticker = { at: number; readers: Set<() => void>; cancel?: () => void }
@@ -23,9 +23,18 @@ let start = (clock: Clock, every: number, t: Ticker): void => {
   t.cancel = clock.after(every, () => start(clock, every, t))
 }
 
+/** The moment a drawing reads as now while a server draws it and while a
+ * page hydrates over what the server drew: every date in it then says what
+ * the server's said, and reads the host clock once it has hydrated. A page
+ * learns the moment from the drawing (@yaks/ux Conversation `drawnAt`); a
+ * date drawn about one moment draws its ages and dividers alike. */
+export let DrawnAt = createContext<number | undefined>(undefined)
+
 /** A host clock read `every` so many milliseconds (a minute unless said),
- * subscribed only while the date is mounted. */
+ * subscribed only while the date is mounted. On a server, and hydrating, it
+ * reads `DrawnAt` where one is given. */
 export let useNow = (clock: Clock = system, every = 60_000): number => {
+  let drawn = useContext(DrawnAt)
   let t = ticker(clock, every)
   let subscribe = useCallback((wake: () => void) => {
     t.readers.add(wake)
@@ -35,5 +44,5 @@ export let useNow = (clock: Clock = system, every = 60_000): number => {
       if (!t.readers.size) t.cancel?.()
     }
   }, [t])
-  return useStore(subscribe, () => t.at)
+  return useStore(subscribe, () => t.at, () => drawn ?? t.at)
 }

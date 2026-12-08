@@ -19,12 +19,14 @@ import type { VocabDoc } from '@yaks/vocab'
 import { docs as uxDocs } from '@yaks/ux/vocab'
 import {
   conversingOf,
+  drawnAt,
   isOpen,
   Loading,
   TAKE,
   UNFETCHED,
 } from '@yaks/ux/conversation'
 import { Button, Notice } from '@yaks/ui/parts'
+import { DrawnAt } from '@yaks/ui/Time'
 import { retryLoading } from '@yaks/ui/interaction'
 import { refreshing } from '@yaks/ux/refresh'
 import { type Filed, opening, unsaid } from '@yaks/session/conversation'
@@ -172,6 +174,9 @@ export let mountTalk = (
     else then()
   }
   let held = parsed(box)
+  // The moment the server drew it about, which hydrating over it reads as
+  // now, so its ages and dividers are the server's until it has hydrated.
+  let drawn = drawnAt(box)
   // The conversation an answer's HTML draws.
   let parse = (html: string) => {
     let made = box.ownerDocument.createElement('template')
@@ -294,29 +299,33 @@ export let mountTalk = (
   }
   let tree = ({ beside, ...talk }: Held) =>
     h(
-      Host.Provider,
-      { value: opening(mentions) },
-      h(Talk, {
-        ...talk,
-        lines: shown({
-          lines: threaded?.onlyApp && app
-            ? talk.lines.filter((line) => line.chat?.app == app?.slug)
-            : talk.lines,
-          beside,
+      DrawnAt.Provider,
+      { value: drawn },
+      h(
+        Host.Provider,
+        { value: opening(mentions) },
+        h(Talk, {
+          ...talk,
+          lines: shown({
+            lines: threaded?.onlyApp && app
+              ? talk.lines.filter((line) => line.chat?.app == app?.slug)
+              : talk.lines,
+            beside,
+          }),
+          e: state(talk.task),
+          ...threads(talk.task)
+            ? {
+              threaded: {
+                app,
+                onlyApp: threaded!.onlyApp,
+              },
+            }
+            : {},
+          onChange: change,
+          state: (eid: string) => front.ent(eid),
+          pane,
         }),
-        e: state(talk.task),
-        ...threads(talk.task)
-          ? {
-            threaded: {
-              app,
-              onlyApp: threaded!.onlyApp,
-            },
-          }
-          : {},
-        onChange: change,
-        state: (eid: string) => front.ent(eid),
-        pane,
-      }),
+      ),
     )
   // Over what the server drew it hydrates; a conversation it did not draw
   // (a request just taken up) replaces what the box held.
