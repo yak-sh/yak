@@ -13,7 +13,7 @@
  * @module
  */
 import * as dom from 'domutils'
-import { parseDocument } from 'htmlparser2'
+import { elements, parseDocument } from '@yaks/html/parse'
 import postcss, {
   type AtRule,
   type Declaration,
@@ -294,6 +294,7 @@ type Document = ReturnType<typeof parseDocument>
 type Element = ReturnType<typeof dom.findAll>[number]
 
 let inControl = (tag: Element) => {
+  if (skipAncestors.has(tag.name)) return true
   for (let parent = tag.parent; parent; parent = parent.parent) {
     if (dom.isTag(parent) && skipAncestors.has(parent.name)) return true
   }
@@ -317,20 +318,17 @@ let marked = (
   }
 
   for (
-    let heading of dom.findAll(
-      (tag) => headings.test(tag.name),
-      document.children,
-    )
+    let heading of elements(document.children, (tag) => headings.test(tag.name))
   ) {
     let a = dom.prevElementSibling(heading)
     if (
       !a || skipTags.has(a.name) || inControl(a) ||
-      dom.existsOne(
+      elements(
+        a.children,
         (tag) =>
           blocks.test(tag.name) ||
           tag.name == 'a' && Object.hasOwn(tag.attribs, 'href'),
-        a.children,
-      ) ||
+      ).length ||
       /status|alert/.test(a.attribs.role ?? '') ||
       Object.hasOwn(a.attribs, 'aria-live')
     ) continue
@@ -361,10 +359,7 @@ let marked = (
   }
 
   for (
-    let el of dom.findAll(
-      (tag) => leaves.test(tag.name),
-      document.children,
-    )
+    let el of elements(document.children, (tag) => leaves.test(tag.name))
   ) {
     let text = dom.textContent(el).trim()
     if (

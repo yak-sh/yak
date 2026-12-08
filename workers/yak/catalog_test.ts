@@ -181,6 +181,7 @@ test('a custom integration uses its largest working site icon from the blob stor
     return Promise.resolve(
       url.pathname == '/'
         ? new Response(`
+          <template><link rel="apple-touch-icon" href="/made-later.png"></template>
           <link rel="icon" sizes="16x16" href="/small.ico">
           <link rel="icon" sizes="192x192" href="/large.svg">
           <link rel="apple-touch-icon" href="/touch.png">

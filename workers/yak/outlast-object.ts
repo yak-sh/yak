@@ -104,7 +104,7 @@ let ran = async (
       if (asked.operator) {
         let opening = c.since()
         let { space: eid, administrative, local } = asked.operator
-        let { operatorContext } = await import('./operator.ts')
+        let { operatorContext } = await import('./operator-context.ts')
         let home = await open().at(eid)
         if (!home || home.trashed) {
           throw new CallError('missing', 'The Operator’s space is gone.')

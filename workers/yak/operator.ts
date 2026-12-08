@@ -8,8 +8,6 @@ import {
   recordTurn,
   stagedFor,
   stagedSince,
-  toolCalled,
-  toolStaged,
   turnAt,
   turnEnded,
   waitedSince,
@@ -142,16 +140,18 @@ import { outputView } from '@yaks/context'
 import type { Handlers } from '@yaks/effects'
 import {
   type Directory,
-  directory,
   directoryOf,
-  type Reach,
   type Role,
   type Space,
 } from './directory.ts'
-import * as directoryPart from './directory.ts'
-import { copyOf } from './directory-copy.ts'
-import { narrowed } from './grants.ts'
 import { reachOf } from './operator-reach.ts'
+import {
+  localReach,
+  openOperatorContext,
+  operatorContext,
+  type OperatorCtx,
+  operatorDirectory,
+} from './operator-context.ts'
 import { conversant, type Reader, seenBy } from './operator-access.ts'
 import { NAMING } from './operator-conversations.ts'
 import { writes } from '@yaks/member'
@@ -173,10 +173,9 @@ import {
   text as argText,
 } from './tool.ts'
 import { transferEmail } from './app-transfer.ts'
-import type { Caller } from './session.ts'
 import { adminTools } from './operator-admin.ts'
-import { foresee, platformFault } from './unseen.ts'
-import { bound, type Env } from './env.ts'
+import { platformFault } from './unseen.ts'
+import type { Env } from './env.ts'
 import { meta } from './meta.ts'
 import type { Held } from './build-door.ts'
 import { HEED_OPERATOR } from './door.ts'
@@ -313,6 +312,8 @@ import { attachmentKey } from './attachment-key.ts'
 import { connectionNamed, outsiders, spaceConnections } from './connections.ts'
 import { sandboxed } from '@yaks/platform/installs'
 
+export { operatorContext } from './operator-context.ts'
+
 type Store = OperatorStore
 export type Options = {
   directory?: () => Directory
@@ -378,116 +379,6 @@ let shownFiles = (
       return kept && new Uint8Array(await kept.arrayBuffer())
     },
   )
-
-// The directory an Operator reads through: the Worker's binding onto it.
-let opening = (env: Env) => () =>
-  directory(bound(env.DIRECTORY, directoryPart.fetch, env), {
-    git: env,
-    copy: copyOf(env),
-    time: env.CLOCK,
-  })
-
-type OperatorCtx = Ctx & { role: Role | null; pa: boolean; beyond: Reach[] }
-
-let localReach = (reach: ReturnType<typeof reachOf>) =>
-  reach.then(({ role }) => ({ role, pa: false, beyond: [] }))
-
-// Each space has its own Operator, working on that space and the spaces that
-// let it in (operator-reach.ts), the PA's among them. Its context comes in
-// two parts: `here` reads what needs only its person and its space's eid at
-// once, its directory waiting for the reach only to look past the space
-// (grants.ts `narrowed`), and `ctx` is the whole context, with the person's
-// role and the spaces beyond, once the space and the reach are read.
-let opened = (
-  env: Env,
-  held: Pick<Held, 'person' | 'administrative'>,
-  eid: string,
-  space: Space | Promise<Space>,
-  open: () => Directory,
-  reach: ReturnType<typeof reachOf>,
-  instrument?: string,
-  local = false,
-) => {
-  let reopen = (fresh = false) => {
-    let dir = open()
-    let current = fresh && !local
-      ? reachOf(dir, { eid }, held.person, held.administrative)
-      : reach
-    return narrowed(
-      dir,
-      undefined,
-      eid,
-      held.administrative,
-      local ? [] : current.then((r) => r.beyond),
-    )
-  }
-  // The Operator is an agent working for its person (M-31958), never their
-  // own hand: a draft it opens carries its session, so it is that session's
-  // own and says who wrote it, not the person's draft every caller without
-  // a session shares (written.ts `ownBy`).
-  let who: Caller = {
-    person: held.person,
-    via: 'session',
-    actor: eid,
-    agent: 'operator',
-    ...instrument ? { instrument } : {},
-  }
-  // The space it works in narrows its directory, not the person's own MCP
-  // servers: those it reaches by its roster's rule (`operatorRoster`), and a
-  // machine's only from the space whose tunnel reaches it.
-  let here: Ctx = {
-    env,
-    dir: reopen(),
-    reopen,
-    person: held.person,
-    who,
-    operatorScope: { space: eid, administrative: held.administrative, local },
-    remote: true,
-    // A write's answer ends with what is unseen in its space (agent.ts
-    // `answered`), and each step counts its reads (hops.ts), so that reading
-    // begins beside the write rather than after it: app_new's answer waited
-    // most of a second on the space's tracker once the starter had landed.
-    ahead: (space, who) => foresee(env, space, who),
-    ...recording(env) ? { staged: toolStaged, called: toolCalled } : {},
-  }
-  let ctx = Promise.all([space, reach]).then((
-    [space, { role, pa, beyond }],
-  ): OperatorCtx => ({
-    ...here,
-    role,
-    pa,
-    beyond,
-    who: {
-      ...who,
-      ...pa || beyond.length ? {} : { space: space.slug, spaceEid: space.eid },
-    },
-  }))
-  return { here, ctx }
-}
-
-export let operatorContext = (
-  env: Env,
-  held: Pick<Held, 'person' | 'administrative'>,
-  space: Space,
-  open: () => Directory = opening(env),
-  reach: ReturnType<typeof reachOf> = reachOf(
-    open(),
-    space,
-    held.person,
-    held.administrative,
-  ),
-  local = false,
-): Promise<OperatorCtx> =>
-  opened(
-    env,
-    held,
-    space.eid,
-    space,
-    open,
-    local ? localReach(reach) : reach,
-    undefined,
-    local,
-  ).ctx
 
 // How the Operator works in its conversations, which `operating` makes so,
 // is the base persona's plugins/yaks-app/persona/conversation.md.
@@ -1582,7 +1473,7 @@ export let machineFor = async (
   env: Env,
   space: Pick<Space, 'eid' | 'tunnel' | 'tunnelTrashed'>,
   person: string,
-  open: () => Directory = opening(env),
+  open: () => Directory = operatorDirectory(env),
   via?: Calling['via'],
 ): Promise<typeof fetch | null> => {
   if (!space.tunnel || space.tunnelTrashed || !person) return null
@@ -1787,7 +1678,7 @@ let working = async (
 ) => {
   let held = await workingOf(store, session)
   if (!held) throw new Error(`Operator session ${session} names no space`)
-  let reading = open ?? opening(env)
+  let reading = open ?? operatorDirectory(env)
   let dir = reading()
   let o = await actorOf(store, session, held, dir)
   // The space, the person's reach in it, the apps the step's roster and
@@ -1808,7 +1699,7 @@ let working = async (
     if (!s || s.trashed) throw refuse('missing', 'That space is gone.')
     return s
   })
-  let openedFor = opened(
+  let openedFor = openOperatorContext(
     env,
     o,
     o.space,
@@ -2057,7 +1948,7 @@ export let operating = (
       env,
       { person },
       space,
-      options.directory ?? opening(env),
+      options.directory ?? operatorDirectory(env),
     )
     // A watch over the space's seats reads the directory as member_list
     // does; the directory tells this store of each seat written in the space
@@ -2088,7 +1979,13 @@ export let operating = (
   let mine = operatorChoice(env, true)
   let reachMachine = options.machine ??
     ((space: Space, person: string, via?: Calling['via']) =>
-      machineFor(env, space, person, options.directory ?? opening(env), via))
+      machineFor(
+        env,
+        space,
+        person,
+        options.directory ?? operatorDirectory(env),
+        via,
+      ))
   // A machine serves only its person's own conversation. What that
   // conversation starts, a fork or a helper, asks the hosted model as every
   // Operator's helpers do. A helper runs on a machine only where helper_spawn
@@ -3054,7 +2951,7 @@ export let operating = (
     if (rollbackApp) ctx = { ...ctx, rollbackApp }
     // The platform admin's sessions also read the platform: who they are is
     // read through the whole directory, which the Operator's is not.
-    let whole = (options.directory ?? opening(env))()
+    let whole = (options.directory ?? operatorDirectory(env))()
     let member = writes(ctx.role)
     // A member known only by the number they texted from is heard as anyone
     // showing it would be.

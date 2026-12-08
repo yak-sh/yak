@@ -5,13 +5,16 @@
   "exports": {
     ".": "./mod.ts",
     "./dom": "./dom.ts",
-    "./raw": "./raw.ts"
+    "./raw": "./raw.ts",
+    "./parse": "./parse.ts"
   },
   "license": "Apache-2.0",
   "description": "Serializes registry-selected views to server-side HTML without a DOM.",
   "dependencies": {
     "@yaks/render": "0.2.36",
     "@yaks/vocab": "0.2.36",
+    "domutils": "3.2.2",
+    "htmlparser2": "10.1.0",
     "preact-render-to-string": "6.7.0",
     "@yaks/react": "0.2.36",
     "react-dom": "19.3.0"

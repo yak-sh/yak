@@ -166,6 +166,18 @@ test('an app is scored on the AI design tics it shows', async () => {
       ),
       [],
     ],
+    [
+      'a form control before a heading',
+      html('<fieldset class="kicker">Features</fieldset><h2>Cook faster</h2>'),
+      [],
+    ],
+    [
+      'a kicker in a template',
+      html(
+        '<template><p class="kicker">Features</p><h2>Cook faster</h2></template>',
+      ),
+      [],
+    ],
     ['emoji for icons', html('<ul><li><span>🍞</span> Bread</li></ul>'), [
       'emoji',
     ]],

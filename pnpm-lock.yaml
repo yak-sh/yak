@@ -3013,6 +3013,12 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.36
         version: link:../vocab
+      domutils:
+        specifier: 3.2.2
+        version: 3.2.2
+      htmlparser2:
+        specifier: 10.1.0
+        version: 10.1.0
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)
@@ -4552,9 +4558,6 @@ importers:
       '@yaks/yaml':
         specifier: 0.2.36
         version: link:../yaml
-      domutils:
-        specifier: 3.2.2
-        version: 3.2.2
       entities:
         specifier: 6.0.1
         version: 6.0.1
@@ -4570,9 +4573,6 @@ importers:
       html2canvas-pro:
         specifier: 2.6.6
         version: 2.6.6
-      htmlparser2:
-        specifier: 10.1.0
-        version: 10.1.0
       idiomorph:
         specifier: 0.8.0
         version: 0.8.0
@@ -6292,6 +6292,9 @@ importers:
       '@yaks/harness':
         specifier: 0.2.36
         version: link:../harness
+      '@yaks/html':
+        specifier: 0.2.36
+        version: link:../html
       '@yaks/id':
         specifier: 0.2.36
         version: link:../id
@@ -6343,9 +6346,6 @@ importers:
       domutils:
         specifier: 3.2.2
         version: 3.2.2
-      htmlparser2:
-        specifier: 10.1.0
-        version: 10.1.0
       lucide:
         specifier: 1.31.0
         version: 1.31.0

@@ -7,8 +7,6 @@ import {
 } from '@yaks/blob'
 import { initialLogo, isSvg } from '@yaks/connections'
 import { CallError } from '@yaks/tools/errors'
-import { findAll } from 'domutils'
-import { parseDocument } from 'htmlparser2'
 import { ICON_LIMIT, STORED_LOGOS } from './routes.ts'
 
 export { ICON_LIMIT }
@@ -88,13 +86,14 @@ export let siteIcon = async (
   at = got?.at ?? at
   let choices: URL[] = []
   if (html) {
+    let { elements, parseDocument } = await import('@yaks/html/parse')
     let doc = parseDocument(new TextDecoder().decode(html))
-    let declared = findAll(
+    let declared = elements(
+      doc.children,
       (tag) =>
         Object.hasOwn(tag.attribs, 'href') &&
         (tag.name == 'base' ||
           tag.name == 'link' && Object.hasOwn(tag.attribs, 'rel')),
-      doc.children,
     )
     let base = https(
       declared.find((tag) => tag.name == 'base')?.attribs.href ?? '',

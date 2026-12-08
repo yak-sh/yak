@@ -87,7 +87,7 @@
     "@yaks/ui": "0.2.36",
     "@yaks/vocab": "0.2.36",
     "domutils": "3.2.2",
-    "htmlparser2": "10.1.0",
+    "@yaks/html": "0.2.36",
     "lucide": "1.31.0",
     "postcss": "8.5.34",
     "preact": "10.29.7"
