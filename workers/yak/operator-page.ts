@@ -2875,7 +2875,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
+import { afterPaint, asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3239,20 +3239,20 @@ if (form && !given.asking.to) {
 }
 let working = () => talk.working()
 // The aside (operator-aside.ts), at the top of the pane at the page's right:
-// the turn under way and the helpers (\`happening\`), each put in place as a
-// frame tells it, shown while either is there, and how long each has lasted
-// kept current every second. The bar's button to the pane, where it is not in
-// sight, wears their summary, drawn again with each.
+// the helpers (\`happening\`), each put in place as a frame tells it, shown
+// while any is there, and how long each has lasted kept current every second.
+// The turn under way is said under the lines, not here. The bar's button to
+// the pane, where it is not in sight, wears a summary of both, drawn again
+// with each.
 let happening = ${script(now)}
 let aside = () => document.querySelector('[data-aside]')
 let shown = () => {
   let a = aside()
   if (!a) return
   let helping = !!a.querySelector('[data-helping]').children.length
-  let turn = !!a.querySelector('[data-turn] time')
-  a.querySelector('[data-helpers]').hidden = !helping && !turn
+  a.querySelector('[data-helpers]').hidden = !helping
   let reach = !!a.querySelector('[data-reach]')
-  a.hidden = !helping && !reach && !turn && !happening.self
+  a.hidden = !helping && !reach && !happening.self
   for (let glance of document.querySelectorAll('[data-glance]')) {
     let next = glanceDrawn(document, happening)
     glance.replaceWith(next)
@@ -3273,8 +3273,6 @@ let lengthy = () => {
 let turning = (turn) => {
   if (happening.self) return
   happening.turn = turn ?? null
-  let at = aside()?.querySelector('[data-turn]')
-  if (at) at.replaceWith(turnDrawn(document, happening.turn))
   shown()
 }
 // A helper's row, put in place wherever the page draws it (operator-aside.ts

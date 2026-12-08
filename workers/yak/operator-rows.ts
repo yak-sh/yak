@@ -5,15 +5,7 @@
 import { createElement as h, type ReactNode } from 'react'
 import { fragment } from '@yaks/html/dom'
 import '@yaks/platform/updates-browser'
-import {
-  Aside,
-  Glance,
-  type HelperLine,
-  Self,
-  type Turn,
-  TurnNow,
-  Work,
-} from './operator-aside.ts'
+import { Aside, Glance, type HelperLine, Self, Work } from './operator-aside.ts'
 import { Mark } from '@yaks/platform/work-standing'
 
 export { mountTalk } from './operator-talk-browser.ts'
@@ -47,10 +39,6 @@ export let asideDrawn = (doc: Document, aside: Aside, now = Date.now()) =>
 /** The summary the bar's button to the aside wears. */
 export let glanceDrawn = (doc: Document, aside: Aside) =>
   one(doc, h(Glance, { aside }))
-
-/** The turn's line. */
-export let turnDrawn = (doc: Document, turn: Turn | null, now = Date.now()) =>
-  one(doc, h(TurnNow, { turn, now }))
 
 /** A helper's row, as every place on the page draws it: with `fold` as the
  * Helpers box does, its fold `open` or not. */

@@ -1687,12 +1687,10 @@ test('a helper’s page and its conversation’s aside follow its steps as they 
         text(own, `[data-self] ${at}`),
       ].map((t) => t.replace(/\d+s$/, 'Ns')),
     )
-    // A helper's own page says no turn of its own: its row in the aside
-    // does. The aside's row says how it stands, then where it runs.
+    // The aside's row says how it stands, then where it runs.
     let says = (page: typeof own, at: string) =>
       text(page, at).replace(/\d+s$/, 'Ns')
     return [
-      says(own, '[data-turn]'),
       `${stands(theirs, row)}: ${says(theirs, `${row} .Rows_Name`).trim()} · ${
         says(theirs, `${row} .Rows_Meta`)
       }`,
@@ -1739,7 +1737,6 @@ test('a helper’s page and its conversation’s aside follow its steps as they 
   own.leave()
   theirs.leave()
   assertEquals(first, [
-    '',
     'Running: Import the people CSV · Thinking · Ns',
     'yaks.app',
   ])
@@ -1749,13 +1746,12 @@ test('a helper’s page and its conversation’s aside follow its steps as they 
     'the helper links to its run',
   )
   assertEquals(
-    running[1].includes('Thinking'),
+    running[0].includes('Thinking'),
     false,
     'its tool, not thinking',
   )
-  assertStringIncludes(running[1], 'Running: ')
+  assertStringIncludes(running[0], 'Running: ')
   assertEquals(ended, [
-    '',
     'Done: Import the people CSV · just now',
     'yaks.app',
   ])
@@ -1807,9 +1803,10 @@ test('the bar’s button to the aside shows a dot for each, “+N” past four, 
   let aside = document.querySelector('#aside [data-aside]')!
   let dots = () =>
     [...glance().querySelectorAll('.Dot')].map((d) => d.className)
-  // Each the list draws, the turn under way among them.
-  let listed = document.querySelectorAll('[data-helping] > *').length +
-    document.querySelectorAll('[data-turn] time').length
+  // Each helper the list draws; the turn under way is said under the lines,
+  // never in the list (T-6408), though the summary has a dot for it.
+  let listed = document.querySelectorAll('[data-helping] > *').length
+  let turns = document.querySelectorAll('[data-aside] [data-turn]').length
   let first = {
     dots: dots(),
     more: glance().textContent,
@@ -1837,8 +1834,9 @@ test('the bar’s button to the aside shows a dot for each, “+N” past four, 
   assertEquals(first.hidden, false)
   assertEquals(first.opens, '#aside')
   assertEquals(first.dots.length, 4, 'four dots, then how many more')
-  assertEquals(listed >= 1 + helpers.length, true, 'the turn and each helper')
-  assertEquals(first.more, `+${listed - 4}`)
+  assertEquals(listed >= helpers.length, true, 'each helper')
+  assertEquals(turns, 0, 'the turn is said once, under the lines')
+  assertEquals(first.more, `+${1 + listed - 4}`, 'a dot for the turn too')
   assertEquals(label, 'Open the conversation panel')
   assertStringIncludes(description!, '2 failed')
 })

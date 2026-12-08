@@ -14,7 +14,7 @@
 // place on the page draws it with: the Helpers box, the step that started
 // it, the aside on its own page, and the admin's list of the Operator's work.
 import { createElement as h, type ReactNode as Node } from 'react'
-import { Card, Dot, More, Popover, Rows, State } from '@yaks/ui/parts'
+import { Card, Dot, More, Popover, Rows } from '@yaks/ui/parts'
 import {
   going,
   Mark,
@@ -118,19 +118,6 @@ export let showing = (doing: Doing, helpers: HelperLine[]): Doing =>
     : helpers.some(going)
     ? 'thinking'
     : doing
-
-/** The turn under way, in a line: what it is doing and for how long, and
- * hidden while nothing runs. */
-export let TurnNow = ({ turn, now }: { turn: Turn | null; now: number }) =>
-  h(
-    Popover.Line,
-    { 'data-turn': '', hidden: !turn },
-    turn && [
-      h(State, { mod: tone('running') }, turn.what.replace(/…$/, '')),
-      ' · ',
-      h(Popover.Time, { at: turn.since, now, lasting: true }),
-    ],
-  )
 
 /** A piece of work as a row, wherever it is drawn: a pip saying how it
  * stands (its word for a screen reader) beside its title in a line, the row
@@ -268,10 +255,10 @@ export let Glance = ({ aside }: { aside: Aside }) => {
 
 /** The aside: on a helper's page the helper's own row (`self`), which says
  * how it stands, when it began or ended, what it came to and its model;
- * then Helpers while anything runs or a helper was started, the turn under
- * way at its top (but on a helper's page), and below them `reach`, the ways
- * to reach the Operator (operator-ways.ts). Hidden while nothing runs, no
- * helper was started and there is nothing below them. */
+ * then Helpers once a helper was started, and below them `reach`, the ways
+ * to reach the Operator (operator-ways.ts). The turn under way is said once,
+ * under the conversation's lines (operator-talk.ts `Talk`), never here too.
+ * Hidden while no helper was started and there is nothing below them. */
 export let Aside = (
   { aside, now, reach }: { aside: Aside; now: number; reach?: Node },
 ) =>
@@ -282,7 +269,7 @@ export let Aside = (
       id: 'aside-now',
       'data-aside': '',
       'aria-label': 'What is happening now',
-      hidden: !aside.turn && !aside.helpers.length && !aside.self && !reach,
+      hidden: !aside.helpers.length && !aside.self && !reach,
     },
     aside.self
       ? h(
@@ -294,11 +281,10 @@ export let Aside = (
     h(
       Card,
       {
-        hidden: !aside.helpers.length && (!!aside.self || !aside.turn),
+        hidden: !aside.helpers.length,
         'data-helpers': '',
       },
       h(Card.Head, null, h(Card.Title, null, 'Helpers')),
-      aside.self ? null : h(TurnNow, { turn: aside.turn, now }),
       h(
         Rows,
         { 'data-helping': '' },

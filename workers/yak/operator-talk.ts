@@ -119,9 +119,9 @@ export type TalkProps = {
 /** The page entity holding where `task`'s reader is. */
 export let readerAt = (task: string): string => conversationAt('operator', task)
 
-/** The conversation: its lines, and under them what it is doing now, in the
- * words and breathing dot the aside's Now says it with (operator-aside.ts
- * `TurnNow`); the yak beside the box shows it too. How many lines came
+/** The conversation: its lines, and under them what it is doing now, in
+ * words and a breathing dot, the one place the page says it (the aside lists
+ * only helpers); the yak beside the box shows it too. How many lines came
  * before those drawn is said on it (`data-earlier`), for the page. */
 export let Talk = (
   {
