@@ -327,8 +327,19 @@ export let accounted = (
       }
       // A request priced by the call is quoted by its model alone.
       let own = model.quote?.(req, 0) !== undefined
-      let info = own ? undefined : await model.info?.(req.model)
-      let listed = reached('priced', info?.price ?? await price?.(req.model))
+      let [{ info, listed }, { visitor, person }] = await Promise.all([
+        (async () => {
+          let info = own ? undefined : await model.info?.(req.model)
+          let listed = reached(
+            'priced',
+            info?.price ?? await price?.(req.model),
+          )
+          return { info, listed }
+        })(),
+        Promise.resolve(whose?.(req)).then((who) =>
+          reached('paying', who ?? {})
+        ),
+      ])
       // Held and charged at what the request can be billed.
       let tariff = listed &&
         retained(listed, req.cacheRetention, req.cachePrefix?.retention)
@@ -337,7 +348,6 @@ export let accounted = (
       let unbounded = !own && unboundable(req, tariff, window)
       if (unbounded) throw new ModelError('limit', unbounded)
       let call = req.call ?? mint()
-      let { visitor, person } = await whose?.(req) ?? {}
       // What may be held at `input` tokens. A quote on the request's bound
       // that would cut the output asked, or take more than half of what is
       // left (so a call beside it still fits), is none, and the provider

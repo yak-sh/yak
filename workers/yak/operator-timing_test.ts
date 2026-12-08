@@ -76,6 +76,14 @@ test('the Operator associates context, model requests, tools and completion with
     ['warm', 1400, 400],
     ['warm', 1400, 400],
   ])
+  let prepared = parts.filter((p) => p.phase == 'provider preparation')
+  equal(prepared.length, asks.length)
+  for (let part of prepared) {
+    let stages = String(part.stages)
+    for (let stage of ['payer_resolved', 'reserving', 'reserved', 'submit']) {
+      ok(stages.includes(`at_${stage};dur=`), stages)
+    }
+  }
 })
 
 test('a tool names the waits it made, and what its longest of each asked', async () => {

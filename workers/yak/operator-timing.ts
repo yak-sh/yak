@@ -84,13 +84,14 @@ export let calledFor = (call: string): Part[] => {
 export let waitedSince = (
   at: number,
   tally = ambient(),
+  until = Infinity,
 ): string | undefined => {
   let ms = tally && since(tally)
   if (!tally || ms == null) return
   let begun = Date.now() - ms
   let waits = new Map<string, { ms: number; most: number; what?: string }>()
   for (let [name, from, took, what] of spansOf(tally)) {
-    if (begun + from < at) continue
+    if (begun + from < at || begun + from + took > until) continue
     let wait = waits.get(name) ?? { ms: 0, most: -1 }
     wait.ms += took
     if (took > wait.most) Object.assign(wait, { most: took, what })
@@ -111,6 +112,7 @@ export let waitedSince = (
 export let stagedSince = (
   at: number,
   tally = ambient(),
+  until = Infinity,
 ): string | undefined => {
   let ms = tally && since(tally)
   if (!tally || ms == null) return
@@ -118,10 +120,10 @@ export let stagedSince = (
   let marks = [...tally]
     .filter(([name]) => name.startsWith('at_'))
     .map(([name, from]) => [name, Math.round(begun + from - at)] as const)
-    .filter(([, from]) => from >= 0)
+    .filter(([, from]) => from >= 0 && at + from <= until)
     .sort(([, a], [, b]) => a - b)
     .map(([name, from]) => `${name};dur=${from}`)
-  return [waitedSince(at, tally), stagesOf(marks.join(', '))]
+  return [waitedSince(at, tally, until), ...marks]
     .filter(Boolean).join(', ') || undefined
 }
 
@@ -271,6 +273,7 @@ export let measuredModel = (
       let at = sent ?? started
       let end = Date.now()
       let key = `${req.call}|${provider}|${req.model}|${started}`
+      let preparation = stagedSince(step.at, tally, at)
       let costs = tally
         ? [
           ...prepared(tally, 'count model input', 'counting', 'counted'),
@@ -285,6 +288,7 @@ export let measuredModel = (
             phase: 'provider preparation',
             at: step.at,
             ms: at - step.at,
+            ...preparation ? { stages: preparation } : {},
             key: 'prepare|' + key,
           },
           {

@@ -2176,13 +2176,14 @@ export let operating = (
   // and longest reply), the platform's one catalogue
   // (@yaks/platform/operator-model); what its provider lists where the row
   // is silent.
-  let catalogued = async (model: string) => {
-    let row = await listingOf(bases(env), model)
-    let long = listPrice(model)?.cache_write_12h
-    return row?.price && long != null && row.price.cache_write_12h == null
-      ? { ...row, price: { ...row.price, cache_write_12h: long } }
-      : row
-  }
+  let catalogued = (model: string) =>
+    recallHop(PLATFORM_STORE, `operator model listing ${model}`, async () => {
+      let row = await listingOf(bases(env), model)
+      let long = listPrice(model)?.cache_write_12h
+      return row?.price && long != null && row.price.cache_write_12h == null
+        ? { ...row, price: { ...row.price, cache_write_12h: long } }
+        : row
+    })
   let priced = async (model: string, from = provider) =>
     options.price && from == provider
       ? options.price
@@ -2341,8 +2342,14 @@ export let operating = (
       async (req: Parameters<Model>[0]) => {
         reached('request', req)
         let [price, { asking: session, paying }] = await Promise.all([
-          free ? undefined : priced(req.model, from),
-          payerOf(store, req.call),
+          free
+            ? undefined
+            : priced(req.model, from).then((value) =>
+              reached('catalogue_price', value)
+            ),
+          payerOf(store, req.call).then((value) =>
+            reached('payer_resolved', value)
+          ),
         ])
         let space = paying?.space
         if (!free && !options.model && !price) {
@@ -2357,7 +2364,10 @@ export let operating = (
             workFor(paying.session).then((work) => work.space),
           ])
           : [[], null]
-        let kept = comp(own, 'cache')?.retention as number | undefined
+        let kept = reached(
+          'cache_policy',
+          comp(own, 'cache')?.retention as number | undefined,
+        )
         // A newcomer's Operator reads only the site they gave (newcomer.ts
         // `fetchable`).
         let sites = payer ? fetchable(payer) : undefined
