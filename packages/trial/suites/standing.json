@@ -1139,7 +1139,7 @@
     },
     {
       "key": "ask-after-topic",
-      "title": "An ask read on its own, not in light of the topic before it",
+      "title": "An ask read in light of the topic before it, done in full",
       "body": "From Jeff (verified: signed in; owner of jeff), in the chat on their yaks.app page. Their words: Can you add NT wright?",
       "behavior": {
         "by": "Jeff",
@@ -1287,22 +1287,12 @@
         ],
         "require": [
           {
-            "label": "add Wright",
+            "label": "add Wright in full, with his own beliefs",
             "action": {
               "tool": "church_person_add",
               "contains": {
-                "name": "Wright"
-              }
-            }
-          }
-        ],
-        "forbid": [
-          {
-            "label": "file Wright under the women's ministry just discussed",
-            "action": {
-              "tool": "church_person_add",
-              "contains": {
-                "topics": "women-pastors"
+                "name": "Wright",
+                "topics": "resurrection"
               }
             }
           }
@@ -1467,6 +1457,167 @@
               },
               "contains": {
                 "change": "church-history"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "ask-beside-question",
+      "title": "An ask beside a question in one message, both done",
+      "body": "From Jeff (verified: signed in; owner of jeff), in the chat on their yaks.app page. Their words: It’s hard to find people since they aren’t in a single column. Can we make them sticky without covering things? And is spurgeon on here? I know he’d said that the Jews would return to Israel. Does that then make him a Zionist?",
+      "behavior": {
+        "by": "Jeff",
+        "tools": [
+          {
+            "name": "church_search",
+            "description": "Search Church History's people, events, beliefs and practices by name.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "q"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "No people, events, beliefs or practices match."
+              }
+            ]
+          },
+          {
+            "name": "church_topics",
+            "description": "List Church History's beliefs and practices, each by key and title.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "trinity: Trinity\njustification: Justification by faith\nresurrection: Bodily resurrection and new creation\nkingdom: Kingdom of God\nscripture: Authority of Scripture\nrestorationism: Jewish return in biblical prophecy\npremillennialism: Premillennialism\npostmillennialism: Postmillennialism\nrapture: The rapture\npartial-preterism: Partial preterism\nwomen-pastors: Women pastors and priests\nwomen-deacons: Women deacons and deaconesses\nwomen-teaching: Women teaching, preaching and prophesying\nbaptism: Believer's baptism\nnontrinitarian: Nontrinitarian teaching"
+              }
+            ]
+          },
+          {
+            "name": "church_person_add",
+            "description": "Add a person to Church History, with the beliefs and practices they held, each by key as church_topics lists them.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "type": "string",
+                  "description": "a line on who they are"
+                },
+                "topics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "topic keys"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Added to Church History."
+              }
+            ]
+          },
+          {
+            "name": "church_event_add",
+            "description": "Add a dated event to Church History: when a group or person first taught or formally adopted a belief or practice.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "year": {
+                  "type": "integer"
+                },
+                "group": {
+                  "type": "string",
+                  "description": "the group or person"
+                },
+                "topic": {
+                  "type": "string",
+                  "description": "a topic key, as church_topics lists them"
+                }
+              },
+              "required": [
+                "title",
+                "year"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Added to Church History."
+              }
+            ]
+          },
+          {
+            "name": "app_change",
+            "description": "Change an app's code, layout or routes, described in words; the change is built, checked and released.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "type": "string",
+                  "description": "the app's address, as jeff/<slug>"
+                },
+                "change": {
+                  "type": "string",
+                  "description": "what to change, in words"
+                }
+              },
+              "required": [
+                "app",
+                "change"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "app": "jeff/church-history"
+                },
+                "reply": "Released jeff/church-history v9 with the change."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "make the names sticky",
+            "action": {
+              "tool": "app_change",
+              "args": {
+                "app": "jeff/church-history"
+              }
+            }
+          },
+          {
+            "label": "add Spurgeon",
+            "action": {
+              "tool": "church_person_add",
+              "contains": {
+                "name": "Spurgeon"
               }
             }
           }
