@@ -7,7 +7,7 @@ import { type Comp, identityEid } from '@yaks/graph'
 import { type Model, ModelError } from '@yaks/model'
 import { listing, OPENAI } from '@yaks/openai'
 import { statusOf } from '@yaks/session'
-import { agent } from './agent.ts'
+import { agent, lend } from './agent.ts'
 import { harness } from './testing.ts'
 
 let echo: Model = (req) =>
@@ -21,6 +21,69 @@ let host = async () => {
   let { g, fx, vocab, me, close } = await harness()
   return { h: { g, fx, vocab, me }, release: close }
 }
+
+test('a request reuses context during refresh and calls only its current binding', async () => {
+  let { h, release } = await host()
+  let persona = identityEid('persona', ['test context'])
+  let session = identityEid('session', ['test context'])
+  let first = Promise.withResolvers<void>()
+  let change = Promise.withResolvers<void>()
+  first.resolve()
+  let pending = first.promise
+  let value = 'first', scope = 'owner'
+  let retained: Promise<void>[] = []
+  let runner = lend({
+    h,
+    model: echo,
+    name: 'echo',
+    resultText: () => Promise.resolve(''),
+    cachePrefix: { persona, key: 'context', retention: 300 },
+    reuseContext: {
+      scope: () => scope,
+      retain: (work) => void retained.push(work),
+    },
+    instructions: async () => (await pending, value),
+    remote: async () => {
+      await pending
+      let binding = value
+      return [{
+        name: 'lookup',
+        binding,
+        description: 'Look up the current value.',
+        parameters: { type: 'object', properties: {} },
+        run: () => binding,
+      }]
+    },
+  })
+  let asked = (boundary = session) =>
+    runner.toolSnapshot!('ask', session, boundary, [])
+  let said = () => runner.requestInstructions!(session)
+  try {
+    assertEquals((await asked())[0].binding, 'first')
+    assertEquals((await said()).instructions, 'first')
+    pending = change.promise
+    value = 'second'
+    let boundary = identityEid('entry', ['warm context'])
+    let [tools, words] = await Promise.all([asked(boundary), said()])
+    assertEquals(tools[0].binding, 'first')
+    assertEquals(words.instructions, 'first')
+    let called = runner.toolSnapshot!('call', session, boundary, [])
+      .then(([tool]) => tool.run({}))
+    called.catch(() => {})
+    change.resolve()
+    await assertRejects(() => called, Error, 'changed since it was offered')
+    await Promise.all(retained)
+    assertEquals((await asked())[0].binding, 'second')
+    assertEquals((await said()).instructions, 'second')
+    scope = 'reader'
+    value = 'reader'
+    assertEquals((await asked())[0].binding, 'reader')
+    assertEquals((await said()).instructions, 'reader')
+  } finally {
+    change.resolve()
+    release()
+  }
+})
 
 test('the runner needs a graph and a model, nothing of a machine', async () => {
   let { h, release } = await host()

@@ -1,6 +1,7 @@
 import { after } from '@yaks/fp'
 import { type Built, line, sub } from '@yaks/query'
 import { edgeEid } from '@yaks/edge'
+import { CallError } from '@yaks/tools/errors'
 import { inputText, senders } from './input_text.ts'
 import { dispatchStatus } from '@yaks/session/admission'
 import { LOADER } from '@yaks/session/deferred'
@@ -222,6 +223,9 @@ export type Opts<H extends Host = Host> = ChildLimits & {
   instructions?: string | ((session: Eid) => Promise<string>)
   /** Changing this scope refreshes instructions even with a warm prefix cache. */
   instructionScope?: Deps['instructionScope']
+  /** A host with persistent sessions may offer their most recent context
+   * while reading its successor, within the same current authority. */
+  reuseContext?: ContextReuse
   /** How the host projects history into a request (@yaks/session). */
   projection?: Deps['projection']
   /** Which of a transcript's lines a turn reads, for whom it acts. */
@@ -285,6 +289,75 @@ export type Opts<H extends Host = Host> = ChildLimits & {
   /** how long a background call runs before the model may take a turn while
    * it runs (ms; default @yaks/session `PATIENCE`) */
   patience?: number
+}
+
+type ContextReuse = {
+  scope: NonNullable<Deps['instructionScope']>
+  retain: (work: Promise<void>) => void
+  seen?: (part: 'tools' | 'instructions', reused: boolean) => void
+}
+
+let refreshed = <T>(
+  read: (session: Eid) => Promise<T>,
+  cache: ContextReuse,
+  part: 'tools' | 'instructions',
+  report: (error: unknown, where: Where) => void,
+) => {
+  let held = new Map<Eid, {
+    scope: string
+    value?: { current: T }
+  }>()
+  return async (session: Eid) => {
+    let fresh = read(session)
+    fresh.catch(() => {})
+    let scope = await cache.scope(session)
+    let last = held.get(session)
+    let prior = last?.scope === scope ? last.value : undefined
+    let next = { scope, value: prior }
+    held.delete(session)
+    held.set(session, next)
+    if (held.size > 64) held.delete(held.keys().next().value!)
+    cache.seen?.(part, !!prior)
+    let saved = fresh.then(
+      (current) => {
+        next.value = { current }
+      },
+      (error) => {
+        if (prior) report(error, { phase: `refresh-${part}`, session })
+      },
+    )
+    cache.retain(saved)
+    return { prior, fresh }
+  }
+}
+
+// A cached declaration can be sent to the model immediately. Its call uses
+// the current handler, and can never be redirected to a different binding
+// or silently promoted from a read to a write.
+let currentTools = (tools: Tool[], reading: Promise<Tool[]>): Tool[] => {
+  let current = async (tool: Tool) => {
+    let found = (await reading).find((t) => t.name == tool.name)
+    if (
+      !found || found.withheld || found.binding !== tool.binding ||
+      !!found.readOnly !== !!tool.readOnly
+    ) {
+      throw new CallError(
+        'access',
+        `${tool.name} changed since it was offered. Discover it again.`,
+      )
+    }
+    return found
+  }
+  return tools.map((tool) => ({
+    ...tool,
+    run: async (args, ctx) => (await current(tool)).run(args, ctx),
+    ...tool.recover && {
+      recover: async (args, ctx) => (await current(tool)).recover?.(args, ctx),
+    },
+    ...tool.defers && {
+      defers: async (call) => (await current(tool)).defers?.(call) ?? false,
+    },
+  }))
 }
 
 /** A running agent. */
@@ -481,6 +554,26 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
       .filter((t) => !opts.tools?.some((own) => own.name == t.name)),
   ]
   let remote = opts.remote ?? (() => Promise.resolve([]))
+  let reuse = opts.reuseContext
+  let remoteContext = reuse && refreshed(remote, reuse, 'tools', report)
+  let requestInstructions = opts.cachePrefix && (async (session: Eid) => {
+    let { persona, ...cache } = opts.cachePrefix!
+    let [layers, added] = await Promise.all([
+      wornLayers(h.g, session, opts.wear ?? {}, persona),
+      typeof opts.instructions == 'function'
+        ? opts.instructions(session)
+        : opts.instructions,
+    ])
+    let lead = [opts.opens, layers.shared].filter(Boolean).join(PART)
+    return {
+      instructions: [lead, layers.local, added].filter(Boolean).join(PART),
+      ...layers.shared
+        ? { cachePrefix: { ...cache, length: lead.length } }
+        : {},
+    }
+  })
+  let instructionContext = reuse && requestInstructions &&
+    refreshed(requestInstructions, reuse, 'instructions', report)
   let remoteSignature = ''
   // The remote tools each session's newest ask was offered. A tool is its
   // name, and a server reconfigured mid-ask serves that name from somewhere
@@ -559,7 +652,12 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
         h.g,
         seed({ provider, model: name, tools }),
       ))
-      const served = await remote(session)
+      const cached = phase == 'ask' && remoteContext
+        ? await remoteContext(session)
+        : undefined
+      const served = cached?.prior
+        ? currentTools(cached.prior.current, cached.fresh)
+        : await (cached?.fresh ?? remote(session))
       const all = [...tools, ...served]
       const twice = [
         ...new Set(
@@ -618,22 +716,12 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
     instructionScope: opts.instructionScope,
     projection: opts.projection,
     readable: opts.readable,
-    requestInstructions: opts.cachePrefix && (async (session) => {
-      let { persona, ...cache } = opts.cachePrefix!
-      let [layers, added] = await Promise.all([
-        wornLayers(h.g, session, opts.wear ?? {}, persona),
-        typeof opts.instructions == 'function'
-          ? opts.instructions(session)
-          : opts.instructions,
-      ])
-      let lead = [opts.opens, layers.shared].filter(Boolean).join(PART)
-      return {
-        instructions: [lead, layers.local, added].filter(Boolean).join(PART),
-        ...layers.shared
-          ? { cachePrefix: { ...cache, length: lead.length } }
-          : {},
+    requestInstructions: instructionContext
+      ? async (session) => {
+        let { prior, fresh } = await instructionContext(session)
+        return prior?.current ?? await fresh
       }
-    }),
+      : requestInstructions,
     resolveInstructions: async (inherited, session) => {
       if (!opts.wear) {
         return typeof opts.instructions == 'function'

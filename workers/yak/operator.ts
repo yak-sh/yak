@@ -180,7 +180,7 @@ import { meta } from './meta.ts'
 import type { Held } from './build-door.ts'
 import { HEED_OPERATOR } from './door.ts'
 import { accounted, resultOf, type Whose } from './meter.ts'
-import { caught, defect, filed } from './defects.ts'
+import { background as retain, caught, defect, filed } from './defects.ts'
 import { hearing } from './refusals.ts'
 import {
   ambient,
@@ -1320,6 +1320,7 @@ export let operatorRoster = async (
   return [
     ...remote.map(namedTool).map((t): Tool => ({
       ...shaped(t),
+      binding: JSON.stringify([t.meta?.server, t.meta?.remoteName]),
       run: run(t, g, landing, 'remote'),
       ...recovery(t, g, landing, 'remote'),
     })),
@@ -1822,7 +1823,16 @@ let working = async (
   for (let asked of [reach, apps, platform, space, ctx, google]) {
     asked.catch(() => {})
   }
-  return { eid: o.space, space, here, ctx, files: o.files ?? [], held }
+  return {
+    eid: o.space,
+    space,
+    here,
+    ctx,
+    channel,
+    platform,
+    files: o.files ?? [],
+    held,
+  }
 }
 
 // Each step of an Operator session is counted and remembered as a request
@@ -3693,6 +3703,32 @@ export let operating = (
       }
     },
     remote: roster,
+    reuseContext: {
+      scope: (session) =>
+        recallHop(
+          PLATFORM_STORE,
+          `operator context authority ${session}`,
+          async () => {
+            let work = await workFor(session)
+            let [ctx, platform] = await Promise.all([work.ctx, work.platform])
+            return JSON.stringify([
+              work.eid,
+              ctx.person,
+              ctx.role,
+              ctx.pa,
+              platform,
+              ctx.beyond.map((r) => [r.space.eid, r.role]).sort(),
+              work.channel,
+              work.held.signup,
+              work.held.confirm,
+              work.held.record_app,
+            ])
+          },
+        ),
+      retain,
+      seen: (part, reused) =>
+        reached(`${part}_${reused ? 'held' : 'cold'}`, null),
+    },
     resultText: async (entry) => {
       let session = String(comp(entry, 'entry')?.session)
       let work = await workingOf(store, session)

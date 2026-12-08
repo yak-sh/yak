@@ -228,6 +228,8 @@ let saidOf = (call: Bundle, said: Told): Bundle => ({
 
 /** A tool the model may call: its declaration, and how to run it. */
 export type Tool = Declared & {
+  /** A remote binding, when the same name could later point elsewhere. */
+  binding?: string
   /** What a person reads in place of its name: an imperative phrase
    * (@yaks/tools `titleOf`). It is never sent to the model. */
   title?: string
@@ -641,14 +643,7 @@ export let reading = async (
 // The names of the tools the newest ask among `entries` sent (its
 // `sending.offer`), read only where some tool waits to be loaded: a turn sends
 // them again (./deferred.ts `schemas`), whatever it reads of its transcript.
-let sentBefore = (
-  g: Graph,
-  entries: Bundle[],
-  tools: Tool[],
-): Promise<string[]> =>
-  tools.some((t) => t.deferred)
-    ? toolsSent(g, newestAsk(entries))
-    : Promise.resolve([])
+let toolNames = (tools: Request['tools']): string[] => tools.map((t) => t.name)
 
 // An item of turn context by what it says: the first 16 of its sha256.
 let itemHash = (item: Item): string => sha256(JSON.stringify(item)).slice(0, 16)
@@ -657,13 +652,13 @@ let strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x == 'string') : []
 
 // The names of the tools `ask` sent the model (its `sending.offer`).
-let toolsSent = async (g: Graph, ask?: Bundle): Promise<string[]> => {
+let toolsSent = async (g: Graph, ask?: Bundle): Promise<Request['tools']> => {
   let offer = comp(ask ?? {} as Bundle, 'sending')?.offer
   if (typeof offer != 'string' || !g.vocab.comp('offer')) return []
   let [row] = await g.get([offer], ['offer'])
   let sent = comp(row ?? {} as Bundle, 'offer')?.tools
   return Array.isArray(sent)
-    ? sent.flatMap((t) => typeof t?.name == 'string' ? [t.name] : [])
+    ? sent.filter((t) => typeof t?.name == 'string')
     : []
 }
 
@@ -2197,9 +2192,29 @@ export let react = async (
       sameProjection && !refused
       ? providerModel.anchor(asked)
       : undefined
-  let heldTools = anchorId ? await toolsSent(g, asked) : undefined
+  let preceding = newestAsk(entries)
+  let heldOffer = anchorId ? await toolsSent(g, asked) : []
+  let heldTools = toolNames(heldOffer)
+  let priorTools = tools.some((t) => t.deferred)
+    ? preceding === asked && anchorId
+      ? heldTools
+      : toolNames(await toolsSent(g, preceding))
+    : []
+  let declared = schemas(tools, entries, priorTools).map(
+    ({ name, description, parameters }) => ({ name, description, parameters }),
+  )
   // A provider may keep inline tool declarations from the anchored request.
-  if (hidden.some((t) => heldTools?.includes(t.name))) anchorId = undefined
+  if (requested?.cachePrefix?.tools && heldOffer.length) {
+    let offered = new Map(declared.map((t) => [t.name, t]))
+    if (
+      heldOffer.some((t) =>
+        JSON.stringify(t) !== JSON.stringify(offered.get(t.name))
+      )
+    ) {
+      anchorId = undefined
+    }
+  }
+  if (hidden.some((t) => heldTools.includes(t.name))) anchorId = undefined
   if (anchored && !anchorId) return whole()
   let boundary = asked &&
     entries.find((b) => b.entity.eid == comp(asked!, ASK)?.through)
@@ -2396,9 +2411,7 @@ export let react = async (
         ]),
         turnContext: [gauge],
       },
-    tools: schemas(tools, entries, await sentBefore(g, entries, tools)).map((
-      { name, description, parameters },
-    ) => ({ name, description, parameters })),
+    tools: declared,
     anchor: anchorId,
     ...anchorId ? { held: heldTools, ...historyOf(asked!) } : {},
     conversation: session,

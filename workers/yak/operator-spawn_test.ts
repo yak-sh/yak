@@ -310,13 +310,13 @@ test('the Operator hears helpers refused while it prepares, and answers once', a
   let ready = Promise.withResolvers<void>()
   let read = store.g.read
   let apply = store.g.apply
-  // Hold the parent's tool preparation until every helper's refusal is in
-  // its transcript. Their preparation speed must not determine this race.
+  // Hold the parent's turn context until every helper's refusal is in its
+  // transcript. The race still happens when the tool offer is already held.
   store.g.read = async (query, options) => {
     let rows = await read(query, options)
     if (
       parent && typeof query == 'string' &&
-      query.startsWith(`.entity.eid=${parent}&.fields=spawned.parent`)
+      query == `.entity.eid=${parent}&.fields=session.topic`
     ) await ready.promise
     return rows
   }
