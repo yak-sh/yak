@@ -165,6 +165,7 @@ let waiting = (options: {
   let lines: string[] = []
   let hosts: [string, number][] = []
   let closed: string[] = []
+  let opened: string[] = []
   let ready = resolvers<AbortSignal>()
   let paste = resolvers<string>()
   let ended: (() => void) | undefined
@@ -180,6 +181,7 @@ let waiting = (options: {
   }
   let connected = authorizeCLI(auth, 'yaks.app', {
     say: (line) => lines.push(line),
+    browse: (url) => (opened.push(url), Promise.resolve(true)),
     hidden: (signal, onEnd) => {
       ended = onEnd
       ready.resolve(signal!)
@@ -211,6 +213,7 @@ let waiting = (options: {
     lines,
     hosts,
     closed,
+    opened,
     ready: ready.promise,
     paste,
     end,
@@ -293,4 +296,15 @@ test('yaks.app authorization keeps the paste when its port is unavailable', asyn
   sign.paste.resolve(pastedReturn)
   assertEquals(await sign.connected, 'yaks.app connected.')
   assertEquals(sign.calls, [pastedReturn])
+})
+
+test('yaks.app sign-in opens the browser only where its return can arrive', async () => {
+  for (let available of [true, false]) {
+    let sign = waiting({ available })
+    await sign.ready
+    assertEquals(sign.opened, available ? [begin.url] : [])
+    assertEquals(sign.lines[0].startsWith('Opened'), available)
+    sign.paste.resolve(pastedReturn)
+    await sign.connected
+  }
 })

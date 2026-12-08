@@ -581,10 +581,13 @@ console.log(await authorizeCLI(auth, 'openai'))
 
 `yak auth yaks.app` discovers the MCP resource at `https://yaks.app/mcp`,
 registers a public OAuth client, and accepts the browser's return at
-`http://localhost:8765/oauth/callback`. If the browser runs on another machine
-or can't reach the listener, paste the whole return address into the terminal.
-The input is masked, and the first valid return completes the sign-in. The
-account's address comes from the discovered `userinfo` endpoint.
+`http://localhost:8765/oauth/callback`. While it listens, it opens the sign-in
+page in this machine's browser (`open` on macOS, `xdg-open` where Linux has a
+display), and prints the address where it can't, such as over SSH. If the
+browser runs on another machine or can't reach the listener, paste the whole
+return address into the terminal. The input is masked, and the first valid
+return completes the sign-in. The account's address comes from the discovered
+`userinfo` endpoint.
 
 ```sh
 yak auth yaks.app
