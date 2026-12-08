@@ -12,6 +12,7 @@
   min-height: 0;
 }
 .Panes_Pane {
+  timeline-scope: --under;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -41,6 +42,7 @@
   min-height: 0;
   overflow: auto;
   padding: var(--gap);
+  scroll-timeline: --under block;
 }
 @media (max-width: 56rem) {
   .Panes {

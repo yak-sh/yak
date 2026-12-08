@@ -3,7 +3,7 @@
  * and the `Pane-main` page beside it, or any column that takes the rest; a
  * `Pane-side` after the page holds what sits beside it (a chat), as wide as
  * a chat beside any page is.
- * What stays at a pane's top is its `Top`, ruled off as a surface's head;
+ * What stays at a pane's top is its `Top`, a bar (Surface.Bar);
  * its `Body` scrolls on its own beneath. `Pane-on` is the pane that has the keyboard.
  *
  * A browser fills the window with the columns, and a phone-width one stacks
@@ -30,7 +30,7 @@ export let Panes: Part & Record<'Pane' | 'Top' | 'Body', Part> = block(
   'Panes',
   {
     Pane: 'section',
-    Top: (p) => h(Surface.Head, { ...p, as: 'div' }),
+    Top: (p) => h(Surface.Bar, { ...p, as: 'div' }),
     Body: 'div',
   },
 )

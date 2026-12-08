@@ -6,16 +6,23 @@ import type { Colors, Specimen } from './theme.ts'
 import type { Sheet } from './sheet.ts'
 
 /** A flat surface, an elevated surface, a press and an input well, and the
- * head and foot of one, each ruled off from what it holds. */
+ * head and foot of one, each ruled off from what it holds. A `Bar` and a
+ * `Sill` are a head and a foot that what scrolls passes under: ruled off
+ * only while something is under them (Surface.css). */
 export let Surface:
   & Part
-  & Record<'Raised' | 'Press' | 'Well' | 'Head' | 'Foot', Part> = Object
+  & Record<
+    'Raised' | 'Press' | 'Well' | 'Head' | 'Foot' | 'Bar' | 'Sill',
+    Part
+  > = Object
     .assign(el('section', 'Surface'), {
       Raised: el('div', 'Surface_Raised'),
       Press: el('button', 'Surface_Press'),
       Well: el('input', 'Surface_Well'),
       Head: el('header', 'Surface_Head'),
       Foot: el('footer', 'Surface_Foot'),
+      Bar: el('header', 'Surface_Head Surface_Bar'),
+      Sill: el('footer', 'Surface_Foot Surface_Bar'),
     })
 
 /** `look`, one of these surfaces, in `tag` unless it is given another
@@ -25,7 +32,7 @@ export let tagged = (look: Part, tag: string): Part => ({ as, ...props }) =>
   h(look, { ...props, as: as ?? tag })
 
 export let description =
-  'Shared surfaces: flat, raised, pressed and inset. Pencil draws a thing: its outline and the rule between its parts, such as the edge of every bar that content scrolls under. A fine line sits between like things.'
+  'Shared surfaces: flat, raised, pressed and inset. Pencil draws a thing: its outline and the rule between its parts, and the edge of a bar while content is scrolled under it. A fine line sits between like things.'
 export let sheet = (c: Colors): Sheet => ({
   Surface: { bg: c.card },
   Surface_Raised: { bg: c.card },
@@ -53,21 +60,34 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
-    'Surface.Head, Foot over what scrolls',
+    'Surface.Bar, Sill over what scrolls',
     h(
       Surface,
-      { style: { display: 'flex', flexDirection: 'column', height: '12rem' } },
-      h(Surface.Head, { style: { padding: '.5rem .75rem' } }, 'A bar'),
+      {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          height: '12rem',
+          timelineScope: '--under',
+        },
+      },
+      h(Surface.Bar, { style: { padding: '.5rem .75rem' } }, 'A bar'),
       h(
         'div',
         {
-          style: { flex: 1, minHeight: 0, overflow: 'auto', padding: '.75rem' },
+          style: {
+            flex: 1,
+            minHeight: 0,
+            overflow: 'auto',
+            padding: '.75rem',
+            scrollTimeline: '--under block',
+          },
         },
         ...lines.map((l) =>
           h('p', { key: l, style: { margin: '0 0 .5rem' } }, l)
         ),
       ),
-      h(Surface.Foot, { style: { padding: '.5rem .75rem' } }, 'A message box'),
+      h(Surface.Sill, { style: { padding: '.5rem .75rem' } }, 'A message box'),
     ),
   ],
 ]

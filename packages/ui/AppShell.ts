@@ -11,14 +11,14 @@ export let AppShell:
     'Bar' | 'Label' | 'Body' | 'Main' | 'Canvas' | 'Float' | 'Panel' | 'Status',
     Part
   > = block('div', 'AppShell', {
-    Bar: Surface.Head,
+    Bar: Surface.Bar,
     Label: 'span',
     Body: 'div',
     Main: 'main',
     Canvas: 'section',
     Float: 'div',
     Panel: 'aside',
-    Status: Surface.Foot,
+    Status: Surface.Sill,
   })
 
 export let description =

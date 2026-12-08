@@ -7,6 +7,7 @@
   overflow: hidden;
   color: var(--text, CanvasText);
   background: var(--bg, Canvas);
+  timeline-scope: --under;
 }
 
 .AppShell-fill {
@@ -76,6 +77,11 @@
 
 .AppShell_Main-canvas {
   overflow: hidden;
+}
+
+/* What scrolls under the bar and the status (Surface.css). */
+.AppShell_Main {
+  scroll-timeline: --under block;
 }
 
 .AppShell_Float {

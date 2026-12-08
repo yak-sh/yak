@@ -71,7 +71,7 @@ export let Shell:
     Count: 'span',
     Shade: 'button',
     Main: 'div',
-    Bar: Surface.Head,
+    Bar: Surface.Bar,
     Menu: 'span',
     Title: 'div',
     Tools: 'div',

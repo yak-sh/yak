@@ -59,8 +59,8 @@ let sending = (F: FunctionComponent<FieldProps>) => (p: FieldProps) =>
 let Attach: Part = ({ children, ...p }) =>
   h('label', p, h(Icon, { of: paperclip }), children)
 
-// The form is ruled off from what scrolls above it, a surface's foot.
-let footed: Part = (p) => h(Form, { ...p, class: 'Surface_Foot' })
+// The form is a sill: ruled off while what scrolls is under it (Surface.Sill).
+let footed: Part = (p) => h(Form, { ...p, class: 'Surface_Foot Surface_Bar' })
 
 /** A message field, attachments and controls for sending it. */
 export let Composer:

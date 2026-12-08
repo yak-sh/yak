@@ -141,9 +141,7 @@
 /* A surface's head and foot, ruled off from what it holds: the rule is one
    of the thing's own lines, so the skin draws it as it draws the outline
    (--rule, --drawn); with none, a line of --border2. A hairline between
-   like things inside (rows, a table's lines) is not this rule. Every bar
-   that what scrolls passes under (a page's bar, a pane's top, a toolbar,
-   the message box) is one, so its edge is always this line. */
+   like things inside (rows, a table's lines) is not this rule. */
 :where(.Surface_Head, .Surface_Foot) {
   position: relative;
 }
@@ -162,4 +160,25 @@
 }
 .Surface_Foot::after {
   top: calc(-1 * var(--room, 0px));
+}
+/* A bar (Surface.Bar, Surface.Sill) is a head or foot that what scrolls
+   passes under. Its rule shows only while something is under it: the
+   scroller beside it names its scroll `--under` (scroll-timeline), a root
+   holding both shares the name (timeline-scope), and the
+   rule fades in over the first rem scrolled past the bar. A bar with no such
+   scroller, or one at rest at the top (a foot, at the end), has no line. */
+.Surface_Bar::after {
+  opacity: 0;
+  animation: Surface_Under linear both;
+  animation-timeline: --under;
+  animation-range: 0 1rem;
+}
+.Surface_Foot.Surface_Bar::after {
+  animation-direction: reverse;
+  animation-range: calc(100% - 1rem) 100%;
+}
+@keyframes Surface_Under {
+  to {
+    opacity: 1;
+  }
 }

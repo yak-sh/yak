@@ -9,7 +9,7 @@ import { closeIcon } from '@yaks/ui/modal-head'
 export let panelStyles: string = `
 body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_Main { height: 100%; min-height: 0; max-width: none; padding: 0; text-align: start; }
-.OperatorPanel_Chat { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.OperatorPanel_Chat { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; timeline-scope: --under; }
 .OperatorPanel_Chat { --panel-gutter: 1rem; }
 /* The panel has no head: what closes it floats over the conversation's
    top corner. The conversation's foot keeps clear of the yak that sits on
@@ -20,6 +20,7 @@ body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  scroll-timeline: --under block;
   padding: .75rem var(--panel-gutter) 2.75rem;
 }
 .OperatorPanel_Empty { margin: 0; }
@@ -29,8 +30,8 @@ body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_Problem[hidden] { display: none; }
 .OperatorPanel_Actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 /* Beside a tab in the yaks.app extension: the space it talks in, and how its
-   connection stands, ruled off from the conversation scrolling under it
-   (Surface.Head). Chrome's side panel closes it. */
+   connection stands, ruled off while the conversation is scrolled under it
+   (Surface.Bar). Chrome's side panel closes it. */
 .OperatorPanel_Head { flex: none; z-index: 1; display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .25rem var(--panel-gutter); }
 .OperatorPanel_Head > :first-child { min-width: 0; }
 .OperatorPanel_Link { margin-inline-start: auto; white-space: nowrap; }
@@ -104,7 +105,7 @@ export let panelView = (
     h(LightboxShell, null),
     space &&
       h(
-        Surface.Head,
+        Surface.Bar,
         { as: 'div', className: 'OperatorPanel_Head' },
         space,
         h(

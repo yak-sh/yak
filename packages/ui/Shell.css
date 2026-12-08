@@ -116,6 +116,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  timeline-scope: --under;
 }
 .Shell_Bar {
   display: flex;
@@ -161,6 +162,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--floor-fill);
+  scroll-timeline: --under block;
 }
 .Shell_Shade {
   display: none;

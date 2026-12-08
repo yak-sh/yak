@@ -10,7 +10,7 @@ import { Surface } from './Surface.ts'
 
 /** A compact heading and its adjacent controls. */
 export let Toolbar: Part & Record<'Text' | 'Title' | 'Sub' | 'Label', Part> =
-  block(Surface.Head, 'Toolbar', {
+  block(Surface.Bar, 'Toolbar', {
     Text: 'div',
     Title: 'h1',
     Sub: 'p',
