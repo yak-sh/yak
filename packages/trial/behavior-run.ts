@@ -11,7 +11,7 @@ import {
   type Usage,
   weigh,
 } from '@yaks/model'
-import { said, statusOf, textOf } from '@yaks/session'
+import { CONTENT, ENTRY, said, statusOf, textOf } from '@yaks/session'
 import { CallError } from '@yaks/tools/errors'
 import { type Action, type Behavior, reply, type Trace } from './behavior.ts'
 import { tokens as estimateTokens } from './mod.ts'
@@ -146,8 +146,33 @@ export let attempt = async (o: {
     instructions: o.instructions,
     tools,
   })
+  // The conversation so far: a session holding its model until the case's
+  // message, with each earlier message and its replies already in it.
+  let earlier = o.spec.earlier ?? []
+  let begun = async () => {
+    if (!earlier.length) {
+      return await a.start(o.prompt, { effort: o.effort, by })
+    }
+    let s = await a.start('', { effort: o.effort, by })
+    let entry = (body: string, more: Partial<Bundle>): Bundle => ({
+      entity: { eid: mint() },
+      [ENTRY]: { session: s },
+      [CONTENT]: { body },
+      ...more,
+    })
+    for (let { said, answered } of earlier) {
+      await host.graph.apply([
+        entry(said, { $actor: { ...by ? { by } : {}, via: s } }),
+        ...answered.map((body) =>
+          entry(body, { output: {}, $actor: { via: s } })
+        ),
+      ])
+    }
+    await a.send(s, o.prompt, by)
+    return s
+  }
   try {
-    session = a.start(o.prompt, { effort: o.effort, by })
+    session = begun()
     let s = await session
     await a.idle(s)
     let entries = await a.transcript(s)
@@ -194,7 +219,8 @@ export let fixtureAsking = (
       let { instructions, spec } = call.behavior
       let offered = spec.tools.map(({ fixtures: _fixtures, ...tool }) => tool)
       let opening = estimateTokens(
-        instructions + call.text + (spec.then ?? '') + JSON.stringify(offered),
+        instructions + call.text + (spec.then ?? '') +
+          JSON.stringify(spec.earlier ?? []) + JSON.stringify(offered),
       )
       let largest = Math.max(
         0,

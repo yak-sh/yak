@@ -21,6 +21,9 @@ export type Fixture = {
 
 export type Behavior = {
   tools: (Tool & { fixtures: Fixture[] })[]
+  /** The conversation before the case's message: each earlier message of the
+   * person's and the replies it got, already answered when the case begins. */
+  earlier?: { said: string; answered: string[] }[]
   /** The person's next message, given once the session's first tool call has
    * returned: words that arrive while its turn is still at work. */
   then?: string

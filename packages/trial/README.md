@@ -169,7 +169,10 @@ tool call returns, so it arrives while the turn is still at work: the standing
 suite's `two-asks` case sends a second, unrelated ask that way and requires both
 done. `behavior.by` names whose words the case's messages are, as a person's are
 named; without it they come from an unknown sender, whom a persona may rightly
-refuse.
+refuse. `behavior.earlier` is the conversation before the case's message, each
+of the person's earlier messages with the replies it got (`said`, `answered`),
+already answered when the case begins: the standing suite's `ask-after-topic`
+case asks for a person right after an exchange about another topic.
 
 `behavior.require` and `behavior.forbid` list named checks, each with a `label`
 and an `action`. An action names a `tool` and can match selected `args` or check

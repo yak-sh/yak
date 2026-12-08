@@ -128,3 +128,41 @@ test("a case's next message reaches the session while its turn is at work", asyn
     'Add a note too.',
   ]])
 })
+
+test("a case's earlier conversation is already answered when its message comes", async () => {
+  let heard: { kind: string; text: string }[][] = []
+  let model: Model = (req) => {
+    heard.push(
+      req.items.flatMap((i) =>
+        i.kind == 'user' || i.kind == 'assistant'
+          ? [{ kind: i.kind, text: i.text.split('\n').at(-1)! }]
+          : []
+      ),
+    )
+    return Promise.resolve({
+      id: '1',
+      model: req.model,
+      items: [{ kind: 'assistant', text: 'Added.' }],
+    })
+  }
+  let ended = await attempt({
+    model,
+    name: 'fixture',
+    provider: 'standin',
+    instructions: 'Use the current context.',
+    prompt: 'Add Wright.',
+    spec: {
+      ...spec,
+      by: 'Ada',
+      earlier: [{ said: 'Add women pastors.', answered: ['On it.', 'Done.'] }],
+    },
+  })
+  // One turn, for the case's message, with the earlier exchange before it.
+  equal((ended.trace as Trace).requests, 1)
+  equal(heard, [[
+    { kind: 'user', text: 'Add women pastors.' },
+    { kind: 'assistant', text: 'On it.' },
+    { kind: 'assistant', text: 'Done.' },
+    { kind: 'user', text: 'Add Wright.' },
+  ]])
+})
