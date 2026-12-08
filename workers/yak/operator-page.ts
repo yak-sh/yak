@@ -1916,6 +1916,7 @@ let askingAt = (
   request: crypto.randomUUID(),
   count: COUNT,
   reads: READ,
+  voice: true,
 })
 
 /** A frame restored from history can have lost its scrubbed ticket. Its
@@ -2020,6 +2021,8 @@ export let panelPage = async (
   let asking = {
     ...askingAt(env, space, here),
     at: PANEL,
+    // The panel calls only where it is lent (`mountVoice` below).
+    voice: lent,
     ...app
       ? {
         app: { slug: app.slug, title: app.title },

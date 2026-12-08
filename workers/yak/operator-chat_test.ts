@@ -539,19 +539,28 @@ test('the page lists every way to reach the Operator below its helpers, each one
 
 test('the Operator’s opening frame draws the pane its page keeps, and the page only adds below it', async () => {
   let ways = await waysOf(p.env, space, true, [])
-  // The parts the pane shows, top to bottom.
+  // The parts the pane shows, top to bottom, and the box's tools after them.
   let pane = async (drawing: Promise<Response>) => {
     let { document } = parseHTML(await (await drawing).text())
     let body = document.querySelector('#aside .Frame_AsideBody')!
-    return [...body.querySelectorAll(':scope > *, :scope > * > *')]
-      .filter((el) => !el.closest('[hidden]'))
-      .map((el) => el.getAttribute('class') ?? el.localName)
+    return [
+      ...[...body.querySelectorAll(':scope > *, :scope > * > *')]
+        .filter((el) => !el.closest('[hidden]'))
+        .map((el) => el.getAttribute('class') ?? el.localName),
+      ...[...document.querySelectorAll('#ask .Composer_Tools > *')]
+        .filter((el) => !el.hasAttribute('hidden'))
+        .map((el) => `box ${el.getAttribute('class')}`),
+    ]
   }
   for (let beside of [{}, { ways }]) {
     let frame = await pane(chatFrame(p.env, space, who, 'new', beside))
     let page = await pane(chatPage(p.env, space, who, 'new', beside))
     assert(frame.some((c) => c.includes('ConnectedAgents')), String(frame))
-    assertEquals(page.slice(0, frame.length), frame)
+    assert(frame.some((c) => c.includes('Composer_Voice')), String(frame))
+    let boxed = (parts: string[]) => parts.filter((c) => c.startsWith('box '))
+    assertEquals(boxed(page), boxed(frame))
+    let panes = (parts: string[]) => parts.filter((c) => !c.startsWith('box '))
+    assertEquals(panes(page).slice(0, panes(frame).length), panes(frame))
   }
 })
 

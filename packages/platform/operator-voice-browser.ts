@@ -242,11 +242,12 @@ export let mountVoice = (
   door: Door,
   signal: AbortSignal,
 ): void => {
+  if (!trigger) return
+  // Drawn from the first paint; a browser that streams no audio has none.
   if (
-    !trigger || !globalThis.AudioContext ||
-    !globalThis.AudioWorkletNode || !navigator.mediaDevices?.getUserMedia
-  ) return
-  trigger.hidden = false
+    !globalThis.AudioContext || !globalThis.AudioWorkletNode ||
+    !navigator.mediaDevices?.getUserMedia
+  ) return void (trigger.hidden = true)
   moveVoice(new URL(door.at, location.href))
   trigger.addEventListener('click', () => {
     if (active) {

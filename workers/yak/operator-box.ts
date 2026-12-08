@@ -44,6 +44,10 @@ export type Asking = {
   to?: string
   /** a new chat's, sitting in the page rather than at its foot */
   inline?: boolean
+  /** whether the page offers a voice call from the box, which then draws
+   * its button from the first paint (operator-voice-browser.ts
+   * `mountVoice` takes it away where the browser can stream no audio) */
+  voice?: boolean
   /** where the yak's pictures are */
   base: string
   /** the id the next words are sent under */
@@ -140,7 +144,8 @@ export let Ask = (
     onRemove = () => {},
   }: Partial<AskProps> & { asking: Asking; place: string },
 ) => {
-  let { at, here, operator, app, to, inline, base, thread, about } = asking
+  let { at, here, operator, app, to, inline, base, thread, about, voice } =
+    asking
   // On a helper's page the words still go to the person's conversation,
   // never the helper, and the box says so along its top.
   let asked = to
@@ -207,18 +212,16 @@ export let Ask = (
             ]),
         }),
       ),
-      // Shown where the browser can stream microphone audio.
-      beside: h(
-        Composer.Voice,
-        {
-          type: 'button',
-          hidden: true,
-          'data-voice': '',
-          title: 'Start a voice call',
-        },
-        h(Icon, { of: icons.mic }),
-        h(Composer.Name, null, 'Voice'),
-      ),
+      // A call, where the page offers one: never on a helper's page, whose
+      // words go to another conversation.
+      beside: voice && !to
+        ? h(
+          Composer.Voice,
+          { type: 'button', 'data-voice': '', title: 'Start a voice call' },
+          h(Icon, { of: icons.mic }),
+          h(Composer.Name, null, 'Voice'),
+        )
+        : null,
     },
     h(Form.Hidden, { name: 'request', value: request }),
     h(Form.Hidden, { name: 'page', value: here }),
