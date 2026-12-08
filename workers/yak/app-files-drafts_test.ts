@@ -111,6 +111,7 @@ test('kit: false stages an editable plain HTML starter in the first draft', asyn
   let title = 'Plans <&> work'
   let made = await run('app_new', { slug: app, title, kit: false })
   ok(made.text.includes('A plain HTML starter is staged'))
+  ok(made.text.includes('"@yaks/ui": "platform"'), made.text)
   equal(Object.keys(await held(app)).sort(), ['index.html', 'theme.css'])
   ok(made.value?.draft)
   equal(made.value?.deployed, false)
@@ -181,7 +182,8 @@ test('starter: false overrides either kit choice and the default', async () => {
       starter: false,
       ...(kit === undefined ? {} : { kit }),
     })
-    ok(made.text.includes('To add @yaks/ui to your own build'))
+    // What a build gives up without the starter, and how it takes it back.
+    ok(made.text.includes('It has no UI kit until its package.json'), made.text)
     equal(made.value?.draft, undefined)
     equal(await open(slug), [])
     equal(await held(slug), {})

@@ -88,7 +88,9 @@ import { spaceHost } from '@yaks/platform/host'
 import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
 import { COOKIE, opened, sign } from './lib/token.ts'
 import { onHold } from './model-spend.ts'
-import { coldReadFiles } from './copy-files.ts'
+import { coldReadFiles, copyText } from './copy-files.ts'
+import { TOOLKIT } from './content.ts'
+import { handRolledIn } from '@yaks/platform/toolkit'
 import { type Odd, oddLines, onPage } from '@yaks/copy'
 import { ModelError } from '@yaks/model'
 import { firstFound, system, within as waitWithin } from '@yaks/fp'
@@ -148,6 +150,7 @@ import {
   addressed,
   type Files,
   LOCK,
+  own,
   type Version,
 } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
@@ -1294,7 +1297,7 @@ let rendering = async (
   app: App,
   visit: Visit,
   live = false,
-  reading?: Promise<Odd[] | undefined>,
+  beside?: Reads,
 ) => {
   ctx.doing?.('the browser is opening and checking the page')
   let { render } = await import('./browser.ts')
@@ -1341,6 +1344,7 @@ let rendering = async (
   }).finally(() => settling?.('browser_settle'))
   let { image, text, shots: _, ...diagnostics } = rendered
   let scroll = diagnostics.scroll
+  let reading = beside?.odd
   let read = text.trim() && reading
     ? await previewStage(
       ctx,
@@ -1348,6 +1352,7 @@ let rendering = async (
       () => waitWithin(reading, COLD_READ_GRACE, ctx.env.CLOCK),
     )
     : undefined
+  let kit = await beside?.kit ?? ''
   let odd = read && onPage(read, text)
   let readPending = read === null
   return {
@@ -1378,7 +1383,7 @@ let rendering = async (
         scroll
           ? `Scroll: ${scroll.blocking} ms blocking across ${scroll.tasks} long tasks.\n`
           : ''
-      }${report(rendered.accessibility)}${
+      }${report(rendered.accessibility)}${kit}${
         odd
           ? `\n${oddSaid(odd)}`
           : readPending
@@ -1392,41 +1397,66 @@ let rendering = async (
 // without putting a slow model on the critical path after the browser.
 let COLD_READ_GRACE = 250
 
+/** What reads an app's files beside its build and the browser: the cold
+ * read of its words and the kit note on its controls. */
+type Reads = { odd?: Promise<Odd[] | undefined>; kit?: Promise<string> }
+
 // The cold read of an app's words (@yaks/copy `coldReader`): what a model
 // shown only the words its files put on its pages, and who it is for in the
 // person's words, finds odd. It starts with the preview, beside the build
-// and the browser, and the page it renders names the lines it shows. A step
-// in making the app, never a gate: a read that fails is filed and the
-// preview answers without it. The style guide is the kit's, not the app's
-// copy.
-let coldReading = (
+// and the browser, and the page it renders names the lines it shows. Beside
+// it, what its pages draw without the kit (`kitSaid`). Steps in making the
+// app, never gates: a read that fails is filed and the preview answers
+// without it. The style guide is the kit's, not the app's copy.
+let readings = (
   ctx: Ctx,
   space: Space,
   app: App,
   of: AppDraft | null,
   path: string,
   audience?: string,
-): Promise<Odd[] | undefined> | undefined => {
+): Reads | undefined => {
   if (/(^|\/)style-guide\//.test(path.split(/[?#]/)[0])) return
-  let reading = apart(() =>
+  let where = { space: space.slug, app: app.slug }
+  let raw = r2RawObjects(ctx.env.BLOBS)
+  let files = drafting(raw, ctx.dir, app, of).then((d) => d.files)
+  files.catch(() => {})
+  let odd = apart(() =>
     observing(ctx.env, { request: 'preview copy review' }, async () => {
       try {
-        let { files } = await drafting(
-          r2RawObjects(ctx.env.BLOBS),
-          ctx.dir,
-          app,
-          of,
-        )
-        return await coldReadFiles(ctx.env, space, files, audience)
+        return await coldReadFiles(ctx.env, space, await files, audience)
       } catch (error) {
-        caught(error, { space: space.slug, app: app.slug })
+        caught(error, where)
         return undefined
       }
     })
   )
-  background(reading.then(() => {}, () => {}))
-  return reading
+  background(odd.then(() => {}, () => {}))
+  return {
+    odd,
+    kit: files.then((f) => kitSaid(raw, f, where), (error) => {
+      caught(error, where)
+      return ''
+    }),
+  }
 }
+
+/** A line of an answer naming the kit parts that would draw the controls an
+ * app's pages draw for themselves (@yaks/platform/toolkit `handRolled`), or
+ * nothing. A read that fails is filed and says nothing. */
+export let kitSaid = (
+  raw: Objects,
+  files: Files,
+  where: Record<string, string>,
+): Promise<string> =>
+  handRolledIn(
+    own(Object.keys(files)),
+    (path) => copyText(raw, files, path),
+    TOOLKIT,
+  ).then((said) => said ? `\n${said}` : '', (error) => {
+    caught(error, where)
+    return ''
+  })
 
 let oddSaid = (odd: Odd[]) =>
   odd.length
@@ -1525,7 +1555,7 @@ let released = async (
   screenshot: boolean,
   keep: boolean,
   fallback: boolean,
-  reading?: Promise<Odd[] | undefined>,
+  beside?: Reads,
 ) => {
   let at = appUrl(space, app, ctx.env) + path
   let value: Record<string, unknown> = {
@@ -1562,7 +1592,7 @@ let released = async (
       scroll: !steps.length,
     },
     true,
-    reading,
+    beside,
   ).catch((error) => {
     if (!(error instanceof CallError) || error.code != 'browser_wait_expired') {
       throw error
@@ -1663,8 +1693,8 @@ export let preview = async (ctx: Ctx, args: Args) => {
     )
   }
   // The words are read while the draft builds and the browser renders.
-  let reading = browser
-    ? coldReading(ctx, space, app, of, path, audience)
+  let beside = browser
+    ? readings(ctx, space, app, of, path, audience)
     : undefined
   if (!of) {
     return released(
@@ -1678,7 +1708,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
       screenshot,
       keep,
       !live,
-      reading,
+      beside,
     )
   }
   let { draft, at, space: readySpace, app: readyApp } = await preparedDraft(
@@ -1730,7 +1760,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
       scroll: !steps.length,
     },
     false,
-    reading,
+    beside,
   )
   Object.assign(value, shot.diagnostics, { cost: shot.cost })
   return {

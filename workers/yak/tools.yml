@@ -206,7 +206,9 @@ app_new:
     the space; an owner can do that with app_set(home: true). It stages a
     full-screen UI kit starter with a toolbar. Build on it with app_files,
     pass kit: false for plain HTML, or pass starter: false when supplying a
-    complete build (guide, page: kits, explains how to add @yaks/ui to it).
+    complete build. Every build has the UI kit and every @yaks package once
+    its package.json names them as "platform" dependencies, whichever starter
+    it began from (guide, pages: kits and toolkit).
     app_deploy releases a version. New apps default to 'private', so only
     members can read them. Choose 'public' when anyone with the link should be able to read the
     app and its unrestricted data. Choose 'open' when anyone with the link

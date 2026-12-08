@@ -59,6 +59,7 @@ import {
   written,
 } from '@yaks/workerd/gen'
 import { vocabs } from './load-gen.ts'
+import * as toolkit from '@yaks/platform/toolkit'
 
 let HERE = new URL('.', import.meta.url)
 let TARGET = new URL('content.ts', HERE)
@@ -240,6 +241,7 @@ let HEAD = `// Generated — do not edit. The words live in the files:
 import type { Page } from './guide.ts'
 import type { Said } from './prompts.ts'
 import type { Words } from './tool-words.ts'
+import type { Toolkit } from '@yaks/platform/toolkit'
 `
 
 let body = () =>
@@ -260,6 +262,8 @@ let body = () =>
     `export let WORDS: Record<string, Words> = ${
       JSON.stringify(words(), null, 2)
     }\n`,
+    '/** What every app builds with: the kit, packages an app imports. */',
+    `export let TOOLKIT: Toolkit = ${JSON.stringify(TOOLKIT, null, 2)}\n`,
     "/** The Operator's base persona's files, by name. */",
     `export let PERSONA: Record<string, string> = ${
       JSON.stringify(persona(), null, 2)
@@ -502,6 +506,13 @@ await put(
     ),
   ),
 )
+// What every app builds with (@yaks/platform/toolkit): the packages a page
+// compiles against, read from their manifests, and the kit's parts from the
+// modules that export them.
+let TOOLKIT: toolkit.Toolkit = toolkit.declared(manifests, {
+  ui: io.readTextFileSync(new URL('packages/ui/parts.ts', root)),
+  ux: io.readTextFileSync(new URL('packages/ux/mod.ts', root)),
+})
 GUIDES = guides()
 await put(TARGET, body())
 
@@ -547,6 +558,28 @@ if (!system.args.includes('--modules')) {
   let { reserved } = await import('./vocab.ts')
   let page = reserving(io.readTextFileSync(COMPONENTS), reserved())
   if (await put(COMPONENTS, page)) rewrote(COMPONENTS)
+
+  // ---- the toolkit --------------------------------------------------------
+  //
+  // The toolkit page lists every part, package and guide page under LISTED,
+  // as @yaks/platform/toolkit `listed` says them, so it is the code's list.
+  let LISTED =
+    "<!-- Everything below is the packages' and pages' own words, written by gen.ts. -->\n"
+  let TOOLKIT_PAGE = new URL('public/docs/toolkit.md', HERE)
+  let kitPage = io.readTextFileSync(TOOLKIT_PAGE)
+  let cut = kitPage.indexOf(LISTED)
+  if (cut < 0) refuse(`public/docs/toolkit.md has no "${LISTED.trim()}"`)
+  let features = GUIDES.filter(({ slug }) => slug != 'toolkit')
+  let toolkitPage = await formatted(
+    kitPage.slice(0, cut + LISTED.length) + '\n' +
+      toolkit.listed(
+        TOOLKIT,
+        features,
+        (slug) => `https://yaks.app/docs/${slug}.md`,
+      ),
+    'md',
+  )
+  if (await put(TOOLKIT_PAGE, toolkitPage)) rewrote(TOOLKIT_PAGE)
 
   // ---- the plugin package -------------------------------------------------
   GUIDES = guides()

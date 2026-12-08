@@ -361,7 +361,8 @@
     "./opening": "./opening.ts",
     "./splash": "./splash.ts",
     "./visitor": "./visitor.ts",
-    "./report-audience": "./report-audience.ts"
+    "./report-audience": "./report-audience.ts",
+    "./toolkit": "./toolkit.ts"
   },
   "runs": {
     ".": [

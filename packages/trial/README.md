@@ -222,10 +222,11 @@ write after a read) keep the default.
 
 `behavior.require` and `behavior.forbid` list named checks, each with a `label`
 and an `action`. An action names a `tool` and can match selected `args` or check
-`contains` on individual string or array arguments. Required actions must
-succeed. A required check can also name earlier successful actions in `after`.
-Forbidden actions count even when refused. For example, this check looks for a
-successful preview of Sprig's draft after opening the files guide.
+`contains` on individual string or array arguments; in an array of objects, such
+as `app_files`' `files`, a piece matches inside any item's text. Required
+actions must succeed. A required check can also name earlier successful actions
+in `after`. Forbidden actions count even when refused. For example, this check
+looks for a successful preview of Sprig's draft after opening the files guide.
 
 ```json
 {
@@ -259,9 +260,10 @@ their replies. The scoring rules stay with the runner. `writing{trace, output}`
 records the actions and per-case finding beside
 `usage{input_tokens, output_tokens, cached_tokens}`. Each attempt can make up to
 six model requests, or the `requests` its case sets, with up to 768 output
-tokens per request. Tally includes provider-reported token counts and marks
-cutoffs at the default limit as incomplete. Grading uses zero additional model
-tokens.
+tokens per request, or the `output` its case sets: the standing suite's
+`ledger-own-build` writes a whole app, so its requests may make 8,000. Tally
+includes provider-reported token counts and marks cutoffs at the default limit
+as incomplete. Grading uses zero additional model tokens.
 
 Behavior trials are optional measurements. The test suite and landing flow do
 not run them. Use a missed action to decide what context to improve.

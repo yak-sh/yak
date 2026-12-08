@@ -117,6 +117,7 @@ export let attempt = async (o: Attempt): Promise<Said> => {
   )
   let count = 0
   let limit = o.spec.requests ?? REQUESTS
+  let out = o.spec.output ?? tokens
   let incomplete: string | undefined
   // A case that sets its own limit is measured over that many responses:
   // reaching it ends the attempt, where the default's limit cuts it short.
@@ -156,9 +157,10 @@ export let attempt = async (o: Attempt): Promise<Said> => {
     try {
       let reply = await o.model({
         ...req,
-        tokens,
+        tokens: out,
+        // A longer reply is given longer to arrive, at 15 ms a token.
         signal: AbortSignal.any([
-          AbortSignal.timeout(30_000),
+          AbortSignal.timeout(Math.max(30_000, out * 15)),
           ...req.signal ? [req.signal] : [],
           ...o.signal ? [o.signal] : [],
         ]),
@@ -181,7 +183,7 @@ export let attempt = async (o: Attempt): Promise<Said> => {
   if (o.spec.window) {
     await host.graph.apply([{
       entity: { eid: identityEid(MODEL, [o.name]) },
-      [MODEL]: { name: o.name, context: o.spec.window, output: tokens },
+      [MODEL]: { name: o.name, context: o.spec.window, output: out },
     }])
   }
   let compacts = o.compacts ?? 'harness'
@@ -372,6 +374,7 @@ export let rewriting = async (
 // and every reply before it at its largest.
 let most = (instructions: string, text: string, spec: Behavior): Usage => {
   let requests = spec.requests ?? REQUESTS
+  let out = spec.output ?? tokens
   let offered = spec.tools.map(({ fixtures: _fixtures, ...tool }) => tool)
   let opening = estimateTokens(
     instructions + text + (spec.then ?? '') + (spec.turns ?? []).join('') +
@@ -384,8 +387,8 @@ let most = (instructions: string, text: string, spec: Behavior): Usage => {
     ),
   )
   return {
-    input_tokens: requests * (opening + (requests - 1) * (tokens + largest)),
-    output_tokens: requests * tokens,
+    input_tokens: requests * (opening + (requests - 1) * (out + largest)),
+    output_tokens: requests * out,
   }
 }
 

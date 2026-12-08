@@ -206,7 +206,7 @@ import {
   taken,
   vetted,
 } from '@yaks/platform/installs'
-import { fromPreview, unbranched, watching } from './preview.ts'
+import { fromPreview, kitSaid, unbranched, watching } from './preview.ts'
 import { tools as previewTools } from './preview-tools.ts'
 import { DEMO, demonstrate, ours } from './gallery-demo.ts'
 import * as shared from './shared-skill.ts'
@@ -352,6 +352,8 @@ import { PRICE, pricing, refusedPrice } from './pricing.ts'
 import { INTERVALS, perUnit, priceTag } from '@yaks/platform/price'
 import { pair } from './screen.ts'
 import { kitStarter, plainStarter } from '@yaks/platform/app-starter'
+import { withoutKit } from '@yaks/platform/toolkit'
+import { TOOLKIT } from './content.ts'
 import { mailFrom } from '@yaks/platform/host'
 import {
   apex as platformHost,
@@ -2943,6 +2945,11 @@ export let released = async (
       : over
       ? await over(await served(blobs, standing, ctx.env))
       : pushed ?? drafted!.files
+    // What the released pages draw without the kit, said with the release
+    // and read beside its compile (preview.ts `kitSaid`).
+    let kitting = next && !target && !over && !repair && !reviewing
+      ? kitSaid(blobs, next, { space: space.slug, app: app.slug })
+      : undefined
     // A draft its preview already built releases that build rather than
     // asking the compiler for the same files again. A draft nobody previewed
     // or follows has no build to look for.
@@ -3041,6 +3048,7 @@ export let released = async (
       },
       releaseEid,
     )
+    if (kitting) out = { ...out, said: out.said + await kitting }
     released = true
     if (deferred) {
       let held = fence
@@ -5439,7 +5447,7 @@ let OURS: Row[] = [
           type: 'boolean',
           default: true,
           description:
-            'Stage starter files in the first draft. Pass false to supply your own build; see guide (page: kits) to add @yaks/ui to it.',
+            'Stage starter files in the first draft. Pass false to supply your own build, which has the UI kit and every @yaks package only once its package.json names them (guide, pages: kits and toolkit).',
         },
         kit: {
           type: 'boolean',
@@ -5575,9 +5583,10 @@ let OURS: Row[] = [
             starter
               ? (kit
                 ? "\nThe UI kit starter is staged. Keep its index.html and draw the app's views in main.tsx from @yaks/ui. Its page module asks for the kit's controls (wearStock from @yaks/ui/stock). A look of its own is its theme: open style-guide in the draft, then set the tokens in theme.css (guide with page kits)."
-                : '\nA plain HTML starter is staged: it wears only its own CSS (theme.css).') +
+                : '\nA plain HTML starter is staged: it wears only its own CSS (theme.css). ' +
+                  withoutKit(TOOLKIT)) +
                 landedIn(app, who, starter.draft, starter.drafts)
-              : '\nNo starter files were staged. To add @yaks/ui to your own build, call guide with page kits.'
+              : `\nNo starter files were staged. ${withoutKit(TOOLKIT)}`
           }`,
         space,
         value: {

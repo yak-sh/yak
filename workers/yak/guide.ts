@@ -27,9 +27,10 @@
 // they don't have to fetch?" The files stay the one source: the tool and the
 // MCP resources both read them from the ASSETS binding, at the very URLs the
 // web serves them from.
-import { APP_CULTURE, PAGES as CONTENT_PAGES } from './content.ts'
+import { APP_CULTURE, PAGES as CONTENT_PAGES, TOOLKIT } from './content.ts'
 import { apex, type Host, hosted, mailFrom, url } from '@yaks/platform/host'
 import { TRASH_QUERY } from '@yaks/platform/query-refusal'
+import { brief } from '@yaks/platform/toolkit'
 
 export type Page = {
   slug: string
@@ -40,6 +41,52 @@ export type Page = {
    * room for thirteen descriptions. */
   brief: string
 }
+
+// A guide page's words come from its file's frontmatter. The guide names
+// which pages it offers and in what order.
+let page = (slug: string): Page => {
+  let row = CONTENT_PAGES[slug]
+  if (!row) throw new Error(`public/docs/${slug}.md says nothing`)
+  return row
+}
+
+/** Every guide page, in the order an agent is offered them. */
+export let PAGES: Page[] = [
+  'culture',
+  'store',
+  'kits',
+  'toolkit',
+  'maps',
+  'querying',
+  'speed',
+  'components',
+  'storage',
+  'games',
+  'entities',
+  'wakes',
+  'files',
+  'photos',
+  'copy',
+  'design',
+  'tools',
+  'notes',
+  'code',
+  'steps',
+  'sandbox',
+  'clipping',
+  'library',
+  'sharing',
+  'home',
+  'mail',
+  'forms',
+  'selling',
+  'domains',
+  'errors',
+  'memory',
+  'stats',
+  'models',
+  'voice',
+].map(page)
 
 // What a model reads before it has read anything else here (T-32481). It is
 // the whole recipe on purpose — the address, the five steps, and the store in
@@ -73,6 +120,8 @@ ${hosted(APP_CULTURE, env)}
 
 Use the default UI kit starter for interactive apps. Open the app’s
 style-guide before editing its theme or controls.
+
+${brief(TOOLKIT, PAGES.filter(({ slug }) => slug != 'toolkit'))}
 
 Before making a new app, call guide with page sharing and follow
 "Building an installable app" (${
@@ -611,51 +660,6 @@ export let WHOLE = whole()
 
 export let uriOf = (slug: string, env: Host = {}) =>
   url(env, `/docs/${slug}.md`)
-
-// A guide page's words come from its file's frontmatter. The guide names
-// which pages it offers and in what order.
-let page = (slug: string): Page => {
-  let row = CONTENT_PAGES[slug]
-  if (!row) throw new Error(`public/docs/${slug}.md says nothing`)
-  return row
-}
-
-/** Every guide page, in the order an agent is offered them. */
-export let PAGES: Page[] = [
-  'culture',
-  'store',
-  'kits',
-  'maps',
-  'querying',
-  'speed',
-  'components',
-  'storage',
-  'games',
-  'entities',
-  'wakes',
-  'files',
-  'photos',
-  'copy',
-  'design',
-  'tools',
-  'notes',
-  'code',
-  'steps',
-  'sandbox',
-  'clipping',
-  'library',
-  'sharing',
-  'home',
-  'mail',
-  'forms',
-  'selling',
-  'domains',
-  'errors',
-  'memory',
-  'stats',
-  'models',
-  'voice',
-].map(page)
 
 // Which page covers a COMPONENT, for `graph_schema` (@yaks/mcp, T-34156): an
 // agent reading what `mail` is should be told where the whole of sending a

@@ -241,6 +241,22 @@ test('a cold reader names the lines of the page a visitor would find odd', async
   equal(String(said.text).includes('We never sell'), false)
 })
 
+test('a page drawing its own controls is told the kit parts that draw them, at release and at preview', async () => {
+  let content =
+    `<html><head><title>Released app</title></head><body><main id="panel"><h1>The open release</h1><button id="refresh">Refresh</button><form></form></main></body></html>`
+  await agent.tool('app_files', {
+    space,
+    app: 'open',
+    path: 'index.html',
+    content,
+  })
+  let kit =
+    "index.html draws buttons and a form of its own, without the kit. Draw them with @yaks/ui's Button, IconButton and Form, and @yaks/ux's Fields and Submit"
+  let deployed = await agent.answer('app_deploy', { space, app: 'open' })
+  assertStringIncludes(String(deployed.text), kit)
+  assertStringIncludes(String((await opened('open')).text), kit)
+})
+
 test('the released page check files an over-budget scroll', async () => {
   let bugs = () =>
     k.reported.filter((row) =>

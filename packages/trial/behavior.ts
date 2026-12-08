@@ -56,6 +56,9 @@ export type Behavior = {
   /** The context window the attempt's model is given, in tokens, so a long
    * session reaches its limit in a few turns. */
   window?: number
+  /** The output tokens each of the attempt's requests may make, 768 without
+   * it: more for a case whose replies write whole files, such as an app. */
+  output?: number
   /** The model requests the attempt is measured over. Without it an attempt
    * may make six, and one cut off there is incomplete; with it, reaching the
    * limit ends the attempt, so `1` scores the first response's tool calls. */
@@ -156,18 +159,30 @@ let includes = (value: unknown, pattern: unknown): boolean => {
   return value === pattern
 }
 
+// A list holds a piece as an item of its own, or inside an object item's
+// text, such as a file's content among app_files' files.
+let holds = (value: unknown[], piece: string) =>
+  value.some((v) =>
+    v === piece ||
+    (!!v && typeof v == 'object' && JSON.stringify(v).includes(piece))
+  )
+
 let matches = (action: Action, rule: MatchAction) =>
   action.name == rule.tool && includes(action.args, rule.args ?? {}) &&
   Object.entries(rule.contains ?? {}).every(([key, piece]) => {
     let value = action.args[key]
     return typeof value == 'string'
       ? value.includes(piece)
-      : Array.isArray(value) && value.includes(piece)
+      : Array.isArray(value) && holds(value, piece)
   })
 
 let did = (actions: Action[], rule: MatchAction) =>
   actions.some((a) => a.ok && matches(a, rule))
 
+/// reply([{ args: {}, after: [{ tool: 'app_files', contains: { files: '@yaks/ui' } }], reply: 'kit' }, { reply: 'own' }], [{ name: 'app_files', args: { files: [{ path: 'package.json', content: '{"@yaks/ui": "platform"}' }] }, ok: true }], {}) -> 'kit'
+/// reply([{ args: {}, after: [{ tool: 'app_files', contains: { files: '@yaks/ui' } }], reply: 'kit' }, { reply: 'own' }], [], {}) -> 'own'
+/** The reply of the first fixture whose arguments match and whose `after`
+ * actions the attempt already made. */
 export let reply = (
   fixtures: Fixture[],
   actions: Action[],
