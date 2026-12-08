@@ -1079,7 +1079,7 @@ export class Builder extends Durable {
         )
         let { operating } = await import('./operator.ts')
         let operator = operating(store, this.#env, {
-          responseSocket: this.#env.OPERATOR_RESPONSE_SOCKET_SPACES?.split(',')
+          latencyTrial: this.#env.OPERATOR_LATENCY_TRIAL_SPACES?.split(',')
             .some((space) => space.trim() == this.ctx.id?.name),
           tools: attachmentTools(this.#env),
           browsers: this.#lent,

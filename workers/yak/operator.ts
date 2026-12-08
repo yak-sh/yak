@@ -322,7 +322,7 @@ export type Options = {
   providers?: Record<string, Model>
   name?: string
   price?: Price
-  responseSocket?: boolean
+  latencyTrial?: boolean
   // The machine that answers a person's steps in a space, where not the
   // space's tunnel ({@link machineFor}).
   machine?: (
@@ -2113,7 +2113,7 @@ export let operating = (
     ...options.model ? { [provider]: options.model } : served(
       env,
       () => platform(env),
-      options.responseSocket ? operatorSocketProviders : operatorProviders,
+      options.latencyTrial ? operatorSocketProviders : operatorProviders,
     ),
     [MACHINE]: machine(),
     [MACHINE_ONLY]: machine(true),
@@ -3406,7 +3406,7 @@ export let operating = (
         : undefined,
     compactWithCurrent: (using) => using?.provider == local,
     compactIdle: {
-      tokens: 64_000,
+      tokens: options.latencyTrial ? 28_000 : 64_000,
       schedule: (work) => retain(tallying(new Map(), work)),
       applies: async (session, model) => {
         if (model != 'gpt-6.2-sol') return false
