@@ -2590,11 +2590,13 @@ export let answer = async (
       d,
       'Calls',
       rest,
+      // Saved in place by the kit's Save bar (@yaks/ux save-browser), which
+      // shows the save at once and posts in the background: a press never
+      // waits on the write and a redirect, which took 245 ms of one.
       h(
         Form,
-        { method: 'post', action: '/api/operator-calls' },
+        { method: 'post', action: '/api/operator-calls', 'data-save': 'calls' },
         h(CallsCard, { offer }),
-        h(Button, { type: 'submit' }, 'Save'),
       ),
     )
   }

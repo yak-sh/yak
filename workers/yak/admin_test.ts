@@ -825,11 +825,10 @@ test("the Visits page counts every space's and app's visits, people first and te
   }
 })
 
-test("the admin's Calls page picks how every Operator's calls are answered, posting to its own door", async () => {
+test("the admin's Calls page picks how every Operator's calls are answered, saving in place to its own door", async () => {
   let [req, , at] = asking('/admin/calls', 'root')
-  let { document } = parseHTML(
-    await (await answer(req, env, at, admin))!.text(),
-  )
+  let html = await (await answer(req, env, at, admin))!.text()
+  let { document } = parseHTML(html)
   let picked = (name: string) =>
     [...document.querySelectorAll(`[name=${name}]`)].map((r) => [
       r.getAttribute('value'),
@@ -839,10 +838,10 @@ test("the admin's Calls page picks how every Operator's calls are answered, post
     document.querySelector('[aria-current="page"]')?.textContent,
     'Calls',
   )
-  assertEquals(
-    document.querySelector('form')?.getAttribute('action'),
-    '/api/operator-calls',
-  )
+  let form = document.querySelector('form')
+  assertEquals(form?.getAttribute('action'), '/api/operator-calls')
+  assertEquals(form?.getAttribute('data-save'), 'calls')
+  assertStringIncludes(html, '_settings')
   assertEquals(picked('voice_model'), [
     ['claude-haiku-5-5', true],
     ['claude-sonnet-5-5', false],
