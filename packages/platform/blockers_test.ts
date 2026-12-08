@@ -544,10 +544,15 @@ test('a link opens the sheet on its step, which minimizes into the corner card',
   ])
   equal(p.slot.querySelector('.Setup_Backdrop'), null)
   equal(p.win.location.href, 'https://yaks.app/grove')
-  // The corner card expands it again, on the next step to do.
+  // The corner card expands it again, on the step it was open on.
+  press(p, `[${SIZE}="sheet"]`)
+  equal([size(p), opened(p)], ['sheet', 'm'])
+  equal(p.win.location.href, 'https://yaks.app/grove?blocker=m')
+  // Done meanwhile, it expands on the next step to do.
+  press(p, `[${SIZE}="corner"]`)
+  p.set(four.map((b) => b.request == 'm' ? { ...b, state: 'done' } : b))
   press(p, `[${SIZE}="sheet"]`)
   equal([size(p), opened(p)], ['sheet', 'b'])
-  equal(p.win.location.href, 'https://yaks.app/grove?blockers')
 })
 
 test('the sheet’s head, the page around it and Escape minimize it', () => {

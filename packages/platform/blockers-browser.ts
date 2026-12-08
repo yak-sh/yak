@@ -17,8 +17,8 @@ import { inPage } from '@yaks/ui/in-page'
  * the same view. A page opened at either draws it so, as the sheet in the
  * middle of the page. Minimizing the sheet (its press, its head, the page
  * around it, or Escape) shuts it into the corner card, and the corner
- * card's press expands it again, the card moving between the two as it
- * turns.
+ * card's press expands it again where it was, the card moving between the
+ * two as it turns.
  *
  * @module
  */
@@ -145,12 +145,16 @@ export let bindBlockers = (
     }
   }
   // The sheet turned into the corner card, shut, or the card into the
-  // sheet, open on the step open in it or else the next one to do; the card
-  // moving from one place to the other where the browser can show it.
+  // sheet, open on the step open in the card, else the one open when it was
+  // minimized, else the next to do; the card moving from one place to the
+  // other where the browser can show it.
+  let kept: true | string | undefined
   let resize = (to: boolean) => {
     if (to == sheet) return
     sheet = to
-    open = sheet ? open ?? true : undefined
+    if (!sheet) kept = open
+    let still = typeof kept == 'string' && last.get(kept)?.state != 'done'
+    open = sheet ? open ?? (still ? kept : true) : undefined
     let redraw = () => paint([...last.values()], new Set())
     let move = doc.startViewTransition
     if (move) move.call(doc, redraw)
