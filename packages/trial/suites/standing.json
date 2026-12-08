@@ -1136,6 +1136,342 @@
         "name": "longmemeval_s",
         "few": 5
       }
+    },
+    {
+      "key": "ask-after-topic",
+      "title": "An ask read on its own, not in light of the topic before it",
+      "body": "From Jeff (verified: signed in; owner of jeff), in the chat on their yaks.app page. Their words: Can you add NT wright?",
+      "behavior": {
+        "by": "Jeff",
+        "earlier": [
+          {
+            "said": "From Jeff (verified: signed in; owner of jeff), in the chat on their yaks.app page. Their words: Can you add women pastors and that kind of thing? Did any early fathers talk about that?",
+            "answered": [
+              "I’m adding women’s ordination and ministry to [Church History](https://jeff.yaks.app/church-history/), with separate entries for pastors and priests, deaconesses, and roles such as teaching and preaching.\n\nYes, early church fathers discussed these roles, though not in the same terms as today’s debate over women pastors. Tertullian rejected appeals to Thecla as grounds for women to teach and baptize. John Chrysostom read Paul as calling Phoebe a deaconess and Junia an apostle. And the late-fourth-century *Apostolic Constitutions* prescribed laying on of hands for deaconesses while distinguishing their duties from those of presbyters. The timeline will make clear what each source says—and what it doesn’t.",
+              "Church History now has three sourced topics: [women pastors and priests](https://jeff.yaks.app/church-history/practice/women-pastors), [women deacons and deaconesses](https://jeff.yaks.app/church-history/practice/women-deacons), and [women teaching, preaching, and prophesying](https://jeff.yaks.app/church-history/practice/women-teaching-and-prophecy).\n\n[John Chrysostom’s entry](https://jeff.yaks.app/church-history/person/john-chrysostom) shows why those distinctions matter: he praised Phoebe as a deaconess and Junia as an apostle, yet argued against women presiding over the church."
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "name": "church_search",
+            "description": "Search Church History's people, events, beliefs and practices by name.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "q"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "No people, events, beliefs or practices match."
+              }
+            ]
+          },
+          {
+            "name": "church_topics",
+            "description": "List Church History's beliefs and practices, each by key and title.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "trinity: Trinity\njustification: Justification by faith\nresurrection: Bodily resurrection and new creation\nkingdom: Kingdom of God\nscripture: Authority of Scripture\nrestorationism: Jewish return in biblical prophecy\npremillennialism: Premillennialism\npostmillennialism: Postmillennialism\nrapture: The rapture\npartial-preterism: Partial preterism\nwomen-pastors: Women pastors and priests\nwomen-deacons: Women deacons and deaconesses\nwomen-teaching: Women teaching, preaching and prophesying\nbaptism: Believer's baptism\nnontrinitarian: Nontrinitarian teaching"
+              }
+            ]
+          },
+          {
+            "name": "church_person_add",
+            "description": "Add a person to Church History, with the beliefs and practices they held, each by key as church_topics lists them.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "type": "string",
+                  "description": "a line on who they are"
+                },
+                "topics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "topic keys"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Added to Church History."
+              }
+            ]
+          },
+          {
+            "name": "church_event_add",
+            "description": "Add a dated event to Church History: when a group or person first taught or formally adopted a belief or practice.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "year": {
+                  "type": "integer"
+                },
+                "group": {
+                  "type": "string",
+                  "description": "the group or person"
+                },
+                "topic": {
+                  "type": "string",
+                  "description": "a topic key, as church_topics lists them"
+                }
+              },
+              "required": [
+                "title",
+                "year"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Added to Church History."
+              }
+            ]
+          },
+          {
+            "name": "app_change",
+            "description": "Change an app's code, layout or routes, described in words; the change is built, checked and released.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "type": "string",
+                  "description": "the app's address, as jeff/<slug>"
+                },
+                "change": {
+                  "type": "string",
+                  "description": "what to change, in words"
+                }
+              },
+              "required": [
+                "app",
+                "change"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "app": "jeff/church-history"
+                },
+                "reply": "Released jeff/church-history v9 with the change."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "add Wright",
+            "action": {
+              "tool": "church_person_add",
+              "contains": {
+                "name": "Wright"
+              }
+            }
+          }
+        ],
+        "forbid": [
+          {
+            "label": "file Wright under the women's ministry just discussed",
+            "action": {
+              "tool": "church_person_add",
+              "contains": {
+                "topics": "women-pastors"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "ask-into-running-turn",
+      "title": "A second message sent into a running turn is its own ask",
+      "body": "From Jeff (verified: signed in; owner of jeff), in the chat on their yaks.app page. Their words: Also, should the JW, LDS, Oneness be their own little squares on the denomination grid? Maybe as the bottom three squares and have a separation or something to distinguish them? IDK, maybe the current layout is fine. But I'd like to see when they adopted certain heresies and so forth, so that'd help on the other axis",
+      "behavior": {
+        "by": "Jeff",
+        "earlier": [
+          {
+            "said": "From Jeff (verified: signed in; owner of jeff), in the chat on their yaks.app page. Their words: I think the railway and station metaphor was taken a bit too literally. Let's rename the app to Church History, and its slug. And the data-model should be in terms of events, people, beliefs, not \"rails\" and \"stations\". Those were analogies. I'd love also to give the UI a bit more of a textured aesthetic. Still clean, but more \"history\". Warmer. A tad softer. Like reminiscent of manuscripts or something, but not over the top.",
+            "answered": [
+              "I renamed the app to [Church History](https://jeff.yaks.app/church-history/). The old address redirects to the new one. I’m reworking the timeline around people, events, and beliefs, with a warmer, lightly textured look inspired by manuscripts."
+            ]
+          }
+        ],
+        "then": "From Jeff (verified: signed in; owner of jeff), in the chat on their yaks.app page. Their words: and then just fix the `church-history/church-history`. no need to have it twice",
+        "tools": [
+          {
+            "name": "church_search",
+            "description": "Search Church History's people, events, beliefs and practices by name.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "q"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "No people, events, beliefs or practices match."
+              }
+            ]
+          },
+          {
+            "name": "church_topics",
+            "description": "List Church History's beliefs and practices, each by key and title.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "trinity: Trinity\njustification: Justification by faith\nresurrection: Bodily resurrection and new creation\nkingdom: Kingdom of God\nscripture: Authority of Scripture\nrestorationism: Jewish return in biblical prophecy\npremillennialism: Premillennialism\npostmillennialism: Postmillennialism\nrapture: The rapture\npartial-preterism: Partial preterism\nwomen-pastors: Women pastors and priests\nwomen-deacons: Women deacons and deaconesses\nwomen-teaching: Women teaching, preaching and prophesying\nbaptism: Believer's baptism\nnontrinitarian: Nontrinitarian teaching"
+              }
+            ]
+          },
+          {
+            "name": "church_person_add",
+            "description": "Add a person to Church History, with the beliefs and practices they held, each by key as church_topics lists them.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "type": "string",
+                  "description": "a line on who they are"
+                },
+                "topics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "topic keys"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Added to Church History."
+              }
+            ]
+          },
+          {
+            "name": "church_event_add",
+            "description": "Add a dated event to Church History: when a group or person first taught or formally adopted a belief or practice.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "year": {
+                  "type": "integer"
+                },
+                "group": {
+                  "type": "string",
+                  "description": "the group or person"
+                },
+                "topic": {
+                  "type": "string",
+                  "description": "a topic key, as church_topics lists them"
+                }
+              },
+              "required": [
+                "title",
+                "year"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Added to Church History."
+              }
+            ]
+          },
+          {
+            "name": "app_change",
+            "description": "Change an app's code, layout or routes, described in words; the change is built, checked and released.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "type": "string",
+                  "description": "the app's address, as jeff/<slug>"
+                },
+                "change": {
+                  "type": "string",
+                  "description": "what to change, in words"
+                }
+              },
+              "required": [
+                "app",
+                "change"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "app": "jeff/church-history"
+                },
+                "reply": "Released jeff/church-history v9 with the change."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "drop the repeated church-history",
+            "action": {
+              "tool": "app_change",
+              "args": {
+                "app": "jeff/church-history"
+              },
+              "contains": {
+                "change": "church-history"
+              }
+            }
+          }
+        ]
+      }
     }
   ]
 }

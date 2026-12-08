@@ -157,8 +157,10 @@ test("a case's earlier conversation is already answered when its message comes",
       earlier: [{ said: 'Add women pastors.', answered: ['On it.', 'Done.'] }],
     },
   })
-  // One turn, for the case's message, with the earlier exchange before it.
+  // One turn, for the case's message, with the earlier exchange before it;
+  // what the attempt said is that turn's reply alone.
   equal((ended.trace as Trace).requests, 1)
+  equal(ended.reply, 'Added.')
   equal(heard, [[
     { kind: 'user', text: 'Add women pastors.' },
     { kind: 'assistant', text: 'On it.' },

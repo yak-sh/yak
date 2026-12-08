@@ -149,6 +149,8 @@ export let attempt = async (o: {
   // The conversation so far: a session holding its model until the case's
   // message, with each earlier message and its replies already in it.
   let earlier = o.spec.earlier ?? []
+  // The replies the case wrote in, which the attempt never said.
+  let seeded = earlier.reduce((n, { answered }) => n + answered.length, 0)
   let begun = async () => {
     if (!earlier.length) {
       return await a.start(o.prompt, { effort: o.effort, by })
@@ -186,7 +188,7 @@ export let attempt = async (o: {
     return {
       // What the session said, beside what it did: why an attempt that
       // called nothing passed nothing.
-      reply: entries.filter(said).map(textOf).join('\n\n'),
+      reply: entries.filter(said).slice(seeded).map(textOf).join('\n\n'),
       trace,
       usage: Object.fromEntries(
         ['input_tokens', 'output_tokens', 'cached_tokens'].flatMap((key) => {
