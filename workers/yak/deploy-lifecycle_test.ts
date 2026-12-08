@@ -45,7 +45,7 @@ let fixture = async (env: Env, dir: Directory) => {
     space: 'ada',
     slug: 'recipes',
     title: 'R',
-    kit: false,
+    blank: true,
   })
   let args = {
     space: 'ada',

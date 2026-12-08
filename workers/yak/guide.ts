@@ -118,8 +118,8 @@ none of that.
 
 ${hosted(APP_CULTURE, env)}
 
-Use the default UI kit starter for interactive apps. Open the app’s
-style-guide before editing its theme or controls.
+Every new app starts on the UI kit starter. Open the app’s style-guide
+before editing its theme or controls.
 
 ${brief(TOOLKIT, PAGES.filter(({ slug }) => slug != 'toolkit'))}
 
@@ -165,14 +165,13 @@ Five steps:
 
 1. app_new — the app. Leave the space argument out: signing in gave them
    one, and every tool uses it unless they have several. It stages a
-   full-screen UI kit starter with a toolbar and theme.css. Use the kit
-   for interactive apps; pass kit: false for a plain HTML page
+   full-screen UI kit starter with a toolbar and theme.css
    (${url(env, '/docs/kits.md#start-an-app')}).
    Its address serves nothing until step 4, so say nothing to the person
    about the app yet.
-2. app_files — keep the kit starter’s index.html and draw views in main.tsx,
-   or edit index.html if you chose plain HTML. Send all changed files in one
-   call as files: [{path, content}, ...]. Write an icon.svg
+2. app_files — keep the kit starter’s index.html and draw views in main.tsx.
+   Send all changed files in one call as files: [{path, content}, ...].
+   Write an icon.svg
    beside index.html as well, as content: a square viewBox, a background that
    fills it, and shapes rather than <text>, which has no font. The platform
    draws it as the icon.png a phone's home screen shows. Put the pages'

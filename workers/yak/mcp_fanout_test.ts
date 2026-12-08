@@ -45,7 +45,7 @@ test('MCP discovery fetches zero app Stores and a named write fetches only its a
     let space = ''
     for (let app of ['recipes', 'chores', 'garden']) {
       let made = await agent.tool('app_new', {
-        kit: false,
+        blank: true,
         slug: app,
         title: app,
       })
@@ -127,7 +127,12 @@ test('a scoped Operator read and its authorship check only ask the selected Stor
     let agent = connector(k, person.cookie)
     let space = person.name
     for (let app of ['recipes', 'chores']) {
-      await agent.tool('app_new', { space, slug: app, title: app, kit: false })
+      await agent.tool('app_new', {
+        space,
+        slug: app,
+        title: app,
+        blank: true,
+      })
       await agent.tool('app_deploy', { space, app })
     }
     let eid = crypto.randomUUID()
@@ -180,7 +185,12 @@ test('a scoped graph_show of a full eid uses one Store query and no directory fi
     let person = await signIn(k)
     let agent = connector(k, person.cookie)
     let space = person.name, app = 'lookup'
-    await agent.tool('app_new', { space, slug: app, title: app, kit: false })
+    await agent.tool('app_new', {
+      space,
+      slug: app,
+      title: app,
+      blank: true,
+    })
     await agent.tool('app_deploy', { space, app })
     let eid = mint(), former = mint()
     await agent.tool('graph_apply', {
@@ -222,7 +232,7 @@ test('a named text edit does not read the same entity from another space', async
         space: slug,
         slug: app,
         title: app,
-        kit: false,
+        blank: true,
       })
       await agent.tool('app_deploy', { space: slug, app })
       await agent.tool('graph_apply', {

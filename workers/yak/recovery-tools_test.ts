@@ -525,7 +525,7 @@ test('graph_query distinguishes open file drafts from typed drafts', async () =>
 test('graph_query rewrites the guessed subject of a detected face', async () => {
   let at = { space, app: 'faces' }
   await owner.tool('app_new', {
-    kit: false,
+    blank: true,
     space,
     slug: at.app,
     title: 'Faces',
@@ -682,7 +682,7 @@ test('first-deploy advice contains callable arguments and respects space access'
   ) ?? []
   ok(create && release, refusal.message)
   // This probe has no compiler; use the plain HTML starter.
-  await editor.tool('app_new', { ...JSON.parse(create), kit: false })
+  await editor.tool('app_new', { ...JSON.parse(create), blank: true })
   let deployed = await editor.answer('app_deploy', JSON.parse(release))
   equal(deployed.value?.version, 1)
 })

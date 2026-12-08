@@ -870,7 +870,7 @@ let createGivingApp = async (
       slug,
       title: 'Giving',
       access: 'public',
-      starter: false,
+      blank: true,
     })
   } catch (error) {
     if (!(error instanceof CallError)) throw error

@@ -462,7 +462,7 @@ await agent.tool('app_new', {
   space,
   slug: unwritten.app,
   title: 'Unwritten',
-  starter: false,
+  blank: true,
 })
 let draft = (await agent.answer('app_files', {
   space,

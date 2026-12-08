@@ -76,7 +76,7 @@ await launch('app_new', {
   slug: 'website',
   title: 'Website',
   access: 'private',
-  starter: false,
+  blank: true,
 })
 
 test("the owner's app access change runs immediately after a helper note receipt", async () => {

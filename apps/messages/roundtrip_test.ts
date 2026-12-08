@@ -34,6 +34,7 @@ let FILES = [
   'html.js',
   'theme.js',
   'style.css',
+  'theme.css',
   'icon.svg',
   'seed.json',
   'vocab.json',

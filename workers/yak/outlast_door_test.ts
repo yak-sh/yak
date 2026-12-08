@@ -580,7 +580,13 @@ test('feedback keeps the last app opened by app_new, outlasting deploy and outla
       space,
       slug: 'board',
       title: 'Board',
-      kit: false,
+      blank: true,
+    })
+    await agent.tool('app_files', {
+      space,
+      app: 'board',
+      path: 'index.html',
+      content: '<h1>Board</h1>',
     })
     assertStringIncludes(
       await say('The new board needs a label.'),

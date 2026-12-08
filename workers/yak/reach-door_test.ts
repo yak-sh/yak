@@ -1,7 +1,7 @@
 // The page graph's door (reach-door.ts): a signed-in tab reads and writes
 // across every store its person reaches, as its own session, and a tab drawn
 // for someone else writes nothing.
-import { clock, equal, test, until } from '@yaks/testing'
+import { clock, equal, ok, test, until } from '@yaks/testing'
 import type { Frame } from '@yaks/api'
 import type { Bundle } from '@yaks/graph'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -408,7 +408,9 @@ test('a tab reads what an app it may open is made of, and nothing of one it may 
   let notes = (await k.dir.apps(space)).find((a) => a.slug == 'notes')!
   let line = appMaking(notes.eid)
   let made = makingOf(await rowsOf(ada, line), notes.eid)
-  equal([made?.made.kinds, made?.steps, made?.draft], [[], [], null])
+  // The seeded page is the draft's one page, so its link is shown.
+  equal([made?.made.kinds, made?.steps], [[], []])
+  ok(made?.draft?.startsWith('https://adas.yaks.app/notes/~'))
   equal(await rowsOf(bea, line), [])
   equal(await rowsOf(ada, appMaking(crypto.randomUUID())), [])
 })

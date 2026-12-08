@@ -44,7 +44,7 @@ let run = (
   )
 }
 let made = async (slug: string) => {
-  await run('app_new', { slug, title: slug, access: 'public', starter: false })
+  await run('app_new', { slug, title: slug, access: 'public', blank: true })
   return slug
 }
 
@@ -106,34 +106,7 @@ test('a released draft handle names the release and the current draft', async ()
   equal((await read(short(current))).value?.content, '<h1>Current</h1>')
 })
 
-test('kit: false stages an editable plain HTML starter in the first draft', async () => {
-  let app = 'starter-workspace'
-  let title = 'Plans <&> work'
-  let made = await run('app_new', { slug: app, title, kit: false })
-  ok(made.text.includes('A plain HTML starter is staged'))
-  ok(made.text.includes('"@yaks/ui": "platform"'), made.text)
-  equal(Object.keys(await held(app)).sort(), ['index.html', 'theme.css'])
-  ok(made.value?.draft)
-  equal(made.value?.deployed, false)
-  let read = () => run('app_files', { app, op: 'read', path: 'index.html' })
-  let { document } = parseHTML(String((await read()).value?.content))
-  equal(document.querySelector('header h1')?.textContent, title)
-  ok(document.querySelector('main'))
-  // A plain page wears what its own files say, and nothing of the kit's.
-  equal(document.documentElement.hasAttribute('data-yak-kit'), false)
-  equal(
-    [...document.querySelectorAll('link[rel=stylesheet]')].map((l) =>
-      l.getAttribute('href')
-    ),
-    ['./theme.css'],
-  )
-  let content = '<main>Your plans</main>'
-  let wrote = await run('app_files', { app, path: 'index.html', content })
-  equal(wrote.value?.draft, made.value?.draft)
-  equal((await read()).value?.content, content)
-})
-
-test('app_new defaults to staging a UI kit module page and dependencies in one draft', async () => {
+test('app_new stages a UI kit module page and dependencies in one draft', async () => {
   let app = 'starter-kit'
   let title = 'Plans <&> work'
   let made = await run('app_new', { slug: app, title })
@@ -173,21 +146,28 @@ test('app_new defaults to staging a UI kit module page and dependencies in one d
   equal(await pages(), [title])
 })
 
-test('starter: false overrides either kit choice and the default', async () => {
-  for (let kit of [undefined, true, false]) {
-    let slug = `no-starter-${kit ?? 'default'}`
-    let made = await run('app_new', {
-      slug,
-      title: slug,
-      starter: false,
-      ...(kit === undefined ? {} : { kit }),
-    })
-    // What a build gives up without the starter, and how it takes it back.
-    ok(made.text.includes('It has no UI kit until its package.json'), made.text)
-    equal(made.value?.draft, undefined)
-    equal(await open(slug), [])
-    equal(await held(slug), {})
-  }
+test('blank: true stages nothing, and a kit sent by an older caller changes nothing', async () => {
+  let made = await run('app_new', {
+    slug: 'no-starter',
+    title: 'No starter',
+    blank: true,
+  })
+  ok(made.text.includes('It has no UI kit until its package.json'), made.text)
+  equal(made.value?.draft, undefined)
+  equal(await open('no-starter'), [])
+  equal(await held('no-starter'), {})
+  let kit = await run('app_new', {
+    slug: 'kit-false',
+    title: 'Kit',
+    kit: false,
+  })
+  equal(Object.keys(await held('kit-false')).sort(), [
+    'index.html',
+    'main.tsx',
+    'package.json',
+    'theme.css',
+  ])
+  ok(kit.value?.draft)
 })
 
 // Files as the tool takes them, and as a read answers them: path to sha.

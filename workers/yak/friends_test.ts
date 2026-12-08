@@ -17,7 +17,14 @@ import {
   messagesOf,
 } from '@yaks/platform/account-rows'
 import { noted } from '@yaks/notify/whereabouts'
-import { connector, kernel, saveAccount, signIn, wrote } from './probe.ts'
+import {
+  connector,
+  kernel,
+  plainPage,
+  saveAccount,
+  signIn,
+  wrote,
+} from './probe.ts'
 import { managePath, talkPath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { APP_FRIEND, APP_FRIENDS } from '@yaks/platform/app-friends'
@@ -152,7 +159,7 @@ test('nobody friends themselves or a person who is not on yaks.app', async () =>
 await connector(k, eve.cookie).answer('friend_add', { email: fay.email })
 await connector(k, fay.cookie).answer('friend_add', { email: eve.email })
 await connector(k, eve.cookie).tool('app_new', {
-  kit: false,
+  blank: true,
   space: eveSpace.slug,
   slug: 'gift',
   title: 'Gift',
@@ -251,7 +258,7 @@ test('only a confirmed friend can be picked', async () => {
 // private app of her own.
 let faySpace = await k.dir.own(fay.person)
 await connector(k, fay.cookie).tool('app_new', {
-  kit: false,
+  blank: true,
   space: faySpace.slug,
   slug: 'secret',
   title: 'Secret',
@@ -612,7 +619,7 @@ test('a friends-only release follows confirmation and removal across its read do
       headers: { ...init?.headers, ...(p ? { cookie: p.cookie } : {}) },
     })
   await agent.tool('app_new', {
-    kit: false,
+    blank: true,
     slug,
     title: 'Friends-only calendar',
     access: 'public',
@@ -620,9 +627,10 @@ test('a friends-only release follows confirmation and removal across its read do
   assertEquals((await k.dir.app(space, slug))?.access, 'public')
   await agent.tool('app_files', {
     app: slug,
-    op: 'write',
-    path: 'club.txt',
-    content: 'Club meeting',
+    files: [
+      { path: 'index.html', content: plainPage('Friends-only calendar') },
+      { path: 'club.txt', content: 'Club meeting' },
+    ],
   })
   await agent.tool('app_deploy', { app: slug })
   await agent.tool('graph_apply', {

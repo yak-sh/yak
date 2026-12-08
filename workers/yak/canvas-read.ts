@@ -19,7 +19,7 @@ import {
 } from '@yaks/platform/app-canvas'
 import { editedAt } from '@yaks/platform/draft-choice'
 import { madeOf, pagesOf } from '@yaks/platform/app-made'
-import { appStarter, kitStarter } from '@yaks/platform/app-starter'
+import { appStarter } from '@yaks/platform/app-starter'
 import { VOCABS } from '@yaks/platform/manifest'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { CallError } from '@yaks/tools/errors'
@@ -147,12 +147,12 @@ let makingOf = async (
   let words = file ? await draft.view.read(`${draft.root}/${file}`) : null
   // The starter stays editable in the draft. Show the app's data and commands
   // first, then open Preview when the builder writes a page.
-  let starter = app.version ? null : appStarter(app.title)
-  let kit = app.version || !draft.files['main.tsx']
+  let starter = app.version || !draft.files['main.tsx']
     ? null
-    : kitStarter(app.title)
-  let kitPage = kit && draft.files['main.tsx'] === await digest(kit['main.tsx'])
-    ? kit['index.html']
+    : appStarter(app.title)
+  let untouched = starter &&
+      draft.files['main.tsx'] === await digest(starter['main.tsx'])
+    ? starter['index.html']
     : null
   let pages = pagesOf(
     (await Promise.all(
@@ -166,7 +166,7 @@ let makingOf = async (
       ),
     )).filter(([path, html]) =>
       path != 'style-guide.html' &&
-      (path != 'index.html' || (html != starter && html != kitPage))
+      (path != 'index.html' || html != untouched)
     ),
   )
   let shown = !!pages.length && draft.unreleased && !!env.SESSION_SECRET &&

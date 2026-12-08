@@ -19,6 +19,7 @@ test('a task completed in a sibling app changes Pip for one Vale hero', async ()
       'main.js',
       'state.js',
       'style.css',
+      'theme.css',
       'seed.json',
       'vocab.json',
     ]

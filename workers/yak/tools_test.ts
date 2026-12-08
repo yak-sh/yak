@@ -560,7 +560,7 @@ let deployRoundTrips = await (async () => {
     space: 'ada',
     slug: 'recipes',
     title: 'R',
-    starter: false,
+    blank: true,
   })
   await booted(setup)
 
@@ -611,7 +611,7 @@ test('a deploy that died holding its fence lifts it as it recovers', async () =>
     space: 'ada',
     slug: 'site',
     title: 'Site',
-    starter: false,
+    blank: true,
   })
   await booted(ctx)
   let target = { space: 'ada', app: 'site' }

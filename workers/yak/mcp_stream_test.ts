@@ -60,7 +60,7 @@ test('the stream names its session and replays a missed line', async () => {
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
       .exec(
         await agent.tool('app_new', {
-          kit: false,
+          blank: true,
           slug: 'walks',
           title: 'Walks',
         }),
@@ -174,7 +174,7 @@ test(
       let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
         .exec(
           await agent.tool('app_new', {
-            kit: false,
+            blank: true,
             slug: 'runs',
             title: 'Run club',
           }),
@@ -237,7 +237,7 @@ test(
       let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
         .exec(
           await agent.tool('app_new', {
-            kit: false,
+            blank: true,
             slug: 'walks',
             title: 'Walks',
           }),

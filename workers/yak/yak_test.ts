@@ -99,7 +99,7 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
       slug: 'recipes',
       title: 'recipes',
       access: 'public',
-      starter: false,
+      blank: true,
     })
     await agent.tool('app_new', {
       space: jeff69,

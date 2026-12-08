@@ -14,7 +14,7 @@ let agent = connector(k, owner.cookie)
 let host = `${owner.email.split('@')[0]}.${k.host}`
 let slug = `calendar${crypto.randomUUID().slice(0, 6)}`
 await agent.tool('app_new', {
-  kit: false,
+  blank: true,
   slug,
   title: 'Calendar',
   access: 'public',
@@ -89,7 +89,7 @@ let shut = await k.at(host, path, { headers: { cookie: owner.cookie } })
 // Simulate an immutable release whose event word predates the platform's.
 let legacy = `legacy${crypto.randomUUID().slice(0, 6)}`
 await agent.tool('app_new', {
-  kit: false,
+  blank: true,
   slug: legacy,
   title: 'Legacy',
   access: 'public',
@@ -122,7 +122,7 @@ let oldText = await oldFeed.text()
 // namespace is bound last, so every request above asked no worker.
 let drawn = `drawn${crypto.randomUUID().slice(0, 6)}`
 await agent.tool('app_new', {
-  kit: false,
+  blank: true,
   slug: drawn,
   title: 'Drawn',
   access: 'public',

@@ -4,7 +4,6 @@ import './runtime-resolve.ts'
 import { settingsEid as spaceEid } from '@yaks/platform/space-pages'
 import { apex } from '@yaks/platform/host'
 import { routesOf } from '@yaks/platform/route-memory'
-import { plainStarter } from '@yaks/platform/app-starter'
 import { challenge } from '@yaks/oauth'
 import { afterAll, cleanup, clock } from '@yaks/testing'
 import { COOKIE, sign, verify } from './lib/token.ts'
@@ -1109,15 +1108,14 @@ let ownedAll = async (
   return eids
 }
 
-// The files app_new stages beside index.html in a seeded app titled `title`.
-export let starterFiles = (title: string): Record<string, string> => {
-  let { 'index.html': _, ...rest } = plainStarter(title)
-  return rest
-}
-
 // A signed-in person with spaces and public apps: they own each space
-// (`owned`) and make its apps through their own agent's app_new. Returns who
-// they are, and the eids by slug.
+// (`owned`) and make its apps through their own agent's app_new, blank, each
+// given a one-line `page` so it compiles nothing. Returns who they are, and
+// the eids by slug.
+// The page a seeded app starts with.
+export let plainPage = (title: string) =>
+  `<!doctype html>\n<title>${title}</title>\n<h1>${title}</h1>\n`
+
 export let seed = async (
   k: Kernel,
   spaces: { slug: string; apps: string[] }[],
@@ -1136,7 +1134,13 @@ export let seed = async (
         slug: app,
         title: app,
         access: 'public',
-        kit: false,
+        blank: true,
+      })
+      await agent.tool('app_files', {
+        space: slug,
+        app,
+        path: 'index.html',
+        content: plainPage(app),
       })
       eids.push([`${slug}/${app}`, eid])
     }

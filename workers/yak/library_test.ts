@@ -101,7 +101,7 @@ test('a library app keeps a web article and answers a visitor citing it', async 
     let agent = connector(k, who.cookie)
     let at = { space: 'church', app: 'library' }
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       ...at,
       slug: 'library',
       title: 'Catechism',

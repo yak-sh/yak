@@ -11,15 +11,15 @@ doc:
 
 Start from the yaks app standard in your briefing (`guide` with page `culture`).
 
-For interactive apps, use the default UI kit starter from `app_new`. Keep its
-`index.html` and draw views in `main.tsx` from @yaks/ui and @yaks/ux. A look the
-person asks for (skeuomorphic, retro, playful) is the app's theme: open its
-`style-guide`, set the tokens in `theme.css`, and give the app's own pieces (a
-card, a board, a page) their look in its CSS. Its buttons, fields, tabs and
-dialogs stay the kit's, and so does what they do: a form that keeps its typing
-is `Submit`, a chat that stays at the newest line is `Conversation`, an edit
-shown at once is `useStoreEdit` (the kits page's behaviour table). Never write
-the app's own scrolling, Enter handling or draft keeping.
+Every app starts on the UI kit starter `app_new` stages. Keep its `index.html`
+and draw views in `main.tsx` from @yaks/ui and @yaks/ux. A look the person asks
+for (skeuomorphic, retro, playful) is the app's theme: open its `style-guide`,
+set the tokens in `theme.css`, and give the app's own pieces (a card, a board, a
+page) their look in its CSS. Its buttons, fields, tabs and dialogs stay the
+kit's, and so does what they do: a form that keeps its typing is `Submit`, a
+chat that stays at the newest line is `Conversation`, an edit shown at once is
+`useStoreEdit` (the kits page's behaviour table). Never write the app's own
+scrolling, Enter handling or draft keeping.
 
 A new app is made, not drafted. Once its first draft works (app_preview at phone
 and desktop widths shows it), release it with app_deploy as its first version

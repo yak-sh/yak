@@ -211,7 +211,7 @@ test('the door before anyone signs in', async () => {
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
       .exec(
         await agent.tool('app_new', {
-          kit: false,
+          blank: true,
           slug: 'runs',
           title: 'Run club',
         }),
@@ -452,7 +452,7 @@ test('signed out: the gallery, the guide, and one public app', async () => {
       access?: string,
     ) => {
       await agent.tool('app_new', {
-        kit: false,
+        blank: true,
         space: ada30,
         slug,
         title: slug,

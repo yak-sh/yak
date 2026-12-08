@@ -152,7 +152,7 @@ let bench = async (answer: (cmd: string) => Ran | void = () => {}) => {
   let { env } = scenario
   let ctx = ctxOf(env)
   await tool('app_new').run(ctx, {
-    kit: false,
+    blank: true,
     slug: 'chess',
     title: 'Chess',
     access: 'public',

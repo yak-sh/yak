@@ -11,7 +11,7 @@ Donations.
 
 ## Deploying it
 
-    app_new(slug: 'give', title: 'Give', access: 'public', starter: false)
+    app_new(slug: 'give', title: 'Give', access: 'public', blank: true)
     app_files(app: 'give', files: [ … every file in this folder … ])
     app_deploy(app: 'give')
 

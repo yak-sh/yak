@@ -128,8 +128,8 @@ export let jobs: Record<string, Job> = {
     reporting(env, row, async () => {
       let { compiling } = await import('./esbuild.ts')
       let { keptToolkit } = await import('@yaks/platform/hashed')
-      let { kitStarter } = await import('@yaks/platform/app-starter')
-      await keptToolkit(compiling(env), kitStarter('')['package.json'])
+      let { appStarter } = await import('@yaks/platform/app-starter')
+      await keptToolkit(compiling(env), appStarter('')['package.json'])
     }),
   // The remake sweep, fired by a release's remake row (remake.ts).
   remake: (env, row) =>

@@ -267,7 +267,11 @@ test('an invited person gets a space of their own', async () => {
     let jeff = await signIn(k)
     let his = connector(k, jeff.cookie)
     let mine = jeff.email.split('@')[0]
-    await his.tool('app_new', { kit: false, slug: 'recipes', title: 'Recipes' })
+    await his.tool('app_new', {
+      blank: true,
+      slug: 'recipes',
+      title: 'Recipes',
+    })
     await his.tool('app_files', {
       app: 'recipes',
       op: 'write',
@@ -304,7 +308,7 @@ test('an invited person gets a space of their own', async () => {
     )
     assertStringIncludes(
       await agent.tool('app_new', {
-        kit: false,
+        blank: true,
         slug: 'notes',
         title: 'Notes',
       }),
@@ -331,7 +335,7 @@ test(
       let host = `${mine}.yaks.app`
       for (let slug of ['arena', 'ledger']) {
         await his.tool('app_new', {
-          kit: false,
+          blank: true,
           slug,
           title: slug,
           access: 'private',
@@ -430,7 +434,7 @@ test('a project document is an entity, and search finds it', async () => {
     let jeff = await signIn(k)
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'idler-rpg',
       title: 'Idler',
     })
@@ -504,7 +508,11 @@ test('the answers four builders had to guess at', async () => {
   try {
     let them = await signIn(k)
     let agent = connector(k, them.cookie)
-    await agent.tool('app_new', { kit: false, slug: 'diary', title: 'Diary' })
+    await agent.tool('app_new', {
+      blank: true,
+      slug: 'diary',
+      title: 'Diary',
+    })
     await agent.tool('app_files', {
       app: 'diary',
       op: 'write',

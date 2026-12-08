@@ -113,7 +113,7 @@ await agent.tool('app_files', {
 await agent.tool('app_deploy', { space, app: 'front' })
 let customHost = `${space}.example`
 await agent.tool('app_new', {
-  kit: false,
+  blank: true,
   space,
   slug: 'gated',
   title: 'Gated',

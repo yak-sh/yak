@@ -5,45 +5,14 @@ export { APP_GUIDE_CSS, APP_SPECIMENS_JS } from './routes.ts'
 
 export let APP_SHELL_CSS = '/_app-shell.css'
 
-let head = (title: string, kit: boolean) =>
+let page = (title: string): string =>
   `<!doctype html>
-<html lang="en"${kit ? ' data-yak-kit' : ''}>
+<html lang="en" data-yak-kit>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${esc(title)}</title>
-    <link rel="stylesheet" href="./theme.css">`
-
-/** The editable first page of a newly created app: plain HTML, wearing only
- * what its own files say. The kit starter is the one that asks for the kit. */
-export let appStarter = (title: string): string =>
-  `${head(title, false)}
-  </head>
-  <body>
-    <header>
-      <h1>${esc(title)}</h1>
-    </header>
-    <main>
-      <section data-view="">
-        <!-- Start with what the person came here to do. -->
-      </section>
-    </main>
-    <script type="module">
-      import { router } from './api/client.js'
-
-      // Link to views with <a data-route href="view"> and give each a path.
-      router().start(({ path }) => {
-        for (let view of document.querySelectorAll('[data-view]')) {
-          view.hidden = view.dataset.view !== path
-        }
-      })
-    </script>
-  </body>
-</html>
-`
-
-let kitPage = (title: string): string =>
-  `${head(title, true)}
+    <link rel="stylesheet" href="./theme.css">
   </head>
   <body>
     <div id="app"></div>
@@ -84,35 +53,29 @@ app.start(({ path }: { path: string }) => {
 
 // The style guide is no file of the app's: the platform answers
 // `./style-guide` for every app (app-style-guide.ts `guidePage`), wearing the
-// app's theme, unless the app writes a guide of its own (D-497). The kit's
-// theme names the tokens; a plain page has none until its theme sets them.
-let theme = (body: string): Record<string, string> => ({
-  'theme.css': `:root {
+// app's theme, unless the app writes a guide of its own (D-497). The kit
+// names the tokens; the app's theme sets them.
+let theme = `:root {
   /* Set shared color and type tokens here. */
 }
 
 body {
   margin: 0;
-  ${body}
+  font: var(--size)/1.5 var(--font);
+  color: var(--text);
+  background: var(--bg);
 }
-`,
-})
+`
 
 let manifest = (dependencies: Record<string, string>) =>
   JSON.stringify({ dependencies }, null, 2) + '\n'
 
-/** The HTML starter and its theme share one draft. */
-export let plainStarter = (title: string): Record<string, string> => ({
-  'index.html': appStarter(title),
-  ...theme('font: 1rem/1.5 system-ui, sans-serif;'),
-})
-
-/** The editable kit starter, staged together in one draft. */
-export let kitStarter = (title: string): Record<string, string> => ({
-  'index.html': kitPage(title),
-  ...theme(`font: var(--size)/1.5 var(--font);
-  color: var(--text);
-  background: var(--bg);`),
+/** What app_new stages in a new app's first draft: a page module that
+ * imports the platform's kit, never a copy of it, so the kit's fixes reach
+ * every app. */
+export let appStarter = (title: string): Record<string, string> => ({
+  'index.html': page(title),
+  'theme.css': theme,
   'main.tsx': kitModule,
   'package.json': manifest({
     '@yaks/ui': 'platform',

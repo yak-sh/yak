@@ -77,7 +77,7 @@ test('the reads answer rows that fit the schema their tools are listed with', as
     let owner = await k.account()
     let agent = connector(k, owner.cookie)
     let made = await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'merge',
       title: 'Merge',
     })
@@ -222,7 +222,7 @@ test('a tool that names one app reads the directory once', async () => {
     let made = await connector(k, cookie).tool('app_new', {
       slug: 'once',
       title: 'Once',
-      starter: false,
+      blank: true,
     })
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/.exec(made)![1]
     let hops = async (name: string, args: Record<string, unknown>) => {
@@ -267,7 +267,7 @@ test('app_list reads the directory once', async () => {
     let { cookie } = await k.account()
     let agent = connector(k, cookie)
     let made = await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'listed',
       title: 'Listed',
     })
@@ -567,7 +567,11 @@ test(
     let k = await kernel()
     try {
       let agent = connector(k, (await k.account()).cookie)
-      await agent.tool('app_new', { kit: false, slug: 'notes', title: 'Notes' })
+      await agent.tool('app_new', {
+        blank: true,
+        slug: 'notes',
+        title: 'Notes',
+      })
       for (let key of ['bundles', 'change', 'entities']) {
         let title = `Written through ${key}`
         let said = await agent.tool('graph_apply', {
@@ -599,7 +603,7 @@ test('graph_show and graph_apply take the space and app other tools take', async
     let person = await k.account()
     let agent = connector(k, person.cookie)
     let made = await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'notes',
       title: 'Notes',
     })
@@ -630,7 +634,7 @@ test('graph_show and graph_apply take the space and app other tools take', async
     let other = unique('another')
     await owned(k, person.person, other)
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       space: other,
       slug: 'notes',
       title: 'Notes',
@@ -663,7 +667,7 @@ test('graph_show and graph_apply take the space and app other tools take', async
     assertEquals(await titles(`${other}/notes`), ['Existing home', 'Qualified'])
 
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       space,
       slug: 'extra',
       title: 'Extra',
@@ -690,7 +694,7 @@ test('graph_show reads ids joined by commas, in=<app> and the directory', async 
     let person = await k.account()
     let agent = connector(k, person.cookie)
     let made = await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'notes',
       title: 'Notes',
     })
@@ -780,7 +784,7 @@ test('graph_show accepts a bare hex handle when it names one entity', async () =
   try {
     let agent = connector(k, (await k.account()).cookie)
     let app = 'notes'
-    await agent.tool('app_new', { kit: false, slug: app, title: 'Notes' })
+    await agent.tool('app_new', { blank: true, slug: app, title: 'Notes' })
     let first = '01aba85c-56aa-44aa-aaaa-aaaaaaaaaaaa'
     let second = '01aba85c-56bb-44bb-bbbb-bbbbbbbbbbbb'
     let numeric = '01234567-89aa-44aa-aaaa-aaaaaaaaaaaa'
@@ -819,7 +823,7 @@ test('graph_apply adds and drops app edges through links', async () => {
   try {
     let agent = connector(k, (await k.account()).cookie)
     let app = 'notes'
-    await agent.tool('app_new', { kit: false, slug: app, title: 'Notes' })
+    await agent.tool('app_new', { blank: true, slug: app, title: 'Notes' })
     let linked = (from: string, to: string, drop = false) =>
       agent.tool('graph_apply', {
         app,
@@ -866,7 +870,7 @@ test('graph_query answers a count and a tally as their value', async () => {
   try {
     let agent = connector(k, (await k.account()).cookie)
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'recipes',
       title: 'recipes',
     })
@@ -907,7 +911,7 @@ test('graph_query and graph_schema read the forms agents write', async () => {
   try {
     let agent = connector(k, (await k.account()).cookie)
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'recipes',
       title: 'recipes',
     })
@@ -961,7 +965,7 @@ test('a read with no app composes every app the caller can reach', async () => {
       access?: string,
     ) => {
       await who.tool('app_new', {
-        kit: false,
+        blank: true,
         slug,
         title: slug,
         ...(access ? { access } : {}),
@@ -1208,7 +1212,7 @@ test('a write with no app routes each component to its own app', async () => {
       comp: string,
       props: Record<string, unknown>,
     ) => {
-      await agent.tool('app_new', { kit: false, slug, title: slug })
+      await agent.tool('app_new', { blank: true, slug, title: slug })
       await agent.tool('app_files', {
         app: slug,
         files: [{
@@ -1539,7 +1543,7 @@ test('the free tier: a warning once, then the refusals', async () => {
     // Four more apps make five, which is the tier. The fifth is fine.
     for (let n of [2, 3, 4, 5]) {
       await agent.tool('app_new', {
-        kit: false,
+        blank: true,
         space: brim36,
         slug: `a${n}`,
         title: `A${n}`,
@@ -1548,7 +1552,7 @@ test('the free tier: a warning once, then the refusals', async () => {
     await assertRejects(
       () =>
         agent.tool('app_new', {
-          kit: false,
+          blank: true,
           space: brim36,
           slug: 'a6',
           title: 'A6',
@@ -1561,7 +1565,7 @@ test('the free tier: a warning once, then the refusals', async () => {
     await assertRejects(
       () =>
         agent.tool('app_new', {
-          kit: false,
+          blank: true,
           space: brim36,
           slug: 'a6',
           title: 'A6',
@@ -1609,7 +1613,11 @@ test('a deploy says when its individual is not the people package’s', async ()
   let k = await kernel()
   try {
     let agent = connector(k, (await k.account()).cookie)
-    await agent.tool('app_new', { kit: false, slug: 'scores', title: 'Scores' })
+    await agent.tool('app_new', {
+      blank: true,
+      slug: 'scores',
+      title: 'Scores',
+    })
     await agent.tool('app_files', {
       app: 'scores',
       op: 'write',
@@ -1631,7 +1639,11 @@ test('an app naming @yaks/people keeps its people by its rule', async () => {
   let k = await kernel()
   try {
     let agent = connector(k, (await k.account()).cookie)
-    await agent.tool('app_new', { kit: false, slug: 'flock', title: 'Flock' })
+    await agent.tool('app_new', {
+      blank: true,
+      slug: 'flock',
+      title: 'Flock',
+    })
     await agent.tool('app_files', {
       app: 'flock',
       files: [
@@ -1689,7 +1701,7 @@ test('a word the space already has is used where it lives', async () => {
       slug: string,
       defs: Record<string, Record<string, unknown>>,
     ) => {
-      await agent.tool('app_new', { kit: false, slug, title: slug })
+      await agent.tool('app_new', { blank: true, slug, title: slug })
       return await manifest(slug, defs)
     }
     // The reading list says `book` first, so `book` is the reading list's.
@@ -2159,7 +2171,7 @@ test('an app declares which of its own properties are searched', async () => {
     }
     let made = async (slug: string, vocab: unknown) => {
       await agent.tool('app_new', {
-        kit: false,
+        blank: true,
         slug,
         title: slug,
         access: 'public',
@@ -2344,7 +2356,7 @@ for (let plan of ['Plus', 'comped']) {
       })
       for (let app of ['last', 'over', 'extra']) {
         await agent.tool('app_new', {
-          kit: false,
+          blank: true,
           space: slug,
           slug: app,
           title: app,
@@ -2360,7 +2372,7 @@ for (let plan of ['Plus', 'comped']) {
       )
       await agent.tool('app_delete', { space: slug, app: 'copy' })
       await agent.tool('app_new', {
-        kit: false,
+        blank: true,
         space: slug,
         slug: 'replacement',
         title: 'Replacement',
@@ -2384,7 +2396,11 @@ test(
     try {
       let jeff = await k.account()
       let agent = connector(k, jeff.cookie)
-      await agent.tool('app_new', { kit: false, slug: 'idler', title: 'Idler' })
+      await agent.tool('app_new', {
+        blank: true,
+        slug: 'idler',
+        title: 'Idler',
+      })
       await agent.tool('app_files', {
         app: 'idler',
         files: [{
@@ -2447,7 +2463,7 @@ test('an app store answers eids and no numbers, and refuses $num', async () => {
     let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'recipes',
       title: 'Recipes',
     })
@@ -2514,7 +2530,7 @@ test('the platform admin reads, patches and rolls back an app it holds no seat i
     let at = { space, app: 'sounds' }
     await owned(k, them.person, space)
     await theirs.tool('app_new', {
-      kit: false,
+      blank: true,
       space,
       slug: 'sounds',
       title: 'sounds',

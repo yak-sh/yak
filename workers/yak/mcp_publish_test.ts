@@ -37,7 +37,7 @@ test('a word two spaces spell differently stays two words', async () => {
       defs: Record<string, Record<string, unknown>>,
     ) => {
       await owned(k, jeff.person, space)
-      await agent.tool('app_new', { kit: false, space, slug, title: slug })
+      await agent.tool('app_new', { blank: true, space, slug, title: slug })
       await agent.tool('app_files', {
         space,
         app: slug,
@@ -121,7 +121,7 @@ test('an app is published by name, and the name is one app', async () => {
     let agent = connector(k, jeff.cookie)
     let made = async (space: string, slug: string) => {
       await agent.tool('app_new', {
-        kit: false,
+        blank: true,
         space,
         slug,
         title: slug,
@@ -353,7 +353,12 @@ test('a gallery review link decides only its own submission', async () => {
     let mine = jeff.email.split('@')[0]
     let them = { cookie: jeff.cookie }
     let made = async (slug: string, title: string) => {
-      await agent.tool('app_new', { kit: false, slug, title, access: 'public' })
+      await agent.tool('app_new', {
+        blank: true,
+        slug,
+        title,
+        access: 'public',
+      })
       await deployed(slug, 'v1')
       await agent.tool('app_publish', {
         space: mine,
@@ -485,7 +490,7 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
     let agent = connector(k, jeff.cookie)
     let mine = jeff.email.split('@')[0]
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'recipes',
       title: 'Recipe box',
       access: 'public',
@@ -860,7 +865,11 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
     })
     // An app that was never published cannot be shown: the gallery is what a
     // person can install.
-    await agent.tool('app_new', { kit: false, slug: 'draft', title: 'Draft' })
+    await agent.tool('app_new', {
+      blank: true,
+      slug: 'draft',
+      title: 'Draft',
+    })
     assertStringIncludes(
       (await assertRejects(
         () =>
@@ -893,7 +902,11 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
     // An app of the platform's own people (an owner of the meta space owns its
     // space) asks the platform's owner at once: no code review comes first.
     let ours = unique('ours')
-    await reviewer.tool('app_new', { kit: false, slug: ours, title: 'Our own' })
+    await reviewer.tool('app_new', {
+      blank: true,
+      slug: ours,
+      title: 'Our own',
+    })
     await reviewer.tool('app_files', {
       app: ours,
       op: 'write',
@@ -950,7 +963,7 @@ test('an installed app is the installer own copy, data and all', async () => {
         agent.tool('app_files', { app, op: 'write', path, content })
     let mine = write(his, 'tally')
     await his.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'tally',
       title: 'Tally',
       access: 'public',
@@ -996,7 +1009,7 @@ test('an installed app is the installer own copy, data and all', async () => {
       `installed ${published} v1 as ` + space + '/tally',
     )
     assertStringIncludes(took, `https://${space}.yaks.app/tally/`)
-    assertStringIncludes(took, '3 files')
+    assertStringIncludes(took, '2 files')
     assertStringIncludes(took, 'components: vote')
     // The copy asks her space for the key the app uses, by the same name, for
     // her to connect her own (T-132638).
@@ -1188,7 +1201,7 @@ test(
           content,
         })
       await his.tool('app_new', {
-        kit: false,
+        blank: true,
         space: mine,
         slug: 'recipes',
         title: 'Recipes',
@@ -1205,7 +1218,7 @@ test(
       let pantry = `pantry-${crypto.randomUUID().slice(0, 8)}`
       await owned(k, jeff.person, pantry, 'Pantry')
       await his.tool('app_new', {
-        kit: false,
+        blank: true,
         space: pantry,
         slug: 'shelf',
         title: 'Shelf',

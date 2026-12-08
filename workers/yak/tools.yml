@@ -204,11 +204,11 @@ app_new:
     Create a new app, served at <space>.yaks.app/<slug>/. Pass its slug and
     its title (its name). Creating it does not choose a front page for
     the space; an owner can do that with app_set(home: true). It stages a
-    full-screen UI kit starter with a toolbar. Build on it with app_files,
-    pass kit: false for plain HTML, or pass starter: false when supplying a
-    complete build. Every build has the UI kit and every @yaks package once
-    its package.json names them as "platform" dependencies, whichever starter
-    it began from (guide, pages: kits and toolkit).
+    full-screen UI kit starter with a toolbar. Build on it with app_files.
+    Pass blank: true only for a site already built elsewhere that you upload
+    next. Every build has the UI kit and every @yaks package once its
+    package.json names them as "platform" dependencies (guide, pages: kits
+    and toolkit).
     app_deploy releases a version. New apps default to 'private', so only
     members can read them. Choose 'public' when anyone with the link should be able to read the
     app and its unrestricted data. Choose 'open' when anyone with the link
@@ -216,7 +216,7 @@ app_new:
     app that mixes public and private data, use 'personal' in vocab.json
     for each person's own rows and 'readers' for rows restricted by role
     (guide, page: components). Returns the app's entity id, URL and
-    draft id when the starter is staged. The URL serves nothing until app_deploy releases a
+    draft id unless the app is blank. The URL serves nothing until app_deploy releases a
     version, so hand the person the link app_deploy answers, not this one.
     A new app is made, not drafted: once app_preview shows its first draft
     works, release it with app_deploy as its first version and hand the

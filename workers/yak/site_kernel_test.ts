@@ -86,7 +86,6 @@ test('a page written by hand keeps its own styles as written, and its guide wear
   let host = `${space}.yaks.app`
   let { cookie } = await seed(k, [{ slug: space, apps: [app] }])
   let agent = connector(k, cookie)
-  await agent.tool('app_files', { space, app, path: 'theme.css', op: 'delete' })
   let theme = ':root { --accent: seagreen; } button { padding: 40px; }'
   let inline = '@import "paint.css" print; button { width: 100%; }'
   for (

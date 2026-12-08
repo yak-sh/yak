@@ -49,7 +49,7 @@ let app = async () => {
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'built' }
   await agent.tool('app_new', {
-    kit: false,
+    blank: true,
     space: at.space,
     slug: at.app,
     title: 'Built',
@@ -103,7 +103,7 @@ test('a space releasing modules previews its draft as modules, asking the compil
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'built' }
   await agent.tool('app_new', {
-    kit: false,
+    blank: true,
     space: at.space,
     slug: at.app,
     title: 'Built',
@@ -119,7 +119,7 @@ test('a draft preview in a space releasing modules loads its TypeScript page scr
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'kit' }
   await agent.tool('app_new', {
-    kit: false,
+    blank: true,
     space: at.space,
     slug: at.app,
     title: 'Kit',
@@ -178,7 +178,7 @@ test('a draft preview in a space releasing modules loads its page packed from it
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'packed' }
   await agent.tool('app_new', {
-    kit: false,
+    blank: true,
     space: at.space,
     slug: at.app,
     title: 'Packed',
@@ -216,7 +216,7 @@ test('a draft’s first preview in a space releasing modules compiles only the s
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'kept' }
   await agent.tool('app_new', {
-    kit: false,
+    blank: true,
     space: at.space,
     slug: at.app,
     title: 'Kept',

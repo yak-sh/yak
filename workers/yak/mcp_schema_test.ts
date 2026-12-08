@@ -81,7 +81,7 @@ test('an app declares its own commands, and command runs them', async () => {
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
       .exec(
         await agent.tool('app_new', {
-          kit: false,
+          blank: true,
           slug: 'runs',
           title: 'Run club',
         }),
@@ -360,7 +360,7 @@ test(
       let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
         .exec(
           await agent.tool('app_new', {
-            kit: false,
+            blank: true,
             slug: 'box',
             title: 'Recipe box',
           }),
@@ -508,7 +508,11 @@ test('a kind declared under kinds deploys, and its add writes it whole', async (
   let k = await kernel()
   try {
     let agent = connector(k, (await k.account()).cookie)
-    await agent.tool('app_new', { kit: false, slug: 'meals', title: 'Meals' })
+    await agent.tool('app_new', {
+      blank: true,
+      slug: 'meals',
+      title: 'Meals',
+    })
     await agent.tool('app_files', {
       app: 'meals',
       files: [{
@@ -578,7 +582,7 @@ test(
         let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
           .exec(
             await agent.tool('app_new', {
-              kit: false,
+              blank: true,
               slug,
               title,
               ...(access ? { access } : {}),
@@ -708,7 +712,7 @@ test('graph_schema answers the index, a word whole, and a kind', async () => {
     let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'cookbook',
       title: 'Cookbook',
     })
@@ -886,7 +890,7 @@ test('graph_schema answers every word whole within its output schema', async () 
     let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'cookbook',
       title: 'Cookbook',
     })
@@ -931,7 +935,7 @@ test('graph_apply takes the bundle a client sends, and the server decides', asyn
     let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       slug: 'cookbook',
       title: 'cookbook',
     })

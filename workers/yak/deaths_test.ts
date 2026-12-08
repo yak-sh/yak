@@ -16,7 +16,7 @@ let space = async (k: Kernel) => {
   let agent = connector(k, (await signIn(k)).cookie)
   return {
     made: async (slug: string, defs: Record<string, object>) => {
-      await agent.tool('app_new', { kit: false, slug, title: slug })
+      await agent.tool('app_new', { blank: true, slug, title: slug })
       await agent.tool('app_files', {
         app: slug,
         files: [{ path: 'vocab.json', content: vocabFile(defs as never) }],

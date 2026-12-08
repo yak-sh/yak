@@ -651,7 +651,7 @@ test('script files are temporary or belong to the selected app draft', async () 
     space,
     slug: app,
     title: 'Script files',
-    starter: false,
+    blank: true,
   })
   let file = (args: Record<string, unknown>) =>
     agent.answer('app_files', { space, app, ...args })
@@ -905,7 +905,7 @@ test('source text reads refuse absent, foreign, malformed and non-text attachmen
 })
 test('nested calls discover new app vocabulary and data without naming a store', async () => {
   let script = `
-    await tools.yaks.app_new({ kit: false, space:'code-mode-person',slug: 'code-graph', title: 'Code graph'});
+    await tools.yaks.app_new({ blank: true, space:'code-mode-person',slug: 'code-graph', title: 'Code graph'});
     await tools.yaks.app_files({space:'code-mode-person',app: 'code-graph', files: [{path: 'vocab.json', content: JSON.stringify({$defs:{code_note:{component:true,type:'object',properties:{body:{type:'string'}}}}})}]});
     await tools.yaks.app_deploy({space:'code-mode-person',app: 'code-graph', message:'Release the graph app.'});
     await tools.yaks.graph_apply({bundles:[{entity:{eid:'$note'},code_note:{body:'new graph'}}]});

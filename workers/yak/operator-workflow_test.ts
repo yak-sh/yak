@@ -157,7 +157,7 @@ let helper =
 let plan: [string, object][] = [
   ['integration_list', { words: integration.name }],
   ['connection_list', {}],
-  ['app_new', { kit: false, slug: 'church', title: 'Church sermons' }],
+  ['app_new', { blank: true, slug: 'church', title: 'Church sermons' }],
   ['app_files', {
     app: 'church',
     files: [

@@ -108,7 +108,7 @@ test('space_set sets the logo its Operator is given and apps keep their own icon
       )!
     }
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       space: slug,
       slug: 'notes',
       title: 'Notes',

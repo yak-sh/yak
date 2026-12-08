@@ -15,7 +15,7 @@ test('a Mossvale command becomes a playable objective with queryable progress', 
     let agent = connector(k, who.cookie)
     let at = { space: 'companionlab', app: 'vale' }
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       ...at,
       slug: 'vale',
       title: 'Mossvale',

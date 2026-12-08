@@ -20,7 +20,7 @@ test('the Mossvale owner turns a hero’s damage off and on', async () => {
     let agent = connector(k, owner.cookie)
     let at = { space: 'damagelab', app: 'vale' }
     await agent.tool('app_new', {
-      kit: false,
+      blank: true,
       ...at,
       slug: 'vale',
       title: 'Mossvale',

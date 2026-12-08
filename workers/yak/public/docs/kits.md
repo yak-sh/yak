@@ -5,7 +5,7 @@ guide:
   slug: kits
   brief: the interactive app starter and shared controls, including menus, popovers, autocomplete, dialogs and tabs
   description: >-
-    Start an interactive app with the default UI kit starter in app_new. Build
+    Every app starts on the UI kit starter app_new stages. Build
     its screens from the platform's shared menus, popovers, autocomplete, dialogs, tabs and @yaks/ui's other parts
     (Card, Form, Button, ErrorNotice, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table
     and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour
@@ -25,18 +25,20 @@ connector, use `guide` with `page: 'culture'`.
 
 ## Start an app
 
-`app_new` stages the UI kit starter by default. Its `style-guide` page shows the
-kit's controls in the app's theme. Open it before editing `theme.css`. Pass
-`kit: false` for a plain HTML starter with its own CSS, or `starter: false` if
-supplying all the files yourself.
+`app_new` stages the UI kit starter: an `index.html`, a `main.tsx` page module
+that imports `@yaks/ui` from the platform, a `theme.css` and a `package.json`.
+The kit is imported, never copied, so its fixes reach every app. Its
+`style-guide` page shows the kit's controls in the app's theme. Open it before
+editing `theme.css`. Pass `blank: true` only for a site already built elsewhere
+that you upload next, and add the kit to it as below.
 
 ## Add the kit to an existing build
 
-If you used `starter: false` or already have an app, you can add the kit without
-recreating the app. Add `"@yaks/ui": "platform"` to `dependencies` in
-`package.json` without replacing the dependencies already there. If you declare
-`react` or `react-dom`, use npm versions for them, not `"platform"`. In each
-page module that uses the kit, load its styles before rendering:
+If you made the app with `blank: true` or already have an app, you can add the
+kit without recreating the app. Add `"@yaks/ui": "platform"` to `dependencies`
+in `package.json` without replacing the dependencies already there. If you
+declare `react` or `react-dom`, use npm versions for them, not `"platform"`. In
+each page module that uses the kit, load its styles before rendering:
 
 ```ts ignore
 import { wearStock } from '@yaks/ui/stock'

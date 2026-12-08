@@ -11,7 +11,7 @@ cleanup(() => k.stop())
 let owner = await signIn(k), agent = connector(k, owner.cookie)
 let host = `${owner.name}.${k.host}`, app = 'personal-calendar'
 await agent.tool('app_new', {
-  kit: false,
+  blank: true,
   slug: app,
   title: 'Sign-ups',
   access: 'private',
@@ -144,7 +144,7 @@ let anonymousText = await anonymous.text()
 
 // A second app cannot use a token from the first app's store.
 await agent.tool('app_new', {
-  kit: false,
+  blank: true,
   slug: 'other-calendar',
   title: 'Other',
   access: 'private',

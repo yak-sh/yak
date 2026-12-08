@@ -129,7 +129,6 @@ test('a page reports its own breaks, and the agent hears', async () => {
     assertEquals(entries.map((file) => file.path), [
       'bare.html',
       'index.html',
-      'theme.css',
       'thrown.html',
     ])
 
