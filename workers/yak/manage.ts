@@ -52,6 +52,7 @@ import {
   accountView,
   backTo,
   chatPath,
+  DASHBOARD_WARM_VERSION,
   donationPath,
   landing,
   logoPath,
@@ -333,7 +334,18 @@ export let manage = async (
     ? { person: null, until: undefined, session: undefined }
     : await c.time('auth', () => whoIs(req, env, ahead, null, dir))
   if (!person && socket) return json(401, 'signed_out', 'Sign in again.')
-  if (!person) return signInReturn(req, env)
+  if (!person) {
+    let version = env.CF_VERSION_METADATA?.id
+    // The deployment's HEAD loads the same renderer a signed-in page uses.
+    // It still redirects to sign-in and never opens the space's stores.
+    if (
+      dashboardRead && req.method == 'HEAD' && version &&
+      req.headers.get(DASHBOARD_WARM_VERSION) == version
+    ) {
+      await c.time('page_modules', () => import('./operator-page.ts'))
+    }
+    return signInReturn(req, env)
+  }
   if (url.searchParams.has('settings-draft')) {
     let { settingsDraft } = await import('./settings-draft.ts')
     return settingsDraft(req, dir, env, { person, role: null, until })

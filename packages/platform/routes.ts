@@ -51,6 +51,8 @@ export type Door<E = unknown> = (
 // (T-136122), which no space can be named (./names.ts `RESERVED` holds
 // `account`).
 export let MANAGE = '/manage'
+/** A signed-out Dashboard HEAD from the deploy that just promoted this version. */
+export let DASHBOARD_WARM_VERSION = 'x-yak-dashboard-warm-version'
 /** Where a provider-started connection is attached to a space after sign-in. */
 export let CONNECTION_INSTALL = '/connections/install'
 /** The person's Updates from every space's Operator. */

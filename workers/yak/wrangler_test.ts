@@ -45,6 +45,7 @@ import {
 } from './wrangler.ts'
 import type { Reads, Version } from '@yaks/cloudflare/deployed'
 import { pendingFixes } from '@yaks/admin/deploy-fixes'
+import { DASHBOARD_WARM_VERSION } from '@yaks/platform/routes'
 import { ASSETS } from './assets.ts'
 
 let apiFailure =
@@ -1462,13 +1463,17 @@ test('a staged deploy uploads, puts its version live, then applies its triggers'
 test('the dashboard warm targets the promoted version without signing in', async () => {
   let version = crypto.randomUUID()
   let calls: Request[] = []
-  let warm = (served: string) =>
+  let warm = (served: string, loaded = true) =>
     warmDashboard('production', version, (at, init) => {
       calls.push(new Request(at, init))
       return Promise.resolve(
         new Response(null, {
           status: 303,
-          headers: { 'server-timing': `dashboard_version;desc="${served}"` },
+          headers: {
+            'server-timing': `dashboard_version;desc="${served}"${
+              loaded ? ', page_modules;dur=0' : ''
+            }`,
+          },
         }),
       )
     }, () => {})
@@ -1477,11 +1482,13 @@ test('the dashboard warm targets the promoted version without signing in', async
     ['HEAD', 'https://yaks.app/checks', 'manual'],
   ])
   assertEquals(calls[0].headers.get('cookie'), null)
+  assertEquals(calls[0].headers.get(DASHBOARD_WARM_VERSION), version)
   assertEquals(
     calls[0].headers.get('cloudflare-workers-version-overrides'),
     `yak="${version}"`,
   )
   assertEquals(await warm(crypto.randomUUID()), false)
+  assertEquals(await warm(version, false), false)
 })
 
 test('a failed production probe requests immediate updates', async () => {

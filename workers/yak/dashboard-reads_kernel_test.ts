@@ -4,7 +4,11 @@
 import { test, until } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { connector, fresh, signIn } from './probe.ts'
-import { chatPath, dashboardPath } from '@yaks/platform/routes'
+import {
+  chatPath,
+  DASHBOARD_WARM_VERSION,
+  dashboardPath,
+} from '@yaks/platform/routes'
 import { checking } from '@yaks/platform/bots'
 import { WAKE, WARM } from './door.ts'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -153,6 +157,37 @@ test('attribution tags open the Dashboard without redirecting to chat', async ()
   )
   await campaign.body?.cancel()
   assertEquals(campaign.status, 200)
+})
+
+test('the promoted version warms the Dashboard renderer before redirecting to sign-in', async () => {
+  let version = crypto.randomUUID()
+  let metadata = k.env.CF_VERSION_METADATA
+  k.env.CF_VERSION_METADATA = { id: version }
+  let warm = async (wanted: string) => {
+    let response = await k.at('yaks.app', dashboardPath(slug), {
+      method: 'HEAD',
+      headers: { [DASHBOARD_WARM_VERSION]: wanted },
+      redirect: 'manual',
+    })
+    await response.body?.cancel()
+    assertEquals(response.status, 303)
+    return response.headers
+  }
+  try {
+    let stale = await warm(crypto.randomUUID())
+    let live = await warm(version)
+    assertEquals(live.get('location'), stale.get('location'))
+    assert(!stale.get('server-timing')?.includes('page_modules;'))
+    assert(live.get('server-timing')?.includes('page_modules;'))
+    assert(
+      live.get('server-timing')?.includes(
+        `dashboard_version;desc="${version}"`,
+      ),
+    )
+    assert(live.get('server-timing')?.split(', ').includes('hops;dur=0'))
+  } finally {
+    k.env.CF_VERSION_METADATA = metadata
+  }
 })
 
 test('a legacy Dashboard chat link keeps its query when it moves', async () => {

@@ -39,6 +39,7 @@ import { WATCHED } from '@yaks/admin/watched'
 import { pendingFixes } from '@yaks/admin/deploy-fixes'
 import { workers } from '@yaks/cloudflare/staged-worker'
 import { bucket } from '@yaks/cloudflare/r2'
+import { DASHBOARD_WARM_VERSION } from '@yaks/platform/routes'
 import {
   bindObjectHosts,
   type ObjectHost,
@@ -1613,7 +1614,7 @@ export let PROBES: Record<string, string> = {
 }
 
 // Exercise the gateway as soon as a promotion can be routed. A signed-out
-// dashboard HEAD loads its route without opening a store or a person's page.
+// Dashboard HEAD loads its route and renderer without opening a store.
 let DASHBOARD_WARM: Record<string, { url: string; worker: string }> = {
   production: { url: 'https://yaks.app/checks', worker: 'yak' },
   staging: { url: 'https://yaks.fyi/checks', worker: 'yak-staging' },
@@ -1635,20 +1636,23 @@ export let warmDashboard = async (
       signal: AbortSignal.timeout(2_000),
       headers: {
         'Cloudflare-Workers-Version-Overrides': `${target.worker}="${version}"`,
+        [DASHBOARD_WARM_VERSION]: version,
       },
     })
-    let served = /dashboard_version;desc="([^"]+)"/.exec(
-      response.headers.get('server-timing') ?? '',
-    )?.[1]
+    let timing = response.headers.get('server-timing') ?? ''
+    let served = /dashboard_version;desc="([^"]+)"/.exec(timing)?.[1]
+    let pageModules = /(?:^|,\s*)page_modules;dur=([\d.]+)/.exec(timing)?.[1]
     let ms = Date.now() - started
     let ray = response.headers.get('cf-ray')
     note(
       `Dashboard warm ${at}: HTTP ${response.status}, ${ms} ms, version ${
         served ?? 'unreported'
-      } (wanted ${version})${ray ? `, ray ${ray}` : ''}`,
+      } (wanted ${version})${
+        pageModules == null ? '' : `, page modules ${pageModules} ms`
+      }${ray ? `, ray ${ray}` : ''}`,
     )
     await response.body?.cancel()
-    return response.status == 303 && served == version
+    return response.status == 303 && served == version && pageModules != null
   } catch {
     note(`Dashboard warm ${at}: no response in ${Date.now() - started} ms`)
     return false
