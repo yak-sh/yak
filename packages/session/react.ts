@@ -1710,6 +1710,15 @@ export let react = async (
     ? Promise.resolve(session).then(deps.resolveTools)
     : undefined
   naming?.catch(() => {})
+  // A host's own instructions are read beside its tools too: each is round
+  // trips away, and neither needs the other.
+  const requesting = !deps.runCall && !open.length && deps.requestInstructions
+    ? Promise.all([
+      deps.requestInstructions(session),
+      deps.instructionScope?.(session),
+    ])
+    : undefined
+  requesting?.catch(() => {})
   // Tools a host cannot assemble end the step at once, as a defect preparing
   // its context does: asking again finds the same tools. A refusal of the
   // caller's own (no model chosen) is said; a defect (two tools of one name)
@@ -2155,10 +2164,10 @@ export let react = async (
   // travel in the conversation, where a provider keeps them for its cache:
   // the conversation continues only while they read as its anchor sent them.
   let [requested, authority] = deps.requestInstructions
-    ? await Promise.all([
+    ? await (requesting ?? Promise.all([
       deps.requestInstructions(session),
       deps.instructionScope?.(session),
-    ])
+    ]))
     : [undefined, scope]
   let sameAuthority = authority == null ||
     comp(asked ?? {} as Bundle, 'sending')?.scope === authority
