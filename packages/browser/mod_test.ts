@@ -1,5 +1,11 @@
 import { clock, equal, test, throws } from '@yaks/testing'
-import { browserRun, type Driver, type Frame, type Viewer } from './mod.ts'
+import {
+  BrowserActionError,
+  browserRun,
+  type Driver,
+  type Frame,
+  type Viewer,
+} from './mod.ts'
 import { requestAllowed, type Site } from './site.ts'
 
 let site = {
@@ -181,6 +187,24 @@ test('a browser replaced during sign-in signs in again before answering the call
   equal(await run.signIn(), 'challenge')
   equal(submitted, 2)
   await throws(() => run.act({ kind: 'observe' }), 'Waiting for verification')
+})
+
+test('a failed action is reported once and answered as a refusal to restart', async () => {
+  let { driver, time } = fixture()
+  let failure = new Error('Target closed')
+  let reports: unknown[] = []
+  driver.act = () => Promise.reject(failure)
+  let run = browserRun(driver, {
+    credential: () => Promise.resolve(undefined),
+    report: (_, error) => reports.push(error),
+    time,
+  })
+  let refusal = await run.act({ kind: 'click', target: 1 }).catch((e) => e)
+  equal([refusal instanceof BrowserActionError, refusal.next], [
+    true,
+    'restart',
+  ])
+  equal([reports, run.mode], [[failure], 'closed'])
 })
 
 test('only the controller sees a challenge and the agent resumes on a fresh safe page', async () => {

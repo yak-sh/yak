@@ -220,8 +220,9 @@ export let browserRun = (
       }
       report(stage, error)
       await failedClose()
-      throw onFailure ?? new Error(
-        'The managed browser closed after an operation failed.',
+      throw onFailure ?? new BrowserActionError(
+        'The browser closed after an operation failed. Start a new browser if you still need one.',
+        'restart',
       )
     }
   }
