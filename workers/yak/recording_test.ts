@@ -80,10 +80,60 @@ test('a Store reports a large read without recording normal requests', async () 
     assertEquals(answer.status, 200)
     await answer.body?.cancel()
   }
+  await ctx.settled()
   assertEquals(batches.length, 1)
   let rows = batches[0]
   assertEquals((rows[0].trace as Comp).name, 'GET /query')
   assert((rows[1].rows_read as { n: number }).n >= read)
   assert(rows.some((row) => (row.span as Comp | undefined)?.op == 'sql'))
+})
+
+test('a selected Store read answers while its trace delivery is pending', async () => {
+  let ctx = state('probe/trace')
+  using _storage = ctx.storage
+  let sending = Promise.withResolvers<Bundle[]>()
+  let delivered = Promise.withResolvers<void>()
+  let store = new Store(ctx, {
+    ERRORS: {
+      send: (rows) => {
+        sending.resolve(rows)
+        return delivered.promise
+      },
+    },
+  })
+  let headers = {
+    'x-store': 'probe/trace',
+    'x-yak-space': 'probe',
+    'x-yak-kernel': '1',
+  }
+  let control = await store.fetch(
+    new Request('http://store/trace', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ next: 1 }),
+    }),
+  )
+  assertEquals(control.status, 200)
   await ctx.settled()
+  let request = store.fetch(
+    new Request('http://store/query?q=.entity', {
+      headers,
+    }),
+  )
+  try {
+    let rows = await sending.promise
+    assertEquals((rows[0].trace as Comp).name, 'GET /query')
+    // The send has started but hasn't finished. Let the queued microtasks
+    // run before testing whether the request can answer independently.
+    let answer = await Promise.race([
+      request,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 0)),
+    ])
+    assertEquals(answer?.status, 200)
+    await answer?.body?.cancel()
+  } finally {
+    delivered.resolve()
+    await request
+    await ctx.settled()
+  }
 })

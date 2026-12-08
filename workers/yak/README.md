@@ -376,7 +376,8 @@ binding in `wrangler.toml` sends defects and traces to that queue. Without the
 binding, trace samples are discarded rather than writing into the app Store.
 Each delivered trace chunk carries `during.space` on every entity, and immutable
 ids make queue redelivery safe. The request's span counts close before delivery
-and do not include delivery.
+and do not include delivery. The Store keeps delivery alive in the background
+without waiting for the queue to acknowledge it before returning the response.
 
 Defects go to the platform graph of
 [the independent tracker](../tracker/README.md). This includes an exception

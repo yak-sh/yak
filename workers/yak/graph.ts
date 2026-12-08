@@ -4360,7 +4360,8 @@ export class Store extends Durable {
       }, this.#traceQuota)
       : undefined
     if (selected) this.#traceQuota = selected.state
-    if (selected?.reason && this.#bind.ERRORS) {
+    let queue = this.#bind.ERRORS
+    if (selected?.reason && queue) {
       // The directory has no app scope for a tracker trace. The operator who
       // asked for this capture can still see the statement costs in its log.
       if (requested && this.#name() == PLATFORM_STORE && rowsRead >= 10_000) {
@@ -4400,13 +4401,16 @@ export class Store extends Durable {
           repeats: selected.repeats,
         })
         if (rows) {
-          try {
-            // Projection caps the tree. The authority admits a whole capture
-            // or nothing; splitting it would turn every chunk into a drop.
-            await this.#bind.ERRORS.send(rows)
-          } catch (error) {
-            defect(error, { request: 'trace delivery', store: this.#name() })
-          }
+          let store = this.#name()
+          // A trace is already complete. Queue latency must not hold the
+          // response it describes. Deliver the whole capture in one send.
+          this.#behind(async () => {
+            try {
+              await queue.send(rows)
+            } catch (error) {
+              defect(error, { request: 'trace delivery', store })
+            }
+          })
         }
       }
     }
