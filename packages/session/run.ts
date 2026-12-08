@@ -872,6 +872,7 @@ export let running = (
   // One background call, run by the tools runner's claim rather than the
   // session's lease.
   let tool = async (eid: string, attempt?: Attempt) => {
+    let began = Date.now()
     let [call] = await g.get([eid])
     let session = (call?.entry as Comp | undefined)?.session
     if (!call?.tool_async || !session) return
@@ -884,6 +885,7 @@ export let running = (
       owner: r.holder,
       asyncTools: false,
       runCall: call.entity.eid,
+      toolStartedAt: r.clock?.now() ?? began,
       attempt,
     }
     let { read, status } = await readied(g, String(session), deps)

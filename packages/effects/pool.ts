@@ -288,8 +288,9 @@ export type PoolOpts = {
    * the same attempt while one whose process crashed under the same code
    * spends one. Without it, every interruption spends an attempt. */
   version?: string
-  /** Leave committed runs for work() instead of starting them on the writer. */
-  defer?: boolean
+  /** Leave committed runs for work() instead of starting them on the writer.
+   * A function chooses which handlers defer. */
+  defer?: boolean | ((handler: string) => boolean)
   /** how long a claim holds, in milliseconds (default: 60_000) */
   lease?: number
   /** the most attempts a run gets where its declaration says none (default:
@@ -1479,7 +1480,10 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             : [s.id, e.entity.eid, e.name, e.kind].join('|'))
         if (key && seen.has(key)) continue
         if (key) seen.add(key)
-        let ours = !opts.defer && !s.effect?.fifo && !!s.run &&
+        let deferred = typeof opts.defer == 'function'
+          ? opts.defer(s.id)
+          : opts.defer
+        let ours = !deferred && !s.effect?.fifo && !!s.run &&
           mine.length < page &&
           room(mine.length)
         let row: Comp = {

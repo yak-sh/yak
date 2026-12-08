@@ -82,6 +82,23 @@ test('a declared effect owes no row until its handler is registered', async () =
   assertEquals(await owed(a.g), ['post_note p1 pending'])
 })
 
+test('a waiting pool starts selected handlers on commit and drains the rest later', async () => {
+  let a = proc(store(), {
+    singleOwner: true,
+    defer: (handler) => handler == 'post_gone',
+  })
+  a.fx.handle({ post_note: a.note, post_gone: a.note })
+  await a.fx.work(a.g, undefined, 0)
+  await a.g.apply([post('p1')])
+  await a.fx.idle()
+  assertEquals(a.ran, ['created p1'])
+  await a.g.apply([{ entity: { eid: 'p1' }, $delete: true }])
+  await a.fx.idle()
+  assertEquals(a.ran, ['created p1'])
+  await a.fx.work(a.g)
+  assertEquals(a.ran, ['created p1', 'removed p1'])
+})
+
 test('a batch that never commits owes nothing', async () => {
   let a = proc(store())
   await a.g.apply([post('p1')], { check: true })

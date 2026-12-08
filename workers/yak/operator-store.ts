@@ -370,7 +370,7 @@ export let operatorGraph = (plan: Assembly, bound: Bound) => {
       effects(host.vocab, {
         singleOwner: true,
         startup: 'join',
-        defer: true,
+        defer: (handler) => handler != 'session_tool',
         // A response's ten reads can use ten slots while its model and the
         // next inbound message are still running.
         max: 12,

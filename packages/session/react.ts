@@ -308,7 +308,14 @@ export type WorkTiming =
   }
   & (
     | { phase: 'context'; ms: number; ask: Eid }
-    | { phase: 'tool'; ms: number; call: Eid; name: string; queued?: number }
+    | {
+      phase: 'tool'
+      ms: number
+      call: Eid
+      name: string
+      queued?: number
+      effectAt?: number
+    }
   )
 
 /** What `react` is handed beside the graph. */
@@ -322,6 +329,8 @@ export type Deps = {
   asyncTools?: boolean
   /** Internal effect execution of one recorded call (never a model request). */
   runCall?: Eid
+  /** When the effect started preparing the recorded call. */
+  toolStartedAt?: number
   /** Deliver one saved request result without starting another model/tool step. */
   resultCall?: Eid
   /** How long a background call runs before it is given a Pending entry
@@ -1854,6 +1863,7 @@ export let react = async (
                   call: call.entity.eid,
                   name: tool.name,
                   queued: Date.parse(String(comp(call, 'created')?.at ?? '')),
+                  effectAt: deps.toolStartedAt,
                 })
               }
             }),

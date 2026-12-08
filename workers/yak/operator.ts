@@ -3797,6 +3797,10 @@ export let operating = (
         let stages = work.phase == 'context' ? stagedSince(work.at) : [
           Number.isFinite(work.queued) &&
           `dispatch;dur=${Math.max(0, work.at - work.queued!)}`,
+          work.effectAt != null && Number.isFinite(work.queued) &&
+          `queue;dur=${Math.max(0, work.effectAt - work.queued!)}`,
+          work.effectAt != null &&
+          `prepare;dur=${Math.max(0, work.at - work.effectAt)}`,
           stagedFor(work.call),
           waitedSince(work.at),
         ].filter(Boolean)
