@@ -237,7 +237,7 @@
       }
     },
     "story": {
-      "lead": "Describe what you need, and an AI assistant builds your app and puts it online. You can also build and change your apps from Claude or ChatGPT.",
+      "lead": "Describe what you need, and an AI assistant builds your app and puts it online. You can also build and change your apps from Claude or ChatGPT via MCP.",
       "prompt": "Make me an app that…",
       "ask": "Your app you would like",
       "works": "Works with",
