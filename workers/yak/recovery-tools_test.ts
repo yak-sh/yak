@@ -297,6 +297,23 @@ let admin = connector(k, k.owner.cookie)
 let directoryQuery = (q: string) =>
   admin.answer('graph_query', { app: 'yak/platform', q })
 
+test('graph_query filters and projects the directory’s computed execution state', async () => {
+  let [call, answer] = [mint(), mint()]
+  await meta(k).apply([
+    { entity: { eid: call }, execution: { by: k.owner.person } },
+  ])
+  let read = async (state: string) =>
+    (await directoryQuery(
+      `.eid=${call}&.execution.state=${state}&.fields=execution.state`,
+    )).rows.map((row) => row.execution)
+  equal(await read('running'), [{ state: 'running' }])
+  await meta(k).apply([
+    { entity: { eid: answer }, result: { call } },
+  ])
+  equal(await read('running'), [])
+  equal(await read('done'), [{ state: 'done' }])
+})
+
 let directoryRetry = async (q: string, repair = 'Try q:') => {
   let { message } = await throws(() => directoryQuery(q), repair) as Error
   let retry = /(?:Try|send) q: ("(?:\\.|[^"\\])+")/.exec(message)?.[1]

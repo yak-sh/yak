@@ -138,6 +138,7 @@ export let shapeOf = (
   // The directory says who is a test and when each was last active, which
   // no row stores (@yaks/platform/directory-derived).
   let derived = {
+    ...words.derived,
     ...read,
     ...(name == PLATFORM_STORE
       ? directoryDerived
