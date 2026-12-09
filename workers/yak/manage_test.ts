@@ -255,10 +255,24 @@ test('a space’s chat pages share a frame, so a press on another conversation d
   let { document } = parseHTML(await res.text())
   let under = chatPath(slug, '').replace(/\/$/, '')
   let frame = document.querySelector<HTMLTemplateElement>(
-    `#content > template[${FRAME}="${under}"]`,
+    `#content > template[${FRAME}~="${under}"]`,
   )?.content
   assertEquals(
     frame?.querySelector('[role="status"]')?.textContent,
+    'Loading…',
+  )
+})
+
+test('a chat page draws its frame at once for another space’s Operator, as its space picker opens it', async () => {
+  let other = 'chat-switch-a'
+  await owned(k, them.person, other)
+  let { document } = parseHTML(await (await get(chatPath(slug))).text())
+  let path = chatPath(other)
+  assert(document.querySelector(`a[data-space-choice][href="${path}"]`))
+  assertEquals(
+    document.querySelector<HTMLTemplateElement>(
+      `#content > template[${FRAME}~="${path}"]`,
+    )?.content.querySelector('[role="status"]')?.textContent,
     'Loading…',
   )
 })

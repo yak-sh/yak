@@ -1534,7 +1534,7 @@ let talkPage = (
       updates: { plus, count: countOf(beside.waiting) },
       tools: page.app ? showing(page.app) : null,
       content: [
-        conversationFrame(space),
+        conversationFrame([space, ...beside.spaces ?? []]),
         manageFrame(space),
         deskTemplate(accountFrame, { body: true }),
         beside.admin && deskTemplate(adminFrame, { body: true }),
@@ -1575,14 +1575,20 @@ let talkPage = (
   )
 }
 
-// What a press on a link to another of the space's chat pages (a helper's
-// conversation, an app beside the chat) draws at once, in the press's own
-// frame, while its page comes (@yaks/ui/navigate `FRAME`): a page the tab
-// has not held waits on the Operator, often for a second or more.
-let conversationFrame = (space: Space) =>
+// What a press on a link to a chat page draws at once, in the press's own
+// frame, while its page comes (@yaks/ui/navigate `FRAME`): another of this
+// space's (a helper's conversation, an app beside the chat), or another
+// space's Operator from the side's space picker. A page the tab has not held
+// waits on the Operator, often for a second or more.
+let conversationFrame = (spaces: Pick<Space, 'slug'>[]) =>
   h(
     'template',
-    { key: 'frame', [FRAME]: chatPath(space.slug, '').replace(/\/$/, '') },
+    {
+      key: 'frame',
+      [FRAME]: [
+        ...new Set(spaces.map((s) => chatPath(s.slug, '').replace(/\/$/, ''))),
+      ].join(' '),
+    },
     h(
       'section',
       { className: 'Talk_View' },
