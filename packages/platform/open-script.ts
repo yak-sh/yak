@@ -48,7 +48,9 @@ export let stillComing =
  * they see, and a part filling in its own reserved place moves nothing. Of
  * a part that moved, what moved inside it with it is not counted again. A
  * part that moves by itself (`MOVES`: the sky's birds flying every frame) is
- * no layout, and neither its moves nor its changes are watched.
+ * no layout, and neither its moves nor its changes are watched. Nor is a
+ * part an animation moves, its own or a part's around it, at any look that
+ * found it animating, before or after: where it ends is the animation's.
  * A part's box is what of it shows inside the parts that clip it (overflow
  * or paint containment): a part far wider than the window moves its hidden
  * edges by pixels when what it is laid out from changes by a fraction of one,
@@ -100,10 +102,10 @@ export let settleProgram: string = `(from, done) => {
   ]
   let shape = () => {
     let seen = new Map()
-    let level = [[doc.body, '', [-Infinity, -Infinity, Infinity, Infinity]]]
+    let level = [[doc.body, '', [-Infinity, -Infinity, Infinity, Infinity], false]]
     for (let depth = 0; depth < DEEP && level.length && seen.size < MOST; depth++) {
       let next = []
-      for (let [el, path, clip] of level) {
+      for (let [el, path, clip, carried] of level) {
         let counts = {}
         for (let kid of el.children) {
           if (seen.size >= MOST) break
@@ -115,6 +117,8 @@ export let settleProgram: string = `(from, done) => {
           if (!r.width && !r.height) continue
           let [left, top, right, bottom] = cut(r, clip)
           if (right <= left || bottom <= top) continue
+          let animated = carried ||
+            !!kid.getAnimations?.().some((a) => a.playState == 'running')
           let width = right - left
           let x = left, y = top
           for (let up = kid.parentElement; up && up != doc.documentElement; up = up.parentElement) {
@@ -124,9 +128,9 @@ export let settleProgram: string = `(from, done) => {
           seen.set(key, {
             view: [left, top, width],
             page: [x + (window.scrollX || 0), y + (window.scrollY || 0), width],
-            el: kid,
+            animated,
           })
-          next.push([kid, key, clips(kid) ? [left, top, right, bottom] : clip])
+          next.push([kid, key, clips(kid) ? [left, top, right, bottom] : clip, animated])
         }
       }
       level = next
@@ -152,7 +156,7 @@ export let settleProgram: string = `(from, done) => {
       let by = Math.min(far(before.view, part.view), far(before.page, part.page))
       if (by < MOVE) continue
       if (shifted.some((k) => key.startsWith(k + '>'))) continue
-      if (part.el.getAnimations?.().some((a) => a.playState == 'running')) continue
+      if (part.animated || before.animated) continue
       shifted.push(key)
       note(at, key, by)
     }

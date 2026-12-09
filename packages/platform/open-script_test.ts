@@ -927,6 +927,30 @@ test('a part that moves by itself, its birds flying every frame, moves nothing',
   equal(page.held(), { settled: 0, moves: [], moved: 0 })
 })
 
+test('a card coming in by its animation moves nothing, nor where it lands', async () => {
+  let page = watched(PAGE.replace(
+    '<form',
+    '<div class="Door" data-box="448 100 600 300"><h1 class="Title" data-box="448 100 600 40"></h1></div><form',
+  ))
+  let door = page.document.querySelector('.Door')!
+  let running = true
+  Object.assign(door, {
+    getAnimations: () => running ? [{ playState: 'running' }] : [],
+  })
+  let title = door.querySelector('.Title')!
+  for (let [at, y] of [[200, 140], [400, 120], [600, 110]]) {
+    await page.to(at)
+    door.setAttribute('data-box', `448 ${y} 600 300`)
+    title.setAttribute('data-box', `448 ${y} 600 40`)
+  }
+  await page.to(700)
+  running = false
+  door.setAttribute('data-box', '448 80 600 300')
+  title.setAttribute('data-box', '448 80 600 40')
+  await page.to(5000)
+  equal(page.held(), { settled: 0, moves: [], moved: 0 })
+})
+
 test('a page waits for its conversation before it holds still, however long', async () => {
   let page = watched(
     PAGE.replace(
