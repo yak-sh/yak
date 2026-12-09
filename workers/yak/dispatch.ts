@@ -57,6 +57,8 @@ import { opaque } from '@yaks/durable-object/resets'
 import {
   AppWorkerTimeout,
   type DispatchTiming,
+  uploadLimits,
+  workerLimits,
   workerWaits,
 } from '@yaks/platform/app-worker'
 import { mint } from '@yaks/graph'
@@ -312,11 +314,14 @@ export default {
 export let SHIM = shim()
 
 // The wrapper's version, as the tag a script wears in the namespace: the
-// shim's own text, hashed with stand-ins for what each app gives it. An app's
-// modules are its own, but the wrapper is the platform's, so a release that
-// changes it owes every script already uploaded the new one (rewrap.ts).
+// shim's own text and the limits it is uploaded with, hashed with stand-ins
+// for what each app gives it. An app's modules are its own, but the wrapper
+// and its limits are the platform's, so a release that changes either owes
+// every script already uploaded the new one (rewrap.ts).
 export let WRAP = 'wrap-' +
-  sha256(shim('$main', ['$door'], '$ai')).slice(0, 16)
+  sha256(
+    shim('$main', ['$door'], '$ai') + JSON.stringify(uploadLimits),
+  ).slice(0, 16)
 
 /** What a wrapper `shim` wrote wraps (the app's entry module, its tunneled
  * doors and its models' name), read back off the lines it spells them on, or
@@ -661,18 +666,19 @@ let outboundCaller = (
 
 /** A script in the apps' namespace, run for `app` and its visitor `who`: the
  * namespace's outbound Worker (outbound.ts) is handed `outboundCaller` as the
- * caller of every fetch the script makes. Throws for a script that is not
- * there (`nowhere`). */
+ * caller of every fetch the script makes, and the call is held to `cpuMs`,
+ * an ordinary request's by default. Throws for a script that is not there
+ * (`nowhere`). */
 export let script = (
   dispatch: Dispatch,
   name: string,
   app: Pick<App, 'eid'>,
   who: Pick<Who, 'person' | 'role' | 'visit' | 'service'>,
-  cpuMs?: number,
+  cpuMs = workerLimits.request,
 ) =>
   dispatch.get(name, {}, {
     outbound: { CALLER: outboundCaller(app, who) },
-    ...cpuMs ? { limits: { cpuMs, subRequests: 50 } } : {},
+    limits: { cpuMs, subRequests: workerLimits.subRequests },
   })
 
 // The seam (T-33234). `worker.fetch` below is the one line in the whole
@@ -872,7 +878,7 @@ export let commandWorker = async (
       who,
       who.service ? 'service' : 'command',
       buffered,
-      { ...opts, cpuMs: 5_000 },
+      { ...opts, cpuMs: workerLimits.command },
     )
   } catch (e) {
     let error = e instanceof Error ? e : new Error(String(e))

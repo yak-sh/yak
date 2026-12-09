@@ -243,7 +243,7 @@ test('app metadata: no config keeps the current entry, compatibility date and li
     compatibility_date: '2025-05-08',
     bindings: [],
     keep_bindings: ['secret_text'],
-    limits: { cpu_ms: 50, subrequests: 50 },
+    limits: { cpu_ms: 5_000, subrequests: 50 },
     observability: {
       enabled: true,
       redact_query_string: true,
@@ -313,7 +313,7 @@ test('app metadata: every allowed binding uses its own shape and only graph reso
     ],
     migrations: { new_tag: 'v1', steps: [{ new_sqlite_classes: ['Room'] }] },
     keep_bindings: ['secret_text'],
-    limits: { cpu_ms: 50, subrequests: 50 },
+    limits: { cpu_ms: 5_000, subrequests: 50 },
   })
   assertEquals(idReport(parsed.config, bound), [
     'ignored d1_databases[0].database_id: DB uses app-123-db',

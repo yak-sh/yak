@@ -2,6 +2,7 @@
 // come from the directory: accepting an account id from an app would let one
 // tenant ask for another tenant's data.
 import { migrationMetadata } from './app_migrations.ts'
+import { uploadLimits } from '@yaks/platform/app-worker'
 import {
   type Assets,
   cacheWorkerPaths,
@@ -567,7 +568,7 @@ export let metadata = (
     // Keeping them here would leave a removed config binding attached; only
     // secrets have values that the platform deliberately never reads back.
     keep_bindings: ['secret_text'],
-    limits: { cpu_ms: 50, subrequests: 50 },
+    limits: uploadLimits,
     observability: observability(),
   }
 }

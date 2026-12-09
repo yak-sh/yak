@@ -15,8 +15,7 @@ import { strip } from '@yaks/esbuild/strip'
 import { importing } from '@yaks/fp/imports'
 import { pageModule } from './page-module-probe.ts'
 import { coreDocs, reserved, wordOf } from './vocab.ts'
-import { upload } from './dispatch.ts'
-import type { Env } from './env.ts'
+import { workerLimits } from '@yaks/platform/app-worker'
 import { INSTRUCTIONS, PAGES, uriOf } from './guide.ts'
 import { ORIGIN } from '@yaks/platform/routes'
 import { TOOLS } from './tools.ts'
@@ -227,34 +226,16 @@ test("no route in the code page's worker examples is under /api/", () => {
   assertEquals(routes.filter((r) => r.split('/').includes('api')), [])
 })
 
-test('the code page prints the limits an app is held to', async () => {
+test('the code page prints the limits an app is held to', () => {
   let section = pageText('code')
-  let meta: { limits: { cpu_ms: number; subrequests: number } } = {
-    limits: {
-      cpu_ms: 0,
-      subrequests: 0,
-    },
-  }
-  let was = globalThis.fetch
-  globalThis.fetch = (async (_input: string | Request, init?: RequestInit) => {
-    if (init?.method == 'GET') return new Response(null, { status: 404 })
-    let form = init!.body as FormData
-    meta = JSON.parse(await (form.get('metadata') as File).text())
-    return Response.json({ success: true, errors: [], result: {} })
-  }) as typeof fetch
-  try {
-    await upload({ CF_ACCOUNT: 'a', CF_WORKERS_TOKEN: 't' } as Env, 'a/b', [])
-  } finally {
-    globalThis.fetch = was
-  }
-  assert(
-    section.includes(`${meta.limits.cpu_ms}ms of CPU`),
-    `the code page does not say ${meta.limits.cpu_ms}ms of CPU`,
-  )
-  assert(
-    section.includes(`${meta.limits.subrequests} subrequests`),
-    `the code page does not say ${meta.limits.subrequests} subrequests`,
-  )
+  let { request, command, subRequests } = workerLimits
+  for (
+    let said of [
+      `${request}ms of CPU`,
+      `${command / 1000} seconds of CPU`,
+      `${subRequests} subrequests`,
+    ]
+  ) assert(section.includes(said), `the code page does not say ${said}`)
 })
 
 // The fifth list that can rot, and the one a person's data rides on: what

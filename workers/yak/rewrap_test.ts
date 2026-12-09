@@ -4,6 +4,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { shim, WRAP, wrapping } from './dispatch.ts'
+import { uploadLimits } from '@yaks/platform/app-worker'
 import { DAILY, forward, parts, rewrapped, ROW } from './rewrap.ts'
 import type { Env } from './env.ts'
 
@@ -172,6 +173,7 @@ test("a stale script gets this release's wrapper and keeps its own modules", asy
     main_module: '__yak_entry.js',
     bindings: [],
     keep_assets: true,
+    limits: uploadLimits,
     tags: [WRAP],
     observability: {
       enabled: true,
@@ -246,6 +248,8 @@ test('rewrapping removes the kernel binding while retaining resources and secret
     bindings: bindings.slice(1).map(({ name }) => ({ name, type: 'inherit' })),
     keep_assets: true,
     main_module: '__yak_entry.js',
+    // A script uploaded under an older limit takes the platform's current one.
+    limits: uploadLimits,
     tags: ['customer-tag', WRAP],
   })
   assertEquals(scripts.recipes.settings!.bindings, bindings.slice(1))

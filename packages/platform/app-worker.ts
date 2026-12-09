@@ -11,6 +11,19 @@ export let workerWaits: Record<
   command: 20_000,
 }
 
+/** What one call to an app worker may spend: CPU in milliseconds, for an
+ * ordinary request and for a declared command's one bounded step, and the
+ * subrequests either may make. */
+export let workerLimits = { request: 50, command: 5_000, subRequests: 50 }
+
+/** The limits an app's script is uploaded with. A call can lower its
+ * script's limit but never raise it, so the script allows the most any call
+ * grants and every call names its own (dispatch.ts `script`). */
+export let uploadLimits = {
+  cpu_ms: workerLimits.command,
+  subrequests: workerLimits.subRequests,
+}
+
 export type DispatchTiming = {
   id: string
   caller: 'gateway' | 'site' | 'preview' | 'router' | 'service' | 'command'

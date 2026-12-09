@@ -494,6 +494,7 @@ test('what the worker sends out is said to be the app’s, for this visitor', as
   }
   assertEquals(await caller(who), ['jeff_recipes', {}, {
     outbound: { CALLER: { app: app.eid, level: 'editor', person: 'p1' } },
+    limits: { cpuMs: 50, subRequests: 50 },
   }])
   // A stranger's visit is an editor of its own store, and nothing at the app.
   let [, , { outbound }] = await caller({
@@ -565,7 +566,10 @@ test('declared commands have bounded CPU and only scheduled calls have context',
     }),
     who,
   )
-  assertEquals((asked[2] as { limits?: unknown }).limits, undefined)
+  assertEquals((asked[2] as { limits: unknown }).limits, {
+    cpuMs: 50,
+    subRequests: 50,
+  })
   assertEquals(m.seen().headers.get('x-yak-command-call'), null)
   assertEquals(m.seen().headers.get('x-yak-command-source'), null)
 })
@@ -1666,7 +1670,9 @@ test('an upload sends the shim and app without a kernel binding', async () => {
   // A deploy replaces the binding list whole, so this is what carries what
   // the app's connections bound across one (connections.ts `rebind`).
   assertEquals(meta.keep_bindings, ['secret_text'])
-  assertEquals(meta.limits, { cpu_ms: 50, subrequests: 50 })
+  // A call can only lower its script's limit, so the script allows a
+  // command's CPU and each call names its own.
+  assertEquals(meta.limits, { cpu_ms: 5_000, subrequests: 50 })
 })
 
 test('a secret goes out once and is never answered back', async () => {

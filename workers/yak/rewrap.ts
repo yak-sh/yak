@@ -6,9 +6,9 @@
 // reached an app only when that app next deployed, and a kept release that a
 // rollback puts back never. This pass closes that. Every script in the
 // namespace not tagged with this release's `WRAP` has its wrapper replaced
-// through Cloudflare's script upload. Its settings go back unchanged and its
-// bindings are inherited by name, except the kernel service binding apps once
-// held. The wrapper and removal land in one upload; secrets stay unread
+// through Cloudflare's script upload. Its settings go back unchanged but for
+// the platform's limits (`uploadLimits`), and its bindings are inherited by
+// name, except the kernel service binding apps once held. The wrapper and removal land in one upload; secrets stay unread
 // (https://developers.cloudflare.com/api/resources/workers_for_platforms/subresources/dispatch/subresources/namespaces/subresources/scripts/methods/update/).
 // The app's own modules go back byte for byte, tagged in that same upload.
 // The directory runs it at each release and daily after (facets/wrap-*.ts),
@@ -30,6 +30,7 @@ import {
   wrapping,
 } from './dispatch.ts'
 import { observability, WRAPPER } from './wrangler_app.ts'
+import { uploadLimits } from '@yaks/platform/app-worker'
 import { caught } from './defects.ts'
 import type { Env } from './env.ts'
 import type { Bundle } from '@yaks/graph'
@@ -174,6 +175,7 @@ export let rewrap = async (
     new Blob([JSON.stringify({
       ...retained(settings),
       main_module: WRAPPER,
+      limits: uploadLimits,
       observability: observability(settings.observability),
       tags: [...worn.filter((t) => !t.startsWith('wrap-')), WRAP],
     })], {
