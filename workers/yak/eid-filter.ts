@@ -221,19 +221,20 @@ let read = new Map<string, Uint8Array>()
 let size = 0
 let READ = 16 << 20
 
-// The probes of the eids an id may be held under, by id: a read across a
-// reach tests each id against every store's filter, and the eids it derives
-// are two SHA-256s each, which once per store was seconds of compute for a
-// read of a few thousand ids across a hundred stores, holding every request
-// sent meanwhile (bug 9e9b3e3e). All of them go once there are `PROBED`.
-let probed = new Map<string, Probe[]>()
+// The probes of the eids an id may be held under, by id, or null for an id no
+// filter says: a read across a reach tests each id against every store's
+// filter, and working out an id's eids (two SHA-256s) and whether it was
+// minted once per store was seconds of compute for a read of a few thousand
+// ids across a hundred stores, holding every request sent meanwhile (bug
+// 9e9b3e3e). All of them go once there are `PROBED`.
+let probed = new Map<string, Probe[] | null>()
 let PROBED = 1 << 16
 
-let probesOf = (id: string): Probe[] => {
+let probesOf = (id: string): Probe[] | null => {
   let kept = probed.get(id)
-  if (kept) return kept
+  if (kept !== undefined) return kept
   if (probed.size >= PROBED) probed.clear()
-  let made = [id, aliasEid(id), namedEid(id)].map(probe)
+  let made = minted(id) ? [id, aliasEid(id), namedEid(id)].map(probe) : null
   probed.set(id, made)
   return made
 }
@@ -273,7 +274,5 @@ export let holding = async (
     }
   }
   let bytes = f
-  return (id) =>
-    !minted(id) ||
-    probesOf(id).some((p) => mayHold(bytes, p))
+  return (id) => probesOf(id)?.some((p) => mayHold(bytes, p)) ?? true
 }
