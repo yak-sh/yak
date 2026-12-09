@@ -2181,11 +2181,16 @@ export let operating = (
   // What a model's own row in the directory says of it (its price, window
   // and longest reply), the platform's one catalogue
   // (@yaks/platform/operator-model); what its provider lists where the row
-  // is silent.
+  // is silent. Held across turns as the base is (operator-persona.ts
+  // `heldBases`): read from the directory on every turn, it held each turn's
+  // context back by 134 to 992 ms before the model was asked (T-6473).
   let catalogued = (model: string) =>
     recallHop(PLATFORM_STORE, `operator model listing ${model}`, async () => {
       reached('catalogue_started', null)
-      let row = reached('catalogue_read', await listingOf(bases(env), model))
+      let row = reached(
+        'catalogue_read',
+        await listingOf(heldBases(env), model),
+      )
       let long = listPrice(model)?.cache_write_12h
       return row?.price && long != null && row.price.cache_write_12h == null
         ? { ...row, price: { ...row.price, cache_write_12h: long } }
