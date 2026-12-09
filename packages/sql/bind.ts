@@ -6452,18 +6452,21 @@ let lower = (
           : [],
       ],
     })
-  if (
-    limit && Number.isSafeInteger(limit.n) && limit.n > 0 &&
-    newest && numbered && !after &&
-    !vocab.prop('entity', 'num')?.computed && !ctx.derived['entity.num'] &&
-    !sort?.ranked &&
-    !ctx.spine && !ctx.eids && !ctx.correlated &&
-    !cs.some((c) => claims(ctx, c.kind)) &&
-    !reads.length && sifted.length == 1 && ctx.present &&
-    facetOf(ctx, sifted[0])?.present &&
-    !computed(vocab, ctx.present) && ctx.d.owned &&
-    (ctx.d.scoped || ctx.d.spine == '"entity"')
-  ) {
+  // A first page of one component's owners, newest first, which the roads
+  // below read without sorting the component's whole history.
+  let present = limit && Number.isSafeInteger(limit.n) && limit.n > 0 &&
+      newest && numbered && !after &&
+      !vocab.prop('entity', 'num')?.computed && !ctx.derived['entity.num'] &&
+      !sort?.ranked &&
+      !ctx.spine && !ctx.eids && !ctx.correlated &&
+      !cs.some((c) => claims(ctx, c.kind)) &&
+      !reads.length && sifted.length == 1 && ctx.present &&
+      facetOf(ctx, sifted[0])?.present &&
+      !computed(vocab, ctx.present) && ctx.d.owned &&
+      (ctx.d.scoped || ctx.d.spine == '"entity"')
+    ? ctx.present
+    : undefined
+  if (limit && present) {
     // Where the catalog names the shapes wearing the component, each shape's
     // owners stand in its number index in the page's order: a page of each
     // shape's newest live owners is read off that index, and the page is the
@@ -6471,7 +6474,7 @@ let lower = (
     // newest owners lie. The prefix below finds a page only among the newest
     // entities: on the platform, a component none of them wore sorted its
     // whole history, 735,051 rows for 12.
-    let shapes = shaped(ctx, ctx.present)
+    let shapes = shaped(ctx, present)
     if (shapes) {
       let key = ctx.d.archetype!()
       let arm = (id: number): Query => {
@@ -6500,24 +6503,34 @@ let lower = (
       }, ctx.v)
       return paging(page)
     }
+    // Owners dense among the entities fill a page walking the number index
+    // from the newest, each entity probed for the component, and the walk
+    // stops at the page. The platform's `updated`, worn by 832 shapes and a
+    // quarter of its entities but fewer of its newest 1,000, came up short in
+    // the prefix below, which then sorted every one of its owners: 221,884
+    // rows for 250 (bug afdb0b0d). A walk that never fills reads the whole
+    // index where the owners' road reads only the owners, so it is taken where
+    // it expects to read fewer rows than there are owners: `walks` of twice
+    // the page. The directory's 250 newest of its 631 apps sort them.
+    if (ctx.walks?.(present, 2 * limit.n)) {
+      return paging(render({
+        ...rel(ctx.d.spine, {
+          cols: [owner + ' as "id"'],
+          joins: paged,
+          where: and(windowed, probed(ctx, present)),
+          order: ordered,
+        }),
+        limit: val(limit.n),
+      }, ctx.v))
+    }
   }
   let cap = Math.max(64, (limit?.n ?? 0) * 4)
   if (
-    limit && Number.isSafeInteger(limit.n) && limit.n > 0 &&
-    cap <= PREFIX &&
-    newest && numbered && !after &&
-    !vocab.prop('entity', 'num')?.computed && !ctx.derived['entity.num'] &&
-    !sort?.ranked &&
-    !ctx.spine && !ctx.eids && !ctx.correlated &&
-    !cs.some((c) => claims(ctx, c.kind)) &&
-    !reads.length && sifted.length == 1 && ctx.present &&
-    facetOf(ctx, sifted[0])?.present &&
-    !computed(vocab, ctx.present) && ctx.d.owned &&
-    (ctx.d.scoped || ctx.d.spine == '"entity"') &&
+    limit && present && cap <= PREFIX &&
     // If reading every owner costs less than even the prefix, seek the
     // component directly. The directory's 631 apps and 354 spaces each
     // read 1,000 recent, unrelated entities before reading their owners.
-    ctx.crowded?.(ctx.present, cap) !== false
+    ctx.crowded?.(present, cap) !== false
   ) {
     let prefix = fresh(ctx, [], '__number_prefix_')
     let hits = fresh(ctx, [], '__number_hits_')
@@ -6532,7 +6545,7 @@ let lower = (
       joins: paged,
       // Presence was elided when its component became the planned spine.
       // The prefix must test it again, through the same visibility relation.
-      where: and(windowed, probed(ctx, ctx.present)),
+      where: and(windowed, probed(ctx, present)),
       order: ordered,
     })
     let full = raw(`exists (select 1 from ${q(hits)} limit 1 offset ?)`, [

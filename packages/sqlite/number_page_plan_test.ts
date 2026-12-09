@@ -83,6 +83,7 @@ let dense = [fixture(100, true), fixture(10_000, true)]
 let sparse = fixture(1000, false)
 let listing = fixture(100, false, 20_000)
 let directory = fixture(631, false, 1200, 104)
+let behind = fixture(10_000, false, 1000)
 let page = (
   f: ReturnType<typeof fixture>,
   hidden = false,
@@ -177,6 +178,15 @@ test('a first page of few owners reads them even when recent entities have other
     ...Array.from({ length: 146 }, (_, i) => `old-${630 - i}`),
   ])
   ok(observedDirectory.steps < 18_000, `${observedDirectory.steps} VM steps`)
+})
+
+// Owners dense among the entities but not among the newest: the platform's
+// `updated`, a quarter of its entities, filled too little of the prefix, and
+// its page sorted every owner (bug afdb0b0d).
+test('a page of dense owners behind the newest entities walks to its page', () => {
+  let got = page(behind, false, [], '', 250)
+  equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${9999 - i}`))
+  ok(got.steps < 30_000, `${got.steps} VM steps`)
 })
 
 test('unclaimed search order hooks keep a physical numbered page bounded', () => {
