@@ -111,7 +111,6 @@ import { CallError } from '@yaks/tools'
 import {
   type Actor,
   type Bundle,
-  type Comp,
   derivedEid,
   mint as mintEid,
 } from '@yaks/graph'
@@ -3696,9 +3695,6 @@ let born = (
       slug,
       space: space.eid,
       version: 0,
-      // No release has built it a worker, so no view asks the dispatch
-      // namespace for one (dispatch.ts `called`).
-      worker: '',
       access: o.previews ? 'private' : o.access,
       store: o.kept?.store ?? handle(space, slug, eid),
       files,
@@ -5539,20 +5535,16 @@ let OURS: Row[] = [
       }
       warmed(ctx.env, row)
       let claims = await taking(ctx, space, s, who, undefined, had)
-      // Its worker and its preview mark are the platform's to write
-      // (directory-vocab.ts), so they are stamped once the row stands.
-      let { worker, ...opened } = row.app as Comp
-      let entities: Bundle[] = [...claims, { ...row, app: opened }]
+      let entities: Bundle[] = [...claims, row]
       let applied = await ctx.dir.apply({ entities }, vouched(maker.who))
       let eid = applied.find((row) => row.app)?.entity.eid
       if (!eid) throw new Error('app creation returned no identity')
-      await ctx.dir.stamp({
-        entities: [{
-          entity: { eid },
-          app: { worker },
-          ...previews ? { preview: previews } : {},
-        }],
-      })
+      // The preview mark is the platform's to write (directory-vocab.ts).
+      if (previews) {
+        await ctx.dir.stamp({
+          entities: [{ entity: { eid }, preview: previews }],
+        })
+      }
       renew(ctx)
       let app: App
       if (ctx.reopen) {
