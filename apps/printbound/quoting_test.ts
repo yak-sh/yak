@@ -10,15 +10,21 @@ import { idDoc } from '@yaks/id/vocab'
 import { toolEid } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { executionComputed } from '@yaks/tools/state'
-import { commands, quoteStep, type ServicePorts } from './service.ts'
+import {
+  commands,
+  printService,
+  quoteStep,
+  type ServicePorts,
+} from './service.ts'
 import { InputError } from './refusal.ts'
 import { ProviderError } from './lulu.ts'
 import manifest from './vocab.json' with { type: 'json' }
 
+let seller = crypto.randomUUID()
 let who = {
   person: crypto.randomUUID(),
-  source: crypto.randomUUID(),
-  seller: crypto.randomUUID(),
+  source: seller,
+  seller,
 }
 let address = {
   name: 'Ada',
@@ -47,10 +53,11 @@ let declared = Object.entries(manifest.$defs).flatMap(([name, def]) =>
     : []
 )
 
-// A store holding one prepared hardcover of `who`, and a printer that prints
-// a copy for whatever `price` says and ships it for $5.69 plus $1.50 tax, as
-// the scheduled step would reach it.
-let fixture = async (price: () => Promise<number>) => {
+// A prepared book belonging to `who`, and a printer that ships it for $5.69.
+let fixture = async (
+  price: () => Promise<number>,
+  { product = 'hardcover', tax = 150 } = {},
+) => {
   let g = graph({
     vocab,
     storage: ram(vocab, { computed: executionComputed }),
@@ -68,7 +75,7 @@ let fixture = async (price: () => Promise<number>) => {
       manifest: {
         title: 'Amelia’s Christmas Ballet',
         revision: 'r',
-        specification: { id: 'hardcover', sku: 'hardcover-sku' },
+        specification: { id: product, sku: `${product}-sku` },
         interior: { blob: 'i', hash: 'i', pages: 32 },
         cover: { blob: 'c', hash: 'c', pages: 1 },
         pages: [],
@@ -99,8 +106,8 @@ let fixture = async (price: () => Promise<number>) => {
           currency: 'USD',
           subtotal: print_cost + shipping,
           shipping,
-          tax: 150,
-          total: print_cost + shipping + 150,
+          tax,
+          total: print_cost + shipping + tax,
         }
       },
       arrival: () =>
@@ -176,6 +183,35 @@ test('a quote prices the book as print cost plus the margin, at .99, above the h
     }
     equal([quote.subtotal, quote.total], [subtotal, subtotal + 569 + 150])
   }
+})
+
+test('a CrayonBloom service quote passes Lulu’s book price, shipping and tax through at cost', async () => {
+  let { ports, document } = await fixture(() => Promise.resolve(414), {
+    product: 'coloring',
+    tax: 20,
+  })
+  let source = crypto.randomUUID()
+  let response = await printService(
+    new Request('https://printbound.test/service/quote', {
+      method: 'POST',
+      headers: {
+        'x-yak-person': who.person,
+        'x-yak-app-eid': seller,
+        'x-yak-command-source': JSON.stringify({ app: source }),
+      },
+      body: JSON.stringify(order(document, { shipping: 'MAIL' })),
+    }),
+    ports,
+  )
+  equal(response?.status, 200)
+  let quote = await response!.json()
+  equal([quote.source, quote.seller], [source, seller])
+  equal([quote.subtotal, quote.shipping.cents, quote.tax, quote.total], [
+    414,
+    569,
+    20,
+    1003,
+  ])
 })
 
 test('a studio quote refuses an incomplete address before anything is scheduled', async () => {

@@ -175,12 +175,10 @@ let quoted = async (
     ports.printer.quote(print),
     ports.printer.arrival(print),
   ])
-  let items = price(
-    ports.pricing,
-    cost.subtotal - cost.shipping,
-    manifest.specification.id,
-    print.quantity,
-  )
+  let printing = cost.subtotal - cost.shipping
+  let items = who.source === who.seller
+    ? price(ports.pricing, printing, manifest.specification.id, print.quantity)
+    : printing
   let quote: Quote = {
     id: crypto.randomUUID(),
     buyer: person,
