@@ -1663,6 +1663,31 @@
   .Sidebar_Nav .SideNav_Link[hidden] {
     display: none;
   }
+  /* The apps list (@yaks/ux/fit-list) is as tall as the room the rest of
+     the side leaves it, from the first paint, so what follows it stands
+     where it stays; its script only swaps the rows it cuts for More. Its
+     box keeps that room once More shows, and gives it up when More is open
+     and the side scrolls whole, as it does with no script. */
+  @media not (scripting: none) {
+    .Sidebar_Paper:has([data-fit-list]):not(:has([data-fit-more][aria-expanded='true'])) {
+      flex: 1 1 auto;
+      min-height: 0;
+      & :is(.Sidebar_Space, .Sidebar_Section:has(> [data-fit-list])) {
+        display: flex;
+        flex: 0 1 auto;
+        flex-direction: column;
+        min-height: 0;
+      }
+      & [data-fit-list] {
+        flex: 0 1 auto;
+        min-height: 0;
+        overflow: visible clip;
+      }
+      &:has([data-fit-more]:not([hidden])) :is(.Sidebar_Space, .Sidebar_Section:has(> [data-fit-list]), [data-fit-list]) {
+        flex-grow: 1;
+      }
+    }
+  }
 
   .Sidebar_Space {
     display: grid;
