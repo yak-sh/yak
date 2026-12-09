@@ -3699,19 +3699,24 @@ export let directoryRows = (rows: {
       }
       return said
     },
-    // The same for a space named by its eid, as an object keyed by it knows
-    // it (build.ts `#operate`): the space and the seat of whoever is asking,
-    // in one read, with their name where requested.
+    // A space and the caller's seat in one read, with their name where
+    // requested. An object knows the space's eid and a page route its slug.
     seat: async (
-      eid: string,
+      at: string | { slug: string },
       person: string,
       over = false,
       { caller = false }: { caller?: boolean } = {},
     ) => {
+      let space = typeof at == 'string'
+        ? line`.entity.eid=${at}&.space`
+        : line`.space.slug=${at.slug}`
+      let member = typeof at == 'string'
+        ? line`.member.space=${at}`
+        : line`.member.space.space.slug=${at.slug}`
       let rows = await query(
         chain([
-          line`(.entity.eid=${eid}&.space&${sub(SPACE_ABOUT)})`,
-          line`|(.member.space=${eid}&.member.person=${person})`,
+          line`(${sub(space)}&${sub(SPACE_ABOUT)})`,
+          line`|(${sub(member)}&.member.person=${person})`,
           ...caller ? [line`|(.entity.eid=${person}&?doc&?email)`] : [],
           ...over
             ? [
@@ -3723,7 +3728,12 @@ export let directoryRows = (rows: {
       )
       let page = paged(
         rows,
-        rows.find((row) => row.space && row.entity.eid == eid),
+        rows.find((row) =>
+          row.space &&
+          (typeof at == 'string'
+            ? row.entity.eid == at
+            : row.space.slug == at.slug)
+        ),
         null,
         person,
         over,

@@ -170,7 +170,9 @@ let managingSpace = async (
   person: string,
   view: SpaceView,
   roster: Roster,
+  seatOnly: boolean,
 ) => {
+  if (seatOnly) return await dir.seat({ slug }, person, true)
   if (view == 'connections') {
     let seat = (await dir.seated(person)).find((s) => s.space.slug == slug)
     if (seat) {
@@ -189,8 +191,8 @@ let managingSpace = async (
 }
 
 // Which of a space's apps its page reads beside it (directory.ts `page`): a
-// conversation's counts none; the Operator's own pages, a conversation with
-// it, the space's logo and its install manifest those out of the trash (side.ts
+// Operator's own pages, a conversation with it, the space's logo and its
+// install manifest those out of the trash (side.ts
 // `appsFor`, `listedApps`); a settings page every one, since its desk counts
 // the trash (`desk`).
 let LIVE_VIEWS = new Set<SpaceView>([
@@ -201,12 +203,8 @@ let LIVE_VIEWS = new Set<SpaceView>([
   'tasks',
 ])
 type SpaceAt = Extract<Managed, { space: string }>
-let rosterOf = (at: SpaceAt, conversationRead: boolean): Roster =>
-  conversationRead
-    ? false
-    : at.open || at.logo || at.manifest || LIVE_VIEWS.has(at.view)
-    ? 'live'
-    : true
+let rosterOf = (at: SpaceAt): Roster =>
+  at.open || at.logo || at.manifest || LIVE_VIEWS.has(at.view) ? 'live' : true
 
 // Only the isolate that loaded the renderer for this deployment can say so.
 let dashboardWarm: { version: string; at: number; ray?: string } | undefined
@@ -240,12 +238,15 @@ export let manage = async (
   // tags as a request to leave the Dashboard.
   let dashboardChat = 'space' in at && at.view == 'dashboard' &&
     [...q.keys()].some((name) => !attributionTag(name))
-  let conversationRead = 'space' in at && at.view == 'operator' && !at.open &&
-    !at.door && req.method == 'GET' && !q.has('attachment') &&
+  let operatorRoute = 'space' in at && at.view == 'operator' && !at.open &&
+    !at.door
+  let operatorPost = operatorRoute && req.method == 'POST'
+  let conversationRead = operatorRoute && req.method == 'GET' &&
+    !q.has('attachment') &&
     (q.has('talk') || q.has('counts'))
   let dashboardRead = 'space' in at && at.view == 'dashboard' &&
     !dashboardChat && (req.method == 'GET' || req.method == 'HEAD')
-  let dashboardModules: Promise<typeof import('./operator-page.ts')> | undefined
+  let pageModules: Promise<typeof import('./operator-page.ts')> | undefined
   let readPage = (at: SpaceAt, person: string) =>
     c.time(
       'page_read',
@@ -255,7 +256,8 @@ export let manage = async (
           at.space,
           person,
           at.view,
-          rosterOf(at, conversationRead),
+          rosterOf(at),
+          operatorPost || conversationRead,
         ),
     )
   let page: ReturnType<typeof managingSpace> | undefined
@@ -300,14 +302,13 @@ export let manage = async (
           chat,
         )
       }
-      if (dashboardRead) {
-        // Load the renderer while the directory is answering the signed
-        // request. A failed load is observed again if this page needs it.
-        dashboardModules = c.time(
+      if (dashboardRead || operatorPost) {
+        // Load the handler while the directory reads the caller's seat.
+        pageModules = c.time(
           'page_modules',
           () => import('./operator-page.ts'),
         )
-        void dashboardModules.catch(() => {})
+        void pageModules.catch(() => {})
       }
     } else if ('account' in at && reads) {
       foresee(dir, person, at.account)
@@ -614,7 +615,7 @@ export let manage = async (
     if (dashboardChat) {
       return moved(req, hostUrl(env, chatPath(space.slug)) + url.search)
     }
-    let { dashboardPage } = await (dashboardModules ?? c.time(
+    let { dashboardPage } = await (pageModules ?? c.time(
       'page_modules',
       () => import('./operator-page.ts'),
     ))
@@ -667,10 +668,10 @@ export let manage = async (
   }
   if (view == 'operator' && writes(who.role) && !space.trashed) {
     let { chatFrame, chatPage, openingChat, operatorAnswer, storeAnswer } =
-      await c.time(
+      await (pageModules ?? c.time(
         'page_modules',
         () => import('./operator-page.ts'),
-      )
+      ))
     if (at.door) return storeAnswer(req, env, space, who, at.door)
     // Personal conversations already use the member's own access. Audit
     // reads that need the platform administrator's authority at the Builder door.
