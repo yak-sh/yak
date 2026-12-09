@@ -3,7 +3,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { client } from '@yaks/client'
-import { SHOWN } from '@yaks/ui/navigate'
+import { PAGE, SHOWN } from '@yaks/ui/navigate'
 import { ITEM, WANTED } from '@yaks/ux/context-menu'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
@@ -310,6 +310,43 @@ test('the sidebar keeps its badge DOM until the count watch answers again', asyn
     observer.disconnect()
     stop()
     graph.close()
+  }
+})
+
+test('a swap shows the side its page came with, and draws it from the rows after that frame', () => {
+  let doc = drawn(talk, [ada]).ownerDocument
+  let answered = rows([ada], [app('notes'), app('todo')])
+  let values: Record<string, Bundle[]> = {
+    [SIDE_SPACES]: answered.spaces,
+    [sideApps(ada.eid)]: answered.apps,
+  }
+  let stop = bindSide(doc, () => ({
+    watch: (query) => ({
+      query,
+      value: values[query] ?? [],
+      ready: query in values,
+      subscribe: () => () => {},
+      close: () => {},
+    }),
+  }))
+  // A window of its own that draws frames when told: linkedom's is the
+  // process's global, whose timers every other test keeps.
+  let frames: (() => void)[] = []
+  let later = (then: () => void) => void frames.push(then)
+  let { Event } = doc.defaultView!
+  Object.defineProperty(doc, 'defaultView', {
+    value: { requestAnimationFrame: later, setTimeout: later },
+  })
+  let side = () => doc.querySelector('nav')!
+  try {
+    equal(said(side()).apps, ['notes', 'todo'])
+    side().replaceWith(drawn(talk, [ada]))
+    doc.dispatchEvent(new Event(PAGE))
+    equal(said(side()).apps, ['notes'])
+    while (frames.length) frames.shift()!()
+    equal(said(side()).apps, ['notes', 'todo'])
+  } finally {
+    stop()
   }
 })
 

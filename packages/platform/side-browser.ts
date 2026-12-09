@@ -22,7 +22,7 @@ import { createElement as h, type ReactNode } from 'react'
 import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client, Watch } from '@yaks/client'
-import { morph, PAGE, SHOWN, type Swapped } from '@yaks/ui/navigate'
+import { afterPaint, morph, PAGE, SHOWN, type Swapped } from '@yaks/ui/navigate'
 import {
   countOf,
   type Counts,
@@ -213,12 +213,19 @@ export let bindSide = (
       root.append(made(doc, h(ActionMenu, menu)))
     }
   }
+  // A swap draws the side its page came with, and the side is drawn again
+  // from the rows in the task after the frame that shows it (@yaks/ui/navigate
+  // `afterPaint`): drawn in the press, it held up the first frame of a press
+  // from one Operator conversation to another (bug 3453fc6a).
+  let bound = true
+  let swapped = () => afterPaint(doc.defaultView, () => bound && page())
   page()
-  doc.addEventListener(PAGE, page)
+  doc.addEventListener(PAGE, swapped)
   doc.addEventListener(SHOWN, shown)
   doc.addEventListener(WANTED, wanted)
   return () => {
-    doc.removeEventListener(PAGE, page)
+    bound = false
+    doc.removeEventListener(PAGE, swapped)
     doc.removeEventListener(SHOWN, shown)
     doc.removeEventListener(WANTED, wanted)
     close()
