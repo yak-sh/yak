@@ -96,7 +96,9 @@ export let machineDeclared = (o: MachineOpts = {}): MachineTool[] => [{
   description:
     'Run a shell command. A command still running when the timeout passes ' +
     'keeps running as a process: the result gives its id, and wait or stop ' +
-    'accepts that id.',
+    'accepts that id. Wait on it once, as long as the work takes, rather ' +
+    'than sleeping in a new command to look again: every call sends your ' +
+    'whole context.',
   parameters: {
     type: 'object',
     properties: {
@@ -116,7 +118,7 @@ export let machineDeclared = (o: MachineOpts = {}): MachineTool[] => [{
   description:
     'Wait for a process to exit. Returns its exit code and output, ' +
     'or reports that it is still running when the timeout ' +
-    'passes.',
+    'passes. Give a test run or a build the minutes it needs in one wait.',
   parameters: {
     type: 'object',
     properties: {

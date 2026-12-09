@@ -1145,11 +1145,19 @@
       "noun": "admin",
       "verb": "deploys",
       "title": "List yaks.app versions and deployments",
-      "description": "The kernel and front versions observed through yaks.app's public gateway, beside recent kernel promotions and their commits; ~ marks a commit inferred by time. If the gateway cannot be reached, only promotion history is shown. Promotion percentages do not prove what the gateway serves. Migration boundaries survive code rollbacks, and unknown history refuses a rollback. Infrastructure requires the platform admin or the configured person’s own account.",
+      "description": "The kernel and front versions observed through yaks.app's public gateway, beside recent kernel promotions and their commits; ~ marks a commit inferred by time. If the gateway cannot be reached, only promotion history is shown. Promotion percentages do not prove what the gateway serves. Migration boundaries survive code rollbacks, and unknown history refuses a rollback. Infrastructure requires the platform admin or the configured person’s own account. With live, it waits in this one call until the version the gateway serves carries that commit (it or a later commit on main), so a lander sees its change live without polling.",
       "input": {
         "as": {
           "type": "string",
           "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
+        },
+        "live": {
+          "type": "string",
+          "description": "a commit sha (full or short) to wait for: answers once the served version carries it, or after minutes"
+        },
+        "minutes": {
+          "type": "number",
+          "description": "how long live waits before answering that it is not live yet (default 20)"
         }
       },
       "readOnly": true,

@@ -94,11 +94,15 @@ import {
   deploys,
   git,
   type Login,
+  needGit,
   rollback,
+  servedWith,
+  table,
 } from './deploys.ts'
 import type { Copying } from './copy.ts'
 import { copyThread } from './copy_thread.ts'
 import { gateway } from './gateway.ts'
+import { sleep } from '@yaks/fp'
 import { erase } from './erase.ts'
 import { select, sweep } from './move.ts'
 import { relocate } from './relocate.ts'
@@ -1312,18 +1316,49 @@ export let runs = (
     }),
 
     admin_deploys: verb(async (call) => {
-      let login = await cloudflare(argsOf(call))
-      let report = await deploymentReport(
-        deploys(checkout, host.stopping, login),
-        gateway(host.stopping, host.fetch),
-        (error) =>
-          host.report?.(error, {
-            actor: call.$actor ?? undefined,
-            during: { entity: call.entity.eid, kind: 'call' },
-            tags: { tool: 'admin_deploys' },
-          }),
+      let args = argsOf(call)
+      let login = await cloudflare(args)
+      let history = () => deploys(checkout, host.stopping, login)
+      let observe = () => gateway(host.stopping, host.fetch)
+      let live = word(args, 'live')
+      if (!live) {
+        let report = await deploymentReport(
+          history(),
+          observe(),
+          (error) =>
+            host.report?.(error, {
+              actor: call.$actor ?? undefined,
+              during: { entity: call.entity.eid, kind: 'call' },
+              tags: { tool: 'admin_deploys' },
+            }),
+        )
+        return [said(call, report)]
+      }
+      let sha = await needGit(
+        checkout,
+        ['rev-parse', '--verify', `${live}^{commit}`],
+        host.stopping,
+        `No commit ${live} in the box's checkout; land it first.`,
       )
-      return [said(call, report)]
+      let minutes = Number(args.minutes ?? 20)
+      let got = await servedWith({
+        history,
+        observe,
+        carries: async (served) =>
+          (await git(
+            checkout,
+            ['merge-base', '--is-ancestor', sha, served],
+            host.stopping,
+          )).ok,
+        wait: (ms) => sleep(ms, host.stopping),
+        until: Date.now() + minutes * 60_000,
+      })
+      return [said(
+        call,
+        `${sha.slice(0, 8)} ${
+          got.live ? 'is live' : `is not live after ${minutes} minutes`
+        }.\n\n${table(got.rows, got.observed)}`,
+      )]
     }),
 
     admin_errors: verb(async (call, vault, _keep, graph) => {

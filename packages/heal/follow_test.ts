@@ -1425,7 +1425,8 @@ let nativeCase = async (ended: boolean, recent = false) => {
       entity: { eid: crypto.randomUUID() },
       entry: { session: holder },
       content: { body: 'Fix this bug' },
-      using: { provider },
+      using: { provider, model },
+      created: { at: '2026-01-01T00:00:00Z' },
     },
     ...(ended
       ? [{
@@ -1528,7 +1529,7 @@ let prerequisite = async (g: Graph, assignee: 'person' | 'project') => {
 }
 
 let parked = await settledCase()
-test('a settled fixer stays quiet across service restarts and wakes for a new report once', async () => {
+test('a settled fixer stays quiet across service restarts, wakes for a new report, and hears the next ones after its cooldown', async () => {
   let { f, holder } = parked
   let title = 'An existing task title is not an instruction for this entry'
   await put(f.g, [{ entity: { eid: taskEid(bug) }, doc: { title } }])
@@ -1555,7 +1556,7 @@ test('a settled fixer stays quiet across service restarts and wakes for a new re
   equal(await count(f.g, 'entry'), before + 2)
   await report(f, 9)
   await f.run()
-  equal(await count(f.g, 'entry'), before + 3)
+  equal(await count(f.g, 'entry'), before + 2)
   f.close()
 })
 
@@ -1727,6 +1728,26 @@ let continuedScenario = await (async () => {
 })()
 test('a settled native fixer continues the same session and reclaims its released task', () => {
   if (continuedScenario) throw continuedScenario
+})
+let ownProvider = await settledCase()
+test('a woken fixer goes on with the provider it ran on, not the default', async () => {
+  let { f, holder } = ownProvider
+  let claude = identityEid('provider', ['claude'])
+  await put(f.g, [
+    { entity: { eid: claude }, provider: { name: 'claude' } },
+    {
+      entity: { eid: crypto.randomUUID() },
+      entry: { session: holder },
+      content: { body: 'Go on' },
+      using: { provider: claude, model },
+      created: { at: '2026-01-02T00:00:00Z' },
+    },
+  ])
+  await report(f)
+  await f.run()
+  let last = (await rows(f.g, 'entry')).at(-1)!
+  equal(comp(last, 'using').provider, claude)
+  f.close()
 })
 let resolvedSettled = await settledCase()
 await put(resolvedSettled.f.tracker, [{

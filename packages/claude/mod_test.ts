@@ -74,6 +74,17 @@ test("a request's turn context follows its transcript", () => {
   assertEquals(blocks, [...req.items, meter])
 })
 
+test("the cache keeps a step's transcript without the turn context after it", () => {
+  let marks = (r: Request) =>
+    JSON.parse(input(r)).message.content.map((b: { cache_control?: unknown }) =>
+      b.cache_control
+    )
+  let meter = { kind: 'instruction' as const, text: 'Meter: 1%.' }
+  let hour = { type: 'ephemeral', ttl: '1h' }
+  assertEquals(marks({ ...req, turnContext: [meter] }), [hour, undefined])
+  assertEquals(marks(req), [undefined])
+})
+
 test('a call names its tool bare or as the CLI lists it, and an unoffered one goes to the harness as asked', () => {
   let called = (name: string) =>
     items({ content: [{ type: 'tool_use', name, id: 'x', input: {} }] })

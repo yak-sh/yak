@@ -328,13 +328,18 @@ export let carrying = async (g: Graph, task: Eid): Promise<Eid | undefined> => {
 }
 
 // The `using` a transcript's newest request carries.
+/** A session's newest line that names its `using`: the input that last
+ * started or woke it, and when. */
+export let lastUsing = async (
+  g: Graph,
+  session: Eid,
+): Promise<Bundle | undefined> =>
+  (await g.read(
+    line`.entry.session=${session}&.using&.order=-entry.seq&.limit=1&?created`,
+  ))[0]
+
 let inForce = async (g: Graph, session: Eid): Promise<Comp | undefined> =>
-  comp(
-    (await g.read(
-      line`.entry.session=${session}&.using&.order=-entry.seq&.limit=1`,
-    ))[0],
-    'using',
-  )
+  comp(await lastUsing(g, session), 'using')
 
 // A managed run's ending, as a precondition: the write is refused where a run
 // started under it, which reads the news itself.

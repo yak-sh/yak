@@ -20,6 +20,7 @@ import {
   marksIn,
   rollbackTarget,
   rowsIn,
+  servedWith,
   table,
   type Version,
   wrangler,
@@ -497,4 +498,34 @@ test('an interrupted deploy listing does not return a partial report', async () 
       ),
     Interrupted,
   )
+})
+
+// The gateway serves v1, then v2 (unlisted until the history is read again),
+// unreachable once between; a commit is carried by v2 alone.
+test('live waits in one call until the served version carries the commit', async () => {
+  let looks = ['v1', 'down', 'v2']
+  let reads = 0
+  let waited = 0
+  let wait = (ms: number) => Promise.resolve(void (waited += ms))
+  let run = (until: number) =>
+    servedWith({
+      history: () =>
+        Promise.resolve(
+          reads++ ? [deploy(1, []), deploy(2, [])] : [deploy(1, [])],
+        ),
+      observe: () => {
+        let kernel = looks.shift() ?? 'v1'
+        return kernel == 'down'
+          ? Promise.reject(new GatewayUnavailable('down'))
+          : Promise.resolve({ kernel, front: 'f', at: at(9) })
+      },
+      carries: (sha) => Promise.resolve(sha == commit(2).sha),
+      wait,
+      until,
+      now: () => waited,
+      every: 10,
+    })
+  let got = await run(100)
+  assertEquals([got.live, reads, waited], [true, 2, 20])
+  assertEquals((await run(25)).live, false)
 })

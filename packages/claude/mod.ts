@@ -60,18 +60,37 @@ export let listing = (): Listed[] =>
  * block for the prompt cache, and the next step's message begins with the same
  * blocks, so the cache finds this step's prefix there and only the items since
  * are read anew. One string of the whole transcript differs from the last
- * step's at its end, and the cache found none of it. */
-export let input = (req: Request): string =>
-  JSON.stringify({
+ * step's at its end, and the cache found none of it.
+ *
+ * The turn's context (its meter line, what it may load) follows the
+ * transcript and changes every step, so the CLI's mark on the message's last
+ * block would write a prefix no later step begins with: each step would write
+ * the whole transcript to the cache again and read none of it. The
+ * transcript's own last block carries a mark of its own, at the hour the CLI
+ * is started with ({@link CACHE_ENV}): a block kept an hour may not follow
+ * one kept five minutes. */
+export let input = (req: Request): string => {
+  let items = req.items.map(block)
+  let after = (req.turnContext ?? []).map(block)
+  let last = items.at(-1)
+  if (last && after.length) last.cache_control = HOUR
+  return JSON.stringify({
     type: 'user',
-    message: {
-      role: 'user',
-      content: [...req.items, ...req.turnContext ?? []].map((item) => ({
-        type: 'text',
-        text: JSON.stringify(item),
-      })),
-    },
+    message: { role: 'user', content: [...items, ...after] },
   }) + '\n'
+}
+
+type Block = { type: 'text'; text: string; cache_control?: typeof HOUR }
+let block = (item: Item): Block => ({
+  type: 'text',
+  text: JSON.stringify(item),
+})
+let HOUR = { type: 'ephemeral', ttl: '1h' } as const
+
+/** What every step's CLI starts with for its prompt cache: entries kept an
+ * hour, as {@link input}'s own mark is, so a lander waiting on a deploy finds
+ * its transcript still cached. */
+export let CACHE_ENV = { ENABLE_PROMPT_CACHING_1H: '1' }
 
 /** The public text and tool requests of one completed assistant frame. The
  * CLI lists the harness's tools as `mcp__harness__<name>`, while the
@@ -359,6 +378,7 @@ let start = async (opts: Options, req: Request) => {
     stderr: 'piped',
     env: {
       ...signedIn(opts, req.account),
+      ...CACHE_ENV,
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     },

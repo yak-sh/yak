@@ -17,7 +17,7 @@ import {
   order,
   present,
 } from '@yaks/query'
-import { requested } from '@yaks/session'
+import { lastUsing, requested } from '@yaks/session'
 import { accountFull } from '@yaks/session/accounts'
 
 /** What config can set. A fixer asks the native harness's default model
@@ -334,6 +334,18 @@ export let fixing = (g: Graph, options: Options = {}) => {
       return { asked: [{ entity: latest.entity, ...receipt }] }
     }
     if (continuing && !report && !deploy) return none
+    // A fixer at work on its bug hears new reports of it together, once a
+    // cooldown after it was last woken: a bug that recurs on every turn
+    // would wake it each minute to reread its whole context for the same news.
+    // The reports stay unseen in its receipt until then. A deploy wakes it
+    // at once.
+    let woke = continuing ? await lastUsing(g, latest.entity.eid) : undefined
+    let now = (options.now ?? Date.now)()
+    if (
+      woke && !deploy && young(woke, options.cooldown ?? 30 * 60_000, now)
+    ) {
+      return none
+    }
     let held = await blocked(work, continuing ? [] : history, pass)
     if (held) return { asked: [], said: held }
     // A fresh fixer on work a person's task holds up would only find the same
@@ -344,7 +356,13 @@ export let fixing = (g: Graph, options: Options = {}) => {
         said: 'Its fixer starts once the task it waits on is done.',
       }
     }
-    let { using, full } = await pass.offering()
+    // A woken fixer goes on with the provider, model and account it ran on
+    // while that account has room: another one starts its whole context
+    // cold, and a Claude cache write costs twice the input it caches.
+    let own = comp(woke, 'using')
+    let { using, full } = own && !await accountFull(g, own, now)
+      ? { using: own, full: false }
+      : await pass.offering()
     if (full) {
       return {
         asked: [],

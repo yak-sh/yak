@@ -343,6 +343,42 @@ export let table = (
   return lines.join('\n')
 }
 
+/** Wait, in one call, until the version the gateway serves carries a commit
+ * (`carries` its sha), where a caller would otherwise poll this report by
+ * hand and pay for each look. The history is read again only when the
+ * gateway serves a version it does not list; an unreachable gateway is
+ * asked again at the next look. `live` is false once `until` passes. */
+export let servedWith = async (o: {
+  history: () => Promise<Deploy[]>
+  observe: () => Promise<Gateway>
+  carries: (sha: string) => Promise<boolean>
+  wait: (ms: number) => Promise<void>
+  until: number
+  now?: () => number
+  every?: number
+}): Promise<
+  { rows: Deploy[]; observed?: Gateway | GatewayUnavailable; live: boolean }
+> => {
+  let { now = Date.now, every = 20_000 } = o
+  let rows = await o.history()
+  for (;;) {
+    let observed = await o.observe().catch((error: unknown) => {
+      if (error instanceof GatewayUnavailable) return error
+      throw error
+    })
+    let kernel = observed instanceof GatewayUnavailable
+      ? undefined
+      : observed.kernel
+    if (kernel && !rows.some((r) => r.id == kernel)) rows = await o.history()
+    let served = rows.find((r) => r.id == kernel)?.commit
+    if (served && await o.carries(served.sha)) {
+      return { rows, observed, live: true }
+    }
+    if (now() + every > o.until) return { rows, observed, live: false }
+    await o.wait(every)
+  }
+}
+
 /** Keep promotion history when the gateway is unreachable, without claiming
  * which version is served. Shutdown and invalid responses still fail the read. */
 export let deploymentReport = async (
