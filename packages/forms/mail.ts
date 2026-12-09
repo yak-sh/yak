@@ -53,7 +53,7 @@ let letter = (
 }
 
 // An answer as a line of a letter: a list said as its items, a tick as yes
-// or no, and anything that is not words (a file) left out.
+// or no, words and numbers as they are, and anything else left out.
 let said = (value: unknown): string =>
   Array.isArray(value)
     ? value.map(said).filter(Boolean).join(', ')
@@ -66,7 +66,8 @@ let said = (value: unknown): string =>
 /**
  * What the people a form notifies are told of a sign-up: that there is one,
  * then each question answered and its answer, so they need not open the app
- * to learn who it was. The entries of a repeat are numbered and set apart, so
+ * to learn who it was. A file is said as where it opens (`opens`), else as
+ * its address. The entries of a repeat are numbered and set apart, so
  * each child or helper reads as one person.
  *
  * ```ts
@@ -76,15 +77,24 @@ let said = (value: unknown): string =>
  *   entity: { eid },
  *   question: { form: 'f', label, kind: kind as 'line', order, within },
  * })
- * let form = { form: {}, questions: [ask('n', 'Your name', 1), ask('h', 'How can we help?', 2), ask('c', 'Child', 3, undefined, 'repeat'), ask('k', 'Name', 4, 'c')] }
+ * let form = { form: {}, questions: [ask('n', 'Your name', 1), ask('h', 'How can we help?', 2), ask('c', 'Child', 3, undefined, 'repeat'), ask('k', 'Name', 4, 'c'), ask('p', 'Photo', 5, undefined, 'file')] }
  * equal(
  *   told(form, { n: 'Linda Park', h: 'A ride on Sunday', c: [{ k: 'Bo' }, { k: 'Cy' }] }, 'Visitor card'),
  *   'A new sign-up for Visitor card.\n\n- Your name: Linda Park\n- How can we help? A ride on Sunday\n\nChild 1\n- Name: Bo\n\nChild 2\n- Name: Cy',
  * )
  * equal(told(form, {}, 'Visitor card'), 'A new sign-up for Visitor card.')
+ * equal(
+ *   told(form, { p: 'f00d' }, 'Visitor card', (eid) => 'https://ward.yaks.app/app/api/blob/' + eid),
+ *   'A new sign-up for Visitor card.\n\n- Photo: https://ward.yaks.app/app/api/blob/f00d',
+ * )
  * ```
  */
-export let told = (form: Form, answers: Answers, title: string): string => {
+export let told = (
+  form: Form,
+  answers: Answers,
+  title: string,
+  opens?: (file: string) => string,
+): string => {
   let heads = new Map(
     form.questions.map((
       q,
@@ -93,7 +103,11 @@ export let told = (form: Form, answers: Answers, title: string): string => {
   let scope = ''
   let blocks: string[][] = [[]]
   for (let { question, path, value } of answered(form, answers)) {
-    let label = String(question.question.label ?? '').trim(), is = said(value)
+    let label = String(question.question.label ?? '').trim()
+    let is = question.question.kind == 'file' && opens &&
+        typeof value == 'string'
+      ? opens(value)
+      : said(value)
     if (!is) continue
     let [repeat, index] = path.length > 1 ? path : []
     let at = repeat == null ? '' : `${repeat} ${index}`
@@ -162,7 +176,12 @@ export let formPost =
       ): [unknown, string, string] => [
         address(b),
         'notify',
-        told(form, answers, title) + open,
+        told(
+          form,
+          answers,
+          title,
+          site ? (file) => `${site}api/blob/${file}` : undefined,
+        ) + open,
       ]),
     ]
     let post = options.post ?? write

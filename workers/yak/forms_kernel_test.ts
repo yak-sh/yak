@@ -1,6 +1,7 @@
 import type { Comp } from '@yaks/graph'
 import { consentEid } from '@yaks/phone'
 import { equal, ok, test } from '@yaks/testing'
+import { addressOf, START } from '@yaks/blob'
 import { connector, kernel, letters, meta, signIn } from './probe.ts'
 
 let k = await kernel(), owner = await signIn(k)
@@ -725,6 +726,51 @@ test('file submissions require uploaded references and uploads require the formâ
   equal(foreignQuestion.status, 400)
   equal(wrongQuestion.status, 400)
   equal(closedUpload.status, 400)
+})
+
+// A large file goes up in parts, each sent where the form's question takes it.
+let large = new TextEncoder().encode('A book of many pages')
+let largeSha = await addressOf(large)
+let inParts = (suffix: string, init: RequestInit, q: string = resume) =>
+  k.at(
+    host,
+    `/${gallery}/api/blob/${largeSha}${suffix}?${new URLSearchParams({
+      form: 'portfolio',
+      question: q,
+    })}`,
+    init,
+  )
+let begin = () =>
+  inParts('', {
+    method: 'POST',
+    body: JSON.stringify({ bytes: large.length, name: 'book.pdf' }),
+  })
+let partsBegun = await begin()
+let partsNeed = (await partsBegun.json()).need
+let part = (q: string) =>
+  inParts('/1', {
+    method: 'PUT',
+    headers: {
+      'x-yak-state': START,
+      'content-length': String(large.length),
+    },
+    body: large,
+  }, q)
+let partElsewhere = await part(named)
+let partSent = await part(resume)
+let partsDone = await begin()
+let partsFile = await partsDone.json()
+let partsRead = await inParts('', {})
+
+test('a signed-out visitor sends a formâ€™s large file in parts, only to its file question', () => {
+  equal([partsBegun.status, partsNeed], [200, [1]])
+  equal([partElsewhere.status, partSent.status], [400, 200])
+  equal([partsDone.status, partsFile.eid, partsFile.bytes], [
+    200,
+    largeSha,
+    large.length,
+  ])
+  ok(partsRead.status >= 400)
 })
 
 // A sign-up the door takes for a bot's: kept, held, and quiet until accepted.

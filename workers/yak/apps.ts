@@ -397,11 +397,17 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['form', async () => (await import('./forms.ts')).forms],
   ['line', lineMetadata],
 ])
+/** A visitor sending a form's file, at a store's API `path`: whole at
+ * `/blob`, or in parts at the file's SHA-256 (@yaks/blob/routes). */
+let formFile = (path: string, req: Request) =>
+  (req.method == 'POST' || req.method == 'PUT') &&
+  /^\/blob(?:\/[0-9a-f]{64}(?:\/\d+)?)?$/.test(path) &&
+  new URL(req.url).searchParams.has('form')
+
 // The form door's paths, whose forms are the app's own whoever asks.
 let formPath = (path: string, req: Request) =>
   path.startsWith('/api/form/') ||
-  (path == '/api/blob' && req.method == 'POST' &&
-    new URL(req.url).searchParams.has('form'))
+  path.startsWith('/api/') && formFile(path.slice('/api'.length), req)
 
 // Whether the owner already let `person` in and an invitation waits for them
 // to accept (invite.ts), which is what a refusal then tells them
@@ -2496,8 +2502,9 @@ export let storeApi = async (
     if (path == '/blob' ? req.method != 'POST' : !writes && !looks) {
       return json(405, 'method_not_allowed')
     }
-    // A form's uploads are the app's own, whoever sends them (forms.ts).
-    let form = path == '/blob' && new URL(req.url).searchParams.has('form')
+    // A form's uploads are the app's own, whoever sends them (forms.ts): a
+    // file whole, or a large one in parts, begun and finished at its address.
+    let form = formFile(path, req)
     if (form) {
       let denied = await (await import('./forms.ts')).formUpload(req, store)
       if (denied) return denied

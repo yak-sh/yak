@@ -4511,6 +4511,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@yaks/api@0.2.36",
+            "npm:@yaks/blob@0.2.36",
             "npm:@yaks/client@0.2.36",
             "npm:@yaks/doc@0.2.36",
             "npm:@yaks/draft@0.2.36",
