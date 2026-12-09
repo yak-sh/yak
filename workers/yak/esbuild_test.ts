@@ -1521,18 +1521,23 @@ test('a new kernel compiles its toolkit once, before any release names it', asyn
   assertEquals([entries, jobs.length], [{ '@yaks/client': entry }, 1])
 })
 
-test('a subpath no export names is nothing to compile', async () => {
+test('a subpath no export names is nothing to compile, and the compiler is asked once', async () => {
+  let asked = 0
   let p = platform('a probe secret', {
     ESBUILD: {
-      fetch: () => Promise.resolve(new Response('no', { status: 404 })),
+      fetch:
+        () => (asked++, Promise.resolve(new Response('no', { status: 404 }))),
       strip,
       compiled,
     },
   } as Partial<Env>, catalog)
-  await assertRejects(
-    () => packageEntries(p.env, 'three', '1.0.0', undefined, 'three/x.js'),
-    Unexported,
-  )
+  for (let i = 0; i < 2; i++) {
+    await assertRejects(
+      () => packageEntries(p.env, 'three', '1.0.0', undefined, 'three/x.js'),
+      Unexported,
+    )
+  }
+  assertEquals(asked, 1)
 })
 
 test('a package the lock does not pin is pinned as an install would, and the release carries that lock', async () => {
@@ -1687,6 +1692,20 @@ test("a page's map names each package file its packages' modules import, each co
   // The next release, of the same packages, takes that map as it stands.
   let next = await release("import { kit } from 'ui'\nlet n = 1", hashed)
   assertEquals([jobs, packed, next.imports], [[], [], hashed.imports])
+  // So does one importing a platform's own specifier, which names no
+  // package: no package's record is read again.
+  let records: string[] = []
+  let get = p.env.BLOBS.get.bind(p.env.BLOBS)
+  p.env.BLOBS.get = ((key: string, ...rest: unknown[]) => (
+    key.endsWith('.json') && records.push(key),
+      (get as (...a: unknown[]) => unknown)(key, ...rest)
+  )) as typeof get
+  let own = await release(
+    "import { kit } from 'ui'\nimport 'cloudflare:workers'",
+    next,
+  )
+  p.env.BLOBS.get = get
+  assertEquals([jobs, records, own.imports], [[], [], hashed.imports])
   // One importing a specifier no module did before compiles it.
   let more = await release("import 'lucide/icons/y.js'", next)
   assertEquals(jobs.filter((job) => job.includes('/')), ['lucide/icons/y.js'])

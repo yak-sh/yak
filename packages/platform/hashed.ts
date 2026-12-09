@@ -10,6 +10,7 @@
 import {
   type Catalog,
   lockfile,
+  packageFor,
   packageOf,
   pins,
   seed,
@@ -609,8 +610,13 @@ export let hashedModules = async (
   // its own entry, a leaf's empty, so one missing was never reached.
   let reach = (graph: Record<string, string[]>, imports: Hashed['imports']) =>
     reached(graph, imports, Object.keys(ownGraph))
+  // A specifier of no package here (`cloudflare:workers`, `node:fs`) maps to
+  // nothing whichever way the release is made, so it leaves the map standing.
+  let names = new Set(packages.map(([name]) => name))
+  let unmapped = (spec: string) => !names.has(packageFor(setup, spec) ?? '')
   if (
-    standing?.later && [...wanted].every((spec) => spec in standing.imports)
+    standing?.later &&
+    [...wanted].every((spec) => spec in standing.imports || unmapped(spec))
   ) {
     let graph = { ...packagesOf(standing.graph), ...ownGraph }
     let nodes = reach(graph, standing.imports)

@@ -377,7 +377,9 @@ export type KeptPackage = {
 /** A package version's entries and imports, compiled once for the platform:
  * read from its record in `store`, or compiled, every module kept, and then
  * the record, so a record names only modules that are there. A record from
- * before it said its imports and links is compiled again. */
+ * before it said its imports and links is compiled again. A specifier no
+ * export names (`Unexported`) is kept as that, since a version's files never
+ * change, and thrown again from its record without compiling. */
 export let keptPackage = async (
   store: Kept,
   key: string,
@@ -385,10 +387,18 @@ export let keptPackage = async (
   prefix = MODULES,
 ): Promise<KeptPackage> => {
   let record = `${prefix}${await packageName(key)}.json`
+  let keep = (kept: object) =>
+    store.put(record, new TextEncoder().encode(JSON.stringify(kept)))
   let held = await store.read(record)
   let was = held && JSON.parse(new TextDecoder().decode(held))
+  if (typeof was?.unexported == 'string') throw new Unexported(was.unexported)
   if (was?.entries && was.imports && was.links) return was
-  let { entries, modules, imports, links } = await compile()
+  let { entries, modules, imports, links } = await compile().catch(
+    async (e) => {
+      if (e instanceof Unexported) await keep({ unexported: e.message })
+      throw e
+    },
+  )
   let queue = Object.entries(modules)
   let work = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
@@ -397,7 +407,7 @@ export let keptPackage = async (
   }
   await Promise.all(Array.from({ length: 6 }, work))
   let kept = { entries, imports, links }
-  await store.put(record, new TextEncoder().encode(JSON.stringify(kept)))
+  await keep(kept)
   return kept
 }
 
