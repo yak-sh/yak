@@ -380,8 +380,9 @@ export let runtime = async (
       }
       return json(env.APP, '/pay/checkout', {
         quote: quote.id,
-        success: new URL(`receipt?order=${quote.id}`, appBase(request)).href,
-        cancel: new URL('studio', appBase(request)).href,
+        // The payment endpoint resolves these against the app's public root.
+        success: `receipt?order=${encodeURIComponent(quote.id)}`,
+        cancel: 'studio',
       })
     },
     payment: async (order) => {
