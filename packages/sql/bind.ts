@@ -6496,6 +6496,51 @@ let lower = (
     ? ctx.present
     : undefined
   if (limit && present) {
+    // Ascending, every entity without a number stands first in the number
+    // index as one tie, in the order of its ids, which the page breaks newest
+    // first: SQLite sorted the whole tie for a page. The platform's 250
+    // oldest `created` read 757,166 rows (bug 32cc435e). Read in two halves,
+    // the ones without a number and the ones with, each half walks its own
+    // stretch of the index in the page's order and stops at the page.
+    let rising = !ordered[0].includes(' desc')
+    let halves = (where: Cond): Cond[] =>
+      rising
+        ? [
+          and(where, cond({ sql: '"entity"."num" is null', params: [] })),
+          and(where, cond({ sql: '"entity"."num" is not null', params: [] })),
+        ]
+        : [where]
+    // Each arm a page of its own, and the page the first of all of them in
+    // its own order, said of the arms' columns.
+    let arm = (source: string, where: Cond): Query => {
+      let a = render({
+        ...rel(source, {
+          cols: [owner + ' as "id"', '"entity"."num" as "num"'],
+          joins: paged,
+          where,
+          order: ordered,
+        }),
+        limit: val(limit.n),
+      }, ctx.v)
+      return select({
+        cols: [raw('"id"'), raw('"num"')],
+        from: raw(`(${a.sql})`, a.params),
+      })
+    }
+    let first = (source: string, wheres: Cond[]): Select => {
+      let all = render(unionAllWithin(wheres.map((w) => arm(source, w))), ctx.v)
+      return paging(render({
+        ...select({
+          cols: [raw('"id"')],
+          from: raw(`(${all.sql})`, all.params),
+        }),
+        order: [
+          raw(ordered[0].replace('"entity"."num"', '"num"')),
+          raw('"id" desc'),
+        ],
+        limit: val(limit.n),
+      }, ctx.v))
+    }
     // Where the catalog names the shapes wearing the component, each shape's
     // owners stand in its number index in the page's order: a page of each
     // shape's newest live owners is read off that index, and the page is the
@@ -6506,35 +6551,12 @@ let lower = (
     let shapes = shaped(ctx, present)
     if (shapes) {
       let key = ctx.d.archetype!()
-      let arm = (id: number): Query => {
-        let a = render({
-          ...rel(ctx.d.archetypeSource!(ctx.v), {
-            cols: [owner + ' as "id"', '"entity"."num" as "num"'],
-            joins: paged,
-            where: and(windowed, cond({ sql: `${key} = ?`, params: [id] })),
-            order: ordered,
-          }),
-          limit: val(limit.n),
-        }, ctx.v)
-        return select({
-          cols: [raw('"id"'), raw('"num"')],
-          from: raw(`(${a.sql})`, a.params),
-        })
-      }
-      let all = render(unionAllWithin(shapes.map(arm)), ctx.v)
-      let page = render({
-        ...select({
-          cols: [raw('"id"')],
-          from: raw(`(${all.sql})`, all.params),
-        }),
-        // The page's own order, said of the arms' columns.
-        order: [
-          raw(ordered[0].replace('"entity"."num"', '"num"')),
-          raw('"id" desc'),
-        ],
-        limit: val(limit.n),
-      }, ctx.v)
-      return paging(page)
+      return first(
+        ctx.d.archetypeSource!(ctx.v),
+        shapes.flatMap((id) =>
+          halves(and(windowed, cond({ sql: `${key} = ?`, params: [id] })))
+        ),
+      )
     }
     // Owners dense among the entities fill a page walking the number index
     // from the newest, each entity probed for the component, and the walk
@@ -6546,11 +6568,12 @@ let lower = (
     // it expects to read fewer rows than there are owners: `walks` of twice
     // the page. The directory's 250 newest of its 631 apps sort them.
     if (ctx.walks?.(present, 2 * limit.n)) {
-      return paging(render({
+      let walked = and(windowed, probed(ctx, present))
+      return rising ? first(ctx.d.spine, halves(walked)) : paging(render({
         ...rel(ctx.d.spine, {
           cols: [owner + ' as "id"'],
           joins: paged,
-          where: and(windowed, probed(ctx, present)),
+          where: walked,
           order: ordered,
         }),
         limit: val(limit.n),

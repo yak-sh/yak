@@ -84,6 +84,7 @@ let sparse = fixture(1000, false)
 let listing = fixture(100, false, 20_000)
 let directory = fixture(631, false, 1200, 104)
 let behind = fixture(10_000, false, 1000)
+let unnumbered = fixture(10_000, false, 1000, 2000)
 let page = (
   f: ReturnType<typeof fixture>,
   hidden = false,
@@ -193,6 +194,18 @@ test('a page of dense owners behind the newest entities walks to its page', () =
 // 250 oldest `created` sorted all 921,119 of its owners (bug 9b5413f0).
 test('a page of the oldest owners walks the number index from its start', () => {
   let got = page(behind, false, [], ' .order=entity.num .fields=doc.title', 250)
+  equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${i}`))
+  ok(got.steps < 30_000, `${got.steps} VM steps`)
+})
+
+// Ascending, the entities with no number stand first in the index as one
+// tie, which the page breaks newest first: the platform's 250 oldest
+// `created` read 757,166 rows to sort that tie (bug 32cc435e).
+test('a page of the oldest owners reads the unnumbered newest first', () => {
+  let got = page(unnumbered, false, [], ' .order=entity.num', 250)
+  equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${9999 - i}`))
+  ok(got.steps < 30_000, `${got.steps} VM steps`)
+  got = page(unnumbered, false, [], ' .order[last]=entity.num', 250)
   equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${i}`))
   ok(got.steps < 30_000, `${got.steps} VM steps`)
 })
@@ -338,5 +351,15 @@ test("a page of a component's oldest owners reads each shape's oldest", () => {
   let got = s.rows('.old .order=entity.num .limit=12').map((r) => r.eid)
   let spent = steps() - before
   equal(got, Array.from({ length: 12 }, (_, i) => `old-${i + 1}`))
+  ok(spent < 5000, `${spent} VM steps`)
+  // Documents with no number stand first, newest first (bug 32cc435e).
+  g.apply(Array.from({ length: 3000 }, (_, i) => ({
+    entity: { eid: `bare-${i}` },
+    doc: { title: `${i}` },
+  })))
+  before = steps()
+  got = s.rows('.doc .order=entity.num .limit=12').map((r) => r.eid)
+  spent = steps() - before
+  equal(got, Array.from({ length: 12 }, (_, i) => `bare-${2999 - i}`))
   ok(spent < 5000, `${spent} VM steps`)
 })
