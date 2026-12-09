@@ -14,6 +14,7 @@
  * @module
  */
 import { inPage } from '@yaks/ui/in-page'
+import { type Later, whenIdle } from '@yaks/ui/idle'
 import { fragment } from '@yaks/html/dom'
 import type { Client, Watch } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
@@ -32,18 +33,12 @@ import {
 import { VIEW, VIEWED } from './talk-views.ts'
 import { pageGraph } from './page-graph.ts'
 
-// When the page has nothing else to do.
-let whenIdle = (run: () => void) =>
-  'requestIdleCallback' in globalThis
-    ? void requestIdleCallback(run, { timeout: 2000 })
-    : void setTimeout(run, 500)
-
 /** Draw the day's lines in the slot `root` from `graph`, once the view
  * holding it shows or the page is `idle`; the answer lets go. */
 export let bindDay = (
   root: HTMLElement,
   graph: Pick<Client, 'watch'>,
-  idle: (run: () => void) => void = whenIdle,
+  idle: Later = whenIdle,
 ): () => void => {
   let { space, friends } = JSON.parse(root.getAttribute(DAY)!) as Day
   let view = root.closest<HTMLElement>(`[${VIEW}]`)

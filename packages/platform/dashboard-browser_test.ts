@@ -2,7 +2,14 @@ import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
 import { REDRAWN } from '@yaks/inbox/actions-browser'
-import { bindDashboard, drawDashboard } from './dashboard-browser.ts'
+import {
+  bindDashboard,
+  bindShown,
+  dashboardLines,
+  drawDashboard,
+} from './dashboard-browser.ts'
+import { show } from './talk-views-browser.ts'
+import { VIEW as TALK_VIEW } from './talk-views.ts'
 import {
   agentWork,
   dismissal,
@@ -334,4 +341,48 @@ test('a suggestion row from before its request was kept fills the box with its l
     root.querySelector<HTMLTextAreaElement>('.Dash_AskBox')!.value,
     'Invite family',
   )
+})
+
+// Updates shown and the Dashboard held hidden beside them, bound to a page
+// graph holding the space's apps, its idle callbacks run by `idle()`.
+let beside = () => {
+  let { document } = parseHTML(`<html><body>
+<section ${TALK_VIEW}="{}"><p>Updates</p></section>
+<section ${TALK_VIEW}="{}" hidden><div data-view="dashboard" ${VIEW_ATTR}='${
+    JSON.stringify(view)
+  }'></div></section>
+</body></html>`)
+  let doc = document as unknown as Document
+  let views = [...doc.querySelectorAll<HTMLElement>(`[${TALK_VIEW}]`)]
+  let root = doc.querySelector<HTMLElement>('[data-view]')!
+  let g = graph((b: Bundle[]) => Promise.resolve(b))
+  g.set(spaceApps(SPACE), apps)
+  let waiting: (() => void)[] = []
+  bindShown(root, g, (run) => waiting.push(run))
+  return {
+    root,
+    reads: () => g.open.length,
+    shown: () => show(doc, views, views[1]),
+    idle: () => waiting.splice(0).forEach((run) => run()),
+  }
+}
+// Every line the Dashboard watches, its dismissals among them.
+let ALL = dashboardLines(SPACE).length + 1
+
+test('a Dashboard held hidden beside Updates is drawn once the page is idle, so it shows still', () => {
+  let { root, reads, shown, idle } = beside()
+  equal(reads(), 0, 'nothing is read before the page is idle')
+  idle()
+  equal(reads(), ALL)
+  equal(root.querySelectorAll('.Dash_App').length, 4)
+  shown()
+  equal(reads(), ALL, 'showing it reads nothing again')
+})
+
+test('a Dashboard shown before the page is idle is read as it shows, once', () => {
+  let { reads, shown, idle } = beside()
+  shown()
+  equal(reads(), ALL)
+  idle()
+  equal(reads(), ALL, 'the idle page reads nothing again')
 })

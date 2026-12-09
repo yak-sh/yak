@@ -20,6 +20,7 @@
  * @module
  */
 import { inPage } from '@yaks/ui/in-page'
+import { type Later, whenIdle } from '@yaks/ui/idle'
 import { fragment } from '@yaks/html/dom'
 import type { Client } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
@@ -46,14 +47,6 @@ export let VIEW = '[data-view="updates"]'
 /** How many cards a hidden view draws ahead of being shown: a screen of
  * them. */
 export let AHEAD = 8
-
-/** Runs `run` when the tab is next idle, or a moment from now where the
- * browser has no idle callback. */
-export type Later = (run: () => void) => void
-let idle: Later = (run) =>
-  'requestIdleCallback' in globalThis
-    ? void requestIdleCallback(run, { timeout: 2000 })
-    : void setTimeout(run, 0)
 
 // What a redraw leaves as it is: what the person opened, and the rows the
 // page carried for its first paint.
@@ -91,7 +84,7 @@ let reading = (updates: Placed[], apps: Apps[]) =>
 export let bindUpdates = (
   root: HTMLElement,
   graph: Pick<Client, 'watch'>,
-  later: Later = idle,
+  later: Later = whenIdle,
 ): () => void => {
   let view = JSON.parse(root.dataset.updatesView!) as UpdatesView
   let lines = view.spaces.map(({ eid }) => ({

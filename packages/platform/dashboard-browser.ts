@@ -5,7 +5,9 @@
  * made, an update answered elsewhere.
  *
  * A Dashboard standing hidden beside another view of an Operator page
- * (./talk-views.ts) watches nothing until it is first shown. Pressing a
+ * (./talk-views.ts) watches nothing until it shows or the page is idle:
+ * drawn only as it showed, its apps would push everything under them down
+ * (`bindShown`). Pressing a
  * suggestion writes its longer request in the box to the Operator, to change
  * and send. Dismissing one writes `dismissSuggestion{space, name}` through
  * the graph, so it is gone in the frame it was pressed in, and for good once
@@ -17,6 +19,7 @@
  * @module
  */
 import { inPage } from '@yaks/ui/in-page'
+import { type Later, whenIdle } from '@yaks/ui/idle'
 import { fragment } from '@yaks/html/dom'
 import type { Client } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
@@ -182,13 +185,42 @@ export let bindDashboard = (
   }
 }
 
+/** Keep the Dashboard `root` drawn from `graph` (`bindDashboard`) once the
+ * view holding it shows, or, while it stands hidden, once the page is
+ * `idle`, so a press shows it drawn and still. The answer lets go. */
+export let bindShown = (
+  root: HTMLElement,
+  graph: Pick<Client, 'watch' | 'mutate'>,
+  idle: Later = whenIdle,
+): () => void => {
+  let talk = root.closest<HTMLElement>(`[${TALK_VIEW}]`)
+  let stop: (() => void) | undefined
+  let gone = false
+  let start = () => {
+    if (gone || stop) return
+    talk?.removeEventListener(VIEWED, showing)
+    stop = bindDashboard(root, graph)
+  }
+  let showing = () => talk?.hidden || start()
+  if (!talk?.hidden) start()
+  else {
+    talk.addEventListener(VIEWED, showing)
+    idle(start)
+  }
+  return () => {
+    gone = true
+    talk?.removeEventListener(VIEWED, showing)
+    stop?.()
+  }
+}
+
 let start = (doc: Document = document) => {
   let bound = new Set<Element>()
   let bind = (root: HTMLElement) => {
     if (bound.has(root)) return
     bound.add(root)
     let { person } = JSON.parse(root.getAttribute(VIEW_ATTR)!) as DashboardView
-    let stop = bindDashboard(
+    let stop = bindShown(
       root,
       pageGraph(
         [dashboardWords, spaceAppsWords, updateWords, ...actionWords],
@@ -200,7 +232,6 @@ let start = (doc: Document = document) => {
       stop()
     }, { once: true })
   }
-  // A Dashboard standing hidden beside another view starts once shown.
   let each = () => {
     for (let root of doc.querySelectorAll<HTMLElement>(VIEW)) {
       let talk = root.closest<HTMLElement>(`[${TALK_VIEW}]`)
@@ -215,12 +246,7 @@ let start = (doc: Document = document) => {
         doc.defaultView!.location.replace(chat + hash)
         return
       }
-      if (!talk?.hidden) bind(root)
-      else {
-        talk.addEventListener(VIEWED, () => talk.hidden || bind(root), {
-          signal: leaving(doc),
-        })
-      }
+      bind(root)
     }
   }
   each()
