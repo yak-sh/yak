@@ -231,8 +231,9 @@ test('a buyer’s assistant gets the priced quote and its delivery dates in one 
 
 test('a buyer’s quote the app has not priced in time answers pending, for quote_status', async () => {
   let { ask, ports, step, document } = await fixture(() => Promise.resolve(1))
-  let slept = 0
-  ports.sleep = () => (slept++, Promise.resolve())
+  let slept = 0, at = Date.parse(ports.now())
+  ports.now = () => new Date(at).toISOString()
+  ports.sleep = (ms: number) => (slept++, at += ms, Promise.resolve())
   let pending = await ask('quote', order(document), who) as { id: string }
   equal([pending, slept > 0], [{ id: pending.id, pending: true }, true])
   await step(pending.id)

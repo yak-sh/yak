@@ -306,8 +306,11 @@ let quoteStatus = async (
 }
 
 // How long `quote` waits for the app to price its request before answering
-// it pending, for `quote_status` to read once it is priced.
-let QUOTE_WAIT = 25_000, QUOTE_POLL = 500
+// it pending, for `quote_status` to read once it is priced: by the clock,
+// and inside the shortest time the platform gives an app's worker to answer
+// a caller (@yaks/platform/app-worker `workerWaits.service`), past which the
+// caller is told the worker did not answer at all.
+let QUOTE_WAIT = 4_000, QUOTE_POLL = 500
 
 /** A quote in one call: the request is priced by the app's own step, as a
  * studio quote is, and read back once it is. Every caller asks this way, an
@@ -318,9 +321,10 @@ let quoted = async (
   who: Who,
 ) => {
   let { id } = await quoteLater(ports, args, who)
-  for (let waited = 0;; waited += QUOTE_POLL) {
+  let until = Date.parse(ports.now()) + QUOTE_WAIT
+  for (;;) {
     let quote = await quoteStatus(ports, { request: id }, who)
-    if (!quote.pending || waited >= QUOTE_WAIT) return quote
+    if (!quote.pending || Date.parse(ports.now()) >= until) return quote
     await ports.sleep(QUOTE_POLL)
   }
 }
