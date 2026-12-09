@@ -271,7 +271,9 @@
       "required": [
         "book"
       ],
-      "worker": "/studio/step"
+      "worker": "/studio/step",
+      "discoverable": false,
+      "floor": "editor"
     },
     "book_story": {
       "description": "The retained platform session writing a suggested story for this book.",
@@ -643,36 +645,38 @@
             "name": {
               "type": "string"
             },
-            "phone": {
+            "street1": {
               "type": "string"
             },
-            "line1": {
-              "type": "string"
-            },
-            "line2": {
+            "street2": {
               "type": "string"
             },
             "city": {
               "type": "string"
             },
-            "state": {
+            "state_code": {
+              "type": "string",
+              "description": "State or region, such as MI"
+            },
+            "postcode": {
               "type": "string"
             },
-            "postal_code": {
-              "type": "string"
-            },
-            "country": {
+            "country_code": {
               "type": "string",
               "description": "Two letters, such as US"
+            },
+            "phone_number": {
+              "type": "string",
+              "description": "For the carrier"
             }
           },
           "required": [
             "name",
-            "phone",
-            "line1",
+            "street1",
             "city",
-            "postal_code",
-            "country"
+            "postcode",
+            "country_code",
+            "phone_number"
           ]
         }
       },
