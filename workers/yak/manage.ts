@@ -68,7 +68,7 @@ import {
   type Talk,
   talkPath,
 } from '@yaks/platform/routes'
-import { updateFilter } from '@yaks/platform/update-rows'
+import { type UpdateFilter, updateFilter } from '@yaks/platform/update-rows'
 import type { Roster } from '@yaks/platform/directory-route'
 import { REACH } from '@yaks/platform/page-graph'
 import { SLUG } from '@yaks/platform/names'
@@ -593,6 +593,7 @@ export let manage = async (
       'page_modules',
       () => import('./operator-page.ts'),
     )
+    let filter = updateFilter(url.searchParams)
     return ready(unread(
       req,
       updatesPage(
@@ -600,11 +601,12 @@ export let manage = async (
         space,
         who,
         sidebar(),
-        updateFilter(url.searchParams),
+        filter,
         !lookingAhead(req),
         c,
         dir,
       ),
+      filter,
     ))
   }
   // Its Dashboard is the space's own address (T-3702). A link to that
@@ -1089,6 +1091,7 @@ let everyUpdate = async (
     ),
   ).then((all) => new Map(all))
   apps.catch(() => {})
+  let filter = updateFilter(url.searchParams)
   let { allUpdatesPage } = await c.time(
     'page_modules',
     () => import('./operator-page.ts'),
@@ -1116,18 +1119,24 @@ let everyUpdate = async (
       !lookingAhead(req),
       c,
       dir,
-      updateFilter(url.searchParams),
+      filter,
     ),
+    filter,
   )
   if (answer.ok) warmApps(env, home.space, await roster)
   return answer
 }
 
 // Updates fetched ahead marked nothing read, and say so: the navigator asks
-// for them again once they are opened (@yaks/ui/navigate `AGAIN`).
-let unread = async (req: Request, page: Promise<Response>) => {
+// for them again once they are opened (@yaks/ui/navigate `AGAIN`). History
+// (`filter`) marks nothing read when opened either, so it is drawn as held.
+let unread = async (
+  req: Request,
+  page: Promise<Response>,
+  { q, archived }: UpdateFilter,
+) => {
   let res = await page
-  if (!lookingAhead(req)) return res
+  if (!lookingAhead(req) || q || archived) return res
   let told = new Response(res.body, res)
   told.headers.set(AGAIN, '1')
   return told

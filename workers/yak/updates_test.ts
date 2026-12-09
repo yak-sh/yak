@@ -19,7 +19,7 @@ import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import type { Env } from './env.ts'
 import type { Space } from './directory.ts'
 import { updates } from './updates.ts'
-import { AGAIN, AHEAD, FRAME } from '@yaks/ui/navigate'
+import { AGAIN, AHEAD, FRAME, READY } from '@yaks/ui/navigate'
 import type { Telling } from './operator-updates.ts'
 import { SPACE } from './build-door.ts'
 import { updatesAt } from '@yaks/platform/updates-view'
@@ -334,7 +334,22 @@ test('Updates searches the inbox and archive, in one space or across spaces', as
     'Archived',
   )
   assertEquals(list(archive), [archived])
+  // The other view is kept ready, for a press on it to draw at once.
+  assertEquals(
+    [...archive.querySelectorAll(`nav a[${READY}]`)].map((a) =>
+      a.getAttribute('href')
+    ),
+    [base],
+  )
   assertEquals(list(await page(updatesAt(all, { archived: true }))), [archived])
+  // History reads nothing when opened, so one fetched ahead is drawn as held.
+  for (let at of [base, all]) {
+    let ahead = await get(updatesAt(at, { archived: true }), 'text/html', {
+      [AHEAD]: 'prefetch',
+    })
+    await ahead.body?.cancel()
+    assertEquals(ahead.headers.has(AGAIN), false)
+  }
   assertEquals(list(await page(updatesAt(base, search))), [archived])
   let found = await page(updatesAt(all, search))
   assertEquals(list(found).sort(), [active, archived].sort())

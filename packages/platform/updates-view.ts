@@ -27,6 +27,7 @@ import { More } from '@yaks/ui/More'
 import { Preview } from '@yaks/ui/Preview'
 import { State } from '@yaks/ui/State'
 import { Tabs } from '@yaks/ui/Tabs'
+import { READY } from '@yaks/ui/navigate'
 import { Time } from '@yaks/ui/Time'
 import { Transcript } from '@yaks/ui/Transcript'
 import { markdown } from '@yaks/session/prose'
@@ -692,7 +693,9 @@ export let updatesAt = (base: string, { q, archived }: UpdateFilter = {}) =>
     ? `${base}${base.includes('?') ? '&' : '?'}dismissed`
     : base
 
-/** Inbox and archive navigation and one search across both. */
+/** Inbox and archive navigation and one search across both. Each view is
+ * kept ready (`READY`): every space's reads every Operator, too slow for a
+ * press to wait on. */
 export let updatesControls = (
   base: string,
   { q, archived }: UpdateFilter = {},
@@ -704,6 +707,7 @@ export let updatesControls = (
       href,
       mod: on && 'on',
       'aria-current': on ? 'page' : undefined,
+      [READY]: on ? undefined : '',
     }, label)
   return h(
     Fragment,
