@@ -234,6 +234,26 @@ export let statusOf = (
  */
 export type Computed = Record<string, (b: Bundle, among: Index) => unknown>
 
+let materializedBy = new WeakMap<Vocab, Computed>()
+
+/** Read computed properties from bundles returned by a source that already
+ * evaluated them. Related rows used in the computation may be outside the
+ * answer, so a missing value reads as absent. */
+export let materialized = (v: Vocab): Computed => {
+  let known = materializedBy.get(v)
+  if (known) return known
+  let reads: Computed = {}
+  for (let name of v.all) {
+    for (let prop of v.props(name)) {
+      if (!v.prop(name, prop)?.computed) continue
+      if (prop == 'status' && v.comp(name)?.ladder) continue
+      reads[`${name}.${prop}`] = (b) => comp(b, name)?.[prop]
+    }
+  }
+  materializedBy.set(v, reads)
+  return reads
+}
+
 /**
  * How to read `comp.prop` off an entity, or `null` when there is nothing to
  * read: a property the vocabulary does not declare, or a computed one no rule

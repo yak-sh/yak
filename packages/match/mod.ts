@@ -77,6 +77,7 @@ export {
   index,
   keyOf,
   live,
+  materialized,
   statusOf,
 } from './read.ts'
 // The value and text rules on their own: the pieces matcher() and filter() are
