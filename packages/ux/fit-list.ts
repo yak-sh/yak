@@ -42,36 +42,42 @@ export let fitOnce = (
   let all = ([...list.children] as HTMLElement[]).filter((row) => row !== more)
   if (!view.clientHeight || !all.length) return
   let open = more.getAttribute('aria-expanded') == 'true'
-  let floor = () =>
-    list.getBoundingClientRect().top + list.clientTop + list.clientHeight -
-    parseFloat(win.getComputedStyle(list).paddingBottom)
+  // Read before any write, while the side is laid out as it stands: the
+  // room is the same as with every row shown and More hidden, which is
+  // what a fit measures. Nothing here names a function, which a bundler
+  // would wrap in a helper this code, run alone, does not have.
+  let floor = list.getBoundingClientRect().top + list.clientTop +
+    list.clientHeight - parseFloat(win.getComputedStyle(list).paddingBottom)
+  let height = all[0].getBoundingClientRect().height
   let held = list as HTMLElement & { [fit: symbol]: Fit | undefined }
   let key = Symbol.for('@yaks/ux/fit-list')
   let last = held[key]
-  let hidden = () => all.map((row) => row.hidden)
   if (
     last && last.open == open && last.rows.length == all.length &&
     all.every((row, i) =>
       row == last.rows[i] && row.hidden == last.hidden[i]
     ) &&
     more.hidden == !(open || last.hidden.some(Boolean)) &&
-    (open || (last.floor == floor() &&
-      last.height == all[0].getBoundingClientRect().height))
+    (open || (last.floor == floor && last.height == height))
   ) return
   for (let row of all) row.hidden = false
   more.hidden = !open
-  let seen = { open, floor: 0, height: 0, rows: all, hidden: hidden() }
+  let seen: Fit = {
+    open,
+    floor,
+    height,
+    rows: all,
+    hidden: all.map(() => false),
+  }
   held[key] = seen
   if (open) return
-  seen.floor = floor()
   let bottoms = all.map((row) => row.getBoundingClientRect().bottom)
-  seen.height = all[0].getBoundingClientRect().height
   let end = bottoms.at(-1)!
-  if (end <= seen.floor) return
+  if (end <= floor) return
   more.hidden = false
   let reserve = more.getBoundingClientRect().bottom - end
-  all.forEach((row, i) => row.hidden = bottoms[i] > seen.floor - reserve)
-  seen.hidden = hidden()
+  all.forEach((row, i) => row.hidden = bottoms[i] > floor - reserve)
+  seen.hidden = all.map((row) => row.hidden)
 }
 
 /** The code of a script that fits the page's list as the page is drawn,
