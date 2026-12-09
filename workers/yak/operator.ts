@@ -4773,6 +4773,22 @@ export let operating = (
       await base()
       await tallying(new Map(), async () => {
         let context = runner.warmContext(session)
+        // The app map, read now as a turn reads it (`turnItems`), so a
+        // visit's first turn takes it held rather than waiting on the
+        // person's reach, which held that turn back 1.5 s (T-6437).
+        let map = maps.has(session) ? undefined : workFor(session).then(
+          async ({ space, ctx, apps }) => {
+            let c = await ctx
+            if (!writes(c.role) || maps.has(session)) return
+            let read = await oracleMap(c, g, await space, {
+              reach: apps,
+              shapes: !options.latencyTrial,
+            })
+            if (!maps.has(session)) mapped(session, read)
+          },
+        ).catch((error) =>
+          caught(error, { request: 'operator warm map', session })
+        )
         let warming = Object.values(implementations).some((model) => model.warm)
           ? current(space).then(({ model, provider }) =>
             implementations[provider]?.warm?.(model)
@@ -4790,7 +4806,7 @@ export let operating = (
             }
           })
           : undefined
-        await Promise.all([context, warming, titles])
+        await Promise.all([context, warming, titles, map])
       })
     },
     store,
