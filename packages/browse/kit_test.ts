@@ -4,7 +4,7 @@ import { createElement as h } from 'react'
 import { act } from '@yaks/react/testing'
 import { mount } from '@yaks/tui/testing'
 import { composition, sheet } from '@yaks/ui'
-import { mount as native, type Node } from '@yaks/native'
+import { mount as native, type Node, type Run } from '@yaks/native'
 import { type Store, viewAt } from '@yaks/native/remote'
 import { appAt, Kit } from './kit.ts'
 
@@ -82,12 +82,15 @@ let shown = (n: Node | null): string[] =>
   !n
     ? []
     : n.kind == 'text'
-    ? [n.runs.map((r) => typeof r == 'string' ? r : shown(r).join('')).join('')]
+    ? [said(n.runs)]
     : n.kind == 'box'
     ? n.children.flatMap(shown)
     : n.kind == 'toggle'
-    ? [`${n.on ? '☑' : '☐'} ${n.label.join('')}`]
+    ? [`${n.on ? '☑' : '☐'} ${said(n.label)}`]
     : []
+
+let said = (runs: Run[]): string =>
+  runs.map((r) => typeof r == 'string' ? r : shown(r).join('')).join('')
 
 let toggles = (n: Node | null): Extract<Node, { kind: 'toggle' }>[] =>
   !n
