@@ -220,6 +220,40 @@ test('the nearest memories and answered decisions ride beside the words, by id a
   )
   equal(asked.some((w) => w.includes('!quarantined')), true)
 })
+test('memory and decision ranking start while the author name is being read', async () => {
+  let name = Promise.withResolvers<Bundle[]>()
+  let searches: string[] = []
+  let recalled = earlier({
+    ...g,
+    read: () => Promise.resolve([]),
+    get: (ids: string[]) =>
+      ids.includes('person')
+        ? name.promise
+        : Promise.resolve(kept.filter((b) => ids.includes(b.entity.eid))),
+  } as Graph, {
+    person: 'person',
+    words: 'where should attachment files live',
+    before: '2026-02-01T00:00:00Z',
+    meaning: (_, opts) => {
+      let filter = opts?.within ?? ''
+      searches.push(filter)
+      return Promise.resolve(
+        filter.includes('.memory')
+          ? [{ entity: 'm', similarity: .9, excerpt: '' }]
+          : [],
+      )
+    },
+  })
+  let started = searches.slice()
+  name.resolve([{ entity: { eid: 'person' }, doc: { title: 'Ada' } }])
+  let note = await recalled
+  equal(started.length, 2)
+  equal(started.some((s) => s.includes('.memory')), true)
+  equal(started.some((s) => s.includes('.decision')), true)
+  equal(searches[2].includes('Ada'), true)
+  equal(note.includes('Attachments are immutable files'), true)
+})
+
 test('a floor keeps only the memories and decisions at least that near', async () => {
   equal(
     (await recall(.79)).split('\n\n')[1],

@@ -312,26 +312,20 @@ export async function earlier(g: Graph, options: Asked): Promise<string> {
     (subject
       ? premise(g, theirs(g, source), subject, source)
       : Promise.resolve([])).then((rows) => grounded = rows)
-  let broad = async () => {
+  // Ranking memories and decisions needs the words, not the person's name.
+  // Start it beside the name lookup so a hosted embedder can begin while
+  // the earlier-words search is still preparing its filter.
+  let keeping = decided(g, words, before, meaning, options.floor)
+    .then((rows) => held = rows)
+  let relatedWords = async () => {
     let name = source.name = await named(g, person, options.name)
     let own = theirs(g, source)
-    await Promise.all([
-      decided(g, words, before, meaning, options.floor).then((rows) => {
-        held = rows
-      }),
-      nearest(g, meaning, words, own, options.quoted ?? QUOTED)
-        .then(async (rows) =>
-          rows ??
-            ((await focused).length
-              ? []
-              : lexical(g, own, tokens, person, name))
-        )
-        .then((rows) => {
-          related = rows
-        }),
-    ])
+    related = await nearest(g, meaning, words, own, options.quoted ?? QUOTED) ??
+      ((await focused).length
+        ? []
+        : await lexical(g, own, tokens, person, name))
   }
-  await within(Promise.all([focused, broad()]), wait, undefined)
+  await within(Promise.all([focused, keeping, relatedWords()]), wait, undefined)
   let said = quotes(g, [...grounded, ...related], source, 3)
   let id = human(g.vocab)
   // A memory can be one of the person's own inputs, already quoted above.
