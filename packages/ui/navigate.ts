@@ -30,7 +30,9 @@
  * A region a script draws for the whole tab rather than for one page (an
  * overlay over every page) is marked `data-kept` (`KEPT`): where the next page
  * has it too, by its id, a swap leaves it as it stands, open, typed in and
- * drawn, and its script goes on drawing it.
+ * drawn, and its script goes on drawing it. Where a script sets only some
+ * attributes of a region's children (a list's rows its fit hides), the
+ * region names them (`OWNS`), and a swap leaves them be.
  *
  * @module
  */
@@ -119,13 +121,28 @@ let control = (a: Element, b: Element) => {
   }
 }
 
+/** The mark on an element whose children wear attributes a script sets, by
+ * name, space-separated: a list's rows its fit hides (`data-owns="hidden"`,
+ * @yaks/ux/fit-list). A morph leaves those attributes as they stand on each
+ * child it keeps, whatever the next page says of them, so the script finds
+ * its work as it left it and does it again only where the children changed.
+ * Written over by every swap, the side's 59 hidden apps were shown and
+ * hidden again three times a press, each a layout of the whole page. */
+export let OWNS = 'data-owns'
+
 let attributes = (a: Element, b: Element, o: Morphing) => {
   control(a, b)
+  let owns = a.parentElement?.getAttribute(OWNS)?.split(' ')
+  let mine = (name: string) => !!owns?.includes(name)
   for (let { name } of [...a.attributes]) {
-    if (!b.hasAttribute(name) && !o.keeps?.(a, name)) a.removeAttribute(name)
+    if (!b.hasAttribute(name) && !o.keeps?.(a, name) && !mine(name)) {
+      a.removeAttribute(name)
+    }
   }
   for (let { name, value } of [...b.attributes]) {
-    if (a.getAttribute(name) != value) a.setAttribute(name, value)
+    if (a.getAttribute(name) != value && !mine(name)) {
+      a.setAttribute(name, value)
+    }
   }
 }
 

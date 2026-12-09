@@ -21,6 +21,7 @@ import {
   morph,
   NAMES,
   NAVIGATE,
+  OWNS,
   PAGE,
   READY,
   SHOWN,
@@ -154,6 +155,25 @@ test('a region a script keeps stays as it stands where the next page has it too'
     parse('<main><p>three</p></main>').querySelector('main')!,
   )
   assertEquals(doc.getElementById('dock'), null)
+})
+
+test("the attributes a script owns on a list's rows stay as it set them on the rows a morph keeps", () => {
+  let list = (rows: string, more = ' hidden') =>
+    `<nav ${OWNS}="hidden"><a href="/a">A</a>${rows}<b${more} title="More">…</b></nav>`
+  let doc = parse(list('<a href="/b">B</a>'))
+  let [a, b] = doc.querySelectorAll('a')
+  let more = doc.querySelector('b')!
+  b.hidden = true
+  more.hidden = false
+  morph(
+    doc.querySelector('nav')!,
+    parse(list('<a href="/b" title="Bee">B</a><a href="/c" hidden>C</a>'))
+      .querySelector('nav')!,
+  )
+  let rows = [...doc.querySelectorAll('nav > *')] as HTMLElement[]
+  assert(rows[0] == a && rows[1] == b && rows[3] == more)
+  assertEquals(rows.map((r) => r.hidden), [false, true, true, false])
+  assertEquals(b.title, 'Bee')
 })
 
 test('a form control shows the value its new page says', () => {

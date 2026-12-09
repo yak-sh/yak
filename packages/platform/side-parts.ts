@@ -200,6 +200,9 @@ export let section = (at: Section, collapsed: boolean) =>
           className: 'Sidebar_Nav',
           mod: ['column', collapsed && 'rail'],
           'data-fit-list': at.fit ? '' : undefined,
+          // Its fit's to show and hide, through every swap and redraw
+          // (@yaks/ui/navigate `OWNS`).
+          'data-owns': at.fit ? 'hidden' : undefined,
           'aria-labelledby': at.heading ? at.id : undefined,
           'aria-label': at.heading ? undefined : at.label,
         },
