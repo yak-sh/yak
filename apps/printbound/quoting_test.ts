@@ -1,0 +1,315 @@
+import { whole } from '@yaks/query'
+import { assertRejects } from '@std/assert'
+import { equal, test } from '@yaks/testing'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { provenanceDoc } from '@yaks/provenance'
+import { idDoc } from '@yaks/id/vocab'
+import { toolEid } from '@yaks/tools'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { executionComputed } from '@yaks/tools/state'
+import {
+  commands,
+  printService,
+  quoteStep,
+  type ServicePorts,
+} from './service.ts'
+import { AccessError, InputError } from './refusal.ts'
+import { ProviderError } from './lulu.ts'
+import manifest from './vocab.json' with { type: 'json' }
+
+let seller = crypto.randomUUID()
+let who = {
+  person: crypto.randomUUID(),
+  source: seller,
+  seller,
+}
+let address = {
+  name: 'Ada',
+  street1: '1 Elm St',
+  city: 'Sturgis',
+  state_code: 'MI',
+  country_code: 'US',
+  postcode: '49091',
+  phone_number: '269-555-0142',
+}
+
+// The app's whole manifest with every rule it declares, as its store runs
+// them, so a rule that cannot join refuses here as it does there. `order` is
+// the platform's paid order, as the payment rule reads it.
+let vocab = loadVocab([toolsDoc, kernelDoc, provenanceDoc, idDoc, {
+  $defs: {
+    order: {
+      component: true,
+      properties: { quote: { type: 'string', ref: 'entity' } },
+    },
+  },
+}, manifest as VocabDoc], [kernelKeywords])
+let declared = Object.entries(manifest.$defs).flatMap(([name, def]) =>
+  'rule' in def && def.rule && 'match' in def
+    ? [{ name, match: String(def.match) }]
+    : []
+)
+
+// A prepared book belonging to `who`, and a printer that ships it for $5.69.
+// The printer answers only the app's own scheduled step, as Lulu's connection
+// does live (`visitors: never`); `sleep` is the platform running that step.
+let fixture = async (
+  price: () => Promise<number>,
+  { product = 'hardcover', tax = 150 } = {},
+) => {
+  let g = graph({
+    vocab,
+    storage: ram(vocab, { computed: executionComputed }),
+    plugins: [{ name: 'printbound', declared }],
+  })
+  g.install()
+  let document = crypto.randomUUID()
+  await g.apply([{
+    entity: { eid: toolEid('print_quote_step') },
+    tool: { name: 'print_quote_step' },
+  }, {
+    entity: { eid: document },
+    print_preparation: { person: who.person, source: who.source },
+    print_document: {
+      manifest: {
+        title: 'Amelia’s Christmas Ballet',
+        revision: 'r',
+        specification: { id: product, sku: `${product}-sku` },
+        interior: { blob: 'i', hash: 'i', pages: 32 },
+        cover: { blob: 'c', hash: 'c', pages: 1 },
+        pages: [],
+      },
+    },
+  }])
+  let store = {
+    async fetch(path: string, init?: RequestInit) {
+      let url = new URL(path, 'https://fixture.invalid')
+      return Response.json(
+        url.pathname === '/query'
+          ? await g.read(whole(url.searchParams.get('q')!))
+          : await g.apply(JSON.parse(String(init?.body)).entities),
+      )
+    },
+  }
+  let app = false
+  let asApp = <T>(work: () => Promise<T>) => {
+    if (!app) {
+      return Promise.reject(
+        new AccessError('yaks.app refused this call: not a member'),
+      )
+    }
+    return work()
+  }
+  let step = async (request: string) => {
+    app = true
+    try {
+      return await quoteStep(ports, request)
+    } finally {
+      app = false
+    }
+  }
+  let ports = {
+    store,
+    sleep: async () => {
+      for (let { entity } of await g.read(whole('.print_quoting'))) {
+        await step((entity as { eid: string }).eid)
+      }
+    },
+    preview: false,
+    pricing: { margin: 2000, hardcover: 4999 },
+    contact: 'printbound@yaks.app',
+    now: () => '2026-12-09T15:00:00Z',
+    issue: (quote: unknown) => Promise.resolve(quote),
+    printer: {
+      quote: (print: { quantity: number }) =>
+        asApp(async () => {
+          let print_cost = await price() * print.quantity, shipping = 569
+          return {
+            currency: 'USD',
+            subtotal: print_cost + shipping,
+            shipping,
+            tax,
+            total: print_cost + shipping + tax,
+          }
+        }),
+      arrival: () =>
+        asApp(() =>
+          Promise.resolve({ earliest: '2026-12-18', latest: '2026-12-22' })
+        ),
+    },
+  } as unknown as ServicePorts
+  let ask = commands(ports)
+  return { ask, ports, document, g, step }
+}
+
+let order = (document: string, extra = {}) => ({
+  document,
+  quantity: 1,
+  shipping: 'EXPRESS',
+  address,
+  ...extra,
+})
+
+test('a studio quote is priced by the scheduled step and read back with its delivery dates', async () => {
+  let { ask, step, document } = await fixture(() => Promise.resolve(3421))
+  let asked = await ask('quote_request', order(document), who) as {
+    id: string
+  }
+  equal(await ask('quote_status', { request: asked.id }, who), {
+    id: asked.id,
+    pending: true,
+  })
+  await step(asked.id)
+  let quote = await ask('quote_status', { request: asked.id }, who) as {
+    total: number
+    document: string
+    arrival: object
+  }
+  equal([quote.total, quote.document, quote.arrival], [
+    5499 + 569 + 150,
+    document,
+    {
+      earliest: '2026-12-18',
+      latest: '2026-12-22',
+    },
+  ])
+  await assertRejects(
+    () => ask('quote_status', { request: asked.id }, { ...who, person: 'b' }),
+    InputError,
+  )
+})
+
+// The fixture seller adds $20 an order and sells a hardcover for no less
+// than $49.99 a copy; shipping and tax pass through at cost.
+test('a quote prices the book as print cost plus the margin, at .99, above the hardcover floor', async () => {
+  for (
+    let [cost, quantity, subtotal] of [
+      [3421, 1, 5499],
+      [3499, 1, 5499],
+      [3500, 1, 5599],
+      [1860, 1, 4999],
+      [1860, 2, 9998],
+      [4000, 2, 10099],
+    ]
+  ) {
+    let { ask, step, document } = await fixture(() => Promise.resolve(cost))
+    let asked = await ask(
+      'quote_request',
+      order(document, { quantity }),
+      who,
+    ) as {
+      id: string
+    }
+    await step(asked.id)
+    let quote = await ask('quote_status', { request: asked.id }, who) as {
+      subtotal: number
+      total: number
+    }
+    equal([quote.subtotal, quote.total], [subtotal, subtotal + 569 + 150])
+  }
+})
+
+test('a buyer’s assistant gets the priced quote and its delivery dates in one call, priced as the app', async () => {
+  let { ask, document } = await fixture(() => Promise.resolve(3421))
+  let quote = await ask('quote', order(document), who) as {
+    id: string
+    total: number
+    arrival: object
+    expires: string
+  }
+  equal([quote.total, quote.arrival, quote.expires], [
+    5499 + 569 + 150,
+    { earliest: '2026-12-18', latest: '2026-12-22' },
+    '2026-12-09T16:00:00.000Z',
+  ])
+})
+
+test('a buyer’s quote the app has not priced in time answers pending, for quote_status', async () => {
+  let { ask, ports, step, document } = await fixture(() => Promise.resolve(1))
+  let slept = 0
+  ports.sleep = (ms) => (slept += ms, Promise.resolve())
+  let pending = await ask('quote', order(document), who) as { id: string }
+  equal(pending, { id: pending.id, pending: true })
+  equal(slept > 0 && slept <= 12_000, true)
+  await step(pending.id)
+  equal(
+    (await ask('quote_status', { request: pending.id }, who) as {
+      document: string
+    }).document,
+    document,
+  )
+})
+
+test('a CrayonBloom service quote passes Lulu’s book price, shipping and tax through at cost', async () => {
+  let { ports, document } = await fixture(() => Promise.resolve(414), {
+    product: 'coloring',
+    tax: 20,
+  })
+  let source = crypto.randomUUID()
+  let response = await printService(
+    new Request('https://printbound.test/service/quote', {
+      method: 'POST',
+      headers: {
+        'x-yak-person': who.person,
+        'x-yak-app-eid': seller,
+        'x-yak-command-source': JSON.stringify({ app: source }),
+      },
+      body: JSON.stringify(order(document, { shipping: 'MAIL' })),
+    }),
+    ports,
+  )
+  equal(response?.status, 200)
+  let quote = await response!.json()
+  equal([quote.source, quote.seller], [source, seller])
+  equal([quote.subtotal, quote.shipping.cents, quote.tax, quote.total], [
+    414,
+    569,
+    20,
+    1003,
+  ])
+})
+
+test('a studio quote refuses an incomplete address before anything is scheduled', async () => {
+  let { ask, document } = await fixture(() => Promise.resolve(1))
+  await assertRejects(
+    () =>
+      ask('quote_request', order(document, { address: { name: 'Ada' } }), who),
+    InputError,
+  )
+})
+
+test('a printer refusal ends the studio quote with its reason', async () => {
+  let { ask, step, document } = await fixture(() =>
+    Promise.reject(new ProviderError('Lulu could not reach that address'))
+  )
+  let asked = await ask('quote_request', order(document), who) as {
+    id: string
+  }
+  await step(asked.id)
+  await assertRejects(
+    () => ask('quote_status', { request: asked.id }, who),
+    InputError,
+    'Lulu could not reach that address',
+  )
+})
+
+test('a pricing step that fails unexpectedly ends the studio quote with words to retry', async () => {
+  let { ask, g, document } = await fixture(() => Promise.resolve(1))
+  let asked = await ask('quote_request', order(document), who) as {
+    id: string
+  }
+  let [{ print_quoting }] = await g.read(whole(`.entity.eid=${asked.id}`))
+  await g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    output: { source: (print_quoting as { call: string }).call },
+    exception: { type: 'Error', value: 'Worker exceeded CPU time limit.' },
+  }], { trusted: true })
+  await assertRejects(
+    () => ask('quote_status', { request: asked.id }, who),
+    InputError,
+    'PrintBound could not price this just now. Request the quote again.',
+  )
+})
