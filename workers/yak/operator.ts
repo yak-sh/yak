@@ -3612,42 +3612,43 @@ export let operating = (
         { threadsItem },
         { locatedItem },
         { nameItem },
-        currentSpace,
       ] = await Promise.all([
         import('./whereabouts.ts'),
         import('./operator-threads.ts'),
         import('@yaks/platform/located'),
         import('@yaks/platform/named'),
-        space,
       ])
       let member = async () => {
         if (o.administrative) return true
         return writes((await ctx).role)
       }
+      let whereabouts = whereaboutsItem(env, o.person, o.space).then((item) =>
+        reached('turn_whereabouts', item)
+      ).catch(failed('operator whereabouts'))
+      // Their local clock and places (located.ts).
+      let places = kernelDir(env).then((dir) =>
+        locatedItem(dir, o.person, Date.now(), asked?.request?.zone)
+      ).then((item) => reached('turn_places', item)).catch((e) => {
+        failed('operator located')(e)
+        return clockItem(undefined)
+      })
+      let current = reached('turn_space', await space)
       let texts = await Promise.all([
         `${
-          planned(currentSpace)
-        } Use the latest plan and its figures when describing what ${currentSpace.slug} allows.`,
+          planned(current)
+        } Use the latest plan and its figures when describing what ${current.slug} allows.`,
         o.signup || topicOf(row)
           ? undefined
           : ctx.then((c) =>
             writes(c.role)
-              ? oracleMap(c, g, currentSpace, {
+              ? oracleMap(c, g, current, {
                 reach: apps,
                 shapes: !options.latencyTrial,
               })
               : undefined
           ).then((map) => reached('app_map', map)),
-        whereaboutsItem(env, o.person, o.space).catch(
-          failed('operator whereabouts'),
-        ),
-        // Their local clock and places (located.ts).
-        kernelDir(env).then((dir) =>
-          locatedItem(dir, o.person, Date.now(), asked?.request?.zone)
-        ).catch((e) => {
-          failed('operator located')(e)
-          return clockItem(undefined)
-        }),
+        whereabouts,
+        places,
         member().then((m) => threadsItem(store, session, m)).catch(
           failed('operator threads'),
         ),
