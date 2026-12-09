@@ -9,15 +9,29 @@ type Browser =
   >
   & Partial<Pick<typeof globalThis, 'MutationObserver'>>
 
+/** What a fit saw and left: the rows, which it hid, the room and a row's
+ * height. */
+type Fit = {
+  open: boolean
+  floor: number
+  height: number
+  rows: HTMLElement[]
+  hidden: HTMLElement['hidden'][]
+}
+
 /** Fit `list` once to its own box, which its page sizes to the room left
  * for it: every row shown that fits whole, the rest hidden behind More,
  * unless More stands open. Its own text runs in the page as it is drawn
  * (`fitScript`), so it names no function inside it and reaches for nothing
  * outside it.
  *
- * Every row is measured before any is hidden: a row read after one above it
- * was hidden lays the page out again, which for a side of 66 apps took
- * 75 ms a fit, where reading them together takes 6. */
+ * Each write lays the side out again (and restyles what its `:has()` rules
+ * reach), so every row is measured before any is hidden, and a fit that
+ * finds the rows as the last fit left them, in the same room, writes
+ * nothing. A page fits its list three or four times as it is drawn (its
+ * script, the module, a redraw, a resize): for 66 apps each took 75 ms. What
+ * the last fit left is kept on the list, for each copy of this code.
+ */
 export let fitOnce = (
   list: HTMLElement,
   win: Pick<typeof globalThis, 'getComputedStyle'>,
@@ -27,18 +41,37 @@ export let fitOnce = (
   if (!view || !more) return
   let all = ([...list.children] as HTMLElement[]).filter((row) => row !== more)
   if (!view.clientHeight || !all.length) return
-  for (let row of all) row.hidden = false
   let open = more.getAttribute('aria-expanded') == 'true'
+  let floor = () =>
+    list.getBoundingClientRect().top + list.clientTop + list.clientHeight -
+    parseFloat(win.getComputedStyle(list).paddingBottom)
+  let held = list as HTMLElement & { [fit: symbol]: Fit | undefined }
+  let key = Symbol.for('@yaks/ux/fit-list')
+  let last = held[key]
+  let hidden = () => all.map((row) => row.hidden)
+  if (
+    last && last.open == open && last.rows.length == all.length &&
+    all.every((row, i) =>
+      row == last.rows[i] && row.hidden == last.hidden[i]
+    ) &&
+    more.hidden == !(open || last.hidden.some(Boolean)) &&
+    (open || (last.floor == floor() &&
+      last.height == all[0].getBoundingClientRect().height))
+  ) return
+  for (let row of all) row.hidden = false
   more.hidden = !open
+  let seen = { open, floor: 0, height: 0, rows: all, hidden: hidden() }
+  held[key] = seen
   if (open) return
-  let floor = list.getBoundingClientRect().top + list.clientTop +
-    list.clientHeight - parseFloat(win.getComputedStyle(list).paddingBottom)
+  seen.floor = floor()
   let bottoms = all.map((row) => row.getBoundingClientRect().bottom)
-  let last = bottoms.at(-1)!
-  if (last <= floor) return
+  seen.height = all[0].getBoundingClientRect().height
+  let end = bottoms.at(-1)!
+  if (end <= seen.floor) return
   more.hidden = false
-  let reserve = more.getBoundingClientRect().bottom - last
-  all.forEach((row, i) => row.hidden = bottoms[i] > floor - reserve)
+  let reserve = more.getBoundingClientRect().bottom - end
+  all.forEach((row, i) => row.hidden = bottoms[i] > seen.floor - reserve)
+  seen.hidden = hidden()
 }
 
 /** The code of a script that fits the page's list as the page is drawn,

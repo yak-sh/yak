@@ -127,3 +127,35 @@ test('a list drawn again whole is fitted before the frame that would show it', a
   assertEquals(frames.length, 0)
   stop()
 })
+
+test('a list fitted again as the last fit left it, in the same room, is not written', () => {
+  let at = side(330)
+  let fit = () =>
+    new Function('document', 'window', fitScript())(
+      { currentScript: at.document.querySelector('script') },
+      { getComputedStyle: at.style },
+    )
+  let writes = 0
+  for (let row of [...at.rows, at.more]) {
+    let own = Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(row),
+      'hidden',
+    ) ??
+      Object.getOwnPropertyDescriptor(
+        at.window.HTMLElement.prototype,
+        'hidden',
+      )!
+    Object.defineProperty(row, 'hidden', {
+      get: () => own.get!.call(row),
+      set: (to) => (writes++, own.set!.call(row, to)),
+    })
+  }
+  let written = () => [writes, writes = 0][0]
+  fit()
+  assertEquals(written() > 0, true)
+  fit()
+  assertEquals(written(), 0)
+  at.resize(230)
+  fit()
+  assertEquals(at.said(), ['App 1', 'App 2', 'More'])
+})
