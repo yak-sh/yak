@@ -235,20 +235,28 @@ test('a private PrintBound storefront prepares a full book and fulfills only its
     (await ask(`api/pay/artifacts/${document.interior.blob}`, other)).status,
     404,
   )
-  let quote = await post<{ document: string }>('studio/quote', {
-    id,
-    quantity: 1,
-    shipping: 'MAIL',
-    address: {
-      name: 'Ana',
-      street1: '1 Sample St',
-      city: 'Sample',
-      state_code: 'NY',
-      country_code: 'US',
-      postcode: '10001',
-      phone_number: '5555555555',
+  let quote = await post<{ document?: string; pending?: boolean }>(
+    'studio/quote',
+    {
+      id,
+      quantity: 1,
+      shipping: 'MAIL',
+      address: {
+        name: 'Ana',
+        street1: '1 Sample St',
+        city: 'Sample',
+        state_code: 'NY',
+        country_code: 'US',
+        postcode: '10001',
+        phone_number: '5555555555',
+      },
     },
-  })
+  )
+  assertEquals(quote.pending, true)
+  for (let n = 0; quote.pending && n < 10; n++) {
+    await drive()
+    quote = await post('studio/quoting', { id })
+  }
   assertEquals(quote.document, document.id)
   let receipt = await post<{ id: string; status: string; checkout: string }>(
     'studio/purchase',

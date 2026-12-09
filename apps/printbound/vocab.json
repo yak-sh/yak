@@ -829,7 +829,9 @@
           "type": "object"
         },
         "call": {
-          "type": "string"
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
         },
         "person": {
           "type": "string"
