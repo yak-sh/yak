@@ -629,7 +629,7 @@
     },
     "quote": {
       "tool": true,
-      "description": "Price the exact prepared document, quantity, shipping destination and shipping level. Returns an immutable quote with an expiry.",
+      "description": "Price the exact prepared document for a quantity, a shipping address and a shipping level. Returns an immutable quote with its total in cents, its expiry and the dates the book arrives (`arrival{earliest, latest}`). If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -641,10 +641,53 @@
           "minimum": 1
         },
         "address": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Who the book is addressed to."
+            },
+            "street1": {
+              "type": "string",
+              "description": "Street address."
+            },
+            "street2": {
+              "type": "string",
+              "description": "Apartment, suite or unit."
+            },
+            "city": {
+              "type": "string",
+              "description": "City."
+            },
+            "state_code": {
+              "type": "string",
+              "description": "State or province code, such as MI."
+            },
+            "postcode": {
+              "type": "string",
+              "description": "ZIP or postal code."
+            },
+            "country_code": {
+              "type": "string",
+              "description": "Two-letter country code, such as US."
+            },
+            "phone_number": {
+              "type": "string",
+              "description": "A phone number for the carrier."
+            }
+          },
+          "required": [
+            "name",
+            "street1",
+            "city",
+            "postcode",
+            "country_code",
+            "phone_number"
+          ]
         },
         "shipping": {
-          "type": "string"
+          "type": "string",
+          "description": "Lulu shipping level: MAIL, PRIORITY_MAIL, GROUND, EXPEDITED or EXPRESS."
         }
       },
       "required": [
@@ -656,6 +699,25 @@
       "worker": "/service/quote",
       "service": {
         "pricing": "An exact shipping and printing quote is returned before checkout."
+      }
+    },
+    "quote_status": {
+      "tool": true,
+      "description": "Read a quote that `quote` answered pending: the quote once PrintBound has priced it, or why it could not be priced.",
+      "revision": "1",
+      "floor": "person",
+      "readOnly": true,
+      "input": {
+        "request": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "worker": "/service/quote_status",
+      "service": {
+        "pricing": "Included with the quote."
       }
     },
     "purchase": {

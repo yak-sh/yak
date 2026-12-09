@@ -418,6 +418,7 @@ export let runtime = async (
         currency: o.currency,
       }
     },
+    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     file: async (blob) => {
       let response = await env.APP.fetch(
         `/pay/artifacts/${encodeURIComponent(blob)}`,

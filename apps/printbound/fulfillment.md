@@ -18,12 +18,15 @@ scheduling work. A verified platform payment restarts its order even if the
 callback arrives after expiry.
 
 Every quote carries Lulu's `arrival{earliest, latest}` for its shipping level,
-read from `/shipping-options/`. A buyer on the studio's own pages holds no role
-on the space, so the platform will not let their request call out through the
-Lulu connection: `quote_request` checks their document and destination, records
-`print_quoting`, and the scheduled `print_quote_step` prices it as the app.
-`quote_status` reads the quote, or the reason it could not be priced. Callers
-that reach the service as a service call, as CrayonBloom does, keep `quote`.
+read from `/shipping-options/`. A buyer holds no role on the space, so the
+platform will not let their request call out through the Lulu connection: every
+quote is asked for by recording `print_quoting`, once their document and
+destination check out, and the scheduled `print_quote_step` prices it as the
+app. `quote` does that and waits for the price, up to 25 seconds, so an
+assistant through the connector and an app's service call (CrayonBloom's) get
+the quote in one call; past that it answers `{id, pending: true}`. The studio
+asks with `quote_request` and polls. `quote_status` reads the quote, or the
+reason it could not be priced.
 
 A paid order waits for the seller before it reaches the printer. The first step
 after payment writes one decision, assigned to `print_service.reviewer`, with

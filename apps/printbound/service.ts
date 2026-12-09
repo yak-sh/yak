@@ -45,6 +45,7 @@ export type ServicePorts = Fulfillment & {
   checkout: (quote: Quote, who: Who) => Promise<{ url: string }>
   payment: (order: Order) => Promise<Order['print_paid']>
   file: (blob: string) => Promise<{ base64: string; mime: string }>
+  sleep: (ms: number) => Promise<void>
   preview: boolean
   pricing: Pricing
   contact: string
@@ -165,7 +166,9 @@ let ordering = async (
   return { person, document, manifest, print }
 }
 
-let quoted = async (
+/** The quote itself, priced at the printer: only the app's own scheduled
+ * step calls it, since a buyer's request may not call out to Lulu. */
+let priced = async (
   ports: ServicePorts,
   args: Record<string, unknown>,
   who: Who,
@@ -290,12 +293,32 @@ let quoteStatus = async (
   return row.print_quoted?.quote ?? { id: row.entity.eid, pending: true }
 }
 
+// How long `quote` waits for the app to price its request before answering
+// it pending, for `quote_status` to read once it is priced.
+let QUOTE_WAIT = 25_000, QUOTE_POLL = 500
+
+/** A quote in one call: the request is priced by the app's own step, as a
+ * studio quote is, and read back once it is. Every caller asks this way, an
+ * assistant through the connector and an app's service call alike. */
+let quoted = async (
+  ports: ServicePorts,
+  args: Record<string, unknown>,
+  who: Who,
+) => {
+  let { id } = await quoteLater(ports, args, who)
+  for (let waited = 0;; waited += QUOTE_POLL) {
+    let quote = await quoteStatus(ports, { request: id }, who)
+    if (!quote.pending || waited >= QUOTE_WAIT) return quote
+    await ports.sleep(QUOTE_POLL)
+  }
+}
+
 export let quoteStep = async (ports: ServicePorts, value: unknown) => {
   let row = await quoting(ports, value)
   if (row.print_quoted || row.print_quoting_failed) return { done: true }
   let { args, person, via, source, seller, authority } = row.print_quoting
   try {
-    let quote = await quoted(ports, args, {
+    let quote = await priced(ports, args, {
       person,
       via,
       source,

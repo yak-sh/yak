@@ -16,7 +16,7 @@ import {
   quoteStep,
   type ServicePorts,
 } from './service.ts'
-import { InputError } from './refusal.ts'
+import { AccessError, InputError } from './refusal.ts'
 import { ProviderError } from './lulu.ts'
 import manifest from './vocab.json' with { type: 'json' }
 
@@ -54,6 +54,8 @@ let declared = Object.entries(manifest.$defs).flatMap(([name, def]) =>
 )
 
 // A prepared book belonging to `who`, and a printer that ships it for $5.69.
+// The printer answers only the app's own scheduled step, as Lulu's connection
+// does live (`visitors: never`); `sleep` is the platform running that step.
 let fixture = async (
   price: () => Promise<number>,
   { product = 'hardcover', tax = 150 } = {},
@@ -92,30 +94,55 @@ let fixture = async (
       )
     },
   }
+  let app = false
+  let asApp = <T>(work: () => Promise<T>) => {
+    if (!app) {
+      return Promise.reject(
+        new AccessError('yaks.app refused this call: not a member'),
+      )
+    }
+    return work()
+  }
+  let step = async (request: string) => {
+    app = true
+    try {
+      return await quoteStep(ports, request)
+    } finally {
+      app = false
+    }
+  }
   let ports = {
     store,
+    sleep: async () => {
+      for (let { entity } of await g.read(whole('.print_quoting'))) {
+        await step((entity as { eid: string }).eid)
+      }
+    },
     preview: false,
     pricing: { margin: 2000, hardcover: 4999 },
     contact: 'printbound@yaks.app',
     now: () => '2026-12-09T15:00:00Z',
     issue: (quote: unknown) => Promise.resolve(quote),
     printer: {
-      quote: async (print: { quantity: number }) => {
-        let print_cost = await price() * print.quantity, shipping = 569
-        return {
-          currency: 'USD',
-          subtotal: print_cost + shipping,
-          shipping,
-          tax,
-          total: print_cost + shipping + tax,
-        }
-      },
+      quote: (print: { quantity: number }) =>
+        asApp(async () => {
+          let print_cost = await price() * print.quantity, shipping = 569
+          return {
+            currency: 'USD',
+            subtotal: print_cost + shipping,
+            shipping,
+            tax,
+            total: print_cost + shipping + tax,
+          }
+        }),
       arrival: () =>
-        Promise.resolve({ earliest: '2026-12-18', latest: '2026-12-22' }),
+        asApp(() =>
+          Promise.resolve({ earliest: '2026-12-18', latest: '2026-12-22' })
+        ),
     },
   } as unknown as ServicePorts
   let ask = commands(ports)
-  return { ask, ports, document, g }
+  return { ask, ports, document, g, step }
 }
 
 let order = (document: string, extra = {}) => ({
@@ -127,7 +154,7 @@ let order = (document: string, extra = {}) => ({
 })
 
 test('a studio quote is priced by the scheduled step and read back with its delivery dates', async () => {
-  let { ask, ports, document } = await fixture(() => Promise.resolve(3421))
+  let { ask, step, document } = await fixture(() => Promise.resolve(3421))
   let asked = await ask('quote_request', order(document), who) as {
     id: string
   }
@@ -135,7 +162,7 @@ test('a studio quote is priced by the scheduled step and read back with its deli
     id: asked.id,
     pending: true,
   })
-  await quoteStep(ports, asked.id)
+  await step(asked.id)
   let quote = await ask('quote_status', { request: asked.id }, who) as {
     total: number
     document: string
@@ -168,7 +195,7 @@ test('a quote prices the book as print cost plus the margin, at .99, above the h
       [4000, 2, 10099],
     ]
   ) {
-    let { ask, ports, document } = await fixture(() => Promise.resolve(cost))
+    let { ask, step, document } = await fixture(() => Promise.resolve(cost))
     let asked = await ask(
       'quote_request',
       order(document, { quantity }),
@@ -176,13 +203,43 @@ test('a quote prices the book as print cost plus the margin, at .99, above the h
     ) as {
       id: string
     }
-    await quoteStep(ports, asked.id)
+    await step(asked.id)
     let quote = await ask('quote_status', { request: asked.id }, who) as {
       subtotal: number
       total: number
     }
     equal([quote.subtotal, quote.total], [subtotal, subtotal + 569 + 150])
   }
+})
+
+test('a buyer’s assistant gets the priced quote and its delivery dates in one call, priced as the app', async () => {
+  let { ask, document } = await fixture(() => Promise.resolve(3421))
+  let quote = await ask('quote', order(document), who) as {
+    id: string
+    total: number
+    arrival: object
+    expires: string
+  }
+  equal([quote.total, quote.arrival, quote.expires], [
+    5499 + 569 + 150,
+    { earliest: '2026-12-18', latest: '2026-12-22' },
+    '2026-12-09T16:00:00.000Z',
+  ])
+})
+
+test('a buyer’s quote the app has not priced in time answers pending, for quote_status', async () => {
+  let { ask, ports, step, document } = await fixture(() => Promise.resolve(1))
+  let slept = 0
+  ports.sleep = () => (slept++, Promise.resolve())
+  let pending = await ask('quote', order(document), who) as { id: string }
+  equal([pending, slept > 0], [{ id: pending.id, pending: true }, true])
+  await step(pending.id)
+  equal(
+    (await ask('quote_status', { request: pending.id }, who) as {
+      document: string
+    }).document,
+    document,
+  )
 })
 
 test('a CrayonBloom service quote passes Lulu’s book price, shipping and tax through at cost', async () => {
@@ -224,13 +281,13 @@ test('a studio quote refuses an incomplete address before anything is scheduled'
 })
 
 test('a printer refusal ends the studio quote with its reason', async () => {
-  let { ask, ports, document } = await fixture(() =>
+  let { ask, step, document } = await fixture(() =>
     Promise.reject(new ProviderError('Lulu could not reach that address'))
   )
   let asked = await ask('quote_request', order(document), who) as {
     id: string
   }
-  await quoteStep(ports, asked.id)
+  await step(asked.id)
   await assertRejects(
     () => ask('quote_status', { request: asked.id }, who),
     InputError,
