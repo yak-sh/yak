@@ -6,8 +6,8 @@ import {
   merge,
   type Read,
 } from './composition.ts'
-import { inspect, type Inspected, preflight } from './inspection.ts'
-import { count, type Product } from './layout.ts'
+import { inspect, type Inspected, opened, preflight } from './inspection.ts'
+import { count, type Product, shaped } from './layout.ts'
 import { DocumentInputError, supplied } from './document-errors.ts'
 export { DocumentInputError } from './document-errors.ts'
 
@@ -94,12 +94,23 @@ let previews = async (
   return pages
 }
 
+/** The least resolution a finished book's own artwork may print at. Below
+ * the 300 dpi PrintBound draws at, pictures soften; below this they blur. */
+export let FINISHED = 150
+
 export let start = (spec: Product, draft: Draft): Preparation => {
   if (!!draft.interior != !!draft.cover) {
     throw new DocumentInputError('Upload both interior and cover PDFs')
   }
-  if (!draft.interior && !!draft.markdown == !!draft.pages?.length) {
-    throw new DocumentInputError('Choose Markdown or ordered page artwork')
+  if (
+    [draft.interior, draft.markdown, draft.pages?.length, draft.pdf]
+      .filter(Boolean).length != 1
+  ) {
+    throw new DocumentInputError(
+      draft.pdf
+        ? 'Choose a finished PDF or other book content, not both'
+        : 'Choose Markdown or ordered page artwork',
+    )
   }
   if (!draft.interior && draft.pages?.length) {
     try {
@@ -116,6 +127,31 @@ export let start = (spec: Product, draft: Draft): Preparation => {
   }
 }
 
+/** A finished book's PDF as ordered pages. Its first page's shape chooses
+ * the trim among the product's kind; a front cover drawn from the PDF itself
+ * leaves the interior. Its own artwork prints down to `FINISHED` dpi and may
+ * carry live transparency. */
+let planned = async (state: Preparation, io: DocumentIO) => {
+  let draft = state.draft, bytes = await io.read(draft.pdf!)
+  return await supplied(async () => {
+    let pdf = await opened(bytes), first = pdf.getPage(0).getTrimBox()
+    let spec: Product = {
+      ...shaped(state.specification, first.width, first.height),
+      floor: FINISHED,
+      transparency: true,
+    }
+    let cover = draft.front == draft.pdf ? draft.frontPage ?? 1 : 0
+    let pages = pdf.getPageIndices().map((i) => i + 1)
+      .filter((page) => page != cover)
+      .map((page) => ({ kind: 'page' as const, blob: draft.pdf, page }))
+    if (!pages.length) {
+      throw new DocumentInputError('The PDF needs pages besides its cover')
+    }
+    count(spec, pages.length)
+    return { ...state, specification: spec, draft: { ...draft, pages } }
+  })
+}
+
 /** Each call completes one bounded stage. Only immutable artifact references
  * cross the checkpoint; no PDF document or decoded bitmap survives a step. */
 export let advance = async (
@@ -123,13 +159,15 @@ export let advance = async (
   io: DocumentIO,
 ): Promise<Preparation | Manifest> => {
   let spec = state.specification, draft = state.draft
+  if (draft.pdf && !draft.pages) return await planned(state, io)
+  let live = spec.transparency
   if (
     !state.interior && (!draft.pages?.length || draft.interior || draft.cover)
   ) {
     let output = await compose(spec, draft, io.read)
     let check = async () => {
-      let interior = await inspect(output.interior),
-        cover = await inspect(output.cover)
+      let interior = await inspect(output.interior, live),
+        cover = await inspect(output.cover, live)
       preflight(spec, interior, cover)
       return { interior, cover }
     }
@@ -148,7 +186,7 @@ export let advance = async (
     let offset = state.parts.reduce((n, part) => n + part.pages, 0)
     let pages = draft.pages.slice(offset, offset + 1)
     let bytes = await fragment(spec, { ...draft, pages }, io.read)
-    await inspect(bytes)
+    await inspect(bytes, live)
     let parts = [...state.parts, await artifact(io, bytes, pages.length)]
     return {
       ...state,
@@ -166,7 +204,7 @@ export let advance = async (
       await Promise.all(selected.map((part) => io.read(part.blob))),
       final,
     )
-    let pages = await inspect(bytes)
+    let pages = await inspect(bytes, live)
     let part = await artifact(io, bytes, pages.length)
     if (final) return { ...state, interior: part, parts: [] }
     let collated = [...state.collated ?? [], part],
@@ -177,12 +215,12 @@ export let advance = async (
   }
   if (!state.cover) {
     let bytes = await cover(spec, draft, state.interior.pages, io.read)
-    await inspect(bytes)
+    await inspect(bytes, live)
     return { ...state, cover: await artifact(io, bytes, 1) }
   }
   if (!state.inspected) {
-    let interior = await inspect(await io.read(state.interior.blob)),
-      cover = await inspect(await io.read(state.cover.blob))
+    let interior = await inspect(await io.read(state.interior.blob), live),
+      cover = await inspect(await io.read(state.cover.blob), live)
     preflight(spec, interior, cover)
     return { ...state, inspected: { interior, cover } }
   }

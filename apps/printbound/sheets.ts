@@ -21,7 +21,13 @@ import {
 import { Desk, Proof, Slip } from './site/parts.ts'
 
 type File = { blob: string }
-type Leaf = File & { role: string; number: number }
+type Leaf = File & {
+  role: string
+  number: number
+  blank?: boolean
+  images?: { dpi: number }[]
+}
+type Trim = { width: number; height: number; dpi: number }
 type Quoted = {
   preview?: boolean
   currency: string
@@ -40,8 +46,21 @@ type Ordered = {
 export type Row = {
   entity: { eid: string }
   doc: { title: string }
-  book_source?: { author?: string; markdown?: string; dedication?: string }
-  book_prepared?: { document?: { pages: Leaf[]; interior: File; cover: File } }
+  book_source?: {
+    author?: string
+    markdown?: string
+    dedication?: string
+    pdf_name?: string
+    cover_name?: string
+  }
+  book_prepared?: {
+    document?: {
+      pages: Leaf[]
+      interior: File
+      cover: File
+      specification?: Trim
+    }
+  }
   book_quote?: { quote?: Quoted }
   book_receipt?: { receipt?: Ordered }
 }
@@ -50,7 +69,14 @@ type Heard = (event: Event) => void
 
 /** What the desk does when a sheet is typed in, sent or pressed. */
 export type Does = Record<
-  'typed' | 'keep' | 'prepare' | 'quote' | 'purchase' | 'progress' | 'cancel',
+  | 'typed'
+  | 'keep'
+  | 'prepare'
+  | 'upload'
+  | 'quote'
+  | 'purchase'
+  | 'progress'
+  | 'cancel',
   Heard
 >
 
@@ -130,9 +156,44 @@ export let Shelf: FunctionComponent<{ rows: Row[] }> = ({ rows }) => [
     : h(Empty, {}, h('p', {}, LEDE), begin()),
 ]
 
+// A finished book, uploaded whole: its PDF, and its front cover if the PDF's
+// first page is not.
+let Upload = ({ book, on }: { book: Row | null; on: Does }) => {
+  let s = book?.book_source ?? {}
+  return h(
+    Form,
+    { 'data-upload': '' },
+    h(
+      Form.Hint,
+      {},
+      s.pdf_name
+        ? `Your book: ${s.pdf_name}${
+          s.cover_name ? `, with the cover ${s.cover_name}` : ''
+        }. Prepare it to see every page as a hardcover.`
+        : 'Already finished your book? Upload its PDF and we print it as a hardcover. Its first page becomes the front cover unless you add one.',
+    ),
+    field(
+      'upload',
+      'pdf',
+      s.pdf_name ? 'Replace your book’s PDF' : 'Your finished book (PDF)',
+      { type: 'file', accept: 'application/pdf', onChange: on.upload },
+    ),
+    s.pdf_name && field(
+      'upload',
+      'cover',
+      optional(s.cover_name ? 'Replace the front cover' : 'Front cover'),
+      {
+        type: 'file',
+        accept: 'application/pdf,image/png,image/jpeg',
+        onChange: on.upload,
+      },
+    ),
+  )
+}
+
 // The book's words, saved as they are typed.
 let Source = ({ book, on }: { book: Row | null; on: Does }) => {
-  let s = book?.book_source ?? {}
+  let s = book?.book_source ?? {}, words = !s.pdf_name
   return h(
     Card,
     {},
@@ -143,20 +204,20 @@ let Source = ({ book, on }: { book: Row | null; on: Does }) => {
         value: book?.doc.title,
         placeholder: 'e.g. The Long Way Home',
       }),
-      field('book', 'author', optional('Author'), {
+      words && field('book', 'author', optional('Author'), {
         value: s.author,
         placeholder: 'e.g. Maya Chen',
       }),
-      field('book', 'markdown', 'Your conversation or Markdown', {
+      words && field('book', 'markdown', 'Your conversation or Markdown', {
         lines: true,
         value: s.markdown,
         placeholder: 'Paste a conversation or write your text…',
       }, Desk.Words),
-      field('book', 'dedication', optional('Dedication'), {
+      words && field('book', 'dedication', optional('Dedication'), {
         value: s.dedication,
         placeholder: 'e.g. For everyone who helped me write this',
       }),
-      h(
+      words && h(
         Form.Hint,
         {},
         'Your draft is saved as you edit. Headings, paragraphs, lists and emphasis become the book’s typography.',
@@ -171,6 +232,34 @@ let Source = ({ book, on }: { book: Row | null; on: Does }) => {
           'Prepare book',
         ),
       ),
+    ),
+    h(Upload, { book, on }),
+  )
+}
+
+let inches = (pt: number) => +(pt / 72).toFixed(2)
+// The trim it prints at, and any pages whose pictures fall short of it.
+let Checks = (
+  { doc }: { doc: NonNullable<Row['book_prepared']>['document'] },
+) => {
+  let spec = doc?.specification
+  if (!spec) return null
+  let soft = doc!.pages.filter((page) =>
+    page.role == 'interior' && !page.blank &&
+    page.images?.some((image) => image.dpi + .1 < spec.dpi)
+  ).map((page) => page.number)
+  return h(
+    Body,
+    {},
+    h(
+      Body.Paragraph,
+      {},
+      `Printed ${inches(spec.width)} × ${inches(spec.height)} in.`,
+      soft.length
+        ? ` The pictures on page${soft.length > 1 ? 's' : ''} ${
+          soft.join(', ')
+        } are under ${spec.dpi} dpi, so they may print a little soft.`
+        : '',
     ),
   )
 }
@@ -198,6 +287,7 @@ let Review = ({ book }: { book: Row | null }) => {
     prose(
       'These are the composed pages PrintBound will print. Check every page before checkout.',
     ),
+    h(Checks, { doc }),
     h(
       Proof,
       {},
@@ -364,7 +454,7 @@ export let Book: FunctionComponent<{ book: Row | null; on: Does }> = (
       Desk.Head,
       {},
       h(Desk.Back, { href: 'studio', 'data-route': '' }, '← Your shelf'),
-      h(Desk.Title, {}, book ? book.doc.title : 'Make a book from your words'),
+      h(Desk.Title, {}, book ? book.doc.title : 'Make a book'),
     ),
     h(Desk.Spread, {}, h(Source, { book, on }), h(Review, { book })),
     book?.book_prepared?.document && h(

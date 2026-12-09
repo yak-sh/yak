@@ -255,9 +255,50 @@ export let start = async (root: Element, page: Page) => {
       } else await open()
     })
 
+  // A chosen file is kept as the book's: the book is saved first, under the
+  // file's name when it has no title yet.
+  let upload = async (event: Event) => {
+    let input = event.currentTarget as HTMLInputElement, file = input.files?.[0]
+    if (!file) return
+    drop()
+    input.disabled = true
+    try {
+      let title = form('source')?.querySelector<HTMLInputElement>(
+        '[name=title]',
+      )
+      if (title && !title.value.trim()) {
+        title.value = file.name.replace(/\.[^.]+$/, '')
+      }
+      tell('Uploading ' + file.name + '…')
+      let id = (await save()).entity.eid
+      let response = await page.fetch(
+        new URL(
+          './studio/upload?' + new URLSearchParams({
+            id,
+            role: input.name,
+            name: file.name,
+          }),
+          root.ownerDocument.baseURI,
+        ),
+        { method: 'POST', headers: { 'content-type': file.type }, body: file },
+      )
+      let body = await response.json()
+      if (!response.ok) {
+        throw new Error(body.error?.message ?? body.error ?? KEPT)
+      }
+      tell('Uploaded ' + file.name + '.')
+      await open()
+    } catch (error) {
+      fail(error as Error)
+    } finally {
+      input.disabled = false
+    }
+  }
+
   let on: Does = {
     typed,
     keep: sent(save),
+    upload,
     prepare: pressed(async () => {
       let id = (await save()).entity.eid
       let result = await request<{ pending?: boolean }>('prepare', { id })

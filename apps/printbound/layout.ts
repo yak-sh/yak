@@ -9,7 +9,12 @@ export type Product = {
   multiple: number
   maximum: number
   ppi: number
+  /** The resolution artwork is made for. */
   dpi: number
+  /** The least resolution accepted at print size; `dpi` when unset. */
+  floor?: number
+  /** Whether artwork may carry live, unflattened transparency. */
+  transparency?: boolean
   coloring: boolean
   round?: boolean
 }
@@ -45,6 +50,20 @@ export let products: Record<string, Product> = {
     multiple: 4,
     binding: 'casewrap',
   }),
+  'hardcover-portrait': product(
+    'hardcover-portrait',
+    '0850X1100.FC.PRE.CW.080CW444.GXX',
+    8.5,
+    11,
+    { multiple: 4, binding: 'casewrap' },
+  ),
+  'hardcover-square': product(
+    'hardcover-square',
+    '0850X0850.FC.PRE.CW.080CW444.GXX',
+    8.5,
+    8.5,
+    { multiple: 4, binding: 'casewrap' },
+  ),
   coloring: product('coloring', '0850X1100BWSTDPB060UW444MXX', 8.5, 11, {
     coloring: true,
     round: true,
@@ -125,12 +144,12 @@ export let geometry = (spec: Product, pages: number) => {
   }
 }
 
-export let fit = (width: number, height: number, box: {
-  x: number
-  y: number
-  width: number
-  height: number
-}, cover = false) => {
+export let fit = (
+  width: number,
+  height: number,
+  box: Box,
+  cover = false,
+) => {
   let scale = (cover ? Math.max : Math.min)(
     box.width / width,
     box.height / height,
@@ -140,5 +159,76 @@ export let fit = (width: number, height: number, box: {
     y: box.y + (box.height - height * scale) / 2,
     width: width * scale,
     height: height * scale,
+  }
+}
+
+/** The least resolution a page's artwork may have at print size. */
+export let floor = (spec: Product) => spec.floor ?? spec.dpi
+
+// Products bound and printed alike in different shapes.
+let shapes = [['hardcover', 'hardcover-portrait', 'hardcover-square']]
+let aspect = (width: number, height: number) => Math.log(width / height)
+
+/** The product of `spec`'s kind whose trim is nearest a page's shape. */
+export let shaped = (spec: Product, width: number, height: number) => {
+  let kind = shapes.find((ids) => ids.includes(spec.id))
+  let near = (p: Product) =>
+    Math.abs(aspect(p.width, p.height) - aspect(width, height))
+  return (kind?.map((id) => products[id]) ?? [spec])
+    .reduce((a, b) => near(b) < near(a) ? b : a)
+}
+
+export type Box = { x: number; y: number; width: number; height: number }
+
+/** How far a page's shape may differ from its trim's and still be enlarged
+ * to fill it; beyond this the page is set whole inside the trim. */
+let SHAPE = 1.04
+
+/** Where a finished page's `region` (its bleed box) is drawn so that its
+ * `trim` lands centred on `target`. The page fills `target` and, when it has
+ * too little bleed of its own, is enlarged until it reaches `outer`'s edges.
+ * A page whose shape differs from the target's more than `SHAPE` allows is
+ * set whole inside `target`, trimmed to its own trim, unless `fill`. */
+export let placed = (
+  trim: Box,
+  region: Box,
+  target: Box,
+  outer = target,
+  fill = false,
+) => {
+  let cover = Math.max(target.width / trim.width, target.height / trim.height)
+  let whole = Math.min(target.width / trim.width, target.height / trim.height)
+  if (!fill && cover / whole > SHAPE) {
+    return {
+      ...fit(trim.width, trim.height, target),
+      scale: whole,
+      region: trim,
+    }
+  }
+  let cx = target.x + target.width / 2, cy = target.y + target.height / 2
+  let side = (inner: number, near: number, far: number, reach: number) =>
+    reach / (inner / 2 + Math.max(0, Math.min(near, far)))
+  let scale = Math.max(
+    cover,
+    side(
+      trim.width,
+      trim.x - region.x,
+      region.x + region.width - trim.x - trim.width,
+      Math.max(cx - outer.x, outer.x + outer.width - cx),
+    ),
+    side(
+      trim.height,
+      trim.y - region.y,
+      region.y + region.height - trim.y - trim.height,
+      Math.max(cy - outer.y, outer.y + outer.height - cy),
+    ),
+  )
+  return {
+    x: cx - (trim.x + trim.width / 2 - region.x) * scale,
+    y: cy - (trim.y + trim.height / 2 - region.y) * scale,
+    width: region.width * scale,
+    height: region.height * scale,
+    scale,
+    region,
   }
 }

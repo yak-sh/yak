@@ -1,5 +1,36 @@
-import { type Binding, identifier, Refusal, store, who } from './store.ts'
-import { type Service, studio } from './source.ts'
+import {
+  type Binding,
+  identifier,
+  principal,
+  Refusal,
+  store,
+  who,
+} from './store.ts'
+import { type Attached, type Service, studio } from './source.ts'
+import { stored } from './render.ts'
+
+// What each upload may be, by its first bytes.
+let kinds: Record<Attached, Record<string, string>> = {
+  pdf: { '%PDF-': 'application/pdf' },
+  cover: {
+    '%PDF-': 'application/pdf',
+    '\x89PNG': 'image/png',
+    '\xff\xd8\xff': 'image/jpeg',
+  },
+}
+let kind = (role: Attached, bytes: Uint8Array) => {
+  let head = String.fromCharCode(...bytes.subarray(0, 5))
+  let mime = Object.entries(kinds[role])
+    .find(([magic]) => head.startsWith(magic))?.[1]
+  if (!mime) {
+    throw new Refusal(
+      role == 'pdf'
+        ? 'Upload your book as a PDF.'
+        : 'Upload the cover as a PDF, PNG or JPEG.',
+    )
+  }
+  return mime
+}
 
 export type Env = { APP: Binding; STORE: Binding; FILES: Binding }
 export let storefront = async (
@@ -45,6 +76,28 @@ export let storefront = async (
         throw new Refusal('That document is not available.', 403)
       }
       return await env.APP.fetch('/pay/artifacts/' + blob)
+    }
+    if (route === 'upload' && request.method === 'POST') {
+      let role = url.searchParams.get('role')
+      if (role !== 'pdf' && role !== 'cover') {
+        throw new Refusal('Choose what this file is.')
+      }
+      let id = url.searchParams.get('id')
+      await desk.owned(id, caller)
+      let bytes = new Uint8Array(await request.arrayBuffer())
+      if (!bytes.length) throw new Refusal('That file is empty.')
+      let name = url.searchParams.get('name') || role
+      principal(caller)
+      let blob = await stored(
+        env.APP,
+        { person: caller.person ?? undefined, via: caller.via ?? undefined },
+        bytes,
+        kind(role, bytes),
+        name,
+      )
+      return Response.json(
+        await desk.attach(id, role, { blob, name }, caller),
+      )
     }
     if (request.method !== 'POST') {
       throw new Refusal('Use the controls on this page.', 405)

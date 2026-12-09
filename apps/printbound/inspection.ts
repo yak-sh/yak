@@ -8,8 +8,9 @@ import {
   PDFRawStream,
   PDFStream,
 } from 'pdf-lib'
+import type { PDFPage } from 'pdf-lib'
 import type { Product } from './layout.ts'
-import { count, geometry } from './layout.ts'
+import { count, floor, geometry } from './layout.ts'
 
 export type Image = {
   width: number
@@ -110,8 +111,10 @@ let streams = (page: import('pdf-lib').PDFPage) => {
     : []
 }
 
+// `live` accepts unflattened transparency: a finished book's own artwork.
 let resources = (
   r: PDFDict | undefined,
+  live: boolean,
   seen = new Set<PDFDict>(),
 ): string[] => {
   if (!r || seen.has(r)) return []
@@ -125,9 +128,9 @@ let resources = (
   }
   for (let [, value] of dict(r, 'XObject')?.entries() ?? []) {
     let object = r.context.lookup(value, PDFStream)
-    out.push(...resources(dict(object.dict, 'Resources'), seen))
+    out.push(...resources(dict(object.dict, 'Resources'), live, seen))
   }
-  for (let [, value] of dict(r, 'ExtGState')?.entries() ?? []) {
+  for (let [, value] of live ? [] : dict(r, 'ExtGState')?.entries() ?? []) {
     let state = r.context.lookup(value, PDFDict)
     for (let key of ['ca', 'CA']) {
       let opacity = state.lookupMaybe(name(key), PDFNumber)?.asNumber() ?? 1
@@ -143,6 +146,7 @@ let resources = (
 let artwork = (
   text: string,
   r: PDFDict | undefined,
+  live: boolean,
   matrix = identity(),
   active = new Set<PDFRawStream>(),
 ): Image[] => {
@@ -180,7 +184,7 @@ let artwork = (
         throw new Error('PDF artwork is missing')
       }
       if (label(object.dict, 'Subtype') == '/Image') {
-        if (object.dict.has(name('SMask'))) {
+        if (!live && object.dict.has(name('SMask'))) {
           throw new Error('PDF artwork transparency must be flattened')
         }
         let width = num(object.dict, 'Width'),
@@ -205,6 +209,7 @@ let artwork = (
           ...artwork(
             content(object),
             dict(object.dict, 'Resources') ?? r,
+            live,
             multiply(matrix, transform),
             new Set([...active, object]),
           ),
@@ -220,7 +225,25 @@ let artwork = (
   return out
 }
 
-export let inspect = async (bytes: Uint8Array): Promise<Inspected[]> => {
+/** A page's embedded fonts and the resolution of its artwork, wherever on
+ * the page it sits. `live` accepts unflattened transparency. */
+export let measure = (
+  page: PDFPage,
+  index: number,
+  live = false,
+): Inspected => {
+  let { width, height } = page.getSize(), r = page.node.Resources()
+  return {
+    number: index + 1,
+    width,
+    height,
+    fonts: resources(r, live),
+    images: artwork(streams(page).map(content).join('\n'), r, live),
+  }
+}
+
+/** Load a PDF as supplied, refusing one that is locked against printing. */
+export let opened = async (bytes: Uint8Array) => {
   let pdf = await PDFDocument.load(bytes, {
     updateMetadata: false,
     throwOnInvalidObject: true,
@@ -228,7 +251,14 @@ export let inspect = async (bytes: Uint8Array): Promise<Inspected[]> => {
   if (pdf.isEncrypted) {
     throw new Error('PDF security must be removed before printing')
   }
-  return pdf.getPages().map((page, index) => {
+  return pdf
+}
+
+export let inspect = async (
+  bytes: Uint8Array,
+  live = false,
+): Promise<Inspected[]> =>
+  (await opened(bytes)).getPages().map((page, index) => {
     let { width, height } = page.getSize()
     let crop = page.getCropBox()
     if (
@@ -237,16 +267,8 @@ export let inspect = async (bytes: Uint8Array): Promise<Inspected[]> => {
     ) {
       throw new Error('PDF page rotation and crop must match the print sheet')
     }
-    let r = page.node.Resources()
-    return {
-      number: index + 1,
-      width,
-      height,
-      fonts: resources(r),
-      images: artwork(streams(page).map(content).join('\n'), r),
-    }
+    return measure(page, index, live)
   })
-}
 
 export let preflight = (
   spec: Product,
@@ -274,9 +296,10 @@ export let preflight = (
           'PDF page ' + page.number + ' has incorrect print dimensions',
         )
       }
-      if (page.images.some((image) => image.dpi + .1 < spec.dpi)) {
+      if (page.images.some((image) => image.dpi + .1 < floor(spec))) {
         throw new Error(
-          'PDF page ' + page.number + ' artwork is below ' + spec.dpi + ' dpi',
+          'PDF page ' + page.number + ' artwork is below ' + floor(spec) +
+            ' dpi',
         )
       }
     }

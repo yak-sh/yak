@@ -237,3 +237,31 @@ test('a prior vouched browser restores an unopened guest book only to its person
     })
   )
 })
+
+test('an uploaded PDF survives later saves and prepares as a hardcover from its own cover', async () => {
+  let { desk, calls } = fixture()
+  let row = await desk.save({ title: 'Amelia’s Christmas Ballet' }, alice)
+  let pdf = { blob: 'e'.repeat(64), name: 'ballet.pdf' }
+  await desk.attach(row.entity.eid, 'pdf', pdf, alice)
+  let saved = await desk.save(
+    { title: 'Amelia’s Ballet', id: row.entity.eid },
+    alice,
+  )
+  assertEquals(saved.book_source.pdf_name, 'ballet.pdf')
+  await desk.prepare(row.entity.eid, alice)
+  let cover = { blob: 'f'.repeat(64), name: 'front.jpg' }
+  let covered = await desk.attach(row.entity.eid, 'cover', cover, alice)
+  assertEquals(covered.book_prepared, undefined)
+  await desk.prepare(row.entity.eid, alice)
+  assertEquals(
+    calls.filter(([name]) => name === 'prepare').map(([, args]) => args),
+    [pdf.blob, cover.blob].map((front) => ({
+      title: 'Amelia’s Ballet',
+      pdf: pdf.blob,
+      front,
+      frontPage: 1,
+      lettered: true,
+      product: 'hardcover',
+    })),
+  )
+})

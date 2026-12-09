@@ -1,7 +1,7 @@
 {
   "$defs": {
     "book_source": {
-      "description": "Saved chat or Markdown for one personal PrintBound book. owner is a vouched person; via keeps guest continuity until the book is claimed.",
+      "description": "Saved chat, Markdown or finished PDF for one personal PrintBound book. owner is a vouched person; via keeps guest continuity until the book is claimed.",
       "properties": {
         "owner": {
           "type": "string"
@@ -16,6 +16,20 @@
           "type": "string"
         },
         "dedication": {
+          "type": "string"
+        },
+        "pdf": {
+          "type": "string",
+          "description": "Artifact id of the book's finished PDF, uploaded in place of words."
+        },
+        "pdf_name": {
+          "type": "string"
+        },
+        "cover": {
+          "type": "string",
+          "description": "Artifact id of its front cover or complete wraparound; else the PDF's first page is the front cover."
+        },
+        "cover_name": {
           "type": "string"
         }
       },

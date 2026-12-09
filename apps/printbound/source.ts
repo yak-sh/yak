@@ -15,7 +15,15 @@ export type Source = {
   author: string
   markdown: string
   dedication: string
+  /** A finished book's PDF, uploaded in place of words. */
+  pdf?: string
+  pdf_name?: string
+  /** Its front cover, or a complete wraparound; else the PDF's first page. */
+  cover?: string
+  cover_name?: string
 }
+/** What a customer may upload to a book: its finished PDF, and its cover. */
+export type Attached = 'pdf' | 'cover'
 export type Document = {
   id: string
   pending?: false
@@ -62,14 +70,23 @@ export type Service = (
   args: Record<string, unknown>,
   caller: Who,
 ) => Promise<unknown>
-export let revision = (book: Book) =>
-  sha256(
+// A book without uploads keeps the revision it had before uploads existed.
+export let revision = (book: Book) => {
+  let s = book.book_source
+  return sha256(
     JSON.stringify([
       book.doc.title,
-      book.book_source.author,
-      book.book_source.markdown,
-      book.book_source.dedication,
+      s.author,
+      s.markdown,
+      s.dedication,
+      ...s.pdf || s.cover ? [s.pdf ?? null, s.cover ?? null] : [],
     ]),
+  )
+}
+let uploads = (s: Partial<Source> = {}) =>
+  Object.fromEntries(
+    (['pdf', 'pdf_name', 'cover', 'cover_name'] as const)
+      .filter((key) => s[key]).map((key) => [key, s[key]]),
   )
 export let source = (value: Record<string, unknown>) => ({
   title: String(value.title ?? 'Untitled book').slice(0, 120) ||
@@ -157,6 +174,7 @@ export let studio = (db: Store, service: Service) => {
           author: input.author,
           markdown: input.markdown,
           dedication: input.dedication,
+          ...uploads(row?.book_source),
         },
       } as Book
       let changed = !row || revision(row) !== revision(content)
@@ -169,6 +187,7 @@ export let studio = (db: Store, service: Service) => {
           author: input.author,
           markdown: input.markdown,
           dedication: input.dedication,
+          ...uploads(row?.book_source),
         },
         ...(changed
           ? { book_preparation: null, book_prepared: null, book_quote: null }
@@ -182,19 +201,52 @@ export let studio = (db: Store, service: Service) => {
       }])
       return await owned(entity.eid, caller)
     },
-    async prepare(id: unknown, caller: Who) {
+    /** Keep an uploaded file as the book's `role`: its finished PDF or its
+     * cover. A new file is a new edition to prepare. */
+    async attach(
+      id: unknown,
+      role: Attached,
+      file: { blob: string; name: string },
+      caller: Who,
+    ) {
       let book = await owned(id, caller)
-      if (!book.book_source.markdown.trim()) {
+      await write(book, {
+        entity: book.entity,
+        book_source: {
+          ...book.book_source,
+          [role]: file.blob,
+          [role + '_name']: file.name.slice(0, 200),
+        },
+        book_preparation: null,
+        book_prepared: null,
+        book_quote: null,
+      })
+      return await owned(id, caller)
+    },
+    async prepare(id: unknown, caller: Who) {
+      let book = await owned(id, caller), s = book.book_source
+      if (!s.pdf && !s.markdown.trim()) {
         throw new Refusal(
-          'Paste your conversation or Markdown before preparing the book.',
+          'Paste your conversation or Markdown, or upload your finished PDF, before preparing the book.',
         )
       }
+      // A finished PDF is a hardcover: its own cover, or its first page, on
+      // the front, and its title on the spine.
+      let content = s.pdf
+        ? {
+          pdf: s.pdf,
+          front: s.cover ?? s.pdf,
+          frontPage: 1,
+          lettered: true,
+          product: 'hardcover',
+        }
+        : s
       let document = await service('prepare', {
         ...(book.book_preparation?.source === revision(book)
           ? { document: book.book_preparation.document }
           : {}),
         title: book.doc.title,
-        ...book.book_source,
+        ...content,
       }, caller) as Document | { id: string; pending: true }
       if ('error' in document && document.error) {
         throw new Refusal(String(document.error))

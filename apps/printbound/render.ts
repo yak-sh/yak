@@ -15,6 +15,31 @@ let answer = async (res: Response) => {
   return res
 }
 
+/** Keep `bytes` as a private artifact of `buyer`, answering its id. */
+export let stored = async (
+  app: Door,
+  buyer: Buyer,
+  bytes: Uint8Array<ArrayBuffer>,
+  mime: string,
+  name: string,
+) => {
+  let params = new URLSearchParams()
+  if (buyer.person) params.set('buyer', buyer.person)
+  if (buyer.via) params.set('via', buyer.via)
+  let res = await answer(
+    await app.fetch('/pay/artifacts?' + params, {
+      method: 'POST',
+      headers: { 'content-type': mime, 'x-yak-name': encodeURIComponent(name) },
+      body: bytes,
+    }),
+  )
+  let row = await res.json()
+  if (typeof row.eid != 'string') {
+    throw new Error('Document upload returned no blob identity')
+  }
+  return row.eid as string
+}
+
 /** The app's vouched server door; customer identity comes from its worker's
  * request headers, after checking the source draft belongs to that customer. */
 export let documents = (
@@ -45,23 +70,8 @@ export let documents = (
     let res = await answer(response)
     return new Uint8Array(await res.arrayBuffer())
   },
-  put: async (bytes, mime) => {
-    let params = new URLSearchParams()
-    if (buyer.person) params.set('buyer', buyer.person)
-    if (buyer.via) params.set('via', buyer.via)
-    let res = await answer(
-      await app.fetch('/pay/artifacts?' + params, {
-        method: 'POST',
-        headers: { 'content-type': mime, 'x-yak-name': 'Print document' },
-        body: new Uint8Array(bytes),
-      }),
-    )
-    let row = await res.json()
-    if (typeof row.eid != 'string') {
-      throw new Error('Document upload returned no blob identity')
-    }
-    return row.eid
-  },
+  put: (bytes, mime) =>
+    stored(app, buyer, new Uint8Array(bytes), mime, 'Print document'),
   preview: async (bytes, page) => {
     let res = await answer(
       await app.fetch('/pdf?page=' + page + '&render=1', {

@@ -20,13 +20,24 @@ import {
 } from 'pdf-lib'
 import { deflated, paper, pixels, type Rows, rows } from './artwork.ts'
 import { DocumentInputError, supplied } from './document-errors.ts'
-import { inspect } from './inspection.ts'
-import { count, fit, geometry, type Product } from './layout.ts'
+import { inspect, measure, opened } from './inspection.ts'
+import {
+  type Box,
+  count,
+  fit,
+  floor,
+  geometry,
+  placed,
+  type Product,
+} from './layout.ts'
 
 export type PageSource = {
   blob?: string
   caption?: string
-  kind?: 'image' | 'puzzle' | 'blank'
+  /** `page`: a page of a finished book's PDF, its trim laid on the trim. */
+  kind?: 'image' | 'puzzle' | 'blank' | 'page'
+  /** The 1-based page of a finished book's PDF. */
+  page?: number
   bleed?: boolean
 }
 export type Draft = {
@@ -37,7 +48,15 @@ export type Draft = {
   pages?: PageSource[]
   interior?: string
   cover?: string
+  /** A finished book's PDF, laid out as `pages` when preparation begins. */
+  pdf?: string
   front?: string
+  /** The 1-based page of `front` that is the front cover, when a PDF. */
+  frontPage?: number
+  /** `front` is a finished cover carrying its own title: it is laid whole
+   * on the front board, the spine takes the title and nothing is lettered
+   * over it. A complete wraparound of this book's size is used as it is. */
+  lettered?: boolean
   frontBleed?: boolean
   back?: string
   backText?: string
@@ -229,7 +248,6 @@ let textPages = (
   }
 }
 
-type Box = { x: number; y: number; width: number; height: number }
 /** Artwork placed on a page: an embedded image, PDF page or carried PNG. */
 type Art = {
   width: number
@@ -341,7 +359,7 @@ let picture = async (
   let isPdf = new TextDecoder().decode(bytes.subarray(0, 5)) == '%PDF-'
   let input = isPdf
     ? await supplied(async () => {
-      await inspect(bytes)
+      await inspect(bytes, spec.transparency)
       return PDFDocument.load(bytes, { updateMetadata: false })
     })
     : undefined
@@ -370,16 +388,192 @@ let picture = async (
     endPath(),
   )
   let size = fit(art.width, art.height, box, bleed)
-  let images = input ? (await inspect(bytes))[0].images : [{ dpi: 72 }]
+  let images = input
+    ? (await inspect(bytes, spec.transparency))[0].images
+    : [{ dpi: 72 }]
   let dpi = Math.min(art.width / size.width, art.height / size.height)
-  if (images.some((image) => image.dpi * dpi + .1 < spec.dpi)) {
+  if (images.some((image) => image.dpi * dpi + .1 < floor(spec))) {
     throw new DocumentInputError(
-      'Page artwork is below ' + spec.dpi + ' dpi at its print size',
+      'Page artwork is below ' + floor(spec) + ' dpi at its print size',
     )
   }
   art.draw(page, size)
   page.pushOperators(popGraphicsState())
   await art.embed()
+}
+
+let corners = (b: Box) => ({
+  left: b.x,
+  bottom: b.y,
+  right: b.x + b.width,
+  top: b.y + b.height,
+})
+let boxed = (b: Box): Box => ({
+  x: b.x,
+  y: b.y,
+  width: b.width,
+  height: b.height,
+})
+
+// An image, as a one-page PDF the size its pixels print at `spec.dpi`.
+let paged = async (spec: Product, bytes: Uint8Array) => {
+  if (new TextDecoder().decode(bytes.subarray(0, 5)) == '%PDF-') return bytes
+  let pdf = await fresh(), art = await image(pdf, spec, bytes, false)
+  let page = pdf.addPage([
+    art.width * 72 / spec.dpi,
+    art.height * 72 / spec.dpi,
+  ])
+  art.draw(page, whole(page))
+  await art.embed()
+  return pdf.save()
+}
+
+/** Page `number` of a finished book's PDF: where its trim and its bleed lie,
+ * and the resolution of its artwork in its own space. */
+let leaf = (spec: Product, bytes: Uint8Array, number: number) =>
+  supplied(async () => {
+    let pdf = await opened(await paged(spec, bytes))
+    if (!(number >= 1 && number <= pdf.getPageCount())) {
+      throw new DocumentInputError('The PDF has no page ' + number)
+    }
+    let page = pdf.getPage(number - 1)
+    if (page.getRotation().angle % 360) {
+      throw new DocumentInputError(
+        'Page ' + number + ' is rotated; save the PDF with its pages upright',
+      )
+    }
+    let images
+    try {
+      images = measure(page, number - 1, spec.transparency).images
+    } catch (error) {
+      throw new DocumentInputError(
+        'Page ' + number + ': ' + (error as Error).message,
+      )
+    }
+    return {
+      page,
+      number,
+      trim: boxed(page.getTrimBox()),
+      region: boxed(page.getBleedBox()),
+      images,
+    }
+  })
+type Leaf = Awaited<ReturnType<typeof leaf>>
+
+/** Draw `source` where `placed` put it, if its artwork keeps the product's
+ * resolution floor at that size; `what` names it in a refusal. */
+let lay = async (
+  sheet: PDFPage,
+  spec: Product,
+  source: Leaf,
+  at: ReturnType<typeof placed>,
+  what = 'page ' + source.number,
+) => {
+  let dpi = Math.min(...source.images.map((image) => image.dpi)) / at.scale
+  if (dpi + .1 < floor(spec)) {
+    throw new DocumentInputError(
+      'The pictures on ' + what + ' are ' + Math.floor(dpi) +
+        ' dpi at print size; PrintBound needs at least ' + floor(spec),
+    )
+  }
+  let embedded = await sheet.doc.embedPage(source.page, corners(at.region))
+  let draw = (x: number, y: number, width: number, height: number) =>
+    sheet.drawPage(embedded, { x, y, width, height })
+  draw(at.x, at.y, at.width, at.height)
+  return draw
+}
+
+let trimOf = (spec: Product): Box => ({
+  x: spec.bleed,
+  y: spec.bleed,
+  width: spec.width,
+  height: spec.height,
+})
+let whole = (page: PDFPage): Box => ({
+  x: 0,
+  y: 0,
+  width: page.getWidth(),
+  height: page.getHeight(),
+})
+
+/** A finished book's page on a sheet: its trim on the sheet's trim, reaching
+ * the sheet's edge. */
+let bookPage = async (
+  sheet: PDFPage,
+  spec: Product,
+  bytes: Uint8Array,
+  number: number,
+) => {
+  let source = await leaf(spec, bytes, number)
+  await lay(
+    sheet,
+    spec,
+    source,
+    placed(source.trim, source.region, trimOf(spec), whole(sheet)),
+  )
+}
+
+let inches = (pt: number) => (pt / 72).toFixed(2).replace(/\.?0+$/, '')
+
+/** A finished front cover on the wraparound: whole on the front board, and
+ * reflected across each of its edges over the board's turn-ins and the spine,
+ * so its edge continues around the fold at its own resolution. A complete
+ * wraparound of this cover's size covers the sheet as it is. Answers whether
+ * the cover was complete. */
+let jacket = async (
+  sheet: PDFPage,
+  spec: Product,
+  box: ReturnType<typeof geometry>,
+  bytes: Uint8Array,
+  number: number,
+) => {
+  let source = await leaf(spec, bytes, number), r = source.region
+  let wide = r.width / r.height > 1.6 * spec.width / spec.height
+  if (wide) {
+    if (
+      Math.abs(r.width - box.width) > 2 || Math.abs(r.height - box.height) > 2
+    ) {
+      throw new DocumentInputError(
+        'Your cover is a wraparound ' + inches(r.width) + ' × ' +
+          inches(r.height) + ' in; this book needs ' + inches(box.width) +
+          ' × ' + inches(box.height) +
+          ' in. Upload the front cover alone, or a wraparound of that size.',
+      )
+    }
+    await lay(
+      sheet,
+      spec,
+      source,
+      placed(r, r, whole(sheet), whole(sheet), true),
+      'the cover',
+    )
+    return true
+  }
+  let around = box.front - box.spine - 18
+  sheet.pushOperators(
+    pushGraphicsState(),
+    rectangle(around, 0, sheet.getWidth() - around, box.height),
+    clip(),
+    endPath(),
+  )
+  let at = placed(source.trim, source.trim, {
+    x: box.front,
+    y: box.edge,
+    width: spec.width,
+    height: spec.height,
+  })
+  let draw = await lay(sheet, spec, source, at, 'the front cover')
+  for (let i of [-1, 0, 1]) {
+    for (let j of [-1, 0, 1]) {
+      if (!i && !j) continue
+      // A negative extent reflects the page across the edge it starts at.
+      let x = i > 0 ? at.x + 2 * at.width : at.x
+      let y = j > 0 ? at.y + 2 * at.height : at.y
+      draw(x, y, i ? -at.width : at.width, j ? -at.height : at.height)
+    }
+  }
+  sheet.pushOperators(popGraphicsState())
+  return false
 }
 
 let imagePages = async (
@@ -393,6 +587,10 @@ let imagePages = async (
     let page = sheet(pdf, spec)
     if (source.kind == 'blank') continue
     if (!source.blob) throw new DocumentInputError('Page artwork is missing')
+    if (source.kind == 'page') {
+      await bookPage(page, spec, await read(source.blob), source.page ?? 1)
+      continue
+    }
     let margin = source.bleed ? 0 : spec.bleed + 36
     let band = source.caption ? 54 : 0
     let box = {
@@ -431,6 +629,9 @@ export let cover = async (
 ) => {
   let pdf = await fresh(), box = geometry(spec, pages)
   let page = pdf.addPage([box.width, box.height])
+  let complete = draft.front && draft.lettered &&
+    await jacket(page, spec, box, await read(draft.front), draft.frontPage ?? 1)
+  if (complete) return pdf.save()
   let font = await face(pdf, draft, read)
   let panel = (x: number) => ({
     x,
@@ -441,7 +642,7 @@ export let cover = async (
   if (draft.back) {
     await picture(page, spec, await read(draft.back), panel(0), true, false)
   }
-  if (draft.front) {
+  if (draft.front && !draft.lettered) {
     let bleed = draft.frontBleed !== false
     let title = Math.max(
       72,
@@ -474,16 +675,18 @@ export let cover = async (
     )
   }
   let safe = box.safe, titleY = box.height - box.edge - safe - 24
-  paragraph(
-    page,
-    font,
-    draft.title,
-    box.front + safe,
-    titleY,
-    24,
-    spec.width - 2 * safe,
-  )
-  if (draft.author) {
+  if (!draft.lettered) {
+    paragraph(
+      page,
+      font,
+      draft.title,
+      box.front + safe,
+      titleY,
+      24,
+      spec.width - 2 * safe,
+    )
+  }
+  if (draft.author && !draft.lettered) {
     paragraph(
       page,
       font,
