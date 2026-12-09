@@ -327,12 +327,16 @@ let Review = ({ book }: { book: Row | null }) => {
   )
 }
 
-let SHIPPING = {
+let SHIPPING: Record<string, string> = {
   MAIL: 'Standard',
   PRIORITY_MAIL: 'Priority mail',
   GROUND: 'Ground',
   EXPEDITED: 'Expedited',
   EXPRESS: 'Express (fastest)',
+}
+let speed = (q: Quoted) => {
+  let level = typeof q.shipping == 'object' ? q.shipping.name : q.shipping
+  return level && (SHIPPING[level] ?? level)
 }
 
 // How an order stands, in the buyer's words where the provider's are terse.
@@ -400,10 +404,7 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
       {},
       line('Seller', 'PrintBound'),
       line('Print, delivery and tax total', money(q), 'total'),
-      line(
-        'Shipping',
-        typeof q.shipping == 'object' ? q.shipping.name : q.shipping,
-      ),
+      line('Shipping', speed(q)),
       q.arrival && line(
         'Arrives',
         `${day(q.arrival.earliest)} to ${day(q.arrival.latest)}`,
