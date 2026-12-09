@@ -11,9 +11,10 @@ let ready = (image: HTMLImageElement) =>
   )
 
 /** Hide an image's backdrop once its current source can be shown. A swap or
- * a redraw (@yaks/ui/navigate `morph`) can keep the node and its pixels while
- * taking the mark away, as the server never drew it: it is put back while the
- * image can still be shown. An image a redraw adds, which the browser already
+ * a redraw (@yaks/ui/navigate `morph`) keeps the node, its pixels and the
+ * mark where its backdrop owns the mark (`OWNS`); one that takes the mark
+ * away, as the server never drew it, has it put back while the image can
+ * still be shown. An image a redraw adds, which the browser already
  * holds, is shown as it comes in, before the frame its load event would wait
  * for. */
 export let imageFallbacks = (doc: Document): void => {

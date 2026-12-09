@@ -407,12 +407,17 @@ export let appMark = (at: string, app: MarkedApp): string => {
  * })
  * assertEquals(backdrop, {
  *   'data-app-mark': 'R',
+ *   'data-owns': 'data-app-mark-ready',
  *   style: { '--app-mark': fill('e1') },
  * })
  * ```
  */
 export let appMarkImage = (at: string, app: MarkedApp, eager = false): {
-  backdrop: { 'data-app-mark': string; style: { '--app-mark': string } }
+  backdrop: {
+    'data-app-mark': string
+    'data-owns': string
+    style: { '--app-mark': string }
+  }
   image: {
     src: string
     alt: string
@@ -423,6 +428,10 @@ export let appMarkImage = (at: string, app: MarkedApp, eager = false): {
 } => ({
   backdrop: {
     'data-app-mark': letter(app.title || app.slug),
+    // Whether its image can be shown is the page's script's to say
+    // (@yaks/ux/image-fallback), through every swap (@yaks/ui/navigate
+    // `OWNS`).
+    'data-owns': 'data-app-mark-ready',
     style: { '--app-mark': fill(app.eid) },
   },
   image: {
