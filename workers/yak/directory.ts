@@ -365,9 +365,10 @@ export type AppInfo = {
   // writes and its deploys are told to the link's pages.
   followed?: string | null
   script?: string | null
-  // The worker its release built: empty when it built none, so a page asks
-  // the dispatch namespace for nothing (dispatch.ts `called`); null where no
-  // release recorded it, which asks.
+  // The worker its release built: empty when it built none, or when no
+  // release has reached it yet, so a page asks the dispatch namespace for
+  // nothing (dispatch.ts `called`); null where a release did not record it,
+  // which asks.
   worker?: string | null
   title: string
   // Who may read and write its store (T-32504): 'public', 'open', or
@@ -1952,6 +1953,14 @@ export let skillOfferOf = (r: Row): SkillOffer | null => {
 
 let appSlug = (r: Row) => r.app?.slug ?? r.former?.slug ?? ''
 
+// An app no release has reached (version 0, as app_new births it) built no
+// worker, so it has no script to ask for. Asking anyway was a lookup of a name
+// nobody uploaded on every view, and Cloudflare at times held that lookup five
+// seconds and failed it, twice in a row: a 504 on an unreleased app's icon
+// (bug 53a34fc0).
+let workerOf = (app: { version?: number | null; worker?: string | null }) =>
+  app.worker ?? (app.version ? null : '')
+
 export let appAbout = (r: Row): AppInfo => ({
   eid: r.entity.eid,
   slug: appSlug(r),
@@ -1967,7 +1976,7 @@ export let appAbout = (r: Row): AppInfo => ({
   fence: r.app!.fence ?? null,
   followed: r.app!.followed ?? null,
   script: r.app!.script ?? null,
-  worker: r.app!.worker ?? null,
+  worker: workerOf(r.app!),
   access: r.app!.access ?? unsaid(r.entity.eid),
   title: r.doc?.title || r.app!.slug || r.former?.slug || '',
   store: r.app!.store ?? null,

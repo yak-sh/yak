@@ -926,6 +926,20 @@ test('an app row that says no access mode is read as private', () => {
   assertEquals(dirPart.appAbout(open).access, 'open')
 })
 
+test('an app no release has reached has no worker to ask for', () => {
+  let worker = (app: { version: number | null; worker?: string }) =>
+    dirPart.appAbout({
+      entity: { eid: an.eid },
+      app: { slug: 'new', space: space.eid, access: 'open', ...app },
+    }).worker
+  assertEquals([
+    worker({ version: 0 }),
+    worker({ version: null }),
+    worker({ version: 2 }),
+    worker({ version: 2, worker: 'app-a-r-2' }),
+  ], ['', '', null, 'app-a-r-2'])
+})
+
 test('pointer history lowers expanded actor and session references', async () => {
   let dir = directory({
     fetch: () =>
