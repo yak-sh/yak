@@ -456,6 +456,264 @@
       },
       "component": true,
       "type": "object"
+    },
+    "make_coloring_book": {
+      "tool": true,
+      "floor": "person",
+      "description": "Make a child's coloring book from their idea: write the story with them first, one short paragraph a page (6 to 24 pages), and CrayonBloom draws every page as black-and-white line art to color. Drawing takes a few minutes; read it with read_coloring_book. The answer's studio address is where the parent sees and edits the pages.",
+      "input": {
+        "title": {
+          "type": "string",
+          "description": "The book's title"
+        },
+        "idea": {
+          "type": "string",
+          "description": "The child's idea, in their words"
+        },
+        "story": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The story, one paragraph a page, each a scene to draw"
+        },
+        "age": {
+          "type": "string",
+          "enum": [
+            "2-4",
+            "4-8",
+            "8-12",
+            "13+"
+          ],
+          "description": "The child's age range; 4-8 if not said"
+        },
+        "style": {
+          "type": "string",
+          "description": "An art style by name: Classic storybook (the default), Folk, Woodcut, Art Nouveau, Sumi-e, Mandala, Stained glass, Papercut, Botanical, Otomi or Retro"
+        },
+        "character": {
+          "type": "string",
+          "description": "How the main character looks, kept the same on every page"
+        },
+        "name": {
+          "type": "string",
+          "description": "A first name to put on the book"
+        },
+        "dedication": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "idea",
+        "story"
+      ],
+      "worker": "/studio/make"
+    },
+    "coloring_books": {
+      "tool": true,
+      "floor": "person",
+      "readOnly": true,
+      "description": "List the parent's coloring books on CrayonBloom, each with its id and the address where they see it.",
+      "worker": "/studio/books"
+    },
+    "read_coloring_book": {
+      "tool": true,
+      "floor": "person",
+      "readOnly": true,
+      "description": "Read one coloring book: each page drawn, drawing or failed, and where its print stands (prepared, approved, quoted, ordered).",
+      "input": {
+        "id": {
+          "type": "string",
+          "description": "The book's id, from coloring_books or make_coloring_book"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "worker": "/studio/status"
+    },
+    "redraw_coloring_page": {
+      "tool": true,
+      "floor": "person",
+      "description": "Draw one page of a coloring book again, such as a page that failed.",
+      "input": {
+        "id": {
+          "type": "string",
+          "description": "The book's id, from coloring_books or make_coloring_book"
+        },
+        "page": {
+          "type": "string",
+          "description": "The page's id, from read_coloring_book"
+        }
+      },
+      "required": [
+        "id",
+        "page"
+      ],
+      "worker": "/studio/retry"
+    },
+    "connect_printing": {
+      "tool": true,
+      "floor": "person",
+      "description": "Printed books are made by PrintBound. Before the first print, the parent allows CrayonBloom to use PrintBound for them: send them to the answer's url and wait for them to choose Allow.",
+      "worker": "/studio/connect"
+    },
+    "prepare_print": {
+      "tool": true,
+      "floor": "person",
+      "description": "Lay out a fully drawn coloring book as an 8.5 x 11 paperback on uncoated paper that crayons take. Answers pending while it is laid out; call preparation_status until it is ready. The parent then reviews it on the studio page before approving it.",
+      "input": {
+        "id": {
+          "type": "string",
+          "description": "The book's id, from coloring_books or make_coloring_book"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "worker": "/studio/prepare"
+    },
+    "preparation_status": {
+      "tool": true,
+      "floor": "person",
+      "description": "Read how far the print layout of a coloring book has come, and the prepared document once it is ready.",
+      "input": {
+        "id": {
+          "type": "string",
+          "description": "The book's id, from coloring_books or make_coloring_book"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "worker": "/studio/preparation"
+    },
+    "approve_print": {
+      "tool": true,
+      "floor": "person",
+      "description": "Record the parent's answer to the prepared print document, which they reviewed on the studio page. Only an approved document is quoted.",
+      "input": {
+        "id": {
+          "type": "string",
+          "description": "The book's id, from coloring_books or make_coloring_book"
+        },
+        "choice": {
+          "type": "string",
+          "enum": [
+            "Approve for print",
+            "Make changes"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "choice"
+      ],
+      "worker": "/studio/approve"
+    },
+    "quote_print": {
+      "tool": true,
+      "floor": "person",
+      "description": "Price printing and shipping an approved coloring book to an address: the quote's total in cents, tax and delivery dates.",
+      "input": {
+        "id": {
+          "type": "string",
+          "description": "The book's id, from coloring_books or make_coloring_book"
+        },
+        "quantity": {
+          "type": "number",
+          "description": "How many copies; 1 if not said"
+        },
+        "shipping": {
+          "type": "string",
+          "enum": [
+            "MAIL",
+            "PRIORITY_MAIL",
+            "GROUND",
+            "EXPEDITED",
+            "EXPRESS"
+          ],
+          "description": "MAIL is the least costly"
+        },
+        "address": {
+          "type": "object",
+          "description": "Where it ships",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "phone": {
+              "type": "string"
+            },
+            "line1": {
+              "type": "string"
+            },
+            "line2": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "postal_code": {
+              "type": "string"
+            },
+            "country": {
+              "type": "string",
+              "description": "Two letters, such as US"
+            }
+          },
+          "required": [
+            "name",
+            "phone",
+            "line1",
+            "city",
+            "postal_code",
+            "country"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "quantity",
+        "shipping",
+        "address"
+      ],
+      "worker": "/studio/quote"
+    },
+    "buy_print": {
+      "tool": true,
+      "floor": "person",
+      "description": "Open checkout for the coloring book's latest quote. Send the parent to the answer's checkout address to pay; printing starts after payment and a final review.",
+      "input": {
+        "id": {
+          "type": "string",
+          "description": "The book's id, from coloring_books or make_coloring_book"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "worker": "/studio/purchase"
+    },
+    "print_order": {
+      "tool": true,
+      "floor": "person",
+      "readOnly": true,
+      "description": "Read a coloring book's print order: paid, in review, printing, shipped and its tracking.",
+      "input": {
+        "id": {
+          "type": "string",
+          "description": "The book's id, from coloring_books or make_coloring_book"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "worker": "/studio/progress"
     }
   }
 }

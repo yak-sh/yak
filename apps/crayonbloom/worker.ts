@@ -8,6 +8,7 @@ import { type Binding, guard, identifier, Refusal, store, who } from './db.ts'
 import { generation, put, puzzle, settings } from './generation.ts'
 import { connecting, printer, printing } from './printing.ts'
 import { answer, approval, ask } from './approval.ts'
+import { styleNamed, summary } from './assistant.ts'
 import { publicPage } from './public.ts'
 import { legacyPage } from './legacy.ts'
 import type { Book } from './model.ts'
@@ -91,6 +92,8 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
   let published = await publicPage(request, env)
   if (published) return published
   let place = placed(address, url.pathname)
+  // A whole address, for an answer read away from the page.
+  let link = (path: string) => new URL(place.at(path), address).href
   if (['GET', 'HEAD'].includes(request.method)) {
     if (place.path == '/') return home(place)
     if (
@@ -205,6 +208,37 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       throw new Refusal('Send the form again.')
     }
     if (action === 'save') return reply(await engine.save(value, caller))
+    // A parent's assistant makes a whole book in one call: the idea, the
+    // story it wrote with them (a page a paragraph), drawn at once.
+    if (action === 'make') {
+      let story = Array.isArray(value.story)
+        ? value.story.map(String).join('\n\n')
+        : String(value.story ?? '')
+      let saved = await engine.save({
+        title: value.title,
+        prompt: value.idea,
+        body: story,
+        mode: 'story',
+        age: value.age,
+        style: await styleNamed(db, value.style),
+        character: value.character,
+        personalization: value.name,
+        dedication: value.dedication,
+      }, caller)
+      await engine.outline(saved.entity.eid, caller)
+      await schedule(db, saved.entity.eid, true)
+      let book = await engine.owned(saved.entity.eid, caller)
+      return reply(summary(book, await engine.pages(book), link, null))
+    }
+    if (action === 'books') {
+      return reply(
+        (await engine.shelf(caller)).map((book) => ({
+          book: book.entity.eid,
+          title: book.doc.title,
+          studio: link('/studio/book/' + book.entity.eid),
+        })),
+      )
+    }
     if (action === 'printable_step') {
       if (!request.headers.get('x-yak-command-call')) {
         throw new Refusal('A saved continuation is required.', 403)
@@ -268,7 +302,9 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     let book = await engine.owned(value.id, caller),
       pages = await engine.pages(book),
       result: unknown
-    if (action === 'story') result = await story(db, runtime)(book)
+    if (action === 'status') {
+      result = summary(book, pages, link, await approval(db, book))
+    } else if (action === 'story') result = await story(db, runtime)(book)
     else if (action === 'outline') {
       result = await engine.outline(value.id, caller)
     } else if (action === 'edit') {
@@ -323,7 +359,8 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     return reply(result ?? { ok: true })
   } catch (error) {
     if (!(error instanceof Refusal)) throw error
-    return Response.json({ error: error.message }, {
+    // `{error: {message}}`, so a command's caller reads the refusal too.
+    return Response.json({ error: { message: error.message } }, {
       status: error.status,
       headers: { 'cache-control': 'private, no-store' },
     })

@@ -44,6 +44,18 @@ The fonts (`look/fonts/`) and the home page's art (`art/`) come from the
 `coloring-book-maker` repo. Like every picture and font, they are released by
 `yak admin push` and not kept in git.
 
+## From a parent's assistant
+
+The commands in `vocab.json` let a parent's assistant (ChatGPT, Claude) do what
+the studio does, as the parent: `make_coloring_book` saves an idea with the
+story the assistant wrote with them, a page a paragraph, and draws it at once;
+`coloring_books` and `read_coloring_book` read the shelf and one book;
+`connect_printing`, `prepare_print`, `preparation_status`, `approve_print`,
+`quote_print`, `buy_print` and `print_order` are the print card's steps. Each is
+a `worker` command on the studio's own action (`assistant.ts` says a book in an
+assistant's words), so the two never differ. The parent still reviews the print
+document and pays on their own pages: the answers carry those addresses.
+
 ## Running it
 
 `coloring_runtime{preview,font,printer,model,story_model}` configures
