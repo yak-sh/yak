@@ -693,6 +693,42 @@ test('a projection answers what it names, and what its paths reach across the st
   assertEquals(Object.keys(stamped), ['kind', 'entity', 'book', 'created'])
 })
 
+let calls = await where()
+let finished = eid(), running = eid(), loan = eid()
+await written(calls.env, calls.reach, calls.reach[0], [
+  { entity: { eid: finished }, book: { pages: 412 }, execution: { by: ADA } },
+  { entity: { eid: eid() }, result: { call: finished } },
+  { entity: { eid: running }, book: { pages: 300 }, execution: { by: ADA } },
+])
+await written(calls.env, calls.reach, calls.reach[1], [
+  { entity: { eid: loan }, loan: { to: 'Ada', of: finished } },
+])
+let across = async (line: string) =>
+  bundles(await read(calls.env, calls.reach, whole(line)))
+
+test('spanning reads filter, project and order on execution state', async () => {
+  let done = await across('.execution.state=done&.fields=execution.state')
+  assertEquals(done.map(({ entity, execution }) => [entity.eid, execution]), [
+    [finished, { state: 'done' }],
+  ])
+  let first = await across('.execution&.order=-execution.state&.limit=1')
+  assertEquals(first.map(({ entity }) => entity.eid), [running])
+  await assertRejects(
+    () => across('.loan&.order=loan.of.execution.state'),
+    CallError,
+    'cannot compile a computed property here',
+  )
+})
+
+test('a spanning projection reads explicitly requested computed values through references', async () => {
+  let rows = await across(
+    '.loan&.fields=loan.of.execution.state,loan.of.authorship.writers',
+  )
+  let book = rows.find(({ entity }) => entity.eid == finished)
+  assertEquals(book?.execution, { state: 'done' })
+  assertEquals(comp(book!, 'authorship').writers, [{ by: ADA, via: null }])
+})
+
 // The failed fan-out is the subject; real Store composition is covered above.
 let unavailableStore = await where()
 let unavailableName = storeName(nora, reading)

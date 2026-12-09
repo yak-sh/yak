@@ -29,7 +29,7 @@ import { status } from '@yaks/graph/errors'
 import { derivedEid, identities, isAlias, resolve } from '@yaks/graph/identity'
 import { flat, projection } from '@yaks/graph/read'
 import { keys } from '@yaks/key'
-import { matcher, rows } from '@yaks/match'
+import { matcher, materialized, rows } from '@yaks/match'
 import {
   and,
   bareLine,
@@ -259,6 +259,11 @@ let window = (line: string): Window => {
   return { segs, order: segs.some((s) => orderWord(s) == 'order') }
 }
 
+let orderPath = (orders: Window) => {
+  let seg = orders.segs.find((s) => orderWord(s) == 'order')
+  return seg?.slice(seg.indexOf('=') + 1).replace(/^-/, '')
+}
+
 // The order and its window, over the merged bundles, in the union's words.
 // @yaks/match evaluates the same grammar a store compiles to SQL, so a line
 // ordered here and one ordered in one member agree. A directive this
@@ -270,20 +275,36 @@ let sorting = (
 ): (bundles: Bundle[]) => Bundle[] => {
   if (!orders.order) return (bundles) => bundles
   try {
-    return matcher(orders.segs.join('&'), vocab)
+    // Sorting sees the matched rows. Projection gathers reference targets later.
+    let direct = orderPath(orders)?.split('.').length == 2
+    return matcher(orders.segs.join('&'), vocab, {
+      computed: direct ? materialized(vocab) : undefined,
+    })
   } catch (e) {
     throw refusing(e)
   }
 }
 
-// The component an order reads. A store sorts by a column it never answers,
-// but the merge can only sort what it holds, so this rides the gather whether
-// or not the caller asked to see it, and leaves before the answer does
-// (`unasked`).
-let orderedBy = (orders: Window, vocab: Vocab): string | null => {
-  let seg = orders.segs.find((s) => orderWord(s) == 'order')
-  let path = seg?.slice(seg.indexOf('=') + 1).replace(/^-/, '')
-  return path ? vocab.aim(path)[0]?.comp ?? null : null
+let projectionFields = (p: Projection | null) =>
+  p?.query.clauses.filter((c) => c.kind == 'fields') ?? []
+
+// A whole read may leave out a computed value that needs to be asked for
+// explicitly. Request these properties from the members during the same
+// gather that supplies the rest of the row.
+let computedPaths = (vocab: Vocab, p: Projection | null, order?: string) => {
+  if (!p && !order) return []
+  let reads = materialized(vocab)
+  let paths = projectionFields(p).flatMap(({ fields }) =>
+    fields.map(({ path }) => path.join('.'))
+  )
+  if (order) paths.push(order)
+  return [
+    ...new Set(
+      paths.flatMap((path) =>
+        vocab.aim(path).map(({ comp, prop }) => `${comp}.${prop}`)
+      ),
+    ),
+  ].filter((path) => Object.hasOwn(reads, path))
 }
 
 /** A filter line cut into parts: the segments that name each component, and
@@ -527,6 +548,8 @@ export type Ask = {
   live?: boolean
 }
 
+type Gather = Ask & { include?: Map<Member, string[]> }
+
 /** Which members declare which word, the words two spaces mean two things
  * by, and the union of every member's words. */
 export type Spoken = {
@@ -759,8 +782,7 @@ export let reach = (words: Words): Reach => {
   let heardOf = async (
     members: Member[],
     eids: string[],
-    said: string | undefined,
-    live: boolean,
+    { said, live = false, include }: Gather,
   ): Promise<Heard[]> => {
     let order = new Map(members.map((m, i) => [m.at, i]))
     let ids = new Map(members.map((m) => [m.at, seat(m)]))
@@ -773,10 +795,14 @@ export let reach = (words: Words): Reach => {
       if (!ats) rest.push(eid)
       for (let a of ats ?? []) routes.set(a, [...routes.get(a) ?? [], eid])
     }
-    let line = (list: string[]) =>
-      list.length ? `.entity.eid=${list.join(',')}` : null
+    let line = (who: Member, list: string[]) => {
+      if (!list.length) return null
+      let ids = `.entity.eid=${list.join(',')}`
+      let fields = include?.get(who)
+      return fields?.length ? `${ids}&${fields.join('&')}&*` : ids
+    }
     let ask = (who: Member, list: string[]): Promise<Heard[]> =>
-      list.length ? asked([who], line(list)!, said, live) : Promise.resolve([])
+      asked([who], () => line(who, list), said, live)
     let filters: Promise<(((eid: string) => boolean) | undefined)[]> | undefined
     let wide = async (list: string[]): Promise<Heard[]> => {
       if (!list.length) return []
@@ -785,7 +811,7 @@ export let reach = (words: Words): Reach => {
       ))
       return asked(
         members,
-        (_, i) => line(list.filter((e) => held[i]?.(e) ?? true)),
+        (who, i) => line(who, list.filter((e) => held[i]?.(e) ?? true)),
         said,
         live,
       )
@@ -842,15 +868,14 @@ export let reach = (words: Words): Reach => {
   let gathered = async (
     members: Member[],
     eids: string[],
-    apart: Set<string> = new Set(),
-    said?: string,
-    live = false,
+    ask: Gather = {},
   ) => {
     let held = new Map<string, Held>()
     if (!eids.length) return held
+    let { apart = new Set<string>() } = ask
     let spaces = new Map(members.map((m) => [m.at, spaceOf(m)]))
     let remote = new Set(members.filter((m) => m.remote).map((m) => m.at))
-    let heard = await heardOf(members, [...new Set(eids)], said, live)
+    let heard = await heardOf(members, [...new Set(eids)], ask)
     for (let { at, bundles } of heard) {
       for (let row of bundles) {
         let eid = eidOf(row)
@@ -911,12 +936,11 @@ export let reach = (words: Words): Reach => {
   let gatheredRows = async (
     members: Member[],
     eids: string[],
-    ask: Ask = {},
+    ask: Gather = {},
   ) => {
-    let { want = null, apart = new Set<string>(), said, must, live = false } =
-      ask
+    let { want = null, must } = ask
     let spaces = new Map(members.map((m) => [m.at, spaceOf(m)]))
-    let held = await gathered(members, eids, apart, said, live)
+    let held = await gathered(members, eids, ask)
     let keeps = (name: string) => !want || want.has(name)
     let bundle = (
       one: Held,
@@ -1063,6 +1087,26 @@ export let reach = (words: Words): Reach => {
     }
   }
 
+  let includeFrom = (
+    own: Awaited<ReturnType<typeof declarations>>,
+    paths: string[],
+  ): Gather['include'] => {
+    if (!paths.length) return
+    let shared = paths.filter((path) => {
+      let [comp, prop] = path.split('.')
+      return core.prop(comp, prop)?.computed
+    })
+    let extra = paths.filter((path) => !shared.includes(path))
+    return new Map(own.map(({ m, doc }) => {
+      let vocab = extra.length ? unioned([doc]) : core
+      let here = extra.filter((path) => {
+        let [comp, prop] = path.split('.')
+        return vocab.prop(comp, prop)?.computed
+      })
+      return [m, [...shared, ...here].map((path) => `?${path}`)]
+    }))
+  }
+
   // A `.fields` projection over the merge. The members chose the entities and
   // the merge holds them whole, so each entity a path reaches is gathered
   // here, hop by hop and from every member, and the paths are read off the
@@ -1073,16 +1117,21 @@ export let reach = (words: Words): Reach => {
     p: Projection,
     found: Bundle[],
     live: boolean,
+    include: Gather['include'],
   ): Promise<Bundle[]> => {
     if (!found.length) return []
     let held = new Map(found.map((b) => [eidOf(b), b]))
-    let read = rows({
-      kind: 'and',
-      clauses: [
-        ...parse(`.entity.eid=${[...held.keys()].join(',')}`).clauses,
-        ...p.query.clauses.filter((c) => c.kind == 'fields'),
-      ],
-    }, vocab)
+    let read = rows(
+      {
+        kind: 'and',
+        clauses: [
+          ...parse(`.entity.eid=${[...held.keys()].join(',')}`).clauses,
+          ...projectionFields(p),
+        ],
+      },
+      vocab,
+      { computed: materialized(vocab) },
+    )
     let seen = new Set(held.keys())
     while (true) {
       let got = read([...held.values()])
@@ -1095,9 +1144,8 @@ export let reach = (words: Words): Reach => {
         })
       }
       for (let e of more) seen.add(e)
-      for (let b of await composed(members, more, { live })) {
-        held.set(eidOf(b), b)
-      }
+      let { bundles } = await gatheredRows(members, more, { live, include })
+      for (let b of bundles) held.set(eidOf(b), b)
     }
   }
 
@@ -1140,7 +1188,7 @@ export let reach = (words: Words): Reach => {
     // most of which would start cold to search for nothing.
     let ids = !or && !narrowed ? eidsIn(line) : undefined
     if (ids) {
-      let heard = await heardOf(members, ids, undefined, live)
+      let heard = await heardOf(members, ids, { live })
       let holding = new Set(
         heard.filter((h) => h.bundles.length).map((h) => h.at),
       )
@@ -1164,7 +1212,8 @@ export let reach = (words: Words): Reach => {
       !AGGS.includes(firstWord(s)) && !(orders.order && orderWord(s)) &&
       firstWord(s) != 'fields'
     )
-    let said = await spoken(members)
+    let own = await declarations(members)
+    let said = await spoken(members, own)
     let { words, apart, vocab } = said
     let sorted = sorting(orders, vocab)
     let p = planned(line, vocab)
@@ -1213,7 +1262,10 @@ export let reach = (words: Words): Reach => {
       : null
     // In reach order, whatever order the line names its words in: the first
     // member holding the entity gives its spine, and so its `num`.
-    let by = orderedBy(orders, vocab)
+    // The component an order uses rides the gather and leaves via `unasked`.
+    let order = orderPath(orders)
+    let by = order ? vocab.aim(order)[0]?.comp : undefined
+    let include = includeFrom(own, computedPaths(vocab, p, order))
     let asks = new Set([...named, ...(by ? [by] : [])].flatMap(speak))
     let from = !or && named.length && !p
       ? members.filter((m) => asks.has(m))
@@ -1229,6 +1281,7 @@ export let reach = (words: Words): Reach => {
           ? or.clauses.flatMap((c) => !optional(c) && head(c) ? [head(c)!] : [])
           : need.map(([name]) => name),
         live,
+        include,
       },
     )
     let out = sorted(
@@ -1241,7 +1294,7 @@ export let reach = (words: Words): Reach => {
       let start = out.findIndex((b) => b.entity.num == after) + 1
       out = out.slice(start, limit == null ? undefined : start + limit)
     }
-    if (p) return await projected(members, vocab, p, out, live)
+    if (p) return await projected(members, vocab, p, out, live, include)
     return by ? out.map(unasked(by, want, line)) : out
   }
 
