@@ -29,6 +29,7 @@ await store.g.apply([
     entity: { eid: mine },
     operator_request: { space, person, channel: 'chat' },
     doc: { body: 'private conversation' },
+    execution: { by: person },
   },
   {
     entity: { eid: theirs },
@@ -65,6 +66,15 @@ test('connector attachment reads include own files and their artifact metadata',
 test('connector attachment queries cannot read private messages or another person files', () => {
   equal(secret, [])
   equal(crossed, [])
+})
+
+test('an execution state filter accepts the attachment view’s vocabulary', async () => {
+  equal(await seen('.execution.state=running&.fields=execution.state'), [])
+  let rows = await seen(
+    '(.attachment|.execution.state=running)&.fields=attachment.name,execution.state',
+  )
+  equal(rows.map((row) => row.attachment), [{ name: 'private.docx' }])
+  equal(rows[0].execution, undefined)
 })
 
 test('attachment queries preserve reductions and the caller identity', () => {

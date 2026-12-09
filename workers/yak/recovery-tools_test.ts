@@ -355,10 +355,11 @@ test('directory query retries read the requested release, person and service fie
 test('querying a refusal report by call or connector session gives a retry for its occurrences', async () => {
   let [report, source, another, session] = Array.from({ length: 4 }, mint)
   let sources = [source, another]
-  let occurrencesOf = sources.map((source) => ({
+  let occurrencesOf = sources.map((source, i) => ({
     entity: { eid: identityEid('tool_refusal', [source]) },
     tool_refusal: { tool: 'graph_query', source, session },
     counted: { report },
+    refusal: { code: i ? 'Unsupported' : 'Unknown' },
   }))
   await meta(k).apply([
     { entity: { eid: report }, refusal_report: {} },
@@ -371,11 +372,41 @@ test('querying a refusal report by call or connector session gives a retry for i
   )
   let expected = occurrencesOf.map((r) => r.entity.eid).sort()
   equal(calls.map((r) => r.entity.eid).sort(), expected)
+  let filter = `.counted.report=${short(report)}`
+  let { rows: byCode } = await directoryRetry(
+    `${filter}&.tool_refusal.code=Unknown&.fields=refusal.code`,
+  )
+  let { rows: byCall } = await directoryRetry(
+    `${filter}&.tool_refusal.call=${source}&.fields=tool_refusal.source`,
+  )
+  equal(byCode.map((r) => [r.entity.eid, r.refusal]), [
+    [occurrencesOf[0].entity.eid, { code: 'Unknown' }],
+  ])
+  equal(byCall.map((r) => [r.entity.eid, r.tool_refusal]), [
+    [occurrencesOf[0].entity.eid, { source }],
+  ])
   let { rows: occurrences } = await directoryRetry(
     `.entity.eid=${session}&.fields=entity.eid,session.id,session.source`,
     'connector instrument ID',
   )
   equal(occurrences.map((r) => r.entity.eid).sort(), expected)
+})
+
+test('directory queries for internal privacy metadata point to private apps', async () => {
+  let app = String(
+    (await owner.answer('app_new', {
+      space,
+      slug: 'private',
+      title: 'Private fixture',
+      access: 'private',
+      blank: true,
+    })).value?.eid,
+  )
+  let { rows } = await directoryRetry('._privacy', 'send q:')
+  equal(rows.find((r) => r.entity.eid == app)?.app, {
+    slug: 'private',
+    access: 'private',
+  })
 })
 
 test('graph_query teaches how to read a recorded tool call and its result', async () => {

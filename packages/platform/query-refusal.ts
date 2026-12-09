@@ -48,14 +48,24 @@ export let queryProperty = (
       message: 'A person’s name is doc.title on the same entity as person.',
     }
   }
-  if (at == PLATFORM_STORE && path == 'tool.call') {
-    if (refusalRows(vocab, line)) {
-      return {
-        path: ['tool_refusal', 'source'],
-        message:
-          'On a refusal report, tool_refusal.source is the refused call’s eid.',
-      }
+  if (at == PLATFORM_STORE && path == 'tool_refusal.code') {
+    return {
+      path: ['refusal', 'code'],
+      alongside: 'tool_refusal',
+      message: 'The code is refusal.code on the same entity as tool_refusal.',
     }
+  }
+  if (
+    at == PLATFORM_STORE &&
+    (path == 'tool_refusal.call' ||
+      path == 'tool.call' && refusalRows(vocab, line))
+  ) {
+    return {
+      path: ['tool_refusal', 'source'],
+      message: 'The refused call’s eid is tool_refusal.source.',
+    }
+  }
+  if (at == PLATFORM_STORE && path == 'tool.call') {
     return {
       path: ['call', 'to'],
       message:
@@ -202,6 +212,17 @@ export let queryRefusal = async (
   let explain = (message: string): Advice => ({ message, code: error.name })
   let word = /(?:^|: )unknown prop: \.(\w+)(?= |$)/.exec(message)?.[1]
   let space = at?.split('/')[0]
+  if (word == '_privacy') {
+    let read = '._privacy is internal row visibility metadata. ' +
+      'Queries already apply your read permissions. '
+    return explain(
+      read +
+        (at == PLATFORM_STORE
+          ? 'To list private apps in yak/platform, send q: ' +
+            '".app.access=private&.fields=app.slug,app.access&.limit=20".'
+          : 'To read a row you can see, send q: ".entity.eid=<row-eid>" in its app.'),
+    )
+  }
   if (
     !page &&
     (word == 'chat' || /^\.chat is a property,/.test(message)) &&

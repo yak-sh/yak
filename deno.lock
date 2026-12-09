@@ -3770,6 +3770,7 @@
             "npm:@yaks/fp@0.2.36",
             "npm:@yaks/fts@0.2.36",
             "npm:@yaks/graph@0.2.36",
+            "npm:@yaks/match@0.2.36",
             "npm:@yaks/query@0.2.36",
             "npm:@yaks/ram@0.2.36",
             "npm:@yaks/sql@0.2.36",

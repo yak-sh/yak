@@ -37,6 +37,7 @@
     "@yaks/api": "0.2.36",
     "@yaks/fp": "0.2.36",
     "@yaks/graph": "0.2.36",
+    "@yaks/match": "0.2.36",
     "@yaks/query": "0.2.36",
     "@yaks/ram": "0.2.36",
     "@yaks/sql": "0.2.36",

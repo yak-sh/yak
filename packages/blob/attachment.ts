@@ -28,6 +28,7 @@
 import { type Bundle, type Graph, graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { tier } from '@yaks/graph/tools'
+import { materialized } from '@yaks/match'
 import { ram } from '@yaks/ram'
 import {
   and,
@@ -195,7 +196,11 @@ export let attachmentsSeen = async (
   let artifacts = (await g.get([...new Set(addresses)]))
     .filter((row) => row.artifact)
     .map((row) => ({ entity: row.entity, artifact: row.artifact }))
-  let subset = graph({ vocab: g.vocab, storage: ram(g.vocab) })
+  let { vocab } = g
+  let subset = graph({
+    vocab,
+    storage: ram(vocab, { computed: materialized(vocab) }),
+  })
   await subset.apply([...seen, ...artifacts] as Bundle[], {
     trusted: true,
     stamp: false,
