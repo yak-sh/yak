@@ -10,7 +10,7 @@ import { toolEid } from '@yaks/tools/result'
 import { toolsSaid } from '@yaks/vocab/tools'
 import doc from './vocab.json' with { type: 'json' }
 import { ids } from './build.ts'
-import { lengthened, shortened } from './handles.ts'
+import { handles, lengthened, shortened } from './handles.ts'
 
 export { handles, lengthened, shortened } from './handles.ts'
 
@@ -79,6 +79,8 @@ let members = (binding: Binding): Map<string, Record<string, unknown>[]> => {
   return out
 }
 
+let VAR = /\$\$|\$([a-zA-Z_][\w]*)/g
+
 /** Fill $var from the frozen binding tree; $$ is a literal dollar sign. A
  * variable naming a bracket's members says them as a JSON list, each member
  * on a line of its own as the variables it binds: `[$p .note,
@@ -86,7 +88,7 @@ let members = (binding: Binding): Map<string, Record<string, unknown>[]> => {
 export let render = (template: string, binding: Binding): string => {
   let vars = values(binding)
   let rows = members(binding)
-  return template.replace(/\$\$|\$([a-zA-Z_][\w]*)/g, (_part, name) => {
+  return template.replace(VAR, (_part, name) => {
     if (!name) return '$'
     let listed = rows.get(name)
     if (listed) {
@@ -99,6 +101,39 @@ export let render = (template: string, binding: Binding): string => {
     let value = held.length == 1 ? held[0] : held
     return typeof value == 'string' ? value : JSON.stringify(value)
   })
+}
+
+// Every string the template's variables say, members' values included, in
+// the order the template says them.
+let said = (template: string, binding: Binding): string[] => {
+  let vars = values(binding)
+  let rows = members(binding)
+  let out = new Set<string>()
+  for (let [, name] of template.matchAll(VAR)) {
+    if (!name) continue
+    let held = rows.get(name)?.flatMap(Object.values) ?? vars.get(name) ?? []
+    for (let value of held.flat()) if (typeof value == 'string') out.add(value)
+  }
+  return [...out]
+}
+
+/** The images a template names: each `$var` whose value is an image artifact
+ * goes to the model as that image, labeled with the handle the prompt shows
+ * it as. A builder whose query reads `.built.artifact=$sheet` and whose
+ * template says "keep to the character sheet $sheet" sends the sheet. */
+let images = async (
+  graph: Graph,
+  template: string,
+  binding: Binding,
+): Promise<Eid[]> => {
+  let named = said(template, binding)
+  if (!named.length) return []
+  let rows = new Map(
+    (await graph.get(named, ['artifact'])).map((row) => [row.entity.eid, row]),
+  )
+  return named.filter((eid) =>
+    str(comp(rows.get(eid), 'artifact')?.media_type).startsWith('image/')
+  )
 }
 
 let contract =
@@ -145,7 +180,10 @@ export let modelTool = (desk: Desk = {}): Tool => ({
     let session: Eid = derivedEid(`builder_session|${call.entity.eid}`)
     // The model reads every id the binding holds as a short handle, and
     // `adapted` reads its answer back through the same binding.
-    let prompt = request(args.template ?? '', shortened(args.binding))
+    let template = args.template ?? ''
+    let prompt = request(template, shortened(args.binding))
+    let shown = handles(args.binding).short
+    let seen = await images(graph, template, args.binding)
     return [
       {
         entity: { eid: session },
@@ -154,9 +192,17 @@ export let modelTool = (desk: Desk = {}): Tool => ({
           ...(desk.actor ? { actor: desk.actor } : {}),
         },
       },
+      ...seen.map((artifact, at) => ({
+        entity: {
+          eid: derivedEid(`builder_image|${call.entity.eid}|${artifact}`),
+        },
+        entry: { session, seq: at + 1 },
+        content: { body: shown.get(artifact) ?? artifact },
+        attachment: { artifact, audience: 'model' },
+      })),
       {
         entity: { eid: derivedEid(`builder_prompt|${call.entity.eid}`) },
-        entry: { session, seq: 1 },
+        entry: { session, seq: seen.length + 1 },
         content: { body: prompt },
         using,
         sending: {

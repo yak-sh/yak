@@ -251,10 +251,14 @@ its answer becomes `built` rows:
 
 Each outer query match gets a durable `build` and a fresh tool `call` when its
 key changes. The model returns named slots with components and the selected
-input ids each used. Each call keeps its own take in a slot; its citations are
-`cites` edges. Query `.build.builder=<builder-id>&*`, then
-`.built.build=<build-id>&*` to find the outputs; what was built for one row now
-is `.built.build.build.for=<row-id>&.built.current=true&*`. When a row stops
+input ids each used. A `$var` whose value is an image artifact is also sent to
+the model as that image: a page's art builder whose query reads the book's
+character sheet as `.built.artifact=$sheet` and whose template says "keep to the
+character sheet $sheet" draws from the sheet's pixels. Each call keeps its own
+take in a slot; its citations are `cites` edges. Query
+`.build.builder=<builder-id>&*`, then `.built.build=<build-id>&*` to find the
+outputs; what was built for one row now is
+`.built.build.build.for=<row-id>&.built.current=true&*`. When a row stops
 matching, its build becomes stale, and the build and its outputs are kept as
 history. Changing `builder.floor` to a time in the past checks every match
 again. A `wake` can check it later, and `builder.immediate: true` also checks
