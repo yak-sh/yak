@@ -1,6 +1,8 @@
-// A window of one actor's creations is one seek of `created(by, at)`, however
-// much that actor made before it: the box's busiest actor owns half a million
-// rows, and a `by` index alone read every one to keep a day's worth.
+// A window of one actor's or one session's creations is one seek of
+// `created(by, at)` or `created(via, at)`, however much it made before: the
+// box's busiest actor owns half a million rows, and a `by` index alone read
+// every one to keep a day's worth; the platform's own session made 120,989
+// rows, which a `via` index alone read to find 3 admin actions in an hour.
 import { equal, ok, test } from '@yaks/testing'
 import { archetypeDoc } from '@yaks/archetype/vocab'
 import { provenanceDoc } from '@yaks/provenance/vocab'
@@ -22,7 +24,7 @@ s.raise()
 let made = (eid: string, at: string) => ({
   entity: { eid },
   note: {},
-  created: { by: 'busy', at },
+  created: { by: 'busy', via: 'busy', at },
 })
 s.tx((tx) =>
   tx.patch([
@@ -33,19 +35,23 @@ s.tx((tx) =>
   ])
 )
 s.rows('.note')
-let window = compile(
-  parse(
-    '.note .created.by=busy .created.at>=2026-11-20 .created.at<2026-11-21',
-  ),
-  vocab,
-  { archetypes: catalog(driver) },
-)
-driver.query(window)
+let windowOf = (prop: string) =>
+  compile(
+    parse(
+      `.note .created.${prop}=busy .created.at>=2026-11-20 .created.at<2026-11-21`,
+    ),
+    vocab,
+    { archetypes: catalog(driver) },
+  )
 
-test("a window of an actor's creations costs nothing for what it made before", () => {
-  let before = steps()
-  let rows = driver.query(window)
-  let cost = steps() - before
-  equal(rows.map((r) => r.eid), ['today'])
-  ok(cost < 2000, `${cost} VM steps beside 2,000 earlier creations`)
-})
+for (let prop of ['by', 'via']) {
+  let window = windowOf(prop)
+  driver.query(window)
+  test(`a window of creations ${prop} one entity costs nothing for what it made before`, () => {
+    let before = steps()
+    let rows = driver.query(window)
+    let cost = steps() - before
+    equal(rows.map((r) => r.eid), ['today'])
+    ok(cost < 2000, `${cost} VM steps beside 2,000 earlier creations`)
+  })
+}

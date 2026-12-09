@@ -9,7 +9,7 @@
       "$id": "urn:uuid:d3a388b2-b026-41dc-b091-ae6d084ce0a4",
       "component": true,
       "type": "object",
-      "index": [["by", "at"]],
+      "index": [["by", "at"], ["via", "at"]],
       "journal": false,
       "properties": {
         "by": {
@@ -40,7 +40,7 @@
       "$id": "urn:uuid:430587e2-f666-41d8-90b3-119a86653420",
       "component": true,
       "type": "object",
-      "index": [["by", "at"]],
+      "index": [["by", "at"], ["via", "at"]],
       "journal": false,
       "properties": {
         "by": {
