@@ -78,29 +78,48 @@ let text = (
   size: number,
 ) => page.drawText(value, { font, x, y, size, color: grayscale(0) })
 
+/** Break `value` into lines no wider than `width`, a word that is wider
+ * breaking between its characters. Each word is shaped once and a line's
+ * width is the sum of its words and spaces: shaping the growing line for
+ * every word cost a 16 KB book 4.4 s of CPU, past a command's budget. */
 export let wrap = (
   value: string,
   font: Pick<PDFFont, 'widthOfTextAtSize'>,
   size: number,
   width: number,
 ) => {
-  let lines: string[] = [], line = ''
+  let widths = new Map<string, number>()
+  let measure = (s: string) => {
+    let w = widths.get(s)
+    if (w == null) widths.set(s, w = font.widthOfTextAtSize(s, size))
+    return w
+  }
+  let lines: string[] = [], line = '', used = 0
+  let push = () => {
+    lines.push(line)
+    line = ''
+    used = 0
+  }
   for (let word of value.split(/\s+/).filter(Boolean)) {
-    if (line && font.widthOfTextAtSize(line + ' ' + word, size) > width) {
-      lines.push(line)
-      line = ''
+    let gap = line ? measure(' ') : 0
+    if (line && used + gap + measure(word) > width) push()
+    else if (line) {
+      line += ' '
+      used += gap
+    }
+    if (used + measure(word) <= width) {
+      line += word
+      used += measure(word)
+      continue
     }
     for (let char of word) {
-      if (line && font.widthOfTextAtSize(line + char, size) > width) {
-        lines.push(line)
-        line = ''
-      }
+      if (line && used + measure(char) > width) push()
       line += char
+      used += measure(char)
     }
-    line += ' '
   }
-  if (line.trim()) lines.push(line.trimEnd())
-  return lines.map((line) => line.trimEnd())
+  if (line) lines.push(line)
+  return lines
 }
 
 let plain = (value: string): string =>
