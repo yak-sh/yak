@@ -21,40 +21,51 @@ let RANK: Role[] = ['viewer', 'editor', 'owner']
  * `operator_reach` row both let it into one space, the greater role stands;
  * neither is anyone's who does not write here. The space is named by its
  * eid, or by a walk to it (directory.ts `Walk`). */
-export let reachOf = async (
-  dir: Directory,
+export let readingReach = (
+  dir: Pick<Directory, 'seats' | 'reaches'>,
   space: Pick<Space, 'eid'> | Walk,
   person: string,
   over = false,
-): Promise<{ role: Role | null; pa: boolean; beyond: Reach[] }> => {
-  let [seats, granted, eid] = await Promise.all([
-    person ? dir.seats(person) : [],
-    dir.reaches('path' in space ? space : space.eid),
-    space.eid,
-  ])
-  let role = over
-    ? 'owner'
-    : seats.find((s) => s.space.eid == eid && !s.space.trashed)?.role ?? null
-  if (!writes(role)) return { role, pa: false, beyond: [] }
-  let pa = seats.some((s) => s.own && s.role == 'owner' && s.space.eid == eid)
-  let all = new Map<string, Reach>()
-  let add = (r: Reach) => {
-    let had = all.get(r.space.eid)
-    if (!had || RANK.indexOf(r.role) > RANK.indexOf(had.role)) {
-      all.set(r.space.eid, r)
-    }
-  }
-  granted.forEach(add)
-  if (pa) {
-    for (let s of seats) add({ eid: s.seat, space: s.space, role: s.role })
-  }
-  all.delete(eid)
-  return {
-    role,
-    pa,
-    beyond: [...all.values()].filter((r) => !r.space.trashed),
-  }
+) => {
+  let seats = person ? dir.seats(person) : Promise.resolve([])
+  let granted = dir.reaches('path' in space ? space : space.eid)
+  // Billing needs the person's seat at home, not grants to other spaces.
+  let standing = Promise.all([seats, space.eid]).then(([seats, eid]) => {
+    let role: Role | null = over
+      ? 'owner'
+      : seats.find((s) => s.space.eid == eid && !s.space.trashed)?.role ?? null
+    let pa = writes(role) &&
+      seats.some((s) => s.own && s.role == 'owner' && s.space.eid == eid)
+    return { role, pa }
+  })
+  let reach = Promise.all([seats, granted, space.eid, standing]).then(
+    ([seats, granted, eid, { role, pa }]) => {
+      if (!writes(role)) return { role, pa, beyond: [] }
+      let all = new Map<string, Reach>()
+      let add = (r: Reach) => {
+        let had = all.get(r.space.eid)
+        if (!had || RANK.indexOf(r.role) > RANK.indexOf(had.role)) {
+          all.set(r.space.eid, r)
+        }
+      }
+      granted.forEach(add)
+      if (pa) {
+        for (let s of seats) add({ eid: s.seat, space: s.space, role: s.role })
+      }
+      all.delete(eid)
+      return {
+        role,
+        pa,
+        beyond: [...all.values()].filter((r) => !r.space.trashed),
+      }
+    },
+  )
+  return { standing, reach }
 }
+
+export let reachOf = async (
+  ...args: Parameters<typeof readingReach>
+) => await readingReach(...args).reach
 
 /** Lets `operator`'s Operator into `space` with `role`, or changes the role
  * of one already in. */

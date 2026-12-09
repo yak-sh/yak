@@ -145,7 +145,7 @@ import {
   type Role,
   type Space,
 } from './directory.ts'
-import { reachOf } from './operator-reach.ts'
+import { readingReach } from './operator-reach.ts'
 import {
   localReach,
   openOperatorContext,
@@ -1694,7 +1694,12 @@ let working = async (
   // and the space's eid is read through `here`; `ctx` waits for the space
   // and the reach.
   let channel = await channelAt(store, session, o)
-  let reach = reachOf(dir, { eid: o.space }, o.person, o.administrative)
+  let { standing, reach } = readingReach(
+    dir,
+    { eid: o.space },
+    o.person,
+    o.administrative,
+  )
   if (channel == HANDOFF) {
     reach = localReach(reach)
   }
@@ -1726,6 +1731,7 @@ let working = async (
     space,
     here,
     ctx,
+    standing,
     apps,
     channel,
     platform,
@@ -2333,15 +2339,18 @@ export let operating = (
   // that person when they hold no seat in the space (a stranger's guest
   // helper); a member's spend none. An investigation is no person's work, and
   // spends the share of the visitor who reported what it looks into.
-  let whoseIn = async (session: string): Promise<Whose> => {
-    let work = await workFor(session)
+  let whoseOf = async (
+    work: Awaited<ReturnType<typeof working>>,
+    session: string,
+  ): Promise<Whose> => {
     if (work.held.person == investigatorOf(work.eid)) {
       return { visitor: work.held.visitor }
     }
-    let ctx = await work.ctx
+    let { role } = await work.standing
+    let { person } = work.here
     return {
-      ...ctx.person ? { person: ctx.person } : {},
-      ...ctx.role ? {} : { visitor: ctx.person || session },
+      ...person ? { person } : {},
+      ...role ? {} : { visitor: person || session },
     }
   }
   // Each ask is charged to the space of the session asking, at the price of
@@ -2390,7 +2399,10 @@ export let operating = (
           () => Promise.resolve(payer),
           rowed(measured),
           () => Promise.resolve(price),
-          async () => paying ? await whoseIn(paying.session) : {},
+          () =>
+            work && paying
+              ? whoseOf(work, paying.session)
+              : Promise.resolve({}),
           from,
           modelResults(g),
         )
@@ -3549,10 +3561,8 @@ export let operating = (
     meter: async (session, figures) => {
       let { spent, ...rest } = figures
       try {
-        let [s, whose] = await Promise.all([
-          workFor(session).then((w) => w.space),
-          whoseIn(session),
-        ])
+        let work = await workFor(session)
+        let [s, whose] = await Promise.all([work.space, whoseOf(work, session)])
         let b = whose.visitor ? visiting(s) : budget(s)
         let whole = whose.visitor
           ? `the share of ${s.slug}'s model budget its visitors may spend`
