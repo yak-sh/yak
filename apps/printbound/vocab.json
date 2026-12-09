@@ -831,6 +831,7 @@
         "call": {
           "type": "string",
           "ref": "entity",
+          "description": "The scheduled pricing step's call; its failure ends this request.",
           "death": "keep"
         },
         "person": {

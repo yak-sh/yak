@@ -1,11 +1,11 @@
 import { equal, test } from '@yaks/testing'
-import { appDoc } from '../../workers/yak/vocab.ts'
+import { appDoc, unmixed } from '../../workers/yak/vocab.ts'
 import { invoke, parseTools } from '@yaks/tools/declared'
 import printbound from './vocab.json' with { type: 'json' }
 import crayonbloom from '../crayonbloom/vocab.json' with { type: 'json' }
 
 test('released print services carry selected artwork options through declared commands', async () => {
-  appDoc(printbound)
+  unmixed(appDoc(printbound))
   appDoc(crayonbloom)
   let tools = parseTools(printbound)
   parseTools(crayonbloom)

@@ -4,7 +4,7 @@
 import type { Actor, Bundle, Graph } from '@yaks/graph'
 import { json, readBody } from '@yaks/api'
 import { ACCEPTED } from './door.ts'
-import { appDoc, grew, unlent, unsaid } from './vocab.ts'
+import { appDoc, grew, unlent, unmixed, unsaid } from './vocab.ts'
 
 type Word = 'vocab' | 'uses' | 'tools'
 type Read = (key: string) => string | null
@@ -51,12 +51,12 @@ export let redeclared = (
 ) => {
   let was = appDoc(before)
   let accepted = JSON.parse(request.headers.get(ACCEPTED) ?? '[]')
-  let next = unlent(
+  let next = unmixed(unlent(
     unsaid(appDoc(body), was, 'vocab.json', accepted),
     was,
     'vocab.json',
     accepted,
-  )
+  ))
   return grew(was, next, rows)
 }
 

@@ -12,6 +12,7 @@ import {
   metaDoc,
   ms,
   type PropSchema,
+  rulesIn,
   said as syncValue,
   same,
   typesOf,
@@ -27,6 +28,7 @@ import { idKeywords, prefixes } from '@yaks/id'
 import { fenceKeywords } from '@yaks/platform/fence'
 import { appLending } from '@yaks/platform/config'
 import type { Series } from '@yaks/graph/storage'
+import { match, mixed } from '@yaks/graph/declared'
 import { derived as builds } from '@yaks/builders/vocab'
 import { sessionDerived } from '@yaks/session/status'
 import { computed as written, writers } from '@yaks/provenance/writers'
@@ -827,6 +829,28 @@ export let unlent = (
     // Only the dependencies' to answer for when the app's own words stand.
     appWords({ ...doc, packages: [] })
     throw refuse('arguments', `package.json: ${(e as Error).message}`)
+  }
+  return doc
+}
+
+/**
+ * A manifest, refused if one of its rules uses a variable as an entity in one
+ * place and as a plain value in another (@yaks/graph `mixed`): its store could
+ * never run that rule, and every write the rule watches would fail with it.
+ */
+export let unmixed = (doc: VocabDoc, file = 'vocab.json'): VocabDoc => {
+  let { vocab } = appWords(doc)
+  for (let { name, match: source } of rulesIn(doc)) {
+    let held = mixed(match(source), vocab)
+    if (held) {
+      throw refuse(
+        'arguments',
+        `${file}: rule ${name} uses $${held} as an entity in one place and ` +
+          `a plain value in another — give the property that holds its id ` +
+          `"ref": "entity", or end the entity's path in .entity.eid to ` +
+          'compare its eid as a value',
+      )
+    }
   }
   return doc
 }

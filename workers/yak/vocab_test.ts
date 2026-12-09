@@ -32,6 +32,7 @@ import {
   stated,
   undescribed,
   unlent,
+  unmixed,
   unsaid,
   unwritten,
 } from './vocab.ts'
@@ -792,6 +793,21 @@ test("a manifest declaring a dependency's word is refused, naming both", () => {
   equal(unlent(twice, twice), twice)
   equal(unlent(twice, {}, 'vocab.json', [lends]), twice)
   assert(spoken.prop(lends, 'label'))
+})
+
+test('a rule joining an entity to a plain value is refused, naming the rule and the variable', () => {
+  let ref: PropSchema = { type: 'string', ref: 'entity', death: 'keep' }
+  let asking = (call: PropSchema): VocabDoc => ({
+    $defs: {
+      ...says({ ask: { call }, asked: { of: ref } }).$defs,
+      ask_failed: { rule: true, match: '$a .ask.call=$c; $c .asked.of=$a' },
+    },
+  })
+  let refused = assertThrows(() => unmixed(asking(txt)), Error).message
+  for (let said of ['ask_failed', '$c', '"ref": "entity"']) {
+    assertStringIncludes(refused, said)
+  }
+  equal(unmixed(asking(ref)), asking(ref))
 })
 
 test('a rollback that names fewer packages keeps those whose words hold rows', () => {

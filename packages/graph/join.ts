@@ -45,7 +45,7 @@ import {
   type Value,
 } from '@yaks/query'
 import type { Set as Sets } from '@yaks/query'
-import type { Vocab } from '@yaks/vocab'
+import { Unknown, type Vocab } from '@yaks/vocab'
 import type { Eid } from './bundle.ts'
 
 /** A property tied to a variable: the raw path as written, and the name. */
@@ -262,6 +262,71 @@ export let reads = (m: Match, v: Vocab): string[] => {
     for (let comp of reads(child, v)) out.add(comp)
   }
   return [...out]
+}
+
+/**
+ * The variable a match uses as an entity in one place and as a plain value in
+ * another, or `undefined` where it uses none so. A pattern's own `$name` and a
+ * property that references an entity hold an entity, and every other property
+ * (an `entity.eid` path among them) a plain value; the two never compare, so
+ * the matchers refuse such a match. Each level is held to this on its own, as
+ * they evaluate it. A path the vocabulary cannot read is left to them.
+ *
+ * ```ts
+ * import { match, mixed } from '@yaks/graph'
+ * import { loadVocab } from '@yaks/vocab'
+ * import { equal } from '@std/assert'
+ *
+ * let v = loadVocab({
+ *   $defs: {
+ *     ask: {
+ *       component: true,
+ *       properties: { call: { type: 'string' }, job: { type: 'string', ref: 'entity' } },
+ *     },
+ *   },
+ * })
+ * equal(mixed(match('$a .ask.call=$c; $c .ask'), v), 'c')
+ * equal(mixed(match('$a .ask.job=$c; $c .ask'), v), undefined)
+ * ```
+ */
+export let mixed = (m: Match, v: Vocab): string | undefined => {
+  let kinds = new Map<string, Kind>()
+  let clash = (name: string, kind: Kind | undefined) => {
+    if (!kind) return false
+    if (kinds.has(name)) return kinds.get(name) != kind
+    kinds.set(name, kind)
+    return false
+  }
+  for (let p of m.patterns) {
+    if (p.makes) continue
+    if (p.entity && clash(p.entity, 'id')) return p.entity
+    let bound = p.binds.find((b) => clash(b.name, kindOf(b.path, v)))
+    if (bound) return bound.name
+  }
+  for (let child of m.collections) {
+    let name = mixed(child, v)
+    if (name) return name
+  }
+}
+
+type Kind = 'id' | 'value'
+
+// What a bound path holds: an entity where it ends at a reference, a plain
+// value where it ends anywhere else, and nothing known where the vocabulary
+// cannot read it.
+let kindOf = (path: string[], v: Vocab): Kind | undefined => {
+  let hops
+  try {
+    hops = v.aim(path.join('.'))
+  } catch (e) {
+    if (e instanceof Unknown) return undefined
+    throw e
+  }
+  let leaf = hops.at(-1)
+  if (!leaf?.prop) return undefined
+  if (leaf.comp == 'entity' && leaf.prop == 'eid') return 'value'
+  let prop = v.prop(leaf.comp, leaf.prop)
+  return prop && (prop.category == 'ref' ? 'id' : 'value')
 }
 
 /**

@@ -21,7 +21,7 @@
 // bundles, however large the page's graph.
 
 import type { Bind, Binding, Eid, Match, Pattern } from '@yaks/graph'
-import { collected } from '@yaks/graph/declared'
+import { collected, mixed } from '@yaks/graph/declared'
 import {
   type Bundle,
   filter,
@@ -34,12 +34,10 @@ import type { Vocab } from '@yaks/vocab'
 import { Unknown } from '@yaks/vocab/runtime'
 import { Refused } from '@yaks/graph/errors'
 
-// Where a variable is filled from: an `id` (a pattern's entity, or a
-// reference) or a plain `value`, and how to read it off a bundle. A slot on one
+// Where a variable is filled from: how to read it off a bundle. A slot on one
 // stored property of the bundle itself names it, so a join can look the value
 // up in the keyed index instead of reading every candidate.
 type Slot = {
-  kind: 'id' | 'value'
   read: (b: Bundle, x: Index) => unknown
   at?: [comp: string, prop: string]
 }
@@ -71,15 +69,13 @@ let slot = (v: Vocab, bind: Bind, opts: MatchOpts): Slot => {
     throw new Unknown(path, `no property ${path} for $${bind.name}`)
   }
   let reads = hops.map((h) => reader(h.comp, h.prop, opts))
-  let kind: Slot['kind'] = prop?.category == 'ref' ? 'id' : 'value'
   if (hops.length == 1) {
     let at: Slot['at'] = !prop || prop.computed
       ? undefined
       : [leaf.comp, leaf.prop]
-    return { kind, read: reads[0], at }
+    return { read: reads[0], at }
   }
   return {
-    kind,
     read: (b, x) => {
       let at: Bundle | undefined = b
       for (let r of reads.slice(0, -1)) {
@@ -104,7 +100,7 @@ let compiled = (p: Pattern, v: Vocab, opts: MatchOpts) => {
   let fits = (b: Bundle) =>
     worn.every((c) => b[c] != null) && p.gates.every((c) => b[c] == null)
   let slots: [string, Slot][] = p.binds.map((b) => [b.name, slot(v, b, opts)])
-  if (p.entity) slots.unshift([p.entity, { kind: 'id', read: eidOf }])
+  if (p.entity) slots.unshift([p.entity, { read: eidOf }])
   return {
     entity: p.entity,
     slots,
@@ -147,15 +143,12 @@ let level = (
   // An id and a value are not comparable, so a variable that is an entity in
   // one place and a plain value in another is refused rather than coerced:
   // the query is the caller's.
-  let kinds = new Map<string, Slot['kind']>()
-  for (let [name, s] of pats.flatMap((p) => p?.slots ?? [])) {
-    if ((kinds.get(name) ?? s.kind) != s.kind) {
-      throw new Refused(
-        `$${name} is an entity in one place and a plain value in another; ` +
-          `end the entity's path in .entity.eid to compare its eid as a value`,
-      )
-    }
-    kinds.set(name, s.kind)
+  let name = mixed({ ...plan, collections: [] }, v)
+  if (name) {
+    throw new Refused(
+      `$${name} is an entity in one place and a plain value in another; ` +
+        `end the entity's path in .entity.eid to compare its eid as a value`,
+    )
   }
   let live = pats.flatMap((p, i) => p ? [i] : [])
   if (anchor && !live.length) return []
