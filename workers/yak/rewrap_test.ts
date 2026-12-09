@@ -2,7 +2,8 @@
 // back, what it writes, and what it leaves alone; and the directory bringing
 // it forward at each version of the Worker.
 import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertInstanceOf } from '@std/assert'
+import { Unavailable } from '@yaks/cloudflare/api'
 import { ESM, shim, WRAP, wrapping } from './dispatch.ts'
 import { uploadLimits } from '@yaks/platform/app-worker'
 import { DAILY, forward, parts, rewrapped, ROW } from './rewrap.ts'
@@ -51,9 +52,9 @@ type Script = {
 }
 
 // The account API over `scripts`, recording every write it is sent.
-let account = async (
+let account = async <T>(
   scripts: Record<string, Script>,
-  run: () => Promise<unknown>,
+  run: () => Promise<T>,
 ) => {
   let writes: { name: string; form: FormData }[] = []
   let answer = async (input: string, init: RequestInit): Promise<Response> => {
@@ -363,7 +364,7 @@ let meanwhile = async <T>(nth: number, then: () => unknown, run: () => T) => {
   }
 }
 
-test('one script failing leaves the others rewrapped', async () => {
+test('a script Cloudflare cannot answer for is handed back, and the others rewrapped', async () => {
   let scripts: Record<string, Script> = {
     broken: { modules: null, tags: null },
     jeff_recipes: {
@@ -372,7 +373,9 @@ test('one script failing leaves the others rewrapped', async () => {
     },
   }
   let { out } = await account(scripts, () => rewrapped(env, undefined, wait))
-  assertEquals(out, { rewrapped: 1, failed: 1, left: 0 })
+  let { unanswered, ...counts } = out
+  assertEquals(counts, { rewrapped: 1, failed: 1, left: 0 })
+  assertInstanceOf(unanswered, Unavailable)
 })
 
 test('Cloudflare failing a read on its own side is asked again', async () => {

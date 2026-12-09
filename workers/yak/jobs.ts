@@ -107,19 +107,22 @@ export let jobs: Record<string, Job> = {
         KERNEL,
       )
     }),
-  // The wrap pass (rewrap.ts).
+  // The wrap pass (rewrap.ts). Scripts Cloudflare could not answer for come
+  // round again with those left, and its failure goes to the wake's streak.
   wrap: (env, row) =>
     reporting(env, row, async () => {
       let { rewrapped } = await import('./rewrap.ts')
-      let { rewrapped: n, failed, left } = await rewrapped(env)
+      let { rewrapped: n, failed, left, unanswered } = await rewrapped(env)
       if (n || failed || left) {
         console.log(`yak-wrap: ${n} rewrapped, ${failed} failed, ${left} left`)
       }
-      if (!left) return
-      await meta(env).apply([{
-        entity: row.entity,
-        wake: { at: new Date(Date.now() + AGAIN).toISOString() },
-      }], KERNEL)
+      if (left || unanswered) {
+        await meta(env).apply([{
+          entity: row.entity,
+          wake: { at: new Date(Date.now() + AGAIN).toISOString() },
+        }], KERNEL)
+      }
+      if (unanswered) throw unanswered
     }),
   // The toolkit pass, fired at each release (facets/directory-effects.ts
   // `sweep_install`): the toolkit packages the kit starter names, and theirs,

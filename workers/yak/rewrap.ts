@@ -33,6 +33,7 @@ import {
 } from './dispatch.ts'
 import { observability, WRAPPER } from './wrangler_app.ts'
 import { uploadLimits } from '@yaks/platform/app-worker'
+import { Unavailable } from '@yaks/cloudflare/api'
 import { defect } from './defects.ts'
 import type { Env } from './env.ts'
 import type { Bundle } from '@yaks/graph'
@@ -229,10 +230,13 @@ export let rewrap = async (
 export let MOST = 100
 
 /** Every script in the namespace not wearing this release's wrapper,
- * rewrapped, up to {@link MOST} a pass. A script that fails is reported and
- * left for the next pass; the others go on. Cloudflare refusing an upload is
- * reported too: the upload is the platform's own, so its 400 is our fault and
- * not a caller's. */
+ * rewrapped, up to {@link MOST} a pass. A script that fails is left for the
+ * next pass; the others go on. Cloudflare refusing an upload is reported: the
+ * upload is the platform's own, so its 400 is our fault and not a caller's.
+ * Cloudflare failing on its own side through every resend
+ * (@yaks/cloudflare/api `Unavailable`) is an outage, not a fault: the pass
+ * hands it back as `unanswered`, and its job (jobs.ts `wrap`) throws it to
+ * the wake's streak, which reports it once it lasts (wake.ts `STUCK`). */
 export let rewrapped = async (
   env: Env,
   most = MOST,
@@ -244,13 +248,16 @@ export let rewrapped = async (
   ) ?? []) as { id: string }[]
   let done = 0
   let failed = 0
+  let unanswered: Unavailable | undefined
   for (let { id } of stale.slice(0, most)) {
     try {
       if (await rewrap(env, id, wait)) done++
     } catch (e) {
       failed++
-      defect(e, { request: 'rewrap', script: id })
+      if (e instanceof Unavailable) unanswered = e
+      else defect(e, { request: 'rewrap', script: id })
     }
   }
-  return { rewrapped: done, failed, left: Math.max(0, stale.length - most) }
+  let left = Math.max(0, stale.length - most)
+  return { rewrapped: done, failed, left, ...unanswered ? { unanswered } : {} }
 }
