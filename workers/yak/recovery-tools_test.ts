@@ -385,6 +385,23 @@ test('querying a refusal report by call or connector session gives a retry for i
   equal(byCall.map((r) => [r.entity.eid, r.tool_refusal]), [
     [occurrencesOf[0].entity.eid, { source }],
   ])
+  let { rows: visible } = await directoryRetry(`${filter}&._privacy`, 'send q:')
+  equal(visible.map((r) => r.entity.eid).sort(), expected)
+  let { tools } = await admin.call('tools/list')
+  let { description } = tools.find((t: { name: string }) =>
+    t.name == 'graph_query'
+  )
+  let schema = await admin.tool('graph_schema', {
+    app: 'yak/platform',
+    component: 'tool_refusal',
+  })
+  for (let said of [description, schema]) {
+    for (
+      let name of ['counted.report', 'tool_refusal.source', 'refusal.code']
+    ) {
+      ok(said.includes(name), name)
+    }
+  }
   let { rows: occurrences } = await directoryRetry(
     `.entity.eid=${session}&.fields=entity.eid,session.id,session.source`,
     'connector instrument ID',
@@ -407,6 +424,29 @@ test('directory queries for internal privacy metadata point to private apps', as
     slug: 'private',
     access: 'private',
   })
+  let { rows: fromSpace } = await directoryRetry(
+    `.space.slug=${space}&.fields=space.slug,access.mode`,
+    'send q:',
+  )
+  equal(fromSpace.find((r) => r.entity.eid == app)?.app, {
+    slug: 'private',
+    access: 'private',
+  })
+  for (
+    let q of [
+      '.app&.access.mode=private&.fields=app.slug,access.mode',
+      '.app.access=private&.fields=app.path,app.access',
+    ]
+  ) {
+    let { rows } = await directoryRetry(`.eid=${app}&${q}`)
+    equal(rows.map((r) => r.app), [{ slug: 'private', access: 'private' }])
+  }
+  let schema = await admin.tool('graph_schema', {
+    app: 'yak/platform',
+    component: 'app',
+  })
+  ok(schema.includes('app.space.space.slug'))
+  ok(schema.includes('.app.access=private'))
 })
 
 test('graph_query teaches how to read a recorded tool call and its result', async () => {

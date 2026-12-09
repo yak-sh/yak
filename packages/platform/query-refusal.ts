@@ -14,8 +14,23 @@ import { appList, PLATFORM_STORE } from './names.ts'
 
 export let QUERY_GUIDE = '/docs/querying'
 
+let PRIVATE_APPS = '.app.access=private&.fields=app.slug,app.access&.limit=20'
+
+export let REFUSAL_READ =
+  '.counted.report=<report-eid> selects occurrences in yak/platform. ' +
+  'Read tool_refusal.source for the call ID, tool_refusal.session for the caller, ' +
+  'tool_refusal.at for the time, tool_refusal.release for the release, and refusal.code for the code.'
+
+export let DIRECTORY_QUERY =
+  'In yak/platform, read app addresses with app.slug and app.space.space.slug. ' +
+  'Filter app visibility with .app.access=private. Row visibility is applied automatically. ' +
+  `${REFUSAL_READ} Use graph_schema with app: "yak/platform" for directory fields.`
+
 type Advice = { message: string; code?: string; corrections?: false }
 let advise = (message: string): Advice => ({ message })
+let accessMode = (line: string) => /(?<![\w.])access\.mode\b/.test(line)
+
+type PropertyAdvice = Correction & { message: string; from?: string }
 
 /** Common paths whose intended property lives in the platform's vocabulary. */
 export let queryProperty = (
@@ -23,7 +38,7 @@ export let queryProperty = (
   path: string,
   line: string,
   at?: string,
-): (Correction & { message: string }) | undefined => {
+): PropertyAdvice | undefined => {
   if (at == PLATFORM_STORE && path == 'app.release') {
     return {
       path: ['app', 'version'],
@@ -31,6 +46,21 @@ export let queryProperty = (
         'The version currently served is app.version and its Git commit is app.commit. ' +
         'For release history, use app_versions(space: "<space slug>", app: "<app slug>") ' +
         'or query .deploy.app=<app-eid>&.fields=deploy.version,deploy.commit,created.at.',
+    }
+  }
+  if (at == PLATFORM_STORE && path == 'app.path') {
+    return {
+      path: ['app', 'slug'],
+      message:
+        'The app path on its space host is /<app.slug>/. Use app.space.space.slug ' +
+        'for the space slug, or app_list for the served URL.',
+    }
+  }
+  if (at == PLATFORM_STORE && path == 'access' && accessMode(line)) {
+    return {
+      from: 'access.mode',
+      path: ['app', 'access'],
+      message: 'App visibility is stored in app.access.',
     }
   }
   if (at == PLATFORM_STORE && path == 'person.email') {
@@ -151,11 +181,13 @@ let refusalRows = (vocab: Vocab, line: string): boolean => {
     selects(vocab, query, 'tool_refusal')
 }
 
-let eidFilter = (line: string) =>
+let equality = (line: string, path: string) =>
   parse(line).clauses.find((c): c is Pred =>
-    c.kind == 'pred' && c.path.join('.') == 'entity.eid' && c.op == '=' &&
+    c.kind == 'pred' && c.path.join('.') == path && c.op == '=' &&
     !c.not && !c.where
   )
+
+let eidFilter = (line: string) => equality(line, 'entity.eid')
 
 let refusalSession = (line: string): string | undefined => {
   let lookup = eidFilter(line)
@@ -215,13 +247,40 @@ export let queryRefusal = async (
   if (word == '_privacy') {
     let read = '._privacy is internal row visibility metadata. ' +
       'Queries already apply your read permissions. '
+    let report = at == PLATFORM_STORE && equality(line, 'counted.report')
+    if (report) {
+      let retry = `${
+        stringify(report)
+      }&.fields=tool_refusal,refusal.code,content.body&.limit=20`
+      return explain(
+        `${read}To read the report’s occurrences, send q: ${
+          JSON.stringify(retry)
+        }.`,
+      )
+    }
     return explain(
       read +
         (at == PLATFORM_STORE
-          ? 'To list private apps in yak/platform, send q: ' +
-            '".app.access=private&.fields=app.slug,app.access&.limit=20".'
+          ? `To list private apps in yak/platform, send q: "${PRIVATE_APPS}".`
           : 'To read a row you can see, send q: ".entity.eid=<row-eid>" in its app.'),
     )
+  }
+  if (
+    at == PLATFORM_STORE && /^\.access is a property,/.test(message) &&
+    accessMode(line) && !testsPresence(line, 'app')
+  ) {
+    let space = equality(line, 'space.slug')
+    if (space) {
+      let app = stringify({ ...space, path: ['app', 'space', 'space', 'slug'] })
+      let retry = `${app}&.fields=app.slug,app.access&.limit=20`
+      return {
+        ...explain(
+          'Visibility is set on each app. To read app slugs and visibility in that space, ' +
+            `send q: ${JSON.stringify(retry)}.`,
+        ),
+        corrections: false,
+      }
+    }
   }
   if (
     !page &&

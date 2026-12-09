@@ -38,6 +38,7 @@
 // serving as it is written: a group no call on that release made is set
 // apart, as one whose fix may already be live, to try again before fixing.
 import { line } from '@yaks/query'
+import { REFUSAL_READ } from '@yaks/platform/query-refusal'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf, derivedEid, who } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
@@ -243,8 +244,8 @@ export let letter = (report: string, rows: Row[], serving?: string) => {
       earlier,
       0,
       `Only releases before ${serving}, the one serving now, refused the ` +
-        'groups below: a fix shipped since may already answer them. Make ' +
-        'the call again before fixing one.',
+        'groups below. Compare the occurrence release to the fix. ' +
+        'Use the current schema to check the intended query.',
     )
   }
   return {
@@ -263,6 +264,7 @@ export let letter = (report: string, rows: Row[], serving?: string) => {
       'named them; nothing kept here holds them.',
       ...said,
       ...rest > 0 ? [`and ${rest} more groups`] : [],
+      REFUSAL_READ,
       // Code, so the report's eid stays whole for the box to query by.
       `Every occurrence, for ${KEPT / DAY} days: ` +
       `\`yak admin query yak/platform '${

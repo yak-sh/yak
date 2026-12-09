@@ -29,7 +29,7 @@
 // web serves them from.
 import { APP_CULTURE, PAGES as CONTENT_PAGES, TOOLKIT } from './content.ts'
 import { apex, type Host, hosted, mailFrom, url } from '@yaks/platform/host'
-import { TRASH_QUERY } from '@yaks/platform/query-refusal'
+import { DIRECTORY_QUERY, TRASH_QUERY } from '@yaks/platform/query-refusal'
 import { brief } from '@yaks/platform/toolkit'
 
 export type Page = {
@@ -643,9 +643,9 @@ export let NARROW =
   "app, add .in=<app> to the query ('.recipe&.in=recipes'), or " +
   '.in=<space>/<app> where two of your spaces have an app by that name. ' +
   '.in says only which app: the query still names a component the app ' +
-  'declares. In the platform directory, use .space.slug for a space’s address ' +
-  'and .app&.fields=app.slug,doc.title for app slugs and display titles. ' +
-  'Use graph_schema with app: "yak/platform" for directory fields. ' +
+  'declares. Use .space.slug for a space’s address and ' +
+  '.app&.fields=app.slug,doc.title for app slugs and display titles. ' +
+  `${DIRECTORY_QUERY} ` +
   "A space's plan, spending and model and voice budget are no app's rows: " +
   "app_list(space: '<space>') says them. " +
   'To find a person by email there, use ' +

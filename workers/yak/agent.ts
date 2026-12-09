@@ -741,7 +741,7 @@ let held = (
             (property
               ? `unknown property: ${path} — ${property.message}`
               : e.message)
-          let fixes = corrections(vocab, one, path, property)
+          let fixes = corrections(vocab, one, property?.from ?? path, property)
           if (fixes.length && (!hint || fixes.length <= 3)) {
             let lines = fixes.slice(0, 3).map((q) =>
               JSON.stringify(

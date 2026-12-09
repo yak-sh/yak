@@ -87,7 +87,8 @@
         "slug": {
           "$id": "urn:uuid:31aa83f3-4767-47f5-9b4f-fb1fd43f6b31",
           "type": "string",
-          "index": true
+          "index": true,
+          "description": "the app path segment on its space host, /<app.slug>/. Use app.space.space.slug to read the space slug or app_list to get the served URL"
         },
         "space": {
           "$id": "urn:uuid:8ec3f327-3651-41db-9279-c4e527cb9a4b",
@@ -145,7 +146,7 @@
             "private",
             "friends"
           ],
-          "description": "Public lets anyone read. Open lets anyone write. Private requires permission. Friends also lets confirmed friends of a space owner read."
+          "description": "The app's visibility, queried as .app.access=private, for example. Public lets anyone read. Open lets anyone write. Private requires permission. Friends also lets confirmed friends of a space owner read. Graph queries apply row visibility automatically."
         },
         "draft": {
           "$id": "urn:uuid:6c43131d-d383-453c-8a50-7343064df891",
@@ -1025,7 +1026,7 @@
           "type": "string",
           "ref": "entity",
           "death": "keep",
-          "description": "the call it refused, wherever that is recorded; one call is one occurrence however many boundaries it crossed"
+          "description": "the refused call's ID, wherever the call was recorded. Filter by .tool_refusal.source=<call-eid>. One call is one occurrence however many boundaries it crossed"
         },
         "space": {
           "$id": "urn:uuid:5e7e9234-2435-4ea6-9f08-c70dd8c01314",
@@ -1054,7 +1055,7 @@
           "description": "when it was refused"
         }
       },
-      "description": "one time a yaks.app tool refused a call, worn with the call's `refusal{code}` and its cause as `content{body}`: the words of the refusal with the values in them taken out. It keeps no arguments. Never a bug: refusals reach TaskMaster in an hourly `refusal_report`, and one counted in a delivered report is deleted 30 days after it was refused"
+      "description": "one time a yaks.app tool refused a call. Query yak/platform with .counted.report=<report-eid> to find a report's occurrences or .tool_refusal&.refusal.code=Unknown to filter by code. The same entity carries refusal{code} and content{body}, with caller-supplied values removed from the cause. Refusals reach TaskMaster in an hourly refusal_report. A counted occurrence is deleted 30 days after it was refused once its report has been delivered"
     },
     "refusal_report": {
       "$id": "urn:uuid:815ac988-9614-4883-b159-72a7f8de595e",
