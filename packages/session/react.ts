@@ -109,6 +109,7 @@ import {
   kindOf,
   newestAsk,
   openCalls,
+  ordered,
   pastCache,
   sendingBefore,
   sendingSelected,
@@ -493,6 +494,12 @@ export type Deps = {
   turnItems?: (
     current: { session: Eid; background: boolean },
   ) => Promise<Item[]>
+  /** The turn notes a host writes into the transcript after the newest
+   * input rather than beside it, because they wait on something slow (the
+   * words' embedding): awaited beside the context, and sent with this
+   * request. Each is the row as stored, with its `entry.seq`; one the step
+   * read already is sent once. */
+  arriving?: (session: Eid, entries: Bundle[]) => Promise<Bundle[]>
   /** The turn's meter line (./meter.ts), from its figures: `meterLine` of
    * them by default. A host words them its own way or adds its own, as the
    * Operator words spend as a share of its space's budget. */
@@ -2397,7 +2404,7 @@ export let react = async (
   }
   let point = summarizer ? limits : undefined
   try {
-    let [attachments, request, own, meter] = await Promise.all([
+    let [attachments, request, own, meter, notes] = await Promise.all([
       deps.contextItems?.(window, entries, {
         session,
         model: providerModel,
@@ -2411,7 +2418,18 @@ export let react = async (
         point,
         word: deps.meter,
       }),
+      deps.arriving?.(session, entries),
     ])
+    // Notes that landed right after what the step read are read now too: a
+    // line between them is not, and takes the step again before it asks.
+    let read = new Set(entries.map((b) => b.entity.eid))
+    let late = ordered((notes ?? []).filter((b) => !read.has(b.entity.eid)))
+    if (late.length) {
+      entries = [...entries, ...late]
+      window = [...window, ...late]
+      let from = seen ? seqOf(seen) : 0
+      if (late.every((b, i) => seqOf(b) == from + 1 + i)) seen = late.at(-1)
+    }
     media = attachments
     dynamic = request ?? []
     moment = (own ?? []).map((item) => message(item, item.from ?? 'the system'))

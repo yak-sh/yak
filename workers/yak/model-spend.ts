@@ -21,7 +21,7 @@ import {
 } from './directory.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import { meta } from './meta.ts'
-import { valuesOnly } from './lib/hops.ts'
+import { reached, valuesOnly } from './lib/hops.ts'
 
 type Env = { STORE: Namespace }
 export type Kind = 'models' | 'realtime' | 'texts'
@@ -388,7 +388,7 @@ export let tabbed = async <T extends { dollars: number }>(
     release(): Promise<boolean>
   }
 > => {
-  space = await directoryOf(env.STORE).withBudget(space)
+  space = reached('tab_budget', await directoryOf(env.STORE).withBudget(space))
   let { what = 'models', source, visitor, person, now = new Date() } = paying
   let month = monthOf(now)
   let key = [space.eid, month, what, source ?? '', person ?? ''].join('|')

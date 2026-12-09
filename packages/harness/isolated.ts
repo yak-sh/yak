@@ -526,6 +526,7 @@ export let isolate = (
           .filter(Boolean).join('\n\n'),
       requestItems: undefined,
       turnItems: undefined,
+      arriving: undefined,
       ended: async (s) => {
         await runner.ended?.(s)
         if (box) await box.dispose(await box.ref(s))

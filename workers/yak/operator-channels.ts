@@ -52,7 +52,7 @@ import type { OperatorStore } from './operator-store.ts'
 import { fromApp, NEW_APP, onPage } from './operator-view.ts'
 import { REBUILDING } from './newcomer.ts'
 import { type Stepped, STEPPING } from './walkthrough.ts'
-import { inputOf, type Intake, take } from '@yaks/session/intake'
+import { inputOf, type Intake } from '@yaks/session/intake'
 import { refusedSpend } from '@yaks/platform/standing'
 import { channelOf } from './operator-view.ts'
 import { handover, naming } from './handover.ts'
@@ -632,23 +632,17 @@ export let hear = async (
       files: files.map(attachedOf),
       system: OWN.has(channel),
     }
-    let [using, beside, inherited] = await Promise.all([
-      open.using,
-      open.beside(words, { files, said: text }),
-      unsaid(
+    let { fresh } = await open.give(words, {
+      files,
+      said: text,
+      with: unsaid(
         g,
         leads.map((lead, n) =>
           led(open.session, id, channel, lead, words.by, n)
         ),
       ),
-    ])
-    let { fresh } = await take(
-      g,
-      { ...words, using },
-      [...beside, ...inherited],
-      { trusted: true },
-    )
-    open.told()
+      turn: id,
+    })
     return { fresh, session: open.session }
   } catch (error) {
     if ((error as { retry?: unknown })?.retry) throw error

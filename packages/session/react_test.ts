@@ -430,6 +430,40 @@ test('current context reads while the tool offer is assembled', async () => {
   )
 })
 
+test('a note that follows the words in reaches their request, and asks for nothing more', async () => {
+  let g = world()
+  let { model, asked } = scripted([says('r1', 'Done'), says('r2', 'again')])
+  let note = {
+    entity: { eid: 'recalled' },
+    entry: { session: ids.s },
+    prompt: { scope: 'turn' },
+    notice: {},
+    content: { body: 'Ada said this before' },
+  }
+  assertEquals(
+    await rest(g, ids.s, {
+      model,
+      tools: [],
+      mint,
+      requestInstructions: () => Promise.resolve({ instructions: 'Be brief.' }),
+      // Written once the step has read the words, as the Operator's are.
+      arriving: async (_, entries) => {
+        if (entries.some((b) => b.entity.eid == note.entity.eid)) return []
+        await g.apply([note])
+        return await g.get([note.entity.eid]) as Bundle[]
+      },
+    }),
+    'settled',
+  )
+  assertEquals(asked.length, 1)
+  assertEquals(
+    asked[0].turnContext?.some((i) =>
+      i.kind == 'instruction' && i.text.includes('Ada said this before')
+    ),
+    true,
+  )
+})
+
 test('an anchored turn sends only what its conversation lacks, and continues only while the host instructions stand', async () => {
   let g = world()
   let { model, asked } = scripted([

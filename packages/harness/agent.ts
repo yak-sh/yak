@@ -274,6 +274,8 @@ export type Opts<H extends Host = Host> = ChildLimits & {
   inputBody?: (entry: Bundle, body: string) => string
   requestItems?: Deps['requestItems']
   turnItems?: Deps['turnItems']
+  /** turn notes written after the input (@yaks/session `Deps.arriving`) */
+  arriving?: Deps['arriving']
   /** the turn's meter line from its figures (@yaks/session `Deps.meter`) */
   meter?: Deps['meter']
   /** defects, apart from refusals (default `console.error`) */
@@ -787,6 +789,7 @@ export let lend = <H extends Host>(
     contextItems: opts.context,
     requestItems: opts.requestItems,
     turnItems: opts.turnItems,
+    arriving: opts.arriving,
     promptText: opts.promptText,
     meter: opts.meter,
     resultText: opts.resultText ??

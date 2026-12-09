@@ -3563,6 +3563,14 @@ export let operating = (
         return meterLine(rest)
       }
     },
+    // The notes following the words this step answers (`arrive`), once.
+    arriving: async (session, entries) => {
+      let held = arrivals.get(session)
+      let input = await held?.input
+      if (!held || !entries.some((b) => b.entity.eid == input)) return []
+      if (arrivals.get(session) == held) arrivals.delete(session)
+      return reached('notes_arrived', await held.rows)
+    },
     turnItems: async ({ session, background }) => {
       reached('turn_items_start', null)
       void servingFor(session).then(({ model, provider }) => {
@@ -4184,30 +4192,20 @@ export let operating = (
     return {
       session,
       using,
-      beside: async (words, { files = [], said = '' } = {}) => {
+      give: async (words, { files = [], said = '', with: more, turn } = {}) => {
         let channel = words.channel?.name
         let theirs = words.by == held.person && !o.signup && !words.system &&
           !UNASKED.has(channel ?? '')
         let { embed, share } = theirs || o.signup
           ? textEmbedding(space, said)
           : { embed: null, share: sharingText(said) }
-        // Each is read apart from the others, at once: the session's row,
-        // and the notes beside the words (recall, decisions, Reads).
+        // The notes beside the words (recall, decisions, Reads) wait on
+        // their embedding and the directory, so they follow the words in:
+        // begun at once, and awaited by the step beside its context
+        // (`arrivals`), not by the words.
+        let begun = Date.now()
         let none = Promise.resolve<Bundle[]>([])
-        let [carried, ...notes] = await Promise.all([
-          carrying(
-            session,
-            held,
-            space,
-            {
-              files,
-              channel,
-              confirm: o.confirm,
-              recordApp: o.recordApp,
-              ...o.signup ? { signup: o.signup } : {},
-            },
-            !o.signup && !o.resume,
-          ).then((b) => reached('admit_carried', b)),
+        let notes = Promise.all([
           theirs
             ? before(session, said, held, space, share, o.seat).then((b) =>
               reached('admit_recalled', b)
@@ -4224,11 +4222,84 @@ export let operating = (
             )
               .then((b) => reached('admit_reads', b))
             : none,
+        ]).then((n) => n.flat())
+        notes.catch(() => {})
+        let [selected, carried, inherited = []] = await Promise.all([
+          using,
+          carrying(
+            session,
+            held,
+            space,
+            {
+              files,
+              channel,
+              confirm: o.confirm,
+              recordApp: o.recordApp,
+              ...o.signup ? { signup: o.signup } : {},
+            },
+            !o.signup && !o.resume,
+          ).then((b) => reached('admit_carried', b)),
+          more,
         ])
-        return [carried, ...notes.flat()]
+        let taking = take(
+          g,
+          { ...words, using: selected },
+          [carried, ...inherited],
+          { trusted: true },
+        )
+        arrive(session, taking, notes, { turn, space: space.eid, begun })
+        let taken = await taking
+        options.tell?.(session)
+        return taken
       },
-      told: () => options.tell?.(session),
     }
+  }
+
+  // The notes that follow a person's words into their conversation, by
+  // session, until the step answering those words takes them up (the
+  // runner's `arriving`), held before the words are in so that step always
+  // finds them. Each is written as passive context (`notice`), after words
+  // taken in fresh: it asks the model for nothing itself, and a step that
+  // read the words before it landed sends it all the same.
+  let arrivals = new Map<
+    string,
+    { input: Promise<string>; rows: Promise<Bundle[]> }
+  >()
+  let arrive = (
+    session: string,
+    taking: Promise<{ input: string; fresh: boolean }>,
+    notes: Promise<Bundle[]>,
+    at: { turn?: string; space: string; begun: number },
+  ) => {
+    let rows = (async () => {
+      // Words that failed to go in are the intake's to report.
+      if (!(await taking.catch(() => undefined))?.fresh) return []
+      let written = (await notes).map((b) => ({ ...b, notice: {} }))
+      if (!written.length) return []
+      await g.apply(written, { trusted: true })
+      return (await g.get(written.map((b) => b.entity.eid))).filter(
+        (b): b is Bundle => !!b,
+      )
+    })().then((value) => {
+      let stages = stagedSince(at.begun)
+      if (at.turn) {
+        recordTurn(env, { turn: at.turn, space: at.space, session }, {
+          phase: 'turn notes',
+          at: at.begun,
+          ms: Date.now() - at.begun,
+          ...stages ? { stages } : {},
+        })
+      }
+      return value
+    }, (error) => {
+      caught(error, { request: 'operator turn notes', session })
+      return [] as Bundle[]
+    })
+    arrivals.set(session, {
+      input: taking.then(({ input }) => input, () => ''),
+      rows,
+    })
+    retain(rows.then(() => {}))
   }
 
   // The person's one conversation begun with another transcript's lines,
@@ -4261,14 +4332,12 @@ export let operating = (
       let session = comp(kept, 'entry')?.session
       if (typeof session == 'string') return { task: '', session, input }
       let open = await listening(held, space, o)
-      let given = words(open.session, id, text, by, o)
-      let [using, beside] = await Promise.all([
-        open.using,
-        open.beside(given, { files: o.files, said: text }),
-      ])
-      await take(g, { ...given, using }, beside, { trusted: true })
+      await open.give(words(open.session, id, text, by, o), {
+        files: o.files,
+        said: text,
+        turn: o.request,
+      })
       reached('admit_taken', null)
-      open.told()
       return { task: '', session: open.session, input }
     }
     o = { ...o, ...await readying(held, space, o.model, o.provider) }
@@ -4723,11 +4792,22 @@ export let operating = (
 export type Listening = {
   session: string
   using: Promise<Comp>
-  beside: (
+  /** Take `words` in (@yaks/session `take`) with the conversation carried
+   * on and the rows `with` adds. For the
+   * person's own words, what they said before on the subject (`said`,
+   * @yaks/session `recall`), the decisions waiting on them and the Reads
+   * the words open follow them in as notes the step that answers them
+   * awaits; `turn` names the turn they are timed in. Whoever watches the
+   * conversation is woken once they are in. */
+  give: (
     words: Intake,
-    o?: { files?: File[]; said?: string },
-  ) => Promise<Bundle[]>
-  told: () => void
+    o?: {
+      files?: File[]
+      said?: string
+      with?: Promise<Bundle[]>
+      turn?: string
+    },
+  ) => Promise<{ input: string; fresh: boolean }>
 }
 
 export type Asking = {
@@ -4803,10 +4883,7 @@ export type Operator = {
    * it has not been, or the one signing up by text (`signup`, their number);
    * what they are answered by (`using`): the model named, on its provider,
    * where that provider serves it, else the Operator's own;
-   * the rows written beside them (`beside`): the conversation carried on
-   * with the files they came with and how they came, and for the person's
-   * own words what they said before on the subject (`said`, @yaks/session
-   * `recall`); and `told`, which wakes whoever watches it once they are in. */
+   * and how they are taken in, waking whoever watches it (`give`). */
   listening: (
     held: Asker,
     space: Space,
