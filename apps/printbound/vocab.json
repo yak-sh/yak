@@ -1,6 +1,6 @@
 {
   "blob": {
-    "maxLength": 26214400
+    "maxLength": 1073741824
   },
   "$defs": {
     "book_source": {

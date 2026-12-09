@@ -108,6 +108,7 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
         h('a', { href: to('#gifts') }, 'Gifts'),
         h('a', { href: to('#pricing') }, 'Pricing'),
         h('a', { href: to('studio') }, 'Your books'),
+        h('a', { href: to('send-your-book') }, 'Send a finished PDF'),
         h(
           'a',
           { href: to('make-a-picture-book-in-chatgpt') },

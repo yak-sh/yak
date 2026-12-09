@@ -32,6 +32,12 @@ let kind = (role: Attached, bytes: Uint8Array) => {
   return mime
 }
 
+// The studio prepares a file in this Worker's memory, so it takes one up to
+// 25 MB; a larger book is sent to be checked by hand (site/send.ts).
+let STUDIO_MOST = 25 * 1024 * 1024
+let TOO_LARGE =
+  'The studio prepares files up to 25 MB. Send a larger book at printbound.net/send-your-book and we’ll prepare it by hand.'
+
 export type Env = { APP: Binding; STORE: Binding; FILES: Binding }
 export let storefront = async (
   request: Request,
@@ -84,8 +90,12 @@ export let storefront = async (
       }
       let id = url.searchParams.get('id')
       await desk.owned(id, caller)
+      if (Number(request.headers.get('content-length')) > STUDIO_MOST) {
+        throw new Refusal(TOO_LARGE, 413)
+      }
       let bytes = new Uint8Array(await request.arrayBuffer())
       if (!bytes.length) throw new Refusal('That file is empty.')
+      if (bytes.length > STUDIO_MOST) throw new Refusal(TOO_LARGE, 413)
       let name = url.searchParams.get('name') || role
       principal(caller)
       let blob = await stored(

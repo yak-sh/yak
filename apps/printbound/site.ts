@@ -1,6 +1,7 @@
 // The site's door: every page a visitor reads and the files those pages
 // name. The home page, the guides and the policies are drawn here from the
-// kit's parts (site/); the studio's page is a file the frame is set into.
+// kit's parts (site/); the studio's page, and the page a finished book is
+// sent from (site/send.ts), are files the frame is set into.
 // The app is private, so a visitor has only what this door hands over.
 import { h } from 'preact'
 import { renderToString } from 'preact-render-to-string'
@@ -9,6 +10,7 @@ import { styleLinks, stylesheets } from './look/links.ts'
 import { Bottom, Top } from './site/frame.ts'
 import { Home } from './site/home.ts'
 import { Guide, read } from './site/doc.ts'
+import { SEND, Send } from './site/send.ts'
 import pictureBook from './pages/make-a-picture-book-in-chatgpt.md' with {
   type: 'text',
 }
@@ -43,6 +45,7 @@ let KEPT: Record<string, string> = {
   'og.png': 'og.png',
   'copy.js': 'copy.js',
   'studio.ts': 'studio.ts',
+  'send.ts': 'send.ts',
   'recovery.js': 'recovery.js',
   'spellbound.md': 'public/spellbound.md',
 }
@@ -60,30 +63,39 @@ let HTML = { 'content-type': 'text/html; charset=utf-8' }
 let page = (html: string) =>
   new Response('<!doctype html>\n' + html, { headers: HTML })
 
+// A page that is a file, so the platform compiles its script: the
+// stylesheet links, bar, foot and what it says are set where it marks them.
+let framed = async (
+  files: Files,
+  base: string,
+  name: string,
+  { studio, main = '' }: { studio?: boolean; main?: string } = {},
+) => {
+  let file = await files.fetch('/' + name)
+  if (!file.ok) return file
+  return new Response(
+    (await file.text())
+      .replace(
+        '<!--stylesheets-->',
+        renderToString(styleLinks((path) => new URL(path, base).href)),
+      )
+      .replace('<!--mast-->', renderToString(h(Top, { base, studio })))
+      .replace('<!--main-->', main)
+      .replace('<!--foot-->', renderToString(h(Bottom, { base }))),
+    { headers: HTML },
+  )
+}
+
 let answers: Record<
   string,
   (files: Files, base: string) => Response | Promise<Response>
 > = {
   '': (_files, base) => page(renderToString(h(Home, { base }))),
-  // The studio's page is a file, so the platform compiles its script; the
-  // stylesheet links, bar and foot are set where it marks them.
-  studio: async (files, base) => {
-    let file = await files.fetch('/studio.html')
-    if (!file.ok) return file
-    return new Response(
-      (await file.text())
-        .replace(
-          '<!--stylesheets-->',
-          renderToString(styleLinks((path) => new URL(path, base).href)),
-        )
-        .replace(
-          '<!--mast-->',
-          renderToString(h(Top, { base, studio: true })),
-        )
-        .replace('<!--foot-->', renderToString(h(Bottom, { base }))),
-      { headers: HTML },
-    )
-  },
+  studio: (files, base) => framed(files, base, 'studio.html', { studio: true }),
+  [SEND]: (files, base) =>
+    framed(files, base, 'send.html', {
+      main: renderToString(h(Send, { base })),
+    }),
   ...Object.fromEntries(
     Object.entries(guides).map(([path, source]) => [
       path,
