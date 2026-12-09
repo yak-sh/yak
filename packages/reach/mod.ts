@@ -793,7 +793,11 @@ export let reach = (words: Words): Reach => {
     for (let eid of eids) {
       let ats = homesOf(eid, of)
       if (!ats) rest.push(eid)
-      for (let a of ats ?? []) routes.set(a, [...routes.get(a) ?? [], eid])
+      for (let a of ats ?? []) {
+        let list = routes.get(a)
+        if (list) list.push(eid)
+        else routes.set(a, [eid])
+      }
     }
     let line = (who: Member, list: string[]) => {
       if (!list.length) return null
@@ -830,14 +834,18 @@ export let reach = (words: Words): Reach => {
     ]
     let again = await wide(missed)
     heard.push(...again)
-    for (let eid of [...rest, ...missed]) {
-      learn(
-        eid,
-        [...all, ...again].filter((h) => h.bundles.some((b) => eidOf(b) == eid))
-          .map((h) => ids.get(h.at)!),
-        of,
-      )
+    // Where each eid was found, read once off the answers: a read across a
+    // reach selects thousands, and asking every answer about each was
+    // seconds of compute that held the requests sent meanwhile.
+    let where = new Map<string, string[]>()
+    for (let h of [...all, ...again]) {
+      for (let eid of new Set(h.bundles.map(eidOf))) {
+        let ats = where.get(eid)
+        if (ats) ats.push(ids.get(h.at)!)
+        else where.set(eid, [ids.get(h.at)!])
+      }
     }
+    for (let eid of [...rest, ...missed]) learn(eid, where.get(eid) ?? [], of)
     return heard.sort((a, b) => order.get(a.at)! - order.get(b.at)!)
   }
 

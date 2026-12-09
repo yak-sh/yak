@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { eidFilter, mayHold } from './filter.ts'
+import { eidFilter, mayHold, probe } from './filter.ts'
 
 // Uuid-shaped eids from a seeded sequence (mulberry32), so a run counts the
 // same eids every time.
@@ -21,7 +21,8 @@ let eids = (seed: number, n: number): string[] => {
 }
 
 // A filter never says a held eid is absent, and says about one absent eid in
-// thirty thousand may be held, at every size.
+// thirty thousand may be held, at every size. An eid probed once answers as
+// the eid does.
 test('an eid filter holds every eid it was made of, and few others', () => {
   let others = eids(1, 20000)
   for (let n of [0, 1, 23, 400, 5000]) {
@@ -30,6 +31,7 @@ test('an eid filter holds every eid it was made of, and few others', () => {
     assertEquals(held.filter((e) => !mayHold(f, e)), [])
     let wrong = others.filter((e) => mayHold(f, e)).length
     assert(wrong <= 8, `${wrong} of 20000 at ${n}`)
+    assertEquals(others.filter((e) => mayHold(f, probe(e))).length, wrong)
   }
 })
 
@@ -50,5 +52,5 @@ test('an eid filter made before mixing still holds its eids', () => {
     let bit = ((a + i * b) >>> 0) % 512
     f[1 + (bit >> 3)] |= 1 << (bit & 7)
   }
-  assert(mayHold(f, held[0]))
+  assert(mayHold(f, held[0]) && mayHold(f, probe(held[0])))
 })

@@ -12,7 +12,7 @@
 // It makes the filter again a little later, off any answer's path. A read
 // across a reach asks the directory which filters the stores name as it
 // begins (`namedFilters`), so an invalidated filter costs a read, never an eid.
-import { eidFilter, FORM, mayHold } from '@yaks/reach/filter'
+import { eidFilter, FORM, mayHold, type Probe, probe } from '@yaks/reach/filter'
 import { minted, sha256 } from '@yaks/graph'
 import { toBase64 } from '@yaks/fp'
 import { aliasEid, namedEid } from '@yaks/alias'
@@ -221,6 +221,23 @@ let read = new Map<string, Uint8Array>()
 let size = 0
 let READ = 16 << 20
 
+// The probes of the eids an id may be held under, by id: a read across a
+// reach tests each id against every store's filter, and the eids it derives
+// are two SHA-256s each, which once per store was seconds of compute for a
+// read of a few thousand ids across a hundred stores, holding every request
+// sent meanwhile (bug 9e9b3e3e). All of them go once there are `PROBED`.
+let probed = new Map<string, Probe[]>()
+let PROBED = 1 << 16
+
+let probesOf = (id: string): Probe[] => {
+  let kept = probed.get(id)
+  if (kept) return kept
+  if (probed.size >= PROBED) probed.clear()
+  let made = [id, aliasEid(id), namedEid(id)].map(probe)
+  probed.set(id, made)
+  return made
+}
+
 /** Whether a store whose filter is `filter` may answer a read of an id;
  * undefined where it names none, or its bytes cannot be read, and the reach
  * must ask it. A store reads an id as its own addressing does
@@ -258,5 +275,5 @@ export let holding = async (
   let bytes = f
   return (id) =>
     !minted(id) ||
-    [id, aliasEid(id), namedEid(id)].some((eid) => mayHold(bytes, eid))
+    probesOf(id).some((p) => mayHold(bytes, p))
 }

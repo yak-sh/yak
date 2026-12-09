@@ -49,16 +49,26 @@ let mix = (h: number): number => {
   return (h ^ (h >>> 16)) >>> 0
 }
 
+/** An eid's two hashes, which its bits in any filter are drawn from: worked
+ * out once for an eid tested against many filters, as a read across a reach
+ * tests each eid against every store's. */
+export type Probe = { a: number; b: number }
+
+export let probe = (eid: string): Probe => ({
+  a: fnv(eid, 2166136261),
+  b: fnv(eid, 3735928559),
+})
+
+// The i-th bit an eid sets in a filter of `m` bits made the way `head` says.
+let bitOf = ({ a, b }: Probe, head: number, m: number, i: number): number => {
+  if (head & MIXED) return mix((a ^ mix((b + i) >>> 0)) >>> 0) % m
+  b |= 1
+  return ((a + i * b) >>> 0) % m
+}
+
 let bitsOf = (eid: string, head: number, m: number): number[] => {
-  let a = fnv(eid, 2166136261), b = fnv(eid, 3735928559)
-  if (!(head & MIXED)) {
-    b |= 1
-    return Array.from({ length: head }, (_, i) => ((a + i * b) >>> 0) % m)
-  }
-  return Array.from(
-    { length: head & ~MIXED },
-    (_, i) => mix((a ^ mix((b + i) >>> 0)) >>> 0) % m,
-  )
+  let p = probe(eid)
+  return Array.from({ length: head & ~MIXED }, (_, i) => bitOf(p, head, m, i))
 }
 
 /**
@@ -85,11 +95,16 @@ export let eidFilter = (eids: Iterable<string>): Uint8Array => {
 }
 
 /** Whether a store whose filter is `f` may hold `eid`: false only where it
- * holds none of it. */
-export let mayHold = (f: Uint8Array, eid: string): boolean => {
+ * holds none of it. An eid tested against many filters is best probed once
+ * ({@link probe}). */
+export let mayHold = (f: Uint8Array, eid: string | Probe): boolean => {
   let m = (f.length - 1) * 8
-  return m > 0 &&
-    bitsOf(eid, f[0], m).every((bit) =>
-      (f[1 + (bit >> 3)] & (1 << (bit & 7))) != 0
-    )
+  if (m <= 0) return false
+  let p = typeof eid == 'string' ? probe(eid) : eid
+  let head = f[0], k = head & ~MIXED
+  for (let i = 0; i < k; i++) {
+    let bit = bitOf(p, head, m, i)
+    if ((f[1 + (bit >> 3)] & (1 << (bit & 7))) == 0) return false
+  }
+  return true
 }
