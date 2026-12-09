@@ -4,7 +4,14 @@ import { createElement as h, type ReactNode as ComponentChild } from 'react'
 import { useState } from 'react'
 import { Button, Card, Check, Field } from '@yaks/ui/parts'
 import { kit } from '@yaks/ui'
-import { type Box, type Look, mount, type Node, type Text } from './mod.ts'
+import {
+  type Box,
+  type Look,
+  mount,
+  type Node,
+  type Run,
+  type Text,
+} from './mod.ts'
 
 let settle = () => new Promise((r) => setTimeout(r))
 
@@ -24,13 +31,16 @@ let painted = async (node: ComponentChild) => {
   return { free, now: () => (last as unknown as Box).children[0] }
 }
 
+let said = (runs: Run[]) =>
+  runs.map((r) => typeof r == 'string' ? r : words(r)).join('')
+
 let words = (n: Node): string =>
   n.kind == 'text'
-    ? n.runs.map((r) => typeof r == 'string' ? r : words(r)).join('')
+    ? said(n.runs)
     : n.kind == 'box'
     ? n.children.map(words).join('|')
     : n.kind == 'toggle'
-    ? `[${n.on ? 'x' : ' '}]` + n.label.join('')
+    ? `[${n.on ? 'x' : ' '}]` + said(n.label)
     : n.kind == 'field' || n.kind == 'pick'
     ? `<${n.value}>`
     : `{${n.kind}}`

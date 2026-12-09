@@ -162,6 +162,9 @@ let bindForms = (
   let mount = doc.createElement('div')
   mount.setAttribute('data-save-mounted', '')
   surface.append(mount)
+  // Each field is marked only while it has changes. Its label and the room
+  // for its mark are the server's markup (@yaks/ui Save.css), so binding a
+  // page changes nothing on it, and a page drawn again matches it.
   let marks = new Map<HTMLElement, Group[]>()
   for (let g of groups) {
     for (let c of g.controls) {
@@ -171,26 +174,6 @@ let bindForms = (
       if (!marked) marks.set(field, marked = [])
       if (!marked.includes(g)) marked.push(g)
     }
-  }
-  let labels: HTMLElement[] = [], tagged: Element[] = []
-  for (let field of marks.keys()) {
-    for (let face of field.children) {
-      let heading = face.matches('legend') ||
-        face == field.firstElementChild && face.matches('label')
-      if (!heading || face.matches('.Form_Label,.Save_Label')) continue
-      face.classList.add('Save_Label')
-      tagged.push(face)
-    }
-    if (!field.matches('label')) continue
-    let text = [...field.childNodes].find((n) =>
-      n.nodeType == 3 && n.textContent?.trim()
-    )
-    if (!text) continue
-    let label = doc.createElement('span')
-    label.className = 'Save_Label'
-    text.replaceWith(label)
-    label.append(text)
-    labels.push(label)
   }
   let message = '', done = '', closed = false
   let face = drawSurface(mount)
@@ -221,7 +204,6 @@ let bindForms = (
     if (closed) return
     for (let [field, groups] of marks) {
       let pending = groups.some(changed)
-      field.classList.add('Save_Field')
       field.classList.toggle('Save_Field-changed', pending)
       field.toggleAttribute('data-changed', pending)
     }
@@ -454,11 +436,9 @@ let bindForms = (
         form.removeEventListener(DEFAULT, rebase)
       }
       for (let field of marks.keys()) {
-        field.classList.remove('Save_Field', 'Save_Field-changed')
+        field.classList.remove('Save_Field-changed')
         field.removeAttribute('data-changed')
       }
-      for (let face of tagged) face.classList.remove('Save_Label')
-      for (let label of labels) label.replaceWith(...label.childNodes)
       face.close()
       mount.remove()
     },

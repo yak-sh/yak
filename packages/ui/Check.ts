@@ -1,24 +1,38 @@
 /**
  * A check box or a radio and the words it answers to, the label around
  * both, so pressing the words presses the box:
- * `<Check><Check.Input type="checkbox" />Send reminders</Check>`. A
- * `Check.Note` among the words says what choosing it means, muted. Which are
+ * `<Check><Check.Input type="checkbox" />Send reminders</Check>`. Words
+ * given as text are drawn in a `Check.Label`, where a form that saves marks
+ * them changed (@yaks/ux `bindSave`). A `Check.Note` among the words says
+ * what choosing it means, muted. Which are
  * checked, and what checking one does, are the caller's.
  *
  * @module
  */
 
 import type { Sheet } from './sheet.ts'
-import { createElement as h, type ReactNode } from 'react'
-import { block, type Part } from './el.ts'
+import { Children, createElement as h, type ReactNode } from 'react'
+import { block, type Part, type Props } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 
+let Box = block('label', 'Check', {
+  Input: 'input',
+  Label: 'span',
+  Note: 'span',
+})
+
 /** A box or a radio and its words. */
-export let Check: Part & Record<'Input' | 'Note', Part> = block(
-  'label',
-  'Check',
-  { Input: 'input', Note: 'span' },
-)
+export let Check: Part & Record<'Input' | 'Label' | 'Note', Part> = Object
+  .assign(
+    ({ children, ...props }: Props) =>
+      h(
+        Box,
+        props,
+        Children.map(children, (kid) =>
+          typeof kid == 'string' && kid.trim() ? h(Box.Label, null, kid) : kid),
+      ),
+    { Input: Box.Input, Label: Box.Label, Note: Box.Note },
+  )
 
 /** What it is, in a line. */
 export let description = 'A check box or a radio, and its words.'

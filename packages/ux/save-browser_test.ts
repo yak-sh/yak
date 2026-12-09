@@ -7,13 +7,13 @@ let markup = `<html><body><main>
   <form data-save="operator">
     <input type="hidden" name="token" value="csrf">
     <div class="Form_Field"><label class="Form_Label" for="instructions">Instructions</label><textarea id="instructions" name="instructions">Be brief</textarea></div>
-    <label class="Form_Field">Model<input name="model" value="small"></label>
+    <label class="Form_Field"><span class="Form_Label">Model</span><input name="model" value="small"></label>
     <fieldset data-save-field>
-      <legend>Mode</legend>
-      <label><input type="radio" name="mode" value="ask" checked>Ask</label>
-      <label><input type="radio" name="mode" value="act">Act</label>
+      <legend class="Form_Label">Mode</legend>
+      <label class="Check"><input type="radio" name="mode" value="ask" checked><span class="Check_Label">Ask</span></label>
+      <label class="Check"><input type="radio" name="mode" value="act"><span class="Check_Label">Act</span></label>
     </fieldset>
-    <div class="Form_Field"><label><input type="checkbox" name="enabled" value="yes" checked>Enabled</label></div>
+    <label class="Check"><input type="checkbox" name="enabled" value="yes" checked><span class="Check_Label">Enabled</span><span class="Check_Note"> Runs it</span></label>
   </form>
   <form data-save="space">
     <div class="Form_Field"><label class="Form_Label" for="name">Name</label><input id="name" name="name" value="My space"></div>
@@ -123,7 +123,7 @@ for (let width of [1280, 390]) {
   test(`marking a field leaves its label and control tree unchanged at ${width}px`, async () => {
     using p = page(width)
     let field = p.field('model').parentElement!
-    let label = field.querySelector('.Save_Label')!
+    let label = field.querySelector('.Form_Label')!
     let shape = () => [...field.querySelectorAll('*')]
     let before = shape()
     equal(label.textContent, 'Model')
@@ -174,27 +174,21 @@ for (let width of [1280, 390]) {
   })
 }
 
-test('binding marks standalone legends and labels and restores them on close', () => {
-  let legend: HTMLElement, label: HTMLElement
-  {
-    using p = page()
-    legend = p.$('legend')
-    label = p.$('[name="enabled"]').parentElement!
-    equal(legend.classList.contains('Save_Label'), true)
-    equal(label.classList.contains('Save_Label'), true)
-    let ask = p.$<HTMLInputElement>('[value="ask"]')
-    let act = p.$<HTMLInputElement>('[value="act"]')
-    ask.checked = false
-    act.checked = true
-    p.fire(act, 'change')
-    equal(p.$('.Save_Field-changed > .Save_Label'), legend)
-    let enabled = p.$<HTMLInputElement>('[name="enabled"]')
-    enabled.checked = false
-    p.fire(enabled, 'change')
-    equal(label.parentElement!.hasAttribute('data-changed'), true)
-  }
-  equal(legend.classList.contains('Save_Label'), false)
-  equal(label.classList.contains('Save_Label'), false)
+test('binding leaves the page as drawn, marking a field only while it changes', () => {
+  using p = page()
+  let main = parseHTML(markup).document.querySelector('main')!.outerHTML
+  equal(p.$('main').outerHTML, main)
+  let act = p.$<HTMLInputElement>('[value="act"]')
+  p.$<HTMLInputElement>('[value="ask"]').checked = false
+  act.checked = true
+  p.fire(act, 'change')
+  equal(p.$('.Save_Field-changed > .Form_Label').textContent, 'Mode')
+  let enabled = p.$<HTMLInputElement>('[name="enabled"]')
+  enabled.checked = false
+  p.fire(enabled, 'change')
+  equal(p.$('.Save_Field-changed > .Check_Label').textContent, 'Enabled')
+  p.binding.discard()
+  equal(p.$('main').outerHTML, main)
 })
 
 test('Discard restores text, radios and checkboxes without writing', () => {

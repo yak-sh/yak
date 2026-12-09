@@ -55,7 +55,10 @@
 .Save_Field {
   min-width: 0;
 }
-.Save_Field > :is(.Form_Label, .Save_Label)::after {
+/* A changed field's mark beside its label: the label of a field in a form
+   that saves (a Form.Label, or the words of a Check standing alone) keeps
+   its room from the first paint, so marking it never moves the page. */
+:is(form[data-save] :is(.Form_Field, [data-save-field]) > .Form_Label, form[data-save] .Check:not(:is(.Form_Field, [data-save-field]) *) > .Check_Label, .Save_Field > .Save_Label)::after {
   content: '';
   display: inline-block;
   width: .45em;
@@ -67,7 +70,7 @@
   filter: var(--drawn, none);
   opacity: 0;
 }
-.Save_Field-changed > :is(.Form_Label, .Save_Label)::after {
+.Save_Field-changed > :is(.Form_Label, .Check_Label, .Save_Label)::after {
   opacity: 1;
 }
 .Save_Notice {
