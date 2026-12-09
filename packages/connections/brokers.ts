@@ -242,9 +242,15 @@ let guide = async (fetcher: Fetch) => {
   return managed
 }
 
+let timedOut = (e: unknown) => e instanceof Error && e.name == 'TimeoutError'
+
 /** Nango (nango.dev), reached with an environment's secret key. */
 export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
-  let ask = async (path: string, init: RequestInit = {}) => {
+  let ask = async (
+    path: string,
+    init: RequestInit = {},
+    signal = AbortSignal.timeout(30_000),
+  ) => {
     let res = await fetcher(`${NANGO}${path}`, {
       ...init,
       headers: {
@@ -253,9 +259,19 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
         accept: 'application/json',
       },
       redirect: 'manual',
-      signal: AbortSignal.timeout(30_000),
+      signal,
+    }).catch((e) => {
+      throw signal.aborted ? signal.reason : e
     })
-    let body = await res.json().catch(() => ({})) as Record<string, unknown>
+    let body = await res.json().catch((e) => {
+      // Headers can arrive while the body is still stuck. A partial reply
+      // did not say that no sign-in finished.
+      if (res.ok) {
+        if (signal.aborted) throw signal.reason
+        if (timedOut(e)) throw e
+      }
+      return {}
+    }) as Record<string, unknown>
     if (!res.ok) {
       let error = body.error as Record<string, unknown> | string | undefined
       let said = typeof error == 'string'
@@ -335,7 +351,16 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
         'tags[end_user_id]': eid,
         integrationId: integration,
       })
-      let { connections } = await ask(`/connections?${q}`) as {
+      // A pending sign-in is checked while the caller waits. Give this
+      // read one fresh attempt after a timeout, within the old 30s budget.
+      let path = `/connections?${q}`
+      let deadline = AbortSignal.timeout(30_000)
+      let first = AbortSignal.any([deadline, AbortSignal.timeout(10_000)])
+      let answer = await ask(path, {}, first).catch((e) => {
+        if (deadline.aborted || !timedOut(e)) throw e
+        return ask(path, {}, deadline)
+      })
+      let { connections } = answer as {
         connections?: Record<string, unknown>[]
       }
       let tags = (c: Record<string, unknown>) =>
