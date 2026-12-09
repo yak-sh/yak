@@ -163,7 +163,7 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
   let start = h(
     Button,
     { mod: 'go', href: to('studio#new') },
-    'Upload your book',
+    'Print your book',
   )
   let guide = h(
     Button,
@@ -522,11 +522,15 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
           Band.Inner,
           {},
           h(Band.Eyebrow, {}, 'Ready when you are'),
-          h(Band.Title, { id: 'start-title' }, 'Print your book.'),
+          h(
+            Band.Title,
+            { id: 'start-title' },
+            'See your book’s price and delivery dates.',
+          ),
           h(
             Band.Lede,
             {},
-            'Upload its PDF to see its price and delivery dates. Still making it? The ',
+            'Upload its PDF and your quote shows both before you pay. Still making it? The ',
             h(
               'a',
               { href: to('make-a-picture-book-in-chatgpt') },

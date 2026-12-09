@@ -80,7 +80,7 @@ export let Top: FunctionComponent<{ base: string; studio?: boolean }> = (
             { mod: 'quiet', href: to('make-a-picture-book-in-chatgpt') },
             'Read the free guide',
           ),
-          h(Button, { mod: 'go', href: to('studio#new') }, 'Start your book'),
+          h(Button, { mod: 'go', href: to('studio#new') }, 'Print your book'),
         ),
     ),
   )
