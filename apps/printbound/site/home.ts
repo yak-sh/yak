@@ -415,7 +415,7 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
                 h(
                   Sparks.Item,
                   { mod: 'aside' },
-                  `Softcover from your text: from ${SOFTCOVER}.`,
+                  `Only have the words? A softcover laid out from a pasted chat or Markdown file is from ${SOFTCOVER}.`,
                 ),
               ),
             ),
