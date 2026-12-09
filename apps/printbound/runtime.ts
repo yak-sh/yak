@@ -150,9 +150,12 @@ export let REJECT = 'Cancel and refund'
 let review = async (
   store: Store,
   order: Order,
-  reviewer: string,
+  reviewer: string | undefined,
   base: URL,
 ): Promise<Review> => {
+  if (!reviewer) {
+    throw new Error('PrintBound has no one to review orders before printing')
+  }
   let decision = derivedEid(
     JSON.stringify(['printbound review', order.entity.eid]),
   )
@@ -248,9 +251,6 @@ export let runtime = async (
       : 'https://api.lulu.com',
     fetch: call,
   })
-  if (!preview && !settings.reviewer) {
-    throw new Error('PrintBound has no one to review orders before printing')
-  }
   if (!preview && (!env.LULU_KEY || !env.LULU_SECRET)) {
     throw new InputError(
       'The print seller must connect its authorized Lulu account before taking orders',
@@ -308,7 +308,7 @@ export let runtime = async (
     review: (order) =>
       preview
         ? Promise.resolve({ verdict: 'approved', decision: 'preview' })
-        : review(env.APP, order, settings.reviewer!, appBase(request)),
+        : review(env.APP, order, settings.reviewer, appBase(request)),
     begin: (draft) => {
       if (!settings.font && !(draft.interior && draft.cover)) {
         throw new InputError(
