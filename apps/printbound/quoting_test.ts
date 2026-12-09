@@ -47,8 +47,9 @@ let declared = Object.entries(manifest.$defs).flatMap(([name, def]) =>
     : []
 )
 
-// A store holding one prepared document of `who`, and a printer that prices
-// whatever `price` says, as the scheduled step would reach it.
+// A store holding one prepared hardcover of `who`, and a printer that prints
+// a copy for whatever `price` says and ships it for $5.69 plus $1.50 tax, as
+// the scheduled step would reach it.
 let fixture = async (price: () => Promise<number>) => {
   let g = graph({
     vocab,
@@ -87,14 +88,20 @@ let fixture = async (price: () => Promise<number>) => {
   let ports = {
     store,
     preview: false,
-    margin: 0,
+    pricing: { margin: 2000, hardcover: 4999 },
     contact: 'printbound@yaks.app',
     now: () => '2026-12-09T15:00:00Z',
     issue: (quote: unknown) => Promise.resolve(quote),
     printer: {
-      quote: async () => {
-        let total = await price()
-        return { currency: 'USD', subtotal: total, shipping: 0, tax: 0, total }
+      quote: async (print: { quantity: number }) => {
+        let print_cost = await price() * print.quantity, shipping = 569
+        return {
+          currency: 'USD',
+          subtotal: print_cost + shipping,
+          shipping,
+          tax: 150,
+          total: print_cost + shipping + 150,
+        }
       },
       arrival: () =>
         Promise.resolve({ earliest: '2026-12-18', latest: '2026-12-22' }),
@@ -127,14 +134,49 @@ test('a studio quote is priced by the scheduled step and read back with its deli
     document: string
     arrival: object
   }
-  equal([quote.total, quote.document, quote.arrival], [3421, document, {
-    earliest: '2026-12-18',
-    latest: '2026-12-22',
-  }])
+  equal([quote.total, quote.document, quote.arrival], [
+    5499 + 569 + 150,
+    document,
+    {
+      earliest: '2026-12-18',
+      latest: '2026-12-22',
+    },
+  ])
   await assertRejects(
     () => ask('quote_status', { request: asked.id }, { ...who, person: 'b' }),
     InputError,
   )
+})
+
+// T-6666, 2026-12-09: a book sells for Lulu's print cost plus $20 an order,
+// rounded up to the next .99, and a hardcover never under $49.99 a copy;
+// shipping and tax are added at cost.
+test('a quote prices the book as print cost plus the margin, at .99, above the hardcover floor', async () => {
+  for (
+    let [cost, quantity, subtotal] of [
+      [3421, 1, 5499],
+      [3499, 1, 5499],
+      [3500, 1, 5599],
+      [1860, 1, 4999],
+      [1860, 2, 9998],
+      [4000, 2, 10099],
+    ]
+  ) {
+    let { ask, ports, document } = await fixture(() => Promise.resolve(cost))
+    let asked = await ask(
+      'quote_request',
+      order(document, { quantity }),
+      who,
+    ) as {
+      id: string
+    }
+    await quoteStep(ports, asked.id)
+    let quote = await ask('quote_status', { request: asked.id }, who) as {
+      subtotal: number
+      total: number
+    }
+    equal([quote.subtotal, quote.total], [subtotal, subtotal + 569 + 150])
+  }
 })
 
 test('a studio quote refuses an incomplete address before anything is scheduled', async () => {

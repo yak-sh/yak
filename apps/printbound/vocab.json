@@ -387,6 +387,9 @@
         "margin": {
           "type": "integer"
         },
+        "hardcover": {
+          "type": "integer"
+        },
         "contact": {
           "type": "string"
         },

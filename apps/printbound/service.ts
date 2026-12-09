@@ -21,6 +21,7 @@ import { type Address, type Print, ProviderError, validPrint } from './lulu.ts'
 import { token } from '@yaks/graph/sha256'
 import { apply, compare, query, type Store } from './orders.ts'
 import { SERVICE } from './request.ts'
+import { price, type Pricing } from './pricing.ts'
 
 export type Prepared = Manifest & {
   title: string
@@ -45,7 +46,7 @@ export type ServicePorts = Fulfillment & {
   payment: (order: Order) => Promise<Order['print_paid']>
   file: (blob: string) => Promise<{ base64: string; mime: string }>
   preview: boolean
-  margin: number
+  pricing: Pricing
   contact: string
 }
 
@@ -174,6 +175,12 @@ let quoted = async (
     ports.printer.quote(print),
     ports.printer.arrival(print),
   ])
+  let items = price(
+    ports.pricing,
+    cost.subtotal - cost.shipping,
+    manifest.specification.id,
+    print.quantity,
+  )
   let quote: Quote = {
     id: crypto.randomUUID(),
     buyer: person,
@@ -202,9 +209,9 @@ let quoted = async (
       name: print.shipping,
       cents: cost.shipping,
     },
-    subtotal: cost.subtotal - cost.shipping + ports.margin,
+    subtotal: items,
     tax: cost.tax,
-    total: cost.total + ports.margin,
+    total: items + cost.shipping + cost.tax,
     expires: new Date(Date.parse(ports.now()) + 60 * 60_000).toISOString(),
   }
   await ports.issue(quote)

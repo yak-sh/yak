@@ -27,7 +27,9 @@ type Selected = Target & Account & { buyer: string }
 let local = (name: string) =>
   fileURLToPath(new URL('../apps/' + name, import.meta.url))
 let tool = async (at: Selected, name: string, args: Record<string, unknown>) =>
-  saidBy(await rpc(at.bearer)('tools/call', { name, arguments: args }) as Reply)
+  saidBy(
+    await rpc(at.bearer)('tools/call', { name, arguments: args }) as Reply,
+  )
 let target = ({ at }: Target) => {
   let [space, app] = at.split('/')
   return { space, app }
@@ -100,7 +102,8 @@ try {
     preview: true,
     font: await font(printer, config.font),
     product: 'text',
-    margin: 0,
+    margin: 2000,
+    hardcover: 4999,
     contact: 'preview@example.invalid',
   })
   await configure(coloring, 'coloring_runtime', {

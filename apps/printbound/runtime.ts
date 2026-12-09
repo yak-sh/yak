@@ -26,6 +26,8 @@ type Settings = {
     font?: string
     product: string
     margin: number
+    /** The least a hardcover copy sells for, in cents. */
+    hardcover?: number
     contact: string
     sandbox?: boolean
     /** The person who reads every paid order before it is printed. */
@@ -237,8 +239,9 @@ export let runtime = async (
   }
   let settings = configured.print_service, now = () => new Date().toISOString()
   if (
-    !Number.isSafeInteger(settings.margin) || settings.margin < 0 ||
-    !settings.contact
+    ![settings.margin, settings.hardcover ?? 0].every((cents) =>
+      Number.isSafeInteger(cents) && cents >= 0
+    ) || !settings.contact
   ) {
     throw new Error('PrintBound has incomplete seller configuration')
   }
@@ -262,7 +265,7 @@ export let runtime = async (
     printer,
     now,
     preview,
-    margin: settings.margin,
+    pricing: { margin: settings.margin, hardcover: settings.hardcover },
     contact: settings.contact,
     authorize: async (order) => {
       if ((order.print_order.preview === true) !== preview) {
