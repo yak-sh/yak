@@ -907,8 +907,10 @@ person, after that person approves the connection. Request access with
 
 The response contains `connection`, `at` and `url`. Send the person to `url`,
 the platform's consent page. It shows which app is requesting access, which
-service it wants and the operations requested. Choosing Allow returns them to
-the app. Opening the consent page alone grants nothing.
+service it wants and the operations requested. Choosing Allow or Cancel returns
+them to the app, or to the page named in the body's `return` when that is one of
+the app's own addresses: on its space's host, or on a domain attached to it.
+Opening the consent page alone grants nothing.
 
 After approval, call `POST ./api/service` with `{service, name, args}`. An
 operation without approval answers 403. The `service_connect` connector tool

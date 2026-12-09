@@ -67,18 +67,20 @@ export let printer =
     return JSON.parse(result.value.answer) as Record<string, unknown>
   }
 /** Ask yaks.app to connect PrintBound for the parent this worker serves: the
- * answer names the page where they allow it. The worker asks, not the page,
- * because the worker is who vouches for its customer (yaks.app's
- * `customer`). */
-export let connecting = (binding: Binding, service: string) => async () => {
-  if (!service) throw unconnected()
-  return await served<{ url: string }>(
-    await posted(binding, '/service/connect', {
-      service,
-      operations: OPERATIONS,
-    }),
-  )
-}
+ * answer names the page where they allow it, which brings them `back` to the
+ * book they asked from. The worker asks, not the page, because the worker is
+ * who vouches for its customer (yaks.app's `customer`). */
+export let connecting =
+  (binding: Binding, service: string) => async (back?: unknown) => {
+    if (!service) throw unconnected()
+    return await served<{ url: string }>(
+      await posted(binding, '/service/connect', {
+        service,
+        operations: OPERATIONS,
+        ...typeof back == 'string' ? { return: back } : {},
+      }),
+    )
+  }
 export let edition = (book: Book, pages: Page[]) =>
   sha256(
     JSON.stringify([

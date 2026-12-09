@@ -64,6 +64,7 @@ export let serviceRoute = async (
           who,
           body.service,
           body.operations as string[],
+          body.return,
         ),
       )
     }

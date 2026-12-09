@@ -330,6 +330,61 @@ test('service customers retain their identity and lose authority after revocatio
   )
 })
 
+test('the consent page returns the person to the page of the app they asked from', async () => {
+  await using p = platform(SECRET)
+  let { env, source, app, eli } = await merchantScene(p)
+  let grant = await granting(
+    SECRET,
+    storeName(source.space, source.app),
+    { person: eli, role: null },
+  )
+  let cookie = await as(eli)
+  let returning = async (back: string) => {
+    let pending = await (await apps.fetch(
+      visit('/cookbook/api/service/connect', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-yak-grant': grant },
+        body: JSON.stringify({
+          service: app.eid,
+          operations: ['order'],
+          return: back,
+        }),
+      }),
+      env,
+    )).json() as { url: string }
+    let page = await apex(
+      new Request(pending.url, { headers: { cookie } }),
+      env,
+      '/connect/service',
+    )
+    let { document } = parseHTML(await page.text())
+    let fields = Object.fromEntries(
+      [...document.querySelectorAll('input')].map((i) => [i.name, i.value]),
+    )
+    let approved = await apex(
+      new Request('https://yaks.app/connect/service', {
+        method: 'POST',
+        headers: {
+          cookie,
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams(fields),
+      }),
+      env,
+      '/connect/service',
+    )
+    return [
+      document.querySelector('a')?.getAttribute('href'),
+      approved.headers.get('location'),
+    ]
+  }
+  let book = 'https://ada.yaks.app/studio/book/1'
+  assertEquals(await returning(book), [book, book])
+  let away = 'https://ada.yaks.app/cookbook/'
+  assertEquals(await returning('https://elsewhere.example/steal'), [away, away])
+  assertEquals(await returning('http://ada.yaks.app/studio'), [away, away])
+})
+
 test("a private app's customer calls its services through its worker, and only there", async () => {
   await using p = platform(SECRET)
   let { env, dir, source, app, eli, requests } = await merchantScene(p)
@@ -376,6 +431,10 @@ test("a private app's customer calls its services through its worker, and only t
     '/connect/service',
   )
   assertEquals(approved.status, 303)
+  assertEquals(
+    approved.headers.get('location'),
+    'https://ada.yaks.app/cookbook/',
+  )
   assertEquals((await asked('/service', browser, order)).status, 403)
   let called = await asked('/service', worker, order)
   assertEquals(called.status, 200)

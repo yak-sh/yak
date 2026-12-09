@@ -269,7 +269,7 @@ export let run = async (world: World): Promise<void> => {
   }
   /** yaks.app asks the parent to allow PrintBound on its own page. */
   let connect = async () => {
-    let { url } = await request('connect', {})
+    let { url } = await request('connect', { back: location.href })
     location.assign(url)
   }
   /** Do what a pressed button names in `data-act`. */

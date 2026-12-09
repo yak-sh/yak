@@ -25,13 +25,17 @@ type Ask = {
   operations: string[]
   /** The source app's worker vouched for the person (session.ts `customer`). */
   customer?: true
+  /** The page of the app they asked from, where Allow and Cancel return. */
+  back?: string
   exp: number
 }
 type Consent = { person: string; request: string; exp: number }
 let DOOR = '/connect/service'
 let HOUR = 60 * 60
 
-/** Retain the ask and return the platform page where it can be approved. */
+/** Retain the ask and return the platform page where it can be approved.
+ * `back` is the page asked from; the person returns there once they answer,
+ * if it is one of the app's own addresses. */
 export let askService = async (
   env: Env,
   dir: Directory,
@@ -39,6 +43,7 @@ export let askService = async (
   who: Who,
   service: string,
   operations: string[],
+  back?: unknown,
 ) => {
   let connection = await requestService(
     env,
@@ -56,6 +61,7 @@ export let askService = async (
       service,
       operations,
       ...who.customer ? { customer: true as const } : {},
+      ...await own(env, dir, source, back) ? { back: back as string } : {},
       exp: Math.floor(Date.now() / 1000) + HOUR,
     } satisfies Ask,
     env.SESSION_SECRET!,
@@ -68,6 +74,23 @@ export let askService = async (
 
 let backTo = (env: Env, source: { space: Space; app: App }) =>
   `https://${spaceHost(env, source.space.slug)}/${source.app.slug}/`
+
+/** Whether `back` is a page of the app's own: on its space's host, or on a
+ * domain attached to the app or its space. */
+let own = async (
+  env: Env,
+  dir: Directory,
+  source: { space: Space; app: App },
+  back: unknown,
+) => {
+  if (typeof back != 'string') return false
+  let at = URL.parse(back)
+  if (at?.protocol != 'https:') return false
+  if (at.host == spaceHost(env, source.space.slug)) return true
+  let host = await dir.hostname(at.hostname)
+  return !!host && !host.trashed && host.stage == 'active' &&
+    [source.app.eid, source.space.eid].includes(host.serves ?? '')
+}
 
 /** Browser sessions alone reach this door; request and consent have separate seals. */
 export let serviceConsent = async (req: Request, env: Env) => {
@@ -133,7 +156,7 @@ export let serviceConsent = async (req: Request, env: Env) => {
         ask.service,
         ask.operations,
       )
-      return Response.redirect(backTo(env, source), 303)
+      return Response.redirect(ask.back ?? backTo(env, source), 303)
     }
     let consent = await seal(
       'service-consent',
@@ -178,7 +201,7 @@ export let serviceConsent = async (req: Request, env: Env) => {
         held('consent', consent),
         send('Allow'),
       ),
-      h('a', { href: backTo(env, source) }, 'Cancel'),
+      h('a', { href: ask.back ?? backTo(env, source) }, 'Cancel'),
     )
   } catch (error) {
     if (error instanceof CallError) return refused(error)

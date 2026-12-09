@@ -212,7 +212,7 @@ test("PrintBound's refusal reaches the person in PrintBound's words", async () =
   assertEquals(refused.message, 'PrintBound cannot reach Lulu for you')
 })
 
-test('connecting asks for the operations and answers the page where the parent allows them', async () => {
+test('connecting asks for the operations and answers the page where the parent allows them, which returns to their book', async () => {
   let sent: unknown[] = []
   let service = crypto.randomUUID()
   let connect = connecting({
@@ -221,9 +221,11 @@ test('connecting asks for the operations and answers the page where the parent a
       return Promise.resolve(Response.json({ url: 'https://yaks.app/allow' }))
     },
   }, service)
-  assertEquals(await connect(), { url: 'https://yaks.app/allow' })
+  let book = 'https://crayonbloom.com/studio/book/1'
+  assertEquals(await connect(book), { url: 'https://yaks.app/allow' })
   assertEquals(sent, [['/service/connect', {
     service,
     operations: OPERATIONS,
+    return: book,
   }]])
 })

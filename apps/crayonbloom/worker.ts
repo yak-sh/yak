@@ -157,7 +157,8 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       if (request.method !== 'POST') {
         throw new Refusal('Use the controls on this page.', 405)
       }
-      return reply(await connecting(env.STORE, runtime.printer)())
+      let { back } = await request.json().catch(() => ({}))
+      return reply(await connecting(env.STORE, runtime.printer)(back))
     }
     if (action === 'settings') {
       let styles = await db.query('.coloring_style&?coloring_style&?doc')
