@@ -9,9 +9,10 @@
 // directory's are the same entity: `choosing` copies the box's whole, price
 // and all, and every step of that model is priced and bounded by it
 // (`listingOf`).
-import type { Bundle, Comp, Eid, Storage } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph, Storage } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
 import { type Listed, MODEL, type Price, PROVIDER } from '@yaks/model'
+import { line } from '@yaks/query'
 import { CONTEXT, estimateTokens, seqOf, textOf } from '@yaks/session'
 
 /** The persona every Operator is worn on, kept in the directory. */
@@ -20,6 +21,8 @@ export let BASE: Eid = derivedEid('operator-persona|base')
 /** What reads rows by eid: a graph, or the directory as the Operator reads
  * it. */
 export type Rows = Pick<Storage, 'get'>
+
+type Choices = Rows & Partial<Pick<Graph, 'read'>>
 
 /** A model, by its provider's name and its own. */
 export type Choice = { provider: string; model: string }
@@ -93,13 +96,19 @@ let OWN = [
  * ```
  */
 export let namedBy = async (
-  rows: Rows,
+  rows: Choices,
   persona: Eid,
 ): Promise<Choice | undefined> => {
-  let [held] = await rows.get([persona])
+  let projected = await rows.read?.(
+    line`.entity.eid=${persona}&.fields=using,using.provider.provider.name,using.model.model.name`,
+  )
+  let held = projected
+    ? projected.find((row) => row.entity.eid == persona)
+    : (await rows.get([persona]))[0]
   let using = comp(held, 'using')
   if (!using?.provider || !using.model) return undefined
-  let found = await rows.get([String(using.provider), String(using.model)])
+  let found = projected ??
+    await rows.get([String(using.provider), String(using.model)])
   let at = (eid: unknown) => found.find((b) => b?.entity.eid == eid)
   let provider = comp(at(using.provider), PROVIDER)?.name
   let model = comp(at(using.model), MODEL)?.name
