@@ -1,6 +1,7 @@
 import { clock, equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { type ResponseEvent, transport } from './transport.ts'
+import { IDLE } from './socket.ts'
 
 let completed = {
   type: 'response.completed',
@@ -113,7 +114,7 @@ test('saved continuations reuse a socket without changing the stored response or
     'response.output_text.delta',
     'response.completed',
   ])
-  await now.advance(30_000)
+  await now.advance(IDLE)
   equal(socket.readyState, 3)
 })
 

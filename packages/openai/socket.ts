@@ -75,6 +75,12 @@ let eventsFrom = (
   })
 }
 
+/** How long an idle connection is kept for the next request. In `checks`, a
+ * visit's first message on a fresh connection waited 1.6-1.9 s for first
+ * text, and one on a connection still held about 1.2 s (T-6437). Five
+ * minutes covers a person pausing between messages. */
+export let IDLE = 5 * 60_000
+
 /** Take a socket for a request, or leave it to HTTP when the upgrade fails
  * or another generation holds it. No generation is sent by this function. */
 export let responsesSocket = (fetcher: typeof fetch, clock: Clock) => {
@@ -123,7 +129,7 @@ export let responsesSocket = (fetcher: typeof fetch, clock: Clock) => {
         events: (request, signal) => eventsFrom(socket, request, signal),
         release: (reuse) => {
           busy = false
-          if (reuse && socket.readyState == 1) idle = clock.after(30_000, close)
+          if (reuse && socket.readyState == 1) idle = clock.after(IDLE, close)
           else close()
         },
       }
