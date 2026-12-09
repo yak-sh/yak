@@ -7,7 +7,8 @@
       "body": "Upload the PDF of the book you've made, with a cover if you have one. We check every page by hand and email you the price, a preview of the printed book and a payment link."
     },
     "form": {
-      "thanks": "Thank you. We have your book. We'll look over every page by hand and email you the price with shipping, a preview of the printed book and a payment link, usually within a day. Nothing is charged until you pay through that link.",
+      "thanks": "Thank you. We have your book. We'll look over every page by hand and email you its price, plus shipping at cost, with a preview of the printed book and a payment link, usually within a day. Nothing is charged until you pay through that link.",
+      "from": "hello@printbound.net",
       "notify": ["4565ac83-2399-4414-a6da-f83619628fa0"]
     }
   },
