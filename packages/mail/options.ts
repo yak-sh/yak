@@ -58,6 +58,9 @@ export type Options = {
 export type Transport = {
   /** a name in Host.senders, or `stash` */
   via: string
+  /** the sender for a letter from an address at each of these domains, by
+   * name, where a domain is verified at another provider than `via`'s */
+  domains?: Record<string, string>
 }
 
 /** The arrival endpoint: where a mail edge posts a letter, and what it must

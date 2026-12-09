@@ -184,6 +184,14 @@ So the configuration names the sender's plugin and selects it:
 }
 ```
 
+A sending domain is verified at one provider, so `domains` names the sender for
+a letter from each domain verified elsewhere; every other letter goes through
+`via`. With
+`"sender": { "via": "resend", "domains": { "books.example": "cloudflare" } }`, a
+letter from `hello@books.example` leaves through `cloudflare`. A letter whose
+own sender cannot send yet waits alone; letters wait as a whole only when no
+sender can send.
+
 A message's `to` accepts an address or a list, and `replyAddress` chooses where
 replies arrive. `replyTo` remains the RFC Message-ID being answered. A sender
 preserves those fields and `cc`.
