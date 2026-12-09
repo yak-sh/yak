@@ -1,6 +1,13 @@
 import { sleep } from '@yaks/fp'
 import type { Host } from '@yaks/host'
-import { path, type Result, ticket, type Work } from './box-wire.ts'
+import {
+  acknowledgeCompletion,
+  completionStream,
+  path,
+  type Result,
+  ticket,
+  type Work,
+} from './box-wire.ts'
 import { domains, sendingKeys } from './domains.ts'
 import { retrieved } from './receive.ts'
 
@@ -9,7 +16,7 @@ type Options = {
 }
 
 export let service = async (
-  host: Host,
+  host: Pick<Host, 'vault' | 'report'>,
   options: Options = {},
   signal: AbortSignal = AbortSignal.abort(),
 ): Promise<void> => {
@@ -28,10 +35,12 @@ export let service = async (
       headers: {
         authorization: 'Bearer ' + await ticket(secret, method, body),
         'content-type': 'application/json',
+        ...method === 'POST' ? { [completionStream]: '1' } : {},
       },
       ...body ? { body } : {},
       redirect: 'manual',
-      signal: AbortSignal.timeout(20_000),
+      // A POST opens its reply early but can take longer to finish storage.
+      signal: AbortSignal.timeout(method === 'POST' ? 120_000 : 20_000),
     })
     if (!response.ok) {
       throw new Error(`Resend box endpoint returned HTTP ${response.status}`)
@@ -74,7 +83,7 @@ export let service = async (
           undefined,
           JSON.stringify({ id, result }),
         )
-        await accepted.body?.cancel()
+        await acknowledgeCompletion(accepted)
         if ('name' in job && 'token' in result) {
           await keys.acknowledged(job.name)
         }

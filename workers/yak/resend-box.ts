@@ -1,8 +1,16 @@
 import { bodyOf, holding } from '@yaks/blob'
 import { queue } from '@yaks/resend/box-queue'
-import { authorized, type Completion, digest } from '@yaks/resend/box-wire'
+import {
+  authorized,
+  type Completion,
+  completionReply,
+  completionStream,
+  digest,
+} from '@yaks/resend/box-wire'
 import { decoded } from '@yaks/resend/receive'
+import { background, caught } from './defects.ts'
 import type { Env } from './env.ts'
+import { left, waiting } from './lib/waits.ts'
 import { dropMailSender, hasMailSender, setMailSender } from './mail-sender.ts'
 import { publishSubdomainMail } from './space-mail.ts'
 
@@ -38,38 +46,49 @@ export let box = async (request: Request, env: Env): Promise<Response> => {
     )
   }
   let completion = JSON.parse(raw) as Completion
-  await mail.complete(
-    completion,
-    async (incoming, source) => {
-      let text = new TextEncoder()
-      let letters = await decoded(incoming, env.MAIL_FETCH)
-      for (let letter of letters) {
-        letter.sources = [...letter.sources ?? [], {
-          name: 'event.json',
-          type: 'application/json',
-          bytes: text.encode(source.body),
-        }, {
-          name: 'event-envelope.json',
-          type: 'application/json',
-          bytes: text.encode(JSON.stringify({
-            url: source.url,
-            method: 'POST',
-            headers: source.headers,
-          })),
-        }]
-      }
-      await (await import('./inbox.ts')).received(letters, env)
-    },
-    async (name, records, token) => {
-      if (!records) return await dropMailSender(env, name)
-      await publishSubdomainMail(env, name, records)
-      await setMailSender(
-        env,
-        name,
-        !!records.length && records.every((r) => r.arrived),
-        token,
-      )
-    },
+  let work = waiting('resend_box_completion_wait', () =>
+    mail.complete(
+      completion,
+      async (incoming, source) => {
+        let text = new TextEncoder()
+        let letters = await decoded(incoming, env.MAIL_FETCH)
+        for (let letter of letters) {
+          letter.sources = [...letter.sources ?? [], {
+            name: 'event.json',
+            type: 'application/json',
+            bytes: text.encode(source.body),
+          }, {
+            name: 'event-envelope.json',
+            type: 'application/json',
+            bytes: text.encode(JSON.stringify({
+              url: source.url,
+              method: 'POST',
+              headers: source.headers,
+            })),
+          }]
+        }
+        await (await import('./inbox.ts')).received(letters, env)
+      },
+      async (name, records, token) => {
+        if (!records) return await dropMailSender(env, name)
+        await publishSubdomainMail(env, name, records)
+        await setMailSender(
+          env,
+          name,
+          !!records.length && records.every((r) => r.arrived),
+          token,
+        )
+      },
+    )).catch((error) => {
+      caught(error, { request: 'Resend box completion' })
+      throw error
+    })
+  background(work.then(() => {}, () => {}))
+  let remaining = left()
+  return await completionReply(
+    work,
+    request.headers.get(completionStream) === '1',
+    remaining == null ? 3_000 : Math.max(0, Math.min(3_000, remaining - 1_000)),
+    env.CLOCK,
   )
-  return Response.json({ ok: true })
 }

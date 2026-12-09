@@ -2,9 +2,16 @@
 // `email.received` posted at `/mail/resend` (mail-receipts.ts), read in full
 // on the box with the full-access key, and filed by the path
 // a letter from Email Routing takes (inbox.ts `arrived`).
-import { assertEquals, assertStringIncludes } from '@std/assert'
-import { cleanup, test, until } from '@yaks/testing'
-import { path, ticket, type Work } from '@yaks/resend/box-wire'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import { cleanup, clock, test, until } from '@yaks/testing'
+import { MailPending } from '@yaks/resend/box-queue'
+import {
+  acknowledgeCompletion,
+  completionStream,
+  path,
+  ticket,
+  type Work,
+} from '@yaks/resend/box-wire'
 import { retrieved } from '@yaks/resend/receive'
 import { webhook } from '../../packages/resend/testing.ts'
 import {
@@ -16,6 +23,7 @@ import {
   seed,
   unique,
 } from './probe.ts'
+import { boxMail } from './resend-box.ts'
 
 let secret = 'whsec_' + btoa('the inbox webhook key')
 let bridge = 'the box bridge key'
@@ -213,4 +221,63 @@ test('a letter Resend received for nobody here is answered with why, once its do
     authentication: { spf: 'fail', dkim: 'fail', dmarc: 'fail' },
   })
   assertEquals(letters(k, 'cy@forged.example'), [])
+})
+
+test('a slow Resend domain write does not hold up the start of its completion reply', async () => {
+  let time = clock(Date.now())
+  let mail = boxMail(k.env)
+  let name = 'mail.example.org'
+  await assertRejects(() => mail.domains.setup(name), MailPending)
+  let { jobs: [work] } = await mail.work()
+  let records = [{ type: 'MX', name, value: 'in.example.org', arrived: true }]
+  let completion = JSON.stringify({
+    id: work.id,
+    result: { domain: { name, records } },
+  })
+  let saved = Promise.withResolvers<void>()
+  let writing = Promise.withResolvers<void>()
+  let put = k.env.BLOBS.put
+  let was = k.env.CLOCK
+  k.env.CLOCK = time
+  k.env.BLOBS.put = async (key, ...args) => {
+    if (key.startsWith('platform/resend-box/domains/')) {
+      writing.resolve()
+      await saved.promise
+    }
+    return await put.call(k.env.BLOBS, key, ...args)
+  }
+  try {
+    let reply = k.at(k.host, path, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + await ticket(bridge, 'POST', completion),
+        [completionStream]: '1',
+      },
+      body: completion,
+    })
+    await Promise.race([
+      writing.promise,
+      reply.then((res) => {
+        throw new Error(`Expected a domain write, got HTTP ${res.status}`)
+      }),
+    ])
+    await time.advance(3_000)
+    let response = await reply
+    assertEquals(response.status, 200)
+    let acknowledged = false
+    let confirmation = acknowledgeCompletion(response).then(() => {
+      acknowledged = true
+    })
+    await time.advance(59_625 - 3_000)
+    assertEquals(acknowledged, false)
+    assertEquals((await mail.work()).jobs, [work])
+    saved.resolve()
+    await confirmation
+    assertEquals(await mail.domains.setup(name), { name, records })
+    assertEquals((await mail.work()).jobs, [])
+  } finally {
+    saved.resolve()
+    k.env.BLOBS.put = put
+    k.env.CLOCK = was
+  }
 })
