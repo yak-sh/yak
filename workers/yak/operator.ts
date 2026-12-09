@@ -4804,7 +4804,10 @@ export let operating = (
             implementations[provider]?.warm?.(model)
           )
           : undefined
-        let titles = options.latencyTrial && env.AI
+        // Warm the Reads' title vectors on page open. In turn 6eea995a,
+        // cold titles finished 0.5 s after the message embedding (T-6437).
+        // The title cache and the space's embedding budget still apply.
+        let titles = env.AI
           ? Promise.all([
             workFor(session).then((work) => work.space),
             readsOf(g, session, { bases: heldBases(env) }),
