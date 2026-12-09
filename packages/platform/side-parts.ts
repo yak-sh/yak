@@ -132,6 +132,10 @@ export let link = (at: Item) => {
         undefined,
       [WARM]: at.warm,
       'data-side-app': at.app ? JSON.stringify(at.app) : undefined,
+      // An app's row is the app's on every page, though its link opens the
+      // app beside whichever conversation shows: a swap keeps the row, its
+      // image and its fit (@yaks/ui/navigate `morph`).
+      'data-key': at.app?.slug,
       ...at.menu ? menuOf(at.menu) : {},
       mod: at.current && 'on',
       'aria-current': at.current ? 'page' : undefined,
@@ -322,6 +326,8 @@ export let choice = (
           Select.Option,
           {
             href: to(s),
+            // The space's on every page, though it leads to the page shown.
+            'data-key': s.slug,
             'data-space-choice': s.slug,
             'aria-selected': String(s.slug == here.slug),
             'aria-current': s.slug == here.slug ? 'true' : undefined,
