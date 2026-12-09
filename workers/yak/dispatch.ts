@@ -191,10 +191,14 @@ export let scriptName = (store: string) =>
 export let WARMING = 'x-yak-warm'
 let DISPATCH_TRACE = 'x-yak-dispatch-trace'
 
+// `typed` is each module the script carries whose type its name does not say
+// (`typed` below): Cloudflare hands a script's modules back untyped, so the
+// wrapper is where the wrap pass (rewrap.ts) reads them again.
 export let shim = (
   main = WORKER,
   tunneled: string[] = [],
   ai: string | null = null,
+  typed: Record<string, string> = {},
 ) =>
   `import app from ${JSON.stringify('./' + main)}
 export * from ${JSON.stringify('./' + main)}
@@ -205,6 +209,7 @@ let WARMING = '${WARMING}'
 let DISPATCH_TRACE = '${DISPATCH_TRACE}'
 let TUNNELED = ${JSON.stringify(tunneled)}
 let AI = ${JSON.stringify(ai)}
+let TYPED = ${JSON.stringify(typed)}
 let first = true
 
 export default {
@@ -320,13 +325,14 @@ export let SHIM = shim()
 // every script already uploaded the new one (rewrap.ts).
 export let WRAP = 'wrap-' +
   sha256(
-    shim('$main', ['$door'], '$ai') + JSON.stringify(uploadLimits),
+    shim('$main', ['$door'], '$ai', { $module: '$type' }) +
+      JSON.stringify(uploadLimits),
   ).slice(0, 16)
 
 /** What a wrapper `shim` wrote wraps (the app's entry module, its tunneled
- * doors and its models' name), read back off the lines it spells them on, or
- * null where `text` is not such a wrapper. A wrapper older than a door says
- * nothing of it, and had none. */
+ * doors, its models' name and the modules its names do not type), read back
+ * off the lines it spells them on, or null where `text` is not such a
+ * wrapper. A wrapper older than a door says nothing of it, and had none. */
 export let wrapping = (text: string) => {
   let line = (name: string) =>
     new RegExp(`^let ${name} = (.*)$`, 'm').exec(text)?.[1]
@@ -334,10 +340,12 @@ export let wrapping = (text: string) => {
   if (!main) return null
   let tunneled = line('TUNNELED')
   let ai = line('AI')
+  let typed = line('TYPED')
   return {
     main: (JSON.parse(main) as string).replace(/^\.\//, ''),
     tunneled: tunneled ? JSON.parse(tunneled) as string[] : [],
     ai: ai ? JSON.parse(ai) as string | null : null,
+    typed: typed ? JSON.parse(typed) as Record<string, string> : {},
   }
 }
 
@@ -1121,19 +1129,51 @@ export type Module = {
 // (https://developers.cloudflare.com/workers/runtime-apis/webassembly/javascript/),
 // a `.txt` as a string, and anything else as an ArrayBuffer. A wasm part sent
 // as JavaScript is a syntax error at upload, which is what a mislabelled
-// module looks like from the agent's side.
+// module looks like from the agent's side. A script the app wrote in
+// TypeScript or JSX goes up compiled under its own name (@yaks/esbuild/link
+// `serverUpload`), so it is an ES module too.
+
+/** What Cloudflare calls an ES module. */
+export let ESM = 'application/javascript+module'
+
 let TYPES: Record<string, string> = {
-  js: 'application/javascript+module',
-  mjs: 'application/javascript+module',
+  js: ESM,
+  mjs: ESM,
+  ts: ESM,
+  mts: ESM,
+  cts: ESM,
+  tsx: ESM,
+  jsx: ESM,
   wasm: 'application/wasm',
   txt: 'text/plain',
 }
 
-/** What Cloudflare calls an ES module. */
-export let ESM = TYPES.js
-
 export let moduleType = (name: string) =>
   TYPES[name.slice(name.lastIndexOf('.') + 1)] ?? 'application/octet-stream'
+
+/** Each of `modules` whose type its name does not say, such as a JSON file
+ * imported as a value, which goes up as an ES module: what the wrapper
+ * records (`shim`).
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let bytes = new Uint8Array()
+ * assertEquals(
+ *   typed([
+ *     { name: 'worker.ts', bytes, type: ESM },
+ *     { name: 'data.json', bytes, type: ESM },
+ *     { name: 'lib.wasm', bytes },
+ *   ]),
+ *   { 'data.json': ESM },
+ * )
+ * ```
+ */
+export let typed = (modules: Module[]) =>
+  Object.fromEntries(
+    modules.flatMap((m) =>
+      m.type && m.type != moduleType(m.name) ? [[m.name, m.type]] : []
+    ),
+  )
 
 /**
  * The modules the script carries: the app source (default `worker.js`), its
@@ -1253,7 +1293,7 @@ export let upload = async (
   let tunneled = (config.vpc_services ?? []).map((v) => v.binding)
   part(
     WRAPPER,
-    shim(config.main, tunneled, config.ai?.binding) +
+    shim(config.main, tunneled, config.ai?.binding, typed(modules)) +
       retirementExports([
         ...new Set([...archives, ...retired.map((r) => r.to)]),
       ]),

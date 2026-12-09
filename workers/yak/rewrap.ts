@@ -10,7 +10,8 @@
 // the platform's limits (`uploadLimits`), and its bindings are inherited by
 // name, except the kernel service binding apps once held. The wrapper and removal land in one upload; secrets stay unread
 // (https://developers.cloudflare.com/api/resources/workers_for_platforms/subresources/dispatch/subresources/namespaces/subresources/scripts/methods/update/).
-// The app's own modules go back byte for byte, tagged in that same upload.
+// The app's own modules go back byte for byte and typed as they were sent,
+// tagged in that same upload.
 // The directory runs it at each release and daily after (facets/wrap-*.ts),
 // so a script an older kernel uploaded while a release rolled out is caught
 // by the next pass.
@@ -31,7 +32,7 @@ import {
 } from './dispatch.ts'
 import { observability, WRAPPER } from './wrangler_app.ts'
 import { uploadLimits } from '@yaks/platform/app-worker'
-import { caught } from './defects.ts'
+import { defect } from './defects.ts'
 import type { Env } from './env.ts'
 import type { Bundle } from '@yaks/graph'
 import { sleep } from '@yaks/fp'
@@ -86,7 +87,7 @@ export let parts = (
     if (next < 0) break
     let said = DEC.decode(body.subarray(head, start))
     let name = /name="([^"]*)"/.exec(said)?.[1]
-    // A part keeps the type it was sent as: a compiled `.ts` is JavaScript.
+    // A part keeps the type it says, where it says one.
     let type = /^content-type:\s*([^\r\n;]+)/im.exec(said)?.[1].trim()
     // The CRLF before the next delimiter belongs to it, not to the part.
     if (name) {
@@ -186,10 +187,15 @@ export let rewrap = async (
     []
   part(
     WRAPPER,
-    shim(was.main, was.tunneled, was.ai) +
+    shim(was.main, was.tunneled, was.ai, was.typed) +
       retirementExports([...new Set(archives)]),
   )
-  for (let m of modules) if (m.name != WRAPPER) part(m.name, m.bytes, m.type)
+  // The content door names each part without its type, so a module goes back
+  // as the wrapper recorded it, else as its name says: a compiled `worker.ts`
+  // sent back untyped was a data module, and its `fetch` was gone.
+  for (let m of modules) {
+    if (m.name != WRAPPER) part(m.name, m.bytes, m.type ?? was.typed[m.name])
+  }
   await answered(
     await sent(env, `/${name}`, { method: 'PUT', body }, wait),
   )
@@ -203,7 +209,9 @@ export let MOST = 100
 
 /** Every script in the namespace not wearing this release's wrapper,
  * rewrapped, up to {@link MOST} a pass. A script that fails is reported and
- * left for the next pass; the others go on. */
+ * left for the next pass; the others go on. Cloudflare refusing an upload is
+ * reported too: the upload is the platform's own, so its 400 is our fault and
+ * not a caller's. */
 export let rewrapped = async (
   env: Env,
   most = MOST,
@@ -220,7 +228,7 @@ export let rewrapped = async (
       if (await rewrap(env, id, wait)) done++
     } catch (e) {
       failed++
-      caught(e, { request: 'rewrap', script: id })
+      defect(e, { request: 'rewrap', script: id })
     }
   }
   return { rewrapped: done, failed, left: Math.max(0, stale.length - most) }

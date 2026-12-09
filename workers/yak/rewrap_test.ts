@@ -3,7 +3,7 @@
 // it forward at each version of the Worker.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { shim, WRAP, wrapping } from './dispatch.ts'
+import { ESM, shim, WRAP, wrapping } from './dispatch.ts'
 import { uploadLimits } from '@yaks/platform/app-worker'
 import { DAILY, forward, parts, rewrapped, ROW } from './rewrap.ts'
 import type { Env } from './env.ts'
@@ -125,12 +125,18 @@ let bytes = async (form: FormData, name: string) =>
   new Uint8Array(await (form.get(name) as File).arrayBuffer())
 
 test('a wrapper says what it wraps, and an older one had no doors', () => {
-  assertEquals(wrapping(shim('src/app.js', ['BOX'], 'AI')), {
+  assertEquals(wrapping(shim('src/app.js', ['BOX'], 'AI', { 'a.json': ESM })), {
     main: 'src/app.js',
     tunneled: ['BOX'],
     ai: 'AI',
+    typed: { 'a.json': ESM },
   })
-  assertEquals(wrapping(OLD), { main: 'src/app.js', tunneled: [], ai: null })
+  assertEquals(wrapping(OLD), {
+    main: 'src/app.js',
+    tunneled: [],
+    ai: null,
+    typed: {},
+  })
   assertEquals(wrapping('export default {}'), null)
 })
 
@@ -191,6 +197,32 @@ test("a stale script gets this release's wrapper and keeps its own modules", asy
   assertEquals((form.get('src/lib.wasm') as File).type, 'application/wasm')
   assertEquals(scripts.jeff_recipes.tags, [WRAP])
   assertEquals(scripts.jeff_recipes.settings!.bindings, [])
+})
+
+test('a compiled module goes back as the ES module it was sent as, though the content door names no type', async () => {
+  let typed = { 'data.json': ESM }
+  let scripts: Record<string, Script> = {
+    church: {
+      modules: {
+        '__yak_entry.js': ENC.encode(shim('worker.ts', [], null, typed)),
+        'worker.ts': ENC.encode('export default { fetch() {} }'),
+        'data.json': ENC.encode('export default {}'),
+        'lib.wasm': WASM,
+      },
+      tags: null,
+    },
+  }
+  let { writes } = await account(scripts, () => rewrapped(env, undefined, wait))
+  let types = (name: string) => (writes[0].form.get(name) as File).type
+  assertEquals(
+    ['worker.ts', 'data.json', 'lib.wasm'].map(types),
+    [ESM, ESM, 'application/wasm'],
+  )
+  assertEquals(
+    wrapping(await (writes[0].form.get('__yak_entry.js') as File).text())!
+      .typed,
+    typed,
+  )
 })
 
 test('rewrapping removes the kernel binding while retaining resources and secrets in the same upload', async () => {
