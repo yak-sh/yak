@@ -537,6 +537,28 @@ test('many writes at once, each moving the draft’s commit, all land', async ()
   assertEquals(wrote.flatMap((w) => w.wrote).length, 12)
 })
 
+test('writes made at once land together, not one round each', async () => {
+  let { write, read, heard, collisions } = made()
+  let paths = Array.from({ length: 12 }, (_, i) => `${i}.txt`)
+  let wrote = await Promise.all(paths.map((path) => write({ [path]: 'one' })))
+  assertEquals(wrote.flatMap((w) => w.wrote).sort(), paths.sort())
+  assertEquals(new Set(wrote.map((w) => w.draft)).size, 1)
+  // The first goes alone; the rest came while it went, and go as one.
+  assertEquals([heard.length, collisions()], [2, 0])
+  for (let path of paths) assertEquals(await read(path), 'one')
+})
+
+test('of writes made at once, one that fails fails alone', async () => {
+  let { edit, write, read } = made()
+  let [bad, good] = await Promise.allSettled([
+    edit(() => Promise.reject(new Error('no'))),
+    write({ 'b.txt': 'two' }),
+  ])
+  assertEquals(bad.status, 'rejected')
+  assertEquals(good.status, 'fulfilled')
+  assertEquals(await read('b.txt'), 'two')
+})
+
 let concurrentWrites = made()
 let sameHeadWrites = made()
 await sameHeadWrites.write({ 'a.txt': 'one' })
@@ -547,13 +569,11 @@ test('two writers at once lose neither write', async () => {
   assertEquals(await read('b.txt'), 'two')
 })
 
-test('same-head writers retry and preserve both versions in history', async () => {
-  let { write, read, past, collisions } = sameHeadWrites
-  let before = collisions()
+test('two writes of one path at once both stay in its history', async () => {
+  let { write, read, past } = sameHeadWrites
   await Promise.all([write({ 'a.txt': 'left' }), write({ 'a.txt': 'right' })])
   let now = (await read('a.txt'))!
   assert(['left', 'right'].includes(now), now)
-  assert(collisions() > before, 'same-head writes must exercise the retry')
   let all = await past('a.txt')
   for (let text of ['left', 'right']) {
     assert(all.some((w) => w.sha == sha(text)))

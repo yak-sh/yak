@@ -796,6 +796,54 @@ export let applied = (files: Files, changes: Change[]) => {
   return out
 }
 
+export type GitEdit = { commit?: string; ref?: Bundle }
+
+/** What {@link modifying} answers one write. */
+export type Modified<T> = {
+  value: T
+  wrote: string[]
+  already: string[]
+  /** the draft the write landed in, none where it changed nothing */
+  draft: string | null
+  /** the app's open drafts once it landed */
+  drafts: AppDraft[]
+}
+
+// One write to an app's draft, waiting for a round to land in.
+type Edit = {
+  raw: Objects
+  dir: Directory
+  space: Space
+  app: App
+  who: Who
+  act: (
+    draft: Draft,
+    app: App,
+    attempt: number,
+  ) => Promise<{ changes: Change[]; value: unknown }>
+  tell: Tell
+  asked?: DraftTarget
+  time: Clock
+  git?: GitEdit
+  // The eid a draft opened on purpose takes ({@link NEW}), the same however
+  // often the write goes round.
+  opened: string | null
+  // Bytes this write already put, so one that goes round again does not send
+  // them twice.
+  stored: Set<string>
+  // The rounds it has gone.
+  rounds: number
+  done: (answer: Modified<unknown>) => void
+  failed: (e: unknown) => void
+}
+
+let ROUNDS = 32
+
+// The writes of each app that came while a round of its was going, by the
+// app's eid: they go together in the next. An isolate talks to one
+// directory, so an app's eid names the same app in every request it serves.
+let queued = new Map<string, Edit[]>()
+
 /**
  * A write into one of an app's drafts: the one `asked` names, else the
  * writer's own (`chosen`), else a new one, which `asked` {@link NEW} opens
@@ -805,6 +853,15 @@ export let applied = (files: Files, changes: Change[]) => {
  * it runs again if the draft moved under it (a deploy began or ended, another
  * write to the same draft), so it decides and does nothing it cannot repeat.
  *
+ * Writes to one app go a round at a time in an isolate: those made while a
+ * round goes wait for it and go together in the next, and the ones into one
+ * draft, by one writer, land as one commit. Every write to a draft moves its
+ * commit, so made one round each, N writes at once (an Operator's batch of
+ * file edits) took N rounds and the last waited on all of them (bug
+ * fc75f6e7). Writes in a round each decide on the draft as the round read
+ * it, so two that change one path never share a round: the later goes in the
+ * next, over the first.
+ *
  * A change that leaves a path as the draft already holds it is left out: a
  * write sent again after it was cut off puts and records only what did not
  * land, and says which were there (`already`). Answers which paths it wrote,
@@ -812,11 +869,7 @@ export let applied = (files: Files, changes: Change[]) => {
  * the draft has a preview link. `now` is the writer's clock; persisted draft
  * stamps order edits even when that clock stops or moves backwards.
  */
-export type GitEdit = { commit?: string; ref?: Bundle }
-
-let ROUNDS = 32
-
-export let modifying = async <T>(
+export let modifying = <T>(
   raw: Objects,
   dir: Directory,
   space: Space,
@@ -831,42 +884,125 @@ export let modifying = async <T>(
   asked?: DraftTarget,
   time: Clock = system,
   git?: GitEdit,
-): Promise<{
-  value: T
-  wrote: string[]
-  already: string[]
-  /** the draft the write landed in, none where it changed nothing */
-  draft: string | null
-  /** the app's open drafts once it landed */
-  drafts: AppDraft[]
-}> => {
-  // Bytes this call already put, so a write that goes round again does not
-  // send them twice.
-  let stored = new Set<string>()
-  // The eid a draft opened on purpose takes ({@link NEW}), the same however
-  // often the write goes round.
-  let opened = typeof asked != 'function' && opensNew(asked)
-    ? openedFor(app, asked)
-    : null
-  let row = app
-  // Every write to a draft moves its commit, so of writes made at once one
-  // lands a round and the rest go again: the bound is how many may be at once.
-  for (let n = 0; n < ROUNDS; n++) {
-    // The app's drafts and its newest write, which names the draft a writer
-    // with none of its own opens: read in one turn, they answer from one
-    // state, so a draft another write of its opened is either seen or opened
-    // on the same head, and the two race for one eid. Only a release that
-    // took the draft this write goes into holds it; the guard on the app's
-    // fence sends round a write a release began under. The app's row reads
-    // in the same turn, so `waiting` answers from it without a trip.
-    let [standing, rows, head] = await Promise.all([
-      latest(dir, space, row),
-      dir.drafts(row),
-      dir.newestWrite(row),
-    ])
-    row = standing
-    let drafts = await marked(dir, row, withLegacy(row, rows))
-    let into = await selecting(dir, row, drafts, who, asked)
+): Promise<Modified<T>> =>
+  new Promise((done, failed) => {
+    let edit: Edit = {
+      raw,
+      dir,
+      space,
+      app,
+      who,
+      act,
+      tell,
+      asked,
+      time,
+      git,
+      opened: typeof asked != 'function' && opensNew(asked)
+        ? openedFor(app, asked)
+        : null,
+      stored: new Set(),
+      rounds: 0,
+      done: done as Edit['done'],
+      failed,
+    }
+    let waiting = queued.get(app.eid)
+    if (waiting) waiting.push(edit)
+    else {
+      queued.set(app.eid, [])
+      void going(app.eid, [edit])
+    }
+  })
+
+// An app's rounds, one after another, each taking every write that came while
+// the one before it went, until none is left.
+let going = async (eid: string, edits: Edit[]) => {
+  while (edits.length) {
+    // A round that fails before it can tell its writes apart fails them all.
+    let again = await round(edits).catch((e) => {
+      for (let edit of edits) edit.failed(e)
+      return []
+    })
+    edits = [...again, ...queued.get(eid)!]
+    queued.set(eid, [])
+  }
+  queued.delete(eid)
+}
+
+// One round of an app's writes: the app's drafts and its newest write read
+// once, then each draft's writes landed together. Answers the writes to go
+// round again.
+let round = async (edits: Edit[]): Promise<Edit[]> => {
+  let [{ dir, space, app }] = edits
+  let more = (e: Edit) => {
+    if (++e.rounds < ROUNDS) return [e]
+    e.failed(
+      refuse('conflict', `app ${e.app.slug} changed during edit; retry`),
+    )
+    return []
+  }
+  // The app's drafts and its newest write, which names the draft a writer
+  // with none of its own opens: read in one turn, they answer from one
+  // state, so a draft another write of its opened is either seen or opened
+  // on the same head, and the two race for one eid. Only a release that
+  // took the draft this write goes into holds it; the guard on the app's
+  // fence sends round a write a release began under. The app's row reads
+  // in the same turn, so `waiting` answers from it without a trip.
+  let [standing, rows, head] = await Promise.all([
+    latest(dir, space, app),
+    dir.drafts(app),
+    dir.newestWrite(app),
+  ])
+  let drafts = await marked(dir, standing, withLegacy(standing, rows))
+  // Each write's draft: the one it names or holds, else the one it opens,
+  // named as `landing` names it.
+  let aimed = (await Promise.all(edits.map(async (e, i) => {
+    try {
+      let into = await selecting(dir, standing, drafts, e.who, e.asked)
+      let id = into?.eid ?? freshEid(standing, e, head)
+      // A write that carries its own commit goes alone.
+      let by = e.git ? `git ${i}` : JSON.stringify(vouched(e.who))
+      return [{ e, into, key: `${id}|${by}` }]
+    } catch (err) {
+      e.failed(err)
+      return []
+    }
+  }))).flat()
+  let groups = groupBy(aimed, (a) => a.key).values()
+  return (await Promise.all(
+    [...groups].map((group) =>
+      landing(standing, drafts, head, group[0].into, group.map((a) => a.e))
+        .then((again) => again.flatMap(more))
+    ),
+  )).flat()
+}
+
+// The eid of the draft a write with none opens: the one it asked to open,
+// else the writer's own, named for the writer and the app's newest write, so
+// two first writes of one conversation at once race for one eid and the
+// second lands in the draft the first opened.
+let freshEid = (app: App, e: Edit, head: string | null) => {
+  let via = e.who.agent && e.who.via ? e.who.via : null
+  return e.opened ?? derivedEid(
+    `app_draft|${app.eid}|${via ?? e.who.person ?? ''}|${head ?? ''}`,
+  )
+}
+
+// Writes into one draft by one writer, landed as one commit. Answers those to
+// go round again: all of them where the draft moved under them, and any that
+// changes a path one before it in the round changed.
+let landing = async (
+  standing: App,
+  drafts: AppDraft[],
+  head: string | null,
+  into: AppDraft | null,
+  edits: Edit[],
+): Promise<Edit[]> => {
+  let [{ raw, dir, space, who, time, git, tell }] = edits
+  let row = standing
+  // Those not yet answered, and those whose changes the commit carries.
+  let pending = new Set(edits)
+  let taken: Edit[] = []
+  try {
     row = await waiting(
       dir,
       space,
@@ -878,166 +1014,208 @@ export let modifying = async <T>(
     )
     // A release completed while waiting. Select again from the open drafts
     // before treating an unchanged write as a success.
-    if (row.version != standing.version) continue
-    try {
-      let draft = await drafting(raw, dir, row, into)
-      let { changes, value } = await act(draft, row, n)
+    if (row.version != standing.version) return [...pending]
+    let draft = await drafting(raw, dir, row, into)
+    // Each write decides on the draft as it stands, in the order they came.
+    let paths = new Set<string>()
+    let decided: {
+      e: Edit
+      value: unknown
+      todo: Change[]
+      already: string[]
+    }[] = []
+    let later: Edit[] = []
+    for (let e of edits) {
+      let made
+      try {
+        made = await e.act(draft, row, e.rounds)
+      } catch (err) {
+        e.failed(err)
+        pending.delete(e)
+        continue
+      }
       // A batch naming one path twice keeps the last, as a person would
       // expect.
-      let last = [...new Map(changes.map((c) => [c.path, c])).values()]
+      let last = [...new Map(made.changes.map((c) => [c.path, c])).values()]
+      if (last.some((c) => paths.has(c.path))) {
+        later.push(e)
+        continue
+      }
+      for (let c of last) paths.add(c.path)
       let todo = last.filter((c) =>
         (c.sha ?? null) != (draft.files[c.path] ?? null)
       )
       let already = last.filter((c) => !todo.includes(c)).map((c) => c.path)
-      if (!todo.length && !git?.commit) {
-        return { value, wrote: [], already, draft: into?.eid ?? null, drafts }
-      }
-      // The bytes go to the bucket while the draft's commit is made over them
-      // in hand (gitobj.ts `draftCommit`), which publishes nothing naming them
-      // before they land.
-      let held = new Map(
-        todo.flatMap((c) =>
-          c.bytes && c.sha && !stored.has(c.sha)
-            ? [[c.sha, c.bytes]] as const
-            : []
-        ),
-      )
-      let kept = lanes(LANES)([...held], async ([sha, bytes]) => {
-        await raw.put(addressed(sha), bytes)
-        stored.add(sha)
-      })
-      kept.catch(() => {})
-      let fresh = !into
-      let via = who.agent && who.via ? who.via : null
-      let d: AppDraft = into ?? {
-        // A writer's own draft is named for the writer and the app's newest
-        // write, so two first writes of one conversation at once race for
-        // one eid and the second lands in the draft the first opened.
-        eid: opened ?? derivedEid(
-          `app_draft|${row.eid}|${via ?? who.person ?? ''}|${head ?? ''}`,
-        ),
-        base: row.version,
-        by: who.person || null,
-        via,
-        at: null,
-        previewed: null,
-        branch: null,
-      }
-      let id = d.eid
-      // A retry has reread the winner. Its rows must sort after that winner
-      // even if the clock has not ticked: derived eids are not write order.
-      // Advance only from this draft's persisted stamp, never an isolate-wide
-      // counter (which would keep pushing unrelated apps into the future).
-      let lastAt = draft.rows.reduce((last, w) => {
-        let at = Date.parse(w.at ?? '')
-        return Number.isFinite(at) ? Math.max(last, at) : last
-      }, -Infinity)
-      let at = new Date(Math.max(time.now(), lastAt + 1)).toISOString()
-      if (fresh || d.legacy) {
-        d = {
-          ...d,
-          at: d.at ??
-            (newest(draft.rows).at(-1)?.at ?? at),
-        }
-      }
-      // Each row is named for the row it supersedes, so two writers who read
-      // the same state of a path race for one eid: the first lands, and the
-      // guard sends the other round to write over it.
-      let heads = new Map<string, string>()
-      for (let w of newest(draft.rows)) {
-        if (!heads.has(w.path)) heads.set(w.path, w.eid)
-      }
-      let pointer = unpointed(d)
-      let openingRow = opening(row, d, fresh)
-      let [, commit] = await Promise.all([
-        kept,
-        git?.commit ? { sha: git.commit } : dir.git && draftCommit(
-          dir.git,
-          id,
-          applied(draft.files, todo),
-          at,
-          d.commit ?? row.commit ?? null,
-          draft.committed ?? draft.files,
-          { held, kept },
-        ),
-      ])
-      await dir.stamp({
-        entities: [
-          ...git?.ref ? [git.ref] : [],
-          {
-            entity: { eid: row.eid },
-            ...pointer.app ? { app: pointer.app } : {},
-            $was: {
-              app: {
-                fence: token(row.fence ?? null),
-                source: token(row.source ?? null),
-                version: token(row.version ?? null),
-                ...pointer.was,
-              },
-            },
-          },
-          commit
-            ? {
-              ...openingRow,
-              app_draft: { ...openingRow.app_draft, commit: commit.sha },
-              $was: {
-                app_draft: {
-                  ...openingRow.$was.app_draft,
-                  commit: token(d.commit ?? null),
-                },
-              },
-            }
-            : openingRow,
-          ...todo.map((c) => ({
-            entity: {
-              eid: derivedEid(
-                `written|${row.eid}|${id}|${c.path}|${heads.get(c.path) ?? ''}`,
-              ),
-            },
-            $was: { written: { path: token(null) } },
-            written: {
-              app: row.eid,
-              draft: id,
-              ...commit ? { commit: commit.sha } : {},
-              path: c.path,
-              ...c.sha ? { sha: c.sha } : {},
-              ...draft.files[c.path] ? { was: draft.files[c.path] } : {},
-              ...c.size != null ? { size: c.size } : {},
-              at,
-              by: who.person || null,
-            },
-          })),
-        ],
-      }, vouched(who))
-      await tell({
-        app: row.eid,
-        link: linkFor(row, d),
-        draft: id,
-        branch: d.previewed || (!d.by && row.followed) ? d.branch : null,
-        files: todo.map((c) => ({ path: c.path, sha: c.sha ?? null })),
-        at,
-      }, draft)
-      return {
-        value,
-        wrote: todo.map((c) => c.path),
-        already,
-        draft: id,
-        drafts: [
-          ...drafts.filter((o) => o.eid != id),
-          // Written just now, so no release has left it behind.
-          {
-            ...d,
-            ...commit ? { commit: commit.sha } : {},
-            legacy: undefined,
-            behind: undefined,
-          },
-        ],
-      }
-    } catch (e) {
-      if (!(e instanceof Stale) || e.eid == git?.ref?.entity.eid) throw e
+      decided.push({ e, value: made.value, todo, already })
     }
+    let todo = decided.flatMap((d) => d.todo)
+    if (!todo.length && !git?.commit) {
+      for (let d of decided) {
+        pending.delete(d.e)
+        d.e.done({
+          value: d.value,
+          wrote: [],
+          already: d.already,
+          draft: into?.eid ?? null,
+          drafts,
+        })
+      }
+      return later
+    }
+    taken = decided.map((d) => d.e)
+    // The bytes go to the bucket while the draft's commit is made over them
+    // in hand (gitobj.ts `draftCommit`), which publishes nothing naming them
+    // before they land.
+    let held = new Map(
+      decided.flatMap(({ e, todo }) =>
+        todo.flatMap((c) =>
+          c.bytes && c.sha && !e.stored.has(c.sha)
+            ? [[c.sha, { bytes: c.bytes, e }]] as const
+            : []
+        )
+      ),
+    )
+    let kept = lanes(LANES)([...held], async ([sha, { bytes, e }]) => {
+      await raw.put(addressed(sha), bytes)
+      e.stored.add(sha)
+    })
+    kept.catch(() => {})
+    let fresh = !into
+    let via = who.agent && who.via ? who.via : null
+    let d: AppDraft = into ?? {
+      eid: freshEid(row, edits[0], head),
+      base: row.version,
+      by: who.person || null,
+      via,
+      at: null,
+      previewed: null,
+      branch: null,
+    }
+    let id = d.eid
+    // A retry has reread the winner. Its rows must sort after that winner
+    // even if the clock has not ticked: derived eids are not write order.
+    // Advance only from this draft's persisted stamp, never an isolate-wide
+    // counter (which would keep pushing unrelated apps into the future).
+    let lastAt = draft.rows.reduce((last, w) => {
+      let at = Date.parse(w.at ?? '')
+      return Number.isFinite(at) ? Math.max(last, at) : last
+    }, -Infinity)
+    let at = new Date(Math.max(time.now(), lastAt + 1)).toISOString()
+    if (fresh || d.legacy) {
+      d = {
+        ...d,
+        at: d.at ??
+          (newest(draft.rows).at(-1)?.at ?? at),
+      }
+    }
+    // Each row is named for the row it supersedes, so two writers who read
+    // the same state of a path race for one eid: the first lands, and the
+    // guard sends the other round to write over it.
+    let heads = new Map<string, string>()
+    for (let w of newest(draft.rows)) {
+      if (!heads.has(w.path)) heads.set(w.path, w.eid)
+    }
+    let pointer = unpointed(d)
+    let openingRow = opening(row, d, fresh)
+    let [, commit] = await Promise.all([
+      kept,
+      git?.commit ? { sha: git.commit } : dir.git && draftCommit(
+        dir.git,
+        id,
+        applied(draft.files, todo),
+        at,
+        d.commit ?? row.commit ?? null,
+        draft.committed ?? draft.files,
+        { held: new Map([...held].map(([sha, h]) => [sha, h.bytes])), kept },
+      ),
+    ])
+    await dir.stamp({
+      entities: [
+        ...git?.ref ? [git.ref] : [],
+        {
+          entity: { eid: row.eid },
+          ...pointer.app ? { app: pointer.app } : {},
+          $was: {
+            app: {
+              fence: token(row.fence ?? null),
+              source: token(row.source ?? null),
+              version: token(row.version ?? null),
+              ...pointer.was,
+            },
+          },
+        },
+        commit
+          ? {
+            ...openingRow,
+            app_draft: { ...openingRow.app_draft, commit: commit.sha },
+            $was: {
+              app_draft: {
+                ...openingRow.$was.app_draft,
+                commit: token(d.commit ?? null),
+              },
+            },
+          }
+          : openingRow,
+        ...todo.map((c) => ({
+          entity: {
+            eid: derivedEid(
+              `written|${row.eid}|${id}|${c.path}|${heads.get(c.path) ?? ''}`,
+            ),
+          },
+          $was: { written: { path: token(null) } },
+          written: {
+            app: row.eid,
+            draft: id,
+            ...commit ? { commit: commit.sha } : {},
+            path: c.path,
+            ...c.sha ? { sha: c.sha } : {},
+            ...draft.files[c.path] ? { was: draft.files[c.path] } : {},
+            ...c.size != null ? { size: c.size } : {},
+            at,
+            by: who.person || null,
+          },
+        })),
+      ],
+    }, vouched(who))
+    await tell({
+      app: row.eid,
+      link: linkFor(row, d),
+      draft: id,
+      branch: d.previewed || (!d.by && row.followed) ? d.branch : null,
+      files: todo.map((c) => ({ path: c.path, sha: c.sha ?? null })),
+      at,
+    }, draft)
+    let open = [
+      ...drafts.filter((o) => o.eid != id),
+      // Written just now, so no release has left it behind.
+      {
+        ...d,
+        ...commit ? { commit: commit.sha } : {},
+        legacy: undefined,
+        behind: undefined,
+      },
+    ]
+    for (let x of decided) {
+      pending.delete(x.e)
+      x.e.done({
+        value: x.value,
+        wrote: x.todo.map((c) => c.path),
+        already: x.already,
+        draft: id,
+        drafts: open,
+      })
+    }
+    return later
+  } catch (e) {
+    if (e instanceof Stale && e.eid != git?.ref?.entity.eid) {
+      return [...pending]
+    }
+    // A fault before the writes were decided is every one's; after, only
+    // those the commit carried.
+    let hit = taken.length ? taken : [...pending]
+    for (let edit of hit) edit.failed(e)
+    return [...pending].filter((x) => !hit.includes(x))
   }
-  throw refuse('conflict', `app ${app.slug} changed during edit; retry`)
 }
 
 /** A draft closed unreleased (app_files op: discard): its row gone, or
