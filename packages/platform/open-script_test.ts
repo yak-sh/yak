@@ -905,6 +905,19 @@ test('a page whose parts fill their own places holds still at its first paint', 
   equal(page.held(), { settled: 0, moves: [], moved: 0 })
 })
 
+test('a part that moves by itself, its birds flying every frame, moves nothing', async () => {
+  let page = watched(PAGE.replace(
+    '<nav',
+    '<div class="Sky" data-kept-moves data-box="0 0 1280 400"><svg class="Sky_Far" data-box="0 0 1280 400"><path class="Sky_Bird" data-box="10 10 20 8"></path></svg></div><nav',
+  ))
+  let bird = page.document.querySelector('.Sky_Bird')!
+  for (let at = 100; at < 4000; at += 50) {
+    await page.to(at)
+    bird.setAttribute('data-box', `${at / 10} 10 20 8`)
+  }
+  equal(page.held(), { settled: 0, moves: [], moved: 0 })
+})
+
 test('a page waits for its conversation before it holds still, however long', async () => {
   let page = watched(
     PAGE.replace(

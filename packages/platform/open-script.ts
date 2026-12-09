@@ -1,4 +1,5 @@
 import { NAVIGATION_DETAILS } from '@yaks/timing/interaction'
+import { MOVES } from '@yaks/ui/interaction'
 import { RAY_TIMING } from '@yaks/trace/browser'
 
 let HEAD_START = 'yak-head-start'
@@ -45,7 +46,9 @@ export let stillComing =
  * pixels or more across or down, or in width: a page scrolled for the person
  * or a conversation's lines streaming in under a pinned box moves nothing
  * they see, and a part filling in its own reserved place moves nothing. Of
- * a part that moved, what moved inside it with it is not counted again.
+ * a part that moved, what moved inside it with it is not counted again. A
+ * part that moves by itself (`MOVES`: the sky's birds flying every frame) is
+ * no layout, and neither its moves nor its changes are watched.
  *
  * It holds still once nothing changed for `QUIET` ms and nothing is still
  * coming (`stillComing`), or after `LONGEST`; the person's own input, or the
@@ -64,6 +67,14 @@ export let settleProgram: string = `(from, done) => {
     return () => {}
   }
   let skip = /^(script|style|template|link|meta|noscript)$/
+  let itself = '[${MOVES}]'
+  // A change only a part that moves by itself made (@yaks/ui/interaction
+  // \`moving\`): showing or hiding one is still a change around it.
+  let moving = (r) => {
+    let at = r.target.nodeType == 1 ? r.target : r.target.parentElement
+    if (r.type == 'attributes' && /^(hidden|inert|open)$/.test(r.attributeName)) at = at?.parentElement
+    return !!at?.closest(itself)
+  }
   let named = (el) => {
     let first = (el.getAttribute('class') ?? '').trim().split(/\\s+/)[0]
     return el.localName + (first ? '.' + first : '')
@@ -77,7 +88,7 @@ export let settleProgram: string = `(from, done) => {
         let counts = {}
         for (let kid of el.children) {
           if (seen.size >= MOST) break
-          if (skip.test(kid.localName)) continue
+          if (skip.test(kid.localName) || kid.matches(itself)) continue
           let name = named(kid)
           let n = counts[name] = (counts[name] ?? 0) + 1
           let key = path + '>' + name + (n > 1 ? ':' + n : '')
@@ -130,14 +141,16 @@ export let settleProgram: string = `(from, done) => {
   let dirty = false
   let timer = 0
   let idle = 0
-  let watch = new window.MutationObserver(() => wake())
+  let watch = new window.MutationObserver((records) => records.every(moving) || wake())
   watch.observe(doc, { subtree: true, childList: true, attributes: true, characterData: true })
   let shifts
   if (window.PerformanceObserver?.supportedEntryTypes?.includes('layout-shift')) {
     shifts = new window.PerformanceObserver((list) => {
       for (let e of list.getEntries()) {
         if (e.hadRecentInput || e.startTime < from) continue
-        let source = (e.sources ?? []).find((s) => s.node?.nodeType == 1)
+        let source = (e.sources ?? [])
+          .find((s) => s.node?.nodeType == 1 && !s.node.closest(itself))
+        if (!source && e.sources?.some((s) => s.node?.closest?.(itself))) continue
         let name = source ? named(source.node) : 'page'
         let by = source
           ? far([source.previousRect.x, source.previousRect.y, source.previousRect.width],
