@@ -381,12 +381,14 @@ row also counts `moved` and `shifted`, the opens that moved at all.
 
 A press on a link to a page or pane of the site (`Point`) is timed to the frame
 that drew its result (`ms`) and, where its page is watched, to that page's final
-layout (`settled`, counted under `<page> → <target> settled`). A press is judged
-by the later of the two.
+layout (`settled`, counted under `<page> → <target> settled`), with the parts
+that moved as an open's are (`moved`, `moves`). A press is judged by the later
+of the two.
 
 The watch is the page's inline open observer (@yaks/platform/open-script
 `settleProgram`). It compares the page's parts frame by frame until nothing has
 moved for a second and nothing is still coming (an Operator conversation or a
 person's lists, `stillComing`); the person's own input ends it. A part moved
 where it moved both on screen and in the content it scrolls with, so a scroll or
-lines streaming in under a pinned box move nothing.
+lines streaming in under a pinned box move nothing. A part's box is what of it
+shows inside the parts that clip it, so what moves out of sight moves nothing.

@@ -250,6 +250,8 @@ let point = (value: unknown): Point | undefined => {
   let ray = rayOf(value.ray)
   let navigation = navigationOf(value.navigation)
   let { gateway, destination, settled, moved } = value
+  let held = duration(settled) && settled >= ms ? settled : undefined
+  let moves = held != null && count(moved) ? movesOf(value.moves) : undefined
   let form = target == 'submit' && loginForm(value.form)
   return {
     page,
@@ -266,8 +268,9 @@ let point = (value: unknown): Point | undefined => {
       : {},
     ...navigation ? { navigation } : {},
     ...duration(gateway) ? { gateway } : {},
-    ...duration(settled) && settled >= ms ? { settled } : {},
-    ...duration(settled) && settled >= ms && count(moved) ? { moved } : {},
+    ...held == null ? {} : { settled: held },
+    ...held != null && count(moved) ? { moved } : {},
+    ...moves ? { moves } : {},
   }
 }
 
@@ -496,6 +499,7 @@ let rows = (
         ...p.gateway == null ? {} : { gateway: p.gateway },
         ...p.settled == null ? {} : { settled: p.settled },
         ...p.moved ? { moved: p.moved } : {},
+        ...p.moves ? { moves: movesLine(p.moves) } : {},
         ...p.navigation,
         ...app ? { app } : {},
         account: 'person',

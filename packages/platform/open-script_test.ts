@@ -842,7 +842,16 @@ let watched = (markup: string) => {
     'removeEventListener',
     `return (${settleProgram})`,
   )(
-    { MutationObserver, scrollX: 0, scrollY: 0 },
+    {
+      MutationObserver,
+      scrollX: 0,
+      scrollY: 0,
+      // A part clips what overflows it where its markup says `data-clip`.
+      getComputedStyle: (el: Element) => {
+        let overflow = el.hasAttribute('data-clip') ? 'hidden' : 'visible'
+        return { overflowX: overflow, overflowY: overflow, contain: 'none' }
+      },
+    },
     document,
     { now: () => clock },
     (run: () => void, ms: number) => later(run, ms),
@@ -938,5 +947,22 @@ test('the person’s own input ends the watch with what moved before it', async 
   let page = watched(PAGE)
   await page.to(300)
   page.end()
+  equal(page.held(), { settled: 0, moves: [], moved: 0 })
+})
+
+test('a part moves only by what of it shows inside the parts that clip it', async () => {
+  let page = watched(`<div class="Sky" data-clip data-box="0 0 390 0">
+    <svg class="Sky_Far" data-box="-1640 290 3360 480"></svg>
+  </div><section class="Door" data-box="0 0 390 800"></section>`)
+  await page.to(300)
+  let sky = page.document.querySelector('.Sky')!
+  let far = page.document.querySelector('.Sky_Far')!
+  // laid out after the first paint, from a sky of no height
+  sky.setAttribute('data-box', '0 0 390 870')
+  far.setAttribute('data-box', '-1638 290 3357 480')
+  await page.to(1200)
+  // its hidden edges moved by his slot's fraction of a pixel
+  far.setAttribute('data-box', '-1641 290 3362 480')
+  await page.to(5000)
   equal(page.held(), { settled: 0, moves: [], moved: 0 })
 })

@@ -30,9 +30,10 @@ export type Point = {
   gateway?: number
   // For a press that went to a page or a pane: from the press to the page's
   // final layout (`ms` or later), and how many of its parts moved after the
-  // frame that first drew it.
+  // frame that first drew it, and the first few (`at` from its page's start).
   settled?: number
   moved?: number
+  moves?: Move[]
 }
 /** A part of a page that moved after its first paint: when (from the
  * navigation's start), its path's last two steps of tag and first class,

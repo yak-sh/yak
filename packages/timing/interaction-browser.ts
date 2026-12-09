@@ -7,6 +7,7 @@ import {
   type Batch,
   MAX_MS,
   MAX_POINTS,
+  type Move,
   type Navigation,
   NAVIGATION_DETAILS,
   phases,
@@ -33,7 +34,7 @@ type Labels = {
 /** A watch of a page's layout from a frame it drew until it holds still. */
 export type Settle = (
   from: number,
-  done: (held: { settled: number; moved: number }) => void,
+  done: (held: { settled: number; moved: number; moves?: Move[] }) => void,
 ) => () => void
 // The press's point once its page holds still: from the press to the final
 // layout (`settled`) and how many parts moved after the frame `end` drew.
@@ -44,11 +45,12 @@ let settling = (
   done: (point: Point) => void,
 ) => {
   if (!settle) return done(point), () => {}
-  return settle(end, ({ settled, moved }) =>
+  return settle(end, ({ settled, moved, moves }) =>
     done({
       ...point,
       settled: point.ms + Math.max(0, settled - end),
       ...moved ? { moved } : {},
+      ...moves?.length ? { moves } : {},
     }))
 }
 type Input = {

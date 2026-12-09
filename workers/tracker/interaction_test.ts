@@ -192,3 +192,21 @@ test('slow sign-in reports keep only fixed form and destination labels without c
     ],
   )
 })
+
+test('a press whose page moved after it was drawn says which parts moved, and only well-formed ones', async () => {
+  let moving = (moves: unknown) => ({
+    ...point('anchor', 127),
+    page: 'login',
+    settled: 1261,
+    moved: 1,
+    moves,
+  })
+  let said = async (moves: unknown) =>
+    (await send([moving(moves)]))[0].flatMap((r) =>
+      r.error ? [((r.error as Comp).tags as Comp).moves] : []
+    )
+  equal(await said([{ at: 1180, what: 'div.Sky>svg.Sky_Far', by: 3 }]), [
+    'div.Sky>svg.Sky_Far 3 px at 1180 ms',
+  ])
+  equal(await said([{ at: 1180, what: 'a private word', by: 3 }]), [undefined])
+})

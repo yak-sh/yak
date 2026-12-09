@@ -49,6 +49,11 @@ export let stillComing =
  * a part that moved, what moved inside it with it is not counted again. A
  * part that moves by itself (`MOVES`: the sky's birds flying every frame) is
  * no layout, and neither its moves nor its changes are watched.
+ * A part's box is what of it shows inside the parts that clip it (overflow
+ * or paint containment): a part far wider than the window moves its hidden
+ * edges by pixels when what it is laid out from changes by a fraction of one,
+ * and a part in a box of no height shows nothing. Neither is anything a
+ * person sees.
  *
  * It holds still once nothing changed for `QUIET` ms and nothing is still
  * coming (`stillComing`), or after `LONGEST`; the person's own input, or the
@@ -79,12 +84,26 @@ export let settleProgram: string = `(from, done) => {
     let first = (el.getAttribute('class') ?? '').trim().split(/\\s+/)[0]
     return el.localName + (first ? '.' + first : '')
   }
+  // Whether a part cuts off what overflows it.
+  let style = window.getComputedStyle
+  let clips = (el) => {
+    let s = style?.(el)
+    return !!s && (s.overflowX != 'visible' || s.overflowY != 'visible' ||
+      /paint|strict|content/.test(s.contain ?? ''))
+  }
+  // A box, [left, top, right, bottom], cut to what shows inside \`clip\`.
+  let cut = (r, clip) => [
+    Math.max(r.left, clip[0]),
+    Math.max(r.top, clip[1]),
+    Math.min(r.left + r.width, clip[2]),
+    Math.min(r.top + r.height, clip[3]),
+  ]
   let shape = () => {
     let seen = new Map()
-    let level = [[doc.body, '']]
+    let level = [[doc.body, '', [-Infinity, -Infinity, Infinity, Infinity]]]
     for (let depth = 0; depth < DEEP && level.length && seen.size < MOST; depth++) {
       let next = []
-      for (let [el, path] of level) {
+      for (let [el, path, clip] of level) {
         let counts = {}
         for (let kid of el.children) {
           if (seen.size >= MOST) break
@@ -94,17 +113,20 @@ export let settleProgram: string = `(from, done) => {
           let key = path + '>' + name + (n > 1 ? ':' + n : '')
           let r = kid.getBoundingClientRect()
           if (!r.width && !r.height) continue
-          let x = r.left, y = r.top
+          let [left, top, right, bottom] = cut(r, clip)
+          if (right <= left || bottom <= top) continue
+          let width = right - left
+          let x = left, y = top
           for (let up = kid.parentElement; up && up != doc.documentElement; up = up.parentElement) {
             x += up.scrollLeft || 0
             y += up.scrollTop || 0
           }
           seen.set(key, {
-            view: [r.left, r.top, r.width],
-            page: [x + (window.scrollX || 0), y + (window.scrollY || 0), r.width],
+            view: [left, top, width],
+            page: [x + (window.scrollX || 0), y + (window.scrollY || 0), width],
             el: kid,
           })
-          next.push([kid, key])
+          next.push([kid, key, clips(kid) ? [left, top, right, bottom] : clip])
         }
       }
       level = next
