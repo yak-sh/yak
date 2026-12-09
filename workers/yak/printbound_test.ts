@@ -4,7 +4,11 @@ import { commands, parseTools } from '@yaks/tools/declared'
 import { toolRow } from '@yaks/tools/result'
 import printbound from '../../apps/printbound/worker.ts'
 import manifest from '../../apps/printbound/vocab.json' with { type: 'json' }
-import { font } from '../../apps/printbound/font_fixture.ts'
+
+let printboundPackage = Deno.readTextFileSync(
+  new URL('../../apps/printbound/package.json', import.meta.url),
+)
+import { font } from '../../packages/print/font_fixture.ts'
 import { platform } from './directory-rows-probe.ts'
 import { lifecycleStores } from './app-lifecycle-probe.ts'
 import {
@@ -18,7 +22,7 @@ import {
 import { fetch as appFetch } from './apps.ts'
 import { appStore } from './directory.ts'
 import { declared } from './directory-fixture.ts'
-import { appDoc } from './vocab.ts'
+import { stated } from './vocab.ts'
 import { commandWorker, GRANT, SELF } from './dispatch.ts'
 import type { Env } from './env.ts'
 
@@ -45,6 +49,7 @@ test('a private PrintBound storefront prepares a full book and fulfills only its
   await dir.apply({
     entities: [customer, other].map((eid) => ({ entity: { eid }, person: {} })),
   }, ADA_OWNS)
+  let doc = stated(JSON.stringify(manifest), 'vocab.json', printboundPackage)
   let graph = appStore(p.env.STORE, space, app, p.env),
     tools = parseTools(manifest, [])
   let write = async (rows: unknown[]) =>
@@ -57,7 +62,9 @@ test('a private PrintBound storefront prepares a full book and fulfills only its
   await answer(
     await graph('/vocab', {
       method: 'POST',
-      body: JSON.stringify(appDoc(manifest)),
+      // As a deploy states it: its words beside its platform
+      // dependencies', @yaks/print's among them.
+      body: JSON.stringify(doc),
     }, { 'x-yak-kernel': '1' }),
   )
   await answer(
@@ -68,7 +75,7 @@ test('a private PrintBound storefront prepares a full book and fulfills only its
     ),
   )
   await write(commands(tools).map(toolRow))
-  await declared(p.env, space, app, { vocab: manifest, tools })
+  await declared(p.env, space, app, { vocab: doc, tools })
   let cookies = new Map(
     await Promise.all(
       [ADA, customer, other].map(async (person) =>

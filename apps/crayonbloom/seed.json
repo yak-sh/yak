@@ -194,10 +194,10 @@
     },
     "doc": {
       "title": "Approve the print document",
-      "body": "Once PrintBound has composed a book's print document, its owner is asked in their Updates and on the book's print card whether to print it as the preview shows it. Only an approved document is quoted."
+      "body": "Once a book's print document is composed, its owner is asked in their Updates and on the book's print card whether to print it as the preview shows it. Only an approved document is quoted."
     },
     "builder": {
-      "query": "$b .coloring_book, coloring_book.owner=$owner, doc.title=$title, print_review.revision=$revision",
+      "query": "$b .coloring_book, coloring_book.owner=$owner, doc.title=$title, book_print_review.revision=$revision",
       "to": "b7ff69dc-a884-81bf-9b5c-f1faae5b8be8",
       "immediate": true
     }

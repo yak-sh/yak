@@ -4,11 +4,15 @@ import { test } from '@yaks/testing'
 import { fresh, seed, signIn } from './probe.ts'
 import { appStore } from './directory.ts'
 import { KERNEL, meta } from './meta.ts'
-import { appDoc } from './vocab.ts'
+import { stated } from './vocab.ts'
 import * as apps from './apps.ts'
 import { GRANT, SELF } from './dispatch.ts'
 import worker from '../../apps/printbound/worker.ts'
 import vocab from '../../apps/printbound/vocab.json' with { type: 'json' }
+
+let printboundPackage = Deno.readTextFileSync(
+  new URL('../../apps/printbound/package.json', import.meta.url),
+)
 import { browserOf } from './session.ts'
 import type { Env } from './env.ts'
 let idOf = (value: unknown) =>
@@ -40,7 +44,11 @@ test('failed first guest handoff keeps drafts, saved source and artifacts with t
     await reply(
       await graph('/vocab', {
         method: 'POST',
-        body: JSON.stringify(appDoc(vocab)),
+        // As a deploy states it: its words beside its platform
+        // dependencies', @yaks/print's among them.
+        body: JSON.stringify(
+          stated(JSON.stringify(vocab), 'vocab.json', printboundPackage),
+        ),
       }, KERNEL),
     )
     env.DISPATCH = {

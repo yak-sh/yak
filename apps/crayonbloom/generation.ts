@@ -9,7 +9,6 @@ import { puzzlePdf } from './puzzle-pdf.ts'
 export type Runtime = {
   preview: boolean
   font: string
-  printer: string
   model: string
   story_model?: string
 }
@@ -18,7 +17,6 @@ export let settings = async (db: Store): Promise<Runtime> => {
   return {
     preview: true,
     font: '',
-    printer: '',
     model: 'gpt-image-2.6-sunburst',
     ...(row?.coloring_runtime as Partial<Runtime> ?? {}),
   }

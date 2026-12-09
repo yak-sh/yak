@@ -5500,6 +5500,29 @@
           ]
         }
       },
+      "packages/print": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@hyzyla/pdfium@3.0.0",
+            "npm:@jsr/std__assert@1",
+            "npm:@pdf-lib/fontkit@1.1.1",
+            "npm:@yaks/graph@0.2.36",
+            "npm:@yaks/host@0.2.36",
+            "npm:@yaks/id@0.2.36",
+            "npm:@yaks/kernel@0.2.36",
+            "npm:@yaks/member@0.2.36",
+            "npm:@yaks/provenance@0.2.36",
+            "npm:@yaks/query@0.2.36",
+            "npm:@yaks/ram@0.2.36",
+            "npm:@yaks/testing@0.2.36",
+            "npm:@yaks/tools@0.2.36",
+            "npm:@yaks/vocab@0.2.36",
+            "npm:fast-png@8.0.0",
+            "npm:marked@18.2.0",
+            "npm:pdf-lib@1.17.1"
+          ]
+        }
+      },
       "packages/process": {
         "packageJson": {
           "dependencies": [
@@ -6616,6 +6639,7 @@
             "npm:@yaks/pinnacle@0.2.36",
             "npm:@yaks/platform@0.2.36",
             "npm:@yaks/preact@0.2.36",
+            "npm:@yaks/print@0.2.36",
             "npm:@yaks/process@0.2.36",
             "npm:@yaks/project@0.2.36",
             "npm:@yaks/provenance@0.2.36",

@@ -8,7 +8,6 @@ import {
   prepareStep,
 } from './preparation-service.ts'
 import type { Quote } from '@yaks/host/payments'
-import { allowed } from './store.ts'
 import {
   fulfill,
   type Fulfillment,
@@ -19,8 +18,7 @@ import {
 } from './fulfillment.ts'
 import { type Address, type Print, ProviderError, validPrint } from './lulu.ts'
 import { token } from '@yaks/graph/sha256'
-import { apply, compare, query, type Store } from './orders.ts'
-import { SERVICE } from './request.ts'
+import { allowed, apply, compare, query, type Store } from './orders.ts'
 import { price, type Pricing } from './pricing.ts'
 
 export type Prepared = Manifest & {
@@ -87,7 +85,18 @@ let requirePerson = (who: Who): string => {
   }
   return who.person
 }
-let summary = (order: Order) => ({
+export type Summary = {
+  id: string
+  document: string
+  revision: string
+  status: string
+  preview: boolean
+  provider?: string
+  tracking: string[]
+  cancellation?: string
+  quote: string
+}
+let summary = (order: Order): Summary => ({
   id: order.entity.eid,
   document: order.print_order.document,
   revision: order.print_order.manifest.revision,
@@ -179,9 +188,12 @@ let priced = async (
     ports.printer.arrival(print),
   ])
   let printing = cost.subtotal - cost.shipping
-  let items = who.source === who.seller
-    ? price(ports.pricing, printing, manifest.specification.id, print.quantity)
-    : printing
+  let items = price(
+    ports.pricing,
+    printing,
+    manifest.specification.id,
+    print.quantity,
+  )
   let quote: Quote = {
     id: crypto.randomUUID(),
     buyer: person,
@@ -313,7 +325,10 @@ let quoted = async (
   }
 }
 
-export let quoteStep = async (ports: ServicePorts, value: unknown) => {
+export let quoteStep = async (
+  ports: ServicePorts,
+  value: unknown,
+): Promise<{ done: boolean }> => {
   let row = await quoting(ports, value)
   if (row.print_quoted || row.print_quoting_failed) return { done: true }
   let { args, person, via, source, seller, authority } = row.print_quoting
@@ -396,7 +411,11 @@ let ownedOrder = async (ports: ServicePorts, value: unknown, who: Who) => {
   return order
 }
 
-export let schedule = async (ports: ServicePorts, order: string, delay = 0) => {
+export let schedule = async (
+  ports: ServicePorts,
+  order: string,
+  delay = 0,
+): Promise<void> => {
   let [tool] = await query<{ entity: { eid: string } }>(
     ports.store,
     '.tool.name=print_step',
@@ -412,7 +431,10 @@ export let schedule = async (ports: ServicePorts, order: string, delay = 0) => {
   }])
 }
 
-export let step = async (ports: ServicePorts, orderId: string) => {
+export let step = async (
+  ports: ServicePorts,
+  orderId: string,
+): Promise<Summary> => {
   let order = await ports.orders.read(orderId)
   if (!order.print_paid) {
     let paid = await ports.payment(order)
@@ -456,33 +478,40 @@ export let step = async (ports: ServicePorts, orderId: string) => {
   return summary(order)
 }
 
-export let commands =
-  (ports: ServicePorts) =>
-  async (name: string, args: Record<string, unknown>, who: Who) => {
-    if (!who.person && !who.via) {
-      throw new InputError('A signed-in person or guest receipt is required')
-    }
-    if (name === 'prepare') return prepareCommand(ports, args, who)
-    if (name === 'document_status') return documentStatus(ports, args, who)
-    if (name === 'document_file') return documentFile(ports, args, who)
-    if (name === 'quote') return quoted(ports, args, who)
-    if (name === 'quote_request') return quoteLater(ports, args, who)
-    if (name === 'quote_status') return quoteStatus(ports, args, who)
-    if (name === 'purchase') return purchased(ports, args, who)
-    let order = await ownedOrder(ports, args.order, who)
-    if (name === 'cancel') {
-      await ports.orders.patch(order.entity.eid, {
-        print_cancel: { at: ports.now() },
-      })
-      await schedule(ports, order.entity.eid)
-    } else if (name !== 'order_status') {
-      throw new InputError('Unknown print command')
-    }
-    return {
-      ...summary(await ports.orders.read(order.entity.eid)),
-      seller: who.seller,
-    }
+export let commands = (ports: ServicePorts) =>
+async (
+  name: string,
+  args: Record<string, unknown>,
+  who: Who,
+): Promise<Record<string, unknown>> => {
+  if (!who.person && !who.via) {
+    throw new InputError('A signed-in person or guest receipt is required')
   }
+  if (name === 'prepare') return prepareCommand(ports, args, who)
+  if (name === 'document_status') return documentStatus(ports, args, who)
+  if (name === 'document_file') return documentFile(ports, args, who)
+  if (name === 'quote') return quoted(ports, args, who)
+  if (name === 'quote_request') return quoteLater(ports, args, who)
+  if (name === 'quote_status') return quoteStatus(ports, args, who)
+  if (name === 'purchase') return purchased(ports, args, who)
+  let order = await ownedOrder(ports, args.order, who)
+  if (name === 'cancel') {
+    await ports.orders.patch(order.entity.eid, {
+      print_cancel: { at: ports.now() },
+    })
+    await schedule(ports, order.entity.eid)
+  } else if (name !== 'order_status') {
+    throw new InputError('Unknown print command')
+  }
+  return {
+    ...summary(await ports.orders.read(order.entity.eid)),
+    seller: who.seller,
+  }
+}
+
+/** The print service's own doors, `/service/<name>`. */
+export let SERVICE: RegExp =
+  /^\/service\/(prepare|quote|quote_request|quote_status|quote_step|purchase|order_status|cancel|step|reconcile|document_file|document_status|prepare_step)$/
 
 export let caller = (request: Request): Who => {
   let seller = request.headers.get('x-yak-app-eid') ?? ''

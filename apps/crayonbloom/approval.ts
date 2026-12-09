@@ -1,4 +1,4 @@
-// The person step before printing: once PrintBound has composed a book's print
+// The person step before printing: once @yaks/print has composed a book's print
 // document, the workflow's "Approve the print document" builder (seed.json)
 // asks the book's owner, as a decision in their Updates and on the studio's
 // print card, whether to print it as it looks. Only an approved document is
@@ -51,7 +51,7 @@ export let approval = async (
   db: Store,
   book: Book,
 ): Promise<Approval | null> => {
-  let revision = book.print_review?.revision
+  let revision = book.book_print_review?.revision
   if (!revision) return null
   let [asked] = await db.query(
     `.print_approval.book=${book.entity.eid}&.print_approval.revision=${

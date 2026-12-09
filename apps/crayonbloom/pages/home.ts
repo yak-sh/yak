@@ -360,7 +360,7 @@ let Keepsake = ({ place }: { place: Place }) =>
               Ticks.Item,
               {},
               h('strong', {}, 'One clear price.'),
-              ' PrintBound prints and ships it, and shows the full total before checkout.',
+              ' We print and ship it, and show the full total before checkout.',
             ),
           ),
           h(

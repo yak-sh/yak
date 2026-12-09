@@ -31,8 +31,8 @@ export let summary = (
   link: (path: string) => string,
   approval: Approval | null,
 ) => {
-  let quote = book.print_quote?.quote,
-    receipt = book.print_receipt?.receipt
+  let quote = book.book_print_quote?.quote,
+    receipt = book.book_print_receipt?.receipt
   return {
     book: book.entity.eid,
     title: book.doc.title,
@@ -54,12 +54,12 @@ export let summary = (
       ? { ordered: receipt }
       : quote
       ? { quoted: quote }
-      : book.print_review
+      : book.book_print_review
       ? {
-        prepared: book.print_review.revision,
+        prepared: book.book_print_review.revision,
         approved: approval?.choice ?? null,
       }
-      : book.print_preparation
+      : book.book_print_preparation
       ? { preparing: true }
       : null,
   }

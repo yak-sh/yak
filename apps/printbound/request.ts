@@ -1,3 +1,5 @@
+import type { Seller } from '@yaks/print/runtime'
+
 // Where the app is mounted: the platform's word for it, else under its own
 // name, else at the root.
 let mounted = (request: Request) => {
@@ -26,6 +28,11 @@ export let appBase = (request: Request): URL =>
     request.headers.get('x-yak-address') ?? request.url,
   )
 
-/** The print service's own doors, `/service/<name>`. */
-export let SERVICE =
-  /^\/service\/(prepare|quote|quote_request|quote_status|quote_step|purchase|order_status|cancel|step|reconcile|document_file|document_status|prepare_step)$/
+/** PrintBound as the seller of a print (@yaks/print/runtime): its buyer
+ * returns to their receipt once paid, and to the studio if they cancel. */
+export let seller = (request: Request): Seller => ({
+  name: 'PrintBound',
+  base: appBase(request),
+  success: (order) => `receipt?order=${encodeURIComponent(order)}`,
+  cancel: 'studio',
+})

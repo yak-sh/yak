@@ -25,8 +25,8 @@ test('a refusal is said to the caller with its status', async () => {
     status: 400,
     body: { error: { message: 'Bad address' } },
   })
-  equal(await answered(new AccessError('PrintBound cannot reach Lulu')), {
+  equal(await answered(new AccessError('Lulu cannot be reached')), {
     status: 403,
-    body: { error: { message: 'PrintBound cannot reach Lulu' } },
+    body: { error: { message: 'Lulu cannot be reached' } },
   })
 })

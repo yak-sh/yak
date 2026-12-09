@@ -9,14 +9,10 @@
 // The interior and cover are written to the public directory, which Lulu
 // must be able to fetch from the URL, and the order is submitted under a
 // fresh reference. It prints Lulu's quote, arrival window and job receipt.
-import { compose } from '../apps/printbound/composition.ts'
-import { products } from '../apps/printbound/layout.ts'
-import { lulu, type Print } from '../apps/printbound/lulu.ts'
-import {
-  fulfill,
-  type Order,
-  progress,
-} from '../apps/printbound/fulfillment.ts'
+import { compose } from '@yaks/print/composition'
+import { products } from '@yaks/print/products'
+import { lulu, type Print } from '@yaks/print/lulu'
+import { fulfill, type Order, progress } from '@yaks/print/fulfillment'
 
 let [font, dir, url] = Deno.args
 if (!font || !dir || !url) {

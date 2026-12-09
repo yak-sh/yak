@@ -232,7 +232,7 @@ test('CrayonBloom import retains separate guests, editable stories, completed ar
 test('CrayonBloom history preserves refunds and provider ids without authorizing another print charge', () => {
   let order = stored.get(row('orders', 1).eid)!
   match(order, {
-    print_receipt: {
+    book_print_receipt: {
       receipt: {
         status: 'refunded',
         payment: { intent: 'pi_fixture' },

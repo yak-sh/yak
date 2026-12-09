@@ -2,7 +2,7 @@ import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { dots, maze, profile, wordSearch } from './puzzles.ts'
 import { puzzlePdf } from './puzzle-pdf.ts'
-import { font } from '../printbound/font_fixture.ts'
+import { font } from '../../packages/print/font_fixture.ts'
 import { PDFDocument } from 'pdf-lib'
 
 test('a seeded maze has a unique connected path from entrance to exit at each age', () => {

@@ -61,9 +61,9 @@ let Said = ({ text, negative }: Studio['notice']) =>
 
 /** How a book stands on the shelf: its tone, and the words for it. */
 let stands = (book: Book): [string | undefined, string] =>
-  book.print_receipt
+  book.book_print_receipt
     ? ['positive', 'Print receipt saved']
-    : book.print_review
+    : book.book_print_review
     ? ['info', 'Ready for document review']
     : [undefined, 'Saved idea and pages']
 
@@ -309,12 +309,7 @@ let Story = ({ book, gather }: Studio) => {
         Tray,
         { mod: 'ruled' },
         h(Tray.Title, {}, 'Prepare for print'),
-        h(
-          Desk.Row,
-          {},
-          press('connect', 'Connect PrintBound'),
-          press('prepare', 'Prepare print document'),
-        ),
+        h(Desk.Row, {}, press('prepare', 'Prepare print document')),
         h(
           Tray.Note,
           {},

@@ -3,17 +3,18 @@
 A parent’s saved idea, editable story and personal shelf on yaks.app. The source
 style library, character reference prompts and age profiles are ported from
 `coloring-book-maker` at `2250bce`. Puzzles are seeded pure geometry; Letter
-printables are free. A finished print edition is prepared by PrintBound, then
-reviewed before its destination quote and single seller checkout.
+printables are free. A finished print edition is laid out by @yaks/print, then
+reviewed before its destination quote and CrayonBloom's own checkout; Lulu
+prints it, through CrayonBloom's own Lulu connection.
 
 Approving the print document is a workflow step (D-467): the "Approve the print
-document" builder in `seed.json` matches a book whose `print_review.revision`
-(the prepared document's id) is set, and its worker command (`/studio/approval`,
-`approval.ts`) writes a decision assigned to the book's owner, marked
-`print_approval{book, revision}`. The owner answers it on the book's print card
-or in their Updates. Only an approved document is quoted; preparing the book
-again asks again. A store is seeded once, so an existing store gets the builder
-row by `yak admin apply`.
+document" builder in `seed.json` matches a book whose
+`book_print_review.revision` (the prepared document's id) is set, and its worker
+command (`/studio/approval`, `approval.ts`) writes a decision assigned to the
+book's owner, marked `print_approval{book, revision}`. The owner answers it on
+the book's print card or in their Updates. Only an approved document is quoted;
+preparing the book again asks again. A store is seeded once, so an existing
+store gets the builder row by `yak admin apply`.
 
 The app is private. Its Worker serves the home page, public guides, blog, RSS,
 curated theme art and the studio; customer routes check the platform-vouched
@@ -50,11 +51,11 @@ The commands in `vocab.json` let a parent's assistant (ChatGPT, Claude) do what
 the studio does, as the parent: `make_coloring_book` saves an idea with the
 story the assistant wrote with them, a page a paragraph, and draws it at once;
 `coloring_books` and `read_coloring_book` read the shelf and one book;
-`connect_printing`, `prepare_print`, `preparation_status`, `approve_print`,
-`quote_print`, `buy_print` and `print_order` are the print card's steps. Each is
-a `worker` command on the studio's own action (`assistant.ts` says a book in an
-assistant's words), so the two never differ. The parent still reviews the print
-document and pays on their own pages: the answers carry those addresses.
+`prepare_print`, `preparation_status`, `approve_print`, `quote_print`,
+`buy_print` and `print_progress` are the print card's steps. Each is a `worker`
+command on the studio's own action (`assistant.ts` says a book in an assistant's
+words), so the two never differ. The parent still reviews the print document and
+pays on their own pages: the answers carry those addresses.
 
 ## Running it
 

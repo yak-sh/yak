@@ -198,10 +198,10 @@ test('saving an unchanged idea keeps its preparation job while an edit invalidat
     job = crypto.randomUUID()
   await f.db.apply([{
     entity: row.entity,
-    print_preparation: { source: 'a'.repeat(64), document: job },
+    book_print_preparation: { source: 'a'.repeat(64), document: job },
   }])
   let unchanged = await f.desk.save({ ...input, id: row.entity.eid }, alice)
-  assertEquals(unchanged.print_preparation, {
+  assertEquals(unchanged.book_print_preparation, {
     source: 'a'.repeat(64),
     document: job,
   })
@@ -210,14 +210,16 @@ test('saving an unchanged idea keeps its preparation job while an edit invalidat
     id: row.entity.eid,
     prompt: 'A different river',
   }, alice)
-  assertEquals(edited.print_preparation, undefined)
+  assertEquals(edited.book_print_preparation, undefined)
 })
 
 test('a signed continuation adopts the selected guest book before another person can see its snapshots', async () => {
   let f = await fixture(), row = await f.desk.save(input, { via: alice.via })
   await f.db.apply([{
     entity: row.entity,
-    print_receipt: { receipt: { status: 'paid', id: crypto.randomUUID() } },
+    book_print_receipt: {
+      receipt: { status: 'paid', id: crypto.randomUUID() },
+    },
   }])
   let selected = await f.desk.owned(row.entity.eid, alice)
   assertEquals(selected.coloring_book.owner, alice.person)

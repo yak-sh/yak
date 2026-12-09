@@ -1,6 +1,7 @@
-// The hosted shell: platform graph, private artifacts and seller payments.
-// New-space previews use an explicit fixture configuration; live credentials
-// and merchant activation are provisioned separately from deploying this code.
+// The hosted shell: an app's graph, private artifacts and seller payments,
+// and its own Lulu connection. New-space previews use an explicit fixture
+// configuration; live credentials and merchant activation are provisioned
+// separately from deploying this code.
 import { derivedEid } from '@yaks/graph/identity'
 import { type Quote } from '@yaks/host/payments'
 import { type Order, type Review } from './fulfillment.ts'
@@ -11,14 +12,25 @@ import { products } from './layout.ts'
 import { advance, type Draft, start } from './document.ts'
 import { type ServicePorts } from './service.ts'
 import { InputError } from './refusal.ts'
-import { appBase } from './request.ts'
 
+/** What the app's worker is handed: its graph and its Lulu connection's
+ * sentinels, used under the binding `LULU`. */
 export type Environment = {
   APP: Store
-  STORE: Store
-  FILES: Store
   LULU_KEY?: string
   LULU_SECRET?: string
+}
+
+/** The app that sells the print, as its buyers and its reviewer meet it. */
+export type Seller = {
+  /** The app's name, in its reviewer's decision and its errors. */
+  name: string
+  /** The app's public root, which file links in a review are under. */
+  base: URL
+  /** Where checkout returns a buyer once they paid for `order`, and where
+   * it returns one who cancelled, both relative to the app's root. */
+  success: (order: string) => string
+  cancel: string
 }
 type Settings = {
   print_service: {
@@ -28,6 +40,8 @@ type Settings = {
     margin: number
     /** The least a hardcover copy sells for, in cents. */
     hardcover?: number
+    /** The price is cost plus margin to the cent, never rounded to .99. */
+    exact?: boolean
     contact: string
     sandbox?: boolean
     /** The person who reads every paid order before it is printed. */
@@ -50,6 +64,7 @@ type Sale = {
   }
 }
 let json = async <T>(
+  name: string,
   store: Store,
   path: string,
   body?: unknown,
@@ -72,7 +87,7 @@ let json = async <T>(
       reason = error?.message ?? error ?? said
     } catch { /* a body that is not JSON is its own reason */ }
     throw new Error(
-      `PrintBound platform ${path.split('?')[0]} failed (${response.status})${
+      `${name} platform ${path.split('?')[0]} failed (${response.status})${
         reason ? `: ${String(reason).slice(0, 500)}` : ''
       }`,
     )
@@ -163,13 +178,15 @@ let review = async (
   store: Store,
   order: Order,
   reviewer: string | undefined,
-  base: URL,
+  seller: Seller,
 ): Promise<Review> => {
   if (!reviewer) {
-    throw new Error('PrintBound has no one to review orders before printing')
+    throw new Error(
+      `${seller.name} has no one to review orders before printing`,
+    )
   }
   let decision = derivedEid(
-    JSON.stringify(['printbound review', order.entity.eid]),
+    JSON.stringify([`${key(seller)} review`, order.entity.eid]),
   )
   let [asked] = await query<{ decided?: { choice?: string } }>(
     store,
@@ -192,7 +209,7 @@ let review = async (
   let quote: Quote = JSON.parse(row.service_quote.snapshot)
   let { print, manifest } = order.print_order, a = print.address
   let file = (blob: string) =>
-    new URL(`api/pay/artifacts/${encodeURIComponent(blob)}`, base).href
+    new URL(`api/pay/artifacts/${encodeURIComponent(blob)}`, seller.base).href
   let arrival = row.print_quote?.arrival as
     | { earliest: string; latest: string }
     | undefined
@@ -203,7 +220,7 @@ let review = async (
     doc: { title: `Print “${print.title}” for ${a.name}?` },
     decision: {
       question: [
-        `A paid PrintBound order waits for you before it goes to Lulu.`,
+        `A paid ${seller.name} order waits for you before it goes to Lulu.`,
         `“${print.title}”: ${print.quantity} ${
           print.quantity === 1 ? 'copy' : 'copies'
         }, ${print.pages} pages, to ${a.name} in ${a.city}${
@@ -222,7 +239,7 @@ let review = async (
         {
           label: APPROVE,
           description:
-            'These files print as they are; Lulu charges the PrintBound account.',
+            `These files print as they are; Lulu charges the ${seller.name} account.`,
         },
         {
           label: REJECT,
@@ -236,9 +253,15 @@ let review = async (
   return { verdict: 'pending', decision }
 }
 
+// The words a seller's derived ids are kept under: PrintBound's are
+// `printbound review`, `printbound refund`.
+let key = (seller: Seller) => seller.name.toLowerCase()
+
+/** The ports of the print service for the app `seller`, from its settings
+ * row (`print_service`) and its Lulu connection. */
 export let runtime = async (
   env: Environment,
-  request: Request,
+  seller: Seller,
   call: typeof fetch = fetch,
 ): Promise<ServicePorts> => {
   let [configured] = await query<Settings>(env.APP, '.print_service&.limit=1')
@@ -253,7 +276,7 @@ export let runtime = async (
       Number.isSafeInteger(cents) && cents >= 0
     ) || !settings.contact
   ) {
-    throw new Error('PrintBound has incomplete seller configuration')
+    throw new Error(`${seller.name} has incomplete seller configuration`)
   }
   let preview = settings.preview === true
   let printer = preview ? fixturePrinter(env.APP, now) : lulu({
@@ -275,7 +298,11 @@ export let runtime = async (
     printer,
     now,
     preview,
-    pricing: { margin: settings.margin, hardcover: settings.hardcover },
+    pricing: {
+      margin: settings.margin,
+      hardcover: settings.hardcover,
+      exact: settings.exact,
+    },
     contact: settings.contact,
     authorize: async (order) => {
       if ((order.print_order.preview === true) !== preview) {
@@ -321,7 +348,7 @@ export let runtime = async (
     review: (order) =>
       preview
         ? Promise.resolve({ verdict: 'approved', decision: 'preview' })
-        : review(env.APP, order, settings.reviewer, appBase(request)),
+        : review(env.APP, order, settings.reviewer, seller),
     begin: (draft) => {
       if (!settings.font && !(draft.interior && draft.cover)) {
         throw new InputError(
@@ -376,23 +403,23 @@ export let runtime = async (
       }
     },
     issue: async (quote) =>
-      (await json<{ quote: Quote }>(env.APP, '/pay/quotes', quote)).quote,
+      (await json<{ quote: Quote }>(seller.name, env.APP, '/pay/quotes', quote))
+        .quote,
     checkout: async (quote) => {
       if (preview) {
         await apply(env.APP, [{
           entity: { eid: quote.id },
           print_preview_paid: { at: now() },
         }])
-        return {
-          url: new URL(`receipt?order=${quote.id}&preview=1`, appBase(request))
-            .href,
-        }
+        let url = new URL(seller.success(quote.id), seller.base)
+        url.searchParams.set('preview', '1')
+        return { url: url.href }
       }
-      return json(env.APP, '/pay/checkout', {
+      return json(seller.name, env.APP, '/pay/checkout', {
         quote: quote.id,
         // The payment endpoint resolves these against the app's public root.
-        success: `receipt?order=${encodeURIComponent(quote.id)}`,
-        cancel: 'studio',
+        success: seller.success(quote.id),
+        cancel: seller.cancel,
       })
     },
     payment: async (order) => {
@@ -451,6 +478,7 @@ export let runtime = async (
     assets: async (document) => {
       let link = async (blob: string) =>
         (await json<{ url: string }>(
+          seller.name,
           env.APP,
           `/pay/artifacts/${encodeURIComponent(blob)}/link`,
           {},
@@ -465,7 +493,7 @@ export let runtime = async (
       if (preview) {
         return {
           id: derivedEid(
-            JSON.stringify(['printbound preview refund', order.entity.eid]),
+            JSON.stringify([`${key(seller)} preview refund`, order.entity.eid]),
           ),
         }
       }
@@ -473,9 +501,9 @@ export let runtime = async (
       if (!paid) throw new Error('The print refund lost its platform payment')
       if (paid.order.status === 'refunded') return { id: paid.entity.eid }
       let reference = derivedEid(
-        JSON.stringify(['printbound refund', order.entity.eid]),
+        JSON.stringify([`${key(seller)} refund`, order.entity.eid]),
       )
-      await json(env.APP, '/pay/refunds', {
+      await json(seller.name, env.APP, '/pay/refunds', {
         request: reference,
         order: paid.entity.eid,
         reason: 'Printing cancelled or rejected',
@@ -486,7 +514,7 @@ export let runtime = async (
           refund_sent?: { reference: string }
           refund_failed?: object
         }
-      >(env.APP, `/pay/refunds/${reference}`)
+      >(seller.name, env.APP, `/pay/refunds/${reference}`)
       if (result.refund_failed) {
         throw new Error(
           'The payment provider could not complete the print refund',

@@ -24,7 +24,7 @@ let read = (path: string) =>
   JSON.parse(Deno.readTextFileSync(new URL(`./${path}`, import.meta.url)))
 let { $defs } = read('vocab.json') as { $defs: Record<string, Comp> }
 let components = Object.fromEntries(
-  Object.entries($defs).filter(([, d]) => !d.tool)
+  Object.entries($defs).filter(([, d]) => !d.tool && !d.rule)
     .map(([name, d]) => [name, { ...d, component: true }]),
 )
 let tools = { ask_print_approval: $defs.ask_print_approval }
@@ -79,17 +79,19 @@ test('a prepared document is approved by its owner before it is quoted, and a ne
       entity: { eid: book },
       doc: { title: 'The bridge' },
       coloring_book: { owner: ADA, prompt: 'Crossing the bridge' },
-      print_review: { document: { id: revision }, revision },
+      book_print_review: { document: { id: revision }, revision },
     }])
   let current = async () =>
-    (await db.query(`.entity.eid=${book}&?doc&?coloring_book&?print_review`))[
+    (await db.query(
+      `.entity.eid=${book}&?doc&?coloring_book&?book_print_review`,
+    ))[
       0
     ] as Book
   let question = (revision: string) =>
     until(async () => {
       let b = await current()
       let a = await approval(db, b)
-      return a && b.print_review?.revision == revision ? { b, a } : null
+      return a && b.book_print_review?.revision == revision ? { b, a } : null
     }, { label: `approval of ${revision}` })
 
   let first = crypto.randomUUID()

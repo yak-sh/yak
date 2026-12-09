@@ -1,4 +1,5 @@
-// Set up deterministic PrintBound and CrayonBloom previews through app doors.
+// Set up deterministic PrintBound and CrayonBloom previews through app doors:
+// each prints through @yaks/print with its own settings and fixture printer.
 import { fileURLToPath } from 'node:url'
 import { compose } from '@yaks/cli/host'
 import { configPath, read as configAt } from '@yaks/cli/config'
@@ -106,10 +107,19 @@ try {
     hardcover: 4999,
     contact: 'preview@example.invalid',
   })
+  let typography = await font(coloring, config.font)
   await configure(coloring, 'coloring_runtime', {
     preview: true,
-    font: await font(coloring, config.font),
-    printer: printer.id,
+    font: typography,
+  })
+  // CrayonBloom prints through @yaks/print as its own seller, at cost.
+  await configure(coloring, 'print_service', {
+    preview: true,
+    font: typography,
+    product: 'coloring',
+    margin: 0,
+    exact: true,
+    contact: 'preview@example.invalid',
   })
   await tool(printer, 'integration_publish', {
     ...target(printer),
@@ -117,19 +127,6 @@ try {
     title: 'PrintBound fixture preview',
     description:
       'Deterministic fixture quotes and receipts; no payments or print orders.',
-  })
-  await tool(coloring, 'service_connect', {
-    ...target(coloring),
-    service: printer.id,
-    operations: [
-      'prepare',
-      'document_status',
-      'quote',
-      'purchase',
-      'order_status',
-      'cancel',
-      'document_file',
-    ],
   })
   console.log(
     `PrintBound: https://${printer.at.split('/')[0]}.yaks.app/${

@@ -1,7 +1,7 @@
 import { assertEquals, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
 import { apply, compare, query, repository, type Store } from './orders.ts'
-import { json, Refusal } from './store.ts'
+import { InputError } from './refusal.ts'
 
 for (
   let [name, run] of [
@@ -31,7 +31,7 @@ for (
               ),
           }),
         Error,
-        `PrintBound ${
+        `Print ${
           ['submission claim', 'guarded write'].includes(name)
             ? name
             : `graph ${name}`
@@ -39,23 +39,21 @@ for (
       )
       assertEquals(error.cause, { status: 500, requestId, body })
       assertEquals(error.message.includes(requestId), false)
-      assertEquals(error instanceof Refusal, false)
+      assertEquals(error instanceof InputError, false)
     }
   })
 }
 
 test('graph refusal and stale guarded-write behavior survive diagnostic decoding', async () => {
-  let refused = await assertRejects(
+  await assertRejects(
     () =>
-      json(
-        new Response('not yours', {
-          status: 403,
-        }),
-      ),
-    Refusal,
+      query({
+        fetch: () =>
+          Promise.resolve(new Response('not yours', { status: 403 })),
+      }, '.print_order'),
+    InputError,
     'not yours',
-  ) as Refusal
-  assertEquals(refused.status, 403)
+  )
   assertEquals(
     await compare({
       fetch: () =>

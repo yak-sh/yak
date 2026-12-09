@@ -78,7 +78,7 @@ export let products: Record<string, Product> = {
   }),
 }
 
-export let count = (spec: Product, pages: number) => {
+export let count = (spec: Product, pages: number): number => {
   let n = Math.ceil(Math.max(pages, spec.minimum) / spec.multiple) *
     spec.multiple
   if (!Number.isInteger(pages) || pages < 1 || n > spec.maximum) {
@@ -119,7 +119,19 @@ let bands = [
   [800, 2.125],
 ]
 
-export let geometry = (spec: Product, pages: number) => {
+/** A cover's wraparound sheet: its size, spine and panel offsets, in pt. */
+export type Geometry = {
+  width: number
+  height: number
+  spine: number
+  edge: number
+  back: number
+  front: number
+  text: boolean
+  safe: number
+}
+
+export let geometry = (spec: Product, pages: number): Geometry => {
   if (count(spec, pages) != pages) {
     throw new Error('Unpadded interior page count')
   }
@@ -149,7 +161,7 @@ export let fit = (
   height: number,
   box: Box,
   cover = false,
-) => {
+): Box => {
   let scale = (cover ? Math.max : Math.min)(
     box.width / width,
     box.height / height,
@@ -170,7 +182,11 @@ let shapes = [['hardcover', 'hardcover-portrait', 'hardcover-square']]
 let aspect = (width: number, height: number) => Math.log(width / height)
 
 /** The product of `spec`'s kind whose trim is nearest a page's shape. */
-export let shaped = (spec: Product, width: number, height: number) => {
+export let shaped = (
+  spec: Product,
+  width: number,
+  height: number,
+): Product => {
   let kind = shapes.find((ids) => ids.includes(spec.id))
   let near = (p: Product) =>
     Math.abs(aspect(p.width, p.height) - aspect(width, height))
@@ -195,7 +211,7 @@ export let placed = (
   target: Box,
   outer = target,
   fill = false,
-) => {
+): Box & { scale: number; region: Box } => {
   let cover = Math.max(target.width / trim.width, target.height / trim.height)
   let whole = Math.min(target.width / trim.width, target.height / trim.height)
   if (!fill && cover / whole > SHAPE) {

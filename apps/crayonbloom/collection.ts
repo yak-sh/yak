@@ -51,9 +51,9 @@ export let collection = (db: Store, engine: ReturnType<typeof atelier>) => ({
     }
     await db.apply([...changes, {
       entity: book.entity,
-      print_review: null,
-      print_quote: null,
-      print_preparation: null,
+      book_print_review: null,
+      book_print_quote: null,
+      book_print_preparation: null,
     }])
     return { ok: true }
   },

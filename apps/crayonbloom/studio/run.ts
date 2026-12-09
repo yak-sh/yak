@@ -267,11 +267,6 @@ export let run = async (world: World): Promise<void> => {
     })
     routes.go('studio/book/' + next.entity.eid)
   }
-  /** yaks.app asks the parent to allow PrintBound on its own page. */
-  let connect = async () => {
-    let { url } = await request('connect', { back: location.href })
-    location.assign(url)
-  }
   /** Do what a pressed button names in `data-act`. */
   let act = async (button: HTMLButtonElement) => {
     let { act, page, kind } = button.dataset,
@@ -287,7 +282,6 @@ export let run = async (world: World): Promise<void> => {
       return
     }
     if (act === 'freebook') return freebook()
-    if (act === 'connect') return connect()
     if (act === 'approve') {
       await request('approve', { id, choice: button.dataset.choice })
       return open()

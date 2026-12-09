@@ -2,7 +2,7 @@
 
 type Row = { entity: { eid: string } }
 
-/** The composed print document PrintBound answers a preparation with. */
+/** The composed print document a preparation answers with (@yaks/print). */
 export type Edition = {
   pages: { blob: string; role: string; number: number }[]
   interior: { blob: string }
@@ -41,11 +41,11 @@ export type Book = Row & {
   }
   page_drawing?: unknown
   page_failed?: { message: string }
-  print_review?: { document?: Edition }
+  book_print_review?: { document?: Edition }
   /** The owner's approval asked of the reviewed document, and their answer. */
   approval?: { decision: string; choice?: string } | null
-  print_quote?: { quote?: Quote }
-  print_receipt?: { receipt?: Receipt }
+  book_print_quote?: { quote?: Quote }
+  book_print_receipt?: { receipt?: Receipt }
   gallery_consent?: unknown
 }
 
@@ -69,7 +69,5 @@ export type Offered = { title: string; page: Leaf }
 export type Settings = {
   /** fixtures stand in for models, payments and print orders */
   preview: boolean
-  /** the print service's name */
-  printer: string
   styles: (Row & { doc: { title: string } })[]
 }

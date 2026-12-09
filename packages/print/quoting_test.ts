@@ -10,15 +10,13 @@ import { idDoc } from '@yaks/id/vocab'
 import { toolEid } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { executionComputed } from '@yaks/tools/state'
-import {
-  commands,
-  printService,
-  quoteStep,
-  type ServicePorts,
-} from './service.ts'
+import { commands, quoteStep, type ServicePorts } from './service.ts'
 import { AccessError, InputError } from './refusal.ts'
 import { ProviderError } from './lulu.ts'
-import manifest from './vocab.json' with { type: 'json' }
+import type { Pricing } from './pricing.ts'
+import { printDoc, printRules } from './vocab.ts'
+
+let manifest = { $defs: { ...printDoc.$defs, ...printRules.$defs } }
 
 let seller = crypto.randomUUID()
 let who = {
@@ -58,7 +56,11 @@ let declared = Object.entries(manifest.$defs).flatMap(([name, def]) =>
 // does live (`visitors: never`); `sleep` is the platform running that step.
 let fixture = async (
   price: () => Promise<number>,
-  { product = 'hardcover', tax = 150 } = {},
+  {
+    product = 'hardcover',
+    tax = 150,
+    pricing = { margin: 2000, hardcover: 4999 } as Pricing,
+  } = {},
 ) => {
   let g = graph({
     vocab,
@@ -119,7 +121,7 @@ let fixture = async (
       }
     },
     preview: false,
-    pricing: { margin: 2000, hardcover: 4999 },
+    pricing,
     contact: 'printbound@yaks.app',
     now: () => '2026-12-09T15:00:00Z',
     issue: (quote: unknown) => Promise.resolve(quote),
@@ -242,27 +244,22 @@ test('a buyer’s quote the app has not priced in time answers pending, for quot
   )
 })
 
-test('a CrayonBloom service quote passes Lulu’s book price, shipping and tax through at cost', async () => {
-  let { ports, document } = await fixture(() => Promise.resolve(414), {
+test('a seller who prices at cost passes Lulu’s book price, shipping and tax through to the cent', async () => {
+  let { ask, document } = await fixture(() => Promise.resolve(414), {
     product: 'coloring',
     tax: 20,
+    pricing: { margin: 0, exact: true },
   })
-  let source = crypto.randomUUID()
-  let response = await printService(
-    new Request('https://printbound.test/service/quote', {
-      method: 'POST',
-      headers: {
-        'x-yak-person': who.person,
-        'x-yak-app-eid': seller,
-        'x-yak-command-source': JSON.stringify({ app: source }),
-      },
-      body: JSON.stringify(order(document, { shipping: 'MAIL' })),
-    }),
-    ports,
-  )
-  equal(response?.status, 200)
-  let quote = await response!.json()
-  equal([quote.source, quote.seller], [source, seller])
+  let quote = await ask(
+    'quote',
+    order(document, { shipping: 'MAIL' }),
+    who,
+  ) as {
+    subtotal: number
+    shipping: { cents: number }
+    tax: number
+    total: number
+  }
   equal([quote.subtotal, quote.shipping.cents, quote.tax, quote.total], [
     414,
     569,
@@ -309,6 +306,6 @@ test('a pricing step that fails unexpectedly ends the studio quote with words to
   await assertRejects(
     () => ask('quote_status', { request: asked.id }, who),
     InputError,
-    'PrintBound could not price this just now. Request the quote again.',
+    'This could not be priced just now. Request the quote again.',
   )
 })

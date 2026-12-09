@@ -6,7 +6,8 @@ import { printable, printableRequest, sheet } from './printable.ts'
 import { atelier } from './atelier.ts'
 import { type Binding, guard, identifier, Refusal, store, who } from './db.ts'
 import { generation, put, puzzle, settings } from './generation.ts'
-import { connecting, printer, printing } from './printing.ts'
+import { printer, printing, seller } from './printing.ts'
+import type { Environment as Printing } from '@yaks/print/runtime'
 import { answer, approval, ask } from './approval.ts'
 import { styleNamed, summary } from './assistant.ts'
 import { publicPage } from './public.ts'
@@ -17,7 +18,9 @@ import { type Place, placed } from './pages/chrome.ts'
 import { galleryPage } from './pages/gallery.ts'
 import { home } from './pages/home.ts'
 
-export type Env = { APP: Binding; STORE: Binding; FILES: Binding }
+/** The worker's bindings: its graph and Lulu connection (@yaks/print), the
+ * draft desk and its released files. */
+export type Env = Printing & { APP: Binding; STORE: Binding; FILES: Binding }
 let path = (request: Request) => new URL(request.url).pathname
 let reply = (value: unknown) =>
   Response.json(value, { headers: { 'cache-control': 'private, no-store' } })
@@ -73,6 +76,19 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
   }
   request = new Request(url, request)
   request.headers.set('x-yak-address', address)
+  // The print steps the platform runs for this app (@yaks/print/rules.json).
+  if (
+    /^\/service\/(step|quote_step|prepare_step|reconcile)$/.test(url.pathname)
+  ) {
+    let [{ printService }, { runtime }] = await Promise.all([
+      import('@yaks/print/service'),
+      import('@yaks/print/runtime'),
+    ])
+    return await printService(
+      request,
+      await runtime(env, seller(new URL(mount, address), '')),
+    ) ?? new Response('Not found', { status: 404 })
+  }
   let db = store(env.APP), caller = who(request)
   let old = await legacyPage(
     request,
@@ -144,7 +160,12 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     let press = printing(
       db,
       env.APP,
-      printer(env.STORE, runtime.printer),
+      (book) =>
+        printer(
+          env,
+          request,
+          seller(new URL(place.at('/'), address), book.entity.eid),
+        ),
       runtime,
     )
     if (action === 'resume_free') {
@@ -156,18 +177,10 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       base.hash = saved ? 'book/' + saved.entity.eid : 'new'
       return Response.redirect(base.toString(), 303)
     }
-    if (action === 'connect') {
-      if (request.method !== 'POST') {
-        throw new Refusal('Use the controls on this page.', 405)
-      }
-      let { back } = await request.json().catch(() => ({}))
-      return reply(await connecting(env.STORE, runtime.printer)(back))
-    }
     if (action === 'settings') {
       let styles = await db.query('.coloring_style&?coloring_style&?doc')
       return reply({
         preview: runtime.preview,
-        printer: runtime.printer,
         styles,
       })
     }

@@ -88,7 +88,7 @@ let failure = async (response: Response, what: string) => {
   let text = await said(response)
   return response.status == 403 &&
       text.startsWith('yaks.app refused this call:')
-    ? new AccessError(`PrintBound cannot reach Lulu for you: ${text}`)
+    ? new AccessError(`Lulu cannot be reached for you: ${text}`)
     : new ProviderError(`${what} failed (${response.status}): ${text}`)
 }
 
@@ -119,7 +119,7 @@ let receipt = (body: Wire): Receipt => {
   }
 }
 
-export let validPrint = (input: Print) => {
+export let validPrint = (input: Print): Print => {
   if (
     !Number.isSafeInteger(input.quantity) || input.quantity < 1 ||
     !Number.isSafeInteger(input.pages) || input.pages < 1 || !input.package ||

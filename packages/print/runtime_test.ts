@@ -27,10 +27,13 @@ test('a refused checkout carries the platform’s reason', async () => {
       ),
   }
   let ports = await runtime(
-    { APP, STORE: APP, FILES: APP, LULU_KEY: 'k', LULU_SECRET: 's' },
-    new Request('https://print.example/studio/purchase', {
-      headers: { 'x-yak-mount': '/' },
-    }),
+    { APP, LULU_KEY: 'k', LULU_SECRET: 's' },
+    {
+      name: 'PrintBound',
+      base: new URL('https://print.example/'),
+      success: (order) => `receipt?order=${order}`,
+      cancel: 'studio',
+    },
   )
   await assertRejects(
     () => ports.checkout({ id: 'q' } as Quote, { source: 's', seller: 's' }),

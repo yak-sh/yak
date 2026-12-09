@@ -204,6 +204,10 @@ part draws which control.
   spaces, apps, deploys, hostnames, plans and meters.
 - **@yaks/preact**: Renders registry-selected views with Preact and binds them
   to an entity store with subscriptions scoped to mounted components.
+- **@yaks/print**: Printing a book through Lulu for any yaks app: products as
+  data, preflight and layout to print specs, cover wrap and spine, quotes with
+  delivery dates, checkout as the app, the seller's review before an order goes
+  to the printer, and its status.
 - **@yaks/process**: Starts, adopts and supervises operating-system processes,
   recording each one as a graph entity with its pid and exit code.
 - **@yaks/project**: A portfolio: the projects work is filed under, the boards

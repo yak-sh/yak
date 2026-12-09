@@ -1,0 +1,56 @@
+# @yaks/print
+
+Printing a book through Lulu, for any yaks app that sells printed books. The app
+keeps its brand, its products, its prices, its checkout, its customers and its
+reviewer; this package does the printing between them. CrayonBloom and
+PrintBound both sell through it.
+
+## What an app names
+
+1. `"@yaks/print": "platform"` in its package.json, so its store speaks the
+   print words (`vocab.json`): a document and its preparation, a quote, an
+   order, its payment, submission and receipt, the seller's review, and the
+   app's settings, `print_service`.
+2. The rules and scheduled commands in `rules.json`, copied into its own
+   vocab.json: the steps that prepare a document (`print_prepare_step`), price a
+   quote (`print_quote_step`) and carry a paid order to Lulu (`print_step`),
+   each at its worker's `/service/<step>`, and the rules that start and stop
+   them. An app store takes a package's components, not its rules or commands,
+   so each app declares these itself.
+3. One `print_service` row: `preview`, `sandbox`, its default `product`,
+   `margin` (cents added to each order's print cost), `hardcover` (a hardcover's
+   least price), `exact` (price to the cent rather than up to .99), `contact`
+   (the address Lulu is given) and `reviewer` (the person who reads each paid
+   order before it is printed).
+4. A Lulu connection the app uses under the binding `LULU`, which its worker
+   reads as `env.LULU_KEY` and `env.LULU_SECRET`. The integration is data
+   (packages/connections/lulu.json); the egress puts the key in.
+
+## What its worker calls
+
+- `runtime(env, seller)` (`./runtime`): the service's ports for the app, from
+  its settings and connection. `seller` is the app as a buyer and its reviewer
+  meet it: its name, its public root, and where checkout returns.
+- `commands(ports)(name, args, who)` (`./service`): `prepare`,
+  `document_status`, `document_file`, `quote`, `quote_request`, `quote_status`,
+  `purchase`, `order_status` and `cancel`, for the person `caller(request)`
+  reads from the platform's vouched headers.
+- `printService(request, ports)` (`./service`): the same commands and the
+  scheduled steps as `/service/<name>` doors.
+
+PrintBound answers every door, as its public API. CrayonBloom calls `commands`
+from its own studio and answers only the scheduled steps.
+
+## Inside
+
+- `./products` (layout.ts): Lulu's print packages as data (trim, bleed, binding,
+  page counts, paper), the cover's `geometry` and spine width. Coloring books
+  are on 60# uncoated white, picture books on 80# coated.
+- `./inspection`, `./composition`, `./document`, `./render`: preflight (trim,
+  bleed, resolution), the interior and cover-wrap PDFs, and preparation in
+  bounded, resumable stages (documents.md).
+- `./lulu`: Lulu's wire behind the `Printer` interface; `./runtime` also has the
+  fixture printer a preview uses.
+- `./pricing`, `./fulfillment`, `./orders`: a price from Lulu's cost and the
+  seller's terms, and one paid order's steps from payment through the seller's
+  review, submission, status and refund (fulfillment.md).

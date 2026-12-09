@@ -65,6 +65,12 @@ grouped approximately by function, **not** by dependency order.
   the plugin a store runs forms with: the rules a registration is accepted by,
   and `form_post`, the letters a completed one owes, on a clock and a writer its
   host gives.
+- **[@yaks/print](./print)** — Printing a book through Lulu for any yaks app:
+  `print_document`, `print_quote`, `print_order`, `print_receipt` and the
+  seller's `print_review`, with products as data, preflight, layout to print
+  specs, cover wrap and spine, quotes with delivery dates, checkout as the app
+  and the steps that carry a paid order to the printer. CrayonBloom and
+  PrintBound each sell through it with their own settings and Lulu connection.
 - **[@yaks/people](./people)** — An app's own people as
   `individual{first, last, born, email, phone, household, status, deceased, …}`,
   `household{street, street2, city, region, postal, …}` and

@@ -232,7 +232,7 @@ test("yaks.app refusing the caller is a refusal to say to them, and Lulu's own 4
   equal(refused instanceof AccessError, true)
   equal(
     refused.message,
-    'PrintBound cannot reach Lulu for you: yaks.app refused this call: the caller may not call out through lulu',
+    'Lulu cannot be reached for you: yaks.app refused this call: the caller may not call out through lulu',
   )
   let lulus = await thrown(new Response('Forbidden', { status: 403 }))
   equal(lulus instanceof ProviderError, true)

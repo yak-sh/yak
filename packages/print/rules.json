@@ -1,0 +1,89 @@
+{
+  "$defs": {
+    "print_payment_ready": {
+      "rule": true,
+      "description": "A verified paid platform order restarts its print fulfillment, including late payment callbacks after quote expiry.",
+      "match": "$payment .order.quote=$quote, +!print_payment_seen; $quote .print_order; $step .tool.name=print_step; +call.to=$step, +call.source=$quote"
+    },
+    "print_step": {
+      "tool": true,
+      "discoverable": false,
+      "floor": "editor",
+      "description": "Recover one merchant-owned print order and schedule its next bounded fulfillment step.",
+      "input": {
+        "order": {
+          "type": "string"
+        }
+      },
+      "worker": "/service/step"
+    },
+    "print_reconcile": {
+      "tool": true,
+      "discoverable": false,
+      "floor": "owner",
+      "description": "Authorize one retry after an operator investigated an uncertain submission and confirmed no provider order exists.",
+      "input": {
+        "order": {
+          "type": "string"
+        },
+        "confirm_absent": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "order",
+        "confirm_absent"
+      ],
+      "worker": "/service/reconcile"
+    },
+    "print_prepare_step": {
+      "tool": true,
+      "discoverable": false,
+      "floor": "editor",
+      "description": "Advance one private document checkpoint and record its next bounded continuation.",
+      "input": {
+        "document": {
+          "type": "string"
+        }
+      },
+      "worker": "/service/prepare_step"
+    },
+    "print_quote_step": {
+      "tool": true,
+      "discoverable": false,
+      "floor": "editor",
+      "description": "Price one buyer's studio quote request as the app and record the issued quote.",
+      "input": {
+        "request": {
+          "type": "string"
+        }
+      },
+      "worker": "/service/quote_step"
+    },
+    "print_preparation_exception": {
+      "rule": true,
+      "description": "A native command failure stops only its current document continuation, retaining completed artifacts for explicit resume.",
+      "match": "$job .print_preparation.continuation=$call, !print_document, !print_preparation_failed; $call .call.source=$job; $fault .output.source=$call, .exception.value=$reason; $job +print_preparation_failed.reason=\"Preparation stopped unexpectedly. Your saved work is kept. Resume this document to try again.\", +print_preparation_failed.call=$call, +print_preparation_failed.refusal=false"
+    },
+    "print_preparation_refusal": {
+      "rule": true,
+      "description": "A native command failure stops only its current document continuation, retaining completed artifacts for explicit resume.",
+      "match": "$job .print_preparation.continuation=$call, !print_document, !print_preparation_failed; $call .call.source=$job; $fault .result.call=$call, .refusal,.content.body=$reason; $job +print_preparation_failed.reason=$reason, +print_preparation_failed.call=$call, +print_preparation_failed.refusal=true"
+    },
+    "print_preparation_interrupted": {
+      "rule": true,
+      "description": "An interrupted current continuation remains visible and resumable without guessing an elapsed timeout.",
+      "match": "$job .print_preparation.continuation=$call, !print_document, !print_preparation_failed; $call .call.source=$job, .interrupted; $job +print_preparation_failed.reason=\"Preparation was interrupted. Resume the saved document.\", +print_preparation_failed.call=$call, +print_preparation_failed.refusal=true"
+    },
+    "print_preparation_refusal_output": {
+      "rule": true,
+      "description": "A native command failure stops only its current document continuation, retaining completed artifacts for explicit resume.",
+      "match": "$job .print_preparation.continuation=$call, !print_document, !print_preparation_failed; $call .call.source=$job; $fault .output.source=$call, .refusal,.content.body=$reason; $job +print_preparation_failed.reason=$reason, +print_preparation_failed.call=$call, +print_preparation_failed.refusal=true"
+    },
+    "print_quoting_exception": {
+      "rule": true,
+      "description": "A failed pricing step ends its request with words the buyer can act on, instead of leaving it pending.",
+      "match": "$request .print_quoting.call=$call, !print_quoted, !print_quoting_failed; $call .call.source=$request; $fault .output.source=$call, .exception.value=$reason; $request +print_quoting_failed.reason=\"This could not be priced just now. Request the quote again.\""
+    }
+  }
+}

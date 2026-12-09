@@ -1,10 +1,11 @@
 import { h } from 'preact'
 import { Button, Card, Notice } from '@yaks/ui/parts'
-import { type Order, progress } from './fulfillment.ts'
-import { query } from './orders.ts'
-import { appBase } from './request.ts'
-import { caller, commands } from './service.ts'
-import { type Environment, runtime } from './runtime.ts'
+import { type Order, progress } from '@yaks/print/fulfillment'
+import { query } from '@yaks/print/orders'
+import { appBase, seller } from './request.ts'
+import { caller, commands } from '@yaks/print/service'
+import { runtime } from '@yaks/print/runtime'
+import type { Environment } from './worker.ts'
 import { note } from './site/note.ts'
 import { Slip } from './site/parts.ts'
 
@@ -52,10 +53,14 @@ export let receiptPage = async (
     if (request.headers.get('origin') !== appBase(request).origin) {
       return denied()
     }
-    await commands(await runtime(env, request))('cancel', { order: id }, {
-      ...who,
-      source: order.print_order.source,
-    })
+    await commands(await runtime(env, seller(request)))(
+      'cancel',
+      { order: id },
+      {
+        ...who,
+        source: order.print_order.source,
+      },
+    )
     return new Response(null, {
       status: 303,
       headers: {

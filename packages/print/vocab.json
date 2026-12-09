@@ -1,0 +1,575 @@
+{
+  "$id": "urn:uuid:68fcc93e-f9e5-48b9-b1af-417a8a1a4955",
+  "$defs": {
+    "print_order": {
+      "$id": "urn:uuid:cdbf25b8-a7b5-449c-a477-e0ed13f166cb",
+      "description": "A print purchase: its immutable quote, buyer and originating app, exact document manifest and provider print specification.",
+      "properties": {
+        "quote": {
+          "$id": "urn:uuid:a484da5a-2b68-4016-892d-175c961870eb",
+          "type": "string"
+        },
+        "person": {
+          "$id": "urn:uuid:f308473c-f82b-4219-bf38-a5e43520a867",
+          "type": "string"
+        },
+        "source": {
+          "$id": "urn:uuid:4cd8c296-67dc-482b-b3b0-94e649d47766",
+          "type": "string"
+        },
+        "document": {
+          "$id": "urn:uuid:91dfa84b-9ce0-4d40-948e-17311dbbc794",
+          "type": "string"
+        },
+        "print": {
+          "$id": "urn:uuid:bc67b4e3-3634-41ff-8693-4df21b1d5292",
+          "type": "object"
+        },
+        "authority": {
+          "$id": "urn:uuid:2ad09302-cf4b-4ab8-8c8a-370bee033bd0",
+          "type": "string"
+        },
+        "preview": {
+          "$id": "urn:uuid:a7672cb4-b055-413a-a13e-4aee0ae5ad32",
+          "type": "boolean"
+        },
+        "manifest": {
+          "$id": "urn:uuid:93b1f1cd-e5e1-4efb-8bb2-5c1b44dae5a1",
+          "type": "object"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_paid": {
+      "$id": "urn:uuid:c37b7148-91db-484a-9753-99532386fab3",
+      "description": "The authenticated platform payment receipt authorizing this print purchase.",
+      "properties": {
+        "checkout": {
+          "$id": "urn:uuid:ec50b638-88ae-44ef-859d-22043f850d71",
+          "type": "string"
+        },
+        "payment": {
+          "$id": "urn:uuid:73abb28e-89c3-4f67-9138-cbff7db49e6b",
+          "type": "string"
+        },
+        "total": {
+          "$id": "urn:uuid:1e3f45c2-4983-4103-9d1b-733bfa26678c",
+          "type": "integer"
+        },
+        "currency": {
+          "$id": "urn:uuid:1bea4be6-7196-4ed4-8d70-57a7fa6ee0e5",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_submission": {
+      "$id": "urn:uuid:f5764407-e4a8-4cf8-9a3d-c6641c5fd5a1",
+      "description": "Durable submission intent written before contacting the printer. A lost response is reconciled by this reference; it is never blindly submitted again.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:ab59145b-aa2c-47d1-bf83-0471de128cb6",
+          "type": "string"
+        },
+        "reference": {
+          "$id": "urn:uuid:ef7550a0-6783-440e-8f5f-b001a28d5b51",
+          "type": "string"
+        },
+        "attempt": {
+          "$id": "urn:uuid:66a06dfe-c3c2-4911-8a75-ffd8445bcd4d",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_receipt": {
+      "$id": "urn:uuid:2c88fe99-f4fc-4595-aaa9-4a2a0e1f1878",
+      "description": "The provider's last authenticated print receipt. Its status is the provider's observation, preserved verbatim.",
+      "properties": {
+        "id": {
+          "$id": "urn:uuid:f5617e7b-c854-4d03-a3f6-b93592dc8e6b",
+          "type": "string"
+        },
+        "reference": {
+          "$id": "urn:uuid:1d97fe9b-ccff-4202-be50-9abf7ee9873d",
+          "type": "string"
+        },
+        "status": {
+          "$id": "urn:uuid:c1871a6d-a0af-4ea5-b5cd-02898e127dbf",
+          "type": "string"
+        },
+        "changed": {
+          "$id": "urn:uuid:6012121f-7888-4197-8a2a-8f6134ff1bd2",
+          "type": "string"
+        },
+        "message": {
+          "$id": "urn:uuid:0513d1a7-f8c5-4993-bca2-42014f880dd4",
+          "type": "string"
+        },
+        "tracking": {
+          "$id": "urn:uuid:3bd0a357-8fce-4ec3-895c-9278ea96ff93",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "observed": {
+          "$id": "urn:uuid:419280ab-a0ce-454c-adf4-b9210273e38c",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_cancel": {
+      "$id": "urn:uuid:a04ef2e8-c45d-448c-83b5-8c59e1ca4adb",
+      "description": "A buyer's recorded cancellation request.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:e7656f09-a1f6-4adc-8eb9-4d7f948ee364",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_cancelled": {
+      "$id": "urn:uuid:b588638d-2d27-40e7-ad17-cc47d9285cf9",
+      "description": "The print job was confirmed cancelled or was stopped before submission.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:34ddcfb2-d709-4b46-8a51-59824e4f5d2f",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_refunded": {
+      "$id": "urn:uuid:964df0fb-a784-4953-8eb3-dea1275d6087",
+      "description": "The platform confirmed the buyer's refund.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:9c951b1e-3601-4893-97db-887ee391f7ef",
+          "type": "string"
+        },
+        "id": {
+          "$id": "urn:uuid:166e0faa-9cdf-4d5f-83c9-a39b5d0d1ce3",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_absent": {
+      "$id": "urn:uuid:cff491aa-c5b4-4739-a30a-ebe6e693332a",
+      "description": "An operator confirmed that an uncertain submission created no provider order.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:3f713641-c837-48d4-a4a3-7c8374c7ab12",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_quote": {
+      "$id": "urn:uuid:20ec12f1-f07e-4c75-a782-8e43e14858a5",
+      "description": "The print specification and immutable artifact manifest priced by one server-owned service quote.",
+      "properties": {
+        "print": {
+          "$id": "urn:uuid:8e851d3e-fec2-4e10-a20d-89590fa09dd2",
+          "type": "object"
+        },
+        "manifest": {
+          "$id": "urn:uuid:c2a975d2-69f1-41eb-96ed-d0c4392aaa81",
+          "type": "object"
+        },
+        "arrival": {
+          "$id": "urn:uuid:66c3cfd8-5655-47e4-a395-4ae9eeccbf4d",
+          "type": "object"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_retry": {
+      "$id": "urn:uuid:13e45644-f1ad-460f-bc53-bd8c973c0106",
+      "description": "An operator authorized one retry after investigating an uncertain submission and confirming absence at the printer.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:b7c61b18-4037-4c6f-81a9-a937eab0421a",
+          "type": "string"
+        },
+        "submission": {
+          "$id": "urn:uuid:c1deadf6-b12e-44c7-971e-869a9161cb42",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_cancel_denied": {
+      "$id": "urn:uuid:60a12600-cadb-434f-a044-71cc3cb286fd",
+      "description": "The provider observation that made cancellation unavailable. No refund was started.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:972cf60a-b7f2-4b53-bd90-5a0aec4eb7c2",
+          "type": "string"
+        },
+        "status": {
+          "$id": "urn:uuid:3f3a62b4-4d02-444c-81e5-9eefdee0e57a",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_document": {
+      "$id": "urn:uuid:f15900f0-12fa-4f5d-ae09-b999eadd38fa",
+      "description": "An immutable prepared print document, inspected page previews and its exact file manifest.",
+      "properties": {
+        "manifest": {
+          "$id": "urn:uuid:42e1c1a6-6fd2-40b4-b9a6-9ee0584b6c77",
+          "type": "object"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_service": {
+      "$id": "urn:uuid:1a8d317d-a1d5-4d77-bd1a-0ec82b346960",
+      "description": "An app's print seller settings: its default product, the margin in cents added to each order's print cost and a hardcover's least price, whether that price is exact or rounded up to .99, the contact Lulu is given, the sandbox, and who reviews each paid order. Preview mode simulates the printer and checkout without external calls or payments.",
+      "properties": {
+        "preview": {
+          "$id": "urn:uuid:45c3470f-2a21-4f0f-b92f-2fdd27cf4bcd",
+          "type": "boolean"
+        },
+        "font": {
+          "$id": "urn:uuid:9eb6be7a-0d35-4ef9-be36-c67ae7582168",
+          "type": "string"
+        },
+        "product": {
+          "$id": "urn:uuid:e5e530eb-0d23-4914-a0c7-310c92da0e55",
+          "type": "string"
+        },
+        "margin": {
+          "$id": "urn:uuid:af12b39f-e106-47e9-8981-ce1a52b190b7",
+          "type": "integer"
+        },
+        "hardcover": {
+          "$id": "urn:uuid:12d180d0-bd87-46fe-b891-090072bb0be9",
+          "type": "integer"
+        },
+        "contact": {
+          "$id": "urn:uuid:ca49d0f3-8fff-4223-90ff-72c2c82d5f26",
+          "type": "string"
+        },
+        "sandbox": {
+          "$id": "urn:uuid:d15c934d-9658-4028-852e-23b625695bca",
+          "type": "boolean"
+        },
+        "reviewer": {
+          "$id": "urn:uuid:216b32c0-3612-4281-91a9-753797a6469b",
+          "type": "string"
+        },
+        "exact": {
+          "$id": "urn:uuid:649cc88e-1741-427e-98cb-090589cb8a2b",
+          "type": "boolean",
+          "description": "The price is the print cost plus the margin, to the cent, never rounded up to .99."
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_fixture": {
+      "$id": "urn:uuid:df5e3f83-71df-4bd7-afef-4ed4fd35e3d5",
+      "description": "The persistent simulated provider receipt in a preview space.",
+      "properties": {
+        "receipt": {
+          "$id": "urn:uuid:a8bd01a8-697d-4483-becb-a0fc3e5892ed",
+          "type": "object"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_preview_paid": {
+      "$id": "urn:uuid:a72900a8-9ee6-441d-9358-a75c692af027",
+      "description": "A simulated preview purchase; no payment provider was contacted.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:9d546909-b2a0-45ec-a6ef-e32d7881d61b",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_expired": {
+      "$id": "urn:uuid:74d30d78-e9d3-49cc-9f52-8ad3e2b1d50c",
+      "description": "The unpaid quote expired. A delayed verified payment can still restart merchant recovery.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:8900cd91-fa88-4ae5-b407-1d42bec863eb",
+          "type": "string"
+        }
+      },
+      "component": true,
+      "type": "object"
+    },
+    "print_payment_seen": {
+      "$id": "urn:uuid:e8368ca1-f02e-4f22-a830-80e6729867b7",
+      "description": "This platform payment already scheduled print fulfillment.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {},
+      "component": true,
+      "type": "object"
+    },
+    "print_payment_blocked": {
+      "$id": "urn:uuid:9e581669-d14a-4134-b26e-c3048054d49c",
+      "description": "A payment reversal observed before printing blocked a new supplier submission. Existing accepted supplier work remains recoverable.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:fbfa4227-a282-4315-ba20-7e0bb7e23ee9",
+          "type": "string"
+        },
+        "reason": {
+          "$id": "urn:uuid:fd3ad2d3-89ea-4559-98dd-14589024251c",
+          "type": "string"
+        }
+      },
+      "component": true,
+      "type": "object"
+    },
+    "print_preparation": {
+      "$id": "urn:uuid:97470b09-9655-4812-8b78-46d1d283b747",
+      "description": "A customer-scoped document preparation checkpoint and its originating app authority, resumed by bounded scheduled commands.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {
+        "state": {
+          "$id": "urn:uuid:a260cc56-c23a-4c03-8219-4bd43d35e6aa",
+          "type": "object"
+        },
+        "person": {
+          "$id": "urn:uuid:6356006d-61f3-4d01-a89c-e95362ccaa1b",
+          "type": "string"
+        },
+        "via": {
+          "$id": "urn:uuid:84c0a53b-14e1-42df-8e8b-5639143919fa",
+          "type": "string"
+        },
+        "source": {
+          "$id": "urn:uuid:cda5f0e6-6530-44c3-be97-cc3ae3e61708",
+          "type": "string"
+        },
+        "seller": {
+          "$id": "urn:uuid:ff5fca73-596f-47f6-8e79-282b862f3e93",
+          "type": "string"
+        },
+        "authority": {
+          "$id": "urn:uuid:1900af44-4ae0-4e37-be1c-7ad4ace7939f",
+          "type": "string"
+        },
+        "run": {
+          "$id": "urn:uuid:4ad5c3aa-cee5-4981-92e2-3c68651b70d4",
+          "type": "string",
+          "description": "The current preparation attempt; reconnecting or retrying changes it so older work cannot overwrite the new continuation."
+        },
+        "continuation": {
+          "$id": "urn:uuid:02c469ff-3c0b-40ce-8cd5-1488f269f938",
+          "type": "string",
+          "ref": "entity",
+          "description": "The current native command call; each saved checkpoint or resumed attempt replaces it atomically.",
+          "death": "keep"
+        }
+      },
+      "component": true,
+      "type": "object"
+    },
+    "print_preparation_done": {
+      "$id": "urn:uuid:eaf48b3b-1b43-405a-908a-378b420b7e9f",
+      "description": "Document composition and inspection finished; print_document holds the immutable complete manifest.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:90a87af2-3d4b-4fb6-bb3c-97d2da5a72a6",
+          "type": "string"
+        }
+      },
+      "component": true,
+      "type": "object"
+    },
+    "print_preparation_failed": {
+      "$id": "urn:uuid:c431f9fb-3441-4235-a204-c95e306c708c",
+      "description": "Preparation stopped while retaining the last complete checkpoint and all source work.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:389fa5ac-f4ae-49c8-8108-81f8d5127694",
+          "type": "string"
+        },
+        "reason": {
+          "$id": "urn:uuid:8fbdc303-f308-46b5-ad81-676514db52e5",
+          "type": "string"
+        },
+        "call": {
+          "$id": "urn:uuid:220b5441-a0e5-4f05-9e50-09b60090b645",
+          "type": "string",
+          "ref": "entity",
+          "description": "The native command whose failure stopped this preparation.",
+          "death": "keep"
+        },
+        "refusal": {
+          "$id": "urn:uuid:2bb1d0d0-a2fb-43b5-84b3-7c650cff400b",
+          "type": "boolean",
+          "description": "A typed caller refusal whose reason is safe and useful to show; unexpected or unclassified failures use recovery copy while native diagnostics remain private."
+        }
+      },
+      "component": true,
+      "type": "object"
+    },
+    "print_approved": {
+      "$id": "urn:uuid:90426687-a827-4372-a4b3-ae6e1fc21c79",
+      "description": "The seller approved this paid order for printing; decision names the answered review, or preview.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:40140fba-cb0e-4395-8b9f-4eb3ac355bcb",
+          "type": "string"
+        },
+        "decision": {
+          "$id": "urn:uuid:94b1335f-8d36-400b-9a95-74eba5674184",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_review": {
+      "$id": "urn:uuid:b4e69633-280e-42ac-993e-d66caeaadea9",
+      "description": "Marks a decision as the seller's review of one paid print order before it goes to the printer.",
+      "properties": {
+        "order": {
+          "$id": "urn:uuid:4d0385b8-850a-4681-b69e-d548f569e3c1",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_quoting": {
+      "$id": "urn:uuid:35e23e07-8566-4c19-a897-ea060688e96a",
+      "description": "A buyer's quote request from the studio, checked when asked and priced by the app's next scheduled step; call is that step.",
+      "properties": {
+        "args": {
+          "$id": "urn:uuid:393c6818-5054-430b-ae76-31d798f0b392",
+          "type": "object"
+        },
+        "call": {
+          "$id": "urn:uuid:4f35d06d-14b9-475f-867b-3d352e4c53f4",
+          "type": "string",
+          "ref": "entity",
+          "description": "The scheduled pricing step's call; its failure ends this request.",
+          "death": "keep"
+        },
+        "person": {
+          "$id": "urn:uuid:049283a9-9aa6-4e6b-991f-3009a1405c01",
+          "type": "string"
+        },
+        "via": {
+          "$id": "urn:uuid:c15ae5ca-fe67-46ee-99e4-d5dc1f25c814",
+          "type": "string"
+        },
+        "source": {
+          "$id": "urn:uuid:e6bc5269-056b-49f5-b922-f92e4d65f69c",
+          "type": "string"
+        },
+        "seller": {
+          "$id": "urn:uuid:d37b8543-64cd-4430-901e-a5c98e43475d",
+          "type": "string"
+        },
+        "authority": {
+          "$id": "urn:uuid:b3f5b309-98af-461e-accd-f3c089a20967",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_quoted": {
+      "$id": "urn:uuid:d9497a05-79de-4f3f-9d9c-8b0ff5f1187b",
+      "description": "The service quote the scheduled step issued for this request.",
+      "properties": {
+        "quote": {
+          "$id": "urn:uuid:062cdc82-67de-47f4-9e75-a71725642bf1",
+          "type": "object"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_quoting_failed": {
+      "$id": "urn:uuid:910bd8ec-ebbc-48de-83f2-c13e75c5b7a7",
+      "description": "Why this quote request could not be priced, in words for the buyer.",
+      "properties": {
+        "reason": {
+          "$id": "urn:uuid:a33091c2-6277-41df-88c4-d9112e954957",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    }
+  }
+}

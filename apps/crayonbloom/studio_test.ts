@@ -29,7 +29,6 @@ let leaf = (id: string, position: number, more: Partial<Leaf> = {}): Leaf => ({
 })
 let settings = {
   preview: false,
-  printer: 'printbound',
   styles: ['pencil', 'ink'].map((id) => ({
     entity: { eid: id },
     doc: { title: id },
@@ -59,8 +58,8 @@ let shelf = drawn({
     screen: 'shelf',
     shelf: [
       book('a'),
-      book('b', { print_review: {} }),
-      book('c', { print_receipt: {} }),
+      book('b', { book_print_review: {} }),
+      book('c', { book_print_receipt: {} }),
     ],
   }),
   empty = drawn({ screen: 'shelf' }),

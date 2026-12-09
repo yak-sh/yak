@@ -1,5 +1,5 @@
-/** Printing a book with PrintBound: the composed document to review, where
- * a copy goes, and what PrintBound quoted and answered for it. */
+/** Printing a book: the composed document to review, where a copy goes, and
+ * what its quote and order say. */
 import { type ComponentChildren, h } from 'preact'
 import { Button, Card, Cards, Empty, Form } from '@yaks/ui/parts'
 import { Desk } from '../look/parts/Desk.ts'
@@ -26,7 +26,7 @@ let Review = (
     h(
       Card.Sub,
       {},
-      'PrintBound composed these pages. They are the same files attached to checkout, including the cover and blank leaves.',
+      'These are the pages we print, the same files sent to the printer, including the cover and blank leaves.',
     ),
     h(
       Cards,
@@ -70,11 +70,11 @@ let Destination = () =>
   h(
     Card,
     {},
-    h(Card.Head, {}, h(Card.Title, {}, 'Print a copy with PrintBound')),
+    h(Card.Head, {}, h(Card.Title, {}, 'Print a copy')),
     h(
       Card.Sub,
       {},
-      'PrintBound is the seller. You pay PrintBound once; CrayonBloom adds no second print charge.',
+      'Printing is charged at cost, with shipping and any tax shown before you pay.',
     ),
     h(
       Form,
@@ -131,14 +131,14 @@ let money = (quote: Quote) =>
     currency: quote.currency,
   }).format(quote.total / 100)
 
-/** What PrintBound quoted: its heading, then what it holds. */
+/** The quote: its heading, then what it holds. */
 let quoted = (quote: Quote): Told => [
-  quote.preview ? 'Simulated PrintBound quote' : 'Your PrintBound quote',
+  quote.preview ? 'Simulated print quote' : 'Your print quote',
   [
     h(
       'p',
       {},
-      'Seller: PrintBound',
+      'Seller: CrayonBloom',
       h('br', {}),
       `Total including delivery and tax: ${money(quote)}`,
       h('br', {}),
@@ -151,9 +151,7 @@ let quoted = (quote: Quote): Told => [
       {},
       press(
         'purchase',
-        quote.preview
-          ? 'Simulate print purchase'
-          : 'Continue to PrintBound checkout',
+        quote.preview ? 'Simulate print purchase' : 'Continue to checkout',
         { mod: 'go' },
       ),
     ),
@@ -167,7 +165,7 @@ let ordered = (receipt: Receipt): Told => [
     h(
       'p',
       {},
-      'Seller: PrintBound',
+      'Seller: CrayonBloom',
       h('br', {}),
       `${
         receipt.preview ? 'Simulated progress' : 'Provider-confirmed progress'
@@ -195,10 +193,11 @@ let ordered = (receipt: Receipt): Told => [
   ],
 ]
 
-/** What PrintBound has said of a book so far, the first under the card's
+/** What the print order has said of a book so far, the first under the card's
  * head and the rest ruled off under it; before a quote, where one will be. */
 let Answers = ({ book }: { book: Book }) => {
-  let quote = book.print_quote?.quote, receipt = book.print_receipt?.receipt
+  let quote = book.book_print_quote?.quote,
+    receipt = book.book_print_receipt?.receipt
   let [first, ...rest] = [quote && quoted(quote), receipt && ordered(receipt)]
     .filter((told): told is Told => !!told)
   return first
@@ -218,16 +217,16 @@ let Answers = ({ book }: { book: Book }) => {
       h(
         'p',
         {},
-        'Say where a copy goes and PrintBound’s total shows here, delivery and tax included.',
+        'Say where a copy goes and its total shows here, delivery and tax included.',
       ),
     )
 }
 
 /** A prepared book's print: its document to review, then the destination
- * beside what PrintBound quoted and answered. Nothing before a book is
+ * beside what its quote and order said. Nothing before a book is
  * prepared. */
 export let Print = ({ place, book }: { place: Place; book: Book | null }) => {
-  let edition = book?.print_review?.document
+  let edition = book?.book_print_review?.document
   if (!book || !edition) return null
   let approved = book.approval?.choice === APPROVE
   return [

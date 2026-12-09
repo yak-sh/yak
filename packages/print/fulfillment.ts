@@ -238,7 +238,7 @@ export let fulfill = async (ports: Fulfillment, id: string): Promise<Order> => {
     }
     return order
   } catch (error) {
-    await ports.report(error, { order: id, location: 'printbound.fulfill' })
+    await ports.report(error, { order: id, location: 'print.fulfill' })
     throw error
   }
 }
@@ -249,7 +249,10 @@ export let refresh = fulfill
 
 /** An operator's explicit retry after investigating a lost submission. Search
  * absence alone never authorizes an automatic repeat of an uncertain POST. */
-export let retryAbsent = async (ports: Fulfillment, id: string) => {
+export let retryAbsent = async (
+  ports: Fulfillment,
+  id: string,
+): Promise<Order> => {
   let order = await ports.orders.read(id)
   if (!order.print_submission || order.print_receipt || order.print_cancel) {
     throw new InputError('Only an uncertain, active submission can be retried')

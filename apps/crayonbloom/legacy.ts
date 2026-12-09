@@ -18,7 +18,7 @@ type LegacyRow = Bundle & {
     mime: string
     source_blob?: string
   }
-  print_receipt?: { receipt: Record<string, unknown> }
+  book_print_receipt?: { receipt: Record<string, unknown> }
 }
 export type LegacyPorts = {
   asset?: (blob: string) => Promise<Response>
@@ -125,12 +125,12 @@ export let legacyPage = async (
     let access = principal(who)
     if (!access.length) return missing()
     let rows = (await Promise.all(access.map((filter) =>
-      records(db, `.legacy_record.table=orders&${filter}&?print_receipt`)
+      records(db, `.legacy_record.table=orders&${filter}&?book_print_receipt`)
     ))).flat()
     let row = rows.find((r) =>
       String(r.legacy_record?.snapshot.id) === order[1]
     )
-    let receipt = row?.print_receipt?.receipt
+    let receipt = row?.book_print_receipt?.receipt
     if (!receipt?.historical) {
       return missing()
     }

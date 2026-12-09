@@ -55,12 +55,12 @@ let selected = [
   'coloring_book',
   'character_art',
   'page_drawing',
-  'print_review',
-  'print_quote',
-  'print_receipt',
+  'book_print_review',
+  'book_print_quote',
+  'book_print_receipt',
   'gallery_consent',
   'book_story',
-  'print_preparation',
+  'book_print_preparation',
 ]
 let projection = selected.map((c) => '&?' + c).join('')
 export let atelier = (db: Store, io: AtelierIO) => {
@@ -230,9 +230,9 @@ export let atelier = (db: Store, io: AtelierIO) => {
             JSON.stringify(input(old.coloring_book)) !==
               JSON.stringify(settings)
           ? {
-            print_preparation: null,
-            print_review: null,
-            print_quote: null,
+            book_print_preparation: null,
+            book_print_review: null,
+            book_print_quote: null,
             book_story: null,
           }
           : {}),
@@ -270,9 +270,9 @@ export let atelier = (db: Store, io: AtelierIO) => {
       )
       await db.apply([...changes, {
         entity: book.entity,
-        print_preparation: null,
-        print_review: null,
-        print_quote: null,
+        book_print_preparation: null,
+        book_print_review: null,
+        book_print_quote: null,
       }])
       return await pages(book)
     },
@@ -293,9 +293,9 @@ export let atelier = (db: Store, io: AtelierIO) => {
         $was: guard(page, ['coloring_page']),
       }, {
         entity: book.entity,
-        print_preparation: null,
-        print_review: null,
-        print_quote: null,
+        book_print_preparation: null,
+        book_print_review: null,
+        book_print_quote: null,
       }])
     },
     async move(id: unknown, pageId: unknown, delta: number, caller: Who) {
@@ -313,9 +313,9 @@ export let atelier = (db: Store, io: AtelierIO) => {
         coloring_page: { position: all[at].coloring_page.position },
       }, {
         entity: book.entity,
-        print_preparation: null,
-        print_review: null,
-        print_quote: null,
+        book_print_preparation: null,
+        book_print_review: null,
+        book_print_quote: null,
       }])
     },
     async addPuzzle(id: unknown, activity: string, caller: Who) {
@@ -335,9 +335,9 @@ export let atelier = (db: Store, io: AtelierIO) => {
         },
       }, {
         entity: book.entity,
-        print_preparation: null,
-        print_review: null,
-        print_quote: null,
+        book_print_preparation: null,
+        book_print_review: null,
+        book_print_quote: null,
       }])
     },
     async retry(id: unknown, pageId: unknown, caller: Who) {
@@ -353,9 +353,9 @@ export let atelier = (db: Store, io: AtelierIO) => {
         page_failed: null,
       }, {
         entity: book.entity,
-        print_preparation: null,
-        print_review: null,
-        print_quote: null,
+        book_print_preparation: null,
+        book_print_review: null,
+        book_print_quote: null,
       }])
     },
     async advance(id: unknown, caller: Who) {

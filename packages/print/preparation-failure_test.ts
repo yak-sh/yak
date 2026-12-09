@@ -14,7 +14,9 @@ import { products } from './layout.ts'
 import { preparationRecovery } from './preparation-errors.ts'
 import { documentStatus, prepareCommand } from './preparation-service.ts'
 import type { ServicePorts, Who } from './service.ts'
-import manifest from './vocab.json' with { type: 'json' }
+import { printDoc, printRules } from './vocab.ts'
+
+let manifest = { $defs: { ...printDoc.$defs, ...printRules.$defs } }
 
 for (
   let { label, error } of [

@@ -201,7 +201,9 @@ export let crayonbloomProjection = (
         personalization: text(metadata(row).personalization_name),
         dedication: text(metadata(row).dedication),
       },
-      ...(orders[0] ? { print_receipt: { receipt: receipt(orders[0]) } } : {}),
+      ...(orders[0]
+        ? { book_print_receipt: { receipt: receipt(orders[0]) } }
+        : {}),
     })
   }
   let pages = new Map<string, Bundle>()
@@ -269,7 +271,7 @@ export let crayonbloomProjection = (
     return {
       ...archive(row),
       ...(row.table === 'orders'
-        ? { print_receipt: { receipt: receipt(row) } }
+        ? { book_print_receipt: { receipt: receipt(row) } }
         : {}),
       ...(row.table === 'free_pages'
         ? { legacy_page: { digest: sha256(text(row.data.token)) } }

@@ -1,14 +1,18 @@
 # PrintBound
 
-The PrintBound storefront saves chat or Markdown as a private book draft. Its
-Worker uses the same prepare, document status, quote, purchase and order tools
-as connected apps. A preparation job retains its input revision and resumes
-composed page previews before the edition can be quoted or bought. Editing the
-source invalidates the selected edition without losing an earlier receipt.
+The PrintBound storefront saves chat or Markdown as a private book draft. It
+prints through @yaks/print (packages/print), as CrayonBloom does, with its own
+settings (`print_service`: a $20 margin and a $49.99 least hardcover price) and
+its own Lulu connection. Its `/service/<name>` doors are its public API, the
+same prepare, document status, quote, purchase and order commands its studio and
+a person's assistant use. A preparation job retains its input revision and
+resumes composed page previews before the edition can be quoted or bought.
+Editing the source invalidates the selected edition without losing an earlier
+receipt.
 
 The platform owns identity, private artifact grants, selling, refunds and
-resumable calls; PrintBound owns document composition and print-provider
-reconciliation. `documents.md` documents the preparation contract.
+resumable calls; @yaks/print owns document composition and print-provider
+reconciliation; PrintBound owns its pages, studio, storefront and prices.
 
 ## Pages and look
 

@@ -17,9 +17,9 @@ export type Book = Bundle & {
   character_art?: Art
   page_drawing?: { job: string }
   page_failed?: { message: string }
-  print_review?: { document: Record<string, unknown>; revision?: string }
-  print_quote?: { quote: Record<string, unknown> }
-  print_receipt?: { receipt: Record<string, unknown> }
+  book_print_review?: { document: Record<string, unknown>; revision?: string }
+  book_print_quote?: { quote: Record<string, unknown> }
+  book_print_receipt?: { receipt: Record<string, unknown> }
 }
 export type Page = Bundle & {
   coloring_page: {

@@ -1,7 +1,6 @@
 import { token } from '@yaks/graph/sha256'
-import { allowed } from './store.ts'
 import { DocumentInputError, type Preparation } from './document.ts'
-import { apply, compare, query } from './orders.ts'
+import { allowed, apply, compare, query } from './orders.ts'
 import { InputError } from './refusal.ts'
 import { preparationRecovery } from './preparation-errors.ts'
 import { renewal } from './preparation-renewal.ts'
@@ -224,7 +223,7 @@ export let prepareStep = async (ports: ServicePorts, value: unknown) => {
     if (!refusal) {
       await ports.report(error, {
         order: id,
-        location: 'printbound.prepareStep',
+        location: 'print.prepareStep',
       })
       throw error
     }

@@ -3,13 +3,7 @@ import { test } from '@yaks/testing'
 import { memory } from '../printbound/storefront_fixture.ts'
 import manifest from './vocab.json' with { type: 'json' }
 import { type Book, fingerprint, type Page } from './model.ts'
-import {
-  connecting,
-  edition,
-  OPERATIONS,
-  printer,
-  printing,
-} from './printing.ts'
+import { edition, printer, printing, seller } from './printing.ts'
 import { APPROVE } from './approve.ts'
 import { Refusal } from './db.ts'
 
@@ -66,7 +60,7 @@ let fixture = async () => {
   await db.apply([book, page])
   let read = async () =>
     (await db.query(
-      `.entity.eid=${book.entity.eid}&?doc&?coloring_book&?print_preparation&?print_review&?print_quote`,
+      `.entity.eid=${book.entity.eid}&?doc&?coloring_book&?book_print_preparation&?book_print_review&?book_print_quote`,
     ))[0] as Book
   return { db, book, page, read }
 }
@@ -97,7 +91,7 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
         }),
       )
     },
-  }, (name, args) => {
+  }, () => (name, args) => {
     requests.push([name, args])
     if (name === 'prepare') return Promise.resolve({ id: job, pending: true })
     if (name === 'document_status') {
@@ -106,7 +100,7 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
           ? {
             id: job,
             pending: false,
-            error: 'Reconnect PrintBound before resuming.',
+            error: 'Resume the saved document.',
           }
           : ready
           ? composed
@@ -117,10 +111,10 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
       return Promise.resolve({ id: crypto.randomUUID(), document: job })
     }
     throw new Error('Checkout before review')
-  }, { preview: true, font: '', printer: '', model: '' })
+  }, { preview: true, font: '', model: '' })
   await press.prepare(f.book, [f.page])
   let pending = await f.read()
-  assertEquals(pending.print_review, undefined)
+  assertEquals(pending.book_print_review, undefined)
   await assertRejects(() => press.quote(pending, [f.page], {}))
   await press.prepare(pending, [f.page])
   let first = requests[0][1], resumed = requests[1][1]
@@ -136,15 +130,15 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
   await assertRejects(
     () => press.preparation(pending, [f.page]),
     Error,
-    'Reconnect PrintBound',
+    'Resume the saved document',
   )
-  assertEquals((await f.read()).print_review, undefined)
+  assertEquals((await f.read()).book_print_review, undefined)
   failed = false
   ready = true
   await press.preparation(pending, [f.page])
   let reviewed = await f.read()
   assertEquals(
-    reviewed.print_review?.document.source,
+    reviewed.book_print_review?.document.source,
     edition(f.book, [f.page]),
   )
   await assertRejects(
@@ -162,70 +156,32 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
   assertEquals(requests.at(-1)![1].document, job)
 })
 
-test('the service adapter unwraps the shared command answer envelope', async () => {
-  let call = printer({
-    fetch: () =>
-      Promise.resolve(
-        Response.json({
-          value: { answer: JSON.stringify({ id: 'prepared', pending: true }) },
-        }),
-      ),
-  }, crypto.randomUUID())
-  assertEquals(await call('prepare', {}), { id: 'prepared', pending: true })
-})
-
-test('a PrintBound failure answers the person on the card, never the failure itself', async () => {
-  let call = printer({
-    fetch: () =>
-      Promise.resolve(
-        Response.json({
-          error: {
-            code: 'failed',
-            message: 'Lulu authentication failed (403)',
-            request_id: 'r1',
-          },
-        }, { status: 500 }),
-      ),
-  }, crypto.randomUUID())
+test('a refusal from the print service reaches the parent on the card in its own words', async () => {
+  // CrayonBloom's print settings, in preview: a fixture printer, no Lulu.
+  let settings = { print_service: { preview: true, margin: 0, contact: 'c' } }
+  let call = printer(
+    {
+      APP: {
+        fetch: (path: string) =>
+          Promise.resolve(
+            Response.json(path.startsWith('/query') ? [settings] : {}),
+          ),
+      },
+    },
+    new Request('https://crayonbloom.test/studio/quote'),
+    seller(new URL('https://crayonbloom.test/'), crypto.randomUUID()),
+  )
   let refused = await assertRejects(() => call('quote', {}), Refusal)
-  assertEquals(refused.status, 424)
+  assertEquals(refused.status, 400)
   assertEquals(
     refused.message,
-    'PrintBound could not finish that just now. Your book is kept; try again in a little while. (Request r1.)',
+    'A signed-in person or guest receipt is required',
   )
 })
 
-test("PrintBound's refusal reaches the person in PrintBound's words", async () => {
-  let call = printer({
-    fetch: () =>
-      Promise.resolve(
-        Response.json({
-          error: {
-            code: 'access',
-            message: 'PrintBound cannot reach Lulu for you',
-          },
-        }, { status: 403 }),
-      ),
-  }, crypto.randomUUID())
-  let refused = await assertRejects(() => call('quote', {}), Refusal)
-  assertEquals(refused.status, 403)
-  assertEquals(refused.message, 'PrintBound cannot reach Lulu for you')
-})
-
-test('connecting asks for the operations and answers the page where the parent allows them, which returns to their book', async () => {
-  let sent: unknown[] = []
-  let service = crypto.randomUUID()
-  let connect = connecting({
-    fetch: (path: string, init?: RequestInit) => {
-      sent.push([path, JSON.parse(String(init!.body))])
-      return Promise.resolve(Response.json({ url: 'https://yaks.app/allow' }))
-    },
-  }, service)
-  let book = 'https://crayonbloom.com/studio/book/1'
-  assertEquals(await connect(book), { url: 'https://yaks.app/allow' })
-  assertEquals(sent, [['/service/connect', {
-    service,
-    operations: OPERATIONS,
-    return: book,
-  }]])
+test('checkout returns the parent to the book they bought from', () => {
+  let book = crypto.randomUUID()
+  let sold = seller(new URL('https://crayonbloom.test/'), book)
+  assertEquals(sold.success('q'), `studio/book/${book}`)
+  assertEquals(sold.cancel, `studio/book/${book}`)
 })

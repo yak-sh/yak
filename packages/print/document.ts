@@ -49,7 +49,7 @@ export type Preparation = {
 export type { Draft, PageSource } from './composition.ts'
 export type { Product } from './layout.ts'
 
-export let hash = async (bytes: Uint8Array) => {
+export let hash = async (bytes: Uint8Array): Promise<string> => {
   let value = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))
   return [...new Uint8Array(value)].map((n) => n.toString(16).padStart(2, '0'))
     .join('')

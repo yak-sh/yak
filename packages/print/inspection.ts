@@ -243,7 +243,7 @@ export let measure = (
 }
 
 /** Load a PDF as supplied, refusing one that is locked against printing. */
-export let opened = async (bytes: Uint8Array) => {
+export let opened = async (bytes: Uint8Array): Promise<PDFDocument> => {
   let pdf = await PDFDocument.load(bytes, {
     updateMetadata: false,
     throwOnInvalidObject: true,
@@ -274,7 +274,7 @@ export let preflight = (
   spec: Product,
   interior: Inspected[],
   cover: Inspected[],
-) => {
+): void => {
   if (count(spec, interior.length) != interior.length) {
     throw new Error('Interior needs binding padding')
   }

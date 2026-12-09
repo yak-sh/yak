@@ -3,8 +3,8 @@ import { test } from '@yaks/testing'
 import { encode } from 'fast-png'
 import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
 import { memory } from '../printbound/storefront_fixture.ts'
-import { font } from '../printbound/font_fixture.ts'
-import { inspect } from '../printbound/inspection.ts'
+import { font } from '../../packages/print/font_fixture.ts'
+import { inspect } from '@yaks/print/inspection'
 import manifest from './vocab.json' with { type: 'json' }
 import { type Book, fingerprint, type Page } from './model.ts'
 import { story } from './story.ts'
@@ -15,28 +15,9 @@ let place = placed(
   'https://crayonbloom.test/studio/printable',
   '/studio/printable',
 )
-let runtime = { preview: true, font: 'f'.repeat(64), printer: '', model: '' }
+let runtime = { preview: true, font: 'f'.repeat(64), model: '' }
 let fixture = async () => {
-  let { db } = memory({
-    $defs: {
-      ...manifest.$defs,
-      tool: {
-        component: true,
-        type: 'object',
-        properties: { name: { type: 'string' } },
-      },
-      call: {
-        component: true,
-        type: 'object',
-        properties: { to: { type: 'string' }, args: { type: 'object' } },
-      },
-      wake: {
-        component: true,
-        type: 'object',
-        properties: { at: { type: 'string' } },
-      },
-    },
-  })
+  let { db } = memory(manifest)
   let book: Book = {
     entity: { eid: crypto.randomUUID() },
     doc: { title: 'Across the bridge', body: '' },

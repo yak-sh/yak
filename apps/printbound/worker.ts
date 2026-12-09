@@ -1,8 +1,16 @@
-import type { Environment } from './runtime.ts'
+import type { Environment as Printing } from '@yaks/print/runtime'
+import { SERVICE } from '@yaks/print/service'
+import { InputError } from '@yaks/print/refusal'
+import { DocumentInputError } from '@yaks/print/document'
 import { site } from './site.ts'
-import { InputError } from './refusal.ts'
-import { DocumentInputError } from './document-errors.ts'
-import { relative, SERVICE } from './request.ts'
+import { relative, seller } from './request.ts'
+
+/** The worker's bindings: its graph and Lulu connection (@yaks/print), the
+ * draft desk and its released files. */
+export type Environment = Printing & {
+  STORE: { fetch: (path: string, init?: RequestInit) => Promise<Response> }
+  FILES: { fetch: (path: string, init?: RequestInit) => Promise<Response> }
+}
 
 export default {
   async fetch(request: Request, env: Environment) {
@@ -11,10 +19,10 @@ export default {
       let path = new URL(request.url).pathname
       if (SERVICE.test(path)) {
         let [{ printService }, { runtime }] = await Promise.all([
-          import('./service.ts'),
-          import('./runtime.ts'),
+          import('@yaks/print/service'),
+          import('@yaks/print/runtime'),
         ])
-        return await printService(request, await runtime(env, request))
+        return await printService(request, await runtime(env, seller(request)))
       }
       if (path == '/receipt') {
         let { receiptPage } = await import('./receipt.ts')
@@ -30,10 +38,10 @@ export default {
       return await legacyPage(request, store(env.APP)) ??
         await storefront(request, env, async (name, args) => {
           let [{ caller, commands }, { runtime }] = await Promise.all([
-            import('./service.ts'),
-            import('./runtime.ts'),
+            import('@yaks/print/service'),
+            import('@yaks/print/runtime'),
           ])
-          return commands(await runtime(env, request))(
+          return commands(await runtime(env, seller(request)))(
             name,
             args,
             caller(request),

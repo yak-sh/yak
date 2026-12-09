@@ -106,7 +106,7 @@ export let wrap = (
   font: Pick<PDFFont, 'widthOfTextAtSize'>,
   size: number,
   width: number,
-) => {
+): string[] => {
   let widths = new Map<string, number>()
   let measure = (s: string) => {
     let w = widths.get(s)
@@ -626,7 +626,7 @@ export let cover = async (
   draft: Draft,
   pages: number,
   read: Read,
-) => {
+): Promise<Uint8Array> => {
   let pdf = await fresh(), box = geometry(spec, pages)
   let page = pdf.addPage([box.width, box.height])
   let complete = draft.front && draft.lettered &&
@@ -739,7 +739,11 @@ export let cover = async (
 }
 
 /** An ordered input chunk is complete before another source is read. */
-export let fragment = async (spec: Product, draft: Draft, read: Read) => {
+export let fragment = async (
+  spec: Product,
+  draft: Draft,
+  read: Read,
+): Promise<Uint8Array> => {
   let pdf = await fresh()
   let font = draft.pages?.some((p) => p.caption)
     ? await face(pdf, draft, read)
@@ -749,7 +753,11 @@ export let fragment = async (spec: Product, draft: Draft, read: Read) => {
 }
 
 /** Merge adjacent immutable fragments without reading their source artwork. */
-export let merge = async (spec: Product, parts: Uint8Array[], pad = false) => {
+export let merge = async (
+  spec: Product,
+  parts: Uint8Array[],
+  pad = false,
+): Promise<Uint8Array> => {
   let pdf = await fresh()
   for (let bytes of parts) {
     let part = await PDFDocument.load(bytes, { updateMetadata: false })
@@ -764,7 +772,18 @@ export let merge = async (spec: Product, parts: Uint8Array[], pad = false) => {
   return pdf.save()
 }
 
-export let compose = async (spec: Product, draft: Draft, read: Read) => {
+/** The interior and cover PDFs, and the content pages when composed here. */
+export type Composed = {
+  interior: Uint8Array
+  cover: Uint8Array
+  content?: number
+}
+
+export let compose = async (
+  spec: Product,
+  draft: Draft,
+  read: Read,
+): Promise<Composed> => {
   if (!!draft.interior != !!draft.cover) {
     throw new DocumentInputError('Upload both interior and cover PDFs')
   }

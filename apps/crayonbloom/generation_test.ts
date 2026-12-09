@@ -10,7 +10,6 @@ test('a page request sends ordered character and prior-page references before it
   let driver = generation(db, binding, { person: crypto.randomUUID() }, {
     preview: false,
     font: '',
-    printer: '',
     model: 'gpt-image-2.6-sunburst',
   })
   let job = crypto.randomUUID(),
@@ -124,7 +123,7 @@ test('a completed page streams the original bytes to protected artwork', async (
       },
     },
     { person: 'buyer' },
-    { preview: false, font: '', printer: '', model: '' },
+    { preview: false, font: '', model: '' },
   )
   let result = await driver.result('job')
   assertEquals(result, {

@@ -7,7 +7,7 @@ import {
   who,
 } from './store.ts'
 import { type Attached, type Service, studio } from './source.ts'
-import { stored } from './render.ts'
+import { stored } from '@yaks/print/render'
 
 // What each upload may be, by its first bytes.
 let kinds: Record<Attached, Record<string, string>> = {

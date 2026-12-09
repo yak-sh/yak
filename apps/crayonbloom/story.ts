@@ -136,8 +136,8 @@ export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
           : { character: result.character }),
       },
       book_story: null,
-      print_review: null,
-      print_quote: null,
+      book_print_review: null,
+      book_print_quote: null,
       $was: guard(book, ['doc', 'coloring_book', 'book_story']),
     },
   ])

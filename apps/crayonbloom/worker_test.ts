@@ -5,26 +5,7 @@ import { fetchApp } from './worker.ts'
 
 // The worker over a store in memory, asked as the book's owner.
 let fixture = async () => {
-  let { db, binding } = memory({
-    $defs: {
-      ...manifest.$defs,
-      tool: {
-        component: true,
-        type: 'object',
-        properties: { name: { type: 'string' } },
-      },
-      call: {
-        component: true,
-        type: 'object',
-        properties: { to: { type: 'string' }, args: { type: 'object' } },
-      },
-      wake: {
-        component: true,
-        type: 'object',
-        properties: { at: { type: 'string' }, every: { type: 'string' } },
-      },
-    },
-  })
+  let { db, binding } = memory(manifest)
   let owner = crypto.randomUUID(),
     book = crypto.randomUUID(),
     page = crypto.randomUUID(),

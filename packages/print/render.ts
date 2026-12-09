@@ -1,4 +1,9 @@
-import { type DocumentIO, type Draft, prepare } from './document.ts'
+import {
+  type DocumentIO,
+  type Draft,
+  type Manifest,
+  prepare,
+} from './document.ts'
 import { DocumentInputError } from './document-errors.ts'
 import { products } from './layout.ts'
 
@@ -22,7 +27,7 @@ export let stored = async (
   bytes: Uint8Array<ArrayBuffer>,
   mime: string,
   name: string,
-) => {
+): Promise<string> => {
   let params = new URLSearchParams()
   if (buyer.person) params.set('buyer', buyer.person)
   if (buyer.via) params.set('via', buyer.via)
@@ -99,7 +104,7 @@ export let preparation = (
   draft: Draft,
   font?: string,
   call: typeof fetch = fetch,
-) => {
+): Promise<Manifest> => {
   let spec = products[product]
   if (!spec) throw new DocumentInputError('Unknown print product: ' + product)
   return prepare(
