@@ -255,7 +255,7 @@ import { sessionCookie } from './browser-cookie.ts'
 import { noted, refusal, serving } from './unseen.ts'
 import { door as reportDoor, flood } from '@yaks/tracker/report'
 import { appReads, appStanding, writer } from '@yaks/platform/app-authority'
-import { ADDRESS } from '@yaks/platform/routes'
+import { ADDRESS, shownRoot } from '@yaks/platform/routes'
 import { FORM } from '@yaks/forms/routes'
 import {
   background,
@@ -1197,7 +1197,9 @@ let workerPage = async (
       return new Response(held, page)
     }
     let resolved = new URL(href, base)
-    if (resolved.origin != new URL(base).origin) return new Response(held, page)
+    if (resolved.origin != new URL(base).origin) {
+      return new Response(held, page)
+    }
     base = resolved.href
   }
   let html = mapped(
@@ -1698,14 +1700,19 @@ let appDoor = async (
   if (path == '/allow') {
     let to = new URL(hostUrl(env, '/manage/connections'))
     to.searchParams.set('grant', app.eid)
-    to.searchParams.set('at', new URL(req.url).searchParams.get('at') ?? 'mcp:')
+    to.searchParams.set(
+      'at',
+      new URL(req.url).searchParams.get('at') ?? 'mcp:',
+    )
     return Response.redirect(to.href, 303)
   }
   if (path == '/commands') {
     if (req.method != 'GET') return json(405, 'method_not_allowed')
     if (!mayUse) return refuse('not_a_reader')
     let at = new URL(req.url).searchParams.get('at')
-    if (at == null) return Response.json(await commandsIn(env, space, app, who))
+    if (at == null) {
+      return Response.json(await commandsIn(env, space, app, who))
+    }
     try {
       return Response.json(await (await sourced()).list(at))
     } catch (e) {
@@ -1751,6 +1758,10 @@ let appDoor = async (
   // the seller wrote.
   // Giving (sell.ts `giving`, T-3630) is a checkout too, under the same rule:
   // the fund comes off the app's own row and the amount is the donor's.
+  // A buyer comes back where they bought: the app's root on the address they
+  // asked, its own domain's where it has one (@yaks/platform/routes
+  // `shownRoot`).
+  let shown = () => shownRoot(req, mount)
   if (path == '/pay/give') {
     if (!mayUse) return refuse('not_a_reader')
     let params = new URL(req.url).searchParams
@@ -1773,14 +1784,14 @@ let appDoor = async (
         req.headers.get('content-type')?.split(';')[0] ==
           'application/x-www-form-urlencoded'
     ) {
-      return (await import('./sale-door.ts')).showGiving(asked)
+      return (await import('./sale-door.ts')).showGiving(asked, shown())
     }
     if (req.method != 'POST') return json(405, 'method_not_allowed')
     return (await import('./sell.ts')).giving(env, {
       space,
       app: app.slug,
-      root: urlOf(space, app, env),
-      paymentDomain: new URL(req.url).hostname,
+      root: shown().href,
+      paymentDomain: shown().hostname,
       buyer: who.service?.person ?? who.person,
       via: who.via,
     }, await req.json().catch(() => null))
@@ -1791,8 +1802,8 @@ let appDoor = async (
     return (await import('./sell.ts')).fundraising(env, {
       space,
       app,
-      root: urlOf(space, app, env),
-      paymentDomain: new URL(req.url).hostname,
+      root: shown().href,
+      paymentDomain: shown().hostname,
     }, await req.json().catch(() => null))
   }
   if (path == '/pay/checkout') {
@@ -1804,8 +1815,8 @@ let appDoor = async (
       {
         space,
         app: app.slug,
-        root: urlOf(space, app, env),
-        paymentDomain: new URL(req.url).hostname,
+        root: shown().href,
+        paymentDomain: shown().hostname,
         buyer: who.service?.person ?? who.person,
         via: who.via,
         source: who.service?.app ?? app.eid,
@@ -2583,7 +2594,11 @@ export let index = async (
   }
   let { all, mine } = shelf(apps, who)
   let warming = warmable(mine).filter((app) => app.worker !== '')
-  if (req.method == 'GET') { for (let app of warming) warmApp(env, space, app) }
+  if (req.method == 'GET') {
+    for (let app of warming) {
+      warmApp(env, space, app)
+    }
+  }
   let alone = aloneOf(who)
   let page = spaceIndex({
     space: space.slug,
@@ -2955,7 +2970,10 @@ let routeApp = (
                   !page.space || page.space.trashed || !app || app.trashed ||
                   app.access == 'friends' || sandboxed(app)
                 ) return false
-                let { role } = appStanding(page.role, page.grants?.get(app.eid))
+                let { role } = appStanding(
+                  page.role,
+                  page.grants?.get(app.eid),
+                )
                 return (reading ? reads : edits)(mode(app.access), role)
               }
               : undefined,
@@ -3255,7 +3273,9 @@ let appAccess = async (
         release,
       ))
     }
-    if (own && due(own.seen)) background(used(ledgerOf(env), who.via!, app.eid))
+    if (own && due(own.seen)) {
+      background(used(ledgerOf(env), who.via!, app.eid))
+    }
     // Their store is an app of their own now: the page they open is there.
     let mine = visit == 'kept' && req.method == 'GET' &&
         req.headers.get('sec-fetch-mode') == 'navigate'
@@ -3355,7 +3375,13 @@ let aheadOfApp = async (
   // counted as the home app's page view — at the bare hostname, which is
   // where the home app is mounted.
   if (early) {
-    let page = shown(env, req, early.page, seen(space, early.app), !!who.person)
+    let page = shown(
+      env,
+      req,
+      early.page,
+      seen(space, early.app),
+      !!who.person,
+    )
     if (
       page.body &&
       page.headers.get('content-type')?.startsWith('text/html')
@@ -3441,7 +3467,10 @@ let served = async (
     return answer
   }
   if (step.to == 'manage') {
-    let { manage } = await c.time('manage_modules', () => import('./manage.ts'))
+    let { manage } = await c.time(
+      'manage_modules',
+      () => import('./manage.ts'),
+    )
     return manage(req, env, c)
   }
   if (step.to == 'kept') return step.page
@@ -3716,7 +3745,9 @@ let served = async (
     assets?.cache_worker !== false && assets?.cache_worker?.length !== 0
   let edgeWorker = edge && sharedWorker && !person && !dir.stale &&
     !app.fence && fence.cacheWorker(assets, path)
-  if (edge && !data && !edgeWorker && !keeps(app, path, assets)) return passed()
+  if (edge && !data && !edgeWorker && !keeps(app, path, assets)) {
+    return passed()
+  }
   if (
     !edge && !fixedBytes && !sharedWorker &&
     !keepable(app, undefined, assets)

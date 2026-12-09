@@ -12,7 +12,7 @@ import {
   installManifest,
   manifestIcons,
 } from '@yaks/platform/install-icons'
-import { ADDRESS, MANIFEST } from '@yaks/platform/routes'
+import { MANIFEST, shownRoot } from '@yaks/platform/routes'
 import { manifesting, paintedColors } from '@yaks/platform/woven'
 import { releaseId } from '@yaks/platform/versions'
 import { mode, reads } from '@yaks/member'
@@ -145,7 +145,7 @@ export let installOut = async (
 ): Promise<Response> => {
   let head = req.method == 'HEAD'
   let url = new URL(req.url)
-  let at = new URL(mount, req.headers.get(ADDRESS) ?? url)
+  let at = shownRoot(req, mount)
   let version = installVersion(app)
   let cache =
     file != MANIFEST && url.searchParams.get('v') == version && app.source

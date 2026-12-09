@@ -24,6 +24,7 @@ import { callsDoor, platformCalls } from './speech.ts'
 import { BASE } from '@yaks/platform/operator-model'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { packed } from '@yaks/host/payments'
+import { aim } from '@yaks/platform/routes'
 import { call, type Ctx } from './tools.ts'
 import {
   ADA,
@@ -401,7 +402,9 @@ test('both checkout modes file orders and a sale can be refunded or disputed', a
     )
   let hosted = await checkout()
   assertEquals(hosted.status, 200)
-  assertEquals(await hosted.json(), { url: 'https://checkout.stripe.com/shop' })
+  assertEquals(await hosted.json(), {
+    url: 'https://checkout.stripe.com/shop',
+  })
   let inPage = await checkout(true)
   assertEquals(inPage.status, 200)
   assertEquals(await inPage.json(), {
@@ -445,6 +448,30 @@ test('both checkout modes file orders and a sale can be refunded or disputed', a
       `shop: paid ${2 * cents}`,
     )
   }
+  // On the app's own domain the buyer comes back to that domain, and an
+  // address off it is still refused.
+  let onDomain = (success: string) =>
+    apps.fetch(
+      aim(
+        new Request('https://shop.example/api/pay/checkout', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ items, success }),
+        }),
+        'shop.example',
+        { space: { slug: k.space.slug }, app: { slug: 'shop' } },
+        env,
+      ),
+      env,
+    )
+  assertEquals((await onDomain('thanks')).status, 200)
+  assertEquals(
+    requests.at(-1)?.get('success_url'),
+    'https://shop.example/thanks',
+  )
+  let away = await onDomain('https://ada.yaks.fyi/elsewhere/')
+  assertEquals(away.status, 400)
+  assertStringIncludes(await away.text(), 'stay inside this app')
   let orders = await metaOf(appStore(env.STORE, k.space, k.app, env), {
     ...KERNEL,
     'x-yak-person': k.app.eid,
@@ -625,7 +652,10 @@ test("how every Operator's calls are answered is an owner's to set, on the base 
     voice_speaker: null,
   })
   let [base] = await meta(env).query(line`.entity.eid=${BASE}`)
-  assertEquals(base.speech, { model: 'claude-sonnet-5-5', backend: 'operator' })
+  assertEquals(base.speech, {
+    model: 'claude-sonnet-5-5',
+    backend: 'operator',
+  })
   // The base persona is not yet seeded here, so the write makes it.
   assertEquals((base.created as { by: string }).by, ADA)
   // A way not on here (OpenAI's key is not) is no way to answer.
@@ -796,7 +826,10 @@ test('the house sells on the platform’s own account and hears its sales there'
     new Request('https://yaks.app/api/fee', setting(cookie, '250')),
     env,
   )
-  assertEquals(await (await mark('true')).json(), { space: 'ada', house: true })
+  assertEquals(await (await mark('true')).json(), {
+    space: 'ada',
+    house: true,
+  })
   assertEquals(await sold(env), {
     via: 'stripe',
     account: '',
@@ -1417,7 +1450,9 @@ test('a buyer subscribes, renews and manages their paid term', async () => {
     if (at.hostname != 'api.stripe.com') return real(url, init)
     assertEquals(new Headers(init?.headers).get('stripe-account'), account)
     let path = at.pathname
-    let body = Object.fromEntries(new URLSearchParams(String(init?.body ?? '')))
+    let body = Object.fromEntries(
+      new URLSearchParams(String(init?.body ?? '')),
+    )
     calls.push({ path, body })
     return Promise.resolve(Response.json(
       path == '/v1/checkout/sessions'
@@ -1447,7 +1482,10 @@ test('a buyer subscribes, renews and manages their paid term', async () => {
     made['line_items[0][price_data][unit_amount]'],
     String(plan.product.price_cents),
   )
-  assertEquals(made['subscription_data[metadata][app_subscription]'], k.app.eid)
+  assertEquals(
+    made['subscription_data[metadata][app_subscription]'],
+    k.app.eid,
+  )
   let metadata = Object.fromEntries(
     Object.entries(made).flatMap(([key, value]) => {
       let name = /^metadata\[(.+)\]$/.exec(key)?.[1]
@@ -2060,12 +2098,18 @@ test('fundraisers reserve a place once, use the saved gift portion and hide buye
   assertEquals(opened.total, 2500)
   assertEquals(opened.gift, 1000)
   assertEquals(requests[0].get('metadata[event]'), 'Dinner')
-  assertEquals(requests[0].get('metadata[fund]'), k.space.title || k.space.slug)
+  assertEquals(
+    requests[0].get('metadata[fund]'),
+    k.space.title || k.space.slug,
+  )
   assertEquals(
     requests[0].get('line_items[0][price_data][unit_amount]'),
     '2500',
   )
-  assertEquals((await buy({ ...select, key: crypto.randomUUID() })).status, 409)
+  assertEquals(
+    (await buy({ ...select, key: crypto.randomUUID() })).status,
+    409,
+  )
   assertEquals((await (await buy(select)).json()).checkout, opened.checkout)
   assertEquals(requests.length, 1)
   assertEquals(

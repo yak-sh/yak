@@ -1004,6 +1004,23 @@ export let aim = (
   return new Request(url, new Request(req, { headers }))
 }
 
+/** An app's root as the browser that asked sees it: its mount on the address
+ * the browser asked (`ADDRESS`, a custom domain's, set only by `aim`), else on
+ * the address routed on. What a checkout sends a buyer back to stays under it.
+ *
+ * ```ts
+ * import { aim, shownRoot } from '@yaks/platform/routes'
+ * import { assertEquals } from '@std/assert'
+ * let at = { space: { slug: 'ada' }, app: { slug: 'menu' } }
+ * let req = aim(new Request('http://her.com/api/pay'), 'her.com', at)
+ * assertEquals(shownRoot(req, '/').href, 'https://her.com/')
+ * let own = new Request('https://ada.yaks.app/menu/api/pay')
+ * assertEquals(shownRoot(own, '/menu/').href, 'https://ada.yaks.app/menu/')
+ * ```
+ */
+export let shownRoot = (req: Request, mount: string): URL =>
+  new URL(mount, req.headers.get(ADDRESS) ?? req.url)
+
 // The path a customer's own hostname answers the handoff at (handoff.ts).
 // Namespaced so an app's own routes do not collide with it.
 export let HANDOFF = '/__yak/signin'

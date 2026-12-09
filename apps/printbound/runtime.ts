@@ -63,8 +63,18 @@ let json = async <T>(
     },
   )
   if (!response.ok) {
+    // The platform's own sentence says why; without it a refusal reads as
+    // a bare status in the app's errors.
+    let said = await response.text()
+    let reason: string = said
+    try {
+      let { error } = JSON.parse(said)
+      reason = error?.message ?? error ?? said
+    } catch { /* a body that is not JSON is its own reason */ }
     throw new Error(
-      `PrintBound platform ${path.split('?')[0]} failed (${response.status})`,
+      `PrintBound platform ${path.split('?')[0]} failed (${response.status})${
+        reason ? `: ${String(reason).slice(0, 500)}` : ''
+      }`,
     )
   }
   return response.json()

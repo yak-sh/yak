@@ -451,7 +451,7 @@ let givingFrame = (env: Asked['env']) =>
       : '',
   }, ...parts)
 
-export let showGiving = async (at: Asked) =>
+export let showGiving = async (at: Asked, shown: URL) =>
   givingPage(
     {
       ...await givingTerms(at),
@@ -470,8 +470,8 @@ export let showGiving = async (at: Asked) =>
       giving(at.env, {
         space: at.space,
         app: at.app.slug,
-        root: appUrl(at.space, at.app, at.env),
-        paymentDomain: new URL(at.req.url).hostname,
+        root: shown.href,
+        paymentDomain: shown.hostname,
         buyer: at.who.service?.person ?? at.who.person,
         via: at.who.via,
       }, body),
