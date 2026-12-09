@@ -6,6 +6,7 @@
     ".": "./mod.ts",
     "./routes": "./routes.ts",
     "./contents": "./contents-browser.ts",
+    "./contents-markup": "./contents-markup.ts",
     "./copy-browser": "./copy-browser.ts",
     "./ui": "./ui.ts",
     "./chart": "./chart-marks.ts",
@@ -112,7 +113,9 @@
     "node-diff3": "4.0.0",
     "preact": "10.29.7",
     "preact-render-to-string": "6.7.0",
-    "@yaks/fp": "0.2.36"
+    "@yaks/fp": "0.2.36",
+    "@yaks/html": "0.2.36",
+    "domutils": "3.2.2"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

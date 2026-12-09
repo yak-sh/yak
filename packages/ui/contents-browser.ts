@@ -14,39 +14,26 @@
  */
 
 import { inPage } from './in-page.ts'
-import { type Entry, FEW } from './Contents.ts'
+import { anchor, type Entry, FEW, fresh, UNSHOWN } from './Contents.ts'
 import { leaving, PAGE } from './navigate.ts'
 
-export { FEW }
+export { anchor, FEW }
 
 /** The section in view: the last of the headings, in the page's order, that
  * has reached the band at the top of the view, else the first. */
 export let current = (passed: boolean[]): number =>
   Math.max(passed.lastIndexOf(true), 0)
 
-/** An anchor from a heading's words: lower case, a hyphen between words. */
-export let anchor = (words: string): string =>
-  words.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'section'
-
-// Whether a heading is on the page to be read: not in a closed fold, a
-// dialog, or anything else not drawn.
-let shown = (el: Element) =>
-  !el.closest('dialog, details:not([open]), [hidden]')
-
 /** The headings a selector names under `root`, each with an anchor: its own,
  * or one made from its words, unique on the page. */
 export let headings = (root: ParentNode, from: string): Entry[] => {
   let doc = (root as Node).ownerDocument ?? (root as Document)
-  return [...root.querySelectorAll(from)].filter(shown).map((el) => {
-    let label = el.textContent?.trim().replace(/\s+/g, ' ') ?? ''
-    if (!el.id) {
-      let id = anchor(label), n = 1
-      while (doc.getElementById(n == 1 ? id : `${id}-${n}`)) n++
-      el.id = n == 1 ? id : `${id}-${n}`
-    }
-    return { id: el.id, label, sub: el.tagName == 'H3' }
-  })
+  return [...root.querySelectorAll(from)].filter((el) => !el.closest(UNSHOWN))
+    .map((el) => {
+      let label = el.textContent?.trim().replace(/\s+/g, ' ') ?? ''
+      el.id ||= fresh(label, (id) => !!doc.getElementById(id))
+      return { id: el.id, label, sub: el.tagName == 'H3' }
+    })
 }
 
 // One list's entries, written into the frame `contents` drew.

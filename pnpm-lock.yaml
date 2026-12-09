@@ -3013,6 +3013,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.36
         version: link:../vocab
+      css-select:
+        specifier: 7.0.0
+        version: 7.0.0
       domutils:
         specifier: 3.2.2
         version: 3.2.2
@@ -6499,6 +6502,9 @@ importers:
       '@yaks/fp':
         specifier: 0.2.36
         version: link:../fp
+      '@yaks/html':
+        specifier: 0.2.36
+        version: link:../html
       '@yaks/markdown':
         specifier: 0.2.36
         version: link:../markdown
@@ -6508,6 +6514,9 @@ importers:
       '@yaks/trace':
         specifier: 0.2.36
         version: link:../trace
+      domutils:
+        specifier: 3.2.2
+        version: 3.2.2
       lucide:
         specifier: 1.31.0
         version: 1.31.0

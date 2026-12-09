@@ -340,6 +340,31 @@ test('Manage uses the platform icons for a space that has a logo', async () => {
   }
 })
 
+// A page's contents list as it arrives, before any script: whether it shows,
+// and each entry's words where its heading is the anchor it links to.
+let arrives = async (path: string) => {
+  let { document } = parseHTML(await (await get(path)).text())
+  let nav = document.querySelector('.Desk_Contents') as HTMLElement
+  let entries = [...nav.querySelector('.Contents_List')!.querySelectorAll('a')]
+    .map((a) =>
+      document.getElementById(a.getAttribute('href')!.slice(1))?.textContent ==
+        a.textContent &&
+      a.textContent
+    )
+  return { shown: !nav.hidden, entries }
+}
+
+test('a page arrives with its contents filled, beside it only once it has a few sections', async () => {
+  assertEquals(await arrives(settings), {
+    shown: true,
+    entries: ['Logo', 'General', 'Face recognition', 'Delete this space'],
+  })
+  assertEquals(await arrives(profile), {
+    shown: false,
+    entries: ['Profile', 'Signed-in browsers'],
+  })
+})
+
 // A space picker opens the same page in another owned space: its frame
 // draws at once, never the old space's rows.
 let switchFrames = (page: Setting, opens: Setting, title: string) =>

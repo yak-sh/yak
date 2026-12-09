@@ -3,63 +3,69 @@ import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { contents, FILL, filling } from './Contents.ts'
+import { contents } from './Contents.ts'
 import { anchor, current, fill } from './contents-browser.ts'
+import { filled as served } from './contents-markup.ts'
 
 // The page's own markup, `head` and `headings`, as linkedom parses it.
 let parsed = (head: string, headings: string) =>
   parseHTML(`<html><body>${head}<main>${headings}</main></body></html>`)
     .document
 
-// A page of headings, and an empty contents list filled from those `from`
-// names: what each list then links to, and whether it shows, filled by the
-// browser's module and by the script drawn into the page alike.
-let filled = (headings: string, from = 'h2') => {
-  let markup = renderToString(h('div', null, contents({ from })))
-  let inline = new Function(`return ${FILL}`)()
-  let said = [fill, inline].map((filler) => {
-    let document = parsed(markup, headings)
-    let nav = document.querySelector('.Contents') as HTMLElement
-    filler(nav, document)
-    let links = (list: Element) =>
-      [...list.querySelectorAll('a')].map((a) =>
-        `${a.getAttribute('href')} ${a.textContent}`
-      )
-    let [beside, menu] = [...nav.querySelectorAll('.Contents_List')].map(
-      links,
+// What a page's contents list links to, whether it shows, and the anchors
+// its headings wear.
+let read = (document: Document) => {
+  let nav = document.querySelector('.Contents') as HTMLElement
+  let links = (list: Element) =>
+    [...list.querySelectorAll('a')].map((a) =>
+      `${a.getAttribute('href')} ${a.textContent}`
     )
-    assertEquals(menu, beside)
-    return {
-      links: beside,
-      hidden: nav.hidden,
-      classes: [...nav.querySelectorAll('li')].map((l) => l.className),
-      ids: [...document.querySelectorAll('main [id]')].map((e) => e.id),
-    }
-  })
-  assertEquals(said[1], said[0], 'the inline script fills as the module does')
-  return { links: said[0].links, hidden: said[0].hidden }
+  let [beside, menu] = [...nav.querySelectorAll('.Contents_List')].map(links)
+  assertEquals(menu, beside)
+  return {
+    links: beside,
+    hidden: nav.hidden,
+    classes: [...nav.querySelectorAll('li')].map((l) => l.className),
+    ids: [...document.querySelectorAll('main [id]')].map((e) => e.id),
+  }
 }
 
-test('the script drawn after the headings fills its root’s contents as the page is parsed', () => {
+// A page of headings, and an empty contents list filled from those `from`
+// names: what each list then links to, and whether it shows, filled by the
+// browser and by the server alike.
+let filled = (headings: string, from = 'h2') => {
+  let markup = renderToString(h('div', null, contents({ from })))
+  let browser = parsed(markup, headings)
+  fill(browser.querySelector('.Contents') as HTMLElement, browser)
+  let server = parseHTML(
+    served(`<html><body>${markup}<main>${headings}</main></body></html>`),
+  ).document
+  let said = read(browser)
+  assertEquals(read(server), said, 'the server fills as the browser does')
+  return { links: said.links, hidden: said.hidden }
+}
+
+test('the server fills a contents list from the headings under its root', () => {
   let markup = renderToString(
     h(
       'div',
-      { 'data-contents-root': '' },
-      contents({ from: 'h2' }),
+      null,
+      h('h2', null, 'Outside'),
       h(
-        'main',
-        null,
-        ['Logo', 'Name', 'Danger'].map((t) => h('h2', { key: t }, t)),
+        'div',
+        { 'data-contents-root': '' },
+        contents({ from: 'h2', class: 'Side' }),
+        h(
+          'main',
+          null,
+          ['Logo', 'Name', 'Danger'].map((t) => h('h2', { key: t }, t)),
+        ),
       ),
-      filling(),
     ),
   )
-  let { document } = parseHTML(`<html><body>${markup}</body></html>`)
-  let script = document.querySelector('script')!
-  Object.defineProperty(document, 'currentScript', { value: script })
-  new Function('document', script.textContent!)(document)
+  let { document } = parseHTML(`<html><body>${served(markup)}</body></html>`)
   let nav = document.querySelector('.Contents') as HTMLElement
-  assertEquals(nav.hidden, false)
+  assertEquals([nav.className, nav.hidden], ['Contents Side', false])
   assertEquals(
     [...nav.querySelectorAll('.Contents_List')][0].textContent,
     'LogoNameDanger',
@@ -86,10 +92,10 @@ test('a page of fewer than three sections shows no contents', () => {
   assertEquals(filled('<h2>One</h2><h2>Two</h2>').hidden, true)
 })
 
-test('a heading in a closed fold or a dialog is not a section', () => {
+test('a heading in a closed fold, a dialog or a template is not a section', () => {
   assertEquals(
     filled(
-      '<h2>A</h2><details><h2>B</h2></details><dialog><h2>C</h2></dialog><h2>D</h2><h2>E</h2>',
+      '<h2>A</h2><details><h2>B</h2></details><dialog><h2>C</h2></dialog><template><h2>T</h2></template><h2>D</h2><h2>E</h2>',
     ).links,
     ['#a A', '#d D', '#e E'],
   )

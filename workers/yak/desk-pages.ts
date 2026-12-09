@@ -1,4 +1,4 @@
-import { contents, filling, Loading, Shell, Stack } from '@yaks/ui/parts'
+import { contents, Loading, Shell, Stack } from '@yaks/ui/parts'
 import { Head } from '@yaks/ui/parts'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
@@ -92,9 +92,11 @@ let deskView = (name: string, view: object, at: DeskPage, content: Kids) =>
 // head that names it, the side beside it, and on a phone the frame's bar
 // naming it too, whose Menu opens the side over the whole screen. A page of
 // more than a few sections wears what is on it beside it, or at its top on a
-// phone (@yaks/ui `Contents`): made in the browser from the page's own
-// section headings, a card's title or a group's, but not those of the cards
-// in a grid, which are the things a section lists.
+// phone (@yaks/ui `Contents`): made from the page's own section headings, a
+// card's title or a group's, but not those of the cards in a grid, which are
+// the things a section lists. They are found in the page's markup as it is
+// sent (pages.ts `documented`), so it arrives with them in place and its
+// columns are laid out once.
 let SECTIONS =
   '.Desk_Content :is(.Card_Title, .Group):not(:is(.Cards, .Modal) *)'
 
@@ -142,7 +144,6 @@ export let deskFrame = (
         className: ['Desk_Content', at.class].filter(Boolean).join(' '),
         'data-save-person': at.person,
       }, at.content),
-      filling(),
     ),
   })
 

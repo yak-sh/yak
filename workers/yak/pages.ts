@@ -30,6 +30,7 @@ export {
 }
 import { Form, Head, Surface } from '@yaks/ui/parts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
+import { filled } from '@yaks/ui/contents-markup'
 import { Time } from '@yaks/ui/parts'
 // The kernel's own pages, in the home page's voice (workers/yak/public): what
 // a person sees when there is nothing at an address, when an app broke, and
@@ -147,11 +148,12 @@ let deployed = (env: Host) => {
 // The document every page here is, around the `<main>` it is handed as markup:
 // its head, and the scripts the parts in it call for. `later` is markup the
 // end of the `<main>` waits on: everything before it is sent at once, and the
-// rest once it settles (`staged`).
+// rest once it settles (`staged`). Its contents lists are sent filled
+// (@yaks/ui/contents-markup).
 let documented = (
   env: Host,
   title: string,
-  main: string,
+  drawn: string,
   status: number,
   headers: Record<string, string> = {},
   layout = '',
@@ -161,6 +163,7 @@ let documented = (
   preview?: Preview,
   dates = true,
 ) => {
+  let main = filled(drawn)
   let file = (name: string) => asset(env, name, undefined, assets)
   // The page's module scripts, whose chunks it preloads.
   let scripts = new Set<string>()

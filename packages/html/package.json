@@ -13,6 +13,7 @@
   "dependencies": {
     "@yaks/render": "0.2.36",
     "@yaks/vocab": "0.2.36",
+    "css-select": "7.0.0",
     "domutils": "3.2.2",
     "htmlparser2": "10.1.0",
     "preact-render-to-string": "6.7.0",

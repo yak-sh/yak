@@ -82,23 +82,24 @@ equal(
 
 ## Exports
 
-| Import                   | Offers                                                                                                                                                                                  |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/ui`               | Parts below; `el`, `block`, `Surround`, `Props`, `Part`; `relative`; browser placement; kits, themes, skins, composition helpers and their types; `Guide`, `Specimens`                  |
-| `@yaks/ui/ui`            | Base `kits`, `themes`, `skins` and their default `composition`                                                                                                                          |
-| `@yaks/ui/chart`         | A chart's marks through any `h`: `sparkline`, `columns`, and the days a row keeps (`kept`, `series`, `summed`)                                                                          |
-| `@yaks/ui/contents`      | Browser: `start`, `fill`, `watch` a page's `Contents`, lighting the section in view; pure `current`, `anchor`, `headings`                                                               |
-| `@yaks/ui/wear`          | Browser: `wear(composition)` links its sheets (`addresses`) ahead of the page's own and settles once they load                                                                          |
-| `@yaks/ui/stock`         | Browser: `wearStock()` links the stock kit (every part in Linen) as one sheet ahead of the page's own, loading no part modules: how a yaks app's page asks for the kit                  |
-| `@yaks/ui/ahead`         | Asking ahead of a press: `AHEAD` and `lookingAhead` mark and read a look ahead, `warmAhead` warms a page's `data-warm` links as they near the screen or a pointer comes to them         |
-| `@yaks/ui/navigate`      | Browser: `start` follows a server-drawn site's links in place, `swap`/`morph` lay a fetched page over the one shown keeping shared nodes; `arrived`, `leaving` for scripts across swaps |
-| `@yaks/ui/motion`        | Browser: `leave(el)` plays something's way out (`data-leaving`) and answers once it has; `depart`, `stay`; `ARRIVE`, `LEAVING`                                                          |
-| `@yaks/ui/in-page`       | `inPage()`: whether a script runs in a browser page, a document at an address, and binds it as it loads                                                                                 |
-| `@yaks/ui/contributions` | Browser-safe `gather` and `Contributions`                                                                                                                                               |
-| `@yaks/ui/guide`         | `Guide`, `Specimens`, `Contents`, `Page`, `sections`, `stopsOf`, `stops`, `title`                                                                                                       |
-| `@yaks/ui/routes`        | `page`, `routes`: the static browser guide at `/ui`                                                                                                                                     |
-| `@yaks/ui/sheet`         | `Sheet` and `Style` define the kit’s terminal styling format.                                                                                                                           |
-| `@yaks/ui/<Part>.css`    | A part's stylesheet. On yaks.app, a Worker-rendered page links the compiler's copy under `__packages/@yaks/ui/` within the app mount.                                                   |
+| Import                     | Offers                                                                                                                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/ui`                 | Parts below; `el`, `block`, `Surround`, `Props`, `Part`; `relative`; browser placement; kits, themes, skins, composition helpers and their types; `Guide`, `Specimens`                  |
+| `@yaks/ui/ui`              | Base `kits`, `themes`, `skins` and their default `composition`                                                                                                                          |
+| `@yaks/ui/chart`           | A chart's marks through any `h`: `sparkline`, `columns`, and the days a row keeps (`kept`, `series`, `summed`)                                                                          |
+| `@yaks/ui/contents`        | Browser: `start`, `fill`, `watch` a page's `Contents`, lighting the section in view; pure `current`, `anchor`, `headings`                                                               |
+| `@yaks/ui/contents-markup` | Server: `filled(html)` draws each `Contents` made `from` a selector filled from the headings in the markup, with their anchors, as the browser's `fill` would                           |
+| `@yaks/ui/wear`            | Browser: `wear(composition)` links its sheets (`addresses`) ahead of the page's own and settles once they load                                                                          |
+| `@yaks/ui/stock`           | Browser: `wearStock()` links the stock kit (every part in Linen) as one sheet ahead of the page's own, loading no part modules: how a yaks app's page asks for the kit                  |
+| `@yaks/ui/ahead`           | Asking ahead of a press: `AHEAD` and `lookingAhead` mark and read a look ahead, `warmAhead` warms a page's `data-warm` links as they near the screen or a pointer comes to them         |
+| `@yaks/ui/navigate`        | Browser: `start` follows a server-drawn site's links in place, `swap`/`morph` lay a fetched page over the one shown keeping shared nodes; `arrived`, `leaving` for scripts across swaps |
+| `@yaks/ui/motion`          | Browser: `leave(el)` plays something's way out (`data-leaving`) and answers once it has; `depart`, `stay`; `ARRIVE`, `LEAVING`                                                          |
+| `@yaks/ui/in-page`         | `inPage()`: whether a script runs in a browser page, a document at an address, and binds it as it loads                                                                                 |
+| `@yaks/ui/contributions`   | Browser-safe `gather` and `Contributions`                                                                                                                                               |
+| `@yaks/ui/guide`           | `Guide`, `Specimens`, `Contents`, `Page`, `sections`, `stopsOf`, `stops`, `title`                                                                                                       |
+| `@yaks/ui/routes`          | `page`, `routes`: the static browser guide at `/ui`                                                                                                                                     |
+| `@yaks/ui/sheet`           | `Sheet` and `Style` define the kit’s terminal styling format.                                                                                                                           |
+| `@yaks/ui/<Part>.css`      | A part's stylesheet. On yaks.app, a Worker-rendered page links the compiler's copy under `__packages/@yaks/ui/` within the app mount.                                                   |
 
 ## Building parts
 
