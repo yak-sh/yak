@@ -1,8 +1,7 @@
 // Existing printable, receipt and unsubscribe URLs keep their scoped reach.
-// The wrapper verifies legacy signed sessions/cookies at its authentication
-// boundary and passes only the resolved principal; source secrets stay there.
+// Rails' own signed sessions and ActiveStorage URLs did not carry over:
+// its signing key was never installed here.
 import { type Bundle, sha256 } from '@yaks/graph'
-import type { Rails } from './rails.ts'
 import { placed } from './pages/chrome.ts'
 import { optOut, ready, slipped } from './pages/free.ts'
 
@@ -22,38 +21,13 @@ type LegacyRow = Bundle & {
   print_receipt?: { receipt: Record<string, unknown> }
 }
 export type LegacyPorts = {
-  credentials?: Rails
   asset?: (blob: string) => Promise<Response>
   printable?: (
     artwork: { blob: string; mime: string },
     title: string,
   ) => Promise<Response>
-  bind?: (
-    claim: { kind: 'user' | 'guest'; id: string },
-    caller: LegacyPrincipal,
-  ) => Promise<LegacyPrincipal>
 }
 
-/** A source signature and a vouched platform principal are both required by
- * the binding boundary. A client-supplied email never participates. */
-export let legacyIdentity = async (
-  request: Request,
-  caller: LegacyPrincipal,
-  ports: LegacyPorts,
-  now: string,
-): Promise<LegacyPrincipal> => {
-  if (!ports.credentials || !ports.bind) return caller
-  let claims = await ports.credentials.identity(request, now)
-  if ((!caller.owner && !caller.via) || (!claims.user && !claims.guest)) {
-    return caller
-  }
-  return ports.bind(
-    claims.user
-      ? { kind: 'user', id: claims.user }
-      : { kind: 'guest', id: claims.guest! },
-    caller,
-  )
-}
 let records = async (db: LegacyStore, q: string): Promise<LegacyRow[]> =>
   await db.query(q) as LegacyRow[]
 let artifact = async (ports: LegacyPorts, blob: string): Promise<Response> => {
@@ -107,19 +81,6 @@ export let legacyPage = async (
   ports: LegacyPorts = {},
 ): Promise<Response | null> => {
   let path = new URL(request.url).pathname
-  let blob = path.match(
-    /^\/rails\/active_storage\/blobs\/(?:redirect|proxy)\/([^/]+)\/[^/]+$/,
-  )
-  if (blob && request.method === 'GET') {
-    let value = decoded(blob[1])
-    let id = value && ports.credentials
-      ? await ports.credentials.blob(value, now)
-      : undefined
-    if (!id) return missing()
-    let [asset] = await records(db, `.legacy_asset.source_blob=${id}`)
-    if (!asset?.legacy_asset) return missing()
-    return artifact(ports, asset.legacy_asset.blob)
-  }
   let page = path.match(/^\/free_pages\/([^/]+)(?:\/(artwork|download))?$/)
   if (page && request.method === 'GET') {
     let token = decoded(page[1])
