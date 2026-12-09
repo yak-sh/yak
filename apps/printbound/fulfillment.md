@@ -22,12 +22,12 @@ read from `/shipping-options/`. A buyer holds no role on the space, so the
 platform will not let their request call out through the Lulu connection: every
 quote is asked for by recording `print_quoting`, once their document and
 destination check out, and the scheduled `print_quote_step` prices it as the
-app. `quote` does that and waits briefly for the price, with a 12-second budget to
-leave room under the platform's 20-second deadline. An assistant or connected
+app. `quote` does that and waits briefly for the price, with a 12-second budget
+to leave room under the platform's 20-second deadline. An assistant or connected
 app gets the quote in one call when it is ready in time; otherwise the command
-answers `{id, pending: true}` while the scheduled pricing step continues. The studio
-asks with `quote_request` and polls. `quote_status` reads the quote, or the
-reason it could not be priced.
+answers `{id, pending: true}` while the scheduled pricing step continues. The
+studio asks with `quote_request` and polls. `quote_status` reads the quote, or
+the reason it could not be priced.
 
 A paid order waits for the seller before it reaches the printer. The first step
 after payment writes one decision, assigned to `print_service.reviewer`, with
