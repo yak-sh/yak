@@ -35,23 +35,27 @@ for (
   ]
 ) {
   test(`native ${label} stops its preparation and preserves the same resumable job`, async () => {
-    let definitions = Object.fromEntries(
-      Object.entries(manifest.$defs).filter(([name]) =>
-        name.startsWith('print_preparation') || name === 'print_document'
-      ),
-    )
-    let vocab = loadVocab([toolsDoc, kernelDoc, provenanceDoc, idDoc, {
-      $defs: definitions,
-    }], [kernelKeywords])
-    let rules = Object.entries(definitions).flatMap(([name, def]) =>
-      'rule' in def && def.rule && 'match' in def
-        ? [{ name, match: String(def.match) }]
-        : []
+    // Every word and rule the app declares, as its store holds them, and the
+    // platform's order its payment rule reads: a failed step's record reaches
+    // each rule that reads a call's fault.
+    let order = {
+      component: true,
+      properties: { quote: { type: 'string', ref: 'entity', death: 'keep' } },
+    }
+    let vocab = loadVocab(
+      [
+        toolsDoc,
+        kernelDoc,
+        provenanceDoc,
+        idDoc,
+        { $defs: { order } },
+        manifest,
+      ],
+      [kernelKeywords],
     )
     let g = graph({
       vocab,
       storage: ram(vocab, { computed: executionComputed }),
-      plugins: [{ name: 'preparation', declared: rules }],
     })
     g.install()
     let reported: unknown[] = []
