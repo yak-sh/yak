@@ -6411,7 +6411,9 @@ let lower = (
   let byId = !sort && !!(limit || after) && !(after && 'n' in after) &&
     (ctx.half == 'unnumbered' || filters.some((c) => unnumbered(ctx, c)))
   let counts = numbered && ctx.half != 'unnumbered' && !byId
-  if (counts && !ordered.includes(`"entity"."num"${down}`)) {
+  // An order by the number already says it, in its own direction: a second
+  // term saying it again in the other is noise in every page's statement.
+  if (counts && sort?.row != '"entity"."num"') {
     ordered.push(`"entity"."num"${down}`)
   }
   let owner = ctx.d.ownerKey('entity')
@@ -6454,7 +6456,12 @@ let lower = (
   // Either road selects the page's ids alone, and `.fields` projects only the
   // rows on it: the Operator's 1,000 newest of each held series, each with its
   // number and letter, sorted every belief its store held (bug 945f4afd).
-  let newest = order ? order.value == '-entity.num' : counts
+  // Oldest first reads the same roads from the index's other end: the
+  // platform's 250 oldest `created` read and sorted all 921,119 of its owners
+  // (bug 9b5413f0).
+  let numberOrder = order
+    ? order.value == '-entity.num' || order.value == 'entity.num'
+    : counts
   // What decides the page's rows: a projection request admits every row.
   let sifted = filters.filter((c) => !wanted(c))
   let paging = (page: Frag, ...with_: Cte[]): Select =>
@@ -6474,10 +6481,10 @@ let lower = (
           : [],
       ],
     })
-  // A first page of one component's owners, newest first, which the roads
+  // A first page of one component's owners in number order, which the roads
   // below read without sorting the component's whole history.
   let present = limit && Number.isSafeInteger(limit.n) && limit.n > 0 &&
-      newest && numbered && !after &&
+      numberOrder && numbered && !after &&
       !vocab.prop('entity', 'num')?.computed && !ctx.derived['entity.num'] &&
       !sort?.ranked &&
       !ctx.spine && !ctx.eids && !ctx.correlated &&
@@ -6520,7 +6527,11 @@ let lower = (
           cols: [raw('"id"')],
           from: raw(`(${all.sql})`, all.params),
         }),
-        order: [raw('"num" desc'), raw('"id" desc')],
+        // The page's own order, said of the arms' columns.
+        order: [
+          raw(ordered[0].replace('"entity"."num"', '"num"')),
+          raw('"id" desc'),
+        ],
         limit: val(limit.n),
       }, ctx.v)
       return paging(page)

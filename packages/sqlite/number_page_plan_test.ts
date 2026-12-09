@@ -189,6 +189,14 @@ test('a page of dense owners behind the newest entities walks to its page', () =
   ok(got.steps < 30_000, `${got.steps} VM steps`)
 })
 
+// The oldest first reads the same index from its other end: the platform's
+// 250 oldest `created` sorted all 921,119 of its owners (bug 9b5413f0).
+test('a page of the oldest owners walks the number index from its start', () => {
+  let got = page(behind, false, [], ' .order=entity.num .fields=doc.title', 250)
+  equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${i}`))
+  ok(got.steps < 30_000, `${got.steps} VM steps`)
+})
+
 test('unclaimed search order hooks keep a physical numbered page bounded', () => {
   for (let got of [observedIdleHook, observedRealHooks]) {
     equal(got.ids, observedDense[1].got.ids)
@@ -294,4 +302,41 @@ test("a projected page of a crowded component reads each shape's newest", () => 
     }
     ok(spent < limit * 50, `${limit}: ${spent} VM steps`)
   }
+})
+
+// The oldest first, read off each shape's number index from its start.
+test("a page of a component's oldest owners reads each shape's oldest", () => {
+  let numbered = loadVocab([archetypeDoc, {
+    $vocabulary: { 'https://yak.sh/vocab/core': true, [ID_URI]: true },
+    $defs: {
+      entity: {
+        component: true,
+        properties: {
+          num: { type: 'number', stamped: true },
+          prefix: { type: 'string' },
+        },
+      },
+      old: {
+        component: true,
+        prefix: 'O',
+        properties: { x: { type: 'number' } },
+      },
+      doc: { component: true, properties: { title: { type: 'string' } } },
+    },
+  }], [idKeywords])
+  let { driver, steps } = stepping()
+  let s = storage(driver, numbered, { number: true })
+  s.install()
+  let g = graph({ storage: s, vocab: numbered, plugins: [archetypes()] })
+  g.apply(Array.from({ length: 1200 }, (_, i) => ({
+    entity: { eid: `old-${i}` },
+    old: { x: i },
+    ...i % 2 ? { doc: {} } : {},
+  })))
+  g.apply([{ entity: { eid: 'old-0' }, $delete: true }])
+  let before = steps()
+  let got = s.rows('.old .order=entity.num .limit=12').map((r) => r.eid)
+  let spent = steps() - before
+  equal(got, Array.from({ length: 12 }, (_, i) => `old-${i + 1}`))
+  ok(spent < 5000, `${spent} VM steps`)
 })
