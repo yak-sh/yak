@@ -4,7 +4,7 @@ import { type Browsing, PAGE, start } from '@yaks/ui/navigate'
 import type { HistoryEntry } from '@yaks/ui/history'
 import { switching } from './talk-views-browser.ts'
 import { RECIPES, released } from './app-canvas_fixture_test.ts'
-import { opening } from './operator-opening-browser.ts'
+import { opening, openSlot } from './operator-opening-browser.ts'
 
 test('a slot a swap kept in place after its page left is opened again, and one still open is not', () => {
   let { document, Event } = parseHTML(
@@ -24,8 +24,9 @@ test('a slot a swap kept in place after its page left is opened again, and one s
 })
 
 // Hold the conversation's answers while the navigator follows sidebar links.
-let browser = (stream: boolean) => {
-  let here = new URL('https://y.test/club')
+// `dashboard`: the page opens on its Dashboard, the conversation hidden.
+let browser = (stream: boolean, dashboard = false) => {
+  let here = new URL(`https://y.test/club${dashboard ? '/dashboard' : ''}`)
   let html = (body: string) => `<html><head></head><body>${body}</body></html>`
   let apps = [
     released(),
@@ -45,8 +46,14 @@ let browser = (stream: boolean) => {
       }'>${a.title}</a>`
     ).join('')
   }
+    <a href="/club" data-chat-link>Conversation</a>
     <div class="Frame Talk"><div id="content">
-      <section data-talk-view='{"here":"/club","link":"/club","marks":[]}'>
+      <section data-talk-view='{"here":"/club/dashboard","link":"/club/dashboard","marks":[]}' ${
+    dashboard ? '' : 'hidden'
+  }></section>
+      <section data-talk-view='{"here":"/club","link":"/club","marks":[]}' ${
+    dashboard ? 'hidden' : ''
+  }>
         <div data-operator-opening="/club?conversation=1&amp;from=42"
              data-person="p" data-space="s" ${
     stream ? 'data-operator-stream' : ''
@@ -110,12 +117,14 @@ let browser = (stream: boolean) => {
     forward: () => {},
   })
   switching(doc, () => {})
-  opening(doc)
-  let press = (slug: string) => {
+  let idle: (() => void)[] = []
+  opening(doc, (slot) => openSlot(slot, (run) => idle.push(run)))
+  let click = (href: string) => {
     let click = new win.Event('click', { bubbles: true, cancelable: true })
-    doc.querySelector(`a[href="/club?app=${slug}"]`)!.dispatchEvent(click)
+    doc.querySelector(`a[href="${href}"]`)!.dispatchEvent(click)
     equal(click.defaultPrevented, true)
   }
+  let press = (slug: string) => click(`/club?app=${slug}`)
   let paint = () => {
     for (let fn of frame.splice(0)) fn(0)
     for (let fn of timers.splice(0)) fn()
@@ -129,7 +138,9 @@ let browser = (stream: boolean) => {
     requests,
     navigated,
     press,
+    click,
     paint,
+    idle: () => idle.splice(0).forEach((run) => run()),
     answer,
     app: () => doc.querySelector('[data-app]')?.getAttribute('data-app'),
     back: () => {
@@ -206,5 +217,21 @@ test('Back can still use the streamed conversation after selecting another app',
   equal(page.doc.querySelector('[data-chat-answer]')?.textContent, 'Chat')
   equal(page.paths(), ['?conversation=1&from=42&app=recipes'])
   equal(page.app(), undefined)
+  equal(page.navigated, [])
+})
+
+test('a conversation hidden beside the Dashboard is read once idle and drawn in the frame that shows it', async () => {
+  let page = browser(false, true)
+  page.paint()
+  page.paint()
+  equal(page.paths(), [])
+  page.idle()
+  equal(page.paths(), ['?conversation=1&from=42'])
+  page.requests[0].reply(new Response(page.answer()))
+  await settled()
+  equal(page.doc.querySelector('[data-chat-answer]'), null)
+  page.click('/club')
+  equal(page.doc.querySelector('[data-chat-answer]')?.textContent, 'Chat')
+  equal(page.requests.length, 1)
   equal(page.navigated, [])
 })

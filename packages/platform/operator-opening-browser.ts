@@ -1,6 +1,10 @@
 /** Load the Operator conversation over its opening frame after the frame draws.
+ * One standing hidden beside another view of its page (./talk-views.ts) is
+ * read once the page is idle and drawn in the frame that shows it: read only
+ * as it showed, it came a second later and moved the whole page.
  * The slot's stage goes with a timeout in the browser's loading reporter. */
 import { inPage } from '@yaks/ui/in-page'
+import { type Later, whenIdle } from '@yaks/ui/idle'
 import { LEAVE, leaving, PAGE, SHOWN, sources, swap } from '@yaks/ui/navigate'
 import { retryLoading } from '@yaks/ui/interaction'
 import { keptChat } from './operator-copy-browser.ts'
@@ -33,16 +37,21 @@ let STAGE = 'data-yak-loading-stage'
 let FAILED = 'data-operator-failed'
 let SAID = '[data-operator-loading], [data-operator-failed]'
 
-let open = (slot: HTMLElement): AbortSignal | undefined => {
+/** Open the conversation `slot`: load it where it shows, or once the tab
+ * is `idle` where it stands hidden. */
+export let openSlot = (
+  slot: HTMLElement,
+  idle: Later = whenIdle,
+): AbortSignal | undefined => {
   let doc = slot.ownerDocument
   let win = doc.defaultView!
   let stage = (at: string) => slot.setAttribute(STAGE, at)
   let view = slot.closest<HTMLElement>(`[${VIEW}]`)
   let frame = view?.closest('[data-site-frame]')
   let signal = leaving(doc)
+  let present = () => slot.isConnected && !signal.aborted
   let visible = () =>
-    slot.isConnected && !signal.aborted && !view?.hidden &&
-    !frame?.hasAttribute('inert')
+    present() && !view?.hidden && !frame?.hasAttribute('inert')
   let { operatorOpening: path, person, space } = slot.dataset
   if (!path || !person || !space) return stage('unnamed'), undefined
   stage('bound')
@@ -109,7 +118,7 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
     return url
   }
   let load = async (retry = false) => {
-    if (!visible()) return
+    if (!present()) return
     let url = retarget()
     if (attempt && !retry) return
     if (answer) return show()
@@ -124,7 +133,7 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
       let stale = () => until.aborted || requested() != url
       if (stale()) return
       if (text == null) {
-        if (!visible()) return
+        if (!present()) return
         stage('fetching')
         let id = crypto.randomUUID()
         let res = await win.fetch(url, {
@@ -178,9 +187,13 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
       if (attempt == reading) attempt = undefined
     }
   }
+  // An answer already read is drawn now, in the frame that shows it (the
+  // navigator's `SHOWN` comes before that frame); one still to come loads
+  // once that frame is drawn.
   let activated = () => {
     if (!visible()) return
     retarget()
+    if (answer) return show()
     win.requestAnimationFrame(() =>
       win.requestAnimationFrame(() => void load())
     )
@@ -207,7 +220,8 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
     let pane = doc.getElementById('content')
     if (pane && visible()) pane.scrollTop = pane.scrollHeight
   }).catch((e) => globalThis.reportError?.(e))
-  activated()
+  if (visible()) activated()
+  else idle(() => void load())
   return signal
 }
 
@@ -216,7 +230,8 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
  * opened again. */
 export let opening = (
   doc: Document,
-  each: (slot: HTMLElement) => AbortSignal | undefined = open,
+  each: (slot: HTMLElement) => AbortSignal | undefined = (slot) =>
+    openSlot(slot),
 ): void => {
   let held = new WeakMap<Element, AbortSignal | undefined>()
   let bind = () => {
