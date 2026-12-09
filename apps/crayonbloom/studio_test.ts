@@ -42,6 +42,7 @@ let drawn = (more: Partial<Studio>) =>
     place: placed('https://fixture.test/preview/studio', '/studio'),
     screen: 'book',
     drawn: 1,
+    signed: true,
     settings,
     shelf: [],
     book: null,
@@ -185,8 +186,11 @@ let defaults = (window: unknown) => {
 let studio = async (
   address = `https://fixture.test/studio/new/${ONE}`,
   refused: Record<string, string> = {},
+  signed = false,
 ) => {
-  let { document, window } = parseHTML('<div id="app"><p>Opening…</p></div>')
+  let { document, window } = parseHTML(
+    `<div id="app"${signed ? ' data-signed' : ''}><p>Opening…</p></div>`,
+  )
   Object.defineProperty(document, 'baseURI', { value: address })
   let amid = async <T>(act: () => T | Promise<T>): Promise<T> => {
     let before = Object.getOwnPropertyDescriptor(globalThis, 'document')
@@ -322,6 +326,7 @@ let prompted = await studio(
     shelf: 'Sign in to open your shelf.',
   }),
   signing = await studio(),
+  member = await studio(undefined, {}, true),
   racing = await studio(),
   leaving = await studio(),
   typing = await studio(undefined, { collection: 'No pages to gather.' }),
@@ -366,6 +371,11 @@ test('signing in returns to the book that is open, its drafts kept under its own
     )
     equal(f.place(), 'book:b')
   }))
+
+test('a person signed in is not asked to sign in', () => {
+  ok(signing.$('[data-account]'))
+  equal(member.$('[data-account]'), null)
+})
 
 test('the latest book stays when an older read finishes later', () =>
   racing.amid(async () => {

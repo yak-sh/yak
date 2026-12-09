@@ -38,6 +38,8 @@ export type Studio = {
   screen: 'opening' | 'shelf' | 'book'
   /** counts the draws; a new one puts every field back to what is saved */
   drawn: number
+  /** a person is signed in, so there is no sign-in to offer */
+  signed: boolean
   settings: Settings | null
   shelf: Book[]
   /** the book being edited, once it has been saved */
@@ -387,7 +389,7 @@ export let Page = (s: Studio) =>
   h(
     Fragment,
     {},
-    h(Top, { place: s.place, account: true }),
+    h(Top, { place: s.place, account: !s.signed }),
     h(SCREENS[s.screen], s),
     h(Bottom, { place: s.place }),
   )

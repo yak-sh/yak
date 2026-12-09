@@ -44,17 +44,20 @@ let schedule = async (
 let STATIC =
   /^\/(look\/fonts\/[\w-]+\.ttf|art\/[\w/-]+\.(png|webp)|(icon|favicon)\.svg|studio\.ts)$/
 
-let studio = async (env: Env, place: Place) => {
+// The shell says whether a person is signed in, so the studio offers the
+// sign-in only to a visitor who is not.
+let studio = async (env: Env, place: Place, signed: boolean) => {
   let shell = await file(env, 'studio.html')
   if (!shell.ok) return shell
   let headers = new Headers(shell.headers)
   headers.delete('content-length')
   headers.delete('etag')
+  headers.set('cache-control', 'private, no-store')
   return new Response(
     (await shell.text()).replace(
       '<!--stylesheets-->',
       renderToString(styleLinks((path) => place.at('/' + path))),
-    ),
+    ).replace('<div id="app">', signed ? '<div id="app" data-signed>' : '$&'),
     { status: shell.status, headers },
   )
 }
@@ -94,7 +97,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       place.path == '/studio' ||
       /^\/studio\/(new(?:\/[a-f0-9-]{36})?|book\/[a-f0-9-]{36})\/?$/i
         .test(place.path)
-    ) return studio(env, place)
+    ) return studio(env, place, !!caller.person)
     if (place.path == '/gallery') {
       return galleryPage(place, await gallery(db, env.APP).list())
     }

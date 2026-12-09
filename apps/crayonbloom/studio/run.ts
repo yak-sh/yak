@@ -54,6 +54,7 @@ export let run = async (world: World): Promise<void> => {
     ),
     screen: 'opening',
     drawn: 0,
+    signed: app.hasAttribute('data-signed'),
     settings,
     shelf: [],
     book,
