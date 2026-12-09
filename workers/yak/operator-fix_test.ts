@@ -131,6 +131,19 @@ test('a break starts one Operator run that fixes the app', async () => {
       'T-999999 names nothing',
     )
     assertStringIncludes(unknown.message, tasks[0].entity.eid)
+    let retry = /Call operator_read with no task using (\{[^}]+\})\./.exec(
+      unknown.message,
+    )
+    let recent = JSON.parse(
+      await agent.tool('operator_read', JSON.parse(retry![1])),
+    )
+    let read = JSON.parse(
+      await agent.tool('operator_read', {
+        space: slug,
+        task: recent.tasks[0].entity.eid,
+      }),
+    )
+    assertEquals(read.task.entity.eid, tasks[0].entity.eid)
 
     // The app keeps what it was refused before.
     assertEquals((await write()).status, 200)

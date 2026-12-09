@@ -1039,7 +1039,7 @@
           "type": "string",
           "ref": "entity",
           "death": "keep",
-          "description": "the session or run that made the call, where that is known"
+          "description": "the Operator session that made the call when known, or the caller's instrument ID for a connector call"
         },
         "release": {
           "$id": "urn:uuid:1e064ec3-8f58-464b-aae8-c7712abd29bc",

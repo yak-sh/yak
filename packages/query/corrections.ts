@@ -156,16 +156,19 @@ export let corrections = (
   return places.flatMap(({ path: place, alongside }) => {
     let changed = false
     let value = place.length > 1 ? place : valueOf(vocab, place[0])
-    let rewrite = (p: string[]): string[] => {
-      if (p.join('.') != path || !value) return p
+    let rewrite = (p: string[], target = value): string[] => {
+      if (p.join('.') != path || !target) return p
       changed = true
-      return value
+      return target
     }
     let fix = (c: Clause): Clause => {
       if (c.kind == 'fields') {
         return {
           ...c,
-          fields: c.fields.map((f) => ({ ...f, path: rewrite(f.path) })),
+          fields: c.fields.map((f) => ({
+            ...f,
+            path: rewrite(f.path, value ?? place),
+          })),
         }
       }
       if (c.kind == 'tally' || c.kind == 'distinct') {

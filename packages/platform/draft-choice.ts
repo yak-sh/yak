@@ -161,10 +161,11 @@ type App = { slug: string; version: number | null }
  * import { deployDraftRefusal } from '@yaks/platform/draft-choice'
  * let app = { slug: 'site', version: 10 }
  * let old = { eid: 'd2', at: null, behind: true as const }
- * let { message } = deployDraftRefusal(app, 'd1', [old], 10)
+ * let retry = (draft: string) => 'app_deploy ' + JSON.stringify({ app: app.slug, draft })
+ * let { message } = deployDraftRefusal(app, 'd1', [old], 10, retry)
  * assertStringIncludes(message, 'A release closes its draft')
  * assertStringIncludes(message, 'write the change with app_files first')
- * assertStringIncludes(message, 'left behind stay open, released only by naming one as draft: d2.')
+ * assertStringIncludes(message, retry(old.eid))
  * ```
  */
 export let deployDraftRefusal = (
@@ -172,6 +173,7 @@ export let deployDraftRefusal = (
   asked: string,
   drafts: Draft[],
   released: number | null,
+  retry: Retry,
 ): CallError => {
   if (!drafts.length && released == null) {
     let live = app.version == null
@@ -184,18 +186,16 @@ export let deployDraftRefusal = (
     )
   }
   let open = current(drafts)
-  let ids = (ds: Draft[]) => ds.map((d) => d.eid).join(', ')
+  let calls = (ds: Draft[]) => ds.map((d) => retry(d.eid)).join('\n')
   let next = open.length == 1
-    ? `The current draft is ${open[0].eid}. Retry app_deploy with draft: '${
-      open[0].eid
-    }' to release it.`
+    ? `The current draft is ${open[0].eid}. To release it, call:\n${
+      calls(open)
+    }`
     : open.length
-    ? `To release an open draft, retry app_deploy with its id as draft. Open drafts: ${
-      ids(open)
-    }.`
+    ? `Choose which open draft to release and send its call:\n${calls(open)}`
     : drafts.length
-    ? `${REDRAFT} Drafts a release left behind stay open, released only ` +
-      `by naming one as draft: ${ids(drafts)}.`
+    ? `${REDRAFT} Drafts a release left behind stay open. To release one, ` +
+      `send its call:\n${calls(drafts)}`
     : `There are no open drafts, so nothing waits to release. ${REDRAFT}`
   return new CallError(
     'missing',

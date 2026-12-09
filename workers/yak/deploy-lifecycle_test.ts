@@ -109,6 +109,46 @@ let fixture = async (env: Env, dir: Directory) => {
   return { ctx, dir, args, write, history, kept }
 }
 
+test('a draft that disappears at the fenced read names the deploy that can proceed', async () => {
+  await using scenario = platform('lost-draft')
+  let f = await fixture(scenario.env, scenario.dir)
+  await f.kept(1, 'live')
+  let draft = String((await f.write('discarded')).value?.draft)
+  let replacement = (await call(f.ctx, 'app_files', {
+    ...f.args,
+    draft: 'new',
+    path: 'index.html',
+    content: '<h1>Replacement</h1>',
+  })).value?.draft
+  let during = {
+    ...f.dir,
+    draftAt: async (eid: string) => {
+      await f.dir.stamp({ entities: [{ entity: { eid }, $delete: true }] })
+      return f.dir.draftAt(eid)
+    },
+  }
+  let refused = await assertRejects(
+    () =>
+      call({ ...f.ctx, dir: during }, 'app_deploy', {
+        ...f.args,
+        draft,
+        reload: 'required',
+      }),
+    CallError,
+    'The current draft',
+  )
+  assertEquals(refused.code, 'missing')
+  let line = refused.message.split('\n').find((line) =>
+    line.startsWith('app_deploy ')
+  )
+  let next = JSON.parse(line!.slice('app_deploy '.length))
+  assertEquals(next.draft, replacement)
+  assertEquals(next.reload, 'required')
+  let deployed = await call(f.ctx, 'app_deploy', next)
+  assertEquals(deployed.value?.version, 2)
+  assertEquals(deployed.value?.draft, replacement)
+})
+
 test('a conflicted file stays in its draft and leaves the serving release in place', async () => {
   await using scenario = platform('conflicted-draft')
   let f = await fixture(scenario.env, scenario.dir)

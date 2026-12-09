@@ -1,5 +1,13 @@
 // Platform-specific advice for refused queries from app pages and agents.
-import { type Clause, map, parse, tokens } from '@yaks/query/core'
+import {
+  type Clause,
+  map,
+  parse,
+  type Pred,
+  selects,
+  stringify,
+  tokens,
+} from '@yaks/query/core'
 import type { Correction } from '@yaks/query/corrections'
 import type { Vocab } from '@yaks/vocab'
 import { appList, PLATFORM_STORE } from './names.ts'
@@ -16,6 +24,68 @@ export let queryProperty = (
   line: string,
   at?: string,
 ): (Correction & { message: string }) | undefined => {
+  if (at == PLATFORM_STORE && path == 'app.release') {
+    return {
+      path: ['app', 'version'],
+      message:
+        'The version currently served is app.version and its Git commit is app.commit. ' +
+        'For release history, use app_versions(space: "<space slug>", app: "<app slug>") ' +
+        'or query .deploy.app=<app-eid>&.fields=deploy.version,deploy.commit,created.at.',
+    }
+  }
+  if (at == PLATFORM_STORE && path == 'person.email') {
+    return {
+      path: ['email', 'address'],
+      alongside: 'person',
+      message:
+        'A person’s email address is email.address on the same entity as person.',
+    }
+  }
+  if (at == PLATFORM_STORE && path == 'person.name') {
+    return {
+      path: ['doc', 'title'],
+      alongside: 'person',
+      message: 'A person’s name is doc.title on the same entity as person.',
+    }
+  }
+  if (at == PLATFORM_STORE && path == 'tool.call') {
+    if (refusalRows(vocab, line)) {
+      return {
+        path: ['tool_refusal', 'source'],
+        message:
+          'On a refusal report, tool_refusal.source is the refused call’s eid.',
+      }
+    }
+    return {
+      path: ['call', 'to'],
+      message:
+        'Recorded invocations are call rows. Use .call.to=<tool-eid> for calls to a tool by eid, ' +
+        'or .call.to.tool.name=graph_query by name.',
+    }
+  }
+  if (at == PLATFORM_STORE && path == 'service_connection') {
+    let id = eidFilter(line)?.value
+    let service = id?.kind == 'scalar'
+      ? JSON.stringify(`app-${id.raw}`)
+      : 'app-<service-app-eid>'
+    return {
+      path: ['connection'],
+      message:
+        'App service grants are connection rows. Read the connection by its eid with .fields=connection. ' +
+        'If the eid names the service app, find its grants with ' +
+        `.connection.integration=${service}&.fields=connection.status,connection.scopes.`,
+    }
+  }
+  if (
+    (path == 'coloring_runtime.binding' || path == 'coloring_service') &&
+    vocab.prop('coloring_runtime', 'printer')
+  ) {
+    return {
+      path: ['coloring_runtime', 'printer'],
+      message: 'The print service app’s eid is coloring_runtime.printer. ' +
+        'For approvals to use that service, query .connection.integration=app-<service-app-eid> in yak/platform.',
+    }
+  }
   if (
     path == 'draft.app' && at == PLATFORM_STORE &&
     vocab.prop('app_draft', 'app')
@@ -62,6 +132,26 @@ export let queryProperty = (
       message:
         'Use .face&.identified.person to find faces tagged with a person.',
     }
+  }
+}
+
+let refusalRows = (vocab: Vocab, line: string): boolean => {
+  let query = parse(line)
+  return selects(vocab, query, 'counted') ||
+    selects(vocab, query, 'tool_refusal')
+}
+
+let eidFilter = (line: string) =>
+  parse(line).clauses.find((c): c is Pred =>
+    c.kind == 'pred' && c.path.join('.') == 'entity.eid' && c.op == '=' &&
+    !c.not && !c.where
+  )
+
+let refusalSession = (line: string): string | undefined => {
+  let lookup = eidFilter(line)
+  if (lookup) {
+    return stringify({ ...lookup, path: ['tool_refusal', 'session'] }) +
+      '&.fields=tool_refusal.session,tool_refusal.tool&.limit=20'
   }
 }
 
@@ -254,6 +344,17 @@ export let queryRefusal = async (
   }
   let sessionProp = /^\.session is a property, not a component/.test(message)
   let operator = sessionProp ? 'session' : word
+  if (operator == 'session' && at == PLATFORM_STORE) {
+    let retry = refusalSession(line)
+    if (retry) {
+      return explain(
+        `For a connector instrument ID from a refusal, send q: ${
+          JSON.stringify(retry)
+        }. ` +
+          'For an Operator conversation, use the conversation eid returned by operator_read(space: "<space slug>").',
+      )
+    }
+  }
   if (
     operator == 'session' || !page && operator &&
       (await import('./operator-vocab.ts')).operatorDoc.$defs
@@ -263,7 +364,12 @@ export let queryRefusal = async (
     let hint = `.${operator} is a component in the space's Operator store. ` +
       `In that space’s Operator, add self: true to graph_query with q: '.${operator}'. ` +
       `Platform admins can use yak admin query ${here} '.${operator}' --operator.`
-    return sessionProp ? explain(`${hint}\n${message}`) : advise(hint)
+    if (!sessionProp) return advise(hint)
+    let ids = at == PLATFORM_STORE
+      ? '\nFor a refusal’s session identifier, use .tool_refusal.session. A connector instrument ID identifies the caller. ' +
+        'For an Operator conversation ID, list conversations with operator_read(space: "<space slug>").'
+      : ''
+    return explain(`${hint}${ids}\n${message}`)
   }
   let tombstone = word == 'tombstone'
   let property = /unknown property: app\.trashed\b/.test(message)

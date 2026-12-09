@@ -3353,18 +3353,20 @@ export let operatorRequest = async (
       summary = e.message
     }
     let { tasks, conversations } = await operatorListing(store, held)
-    let choices = [...tasks, ...conversations].map((r) => r.entity.eid)
-    let detail = choices.length
-      ? `Set task to one of these recent task or conversation IDs: ${
-        choices.join(', ')
-      }. `
+    let choices = [...tasks.slice(0, 3), ...conversations.slice(0, 3)]
+      .map((r) => r.entity.eid)
+    let detail = `Call operator_read with no task using ${
+      JSON.stringify({ space: spaceId })
+    }. Set task to the matching row's entity.eid from tasks or conversations. `
+    detail += choices.length
+      ? `Recent IDs you can read include ${choices.join(', ')}. `
       : 'You have no recent tasks or conversations in this space. '
-    detail += 'Call operator_read with no task to list recent work, or ' +
-      'pass a known line ID as task. A task or session ID comes from ' +
-      'operator_chat or operator_run, and a helper session ID from ' +
-      'operator_helper, each in the space that call named: read it there. ' +
-      'A session ID in a tracker error or turn timing reads in the space ' +
-      'its tags or row name (space or space_id); pass that eid as space.'
+    detail +=
+      "On a connector refusal, tool_refusal.session can be the connector's instrument ID. " +
+      'Read work using the task or session ID from operator_chat, operator_run ' +
+      'or operator_helper, or a known transcript line ID, in the space where it was recorded. ' +
+      'For an Operator session in a tracker error or turn timing, pass its session as task ' +
+      'and its space or space_id as space.'
     return Response.json({
       message: `${summary}\n${detail}`,
       summary,

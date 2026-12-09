@@ -1,5 +1,6 @@
 import { cleanup, equal, ok, test, throws } from '@yaks/testing'
 import { mint, minted, token } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import { short } from '@yaks/id'
 import { toolEid } from '@yaks/tools'
 import {
@@ -293,6 +294,73 @@ test('an editor cannot inspect a trashed store or its retained writes', async ()
 })
 
 let admin = connector(k, k.owner.cookie)
+let directoryQuery = (q: string) =>
+  admin.answer('graph_query', { app: 'yak/platform', q })
+
+let directoryRetry = async (q: string, repair = 'Try q:') => {
+  let { message } = await throws(() => directoryQuery(q), repair) as Error
+  let retry = /(?:Try|send) q: ("(?:\\.|[^"\\])+")/.exec(message)?.[1]
+  ok(retry, message)
+  return directoryQuery(JSON.parse(retry!))
+}
+
+test('directory query retries read the requested release, person and service fields', async () => {
+  let app = them.eids[`${other}/shelf`]
+  let connection = mint()
+  await meta(k).apply([{
+    entity: { eid: connection },
+    connection: {
+      owner: them.person,
+      integration: `app-${app}`,
+      status: 'connected',
+      scopes: ['quote'],
+    },
+  }])
+  let { rows: release } = await directoryRetry(
+    `.eid=${app}&.fields=app.slug,app.release`,
+  )
+  equal(
+    release[0].app,
+    (await directoryQuery(
+      `.eid=${app}&.fields=app.slug,app.version`,
+    )).rows[0].app,
+  )
+  let { rows: people } = await directoryRetry(
+    `.eid=${them.person}&.fields=entity.eid,person.name`,
+  )
+  equal(people[0].doc, { title: them.name })
+  let { rows: grants } = await directoryRetry(
+    `.eid=${connection}&.fields=entity.eid,service_connection`,
+  )
+  equal((grants[0].connection as { scopes: string[] }).scopes, ['quote'])
+})
+
+test('querying a refusal report by call or connector session gives a retry for its occurrences', async () => {
+  let [report, source, another, session] = Array.from({ length: 4 }, mint)
+  let sources = [source, another]
+  let occurrencesOf = sources.map((source) => ({
+    entity: { eid: identityEid('tool_refusal', [source]) },
+    tool_refusal: { tool: 'graph_query', source, session },
+    counted: { report },
+  }))
+  await meta(k).apply([
+    { entity: { eid: report }, refusal_report: {} },
+    ...sources.map((eid) => ({ entity: { eid }, doc: { title: 'Call' } })),
+    ...occurrencesOf,
+  ])
+  let ids = sources.map((eid) => short(eid).slice(1)).join(',')
+  let { rows: calls } = await directoryRetry(
+    `.counted.report=${short(report)}&.tool.call=${ids}&*`,
+  )
+  let expected = occurrencesOf.map((r) => r.entity.eid).sort()
+  equal(calls.map((r) => r.entity.eid).sort(), expected)
+  let { rows: occurrences } = await directoryRetry(
+    `.entity.eid=${session}&.fields=entity.eid,session.id,session.source`,
+    'connector instrument ID',
+  )
+  equal(occurrences.map((r) => r.entity.eid).sort(), expected)
+})
+
 test('graph_query teaches how to read a recorded tool call and its result', async () => {
   let app = 'yak/platform'
   let name = 'graph_query'

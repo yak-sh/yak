@@ -123,7 +123,8 @@ test('operator_read offers readable conversation IDs on a miss', async () => {
     missed.body.summary,
     `No operator task or conversation ${unknown} of yours is in this space.`,
   )
-  assertStringIncludes(missed.body.detail, 'operator_chat or operator_run')
+  assertStringIncludes(missed.body.detail, 'from tasks or conversations')
+  assertStringIncludes(missed.body.detail, "connector's instrument ID")
   assertEquals((await read(ada, 'read', { task: root })).status, 200)
   let foreign = await read(bea, 'read', { task: root })
   assertEquals(await miss(bea, root), await miss(bea, unknown))

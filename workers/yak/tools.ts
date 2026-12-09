@@ -2708,6 +2708,26 @@ export let takenBack = async (
   }
 }
 
+let deployDraftCall =
+  (space: Space, app: App, options: Args) => (draft: string) =>
+    `app_deploy ${
+      JSON.stringify({ space: space.slug, app: app.slug, draft, ...options })
+    }`
+
+let closedDeployDraft = async (
+  dir: Directory,
+  app: App,
+  draft: string,
+  retry: (draft: string) => string,
+  drafts?: AppDraft[],
+): Promise<CallError> => {
+  let [open, release] = await Promise.all([
+    drafts ?? draftsOf(dir, app),
+    dir.draftRelease(app, draft),
+  ])
+  return deployDraftRefusal(app, draft, open, release, retry)
+}
+
 export let released = async (
   ctx: Ctx,
   space: Space,
@@ -2800,6 +2820,19 @@ export let released = async (
     store = current.store!
   }
   let taken = target || over || keep || pushed ? null : await asked
+  let closedDraft = (app: App, draft: string) =>
+    closedDeployDraft(
+      ctx.dir,
+      app,
+      draft,
+      deployDraftCall(space, app, {
+        reload,
+        base,
+        confirm: confirm || undefined,
+        message,
+        rows: rows == 'all' ? rows : undefined,
+      }),
+    )
   // Releases of one app take turns: each waits for the fence before it, and
   // one that took the fence or committed between this read and the take
   // moves the row, so the take reads it again and waits behind it. The row
@@ -2868,16 +2901,7 @@ export let released = async (
         ) {
           ctx.dir.reread()
           let app = await latest(ctx.dir, space, standing)
-          let [drafts, version] = await Promise.all([
-            draftsOf(ctx.dir, app),
-            ctx.dir.draftRelease(app, taken.eid),
-          ])
-          throw deployDraftRefusal(
-            app,
-            taken.eid,
-            drafts,
-            version,
-          )
+          throw await closedDraft(app, taken.eid)
         }
         if (!overtaken(error, standing)) throw error
         ctx.dir.reread()
@@ -2892,7 +2916,13 @@ export let released = async (
   // files beside it: the fence holds edits off, so the draft read here is the
   // one this release takes. Both go beside the reacquire below, and are used
   // only once it stands.
-  let opening = taken && openDraft(ctx.dir, standing, taken.eid)
+  let was = taken
+  let opening = was && openDraft(
+    ctx.dir,
+    standing,
+    was.eid,
+    () => closedDraft(standing, was.eid),
+  )
   let reading = kept || target || over || pushed
     ? null
     : c.time('staged', () => drafting(blobs, ctx.dir, standing, taken))
@@ -2936,7 +2966,6 @@ export let released = async (
   // `record`), so only a release that stopped short has one left to lift.
   let released = false
   try {
-    let was = taken
     if (opening) taken = await opening
     if (deferred && !pushed && taken?.commit != deferred.sourceCommit) {
       throw refuse('conflict', 'the pushed draft changed; retry')
@@ -6813,30 +6842,25 @@ let OURS: Row[] = [
         ? undefined
         : releaseMessage(args.message, 'message')
       paused(ctx, space)
-      let retry = (draft: string) =>
-        `app_deploy ${
-          JSON.stringify({
-            space: space.slug,
-            app: app.slug,
-            draft,
-            base,
-            confirm: args.confirm,
-            reload,
-            message: args.message,
-            rows: args.rows,
-          })
-        }`
+      let retry = deployDraftCall(space, app, {
+        base,
+        confirm: args.confirm,
+        reload,
+        message: args.message,
+        rows: args.rows,
+      })
       // Which draft it releases is read while the release reacquires its
       // caller (`released`), since neither waits on the other.
       let draft = draftsOf(ctx.dir, app).then(async (drafts) => {
         if (
           named && named != NEW && !drafts.some((draft) => draft.eid == named)
         ) {
-          throw deployDraftRefusal(
+          throw await closedDeployDraft(
+            ctx.dir,
             app,
             named,
+            retry,
             drafts,
-            await ctx.dir.draftRelease(app, named),
           )
         }
         return releasing(app, drafts, who, retry, named, ctx.env.CLOCK)

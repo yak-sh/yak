@@ -18,6 +18,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
       op: 'write',
       content: vocabFile({
         check: { note: txt, label: txt, id: txt, detail: txt },
+        coloring_runtime: { printer: txt },
         chat: { text: txt },
         genealogy: { title: txt },
         source_work: { title: txt },
@@ -95,6 +96,30 @@ test('graph_query refusals in a checks app speak its words', async () => {
       assertStringIncludes(error.message, 'https://yaks.app/docs/querying')
     }
     let query = (q: string) => agent.tool('graph_query', { app: 'checks', q })
+    let { rows: [runtime] } = await agent.answer('graph_apply', {
+      app: 'checks',
+      bundles: [{ coloring_runtime: { printer: 'print-service' } }],
+    })
+    for (
+      let q of [
+        '.coloring_runtime&.fields=entity.eid,coloring_runtime.binding',
+        '.coloring_service&.limit=2',
+      ]
+    ) {
+      let { message } = await refused(q, 'coloring_runtime.printer')
+      let retry = /Try q: ("[^"]+")/.exec(message)?.[1]
+      assertStringIncludes(
+        message,
+        'connection.integration=app-<service-app-eid>',
+      )
+      let rows = JSON.parse(await query(JSON.parse(retry!)))
+      assertEquals(
+        rows.map((row: { entity: { eid: string } }) => row.entity.eid),
+        [
+          runtime.entity.eid,
+        ],
+      )
+    }
     let compared = await refused(
       '.check="ice, cream"',
       'Try .check.id="ice, cream"',

@@ -187,11 +187,13 @@ export let openDraft = async (
   dir: Pick<Directory, 'draftAt'>,
   app: App,
   eid: string,
+  missing: () => Error | Promise<Error> = () =>
+    refuse('missing', 'This draft was released or discarded.'),
 ): Promise<AppDraft> => {
   let row = await dir.draftAt(eid)
   let drafts = withLegacy(app, row?.app == app.eid ? [row.draft] : [])
   let draft = drafts.find((d) => d.eid == eid)
-  if (!draft) throw refuse('missing', 'This draft was released or discarded.')
+  if (!draft) throw await missing()
   return draft
 }
 
