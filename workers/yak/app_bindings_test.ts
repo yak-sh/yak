@@ -478,6 +478,28 @@ test('a static app may deploy its browser entry.js', async () => {
   }
 })
 
+test('an app never released asks the dispatch namespace for no worker', async () => {
+  let k = await fixture()
+  try {
+    await k.tool('app_new', {
+      app: undefined,
+      slug: 'notes',
+      title: 'Notes',
+      access: 'public',
+    })
+    for (let path of ['/notes/', '/notes/icon.png']) {
+      let response = await apps.fetch(
+        new Request(`https://ada.yaks.app${path}`),
+        k.serving,
+      )
+      await response.body?.cancel()
+    }
+    assertEquals(k.asked, [])
+  } finally {
+    await k.done()
+  }
+})
+
 // Deletion runs before the in-flight API call creates its remote effect.
 // The late reply must compensate, since deletion could not see that resource.
 for (let phase of ['beforeCreate', 'beforeUploadReply'] as const) {
