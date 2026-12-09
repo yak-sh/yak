@@ -69,6 +69,12 @@ export type Who = {
    * became an app of theirs. Their role is that store's, and it never reaches
    * the floors only an owner stands on (graph.ts `VISITING`). */
   visit?: { kept: boolean }
+  /** The app's own worker came back for this person, holding the grant the
+   * kernel sealed when it handed them to it: the app chose to serve them, so
+   * they are its customer, whatever their standing in its store. A customer
+   * uses the services the app calls as themselves (service-call.ts
+   * `serviceUser`); it opens nothing of the app's store. */
+  customer?: true
   /** The unix second the credential this caller came in on dies at: the
    * cookie's `exp`, or a page token's. A sandboxed app's page token is minted
    * to die with it (page-token.ts). */

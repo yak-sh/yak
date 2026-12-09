@@ -267,25 +267,10 @@ export let run = async (world: World): Promise<void> => {
     })
     routes.go('studio/book/' + next.entity.eid)
   }
+  /** yaks.app asks the parent to allow PrintBound on its own page. */
   let connect = async () => {
-    let response = await fetch('./api/service/connect', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        service: settings!.printer,
-        operations: [
-          'prepare',
-          'document_status',
-          'quote',
-          'purchase',
-          'order_status',
-          'cancel',
-          'document_file',
-        ],
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    tell('PrintBound is connected for the operations you selected.')
+    let { url } = await request('connect', {})
+    location.assign(url)
   }
   /** Do what a pressed button names in `data-act`. */
   let act = async (button: HTMLButtonElement) => {

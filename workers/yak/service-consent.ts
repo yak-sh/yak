@@ -23,6 +23,8 @@ type Ask = {
   app: string
   service: string
   operations: string[]
+  /** The source app's worker vouched for the person (session.ts `customer`). */
+  customer?: true
   exp: number
 }
 type Consent = { person: string; request: string; exp: number }
@@ -53,6 +55,7 @@ export let askService = async (
       app: source.app.eid,
       service,
       operations,
+      ...who.customer ? { customer: true as const } : {},
       exp: Math.floor(Date.now() / 1000) + HOUR,
     } satisfies Ask,
     env.SESSION_SECRET!,
@@ -98,6 +101,7 @@ export let serviceConsent = async (req: Request, env: Env) => {
     let caller = serviceUser(source.app, {
       ...who,
       role: await serviceRole(env, dir, source, who.person),
+      ...ask.customer ? { customer: true as const } : {},
     })
     let { target, tools } = await offeredService(
       env,

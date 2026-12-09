@@ -1659,8 +1659,13 @@ let appDoor = async (
       { headers: { 'cache-control': 'no-store' } },
     )
   }
+  // A private app's customers reach the services it calls through its own
+  // worker, which vouches for them (session.ts `customer`).
   if (path == '/service' || path.startsWith('/service/')) {
-    if (!mayUse && !(path == '/service/verify' && itsApp(who, app))) {
+    if (
+      !mayUse && !who.customer &&
+      !(path == '/service/verify' && itsApp(who, app))
+    ) {
       return refuse('not_a_reader')
     }
     let { serviceRoute } = await import('./service-api.ts')
@@ -3109,6 +3114,7 @@ let appAccess = async (
   // than as its visitor; in the visitor's own store both are its editors.
   if (itself && onSample(app)) itself.role = 'viewer'
   if (itself && moving) itself.role = 'editor'
+  if (itself?.person && !itsApp(itself, app)) itself.customer = true
   if (itself?.service) {
     let { verifyService } = await import('./service-authority.ts')
     if (

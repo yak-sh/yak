@@ -32,11 +32,13 @@ import {
 
 export { serviceRole, verifyService } from './service-authority.ts'
 
+/** The person a source app calls a service for: someone who reads it, or a
+ * customer its worker vouched for (session.ts `customer`). */
 export let serviceUser = (app: App, who: Who) => {
   let caller = atApp(who)
   if (
     !caller.person || caller.person == app.eid ||
-    !appReads(app.access, caller)
+    !caller.customer && !appReads(app.access, caller)
   ) throw refuse('access', 'Use the source app as a signed-in person')
   return { ...caller, person: caller.person }
 }
@@ -179,6 +181,7 @@ export let callService = async (
       service,
       connection: b.entity.eid,
       operation: name,
+      ...caller.customer ? { customer: true as const } : {},
     }
     if (await verifyService(env, dir, a)) {
       authority = a

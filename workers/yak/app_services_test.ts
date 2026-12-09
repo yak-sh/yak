@@ -3,7 +3,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseTools } from '@yaks/tools/declared'
 import { keepDeclaration } from './declaration.ts'
-import { releaseOf } from './directory.ts'
+import { releaseOf, storeName } from './directory.ts'
 import { serviceOffer } from './app-services.ts'
 import { as, SECRET, seeded, visit } from './serving-data-probe.ts'
 import { platform } from './directory-rows-probe.ts'
@@ -11,6 +11,7 @@ import { lifecycleStores } from './app-lifecycle-probe.ts'
 import * as apps from './apps.ts'
 import { answer as apex } from './apex.ts'
 import { parseHTML } from 'linkedom'
+import { granting } from './dispatch.ts'
 
 test('app service catalog follows the declaration without copying a command schema', async () => {
   await using p = platform(SECRET)
@@ -60,8 +61,10 @@ import { ADA, ADA_OWNS } from './serving-data-probe.ts'
 import type { Dispatch } from './door.ts'
 import { assertRejects } from '@std/assert'
 
-test('service customers retain their identity and lose authority after revocation', async () => {
-  await using p = platform(SECRET)
+// A private source app `cookbook` in Ada's space and a merchant's private
+// service app `prints`, published as a service whose worker answers each
+// order as the person it was called for.
+let merchantScene = async (p: ReturnType<typeof platform>) => {
   let { env } = p
   lifecycleStores(env)
   let source = await seeded(env, 'private', p.dir)
@@ -140,6 +143,13 @@ test('service customers retain their identity and lose authority after revocatio
       },
     }),
   } as Dispatch
+  return { env, dir, source, app, eli, read, g, requests, adaConnection }
+}
+
+test('service customers retain their identity and lose authority after revocation', async () => {
+  await using p = platform(SECRET)
+  let { env, dir, source, app, eli, read, g, requests, adaConnection } =
+    await merchantScene(p)
   let connecting = async () =>
     apps.fetch(
       visit('/cookbook/api/service/connect', {
@@ -317,5 +327,65 @@ test('service customers retain their identity and lose authority after revocatio
       'order',
       {},
     )
+  )
+})
+
+test("a private app's customer calls its services through its worker, and only there", async () => {
+  await using p = platform(SECRET)
+  let { env, dir, source, app, eli, requests } = await merchantScene(p)
+  let grant = await granting(
+    SECRET,
+    storeName(source.space, source.app),
+    { person: eli, role: null },
+  )
+  let asked = (path: string, headers: Record<string, string>, body: unknown) =>
+    apps.fetch(
+      visit(`/cookbook/api${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+      }),
+      env,
+    )
+  let worker = { 'x-yak-grant': grant }
+  let browser = { cookie: await as(eli) }
+  let connect = { service: app.eid, operations: ['order'] }
+  let order = { service: app.eid, name: 'order', args: {} }
+  assertEquals((await asked('/service/connect', browser, connect)).status, 403)
+  let pending = await (await asked('/service/connect', worker, connect))
+    .json() as { url: string }
+  let page = await apex(
+    new Request(pending.url, { headers: browser }),
+    env,
+    '/connect/service',
+  )
+  let fields = Object.fromEntries(
+    [...parseHTML(await page.text()).document.querySelectorAll('input')]
+      .map((input) => [input.name, input.value]),
+  )
+  let approved = await apex(
+    new Request('https://yaks.app/connect/service', {
+      method: 'POST',
+      headers: {
+        ...browser,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams(fields),
+    }),
+    env,
+    '/connect/service',
+  )
+  assertEquals(approved.status, 303)
+  assertEquals((await asked('/service', browser, order)).status, 403)
+  let called = await asked('/service', worker, order)
+  assertEquals(called.status, 200)
+  let { value } = await called.json()
+  assertEquals(JSON.parse(value.answer).order, `private-${eli}`)
+  let held = JSON.parse(requests.at(-1)!.headers.get('x-yak-command-source')!)
+  let authority = (await serviceFrom(env, held.authority))!
+  assertEquals(await verifyService(env, dir, authority), true)
+  assertEquals(
+    await verifyService(env, dir, { ...authority, customer: undefined }),
+    false,
   )
 })

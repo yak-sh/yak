@@ -6,7 +6,7 @@ import { printable, printableRequest, sheet } from './printable.ts'
 import { atelier } from './atelier.ts'
 import { type Binding, guard, identifier, Refusal, store, who } from './db.ts'
 import { generation, put, puzzle, settings } from './generation.ts'
-import { printer, printing } from './printing.ts'
+import { connecting, printer, printing } from './printing.ts'
 import { answer, approval, ask } from './approval.ts'
 import { publicPage } from './public.ts'
 import { legacyPage } from './legacy.ts'
@@ -152,6 +152,12 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       base.pathname = base.pathname.replace(/free_pages\/resume$/, 'studio')
       base.hash = saved ? 'book/' + saved.entity.eid : 'new'
       return Response.redirect(base.toString(), 303)
+    }
+    if (action === 'connect') {
+      if (request.method !== 'POST') {
+        throw new Refusal('Use the controls on this page.', 405)
+      }
+      return reply(await connecting(env.STORE, runtime.printer)())
     }
     if (action === 'settings') {
       let styles = await db.query('.coloring_style&?coloring_style&?doc')

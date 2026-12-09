@@ -62,6 +62,9 @@ export type ServiceAuthority = {
   service: string
   connection: string
   operation: string
+  /** The source app's worker vouched for the person as its customer when
+   * this call began, which stands for their use of a private source app. */
+  customer?: true
 }
 
 /** Check the current person-owned connection and its source-app link: the

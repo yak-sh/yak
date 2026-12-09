@@ -3,7 +3,13 @@ import { test } from '@yaks/testing'
 import { memory } from '../printbound/storefront_fixture.ts'
 import manifest from './vocab.json' with { type: 'json' }
 import { type Book, fingerprint, type Page } from './model.ts'
-import { edition, printer, printing } from './printing.ts'
+import {
+  connecting,
+  edition,
+  OPERATIONS,
+  printer,
+  printing,
+} from './printing.ts'
 import { APPROVE } from './approve.ts'
 import { Refusal } from './db.ts'
 
@@ -204,4 +210,20 @@ test("PrintBound's refusal reaches the person in PrintBound's words", async () =
   let refused = await assertRejects(() => call('quote', {}), Refusal)
   assertEquals(refused.status, 403)
   assertEquals(refused.message, 'PrintBound cannot reach Lulu for you')
+})
+
+test('connecting asks for the operations and answers the page where the parent allows them', async () => {
+  let sent: unknown[] = []
+  let service = crypto.randomUUID()
+  let connect = connecting({
+    fetch: (path: string, init?: RequestInit) => {
+      sent.push([path, JSON.parse(String(init!.body))])
+      return Promise.resolve(Response.json({ url: 'https://yaks.app/allow' }))
+    },
+  }, service)
+  assertEquals(await connect(), { url: 'https://yaks.app/allow' })
+  assertEquals(sent, [['/service/connect', {
+    service,
+    operations: OPERATIONS,
+  }]])
 })

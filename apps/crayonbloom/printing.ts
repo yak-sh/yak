@@ -14,42 +14,71 @@ export type Printer = (
   name: string,
   args: Record<string, unknown>,
 ) => Promise<Record<string, unknown>>
+/** The PrintBound operations a parent connects for their books. */
+export let OPERATIONS = [
+  'prepare',
+  'document_status',
+  'quote',
+  'purchase',
+  'order_status',
+  'cancel',
+  'document_file',
+]
+let unconnected = () =>
+  new Refusal('PrintBound has not been connected to this preview yet.')
+/** One answer from yaks.app's service door, with PrintBound's failures said
+ * to the parent on the card. */
+let served = async <T>(answer: Response): Promise<T> => {
+  // PrintBound's failure was reported where it happened; the person reads
+  // it on the card, with their book kept, and the id names it for support.
+  // 424, not a 5xx: yaks.app files an app's 5xx as its own break, and this
+  // one is PrintBound's, filed once already.
+  if (answer.status >= 500) {
+    let body = await answer.json().catch(() => null)
+    let id = body?.error?.request_id
+    throw new Refusal(
+      'PrintBound could not finish that just now. Your book is kept; ' +
+        `try again in a little while.${id ? ` (Request ${id}.)` : ''}`,
+      424,
+    )
+  }
+  // PrintBound's no, in its own words: why it cannot print this for you.
+  if (answer.status >= 400) {
+    let body = await answer.clone().json().catch(() => null)
+    let said = body?.error?.message
+    if (typeof said === 'string' && said) {
+      throw new Refusal(said, answer.status)
+    }
+  }
+  return await json<T>(answer)
+}
+let posted = (binding: Binding, path: string, body: unknown) =>
+  binding.fetch(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 export let printer =
   (binding: Binding, service: string): Printer => async (name, args) => {
-    if (!service) {
-      throw new Refusal(
-        'PrintBound has not been connected to this preview yet.',
-      )
-    }
-    let answer = await binding.fetch('/service', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ service, name, args }),
-    })
-    // PrintBound's failure was reported where it happened; the person reads
-    // it on the card, with their book kept, and the id names it for support.
-    // 424, not a 5xx: yaks.app files an app's 5xx as its own break, and this
-    // one is PrintBound's, filed once already.
-    if (answer.status >= 500) {
-      let body = await answer.json().catch(() => null)
-      let id = body?.error?.request_id
-      throw new Refusal(
-        'PrintBound could not finish that just now. Your book is kept; ' +
-          `try again in a little while.${id ? ` (Request ${id}.)` : ''}`,
-        424,
-      )
-    }
-    // PrintBound's no, in its own words: why it cannot print this for you.
-    if (answer.status >= 400) {
-      let body = await answer.json().catch(() => null)
-      let said = body?.error?.message
-      if (typeof said === 'string' && said) {
-        throw new Refusal(said, answer.status)
-      }
-    }
-    let result = await json<{ value: { answer: string } }>(answer)
+    if (!service) throw unconnected()
+    let result = await served<{ value: { answer: string } }>(
+      await posted(binding, '/service', { service, name, args }),
+    )
     return JSON.parse(result.value.answer) as Record<string, unknown>
   }
+/** Ask yaks.app to connect PrintBound for the parent this worker serves: the
+ * answer names the page where they allow it. The worker asks, not the page,
+ * because the worker is who vouches for its customer (yaks.app's
+ * `customer`). */
+export let connecting = (binding: Binding, service: string) => async () => {
+  if (!service) throw unconnected()
+  return await served<{ url: string }>(
+    await posted(binding, '/service/connect', {
+      service,
+      operations: OPERATIONS,
+    }),
+  )
+}
 export let edition = (book: Book, pages: Page[]) =>
   sha256(
     JSON.stringify([

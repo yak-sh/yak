@@ -20,8 +20,9 @@ import { meta } from './meta.ts'
 
 export type Source = { space: Space; app: App }
 
-/** A service customer uses the source app under a seat or an app grant
- * when the source is private. */
+/** A service customer uses a private source app under a seat or an app
+ * grant, or as a customer its worker vouched for (`customer` on the
+ * authority). */
 export let serviceRole = async (
   env: Env,
   dir: Pick<Directory, 'role' | 'appGrants'>,
@@ -50,7 +51,10 @@ export let verifyService = async (
     source.space.eid != a.space
   ) return false
   let access = mode(source.app.access)
-  if (!reads(access, null) && !await serviceRole(env, dir, source, a.person)) {
+  if (
+    !reads(access, null) && !a.customer &&
+    !await serviceRole(env, dir, source, a.person)
+  ) {
     return false
   }
   let target = await dir.appAt(a.service)
