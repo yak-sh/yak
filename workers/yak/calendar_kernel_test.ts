@@ -4,7 +4,7 @@ import { connector, fresh, signIn } from './probe.ts'
 import { appStore } from './directory.ts'
 import { ACCEPTED } from './door.ts'
 import type { Env } from './env.ts'
-import { KERNEL } from './meta.ts'
+import { KERNEL, meta } from './meta.ts'
 
 let env!: Env
 let k = await fresh({}, (value) => env = value)
@@ -127,6 +127,18 @@ await agent.tool('app_new', {
   title: 'Drawn',
   access: 'public',
 })
+// Each as a release that built a worker left it: an app no release has
+// reached has none to ask for.
+let released = await Promise.all(
+  [drawn, legacy].map((slug) => k.dir.app(space, slug)),
+)
+await meta(env).apply(
+  released.map((app) => ({
+    entity: { eid: app!.eid },
+    app: { version: 1, worker: `app-${app!.eid}-r-1` },
+  })),
+  KERNEL,
+)
 let asked: string[] = []
 env.DISPATCH = {
   get: () => ({
