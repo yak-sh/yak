@@ -18,6 +18,7 @@ import {
   acknowledged,
   began,
   type Item,
+  type Lent,
   type Limit,
   type Listed,
   type Model,
@@ -43,6 +44,9 @@ export type Options = {
   /** the host's environment, read for `HOME` where a request names an
    * account ({@link Request.account}) */
   env?: (name: string) => string | undefined
+  /** the account directory a request that names none signs in with, as the
+   * host chooses it (@yaks/model `Lent.signIn`) */
+  signIn?: Lent['signIn']
   clock?: Parameters<typeof watchdog>[1]
   spawn?: (program: string, options: CommandOptions) => Child
 }
@@ -453,6 +457,10 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
     return await start(opts, req)
   }
   return Object.assign(async (req: Request): Promise<Reply> => {
+    if (!req.account && opts.signIn) {
+      let account = await opts.signIn('claude')
+      if (account) req = { ...req, account }
+    }
     if (req.questions) {
       throw new ModelError(
         'questions',

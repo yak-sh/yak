@@ -5,12 +5,13 @@ import { system as systemClock } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { absolute } from '@yaks/file/local'
-import { ACCOUNTS } from '@yaks/model'
+import { accountEid, ACCOUNTS } from '@yaks/model'
 import { freest, type Reading } from '@yaks/model/route'
 import { line } from '@yaks/query'
 
-/** An account a run signs in with: its row, and its directory. */
-export type Account = { eid: string; home: string }
+/** An account a run signs in with: its row, and its directory; `closed`
+ * where a request named it and it is no longer offered to runs. */
+export type Account = { eid: string; home: string; closed?: true }
 
 type Choice = Account & { full?: true; why: string }
 export type ReadUsage = (g: Graph) => Promise<Bundle[]>
@@ -21,15 +22,22 @@ export let spentPlan = (choice: Choice): string =>
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
 
-/** The account a request names, which must still be offered to runs. */
+/** The account a request names, `closed` once it is no longer offered to
+ * runs: a run that named it is given another (@yaks/spawn `accountFor`). */
 export let accountOf = async (g: Graph, eid: string): Promise<Account> => {
   let a = comp((await g.get([eid], ['account']))[0], 'account')
   if (!a?.home) throw new Error(`${eid} names no account`)
-  if (!open(a, systemClock.now(), a.home)) {
-    throw new Error(`${a.home} is not offered to runs`)
+  return {
+    eid,
+    home: String(a.home),
+    ...open(a, systemClock.now(), a.home) ? {} : { closed: true as const },
   }
-  return { eid, home: String(a.home) }
 }
+
+// An account withdrawn from runs: `account{offered: false}`, as the
+// operator's own login is, or past `account{expires}`.
+let withdrawn = (a: Comp | undefined, now: number) =>
+  a?.offered === false || Date.parse(String(a?.expires)) <= now
 
 // Codex already uses the box's login by default. Include that account when
 // it has a row, unless it was explicitly withdrawn.
@@ -198,7 +206,8 @@ let localRunner = async (g: Graph, provider: unknown) => {
   return Object.hasOwn(ACCOUNTS, runner) ? runner : undefined
 }
 
-/** Whether the offered account for a local process model is already full.
+/** Whether a local process model has no account to run on: the one its
+ * `using` names is full or withdrawn from runs, or the offered one is full.
  * Remote machines, recordings and transports that do not use a local CLI
  * account have no local plan to check. An unread plan may be tried. */
 export let accountFull = async (
@@ -208,6 +217,10 @@ export let accountFull = async (
 ): Promise<boolean> => {
   let runner = await localRunner(g, using.provider)
   if (!runner) return false
+  if (using.account) {
+    let [named] = await g.get([String(using.account)], ['account'])
+    if (withdrawn(comp(named, 'account'), now)) return true
+  }
   let chosen = await offered(
     g,
     runner,
@@ -223,13 +236,19 @@ export let accountFull = async (
  * CLI that keeps accounts, that is the offered account `using` names, else
  * the one {@link offered} gives it, written into `using{account}` so the
  * step's ask records it and every later step reads it back: a session keeps
- * one account, and its prompt cache, until it moves to another provider. Any
- * other provider, or none offered, leaves `using` as it is.
+ * one account, and its prompt cache, until it moves to another provider.
+ *
+ * Where no offered account has room, the step is not asked: `spent` says why,
+ * and the session moves on as from a spent plan. So does one with no offered
+ * account whose CLI's own login (`login`, the directory it signs in with
+ * unnamed) is withdrawn from runs (`account{offered: false}`), as the
+ * operator's ~/.claude is. Any other provider, or none offered and a login
+ * not withdrawn, leaves `using` as it is.
  *
  * ```ts
  * import { accountUsing } from '@yaks/session/accounts'
  *
- * // let { using, home } = await accountUsing(graph, asked, Date.now())
+ * // let { using, home, spent } = await accountUsing(graph, asked, Date.now())
  * ```
  */
 export let accountUsing = async (
@@ -237,16 +256,26 @@ export let accountUsing = async (
   using: Comp | undefined,
   now: number,
   readUsage?: ReadUsage,
-): Promise<{ using?: Comp; home?: string }> => {
+  login?: (runner: string) => string | undefined,
+): Promise<{ using?: Comp; home?: string; spent?: string }> => {
   let runner = await localRunner(g, using?.provider)
   if (!using || !runner) return { using }
-  let rows = await offeredTo(g, runner, now)
+  let own = login?.(runner)
+  let rows = await offeredTo(g, runner, now, own)
   let named = rows.find((b) => b.entity.eid == using.account)
   if (named) return { using, home: String(comp(named, 'account')!.home) }
   let chosen = await best(g, rows, now, readUsage)
-  if (!chosen) {
-    let { account: _, ...rest } = using
-    return { using: rest }
+  if (chosen && !chosen.full) {
+    return { using: { ...using, account: chosen.eid }, home: chosen.home }
   }
-  return { using: { ...using, account: chosen.eid }, home: chosen.home }
+  let { account: _, ...rest } = using
+  if (chosen) return { using: rest, spent: spentPlan(chosen) }
+  let [mine] = own ? await g.get([accountEid(own)], ['account']) : []
+  return withdrawn(comp(mine, 'account'), now)
+    ? {
+      using: rest,
+      spent: `No ${runner} account is offered to runs, and ${own} is ` +
+        'withdrawn from them.',
+    }
+    : { using: rest }
 }

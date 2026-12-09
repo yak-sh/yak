@@ -1,9 +1,10 @@
 // @yaks/claude as a provider a config names (@yaks/model `ProviderFacet`):
 // `claude`, one signed-in `claude -p` per model step, each started before
 // the step it answers (mod.ts `claude`).
-// The plugin's options are the command it runs (`command`, `args`). The plan
-// limits its replies carry are of the account the CLI signs in with in the
-// host's environment.
+// The plugin's options are the command it runs (`command`, `args`). A request
+// that names no account signs in with the one the host lends (`Lent.signIn`),
+// else the CLI's login in the host's environment, whose plan the limits its
+// replies carry are of.
 
 import {
   accountEid,
@@ -27,7 +28,7 @@ export let providers = (
     claude: deferredModel(
       () =>
         import('./mod.ts').then(({ claude }) =>
-          claude({ account, env: lent.env, ...options })
+          claude({ account, env: lent.env, signIn: lent.signIn, ...options })
         ),
       {
         vocab: claudeDoc,

@@ -1060,7 +1060,12 @@ pace, five-hour use and sessions already assigned (@yaks/model `freest`), and
 leave the account a person's live session runs on to them while another has
 room. Spawned runs (@yaks/spawn) and native sessions both ask it: a native step
 on such a CLI takes its account from `accountUsing()` (react's `Deps.account`),
-which writes it into the ask's `using{account}` so the session keeps it.
+which writes it into the ask's `using{account}` so the session keeps it, and so
+does every other request a host's CLI provider is asked (@yaks/model
+`Lent.signIn`). An account withdrawn from runs (`account{offered: false}`, as
+the operator's own `~/.claude` is) is never given one: where no offered account
+has room, the step is refused as a spent plan rather than signed in with the
+CLI's own login, and the session moves on to another provider with room.
 `/views` is `views`, the portable renderers; `joined`, which entries make the
 lines of a conversation (a result joins the call it answers);
 `conversationKinds`, loaded when asked for; `conversationViews`, a session's

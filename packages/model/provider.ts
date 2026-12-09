@@ -32,6 +32,12 @@ export type Lent = {
   /** keeps work a call leaves behind (a cancel sent once its reply is
    * dropped) alive past its request, as a Worker's `waitUntil` does */
   hold?: Hold
+  /** the directory of the account a local CLI (`runner`, a key of
+   * `ACCOUNTS`) signs a request that names none in with, as the host's
+   * account picker chooses it; nothing for the CLI's own login. Refused (a
+   * `ModelError` coded `limit`) where no account the host offers to runs has
+   * room. A host that lends none leaves every request on the CLI's login. */
+  signIn?: (runner: string) => Promise<string | undefined>
 }
 
 /** What a host holds a provider's own calls to ({@link Native}): each is

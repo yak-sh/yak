@@ -294,10 +294,12 @@ export let watcherOf = async (
 }
 
 /**
- * The account a first run signs in with: the one its request names, else the
- * offered account (`account{offered}`) of its CLI's provider with the most
- * room (@yaks/model `freest`), and none where its CLI keeps no
- * account or its provider offers none.
+ * The account a first run signs in with: the one its request names while it
+ * is offered, else the offered account (`account{offered}`) of its CLI's
+ * provider with the most room (@yaks/model `freest`), and none where its CLI
+ * keeps no account or its provider offers none. A CLI that signs in only with
+ * an offered account (`offeredOnly`) starts nothing without one: like a full
+ * plan, that is {@link PlanSpent}.
  *
  * ```ts
  * import { accountFor } from '@yaks/spawn'
@@ -314,11 +316,18 @@ export let accountFor = async (
 ): Promise<Account | undefined> => {
   if (!adapter.account || job.recorded && job.account) return job.account
   let readUsage = (g: Graph) => cached(g, usage)
-  let chosen = job.account
-    ? await best(g, await g.get([job.account.eid], ['account']), now, readUsage)
+  let named = job.account?.closed ? undefined : job.account
+  let chosen = named
+    ? await best(g, await g.get([named.eid], ['account']), now, readUsage)
     : await offered(g, adapter.account, now, undefined, readUsage)
   if (chosen?.full && !job.recorded) throw new PlanSpent(spentPlan(chosen))
-  if (job.account) return job.account
+  if (!chosen && adapter.offeredOnly) {
+    throw new PlanSpent(
+      `No ${adapter.account} account is offered to runs, so ${job.session} ` +
+        'starts nothing.',
+    )
+  }
+  if (named) return named
   return chosen && { eid: chosen.eid, home: chosen.home }
 }
 
@@ -663,15 +672,13 @@ export let start = async (
       await outOfPlan(g, session, error)
       return false as const
     }
-    if (adapter.offeredOnly && !chosen) {
-      throw new Error(
-        `no ${adapter.account} account is offered to runs, so ${session} ` +
-          'starts nothing',
-      )
-    }
     // A thread begun before its request recorded an account lives in the
-    // box's default login. Move it before recording the selected login.
-    if (row[PROCESS] && thread != null && !request.account && chosen) {
+    // box's default login, and one begun on an account since withdrawn lives
+    // there. Move it before recording the selected login.
+    if (
+      row[PROCESS] && thread != null && chosen &&
+      request.account?.eid != chosen.eid
+    ) {
       let from = signedIn(
         adapter.account!,
         { get: (name) => runEnv(adapter, request, o)[name] },

@@ -3,7 +3,15 @@ import { clock, test } from '@yaks/testing'
 import { ModelError } from '@yaks/model'
 import type { Reply, Request, TextDelta } from '@yaks/model'
 import { execPath } from 'node:process'
-import { claude, type Frame, input, items, listing, read } from './mod.ts'
+import {
+  claude,
+  type Frame,
+  input,
+  items,
+  listing,
+  type Options,
+  read,
+} from './mod.ts'
 let tool = {
   name: 'graph_query',
   description: 'Read graph',
@@ -187,7 +195,7 @@ test('a quiet Claude pipe ends its request and child at the stall deadline', asy
 /** A model answered by cli_fixture.ts, and the pids of the processes it has
  * started, in the order they booted, which need not be the order they were
  * started. */
-let faked = async () => {
+let faked = async (signIn?: Options['signIn']) => {
   let log = await Deno.makeTempFile()
   let fixture = new URL('./cli_fixture.ts', import.meta.url).pathname
   let booted = async () =>
@@ -198,6 +206,7 @@ let faked = async () => {
       command: execPath,
       args: ['run', '-A', fixture, log],
       env: (name) => Deno.env.get(name),
+      signIn,
     }),
     booted,
     /** Until `n` processes have booted. */
@@ -246,6 +255,23 @@ test("a step signs in with its request's account, the CLI's own one without the 
       .account
   assertEquals(await on('/u/.claude-teams'), '/u/.claude-teams')
   assertEquals(await on(`${home}/.claude`), Deno.env.get('CLAUDE_CONFIG_DIR'))
+})
+
+test("a step naming no account signs in with the host's choice, and starts nothing where it refuses", async () => {
+  let chosen: string | undefined = '/u/.claude-teams'
+  await using cli = await faked(() =>
+    chosen
+      ? Promise.resolve(chosen)
+      : Promise.reject(new ModelError('limit', 'No account has room.'))
+  )
+  await using model = cli.model
+  assertEquals(seen(await model(asking('hi'))).account, '/u/.claude-teams')
+  chosen = undefined
+  await assertRejects(
+    () => model(asking('hi')),
+    ModelError,
+    'No account has room.',
+  )
 })
 
 test('a call ends the step with the call, never answered', async () => {

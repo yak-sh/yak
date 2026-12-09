@@ -404,10 +404,11 @@ export type Deps = {
   /** The account a step whose provider runs a local CLI signs in with: the
    * `using` to ask and record, its `account` chosen where it names none
    * (./accounts.ts `accountUsing`), and that account's directory, sent as
-   * the request's `account`. */
+   * the request's `account`; or, where no account has room, why (`spent`),
+   * which fails the step as a spent plan. */
   account?: (
     using: Comp | undefined,
-  ) => Promise<{ using?: Comp; home?: string }>
+  ) => Promise<{ using?: Comp; home?: string; spent?: string }>
   /** Where a conversation goes on once the plan of the model it asked
    * (`using`) is spent (@yaks/model `spent`): the `using{provider, model,
    * why}` to ask instead, or nothing to let it wait for the plan to reset. */
@@ -2911,6 +2912,8 @@ export let react = async (
   let reply: Reply
   let requestedAt: number | undefined
   try {
+    // No account with room: the plan is spent before anything is asked.
+    if (signed?.spent) throw new ModelError('limit', signed.spent)
     if (executor) {
       try {
         await executor.submit(ask.entity.eid, req)

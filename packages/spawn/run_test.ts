@@ -390,6 +390,49 @@ test('a queued run whose selected account spent its week records why without lau
   )
 })
 
+// The personal account reserved for its operator: withdrawn from runs.
+let reserve = (eid: string) => ({
+  entity: { eid },
+  account: { offered: false },
+})
+
+test('a run with the personal account withdrawn and every other full starts nothing, and says why', async () => {
+  let { g } = tracked(false)
+  let { own, teams } = await accounts(g)
+  await g.apply([
+    reserve(own),
+    {
+      entity: { eid: 'L2' },
+      rate_limit: {
+        provider: identityEid('provider', ['claude']),
+        account: teams,
+        window: 10080,
+        used: 100,
+        resets: new Date(ACCOUNT_TIME + 86400_000).toISOString(),
+      },
+    },
+    ...asking('S1', 'E1', 'fix it'),
+  ])
+  assertEquals(await started(g, 'S1'), undefined)
+  let [receipt] = (await entries(g)).filter((row) => row.stop)
+  assertEquals(
+    comp(receipt, 'content').body,
+    'No eligible account has plan capacity. .claude-teams has used 100% of its week.',
+  )
+})
+
+test('a request naming the withdrawn personal account runs on another with room', async () => {
+  let { g } = tracked(false)
+  let { own, teams } = await accounts(g)
+  await g.apply([
+    reserve(own),
+    ...asking('S1', 'E1', 'fix it'),
+    { entity: { eid: 'E1' }, using: { account: own } },
+  ])
+  assertEquals((await started(g, 'S1')).CLAUDE_CONFIG_DIR, '/u/.claude-teams')
+  assertEquals(comp((await g.get(['E1']))[0], 'using').account, teams)
+})
+
 test("a run its five hours end carries on in another account with room, its thread and the session's account moved there", async () => {
   let { g } = tracked(false)
   let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })
@@ -502,15 +545,16 @@ test('a request naming its account runs on it, and the default account on no var
   assertEquals([env.HOME, env.CLAUDE_CONFIG_DIR], ['/u', undefined])
 })
 
-test('a run whose provider offers no account starts nothing, never the default login', async () => {
+test('a run whose provider offers no account starts nothing, never the default login, and says why', async () => {
   let { g } = tracked(false)
   await g.apply(asking('S1', 'E1', 'fix it'))
-  let refused = await assertRejects(() => started(g, 'S1'))
-  assertStringIncludes(
-    (refused as Error).message,
-    'no claude account is offered',
-  )
+  assertEquals(await started(g, 'S1'), undefined)
   assertEquals((await g.get(['S1']))[0]?.process, undefined)
+  let [receipt] = (await entries(g)).filter((row) => row.stop)
+  assertEquals(
+    comp(receipt, 'content').body,
+    'No claude account is offered to runs, so S1 starts nothing.',
+  )
 })
 
 test('a provider-only HTTP request belongs to the native runner', async () => {

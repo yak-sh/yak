@@ -6,7 +6,7 @@ import { onDisk } from '@yaks/file/local'
 import { mint } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { accountEid } from '@yaks/model'
-import { accountUsing } from './accounts.ts'
+import { accountFull, accountUsing } from './accounts.ts'
 
 const NOW = Date.parse('2026-11-14T00:00:00Z') // three days into the week
 let week = (account: string, used: number) => ({
@@ -88,4 +88,40 @@ test('a provider that runs no local CLI keeps its using and names no account', a
   equal(await sign({ provider: codex, model: 'sol' }), {
     using: { provider: codex, model: 'sol' },
   })
+})
+
+test('a native step with no account with room is refused as a spent plan, never signed in with a withdrawn login', async () => {
+  let { g, claude, own, teams } = await box()
+  await g.apply([{ entity: { eid: own }, account: { offered: false } }])
+  let login = () => '/u/.claude'
+  let sign = (using: Record<string, unknown>) =>
+    accountUsing(g, using, NOW, undefined, login)
+  equal(
+    (await sign({ provider: claude, account: own })).home,
+    '/u/.claude-teams',
+  )
+  await g.apply([{
+    entity: { eid: mint() },
+    rate_limit: { ...week(teams, 100).rate_limit, window: 300 },
+  }])
+  equal(await sign({ provider: claude, account: own }), {
+    using: { provider: claude },
+    spent:
+      'No eligible account has plan capacity. .claude-teams has used 100% of its five hours.',
+  })
+  await g.apply([{ entity: { eid: teams }, account: { offered: false } }])
+  equal(
+    (await sign({ provider: claude })).spent,
+    'No claude account is offered to runs, and /u/.claude is withdrawn from them.',
+  )
+  // A login not withdrawn is still the CLI's own, with none offered.
+  await g.apply([{ entity: { eid: own }, account: { offered: null } }])
+  equal(await sign({ provider: claude }), { using: { provider: claude } })
+})
+
+test('a woken run on an account since withdrawn has none to go on with', async () => {
+  let { g, claude, own, teams } = await box()
+  await g.apply([{ entity: { eid: own }, account: { offered: false } }])
+  equal(await accountFull(g, { provider: claude, account: own }, NOW), true)
+  equal(await accountFull(g, { provider: claude, account: teams }, NOW), false)
 })
