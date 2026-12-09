@@ -40,10 +40,10 @@ export let Name: FunctionComponent<{ href?: string; size?: number }> = (
   )
 
 /** The bar across the top. The site's pages name the home page's bands; the
- * studio names the shelf and where to sign in. */
-export let Top: FunctionComponent<{ base: string; studio?: boolean }> = (
-  { base, studio },
-) => {
+ * studio names the shelf, and where to sign in to a visitor not signed in. */
+export let Top: FunctionComponent<
+  { base: string; studio?: boolean; signedIn?: boolean }
+> = ({ base, studio, signedIn }) => {
   let to = (path = '') => base + path
   return h(
     Mast,
@@ -62,7 +62,7 @@ export let Top: FunctionComponent<{ base: string; studio?: boolean }> = (
             { href: to('print-your-chatgpt-book') },
             'Printing guide',
           ),
-          h(
+          signedIn ? null : h(
             Button,
             { href: 'https://yaks.app/login', 'data-account': true },
             'Sign in to order',

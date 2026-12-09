@@ -69,7 +69,11 @@ let framed = async (
   files: Files,
   base: string,
   name: string,
-  { studio, main = '' }: { studio?: boolean; main?: string } = {},
+  { studio, signedIn, main = '' }: {
+    studio?: boolean
+    signedIn?: boolean
+    main?: string
+  } = {},
 ) => {
   let file = await files.fetch('/' + name)
   if (!file.ok) return file
@@ -79,16 +83,29 @@ let framed = async (
         '<!--stylesheets-->',
         renderToString(styleLinks((path) => new URL(path, base).href)),
       )
-      .replace('<!--mast-->', renderToString(h(Top, { base, studio })))
+      .replace(
+        '<!--mast-->',
+        renderToString(h(Top, { base, studio, signedIn })),
+      )
       .replace('<!--main-->', main)
       .replace('<!--foot-->', renderToString(h(Bottom, { base }))),
-    { headers: HTML },
+    // The studio's bar says whether its visitor is signed in, so no cache
+    // keeps it for another.
+    {
+      headers: studio
+        ? { ...HTML, 'cache-control': 'private, no-store' }
+        : HTML,
+    },
   )
 }
 
 let answers: Record<
   string,
-  (files: Files, base: string) => Response | Promise<Response>
+  (
+    files: Files,
+    base: string,
+    request: Request,
+  ) => Response | Promise<Response>
 > = {
   '': (_files, base) =>
     page(
@@ -96,7 +113,11 @@ let answers: Record<
         h(Home, { base, today: new Date().toISOString().slice(0, 10) }),
       ),
     ),
-  studio: (files, base) => framed(files, base, 'studio.html', { studio: true }),
+  studio: (files, base, request) =>
+    framed(files, base, 'studio.html', {
+      studio: true,
+      signedIn: request.headers.has('x-yak-person'),
+    }),
   [SEND]: (files, base) =>
     framed(files, base, 'send.html', {
       main: renderToString(h(Send, { base })),
@@ -144,7 +165,7 @@ export let site = async (
       ? 'studio'
       : path
   let answer = Object.hasOwn(answers, view)
-    ? await answers[view](env.FILES, appBase(request).href)
+    ? await answers[view](env.FILES, appBase(request).href, request)
     : stylesheets.includes(path) || SHELVES.test(path) && !path.includes('..')
     ? await env.FILES.fetch('/' + path)
     : null

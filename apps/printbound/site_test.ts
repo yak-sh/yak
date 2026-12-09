@@ -28,13 +28,27 @@ let PLACES: [string, Record<string, string>][] = [
     'x-yak-mount': '/',
   }],
 ]
-let ask = (at: string, place = PLACES[1], method = 'GET') =>
+let ask = (
+  at: string,
+  place = PLACES[1],
+  method = 'GET',
+  headers: Record<string, string> = {},
+) =>
   site(
-    relative(new Request(place[0] + at, { method, headers: place[1] })),
+    relative(
+      new Request(place[0] + at, {
+        method,
+        headers: { ...place[1], ...headers },
+      }),
+    ),
     env,
   )
-let page = async (at: string, place = PLACES[1]) => {
-  let answer = await ask(at, place)
+let page = async (
+  at: string,
+  place = PLACES[1],
+  headers: Record<string, string> = {},
+) => {
+  let answer = await ask(at, place, 'GET', headers)
   equal(answer?.status, 200)
   equal(answer!.headers.get('content-type'), 'text/html; charset=utf-8')
   return parseHTML(await answer!.text()).document
@@ -125,6 +139,19 @@ test('the studio’s page file wears the bar and the foot', async () => {
   ok(hrefs(studio, 'footer').includes(PLACES[0][0] + 'terms'))
   ok(studio.querySelector('script[type=module][src$="studio.ts"]'))
   equal(css(studio), css(await page('', PLACES[0])))
+})
+
+test('the studio asks only a visitor not signed in to sign in', async () => {
+  let person = { 'x-yak-person': crypto.randomUUID() }
+  ok(
+    !(await page('studio', PLACES[1], person)).querySelector('[data-account]'),
+  )
+  ok(
+    hrefs(await page('studio/new', PLACES[1], person), 'header')
+      .includes(PLACES[1][0] + 'studio'),
+  )
+  let answer = await ask('studio', PLACES[1], 'GET', person)
+  equal(answer!.headers.get('cache-control'), 'private, no-store')
 })
 
 test('files that name the app say the address it is opened at', async () => {
