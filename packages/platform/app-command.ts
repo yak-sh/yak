@@ -8,8 +8,31 @@ import { display } from '@yaks/tools/display'
 import { legacyOptions } from '@yaks/vocab/tools'
 import type { Bundle } from '@yaks/graph'
 
-/** Who runs a command: the person, and their role in the app. */
-export type Caller = { person: string | null; role: string | null }
+/** Who runs a command: the person, their role in the app, and whether the
+ * app's access lets them in at all (`reads`, default yes). A caller the app's
+ * access keeps out still runs a `floor: "person"` command: the app opened that
+ * one to anyone signed in, as a shop's checkout is open to people who are not
+ * its staff. */
+export type Caller = {
+  person: string | null
+  role: string | null
+  reads?: boolean
+}
+
+/** Whether `who` may run `tool`: its floor, and the app's access for every
+ * command that does not open itself to anyone signed in.
+ *
+ * ```ts
+ * import { assert } from '@std/assert'
+ * let open = { floor: 'person' } as const, members = {}
+ * assert(admits(open, { person: 'p', role: null, reads: false }))
+ * assert(!admits(members, { person: 'p', role: null, reads: false }))
+ * assert(!admits(open, { person: null, role: null, reads: true }))
+ * ```
+ */
+export let admits = (tool: Pick<ToolDef, 'floor'>, who: Caller) =>
+  mayCall(tool.floor, who.person, who.role) &&
+  (who.reads !== false || tool.floor == 'person')
 
 /** A command's answer: what is said, and the value beside it. It is `heard`
  * unless its words are only the receipt of a write: the rows a query shows
@@ -163,9 +186,7 @@ export type Listed =
 export let listed = (tools: Tools, who: Caller): Record<string, Listed> =>
   Object.fromEntries(
     Object.entries(tools)
-      .filter(([, tool]) =>
-        tool.discoverable !== false && mayCall(tool.floor, who.person, who.role)
-      )
+      .filter(([, tool]) => tool.discoverable !== false && admits(tool, who))
       .map(([name, tool]) => {
         let options = legacyOptions({
           positional: tool.positional,
@@ -193,8 +214,13 @@ export let commandReply = async (
   args: Record<string, unknown>,
   door: Acts,
 ): Promise<Reply> => {
-  if (!mayCall(tool.floor, who.person, who.role)) {
-    throw new CallError('access', `${name} requires the app ${tool.floor}`)
+  if (!admits(tool, who)) {
+    throw new CallError(
+      'access',
+      mayCall(tool.floor, who.person, who.role)
+        ? `${name} is for people this app lets in`
+        : `${name} requires the app ${tool.floor}`,
+    )
   }
   let sent = await named(name, at, () => handedFiles(tool, args, door))
   return await named(name, at, () =>

@@ -1,0 +1,138 @@
+// An app's own MCP server: the door a business hands its customers'
+// assistants (ChatGPT, Claude) at its own address. Its tools are the app's
+// commands the caller may run (./app-command.ts `admits`), under the names
+// the app gave them, and a call runs the command exactly as the app's page
+// runs it. The protocol is @yaks/mcp's; who is asking and how a command runs
+// are the host's.
+//
+// Unlike the platform's connector, whose tool list is fixed for every caller
+// because a directory snapshots it, this list is one app's, and moves only
+// when the app's commands do.
+import {
+  type Implementation,
+  protocol,
+  ProtocolError,
+  type Server,
+} from '@yaks/mcp'
+import { schemaOf, type ToolDef, type Tools } from '@yaks/tools/declared'
+import { CallError } from '@yaks/tools/errors'
+import { admits, type Caller, type Reply } from './app-command.ts'
+
+/** What an app's door is built from: how it presents itself, the app's
+ * commands, who is calling, and how one command runs for them. */
+export type Door = {
+  info: Implementation
+  instructions?: string
+  tools: Tools
+  who: Caller
+  run: (
+    name: string,
+    tool: ToolDef,
+    args: Record<string, unknown>,
+  ) => Promise<Reply>
+  report?: (err: unknown) => unknown
+}
+
+/** The commands `who` may run here, as MCP lists a tool. */
+export let offered = (tools: Tools, who: Caller) =>
+  Object.entries(tools)
+    .filter(([, tool]) => tool.discoverable !== false && admits(tool, who))
+    .map(([name, tool]) => ({
+      name,
+      description: tool.description ?? name,
+      inputSchema: schemaOf(tool),
+      annotations: {
+        readOnlyHint: tool.query != null || tool.readOnly === true,
+        // An app's worker may reach anywhere: a print order, a payment.
+        openWorldHint: tool.worker != null,
+      },
+    }))
+
+type Result = {
+  content: { type: 'text'; text: string }[]
+  structuredContent?: Record<string, unknown>
+  isError?: true
+}
+
+let object = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v == 'object' && !Array.isArray(v)
+
+/** A command's answer as a tool result: its words for a client that reads
+ * text, and its value for one that reads structure. */
+export let resultOf = (reply: Reply): Result => {
+  let value = reply.json !== undefined ? reply.json : reply.value
+  return {
+    content: [{ type: 'text', text: reply.text }],
+    structuredContent: object(value) ? value : { value },
+  }
+}
+
+/** A refusal as a tool result the assistant reads and can act on. */
+export let refusalOf = (err: CallError): Result => ({
+  content: [{
+    type: 'text',
+    text: [err.summary, err.detail].filter(Boolean).join(' '),
+  }],
+  isError: true,
+})
+
+/** The protocol server for one caller at one app. */
+export let appServer = (door: Door): Server => {
+  let server = protocol({
+    info: door.info,
+    capabilities: { tools: {} },
+    ...door.instructions ? { instructions: door.instructions } : {},
+    report: door.report,
+  })
+  let tools = () => offered(door.tools, door.who)
+  server.handle('tools/list', () => ({ tools: tools() }))
+  server.handle('tools/call', async (params) => {
+    let name = String(params.name ?? '')
+    let tool = door.tools[name]
+    if (!tool || !tools().some((t) => t.name == name)) {
+      throw new ProtocolError(-32602, `Tool ${name} not found`)
+    }
+    let args = object(params.arguments) ? params.arguments : {}
+    try {
+      return resultOf(await door.run(name, tool, args))
+    } catch (err) {
+      if (err instanceof CallError) return refusalOf(err)
+      throw err
+    }
+  })
+  return server
+}
+
+let rpc = (id: unknown, error: { code: number; message: string }) =>
+  Response.json({ jsonrpc: '2.0', id: id ?? null, error })
+
+/** One HTTP exchange with a server: a JSON-RPC request POSTed, its reply
+ * answered as JSON. Nothing is held between requests, so there is no stream
+ * to open: a GET is refused as the transport allows. */
+export let exchange = async (
+  server: Server,
+  req: Request,
+): Promise<Response> => {
+  if (req.method != 'POST') {
+    return new Response(null, { status: 405, headers: { allow: 'POST' } })
+  }
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return rpc(null, { code: -32700, message: 'parse error' })
+  }
+  if (!object(body)) {
+    return rpc(null, { code: -32600, message: 'one request at a time' })
+  }
+  if (body.id == null) return new Response(null, { status: 202 })
+  if (typeof body.method != 'string') {
+    return rpc(body.id, { code: -32600, message: 'not a JSON-RPC request' })
+  }
+  let { reply } = await server.answer(
+    body as Parameters<Server['answer']>[0],
+    'legacy',
+    req.signal,
+  )
+  return Response.json(reply)
+}

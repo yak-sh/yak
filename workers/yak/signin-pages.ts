@@ -831,19 +831,27 @@ export let askHandoff = (
 
 // An app asking, for a browser that is already signed in: one click is the
 // whole consent. `consent` is the form's own token (identity.ts `consenting`).
+// `shop` names the one app it asks to use (app-mcp.ts), where it asks for
+// that alone rather than the person's apps.
 export let askAllow = (
   email: string,
   q: string,
   who: string,
   consent: string,
   env: Host = {},
+  shop?: string,
 ) =>
   page(
     env,
-    {
-      title: 'Allow access to your apps on yaks.app',
-      lead: `${who} would like to use your apps on yaks.app as ${email}.`,
-    },
+    shop
+      ? {
+        title: `Use ${shop} from ${who}`,
+        lead: `${who} would like to use ${shop} as ${email}.`,
+      }
+      : {
+        title: 'Allow access to your apps on yaks.app',
+        lead: `${who} would like to use your apps on yaks.app as ${email}.`,
+      },
     h(
       Form,
       { method: 'post', action: '/oauth/allow' },

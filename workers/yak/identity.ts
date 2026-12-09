@@ -302,6 +302,16 @@ let provided = (env: Env): Env =>
 
 let NOT_US = 'yaks.app grants access to yaks.app and to no other resource'
 
+// The app whose own MCP door (app-mcp.ts) an authorization names as its one
+// resource: the other thing yaks.app grants access to, a token that opens
+// that door alone (oauth-provider.ts `unwrapped`).
+let doorOf = async (env: Env, resource: string | string[] | undefined) => {
+  let named = [resource ?? []].flat()
+  if (named.length != 1) return null
+  let { appAt } = await import('./app-mcp.ts')
+  return await appAt(env, dirOf(env), named[0])
+}
+
 // Every credential the platform gave a person, taken back: their connectors'
 // and the box's OAuth grants, the CLI's grants and their standing sign-in
 // links. An erased account's token otherwise outlives it (T-144541): a grant
@@ -1508,7 +1518,7 @@ let asked = async (req: Request, env: Env, q: string) => {
   let url = new URL(`/oauth/authorize?${q}`, req.url)
   try {
     let ask = await api(env).parseAuthRequest(new Request(url.href))
-    if (forUs(ask.resource, env)) return ask
+    if (forUs(ask.resource, env) || await doorOf(env, ask.resource)) return ask
     throw new AuthorizationError('invalid_target', {
       description: NOT_US,
       redirectUri: ask.redirectUri,
@@ -2076,12 +2086,14 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     if (!person || !row) {
       return signCard(env, { q, who: await clientName(env, ask) })
     }
+    let shop = forUs(ask.resource, env) ? null : await doorOf(env, ask.resource)
     return askAllow(
       row.email?.address ?? shown(row.phone!.number),
       q,
       await clientName(env, ask),
       await consenting(secret(env), person, q),
       env,
+      shop ? shop.app.title || shop.app.slug : undefined,
     )
   }
 
@@ -2192,8 +2204,11 @@ let plain = async (req: Request, env: Env): Promise<Request> => {
   })
 }
 
-// A token request naming a resource that is not this platform (`forUs`):
-// the provider would mint a token for it on a grant that named none.
+// A token request naming a resource that is neither this platform (`forUs`)
+// nor an app's own door (`doorOf`): the provider would mint a token for it on
+// a grant that named none. One naming a door is held to the grant by the
+// provider, which refuses a resource its grant did not name, so a grant for
+// one app's door never widens into the account.
 let elsewhere = async (req: Request, env: Env) => {
   if (req.method != 'POST' || new URL(req.url).pathname != OAUTH.token) {
     return false
@@ -2202,7 +2217,8 @@ let elsewhere = async (req: Request, env: Env) => {
     (body) => new URLSearchParams(body),
     () => null,
   )
-  return !forUs(form?.getAll('resource'), env)
+  let named = form?.getAll('resource')
+  return !forUs(named, env) && !await doorOf(env, named)
 }
 
 // A provider per request, since its configuration is read from the env: the

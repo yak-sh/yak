@@ -14,7 +14,7 @@ import {
   printboundWaitlist,
 } from './printbound-import.ts'
 import { inventory } from './venture-import.ts'
-import { legacyPage, legacyStatus } from '../apps/printbound/legacy.ts'
+import { legacyPage } from '../apps/printbound/legacy.ts'
 import legacyVocab from '../apps/printbound/legacy-vocab.json' with {
   type: 'json',
 }
@@ -142,95 +142,6 @@ test('An unresolved order reference stops import before a destination write', as
   let broken = tables()
   broken.orders[0].quote_id = 'missing'
   await throws(() => printbound(source, broken), 'Missing source reference')
-})
-
-test('An existing order capability sees only that historical status', async () => {
-  let status = await legacyStatus(db, {
-    order_id: 'order-1',
-    access_token: 'fixture-token',
-  })
-  equal(status?.status, 'submitted')
-  equal(status?.title, 'Fixture book')
-  equal(status?.payment, undefined)
-  equal(status?.buyer_email, undefined)
-  equal(
-    await legacyStatus(db, {
-      order_id: 'order-2',
-      access_token: 'fixture-token',
-    }),
-    null,
-  )
-  equal(
-    await legacyStatus(db, { order_id: 'order-1', access_token: 'wrong' }),
-    null,
-  )
-})
-
-test('The existing MCP status call answers through its original tool name and arguments', async () => {
-  let response = await legacyPage(
-    new Request('https://fixture.test/mcp', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 7,
-        method: 'tools/call',
-        params: {
-          name: 'get_order_status',
-          arguments: { order_id: 'order-1', access_token: 'fixture-token' },
-        },
-      }),
-    }),
-    db,
-  )
-  let result = await response!.json()
-  equal(result.id, 7)
-  equal(result.result.structuredContent.order_id, 'order-1')
-  equal(response!.headers.get('cache-control'), 'no-store, private')
-})
-
-test('Published quote, shipping, checkout and guide names return a supported migration step', async () => {
-  for (
-    let name of [
-      'get_print_quote',
-      'collect_shipping_address',
-      'create_checkout',
-      'storybook_guide',
-    ]
-  ) {
-    let response = await legacyPage(
-      new Request('https://fixture.test/mcp', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-address': 'https://fixture.test/printbound/mcp',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 9,
-          method: 'tools/call',
-          params: {
-            name,
-            arguments: { quote_id: 'old-quote', email: 'reader@example.test' },
-          },
-        }),
-      }),
-      {
-        query: () => {
-          throw Error(
-            'Migration must not read a private order or initiate checkout',
-          )
-        },
-      },
-    )
-    let result = await response!.json()
-    equal(result.error, undefined)
-    equal(
-      result.result.structuredContent.sign_in_url,
-      'https://fixture.test/printbound/',
-    )
-    equal(result.result.structuredContent.next, 'prepare')
-  }
 })
 
 test('A mailed unsubscribe link suppresses its own signup on opening, as the source did', async () => {

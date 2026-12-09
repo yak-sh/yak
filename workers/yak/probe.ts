@@ -1740,7 +1740,11 @@ export let allowed = async (
  * `back`, and the verifier its code is exchanged with. */
 export let authorizing = async (
   k: Pick<Kernel, 'at' | 'host'>,
-  { name = 'a roster probe', back = 'https://probe.invalid/cb' } = {},
+  {
+    name = 'a roster probe',
+    back = 'https://probe.invalid/cb',
+    resource = '',
+  } = {},
 ) => {
   let reg = await k.at(k.host, '/oauth/register', {
     method: 'POST',
@@ -1763,6 +1767,7 @@ export let authorizing = async (
     scope: 'graph',
     code_challenge: await challenge(verifier),
     code_challenge_method: 'S256',
+    ...resource ? { resource } : {},
   }).toString()
   return { q, client_id, back, verifier }
 }
@@ -1770,6 +1775,7 @@ export let authorizing = async (
 export let bearerFor = async (
   k: Pick<Kernel, 'at' | 'host'>,
   cookie: string,
+  resource = '',
 ) => {
   let form = (
     path: string,
@@ -1785,7 +1791,7 @@ export let bearerFor = async (
       },
       body: new URLSearchParams(fields).toString(),
     })
-  let { q, client_id, back, verifier } = await authorizing(k)
+  let { q, client_id, back, verifier } = await authorizing(k, { resource })
   let allow = await allowed(k, q, cookie)
   if (allow.status != 302) throw new Error(`allow: ${await allow.text()}`)
   await allow.body?.cancel()

@@ -84,6 +84,9 @@ export type Who = {
   /** The caller came in on a sign-in lent to one render (lib/token.ts
    * `render`), which names no session row, and neither does its page token. */
   render?: true
+  /** Whether the app's access lets this caller in, where a door that admits
+   * strangers to some commands asks (@yaks/platform/app-command `admits`). */
+  reads?: boolean
 }
 
 /**

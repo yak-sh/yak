@@ -405,8 +405,27 @@ bundles in steps. The worker side, its `env` and its limits are on
 
 - **`floor`** is the least authority a caller needs: `"person"` (anyone signed
   in), `"editor"` (a member who may write) or `"owner"`. Without it, anyone the
-  app's `access` lets in may call the command. The store and the worker still
-  check each read and write the command makes.
+  app's `access` lets in may call the command. `"person"` opens the command to
+  anyone signed in even on a private app: a shop's checkout, open to customers
+  who are not its members. The store and the worker still check each read and
+  write the command makes.
+
+## The app's own MCP server
+
+Every app answers MCP at its own address, `<app>/mcp`:
+`https://shop.example/mcp` on a domain attached to the app,
+`https://<space>.yaks.app/<app>/mcp` otherwise. This is what a business gives
+its customers to add to ChatGPT or Claude. Its tools are the app's commands the
+caller may run, under the names in `vocab.json`, with no `commands`/`command`
+indirection: a customer sees the `floor: "person"` ones, a member every command
+the app lets them in to. A call runs the command as `./api/command` does and
+answers its words as text and its value as structured content.
+
+A customer signs in through yaks.app's OAuth with the app's door as the
+resource. The protected-resource metadata is at
+`<app>/.well-known/oauth-protected-resource/mcp`, the consent page names the
+app, and the token opens that one door and nothing else of the person's account.
+
 - **`"discoverable": false`** leaves an internal command out of `commands`,
   `./api/commands` and the list a refused call offers. It can still be run by
   name with `command` (within its `floor`) and by scheduled work in the store.

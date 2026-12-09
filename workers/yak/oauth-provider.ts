@@ -65,15 +65,27 @@ export let forUs = (resource: string | string[] | undefined, env: Host) =>
     URL.canParse(r) && new URL(r).origin == new URL(hostUrl(env, '/')).origin
   )
 
+// Whether a token's audience is the one app door asking (app-mcp.ts): a
+// token a person granted for one app's MCP server opens that server and
+// nothing else, since its holder was only ever handed that app.
+let only = (audience: string | string[] | undefined, door: string) => {
+  let named = [audience ?? []].flat()
+  return named.length > 0 && named.every((r) => r == door)
+}
+
 /** The person an OAuth access token was granted for, the grant, and when it
  * ends, as the provider reads them from KV (asking.ts `asking`, which asks
  * the directory whether the grant still stands: grant-rows.ts `stands`). A
- * token for another resource is nobody here. */
-export let unwrapped = async (env: Env, token: string) => {
+ * token for another resource is nobody here; `door` names the one app door
+ * (app-mcp.ts) a token granted for it also opens. */
+export let unwrapped = async (env: Env, token: string, door?: string) => {
   let held = await getOAuthApi<Env>(providerOptions(env), env).unwrapToken<
     Props
   >(token)
-  if (!held || !forUs(held.audience, env)) return {}
+  if (
+    !held ||
+    !(forUs(held.audience, env) || door && only(held.audience, door))
+  ) return {}
   return {
     person: held.grant.props?.person,
     grant: held.grantId,

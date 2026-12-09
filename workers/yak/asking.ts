@@ -74,12 +74,14 @@ export let ours = (said: string | null) => {
 // it is not an anonymous request either, and MCP requires such a caller be
 // answered 401 with the challenge rather than quietly served the surface a
 // stranger gets (T-34344). Verification happens once, here, so nobody has to
-// re-derive the difference from the headers.
+// re-derive the difference from the headers. `door` is an app's own MCP
+// address (app-mcp.ts), where a token granted for that app is a caller too.
 export let asking = async (
   env: Env,
   req: Request,
   ahead?: (who: Caller) => void,
   dir: Directory = dirOf(env),
+  door?: string,
 ): Promise<{ who: Caller | null; tried: boolean }> => {
   // The caller, once the directory says their person stands: by
   // `standing`, a credential's own read that says it with the person's row
@@ -135,7 +137,7 @@ export let asking = async (
     // initialized signed out holds no session naming its client.
     let { person: id, grant, until } =
       await (await import('./oauth-provider.ts'))
-        .unwrapped(env, token)
+        .unwrapped(env, token, door)
     return {
       who: id && grant
         ? await person({

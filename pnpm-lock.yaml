@@ -4480,6 +4480,9 @@ importers:
       '@yaks/match':
         specifier: 0.2.36
         version: link:../match
+      '@yaks/mcp':
+        specifier: 0.2.36
+        version: link:../mcp
       '@yaks/member':
         specifier: 0.2.36
         version: link:../member

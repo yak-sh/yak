@@ -163,6 +163,12 @@ packages together (M-17).
   tab.
 - **The connector**: `mcp.ts` and `tools.ts`, the tools Claude and ChatGPT call;
   `prompts/` and `public/docs/` are what those assistants read.
+- **An app's own MCP server**: `app-mcp.ts` answers `<app>/mcp` for every app,
+  the address a business hands its customers' assistants (printbound.net/mcp).
+  Its tools are the app's commands the caller may run
+  (@yaks/platform/app-command `admits`: a `floor: "person"` command is open to
+  anyone signed in, even on a private app), and its OAuth token is granted for
+  that one door (oauth-provider.ts `unwrapped`), never the person's account.
 - **Spending**: `models.ts` and `meter.ts`, one model and voice budget per space
   (D-398), spent against @yaks/platform's `plans`, `meter` and `standing`. A
   spend names its source (a provider, `voice`, `texts`, `browser`;

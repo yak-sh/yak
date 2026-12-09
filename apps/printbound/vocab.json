@@ -545,8 +545,9 @@
     },
     "prepare": {
       "tool": true,
-      "description": "Prepare and inspect an immutable print document before requesting a quote.",
+      "description": "Make a print-ready book from a story or pictures. For a picture book (product `picture`, 9×7 softcover, or `hardcover`), give `title` and `pages`: one entry per page in order, each `{blob: <https URL of the page's image, PNG or JPEG>}` with the words already lettered into the art, about 2784×2176 pixels for a full 9×7 page; `front` is the cover art's URL. For a finished book, give its PDF's https URL as `pdf`. For a story told in words (product `text`, 6×9 paperback), give `title` and the story as `markdown`. Answers `{id, pending: true}` at once; call document_status with that id until the book is ready.",
       "revision": "1",
+      "floor": "person",
       "input": {
         "title": {
           "type": "string"
@@ -556,6 +557,10 @@
         },
         "markdown": {
           "type": "string"
+        },
+        "pdf": {
+          "type": "string",
+          "description": "The https URL of a finished book's PDF, laid out as the book's pages."
         },
         "dedication": {
           "type": "string"
@@ -606,7 +611,7 @@
     },
     "document_file": {
       "tool": true,
-      "description": "Read one composed page or PDF belonging to the buyer's prepared document.",
+      "description": "Read one page preview (PNG) or PDF of a prepared book, by the `blob` document_status listed: `{mime, base64}`.",
       "revision": "1",
       "floor": "person",
       "readOnly": true,
@@ -722,7 +727,7 @@
     },
     "purchase": {
       "tool": true,
-      "description": "Open the identified PrintBound checkout for one immutable print quote. Printing starts only after verified payment.",
+      "description": "Open checkout for a quote the customer accepted. Answers a `checkout` URL: give it to the customer, who pays there. Nothing is charged before they pay, and every paid order is checked by hand before it is printed.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -744,7 +749,7 @@
     },
     "order_status": {
       "tool": true,
-      "description": "Read this buyer's print order and the last provider-confirmed status and tracking.",
+      "description": "Read a paid order: its status (`awaiting_review` while PrintBound checks it by hand, then printing, shipped with tracking) and the last status from the printer. `order` is the quote id purchase answered.",
       "revision": "1",
       "floor": "person",
       "readOnly": true,
@@ -812,8 +817,9 @@
     },
     "document_status": {
       "tool": true,
-      "description": "Read the preparation progress or complete immutable manifest for the buyer's selected document.",
+      "description": "Read a book prepare is making: `pending` with progress while it is composed, then its manifest: the title, the product, the interior and cover PDFs and every page's preview, each a `blob` that document_file reads. Show the customer the pages before asking for an address.",
       "revision": "1",
+      "floor": "person",
       "readOnly": true,
       "input": {
         "document": {

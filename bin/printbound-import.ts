@@ -3,9 +3,24 @@
 import type { Catalog, Inventory, Owner, Tables } from './venture-import.ts'
 import { inventory } from './venture-import.ts'
 import type { Imported } from './venture-import.ts'
-import { capability, type Historical } from '../apps/printbound/legacy.ts'
 import type { Bundle } from '@yaks/graph'
 import { sha256 } from '@yaks/graph'
+
+/** An imported order's receipt, as it stood in the source. */
+export type Historical = {
+  id: string
+  seller: string
+  status: string
+  historical: true
+  tracking?: string
+  checkout?: string
+  payment?: Record<string, unknown>
+  provider?: Record<string, unknown>
+}
+
+/** The digest an order's id and access token were kept under. */
+let capability = (order: string, token: string): string =>
+  sha256(JSON.stringify([order, token]))
 
 export let printboundTables: Catalog = {
   quotes: { key: ['quote_id'] },

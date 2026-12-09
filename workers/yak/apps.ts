@@ -302,7 +302,8 @@ import { refuse } from './tool.ts'
 import type { PoolCtx } from './declared.ts'
 import { CallError } from '@yaks/tools/errors'
 import { routes as commandRoutes } from '@yaks/tools/routes'
-import { commandIn, commandsIn } from './app-command.ts'
+import { commandIn, commandsIn, toolsOf } from './app-command.ts'
+import { appMcp, isDoor } from './app-mcp.ts'
 import type { Reply } from '@yaks/platform/app-command'
 import { type Limiter, source, tooMany, within } from '@yaks/workerd/rate'
 import {
@@ -1706,13 +1707,28 @@ let appDoor = async (
     )
     return Response.redirect(to.href, 303)
   }
+  // The app's own commands answer whoever the app lets in, and a command
+  // declaring `floor: "person"` anyone signed in (app-command.ts `admits`):
+  // the app opened that one to its customers. What a source outside the app
+  // offers stays its readers'.
+  let commander = { ...who, reads: mayUse }
+  // Whether this caller may ask the command doors at all: one the app lets
+  // in, or a person signed in where the app opened a command to them. Anyone
+  // else is answered as an app with no such door would answer them.
+  let opened = async () =>
+    mayUse || !!who.person &&
+      Object.values(await toolsOf(env, space, app))
+        .some((tool) => tool.floor == 'person')
+  if (
+    (path == '/commands' || path == '/command') && !await opened()
+  ) return refuse('not_a_reader')
   if (path == '/commands') {
     if (req.method != 'GET') return json(405, 'method_not_allowed')
-    if (!mayUse) return refuse('not_a_reader')
     let at = new URL(req.url).searchParams.get('at')
     if (at == null) {
-      return Response.json(await commandsIn(env, space, app, who))
+      return Response.json(await commandsIn(env, space, app, commander))
     }
+    if (!mayUse) return refuse('not_a_reader')
     try {
       return Response.json(await (await sourced()).list(at))
     } catch (e) {
@@ -1724,23 +1740,27 @@ let appDoor = async (
     }
   }
   if (path == '/command') {
-    if (!mayUse) return refuse('not_a_reader')
     // A page reads what the command said; whether an Operator hears it as
     // outsiders' words (`heard`) is the Operator's alone.
     let said = ({ text, value }: Reply) => ({ text, value })
     let [route] = commandRoutes({
-      command: async (name, args, at) =>
-        at != null ? await (await sourced()).run(at, name, args) : said(
-          await commandIn(
-            env,
-            space,
-            app,
-            who,
-            name,
-            args,
-            acting(env, space, app, who),
-          ),
-        ),
+      command: async (name, args, at) => {
+        if (at == null) {
+          return said(
+            await commandIn(
+              env,
+              space,
+              app,
+              commander,
+              name,
+              args,
+              acting(env, space, app, who),
+            ),
+          )
+        }
+        if (!mayUse) throw new CallError('access', MEMBER.not_a_reader)
+        return await (await sourced()).run(at, name, args)
+      },
     })
     return route.handle(req)
   }
@@ -3584,6 +3604,23 @@ let served = async (
   let { front, bare } = step
   let app = step.app
   let path = step.path
+  // The app's own MCP server (app-mcp.ts), ahead of its worker and its
+  // access: its caller signs in through OAuth for this app, and is admitted
+  // command by command (@yaks/platform/app-command `admits`).
+  if (isDoor(path)) {
+    if (edge) return passed()
+    let at = new URL(bare, new URL(req.headers.get(ADDRESS) ?? req.url).origin)
+    return appMcp(
+      req,
+      env,
+      directory(direct, { git: env }),
+      space,
+      app,
+      path,
+      at.href,
+      (who) => acting(env, space, app, who),
+    )
+  }
   let accessFor = () =>
     appAccess(
       req,
