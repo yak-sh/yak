@@ -1,5 +1,5 @@
-import { bodyOf, holding } from '@yaks/blob'
-import { queue } from '@yaks/resend/box-queue'
+import { bodyOf, BucketUnavailable, holding } from '@yaks/blob'
+import { PollUnavailable, queue } from '@yaks/resend/box-queue'
 import {
   authorized,
   type Completion,
@@ -38,12 +38,26 @@ export let box = async (request: Request, env: Env): Promise<Response> => {
   let mail = boxMail(env)
   if (request.method === 'GET') {
     let cursor = new URL(request.url).searchParams.get('cursor') ?? undefined
-    return Response.json(
-      await mail.work(cursor, async (name) => !await hasMailSender(env, name)),
-      {
-        headers: { 'cache-control': 'no-store' },
-      },
-    )
+    let headers = { 'cache-control': 'no-store' }
+    try {
+      return Response.json(
+        await mail.work(
+          cursor,
+          async (name) => !await hasMailSender(env, name),
+          env.CLOCK,
+        ),
+        { headers },
+      )
+    } catch (error) {
+      if (
+        !(error instanceof PollUnavailable ||
+          error instanceof BucketUnavailable)
+      ) {
+        throw error
+      }
+      caught(error, {})
+      return new Response(null, { status: 503, headers })
+    }
   }
   let completion = JSON.parse(raw) as Completion
   let work = waiting('resend_box_completion_wait', () =>

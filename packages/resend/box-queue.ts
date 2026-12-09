@@ -1,5 +1,5 @@
-import { type Bucket, patient } from '@yaks/blob/object'
-import { sleep } from '@yaks/fp'
+import { type Bucket, BucketUnavailable, patient } from '@yaks/blob/object'
+import { type Clock, sleep, system } from '@yaks/fp'
 import type { DomainRecord, MailDomains } from '@yaks/host/senders'
 import type { Completion, Job, Work } from './box-wire.ts'
 import type { Retrieved } from './receive.ts'
@@ -26,6 +26,7 @@ export type Queue = {
   work: (
     cursor?: string,
     needsSender?: (name: string) => Promise<boolean>,
+    time?: Clock,
   ) => Promise<Page>
   complete: (
     completion: Completion,
@@ -34,31 +35,48 @@ export type Queue = {
   ) => Promise<void>
 }
 
-type Pause = (ms: number) => Promise<void>
+type Pause = (ms: number, signal?: AbortSignal) => Promise<void>
 
-// R2 answers some calls with a passing internal error (10001); every call
-// here goes through `patient`, so one such answer is a short wait, not a
-// failed completion. A read consumes its body inside the retry, since an R2
-// body can fail after GET answered.
-let patiently = (bucket: Bucket, pause: Pause) => ({
-  get: <T>(key: string) =>
-    patient(async (): Promise<T | undefined> => {
-      let object = await bucket.get(key)
-      return object
-        ? JSON.parse(await new Response(object.body).text()) as T
-        : undefined
-    }, pause),
-  put: (key: string, value: unknown) =>
-    patient(
-      () => bucket.put(key, new TextEncoder().encode(JSON.stringify(value))),
-      pause,
-    ),
-  has: async (key: string) =>
-    (await patient(() => bucket.head(key), pause)) != null,
-  list: (opts: Parameters<Bucket['list']>[0]) =>
-    patient(() => bucket.list(opts), pause),
-  delete: (key: string) => patient(() => bucket.delete(key), pause),
-})
+// A read consumes its body inside the retry, since an R2 body can fail after
+// GET answered. Poll reads stop sending retries when their answer is due.
+let patiently = (bucket: Bucket, pause: Pause) => {
+  let read = <T>(call: () => Promise<T>, signal?: AbortSignal) =>
+    patient(() => {
+      signal?.throwIfAborted()
+      return call()
+    }, (ms) => {
+      signal?.throwIfAborted()
+      return pause(ms, signal)
+    })
+  return {
+    get: <T>(key: string, signal?: AbortSignal) =>
+      read(async (): Promise<T | undefined> => {
+        let object = await bucket.get(key)
+        if (!object) return
+        if (signal?.aborted) {
+          await object.body.cancel()
+          signal.throwIfAborted()
+        }
+        return JSON.parse(await new Response(object.body).text()) as T
+      }, signal),
+    put: (key: string, value: unknown) =>
+      patient(
+        () => bucket.put(key, new TextEncoder().encode(JSON.stringify(value))),
+        pause,
+      ),
+    has: async (key: string) =>
+      (await patient(() => bucket.head(key), pause)) != null,
+    list: (opts: Parameters<Bucket['list']>[0], signal: AbortSignal) =>
+      read(() => bucket.list(opts), signal),
+    delete: (key: string) => patient(() => bucket.delete(key), pause),
+  }
+}
+
+export class PollUnavailable extends Error {
+  constructor() {
+    super('Timed out listing the Resend box queue')
+  }
+}
 
 export class MailPending extends Error {
   constructor() {
@@ -117,23 +135,46 @@ export let queue = (
   let work = async (
     cursor?: string,
     needsSender?: (name: string) => Promise<boolean>,
+    time: Clock = system,
   ) => {
-    let page = await bucket.list({ prefix: jobs, limit: 16, cursor })
-    let pending = await Promise.all(page.objects.map(async ({ key }) => {
-      let entry = await bucket.get<Entry>(key)
-      if (!entry || (entry.after ?? 0) > now()) return
-      let { job } = entry
+    // Answer before the front Worker resends an unanswered GET at 5 seconds.
+    // The list is needed to know where to resume. Once listed, return what
+    // is ready; an unread job stays queued for the next scan from the start.
+    let stop = new AbortController(), signal = stop.signal
+    let due = Promise.withResolvers<null>()
+    let cancel = time.after(3_000, () => due.resolve(null))
+    try {
+      let page = await Promise.race([
+        bucket.list({ prefix: jobs, limit: 16, cursor }, signal),
+        due.promise,
+      ])
+      if (!page) throw new PollUnavailable()
+      let ready = Array<Work | undefined>(page.objects.length).fill(undefined)
+      await Promise.race([
+        Promise.all(page.objects.map(async ({ key }, index) => {
+          let entry = await bucket.get<Entry>(key, signal).catch((error) => {
+            if (!(error instanceof BucketUnavailable)) throw error
+          })
+          if (signal.aborted || !entry || (entry.after ?? 0) > now()) return
+          let { job } = entry
+          let item: Work = {
+            id: key.slice(jobs.length),
+            job,
+            ...needsSender && 'name' in job && job.op !== 'remove'
+              ? { sender: await needsSender(job.name) }
+              : {},
+          }
+          if (!signal.aborted) ready[index] = item
+        })),
+        due.promise,
+      ])
       return {
-        id: key.slice(jobs.length),
-        job,
-        ...needsSender && 'name' in job && job.op !== 'remove'
-          ? { sender: await needsSender(job.name) }
-          : {},
+        jobs: ready.filter((item): item is Work => item !== undefined),
+        cursor: page.truncated ? page.cursor : undefined,
       }
-    }))
-    return {
-      jobs: pending.filter((item): item is Work => !!item),
-      cursor: page.truncated ? page.cursor : undefined,
+    } finally {
+      cancel()
+      stop.abort()
     }
   }
 

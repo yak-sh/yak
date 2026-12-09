@@ -1,7 +1,8 @@
 import { assertEquals, assertRejects } from '@std/assert'
-import { test } from '@yaks/testing'
+import { sleep } from '@yaks/fp'
+import { clock, test } from '@yaks/testing'
 import { memoryBucket } from '../blob/testing.ts'
-import { MailPending, queue } from './box-queue.ts'
+import { MailPending, PollUnavailable, queue } from './box-queue.ts'
 
 test('box domain work survives a restart and keeps the provider records', async () => {
   let { bucket } = memoryBucket()
@@ -74,4 +75,93 @@ test('a completion waits out an internal error from the bucket', async () => {
   assertEquals(waits.length, 1)
   assertEquals(await pending.domains.setup(name), { name, records })
   assertEquals((await pending.work()).jobs, [])
+})
+
+let bucketUnavailable = () =>
+  new Error(
+    'get: Please look at https://www.cloudflarestatus.com for issues or contact customer support. (10043)',
+  )
+
+test('a stalled job read does not delay healthy jobs or the next page', async () => {
+  let time = clock(), { bucket, held } = memoryBucket()
+  let slow = 'platform/resend-box/jobs/setup/mail.slow.example'
+  let calls = 0
+  let pending = queue(
+    {
+      ...bucket,
+      list: async (opts) => {
+        let listed = await bucket.list(opts)
+        return opts.cursor ? { ...listed, objects: [], truncated: false } : {
+          ...listed,
+          truncated: true,
+          cursor: 'next',
+        }
+      },
+      get: async (key) => {
+        if (key === slow && ++calls === 1) {
+          await sleep(6_299, undefined, time)
+          throw bucketUnavailable()
+        }
+        return await bucket.get(key)
+      },
+    },
+    time.now,
+    (ms, signal) => sleep(ms, signal, time),
+  )
+  let waiting = { op: 'setup', name: 'mail.slow.example' } as const
+  let ready = { op: 'setup', name: 'mail.ready.example' } as const
+  for (let { name } of [waiting, ready]) {
+    await assertRejects(() => pending.domains.setup(name), MailPending)
+  }
+  let reply = pending.work(undefined, () => Promise.resolve(true), time)
+  await time.advance(3_000)
+  assertEquals(await reply, {
+    jobs: [{ id: 'setup/mail.ready.example', job: ready, sender: true }],
+    cursor: 'next',
+  })
+  assertEquals((await pending.work('next', undefined, time)).jobs, [])
+  assertEquals(held.has(slow), true)
+  await time.advance(10_000)
+  assertEquals(calls, 1)
+  let later = await pending.work(undefined, undefined, time)
+  assertEquals(later.jobs.map(({ job }) => job), [waiting, ready])
+})
+
+test('an exhausted job read does not fail the rest of the page', async () => {
+  let { bucket } = memoryBucket()
+  let pending = queue(
+    {
+      ...bucket,
+      get: (key) =>
+        key.endsWith('/setup/mail.slow.example')
+          ? Promise.reject(bucketUnavailable())
+          : bucket.get(key),
+    },
+    () => 0,
+    () => Promise.resolve(),
+  )
+  for (let name of ['mail.slow.example', 'mail.ready.example']) {
+    await assertRejects(() => pending.domains.setup(name), MailPending)
+  }
+  assertEquals((await pending.work()).jobs.map(({ id }) => id), [
+    'setup/mail.ready.example',
+  ])
+})
+
+test('an unavailable listing cannot masquerade as an empty page', async () => {
+  let time = clock(), { bucket } = memoryBucket()
+  let pending = queue({
+    ...bucket,
+    list: async (opts) => {
+      await sleep(6_000, undefined, time)
+      return await bucket.list(opts)
+    },
+  })
+  let check = assertRejects(
+    () => pending.work(undefined, undefined, time),
+    PollUnavailable,
+  )
+  await time.advance(3_000)
+  await check
+  await time.advance(3_000)
 })

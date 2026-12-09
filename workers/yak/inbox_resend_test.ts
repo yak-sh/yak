@@ -223,6 +223,88 @@ test('a letter Resend received for nobody here is answered with why, once its do
   assertEquals(letters(k, 'cy@forged.example'), [])
 })
 
+test('a slow Resend job read does not block other jobs on the signed poll', async () => {
+  let name = 'mail.slow.example.org'
+  let ready = 'mail.ready.example.org'
+  let mail = boxMail(k.env)
+  for (let domain of [name, ready]) {
+    await assertRejects(() => mail.domains.setup(domain), MailPending)
+  }
+  let time = clock(Date.now())
+  let get = k.env.BLOBS.get
+  let was = k.env.CLOCK
+  let reading = Promise.withResolvers<void>()
+  let stalled = Promise.withResolvers<void>()
+  k.env.CLOCK = time
+  k.env.BLOBS.get = async (key, ...args) => {
+    if (key.endsWith(`/jobs/setup/${name}`)) {
+      reading.resolve()
+      await stalled.promise
+    }
+    return await get.call(k.env.BLOBS, key, ...args)
+  }
+  try {
+    let reply = k.at(k.host, path, {
+      headers: { authorization: 'Bearer ' + await ticket(bridge, 'GET') },
+    })
+    await Promise.race([
+      reading.promise,
+      reply.then((res) => {
+        throw new Error(`Expected a job read, got HTTP ${res.status}`)
+      }),
+    ])
+    await time.advance(3_000)
+    let response = await reply
+    assertEquals(response.status, 200)
+    assertEquals(response.headers.get('cache-control'), 'no-store')
+    let { jobs } = await response.json() as { jobs: Work[] }
+    assertEquals(jobs.map(({ id }) => id), [`setup/${ready}`])
+  } finally {
+    k.env.BLOBS.get = get
+    k.env.CLOCK = was
+    stalled.resolve()
+    // Leave the shared Worker's queue as it was.
+    for (let domain of [name, ready]) {
+      await k.env.BLOBS.delete(`platform/resend-box/jobs/setup/${domain}`)
+    }
+  }
+})
+
+test('a signed poll returns 503 if it cannot list the Resend queue', async () => {
+  let time = clock(Date.now())
+  let list = k.env.BLOBS.list
+  let was = k.env.CLOCK
+  let listing = Promise.withResolvers<void>()
+  let stalled = Promise.withResolvers<Awaited<ReturnType<typeof list>>>()
+  k.env.CLOCK = time
+  k.env.BLOBS.list = (opts) => {
+    if (opts.prefix !== 'platform/resend-box/jobs/') {
+      return list.call(k.env.BLOBS, opts)
+    }
+    listing.resolve()
+    return stalled.promise
+  }
+  try {
+    let reply = k.at(k.host, path, {
+      headers: { authorization: 'Bearer ' + await ticket(bridge, 'GET') },
+    })
+    await Promise.race([
+      listing.promise,
+      reply.then((res) => {
+        throw new Error(`Expected a queue listing, got HTTP ${res.status}`)
+      }),
+    ])
+    await time.advance(3_000)
+    let response = await reply
+    assertEquals(response.status, 503)
+    assertEquals(response.headers.get('cache-control'), 'no-store')
+  } finally {
+    k.env.BLOBS.list = list
+    k.env.CLOCK = was
+    stalled.resolve({ objects: [], truncated: false })
+  }
+})
+
 test('a slow Resend domain write does not hold up the start of its completion reply', async () => {
   let time = clock(Date.now())
   let mail = boxMail(k.env)
