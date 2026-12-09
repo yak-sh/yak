@@ -2446,6 +2446,11 @@ export let operating = (
             )
           }
         }
+        // A step that called tools may have changed what the map says (an
+        // app made or moved): the next step waits for a fresh one.
+        if (session && reply.items.some((item) => item.kind == 'call')) {
+          maps.delete(String(session))
+        }
         if (session && req.onText) {
           await options.stepped?.(
             String(session),
@@ -3633,20 +3638,25 @@ export let operating = (
         return clockItem(undefined)
       })
       let current = reached('turn_space', await space)
-      let texts = await Promise.all([
-        `${
-          planned(current)
-        } Use the latest plan and its figures when describing what ${current.slug} allows.`,
-        o.signup || topicOf(row)
-          ? undefined
-          : ctx.then((c) =>
-            writes(c.role)
-              ? oracleMap(c, g, current, {
-                reach: apps,
-                shapes: !options.latencyTrial,
-              })
-              : undefined
-          ).then((map) => reached('app_map', map)),
+      // The app map waits on the directory's read of the person's reach, the
+      // slowest of a turn's context. The map this conversation was given last
+      // stands in for it where the rest is ready first, while the person still
+      // writes here, and the fresh one is kept for the next ask.
+      let fresh = o.signup || topicOf(row)
+        ? undefined
+        : ctx.then((c) =>
+          writes(c.role)
+            ? oracleMap(c, g, current, {
+              reach: apps,
+              shapes: !options.latencyTrial,
+            })
+            : undefined
+        ).then((map) => {
+          mapped(session, map)
+          return reached('app_map', map)
+        })
+      let last = maps.get(session)
+      let others = Promise.all([
         whereabouts,
         places,
         member().then((m) => threadsItem(store, session, m)).catch(
@@ -3669,6 +3679,25 @@ export let operating = (
           ).catch(failed('operator person name'))
           : undefined,
       ])
+      let map = fresh && last != null
+        ? Promise.race([
+          fresh.catch((e) => {
+            failed('operator app map')(e)
+            return undefined
+          }),
+          Promise.all([ctx, others]).then(([c]) =>
+            writes(c.role) ? reached('app_map_held', last) : fresh
+          ),
+        ])
+        : fresh
+      let [held, rest] = await Promise.all([map, others])
+      let texts = [
+        `${
+          planned(current)
+        } Use the latest plan and its figures when describing what ${current.slug} allows.`,
+        held,
+        ...rest,
+      ]
       return reached(
         'turn_items',
         texts.flatMap((text) =>
@@ -4254,6 +4283,15 @@ export let operating = (
         return taken
       },
     }
+  }
+
+  // The app map each conversation was last given (`turnItems`), by session.
+  let maps = new Map<string, string>()
+  let mapped = (session: string, map: string | undefined) => {
+    maps.delete(session)
+    if (map == null) return
+    maps.set(session, map)
+    if (maps.size > 64) maps.delete(maps.keys().next().value!)
   }
 
   // The notes that follow a person's words into their conversation, by
