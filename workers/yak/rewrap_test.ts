@@ -135,7 +135,7 @@ test('a wrapper says what it wraps, and an older one had no doors', () => {
     main: 'src/app.js',
     tunneled: [],
     ai: null,
-    typed: {},
+    typed: null,
   })
   assertEquals(wrapping('export default {}'), null)
 })
@@ -222,6 +222,33 @@ test('a compiled module goes back as the ES module it was sent as, though the co
     wrapping(await (writes[0].form.get('__yak_entry.js') as File).text())!
       .typed,
     typed,
+  )
+})
+
+test('a value module under a wrapper that never recorded types goes back as the ES module it was sent as', async () => {
+  let scripts: Record<string, Script> = {
+    vale: {
+      modules: {
+        '__yak_entry.js': ENC.encode(OLD),
+        'src/app.js': ENC.encode('export default {}'),
+        'words.json': ENC.encode('export default {"$defs":{}}'),
+        'raw.json': ENC.encode('{"$defs":{}}'),
+        'note.txt': ENC.encode('export default "hi"'),
+      },
+      tags: null,
+    },
+  }
+  let { writes } = await account(scripts, () => rewrapped(env, undefined, wait))
+  let types = (name: string) => (writes[0].form.get(name) as File).type
+  let values = { 'words.json': ESM, 'note.txt': ESM }
+  assertEquals(
+    ['words.json', 'raw.json', 'note.txt'].map(types),
+    [ESM, 'application/octet-stream', ESM],
+  )
+  assertEquals(
+    wrapping(await (writes[0].form.get('__yak_entry.js') as File).text())!
+      .typed,
+    values,
   )
 })
 

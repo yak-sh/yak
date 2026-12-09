@@ -23,6 +23,7 @@
 // alone.
 import {
   answered,
+  ESM,
   type Module,
   moduleType,
   sent,
@@ -55,6 +56,25 @@ export let forward = (
 
 let ENC = new TextEncoder()
 let DEC = new TextDecoder()
+
+// What the platform uploads a value module as: a JSON or text file imported
+// with its type goes up as `export default` its value (@yaks/esbuild/link
+// `serverUpload`), under the file's own name.
+let VALUE = ENC.encode('export default ')
+
+/** The modules a wrapper older than its `TYPED` line never recorded: each
+ * whose name types it as anything but an ES module, and whose bytes are a
+ * value module's. Sent back typed by its name, a JSON value's default was an
+ * ArrayBuffer, and an app reading it as it loaded threw. */
+export let values = (modules: Module[]): Record<string, string> =>
+  Object.fromEntries(
+    modules.flatMap((m) =>
+      moduleType(m.name) != ESM &&
+        VALUE.every((b, i) => m.bytes[i] == b)
+        ? [[m.name, ESM]]
+        : []
+    ),
+  )
 
 // Where `needle` first occurs in `bytes` at or after `from`, or -1.
 let find = (bytes: Uint8Array, needle: Uint8Array, from: number) => {
@@ -185,16 +205,17 @@ export let rewrap = async (
   )
   let archives = DEC.decode(entry!.bytes).match(/YakRetired_[0-9a-f]{64}/g) ??
     []
+  let typed = was.typed ?? values(modules)
   part(
     WRAPPER,
-    shim(was.main, was.tunneled, was.ai, was.typed) +
+    shim(was.main, was.tunneled, was.ai, typed) +
       retirementExports([...new Set(archives)]),
   )
   // The content door names each part without its type, so a module goes back
   // as the wrapper recorded it, else as its name says: a compiled `worker.ts`
   // sent back untyped was a data module, and its `fetch` was gone.
   for (let m of modules) {
-    if (m.name != WRAPPER) part(m.name, m.bytes, m.type ?? was.typed[m.name])
+    if (m.name != WRAPPER) part(m.name, m.bytes, m.type ?? typed[m.name])
   }
   await answered(
     await sent(env, `/${name}`, { method: 'PUT', body }, wait),

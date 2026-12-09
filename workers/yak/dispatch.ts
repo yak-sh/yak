@@ -332,7 +332,8 @@ export let WRAP = 'wrap-' +
 /** What a wrapper `shim` wrote wraps (the app's entry module, its tunneled
  * doors, its models' name and the modules its names do not type), read back
  * off the lines it spells them on, or null where `text` is not such a
- * wrapper. A wrapper older than a door says nothing of it, and had none. */
+ * wrapper. A wrapper older than a door says nothing of it, and had none; one
+ * older than its `TYPED` line recorded no types, so its `typed` is null. */
 export let wrapping = (text: string) => {
   let line = (name: string) =>
     new RegExp(`^let ${name} = (.*)$`, 'm').exec(text)?.[1]
@@ -345,7 +346,7 @@ export let wrapping = (text: string) => {
     main: (JSON.parse(main) as string).replace(/^\.\//, ''),
     tunneled: tunneled ? JSON.parse(tunneled) as string[] : [],
     ai: ai ? JSON.parse(ai) as string | null : null,
-    typed: typed ? JSON.parse(typed) as Record<string, string> : {},
+    typed: typed ? JSON.parse(typed) as Record<string, string> : null,
   }
 }
 
