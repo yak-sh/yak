@@ -2,7 +2,7 @@ export type SeenTurnPart = {
   turn: string
   at: number
   ms: number
-  name: 'received' | 'acknowledgment' | 'reply'
+  name: 'received' | 'acknowledgment' | 'reply' | 'heard'
   received?: number
 }
 
@@ -12,6 +12,7 @@ type Send = {
   obscured?: boolean
   reply?: number
   acknowledgment?: number
+  heard?: number
 }
 
 let turnKey = (space: string, person: string, request: string) =>
@@ -107,6 +108,17 @@ export let turnClock = (
       ) {
         pending.set(id, { at: start, received: 0 })
       }
+    },
+    /** The reply's first words reached the page, before it draws them: what
+     * its paint took is `reply` less this, on the page's own clock. */
+    heard: (id: string) => {
+      let sent = pending.get(id)
+      if (
+        !sent || sent.heard != null || sent.reply != null || sent.obscured ||
+        !shown()
+      ) return
+      sent.heard = Math.round(now() - sent.at)
+      report(id, sent, 'heard', sent.heard)
     },
     forget: (id: string) => pending.delete(id),
     visible: (

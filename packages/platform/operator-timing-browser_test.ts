@@ -94,3 +94,20 @@ test('the receipt and acknowledgment leave the reply clock running after navigat
   ])
   equal(next.parts, [{ turn: 'turn', at: 1100, name: 'reply', ms: 3233 }])
 })
+
+test('the reply heard before its paint splits the first word into delivery and drawing', async () => {
+  let { turns, parts, wait, frame } = clock()
+  turns.start('turn')
+  wait(1900)
+  turns.heard('turn')
+  turns.heard('turn')
+  let reply = turns.visible('turn', 'reply')
+  frame(16)
+  frame(16)
+  await reply
+  turns.heard('turn')
+  equal(parts, [
+    { turn: 'turn', at: 1100, name: 'heard', ms: 1900 },
+    { turn: 'turn', at: 1100, name: 'reply', ms: 1932 },
+  ])
+})

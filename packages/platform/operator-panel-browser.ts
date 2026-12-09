@@ -633,6 +633,7 @@ export let mountPanel = (
       return
     }
     let text = writing = told.typing
+    if (text.trim()) { for (let id of told.turns ?? []) turns.heard(id) }
     talk.typed(text, mark, () => {
       if (!text.trim()) return
       for (let id of told.turns ?? []) void turns.visible(id, 'reply', visible)

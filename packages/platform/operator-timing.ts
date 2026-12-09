@@ -245,7 +245,8 @@ export let browserPart = (
     typeof turn == 'string' && minted(turn) && duration(ms) &&
     typeof at == 'number' && Number.isSafeInteger(at) &&
     Math.abs(now - at) <= 24 * 60 * 60_000 &&
-    (name === 'acknowledgment' || name === 'reply' || name === 'received') &&
+    (name === 'acknowledgment' || name === 'reply' || name === 'received' ||
+      name === 'heard') &&
     (received === undefined || duration(received))
   ) return { turn, ms, at, name, received }
 }
@@ -256,7 +257,11 @@ export let browserParts = (part: SeenTurnPart): Part[] => {
   return [
     ...receipt == null ? [] : [{ phase: 'send to store', at, ms: receipt }],
     ...name == 'received' ? [] : [{
-      phase: name == 'reply' ? 'first word' : 'acknowledgment',
+      phase: name == 'reply'
+        ? 'first word'
+        : name == 'heard'
+        ? 'reply heard'
+        : 'acknowledgment',
       at,
       ms,
     }],

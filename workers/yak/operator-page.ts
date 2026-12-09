@@ -3698,6 +3698,7 @@ let unhear = conversation.hear((told) => {
   let mark = told.writingChat
   if (told.typing == replying || talk.task() != (mark?.root ?? told.writing) && talk.task() != told.writing) return
   let text = replying = told.typing
+  if (text.trim()) for (let id of told.turns ?? []) turns.heard(id)
   talk.typed(text, mark?.root == talk.task() ? mark : undefined, () => {
     if (!text.trim()) return
     for (let id of told.turns ?? []) turns.visible(id, 'reply', chatShowing)
