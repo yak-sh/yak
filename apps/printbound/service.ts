@@ -17,9 +17,10 @@ import {
   progress,
   retryAbsent,
 } from './fulfillment.ts'
-import { type Address, type Print, validPrint } from './lulu.ts'
+import { type Address, type Print, ProviderError, validPrint } from './lulu.ts'
 import { token } from '@yaks/graph/sha256'
 import { apply, compare, query, type Store } from './orders.ts'
+import { SERVICE } from './request.ts'
 
 export type Prepared = Manifest & {
   title: string
@@ -141,7 +142,8 @@ let documentFile = async (
   return ports.file(blob)
 }
 
-let quoted = async (
+/** What a quote prices: the buyer's own document, sent where they asked. */
+let ordering = async (
   ports: ServicePorts,
   args: Record<string, unknown>,
   who: Who,
@@ -149,7 +151,7 @@ let quoted = async (
   let person = requirePerson(who), document = id(args.document)
   let row = await ownedDocument(ports, document, who)
   let manifest = row.print_document.manifest
-  let print: Print = {
+  let print: Print = validPrint({
     title: manifest.title,
     contact: ports.contact,
     pages: manifest.interior.pages,
@@ -158,9 +160,20 @@ let quoted = async (
     address: object(args.address) as Address,
     shipping: String(args.shipping ?? ''),
     currency: 'USD',
-  }
-  validPrint(print)
-  let cost = await ports.printer.quote(print)
+  })
+  return { person, document, manifest, print }
+}
+
+let quoted = async (
+  ports: ServicePorts,
+  args: Record<string, unknown>,
+  who: Who,
+) => {
+  let { person, document, manifest, print } = await ordering(ports, args, who)
+  let [cost, arrival] = await Promise.all([
+    ports.printer.quote(print),
+    ports.printer.arrival(print),
+  ])
   let quote: Quote = {
     id: crypto.randomUUID(),
     buyer: person,
@@ -197,9 +210,105 @@ let quoted = async (
   await ports.issue(quote)
   await apply(ports.store, [{
     entity: { eid: quote.id },
-    print_quote: { manifest, print },
+    print_quote: { manifest, print, arrival },
   }])
-  return { ...quote, preview: ports.preview }
+  return { ...quote, arrival, preview: ports.preview }
+}
+
+type QuotingRow = {
+  entity: { eid: string }
+  print_quoting: {
+    args: Record<string, unknown>
+    call: string
+    person: string
+    via?: string
+    source: string
+    seller: string
+    authority?: string
+  }
+  print_quoted?: { quote: Record<string, unknown> }
+  print_quoting_failed?: { reason: string }
+}
+
+/** A quote the app prices as itself, for a buyer on its own pages: their
+ * request is checked now and priced by the next scheduled step, which may
+ * call the printer where a visitor's own request may not. */
+let quoteLater = async (
+  ports: ServicePorts,
+  args: Record<string, unknown>,
+  who: Who,
+) => {
+  let { person } = await ordering(ports, args, who)
+  let [tool] = await query<{ entity: { eid: string } }>(
+    ports.store,
+    '.tool.name=print_quote_step',
+  )
+  if (!tool) throw new Error('The print quote command is not installed')
+  let eid = crypto.randomUUID(), call = crypto.randomUUID()
+  await apply(ports.store, [{
+    entity: { eid },
+    print_quoting: {
+      args,
+      call,
+      person,
+      via: who.via,
+      source: who.source,
+      seller: who.seller,
+      authority: who.authority,
+    },
+  }, {
+    entity: { eid: call },
+    call: { to: tool.entity.eid, source: eid, args: { request: eid } },
+  }])
+  return { id: eid, pending: true }
+}
+
+let quoting = async (ports: ServicePorts, value: unknown) => {
+  let [row] = await query<QuotingRow>(ports.store, `.entity.eid=${id(value)}`)
+  if (!row?.print_quoting) throw new InputError('Request a print quote first')
+  return row
+}
+
+let quoteStatus = async (
+  ports: ServicePorts,
+  args: Record<string, unknown>,
+  who: Who,
+) => {
+  let row = await quoting(ports, args.request)
+  if (
+    row.print_quoting.person !== requirePerson(who) ||
+    row.print_quoting.source !== who.source
+  ) throw new InputError('This quote belongs to another buyer')
+  if (row.print_quoting_failed) {
+    throw new InputError(row.print_quoting_failed.reason)
+  }
+  return row.print_quoted?.quote ?? { id: row.entity.eid, pending: true }
+}
+
+export let quoteStep = async (ports: ServicePorts, value: unknown) => {
+  let row = await quoting(ports, value)
+  if (row.print_quoted || row.print_quoting_failed) return { done: true }
+  let { args, person, via, source, seller, authority } = row.print_quoting
+  try {
+    let quote = await quoted(ports, args, {
+      person,
+      via,
+      source,
+      seller,
+      authority,
+    })
+    await apply(ports.store, [{ entity: row.entity, print_quoted: { quote } }])
+  } catch (error) {
+    if (
+      !(error instanceof InputError || error instanceof AccessError ||
+        error instanceof ProviderError)
+    ) throw error
+    await apply(ports.store, [{
+      entity: row.entity,
+      print_quoting_failed: { reason: error.message },
+    }])
+  }
+  return { done: true }
 }
 
 let purchased = async (
@@ -329,6 +438,8 @@ export let commands =
     if (name === 'document_status') return documentStatus(ports, args, who)
     if (name === 'document_file') return documentFile(ports, args, who)
     if (name === 'quote') return quoted(ports, args, who)
+    if (name === 'quote_request') return quoteLater(ports, args, who)
+    if (name === 'quote_status') return quoteStatus(ports, args, who)
     if (name === 'purchase') return purchased(ports, args, who)
     let order = await ownedOrder(ports, args.order, who)
     if (name === 'cancel') {
@@ -366,9 +477,7 @@ export let printService = async (
   request: Request,
   ports: ServicePorts,
 ): Promise<Response | null> => {
-  let match = new URL(request.url).pathname.match(
-    /^\/service\/(prepare|quote|purchase|order_status|cancel|step|reconcile|document_file|document_status|prepare_step)$/,
-  )
+  let match = new URL(request.url).pathname.match(SERVICE)
   if (!match) return null
   if (request.method !== 'POST') {
     return new Response('POST required', { status: 405 })
@@ -406,6 +515,17 @@ export let printService = async (
         await prepareStep(
           ports,
           args.document ?? request.headers.get('x-yak-command-source'),
+        ),
+      )
+    }
+    if (match[1] === 'quote_step') {
+      if (!request.headers.get('x-yak-command-call')) {
+        return new Response('Scheduled command required', { status: 403 })
+      }
+      return Response.json(
+        await quoteStep(
+          ports,
+          args.request ?? request.headers.get('x-yak-command-source'),
         ),
       )
     }

@@ -2,17 +2,14 @@ import type { Environment } from './runtime.ts'
 import { site } from './site.ts'
 import { InputError } from './refusal.ts'
 import { DocumentInputError } from './document-errors.ts'
-import { relative } from './request.ts'
+import { relative, SERVICE } from './request.ts'
 
 export default {
   async fetch(request: Request, env: Environment) {
     try {
       request = relative(request)
       let path = new URL(request.url).pathname
-      if (
-        /^\/service\/(prepare|quote|purchase|order_status|cancel|step|reconcile|document_file|document_status|prepare_step)$/
-          .test(path)
-      ) {
+      if (SERVICE.test(path)) {
         let [{ printService }, { runtime }] = await Promise.all([
           import('./service.ts'),
           import('./runtime.ts'),

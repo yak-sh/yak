@@ -33,6 +33,7 @@ type Quoted = {
   currency: string
   total: number
   shipping?: string | { name: string }
+  arrival?: { earliest: string; latest: string }
   expires: string
 }
 type Ordered = {
@@ -62,6 +63,7 @@ export type Row = {
     }
   }
   book_quote?: { quote?: Quoted }
+  book_quoting?: { request: string }
   book_receipt?: { receipt?: Ordered }
 }
 
@@ -109,6 +111,15 @@ let file = (id: string, blob: string) =>
 let money = (q: Quoted) =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: q.currency })
     .format(q.total / 100)
+
+// A date Lulu gave, as the buyer reads one: "Tue, Dec 22".
+let day = (iso: string) =>
+  new Date(iso + 'T12:00:00Z').toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
 
 let line = (name: string, value: ComponentChildren, mod?: string) =>
   h(Slip.Line, {}, h(Slip.Name, {}, name), h(Slip.Value, { mod }, value))
@@ -316,7 +327,20 @@ let Review = ({ book }: { book: Row | null }) => {
   )
 }
 
-let SHIPPING = { MAIL: 'Standard', GROUND: 'Ground', EXPEDITED: 'Expedited' }
+let SHIPPING = {
+  MAIL: 'Standard',
+  PRIORITY_MAIL: 'Priority mail',
+  GROUND: 'Ground',
+  EXPEDITED: 'Expedited',
+  EXPRESS: 'Express (fastest)',
+}
+
+// How an order stands, in the buyer's words where the provider's are terse.
+let STATUS: Record<string, string> = {
+  payment_pending: 'Waiting for payment',
+  awaiting_review: 'Paid. We are checking your files before they print.',
+  approved: 'Checked and on its way to the printer',
+}
 
 // Where the book is sent, and how many.
 let Destination = ({ on }: { on: Does }) =>
@@ -380,6 +404,10 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
         'Shipping',
         typeof q.shipping == 'object' ? q.shipping.name : q.shipping,
       ),
+      q.arrival && line(
+        'Arrives',
+        `${day(q.arrival.earliest)} to ${day(q.arrival.latest)}`,
+      ),
       line('Valid until', new Date(q.expires).toLocaleString()),
     ),
     prose(
@@ -409,8 +437,8 @@ let Receipt = ({ receipt: r, on }: { receipt: Ordered; on: Does }) =>
       {},
       line('Seller', 'PrintBound'),
       line(
-        r.preview ? 'Simulated progress' : 'Provider-confirmed progress',
-        r.status,
+        r.preview ? 'Simulated progress' : 'Progress',
+        STATUS[r.status] ?? r.status,
       ),
     ),
     h(
@@ -464,6 +492,8 @@ export let Book: FunctionComponent<{ book: Row | null; on: Does }> = (
       h(
         Desk.Column,
         {},
+        book.book_quoting && !quote &&
+          prose('Asking Lulu for the price and delivery dates…'),
         quote && h(Quote, { quote, on }),
         receipt && h(Receipt, { receipt, on }),
       ),

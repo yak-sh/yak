@@ -57,12 +57,14 @@ export type Book = Bundle & {
   book_preparation?: { source: string; document: string }
   book_prepared?: { source: string; document: Document }
   book_quote?: { quote: Quote }
+  book_quoting?: { request: string; document: string }
   book_receipt?: { receipt: Receipt }
 }
 export type Service = (
   name:
     | 'prepare'
-    | 'quote'
+    | 'quote_request'
+    | 'quote_status'
     | 'purchase'
     | 'order_status'
     | 'cancel'
@@ -100,7 +102,7 @@ export let studio = (db: Store, service: Service) => {
     let [row] = await db.query(
       `.entity.eid=${
         identifier(id)
-      }&.book_source&?doc&?book_prepared&?book_quote&?book_receipt&?book_preparation`,
+      }&.book_source&?doc&?book_prepared&?book_quote&?book_quoting&?book_receipt&?book_preparation`,
     ) as Book[]
     if (!row || !allowed(row.book_source, caller)) {
       throw new Refusal('That saved book is not available.', 403)
@@ -150,7 +152,7 @@ export let studio = (db: Store, service: Service) => {
       let rows = (await Promise.all(
         filters.map((filter) =>
           db.query(
-            `${filter}&?doc&?book_source&?book_prepared&?book_quote&?book_receipt&?book_preparation`,
+            `${filter}&?doc&?book_source&?book_prepared&?book_quote&?book_quoting&?book_receipt&?book_preparation`,
           )
         ),
       )).flat() as Book[]
@@ -190,7 +192,12 @@ export let studio = (db: Store, service: Service) => {
           ...uploads(row?.book_source),
         },
         ...(changed
-          ? { book_preparation: null, book_prepared: null, book_quote: null }
+          ? {
+            book_preparation: null,
+            book_prepared: null,
+            book_quote: null,
+            book_quoting: null,
+          }
           : {}),
       }
       await db.apply([{
@@ -256,6 +263,7 @@ export let studio = (db: Store, service: Service) => {
           entity: book.entity,
           book_preparation: { source: revision(book), document: document.id },
           book_quote: null,
+          book_quoting: null,
         })
         return document
       }
@@ -266,6 +274,7 @@ export let studio = (db: Store, service: Service) => {
         entity: book.entity,
         book_prepared: { source: revision(book), document },
         book_quote: null,
+        book_quoting: null,
       })
       return document
     },
@@ -292,6 +301,7 @@ export let studio = (db: Store, service: Service) => {
         book_preparation: null,
         book_prepared: { source: pending.source, document },
         book_quote: null,
+        book_quoting: null,
       })
       return document
     },
@@ -301,11 +311,29 @@ export let studio = (db: Store, service: Service) => {
       caller: Who,
     ) {
       let book = await owned(id, caller), document = prepared(book)
-      let quote = await service('quote', {
+      let asked = await service('quote_request', {
         ...destination,
         document: document.id,
-      }, caller) as Quote
-      await write(book, { entity: book.entity, book_quote: { quote } })
+      }, caller) as { id: string; pending: true }
+      await write(book, {
+        entity: book.entity,
+        book_quote: null,
+        book_quoting: { request: asked.id, document: document.id },
+      })
+      return asked
+    },
+    async quoting(id: unknown, caller: Who) {
+      let book = await owned(id, caller), asked = book.book_quoting
+      if (!asked) return book.book_quote?.quote ?? null
+      let quote = await service('quote_status', {
+        request: asked.request,
+      }, caller) as Quote | { id: string; pending: true }
+      if ('pending' in quote) return quote
+      await write(book, {
+        entity: book.entity,
+        book_quoting: null,
+        ...quote.document === asked.document ? { book_quote: { quote } } : {},
+      })
       return quote
     },
     async purchase(id: unknown, caller: Who) {

@@ -41,9 +41,13 @@ export type Cost = {
   total: number
   shipping: number
 }
+/** Lulu's estimate of when a book sent at one shipping level arrives:
+ * the earliest and latest delivery dates, as ISO dates. */
+export type Arrival = { earliest: string; latest: string }
 export type Lookup = { found: Receipt } | { absent: true }
 export type Printer = {
   quote: (input: Print) => Promise<Cost>
+  arrival: (input: Print) => Promise<Arrival>
   find: (reference: string) => Promise<Lookup>
   submit: (reference: string, print: Print, files: Files) => Promise<Receipt>
   status: (id: string) => Promise<Receipt>
@@ -51,6 +55,11 @@ export type Printer = {
 }
 
 type Json = Record<string, unknown>
+type Option = {
+  level?: string
+  min_delivery_date?: string
+  max_delivery_date?: string
+}
 type Wire = {
   id?: string | number
   external_id?: string
@@ -152,11 +161,11 @@ export let lulu = (config: {
 }): Printer => {
   // Called bare: a Worker's fetch refuses `config` as its `this`.
   let send = config.fetch
-  let call = async (
+  let call = async <T = Wire>(
     path: string,
     method = 'GET',
     body?: Json,
-  ): Promise<Wire> => {
+  ): Promise<T> => {
     // The key and secret go as one Basic credential, as Lulu's docs and the
     // lulu integration say; the egress swaps the sentinel in either half.
     let token = await send(
@@ -248,6 +257,40 @@ export let lulu = (config: {
         throw new ProviderError('Lulu quote currency or totals disagree')
       }
       return result
+    },
+    arrival: async (input) => {
+      validPrint(input)
+      let a = input.address
+      let options = await call<Option[]>('/shipping-options/', 'POST', {
+        currency: input.currency,
+        line_items: lines(input),
+        shipping_address: {
+          street1: a.street1,
+          city: a.city,
+          postcode: a.postcode,
+          country: a.country_code,
+          ...(a.state_code ? { state: a.state_code } : {}),
+        },
+      })
+      if (!Array.isArray(options)) {
+        throw new ProviderError('Lulu returned no shipping options')
+      }
+      let chosen = options.find((o) => o.level === input.shipping)
+      if (!chosen) {
+        throw new InputError(
+          'Lulu does not ship to this address at the chosen speed. Choose another shipping speed.',
+        )
+      }
+      let date = (value?: string) => {
+        if (!value || Number.isNaN(Date.parse(value))) {
+          throw new ProviderError('Lulu returned no delivery estimate')
+        }
+        return value.slice(0, 10)
+      }
+      return {
+        earliest: date(chosen.min_delivery_date),
+        latest: date(chosen.max_delivery_date),
+      }
     },
     submit: async (reference, input, files) => {
       validPrint(input)

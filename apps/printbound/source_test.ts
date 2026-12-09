@@ -27,6 +27,7 @@ let text = {
   author: 'A. Writer',
   dedication: 'For family',
 }
+let QUOTING = crypto.randomUUID()
 let fixture = (override?: (...args: Parameters<Service>) => unknown) => {
   let { db, g } = memory(manifest),
     calls: [string, Record<string, unknown>][] = []
@@ -34,7 +35,8 @@ let fixture = (override?: (...args: Parameters<Service>) => unknown) => {
     ((name, args) => {
       calls.push([name, args])
       if (name === 'prepare') return doc
-      if (name === 'quote') {
+      if (name === 'quote_request') return { id: QUOTING, pending: true }
+      if (name === 'quote_status') {
         return {
           id: crypto.randomUUID(),
           document: doc.id,
@@ -99,8 +101,20 @@ test('quote and checkout carry the reviewed document UUID and progress reads the
     address: { city: 'Chicago' },
     shipping: 'MAIL',
   }, alice)
+  await assertRejects(() => desk.purchase(row.entity.eid, alice))
+  assertEquals(
+    (await desk.quoting(row.entity.eid, alice) as { total: number }).total,
+    2400,
+  )
   await desk.purchase(row.entity.eid, alice)
-  assertEquals(calls.find(([name]) => name === 'quote')![1].document, doc.id)
+  assertEquals(
+    calls.find(([name]) => name === 'quote_request')![1].document,
+    doc.id,
+  )
+  assertEquals(
+    calls.find(([name]) => name === 'quote_status')![1].request,
+    QUOTING,
+  )
   assertEquals(
     calls.find(([name]) => name === 'purchase')![1].document,
     doc.id,
@@ -204,6 +218,7 @@ test('a signed continuation binds a guest book before its quote or receipt can b
   let { desk } = fixture(), row = await desk.save(text, { via: alice.via })
   await desk.prepare(row.entity.eid, { via: alice.via })
   await desk.quote(row.entity.eid, {}, alice)
+  await desk.quoting(row.entity.eid, alice)
   await assertRejects(() => desk.owned(row.entity.eid, bob))
   await assertRejects(() => desk.purchase(row.entity.eid, bob))
   assertEquals(

@@ -3,7 +3,7 @@
 // and merchant activation are provisioned separately from deploying this code.
 import { derivedEid } from '@yaks/graph/identity'
 import { type Quote } from '@yaks/host/payments'
-import { type Order } from './fulfillment.ts'
+import { type Order, type Review } from './fulfillment.ts'
 import { type Cost, lulu, type Printer, type Receipt } from './lulu.ts'
 import { apply, query, repository, type Store } from './orders.ts'
 import { documents } from './render.ts'
@@ -28,6 +28,8 @@ type Settings = {
     margin: number
     contact: string
     sandbox?: boolean
+    /** The person who reads every paid order before it is printed. */
+    reviewer?: string
   }
 }
 type Sale = {
@@ -93,6 +95,11 @@ export let fixturePrinter = (store: Store, now: () => string): Printer => {
         tax: 0,
         total: 700 * print.quantity + 500,
       }),
+    arrival: () => {
+      let day = (n: number) =>
+        new Date(Date.parse(now()) + n * 86_400_000).toISOString().slice(0, 10)
+      return Promise.resolve({ earliest: day(7), latest: day(10) })
+    },
     find: async (reference) => {
       let receipt = await read(reference)
       return receipt ? { found: receipt } : { absent: true }
@@ -135,6 +142,85 @@ export let fixturePrinter = (store: Store, now: () => string): Printer => {
   }
 }
 
+export let APPROVE = 'Send it to Lulu'
+export let REJECT = 'Cancel and refund'
+
+/** The seller's review of one paid order: a decision in the reviewer's
+ * Updates, asked once, whose answer the next fulfillment step reads. */
+let review = async (
+  store: Store,
+  order: Order,
+  reviewer: string,
+  base: URL,
+): Promise<Review> => {
+  let decision = derivedEid(
+    JSON.stringify(['printbound review', order.entity.eid]),
+  )
+  let [asked] = await query<{ decided?: { choice?: string } }>(
+    store,
+    `.entity.eid=${decision}&?decided`,
+  )
+  if (asked) {
+    let choice = asked.decided?.choice
+    return {
+      verdict: choice === APPROVE
+        ? 'approved'
+        : choice === REJECT
+        ? 'rejected'
+        : 'pending',
+      decision,
+    }
+  }
+  let [row] = await query<
+    { service_quote: { snapshot: string }; print_quote?: { arrival?: object } }
+  >(store, `.entity.eid=${order.print_order.quote}`)
+  let quote: Quote = JSON.parse(row.service_quote.snapshot)
+  let { print, manifest } = order.print_order, a = print.address
+  let file = (blob: string) =>
+    new URL(`api/pay/artifacts/${encodeURIComponent(blob)}`, base).href
+  let arrival = row.print_quote?.arrival as
+    | { earliest: string; latest: string }
+    | undefined
+  await apply(store, [{
+    entity: { eid: decision },
+    task: {},
+    filed: { assignee: reviewer },
+    doc: { title: `Print “${print.title}” for ${a.name}?` },
+    decision: {
+      question: [
+        `A paid PrintBound order waits for you before it goes to Lulu.`,
+        `“${print.title}”: ${print.quantity} ${
+          print.quantity === 1 ? 'copy' : 'copies'
+        }, ${print.pages} pages, to ${a.name} in ${a.city}${
+          a.state_code ? ', ' + a.state_code : ''
+        } by ${print.shipping}${
+          arrival
+            ? ` (Lulu expects ${arrival.earliest} to ${arrival.latest})`
+            : ''
+        }. Paid ${
+          (quote.total / 100).toFixed(2)
+        } ${quote.currency.toUpperCase()}.`,
+        `Interior: ${file(manifest.interior.blob)}`,
+        `Cover: ${file(manifest.cover.blob)}`,
+      ].join('\n\n'),
+      choices: [
+        {
+          label: APPROVE,
+          description:
+            'These files print as they are; Lulu charges the PrintBound account.',
+        },
+        {
+          label: REJECT,
+          description: 'Nothing is printed and the buyer is refunded in full.',
+        },
+      ],
+      recommended: APPROVE,
+    },
+    print_review: { order: order.entity.eid },
+  }])
+  return { verdict: 'pending', decision }
+}
+
 export let runtime = async (
   env: Environment,
   request: Request,
@@ -162,6 +248,9 @@ export let runtime = async (
       : 'https://api.lulu.com',
     fetch: call,
   })
+  if (!preview && !settings.reviewer) {
+    throw new Error('PrintBound has no one to review orders before printing')
+  }
   if (!preview && (!env.LULU_KEY || !env.LULU_SECRET)) {
     throw new InputError(
       'The print seller must connect its authorized Lulu account before taking orders',
@@ -216,6 +305,10 @@ export let runtime = async (
       }
       return true
     },
+    review: (order) =>
+      preview
+        ? Promise.resolve({ verdict: 'approved', decision: 'preview' })
+        : review(env.APP, order, settings.reviewer!, appBase(request)),
     begin: (draft) => {
       if (!settings.font && !(draft.interior && draft.cover)) {
         throw new InputError(

@@ -320,6 +320,9 @@
         },
         "manifest": {
           "type": "object"
+        },
+        "arrival": {
+          "type": "object"
         }
       },
       "readers": "editor",
@@ -389,6 +392,9 @@
         },
         "sandbox": {
           "type": "boolean"
+        },
+        "reviewer": {
+          "type": "string"
         }
       },
       "readers": "editor",
@@ -788,6 +794,117 @@
       "rule": true,
       "description": "A native command failure stops only its current document continuation, retaining completed artifacts for explicit resume.",
       "match": "$job .print_preparation.continuation=$call, !print_document, !print_preparation_failed; $call .call.source=$job; $fault .output.source=$call, .refusal,.content.body=$reason; $job +print_preparation_failed.reason=$reason, +print_preparation_failed.call=$call, +print_preparation_failed.refusal=true"
+    },
+    "print_approved": {
+      "description": "The seller approved this paid order for printing; decision names the answered review, or preview.",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "decision": {
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_review": {
+      "description": "Marks a decision as the seller's review of one paid print order before it goes to the printer.",
+      "properties": {
+        "order": {
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_quoting": {
+      "description": "A buyer's quote request from the studio, checked when asked and priced by the app's next scheduled step; call is that step.",
+      "properties": {
+        "args": {
+          "type": "object"
+        },
+        "call": {
+          "type": "string"
+        },
+        "person": {
+          "type": "string"
+        },
+        "via": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "seller": {
+          "type": "string"
+        },
+        "authority": {
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_quoted": {
+      "description": "The service quote the scheduled step issued for this request.",
+      "properties": {
+        "quote": {
+          "type": "object"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_quoting_failed": {
+      "description": "Why this quote request could not be priced, in words for the buyer.",
+      "properties": {
+        "reason": {
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_quote_step": {
+      "tool": true,
+      "discoverable": false,
+      "floor": "editor",
+      "description": "Price one buyer's studio quote request as the app and record the issued quote.",
+      "input": {
+        "request": {
+          "type": "string"
+        }
+      },
+      "worker": "/service/quote_step"
+    },
+    "print_quoting_exception": {
+      "rule": true,
+      "description": "A failed pricing step ends its request with words the buyer can act on, instead of leaving it pending.",
+      "match": "$request .print_quoting.call=$call, !print_quoted, !print_quoting_failed; $call .call.source=$request; $fault .output.source=$call, .exception.value=$reason; $request +print_quoting_failed.reason=\"PrintBound could not price this just now. Request the quote again.\""
+    },
+    "book_quoting": {
+      "description": "The pending studio quote request for this book's prepared document.",
+      "properties": {
+        "request": {
+          "type": "string"
+        },
+        "document": {
+          "type": "string"
+        }
+      },
+      "component": true,
+      "type": "object"
     }
   }
 }

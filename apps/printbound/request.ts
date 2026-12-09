@@ -25,3 +25,7 @@ export let appBase = (request: Request): URL =>
     mounted(request),
     request.headers.get('x-yak-address') ?? request.url,
   )
+
+/** The print service's own doors, `/service/<name>`. */
+export let SERVICE =
+  /^\/service\/(prepare|quote|quote_request|quote_status|quote_step|purchase|order_status|cancel|step|reconcile|document_file|document_status|prepare_step)$/

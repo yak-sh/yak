@@ -30,6 +30,7 @@ export type Order = {
   }
   print_submission?: { at: string; reference: string; attempt: string }
   print_retry?: { at: string; submission: string }
+  print_approved?: { at: string; decision: string }
   print_receipt?: Receipt & { observed: string }
   print_cancel?: { at: string }
   print_cancelled?: { at: string }
@@ -56,9 +57,17 @@ export type Repository = {
     previous?: Order['print_submission'],
   ) => Promise<boolean>
 }
+/** The seller's look at a paid order before it goes to the printer: asked
+ * once, answered by a person, read again on every step until it is. */
+export type Review = {
+  verdict: 'pending' | 'approved' | 'rejected'
+  /** What the answer was given on: a decision row, or `preview`. */
+  decision: string
+}
 export type Fulfillment = {
   orders: Repository
   authorize: (order: Order) => Promise<boolean>
+  review: (order: Order) => Promise<Review>
   printer: Printer
   assets: (document: Manifest) => Promise<Files>
   refund: (order: Order, reference: string) => Promise<{ id: string } | null>
@@ -81,7 +90,7 @@ export let progress = (order: Order): string => {
   if (order.print_receipt) return order.print_receipt.status.toLowerCase()
   if (order.print_submission) return 'reconciling'
   return order.print_paid
-    ? 'paid'
+    ? order.print_approved ? 'approved' : 'awaiting_review'
     : order.print_expired
     ? 'expired'
     : 'payment_pending'
@@ -200,6 +209,21 @@ export let fulfill = async (ports: Fulfillment, id: string): Promise<Order> => {
     if (order.print_cancelled) return refund(ports, order)
     if (order.print_cancel && !order.print_cancel_denied) {
       return cancel(ports, order)
+    }
+    // Nothing reaches the printer until the seller has looked at it (M-12528).
+    if (
+      !order.print_receipt && !order.print_submission && !order.print_approved
+    ) {
+      let review = await ports.review(order)
+      if (review.verdict === 'pending') return order
+      if (review.verdict === 'rejected') {
+        await ports.orders.patch(id, { print_cancel: { at: ports.now() } })
+        return cancel(ports, await ports.orders.read(id))
+      }
+      await ports.orders.patch(id, {
+        print_approved: { at: ports.now(), decision: review.decision },
+      })
+      order = await ports.orders.read(id)
     }
     if (!order.print_receipt) order = await submit(ports, order)
     else {

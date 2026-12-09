@@ -59,6 +59,19 @@
       "component": true,
       "type": "object"
     },
+    "book_quoting": {
+      "description": "The pending studio quote request for this book's prepared document.",
+      "properties": {
+        "request": {
+          "type": "string"
+        },
+        "document": {
+          "type": "string"
+        }
+      },
+      "component": true,
+      "type": "object"
+    },
     "book_receipt": {
       "description": "The print service receipt returned by the most recent purchase; progress is read from the print provider.",
       "properties": {

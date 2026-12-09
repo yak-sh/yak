@@ -17,6 +17,21 @@ caller cannot replace its price or destination. Expired unpaid quotes stop
 scheduling work. A verified platform payment restarts its order even if the
 callback arrives after expiry.
 
+Every quote carries Lulu's `arrival{earliest, latest}` for its shipping level,
+read from `/shipping-options/`. A buyer on the studio's own pages holds no role
+on the space, so the platform will not let their request call out through the
+Lulu connection: `quote_request` checks their document and destination, records
+`print_quoting`, and the scheduled `print_quote_step` prices it as the app.
+`quote_status` reads the quote, or the reason it could not be priced. Callers
+that reach the service as a service call, as CrayonBloom does, keep `quote`.
+
+A paid order waits for the seller before it reaches the printer. The first step
+after payment writes one decision, assigned to `print_service.reviewer`, with
+the order's destination, shipping, total and both PDFs; the order reads
+`awaiting_review` until it is answered. "Send it to Lulu" records
+`print_approved` and the order is submitted; "Cancel and refund" cancels it with
+no print job. Preview spaces approve their own simulated orders.
+
 A paid order stores a durable `print_submission{at,reference,attempt}` before
 its first supplier submission. Exactly matching provider receipts are recovered
 through Lulu's paginated search API. A failed or incomplete lookup is never

@@ -57,6 +57,7 @@ let setup = () => {
   let jobs: Receipt[] = [], submissions = 0, refunds = 0, reports = 0, urls = 0
   let ports: Fulfillment = {
     authorize: () => Promise.resolve(true),
+    review: () => Promise.resolve({ verdict: 'approved', decision: 'review' }),
     orders: {
       read: () => Promise.resolve(structuredClone(order)),
       patch: (_, patch) => {
@@ -88,6 +89,8 @@ let setup = () => {
           tax: 500,
           total: 3500,
         }),
+      arrival: () =>
+        Promise.resolve({ earliest: '2026-11-17', latest: '2026-11-20' }),
       find: () =>
         Promise.resolve(jobs.length ? { found: jobs[0] } : { absent: true }),
       submit: (_, print, files) => {
@@ -143,6 +146,29 @@ test('a pending payment never creates a print submission', async () => {
   delete f.order.print_paid
   equal(progress(await fulfill(f.ports, 'order')), 'payment_pending')
   equal(f.counts().submissions, 0)
+})
+
+test('a paid order reaches the printer only once the seller approves it', async () => {
+  let f = setup(), verdict: 'pending' | 'approved' = 'pending'
+  f.ports.review = () => Promise.resolve({ verdict, decision: 'review' })
+  equal(progress(await fulfill(f.ports, 'order')), 'awaiting_review')
+  equal(progress(await fulfill(f.ports, 'order')), 'awaiting_review')
+  equal(f.counts().submissions, 0)
+  verdict = 'approved'
+  equal(progress(await fulfill(f.ports, 'order')), 'unpaid')
+  equal(f.order.print_approved?.decision, 'review')
+  f.ports.review = () => Promise.reject(new Error('asked again'))
+  await fulfill(f.ports, 'order')
+  equal(f.counts().submissions, 1)
+})
+
+test('a rejected order is cancelled and refunded without a print job', async () => {
+  let f = setup()
+  f.ports.review = () =>
+    Promise.resolve({ verdict: 'rejected', decision: 'review' })
+  equal(progress(await fulfill(f.ports, 'order')), 'refunded')
+  equal(f.counts().submissions, 0)
+  equal(f.counts().refunds, 1)
 })
 
 test('paid fulfillment preserves unpaid, production and shipment observations', async () => {

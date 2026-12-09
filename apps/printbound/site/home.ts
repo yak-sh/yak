@@ -188,7 +188,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
             h(
               Hero.Aside,
               {},
-              "Ordering isn't open yet. Make your book and review every page today; quotes and orders are previews.",
+              'Ordering is open. Every quote shows the price and the dates Lulu expects to deliver before you pay.',
             ),
             h(
               Hero.Note,
@@ -430,7 +430,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
               h(
                 Price.Fine,
                 {},
-                "Softcover from $34.99 · ordering isn't open yet.",
+                'Softcover from $34.99.',
               ),
             ),
           ),

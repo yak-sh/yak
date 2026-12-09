@@ -315,13 +315,20 @@ studio('offers a first book on an empty shelf', await desk(''), (d) => {
   return Promise.resolve()
 })
 
-let quote = { currency: 'USD', total: 4210, shipping: 'MAIL', expires: 0 }
+let quote = {
+  currency: 'USD',
+  total: 4210,
+  shipping: 'MAIL',
+  arrival: { earliest: '2026-12-18', latest: '2026-12-22' },
+  expires: 0,
+}
 let quoted = row('a', prepared)
 studio(
   'quotes a prepared book for its destination and follows its checkout',
   await desk('/book/a', {
     book: () => quoted,
-    quote: () => (quoted = { ...quoted, book_quote: { quote } }, {}),
+    quote: () => ({ id: 'q', pending: true }),
+    quoting: () => (quoted = { ...quoted, book_quote: { quote } }, quote),
     purchase: () => ({ checkout: 'https://pay.test/a' }),
   }),
   async (d) => {
@@ -352,7 +359,9 @@ studio(
         phone_number: '',
       },
     }])
+    equal(d.sent('quoting'), [{ id: 'a' }])
     match(d.root.textContent, /\$42\.10/)
+    match(d.root.textContent, /Arrives.*Dec 18.*Dec 22/)
     await d.press('Continue to PrintBound checkout')
     equal([d.sent('purchase'), d.went], [[{ id: 'a' }], [
       'https://pay.test/a',

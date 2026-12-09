@@ -220,6 +220,14 @@ export let start = async (root: Element, page: Page) => {
     }
     if (pageId === id) await open()
   }
+  let quoting = async (id: string): Promise<void> => {
+    let result = await request<{ pending?: boolean }>('quoting', { id })
+    if (result?.pending) {
+      after(POLL, () => quoting(id).catch(fail))
+      return
+    }
+    if (pageId === id) await open()
+  }
 
   let sent =
     (send: (form: HTMLFormElement) => Promise<unknown>) =>
@@ -308,13 +316,15 @@ export let start = async (root: Element, page: Page) => {
     }),
     quote: sent(async (form) => {
       let { quantity, shipping, ...address } = read(form)
+      let id = book!.entity.eid
       await request('quote', {
-        id: book!.entity.eid,
+        id,
         quantity: Number(quantity),
         shipping,
         address,
       })
-      await open()
+      tell('Asking Lulu for the price and delivery dates…')
+      await quoting(id)
     }),
     purchase: acted('purchase'),
     progress: acted('progress'),

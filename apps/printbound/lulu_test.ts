@@ -76,6 +76,35 @@ test('Lulu quotes bind quantity, full shipping address and selected shipping lev
   })
 })
 
+test('Lulu says when the chosen shipping level arrives, and refuses one it does not offer', async () => {
+  let printer = adapter((url, init) => {
+    equal(url.pathname, '/shipping-options/')
+    equal(JSON.parse(String(init?.body)).shipping_address, {
+      street1: '1 A St',
+      city: 'City',
+      postcode: '10001',
+      country: 'US',
+    })
+    return json([
+      {
+        level: 'MAIL',
+        min_delivery_date: '2026-12-28',
+        max_delivery_date: '2027-01-04',
+      },
+      {
+        level: 'EXPRESS',
+        min_delivery_date: '2026-12-17T00:00:00Z',
+        max_delivery_date: '2026-12-19',
+      },
+    ])
+  })
+  equal(await printer.arrival(print), {
+    earliest: '2026-12-17',
+    latest: '2026-12-19',
+  })
+  await failed(() => printer.arrival({ ...print, shipping: 'GROUND' }))
+})
+
 test('Lulu signs in with the key and secret as one Basic credential', async () => {
   let sent: RequestInit | undefined
   let printer = lulu({

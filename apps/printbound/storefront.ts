@@ -115,6 +115,8 @@ export let storefront = async (
       result = await desk.preparation(value.id, caller)
     } else if (route === 'quote') {
       result = await desk.quote(value.id, value, caller)
+    } else if (route === 'quoting') {
+      result = await desk.quoting(value.id, caller)
     } else if (route === 'purchase') {
       result = await desk.purchase(value.id, caller)
     } else if (route === 'progress') {
