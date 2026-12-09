@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { planned, scriptImports } from './assets.ts'
 import type { ObjectHost } from '@yaks/platform/object-hosts'
 import { inline } from '@yaks/esbuild/inline'
+import { scripts } from '@yaks/esbuild/scripts'
 import { openProgram } from '@yaks/platform/open-script'
 import { openingProgram } from '@yaks/web/opening'
 import { recoveryProgram } from '@yaks/web/release-recovery'
@@ -144,7 +145,7 @@ export let options = (
           : undefined
       })
     },
-  }],
+  }, scripts],
   minify: true,
   keepNames: true,
   sourcemap: true,

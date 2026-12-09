@@ -1,4 +1,5 @@
 import { inPage } from '@yaks/ui/in-page'
+import { script } from '@yaks/ui/script'
 type Browser =
   & Pick<
     typeof globalThis,
@@ -22,8 +23,7 @@ type Fit = {
 /** Fit `list` once to its own box, which its page sizes to the room left
  * for it: every row shown that fits whole, the rest hidden behind More,
  * unless More stands open. Its own text runs in the page as it is drawn
- * (`fitScript`), so it names no function inside it and reaches for nothing
- * outside it.
+ * (`fitScript`), so it reaches for nothing outside it.
  *
  * Each write lays the side out again (and restyles what its `:has()` rules
  * reach), so every row is measured before any is hidden, and a fit that
@@ -42,33 +42,26 @@ export let fitOnce = (
   let all = ([...list.children] as HTMLElement[]).filter((row) => row !== more)
   if (!view.clientHeight || !all.length) return
   let open = more.getAttribute('aria-expanded') == 'true'
+  let hidden = () => all.map((row) => row.hidden)
   // Read before any write, while the side is laid out as it stands: the
   // room is the same as with every row shown and More hidden, which is
-  // what a fit measures. Nothing here names a function, which a bundler
-  // would wrap in a helper this code, run alone, does not have.
+  // what a fit measures.
   let floor = list.getBoundingClientRect().top + list.clientTop +
     list.clientHeight - parseFloat(win.getComputedStyle(list).paddingBottom)
   let height = all[0].getBoundingClientRect().height
   let held = list as HTMLElement & { [fit: symbol]: Fit | undefined }
   let key = Symbol.for('@yaks/ux/fit-list')
   let last = held[key]
-  if (
-    last && last.open == open && last.rows.length == all.length &&
-    all.every((row, i) =>
-      row == last.rows[i] && row.hidden == last.hidden[i]
-    ) &&
-    more.hidden == !(open || last.hidden.some(Boolean)) &&
-    (open || (last.floor == floor && last.height == height))
-  ) return
+  let unchanged = (was: Fit) =>
+    was.open == open && was.rows.length == all.length &&
+    all.every((row, i) => row == was.rows[i]) &&
+    hidden().every((hid, i) => hid == was.hidden[i]) &&
+    more.hidden == !(open || was.hidden.some(Boolean)) &&
+    (open || (was.floor == floor && was.height == height))
+  if (last && unchanged(last)) return
   for (let row of all) row.hidden = false
   more.hidden = !open
-  let seen: Fit = {
-    open,
-    floor,
-    height,
-    rows: all,
-    hidden: all.map(() => false),
-  }
+  let seen: Fit = { open, floor, height, rows: all, hidden: hidden() }
   held[key] = seen
   if (open) return
   let bottoms = all.map((row) => row.getBoundingClientRect().bottom)
@@ -77,14 +70,16 @@ export let fitOnce = (
   more.hidden = false
   let reserve = more.getBoundingClientRect().bottom - end
   all.forEach((row, i) => row.hidden = bottoms[i] > floor - reserve)
-  seen.hidden = all.map((row) => row.hidden)
+  seen.hidden = hidden()
 }
 
 /** The code of a script that fits the page's list as the page is drawn,
  * before its first paint: put inside what scrolls with it, after the list
  * and all that follows it. */
 export let fitScript = (): string =>
-  `{let list=document.currentScript.closest('[data-fit-scroll]')?.querySelector('[data-fit-list]');if(list)(${fitOnce})(list,window)}`
+  `{let list=document.currentScript.closest('[data-fit-scroll]')?.querySelector('[data-fit-list]');if(list)(${
+    script(fitOnce)
+  })(list,window)}`
 
 /** Keep whole rows in the list's box, leaving room for the disclosure. The
  * page sizes the box to the room the rest of its scroller leaves it, and

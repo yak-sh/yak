@@ -454,3 +454,12 @@ Toolkit entries instead hold the compiler's current exact source digest in
 `version`, with `resolved: "platform"`. Old toolkit pins (including old registry
 versions) are never passed to the npm installer. The current catalog replaces
 that provenance on every compile, while external versions remain pinned.
+
+## Inline scripts
+
+`inline(source)` minifies a function's source for an HTML `<script>`. `scripts`
+(`@yaks/esbuild/scripts`) is a plugin for a bundle that keeps names: it puts
+each `script(fn)` (`@yaks/ui/script`) in its place as `fn`'s source compiled
+apart. Keeping names wraps each function named inside `fn` in a helper the
+bundle defines, which a page's inline script would call and not have. `fn` is a
+name its module exports.

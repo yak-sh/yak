@@ -11,6 +11,7 @@
     "./file": "./file.ts",
     "./link": "./link.ts",
     "./inline": "./inline.ts",
+    "./scripts": "./scripts.ts",
     "./pack": "./pack.ts",
     "./resolve": "./resolve.ts",
     "./dependencies": "./dependencies.ts"

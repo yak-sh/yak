@@ -95,6 +95,7 @@ equal(
 | `@yaks/ui/navigate`        | Browser: `start` follows a server-drawn site's links in place, `swap`/`morph` lay a fetched page over the one shown keeping shared nodes; `arrived`, `leaving` for scripts across swaps |
 | `@yaks/ui/motion`          | Browser: `leave(el)` plays something's way out (`data-leaving`) and answers once it has; `depart`, `stay`; `ARRIVE`, `LEAVING`                                                          |
 | `@yaks/ui/in-page`         | `inPage()`: whether a script runs in a browser page, a document at an address, and binds it as it loads                                                                                 |
+| `@yaks/ui/script`          | `script(fn)`: the text of a function a page runs alone in an inline script; a bundle puts it in place compiled apart (@yaks/esbuild/scripts)                                            |
 | `@yaks/ui/idle`            | `whenIdle(run)`: run what a hidden view draws ahead once the tab is idle, so a press shows it drawn and still; `Later`                                                                  |
 | `@yaks/ui/contributions`   | Browser-safe `gather` and `Contributions`                                                                                                                                               |
 | `@yaks/ui/guide`           | `Guide`, `Specimens`, `Contents`, `Page`, `sections`, `stopsOf`, `stops`, `title`                                                                                                       |

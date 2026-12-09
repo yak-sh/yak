@@ -64,6 +64,7 @@
     "./motion": "./motion.ts",
     "./navigate": "./navigate.ts",
     "./in-page": "./in-page.ts",
+    "./script": "./script.ts",
     "./idle": "./idle.ts",
     "./ahead": "./ahead.ts",
     "./overlays": "./overlays.ts",
