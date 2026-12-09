@@ -122,3 +122,35 @@ test('a press the sign-in answers elsewhere, or with a key held, is the browser�
   assertEquals(await held.press('.Nav_SignIn', { metaKey: true }), false)
   assertEquals(held.body.dataset.door, undefined)
 })
+
+test('Sign up or Sign in pressed while the sign-in stands keeps it, and puts the cursor in its box', async () => {
+  let { document, body, press, seen } = opened()
+  await press('.Nav_SignIn')
+  let focused = 0
+  document.querySelector<HTMLElement>('#sign-in-address')!.focus = () =>
+    focused++
+  for (let [i, link] of ['.Nav_SignUp', '.Nav_SignIn'].entries()) {
+    assert(await press(link), link)
+    assertEquals(body.dataset.door, 'in')
+    assertEquals(seen.pushed, ['https://yaks.app/login'])
+    assertEquals(seen.went, [])
+    assertEquals(focused, i + 1)
+  }
+})
+
+test('the sign-in’s words take the room the hero’s words had, so the yak and his line stay put', async () => {
+  let { document, hero, press } = opened()
+  let words = () => document.querySelector('.Door_Words') as HTMLElement
+  let div = Object.getPrototypeOf(hero())
+  let was = div.getBoundingClientRect
+  // the hero 569px tall with its own words, 415px with the sign-in's 300px
+  div.getBoundingClientRect = function (this: Element) {
+    return { height: this == hero() ? (words() ? 415 : 569) : 300 }
+  }
+  try {
+    await press('.Nav_SignIn')
+  } finally {
+    div.getBoundingClientRect = was
+  }
+  assertEquals(words().style.getPropertyValue('--room'), '454px')
+})

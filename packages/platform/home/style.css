@@ -1168,7 +1168,8 @@
 
 /* Going to sign in in the hero (door.js): what stands under the hero drops
    and fades away and is gone, the hero's words go up and out, the sign-in's
-   come up in their place, and the yak hops. Back plays it the other way.
+   come up in their place, in the room theirs took (door.js `--room`), and
+   the yak hops where he sits. Back plays it the other way.
    For anyone who asks for less motion, only the fades. */
 .Story_Page:is([data-door='leaving'], [data-door='in']) :is(.Home_Desk > :not(.Story_Hero), .Home_After, .Home_Foot) {
   animation: Door-drop .5s cubic-bezier(.5, 0, .75, 0) both;
@@ -1193,6 +1194,8 @@
 }
 
 .Story_Page .Home_Words > .Door_Words {
+  align-content: start;
+  min-height: var(--room, auto);
   animation: Door-come .5s cubic-bezier(.25, 1, .5, 1) both;
 }
 

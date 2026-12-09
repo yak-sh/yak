@@ -5,8 +5,11 @@
 // and out, the yak hops for joy, and the sign-in's words come in where they
 // were: the sign-in page's own words, fetched (workers/yak signin-pages.ts
 // `door`), so its fields, its codes and where it sends are the page's and
-// nothing here. The address becomes the sign-in's, so Back brings the home
-// page back the way it went, and a link to the sign-in opens it whole.
+// nothing here. The sign-in's words take the room the hero's had, so the
+// yak, his line and the ground under the sky stay where they were. The
+// address becomes the sign-in's, so Back brings the home page back the way
+// it went, and a link to the sign-in opens it whole. A press of Sign in or
+// Sign up while the sign-in stands there puts the cursor in its box.
 //
 // For anyone who asks for less motion the words cross-fade and nothing
 // drops, hops or turns. A press with a key held, of a link to somewhere
@@ -61,6 +64,16 @@
     return shown
   }
 
+  let field = () => open?.words?.querySelector('input:not([type=hidden])')
+
+  // he hops where he is: in his seat, or out in the margin (wander.js)
+  let cheer = () => {
+    let yak = document.querySelector('.Wander') ?? slot
+    if (!yak || calm.matches) return
+    yak.dataset.cheer = ''
+    setTimeout(() => delete yak.dataset.cheer, 1200)
+  }
+
   let open = null
   let enter = async (href, push) => {
     if (open) return
@@ -80,21 +93,21 @@
       return
     }
     open.words = placed(door.words)
+    let room = hero.getBoundingClientRect().height
     // over his seat and the line, as the hero's own words were
     if (slot?.parentElement == hero) slot.before(open.words)
     else hero.append(open.words)
     page.dataset.door = 'in'
+    // the room the hero's words leave, given to the sign-in's (style.css)
+    let left = room - hero.getBoundingClientRect().height
+    if (left > 0) {
+      let { height } = open.words.getBoundingClientRect()
+      open.words.style.setProperty('--room', `${height + left}px`)
+    }
     document.title = door.title
     if (push) history.pushState({ door: href }, '', href)
-    // he hops where he is: in his seat, or out in the margin (wander.js)
-    let yak = document.querySelector('.Wander') ?? slot
-    if (yak && !calm.matches) {
-      yak.dataset.cheer = ''
-      setTimeout(() => delete yak.dataset.cheer, 1200)
-    }
-    open.words.querySelector('input:not([type=hidden])')?.focus({
-      preventScroll: true,
-    })
+    cheer()
+    field()?.focus({ preventScroll: true })
   }
 
   let leave = async () => {
@@ -126,9 +139,12 @@
   if (hero && page) {
     addEventListener('click', (e) => {
       let to = toDoor(e)
-      if (to && !open) {
+      // another sign-in than the one standing is the browser's
+      if (to && (!open || to.href == open.href)) {
         e.preventDefault()
-        enter(to.href, true)
+        if (!open) return enter(to.href, true)
+        cheer()
+        field()?.focus({ preventScroll: true })
         return
       }
       // the sign-in's way home, while it stands in the hero, is Back
