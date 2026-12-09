@@ -27,7 +27,7 @@ export let providers = (
     claude: deferredModel(
       () =>
         import('./mod.ts').then(({ claude }) =>
-          claude({ account, ...options })
+          claude({ account, env: lent.env, ...options })
         ),
       {
         vocab: claudeDoc,

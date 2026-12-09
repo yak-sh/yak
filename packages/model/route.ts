@@ -281,9 +281,9 @@ const RUN = 20
  * spent or nearly so, or whose week is used up, goes after every account
  * with room, however close its week is to resetting, and the answer says
  * `full` where none has any. An account a person's session runs on (`kept`)
- * goes after the other accounts while any is under pace, so spawns leave it to the
- * person: it is taken only where every other is over pace or spent. Nothing
- * where there are no accounts.
+ * goes after every other account with room, however far over its pace that
+ * one is, so runs leave it to the person: it is taken only where every other
+ * is spent. Nothing where there are no accounts.
  *
  * ```ts
  * import { freest } from './route.ts'
@@ -324,14 +324,15 @@ const RUN = 20
  * equal(freest({ accounts, readings: [week('a', 20), hours('a', 40), week('b', 50)], now })?.account, 'b')
  * equal(freest({ accounts: [{ ...accounts[0], running: 1 }, accounts[1]], readings: [week('a', 20), week('b', 50)], now })?.account, 'b')
  * equal(freest({ accounts: [], readings: [], now }), undefined)
- * // An account a person's session runs on is left to it while another is
- * // under its pace, and taken once every other is over.
- * equal(freest({ accounts, readings: [week('a', 20), week('b', 40)], now, kept: ['a'] }), {
+ * // An account a person's session runs on is left to it while another has
+ * // room, over its pace or not, and taken once every other is spent.
+ * equal(freest({ accounts, readings: [week('a', 20), week('b', 50)], now, kept: ['a'] }), {
  *   account: 'b',
- *   why: '.claude-teams is 3 points under its weekly pace, ' +
+ *   why: '.claude-teams is 7 points over its weekly pace, ' +
  *     '.claude is 23 points under its weekly pace, kept for an operator',
  * })
- * equal(freest({ accounts, readings: [week('a', 20), week('b', 50)], now, kept: ['a'] })?.account, 'a')
+ * equal(freest({ accounts, readings: [week('a', 20), hours('b', 40), week('b', 50)], now, kept: ['a'] })?.account, 'b')
+ * equal(freest({ accounts, readings: [week('a', 20), week('b', 100)], now, kept: ['a'] })?.account, 'a')
  * equal(freest({ accounts, readings: [week('a', 20)], now, kept: ['b'] })?.account, 'a')
  * ```
  */
@@ -384,7 +385,7 @@ export let freest = (
       kept: kept.has(a.account),
     }
   })
-  let spare = weighed.some((w) => !w.kept && !w.spent && w.under >= 0)
+  let spare = weighed.some((w) => !w.kept && !w.spent)
   let tier = (w: typeof weighed[0]) => w.spent ? 2 : w.kept && spare ? 1 : 0
   weighed.sort((x, y) => tier(x) - tier(y) || y.score - x.score)
   if (!weighed.length) return

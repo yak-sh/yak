@@ -14,6 +14,7 @@ import { claudeDoc } from './vocab.ts'
  * @module
  */
 import {
+  accountEid,
   acknowledged,
   began,
   type Item,
@@ -23,6 +24,7 @@ import {
   ModelError,
   type Reply,
   type Request,
+  signingIn,
   submitted,
   type Usage,
 } from '@yaks/model'
@@ -38,6 +40,9 @@ export type Options = {
   /** the account the CLI signs in with (@yaks/model `accountEid`), whose
    * plan the limits a reply carries are of */
   account?: string
+  /** the host's environment, read for `HOME` where a request names an
+   * account ({@link Request.account}) */
+  env?: (name: string) => string | undefined
   clock?: Parameters<typeof watchdog>[1]
   spawn?: (program: string, options: CommandOptions) => Child
 }
@@ -333,15 +338,27 @@ let spawn = (program: string, options: CommandOptions) =>
 /** A started CLI process and its empty working directory. */
 type Proc = { child: Child; cwd: string; ended: boolean }
 
-let start = async (opts: Options, model: string, effort?: string) => {
+// What signs a step's CLI in with the account its request names: the
+// variable naming that account's directory, and nothing for the account
+// Claude Code keeps by default (@yaks/model `signingIn`).
+let signedIn = (opts: Options, account?: string): Record<string, string> => {
+  if (!account) return {}
+  let { HOME: _, ...env } = signingIn('claude', account, {
+    HOME: opts.env?.('HOME') ?? '',
+  })
+  return env
+}
+
+let start = async (opts: Options, req: Request) => {
   let cwd = await io.makeTempDir({ prefix: 'yak-claude-' })
   let child = (opts.spawn ?? spawn)(opts.command ?? 'claude', {
-    args: [...opts.args ?? [], ...argv(model, effort)],
+    args: [...opts.args ?? [], ...argv(req.model, req.effort)],
     cwd,
     stdin: 'piped',
     stdout: 'piped',
     stderr: 'piped',
     env: {
+      ...signedIn(opts, req.account),
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     },
@@ -394,25 +411,26 @@ let lines = (stream: ReadableStream<Uint8Array<ArrayBuffer>>) => {
  * is ended: nothing one step sends reaches another's reply.
  */
 export let claude = (opts: Options = {}): Model & AsyncDisposable => {
-  // The process the next step of each model and effort takes.
+  // The process the next step of each model, effort and account takes.
   let spares = new Map<string, Promise<Proc | undefined>>()
-  let key = (req: Request) => JSON.stringify([req.model, req.effort ?? null])
+  let key = (req: Request) =>
+    JSON.stringify([req.model, req.effort ?? null, req.account ?? null])
   let spare = (req: Request) => {
     if (spares.has(key(req))) return
-    spares.set(
-      key(req),
-      start(opts, req.model, req.effort).catch(() => undefined),
-    )
+    spares.set(key(req), start(opts, req).catch(() => undefined))
   }
-  let accounted = (limits: Limit[]): Limit[] =>
-    opts.account ? limits.map((l) => ({ ...l, account: opts.account })) : limits
+  // The limits a reply carries are of the account its step signed in with.
+  let accounted = (limits: Limit[], req: Request): Limit[] => {
+    let account = req.account ? accountEid(req.account) : opts.account
+    return account ? limits.map((l) => ({ ...l, account })) : limits
+  }
   let take = async (req: Request) => {
     let held = spares.get(key(req))
     spares.delete(key(req))
     let proc = await held
     if (proc && !proc.ended) return proc
     if (proc) await end(proc)
-    return await start(opts, req.model, req.effort)
+    return await start(opts, req)
   }
   return Object.assign(async (req: Request): Promise<Reply> => {
     if (req.questions) {
@@ -515,7 +533,7 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
       }
       return Object.assign(reply, {
         claudeSession: session,
-        ...limits.length ? { limits: accounted(limits) } : {},
+        ...limits.length ? { limits: accounted(limits, req) } : {},
       })
     } catch (error) {
       kill()
@@ -528,7 +546,7 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
       }
       signal?.throwIfAborted()
       if (error instanceof ModelError && error.limits) {
-        error.limits = accounted(error.limits)
+        error.limits = accounted(error.limits, req)
       }
       let failed = await proc?.child.status.then(() => {}, (e) => e)
       if (io.isNotFound(error) || io.isNotFound(failed)) {

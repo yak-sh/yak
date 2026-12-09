@@ -115,12 +115,12 @@ import {
   PLAN_SPENT,
   PlanSpent,
   spentPlan,
-} from './accounts.ts'
+} from '@yaks/session/accounts'
 import { continuing } from './brief.ts'
 import { complete } from './completion.ts'
 import { type Asked, asked, carry, going, proc } from './asked.ts'
 
-export { type Account, offeredTo } from './accounts.ts'
+export { type Account, offeredTo } from '@yaks/session/accounts'
 export { type Asked, asked, carry, requestOf, spelling } from './asked.ts'
 
 /** How a spawn runs, all optional. */

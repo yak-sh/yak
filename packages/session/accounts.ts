@@ -46,7 +46,7 @@ let open = (a: Comp, now: number, defaultCodex?: unknown) =>
  * left out.
  *
  * ```ts
- * import { offeredTo } from '@yaks/spawn'
+ * import { offeredTo } from '@yaks/session/accounts'
  *
  * // let rows = await offeredTo(graph, 'claude')
  * ```
@@ -78,18 +78,34 @@ let operated = async (g: Graph, homes: Map<string, string>) => {
   ).map(([eid]) => eid)
 }
 
-// Count the first account request once per session. A request committed before
-// its process starts takes a share too, so a burst sees its own assignments.
-let assigned = async (g: Graph) => {
-  let rows = await g.read(
-    line`.entry .using.account !ask !lines .entry.session.session
-      !entry.session.exit !entry.session.stop !entry.session.native
-      .entry.session.session.ended!=true .order=entry.seq
-      .fields=entry.session,using.account`,
-  )
+// A native session counts as working an account while it has asked on it
+// this recently.
+const ASKING = 10 * 60_000
+
+// Count the first account request once per session: of each command run not
+// over, and of each native session asking in the last ten minutes. A request
+// committed before its process starts takes a share too, so a burst sees its
+// own assignments.
+let assigned = async (g: Graph, now: number) => {
+  let since = new Date(now - ASKING).toISOString()
+  let [runs, native] = await Promise.all([
+    // Command runs are @yaks/process's, where the graph declares them.
+    !g.vocab.comp('exit') ? [] : g.read(
+      line`.entry .using.account !ask !lines .entry.session.session
+        !entry.session.exit !entry.session.stop !entry.session.native
+        .entry.session.session.ended!=true .order=entry.seq
+        .fields=entry.session,using.account`,
+    ),
+    // When a native session asked is @yaks/provenance's `created`.
+    !g.vocab.comp('created') ? [] : g.read(
+      line`.entry .ask .using.account .entry.session.native
+        .created.at>${since} .order=entry.seq
+        .fields=entry.session,using.account`,
+    ),
+  ])
   let seen = new Set<unknown>()
   let counts = new Map<string, number>()
-  for (let row of rows) {
+  for (let row of [...runs, ...native]) {
     let session = comp(row, 'entry')?.session
     if (seen.has(session)) continue
     seen.add(session)
@@ -128,7 +144,7 @@ export let best = async (
       ? readUsage(g)
       : [],
     rows.length > 1 ? operated(g, homes) : [],
-    rows.length > 1 ? assigned(g) : new Map<string, number>(),
+    rows.length > 1 ? assigned(g, now) : new Map<string, number>(),
   ])
   let chosen = freest({
     accounts: [...homes].map(([account, home]) => ({
@@ -151,7 +167,7 @@ export let best = async (
 
 /** The offered account a run is best given, and whether its plan is full.
  * One a person's live session runs on is left to that person while another
- * is under its pace ({@link freest} `kept`). */
+ * has room ({@link freest} `kept`). */
 export let offered = async (
   g: Graph,
   runner: string,
@@ -169,6 +185,19 @@ export let PLAN_SPENT = 'Plan capacity unavailable'
 
 export class PlanSpent extends Error {}
 
+// The CLI a provider runs on this machine, where it keeps accounts here
+// (@yaks/model `ACCOUNTS`): none for remote machines, recordings and
+// transports that run no local CLI.
+let localRunner = async (g: Graph, provider: unknown) => {
+  if (!provider || !g.vocab.comp('account') || !g.vocab.comp('rate_limit')) {
+    return
+  }
+  let row = comp((await g.get([String(provider)], ['provider']))[0], 'provider')
+  if (row?.transport != 'process' || row.machine || row.recorded) return
+  let runner = String(row.api ?? row.name)
+  return Object.hasOwn(ACCOUNTS, runner) ? runner : undefined
+}
+
 /** Whether the offered account for a local process model is already full.
  * Remote machines, recordings and transports that do not use a local CLI
  * account have no local plan to check. An unread plan may be tried. */
@@ -177,20 +206,8 @@ export let accountFull = async (
   using: Comp,
   now: number,
 ): Promise<boolean> => {
-  let provider = comp(
-    (await g.get([String(using.provider)], ['provider']))[0],
-    'provider',
-  )
-  if (
-    provider?.transport != 'process' || provider.machine || provider.recorded
-  ) return false
-  let runner = String(provider.api ?? provider.name)
-  if (
-    !Object.hasOwn(ACCOUNTS, runner) || !g.vocab.comp('account') ||
-    !g.vocab.comp('rate_limit')
-  ) {
-    return false
-  }
+  let runner = await localRunner(g, using.provider)
+  if (!runner) return false
   let chosen = await offered(
     g,
     runner,
@@ -198,4 +215,38 @@ export let accountFull = async (
     (eid) => !using.account || eid == using.account,
   )
   return chosen?.full === true
+}
+
+/**
+ * The `using` a native session's step asks with, and the directory of the
+ * account its provider's CLI signs in with. Where the provider runs a local
+ * CLI that keeps accounts, that is the offered account `using` names, else
+ * the one {@link offered} gives it, written into `using{account}` so the
+ * step's ask records it and every later step reads it back: a session keeps
+ * one account, and its prompt cache, until it moves to another provider. Any
+ * other provider, or none offered, leaves `using` as it is.
+ *
+ * ```ts
+ * import { accountUsing } from '@yaks/session/accounts'
+ *
+ * // let { using, home } = await accountUsing(graph, asked, Date.now())
+ * ```
+ */
+export let accountUsing = async (
+  g: Graph,
+  using: Comp | undefined,
+  now: number,
+  readUsage?: ReadUsage,
+): Promise<{ using?: Comp; home?: string }> => {
+  let runner = await localRunner(g, using?.provider)
+  if (!using || !runner) return { using }
+  let rows = await offeredTo(g, runner, now)
+  let named = rows.find((b) => b.entity.eid == using.account)
+  if (named) return { using, home: String(comp(named, 'account')!.home) }
+  let chosen = await best(g, rows, now, readUsage)
+  if (!chosen) {
+    let { account: _, ...rest } = using
+    return { using: rest }
+  }
+  return { using: { ...using, account: chosen.eid }, home: chosen.home }
 }

@@ -11,8 +11,13 @@ then choose the provider and a Claude Code model alias or full name:
 yak session new 'Read the task graph' --provider claude --model haiku
 ```
 
-The harness host needs the `claude` executable and subscription sign-in. Model
-and provider selection remain graph rows (`@yaks/model`); `list()` advertises
+The harness host needs the `claude` executable and subscription sign-in. A
+request that names an `account` (an `account{home}` directory) runs its CLI
+signed in with that account (`CLAUDE_CONFIG_DIR`, none for `~/.claude`), and the
+plan limits its reply carries are that account's; the harness names the one the
+spawn picker gives the session (@yaks/session/accounts `accountUsing`), so
+native sessions leave the account a person is talking on to them. Model and
+provider selection remain graph rows (`@yaks/model`); `list()` advertises
 `haiku`, `sonnet`, `opus`, resolved by the installed CLI. No default model,
 release, context window or API price is invented here. A full model name can
 also be requested and confirmed by the normal provider resolver.

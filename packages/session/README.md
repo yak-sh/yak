@@ -1053,17 +1053,24 @@ The main module exports:
 Additional entry points are `@yaks/session/vocab`, `/graph` (with
 `authenticate`), `/tools`, `/cli` (local context hooks), `/views`, `/service`
 (the duty that reads transcripts), `/tail` (the importer) and `/transcript`
-(`transcript()` alone, for a reader that runs no session). `/views` is `views`,
-the portable renderers; `joined`, which entries make the lines of a conversation
-(a result joins the call it answers); `conversationKinds`, loaded when asked
-for; `conversationViews`, a session's `Conversation` view, which asks for its
-entries, draws each line by those kinds and hands them to @yaks/ux's
-`Conversation`, which follows its reader; and `inspectViews`, how the inspector
-(@yaks/inspect) draws an entry and a session: an entry as a turn of its
-conversation (`Inspect.Turn`), the turns either side of it
-(`Inspect.Conversation`, what a belief citing the entry shows), the entry's page
-inside its conversation, and a session's page with its status, brief and latest
-turns.
+(`transcript()` alone, for a reader that runs no session). `/accounts` is the
+account picker for a CLI that keeps several accounts on this machine
+(`account{home, provider, offered}`): `offered()` and `best()` choose by weekly
+pace, five-hour use and sessions already assigned (@yaks/model `freest`), and
+leave the account a person's live session runs on to them while another has
+room. Spawned runs (@yaks/spawn) and native sessions both ask it: a native step
+on such a CLI takes its account from `accountUsing()` (react's `Deps.account`),
+which writes it into the ask's `using{account}` so the session keeps it.
+`/views` is `views`, the portable renderers; `joined`, which entries make the
+lines of a conversation (a result joins the call it answers);
+`conversationKinds`, loaded when asked for; `conversationViews`, a session's
+`Conversation` view, which asks for its entries, draws each line by those kinds
+and hands them to @yaks/ux's `Conversation`, which follows its reader; and
+`inspectViews`, how the inspector (@yaks/inspect) draws an entry and a session:
+an entry as a turn of its conversation (`Inspect.Turn`), the turns either side
+of it (`Inspect.Conversation`, what a belief citing the entry shows), the
+entry's page inside its conversation, and a session's page with its status,
+brief and latest turns.
 
 `/conversation` draws a conversation's lines with @yaks/ui: a person's words, a
 reply, a tool call as one step that opens on what it asked for and what came

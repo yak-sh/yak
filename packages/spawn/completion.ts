@@ -16,7 +16,7 @@ import { Stale } from '@yaks/graph/errors'
 import { signed } from '@yaks/graph/provenance'
 import { human } from '@yaks/id'
 import { settled, statusOf } from '@yaks/task'
-import { PLAN_SPENT } from './accounts.ts'
+import { PLAN_SPENT } from '@yaks/session/accounts'
 import {
   children,
   cleanEnd,

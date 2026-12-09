@@ -26,7 +26,8 @@
     "./ended": "./ended.ts",
     "./transcript": "./transcript.ts",
     "./told": "./told.ts",
-    "./turn": "./turn.ts"
+    "./turn": "./turn.ts",
+    "./accounts": "./accounts.ts"
   },
   "runs": {
     ".": [

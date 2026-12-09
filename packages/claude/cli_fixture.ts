@@ -21,9 +21,15 @@ let ask = (message: unknown) => {
   })
   return new Promise<unknown>((resolve) => pending.set(id, resolve))
 }
-let seen: { prompt?: string; tools: string[]; users: unknown[] } = {
+let seen: {
+  prompt?: string
+  tools: string[]
+  users: unknown[]
+  account?: string
+} = {
   tools: [],
   users: [],
+  account: Deno.env.get('CLAUDE_CONFIG_DIR'),
 }
 let opened = async (
   frame: { request_id: string; request: { systemPrompt: string[] } },

@@ -56,7 +56,7 @@ import {
   PLAN_SPENT,
   type ReadUsage,
   spentPlan,
-} from './accounts.ts'
+} from '@yaks/session/accounts'
 import { spelling } from './asked.ts'
 import { adapters } from './adapters.ts'
 import { briefs } from './brief.ts'

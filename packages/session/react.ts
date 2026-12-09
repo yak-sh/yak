@@ -401,6 +401,13 @@ export type Deps = {
   executor?: Executor
   /** Choose the provider that serves the model, and what it calls the model. */
   resolveModel?: (using: Comp | undefined, model: Bundle) => Promise<Served>
+  /** The account a step whose provider runs a local CLI signs in with: the
+   * `using` to ask and record, its `account` chosen where it names none
+   * (./accounts.ts `accountUsing`), and that account's directory, sent as
+   * the request's `account`. */
+  account?: (
+    using: Comp | undefined,
+  ) => Promise<{ using?: Comp; home?: string }>
   /** Where a conversation goes on once the plan of the model it asked
    * (`using`) is spent (@yaks/model `spent`): the `using{provider, model,
    * why}` to ask instead, or nothing to let it wait for the plan to reset. */
@@ -2231,6 +2238,9 @@ export let react = async (
       line({ [REFUSAL]: { code: 'no_model' } }, 'no model in force'),
     ])
   }
+  // The account the step signs in with, kept on its ask for the steps after.
+  let signed = deps.account ? await deps.account(using) : undefined
+  if (signed) using = signed.using
   const resolved = original ??
     (deps.resolveModel
       ? await deps.resolveModel(using, modelEntity!)
@@ -2515,6 +2525,7 @@ export let react = async (
   let req: Request = {
     signal: deps.signal,
     model: spelled,
+    ...signed?.home ? { account: signed.home } : {},
     ...sending?.input
       ? { input: sending.input as Record<string, unknown> }
       : {},

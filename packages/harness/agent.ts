@@ -191,6 +191,9 @@ export type Opts<H extends Host = Host> = ChildLimits & {
   model?: Model
   /** implementations keyed by `provider.name` */
   providers?: Record<string, Model>
+  /** the account each step on a local CLI signs in with (@yaks/session
+   * `Deps.account`); lent by a host whose machine keeps CLI accounts */
+  account?: Deps['account']
   /** the model to ask for by name (otherwise `defaultUsing`'s) */
   name?: string
   /** where the agent is lent no `name`, the `using{provider, model}` (eids)
@@ -652,6 +655,7 @@ export let lend = <H extends Host>(
     prepareChild,
     model,
     resolveModel,
+    ...opts.account ? { account: opts.account } : {},
     onward: (using, _error, passed) =>
       movedOn(h.g, using, { available, passed }),
     ...opts.compact === false ? {} : {

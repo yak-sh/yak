@@ -263,7 +263,7 @@ test('a first run signs in with the offered account further under its weekly pac
   })
 })
 
-test('a spawn leaves the account a person is talking on to them while another is under pace', async () => {
+test('a spawn leaves the account a person is talking on to them while another has room', async () => {
   let { g } = tracked(false)
   let { own, teams } = await accounts(g)
   // Three days into the week: both accounts under their pace.
@@ -297,9 +297,12 @@ test('a spawn leaves the account a person is talking on to them while another is
   assertEquals(await account(1), own)
   await operator('/u/.claude')
   assertEquals(await account(2), teams)
-  // Every other account over pace: the person's is taken after all.
+  // Another account over its pace still has room, and is taken first.
   await g.apply([{ entity: { eid: 'L2' }, rate_limit: { used: 70 } }])
-  assertEquals(await account(3), own)
+  assertEquals(await account(3), teams)
+  // Every other account spent: the person's is taken after all.
+  await g.apply([{ entity: { eid: 'L2' }, rate_limit: { used: 100 } }])
+  assertEquals(await account(4), own)
 })
 
 test('a run that ran before its request recorded an account carries its thread into the one it is given', async () => {

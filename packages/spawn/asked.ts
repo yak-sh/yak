@@ -9,7 +9,7 @@ import { firstInput, firstRequest, SESSION } from '@yaks/session'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
 import type { Process } from '@yaks/process'
 import type { Job } from './adapters.ts'
-import { type Account, accountOf } from './accounts.ts'
+import { type Account, accountOf } from '@yaks/session/accounts'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined

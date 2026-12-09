@@ -27,6 +27,8 @@ import { skillItems } from './skills.ts'
 import { pooledHttp } from './http.ts'
 import { configured, lending } from './providers.ts'
 import { kindsIndex } from '@yaks/vocab/runtime'
+import { accountUsing } from '@yaks/session/accounts'
+import { cached } from '@yaks/session/usage'
 
 export { type Harness, hosted } from './store.ts'
 export { graphTools, harnessTools } from './tools.ts'
@@ -154,6 +156,13 @@ export let here = async (
     h,
     model: opts.model,
     providers: { ...providers, ...opts.providers },
+    // A session on a CLI that keeps accounts here signs in with one the
+    // picker spawned runs use chooses, weighed with the plan readings
+    // `claude-budget` caches, and keeps it.
+    ...h.g.vocab.comp('account') && {
+      account: (using) =>
+        accountUsing(h.g, using, Date.now(), (g) => cached(g)),
+    },
     tools: opts.tools ??
       [
         ...harnessTools(h.g, {

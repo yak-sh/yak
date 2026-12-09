@@ -285,6 +285,10 @@ export type Request = {
    * call is included in the final reply. */
   onCall?: (call: ToolCall) => void
   model: string
+  /** The directory of the account a provider that runs a local CLI signs it
+   * in with (`account{home}`, {@link accountHome}); the CLI's own account in
+   * the host's environment where absent. Other providers ignore it. */
+  account?: string
   /** Explicit model-native inputs, such as lyrics or duration. A provider
    * supporting native inputs validates them; never inferred from prose. */
   input?: Record<string, unknown>

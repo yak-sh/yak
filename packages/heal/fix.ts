@@ -18,7 +18,7 @@ import {
   present,
 } from '@yaks/query'
 import { requested } from '@yaks/session'
-import { accountFull } from '@yaks/spawn/accounts'
+import { accountFull } from '@yaks/session/accounts'
 
 /** What config can set. A fixer asks the native harness's default model
  * (@yaks/harness/default), like every session that names none. */

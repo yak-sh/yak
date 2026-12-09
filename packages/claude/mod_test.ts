@@ -183,7 +183,11 @@ let faked = async () => {
     (await Deno.readTextFile(log)).split('\n').filter(Boolean)
       .map((line) => Number(line.split(' ')[1]))
   return {
-    model: claude({ command: execPath, args: ['run', '-A', fixture, log] }),
+    model: claude({
+      command: execPath,
+      args: ['run', '-A', fixture, log],
+      env: (name) => Deno.env.get(name),
+    }),
     booted,
     /** Until `n` processes have booted. */
     until: async (n: number) => {
@@ -220,6 +224,17 @@ test('a step is answered by a process started before it, which saw only that ste
   )
   assertEquals([first.tools, second.tools], [['graph_query'], ['graph_query']])
   assertEquals(second.prompt.endsWith('be brief'), true)
+})
+
+test("a step signs in with its request's account, the CLI's own one without the variable", async () => {
+  await using cli = await faked()
+  await using model = cli.model
+  let home = Deno.env.get('HOME')
+  let on = async (account?: string) =>
+    seen(await model({ ...asking('hi'), ...account ? { account } : {} }))
+      .account
+  assertEquals(await on('/u/.claude-teams'), '/u/.claude-teams')
+  assertEquals(await on(`${home}/.claude`), Deno.env.get('CLAUDE_CONFIG_DIR'))
 })
 
 test('a call ends the step with the call, never answered', async () => {
