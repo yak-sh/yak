@@ -23,9 +23,10 @@ A finished book can also be sent to be checked by hand at `send-your-book`
 (`site/send.ts`, `send.html`, `sending.ts`): its PDF, a cover and a note go
 through the platform's form door to the `form` and `question` rows the app is
 seeded with (`seed.json`), and the door mails the customer a confirmation and
-each address the form notifies (the project's `printbound@bot.yak.sh` and
-hello@printbound.net) the answers with links to the files. Nothing after that is
-automatic: we check the file, order it from Lulu and reply.
+the address the form notifies, hello@printbound.net (whose mail reaches the
+graph on the PrintBound project and Jeff), the answers with links to the files.
+Nothing after that is automatic: we check the file, order it from Lulu and
+reply.
 
 The look is Spellbound, the design of the site PrintBound had before it moved
 here (`bindery` at `10aaf7c`; `public/spellbound.md` has its reasons): a theme

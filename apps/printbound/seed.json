@@ -8,10 +8,7 @@
     },
     "form": {
       "thanks": "Thank you. We have your book. We'll look over every page by hand and email you the price with shipping, a preview of the printed book and a payment link, usually within a day. Nothing is charged until you pay through that link.",
-      "notify": [
-        "69fb8671-e8e8-42b5-b66f-4dd55a1c8f1c",
-        "4565ac83-2399-4414-a6da-f83619628fa0"
-      ]
+      "notify": ["4565ac83-2399-4414-a6da-f83619628fa0"]
     }
   },
   {
@@ -65,10 +62,6 @@
       "hint": "Hardcover or softcover, how many copies, when you need it and where it ships. We ship within the US.",
       "order": 5
     }
-  },
-  {
-    "entity": { "eid": "69fb8671-e8e8-42b5-b66f-4dd55a1c8f1c" },
-    "email": { "address": "printbound@bot.yak.sh" }
   },
   {
     "entity": { "eid": "4565ac83-2399-4414-a6da-f83619628fa0" },
