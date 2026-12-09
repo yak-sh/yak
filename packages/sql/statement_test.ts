@@ -42,8 +42,15 @@ test('aggregate cardinality counts the inputs represented by each group once', (
   equal(cardinality(query, [{ n: 0, again: 0 }]), 1)
 })
 
-test('an analysis represents every row it reads to count', () => {
+test('an analysis or an index build represents every row it reads', () => {
   equal(cardinality({ t: 'analyze', table: 'updated' }, [], 129_422), 129_422)
+  let built = {
+    t: 'create index' as const,
+    name: 'created_via_at',
+    on: 'created',
+    cols: [col('via'), col('at')],
+  }
+  equal(cardinality(built, [], 159_058), 159_058)
   equal(cardinality(select({ from: table('updated') }), [], 129_422), 0)
 })
 

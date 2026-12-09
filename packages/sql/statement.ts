@@ -60,10 +60,13 @@ export let writing = (s: Stmt): boolean =>
  * Only a direct, named COUNT(*) qualifies: nullable/distinct counts, windows
  * and scalar subqueries do not measure the outer selection's cardinality. An
  * `ANALYZE` answers nothing, but its statistics count every row it `read`, so
- * it represents them all. */
+ * it represents them all; so does a `CREATE INDEX`, which weighs every row of
+ * its table for the index, though a partial one keeps few of them. */
 export let cardinality = (s: Stmt, rows: Row[], read = 0): number => {
   if (s.t == 'raw' && s.origin) return cardinality(s.origin, rows, read)
-  if (s.t == 'analyze') return Math.max(rows.length, read)
+  if (s.t == 'analyze' || s.t == 'create index') {
+    return Math.max(rows.length, read)
+  }
   if (s.t != 'select') return rows.length
   let counts = (s.cols ?? []).flatMap((c) =>
     c.t == 'as' && c.e.t == 'fn' && c.e.name.toLowerCase() == 'count' &&

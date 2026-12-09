@@ -2,7 +2,7 @@
 // they happen, and an object that refuses stops until its window ends.
 import { equal, ok, test } from '@yaks/testing'
 import { assertRejects, assertThrows } from '@std/assert'
-import { compile, insert, select, table } from '@yaks/sql'
+import { col, compile, insert, notNull, select, table } from '@yaks/sql'
 import { parse } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import { bounded, ceiling, type Options, Stopped } from './ceiling.ts'
@@ -115,9 +115,16 @@ for (let n of [0, 3]) {
   })
 }
 
-test('an analysis reads every row it counts, and is no scan', () => {
+test('an analysis or an index build reads every row it weighs, and is no scan', () => {
   let { sql, told } = aggregate([])
   sql.query({ t: 'analyze', table: 'effect' })
+  sql.query({
+    t: 'create index',
+    name: 'effect_state',
+    on: 'effect',
+    cols: [col('state')],
+    where: notNull(col('state')),
+  })
   equal(told, [])
   sql.query(select({ from: table('effect') }))
   equal(told, ['Scan'])
