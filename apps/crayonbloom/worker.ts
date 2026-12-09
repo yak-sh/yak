@@ -286,9 +286,13 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
         throw new Refusal('The character sheet is still drawing.')
       }
       await db.apply([{ entity: book.entity, page_failed: null }])
+      await schedule(db, book.entity.eid, true)
       result = { ok: true }
     } else if (action === 'retry') {
+      // Drawing it again is what the person pressed for: the continuation
+      // stopped once every page had either art or a failure.
       result = await engine.retry(value.id, value.page, caller)
+      await schedule(db, book.entity.eid, true)
     } else if (action === 'draw') {
       await schedule(db, book.entity.eid, true)
       result = { book, pages, queued: true }
