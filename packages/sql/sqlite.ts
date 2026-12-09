@@ -576,8 +576,17 @@ export let storedIn = (d: Dialect, v: Vocab): Dialect => {
       owned: (comp) => plain(comp, d.owned!(comp), ' not indexed'),
     },
     ...d.indexed && {
-      indexed: (comp, index) =>
-        plain(comp, d.indexed!(comp, index), ` indexed by ${q(index)}`),
+      indexed: (comp, index) => {
+        let from = d.indexed!(comp, index)
+        let suffix = ` indexed by ${q(index)}`
+        if (from != `${q(comp)}${suffix}`) return from
+        let present = v.indexes(comp).find((i) =>
+          i.present && indexName(v, comp, i.props) == index
+        )?.present
+        // Put the predicate on the physical table. A scoped comparison may
+        // only reach it through a subquery, where SQLite cannot prove it.
+        return tableOf(v, comp, suffix, undefined, present)
+      },
     },
   }
   stores.add(made)

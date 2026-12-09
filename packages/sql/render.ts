@@ -490,17 +490,28 @@ export let relationOf = (
   indexed = '',
   schema = '',
   read: (column: string) => boolean = () => true,
+  present?: readonly string[],
 ): string => {
-  if (!renamed(v, comp)) return `${schema}${q(comp)}${indexed}`
+  let where = present?.length
+    ? ' where ' +
+      present.map((prop) => `${q(v?.stored(comp, prop) ?? prop)} is not null`)
+        .join(' and ')
+    : ''
+  if (!renamed(v, comp)) {
+    let from = `${schema}${q(comp)}${indexed}`
+    return where ? `(select * from ${from}${where})` : from
+  }
   let named: string[] = []
   for (let [column, text] of projected(v, comp)) {
     if (read(column)) named.push(text)
   }
   // Its owner alone is the stored table's own column.
-  if (!named.length && !indexed) return `${schema}${q(stored(v, comp))}`
+  if (!named.length && !indexed && !where) {
+    return `${schema}${q(stored(v, comp))}`
+  }
   return `(select ${['"entity"', ...named].join(', ')} from ${schema}${
     q(stored(v, comp))
-  }${indexed})`
+  }${indexed}${where})`
 }
 
 /** {@link relationOf} under the component's name, as a statement joins it. */
@@ -509,9 +520,10 @@ export let tableOf = (
   comp: string,
   indexed = '',
   read?: (column: string) => boolean,
+  present?: readonly string[],
 ): string =>
-  renamed(v, comp)
-    ? `${relationOf(v, comp, indexed, '', read)} as ${q(comp)}`
+  renamed(v, comp) || present?.length
+    ? `${relationOf(v, comp, indexed, '', read, present)} as ${q(comp)}`
     : `${q(comp)}${indexed}`
 
 // Which columns of each of a select's sources it may read, by the source's

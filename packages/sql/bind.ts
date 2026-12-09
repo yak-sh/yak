@@ -1474,9 +1474,30 @@ let localValues = (ctx: Ctx, comp: string, cs: Clause[]): Pred[] =>
     c.path[0] == comp && !ctx.derived[c.path.join('.')]
   )
 
+// A keyed reference equality compares the stored id, so even a probe with
+// that equality alone can use an index over the populated keys.
+let pointsAt = (ctx: Ctx, c: Pred): boolean =>
+  !!ctx.d.refCol && opOf(c) == '' && !!literals(c.value)?.length &&
+  keyed(ctx, { comp: c.path[0], prop: c.path[1] })
+
+let holdsLeading = (present: string[] | undefined, prop: string) =>
+  present?.length == 1 && present[0] == prop
+
+let covers = (
+  present: string[] | undefined,
+  prop: string,
+  populated: boolean,
+) => !present || populated && holdsLeading(present, prop)
+
 // A compound seek consumes equalities before its first range. Indexes with
 // the same leading property can therefore ask very different amounts of work.
-let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
+let indexFor = (
+  ctx: Ctx,
+  comp: string,
+  prop: string,
+  cs: Clause[],
+  populated = false,
+) => {
   let predicates = localValues(ctx, comp, cs)
   let order = find<Order>(cs, 'order')?.value.replace(/^-/, '')
   let score = (props: string[]) => {
@@ -1505,7 +1526,7 @@ let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
   // The first of the best, each index scored once.
   let best: { name: string; n: number } | undefined
   for (let { props, present } of ctx.v.indexes(comp)) {
-    if (props[0] != prop || present) continue
+    if (props[0] != prop || !covers(present, prop, populated)) continue
     let name = availableIndex(ctx, comp, props)
     if (!name) continue
     let n = score(props)
@@ -1518,7 +1539,7 @@ let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
 // of it seeks: none of the rows without it are read.
 let holdersIndex = (ctx: Ctx, comp: string, prop: string) => {
   for (let { props, present } of ctx.v.indexes(comp)) {
-    if (props[0] != prop || present?.length != 1 || present[0] != prop) continue
+    if (props[0] != prop || !holdsLeading(present, prop)) continue
     let name = availableIndex(ctx, comp, props)
     if (name) return { name, n: 1 }
   }
@@ -3233,7 +3254,7 @@ let shapeOr = (
       !computed(ctx.v, c.path[0]) && !ctx.backed[c.path[0]] &&
       !ctx.v.prop(c.path[0], c.path[1])?.computed &&
       !ctx.derived[c.path.join('.')] &&
-      indexFor(ctx, c.path[0], c.path[1], siblings)
+      indexFor(ctx, c.path[0], c.path[1], siblings, pointsAt(ctx, c))
     )
   if (
     indexedOwner && ctx.archetypes && !ctx.archetypes.pending && ctx.d.archetype
@@ -3813,7 +3834,8 @@ let seeksPage = (ctx: Ctx, cs: Clause[]): boolean => {
       return comp != 'entity' && !!p && !p.computed &&
         !computed(ctx.v, comp) && !ctx.derived[c.path.join('.')] &&
         ctx.v.indexes(comp).some((i) =>
-          !i.present && i.props[0] == prop &&
+          covers(i.present, prop, pointsAt(ctx, c)) &&
+          i.props[0] == prop &&
           `${comp}.${i.props[1]}` == order &&
           !!availableIndex(ctx, comp, i.props)
         )
@@ -4342,7 +4364,7 @@ let indexedRelation = (
       // component's table holds a store's every nameless one (bug a98943c7).
       let choice = opOf(c) == EXISTS && !hops
         ? holdersIndex(ctx, comp, prop)
-        : indexFor(ctx, comp, prop, clauses)
+        : indexFor(ctx, comp, prop, clauses, !!hops || pointsAt(ctx, c))
       let index = choice?.name
       if (
         !index || !ctx.d.scoped &&
@@ -4571,10 +4593,9 @@ let indexedRelation = (
   let driven = (root: Root): Select | undefined => {
     let src = drawn(root)
     if (!src) return
-    // A filter folded to false (`!key` where every alias has a key) reads
-    // nothing anyway, and SQLite refuses an index of only the holding rows
-    // it can no longer prove the filter needs: `no query solution`.
-    if (root.holders && falsy(s.where)) return
+    // A filter folded to false reads nothing anyway, and SQLite refuses a
+    // partial index it can no longer prove the filter needs.
+    if (falsy(s.where)) return
     let gated = root.index && gatedList(ctx, root.pred, src)
     // Physical paging must seek the driving index, rather than test its joined
     // entity after visiting every earlier row in that handler's history. The
@@ -4681,7 +4702,7 @@ let indexedRelation = (
         c.path[0] != present || opOf(c) != '' || !literals(c.value)?.length
       ) return []
       let p = ctx.v.prop(present, c.path[1])
-      let index = indexFor(ctx, present, c.path[1], clauses)
+      let index = indexFor(ctx, present, c.path[1], clauses, pointsAt(ctx, c))
       let seek = index && index.n >= 4 && ctx.d.indexed?.(present, index.name)
       return p && !p.computed && !ctx.derived[c.path.join('.')] && seek
         ? [{ pred: c, src: seek }]
@@ -5368,7 +5389,8 @@ let indexable = (ctx: Ctx, p: Pred): boolean =>
   p.path.length == 2 && ['', '<', '<=', '>', '>='].includes(opOf(p)) &&
   (p.path[0] == 'entity' ||
     ctx.v.indexes(p.path[0]).some((i) =>
-      !i.present && i.props.includes(p.path[1])
+      i.props.includes(p.path[1]) &&
+      covers(i.present, p.path[1], i.props[0] == p.path[1] && pointsAt(ctx, p))
     ))
 
 let leaves = (cs: Clause[]): Pred[] =>
