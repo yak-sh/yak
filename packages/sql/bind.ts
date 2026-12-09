@@ -6581,8 +6581,13 @@ let lower = (
     }
   }
   let cap = Math.max(64, (limit?.n ?? 0) * 4)
+  // The prefix is the newest entities. Ascending, the first in number order
+  // are every entity without a number, sorted newest first to cut the prefix:
+  // 50,000 of them cost a page of 13 a million steps. A page of owners too few
+  // to walk reads them.
   if (
     limit && present && cap <= PREFIX &&
+    ordered[0].includes(' desc') &&
     // If reading every owner costs less than even the prefix, seek the
     // component directly. The directory's 631 apps and 354 spaces each
     // read 1,000 recent, unrelated entities before reading their owners.

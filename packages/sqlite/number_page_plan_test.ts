@@ -32,7 +32,13 @@ let vocab = loadVocab([edgeDoc, {
     tombstone: { component: true },
   },
 }])
-let fixture = (n: number, recent: boolean, bare = 0, numbered = n) => {
+let fixture = (
+  n: number,
+  recent: boolean,
+  bare = 0,
+  numbered = n,
+  bareNumbered = true,
+) => {
   let db = new Database(':memory:'), d = driver(db)
   let store = storage(d, vocab)
   store.install()
@@ -71,7 +77,7 @@ let fixture = (n: number, recent: boolean, bare = 0, numbered = n) => {
       ...Array.from({ length: Math.min(500, bare - i) }, (_, j) => ({
         id: n + i + j + 101,
         eid: `bare-${i + j}`,
-        num: 200_000 + i + j,
+        num: bareNumbered ? 200_000 + i + j : null,
       })),
     ))
   }
@@ -85,6 +91,7 @@ let listing = fixture(100, false, 20_000)
 let directory = fixture(631, false, 1200, 104)
 let behind = fixture(10_000, false, 1000)
 let unnumbered = fixture(10_000, false, 1000, 2000)
+let few = fixture(300, false, 50_000, 300, false)
 let page = (
   f: ReturnType<typeof fixture>,
   hidden = false,
@@ -208,6 +215,13 @@ test('a page of the oldest owners reads the unnumbered newest first', () => {
   got = page(unnumbered, false, [], ' .order[last]=entity.num', 250)
   equal(got.ids, Array.from({ length: 250 }, (_, i) => `old-${i}`))
   ok(got.steps < 30_000, `${got.steps} VM steps`)
+})
+
+// The prefix's first entities ascending are every one without a number.
+test('a page of the oldest of few owners reads them, not a prefix', () => {
+  let got = page(few, false, [], ' .order=entity.num')
+  equal(got.ids, Array.from({ length: 13 }, (_, i) => `old-${i}`))
+  ok(got.steps < 10_000, `${got.steps} VM steps`)
 })
 
 test('unclaimed search order hooks keep a physical numbered page bounded', () => {
