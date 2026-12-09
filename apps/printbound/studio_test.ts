@@ -306,7 +306,9 @@ studio(
     equal(d.bound, [])
     await d.go('/new')
     match(d.location.pathname, /^\/studio\/new\/[a-f0-9-]{36}$/)
-    equal(d.bound, ['book:' + d.location.pathname.slice('/studio/new/'.length)])
+    equal(d.bound, [
+      'book:' + d.location.pathname.slice('/studio/new/'.length),
+    ])
   },
 )
 

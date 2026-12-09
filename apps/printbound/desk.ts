@@ -266,7 +266,8 @@ export let start = async (root: Element, page: Page) => {
   // A chosen file is kept as the book's: the book is saved first, under the
   // file's name when it has no title yet.
   let upload = async (event: Event) => {
-    let input = event.currentTarget as HTMLInputElement, file = input.files?.[0]
+    let input = event.currentTarget as HTMLInputElement,
+      file = input.files?.[0]
     if (!file) return
     drop()
     input.disabled = true

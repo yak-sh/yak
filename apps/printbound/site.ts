@@ -90,7 +90,12 @@ let answers: Record<
   string,
   (files: Files, base: string) => Response | Promise<Response>
 > = {
-  '': (_files, base) => page(renderToString(h(Home, { base }))),
+  '': (_files, base) =>
+    page(
+      renderToString(
+        h(Home, { base, today: new Date().toISOString().slice(0, 10) }),
+      ),
+    ),
   studio: (files, base) => framed(files, base, 'studio.html', { studio: true }),
   [SEND]: (files, base) =>
     framed(files, base, 'send.html', {

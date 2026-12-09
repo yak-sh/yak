@@ -148,9 +148,8 @@ test('a studio quote is priced by the scheduled step and read back with its deli
   )
 })
 
-// T-6666, 2026-12-09: a book sells for Lulu's print cost plus $20 an order,
-// rounded up to the next .99, and a hardcover never under $49.99 a copy;
-// shipping and tax are added at cost.
+// The fixture seller adds $20 an order and sells a hardcover for no less
+// than $49.99 a copy; shipping and tax pass through at cost.
 test('a quote prices the book as print cost plus the margin, at .99, above the hardcover floor', async () => {
   for (
     let [cost, quantity, subtotal] of [

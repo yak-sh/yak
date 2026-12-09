@@ -97,14 +97,13 @@ a nicer edition; rarely the keeper copy itself.
 
 <h3 id="printbound">Where PrintBound fits</h3>
 
-PrintBound prepares a complete book from your saved text, document files or
-ordered page artwork. Review the composed interior and cover before requesting a
-quote. The quote is for those exact files, your quantity, destination and
-shipping option. PrintBound is the seller; its checkout and receipt cover one
-print purchase.
-
-Prepare and review your complete document in the book studio. A destination
-quote shows the shipping options and final total before you decide to buy.
+Hand us the finished PDF and we do the rest. Upload it in the
+[book studio](studio#new): PrintBound checks its size and every picture, shows
+you the pages as they will print, and quotes a full-color hardcover from $49.99
+plus shipping, with the dates it arrives. A person looks over every order before
+it goes to the press. If you'd rather someone check the file with you first,
+[send it to us](send-your-book) and we reply with a price, a preview and a
+payment link.
 
 <h2 id="faq">Common questions</h2>
 
@@ -123,16 +122,18 @@ came out shorter, a few new spreads are quicker to add than you'd think; the
 
 ### How much does it cost to print a book made in ChatGPT?
 
-The price depends on your selected document, binding, quantity, destination and
-shipping. A PrintBound quote shows the complete total and expiry before you
-decide to buy.
+At PrintBound, a hardcover picture book is from $49.99 and a softcover laid out
+from text from $29.99; a longer book adds a little for each page. Shipping is
+charged at the printer's cost, and tax is added where it applies. The quote
+shows the exact total and the delivery dates before you decide to buy.
 
 ### My images are too small. Can upscaling fix them?
 
-Partly. Upscaling sharpens an image that's already close to print size, and it's
-a step we run on every book. What it can't do is invent detail that was never
-there: a chat-default image blown up to full-page stays soft, and painted
-lettering suffers first. The reliable fix is regenerating those pages at about
+Partly. Upscaling sharpens an image that's already close to print size, but it
+can't invent detail that was never there: a chat-default image blown up to
+full-page stays soft, and painted lettering suffers first. PrintBound checks
+every picture at its printed size and stops a page that would print soft before
+you order. The reliable fix is regenerating those pages at about
 2784×2176 pixels; the style-sheet method in
 [the guide](make-a-picture-book-in-chatgpt#style-sheet) keeps the regenerated
 pages matching the rest of the book.

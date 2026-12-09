@@ -630,7 +630,13 @@ export let cover = async (
   let pdf = await fresh(), box = geometry(spec, pages)
   let page = pdf.addPage([box.width, box.height])
   let complete = draft.front && draft.lettered &&
-    await jacket(page, spec, box, await read(draft.front), draft.frontPage ?? 1)
+    await jacket(
+      page,
+      spec,
+      box,
+      await read(draft.front),
+      draft.frontPage ?? 1,
+    )
   if (complete) return pdf.save()
   let font = await face(pdf, draft, read)
   let panel = (x: number) => ({

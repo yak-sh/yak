@@ -93,7 +93,10 @@ test('a sent book uploads its file, then gives the door the answers and says tha
     [PDF]: 'f'.repeat(64),
   })
   ok(!document.querySelector('form'))
-  equal(document.querySelector('[role=status]')!.textContent, form.form!.thanks)
+  equal(
+    document.querySelector('[role=status]')!.textContent,
+    form.form!.thanks,
+  )
 })
 
 test('a refused upload says why and sends no answers', async () => {

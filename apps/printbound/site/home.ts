@@ -1,5 +1,5 @@
-/** The home page: what PrintBound is, how it works, what it costs and what a
- * printed book looks like, in the words of the site at printbound.net. */
+/** The home page: what PrintBound prints, how an order goes, what it costs
+ * and what a printed book looks like. */
 import { type FunctionComponent, h } from 'preact'
 import { Button, Card } from '@yaks/ui/parts'
 import { Page } from './frame.ts'
@@ -17,28 +17,35 @@ import {
   Strip,
 } from './parts.ts'
 
-let HEAD =
-  'PrintBound — The AI storybook you made for your kid, printed for real'
+// What a book sells for before shipping, as a quote prices the least of each
+// (pricing.ts, with the seller's margin and hardcover floor): a hardcover of
+// up to about 80 pages, and a 32-page softcover laid out from text.
+let HARDCOVER = '$49.99', SOFTCOVER = '$29.99'
+
+let HEAD = 'PrintBound — Your book, printed as a full-color hardcover'
 let DESCRIPTION =
-  'In ChatGPT you make a custom picture book starring your own kid: story and illustrations, page by page. PrintBound prints it as a real, full-color book and ships it within 7–10 business days. The same goes for any image-based book you make in ChatGPT. US shipping, from $34.99.'
+  `Made a picture book in ChatGPT, or finished one anywhere else? Upload its PDF and PrintBound prints it as a full-color hardcover and mails it to you. Hardcovers from ${HARDCOVER}, plus shipping.`
+
+// The last day a hardcover ordered with Express shipping is sure to arrive
+// before Christmas, as Lulu's dates stood on 9 December (due 21–23 December).
+let EXPRESS_FOR_CHRISTMAS = '12-11'
 
 // What an engine reads of the page: no ratings or review counts until there
 // are some.
 let data = (home: string) => ({
   '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
+  '@type': 'Service',
   'name': 'PrintBound',
   'url': home,
   'description':
-    "PrintBound is a ChatGPT app that turns the image-based books you make in ChatGPT into real books, printed and shipped within 7–10 business days of payment. The flagship is a personalized children's picture book: your custom story plus AI-generated illustrations, printed as a full-color hardcover or softcover. US shipping included.",
-  'applicationCategory': 'Books & Reference',
+    'PrintBound prints the book you made, from its PDF, as a full-color hardcover and mails it to you. A person checks every order before it goes to the press.',
   'image': home + 'og.png',
   'offers': {
     '@type': 'AggregateOffer',
-    'lowPrice': '34.99',
+    'lowPrice': SOFTCOVER.slice(1),
     'priceCurrency': 'USD',
     'description':
-      'Picture books from $34.99 softcover / from $49.99 hardcover, all in: printing plus US shipping. Books are priced by page count, so the quote shows the exact total before you pay.',
+      `Hardcover books from ${HARDCOVER}, softcovers from ${SOFTCOVER}, plus shipping at cost and tax where it applies. The quote shows the exact price and delivery dates before you pay.`,
     'availableDeliveryMethod': 'https://schema.org/ParcelService',
     'eligibleRegion': { '@type': 'Country', 'name': 'US' },
   },
@@ -51,16 +58,16 @@ let data = (home: string) => ({
 })
 
 let STRIP = [
-  ['Full-color, print-sharp', 'we upscale your AI art'],
-  ['~7–10 business days', 'printed & shipped'],
-  ['All-in pricing', 'US shipping included'],
-  ['Hardcover or softcover', '9×7 landscape book'],
+  ['Full-color hardcover', '9×7, 8.5×11 or 8.5×8.5'],
+  [`From ${HARDCOVER}`, 'plus shipping'],
+  ['Delivery dates up front', 'on your quote, before you pay'],
+  ['Checked by a person', 'every order, before it prints'],
 ]
 
 let GIFTS = [
   [
     'New babies & showers',
-    "A first storybook with the new arrival's name on the cover, printed and ready before the shower.",
+    "A first storybook with the new arrival's name on the cover.",
   ],
   [
     'Birthdays',
@@ -71,15 +78,15 @@ let GIFTS = [
     'The grandkids, by name, in a hardcover Grandma and Grandpa can read aloud on the couch.',
   ],
   [
-    'Holidays & anniversaries',
-    "A keepsake under the tree, or the family's year retold for an anniversary. It outlasts the wrapping paper by a couple of decades.",
+    'Christmas',
+    'A book under the tree with their name on every page, built to last long after the wrapping paper.',
   ],
 ]
 
 let MAKES = [
   [
     'Personalized storybooks',
-    'A bedtime adventure starring your own kid by name: the silly, the sweet, the one they ask for every night. This is what we do best.',
+    'A bedtime adventure starring your own kid by name, made in ChatGPT with the words painted into the art.',
   ],
   [
     'Alphabet & counting books',
@@ -87,11 +94,11 @@ let MAKES = [
   ],
   [
     'Comics & illustrated adventures',
-    "A short comic, a hero's quest, a wordless picture journey. Panel art and captions, printed full-color and full-bleed.",
+    "A short comic, a hero's quest, a wordless picture journey, printed full-color to the edge of the page.",
   ],
   [
-    'Photo & art keepsakes',
-    'An illustrated family memory, a coloring book, an art collection. Any image-based book you build with AI, bound for the shelf.',
+    'Family books & keepsakes',
+    'A family memory, an art collection, a book you wrote and laid out yourself. If it is a finished PDF, it prints the same way.',
   ],
 ]
 
@@ -113,19 +120,23 @@ let PAGES = [
 let FAQ = [
   [
     'Will my AI illustrations look good printed?',
-    "Yes — that's the part we sweat. AI images come out fairly small on screen, so before we print we automatically sharpen and upscale every page to true print quality. The result looks crisp and rich on real paper, not blurry or pixelated.",
+    'They will if they were made big enough. When you upload your book we check every picture at its printed size, and a page that would print soft is flagged before you can order, so you can make it again at a higher resolution. For a 9×7 page that means about 2784×2176 pixels; the free guide shows how to ask ChatGPT for it.',
   ],
   [
-    'What does the picture book look like?',
-    "A 9×7 inch landscape book, full color on premium coated paper, around 32 pages, the sweet spot for a kids' story. Choose hardcover for a gift-quality keepsake, or softcover for a lighter, lower-cost copy.",
+    'What does the book look like?',
+    'A casebound hardcover, the kind on a bookshop shelf, printed in premium full color on coated paper. Your PDF sets the size: 9×7 landscape, 8.5×11 portrait or 8.5×8.5 square. Most picture books run about 32 pages.',
   ],
   [
-    'Where do you ship, and how long does it take?',
-    'The contiguous United States (the lower 48) at launch, with shipping included in the price. Most orders are printed and shipped within 7–10 business days of payment; we email a tracking link the moment your book ships, and delivery from there depends on the carrier. You can ask for status and tracking in the chat any time.',
+    'What does shipping cost, and when does it arrive?',
+    'Shipping is charged at what the printer charges us, from standard mail to Express, and the quote shows each speed’s price and the dates it is due before you pay. We ship to addresses in the lower 48 US states. Sales tax is added where it applies.',
   ],
   [
-    'Who actually prints it?',
-    "A professional print-on-demand press, the same kind of binding and paper behind books you'd buy in a store. No home printer, no flimsy stapling.",
+    'Who prints it?',
+    'Lulu, a print-on-demand press that prints and binds books one at a time. A person at PrintBound looks over every order before it goes to Lulu.',
+  ],
+  [
+    'My PDF isn’t quite print-ready. Can you help?',
+    'Yes. Send it to us instead of uploading it, and we check every page by hand, fix what would print badly or ask you about it, and email you the price, a preview and a payment link.',
   ],
 ]
 
@@ -145,18 +156,23 @@ let cards = (rows: string[][], mod: string) =>
   )
 
 /** The home page. */
-export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
+export let Home: FunctionComponent<{ base: string; today: string }> = (
+  { base, today },
+) => {
   let to = (path = '') => base + path
   let start = h(
     Button,
     { mod: 'go', href: to('studio#new') },
-    'Start your book',
+    'Upload your book',
   )
   let guide = h(
     Button,
     { href: to('make-a-picture-book-in-chatgpt') },
-    'Read the free guide',
+    'Make one in ChatGPT',
   )
+  let send = h('a', { href: to('send-your-book') }, 'send it to us')
+  let christmas = today.slice(5) <= EXPRESS_FOR_CHRISTMAS &&
+    today.slice(5) >= '11-01'
   return h(
     Page,
     { base, head: HEAD, description: DESCRIPTION, path: '', data: data(base) },
@@ -172,32 +188,32 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             Hero.Copy,
             {},
-            h(Band.Eyebrow, {}, 'AI image-books, printed'),
+            h(Band.Eyebrow, {}, 'Your book, printed and bound'),
             h(
               Hero.Title,
               {},
-              'The storybook you made for your kid, ',
+              'The book you made, ',
               h(Hero.Spark, {}, 'made real.'),
             ),
             h(
               Hero.Sub,
               {},
-              'In ChatGPT, you make a custom picture book starring your own child: the story and the illustrations, page by page. PrintBound turns it into a real, full-color book, printed and shipped within 7–10 business days. We even sharpen every AI illustration so it looks crisp on the printed page.',
+              'Upload the PDF of a picture book you made in ChatGPT, or of any finished book, and we print it as a full-color hardcover and mail it to you.',
             ),
             h(Hero.Actions, {}, start, guide),
             h(
               Hero.Aside,
               {},
-              'Ordering is open. Every quote shows the price and the dates Lulu expects to deliver before you pay.',
+              christmas
+                ? 'In time for Christmas: a hardcover ordered now with Express shipping arrives before December 25. Your quote shows the dates before you pay.'
+                : 'Your quote shows the price and the dates your book arrives before you pay.',
             ),
             h(
               Hero.Note,
               {},
-              'US shipping included · Picture books from ',
-              h('strong', {}, '$34.99'),
-              ' softcover, from ',
-              h('strong', {}, '$49.99'),
-              ' hardcover, all in.',
+              'Hardcover from ',
+              h('strong', {}, HARDCOVER),
+              ', plus shipping.',
             ),
           ),
           h(
@@ -220,7 +236,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
             h(
               Bookshot.Caption,
               {},
-              'A real PrintBound sample, full-color 9×7 landscape hardcover.',
+              'Our sample book, printed as a full-color 9×7 landscape hardcover.',
             ),
           ),
         ),
@@ -251,7 +267,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             Band.Title,
             { id: 'how-title' },
-            'From a bedtime idea to a book in their hands.',
+            'From your PDF to a hardcover at your door.',
           ),
           h(
             Abreast,
@@ -260,54 +276,48 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
               Card,
               { as: 'li' },
               h(Numeral, {}, '1'),
-              h(Card.Title, { as: 'h3' }, 'Make the book in chat'),
+              h(Card.Title, { as: 'h3' }, 'Upload your book'),
               h(
                 'p',
                 {},
-                'Have ChatGPT create a custom storybook starring your kid: the story and the illustrations, page by page. Make it as silly or as sweet as you like.',
+                'Add the PDF of your finished book, and a cover if it isn’t the first page. We check its size and every picture, and show you the pages as they will print.',
               ),
             ),
             h(
               Card,
               { as: 'li' },
               h(Numeral, {}, '2'),
-              h(Card.Title, { as: 'h3' }, 'Ask PrintBound to print it'),
+              h(Card.Title, { as: 'h3' }, 'See the price and the dates'),
               h(
                 'p',
                 {},
-                'Say ',
-                h('em', {}, '"print this as a picture book."'),
-                ' We pull every page and illustration, sharpen the art to print quality, and lay it out as a real picture book.',
+                'Enter where it goes and pick a shipping speed. Your quote shows the book’s price, the shipping, any tax and the dates it is due, before you pay.',
               ),
             ),
             h(
               Card,
               { as: 'li' },
               h(Numeral, {}, '3'),
-              h(Card.Title, { as: 'h3' }, 'A real book arrives'),
+              h(Card.Title, { as: 'h3' }, 'We check it, then print it'),
               h(
                 'p',
                 {},
-                "Full-color 9×7 landscape, hardcover or softcover, mailed to your door, printed and shipped within 7–10 business days, with a tracking link the moment it's on its way. You see the all-in price and pay securely before we print.",
+                'A person looks over every order before it goes to the press. Then it is printed, bound and mailed to the address you gave.',
               ),
             ),
           ),
           h(
             Band.Lede,
             { mod: 'after' },
-            "Haven't made the book yet? Our free guide walks you through it: ",
+            'Not sure your PDF is print-ready? ',
+            send,
+            ' and we check every page by hand and email you the price. Haven’t made the book yet? Our free guide shows ',
             h(
               'a',
               { href: to('make-a-picture-book-in-chatgpt') },
               'how to make a picture book in ChatGPT',
             ),
-            ", starter prompt included. Already have one? Here's ",
-            h(
-              'a',
-              { href: to('print-your-chatgpt-book') },
-              'what it takes to print it',
-            ),
-            ', every route compared.',
+            ', starter prompt included.',
           ),
         ),
       ),
@@ -326,15 +336,10 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             Band.Lede,
             {},
-            "A book starring the kid you love beats one more toy forgotten by New Year's. Their name is on every page, and it's built to last years on the shelf. Make it in chat; we print and ship it, all in.",
+            "A book starring the kid you love beats one more toy forgotten by New Year's, and a hardcover lasts for years on the shelf. Ship it straight to their address.",
           ),
           cards(GIFTS, 'four'),
           h(Band.Actions, {}, start),
-          h(
-            Band.Note,
-            { mod: 'faint' },
-            "Ship it straight to their US address, no routing it through you first, and add a short note we print as a dedication page inside the front cover. Gift wrap and arrive-by dates aren't built yet; the book and the printed note are.",
-          ),
         ),
       ),
       h(
@@ -347,20 +352,20 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             Band.Title,
             { id: 'make-title' },
-            'If you can make it with AI, we can print it.',
+            'If your book is a finished PDF, we can print it.',
           ),
           h(
             Band.Lede,
             {},
-            "Personalized kids' storybooks are our flagship, but anything you build with words and pictures in chat comes out as a real, full-color book the same way.",
+            'Picture books made in ChatGPT are what we print most, but a book made anywhere prints the same way, as long as its pages are 9×7, 8.5×11 or 8.5×8.5 inches.',
           ),
           cards(MAKES, 'two'),
           h(
             Band.Lede,
             { mod: 'after' },
-            'Mostly text? We can also print any chat as a plain ',
-            h('strong', {}, '6×9 black-and-white softcover'),
-            '. Just ask.',
+            'Only have the words? Paste a chat or a Markdown file into the studio and we lay it out as a ',
+            h('strong', {}, 'softcover'),
+            `, from ${SOFTCOVER}.`,
           ),
         ),
       ),
@@ -380,12 +385,12 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
               h(
                 Band.Title,
                 { id: 'pricing-title' },
-                'One honest price, shipping included.',
+                'One price per book, plus shipping.',
               ),
               h(
                 Band.Lede,
                 {},
-                'No subscriptions, no setup fees, no minimums. You see the exact all-in price before you pay, every time, including shipping to your US address.',
+                'The price covers printing and binding your book. Shipping is charged at what the printer charges us, and sales tax is added where it applies. No subscriptions, setup fees or minimums.',
               ),
               h(
                 Sparks,
@@ -393,45 +398,41 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
                 h(
                   Sparks.Item,
                   {},
-                  h('strong', {}, 'Hardcover picture book — from $49.99'),
-                  ' · 9×7 landscape, premium full color, the gift-quality keepsake',
+                  h('strong', {}, `Hardcover — from ${HARDCOVER}`),
+                  ' · premium full color, casebound, for a book of up to about 80 pages',
                 ),
                 h(
                   Sparks.Item,
                   {},
-                  h('strong', {}, 'Softcover picture book — from $34.99'),
-                  ' · same landscape format and full-color pages, soft cover',
+                  'A longer book adds a little for each page, and your quote shows the exact price before you pay',
                 ),
                 h(
                   Sparks.Item,
                   {},
-                  'Those prices cover a book of 32 to 48 pages, where nearly every picture book lands. Past 48, each extra page adds a little, and the quote shows the exact total before you pay',
+                  h('strong', {}, 'Shipping'),
+                  ' · from standard mail to Express, each speed’s price and delivery dates shown at checkout',
                 ),
                 h(
                   Sparks.Item,
                   { mod: 'aside' },
-                  'Just need a plain text book? A 6×9 black-and-white softcover starts at $29.99.',
+                  `Softcover from your text: from ${SOFTCOVER}.`,
                 ),
               ),
             ),
             h(
               Price,
               { as: 'aside', 'aria-label': 'Lead price' },
-              h(Price.Eyebrow, {}, 'Hardcover picture book'),
+              h(Price.Eyebrow, {}, 'Hardcover book'),
               h(
                 Price.Amount,
                 {},
                 h(Price.From, {}, 'from'),
-                ' $49',
-                h(Price.Cents, {}, '.99'),
+                ' ' + HARDCOVER.slice(0, -3),
+                h(Price.Cents, {}, HARDCOVER.slice(-3)),
               ),
-              h(Price.Unit, {}, 'all in: printing + US shipping'),
+              h(Price.Unit, {}, 'per book, plus shipping'),
               start,
-              h(
-                Price.Fine,
-                {},
-                'Softcover from $34.99.',
-              ),
+              h(Price.Fine, {}, 'Tax added where it applies.'),
             ),
           ),
         ),
@@ -445,7 +446,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             Pages,
             {},
-            h(Band.Eyebrow, {}, 'See the real thing'),
+            h(Band.Eyebrow, {}, 'Our sample book'),
             h(
               Band.Title,
               { id: 'proof-title' },
@@ -454,9 +455,9 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
             h(
               Band.Lede,
               {},
-              'To put PrintBound through its paces, we made and printed a full sample, ',
+              'We made and printed a sample of our own, ',
               h('em', {}, 'Maya & the Moon Garden'),
-              '. These are pages straight from it, with the words painted right into the artwork the way a real illustrated storybook reads, full-color and full-bleed.',
+              ', in ChatGPT. These are pages from it, with the words painted into the artwork, full-color to the edge of the page.',
             ),
             h(
               Pages.Spread,
@@ -473,7 +474,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
               h(
                 Pages.Caption,
                 {},
-                'An open spread: the same 9×7 landscape full-color layout every PrintBound picture book uses, with the words painted into the art.',
+                'An open spread from the 9×7 landscape book, with the words painted into the art.',
               ),
             ),
             h(
@@ -500,7 +501,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
             h(
               Band.Note,
               {},
-              "These are pages from our own sample, not a customer's book: no stock imagery, no invented reviews. Printed one with us? ",
+              "These are pages from our own sample, not a customer's book. Printed one with us? ",
               h(
                 'a',
                 {
@@ -509,7 +510,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
                 },
                 'Send a photo',
               ),
-              "; we'd love to show real readers' books here too, with your okay.",
+              "; with your okay, we'd love to show it here.",
             ),
           ),
         ),
@@ -520,18 +521,18 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
         h(
           Band.Inner,
           {},
-          h(Band.Eyebrow, {}, 'No waiting to start'),
-          h(Band.Title, { id: 'start-title' }, 'Start the book tonight.'),
+          h(Band.Eyebrow, {}, 'Ready when you are'),
+          h(Band.Title, { id: 'start-title' }, 'Print your book.'),
           h(
             Band.Lede,
             {},
-            'The ',
+            'Upload its PDF to see its price and delivery dates. Still making it? The ',
             h(
               'a',
               { href: to('make-a-picture-book-in-chatgpt') },
               'free guide',
             ),
-            ' walks you through making the book in ChatGPT today, copy-paste starter prompt included.',
+            ' walks you through a picture book in ChatGPT, copy-paste starter prompt included.',
           ),
           h(Band.Actions, {}, start, guide),
         ),
@@ -562,7 +563,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
               h(
                 Faq.Answer,
                 {},
-                'Your story and illustrations are used only to lay out and print your book, nothing more. We never sell your data, and we delete your content and the print-ready PDF within 30 days of fulfilment — or within 30 days of a refund, if we never print it. See our ',
+                'Your book is used only to print it, nothing more. We never sell your data, and we delete your content and the print-ready PDF within 30 days of fulfilment — or within 30 days of a refund, if we never print it. See our ',
                 h('a', { href: to('privacy') }, 'Privacy Policy'),
                 ' for the full details.',
               ),

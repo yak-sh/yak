@@ -61,8 +61,8 @@ let control = (eid: string, q: Question) => {
 
 let NEXT = [
   'We check your PDF page by page: its size, its bleed and the resolution of every picture. Anything that would print badly, we fix or ask you about.',
-  'We email you the price, all in with US shipping, a preview of the printed book and a payment link. Nothing is charged until you pay through that link.',
-  'Once you pay, your book goes to the press. It is printed and shipped within 7–10 business days, and we email tracking the moment it ships.',
+  'We email you the price of the book, the shipping and the dates it would arrive, with a preview of the printed book and a payment link. Nothing is charged until you pay through that link.',
+  'Once you pay, your book goes to the press, and we email you when it ships. Need it for Christmas? Say so in your note and we quote Express shipping.',
 ]
 
 /** What the page says, between its bar and its foot. */
