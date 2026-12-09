@@ -434,7 +434,7 @@ test('a knock after release opens one fresh sandbox across workers and hands off
   }
 })
 
-test('a helper holding no task hands over the one its letter filed, with or without a patch', async () => {
+test('a helper holding no task hands over the one its letter filed, and all it found, with or without a patch', async () => {
   for (let diff of ['diff --git a/x b/x\n+fixed', '']) {
     let o = await office(diff)
     try {
@@ -462,10 +462,9 @@ test('a helper holding no task hands over the one its letter filed, with or with
         await hand({ summary: 'x', task: 'nothing' }, 'c1'),
         'No task nothing; nothing handed over.',
       )
-      await hand(
-        { summary: 'Declined: answer the thread.' },
-        'c2',
-      )
+      let found = 'Declined: answer the thread. ' + 'Ruled out x. '.repeat(60) +
+        'Fix: guard y.'
+      await hand({ summary: found }, 'c2')
       // Not the office's own lander of the helper's.
       let [lander] = (await o.g.read('.lands.from=helper'))
         .filter((b) => b.entity.eid != 'landing')
@@ -473,7 +472,7 @@ test('a helper holding no task hands over the one its letter filed, with or with
         line`.entry.session=${lander.entity.eid} ?content`,
       )
       let body = String((first.content as Comp).body)
-      ok(body.includes('Letter: red') && body.includes('Declined'))
+      ok(body.includes('Letter: red') && body.includes(found))
       equal(body.includes('+fixed'), !!diff)
       let [task] = await o.g.get(['letter'], ['claim'])
       equal((task.claim as Comp).session, lander.entity.eid)
