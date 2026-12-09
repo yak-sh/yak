@@ -3,7 +3,13 @@ import { assertRejects } from '@std/assert'
 import { equal, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { loadVocab } from '@yaks/vocab'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { provenanceDoc } from '@yaks/provenance'
+import { idDoc } from '@yaks/id/vocab'
+import { toolEid } from '@yaks/tools'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { executionComputed } from '@yaks/tools/state'
 import { commands, quoteStep, type ServicePorts } from './service.ts'
 import { InputError } from './refusal.ts'
 import { ProviderError } from './lulu.ts'
@@ -24,32 +30,35 @@ let address = {
   phone_number: '269-555-0142',
 }
 
+// The app's whole manifest with every rule it declares, as its store runs
+// them, so a rule that cannot join refuses here as it does there. `order` is
+// the platform's paid order, as the payment rule reads it.
+let vocab = loadVocab([toolsDoc, kernelDoc, provenanceDoc, idDoc, {
+  $defs: {
+    order: {
+      component: true,
+      properties: { quote: { type: 'string', ref: 'entity' } },
+    },
+  },
+}, manifest as VocabDoc], [kernelKeywords])
+let declared = Object.entries(manifest.$defs).flatMap(([name, def]) =>
+  'rule' in def && def.rule && 'match' in def
+    ? [{ name, match: String(def.match) }]
+    : []
+)
+
 // A store holding one prepared document of `who`, and a printer that prices
 // whatever `price` says, as the scheduled step would reach it.
 let fixture = async (price: () => Promise<number>) => {
-  let vocab = loadVocab({
-    $defs: {
-      ...Object.fromEntries(
-        Object.entries(manifest.$defs).filter(([name, def]) =>
-          name.startsWith('print_') && 'component' in def
-        ),
-      ),
-      tool: { component: true, properties: { name: { type: 'string' } } },
-      call: {
-        component: true,
-        properties: {
-          to: { type: 'string' },
-          source: { type: 'string' },
-          args: { type: 'object' },
-        },
-      },
-    },
+  let g = graph({
+    vocab,
+    storage: ram(vocab, { computed: executionComputed }),
+    plugins: [{ name: 'printbound', declared }],
   })
-  let g = graph({ vocab, storage: ram(vocab) })
   g.install()
   let document = crypto.randomUUID()
   await g.apply([{
-    entity: { eid: crypto.randomUUID() },
+    entity: { eid: toolEid('print_quote_step') },
     tool: { name: 'print_quote_step' },
   }, {
     entity: { eid: document },
@@ -92,7 +101,7 @@ let fixture = async (price: () => Promise<number>) => {
     },
   } as unknown as ServicePorts
   let ask = commands(ports)
-  return { ask, ports, document }
+  return { ask, ports, document, g }
 }
 
 let order = (document: string, extra = {}) => ({
@@ -149,5 +158,23 @@ test('a printer refusal ends the studio quote with its reason', async () => {
     () => ask('quote_status', { request: asked.id }, who),
     InputError,
     'Lulu could not reach that address',
+  )
+})
+
+test('a pricing step that fails unexpectedly ends the studio quote with words to retry', async () => {
+  let { ask, g, document } = await fixture(() => Promise.resolve(1))
+  let asked = await ask('quote_request', order(document), who) as {
+    id: string
+  }
+  let [{ print_quoting }] = await g.read(whole(`.entity.eid=${asked.id}`))
+  await g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    output: { source: (print_quoting as { call: string }).call },
+    exception: { type: 'Error', value: 'Worker exceeded CPU time limit.' },
+  }], { trusted: true })
+  await assertRejects(
+    () => ask('quote_status', { request: asked.id }, who),
+    InputError,
+    'PrintBound could not price this just now. Request the quote again.',
   )
 })
