@@ -138,3 +138,31 @@ test('a form that names no page for its sign-ups gets an alert without a link', 
     'A new sign-up for Sign-up.',
   ])
 })
+
+test('a form that names its sender sends each of its letters from it', async () => {
+  await g.apply([
+    {
+      entity: { eid: 'sent' },
+      form: { from: 'hello@books.example', notify: ['organizer'] },
+    },
+    {
+      entity: { eid: 'sent-signup' },
+      registration: { form: 'sent', person: 'organizer', answers: {} },
+      completed: {},
+    },
+  ])
+  await send(
+    {
+      kind: 'created',
+      entity: { eid: 'sent-signup' },
+      name: 'completed',
+      comp: {},
+    },
+    g.storage,
+    (b) => g.apply(b),
+  )
+  let froms = (await g.read('.mail&?doc')).filter((row) =>
+    (row.mail as Comp).target == 'sent-signup'
+  ).map((row) => (row.mail as Comp).from)
+  equal(froms, ['hello@books.example', 'hello@books.example'])
+})

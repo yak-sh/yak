@@ -1,10 +1,10 @@
 import { mailFrom } from '@yaks/platform/host'
-import { keyId, senderKeys } from '@yaks/platform/mail-senders'
+import { customFrom, keyId, senderKeys } from '@yaks/platform/mail-senders'
 import type { Directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { vaulted, vaultOf } from './vault.ts'
 
-export { customFrom } from '@yaks/platform/mail-senders'
+export { customFrom }
 
 /** Whether the Worker already holds this domain's scoped sending key. */
 export let hasMailSender = async (env: Partial<Env>, domain: string) =>
@@ -65,4 +65,31 @@ export let operatorAddress = async (
   if (!domain) return mailFrom(space.slug, null, env)
   let collision = await dir.answeringApp(space, space.slug)
   return `${collision ? space.slug + '+operator' : space.slug}@${domain}`
+}
+
+/** The provider a letter from an attached domain leaves through: the one its
+ * hostname's mail domain names (`mail_domain{via}`), at the hostname itself or
+ * its `mail.` domain; none when no hostname holds mail at `domain`. */
+export let mailVia = async (
+  dir: Pick<Directory, 'serves'>,
+  domain: string,
+): Promise<string | undefined> => {
+  let aimed = await dir.serves(domain) ??
+    (domain.startsWith('mail.') ? await dir.serves(domain.slice(5)) : null)
+  let mail = aimed?.host.mail
+  return mail?.name == domain ? mail.via : undefined
+}
+
+/** Whether a letter can leave from `address` at an attached domain now: its
+ * mail domain's provider is the deploy's own, or Resend holding the domain's
+ * verified scoped key. */
+export let sendsFrom = async (
+  env: Partial<Env>,
+  dir: Pick<Directory, 'serves'>,
+  address: string,
+): Promise<boolean> => {
+  let domain = customFrom(env, address)
+  let via = domain && await mailVia(dir, domain)
+  if (!domain || !via) return false
+  return via != 'resend' || !!await mailSenderToken(env, domain)
 }

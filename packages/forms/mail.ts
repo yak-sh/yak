@@ -185,6 +185,7 @@ export let formPost =
       ]),
     ]
     let post = options.post ?? write
+    let from = form.form.from?.trim()
     for (let [to, purpose, body] of recipients) {
       if (typeof to != 'string' || !to.trim()) continue
       let subject = purpose == 'notify' ? `New sign-up: ${title}` : title
@@ -194,7 +195,7 @@ export let formPost =
         to.trim(),
         subject,
         body,
-        purpose == 'notify' ? replies : {},
+        { ...from ? { from } : {}, ...purpose == 'notify' ? replies : {} },
       )
       if ((await tx.get([batch[1].entity.eid])).length) continue
       await post(batch)

@@ -434,7 +434,7 @@ import { appTexter } from './app-texts.ts'
 import { appChatters } from './chat.ts'
 import { expireDirect, nextDirect } from '@yaks/chat'
 import { heldBy, mailTags, outgoing, platformPost } from './post.ts'
-import { appAddress } from './mail-sender.ts'
+import { appAddress, sendsFrom } from './mail-sender.ts'
 import { realtimeOf } from './rtc.ts'
 import type { Env } from './env.ts'
 import {
@@ -3406,7 +3406,10 @@ export class Store extends Durable {
    * The `from` is the platform's word, stamped over whatever the batch said.
    * The address is a claim about who wrote — a letter from
    * `ada.cookbook@yaks.app` is DKIM-signed by us and read by the world as ours
-   * — and a property a client may write is a property a client may forge. A
+   * — and a property a client may write is a property a client may forge. So
+   * a letter that leaves keeps the `from` it names only when the address is
+   * the app's own (`heldBy`, at an attached domain) and the platform can send
+   * from that domain (`sendsFrom`): PrintBound's `hello@printbound.net`. A
    * letter the kernel writes is left alone unless it asks to leave: an arrival
    * (T-33687) keeps the sender's own `from`, out on the web, and the receipt
    * the platform files beside a sale (sell.ts) leaves from the app like any
@@ -3423,11 +3426,14 @@ export class Store extends Durable {
       ) {
         return b
       }
-      let { connection: _, ...given } = mail ?? {}
+      let { connection: _, from, ...given } = mail ?? {}
       let own = this.#get('mail') ?? ''
+      // A letter leaving keeps the address it asks for until `replying` has
+      // read whether it may.
+      let asked = sending(b) && typeof from == 'string' ? from : own
       return {
         ...b,
-        [MAIL]: { ...given, from: own },
+        [MAIL]: { ...given, from: asked },
       }
     }
     // The selected transport and its address are stamped on the letter
@@ -3469,6 +3475,15 @@ export class Store extends Durable {
       let sentFrom = space && !gmail && letters.some(sending)
         ? await appAddress(this.#bind, dir, space, app)
         : undefined
+      let chosen = new Map<Bundle, string>()
+      for (let b of space && !gmail ? letters.filter(sending) : []) {
+        let asked = mailOf(b)?.from
+        if (
+          typeof asked == 'string' && asked != own &&
+          await heldBy(asked, app, dir, this.#bind) &&
+          await sendsFrom(this.#bind, dir, asked)
+        ) chosen.set(b, asked)
+      }
       let from = new Map<string, string>()
       for (
         let row of asked.length ? await tx.get(asked, [MAIL, DELIVER]) : []
@@ -3486,7 +3501,7 @@ export class Store extends Durable {
         if (gmail && sending(b) && !from.has(reply)) {
           return stamped(b, gmail.address, gmail.connection)
         }
-        return stamped(b, from.get(reply) ?? sentFrom ?? own)
+        return stamped(b, chosen.get(b) ?? from.get(reply) ?? sentFrom ?? own)
       })
     }
     return {

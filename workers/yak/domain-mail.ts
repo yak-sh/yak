@@ -79,6 +79,8 @@ export let unmail = async (env: Env, mail: MailDomain | null) => {
   await provider.remove(mail.name)
 }
 
-/** Whether every record has arrived, so mail flows both ways. */
+/** Whether every record has arrived, so mail flows both ways: the provider
+ * holds the domain, and none of what it asked for is missing. A domain the
+ * deploy's own account carries asks for no records. */
 export let ready = (m: Mail) =>
-  !!m.records.length && m.records.every((r) => r.arrived)
+  !m.waiting && !m.failed && !m.absent && m.records.every((r) => r.arrived)

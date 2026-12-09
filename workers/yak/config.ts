@@ -704,11 +704,17 @@ export let posts: Record<'platform' | 'apps', Post> = {
   apps: { via: 'binding', plugins: mailing('RESEND_TOKEN') },
 }
 
-/** The provider and its direct fixture for in-process domain tests.
- * Production runs its operations through the box. */
+/** The providers a domain's mail is set up at (`mail_domain{via}`): Resend,
+ * which a new one is set up with (its direct fixture for in-process domain
+ * tests; production runs its operations through the box), and `binding`, a
+ * domain the Worker's own account carries in Email Sending. */
 export let mailDomains: Config & { via: string } = {
   via: 'resend',
   plugins: [{
+    use: '@yaks/cloudflare-mail',
+    facets: ['graph'],
+    with: { binding: { binding: 'MAIL' } },
+  }, {
     use: '@yaks/resend',
     facets: ['graph'],
     with: {

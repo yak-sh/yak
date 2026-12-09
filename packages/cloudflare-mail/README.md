@@ -21,8 +21,10 @@ Its options are `account` and `token`, and `base` and `fetch`; the sender reads
 them at every letter, and until both are set a letter waits. A Worker lends it
 what its runtime holds: options naming an Email Sending `binding` lend a second
 sender, `binding`, that sends through it (a letter bounces where the deploy
-holds none), and the arrival named `cloudflare` reads a letter Email Routing
-handed the Worker's `email()` as an `Incoming`.
+holds none), and mail domains named `binding`: a domain the account carries in
+Email Sending, which has no records for the platform to set up or remove, and
+the arrival named `cloudflare` reads a letter Email Routing handed the Worker's
+`email()` as an `Incoming`.
 
 ```json
 {

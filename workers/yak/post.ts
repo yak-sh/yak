@@ -29,7 +29,7 @@ import type { Env } from './env.ts'
 import type { App, Directory, Space } from './directory.ts'
 import { type Post, posts } from './config.ts'
 import { keyed } from './platform-keys.ts'
-import { customFrom, mailSenderToken } from './mail-sender.ts'
+import { customFrom, mailSenderToken, mailVia } from './mail-sender.ts'
 import { vaulted } from './vault.ts'
 
 // Apply at the transport so app effects and platform letters obey one rule.
@@ -202,7 +202,9 @@ let printed: Sender = {
 }
 
 /** The sender the deploy's MAIL_VIA selects for a kind of letter (config.ts
- * `posts`), else the one that kind defaults to, or why it cannot send yet.
+ * `posts`), else the one that kind defaults to, or why it cannot send yet. A
+ * letter from an attached `domain` leaves through the provider its mail
+ * domain names instead (`via`): Resend only with the domain's scoped key.
  * The providers config.ts names lend the senders, read from the env, and
  * `tags` beside: what a provider's notice about the letter carries back
  * (mail-receipts.ts). Every sender it answers keeps the staging sink, and a
@@ -213,14 +215,16 @@ export let transport = async (
   kind: Post = posts.apps,
   tags: Record<string, string> = {},
   domain?: string,
+  via = 'resend',
 ): Promise<Built> => {
   if (env.MAIL_DEV == '1') return { sender: diverted(printed, env) }
-  let token = domain && await mailSenderToken(env, domain)
-  if (domain && !token) {
+  let scoped = !!domain && via == 'resend'
+  let token = scoped && await mailSenderToken(env, domain!)
+  if (scoped && !token) {
     return { waiting: `waiting for the verified sender for ${domain}` }
   }
   let built = post(
-    { via: domain ? 'resend' : env.MAIL_VIA ?? kind.via },
+    { via: domain ? via : env.MAIL_VIA ?? kind.via },
     {
       senders: await (await import('./lent.ts')).lent(
         await keyed(env),
@@ -246,10 +250,15 @@ export let outgoing = (
   kind: Post = posts.apps,
 ): Sender => ({
   send: async (m) => {
-    let domain = kind == posts.apps && vaulted(env)
-      ? customFrom(env, m.from)
+    let custom = kind == posts.apps ? customFrom(env, m.from) : undefined
+    let via = custom && env.STORE
+      ? await mailVia(
+        (await import('./directory.ts')).directoryOf(env.STORE),
+        custom,
+      )
       : undefined
-    let { sender, waiting } = await transport(env, kind, tags, domain)
+    let domain = via && via != 'resend' || vaulted(env) ? custom : undefined
+    let { sender, waiting } = await transport(env, kind, tags, domain, via)
     if (!sender) throw new Unsent(waiting!, 60_000)
     return sender.send(m)
   },

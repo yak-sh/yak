@@ -94,7 +94,9 @@ means the person's own email account, which is somewhere else entirely.
 
 **The platform sets `mail.from`.** Leave `mail: {}` empty. The app sends from
 its own address, or from the primary address of its connected Gmail mailbox. Set
-`mail.name` to include a display name.
+`mail.name` to include a display name. An app with a domain that sends mail may
+name one of its addresses there as `mail.from` (`hello@example.org`); any other
+`mail.from` is replaced by the app's own address.
 
 **The body is markdown, rendered into two parts**: a plain text part and a small
 HTML part. Headings, bullets, links, bold, italic and code are supported, and
@@ -397,8 +399,8 @@ rather than guessing at a number.
   (<https://yaks.app/docs/files.md>).
 - **Custom HTML.** The body is markdown and the HTML is generated from it; there
   is no way to supply your own template.
-- **cc, bcc, several recipients, or a from address of your choosing.** Each
-  email has one recipient and is sent from the app's own address.
+- **cc, bcc, or several recipients.** Each email has one recipient and is sent
+  from one of the app's own addresses.
 - **Sending by anonymous visitors.** An anonymous visitor cannot send an email,
   from a page or through a worker route. Store their write, and send from a
   member's side.

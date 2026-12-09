@@ -26,6 +26,7 @@ export type Settings = {
   closes?: string
   capacity?: number
   thanks?: string
+  from?: string
   closed?: string
   notify?: readonly string[]
   seen?: string

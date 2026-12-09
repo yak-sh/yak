@@ -8672,12 +8672,15 @@ let OURS: Row[] = [
         }
         let m = await readMail(ctx.env, mail)
         let them = mailboxes(mail.name, space, app, apps)
+        if (ready(m)) {
+          return `✓ mail: ${
+            m.records.length
+              ? `every record at ${mail.name} has arrived`
+              : `${mail.name} sends through this platform's own account`
+          }. ${them}\n${dmarc(mail.name)}`
+        }
         if (!m.records.length) {
           return `${m.failed ? '✗' : '…'} mail: ${unready(host, mail.name, m)}`
-        }
-        if (ready(m)) {
-          return `✓ mail: every record at ${mail.name} has arrived. ` +
-            `${them}\n${dmarc(mail.name)}`
         }
         let arrived = m.records.filter((r) => r.arrived).length
         return `… mail: ${arrived} of ${m.records.length} records at ` +

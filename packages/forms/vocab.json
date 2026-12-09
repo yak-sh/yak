@@ -36,6 +36,11 @@
           "type": "string",
           "description": "confirmation shown after a sign-up"
         },
+        "from": {
+          "$id": "urn:uuid:15b6f28e-723c-44a8-b8d0-c357a9efd1b9",
+          "type": "string",
+          "description": "the address the form's letters leave from: one of the app's own at a domain attached to it, else the app's own address"
+        },
         "closed": {
           "$id": "urn:uuid:f0ab8eab-90d9-44c9-a310-bed9a59cc8fd",
           "type": "string",

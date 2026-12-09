@@ -541,6 +541,67 @@ test('app and Operator letters use the verified custom domain and its scoped sen
   )
 })
 
+test("a letter leaves from the app's own address it names, at a domain the account sends from", async () => {
+  let { ns } = await platform()
+  let meta = metaOf(storeOf(ns, PLATFORM_STORE))
+  let domain = 'books.example'
+  await meta.apply([{
+    entity: { eid: crypto.randomUUID() },
+    hostname: {
+      name: domain,
+      stage: 'active',
+      serves: SPACE,
+      at: new Date().toISOString(),
+    },
+    mail_domain: { name: domain, via: 'binding' },
+  }], KERNEL)
+  let bound: string[] = [], resent: string[] = []
+  let env = {
+    STORE: ns,
+    MAIL_VIA: 'resend',
+    RESEND_TOKEN: 'platform-key',
+    MAIL: {
+      send: (m: { from: string | { email: string } }) => {
+        bound.push(typeof m.from == 'string' ? m.from : m.from.email)
+        return Promise.resolve({ messageId: '<b1@books.example>' })
+      },
+    },
+    MAIL_FETCH: (_url: string, init: RequestInit) => {
+      resent.push(JSON.parse(String(init.body)).from)
+      return Promise.resolve(Response.json({ id: 'accepted' }))
+    },
+  }
+  let store = hosted(state(), env)
+  let put = (path: string, rows: unknown) =>
+    store.fetch(
+      new Request(`http://store${path}`, {
+        method: 'POST',
+        headers: {
+          ...headers(owner),
+          'x-yak-space': SPACE,
+          'x-yak-at': 'ada/cookbook',
+        },
+        body: JSON.stringify(rows),
+      }),
+    )
+  let send = async (from: string) => {
+    let rows = letter()
+    let eid = rows[1].entity.eid = crypto.randomUUID()
+    rows[1].mail = { from }
+    assertEquals((await put('/apply', rows)).status, 200)
+    await settled(store, eid)
+    return ((await read(store, eid)).mail as { from: string }).from
+  }
+  assertEquals((await put('/vocab', {})).status, 200)
+  assertEquals(await send(`cookbook@${domain}`), `cookbook@${domain}`)
+  assertEquals(
+    await send('cookbook@elsewhere.example'),
+    'ada.cookbook@yaks.app',
+  )
+  assertEquals(bound, [`cookbook@${domain}`])
+  assertEquals(resent, ['ada.cookbook@yaks.app'])
+})
+
 test('an anonymous visitor to an open app may not send', async () => {
   let { store, mail } = await cookbook()
   // Open: @yaks/member admits the write, and the post room refuses the ask.

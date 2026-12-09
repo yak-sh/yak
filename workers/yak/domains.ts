@@ -760,7 +760,7 @@ let statusOf = async (
   let mailed = mail && !ready(mail)
     ? mail.records.map((r) => ({ ...r, mail: true }))
     : []
-  let unmailed = mail && !mail.records.length && host.mail
+  let unmailed = mail && !ready(mail) && !mail.records.length && host.mail
     ? mail.failed
       ? `Mail at ${host.mail.name} could not be set up yet: ${
         sentence(mail.failed)

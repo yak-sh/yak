@@ -47,7 +47,7 @@ marks. Add `doc{title, body}` to a form for its title and introduction.
 
 | Component      | Properties                                                                                                      |
 | -------------- | --------------------------------------------------------------------------------------------------------------- |
-| `form`         | `opens`, `closes`, `capacity`, `thanks`, `closed`, `notify`, `seen`, `shares`                                   |
+| `form`         | `opens`, `closes`, `capacity`, `thanks`, `from`, `closed`, `notify`, `seen`, `shares`                           |
 | `question`     | `form`, `label`, `kind`, `choices`, `required`, `hint`, `within`, `when`, `fills`, `relates`, `shared`, `order` |
 | `registration` | `form`, `person`, `answers`, `at`                                                                               |
 | `shared`       | `form`, `registration`, `answers`, `at`                                                                         |
@@ -229,11 +229,11 @@ whose answer says to share it writes `shared{…}` beside it.
 `effects(host, options)` from `@yaks/forms/effects` is `form_post`, owed by a
 completed registration that is not `held`: a confirmation to the address the
 sign-up gave and a letter to each person in `form.notify` (`told`), each once
-however often it is retried, wearing `form_mail{registration, purpose}`. The
-host says how they are written (`options.post`, the effect's own write by
-default), where the app's pages are for the `seen` link (`options.site`), and
-where a notified person whose row has no `email{address}` is written to
-(`options.addressOf`).
+however often it is retried, wearing `form_mail{registration, purpose}`, each
+from `form.from` where the form names one. The host says how they are written
+(`options.post`, the effect's own write by default), where the app's pages are
+for the `seen` link (`options.site`), and where a notified person whose row has
+no `email{address}` is written to (`options.addressOf`).
 
 A conversation asks one question at a time: `step(form, answers, path,
 value)`

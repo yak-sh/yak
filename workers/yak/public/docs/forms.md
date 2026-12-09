@@ -72,6 +72,9 @@ and every installed copy has the form.
 
 - `thanks` (text): what the person is told once they have signed up, on the page
   and in their letter.
+- `from` (an address): where the form's letters come from, such as
+  `hello@example.org` at a domain of the app's that sends mail. Without it, or
+  for an address that is not the app's, they come from the app's own address.
 - `notify` (a list of eids): who hears of each sign-up. Each is an entity with
   `email{address}`.
 - `opens`, `closes` (date-times): the form takes sign-ups from `opens` up to,
