@@ -35,6 +35,7 @@
 import { field } from './sqlite.ts'
 import type { Vocab } from '@yaks/vocab'
 import { Unknown } from '@yaks/vocab/runtime'
+import { mixedBinding } from '@yaks/query'
 import { type And, present } from '@yaks/query/core'
 import {
   among,
@@ -79,10 +80,7 @@ let spine = (hop: { comp: string; prop: string }) =>
 // in another. The query is the caller's, so it is a `Refused` (by name:
 // @yaks/graph sits above this package), and it says how to compare the two.
 let mixed = (name: string): Error => {
-  let no = new Error(
-    `$${name} is an entity in one place and a plain value in another; ` +
-      `end the entity's path in .entity.eid to compare its eid as a value`,
-  )
+  let no = new Error(mixedBinding(name))
   no.name = 'Refused'
   return no
 }

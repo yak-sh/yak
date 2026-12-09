@@ -33,6 +33,7 @@ import {
 import type { Vocab } from '@yaks/vocab'
 import { Unknown } from '@yaks/vocab/runtime'
 import { Refused } from '@yaks/graph/errors'
+import { mixedBinding } from '@yaks/query'
 
 // Where a variable is filled from: how to read it off a bundle. A slot on one
 // stored property of the bundle itself names it, so a join can look the value
@@ -144,12 +145,7 @@ let level = (
   // one place and a plain value in another is refused rather than coerced:
   // the query is the caller's.
   let name = mixed({ ...plan, collections: [] }, v)
-  if (name) {
-    throw new Refused(
-      `$${name} is an entity in one place and a plain value in another; ` +
-        `end the entity's path in .entity.eid to compare its eid as a value`,
-    )
-  }
+  if (name) throw new Refused(mixedBinding(name))
   let live = pats.flatMap((p, i) => p ? [i] : [])
   if (anchor && !live.length) return []
   let out: Binding[] = []

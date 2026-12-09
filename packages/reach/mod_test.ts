@@ -52,6 +52,44 @@ let setup = async () => {
 
 let eids = (out: unknown) => (out as Bundle[]).map((b) => b.entity.eid)
 
+test('a request and its call can refer to each other in a replayable write', async () => {
+  let ref = { type: 'string', ref: 'entity' }
+  let quotes = member('me/quotes', {
+    $defs: {
+      quote_request: { component: true, properties: { call: ref } },
+      quote_call: {
+        component: true,
+        properties: { source: ref, args: { type: 'object' } },
+      },
+    },
+  })
+  let fan = reach({ core: loadVocab([core]) })
+  let input = [
+    { entity: { eid: '$req' }, quote_request: { call: '$call' } },
+    {
+      entity: { eid: '$call' },
+      quote_call: { source: '$req', args: { request: '$req' } },
+    },
+  ]
+  let write = (check = false) =>
+    fan.written([quotes], quotes, input, { check, key: 'quote' })
+  let { aliases } = await write(true)
+  assertEquals(await quotes.read('.quote_request'), [])
+  assertEquals((await write()).aliases, aliases)
+  assertEquals((await write()).aliases, aliases)
+  let [request] = await quotes.read('.quote_request') as Bundle[]
+  let [call] = await quotes.read('.quote_call') as Bundle[]
+  assertEquals([request.entity.eid, call.entity.eid], [
+    aliases.$req,
+    aliases.$call,
+  ])
+  assertEquals(request.quote_request, { call: aliases.$call })
+  assertEquals(call.quote_call, {
+    source: aliases.$req,
+    args: { request: aliases.$req },
+  })
+})
+
 test('a read spans members as one bundle per eid', async () => {
   let { fan, both } = await setup()
   let [dune] = await fan.read(both, '.book&.loan.to=Ann') as Bundle[]

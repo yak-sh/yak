@@ -172,7 +172,11 @@ export let identities = (vocab: Vocab): Record<string, Derive> => {
       return values ? identityEid(id, values) : ''
     }
     let former = formerKey(vocab, name)
-    out[name] = Object.assign(by(id), former ? { former: by(former) } : {})
+    out[name] = Object.assign(
+      by(id),
+      { props },
+      former ? { former: by(former) } : {},
+    )
   }
   derived.set(vocab, Object.freeze(out))
   return out

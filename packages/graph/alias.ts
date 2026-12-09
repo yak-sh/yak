@@ -14,11 +14,9 @@
 // content-addressed is not this file's concern: a plugin supplies a `derive`
 // for the component it owns, and the graph calls it.
 //
-// Resolution is a small fixpoint, because a derived id may depend on a
-// reference that is itself an alias (an edge to an entity this same batch is
-// creating). Each pass resolves whatever has no unresolved alias left beneath
-// it; a batch whose aliases only depend on each other is a cycle and is
-// refused, since no set of ids could satisfy it.
+// Each pass assigns the ids whose inputs are ready. Ordinary entities need
+// no inputs, so their references can form loops. Derived ids may require
+// other aliases first, and a loop among those dependencies is refused.
 //
 // Each resolved bundle keeps the alias it was written under, as `$alias`, so a
 // caller reading the returned batch learns which id each alias became,
@@ -40,6 +38,9 @@ export let isAlias = (eid: Eid): boolean => eid.startsWith('$')
  * relation.
  */
 export type Derive = ((comp: Comp, bundle: Bundle) => Eid) & {
+  /** Properties read by both derivations when they only use the component.
+   * Omit when they may read any reference in the bundle. */
+  props?: readonly string[]
   /** Legacy address of the same fact while a store can hold either shape. */
   former?: (comp: Comp, bundle: Bundle) => Eid
 }
@@ -111,6 +112,7 @@ let reference = (vocab: References, name: string, prop: string) =>
 let pointsAt = (
   b: Bundle,
   vocab: References,
+  reads?: (comp: string, prop: string) => boolean,
 ): Eid[] => {
   let out: Eid[] = []
   for (let [name, comp] of comps(b)) {
@@ -118,13 +120,33 @@ let pointsAt = (
     for (let prop of Object.keys(comp)) {
       let val = comp[prop]
       if (
-        typeof val == 'string' && isAlias(val) && reference(vocab, name, prop)
+        typeof val == 'string' && isAlias(val) &&
+        reference(vocab, name, prop) &&
+        (!reads || reads(name, prop))
       ) {
         out.push(val)
       }
     }
   }
   return out
+}
+
+let dependencies = (
+  facts: Bundle[],
+  vocab: References,
+  derive: Record<string, Derive>,
+): Eid[] => {
+  let naming = facts.flatMap((b) =>
+    comps(b).flatMap(([name, comp]) =>
+      comp && derive[name] ? [derive[name]] : []
+    )
+  )
+  if (!naming.length) return []
+  let reads = naming.every((d) => d.props)
+    ? (name: string, prop: string) =>
+      derive[name]?.props?.includes(prop) ?? false
+    : undefined
+  return facts.flatMap((b) => pointsAt(b, vocab, reads))
 }
 
 // A stalled alias can lead into a cycle or to an alias the batch never creates.
@@ -150,8 +172,10 @@ let blocked = (pending: Map<Eid, Eid[]>): Refused => {
       if (start !== undefined) {
         let cycle = [...path.keys()].slice(start).concat(target).join(' → ')
         return new Refused(
-          `Alias cycle ${cycle}. To break it, mint one entity first and use its eid in the remaining writes. ` +
-            'If an entity already exists, reference it by eid.',
+          `Alias cycle ${cycle}. Each eid depends on the next. ` +
+            'Use an existing eid for one of the identity inputs, for example ' +
+            '{"entity":{"eid":"$link"},"link":{"target":"<existing eid>"}}. ' +
+            'If both entities must be new, derive one eid independently of the other.',
         )
       }
       if (seen.has(target)) continue
@@ -298,6 +322,12 @@ export function resolve(
     return bundles
   }
   let left = [...groups.keys()]
+  let refs = new Map(
+    [...groups].map(([alias, facts]) => [
+      alias,
+      facts.flatMap((b) => pointsAt(b, vocab)),
+    ]),
+  )
   // An explicit eid also supplies an address for aliases of the same fact.
   let pending = new Map<Eid, Eid>()
   for (let { current, name } of explicit) {
@@ -305,28 +335,24 @@ export function resolve(
   }
   let advance = (): Bundle[] | Promise<Bundle[]> => {
     while (left.length) {
-      // Everything whose alias references are all resolved can be given an id
-      // now.
+      // Keep the mint order for batches that resolve by reference order.
+      // The reach outbox uses mint ordinals to replay those writes by eid.
       let ready = new Set(
-        left.filter((alias) =>
-          groups.get(alias)!.every((b) =>
-            pointsAt(b, vocab).every((a) => at.has(a))
-          )
-        ),
+        left.filter((alias) => refs.get(alias)!.every((a) => at.has(a))),
       )
       if (!ready.size) {
-        throw blocked(
-          new Map(left.map((alias) => [
-            alias,
-            groups.get(alias)!.flatMap((b) => pointsAt(b, vocab))
-              .filter((target) => !at.has(target)),
-          ])),
-        )
+        let needs = new Map(left.map((alias) => [
+          alias,
+          dependencies(groups.get(alias)!, vocab, derive)
+            .filter((target) => !at.has(target)),
+        ]))
+        ready = new Set(left.filter((alias) => !needs.get(alias)!.length))
+        if (!ready.size) throw blocked(needs)
       }
       let choices: Choice[] = []
       for (let alias of ready) {
         let facts = groups.get(alias)!.map((b) =>
-          rewrite(b, vocab, at, true, false)
+          rewrite(b, vocab, at, false, false)
         )
         let picked = facts.map((b) => choice(b, derive, true)).find(Boolean)
         if (!picked && facts.length > 1) {

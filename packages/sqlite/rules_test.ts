@@ -147,9 +147,9 @@ test("an entity's eid binds as a plain value, as text that names it does", () =>
     [{ r: 'r1', p: 'p1' }],
   )
   assertEquals(
-    matched(driver, match('.product.price>5, entity.eid=$e'), shop)
+    matched(driver, match('.doc.title=$e; $p .product, entity.eid=$e'), shop)
       .map((row) => row.vars),
-    [{ e: 'p1' }],
+    [{ e: 'p1', p: 'p1' }],
   )
 })
 

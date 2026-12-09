@@ -5,9 +5,11 @@
 
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
+import { loadVocab } from '@yaks/vocab'
 import { graph } from './graph.ts'
 import type { Bundle } from './bundle.ts'
 import { Refused } from './admit.ts'
+import { identityEid } from './identity.ts'
 import { sha256 } from './sha256.ts'
 import { books, comp, memory } from './testing.ts'
 
@@ -43,6 +45,15 @@ test('every reference to the alias points at the same entity', () => {
   let [d] = one.get(['id-1']) as Bundle[]
   assertEquals(comp(d, 'doc').title, 'Dune')
   assertEquals(comp(d, 'book').pages, 412)
+})
+
+test('acyclic aliases mint in reference order for replay', () => {
+  let [child, parent] = g().apply([
+    { entity: { eid: '$child' }, bookmark: { of: '$parent' } },
+    { entity: { eid: '$parent' }, doc: { title: 'Dune' } },
+  ]) as Bundle[]
+  assertEquals([child.entity.eid, parent.entity.eid], ['id-2', 'id-1'])
+  assertEquals(comp(child, 'bookmark').of, parent.entity.eid)
 })
 
 test('a content-addressed component names its own entity', () => {
@@ -102,6 +113,49 @@ test('an alias nothing in the batch mints is refused', () => {
   )
 })
 
+test('two ordinary aliases can refer to each other in one write', () => {
+  let one = g()
+  let [request, call] = one.apply([
+    { entity: { eid: '$req' }, bookmark: { of: '$call' } },
+    { entity: { eid: '$call' }, bookmark: { of: '$req' } },
+  ]) as Bundle[]
+  assertEquals([request.$alias, call.$alias], ['$req', '$call'])
+  let stored = one.get([request.entity.eid, call.entity.eid]) as Bundle[]
+  assertEquals(stored.map((b) => comp(b, 'bookmark').of), [
+    call.entity.eid,
+    request.entity.eid,
+  ])
+})
+
+test('a reference outside a declared identity can point back to its alias', () => {
+  let vocab = loadVocab({
+    $defs: {
+      request: {
+        component: true,
+        properties: {
+          key: { type: 'string', identity: true },
+          call: { type: 'string', ref: 'entity' },
+        },
+      },
+      call: {
+        component: true,
+        properties: {
+          source: { type: 'string', ref: 'entity', identity: true },
+        },
+      },
+    },
+  })
+  let one = graph({ storage: memory(), vocab, mint: ids(), plugins: [] })
+  let [request, call] = one.apply([
+    { entity: { eid: '$req' }, request: { key: 'quote', call: '$call' } },
+    { entity: { eid: '$call' }, call: { source: '$req' } },
+  ]) as Bundle[]
+  assertEquals(request.entity.eid, identityEid('request', ['quote']))
+  assertEquals(call.entity.eid, identityEid('call', [request.entity.eid]))
+  assertEquals(comp(request, 'request').call, call.entity.eid)
+  assertEquals(comp(call, 'call').source, request.entity.eid)
+})
+
 test('an alias cycle reports its dependency order and how to break it', () => {
   let one = graph({
     storage: memory(),
@@ -121,12 +175,24 @@ test('an alias cycle reports its dependency order and how to break it', () => {
     '$a → $b → $c → $a',
   )
   assert(!error.message.includes('$waiting'))
-  assert(error.message.includes('mint one entity first'))
-  assert(error.message.includes('reference it by eid'))
+  assert(error.message.includes('<existing eid>'))
 })
 
-test('an alias that names itself reports a one-entity cycle', () => {
+test('an ordinary alias can refer to itself', () => {
   let one = g()
+  let [named] = one.apply([
+    { entity: { eid: '$self' }, bookmark: { of: '$self' } },
+  ]) as Bundle[]
+  assertEquals(comp(named, 'bookmark').of, named.entity.eid)
+})
+
+test('an alias whose id depends on itself reports a one-entity cycle', () => {
+  let one = graph({
+    storage: memory(),
+    vocab: books,
+    mint: ids(),
+    plugins: [{ name: 'marks', derive: { bookmark: (c) => `mark:${c.of}` } }],
+  })
   assertThrows(
     () =>
       one.apply([
@@ -138,7 +204,12 @@ test('an alias that names itself reports a one-entity cycle', () => {
 })
 
 test('an alias blocked by a missing alias reports the missing target', () => {
-  let one = g()
+  let one = graph({
+    storage: memory(),
+    vocab: books,
+    mint: ids(),
+    plugins: [{ name: 'marks', derive: { bookmark: (c) => `mark:${c.of}` } }],
+  })
   assertThrows(
     () =>
       one.apply([

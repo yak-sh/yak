@@ -29,6 +29,7 @@ import { fenceKeywords } from '@yaks/platform/fence'
 import { appLending } from '@yaks/platform/config'
 import type { Series } from '@yaks/graph/storage'
 import { match, mixed } from '@yaks/graph/declared'
+import { mixedBinding } from '@yaks/query'
 import { derived as builds } from '@yaks/builders/vocab'
 import { sessionDerived } from '@yaks/session/status'
 import { computed as written, writers } from '@yaks/provenance/writers'
@@ -845,10 +846,7 @@ export let unmixed = (doc: VocabDoc, file = 'vocab.json'): VocabDoc => {
     if (held) {
       throw refuse(
         'arguments',
-        `${file}: rule ${name} uses $${held} as an entity in one place and ` +
-          `a plain value in another — give the property that holds its id ` +
-          `"ref": "entity", or end the entity's path in .entity.eid to ` +
-          'compare its eid as a value',
+        `In rule ${name} in ${file}, ${mixedBinding(held)}`,
       )
     }
   }

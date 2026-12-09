@@ -17,6 +17,13 @@ import {
   type Value,
 } from './ast.ts'
 
+/** How to repair a rule that joins an entity to a plain value. */
+export let mixedBinding = (name: string): string =>
+  `$${name} is an entity in one place and a plain value in another. ` +
+  'Declare the reference in vocab.json as {"type": "string", "ref": "entity"}. ' +
+  'For a text property, compare to the target’s entity.eid as in this rule.\n' +
+  '$request .request.call=$id; $call .call, entity.eid=$id'
+
 /** One property a rule writes: the component, the property, and the value as
  * written (a literal, or a `$name` the compiler reads as a variable).
  * `mutable` records which prefix it came from — `*` writes into a component
