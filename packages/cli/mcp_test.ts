@@ -32,7 +32,7 @@ let echo: Tool = {
     output: { source: call.entity.eid },
   }],
 }
-let body = '@literal content\n'.repeat(200)
+let body = '@literal content\n'.repeat(200) + '@/read-once.md\n'
 let sent: unknown[] = []
 let handler = mcp({ graph: shopGraph(), tools: [echo] })
 let ask = rpc({
@@ -80,10 +80,26 @@ test('local MCP file input expands strings the schema allows once before sending
   })
 })
 
+test('local MCP inserts files on standalone lines in a body', async () => {
+  let prose = 'See @/inline.md for context.\r\n\r\n'
+  let out = await call({
+    _files: true,
+    body: prose + '@/body.md\r\n@@/example.md\r\n@/body.md',
+  })
+  equal(out.isError, undefined)
+  equal(JSON.parse(out.content[0].text), {
+    body: prose + body + '\r\n@/example.md\r\n' + body,
+  })
+})
+
 test('local MCP preserves literal input and accepts both published file opt-ins', async () => {
   let before = reads.length
   for (
-    let args of [{ body: '@yaks/fp' }, { body: '@/body.md', _files: false }]
+    let args of [
+      { body: '@yaks/fp' },
+      { body: 'Notes\n\n@/body.md' },
+      { body: '@/body.md', _files: false },
+    ]
   ) {
     let out = await call(args)
     equal(JSON.parse(out.content[0].text), { body: args.body })
@@ -99,9 +115,11 @@ test('local MCP preserves literal input and accepts both published file opt-ins'
 
 test('unreadable local files never send a tool call to the server', async () => {
   let before = sent.length
-  let out = await call({ body: '@/missing.md', _files: true })
-  equal(out.isError, true)
-  equal(out.content[0].text.includes('Cannot read @/missing.md'), true)
+  for (let body of ['@/missing.md', 'Notes\n\n@/missing.md']) {
+    let out = await call({ body, _files: true })
+    equal(out.isError, true)
+    equal(out.content[0].text.includes('Cannot read @/missing.md'), true)
+  }
   equal(sent.length, before)
 })
 

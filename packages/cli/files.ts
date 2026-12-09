@@ -6,7 +6,7 @@ type Schema = Record<string, unknown>
 export type ReadFile = (path: string) => string | Promise<string>
 
 export let FILES =
-  'Set "_files":true to read @/absolute/path in string arguments, including nested strings. Omit it for literal @ text.'
+  'Set "_files":true to read @/absolute/path as a whole string or on its own line, including in nested strings. Use @@ to escape a file reference or omit "_files" for literal @ text.'
 
 export let fileSchema = <S extends Schema>(schema: S): S => ({
   ...schema,
@@ -50,6 +50,30 @@ let within = (child: unknown): Schema[] =>
     ? [child as Schema]
     : []
 
+let readReference = async (value: string, read: ReadFile): Promise<string> => {
+  if (value.startsWith('@@')) return value.slice(1)
+  try {
+    return await read(value.slice(1))
+  } catch (err) {
+    throw new CallError(
+      'file',
+      `Cannot read ${value}: ${(err as Error).message}`,
+    )
+  }
+}
+
+let expandText = async (value: string, read: ReadFile): Promise<string> => {
+  if (!/[\r\n]/.test(value)) {
+    return value.startsWith('@') ? await readReference(value, read) : value
+  }
+  let reference = /^@@?\/\S*$/gm
+  let files = await Promise.all(
+    (value.match(reference) ?? []).map((ref) => readReference(ref, read)),
+  )
+  let next = 0
+  return value.replace(reference, () => files[next++])
+}
+
 let expanded = async (
   value: unknown,
   schemas: Schema[],
@@ -58,16 +82,9 @@ let expanded = async (
 ): Promise<unknown> => {
   let shapes = schemas.flatMap((s) => parts(s, root))
   if (typeof value == 'string') {
-    let string = shapes.some((s) => open(s) || typed(s, 'string'))
-    if (!string || !value.startsWith('@')) return value
-    try {
-      return await read(value.slice(1))
-    } catch (err) {
-      throw new CallError(
-        'file',
-        `Cannot read ${value}: ${(err as Error).message}`,
-      )
-    }
+    return shapes.some((s) => open(s) || typed(s, 'string'))
+      ? await expandText(value, read)
+      : value
   }
   if (Array.isArray(value)) {
     let items = shapes.flatMap((s) =>

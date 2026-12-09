@@ -43,10 +43,12 @@ names. `restart` with `{}` uses the same ready-first systemd handover as
 and forwards requests to that host. Configure an agent with `command: "yak"` and
 `args: ["mcp", "--host", "http://localhost:5173"]`. This client adds
 `_files: true` to opt into reading `@/absolute/path` in declared string
-arguments, including nested strings. It reads on the client's machine and sends
-the contents; the HTTP server receives ordinary values. Omit `_files` for
-literal `@` text. CLI arguments such as `--body @note.md` always expand locally;
-`--_files` also expands strings inside JSON arguments.
+arguments, including nested strings. A reference can fill the whole string or
+appear on its own line in a multiline string if the absolute path contains no
+whitespace. Use `@@` to escape a file reference. Omit `_files` for literal `@`
+text. The client reads the file on its machine and sends the contents to the
+HTTP server. CLI arguments such as `--body @note.md` expand locally. `--_files`
+also expands strings inside JSON arguments.
 
 The package has two main responsibilities:
 
