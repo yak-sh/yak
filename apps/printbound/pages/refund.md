@@ -44,14 +44,20 @@ unless we ask.
 
 ## Cancelling an order
 
-Because production starts quickly, you can cancel for a full refund **only
-during the brief window after payment and before we send your print-ready file
-to our print partner** for production. Once your file has been submitted to
-production, the order can no longer be cancelled, though the full-refund
-situations above still apply. To request a cancellation, email
-[hello@printbound.net](mailto:hello@printbound.net) as soon as possible with
-your order reference; we'll cancel and refund it if production has not yet
-started.
+You can cancel an order yourself:
+
+- press **Request cancellation** on your order's receipt page or in the studio;
+- or, if you ordered through ChatGPT or Claude, ask your assistant to cancel
+  the order;
+- or email [hello@printbound.net](mailto:hello@printbound.net) with your order
+  reference.
+
+Until we send your print-ready file to our print partner, which is never before
+we have checked your book, a cancelled order is refunded in full
+automatically. After that, we ask the printer to stop it: if production has
+not started, the order is cancelled and refunded in full; once it has, the
+order can no longer be cancelled, though the full-refund situations above
+still apply. Your receipt shows which happened.
 
 ## How refunds are issued
 
