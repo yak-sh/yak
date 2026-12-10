@@ -163,7 +163,7 @@
     },
     "prepare": {
       "tool": true,
-      "description": "Make a print-ready book. A picture book (product `hardcover`, 9×7 landscape hardcover, or `picture`, its softcover): give `title` and `images`, the pages' pictures in order, PNG or JPEG, landscape, about 2784×2176 pixels, each with its words lettered into the art and a margin near every edge kept clear of faces and words, since each page is printed to the edge; `front` is the front cover's picture, the same size as a page, with the title lettered in and no author's name; `back` is the back cover's picture, the same size, a quiet wordless motif in the book's palette with no characters and no words. Both are required; the front's art wraps around the spine, which carries the title, and PrintBound's name is set small at the back's bottom-right. In ChatGPT, hand over the pictures made or attached in the conversation; elsewhere give each as {download_url: <https address>}. A finished book: give its PDF as `pdf`. A story told in words (product `text`, 6×9 paperback): give `title` and the story as `markdown`. Answers `{id, pending: true}` at once; call document_status with that id until it answers `pending: false`.",
+      "description": "Turn what the customer made with you into a printed book, whenever they ask to print it: a picture book, a story, a memoir, a recipe collection, a trip journal. A picture book (product `hardcover`, 9×7 landscape hardcover, or `picture`, its softcover): give `title` and `images`, the pages' pictures in order, PNG or JPEG, landscape, about 2784×2176 pixels, each with its words lettered into the art and a margin near every edge kept clear of faces and words, since each page is printed to the edge; `front` is the front cover's picture, the same size as a page, with the title lettered in and no author's name; `back` is the back cover's picture, the same size, a quiet wordless motif in the book's palette with no characters and no words. Both are required; the front's art wraps around the spine, which carries the title, and PrintBound's name is set small at the back's bottom-right. In ChatGPT, hand over the pictures made or attached in the conversation; elsewhere give each as {download_url: <https address>}. A finished book: give its PDF as `pdf`. A story told in words (product `text`, 6×9 paperback): give `title` and the story as `markdown`. Answers `{id, pending: true}` at once; call document_status with that id until it answers `pending: false`.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -238,7 +238,7 @@
       },
       "worker": "/service/prepare",
       "service": {
-        "pricing": "Document preparation uses the PrintBound space budget. No payment or print order is created."
+        "pricing": "Free for the customer. No payment or print order is created."
       }
     },
     "document_file": {
@@ -266,7 +266,7 @@
     },
     "quote": {
       "tool": true,
-      "description": "Price the exact prepared document for a quantity and a shipping address, at every shipping level Lulu ships it at there, slowest and cheapest first: Standard, Priority mail, Expedited, Express. Returns the book's price (`subtotal` in cents), the quote's expiry, and `levels`: for each, its own quote `id`, its `shipping{id, name, cents}`, `tax`, `total` in cents, and Lulu's estimate of when the book arrives by it (`arrival{earliest, latest, estimated_by}`). Show the customer every level as a table of its total and Lulu's estimate, and let them choose one; buy it with purchase and that level's `id`. Each estimate is Lulu's, not PrintBound's promise: when a book arrives is up to Lulu and the carrier, so tell the customer the dates are Lulu's estimate and never promise a delivery date, such as before a holiday. If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
+      "description": "Price the prepared book for a quantity and a shipping address in the lower 48 US states, the only addresses PrintBound ships to, at every shipping level Lulu ships it at there, slowest and cheapest first: Standard, Priority mail, Expedited, Express. Returns the book's price (`subtotal` in cents), the quote's expiry, and `levels`: for each, its own quote `id`, its `shipping{id, name, cents}`, `tax`, `total` in cents, and Lulu's estimate of when the book arrives by it (`arrival{earliest, latest, estimated_by}`). Show the customer every level as a table of its total and Lulu's estimate, and let them choose one; buy it with purchase and that level's `id`. Each estimate is Lulu's, not PrintBound's promise: when a book arrives is up to Lulu and the carrier, so tell the customer the dates are Lulu's estimate and never promise a delivery date, such as before a holiday. If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -371,7 +371,7 @@
       ],
       "worker": "/service/purchase",
       "service": {
-        "pricing": "The buyer pays the chosen level's immutable quote through PrintBound checkout."
+        "pricing": "The customer pays the chosen level's total, exactly as quoted, at PrintBound's checkout."
       }
     },
     "order_status": {
@@ -395,7 +395,7 @@
     },
     "cancel": {
       "tool": true,
-      "description": "Request cancellation of this buyer's print order. A refund follows confirmed cancellation or rejection; a job in production may be too late to cancel.",
+      "description": "Ask to cancel the customer's order. They are refunded once Lulu confirms the cancellation, or when PrintBound turns the order down; a book already being printed may be too late to cancel.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -408,7 +408,7 @@
       ],
       "worker": "/service/cancel",
       "service": {
-        "pricing": "Included with the print order; refunds follow confirmed provider cancellation."
+        "pricing": "Free. The refund follows once Lulu confirms the cancellation."
       }
     },
     "print_step": {

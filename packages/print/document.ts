@@ -108,7 +108,7 @@ export let start = (spec: Product, draft: Draft): Preparation => {
   ) {
     throw new DocumentInputError(
       draft.pdf
-        ? 'Choose a finished PDF or other book content, not both'
+        ? 'Give either a finished PDF or the book’s words and pictures, not both'
         : 'Choose Markdown or ordered page artwork',
     )
   }

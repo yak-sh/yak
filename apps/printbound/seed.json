@@ -3,11 +3,11 @@
     "entity": { "eid": "7d135e60-a220-4ea4-96f0-ee0003e4755e" },
     "alias": { "name": "send-your-book" },
     "doc": {
-      "title": "Your book at PrintBound",
-      "body": "Upload the PDF of the book you've made, with a cover if you have one. We check every page by hand and email you the price, a preview of the printed book and a payment link."
+      "title": "PrintBound has your book",
+      "body": "Upload your book’s PDF, and its cover if that’s a separate file. We check every page by hand, then email you the price, a preview of the printed book and a link to pay."
     },
     "form": {
-      "thanks": "Thank you. We have your book. We'll look over every page by hand and email you its price, plus shipping at cost, with a preview of the printed book and a payment link, usually within a day. Nothing is charged until you pay through that link.",
+      "thanks": "Thank you, we have your book. We’ll check every page by hand, then email you the price with shipping, a preview of the printed book and a link to pay. Nothing is charged until you pay through that link.",
       "from": "hello@printbound.net",
       "notify": ["4565ac83-2399-4414-a6da-f83619628fa0"]
     }
@@ -29,7 +29,7 @@
       "label": "Your email",
       "kind": "email",
       "required": true,
-      "hint": "We reply here with the price, a preview and a payment link.",
+      "hint": "We send the price, a preview and a link to pay here.",
       "order": 2
     }
   },
@@ -48,9 +48,9 @@
     "entity": { "eid": "561b08a2-8ff2-4fa1-ba20-43ac0a16a78d" },
     "question": {
       "form": "7d135e60-a220-4ea4-96f0-ee0003e4755e",
-      "label": "A cover",
+      "label": "Cover",
       "kind": "file",
-      "hint": "A PDF, PNG or JPEG of the front cover, or the whole wraparound. Leave it out if the first page of your PDF is the cover.",
+      "hint": "A PDF, PNG or JPEG of the front cover, or of the whole wraparound cover. Skip this if your PDF’s first page is the cover.",
       "order": 4
     }
   },
@@ -58,9 +58,9 @@
     "entity": { "eid": "0740de4d-793d-4c4d-a3e7-158db4473c4f" },
     "question": {
       "form": "7d135e60-a220-4ea4-96f0-ee0003e4755e",
-      "label": "Anything we should know",
+      "label": "Anything else we should know",
       "kind": "lines",
-      "hint": "Hardcover or softcover, how many copies and where it ships. We ship within the US.",
+      "hint": "Hardcover or softcover, how many copies, and where it ships. We ship to the lower 48 US states.",
       "order": 5
     }
   },

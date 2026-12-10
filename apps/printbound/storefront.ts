@@ -30,7 +30,7 @@ let kind = (role: Attached, bytes: Uint8Array) => {
 // 25 MB; a larger book is sent to be checked by hand (site/send.ts).
 let STUDIO_MOST = 25 * 1024 * 1024
 let TOO_LARGE =
-  'The studio prepares files up to 25 MB. Send a larger book at printbound.net/send-your-book and we’ll prepare it by hand.'
+  'The studio takes files up to 25 MB. Send a bigger book at printbound.net/send-your-book and we’ll set it up by hand.'
 
 export type Env = { APP: Binding; STORE: Binding; FILES: Binding }
 export let storefront = async (
@@ -73,7 +73,7 @@ export let storefront = async (
         ]
         : []
       if (!files.includes(blob)) {
-        throw new Refusal('That document is not available.', 403)
+        throw new Refusal('That book isn’t available.', 403)
       }
       return await env.APP.fetch('/pay/artifacts/' + blob)
     }

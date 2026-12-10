@@ -100,7 +100,7 @@ test('parser checks fonts and dimensions on later pages of uploaded PDFs', async
     () =>
       prepare(spec, { title: 'ABC', interior: 'wrong', cover: 'cover' }, f.io),
     Error,
-    'incorrect print dimensions',
+    'isn’t the size of the printed page',
   )
 })
 

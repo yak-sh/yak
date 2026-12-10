@@ -226,7 +226,7 @@ studio(
   'prepares the saved book if another opens during its save',
   await desk('/book/a', { save: () => saved.promise }),
   async (d) => {
-    d.press('Prepare book')
+    d.press('Preview my book')
     await d.go('/book/b')
     saved.resolve(row('a'))
     await tick()
@@ -303,9 +303,9 @@ studio(
         (a) => [a.getAttribute('href'), a.textContent],
       ),
       [
-        ['studio/book/a', 'aSaved draft'],
-        ['studio/book/b', 'bReady to review'],
-        ['studio/book/c', 'cPrint order saved'],
+        ['studio/book/a', 'aDraft'],
+        ['studio/book/b', 'bPages ready to check'],
+        ['studio/book/c', 'cOrdered'],
       ],
     )
     equal(d.bound, [])
@@ -356,12 +356,12 @@ studio(
       './studio/file?id=a&blob=p1',
     )
     equal(
-      d.pressable('Open cover PDF').getAttribute('href'),
+      d.pressable('Open the cover (PDF)').getAttribute('href'),
       './studio/file?id=a&blob=co',
     )
     d.type('name', 'Ada')
     d.type('quantity', '2')
-    await d.press('Get destination quote')
+    await d.press('Get the price')
     equal(d.sent('quote'), [{
       id: 'a',
       quantity: 2,
@@ -386,7 +386,7 @@ studio(
       /Express \(fastest\) · \$77\.84 Lulu estimates .*Dec 14 to .*Dec 15/,
     )
     d.pick('shipping', 'EXPRESS')
-    await d.press('Continue to PrintBound checkout')
+    await d.press('Continue to payment')
     equal([d.sent('purchase'), d.went], [[{ id: 'a', shipping: 'EXPRESS' }], [
       'https://pay.test/a',
     ]])
@@ -405,8 +405,8 @@ studio(
     progress: () => progress.promise,
   }),
   async (d) => {
-    let button = d.pressable('Refresh progress')
-    await d.press('Refresh progress')
+    let button = d.pressable('Check again')
+    await d.press('Check again')
     equal(button.disabled, true)
     progress.resolve({})
     await tick()
@@ -424,8 +424,8 @@ studio(
       ++asked < 2 ? { pending: true } : (composing = row('a', prepared), {}),
   }),
   async (d) => {
-    await d.press('Prepare book')
-    equal([d.said(), asked], ['Preparing composed pages…', 1])
+    await d.press('Preview my book')
+    equal([d.said(), asked], ['Laying out your pages…', 1])
     await d.time.advance(1000)
     await tick()
     equal([asked, d.bound, d.said()], [2, ['book:a', 'shipping:a'], ''])
@@ -440,6 +440,6 @@ studio(
     await d.press('Save draft')
     equal(d.said(), 'Sign in to save.')
     await d.press('Save draft')
-    equal(d.said(), 'That could not finish. Your text is kept here.')
+    equal(d.said(), 'That didn’t go through. Your text is still here.')
   },
 )

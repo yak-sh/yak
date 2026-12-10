@@ -129,7 +129,7 @@ let line = (name: string, value: ComponentChildren, mod?: string) =>
   h(Slip.Line, {}, h(Slip.Name, {}, name), h(Slip.Value, { mod }, value))
 
 let LEDE =
-  'Save the words you want to keep. Review a finished book before paying for print.'
+  'Made something with an AI? Paste in its words for a paperback, or upload a finished PDF for a hardcover. You see every page and the price before you pay.'
 let begin = () =>
   h(
     Button,
@@ -138,10 +138,10 @@ let begin = () =>
   )
 let stands = (row: Row) =>
   row.book_receipt
-    ? 'Print order saved'
+    ? 'Ordered'
     : row.book_prepared
-    ? 'Ready to review'
-    : 'Saved draft'
+    ? 'Pages ready to check'
+    : 'Draft'
 
 /** The shelf: every saved book, and where a new one starts. */
 export let Shelf: FunctionComponent<{ rows: Row[] }> = ({ rows }) => [
@@ -184,8 +184,8 @@ let Upload = ({ book, on }: { book: Row | null; on: Does }) => {
       s.pdf_name
         ? `Your book: ${s.pdf_name}${
           s.cover_name ? `, with the cover ${s.cover_name}` : ''
-        }. Prepare it to see every page as a hardcover.`
-        : 'Already finished your book? Upload its PDF and we print it as a hardcover. Its first page becomes the front cover unless you add one.',
+        }. Press Preview my book to see every page as it will print.`
+        : 'Already have a finished book? Upload its PDF and we print it as a hardcover. Its first page is the front cover unless you add a separate one.',
     ),
     field(
       'upload',
@@ -223,10 +223,10 @@ let Source = ({ book, on }: { book: Row | null; on: Does }) => {
         value: s.author,
         placeholder: 'e.g. Maya Chen',
       }),
-      words && field('book', 'markdown', 'Your conversation or Markdown', {
+      words && field('book', 'markdown', 'Your words', {
         lines: true,
         value: s.markdown,
-        placeholder: 'Paste a conversation or write your text…',
+        placeholder: 'Paste a chat or your story, or start typing…',
       }, Desk.Words),
       words && field('book', 'dedication', optional('Dedication'), {
         value: s.dedication,
@@ -235,7 +235,7 @@ let Source = ({ book, on }: { book: Row | null; on: Does }) => {
       words && h(
         Form.Hint,
         {},
-        'Your draft is saved as you edit. Headings, paragraphs, lists and emphasis become the book’s typography.',
+        'Your draft saves as you type. Headings, lists, bold and italics keep their look in the book.',
       ),
       h(
         Form.Actions,
@@ -244,7 +244,7 @@ let Source = ({ book, on }: { book: Row | null; on: Does }) => {
         h(
           Button,
           { type: 'button', mod: 'go', onClick: on.prepare },
-          'Prepare book',
+          'Preview my book',
         ),
       ),
     ),
@@ -269,15 +269,19 @@ let Checks = (
     h(
       Body.Paragraph,
       {},
-      `Printed ${inches(spec.width)} × ${inches(spec.height)} in.`,
+      `Prints at ${inches(spec.width)} × ${inches(spec.height)} inches.`,
       soft.length
         ? ` The pictures on page${soft.length > 1 ? 's' : ''} ${
           soft.join(', ')
-        } are under ${spec.dpi} dpi, so they may print a little soft.`
+        } are under ${spec.dpi} dpi, so they may print a little blurry.`
         : '',
     ),
   )
 }
+
+// What a page is called under its picture.
+let seen = (page: { role: string; number: number }) =>
+  page.role == 'cover' ? 'Cover' : `Page ${page.number}`
 
 let pdf = (href: string, words: string) =>
   h(Button, { href, target: '_blank', rel: 'noopener' }, words)
@@ -289,18 +293,18 @@ let Review = ({ book }: { book: Row | null }) => {
     return h(
       Card,
       {},
-      head('Your final document'),
+      head('Your preview'),
       prose(
-        'Save your text, then prepare your book. You can review the complete document before requesting a destination quote.',
+        'Press Preview my book to see every page as it will print. You check them before you get a price.',
       ),
     )
   }
   return h(
     Card,
     {},
-    head('Review your print document'),
+    head('Check every page'),
     prose(
-      'These are the composed pages PrintBound will print. Check every page before checkout.',
+      'This is your book as it will print. Look over every page before you order.',
     ),
     h(Checks, { doc }),
     h(
@@ -315,17 +319,17 @@ let Review = ({ book }: { book: Row | null }) => {
             {},
             h(Proof.Image, {
               src: file(id, page.blob),
-              alt: `${page.role} ${page.number}`,
+              alt: seen(page),
             }),
-            h(Proof.Caption, {}, `${page.role} · page ${page.number}`),
+            h(Proof.Caption, {}, seen(page)),
           )
         ),
       ),
       h(
         Proof.Files,
         {},
-        pdf(file(id, doc.interior.blob), 'Open interior PDF'),
-        pdf(file(id, doc.cover.blob), 'Open cover PDF'),
+        pdf(file(id, doc.interior.blob), 'Open the pages (PDF)'),
+        pdf(file(id, doc.cover.blob), 'Open the cover (PDF)'),
       ),
     ),
   )
@@ -334,8 +338,8 @@ let Review = ({ book }: { book: Row | null }) => {
 // How an order stands, in the buyer's words where the provider's are terse.
 let STATUS: Record<string, string> = {
   payment_pending: 'Waiting for payment',
-  awaiting_review: 'Paid. We are checking your files before they print.',
-  approved: 'Checked and on its way to the printer',
+  awaiting_review: 'Paid. We’re checking your book before it prints.',
+  approved: 'Checked and sent to the printer',
 }
 
 // Where the book is sent, and how many.
@@ -343,11 +347,13 @@ let Destination = ({ on }: { on: Does }) =>
   h(
     Card,
     {},
-    head('Where should it go?'),
+    head('Where should we send it?'),
     h(
       Form,
       { 'data-destination': '', onSubmit: on.quote },
-      field('to', 'name', 'Recipient name', { placeholder: 'e.g. Maya Chen' }),
+      field('to', 'name', 'Recipient’s name', {
+        placeholder: 'e.g. Maya Chen',
+      }),
       field('to', 'street1', 'Street address', {
         placeholder: 'e.g. 123 Oak Street',
       }),
@@ -355,13 +361,13 @@ let Destination = ({ on }: { on: Does }) =>
         placeholder: 'e.g. Apt 2B',
       }),
       field('to', 'city', 'City', { placeholder: 'e.g. Kalamazoo' }),
-      field('to', 'state_code', 'State or region', { placeholder: 'e.g. MI' }),
-      field('to', 'postcode', 'Postal code', { placeholder: 'e.g. 49007' }),
-      field('to', 'country_code', 'Country code', {
+      field('to', 'state_code', 'State', { placeholder: 'e.g. MI' }),
+      field('to', 'postcode', 'ZIP code', { placeholder: 'e.g. 49007' }),
+      field('to', 'country_code', 'Country', {
         value: 'US',
         placeholder: 'e.g. US',
       }),
-      field('to', 'phone_number', 'Delivery phone', {
+      field('to', 'phone_number', 'Phone, for the carrier', {
         placeholder: '269-555-0142',
       }),
       field('to', 'quantity', 'Copies', {
@@ -374,7 +380,7 @@ let Destination = ({ on }: { on: Does }) =>
       h(
         Form.Actions,
         {},
-        h(Button, { type: 'submit', mod: 'go' }, 'Get destination quote'),
+        h(Button, { type: 'submit', mod: 'go' }, 'Get the price'),
       ),
     ),
   )
@@ -385,7 +391,7 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
   h(
     Card,
     {},
-    head(q.preview ? 'Simulated PrintBound quote' : 'Your PrintBound quote'),
+    head(q.preview ? 'Your price (simulated)' : 'Your price'),
     h(
       Form,
       { 'data-level': '', onSubmit: on.purchase },
@@ -395,7 +401,7 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
         h(
           Form.Label,
           { as: 'legend' },
-          'Shipping, with Lulu’s delivery estimate',
+          'Shipping, with arrival dates estimated by Lulu, our printer',
         ),
         (q.levels ?? []).map((l, n) =>
           h(
@@ -425,17 +431,16 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
         h(
           Form.Hint,
           {},
-          'Each price is the whole order: printing, shipping and tax.',
+          'Each price is the total: printing, shipping and tax.',
         ),
       ),
       h(
         Slip,
         {},
-        line('Seller', 'PrintBound'),
-        line('Valid until', new Date(q.expires).toLocaleString()),
+        line('Price good until', new Date(q.expires).toLocaleString()),
       ),
       prose(
-        'Payment is made to PrintBound once. Your selected document stays attached to this quote. When it arrives is up to Lulu and the carrier, so we don’t promise a date.',
+        'You pay on the next page. A person checks your book before it prints. Arrival dates are Lulu’s estimates, not a promise.',
       ),
       h(
         Form.Actions,
@@ -443,9 +448,7 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
         h(
           Button,
           { type: 'submit', mod: 'go' },
-          q.preview
-            ? 'Simulate print purchase'
-            : 'Continue to PrintBound checkout',
+          q.preview ? 'Simulate the purchase' : 'Continue to payment',
         ),
       ),
     ),
@@ -456,13 +459,12 @@ let Receipt = ({ receipt: r, on }: { receipt: Ordered; on: Does }) =>
   h(
     Card,
     {},
-    head(r.preview ? 'Simulated print order' : 'Your print order'),
+    head(r.preview ? 'Your order (simulated)' : 'Your order'),
     h(
       Slip,
       {},
-      line('Seller', 'PrintBound'),
       line(
-        r.preview ? 'Simulated progress' : 'Progress',
+        'Status',
         STATUS[r.status] ?? r.status,
       ),
     ),
@@ -470,14 +472,14 @@ let Receipt = ({ receipt: r, on }: { receipt: Ordered; on: Does }) =>
       Card.Actions,
       {},
       (r.tracking ?? []).map((href) => h(Button, { href }, 'Track shipment')),
-      h(Button, { type: 'button', onClick: on.progress }, 'Refresh progress'),
+      h(Button, { type: 'button', onClick: on.progress }, 'Check again'),
       h(
         Button,
         { type: 'button', mod: 'danger', onClick: on.cancel },
         'Request cancellation',
       ),
       r.checkout &&
-        h(Button, { href: r.checkout, mod: 'go' }, 'Open secure checkout'),
+        h(Button, { href: r.checkout, mod: 'go' }, 'Go to payment'),
     ),
   )
 
@@ -506,7 +508,7 @@ export let Book: FunctionComponent<{ book: Row | null; on: Does }> = (
     h(
       Desk.Head,
       {},
-      h(Desk.Back, { href: 'studio', 'data-route': '' }, '← Your shelf'),
+      h(Desk.Back, { href: 'studio', 'data-route': '' }, '← Your books'),
       h(Desk.Title, {}, book ? book.doc.title : 'Make a book'),
     ),
     h(Desk.Spread, {}, h(Source, { book, on }), h(Review, { book })),
@@ -518,7 +520,7 @@ export let Book: FunctionComponent<{ book: Row | null; on: Does }> = (
         Desk.Column,
         {},
         book.book_quoting && !quote &&
-          prose('Asking Lulu for the price and its delivery estimate…'),
+          prose('Getting the price and shipping options…'),
         quote && h(Quote, { quote, on }),
         receipt && h(Receipt, { receipt, on }),
       ),

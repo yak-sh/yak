@@ -397,7 +397,8 @@ let picture = async (
   let dpi = Math.min(art.width / size.width, art.height / size.height)
   if (images.some((image) => image.dpi * dpi + .1 < floor(spec))) {
     throw new DocumentInputError(
-      'Page artwork is below ' + floor(spec) + ' dpi at its print size',
+      'A picture is below ' + floor(spec) +
+        ' dpi at its printed size, too low to print sharply',
     )
   }
   art.draw(page, size)
@@ -476,7 +477,7 @@ let lay = async (
   if (dpi + .1 < floor(spec)) {
     throw new DocumentInputError(
       'The pictures on ' + what + ' are ' + Math.floor(dpi) +
-        ' dpi at print size; PrintBound needs at least ' + floor(spec),
+        ' dpi at their printed size; printing needs at least ' + floor(spec),
     )
   }
   let embedded = await sheet.doc.embedPage(source.page, corners(at.region))

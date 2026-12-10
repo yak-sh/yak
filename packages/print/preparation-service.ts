@@ -137,7 +137,7 @@ export let prepareCommand = async (
     return status(ports, await read(ports, row.entity.eid))
   }
   if (typeof args.title !== 'string' || !args.title.trim()) {
-    throw new InputError('Give the document a title')
+    throw new InputError('Give the book a title')
   }
   let state = await ports.begin(args, who), eid = crypto.randomUUID()
   let nextCall = await continuation(ports, eid)

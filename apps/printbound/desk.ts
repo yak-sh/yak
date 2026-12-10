@@ -44,7 +44,7 @@ export type Page = {
   after?: (ms: number, run: () => void) => () => void
 }
 
-let KEPT = 'That could not finish. Your text is kept here.'
+let KEPT = 'That didn’t go through. Your text is still here.'
 /** How long after a typed word its save is sent, in ms. */
 let PACE = 400
 /** How long a book being prepared waits to be asked after again, in ms. */
@@ -316,14 +316,14 @@ export let start = async (root: Element, page: Page) => {
       let id = (await save()).entity.eid
       let result = await request<{ pending?: boolean }>('prepare', { id })
       if (!result.pending) return open()
-      tell('Preparing composed pages…')
+      tell('Laying out your pages…')
       await preparation(id)
     }),
     quote: sent(async (form) => {
       let { quantity, ...address } = read(form)
       let id = book!.entity.eid
       await request('quote', { id, quantity: Number(quantity), address })
-      tell('Asking Lulu for the price and its delivery estimate…')
+      tell('Getting the price and shipping options…')
       await quoting(id)
     }),
     // The level chosen from the quote is the one bought.

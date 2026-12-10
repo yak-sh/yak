@@ -24,7 +24,7 @@ export type Ports = {
 // What a press of Send says while it works, and when it can't.
 let percent = (share: number) => `${Math.round(share * 100)}%`
 let UNREACHED =
-  'We couldn’t reach PrintBound just now. Your files are kept on this page; press Send again in a minute.'
+  'We couldn’t reach PrintBound just now. Your files are still on this page; press Send my book again in a minute.'
 
 /** Wire the form to send, and answer the send itself (what a press runs). */
 export let sending = (form: HTMLFormElement, ports: Ports) => {

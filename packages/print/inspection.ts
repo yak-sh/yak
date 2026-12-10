@@ -26,6 +26,9 @@ export type Inspected = {
   images: Image[]
 }
 let name = (s: string) => PDFName.of(s)
+// What a page with see-through layers is told, wherever they are found.
+let FLATTEN =
+  'The PDF has transparent layers; export it again with transparency flattened, as PDF/X-1a for example'
 let dict = (d: PDFDict | undefined, key: string) =>
   d?.lookupMaybe(name(key), PDFDict)
 let num = (d: PDFDict, key: string) => d.lookup(name(key), PDFNumber).asNumber()
@@ -123,7 +126,12 @@ let resources = (
   for (let [, value] of dict(r, 'Font')?.entries() ?? []) {
     let font = r.context.lookup(value, PDFDict)
     let title = label(font, 'BaseFont') || label(font, 'Subtype')
-    if (!embedded(font)) throw new Error('PDF font is not embedded: ' + title)
+    if (!embedded(font)) {
+      throw new Error(
+        'The font ' + title.replace(/^\//, '') +
+          ' is not embedded in the PDF; export it again with every font embedded',
+      )
+    }
     out.push(title)
   }
   for (let [, value] of dict(r, 'XObject')?.entries() ?? []) {
@@ -134,10 +142,10 @@ let resources = (
     let state = r.context.lookup(value, PDFDict)
     for (let key of ['ca', 'CA']) {
       let opacity = state.lookupMaybe(name(key), PDFNumber)?.asNumber() ?? 1
-      if (opacity != 1) throw new Error('PDF transparency must be flattened')
+      if (opacity != 1) throw new Error(FLATTEN)
     }
     if (state.has(name('SMask')) && label(state, 'SMask') != '/None') {
-      throw new Error('PDF transparency must be flattened')
+      throw new Error(FLATTEN)
     }
   }
   return [...new Set(out)]
@@ -185,7 +193,7 @@ let artwork = (
       }
       if (label(object.dict, 'Subtype') == '/Image') {
         if (!live && object.dict.has(name('SMask'))) {
-          throw new Error('PDF artwork transparency must be flattened')
+          throw new Error(FLATTEN)
         }
         let width = num(object.dict, 'Width'),
           height = num(object.dict, 'Height')
@@ -251,7 +259,9 @@ export let opened = async (bytes: Uint8Array): Promise<PDFDocument> => {
     throwOnInvalidObject: true,
   })
   if (pdf.isEncrypted) {
-    throw new Error('PDF security must be removed before printing')
+    throw new Error(
+      'The PDF is locked with a password or permissions; save an unlocked copy and upload that',
+    )
   }
   for (let page of pdf.getPages()) {
     if (!page.node.Contents()) {
@@ -272,7 +282,9 @@ export let inspect = async (
       page.getRotation().angle % 360 || crop.width != width ||
       crop.height != height
     ) {
-      throw new Error('PDF page rotation and crop must match the print sheet')
+      throw new Error(
+        'The PDF’s pages are rotated or cropped; save it again with upright, uncropped pages',
+      )
     }
     return measure(page, index, live)
   })
@@ -287,7 +299,9 @@ export let preflight = (
   }
   let wrap = geometry(spec, interior.length)
   if (cover.length != 1) {
-    throw new Error('Cover must be one complete wraparound page')
+    throw new Error(
+      'The cover PDF must be one page: the whole wraparound cover, back, spine and front',
+    )
   }
   for (
     let [pages, width, height] of [
@@ -300,13 +314,13 @@ export let preflight = (
         Math.abs(page.width - width) > .1 || Math.abs(page.height - height) > .1
       ) {
         throw new Error(
-          'PDF page ' + page.number + ' has incorrect print dimensions',
+          'PDF page ' + page.number + ' isn’t the size of the printed page',
         )
       }
       if (page.images.some((image) => image.dpi + .1 < floor(spec))) {
         throw new Error(
-          'PDF page ' + page.number + ' artwork is below ' + floor(spec) +
-            ' dpi',
+          'The pictures on PDF page ' + page.number + ' are below ' +
+            floor(spec) + ' dpi, too low to print sharply',
         )
       }
     }

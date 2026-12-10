@@ -60,9 +60,9 @@ let control = (eid: string, q: Question) => {
 }
 
 let NEXT = [
-  'We check your PDF page by page: its size, its bleed and the resolution of every picture. Anything that would print badly, we fix or ask you about.',
-  'We email you the price of the book and the shipping, with Lulu’s estimate of when it would arrive, a preview of the printed book and a payment link. Nothing is charged until you pay through that link.',
-  'Once you pay, your book goes to the press, and we email you when it ships. When it arrives is up to Lulu and the carrier, so we don’t promise a date.',
+  'We check every page by hand: its size, its edges and how sharp each picture is. If something would print badly, we fix it or ask you about it.',
+  'We email you the price of the book and its shipping, a preview of the printed book and a link to pay. Arrival dates are estimates from Lulu, our printer. Nothing is charged until you pay.',
+  'Once you pay, your book goes to the printer, and we email you when it ships.',
 ]
 
 /** What the page says, between its bar and its foot. */
@@ -92,7 +92,7 @@ export let Send: FunctionComponent<{ base: string }> = ({ base }) =>
         h(
           'p',
           {},
-          'Each file can be up to 1 GB. A photo book can take a few minutes to upload: keep this page open until it says your book is in.',
+          'Each file can be up to 1 GB. A large book can take a few minutes to upload, so keep this page open until it says we have it.',
         ),
       ),
       h(

@@ -183,7 +183,7 @@ export let validPrint = (input: Print): Print => {
     !/^\+?[\d\s\-./()]{8,20}$/.test(a.phone_number)
   ) {
     throw new InputError(
-      'A complete shipping address and phone number are required',
+      'Enter the full shipping address and a phone number.',
     )
   }
   return { ...input, address: fit(a) }
