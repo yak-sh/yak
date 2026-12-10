@@ -7199,11 +7199,17 @@ export class Store extends Durable {
     return v.roles ? { ...v, level: this.#roleLevel(v.roles) } : v
   }
 
+  // The app's own worker (dispatch.ts `owning`, `env.APP`) is the app's server
+  // code: it reads its people's private rows to serve them, as a person's
+  // read never does (@yaks/member `personal`). A person's eid is never an
+  // app's, so only the kernel's own grant names this store's app.
   #callerRead(request: Request): ReadOpts {
+    let vouch = this.#vouchOf(request)
     return {
       ...spoken(request),
-      ...appReader(this.#vouchOf(request)),
-      administrative: request.headers.get('x-yak-administrative') == '1',
+      ...appReader(vouch),
+      administrative: request.headers.get('x-yak-administrative') == '1' ||
+        (!!vouch.person && vouch.person == this.#get('app')),
     }
   }
 

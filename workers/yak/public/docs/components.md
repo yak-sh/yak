@@ -783,6 +783,19 @@ own mood: `query('.note')` returns only the rows whose `by` is them, and a
 (`member_add`, <https://yaks.app/docs/sharing.md>) and each person starts with
 none of the others' rows.
 
+A guest who is not signed in keeps rows of their own the same way, in an `open`
+app: a row they write with no `by` belongs to their browser, which reads and
+changes it. When they sign in through that browser it is still theirs, and their
+next write to it sets its `by` to them.
+
+A business keeps things on its customers' private rows that the customer must
+not change, such as a quote or its review of an order before it goes to the
+printer. Declare such a component with `"floor": "editor"` (or `"owner"`): the
+app's editors and its own worker write it on anyone's private row, the customer
+reads it, and nobody but the row's person writes the row's own components. The
+app's worker (`env.APP`) reads every private row, since it is the app's own code
+serving its people; a person, an owner included, never does.
+
 Your components belong to your app. No other app's store has them, and no other
 app's rows can conflict with them, unless another app of the same person
 declares the same name, which is covered on the next page, Cross-App Data

@@ -10,6 +10,9 @@ import { loadVocab } from '@yaks/vocab'
 import { equal, test } from '@yaks/testing'
 import { assertThrows } from '@std/assert'
 import { personal } from './personal.ts'
+import { memberKeywords } from './keywords.ts'
+import { memberDoc } from './comp.ts'
+import { members } from './plugin.ts'
 let sync = <T>(v: T | Promise<T>): T => {
   if (v instanceof Promise) throw Error('expected synchronous RAM')
   return v
@@ -476,3 +479,55 @@ test('a person adopts a row only through the browser holding it', () =>
   ))
 test('a guest cannot bind its row to a person', () =>
   assertThrows(() => as(guested(), { via: phone }, { by: 'alice' })))
+
+// What an app's editors keep on a person's private entity: an aspect asking a
+// writing level, such as a seller's review of a customer's order. The guard
+// holds its writer to that level; ownership never lets them past it.
+let keeping = loadVocab([memberDoc, {
+  $defs: {
+    ...defs.$defs,
+    review: {
+      component: true,
+      type: 'object',
+      floor: 'editor',
+      properties: { verdict: { type: 'string' } },
+    },
+    line: { component: true, type: 'object', floor: 'person' },
+  },
+}], [memberKeywords])
+let reviewed = (level?: 'editor' | 'viewer') => {
+  let g = graph({ vocab: keeping, storage: ram(keeping) })
+  g.apply([
+    { entity: { eid: 'shop' }, preference: {} },
+    { entity: { eid: 'alice' }, person: { name: 'Alice' } },
+    { entity: { eid: 'bob' }, person: { name: 'Bob' } },
+    { entity: { eid: 'order' }, draft: { by: 'alice', text: 'two prints' } },
+  ])
+  g.use(personal(keeping, { draft: 'by' }))
+  if (level) g.use(members({ app: 'shop', vocab: keeping, level: () => level }))
+  return g
+}
+let by = (g: ReturnType<typeof reviewed>, patch: object) =>
+  g.apply(signed([{ entity: { eid: 'order' }, ...patch }], { by: 'bob' }))
+test("an editor writes an aspect that asks a writing level on a person's entity", () => {
+  let g = reviewed('editor')
+  by(g, { review: { verdict: 'print it' } })
+  equal(sync(g.get(['order']))[0].draft, { by: 'alice', text: 'two prints' })
+  equal(sync(g.get(['order']))[0].review, { verdict: 'print it' })
+})
+test('a writer below that level is held to it by the guard', () =>
+  assertThrows(() => by(reviewed('viewer'), { review: { verdict: 'no' } })))
+for (
+  let [label, patch] of [
+    ["the owner's own aspect beside it", {
+      review: { verdict: 'ok' },
+      draft: { text: 'changed' },
+    }],
+    ['its owner', { review: { verdict: 'ok' }, draft: { by: 'bob' } }],
+    ['an aspect any signed-in person writes', { line: {} }],
+    ['the entity itself', { review: { verdict: 'ok' }, $delete: true }],
+  ] as const
+) {
+  test(`an editorial write never reaches ${label}`, () =>
+    assertThrows(() => by(reviewed(), patch)))
+}

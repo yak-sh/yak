@@ -357,6 +357,12 @@ cannot make an existing public entity private. Creation binds an omitted owner
 to the writer, and nobody can transfer that owner or remove its ownership
 component. Removing the entity is the owner's act.
 
+A component whose `floor` asks a writing level (`editor` or `owner`) is the
+app's to keep on anyone's private entity: a seller's review of a customer's
+order. A write touching only such components, and the stamps it leaves, is the
+guard's to decide by that floor; it never reaches the owner's own components,
+the ownership component or the entity's deletion.
+
 A guest's own rows work the same way before anyone signs in. A guest writing
 through a browser (an actor with `via` and no `by`) creates a private entity
 bound to nobody, and the browser it was made through (`created.via`) holds it,

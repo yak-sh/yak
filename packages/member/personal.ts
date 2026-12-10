@@ -3,7 +3,8 @@
 import { after } from '@yaks/fp'
 import { absent, and, eq, list, or, present } from '@yaks/query/core'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
-import { dead } from '@yaks/graph/bundle'
+import { comps as partsOf, dead } from '@yaks/graph/bundle'
+import { PROVENANCE } from '@yaks/graph/provenance'
 import { isPromise } from '@yaks/fp'
 import type {
   Actor,
@@ -18,9 +19,9 @@ import type {
 import type { Vocab } from '@yaks/vocab'
 import { Denied } from './deny.ts'
 import { asking, top } from './asking.ts'
-import { readersIn, shownIn } from './keywords.ts'
+import { floorsIn, readersIn, shownIn } from './keywords.ts'
 import { type Declared, kept, privacy } from './privacy.ts'
-import { type Level, LEVELS, stands } from './words.ts'
+import { type Level, LEVELS, stands, writes } from './words.ts'
 
 /** Component → owner: `entity` keeps just this aspect private on the person's
  * entity; a local reference property makes the entire entity private. */
@@ -152,6 +153,23 @@ export let personal = (
     }
   }
   let floors = Object.entries(readersIn(vocab))
+  // The aspects an app's editors keep on a person's entity, such as a seller's
+  // review of a customer's order: each asks a writing level of whoever writes
+  // it, which the guard holds them to.
+  let editors = new Set(
+    Object.entries(floorsIn(vocab)).flatMap(([name, f]) =>
+      writes(f as Level) ? [name] : []
+    ),
+  )
+  // Whether a bundle writes only such aspects of an entity, beside what the
+  // graph keeps about it (the stamp such a write leaves), and leaves the
+  // entity and its owner alone.
+  let editorial = (b: Bundle) =>
+    !dead(b) && !owned.some((name) => Object.hasOwn(b, name)) &&
+    partsOf(b).every(([name]) =>
+      editors.has(name) || PROVENANCE.includes(name) ||
+      vocab.comp(name)?.substantive === false
+    )
   let shown = Object.entries(shownIn(vocab))
   if (floors.some(([, asked]) => typeof asked != 'string') && !kept(vocab)) {
     // Conditions are matched where an entity's privacy is reckoned; a store
@@ -302,7 +320,10 @@ export let personal = (
             // bound to nobody is its instrument's, and a person writing
             // through that instrument adopts it: binds it to themself.
             let adopts = was[by] == null && through
-            if (!(person && was[by] == person) && !adopts) refuse()
+            if (!(person && was[by] == person) && !adopts) {
+              if (editorial(b)) continue
+              refuse()
+            }
             let binds = adopts && !!person && patch?.[by] == person
             if (
               touched && (patch == null ||
