@@ -52,17 +52,16 @@ export let outgoing = (
   return service.fetch(new Request(req, { headers }))
 }
 
-/** Unwrap the caller supplied by the outbound Worker.
- * Only its private service binding reaches this entrypoint. */
+/** Unwrap the caller supplied by the outbound Worker, for any call it
+ * carries over HTTP. Only its private service binding reaches this
+ * entrypoint. */
 export let incoming = <T>(
   req: Request,
   serve: (req: Request, caller: T) => Promise<Response>,
 ): Promise<Response> => {
   let headers = new Headers(req.headers)
   let caller = headers.get(CALLER)
-  if (!upgrading(req) || !caller) {
-    return Promise.resolve(new Response(null, { status: 400 }))
-  }
+  if (!caller) return Promise.resolve(new Response(null, { status: 400 }))
   headers.delete(CALLER)
   return serve(new Request(req, { headers }), JSON.parse(caller) as T)
 }

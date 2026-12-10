@@ -28,6 +28,25 @@ test('the outbound service forwards an upgrade and its trusted caller through fe
   equal(result === response, true)
 })
 
+test('the outbound entrypoint serves any call that names its caller, and refuses one that does not', async () => {
+  let served = (req: Request) =>
+    incoming(
+      req,
+      async (request, caller) =>
+        Response.json({ caller, body: await request.text() }),
+    )
+  let call = new Request('https://room.test/api/pdf', {
+    method: 'POST',
+    body: 'pdf',
+    headers: { 'x-yak-outbound-caller': '{"app":"room"}' },
+  })
+  equal(await (await served(call)).json(), {
+    caller: { app: 'room' },
+    body: 'pdf',
+  })
+  equal((await served(new Request('https://room.test/api/pdf'))).status, 400)
+})
+
 test('a split object dispatches with the app caller, limits and stream intact', async () => {
   let caller = { app: 'room', level: 'editor' }
   let options = {
