@@ -23,6 +23,17 @@ portrait geometry, and five-landmark alignment. The container downloads the
 pinned, [MIT-licensed YuNet weights][yunet] and checks their SHA-256 before
 loading them.
 
+## A host's face store
+
+A host lends face tools a `FaceStore` (`./photo`): its scoped reads, blob store
+and inference. `@yaks/face/host` builds the parts that are the same on every
+host. `recognition(consent, index, search)` opens the image index only while the
+space's consent holds, and refuses a vector kept after it changed.
+`paid(fetch, consent, hold)` calls inference, holding a minute of `SECOND` on
+the space's budget and settling at the seconds used; a busy answer releases the
+hold. `forget(graph, index)` clears every vector when consent is withdrawn, and
+`answer(query, graph, store)` is what a page asking for matches is sent.
+
 ## Detection and crop timing
 
 The native process on the development host scanned the first 100 sorted JPEGs

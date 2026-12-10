@@ -16,7 +16,8 @@
     "./matches": "./matches.ts",
     "./protocol": "./protocol.ts",
     "./recipe": "./recipe.ts",
-    "./import": "./import.ts"
+    "./import": "./import.ts",
+    "./host": "./host.ts"
   },
   "runs": {
     "./vocab": [

@@ -220,15 +220,12 @@ import {
   writeOptions,
 } from '@yaks/api'
 import { blobRead, sqliteBlobs } from '@yaks/blob'
-import { busyAfter, photos } from '@yaks/face/client'
 import {
-  clusters,
-  matches,
-  notableFinds,
-  personSuggestions,
-  reviewMatches,
-  suggestions,
-} from '@yaks/face/matches'
+  answer as faceAnswer,
+  forget,
+  paid,
+  recognition,
+} from '@yaks/face/host'
 import { FACE_MODEL } from '@yaks/face/protocol'
 import { RECOGNITION_TERMS } from '@yaks/platform/space-pages'
 import type { Access as FaceAccess } from '@yaks/face/tools'
@@ -3698,55 +3695,8 @@ export class Store extends Durable {
         entity: { eid: crypto.randomUUID() },
         ...actor ? { $actor: actor } : {},
       }, graph)
-      let index = await store.recognition?.()
       let query = new URL(request.url).searchParams
-      let photo = query.get('photo')
-      if (photo) {
-        let finds = index
-          ? await index.search(
-            () => notableFinds(graph, photo, index.get, store.read),
-          )
-          : []
-        return Response.json({ enabled: !!index, finds })
-      }
-      if (!index) {
-        return Response.json({ enabled: false, matches: [], clusters: [] })
-      }
-      let anchor = query.get('face')
-      let person = query.get('person')
-      if (!anchor && !person) {
-        let page = await clusters(
-          graph,
-          index.get,
-          store.read,
-          query.get('after') ?? undefined,
-          query.has('limit') ? Number(query.get('limit')) : undefined,
-        )
-        return Response.json({ enabled: true, ...page })
-      }
-      let found = await index.search(
-        () =>
-          person
-            ? personSuggestions(
-              graph,
-              person,
-              index.get,
-              store.read,
-              query.has('grouped'),
-            )
-            : query.get('review') == '1'
-            ? reviewMatches(graph, anchor!, index.get, store.read)
-            : query.get('suggest') == '1'
-            ? suggestions(graph, anchor!, index.get, store.read)
-            : matches(
-              graph,
-              anchor!,
-              index.get,
-              store.read,
-              query.get('untagged') == '1',
-            ),
-      )
-      return Response.json({ enabled: true, matches: found })
+      return Response.json(await faceAnswer(query, graph, store))
     } catch (error) {
       if (!(error instanceof CallError)) throw error
       return json(
@@ -3833,7 +3783,7 @@ export class Store extends Durable {
       throw new CallError('access', 'An app editor can work with faces')
     }
     let upload = keptAt(env, space, app)
-    let activation = async () => {
+    let consent = async () => {
       let setting = await dir.recognition(space.eid)
       if (setting?.terms == RECOGNITION_TERMS) {
         return JSON.stringify([setting.by, setting.at])
@@ -3842,25 +3792,11 @@ export class Store extends Durable {
     return {
       app: eid,
       person: person && person != eid ? person : undefined,
-      recognition: async () => {
-        let accepted = await activation()
-        if (!accepted) return
-        let index = this.#faceIndex(graph)
-        return {
-          get: index.get,
-          search: (run) => this.#faceReads.run(index, run),
-          drop: index.drop,
-          keep: async (vectors) => {
-            if (await activation() != accepted) {
-              throw new CallError(
-                'disabled',
-                'Face recognition was turned off or changed',
-              )
-            }
-            return vectors.size ? await index.putAll(vectors) : new Set()
-          },
-        }
-      },
+      recognition: recognition(
+        consent,
+        () => this.#faceIndex(graph),
+        (index, run) => this.#faceReads.run(index, run),
+      ),
       read: graph.scope({ person, level }),
       photo: async (eid) => {
         let key = blobKey(space, app, eid)
@@ -3896,50 +3832,21 @@ export class Store extends Durable {
         }
         await upload.store.put(address, bytes)
       },
-      photos: photos(async (request) => {
-        if (!env.ONNX) {
-          throw new Error('Face inference is unbound in this store')
-        }
-        if (
-          ['/embed', '/index'].includes(new URL(request.url).pathname) &&
-          !await activation()
-        ) {
-          throw new CallError(
-            'disabled',
-            'Face recognition is off for this space',
-          )
-        }
-        let quote = 60 * 0.00002056
-        let hold = await tabbed(
+      photos: paid(env.ONNX && ((r) => env.ONNX!.fetch(r)), consent, (
+        dollars,
+      ) =>
+        tabbed(
           env,
           space,
-          (left) => left >= quote ? { dollars: quote } : null,
+          (left) => left >= dollars ? { dollars } : null,
           call.entity.eid,
-          {
-            source: 'onnx',
-            person: person ?? undefined,
-          },
+          { source: 'onnx', person: person ?? undefined },
         ).catch((error) => {
           if (error instanceof ModelError && error.code == 'limit') {
             throw new CallError('limit', error.message)
           }
           throw error
-        })
-        let start = performance.now()
-        let busy = false
-        try {
-          let response = await env.ONNX!.fetch(request)
-          busy = busyAfter(response) != null
-          return response
-        } finally {
-          if (busy) await hold.release()
-          else {
-            await hold.settle(
-              Math.min(60, (performance.now() - start) / 1000) * 0.00002056,
-            )
-          }
-        }
-      }),
+        })),
     }
   }
 
@@ -7820,13 +7727,7 @@ export class Store extends Durable {
     if (path == '/face/clear' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
       let graph = this.#kernelGraph(this.#graph)
-      this.#faceIndex(graph).clear()
-      let rows = await graph.read('.face_embedded')
-      if (rows.length) {
-        await graph.apply(
-          rows.map((row) => ({ entity: row.entity, face_embedded: null })),
-        )
-      }
+      await forget(graph, this.#faceIndex(graph))
       return Response.json({ ok: true })
     }
     if (path == '/face/matches' && request.method == 'GET') {
