@@ -77,7 +77,7 @@ export let Top: FunctionComponent<
           { 'aria-label': 'Primary' },
           h(Mast.Link, { href: to('#how') }, 'How it works'),
           h(Mast.Link, { href: to('#gifts') }, 'Gifts'),
-          h(Mast.Link, { href: to('#make') }, 'Other books'),
+          h(Mast.Link, { href: to('#make') }, 'What you can print'),
           h(Mast.Link, { href: to('#pricing') }, 'Pricing'),
           h(
             Mast.Link,
@@ -86,8 +86,8 @@ export let Top: FunctionComponent<
           ),
           h(
             Button,
-            { mod: 'go', href: to('make-a-picture-book-in-chatgpt') },
-            'Make your book',
+            { mod: 'go', href: to('#start') },
+            'Print your book',
           ),
         ),
     ),
@@ -114,7 +114,7 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
         h(
           Foot.Tag,
           {},
-          'Picture books you make in ChatGPT, printed as hardcovers.',
+          'Books you make with AI, printed and mailed to you.',
         ),
       ),
       h(
@@ -134,7 +134,7 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
         h(
           'a',
           { href: to('print-from-chatgpt-or-claude') },
-          'Add PrintBound to your chat',
+          'Add PrintBound to your AI',
         ),
         h('a', { href: to('can-you-print-ai-images') }, 'Printing AI pictures'),
         h('a', { href: to('terms') }, 'Terms'),

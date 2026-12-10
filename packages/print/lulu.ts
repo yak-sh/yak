@@ -93,7 +93,7 @@ let failure = async (response: Response, what: string) => {
   let text = await said(response)
   return response.status == 403 &&
       text.startsWith('yaks.app refused this call:')
-    ? new AccessError(`Lulu cannot be reached for you: ${text}`)
+    ? new AccessError(`The printer cannot be reached for you: ${text}`)
     : new ProviderError(`${what} failed (${response.status}): ${text}`)
 }
 
@@ -154,7 +154,7 @@ let fit = (address: Address): Address => {
     let n = length(a[field])
     if (n > most) {
       throw new InputError(
-        `${words} (${field}) is ${n} characters; Lulu takes at most ${most}. Shorten it.`,
+        `${words} (${field}) is ${n} characters; it can be at most ${most}. Shorten it.`,
       )
     }
   }

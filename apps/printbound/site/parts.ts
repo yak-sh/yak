@@ -5,7 +5,16 @@
  * The hero, a `night` band, the price, a prompt and the foot are the dusk
  * sky: they turn the theme's roles, so the kit's parts inside them (a card,
  * a button, a field) read on night unchanged. */
-import { block, Card, Cards, el, Field, type Part } from '@yaks/ui/parts'
+import { type FunctionComponent, h } from 'preact'
+import {
+  block,
+  Button,
+  Card,
+  Cards,
+  el,
+  Field,
+  type Part,
+} from '@yaks/ui/parts'
 
 /** The name: a spark, and Print beside Bound. */
 export let Wordmark: Part & Record<'Mark' | 'Text' | 'Bound', Part> = block(
@@ -139,6 +148,23 @@ export let Prompt: Part & Record<'Bar' | 'Label' | 'Text', Part> = block(
   'Prompt',
   { Bar: 'div', Label: 'p', Text: 'pre' },
 )
+
+/** A prompt drawn whole: its label, the press that copies it (copy.js, which
+ * the page loads) and the words. */
+export let Copy: FunctionComponent<
+  { label: string; text: string; mod?: string; id?: string }
+> = ({ label, text, mod, id }) =>
+  h(
+    Prompt,
+    { mod, id },
+    h(
+      Prompt.Bar,
+      {},
+      h(Prompt.Label, {}, label),
+      h(Button, { type: 'button', 'data-copy': true }, 'Copy'),
+    ),
+    h(Prompt.Text, {}, text),
+  )
 
 /** The foot of every page. */
 export let Foot:

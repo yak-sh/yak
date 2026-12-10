@@ -65,7 +65,7 @@ let css = (document: Document) =>
 test('the home page links its studio, guides, look and pictures from the address it is opened at', async () => {
   for (let place of PLACES) {
     let home = await page('', place), base = place[0]
-    ok(home.querySelector('h1')!.textContent!.includes('as a hardcover'))
+    ok(home.querySelector('h1')!.textContent!.includes('with AI'))
     equal(css(home), [base + 'look/spellbound.css'])
     let rules = home.querySelector('style')!.textContent!
     let kit = rules.indexOf('.Button {')

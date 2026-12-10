@@ -266,7 +266,7 @@
     },
     "quote": {
       "tool": true,
-      "description": "Price the prepared book for a quantity and a shipping address in the lower 48 US states, the only addresses PrintBound ships to, at every shipping level Lulu ships it at there, slowest and cheapest first: Standard, Priority mail, Expedited, Express. Returns the book's price (`subtotal` in cents), the quote's expiry, and `levels`: for each, its own quote `id`, its `shipping{id, name, cents}`, `tax`, `total` in cents, and Lulu's estimate of when the book arrives by it (`arrival{earliest, latest, estimated_by}`). Show the customer every level as a table of its total and Lulu's estimate, and let them choose one; buy it with purchase and that level's `id`. Each estimate is Lulu's, not PrintBound's promise: when a book arrives is up to Lulu and the carrier, so tell the customer the dates are Lulu's estimate and never promise a delivery date, such as before a holiday. If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
+      "description": "Price the prepared book for a quantity and a shipping address in the lower 48 US states, the only addresses PrintBound ships to, at every shipping level the printer ships it at there, slowest and cheapest first: Standard, Priority mail, Expedited, Express. Returns the book's price (`subtotal` in cents), the quote's expiry, and `levels`: for each, its own quote `id`, its `shipping{id, name, cents}`, `tax`, `total` in cents, and the printer's estimate of when the book arrives by it (`arrival{earliest, latest, estimated_by}`). Show the customer every level as a table of its total and estimated delivery, and let them choose one; buy it with purchase and that level's `id`. Each estimate is the printer's, not PrintBound's promise: when a book arrives is up to the printer and the carrier, so tell the customer the dates are estimates and never promise a delivery date, such as before a holiday. If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -395,7 +395,7 @@
     },
     "cancel": {
       "tool": true,
-      "description": "Ask to cancel the customer's order. They are refunded once Lulu confirms the cancellation, or when PrintBound turns the order down; a book already being printed may be too late to cancel.",
+      "description": "Ask to cancel the customer's order. They are refunded once the printer confirms the cancellation, or when PrintBound turns the order down; a book already being printed may be too late to cancel.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -408,7 +408,7 @@
       ],
       "worker": "/service/cancel",
       "service": {
-        "pricing": "Free. The refund follows once Lulu confirms the cancellation."
+        "pricing": "Free. The refund follows once the printer confirms the cancellation."
       }
     },
     "print_step": {

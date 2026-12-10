@@ -61,7 +61,7 @@ let control = (eid: string, q: Question) => {
 
 let NEXT = [
   'We check every page by hand: its size, its edges and how sharp each picture is. If something would print badly, we fix it or ask you about it.',
-  'We email you the price of the book and its shipping, a preview of the printed book and a link to pay. Arrival dates are estimates from Lulu, our printer. Nothing is charged until you pay.',
+  'We email you the price of the book and its shipping, a preview of the printed book and a link to pay. Delivery dates are estimates. Nothing is charged until you pay.',
   'Once you pay, your book goes to the printer, and we email you when it ships.',
 ]
 

@@ -5,9 +5,9 @@
 import { type FunctionComponent, h } from 'preact'
 import { renderToString } from 'preact-render-to-string'
 import { Marked } from 'marked'
-import { Body, Button } from '@yaks/ui/parts'
+import { Body } from '@yaks/ui/parts'
 import { Page } from './frame.ts'
-import { Cover, Prompt, Reading } from './parts.ts'
+import { Copy, Cover, Reading } from './parts.ts'
 
 /** A page as its file says it. */
 export type Doc = {
@@ -70,19 +70,7 @@ let html = (markdown: string, base: string) =>
       code({ text, lang = '' }) {
         let [kind, ...label] = lang.split(' ')
         if (kind != 'prompt') return false
-        return renderToString(
-          h(
-            Prompt,
-            {},
-            h(
-              Prompt.Bar,
-              {},
-              h(Prompt.Label, {}, label.join(' ')),
-              h(Button, { type: 'button', 'data-copy': true }, 'Copy'),
-            ),
-            h(Prompt.Text, {}, text),
-          ),
-        )
+        return renderToString(h(Copy, { label: label.join(' '), text }))
       },
     },
   }).parse(markdown, { async: false })

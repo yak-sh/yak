@@ -96,7 +96,7 @@ export let receiptPage = async (
         links.map((href) =>
           h(Button, { href, rel: 'noreferrer' }, 'Track shipment')
         ),
-        h(Button, { href: `${base}receipt?order=${id}` }, 'Refresh status'),
+        h(Button, { href: `${base}receipt?order=${id}` }, 'Check again'),
         !settled(status) &&
           h(
             Card.Form,

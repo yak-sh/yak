@@ -46,7 +46,7 @@ let fixture = (override?: (...args: Parameters<Service>) => unknown) => {
             id: LEVELS[n],
             shipping: { id, name: id, cents: 600 },
             total: 2400,
-            arrival: { earliest: '', latest: '', estimated_by: 'Lulu' },
+            arrival: { earliest: '', latest: '', estimated_by: 'the printer' },
           })),
         }
       }

@@ -55,9 +55,9 @@ rights consumer-protection law gives you.
 
 ## When your book arrives.
 
-Before you pay, your quote shows each shipping option with Lulu's estimate of
-when your book would arrive. That's Lulu's estimate, not our promise: when a
-book arrives is up to Lulu and the carrier. Your order's page shows where it
+Before you pay, your quote shows each shipping option with its estimated
+delivery. It's an estimate, not a promise: when a book arrives is up to the
+printer and the carrier. Your order's page shows where it
 is, and its tracking once it ships.
 
 ## Questions.

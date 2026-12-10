@@ -239,23 +239,23 @@ test("an address is fitted to Lulu's fields, or refused naming the field and its
     }],
     [
       { street1: long, street2: 'Rear' },
-      'The street address (street1) is 37 characters; Lulu takes at most 30. Shorten it.',
+      'The street address (street1) is 37 characters; it can be at most 30. Shorten it.',
     ],
     [
       { street1: 'A'.repeat(31) },
-      'The street address (street1) is 31 characters; Lulu takes at most 30. Shorten it.',
+      'The street address (street1) is 31 characters; it can be at most 30. Shorten it.',
     ],
     [
       { street2: 'Building C, Floor 4, Suite 4120' },
-      'The apartment or unit line (street2) is 31 characters; Lulu takes at most 30. Shorten it.',
+      'The apartment or unit line (street2) is 31 characters; it can be at most 30. Shorten it.',
     ],
     [
       { name: 'Bartholomew Montgomery-Fitzwilliams' + 'X' },
-      'The name (name) is 36 characters; Lulu takes at most 35. Shorten it.',
+      'The name (name) is 36 characters; it can be at most 35. Shorten it.',
     ],
     [
       { city: 'Llanfairpwllgwyngyllgogerychwyrn' },
-      'The city (city) is 32 characters; Lulu takes at most 30. Shorten it.',
+      'The city (city) is 32 characters; it can be at most 30. Shorten it.',
     ],
     [
       { country_code: 'USA' },
@@ -299,7 +299,7 @@ test("yaks.app refusing the caller is a refusal to say to them, and Lulu's own 4
   equal(refused instanceof AccessError, true)
   equal(
     refused.message,
-    'Lulu cannot be reached for you: yaks.app refused this call: the caller may not call out through lulu',
+    'The printer cannot be reached for you: yaks.app refused this call: the caller may not call out through lulu',
   )
   let lulus = await thrown(new Response('Forbidden', { status: 403 }))
   equal(lulus instanceof ProviderError, true)

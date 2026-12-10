@@ -20,6 +20,7 @@ import {
   Notice,
 } from '@yaks/ui/parts'
 import { Desk, Proof, Slip } from './site/parts.ts'
+import { said, settled } from './status.ts'
 
 type File = { blob: string }
 type Leaf = File & {
@@ -335,13 +336,6 @@ let Review = ({ book }: { book: Row | null }) => {
   )
 }
 
-// How an order stands, in the buyer's words where the provider's are terse.
-let STATUS: Record<string, string> = {
-  payment_pending: 'Waiting for payment',
-  awaiting_review: 'Paid. We’re checking your book before it prints.',
-  approved: 'Checked and sent to the printer',
-}
-
 // Where the book is sent, and how many.
 let Destination = ({ on }: { on: Does }) =>
   h(
@@ -401,7 +395,7 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
         h(
           Form.Label,
           { as: 'legend' },
-          'Shipping, with arrival dates estimated by Lulu, our printer',
+          'Shipping, with estimated delivery',
         ),
         (q.levels ?? []).map((l, n) =>
           h(
@@ -421,7 +415,7 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
               h(
                 Check.Note,
                 null,
-                `Lulu estimates ${day(l.arrival.earliest)} to ${
+                `Estimated delivery ${day(l.arrival.earliest)} to ${
                   day(l.arrival.latest)
                 }`,
               ),
@@ -440,7 +434,7 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
         line('Price good until', new Date(q.expires).toLocaleString()),
       ),
       prose(
-        'You pay on the next page. A person checks your book before it prints. Arrival dates are Lulu’s estimates, not a promise.',
+        'You pay on the next page. A person checks your book before it prints. Delivery dates are estimates, not a promise.',
       ),
       h(
         Form.Actions,
@@ -463,20 +457,17 @@ let Receipt = ({ receipt: r, on }: { receipt: Ordered; on: Does }) =>
     h(
       Slip,
       {},
-      line(
-        'Status',
-        STATUS[r.status] ?? r.status,
-      ),
+      line('Status', said(r.status)),
     ),
     h(
       Card.Actions,
       {},
       (r.tracking ?? []).map((href) => h(Button, { href }, 'Track shipment')),
       h(Button, { type: 'button', onClick: on.progress }, 'Check again'),
-      h(
+      !settled(r.status) && h(
         Button,
         { type: 'button', mod: 'danger', onClick: on.cancel },
-        'Request cancellation',
+        'Cancel order',
       ),
       r.checkout &&
         h(Button, { href: r.checkout, mod: 'go' }, 'Go to payment'),

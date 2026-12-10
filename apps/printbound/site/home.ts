@@ -7,6 +7,7 @@ import {
   Abreast,
   Band,
   Bookshot,
+  Copy,
   Faq,
   Hero,
   Numeral,
@@ -25,6 +26,9 @@ let HARDCOVER = '$49.99', SOFTCOVER = '$23.99'
 
 // Where a person's assistant reaches PrintBound, as the setup guide gives it.
 let MCP = 'https://printbound.net/mcp'
+
+// What a visitor tells their AI to print a book.
+let SAY = 'Print my book with PrintBound.'
 
 let HEAD = 'PrintBound — Print the book you make with AI'
 let DESCRIPTION =
@@ -70,8 +74,8 @@ let STEPS = [
     'A picture book drawn in ChatGPT, or a memoir or family cookbook written with Claude: whatever you make together in the chat.',
   ],
   [
-    'Say “print this”',
-    'With PrintBound added to your AI, it sends us the book. You see every page as it will print, and the price with shipping and tax.',
+    'Tell your AI to print it',
+    'Say “Print my book with PrintBound,” and your AI sends us the book. You see every page as it will print, and the price with shipping and tax.',
   ],
   [
     'Pay, and we print it',
@@ -101,8 +105,11 @@ let MAKES = [
 let GIFTS = [
   ['A new baby', 'A first storybook with the baby’s name on the cover.'],
   ['A birthday', 'A story where the birthday kid is the hero.'],
-  ['Grandparents', 'A book of the grandkids, or of Grandpa’s own stories.'],
-  ['Christmas', 'A hardcover under the tree with their name in the title.'],
+  ['Grandparents', 'A picture book of the grandkids to read aloud.'],
+  [
+    'Mother’s and Father’s Day',
+    'A book of the stories they tell, or one the kids made for them.',
+  ],
 ]
 
 let PAGES = [
@@ -135,11 +142,7 @@ let FAQ = [
   ],
   [
     'What does shipping cost, and when will it arrive?',
-    'Shipping costs what Lulu, our printer, charges us. You choose from standard mail to Express, and before you pay you see each one’s price and Lulu’s estimate of when it arrives. We can’t promise a delivery date: that is up to Lulu and the carrier. We ship to the lower 48 US states, and add sales tax where it applies.',
-  ],
-  [
-    'Who prints it?',
-    'Lulu, a printer that makes books one copy at a time. A person at PrintBound checks every book before it goes to Lulu.',
+    'Shipping costs what our printer charges us. You choose from standard mail to Express, and before you pay you see each one’s price and estimated delivery. It is an estimate, not a promise: when a book arrives is up to the printer and the carrier. We ship to the lower 48 US states, and add sales tax where it applies.',
   ],
 ]
 
@@ -163,8 +166,13 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
   let to = (path = '') => base + path
   let start = h(
     Button,
-    { mod: 'go', href: to('print-from-chatgpt-or-claude') },
-    'Add PrintBound to your AI',
+    { mod: 'go', href: to('#start') },
+    'Print your book',
+  )
+  let setup = h(
+    'a',
+    { href: to('print-from-chatgpt-or-claude') },
+    'Here’s how.',
   )
   let guide = h(
     Button,
@@ -196,9 +204,15 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
             h(
               Hero.Sub,
               {},
-              'Tell ChatGPT, Claude or any AI to “print this.” PrintBound shows you every page and the price, then prints your book and mails it to you.',
+              'When your book is ready, tell ChatGPT, Claude or any AI to print it. PrintBound shows you every page and the price, then prints your book and mails it to you.',
             ),
-            h(Hero.Actions, {}, start, guide),
+            h(Copy, { label: 'Say this to your AI', text: SAY, mod: 'say' }),
+            h(
+              Hero.Aside,
+              {},
+              'First time? Add PrintBound to your AI once. ',
+              setup,
+            ),
             h(
               Hero.Note,
               {},
@@ -260,7 +274,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             Band.Title,
             { id: 'how-title' },
-            'Say “print this,” and your AI sends us the book.',
+            'From your chat to a printed book.',
           ),
           h(
             Abreast,
@@ -446,7 +460,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
               {},
               'We made ',
               h('em', {}, 'Maya & the Moon Garden'),
-              ' in ChatGPT and printed it ourselves. ChatGPT drew the words into each picture, and the art runs to the edge of the page.',
+              ' in ChatGPT to test our printing. ChatGPT drew the words into each picture, and the art runs to the edge of the page.',
             ),
             h(
               Pages.Spread,
@@ -514,16 +528,27 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             Band.Title,
             { id: 'start-title' },
-            'Add PrintBound to your AI, then say “print this.”',
+            'Tell your AI to print your book.',
           ),
           h(
             Band.Lede,
             {},
-            'Haven’t made a book yet? Our free guide walks you through a picture book in ChatGPT, with a prompt to paste in.',
+            'Copy this into ChatGPT, Claude or any AI once your book is ready. Haven’t made one yet? Our free guide walks you through a picture book in ChatGPT.',
           ),
-          h(Band.Actions, {}, start, guide),
+          h(Copy, { label: 'Say this to your AI', text: SAY, mod: 'say' }),
+          h(
+            Band.Actions,
+            {},
+            h(
+              Button,
+              { mod: 'go', href: to('print-from-chatgpt-or-claude') },
+              'Add PrintBound to your AI',
+            ),
+            guide,
+          ),
         ),
       ),
+      h('script', { src: to('copy.js'), defer: true }),
       h(
         Band,
         { 'aria-labelledby': 'faq-title' },

@@ -78,10 +78,9 @@ the pages and the price the same way.
 1. **You see the pages.** The assistant shows you each page as it will print.
    Ask it to change anything first.
 2. **You see the price.** Tell it where to send the book and pick a shipping
-   speed. It shows the price of the book, the shipping and any tax, with Lulu's
-   estimate of when it would arrive. Lulu is the company that prints and ships
-   our books, and when the book arrives is up to Lulu and the carrier, so we
-   don't promise a date.
+   speed. It shows the price of the book, the shipping and any tax, with the
+   estimated delivery. It's an estimate: when the book arrives is up to the
+   printer and the carrier, so we don't promise a date.
 3. **You pay.** The assistant gives you a link to a secure checkout page.
 4. **A person checks it, then it's printed.** We look over every order before
    it is printed, bound and mailed to you.

@@ -379,11 +379,11 @@ studio(
     equal([d.sent('quoting'), d.said()], [[{ id: 'a' }], ''])
     match(
       d.root.textContent,
-      /Standard · \$42\.10 Lulu estimates .*Dec 18 to .*Dec 22/,
+      /Standard · \$42\.10 Estimated delivery .*Dec 18 to .*Dec 22/,
     )
     match(
       d.root.textContent,
-      /Express \(fastest\) · \$77\.84 Lulu estimates .*Dec 14 to .*Dec 15/,
+      /Express \(fastest\) · \$77\.84 Estimated delivery .*Dec 14 to .*Dec 15/,
     )
     d.pick('shipping', 'EXPRESS')
     await d.press('Continue to payment')

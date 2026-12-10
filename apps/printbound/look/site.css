@@ -810,7 +810,7 @@ a:hover {
   letter-spacing: .22em;
   text-transform: uppercase;
 }
-.Body .Prompt_Text {
+.Prompt .Prompt_Text {
   margin: 0;
   padding: 1.3rem 1.4rem 1.5rem;
   color: var(--text);
@@ -872,4 +872,19 @@ a:hover {
   .Card_Actions {
     display: none;
   }
+}
+
+/* The one sentence a visitor tells their AI, set large. */
+.Prompt-say {
+  max-width: 30rem;
+  margin: 0 0 1rem;
+  text-align: left;
+}
+.Prompt-say .Prompt_Text {
+  font-family: var(--display);
+  font-size: 1.35rem;
+  padding: 1rem 1.4rem 1.2rem;
+}
+.Band .Prompt-say {
+  margin: 1.4rem auto;
 }

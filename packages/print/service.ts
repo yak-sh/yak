@@ -270,7 +270,7 @@ let priced = async (
     }])
     // When the book arrives is up to Lulu and the carrier, so the quote says
     // whose estimate its dates are: never the seller's promise.
-    return { ...quote, arrival: { ...arrival, estimated_by: 'Lulu' } }
+    return { ...quote, arrival: { ...arrival, estimated_by: 'the printer' } }
   }))
   if (print.shipping) return { ...quotes[0], preview: ports.preview }
   let [first] = quotes

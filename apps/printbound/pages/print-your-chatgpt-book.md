@@ -61,7 +61,7 @@ takes the pictures straight from the conversation.
 Which way is best depends on how much of the layout work you want to do
 yourself.
 
-### Print-on-demand sites (Lulu, Blurb and similar).
+### Print-on-demand sites.
 
 These print and bind a single copy, and you pay their print price plus shipping.
 They need finished files, though, not pictures: a PDF of the inside pages at the

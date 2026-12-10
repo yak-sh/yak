@@ -15,8 +15,8 @@ one only to check and print an order, or when you ask us for help with it.
 ## Who else sees your details.
 
 - **Stripe** takes your payment. We never see or keep your full card number.
-- **Lulu**, the press that prints your book, gets its files and the address it
-  ships to.
+- **Our printer**, which prints and ships your book, gets its files and the
+  address it ships to.
 - **yaks.app** hosts PrintBound and stores your books privately.
 
 We never sell your data.

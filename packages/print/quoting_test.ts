@@ -219,7 +219,7 @@ test('a studio quote is priced by the scheduled step and read back with its deli
     {
       earliest: '2026-12-18',
       latest: '2026-12-22',
-      estimated_by: 'Lulu',
+      estimated_by: 'the printer',
     },
   ])
   await assertRejects(
@@ -285,7 +285,11 @@ test('a buyer’s assistant gets the priced quote and Lulu’s delivery estimate
   }
   equal([quote.total, quote.arrival, quote.expires], [
     5499 + 569 + 150,
-    { earliest: '2026-12-18', latest: '2026-12-22', estimated_by: 'Lulu' },
+    {
+      earliest: '2026-12-18',
+      latest: '2026-12-22',
+      estimated_by: 'the printer',
+    },
     '2026-12-09T16:00:00.000Z',
   ])
 })
@@ -317,7 +321,7 @@ test('a quote asking no level lists each level Lulu ships the book at, and buys 
       ['Express (fastest)', 5499 + 3574 + 150],
     ].map((row, n) => {
       let [, earliest, latest] = Object.values(LEVELS)[n]
-      return [...row, { earliest, latest, estimated_by: 'Lulu' }]
+      return [...row, { earliest, latest, estimated_by: 'the printer' }]
     }),
   )
   await assertRejects(
@@ -409,7 +413,7 @@ test("a street too long for Lulu's line is quoted on two, and a city too long is
         who,
       ),
     InputError,
-    'The city (city) is 31 characters; Lulu takes at most 30. Shorten it.',
+    'The city (city) is 31 characters; it can be at most 30. Shorten it.',
   )
 })
 

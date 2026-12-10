@@ -111,7 +111,7 @@ See our [Refund & Returns Policy](refund) for details.
 <h2 id="indemnification">5. Indemnification.</h2>
 
 You agree to **defend, indemnify, and hold harmless PrintBound (Yak Shaving LLC)
-and our printer (Lulu Press, Inc.)**, along with our and their
+and our printer**, along with our and their
 officers, directors, employees, and agents, from and against any and all claims,
 damages, losses, liabilities, judgments, costs, and expenses (including
 reasonable attorneys' fees) arising out of or related to:

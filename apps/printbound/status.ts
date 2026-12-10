@@ -1,5 +1,5 @@
 // How an order stands, said to the person who bought it: the order's own
-// steps (@yaks/print/fulfillment `progress`) and Lulu's, lowercased.
+// steps (@yaks/print/fulfillment `progress`) and the printer's, lowercased.
 
 let WAITING = 'At the printer, waiting its turn to print'
 
