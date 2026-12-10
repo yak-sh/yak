@@ -214,3 +214,40 @@ test('a page of words beside a broad disjunction never reads it through', () => 
   equal([small.eids, large.eids], [['asked', 'titled'], ['asked', 'titled']])
   ok(large.cost < small.cost * 2, `${small.cost} then ${large.cost} steps`)
 })
+
+let scopedNeedles = (history: number) => {
+  let { driver, steps } = stepping()
+  let db = { ...driver, file: true }
+  let store = storage(db, vocab)
+  store.install()
+  graph({ storage: store, vocab }).apply([
+    ...['target', 'other', 'elsewhere'].map((eid) => ({
+      entity: { eid },
+      session: {},
+    })),
+    entry('first-hit', 'target', 'wrenmark and skylarknote'),
+    entry('second-hit', 'other', 'skylarknote'),
+    entry('foreign-hit', 'elsewhere', 'wrenmark'),
+    ...Array.from(
+      { length: history },
+      (_, i) => entry(`history-${i}`, 'target', `ordinary line ${i}`),
+    ),
+  ])
+  adopt(db, fields)
+  return () => {
+    let start = steps()
+    let q = parse(
+      '(.entry.session=target|.entry.session=other) (.content.body~=wrenmark|.content.body~=skylarknote) .limit=12',
+    )
+    let rows = db.query(compile(q, vocab, { extend: [search(fields, db)] }))
+    return { eids: rows.map((r) => r.eid).sort(), cost: steps() - start }
+  }
+}
+
+let shortNeedles = scopedNeedles(20), longNeedles = scopedNeedles(2000)
+test('two literal needles in two sessions seek hits instead of reading their histories', () => {
+  let short = shortNeedles(), long = longNeedles()
+  equal(short.eids, ['first-hit', 'second-hit'])
+  equal(long.eids, short.eids)
+  ok(long.cost < short.cost + 1000, `${short.cost} then ${long.cost} steps`)
+})

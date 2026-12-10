@@ -3331,6 +3331,29 @@ let shapeOr = (
   return out
 }
 
+// Equalities of one stored reference share one indexed read. Keeping them
+// as an OR builds a union of whole histories before a text hit can test the
+// reference on its own row.
+let referenceList = (ctx: Ctx, c: Clause): Clause => {
+  if (c.kind != 'or' || claims(ctx, 'pred')) return c
+  let [first] = c.clauses
+  let same = (p: Clause): p is Pred & { value: Value } =>
+    p.kind == 'pred' && first?.kind == 'pred' && !p.not && !p.where &&
+    p.op == '=' && p.path.join('.') == first.path.join('.') &&
+    p.value?.kind == 'scalar' && !!p.value.raw
+  if (!same(first) || !c.clauses.every(same) || first.path.length != 2) return c
+  let [comp, prop] = first.path
+  let p = ctx.v.prop(comp, prop)
+  if (
+    p?.category != 'ref' || p.computed || computed(ctx.v, comp) ||
+    ctx.derived[first.path.join('.')] || ctx.backed[comp]
+  ) return c
+  return {
+    ...first,
+    value: { kind: 'list', items: c.clauses.map((p) => p.value) },
+  }
+}
+
 let conjuncts = (ctx: Ctx, clauses: Clause[]): Cond[] => {
   let all: string[] = []
   let none: string[] = []
@@ -3342,7 +3365,7 @@ let conjuncts = (ctx: Ctx, clauses: Clause[]): Cond[] => {
     string,
     { clause: Pred; sql: string; required: boolean }[]
   >()
-  let siblings = flattened(clauses)
+  let siblings = flattened(clauses).map((c) => referenceList(ctx, c))
   for (let c of siblings) {
     if (
       c.kind != 'pred' || c.not || c.where || c.path.length != 2 ||
@@ -4046,7 +4069,7 @@ let beginning = (
   ctx.bounded = finite != null || named(ctx, ast)
   ctx.narrowed = narrowed(ctx, ast.clauses)
   ctx.few = few(ctx, ast.clauses)
-  ctx.worn = wornBy(ast.clauses)
+  ctx.worn = wornBy(flattened(ast.clauses).map((c) => referenceList(ctx, c)))
   for (let e of ctx.ext) {
     let preparing = false
     let view = (read: (e: Extension) => Raw | null): Screen => {
@@ -4472,7 +4495,11 @@ let indexedRelation = (
   // instead of seeking X's entries and checking their using component.
   let s = rel(from, o)
   if (
-    (!root || root.pred && ['<', '<=', '>', '>='].includes(opOf(root.pred))) &&
+    (!root || root.pred && ['<', '<=', '>', '>='].includes(opOf(root.pred)) ||
+      root.pred?.value?.kind == 'list' &&
+        flattened(clauses).some((c) =>
+          c.kind == 'pred' && !c.not && !c.where && !!gram(ctx, c)
+        )) &&
     (!ctx.candidates || ctx.shapeCandidates && !ctx.candidates.keyed) &&
     !ctx.correlated && s.where
   ) {
