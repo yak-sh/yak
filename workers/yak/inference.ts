@@ -73,10 +73,14 @@ let read = async <T>(env: Bindings, key: string): Promise<T | undefined> => {
     ? JSON.parse(new TextDecoder().decode(await object.arrayBuffer()))
     : undefined
 }
+// Any executor release's job, not only the current one's: a release keeps
+// running the calls it accepted after the kernel binds the next, and calls
+// back to deliver them. The ask's pin (`askAt`) says which release it is.
 let validate = (job: Inference) => {
   let expected = identity(job.call, job.executor)
   if (
-    !/^[\w-]{1,100}$/.test(job.call) || job.executor !== RELEASE ||
+    !/^[\w-]{1,100}$/.test(job.call) ||
+    !/^yak-model-v\d+$/.test(job.executor) ||
     job.request !== expected.request || job.receipt !== expected.receipt
   ) {
     throw new ModelError('inference_identity')
@@ -285,8 +289,11 @@ export let lending = async (
       validate(job)
       let receipt = await read<InferenceReceipt>(at.env, job.receipt)
       if (!receipt) {
-        // Create/lookup retries after a Store lost its acknowledgement.
-        if (at.env.MODEL) await at.env.MODEL.submit(job)
+        // Create/lookup retries after a Store lost its acknowledgement. An
+        // earlier release runs its accepted call on, and calls back.
+        if (at.env.MODEL && job.executor === RELEASE) {
+          await at.env.MODEL.submit(job)
+        }
         return
       }
       if (receipt.call !== call) {

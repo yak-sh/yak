@@ -20,7 +20,7 @@ import {
 } from '@yaks/model'
 
 // The release name wrangler.toml gives this Worker and its Workflow.
-export let RELEASE = 'yak-model-v2'
+export let RELEASE = 'yak-model-v3'
 
 /** Only references appear in Workflow parameters or results. */
 export type WorkflowBinding = {
@@ -217,6 +217,33 @@ export let host = (env: Env, plugins: readonly Plugin[]): InferenceHost => {
   }
 }
 
+/** Work admitted by weight, up to `room` at once in this isolate; work
+ * heavier than the room runs alone. */
+export let admission = (room: number) => {
+  let held = 0
+  let waiting: (() => void)[] = []
+  return async <T>(weight: number, work: () => Promise<T>): Promise<T> => {
+    let w = Math.min(Math.max(weight, 0), room)
+    while (held > 0 && held + w > room) {
+      await new Promise<void>((wake) => waiting.push(wake))
+    }
+    held += w
+    try {
+      return await work()
+    } finally {
+      held -= w
+      for (let wake of waiting.splice(0)) wake()
+    }
+  }
+}
+
+// An isolate holds an image call's references several times over: the frozen
+// request, its bytes, the provider's request body and its answer. Two calls
+// with two 5 MB references each overran its 128 MB (yak-model-v2, 15:14:34Z
+// Dec 10). Calls are admitted by their frozen request's size, a heavy one
+// alone; text calls, kilobytes each, run side by side.
+let admit = admission(8 * 1024 * 1024)
+
 /** Retry generation only through infer's durable submission guard. Completion
  * and reporting retry independently and return no payload to Workflow storage. */
 export let run = async (
@@ -234,7 +261,11 @@ export let run = async (
     receipt = await step.do(
       'generation',
       { ...retry, timeout: 30 * 60 * 1000 },
-      () => infer(job, host(env, plugins)),
+      async () =>
+        admit(
+          (await env.RECEIPTS.head(job.request))?.size ?? 0,
+          () => infer(job, host(env, plugins)),
+        ),
     )
   } catch (error) {
     // Exhausted recovery must wake the original ask with a final outcome.

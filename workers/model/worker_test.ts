@@ -3,6 +3,7 @@
 import { equal, test, throws } from '@yaks/testing'
 import type { Bucket } from '@yaks/blob'
 import {
+  admission,
   type Env,
   type FrozenRequest,
   host,
@@ -224,4 +225,27 @@ test('a bundle hashes the same wherever wrangler wrote it', async () => {
   }
   equal(await bundle('/tmp/a'), await bundle('/tmp/b'))
   equal(await bundle('/tmp/a') == await bundle('/tmp/a', 'other()'), false)
+})
+
+// What each piece of work saw running beside it, admitted by `weights`.
+let beside = async (weights: number[]) => {
+  let admit = admission(10)
+  let running = new Set<number>()
+  let seen: Set<number>[] = weights.map(() => new Set())
+  await Promise.all(weights.map((weight, i) =>
+    admit(weight, async () => {
+      for (let j of running) seen[i].add(j), seen[j].add(i)
+      running.add(i)
+      await new Promise((done) => setTimeout(done, 5))
+      running.delete(i)
+    })
+  ))
+  return seen.map((s) => [...s].sort())
+}
+
+test('heavy work runs alone in an isolate, and light work side by side', async () => {
+  equal(await beside([1, 1, 1]), [[1, 2], [0, 2], [0, 1]])
+  equal(await beside([15, 15]), [[], []])
+  equal(await beside([6, 6]), [[], []])
+  equal(await beside([6, 1]), [[1], [0]])
 })

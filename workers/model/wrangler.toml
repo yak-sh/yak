@@ -1,6 +1,6 @@
 # An executor release is independent of the kernel's deploy. Retain its names
 # while any accepted call may still need its Workflow or private receipt.
-name = "yak-model-v2"
+name = "yak-model-v3"
 main = "index.ts"
 account_id = "0f9613dfd3f0451df0bd0f12a1372ea3"
 compatibility_date = "2026-07-01"
@@ -17,7 +17,7 @@ invocation_logs = true
 
 [[workflows]]
 binding = "INFERENCES"
-name = "yak-model-v2"
+name = "yak-model-v3"
 class_name = "InferenceWorkflow"
 
 [[r2_buckets]]
