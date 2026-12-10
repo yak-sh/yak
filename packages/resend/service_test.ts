@@ -1,6 +1,6 @@
 import { ramVault } from '@yaks/secrets'
 import { equal, lend, test } from '@yaks/testing'
-import { type Completion, completionStream } from './box-wire.ts'
+import { busy, type Completion, completionStream } from './box-wire.ts'
 import { domains } from './domains.ts'
 import { service } from './service.ts'
 import { domainsApi } from './testing.ts'
@@ -58,5 +58,26 @@ test('the box keeps its pending sending key until the response body confirms com
     equal(completions, [completions[0], completions[0]])
   } finally {
     restore()
+  }
+})
+
+test('the box polls again without a report when the Worker is busy, and reports any other failure', async () => {
+  let options = { box: { url: 'https://yak.example', secret: 'bridge' } }
+  for (
+    let [reply, reports] of [
+      [busy, 0],
+      [() => new Response(null, { status: 503 }), 1],
+      [() => new Response(null, { status: 500 }), 1],
+    ] as const
+  ) {
+    let errors: unknown[] = []
+    let restore = lend('fetch', () => Promise.resolve(reply()))
+    try {
+      let report = (error: unknown) => void errors.push(error)
+      await service({ vault: ramVault(), report }, options)
+    } finally {
+      restore()
+    }
+    equal(errors.length, reports)
   }
 })

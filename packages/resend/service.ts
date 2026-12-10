@@ -3,6 +3,7 @@ import type { Host } from '@yaks/host'
 import {
   acknowledgeCompletion,
   completionStream,
+  isBusy,
   path,
   type Result,
   ticket,
@@ -42,7 +43,7 @@ export let service = async (
       // A POST opens its reply early but can take longer to finish storage.
       signal: AbortSignal.timeout(method === 'POST' ? 120_000 : 20_000),
     })
-    if (!response.ok) {
+    if (!response.ok && !(method === 'GET' && isBusy(response))) {
       throw new Error(`Resend box endpoint returned HTTP ${response.status}`)
     }
     return response
@@ -50,6 +51,10 @@ export let service = async (
 
   let pass = async (cursor?: string) => {
     let response = await call('GET', cursor)
+    if (!response.ok) {
+      await response.body?.cancel()
+      return cursor
+    }
     let page = await response.json() as { jobs: Work[]; cursor?: string }
     if (!page.jobs.length) return page.cursor
     let token = options.box?.token

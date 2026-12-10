@@ -2,6 +2,7 @@ import { bodyOf, BucketUnavailable, holding } from '@yaks/blob'
 import { PollUnavailable, queue } from '@yaks/resend/box-queue'
 import {
   authorized,
+  busy,
   type Completion,
   completionReply,
   completionStream,
@@ -38,7 +39,6 @@ export let box = async (request: Request, env: Env): Promise<Response> => {
   let mail = boxMail(env)
   if (request.method === 'GET') {
     let cursor = new URL(request.url).searchParams.get('cursor') ?? undefined
-    let headers = { 'cache-control': 'no-store' }
     try {
       return Response.json(
         await mail.work(
@@ -46,7 +46,7 @@ export let box = async (request: Request, env: Env): Promise<Response> => {
           async (name) => !await hasMailSender(env, name),
           env.CLOCK,
         ),
-        { headers },
+        { headers: { 'cache-control': 'no-store' } },
       )
     } catch (error) {
       if (
@@ -56,7 +56,7 @@ export let box = async (request: Request, env: Env): Promise<Response> => {
         throw error
       }
       caught(error, {})
-      return new Response(null, { status: 503, headers })
+      return busy()
     }
   }
   let completion = JSON.parse(raw) as Completion

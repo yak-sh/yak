@@ -298,6 +298,7 @@ test('a signed poll returns 503 if it cannot list the Resend queue', async () =>
     let response = await reply
     assertEquals(response.status, 503)
     assertEquals(response.headers.get('cache-control'), 'no-store')
+    assertEquals(response.headers.get('retry-after'), '1')
   } finally {
     k.env.BLOBS.list = list
     k.env.CLOCK = was

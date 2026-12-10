@@ -43,6 +43,17 @@ export let completionReply = async (
   })
 }
 
+/** The Worker's answer to a poll it could not read the queue for in time.
+ * The Worker reports the stall where it happened; the box polls again. */
+export let busy = (): Response =>
+  new Response(null, {
+    status: 503,
+    headers: { 'cache-control': 'no-store', 'retry-after': '1' },
+  })
+
+export let isBusy = (response: Response): boolean =>
+  response.status === 503 && response.headers.has('retry-after')
+
 export let acknowledgeCompletion = async (
   response: Response,
 ): Promise<void> => {
