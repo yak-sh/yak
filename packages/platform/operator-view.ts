@@ -1,5 +1,5 @@
 import { BROWSER_VOICE } from './operator-voice.ts'
-// What the Operator's chat app shows of its work (operator-page.ts
+// What the Operator's chat app shows of its work (yaks.app's operator-page.ts
 // `chatPage`): each task as one conversation, its lines drawn by
 // operator-draw.ts in @yaks/ux's Conversation (operator-talk.ts `Talk`) under
 // a line for what it is doing now, and the list of conversations beside it.
@@ -54,7 +54,7 @@ let comp = (b: Bundle | undefined, name: string) =>
 
 /** How words written on a yaks.app page reach the Operator: after the
  * address of the page they were sent from, and the app open beside the chat
- * there (operator-page.ts `chatPage`) at the tab in front of them (`pane`),
+ * there (yaks.app's operator-page.ts `chatPage`) at the tab in front of them (`pane`),
  * which the person's own words on the page leave out. */
 export let onPage = (page: string, app?: string, pane?: string) =>
   `In the chat on their yaks.app page ${page}${
@@ -141,17 +141,17 @@ export let fromApp = (
       : ''
   }Their words: `
 
-/** How the words of the New app screen reach the Operator (desk-pages.ts
+/** How the words of the New app screen reach the Operator (yaks.app's desk-pages.ts
  * `asking`), in place of the page they were written on: a request for a new
  * app, which the person's own words on that screen leave out. */
 export let NEW_APP =
   'On their New app screen of yaks.app, asking for a new app: '
 
-// What that page shows (operator-page.ts `side`, `canvas`), so the Operator
+// What that page shows (yaks.app's operator-page.ts `side`, `canvas`), so the Operator
 // knows what "here" is, is the base persona's plugins/yaks-app/persona/page.md.
 
 /** How the caller's words on a call its talking model hears reach the
- * Operator (operator.ts `note`). The model's own words need no framing: the
+ * Operator (yaks.app's operator.ts `note`). The model's own words need no framing: the
  * Operator reads them as its own. */
 export let HEARD = 'By phone: '
 
@@ -194,7 +194,7 @@ export let rows = (
 
 /**
  * A conversation's words as plain lines, for a reader that hears rather than
- * sees it (a call's voice, operator-glance.ts): each of the person's words
+ * sees it (a call's voice, yaks.app's operator-glance.ts): each of the person's words
  * and each of the Operator's replies, oldest first, with when, who and how
  * it came. What a call's voice asked inside its turns is left out, what was
  * said aloud on the call standing for it, as are helpers' reports and the
@@ -507,7 +507,7 @@ export let changed = apps(CHANGES)
 export let worked = apps(WORKS)
 
 /** The apps these lines started, oldest first, which open beside the
- * conversation that started them (operator-page.ts `chatPage`). */
+ * conversation that started them (yaks.app's operator-page.ts `chatPage`). */
 export let started = apps(STARTS)
 
 // What `app_files` does without changing a file.

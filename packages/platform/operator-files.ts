@@ -2,8 +2,8 @@
 // brought back: the attachments (@yaks/blob/attachment) beside the item a
 // person's words came in (@yaks/session `intake{item}`), beside the line
 // itself where no item brought them, or beside the call a result answers
-// (operator-channels.ts `madeFiles`). A line kept before its store's pass
-// (files-move.ts) names its files on itself, as `operator_files{request,
+// (yaks.app's operator-channels.ts `madeFiles`). A line kept before its store's pass
+// (yaks.app's files-move.ts) names its files on itself, as `operator_files{request,
 // files}`, and is read so until the pass says it is done.
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
@@ -51,7 +51,7 @@ export let keptOf = (space: Pick<Space, 'store'>, file: Attached): File => ({
 })
 
 /** The id a file attached to the Operator goes by: the digest its key ends
- * in (attachments.ts). */
+ * in (yaks.app's attachments.ts). */
 export let attachmentId = (file: File) => file.key.split('/').at(-1)!
 
 /** A kept file as an attachment names it. */
@@ -97,7 +97,7 @@ export let drawnFiles = async (
   return out
 }
 
-// The 64 hex digits an attachment's bytes are kept by (attachments.ts).
+// The 64 hex digits an attachment's bytes are kept by (yaks.app's attachments.ts).
 let ADDRESS = /^[0-9a-f]{64}$/
 
 let argsOf = (b: Bundle | undefined): Record<string, unknown> => {

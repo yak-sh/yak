@@ -1,5 +1,5 @@
 // What a space's Operator spent, as the admin's Spending page reads it
-// (admin.ts `spendingPage`), counted from the rows its store records for
+// (yaks.app's admin.ts `spendingPage`), counted from the rows its store records for
 // each model request (@yaks/session): the ask's `using{provider, model}`,
 // its `usage` and `cost`, and `context_parts{parts}`, where its tokens went.
 // Nothing here is estimated past what those rows say, but for one split
@@ -8,7 +8,7 @@
 // is shared among its pieces (the harness's system prompt, each tool, each
 // part of the persona) by their sizes in the session's `fixed{parts}`.
 //
-// It is pure: the host reads the rows (operator-host.ts `spendingOf`) and
+// It is pure: the host reads the rows (yaks.app's operator-host.ts `spendingOf`) and
 // this counts them.
 import type { Bundle } from '@yaks/graph'
 

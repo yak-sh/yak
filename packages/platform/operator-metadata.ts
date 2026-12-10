@@ -67,7 +67,7 @@ let dollars = (cost: number) =>
 
 /** The admin's margin: each entry's position since compaction and what its
  * model request cost, quiet beside its line, outside the reading column. A
- * view loads it beside the kinds of line (operator-host.ts); a person's
+ * view loads it beside the kinds of line (yaks.app's operator-host.ts); a person's
  * loads none. */
 export let margins = (measures: Record<string, Metadata>): Kind =>
   kind('.entry', (b) => {

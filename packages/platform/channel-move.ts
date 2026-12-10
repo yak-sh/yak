@@ -18,7 +18,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import { channelOf } from './operator-view.ts'
 
-// Each channel's framing as operator-channels.ts `BY` and operator.ts `note`
+// Each channel's framing as yaks.app's operator-channels.ts `BY` and yaks.app's operator.ts `note`
 // wrote it, the person's words after it.
 let FRAMED: [string, RegExp][] = [
   ['voice', /^By phone, spoken aloud \([^)]*\): /],
@@ -57,7 +57,7 @@ let FIND = line`.entry&!channel&!operator_channel&!output&!result&(${
 
 let OLD = line`.operator_call.said=true&(.channel|.operator_channel)&?content`
 
-// A task's first words are its row as JSON (operator.ts `ask`).
+// A task's first words are its row as JSON (yaks.app's operator.ts `ask`).
 let wordsOf = (body: string) => {
   try {
     let task = body.startsWith('{') ? JSON.parse(body).task : undefined
