@@ -820,6 +820,37 @@ test('a rollback that names fewer packages keeps those whose words hold rows', (
   assertEquals(empty.dropped, [lends])
 })
 
+// A word an app declared as its own, which a package it now names took over:
+// the store keeps the app's table and grows it by what the package says of
+// the word, naming as kept only what rows hold that the package lacks.
+test('a word a dependency took over grows by what the dependency says of it', () => {
+  let own = tmuxDocs[0].$defs?.[lends].properties ?? {}
+  let pane = Object.keys(own).find((p) =>
+    own[p].type == 'string' && !own[p].ref
+  )!
+  let more = Object.keys(own).filter((p) => p != pane)
+  let was = appDoc({
+    ...says({ [lends]: { [pane]: own[pane], old: txt } }),
+    packages: [LENDER],
+  })
+  let next = appDoc({ packages: [LENDER] })
+  let held = grew(was, next, () => 1)
+  let words = appVocab(held.doc)
+  for (let prop of [...Object.keys(own), 'old']) assert(words.prop(lends, prop))
+  equal(held.added, more.map((p) => `${lends}.${p}`))
+  equal(held.kept, [`${lends}.old`])
+  let emptied = grew(was, next, (_, prop) => prop == 'old' ? 0 : 1)
+  equal([emptied.dropped, emptied.kept], [[`${lends}.old`], []])
+  let retyped = appDoc({
+    ...says({ [lends]: { [pane]: num } }),
+    packages: [LENDER],
+  })
+  assertThrows(() => grew(retyped, next, () => 1), Error, 'already')
+  equal(grew(retyped, next, (_, prop) => prop ? 0 : 1).retyped, [
+    `${lends}.${pane}`,
+  ])
+})
+
 test('the components a manifest leaves undescribed are named', () => {
   assertEquals(
     undescribed({

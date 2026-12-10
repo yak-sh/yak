@@ -2246,7 +2246,12 @@ let published = async (
     ])
     let mine = JSON.parse(planting)
     planted = mine.comps ?? []
-    dropped = mine.dropped ?? []
+    // An emptied word a dependency lends is still spoken: the store let go of
+    // its own declaration for the package's, which drops nothing (T-6778).
+    let lends = new Set(
+      lentDocs(manifest).flatMap((d) => Object.keys(d.$defs ?? {})),
+    )
+    dropped = (mine.dropped ?? []).filter((name: string) => !lends.has(name))
     added = [...added, ...(mine.added ?? [])]
     retained = mine.kept ?? []
     // The candidate returned its fitted document. A Store from the previous

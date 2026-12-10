@@ -442,6 +442,53 @@ export let widened = (
   return { ...main, $defs: defs }
 }
 
+// The components a manifest's `"platform"` dependencies lend its store.
+let lendsOf = (doc: VocabDoc): Record<string, PropSchema> =>
+  Object.fromEntries(
+    lentDocs(doc).flatMap((d) => Object.entries(d.$defs ?? {}))
+      .filter(([, s]) => s?.extends !== true),
+  )
+
+// A store's declaration with each word it holds as the app's own, which the
+// manifest now leaves to a dependency lending the same word (a package took
+// it over, as @yaks/print did PrintBound's print_* words), grown by what the
+// package declares of it: the store's table stays where its rows are, and
+// what the package adds reaches it, so the package's code can write it. A
+// property the package types otherwise is held to its rows as a retype is,
+// and one it lacks leaves once no row holds a value there.
+let grownBy = (
+  was: VocabDoc,
+  theirs: Record<string, PropSchema>,
+  lends: Record<string, PropSchema>,
+  rows: (name: string, prop?: string) => number,
+  retype: (name: string, prop: string, had: PropSchema) => void,
+) => {
+  let defs = { ...was.$defs }
+  let added: string[] = [], retyped: string[] = [], dropped: string[] = []
+  for (let [name, held] of Object.entries(defs)) {
+    let given = lends[name]
+    if (!given || held.extends === true || name in theirs) continue
+    let props = { ...held.properties }
+    for (let prop of Object.keys(props)) {
+      if (given.properties?.[prop] || rows(name, prop)) continue
+      delete props[prop]
+      dropped.push(`${name}.${prop}`)
+    }
+    for (let [prop, said] of Object.entries(given.properties ?? {})) {
+      let had = props[prop]
+      if (had && same(had, said)) continue
+      if (had) {
+        retype(name, prop, had)
+        retyped.push(`${name}.${prop}`)
+      }
+      props[prop] = said
+      added.push(`${name}.${prop}`)
+    }
+    defs[name] = { ...held, properties: props }
+  }
+  return { was: { ...was, $defs: defs }, added, retyped, dropped }
+}
+
 let growing = (
   was: VocabDoc,
   next: VocabDoc,
@@ -456,8 +503,11 @@ let growing = (
 } => {
   next = retainedLenses(was, next)
   let sources = declaredLenses(next) ? new Set(lensPaths(next)) : null
-  let mine = was.$defs ?? {}
   let theirs = next.$defs ?? {}
+  let lends = lendsOf(next)
+  let grown = grownBy(was, theirs, lends, rows, retype)
+  was = grown.was
+  let mine = was.$defs ?? {}
   let delta = changed(was, next)
   // A whole view carries its retired membership in the lens declaration.
   // Property renames still need their source component's stored membership.
@@ -466,8 +516,11 @@ let growing = (
     ![...sources ?? []].some((p) => p.startsWith(`${n}.`))
   )
   let defs: Record<string, PropSchema> = { ...mine }
-  let added: string[] = []
-  let retyped: string[] = []
+  // What the grown words moved, of a component that stays.
+  let stays = (p: string) => !dropped.includes(p.split('.')[0])
+  let added = grown.added.filter(stays)
+  let retyped = grown.retyped.filter(stays)
+  dropped.push(...grown.dropped.filter(stays))
   for (let name of dropped) delete defs[name]
   for (let [name, schema] of Object.entries(theirs)) {
     if (schema.lens === true || schema.effect === true) {
@@ -495,9 +548,13 @@ let growing = (
     }
     defs[name] = { ...schema, properties: props }
   }
+  // What the store holds that neither the manifest nor a dependency says.
   let kept = Object.entries(defs).flatMap(([name, s]) =>
     Object.keys(s.properties ?? {})
-      .filter((prop) => !(prop in (theirs[name]?.properties ?? {})))
+      .filter((prop) =>
+        !(prop in (theirs[name]?.properties ?? {})) &&
+        !(prop in (lends[name]?.properties ?? {}))
+      )
       .map((prop) => `${name}.${prop}`)
   )
   // A dependency the next manifest stopped naming is held as a word is: it

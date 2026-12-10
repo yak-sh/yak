@@ -1676,6 +1676,71 @@ test('an app naming @yaks/people keeps its people by its rule', async () => {
   }
 })
 
+// A word an app declared itself, then left to a package it names (as
+// PrintBound's print_* words went to @yaks/print): the store's word grows by
+// what the package says of it over the same rows, so the package's code can
+// write it, and the deploy names as kept only what the package lacks.
+test('a word a package took over is written as the package says it', async () => {
+  let k = await kernel()
+  try {
+    let agent = connector(k, (await k.account()).cookie)
+    let handOver = async (slug: string, rows: object[]) => {
+      await agent.tool('app_new', { blank: true, slug, title: slug })
+      await agent.tool('app_files', {
+        app: slug,
+        op: 'write',
+        path: 'vocab.json',
+        content: vocabFile({ tmux: { pane: txt, old: txt } }),
+      })
+      await agent.tool('app_deploy', { app: slug })
+      if (rows.length) {
+        await agent.tool('graph_apply', { app: slug, entities: rows })
+      }
+      await agent.tool('app_files', {
+        app: slug,
+        files: [
+          { path: 'vocab.json', content: vocabFile({}) },
+          {
+            path: 'package.json',
+            content: JSON.stringify({
+              dependencies: { '@yaks/tmux': 'platform' },
+            }),
+          },
+        ],
+      })
+      return await agent.tool('app_deploy', { app: slug })
+    }
+    // An emptied word the package lends is still spoken, so none is dropped.
+    let idle = await handOver('idle', [])
+    assertEquals(idle.includes('dropped (nothing stored in it): tmux'), false)
+    let handed = await handOver('panes', [
+      { entity: { eid: '$p' }, tmux: { pane: '%1', old: 'kept' } },
+    ])
+    assertStringIncludes(
+      handed,
+      'kept, not in vocab.json (the rows are there): tmux.old —',
+    )
+    // The package's own property, which the app never declared, is the
+    // store's now; the rows written before are still there.
+    await agent.tool('graph_apply', {
+      app: 'panes',
+      entities: [
+        { entity: { eid: '$s' }, doc: { title: 'shell' } },
+        { entity: { eid: '$q' }, tmux: { pane: '%2', of: '$s' } },
+      ],
+    })
+    let panes = JSON.parse(
+      await agent.tool('graph_query', { app: 'panes', q: '.tmux' }),
+    ) as { tmux: Record<string, string> }[]
+    assertEquals(panes.map((p) => [p.tmux.pane, p.tmux.old]), [
+      ['%1', 'kept'],
+      ['%2', undefined],
+    ])
+  } finally {
+    await k.stop()
+  }
+})
+
 // One word, one home (T-32728): a second app in the space naming a word the
 // space already has uses it there — nothing is planted twice, the writes land
 // in the home store, a new property grows the home's table, and a shape
