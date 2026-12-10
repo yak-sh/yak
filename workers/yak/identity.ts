@@ -1476,6 +1476,15 @@ let arrivingOn = async (env: Env, req: Request) => {
   return person ?? undefined
 }
 
+// Whether this browser is a newcomer's with a build, which signing in on it
+// hands to the account it proves (newcomer.ts `keep`).
+let building = async (env: Env, req: Request) => {
+  let person = await browser(env, req)
+  let dir = dirOf(env)
+  return !!person && await dir.newcomer(person) &&
+    (await dir.seats(person, 'owner')).length > 0
+}
+
 // A letter's one click spends its code just as the form does, and keeps
 // the newcomer's build on the browser that proved the address.
 let spent = async (env: Env, req: Request, once: Once) => {
@@ -2009,12 +2018,19 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
   // One click instead of six digits (link.ts): the letter's own link, or a
   // standing one somebody was handed. Opening a letter's link spends nothing —
   // a preview fetch would spend it for nobody — so it answers one button that
-  // posts the pass back here. A standing link names its account on that same
-  // card and signs in only on the press.
+  // posts the pass back here. The card names the account the press signs in
+  // to: a letter's, the address its sealed pass was mailed to, and says when
+  // the press also keeps this browser's build there; a standing link's, whose
+  // it is.
   if (path == LINK && req.method == 'GET') {
     let t = url.searchParams.get('t') ?? ''
     let pass = await passOf(t, secret(env))
-    if (pass?.once) return askLink(t, pass.once.back ?? null, env)
+    if (pass?.once) {
+      return askLink(t, pass.once.back ?? null, env, pass.once.email, {
+        once: true,
+        keeps: await building(env, req),
+      })
+    }
     let person = pass?.standing &&
       await whose(pass.standing, links(env.OAUTH_KV, dirOf(env)))
     let row = await addressed(env, person || null)

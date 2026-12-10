@@ -787,20 +787,25 @@ export let askConnect = (at: {
 // carries the pass on, and pressing it is what spends the code. Whoever asked
 // for the letter chose where the link goes on to (`back`), so a page on a
 // space is named before the press, as the sign-in card names it (`welcome`).
+// Every card names its account: the address a letter's code was mailed to, or
+// whose a standing link is. `keeps` says the build this browser began signed
+// out goes to that account on the press (newcomer.ts `keep`).
 export let askLink = (
   t: string,
   back: string | null,
   env: Host = {},
-  account?: string,
+  account: string,
+  { once = false, keeps = false } = {},
 ) =>
   page(
     env,
     {
       title: 'Sign in to yaks.app',
       lead: [
-        account
-          ? `This link signs you in as ${account}.`
-          : 'This link signs you in once, for ten minutes.',
+        once
+          ? `This link signs you in as ${account}, once, for ten minutes.`
+          : `This link signs you in as ${account}.`,
+        keeps && 'The build in this browser will be kept in that account.',
         onSpace(back, env),
       ].filter(Boolean).join(' '),
       headers: {

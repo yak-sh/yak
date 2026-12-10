@@ -309,6 +309,18 @@ let letter = new URL(
     code: await mailed(k, 'e2e@bot.yak.sh'),
   }),
 )
+// Opening the letter names its address before the press, and on the
+// newcomer's browser says the build goes there too; a browser with no build
+// is told only whose account it is. Opening it spends nothing.
+let letterCard = async (on?: string) => {
+  let r = await k.at('yaks.app', `/login/link${letter.search}`, {
+    headers: on ? { cookie: on } : {},
+  })
+  let lead = parseHTML(await r.text()).document.body.textContent ?? ''
+  return { lead, cache: r.headers.get('cache-control') }
+}
+let letterOnBuild = await letterCard(cookieOf(checked))
+let letterElsewhere = await letterCard()
 let keptByLink = await signIn('/login/link', {
   t: letter.searchParams.get('t')!,
 }, cookieOf(checked))
@@ -491,6 +503,20 @@ test("an address new here keeps the newcomer's identity and chat with fresh cred
 test('a wrong code keeps the newcomer signed in to retry', () => {
   assertEquals(wrong.status, 400)
   assertEquals(retrying, true)
+})
+
+test("a letter link's card names its address, and the build it keeps there", () => {
+  assertStringIncludes(
+    letterOnBuild.lead,
+    'This link signs you in as e2e@bot.yak.sh, once, for ten minutes.',
+  )
+  assertStringIncludes(
+    letterOnBuild.lead,
+    'The build in this browser will be kept in that account.',
+  )
+  assertStringIncludes(letterElsewhere.lead, 'signs you in as e2e@bot.yak.sh')
+  assert(!letterElsewhere.lead.includes('build'), letterElsewhere.lead)
+  assertEquals(letterOnBuild.cache, 'private, no-store')
 })
 
 test('a letter link keeps newcomer identity with a fresh browser credential too', () => {
