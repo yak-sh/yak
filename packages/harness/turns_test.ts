@@ -1,7 +1,8 @@
 // Whole turns of a conversation another host holds, carried on here by a
 // native session the runner answers with a fake model.
-import { type Model, ModelError, type Request } from '@yaks/model'
+import { type Item, type Model, ModelError, type Request } from '@yaks/model'
 import { equal, test } from '@yaks/testing'
+import { transcript } from '@yaks/session'
 import { harness } from './testing.ts'
 import { local } from './local.ts'
 import { carrying, turns } from './turns.ts'
@@ -41,12 +42,22 @@ let turn = turns(h.g, { by }, {
   provider: 'openai',
   model: 'gpt-6-astra',
 })
+let said = (...words: string[]) =>
+  words.map((text) => ({ kind: 'user' as const, text }))
 let step = (conversation: string, call: string, ...words: string[]) =>
+  carryOn(conversation, call, [], ...words)
+// A step whose conversation said `earlier` before its newest words.
+let carryOn = (
+  conversation: string,
+  call: string,
+  earlier: Item[],
+  ...words: string[]
+) =>
   turn({
     model: 'any',
     call,
     conversation,
-    items: words.map((text) => ({ kind: 'user' as const, text })),
+    items: [...earlier, ...said(...words)],
     tools: [],
   })
 let texts = (reply: Awaited<ReturnType<Model>>) =>
@@ -58,6 +69,23 @@ let again = await step('c1', 'ask-2', 'And now?')
 let [row] = await h.g.get([carrying('c1')], ['session', 'filed'])
 let session = row as Record<string, Record<string, unknown>>
 let spent = await step('c2', 'ask-3', 'spent').catch((e) => e.code)
+let before: Item[] = [
+  { kind: 'user', text: 'Ship the page' },
+  { kind: 'assistant', text: 'Shipped.' },
+  { kind: 'user', text: 'Check it' },
+  { kind: 'call', id: 'k', name: 'look', args: '{}' },
+  { kind: 'result', id: 'k', output: '' },
+]
+let joined = await carryOn('c3', 'ask-4', before, 'Is it up?')
+let later = await carryOn(
+  'c3',
+  'ask-5',
+  [...before, ...said('Is it up?'), { kind: 'assistant', text: 'heard 3' }],
+  'Thanks',
+)
+let lines = (await transcript(h.g, carrying('c3'))).flatMap((b) =>
+  b.content ? [[(b.content as { body: string }).body, !!b.output]] : []
+)
 await a.close()
 
 test('a turn is answered by the session carrying its conversation', () => {
@@ -77,4 +105,22 @@ test('a step asked again is the same turn, answered once', () => {
 
 test('a turn that meets a spent allowance fails as limit', () => {
   equal(spent, 'limit')
+})
+
+test('a conversation begins here with what was said in it before', () => {
+  equal(texts(joined), ['heard 3'])
+  equal(lines, [
+    ['Ship the page', false],
+    ['Shipped.', true],
+    ['Check it', false],
+    ['Is it up?', false],
+    ['heard 3', true],
+    ['Thanks', false],
+    ['heard 4', true],
+  ])
+})
+
+test('what was said before is read once, and the step is one turn', () => {
+  equal(texts(later), ['heard 4'])
+  equal(asked.filter((r) => r.conversation == carrying('c3')).length, 2)
 })

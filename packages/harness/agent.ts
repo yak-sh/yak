@@ -468,10 +468,12 @@ export let through = (session: Eid, by?: Eid) => ({
 })
 
 /** A new transcript, as one write: the session and its instruction files,
- * followed by a message that asks for a turn when one was given. An empty
- * session holds its model choice until that first message arrives. The
- * session and the message are whoever began it; the instruction files are the
- * harness's own, put in front of the model, and never that person's words. */
+ * then the `lines` it begins with (entries of it, in order, such as what was
+ * said before in a conversation it carries on), followed by a message that
+ * asks for a turn when one was given. An empty session holds its model choice
+ * until that first message arrives. The session and the message are whoever
+ * began it; the instruction files are the harness's own, put in front of the
+ * model, and never that person's words. */
 export let begin = async (
   g: Graph,
   prompt: string | undefined,
@@ -483,6 +485,7 @@ export let begin = async (
     project?: Eid
     work?: Eid
     title?: string
+    lines?: Bundle[]
   },
 ): Promise<Eid> => {
   let operator = await humanCaller(g, { by: o.by, via: o.via })
@@ -500,10 +503,11 @@ export let begin = async (
   }))
   let context = [
     ...files,
+    ...(o.lines ?? []).map((b) => ({ ...b, $actor: through(session, o.by) })),
     ...prompt
       ? [{
         entity: { eid: crypto.randomUUID() as Eid },
-        [ENTRY]: { session, seq: files.length + 1 },
+        [ENTRY]: { session },
         [CONTENT]: { body: prompt },
         using: o.using,
         $actor: through(session, o.by),

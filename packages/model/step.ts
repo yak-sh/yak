@@ -42,6 +42,7 @@ import {
   thawedRequest,
 } from './inference.ts'
 import {
+  type Item,
   type Model,
   ModelError,
   type Reply,
@@ -57,9 +58,38 @@ import { began, submitted } from './submission.ts'
 export const PATH = '/model/step'
 
 /** Where a serving host answers a step with a whole turn of a conversation
- * it carries on itself (@yaks/harness/turns): the step's newest words go in,
- * and its own agent's reply comes back, on the same wire as a step. */
+ * it carries on itself (@yaks/harness/turns): what was said before and the
+ * step's newest words go in ({@link turnWords}), and its own agent's reply
+ * comes back, on the same wire as a step. */
 export const TURN = '/operator/turn'
+
+/**
+ * A turn's items as what was said before it (`earlier`, through the
+ * conversation's last reply, call or result) and its newest words (`words`,
+ * the user items after it), the same at both ends of {@link TURN}.
+ *
+ * ```ts
+ * import { turnWords } from '@yaks/model/step'
+ * import { equal } from '@yaks/testing'
+ * equal(turnWords([
+ *   { kind: 'user', text: 'Hi' },
+ *   { kind: 'assistant', text: 'Hello' },
+ *   { kind: 'user', text: 'What is open?' },
+ * ]), {
+ *   earlier: [{ kind: 'user', text: 'Hi' }, { kind: 'assistant', text: 'Hello' }],
+ *   words: [{ kind: 'user', text: 'What is open?' }],
+ * })
+ * ```
+ */
+export let turnWords = (items: Item[]): { earlier: Item[]; words: Item[] } => {
+  let last = items.findLastIndex((i) =>
+    i.kind == 'assistant' || i.kind == 'call' || i.kind == 'result'
+  )
+  return {
+    earlier: items.slice(0, last + 1),
+    words: items.slice(last + 1).filter((i) => i.kind == 'user'),
+  }
+}
 
 /** Milliseconds between the comments a quiet step sends. */
 export const BEAT = 15_000

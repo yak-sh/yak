@@ -7,7 +7,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { identityEid, mint } from '@yaks/graph'
 import { type Model, ModelError, type Request } from '@yaks/model'
-import { answering, TURN } from '@yaks/model/step'
+import { answering, TURN, turnWords } from '@yaks/model/step'
 import { CALLER } from '@yaks/tunnel'
 import { spawnChild, transcript } from '@yaks/session'
 import { agents } from './config.ts'
@@ -218,7 +218,7 @@ test('a member’s turn in the same space is answered by the hosted model, which
   assertEquals(t.cost > 0, true)
 })
 
-test('an admin’s own conversation on a machine that carries it is a whole turn there, sent the newest words alone', async () => {
+test('an admin’s own conversation on a machine that carries it is a whole turn there, sent what was said and the newest words', async () => {
   turning = true
   turned.length = 0
   try {
@@ -228,8 +228,15 @@ test('an admin’s own conversation on a machine that carries it is a whole turn
     assertEquals(turned.length, 1)
     let [sent] = turned
     assertEquals([sent.tools, sent.instructions], [[], undefined])
-    assertEquals(sent.items.map((i) => i.kind), ['user'])
-    assertStringIncludes(promptOf(sent), 'Hello')
+    let { earlier, words } = turnWords(sent.items)
+    assertEquals(words.map((i) => i.kind), ['user'])
+    assertStringIncludes(promptOf({ ...sent, items: words }), 'Hello')
+    assertEquals(
+      earlier.every((i) =>
+        ['user', 'assistant', 'call', 'result'].includes(i.kind)
+      ),
+      true,
+    )
     assertEquals(sent.conversation, t.session)
   } finally {
     turning = false

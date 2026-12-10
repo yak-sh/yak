@@ -15,12 +15,19 @@
 //
 // Before any step, a machine that carries on its person's conversation itself
 // is asked for the whole turn (@yaks/model/step `TURN`, @yaks/harness/turns):
-// it is sent the newest words alone, and its own agent's reply is the step's,
-// so the Operator writes it as its message and the turn ends there. A machine
+// it is sent the newest words after what was said before them, and its own
+// agent's reply is the step's, so the Operator writes it as its message and
+// the turn ends there. A machine
 // that can't answer the turn passes it to the legs above, as any leg does, and
 // each such failure is reported.
-import { message, type Model, ModelError, type Request } from '@yaks/model'
-import { forwarding, TURN } from '@yaks/model/step'
+import {
+  type Item,
+  message,
+  type Model,
+  ModelError,
+  type Request,
+} from '@yaks/model'
+import { forwarding, TURN, turnWords } from '@yaks/model/step'
 
 /** The provider an Operator's machine-served steps are asked of
  * (`provider{name, transport: 'machine'}`). */
@@ -74,10 +81,13 @@ export type Leg = { model: Model; name: string; hosted?: boolean }
 
 /**
  * What a machine is sent for the turn a step begins (@yaks/model/step
- * `TURN`): the step's newest words, the user items after the conversation's
- * last reply, call or result, each saying who it is from, and nothing else of
- * the Operator's own, since the machine's agent answers with its own
- * instructions, tools and history. None where the step begins no turn: it
+ * `TURN`, `turnWords`): the step's newest words, the user items after the
+ * conversation's last reply, call or result, after what was said before them,
+ * each saying who it is from. What was said is the step's words and replies;
+ * a call stands where it was made, without its arguments or what it answered.
+ * Nothing else of the Operator's own goes, since the machine's agent answers
+ * with its own instructions and tools; it reads what was said before only to
+ * begin the conversation there. None where the step begins no turn: it
  * follows the turn's own calls, asks typed questions, or wants media.
  *
  * ```ts
@@ -87,12 +97,20 @@ export type Leg = { model: Model; name: string; hosted?: boolean }
  *   turnOf({ model: 'm', items, tools: [{ name: 't', description: '', parameters: {} }], instructions: 'Be the Operator.' } as never)
  * equal(ask([
  *   { kind: 'user', text: 'Hi' },
- *   { kind: 'assistant', text: 'Hello' },
+ *   { kind: 'call', id: 'c', name: 't', args: '{"a":1}' },
+ *   { kind: 'result', id: 'c', output: 'ok' },
+ *   { kind: 'assistant', text: 'Hello', id: 'r' },
  *   { kind: 'instruction', text: 'Skills: …' },
  *   { kind: 'user', text: 'What is open?', from: 'Ada' },
  * ]), {
  *   model: 'm',
- *   items: [{ kind: 'user', text: 'From Ada:\nWhat is open?' }],
+ *   items: [
+ *     { kind: 'user', text: 'Hi' },
+ *     { kind: 'call', id: 'c', name: 't', args: '{}' },
+ *     { kind: 'result', id: 'c', output: '' },
+ *     { kind: 'assistant', text: 'Hello' },
+ *     { kind: 'user', text: 'From Ada:\nWhat is open?' },
+ *   ],
  *   tools: [],
  * })
  * equal(ask([{ kind: 'user', text: 'Go' }, { kind: 'call', id: 'c', name: 't', args: '{}' }, { kind: 'result', id: 'c', output: 'ok' }]), undefined)
@@ -100,10 +118,7 @@ export type Leg = { model: Model; name: string; hosted?: boolean }
  */
 export let turnOf = (req: Request): Request | undefined => {
   if (req.questions || req.modalities?.some((m) => m != 'text')) return
-  let last = req.items.findLastIndex((i) =>
-    i.kind == 'assistant' || i.kind == 'call' || i.kind == 'result'
-  )
-  let words = req.items.slice(last + 1).filter((i) => i.kind == 'user')
+  let { earlier, words } = turnWords(req.items)
   if (!words.length) return
   let {
     instructions: _instructions,
@@ -114,8 +129,24 @@ export let turnOf = (req: Request): Request | undefined => {
     history: _history,
     ...rest
   } = req
-  return { ...rest, items: words.map((i) => message(i)), tools: [] }
+  return {
+    ...rest,
+    items: [...earlier.flatMap(said), ...words.map((i) => message(i))],
+    tools: [],
+  }
 }
+
+// An earlier item as the machine is sent it ({@link turnOf}).
+let said = (i: Item): Item[] =>
+  i.kind == 'user'
+    ? [message(i)]
+    : i.kind == 'assistant'
+    ? [message({ kind: 'assistant', text: i.text, from: i.from })]
+    : i.kind == 'call'
+    ? [{ kind: 'call', id: i.id, name: i.name, args: '{}' }]
+    : i.kind == 'result'
+    ? [{ kind: 'result', id: i.id, output: '' }]
+    : []
 
 /** A model whose one step is a whole turn ({@link turnOf}) on the machine
  * `reach` finds for it, through its tunnel; each failure of the relay, but a
