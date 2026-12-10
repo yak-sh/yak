@@ -12,7 +12,8 @@
 // that same copy. The person asked is the row's `filed.assignee`, or else
 // whoever wrote the builder whose output it is: the person who set the
 // workflow up, or, when their Operator wrote it, the person it worked for.
-// A question the app's own code asks with nobody named is the space owner's.
+// A question the app's own code asks with nobody named is the space owner's,
+// a person's before the fleet's (directory.ts `asked`).
 // A changed `filed.assignee` asks the question of its new person.
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
@@ -98,7 +99,7 @@ export let syncing = async (at: Stored, eid: string) => {
   let { by: to, via } = assignee
     ? { by: assignee, via: undefined }
     : await stepper(at.graph, row) ??
-      { by: (await dir.owners(found.space))[0], via: undefined }
+      { by: await dir.asked(found.space), via: undefined }
   if (!to) {
     throw new Error(`decision ${eid} has nobody to ask: its space has no owner`)
   }

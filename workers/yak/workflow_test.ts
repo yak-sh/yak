@@ -52,7 +52,7 @@ let workflow = async (
 ) => {
   let p = platform()
   let { env } = p
-  let { space, app } = await seeded(env, 'private')
+  let { dir, space, app } = await seeded(env, 'private')
   env.DISPATCH = {
     get: () => ({
       fetch: async (req: Request) => {
@@ -160,6 +160,8 @@ let workflow = async (
     updating: (args: object = {}) =>
       operator<{ updates: Update[] }>('/operator/updates', args),
     questions: () => operator<Bundle[]>('/api/query?q=.app_decision%26*'),
+    dir,
+    space,
     [Symbol.asyncDispose]: () => p[Symbol.asyncDispose](),
   }
 }
@@ -287,6 +289,37 @@ test('a workflow decision given another person is asked of them', async () => {
     let [copy] = await w.questions()
     return (copy?.filed as Comp | undefined)?.assignee == bo || null
   }, { label: 'the question asked of Bo' })
+})
+
+test("a decision the app's own code writes, naming nobody, is asked of the space's owner, not the fleet's", async () => {
+  await using w = await workflow([], () => '')
+  // The platform's admin and a bot co-own the space, as on yaks.app, and
+  // are seated before Ada, who takes her seat again after them.
+  let seat = (person: string) => ({
+    entity: { eid: crypto.randomUUID() },
+    member: { space: w.space.eid, person, role: 'owner' },
+  })
+  let [ada] = await w.dir.seats(ADA, 'owner')
+  await w.dir.apply({
+    entities: [
+      ...['admin@bot.yak.sh', 'shop@bot.yak.sh'].flatMap((address) => {
+        let eid = crypto.randomUUID()
+        return [{ entity: { eid }, person: {}, email: { address } }, seat(eid)]
+      }),
+      { entity: { eid: ada.seat }, member: null },
+    ],
+  }, ADA_OWNS)
+  await w.dir.apply({ entities: [seat(ADA)] }, ADA_OWNS)
+  await w.apply([{
+    entity: { eid: crypto.randomUUID() },
+    task: {},
+    doc: { title: 'Print it?' },
+    decision: { question: 'A paid order waits. Print it?', choices: [] },
+  }])
+  await until(async () => {
+    let [copy] = await w.questions()
+    return (copy?.filed as Comp | undefined)?.assignee == ADA || null
+  }, { label: "the question asked of the space's owner" })
 })
 
 // An agent step: the middle step is the person's own agent's (Claude Code over

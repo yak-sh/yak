@@ -143,7 +143,7 @@ import {
   SLUG,
   storeName,
 } from '@yaks/platform/names'
-import { ADMIN, testIs } from '@yaks/platform/bots'
+import { ADMIN, isFleetAddress, testIs } from '@yaks/platform/bots'
 import {
   ambient,
   apart,
@@ -5362,6 +5362,18 @@ export let directoryRows = (rows: {
       (await query(line`.member.space=${space.eid}&.member.role=owner`))
         .map((r) => r.member && idOf(r.member.person))
         .filter((p): p is string => !!p),
+    // The owner a question for the space is asked of, who reads it in
+    // Updates: somebody's before an account of the fleet's own (bots.ts),
+    // such as the platform's admin an agent acts as.
+    asked: async (space: Pick<Space, 'eid'>): Promise<string | undefined> => {
+      let owners = await self.owners(space)
+      let fleet = owners.length
+        ? (await query(line`.entity.eid=${owners}&.email`))
+          .filter((r) => isFleetAddress(r.email?.address ?? ''))
+          .map((r) => r.entity.eid)
+        : []
+      return owners.find((p) => !fleet.includes(p)) ?? owners[0]
+    },
     // Add the plan's building credit to what is left of the starter. A first
     // paid subscription marks its owners as subscribed on either tier, and
     // a space's trial (@yaks/platform/trial) as subscribed: what the trial
