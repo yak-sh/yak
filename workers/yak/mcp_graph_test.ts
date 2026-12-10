@@ -32,6 +32,7 @@ import { Ajv } from 'ajv'
 import type { Hit } from '@yaks/graph/hit'
 import { declarationOf, keepDeclaration } from './declaration.ts'
 import type { Env } from './env.ts'
+import { vocabFacets } from './load.ts'
 
 test('the directory exposes effects for reads and keeps their state server-owned', async () => {
   let k = await kernel()
@@ -1737,6 +1738,53 @@ test('a word a package took over is written as the package says it', async () =>
       ['%2', undefined],
     ])
   } finally {
+    await k.stop()
+  }
+})
+
+// A package grows a word the app's store held as its own before the package
+// took it over (as @yaks/print grew PrintBound's print_service, T-6839): the
+// app's next release plants it, though the app's own files say nothing new.
+test('a property a package adds is written after the app is released again', async () => {
+  let k = await kernel()
+  let tmux = vocabFacets['@yaks/tmux']!.docs!.find((d) => d.$defs?.tmux)!
+  let props = tmux.$defs!.tmux!.properties!
+  try {
+    let agent = connector(k, (await k.account()).cookie)
+    let app = 'lent'
+    let pane = (more: object) =>
+      agent.tool('graph_apply', {
+        app,
+        entities: [{ entity: { eid: '$p' }, tmux: { pane: '%1', ...more } }],
+      })
+    await agent.tool('app_new', { blank: true, slug: app, title: app })
+    await agent.tool('app_files', {
+      app,
+      op: 'write',
+      path: 'vocab.json',
+      content: vocabFile({ tmux: { pane: txt } }),
+    })
+    await agent.tool('app_deploy', { app })
+    await pane({})
+    await agent.tool('app_files', {
+      app,
+      files: [
+        { path: 'vocab.json', content: vocabFile({}) },
+        {
+          path: 'package.json',
+          content: JSON.stringify({
+            dependencies: { '@yaks/tmux': 'platform' },
+          }),
+        },
+      ],
+    })
+    await agent.tool('app_deploy', { app })
+    await assertRejects(() => pane({ grew: 'y' }))
+    props.grew = txt
+    await agent.tool('app_deploy', { app })
+    await pane({ grew: 'y' })
+  } finally {
+    delete props.grew
     await k.stop()
   }
 })

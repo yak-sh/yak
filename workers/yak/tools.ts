@@ -2156,8 +2156,12 @@ let published = async (
   // own name as a save copies it (save.ts). Each declaration keeps the digest
   // of what its release told the store, so the same is what was sent, not
   // what came back; a declaration without one is planted again, as is one
-  // whose store kept words the manifest no longer names.
-  let told = await digest(JSON.stringify([split.mine, accepted, uses]))
+  // whose store kept words the manifest no longer names. What its packages
+  // lend is part of what it tells, so a package's new property reaches the
+  // store on the app's next release though its own files are unchanged.
+  let told = await digest(
+    JSON.stringify([split.mine, accepted, uses, lentDocs(manifest)]),
+  )
   let standingWords = !target && !repair && !willSeed &&
       standing.declaration && !Object.keys(split.grows).length &&
       !Object.keys(retired).length
