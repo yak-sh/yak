@@ -315,7 +315,8 @@ let gathered = (
             // Inclusion wins: a document listed in one place and included in
             // another is included once, and never appears twice. The persona
             // itself is neither — its text is what the document opens with.
-            for (let id of contained.keys()) {
+            // A goal's line says more than a Read's, so a goal is not read.
+            for (let id of [...contained.keys(), ...goals.map(eidOf)]) {
               names.delete(id)
             }
             names.delete(eid)
@@ -359,7 +360,9 @@ export let fold = (head: Worn, ...more: Worn[]): Worn => {
     }
     for (let b of w.goals) if (!goals.has(eidOf(b))) goals.set(eidOf(b), b)
   }
-  for (let id of [lead, ...contained.keys()]) names.delete(id)
+  for (let id of [lead, ...contained.keys(), ...goals.keys()]) {
+    names.delete(id)
+  }
   return {
     persona: head.persona,
     contains: [...contained.values()],

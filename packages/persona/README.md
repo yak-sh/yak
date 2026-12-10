@@ -112,9 +112,9 @@ Seven things this shape decides:
 At each nesting level, documents are ordered by their edge's `ord` property,
 then by the target entity id. Missing `ord` values sort last. Nested personas
 are read breadth-first for up to eight levels; cycles and repeated inclusions
-are removed. Full inclusion takes precedence over a `reads` reference. This
-stable ordering replaces the legacy materializer's time-decaying score, which
-could change output even without a graph write.
+are removed. Full inclusion, and a goal's line, take precedence over a `reads`
+reference. This stable ordering replaces the legacy materializer's time-decaying
+score, which could change output even without a graph write.
 
 ## The persona files
 

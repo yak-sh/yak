@@ -288,3 +288,8 @@ test('a goal is said a line apiece, its title and its measure', () => {
   assert(text.includes('- V-1 g1 — measure: p95\n- V-2 g2\n- V-3 g3\n'), text)
   assert(!text.includes('why'))
 })
+
+test('a goal the persona also reads is said once, as a goal', () => {
+  let worn = now(aims(link('n1', 'reads', 'g1')), 'n1')!
+  assertEquals([ids(worn.goals), ids(worn.names)], [['g1', 'g2', 'g3'], []])
+})
