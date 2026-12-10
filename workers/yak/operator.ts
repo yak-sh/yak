@@ -303,6 +303,7 @@ import {
 import {
   BASE,
   type Choice,
+  chooser,
   listingOf,
   longForFork,
   namedBy,
@@ -2258,85 +2259,14 @@ export let operating = (
     notice: (round) => publicity(dir(), env, round),
     page: (round) => tappingAt(env, dir(), store, round),
   }
-  let catalogue = async <T>(
-    from: string,
-    read: () => T | Promise<T>,
-  ): Promise<T> => {
-    try {
-      return await read()
-    } catch (error) {
-      if (!(error instanceof ModelError)) throw error
-      throw refuse(
-        'unavailable',
-        `${from} model catalogue failed (${error.code}): ${error.message}`,
-      )
-    }
-  }
-  let unknown = async (model: string, from: string) => {
-    let all = await catalogue(from, () => implementations[from].list?.())
-    let names = [...new Set(all?.map((model) => model.name) ?? [])]
-    let choices = all == null
-      ? ''
-      : names.length
-      ? ' Available models: ' + names.slice(0, 20).join(', ') +
-        (names.length > 20 ? ` (and ${names.length - 20} more).` : '.')
-      : ' Its catalogue lists no models.'
-    return refuse(
-      'arguments',
-      `${from} does not list model ${model}.` + choices,
-    )
-  }
-  // An explicitly selected provider/model must be available; legacy channels
-  // naming an unavailable model of the default provider retain their fallback.
-  // Words that name neither are answered on the person's own machine where
-  // they chose it and it serves them (`first`), and only they may name it
-  // (`served`).
-  let chosen = async (
-    own: Choice,
-    model?: string,
-    asked?: string,
-    served?: (from: string) => Promise<boolean>,
-    first?: () => Promise<string | undefined>,
-  ): Promise<Choice> => {
-    let theirs = !model && !asked ? await first?.() : undefined
-    if (theirs) return { provider: MACHINE, model: theirs }
-    let from = asked ?? own.provider
-    if (onMachine(from)) {
-      if (!await served?.(from)) {
-        throw refuse(
-          'arguments',
-          `The Operator has no available ${from} provider for this account. ` +
-            'Sign in as a platform admin who owns the machine’s tunnel and can write in this space. ' +
-            'In the yak CLI, select that account with --as.',
-        )
-      }
-      if (model || from == MACHINE_ONLY) {
-        return { provider: from, model: model ?? mine.name }
-      }
-    }
-    if (!implementations[from]) {
-      throw refuse(
-        'arguments',
-        `The Operator has no available ${from} provider.`,
-      )
-    }
-    if (from != own.provider && !model) {
-      throw refuse(
-        'arguments',
-        'Name a model when selecting an Operator provider.',
-      )
-    }
-    if (!model || (from == own.provider && model == own.model)) {
-      return { provider: from, model: own.model }
-    }
-    if (await catalogued(model)) return { provider: from, model }
-    let info = await catalogue(from, () => listed(model, from))
-    if (info) return { provider: from, model }
-    if (from != own.provider) {
-      throw await unknown(model, from)
-    }
-    return own
-  }
+  // The model an input is answered with (@yaks/platform/operator-model
+  // `chooser`).
+  let { chosen, unknown } = chooser({
+    models: implementations,
+    catalogued,
+    listed,
+    mine: mine.name,
+  })
   // Who a session's turns are for (meter.ts `Whose`). The person is whoever
   // it acts for: the person in the conversation, or the member whose words
   // in a room it answers. The visitor, whose share of the space's budget the

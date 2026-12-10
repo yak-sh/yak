@@ -11,7 +11,16 @@
 // (`listingOf`).
 import type { Bundle, Comp, Eid, Graph, Storage } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
-import { type Listed, MODEL, type Price, PROVIDER } from '@yaks/model'
+import {
+  type Listed,
+  MODEL,
+  type Model,
+  ModelError,
+  type Price,
+  PROVIDER,
+} from '@yaks/model'
+import { CallError } from '@yaks/tools'
+import { MACHINE, MACHINE_ONLY, onMachine } from './operator-machine.ts'
 import { line } from '@yaks/query'
 import { CONTEXT, estimateTokens, seqOf, textOf } from '@yaks/session'
 
@@ -160,4 +169,102 @@ export let choosing = (row: Bundle, provider: string): Bundle[] => {
     },
     { entity: { eid: BASE }, using: { provider: from, model: eid } },
   ]
+}
+
+/** What choosing an Operator's model asks of its host: the providers that
+ * serve it here, a model's row in the platform's catalogue (`listingOf`), what
+ * a provider lists of a model, and the model a person's own machine answers
+ * with where their words name none. */
+export type Choosing = {
+  models: Record<string, Model>
+  catalogued: (model: string) => Promise<unknown>
+  listed: (model: string, from: string) => Promise<Listed | undefined>
+  mine: string
+}
+
+/**
+ * The model an Operator's input is answered with (`chosen`), and the refusal
+ * naming what a provider lists when it lists no such model (`unknown`).
+ *
+ * An explicitly selected provider/model must be available; legacy channels
+ * naming an unavailable model of the default provider retain their fallback.
+ * Words that name neither are answered on the person's own machine where they
+ * chose it and it serves them (`first`), and only they may name it (`served`).
+ */
+export let chooser = ({ models, catalogued, listed, mine }: Choosing) => {
+  let catalogue = async <T>(
+    from: string,
+    read: () => T | Promise<T>,
+  ): Promise<T> => {
+    try {
+      return await read()
+    } catch (error) {
+      if (!(error instanceof ModelError)) throw error
+      throw new CallError(
+        'unavailable',
+        `${from} model catalogue failed (${error.code}): ${error.message}`,
+      )
+    }
+  }
+  let unknown = async (model: string, from: string) => {
+    let all = await catalogue(from, () => models[from].list?.())
+    let names = [...new Set(all?.map((model) => model.name) ?? [])]
+    let choices = all == null
+      ? ''
+      : names.length
+      ? ' Available models: ' + names.slice(0, 20).join(', ') +
+        (names.length > 20 ? ` (and ${names.length - 20} more).` : '.')
+      : ' Its catalogue lists no models.'
+    return new CallError(
+      'arguments',
+      `${from} does not list model ${model}.` + choices,
+    )
+  }
+  let chosen = async (
+    own: Choice,
+    model?: string,
+    asked?: string,
+    served?: (from: string) => Promise<boolean>,
+    first?: () => Promise<string | undefined>,
+  ): Promise<Choice> => {
+    let theirs = !model && !asked ? await first?.() : undefined
+    if (theirs) return { provider: MACHINE, model: theirs }
+    let from = asked ?? own.provider
+    if (onMachine(from)) {
+      if (!await served?.(from)) {
+        throw new CallError(
+          'arguments',
+          `The Operator has no available ${from} provider for this account. ` +
+            'Sign in as a platform admin who owns the machine’s tunnel and can write in this space. ' +
+            'In the yak CLI, select that account with --as.',
+        )
+      }
+      if (model || from == MACHINE_ONLY) {
+        return { provider: from, model: model ?? mine }
+      }
+    }
+    if (!models[from]) {
+      throw new CallError(
+        'arguments',
+        `The Operator has no available ${from} provider.`,
+      )
+    }
+    if (from != own.provider && !model) {
+      throw new CallError(
+        'arguments',
+        'Name a model when selecting an Operator provider.',
+      )
+    }
+    if (!model || (from == own.provider && model == own.model)) {
+      return { provider: from, model: own.model }
+    }
+    if (await catalogued(model)) return { provider: from, model }
+    let info = await catalogue(from, () => listed(model, from))
+    if (info) return { provider: from, model }
+    if (from != own.provider) {
+      throw await unknown(model, from)
+    }
+    return own
+  }
+  return { chosen, unknown }
 }
