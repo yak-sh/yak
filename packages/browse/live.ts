@@ -3317,11 +3317,12 @@ export let mode = signal<'normal' | 'insert' | 'command' | 'visual'>('normal')
 // component graph can't shut it mid-search (Search.tsx owns the rest).
 export let searchOpen = signal(false)
 
-// The one entity a pressed link shows over the page (components/Peek.tsx).
-// Shell state for the same reason as searchOpen: a hot swap must not shut
-// what the person is reading or typing into. `at` is the page it floats over,
-// `from` the link pressed, and `left`, `top`, `w`, `h` where it was moved or
-// sized to.
+// The entities pressed links show over the page (components/Peek.tsx), the
+// front one last: a link pressed inside a peek opens another over it. Shell
+// state for the same reason as searchOpen: a hot swap must not shut what the
+// person is reading or typing into. `at` is the page each floats over, `from`
+// the link pressed, and `left`, `top`, `w`, `h` where it was moved or sized
+// to.
 export type Peeked = {
   eid: string
   at: string
@@ -3331,4 +3332,4 @@ export type Peeked = {
   w?: number
   h?: number
 }
-export let peeked = signal<Peeked | null>(null)
+export let peeked = signal<Peeked[]>([])

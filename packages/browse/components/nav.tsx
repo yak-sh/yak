@@ -37,7 +37,7 @@ import { historyPort } from '@yaks/ui/history'
 
 export let navigate = (to: string, options: { replace?: boolean } = {}) => {
   let url = new URL(to, 'http://x')
-  peeked.value = null
+  peeked.value = []
   go(localPath(url.pathname) + url.search + url.hash, options.replace)
   mark()
 }
@@ -51,9 +51,10 @@ export let appRoute = (path: string) =>
 
 // Pressing a link to an entity. Where a fine pointer reads, it peeks
 // (./Peek.tsx): the entity floats over this page, which stays where it was,
-// and one at a time, so a link pressed inside the peek shows its entity in
-// the peek's place. A link to what is already shown, the peek's entity or the
-// page's, opens its page: a second press, or a double click, is the way in.
+// and a link pressed inside a peek opens another over it, under the link, the
+// first left where it was. A link to what is already shown, a peek's entity
+// or the page's, opens its page: a second press, or a double click, is the
+// way in.
 // A coarse pointer and the terminal open the page at once, fullscreen being
 // a phone's right answer.
 type LinkEvent = Pick<
@@ -70,22 +71,14 @@ type LinkEvent = Pick<
 
 export let openAt = (eid: string, ev: LinkEvent) => {
   let at = route.peek()
-  let up = peeked.peek()
-  let now = up?.at == at ? up : null
-  if (!fine() || now?.eid == eid || screenTarget(at)?.eid == eid) {
-    return navigate(entityPath(idOf(ent(eid))))
-  }
+  let up = peeked.peek().filter((p) => p.at == at)
+  if (
+    !fine() || up.some((p) => p.eid == eid) || screenTarget(at)?.eid == eid
+  ) return navigate(entityPath(idOf(ent(eid))))
   let from = linkAt(ev)
-  let card = from?.closest('.Peek') as HTMLElement | null | undefined
-  peeked.value = card && now
-    ? {
-      ...now,
-      eid,
-      from: undefined,
-      left: card.offsetLeft,
-      top: card.offsetTop,
-    }
-    : { eid, at, from }
+  peeked.value = from?.closest('.Peek')
+    ? [...up, { eid, at, from }]
+    : [{ eid, at, from }]
 }
 
 let fine = () => !!globalThis.matchMedia?.('(pointer: fine)').matches

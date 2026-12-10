@@ -4,7 +4,8 @@
 // is the terminal's test (../tui/walk_test.ts) and @yaks/ux's. j puts the
 // cursor on the page, never the focus; the sidebar is on the same walk; Enter
 // on a link peeks it, the keys walk the peek, and Esc or q closes it with the
-// cursor back on the link; a field is walked onto without typing into it, i
+// cursor back on the link; a link in a peek opens another over it, and Esc
+// closes only the front one; a field is walked onto without typing into it, i
 // types into it in insert mode, and Esc leaves it with the cursor on it.
 import { test, until } from '../testing.ts'
 import { equal } from '@yaks/testing'
@@ -26,6 +27,7 @@ import { host } from '../host_testing.ts'
 
 let one = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 let two = 'bbbbbbbb-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+let three = 'cccccccc-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 
 let seen = await (async () => {
   let { document, window } = parseHTML('<html><body></body></html>')
@@ -56,7 +58,11 @@ let seen = await (async () => {
     }, {
       entity: { eid: two, num: 2, prefix: 'T' },
       task: { eid: two },
-      doc: { eid: two, title: 'Two task', body: 'Two' },
+      doc: { eid: two, title: 'Two task', body: 'Two, before T-3' },
+    }, {
+      entity: { eid: three, num: 3, prefix: 'T' },
+      task: { eid: three },
+      doc: { eid: three, title: 'Three task', body: 'Three' },
     }],
   }))
   owner.value = undefined
@@ -85,6 +91,8 @@ let seen = await (async () => {
       )
     )
   let peeking = () => !!root.querySelector('.Peek')
+  let peeks = () =>
+    [...root.querySelectorAll('.Peek')].map((n) => n.getAttribute('aria-label'))
   try {
     await act(() => render(h(Ux, { host: ux }, h(App, {})), root))
     await until(() => !!root.querySelector('a[href="/T-2"]'))
@@ -97,7 +105,7 @@ let seen = await (async () => {
     await point(link)
     await press('Enter')
     await until(peeking)
-    let peek = peeked.value?.eid
+    let peek = peeked.value.at(-1)?.eid
     await press('j')
     let walksPeek = !!cursor()?.closest('.Peek')
     await press('Escape')
@@ -106,6 +114,18 @@ let seen = await (async () => {
     await until(peeking)
     await press('q')
     let q = [peeking(), cursor() == link]
+    await press('Enter')
+    await until(peeking)
+    let inner = () => root.querySelector('.Peek a[href="/T-3"]')
+    await until(() => !!inner())
+    for (let n = 0; n < 20 && cursor() != inner(); n++) await press('j')
+    let deeper = inner()
+    await press('Enter')
+    await until(() => peeks().length == 2)
+    let stacked = peeks()
+    await press('Escape')
+    let front = [peeks(), cursor() == deeper]
+    await press('q')
     let field = root.querySelector('textarea')
     for (let n = 0; n < 60 && cursor() != field; n++) await press('j')
     let onto = [cursor() == field, held()]
@@ -114,12 +134,25 @@ let seen = await (async () => {
     let typed = await press('j')
     await press('Escape')
     let left = [mode.value, held(), cursor() == field]
-    return { page, side, peek, walksPeek, esc, q, onto, insert, typed, left }
+    return {
+      page,
+      side,
+      peek,
+      walksPeek,
+      esc,
+      q,
+      stacked,
+      front,
+      onto,
+      insert,
+      typed,
+      left,
+    }
   } finally {
     render(null, root)
     mode.value = 'normal'
     server.free()
-    peeked.value = null
+    peeked.value = []
     cache.value = {}
     config.host = before
     globalThis.fetch = fetcher
@@ -144,6 +177,11 @@ test('Enter on a link peeks it, and the keys walk the peek while it is up', () =
 
 test('Esc and q close the peek, the cursor back on its link', () => {
   equal([seen.esc, seen.q], [[false, true], [false, true]])
+})
+
+test('a link in a peek opens another over it; Esc closes the front one', () => {
+  equal(seen.stacked, ['T-2, peeked', 'T-3, peeked'])
+  equal(seen.front, [['T-2, peeked'], true])
 })
 
 test('a field is walked onto, typed into after i, and left by Esc with the cursor on it', () => {

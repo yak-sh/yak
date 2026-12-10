@@ -61,16 +61,16 @@ let pressed = (fine: boolean, ...eids: string[]) => {
     route.value = '/?page=recent'
     return eids.map((eid) => {
       openAt(eid, {} as MouseEvent)
-      return [route.value, peeked.value?.eid]
+      return [route.value, peeked.value.at(-1)?.eid]
     })
   } finally {
-    peeked.value = null
+    peeked.value = []
     if (priorMedia) Object.defineProperty(globalThis, 'matchMedia', priorMedia)
     else delete (globalThis as { matchMedia?: unknown }).matchMedia
   }
 }
 
-test('a fine pointer peeks a link over the page, one at a time', () => {
+test('a fine pointer peeks a link over the page, the next from the page in its place', () => {
   assertEquals(pressed(true, 'task', 'other'), [
     ['/?page=recent', 'task'],
     ['/?page=recent', 'other'],
