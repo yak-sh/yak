@@ -6653,11 +6653,20 @@ export class Store extends Durable {
       return this.#missing(request)
     }
     // A stopped object (`#ceiling`) answers a read at once with how long to
-    // wait, and keeps a person's write for the window's end (`#write`), which
-    // needs nothing of the start but its log. A write on a branch is a
-    // draft's test data (`#onBranch`), which the log would land on main.
+    // wait, and keeps a person's write for the window's end (`#write`). The
+    // log authorizes it over the started graph, so an object that has so far
+    // answered only fitted reads (`#plain`) starts for it: the start opens
+    // free of the ceiling (`#start`). A write on a branch is a draft's test
+    // data (`#onBranch`), which the log would land on main.
     let writing = logged(request) && !request.headers.has(BRANCH)
     let stop = this.ceiling.refusal(writing)
+    if (stop && writing && !this.#started.ran) {
+      try {
+        await this.#ensureStarted(request)
+      } catch (e) {
+        if (!stopped(e)) throw e
+      }
+    }
     if (stop && (!writing || !this.#started.ran || !this.#sql)) {
       return refuse(stop)
     }
