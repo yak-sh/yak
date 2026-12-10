@@ -67,12 +67,14 @@ let app = {
   APP: {
     fetch: async (path: string, init?: RequestInit): Promise<Response> => {
       if (path === '/apply') {
-        let batch = JSON.parse(init?.body as string)
+        let { entities } = JSON.parse(init?.body as string)
         try {
-          return Response.json(await store.mutate(batch))
+          return Response.json(await store.mutate(entities))
         } catch (error) {
           if (!(error instanceof Error) || error.name !== 'Stale') throw error
-          return new Response(error.message, { status: 409 })
+          return Response.json({ error: 'Stale', message: error.message }, {
+            status: 409,
+          })
         }
       }
       if (path === '/vocab.json') return Response.json(vocab)

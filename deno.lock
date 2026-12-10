@@ -4559,6 +4559,7 @@
             "npm:@yaks/graph@0.2.36",
             "npm:@yaks/platform@0.2.36",
             "npm:@yaks/react@0.2.36",
+            "npm:@yaks/store@0.2.36",
             "npm:@yaks/testing@0.2.36",
             "npm:@yaks/tui@0.2.36",
             "npm:@yaks/ui@0.2.36",

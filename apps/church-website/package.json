@@ -7,6 +7,7 @@
     "@yaks/ui": "platform",
     "@yaks/ux": "platform",
     "@yaks/vocab": "platform",
-    "preact": "^10.29.7"
+    "preact": "^10.29.7",
+    "@yaks/store": "platform"
   }
 }

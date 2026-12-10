@@ -2,6 +2,7 @@
 // pages' [data-events] placeholders, grouped by day in the church's own time
 // zone (the office sets it; until then, the reader's).
 import { occurrences } from '@yaks/events'
+import { store } from '@yaks/store'
 
 // Rows arrive as the store answers them, of any shape the vocabulary allows.
 // deno-lint-ignore no-explicit-any
@@ -9,10 +10,10 @@ type Row = Record<string, any> & { entity: { eid: string } }
 
 let root = document.documentElement.dataset.root ?? ''
 let here = (path: string) => new URL(root + path, document.baseURI)
-let ask = async (q: string): Promise<Row[]> => {
-  let res = await fetch(here(`api/query?q=${encodeURIComponent(q)}`))
-  return res.ok ? await res.json() : []
-}
+// The site's store, through its /api door. A read the store refuses or
+// fails shows nothing rather than a broken page.
+let api = store({ fetch: (path, init) => fetch(here('api' + path), init) })
+let ask = (q: string): Promise<Row[]> => api.query<Row>(q).catch(() => [])
 
 let DAY = 86_400_000
 

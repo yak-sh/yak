@@ -18,9 +18,9 @@ import {
   videos,
 } from './sermons.ts'
 import { channelHome, channelId } from './lib.js'
+import { type Binding, Refusal, type Store, store } from '@yaks/store'
 
-type Door = { fetch: (path: string, init?: RequestInit) => Promise<Response> }
-type Env = { FILES: Door; APP: Door }
+type Env = { FILES: Binding; APP: Binding }
 
 // A page's address under the site, as its links name it: '' for the home
 // page, 'ministries/' for a folder's index, 'visit' for visit.html.
@@ -81,6 +81,14 @@ let sitemap = (base: string, found: string[]) =>
 // may an editor through sync_sermons. The rows are public sermon data, written
 // as the app itself, so no person is recorded as having added them.
 let sync = async (req: Request, env: Env) => {
+  try {
+    return await syncing(req, store(env.APP))
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error
+    return new Response(error.message, { status: error.status })
+  }
+}
+let syncing = async (req: Request, graph: Store) => {
   let role = req.headers.get('x-yak-role')
   if (
     !req.headers.has('x-yak-command-call') && role != 'owner' &&
@@ -90,8 +98,10 @@ let sync = async (req: Request, env: Env) => {
       status: 403,
     })
   }
-  let church = (await (await env.APP.fetch('/query?.church')).json())[0]
-    ?.church ?? {}
+  let church =
+    (await graph.query<{ church?: { youtube?: string; zone?: string } }>(
+      '.church',
+    ))[0]?.church ?? {}
   let channel = await resolve(church.youtube ?? '')
   if (!channel) {
     return Response.json({
@@ -102,9 +112,7 @@ let sync = async (req: Request, env: Env) => {
   }
   let zone = church.zone || 'UTC'
   let feed = await reach(channel)
-  let read = await env.APP.fetch('/query?.sermon')
-  if (!read.ok) return new Response(await read.text(), { status: read.status })
-  let rows: Row[] = await read.json()
+  let rows = await graph.query<Row>('.sermon')
   let fresh: Video[]
   if (feed.ok) {
     fresh = await started(missing(videos(await feed.text()), rows))
@@ -121,14 +129,7 @@ let sync = async (req: Request, env: Env) => {
     fresh = found
   }
   let added = arrivals(fresh, rows, zone)
-  if (added.length) {
-    let w = await env.APP.fetch('/apply', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ entities: added }),
-    })
-    if (!w.ok) return new Response(await w.text(), { status: w.status })
-  }
+  if (added.length) await graph.apply(added)
   return Response.json({
     from: feed.ok ? 'feed' : 'streams page',
     seen: fresh.length,

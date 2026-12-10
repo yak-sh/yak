@@ -8,6 +8,8 @@ import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { digest, token } from '@yaks/graph/sha256'
 import { workerUpgrade } from '@yaks/workerd/upgrade'
+import { Refusal, type Store, store as storeOf } from '@yaks/store'
+import { relative } from '@yaks/store/request'
 import { roomId, RoomRefused, type Seat } from './seat.ts'
 
 export * from './seat.ts'
@@ -57,18 +59,20 @@ export type RoomRules<A> = {
 let refuse = (status: number, message: string) =>
   Response.json({ error: 'room_action', message }, { status })
 let denied = () => refuse(403, 'This room needs an invitation.')
-let query = (line: string) => '/query?q=' + encodeURIComponent(line)
-let rows = async (store: Door, line: string): Promise<Bundle[]> => {
-  let response = await store.fetch(query(line))
-  if (!response.ok) throw new Error(`Game room read: HTTP ${response.status}`)
-  return await response.json()
+// A write, answered by `done` once it applied, or by the store's refusal,
+// passed on to the page as the store said it.
+let written = async (write: Promise<unknown>, done: () => Response) => {
+  try {
+    await write
+    return done()
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error
+    return new Response(error.message, {
+      status: error.status,
+      headers: { 'content-type': 'application/json' },
+    })
+  }
 }
-let apply = (store: Door, bundles: Bundle[]) =>
-  store.fetch('/apply', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(bundles),
-  })
 let body = (req: Request) => req.json().catch(() => null)
 let packet = (member: Seat, data = {}) =>
   Response.json({ ...member, ...data }, {
@@ -191,26 +195,28 @@ export let rooms = <A>(
   rules: RoomRules<A>,
 ): (req: Request, env: RoomEnv) => Promise<Response> => {
   let most = rules.seats ?? 4
-  let roomAt = (store: Door, room: string) =>
-    rows(store, `.entity.eid=${room}&.game_room`).then(([row]) =>
+  let roomAt = (store: Store, room: string) =>
+    store.query(`.entity.eid=${room}&.game_room`).then(([row]) =>
       row?.game_room as Room | undefined
     )
 
-  let open = async (store: Door, browser: string) => {
+  let open = async (store: Store, browser: string) => {
     let member = seatOf(crypto.randomUUID(), browser)
     let invite = crypto.randomUUID()
-    let written = await apply(store, [
-      {
-        entity: { eid: member.room },
-        game_room: { invite: await digest(invite), seats: [member.seat] },
-      },
-      ...rules.open?.(member) ?? [],
-      ...rules.seat?.(member, 0) ?? [],
-    ])
-    return written.ok ? packet(member, { invite, host: true }) : written
+    return written(
+      store.apply([
+        {
+          entity: { eid: member.room },
+          game_room: { invite: await digest(invite), seats: [member.seat] },
+        },
+        ...rules.open?.(member) ?? [],
+        ...rules.seat?.(member, 0) ?? [],
+      ]),
+      () => packet(member, { invite, host: true }),
+    )
   }
 
-  let join = async (store: Door, member: Seat, invitation: unknown) => {
+  let join = async (store: Store, member: Seat, invitation: unknown) => {
     for (let attempt = 0; attempt < 3; attempt++) {
       let state = await roomAt(store, member.room)
       if (!state) return denied()
@@ -222,44 +228,41 @@ export let rooms = <A>(
         await digest(invitation) !== state.invite
       ) return denied()
       if (state.seats.length >= most) return refuse(409, 'This room is full.')
-      let written = await apply(store, [{
+      let seated = await store.guarded([{
         entity: { eid: member.room },
         game_room: { seats: [...state.seats, member.seat] },
         $was: { game_room: { seats: token(state.seats) } },
       }, ...rules.seat?.(member, state.seats.length) ?? []])
-      if (written.ok) return packet(member, { host: false })
-      if (written.status !== 409) return written
-      await written.body?.cancel()
+      if (seated) return packet(member, { host: false })
     }
     return refuse(409, 'The room changed. Join again.')
   }
 
-  let rotate = async (store: Door, member: Seat) => {
+  let rotate = async (store: Store, member: Seat) => {
     let invite = crypto.randomUUID()
-    let written = await apply(store, [{
-      entity: { eid: member.room },
-      game_room: { invite: await digest(invite) },
-    }])
-    return written.ok ? packet(member, { invite, host: true }) : written
+    return written(
+      store.apply([{
+        entity: { eid: member.room },
+        game_room: { invite: await digest(invite) },
+      }]),
+      () => packet(member, { invite, host: true }),
+    )
   }
 
   let action = async (
     req: Request,
-    store: Door,
+    store: Store,
     member: Seat,
     seats: string[],
   ) => {
     let sent = await body(req) as A | null
     if (!sent) return refuse(400, 'Choose an action.')
-    let room = await rows(store, rules.line(member.room))
+    let room = await store.query(rules.line(member.room))
     try {
-      let result = await apply(
-        store,
-        rules.act(member, seats, room, sent, Math.random),
+      return await written(
+        store.apply(rules.act(member, seats, room, sent, Math.random)),
+        () => new Response(null, { status: 204 }),
       )
-      if (!result.ok) return result
-      await result.body?.cancel()
-      return new Response(null, { status: 204 })
     } catch (error) {
       if (error instanceof RoomRefused) return refuse(409, error.message)
       throw error
@@ -267,12 +270,8 @@ export let rooms = <A>(
   }
 
   return async (req: Request, env: RoomEnv): Promise<Response> => {
-    let { pathname } = new URL(req.url)
-    let slug = req.headers.get('x-yak-app')
-    let mount = req.headers.get('x-yak-mount') ?? (slug ? `/${slug}/` : '/')
-    let path = pathname.startsWith(mount)
-      ? pathname.slice(mount.length - 1)
-      : pathname
+    req = relative(req)
+    let path = new URL(req.url).pathname, store = storeOf(env.APP)
     if (path === '/room' && req.method === 'GET') {
       return env.FILES.fetch(env.ROOM_PAGE ?? '/room.html')
     }
@@ -289,7 +288,7 @@ export let rooms = <A>(
     if (path === '/rooms' && req.method === 'POST') {
       return browser &&
           ['owner', 'editor'].includes(req.headers.get('x-yak-role') ?? '')
-        ? open(env.APP, browser)
+        ? open(store, browser)
         : refuse(403, 'Sign in as an app editor to host.')
     }
     let route = /^\/rooms\/([^/]+)\/(join|invite|action|query|vocab\.json|ws)$/
@@ -299,26 +298,26 @@ export let rooms = <A>(
     if (!browser || !roomId(room)) return denied()
     let member = seatOf(room, browser)
     if (door === 'join' && req.method === 'POST') {
-      return join(env.APP, member, (await body(req))?.invite)
+      return join(store, member, (await body(req))?.invite)
     }
-    let state = await roomAt(env.APP, room)
+    let state = await roomAt(store, room)
     if (!state?.seats.includes(member.seat)) return denied()
     if (door === 'vocab.json' && req.method === 'GET') {
       return env.APP.fetch('/vocab.json')
     }
     if (door === 'query' && req.method === 'GET') {
-      return env.APP.fetch(query(rules.line(room)))
+      return Response.json(await store.query(rules.line(room)))
     }
     if (door === 'ws' && req.method === 'GET') {
       return socket(rules, req, env.APP, member)
     }
     if (door === 'action' && req.method === 'POST') {
-      return action(req, env.APP, member, state.seats)
+      return action(req, store, member, state.seats)
     }
     if (
       door === 'invite' && req.method === 'POST' &&
       state.seats[0] === member.seat
-    ) return rotate(env.APP, member)
+    ) return rotate(store, member)
     return refuse(405, 'Choose a room action.')
   }
 }

@@ -69,7 +69,8 @@
     "@yaks/vocab": "0.2.36",
     "@yaks/workerd": "0.2.36",
     "preact": "10.29.7",
-    "@yaks/react": "0.2.36"
+    "@yaks/react": "0.2.36",
+    "@yaks/store": "0.2.36"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

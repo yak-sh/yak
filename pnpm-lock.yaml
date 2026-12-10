@@ -2468,6 +2468,9 @@ importers:
       '@yaks/react':
         specifier: 0.2.36
         version: link:../react
+      '@yaks/store':
+        specifier: 0.2.36
+        version: link:../store
       '@yaks/tui':
         specifier: 0.2.36
         version: link:../tui

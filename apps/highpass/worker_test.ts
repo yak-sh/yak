@@ -20,11 +20,13 @@ let env = {
       if (path === '/apply') {
         try {
           return Response.json(
-            await store.mutate(JSON.parse(init?.body as string)),
+            await store.mutate(JSON.parse(init?.body as string).entities),
           )
         } catch (error) {
           if (!(error instanceof Error) || error.name !== 'Stale') throw error
-          return new Response(error.message, { status: 409 })
+          return Response.json({ error: 'Stale', message: error.message }, {
+            status: 409,
+          })
         }
       }
       if (path === '/vocab.json') return Response.json(vocab)
