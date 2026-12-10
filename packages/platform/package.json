@@ -357,6 +357,7 @@
     "./operator-model": "./operator-model.ts",
     "./operator-machine": "./operator-machine.ts",
     "./operator-decisions": "./operator-decisions.ts",
+    "./operator-alerts": "./operator-alerts.ts",
     "./operator-approval-card": "./operator-approval-card.ts",
     "./operator-recall": "./operator-recall.ts",
     "./operator-graph": "./operator-graph.ts",

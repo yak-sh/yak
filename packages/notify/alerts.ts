@@ -5,9 +5,16 @@
 // email, or nothing more than Updates. Where they are now changes that
 // (`present`, whereabouts.ts `reachBy`), and a way that is gone falls back to
 // the next (`routeOf`). What an alert tells is read off the row it is of
-// (`toldOf`). Sending is the host's: this says only where and what.
+// (`toldOf`). `delivered` sends it the way found, falling back from a way
+// that refused it to the next, through the senders its host gives; nothing
+// here names a provider.
 import type { Bundle, Comp } from '@yaks/graph'
-import { isSubscription, type Subscription, subscriptionEid } from '@yaks/push'
+import {
+  isSubscription,
+  type Subscription,
+  subscriptionEid,
+  Unpushed,
+} from '@yaks/push'
 import { CallError } from '@yaks/tools/errors'
 import type { Reach } from './whereabouts.ts'
 
@@ -271,5 +278,146 @@ export let toldOf = (row: Bundle): Told | null => {
     words: String(doc?.body ?? '').trim(),
     ...subject ? { subject } : {},
     ...about ? { about } : {},
+  }
+}
+
+/** One alert on its way: what it tells (`Told`), the row it is of and its
+ * eid, when it was written, and the links its host gives it: where pressing
+ * it opens (`open`), their Updates, and, for what asks them, where it is
+ * answered (`answer`). */
+export type Note = Told & {
+  id: string
+  row: Bundle
+  at?: string
+  open: string
+  updates: string
+  answer?: string
+}
+
+/** How a host sends an alert each way. `push` says whether any browser took
+ * it and throws `Unpushed` when the push service refused; `chat` says
+ * whether the person's account there took `words`; `text` sends `words` or
+ * throws; `email` gives back the rows that write the letter carrying it. */
+export type Senders<D> = {
+  push(to: Subscription[], note: Note): Promise<boolean>
+  chat(to: D, words: string, note: Note): Promise<boolean>
+  text(to: string, words: string, note: Note): Promise<void>
+  email(to: string, note: Note): Promise<Bundle[]>
+}
+
+/** The host of one alert's delivery: its senders, where it goes once a way
+ * refused it (`routeFor` with `except`), whether a failure stays owed for the
+ * pool to retry (`owed`, an outage), and where an unexpected one is
+ * reported. */
+export type Teller<D> = Senders<D> & {
+  next(except: Way): Promise<Route<D> | null>
+  owed(error: unknown): boolean
+  report(error: unknown, way: Way): void
+}
+
+// Its subject over its words, as a text or a chat message says it.
+let said = ({ subject, words }: Note) =>
+  subject ? `${subject}\n\n${words}` : words
+
+/** An alert sent along `route`: the way that took it, or the rows writing
+ * the letter that carries it. When every browser allowed is gone, or the
+ * chat platform will not take it, it goes the way they are reached next. */
+export let tell = async <D>(
+  host: Teller<D>,
+  route: Route<D>,
+  note: Note,
+): Promise<Bundle[] | Way> => {
+  let again = async (from: Way, gone: string, refused?: unknown) => {
+    let next = await host.next(from)
+    if (next) return tell(host, next, note)
+    throw refused ?? new CallError('gone', gone)
+  }
+  if (route.by == 'push') {
+    let refused: Unpushed | undefined
+    try {
+      if (await host.push(route.to, note)) return route.by
+    } catch (error) {
+      if (!(error instanceof Unpushed)) throw error
+      refused = error
+    }
+    return again(
+      'push',
+      'No browser they allowed takes notifications now.',
+      refused,
+    )
+  }
+  if (route.by == 'discord') {
+    if (await host.chat(route.to, `${said(note)}\n\n${note.open}`, note)) {
+      return route.by
+    }
+    return again(
+      'discord',
+      'Discord would not take it, and they chose no other way.',
+    )
+  }
+  if (route.by == 'text') {
+    let words = said(note)
+    await host.text(
+      route.to,
+      note.answer ? `${words}\n\nAnswer it here: ${note.answer}` : words,
+      note,
+    )
+    return route.by
+  }
+  return host.email(route.to, note)
+}
+
+/** The rows an alert's delivery leaves: `delivered` with the way that took
+ * it on its row, the letter that carries it, or `bounced` with why. A push
+ * service's refusal it may retry is thrown as a `push` CallError carrying its
+ * `retry`, and an outage the host owes (`owed`) is thrown on, both for the
+ * pool to try again; anything else unexpected is reported too.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { delivered, type Teller } from '@yaks/notify/alerts'
+ * let host: Teller<never> = {
+ *   push: async () => false,
+ *   chat: async () => false,
+ *   text: async () => {},
+ *   email: async () => [],
+ *   next: async () => ({ by: 'text', to: '+12695550142' }),
+ *   owed: () => false,
+ *   report: () => {},
+ * }
+ * let row = { entity: { eid: 'n' } }
+ * let note = { to: 'ana', words: 'Fixed.', id: 'n', row, open: '', updates: '' }
+ * let tab = { endpoint: 'https://push.example/1', keys: { p256dh: '', auth: '' } }
+ * let push = { by: 'push' as const, to: [tab] }
+ * let [sent] = await delivered(host, push, note, '2000')
+ * equal(sent.delivered, { at: '2000', channel: 'text' })
+ * let [gone] = await delivered({ ...host, next: async () => null }, push, note)
+ * equal(gone.bounced, { reason: 'No browser they allowed takes notifications now.' })
+ * ```
+ */
+export let delivered = async <D>(
+  host: Teller<D>,
+  route: Route<D>,
+  note: Note,
+  at: string = new Date().toISOString(),
+): Promise<Bundle[]> => {
+  try {
+    let reached = await tell(host, route, note)
+    return typeof reached != 'string' ? reached : [{
+      entity: note.row.entity,
+      delivered: { at, channel: reached },
+    }]
+  } catch (error) {
+    if (host.owed(error)) throw error
+    if (error instanceof Unpushed && error.retry) {
+      throw Object.assign(new CallError('push', error.message), {
+        retry: error.retry,
+      })
+    }
+    if (!(error instanceof CallError) && !(error instanceof Unpushed)) {
+      host.report(error, route.by)
+    }
+    let reason = error instanceof Error ? error.message : String(error)
+    return [{ entity: note.row.entity, bounced: { reason } }]
   }
 }

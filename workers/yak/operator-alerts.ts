@@ -13,13 +13,14 @@
 // and what it tells are @yaks/notify/alerts'; this sends it.
 import { reachBy } from '@yaks/notify/whereabouts'
 import {
+  delivered,
+  type Note,
   openAt,
-  type Route,
   routeFor,
   subjectOf,
+  type Teller,
   type Told,
   toldOf,
-  type Way,
 } from '@yaks/notify/alerts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { Unreachable } from '@yaks/chat'
@@ -38,7 +39,7 @@ import { resolve } from '@yaks/render'
 import { createElement as h } from 'react'
 import { pushViews, type Telling } from '@yaks/platform/operator-push'
 import type { Tool } from '@yaks/session'
-import { CallError } from '@yaks/tools/errors'
+import { notificationSend as told } from '@yaks/platform/operator-alerts'
 import { type Directory, directoryOf, type Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { url } from '@yaks/platform/host'
@@ -94,7 +95,7 @@ export let alert = async (
   }
   let told = toldOf(row)
   if (!told) return
-  let { to, words, subject, asks } = told
+  let { to, words, asks } = told
   let by = String(part(row, 'created')?.by ?? '')
   let dir = directoryOf(env.STORE)
   let space = by ? await dir.at(by) : null
@@ -112,140 +113,85 @@ export let alert = async (
     : undefined
   let route = await routeFor(dir, to, written, undefined, reach, direct)
   if (!route) return
-  let note = {
-    words,
-    subject,
+  let updates = url(env, talkPath('updates', space.slug))
+  // What asks them opens at itself in their Updates, answered there.
+  let answer = asks ? `${updates}#${updateAnchor(eid)}` : undefined
+  let note: Note = {
+    ...told,
     id: eid,
-    about: told.about,
-    asks,
-    at: written,
     row,
+    at: written,
+    updates,
+    open: answer ?? openAt(url(env, chatPath(space.slug)), updates, told.about),
+    ...answer ? { answer } : {},
   }
-  let outcome: Bundle[]
-  try {
-    let reached = await sent(env, store, dir, space, to, route, note)
-    outcome = typeof reached != 'string' ? reached : [{
-      entity: row.entity,
-      delivered: { at: new Date().toISOString(), channel: reached },
-    }]
-  } catch (error) {
-    if (error instanceof Unsent) throw error
-    if (error instanceof Unpushed && error.retry) {
-      throw Object.assign(refuse('push', error.message), { retry: error.retry })
-    }
-    if (
-      !(error instanceof Blocked) && !(error instanceof CallError) &&
-      !(error instanceof Unpushed)
-    ) {
-      caught(error, { request: 'operator alert', channel: route.by })
-    }
-    let reason = error instanceof Error ? error.message : String(error)
-    outcome = [{ entity: row.entity, bounced: { reason } }]
-  }
-  await store.g.apply(outcome, { trusted: true })
+  let host = senders(env, store, dir, space, to, written)
+  await store.g.apply(await delivered(host, route, note), { trusted: true })
 }
 
-// One alert: its words and subject, its notification's eid, what it is
-// about, when it was written, and the row it is.
-type Note = {
-  words: string
-  subject?: string
-  id: string
-  about?: string
-  asks?: boolean
-  at?: string
-  row: Bundle
-}
-
-// An alert on its way: a notification on each browser allowed, a message on
-// Discord, a text, or a letter with a link to their Updates, given back as
-// the rows that write it for @yaks/mail to send. When every browser allowed
-// is gone, or Discord will not take it, it goes the way they are reached
-// next.
-let sent = async (
+// How yaks.app sends `space`'s alerts to `person` each way: a notification
+// on each browser allowed, a message on Discord, a text from the platform's
+// number paid by the space, or a letter with a link to their Updates, given
+// back as the rows that write it for @yaks/mail to send.
+let senders = (
   env: Env,
   store: Store,
   dir: Directory,
   space: Space,
   person: string,
-  route: Route<Direct>,
-  note: Note,
-): Promise<Bundle[] | Way> => {
-  let { words, subject, id } = note
-  let updates = url(env, talkPath('updates', space.slug))
-  // What asks them opens at itself in their Updates, answered there.
-  let answer = note.asks ? `${updates}#${updateAnchor(id)}` : undefined
-  if (route.by == 'push') {
-    let notice = await noticeFor(env, store, space, person, note.row, note)
-    let { count } = await waitingOn(env, store, person, space.eid)
-    let refused: Unpushed | undefined
-    try {
-      if (notice) {
-        let usual = said(notice, count),
-          safari = said(notice, count, checkAt(env, space))
-        if (
-          await pushed(
-            env,
-            dir,
-            route.to,
-            (b) => quietly(b.endpoint) ? usual : safari,
-          )
-        ) return route.by
-      }
-    } catch (error) {
-      if (!(error instanceof Unpushed)) throw error
-      refused = error
+  at?: string,
+): Teller<Direct> => ({
+  next: (except) => routeFor(dir, person, at, except),
+  owed: (error) => error instanceof Unsent,
+  report: (error, way) => {
+    if (!(error instanceof Blocked)) {
+      caught(error, { request: 'operator alert', channel: way })
     }
-    let next = await routeFor(dir, person, note.at, 'push')
-    if (next) return sent(env, store, dir, space, person, next, note)
-    if (refused) throw refused
-    throw refuse('gone', 'No browser they allowed takes notifications now.')
-  }
-  if (route.by == 'discord') {
+  },
+  push: async (to, note) => {
+    let notice = await noticeFor(env, store, space, person, note.row, note)
+    if (!notice) return false
+    let { count } = await waitingOn(env, store, person, space.eid)
+    let usual = said(notice, count),
+      safari = said(notice, count, checkAt(env, space))
+    return await pushed(
+      env,
+      dir,
+      to,
+      (b) => quietly(b.endpoint) ? usual : safari,
+    )
+  },
+  chat: async (to, words) => {
     let { sayDirect } = await import('./chat.ts')
-    let open = answer ??
-      openAt(url(env, chatPath(space.slug)), updates, note.about)
-    let said = subject ? `${subject}\n\n${words}` : words
     try {
-      await sayDirect(env, route.to, `${said}\n\n${open}`)
-      return route.by
+      await sayDirect(env, to, words)
+      return true
     } catch (error) {
       if (error instanceof Unsent) throw error
       if (!(error instanceof Unreachable)) {
         caught(error, { request: 'operator alert', channel: 'discord' })
       }
+      return false
     }
-    let next = await routeFor(dir, person, note.at, 'discord')
-    if (next) return sent(env, store, dir, space, person, next, note)
-    throw refuse(
-      'gone',
-      'Discord would not take it, and they chose no other way.',
-    )
-  }
-  if (route.by == 'text') {
+  },
+  text: async (to, words) => {
     let { textPerson } = await import('./operator-texts.ts')
-    let said = subject ? `${subject}\n\n${words}` : words
-    await textPerson(
-      env,
-      space,
-      route.to,
-      answer ? `${said}\n\nAnswer it here: ${answer}` : said,
-      person,
-    )
-    return route.by
-  }
-  let { letterFor, letterRows } = await import('./operator-channels.ts')
-  let [recipient, letter] = await letterRows(env, space, {
-    eid: letterFor(id),
-    to: route.to,
-    title: subjectOf(subject ?? words),
-    body: alerted(space, words, answer ?? updates, note.asks),
-    target: id,
-  })
-  // Written for the person it alerts, so a reply finds it from any address
-  // (inbox.ts `replied`), not only the one a member writes from.
-  return [recipient, { ...letter, operator_letter: { person } }]
-}
+    await textPerson(env, space, to, words, person)
+  },
+  email: async (to, { id, words, subject, answer, updates, asks }) => {
+    let { letterFor, letterRows } = await import('./operator-channels.ts')
+    let [recipient, letter] = await letterRows(env, space, {
+      eid: letterFor(id),
+      to,
+      title: subjectOf(subject ?? words),
+      body: alerted(space, words, answer ?? updates, asks),
+      target: id,
+    })
+    // Written for the person it alerts, so a reply finds it from any address
+    // (inbox.ts `replied`), not only the one a member writes from.
+    return [recipient, { ...letter, operator_letter: { person } }]
+  },
+})
 
 // The installed icon's count and the next unread browser notification.
 let waitingOn = async (
@@ -430,65 +376,30 @@ export let unalert = async (
 // Whom a question was put to.
 let assignee = (row: Bundle) => String(part(row, 'filed')?.assignee ?? '')
 
-/** The Operator's `notification_send`: words for the person it works for, in
- * their Updates and told to them the way they chose (`alert`). */
-export let notificationSend = (ctx: Ctx, space: Space, store: Store): Tool => ({
-  name: 'notification_send',
-  title: 'Notify them',
-  step: {
-    doing: 'Sending you a notification…',
-    done: 'Sent you a notification',
-    icon: 'send',
-  },
-  description:
-    'Tell the person you work for something when they are not in this conversation: when work they are waiting on finishes, or when they asked to be told. Nothing else you do outside a conversation with them reaches them; your last words in a run stay in its chat. A notice is shown alone on their Updates page, read later by someone who has not seen this conversation and may not be a programmer: one line saying what happened, with a link to the thing itself (the page, the app, the preview), never a report of your work, which stays in this chat it links to. No file names, tool names, ids or error messages. An ask is never a notice: a choice between things, or something only they can give or settle, is a decision_new of its own, one per ask. Write as yourself, in the first person (“I finished your [recipe page](…)”), and call them by the name they gave you. It reaches them the way they chose to be alerted on the Operator page: a notification on the browsers they allowed, a text, an email, or Updates alone; a reply to a text or an email reaches you here. Answers with how it reaches them. A text is paid from the space’s budget, an email counts against its mail.',
-  parameters: {
-    type: 'object',
-    properties: {
-      subject: {
-        type: 'string',
-        description:
-          'One line naming the app and what happened, in plain words, as "Recipe box: the print button works again".',
-      },
-      text: {
-        type: 'string',
-        description:
-          'One plain line to them in your own voice, standing on its own, with a Markdown link to the thing it tells of: "Your [recipe page](…) prints again."',
-      },
-      about: {
-        type: 'string',
-        description: 'The eid of the app or task it is about, if one.',
-      },
-    },
-    required: ['subject', 'text'],
-  },
-  run: async (args, context) => {
-    let words = String(args.text ?? '').trim()
-    let subject = String(args.subject ?? '').trim()
-    if (!words) throw refuse('arguments', 'Say what to tell them.')
+/** The Operator's `notification_send` (@yaks/platform/operator-alerts):
+ * words for the person it works for, in their Updates and told to them the
+ * way they chose (`alert`). */
+export let notificationSend = (ctx: Ctx, space: Space, store: Store): Tool =>
+  told(async ({ words, subject, about, via, from }) => {
     let { notification } = await import('./operator-updates.ts')
     let row = notification({
       to: ctx.person,
       words,
       ...subject ? { subject } : {},
       by: space.eid,
-      ...context?.session ? { via: context.session } : {},
-      ...context?.call ? { from: context.call.entity.eid } : {},
-      ...args.about ? { about: String(args.about) } : {},
+      ...via ? { via } : {},
+      ...from ? { from } : {},
+      ...about ? { about } : {},
     })
     await store.g.apply([row], { trusted: true })
     let [kept] = await store.g.get([row.entity.eid])
     let { waitingContact } = await import('./operator-contacts.ts')
     if (kept && await waitingContact(store, kept)) {
-      return JSON.stringify({
+      return {
         notification: row.entity.eid,
         reaches: 'pending contact confirmation',
-      })
+      }
     }
     let route = await routeFor(ctx.dir, ctx.person)
-    return JSON.stringify({
-      notification: row.entity.eid,
-      reaches: route?.by ?? 'updates',
-    })
-  },
-})
+    return { notification: row.entity.eid, reaches: route?.by ?? 'updates' }
+  })
