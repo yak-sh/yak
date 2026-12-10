@@ -819,6 +819,29 @@ for (
   })
 }
 
+test('a model answer fenced as Markdown code is read as its JSON', async () => {
+  let { g, runner, failed } = await shop({}, [notes])
+  await g.apply([source('a'), {
+    ...builder('$s .doc.title=Source', toolEid('builder_model')),
+    using: { model: ids.model },
+  }])
+  let build = await runOf(g, ['a'])
+  await drive(g, runner, build)
+  let [session] = await rows(g, '.session')
+  let answer = { slot: 'main', inputs: [], components: { doc: { body: 'M' } } }
+  await g.apply([
+    asked(session.entity.eid, 2, 'ask-1', 'completed'),
+    replied(
+      session.entity.eid,
+      3,
+      'ask-1',
+      '```json\n' + JSON.stringify({ outputs: [answer] }) + '\n```',
+    ),
+  ])
+  assertEquals(failed, [])
+  assertEquals((await rows(g, '.built')).length, 1)
+})
+
 test("a model's reference to nothing is left out, and the rest of its answer kept", async () => {
   let { g, runner, failed } = await shop({}, [notes])
   await g.apply([source('a'), {

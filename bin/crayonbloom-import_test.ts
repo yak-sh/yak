@@ -223,10 +223,8 @@ test('CrayonBloom import retains separate guests, editable stories, completed ar
   match(stored.get(row('active_storage_attachments', 3).eid), {
     legacy_asset: { mime: 'application/pdf' },
   })
-  equal(page.page_job, undefined)
-  match(stored.get(row('book_pages', 2).eid), {
-    page_failed: { message: 'This page needs another attempt.' },
-  })
+  // A page that failed there is drawn again here.
+  equal(stored.get(row('book_pages', 2).eid)?.artwork, undefined)
 })
 
 test('CrayonBloom history preserves refunds and provider ids without authorizing another print charge', () => {

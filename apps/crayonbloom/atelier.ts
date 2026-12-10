@@ -8,7 +8,6 @@ import {
   current,
   fingerprint,
   input,
-  type Job,
   ordered,
   type Page,
   storyPages,
@@ -17,45 +16,35 @@ import {
 import { characterPrompt, pagePrompt, singlePrompt } from './prompts.ts'
 import { profile } from './puzzles.ts'
 
-export type Outcome = {
-  artwork?: Omit<Art, 'input'>
-  error?: string
-  /** The attempt was cut off by a restart rather than refused. */
-  interrupted?: boolean
-}
-/** How many attempts at one input a restart may cut off before the page shows
- * the failure. */
-let ATTEMPTS = 3
-export type Generator = {
-  request(
-    job: string,
-    prompt: string,
-    refs: { blob: string; label: string }[],
-  ): Bundle[]
-  result(job: string): Promise<Outcome>
-}
 export type AtelierIO = {
-  generate: Generator
   puzzle(
     activity: string,
     age: string,
     text: string,
     seed: number,
   ): Promise<Omit<Art, 'input'>>
+  /** A preview store keeps fixture art for an input in place of a drawing,
+   * so it spends nothing on a model. */
+  preview?: (input: string) => Promise<Omit<Art, 'input'>>
 }
 let selected = [
   'doc',
   'coloring_book',
   'character_art',
-  'page_drawing',
+  'drawing',
   'book_print_review',
   'book_print_quote',
   'book_print_receipt',
   'gallery_consent',
-  'book_story',
+  'story_request',
   'book_print_preparation',
 ]
 let projection = selected.map((c) => '&?' + c).join('')
+// The input a page's art, or a book's character sheet, answers.
+let inputOf = (book: Book, row: Book | Page) =>
+  'coloring_page' in row ? fingerprint(book, row as Page) : fingerprint(book)
+let artOf = (row: Book | Page) =>
+  'coloring_page' in row ? (row as Page).artwork : (row as Book).character_art
 export let atelier = (db: Store, io: AtelierIO) => {
   let owned = async (id: unknown, caller: Who): Promise<Book> => {
     let [row] = await db.query(
@@ -74,14 +63,57 @@ export let atelier = (db: Store, io: AtelierIO) => {
       }])
       row.coloring_book.owner = caller.person
     }
+    await stood(row, [row])
     return row
   }
-  let pages = async (book: Book) =>
-    ordered(
+  // How each drawing stands, read off its build: one that failed says why,
+  // one still asked for is drawing. Nothing about it is stored.
+  let stood = async (book: Book, rows: (Book | Page)[]) => {
+    let asked = rows.filter((row) => {
+      let input = inputOf(book, row)
+      return row.drawing?.input === input && artOf(row)?.input !== input
+    })
+    if (!asked.length) return
+    let builds = await db.query(
+      `.build.for=${
+        asked.map((row) => row.entity.eid).join(',')
+      }&?build&?failed`,
+    )
+    for (let row of asked) {
+      let failed = builds.find((b) =>
+        (b.build as { for: string; stale?: unknown }).for === row.entity.eid &&
+        !(b.build as { stale?: unknown }).stale && b.failed
+      )?.failed as { reason?: string } | undefined
+      if (failed) {
+        row.page_failed = {
+          message: failed.reason ??
+            'This artwork could not be drawn. Your completed pages are kept.',
+        }
+      } else row.page_drawing = true
+    }
+  }
+  let pages = async (book: Book) => {
+    let all = ordered(
       await db.query(
-        `.coloring_page.book=${book.entity.eid}&?coloring_page&?artwork&?page_drawing&?page_failed&?page_printable&?page_printable_job`,
+        `.coloring_page.book=${book.entity.eid}&?coloring_page&?artwork&?drawing&?drawing_sheet&?drawing_anchor&?page_printable&?page_printable_job`,
       ) as Page[],
     )
+    await stood(book, all)
+    // A page waiting on art that could not be drawn says so.
+    for (let page of all.filter((p) => p.page_drawing)) {
+      let anchor = all.find((p) => p.entity.eid === page.drawing_anchor?.page)
+      let waits = anchor?.page_failed
+        ? `Page ${anchor.coloring_page.position} could not be drawn; redraw it first.`
+        : page.drawing_sheet && book.page_failed
+        ? 'The character sheet could not be drawn; retry it first.'
+        : ''
+      if (waits) {
+        delete page.page_drawing
+        page.page_failed = { message: waits }
+      }
+    }
+    return all
+  }
   let pageOf = async (book: Book, id: unknown) => {
     let page = (await pages(book)).find((p) => p.entity.eid === identifier(id))
     if (!page) throw new Refusal('That page is not available.', 403)
@@ -98,77 +130,6 @@ export let atelier = (db: Store, io: AtelierIO) => {
       ...(row.coloring_style as Style),
       name: String((row.doc as { title: string }).title),
     }
-  }
-  let start = async (
-    book: Book,
-    page: Page | null,
-    prompt: string,
-    refs: { blob: string; label: string }[],
-  ) => {
-    let job = crypto.randomUUID(),
-      target = page ?? book,
-      hash = fingerprint(book, page ?? undefined)
-    await db.apply([
-      {
-        entity: { eid: job },
-        session: {},
-        page_job: {
-          book: book.entity.eid,
-          page: page?.entity.eid ?? book.entity.eid,
-          input: hash,
-          role: page ? 'page' : 'character',
-        },
-      },
-      ...io.generate.request(job, prompt, refs),
-      {
-        entity: target.entity,
-        page_drawing: { job },
-        page_failed: null,
-        $was: {
-          ...was(target, [page ? 'coloring_page' : 'coloring_book']),
-          page_drawing: { job: null },
-        },
-      },
-    ])
-  }
-  let collect = async (book: Book, target: Book | Page) => {
-    let drawing = target.page_drawing as { job: string } | undefined
-    if (!drawing) return
-    let [job] = await db.query(`.entity.eid=${drawing.job}&?page_job`) as Job[]
-    if (!job?.page_job) {
-      throw new Error('A saved artwork job is missing its input.')
-    }
-    let result = await io.generate.result(drawing.job)
-    if (!result.artwork && !result.error) return
-    let page = 'coloring_page' in target ? target as Page : undefined
-    let matches = fingerprint(book, page) === job.page_job.input
-    // An interrupted attempt is drawn again by the next advance, unless this
-    // input has been tried ATTEMPTS times.
-    let again = result.interrupted &&
-      (await db.query(
-          `.page_job.page=${job.page_job.page}&.page_job.input=${job.page_job.input}`,
-        )).length < ATTEMPTS
-    await db.apply([{
-      entity: target.entity,
-      page_drawing: null,
-      ...(again
-        ? {}
-        : result.error
-        ? { page_failed: { message: result.error } }
-        : matches
-        ? {
-          [page ? 'artwork' : 'character_art']: {
-            ...result.artwork,
-            input: job.page_job.input,
-          },
-          page_failed: null,
-        }
-        : {}),
-      $was: was(target, [
-        'page_drawing',
-        page ? 'coloring_page' : 'coloring_book',
-      ]),
-    }])
   }
   return {
     owned,
@@ -226,7 +187,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
             book_print_preparation: null,
             book_print_review: null,
             book_print_quote: null,
-            book_story: null,
+            story_request: null,
           }
           : {}),
         ...(old
@@ -282,7 +243,6 @@ export let atelier = (db: Store, io: AtelierIO) => {
           prompt: String(value.prompt ?? page.coloring_page.prompt),
           caption: String(value.caption ?? page.coloring_page.caption),
         },
-        page_failed: null,
         $was: was(page, ['coloring_page']),
       }, {
         entity: book.entity,
@@ -343,7 +303,6 @@ export let atelier = (db: Store, io: AtelierIO) => {
       await db.apply([{
         entity: page.entity,
         coloring_page: { seed: page.coloring_page.seed + 1 },
-        page_failed: null,
       }, {
         entity: book.entity,
         book_print_preparation: null,
@@ -351,32 +310,52 @@ export let atelier = (db: Store, io: AtelierIO) => {
         book_print_quote: null,
       }])
     },
-    async advance(id: unknown, caller: Who) {
+    /** Draw the character sheet a story needs again, as a new attempt. */
+    async retrySheet(id: unknown, caller: Who) {
       let book = await owned(id, caller)
-      await collect(book, book)
-      book = await owned(id, caller)
-      let all = await pages(book)
-      for (let page of all) await collect(book, page)
-      all = await pages(book)
-      let active = all.filter((p) => p.page_drawing).length
-      if (book.page_drawing) return { book, pages: all, complete: false }
-      if (complete(book, all)) return { book, pages: all, complete: true }
-      let selectedStyle = await style(book)
-      if (
-        book.coloring_book.mode !== 'free' &&
-        all.some((p) => !p.coloring_page.activity && !current(book, p)) &&
-        book.character_art?.input !== fingerprint(book)
-      ) {
-        if (!book.page_failed) {
-          await start(book, null, characterPrompt(book, selectedStyle), [])
-        }
-        return { book: await owned(id, caller), pages: all, complete: false }
+      if (book.page_drawing) {
+        throw new Refusal('The character sheet is still drawing.')
       }
-      for (
-        let page of all.filter((p) =>
-          !current(book, p) && !p.page_drawing && !p.page_failed
-        ).slice(0, Math.max(0, 2 - active))
-      ) {
+      if (book.drawing) {
+        await db.apply([{
+          entity: book.entity,
+          drawing: { attempt: book.drawing.attempt + 1 },
+        }])
+      }
+    },
+    /** Ask for every page not yet drawn for what it says now: puzzles are
+     * laid out here, and each drawing is saved where the app's drawing
+     * builders (seed.json) draw it, a story's pages once its character sheet
+     * is drawn and each later page beside the first. */
+    async draw(id: unknown, caller: Who) {
+      let book = await owned(id, caller), all = await pages(book)
+      if (complete(book, all)) return { book, pages: all, complete: true }
+      let look = await style(book),
+        story = book.coloring_book.mode !== 'free',
+        scenes = all.filter((p) => !p.coloring_page.activity),
+        [first] = scenes,
+        sheet = fingerprint(book),
+        changes: Bundle[] = []
+      let ask = async (
+        row: Book | Page,
+        prompt: string,
+        extra: Bundle | Record<string, unknown> = {},
+      ) => {
+        let input = inputOf(book, row),
+          name = 'coloring_page' in row ? 'coloring_page' : 'coloring_book',
+          art = io.preview && { ...await io.preview(input), input }
+        changes.push({
+          entity: row.entity,
+          ...art
+            ? { [name === 'coloring_page' ? 'artwork' : 'character_art']: art }
+            : {
+              drawing: { prompt, input, attempt: row.drawing?.attempt ?? 0 },
+              ...extra,
+            },
+          $was: was(row, [name]),
+        })
+      }
+      for (let page of all.filter((p) => !current(book, p))) {
         if (page.coloring_page.activity) {
           let art = await io.puzzle(
             page.coloring_page.activity,
@@ -384,46 +363,31 @@ export let atelier = (db: Store, io: AtelierIO) => {
             book.coloring_book.prompt,
             page.coloring_page.seed,
           )
-          await db.apply([{
+          changes.push({
             entity: page.entity,
             artwork: { ...art, input: fingerprint(book, page) },
             $was: was(page, ['coloring_page']),
-          }])
+          })
+        } else if (!story) {
+          await ask(page, singlePrompt(book, page, look))
         } else {
-          let prior = all.findLast((p) =>
-            p.coloring_page.position < page.coloring_page.position &&
-            !p.coloring_page.activity && p.artwork?.mime.startsWith('image/') &&
-            current(book, p)
-          )
-          let refs = book.coloring_book.mode === 'free' ? [] : [
-            {
-              blob: book.character_art!.blob,
-              label: 'Character reference sheet: keep appearance consistent.',
-            },
-            ...(prior?.artwork
-              ? [{
-                blob: prior.artwork.blob,
-                label:
-                  'Earlier page: appearance only; draw a different composition.',
-              }]
-              : []),
-          ]
-          await start(
-            book,
-            page,
-            book.coloring_book.mode === 'free'
-              ? singlePrompt(book, page, selectedStyle)
-              : pagePrompt(book, page, selectedStyle, !!prior),
-            refs,
-          )
+          let anchored = page !== first
+          await ask(page, pagePrompt(book, page, look, anchored), {
+            drawing_sheet: { input: sheet },
+            drawing_anchor: anchored
+              ? { page: first.entity.eid, input: fingerprint(book, first) }
+              : null,
+          })
         }
       }
+      if (
+        story && scenes.some((p) => !current(book, p)) &&
+        book.character_art?.input !== sheet
+      ) await ask(book, characterPrompt(book, look))
+      if (changes.length) await db.apply(changes)
+      book = await owned(id, caller)
       all = await pages(book)
-      return {
-        book: await owned(id, caller),
-        pages: all,
-        complete: complete(book, all),
-      }
+      return { book, pages: all, complete: complete(book, all) }
     },
     async consent(id: unknown, agree: boolean, caller: Who) {
       let book = await owned(id, caller)

@@ -120,44 +120,52 @@
       "component": true,
       "type": "object"
     },
-    "page_job": {
-      "description": "One retained artwork attempt on a platform session. Model outputs stay with that session across interruption.",
+    "drawing": {
+      "component": true,
+      "type": "object",
+      "description": "What a page or a book's character sheet is drawn from: its prompt, the input fingerprint the art will answer, and the attempt a redraw advances. The app's drawing builders draw it.",
       "properties": {
-        "book": {
-          "type": "string"
-        },
-        "page": {
+        "prompt": {
           "type": "string"
         },
         "input": {
           "type": "string"
         },
-        "role": {
-          "type": "string"
+        "attempt": {
+          "type": "number"
         }
-      },
-      "component": true,
-      "type": "object"
+      }
     },
-    "page_drawing": {
-      "description": "The artwork attempt currently selected for this page or character sheet.",
+    "drawing_sheet": {
+      "component": true,
+      "type": "object",
+      "description": "A page drawn from its book's character sheet, once the sheet for this input is drawn.",
       "properties": {
-        "job": {
+        "input": {
           "type": "string"
         }
-      },
-      "component": true,
-      "type": "object"
+      }
     },
-    "page_failed": {
-      "description": "The latest artwork attempt’s failure, without discarding earlier completed art.",
+    "drawing_anchor": {
+      "component": true,
+      "type": "object",
+      "description": "A page drawn beside the book's first drawn page, for appearance only, once that page's art for this input is drawn.",
       "properties": {
-        "message": {
+        "page": {
+          "type": "string",
+          "ref": "coloring_page",
+          "death": "detach"
+        },
+        "input": {
           "type": "string"
         }
-      },
+      }
+    },
+    "drawing_taken": {
       "component": true,
-      "type": "object"
+      "type": "object",
+      "description": "A drawing builder's take this app has been asked to keep, so each take is kept once.",
+      "properties": {}
     },
     "book_print_review": {
       "description": "The print document prepared for the selected page order (@yaks/print); revision is its id, which the approval step asks about.",
@@ -195,6 +203,13 @@
         }
       },
       "discoverable": false
+    },
+    "coloring_keep": {
+      "tool": true,
+      "discoverable": false,
+      "floor": "editor",
+      "description": "Keep one drawn take as its page's artwork or its book's character sheet.",
+      "worker": "/studio/keep"
     },
     "book_print_quote": {
       "description": "The selected destination quote for the reviewed print document.",
@@ -239,64 +254,46 @@
       "type": "object"
     },
     "coloring_runtime": {
-      "description": "Deployment settings: explicit fixture preview, typography blob and platform model selections.",
+      "description": "Deployment settings: explicit fixture preview and the typography blob.",
       "properties": {
         "preview": {
           "type": "boolean"
         },
         "font": {
           "type": "string"
-        },
-        "model": {
-          "type": "string"
-        },
-        "story_model": {
-          "type": "string"
         }
       },
       "component": true,
       "type": "object"
     },
-    "coloring_step": {
-      "tool": true,
-      "description": "Continue saved artwork jobs, preserving finished pages.",
-      "input": {
-        "book": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "book"
-      ],
-      "worker": "/studio/step",
-      "discoverable": false,
-      "floor": "editor"
-    },
-    "book_story": {
-      "description": "The retained platform session writing a suggested story for this book.",
+    "story_request": {
+      "component": true,
+      "type": "object",
+      "description": "The story suggestion the parent asked for: the prompt the story builder answers, the idea and story it was asked from, and a fresh ask each time.",
       "properties": {
-        "job": {
+        "prompt": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "ask": {
           "type": "string"
         }
-      },
-      "component": true,
-      "type": "object"
+      }
     },
-    "story_job": {
-      "description": "The immutable saved input for one story suggestion.",
-      "properties": {
-        "book": {
-          "type": "string"
-        },
-        "source": {
-          "type": "string"
-        },
-        "body": {
-          "type": "string"
-        }
-      },
+    "story_suggestion": {
       "component": true,
-      "type": "object"
+      "type": "object",
+      "description": "A story the story builder suggested: a character brief and its pages, each a scene to draw and its sentence.",
+      "properties": {
+        "character": {
+          "type": "string"
+        },
+        "pages": {
+          "type": "array"
+        }
+      }
     },
     "book_print_preparation": {
       "description": "The print document job preparing this exact selected page edition.",
@@ -794,6 +791,11 @@
       "rule": true,
       "description": "A failed pricing step ends its request with words the buyer can act on, instead of leaving it pending.",
       "match": "$request .print_quoting.call=$call, !print_quoted, !print_quoting_failed; $call .call.source=$request; $fault .output.source=$call, .exception.value=$reason; $request +print_quoting_failed.reason=\"This could not be priced just now. Request the quote again.\""
+    },
+    "drawing_drawn": {
+      "rule": true,
+      "description": "Each image a drawing builder answers is kept as its page's artwork or its book's character sheet.",
+      "match": "$take .built.artifact=$art, built.build=$build, +!drawing_taken; $build .build.for=$target; $target .drawing; $keep .tool.name=coloring_keep; +call.to=$keep, +call.source=$take"
     }
   }
 }

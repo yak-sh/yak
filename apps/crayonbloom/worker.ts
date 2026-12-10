@@ -7,7 +7,7 @@ import { atelier } from './atelier.ts'
 import { type Binding, identifier, Refusal, store, was } from '@yaks/store'
 import { who } from '@yaks/store/caller'
 import { relative, root } from '@yaks/store/request'
-import { generation, put, puzzle, settings } from './generation.ts'
+import { keep, preview, put, puzzle, settings } from './generation.ts'
 import { printer, printing, seller } from './printing.ts'
 import type { Environment as Printing } from '@yaks/print/runtime'
 import { answer, approval, ask } from './approval.ts'
@@ -27,25 +27,6 @@ let path = (request: Request) => new URL(request.url).pathname
 let reply = (value: unknown) =>
   Response.json(value, { headers: { 'cache-control': 'private, no-store' } })
 let file = (env: Env, name: string) => env.FILES.fetch('/' + name)
-let schedule = async (
-  db: ReturnType<typeof store>,
-  id: string,
-  pending: boolean,
-) => {
-  if (!pending) {
-    await db.apply([{ entity: { eid: id }, call: null, wake: null }])
-    return
-  }
-  let [tool] = await db.query('.tool.name=coloring_step')
-  if (!tool) {
-    throw new Error('The saved artwork continuation command is missing.')
-  }
-  await db.apply([{
-    entity: { eid: id },
-    call: { to: tool.entity.eid, args: { book: id } },
-    wake: { at: new Date(Date.now() + 1000).toISOString(), every: '30s' },
-  }])
-}
 // The fonts, home page art, marks and studio script a visitor may read.
 let STATIC =
   /^\/(look\/fonts\/[\w-]+\.ttf|art\/[\w/-]+\.(png|webp)|(icon|favicon)\.svg|studio\.ts)$/
@@ -149,8 +130,8 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     }
     let runtime = await settings(db)
     let engine = atelier(db, {
-      generate: generation(db, env.APP, caller, runtime),
       puzzle: puzzle(env.APP, caller, runtime),
+      ...runtime.preview ? { preview: preview(env.APP, caller) } : {},
     })
     let press = printing(
       db,
@@ -234,9 +215,8 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
         dedication: value.dedication,
       }, caller)
       await engine.outline(saved.entity.eid, caller)
-      await schedule(db, saved.entity.eid, true)
-      let book = await engine.owned(saved.entity.eid, caller)
-      return reply(summary(book, await engine.pages(book), link, null))
+      let { book, pages } = await engine.draw(saved.entity.eid, caller)
+      return reply(summary(book, pages, link, null))
     }
     if (action === 'books') {
       return reply(
@@ -290,22 +270,18 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       }, { entity: job.entity, call: null, wake: null }])
       return reply({ ok: true })
     }
-    if (action === 'step') {
+    // A drawing builder's take, which the drawing_drawn rule asks to keep.
+    if (action === 'keep') {
       if (!request.headers.get('x-yak-command-call')) {
-        throw new Refusal('A saved continuation is required.', 403)
+        throw new Refusal('A drawn take is required.', 403)
       }
-      let [row] = await db.query(
-        `.entity.eid=${identifier(value.book)}&?coloring_book`,
-      ) as Book[]
-      if (!row?.coloring_book) {
-        throw new Refusal('This saved book is not available.', 403)
-      }
-      caller = { person: row.coloring_book.owner, via: row.coloring_book.via }
-      engine = atelier(db, {
-        generate: generation(db, env.APP, caller, runtime),
-        puzzle: puzzle(env.APP, caller, runtime),
-      })
-      value.id = row.entity.eid
+      return reply(
+        await keep(
+          db,
+          env.APP,
+          request.headers.get('x-yak-command-source') ?? '',
+        ),
+      )
     }
     let book = await engine.owned(value.id, caller),
       pages = await engine.pages(book),
@@ -327,28 +303,13 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     } else if (action === 'puzzle') {
       result = await engine.addPuzzle(value.id, String(value.activity), caller)
     } else if (action === 'retry_character') {
-      if (book.page_drawing) {
-        throw new Refusal('The character sheet is still drawing.')
-      }
-      await db.apply([{ entity: book.entity, page_failed: null }])
-      await schedule(db, book.entity.eid, true)
-      result = { ok: true }
+      await engine.retrySheet(value.id, caller)
+      result = await engine.draw(value.id, caller)
     } else if (action === 'retry') {
-      // Drawing it again is what the person pressed for: the continuation
-      // stopped once every page had either art or a failure.
-      result = await engine.retry(value.id, value.page, caller)
-      await schedule(db, book.entity.eid, true)
-    } else if (action === 'draw') {
-      await schedule(db, book.entity.eid, true)
-      result = { book, pages, queued: true }
-    } else if (action === 'step') {
-      let progress = await engine.advance(value.id, caller)
-      let unsettled = progress.pages.some((p) =>
-        p.page_drawing || !p.artwork && !p.page_failed
-      ) || !!progress.book.page_drawing
-      await schedule(db, book.entity.eid, !progress.complete && unsettled)
-      result = progress
-    } else if (action === 'prepare') result = await press.prepare(book, pages)
+      await engine.retry(value.id, value.page, caller)
+      result = await engine.draw(value.id, caller)
+    } else if (action === 'draw') result = await engine.draw(value.id, caller)
+    else if (action === 'prepare') result = await press.prepare(book, pages)
     else if (action === 'preparation') {
       result = await press.preparation(book, pages)
     } else if (action === 'approve') {

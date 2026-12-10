@@ -9,11 +9,13 @@ let fixture = async () => {
   let owner = crypto.randomUUID(),
     book = crypto.randomUUID(),
     page = crypto.randomUUID(),
-    step = crypto.randomUUID(),
     storybook = crypto.randomUUID(),
     glass = crypto.randomUUID()
   await db.apply([
-    { entity: { eid: step }, tool: { name: 'coloring_step' } },
+    {
+      entity: { eid: crypto.randomUUID() },
+      coloring_runtime: { preview: false },
+    },
     ...[[storybook, 'Classic storybook'], [glass, 'Stained glass']].map((
       [eid, name],
     ) => ({
@@ -28,18 +30,24 @@ let fixture = async () => {
         owner,
         prompt: 'A dragon who bakes cookies',
         age: '4-8',
-        style: crypto.randomUUID(),
+        style: storybook,
         character: '',
         mode: 'story',
         personalization: '',
         dedication: '',
       },
-      page_failed: { message: 'The character sheet was interrupted.' },
+      drawing: { prompt: 'The sheet', input: 'sheet', attempt: 0 },
     },
     {
       entity: { eid: page },
-      coloring_page: { book, position: 1, prompt: 'Baking', seed: 1 },
-      page_failed: { message: 'This artwork attempt was interrupted.' },
+      coloring_page: {
+        book,
+        position: 1,
+        prompt: 'Baking',
+        caption: '',
+        activity: '',
+        seed: 1,
+      },
     },
   ])
   let env = { APP: binding, STORE: binding, FILES: binding }
@@ -52,29 +60,30 @@ let fixture = async () => {
       }),
       env,
     )
-  let continuation = async (id = book) => {
-    let [row] = await db.query(`.entity.eid=${id}&?call&?wake`)
-    return (row?.call as { to?: string } | undefined)?.to
-  }
+  // What a row asks its drawing builders to draw.
+  let drawing = async (id: string) =>
+    (await db.query(`.entity.eid=${id}&?drawing`))[0]?.drawing as
+      | { input: string; attempt: number }
+      | undefined
   let answer = async (action: string, body: Record<string, unknown> = {}) =>
     await (await post(action, body)).json()
   let style = async (id: string) =>
     ((await db.query(`.entity.eid=${id}&?coloring_book`))[0]
       .coloring_book as { style: string }).style
-  return { post, answer, continuation, style, page, step, storybook, glass }
+  return { post, answer, drawing, style, book, page, storybook, glass }
 }
 
-test('redrawing a failed page draws it again', async () => {
+test('redrawing a page asks for it as it says now', async () => {
   let f = await fixture()
-  equal(await f.continuation(), undefined)
+  equal(await f.drawing(f.page), undefined)
   equal((await f.post('retry', { page: f.page })).status, 200)
-  equal(await f.continuation(), f.step)
+  equal(typeof (await f.drawing(f.page))?.input, 'string')
 })
 
-test('redrawing a failed character sheet draws it again', async () => {
+test('redrawing the character sheet asks for a new attempt', async () => {
   let f = await fixture()
   equal((await f.post('retry_character')).status, 200)
-  equal(await f.continuation(), f.step)
+  equal((await f.drawing(f.book))?.attempt, 1)
 })
 
 test('an assistant makes a whole book in one call: a page a paragraph, drawing at once', async () => {
@@ -92,11 +101,11 @@ test('an assistant makes a whole book in one call: a page a paragraph, drawing a
     'The wind carries it to the sea.',
   ])
   equal(made.studio, 'https://crayonbloom.test/studio/book/' + made.book)
-  equal(await f.continuation(made.book), f.step)
+  equal(typeof (await f.drawing(made.book))?.input, 'string')
   let read = await f.answer('status', { id: made.book })
   equal(read.pages.map((p: { state: string }) => p.state), [
-    'waiting to draw',
-    'waiting to draw',
+    'drawing',
+    'drawing',
   ])
   let books = await f.answer('books')
   equal(books.map((b: { title: string }) => b.title).sort(), [

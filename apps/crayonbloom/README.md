@@ -57,14 +57,35 @@ command on the studio's own action (`assistant.ts` says a book in an assistant's
 words), so the two never differ. The parent still reviews the print document and
 pays on their own pages: the answers carry those addresses.
 
+## Drawing and stories
+
+The pictures and story suggestions are builders in `seed.json` (@yaks/builders),
+so the platform runs, retries and records every model call:
+
+- Pressing Draw saves a `drawing{prompt, input, attempt}` on the book and each
+  page not yet drawn for what it says now; puzzles are laid out at once. "Draw a
+  page or a character sheet" draws a book's sheet and a single page; "Draw a
+  story page from its character sheet" draws a story's first page once the sheet
+  for the same story is drawn (`drawing_sheet`); "Draw a story page beside the
+  first page" draws each later page once the first is drawn too
+  (`drawing_anchor`). Each template names its reference images, which the model
+  builder sends as pixels.
+- The `drawing_drawn` rule asks the `coloring_keep` command to keep each image a
+  builder answers as the page's `artwork` or the book's `character_art`, for the
+  book's customer. Whether a page is drawing or failed is read off its build;
+  nothing about it is stored. A redraw is a new seed, or a new sheet `attempt`.
+- Asking for a story saves `story_request{prompt, input, ask}`; the "Suggest a
+  story" builder answers a `story_suggestion`, which the studio's next read lays
+  out as pages, unless the parent edited the idea or story meanwhile.
+
+A store is seeded once, so an existing store gets a new builder row by
+`yak admin apply`.
+
 ## Running it
 
-`coloring_runtime{preview,font,printer,model,story_model}` configures
-deployment. The default preview uses deterministic fixture art and labeled story
-suggestions, spending nothing on models. Production requests use platform
-transcript jobs, retaining model replies and completed artwork. Page
-continuation runs as the bounded `coloring_step` declared command, including
-after a page closes.
+`coloring_runtime{preview,font,printer}` configures deployment. A preview store
+keeps deterministic fixture art and stories in place of the builders, spending
+nothing on models. The builders' rows say which model draws and writes.
 
 `bin/print-previews.ts` provisions the separate fixture apps and their licensed
 font blobs. Images, fonts and PDF examples are uploaded artifacts, never large

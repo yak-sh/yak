@@ -221,9 +221,6 @@ export let crayonbloomProjection = (
       ...(row.data.gallery_consent_at
         ? { gallery_consent: { at: text(row.data.gallery_consent_at) } }
         : {}),
-      ...(row.data.status === 'failed'
-        ? { page_failed: { message: 'This page needs another attempt.' } }
-        : {}),
     })
   }
   let assets = new Map<string, Bundle>()

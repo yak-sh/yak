@@ -93,6 +93,28 @@ export let memory = (manifest: VocabDoc) => {
       type: 'object',
       properties: { at: { type: 'string' }, every: { type: 'string' } },
     },
+    // A builder's build and its takes (@yaks/builders), which an app's rules
+    // read; `built.current` is stored here where the platform computes it.
+    build: {
+      component: true,
+      type: 'object',
+      properties: {
+        builder: { type: 'string', ref: 'entity' },
+        for: { type: 'string', ref: 'entity' },
+        inputs: { type: 'string' },
+        stale: { type: 'boolean' },
+      },
+    },
+    built: {
+      component: true,
+      type: 'object',
+      properties: {
+        build: { type: 'string', ref: 'entity' },
+        artifact: { type: 'string' },
+        inputs: { type: 'string' },
+        current: { type: 'boolean' },
+      },
+    },
     // The platform's paid order, which the print payment rule reads.
     order: {
       component: true,

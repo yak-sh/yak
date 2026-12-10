@@ -201,5 +201,110 @@
       "to": "b7ff69dc-a884-81bf-9b5c-f1faae5b8be8",
       "immediate": true
     }
+  },
+  {
+    "entity": {
+      "eid": "3ea8a876-2be4-4a57-96e4-100996ed6260"
+    },
+    "doc": {
+      "title": "Draw a page or a character sheet",
+      "body": "Draws a book's character sheet, and each page of a single-page book, from the prompt the studio saved on it."
+    },
+    "content": {
+      "body": "$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst"
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "medium",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !drawing_sheet",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "9c4e7125-bc67-4d39-8d71-a91c999dd834"
+    },
+    "doc": {
+      "title": "Draw a story page from its character sheet",
+      "body": "Draws a story's first page once its book's character sheet for the same story is drawn, keeping the characters true to the sheet."
+    },
+    "content": {
+      "body": "$prompt\n\nReference image 1 ($sheet) is the character reference sheet: keep every character's appearance consistent with it."
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst"
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "medium",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, drawing_sheet.input=$si, coloring_page.book=$book, !drawing_anchor; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "d6528fff-a5a4-4ae9-b907-913dd63ea9a0"
+    },
+    "doc": {
+      "title": "Draw a story page beside the first page",
+      "body": "Draws each later story page once the character sheet and the book's first page are drawn, so every page keeps the characters and the look of the first."
+    },
+    "content": {
+      "body": "$prompt\n\nReference image 1 ($sheet) is the character reference sheet: keep every character's appearance consistent with it.\n\nReference image 2 ($anchor) is an earlier page of this book: match its appearance only, and draw a different composition."
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst"
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "medium",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, drawing_sheet.input=$si, drawing_anchor.page=$q, drawing_anchor.input=$ai, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $q .artwork.blob=$anchor, artwork.input=$ai",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "362cd6e3-f090-4742-9e96-4c87a0b08b9d"
+    },
+    "doc": {
+      "title": "Suggest a story",
+      "body": "Writes a story from the parent's saved idea when they ask for a suggestion; the studio lays it out as pages for them to edit."
+    },
+    "content": {
+      "body": "$prompt\n\nAnswer one output, slot \"story\", citing $b, whose components are {\"story_suggestion\": {\"character\": \"the main characters' consistent appearance\", \"pages\": [{\"prompt\": \"the scene to draw, with its camera angle and composition\", \"caption\": \"the page's sentence\"}]}}."
+    },
+    "using": {
+      "provider": "workers-ai",
+      "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017"
+    },
+    "builder": {
+      "query": "$b .story_request.prompt=$prompt, story_request.input=$input, story_request.ask=$ask",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
   }
 ]

@@ -256,7 +256,10 @@ export let adapted = async (
     // records the failure without spending again on unchanged work.
     let text = textOf(said)
     try {
-      let told = JSON.parse(text)
+      // A model often fences its JSON as Markdown code.
+      let told = JSON.parse(
+        text.replace(/^\s*```(?:json)?\s*\n|\n\s*```\s*$/g, ''),
+      )
       value = told && typeof told == 'object' && !Array.isArray(told)
         ? {
           outputs: binding ? lengthened(told.outputs, binding) : told.outputs,

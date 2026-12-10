@@ -7,7 +7,7 @@ import { font } from '../../packages/print/font_fixture.ts'
 import { inspect } from '@yaks/print/inspection'
 import manifest from './vocab.json' with { type: 'json' }
 import { type Book, fingerprint, type Page } from './model.ts'
-import { story } from './story.ts'
+import { STORY, story } from './story.ts'
 import { printable, printableRequest } from './printable.ts'
 import { placed } from './pages/chrome.ts'
 
@@ -15,7 +15,7 @@ let place = placed(
   'https://crayonbloom.test/studio/printable',
   '/studio/printable',
 )
-let runtime = { preview: true, font: 'f'.repeat(64), model: '' }
+let runtime = { preview: true, font: 'f'.repeat(64) }
 let fixture = async () => {
   let { db } = memory(manifest)
   let book: Book = {
@@ -35,39 +35,64 @@ let fixture = async () => {
   await db.apply([book])
   let read = async () =>
     (await db.query(
-      `.entity.eid=${book.entity.eid}&?doc&?coloring_book&?book_story`,
+      `.entity.eid=${book.entity.eid}&?doc&?coloring_book&?story_request`,
     ))[0] as Book
-  return { db, book, read }
+  // The story builder's answer for the book: a take, or a failure.
+  let answered = async (answer: Record<string, unknown>) => {
+    let build = crypto.randomUUID()
+    await db.apply([
+      {
+        entity: { eid: build },
+        build: { for: book.entity.eid, builder: STORY },
+        ...answer.failed ? { failed: answer.failed } : {},
+      },
+      ...answer.failed ? [] : [{
+        entity: { eid: crypto.randomUUID() },
+        built: { build, current: true },
+        story_suggestion: answer,
+      }],
+    ])
+  }
+  return { db, book, read, answered }
+}
+let suggestion = {
+  character: 'A girl in a striped hat',
+  pages: [1, 2, 3].map((n) => ({ prompt: `Scene ${n}`, caption: `Line ${n}` })),
 }
 
-test('fixture story suggestions retain the parents idea and leave editable saved paragraphs', async () => {
-  let f = await fixture(), suggest = story(f.db, runtime)
+test('a suggested story lays out as pages the parent edits, keeping their idea', async () => {
+  let f = await fixture(), suggest = story(f.db, { ...runtime, preview: false })
   assertEquals((await suggest(f.book)).pending, true)
-  await suggest(await f.read())
+  assertEquals((await suggest(await f.read())).pending, true)
+  await f.answered(suggestion)
+  assertEquals((await suggest(await f.read())).pending, false)
   let saved = await f.read(),
     pages = await f.db.query(
       `.coloring_page.book=${saved.entity.eid}&?coloring_page`,
     )
   assertEquals(saved.coloring_book.prompt, f.book.coloring_book.prompt)
-  assertEquals(saved.doc.body.split('\n\n').length, 4)
-  assertEquals(pages.length, 4)
-  assertEquals(saved.book_story, undefined)
-  await f.db.apply([{
-    entity: saved.entity,
-    doc: { body: 'The parent edited this sentence.' },
-  }])
-  assertEquals((await f.read()).doc.body, 'The parent edited this sentence.')
+  assertEquals(saved.doc.body, 'Line 1\n\nLine 2\n\nLine 3')
+  assertEquals(pages.length, 3)
+  assertEquals(saved.story_request, undefined)
+})
+
+test('a preview store lays out its fixture story at once', async () => {
+  let f = await fixture()
+  assertEquals((await story(f.db, runtime)(f.book)).pending, false)
+  assertEquals((await f.read()).doc.body.split('\n\n').length, 4)
 })
 
 test('an edit made while a story is pending is never replaced by that suggestion', async () => {
-  let f = await fixture(), suggest = story(f.db, runtime)
+  let f = await fixture(), suggest = story(f.db, { ...runtime, preview: false })
   await suggest(f.book)
   await f.db.apply([{
     entity: f.book.entity,
     doc: { body: 'Keep my new ending.' },
   }])
+  await f.answered(suggestion)
   await assertRejects(async () => suggest(await f.read()))
   assertEquals((await f.read()).doc.body, 'Keep my new ending.')
+  assertEquals((await f.read()).story_request, undefined)
 })
 
 test('a free printable retains the selected artwork pixels in a one-page Letter PDF', async () => {
@@ -173,28 +198,15 @@ test('free printable requests enqueue one retained job and perform no layout in 
 })
 
 test('a story request that failed or came back unreadable is asked for again', async () => {
-  let live = { ...runtime, preview: false }
   for (
-    let ending of [
-      // A restart cut the request off: its entry failed, and the runner's
-      // notice of it is an output.
-      [{ failed: { reason: 'restart' }, interrupted: {} }, {
-        notice: {},
-        output: {},
-        content: { body: 'The previous model request was interrupted.' },
-      }],
-      [{ output: {}, content: { body: 'Once upon a time' } }],
-    ]
+    let answer of [{ failed: { reason: 'restart' } }, { pages: [] }]
   ) {
-    let f = await fixture(), suggest = story(f.db, live)
-    let { job } = await suggest(f.book) as { job: string }
-    await f.db.apply(ending.map((line, i) => ({
-      entity: { eid: crypto.randomUUID() },
-      entry: { session: job, seq: i + 2 },
-      ...line,
-    })))
+    let f = await fixture(),
+      suggest = story(f.db, { ...runtime, preview: false })
+    await suggest(f.book)
+    await f.answered(answer)
     await assertRejects(async () => suggest(await f.read()))
-    assertEquals((await f.read()).book_story, undefined)
+    assertEquals((await f.read()).story_request, undefined)
     assertEquals((await suggest(await f.read())).pending, true)
   }
 })

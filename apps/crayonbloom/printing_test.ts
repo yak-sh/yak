@@ -11,11 +11,6 @@ import { Refusal } from '@yaks/store'
 let words = {
   $defs: {
     ...manifest.$defs,
-    built: {
-      component: true,
-      type: 'object',
-      properties: { current: { type: 'boolean' } },
-    },
     decided: {
       component: true,
       type: 'object',
@@ -111,7 +106,7 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
       return Promise.resolve({ id: crypto.randomUUID(), document: job })
     }
     throw new Error('Checkout before review')
-  }, { preview: true, font: '', model: '' })
+  }, { preview: true, font: '' })
   await press.prepare(f.book, [f.page])
   let pending = await f.read()
   assertEquals(pending.book_print_review, undefined)

@@ -130,7 +130,6 @@ try {
     'coloring_book',
     'coloring_page',
     'gallery_consent',
-    'page_failed',
     'artwork',
     'character_art',
     'print_receipt',

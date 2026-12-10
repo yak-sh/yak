@@ -1,14 +1,19 @@
-import { type Bundle } from '@yaks/graph'
+// A story suggested from the parent's idea. The studio saves what it asks
+// as the book's `story_request`; the app's story builder (seed.json) writes
+// the model's suggestion as its take, and the next read lays it out as pages.
+import { type Bundle, sha256 } from '@yaks/graph'
 import { Refusal, type Store, was } from '@yaks/store'
 import type { Runtime } from './generation.ts'
 import { type Book, fingerprint } from './model.ts'
+
+/** The story builder in seed.json. */
+export let STORY = '362cd6e3-f090-4742-9e96-4c87a0b08b9d'
 
 export type Story = {
   character?: string
   pages: { prompt: string; caption: string }[]
 }
-export let parseStory = (text: string): Story => {
-  let value = JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ''))
+export let checked = (value: Story): Story => {
   if (
     !Array.isArray(value.pages) || !value.pages.length ||
     value.pages.length > 48 ||
@@ -28,7 +33,7 @@ let prompt = (book: Book, style: Record<string, unknown>) =>
     style.prompt_modifier ?? ''
   }. Available visual motifs: ${
     style.motif_vocabulary ?? ''
-  }. Make six varied scenes forming a complete story. Return only JSON {"character":"consistent appearance reference brief","pages":[{"prompt":"a specific new visual scene, camera angle and composition","caption":"one short sentence of the story"}]}. Respect the parent's content and style. Do not infer personal details they did not supply.`
+  }. Make six varied scenes forming a complete story: for each page, a specific new visual scene with its camera angle and composition, and one short sentence of the story. Give a consistent appearance reference brief for the main characters. Respect the parent's content and style. Do not infer personal details they did not supply.`
 let fixture = (book: Book): Story => ({
   character: book.coloring_book.character || book.coloring_book.prompt,
   pages: [1, 2, 3, 4].map((n) => ({
@@ -36,92 +41,66 @@ let fixture = (book: Book): Story => ({
     caption: `Fixture story page ${n}: ${book.coloring_book.prompt}`,
   })),
 })
+type Request = { prompt: string; input: string; ask: string }
 export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
   if (!book.coloring_book.prompt.trim()) {
     throw new Refusal('Save the idea you want your book to tell first.')
   }
-  let selected = book.book_story as { job: string } | undefined
-  if (!selected) {
-    let job = crypto.randomUUID(),
-      [style] = await db.query(
-        `.entity.eid=${book.coloring_book.style}&?coloring_style`,
-      )
-    await db.apply([{
-      entity: { eid: job },
-      session: {},
-      story_job: {
-        book: book.entity.eid,
-        source: fingerprint(book),
-        body: book.doc.body,
-      },
-    }, {
-      entity: { eid: crypto.randomUUID() },
-      entry: { session: job, seq: 1 },
-      content: {
-        body: prompt(
-          book,
-          style?.coloring_style as Record<string, unknown> ?? {},
-        ),
-      },
-      ...(!runtime.preview
-        ? {
-          using: {
-            provider: 'workers-ai',
-            model: runtime.story_model ??
-              '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
-          },
-          sending: { instructions: 'Answer the requested story JSON only.' },
-        }
-        : {}),
-    }, {
-      entity: book.entity,
-      book_story: { job },
-      $was: {
-        ...was(book, ['doc', 'coloring_book']),
-        book_story: { job: null },
-      },
-    }])
-    return { pending: true, job }
-  }
-  let [request] = await db.query(`.entity.eid=${selected.job}&?story_job`)
-  let original = request.story_job as { source: string; body: string }
-  if (
-    original.source !== fingerprint(book) || original.body !== book.doc.body
-  ) {
+  let input = sha256(JSON.stringify([fingerprint(book), book.doc.body])),
+    asked = book.story_request as Request | undefined,
+    cleared = async () =>
+      await db.apply([{
+        entity: book.entity,
+        story_request: null,
+        $was: was(book, ['story_request']),
+      }])
+  if (asked && asked.input !== input) {
+    await cleared()
     throw new Refusal(
       'Your idea or story changed while this suggestion was being written. Keep your edit, or ask for another suggestion.',
     )
   }
-  let result: Story
+  let result: Story | undefined
   if (runtime.preview) result = fixture(book)
-  else {
-    let [session] = await db.query(`.entity.eid=${selected.job}&?failed`)
-    // A request a restart cut off fails at its entry, and the runner's
-    // notice saying so is an output too, but no one's answer.
-    let rows = await db.query(
-      `.entry.session=${selected.job}&?content&?output&?refusal&?failed&?notice`,
+  else if (!asked) {
+    let [style] = await db.query(
+      `.entity.eid=${book.coloring_book.style}&?coloring_style`,
     )
-    let answer = rows.findLast((r) => r.output && r.content && !r.notice),
-      parsed: Story | undefined
-    if (!session?.failed && !rows.some((r) => r.refusal || r.failed)) {
-      if (!answer) return { pending: true, job: selected.job }
-      try {
-        parsed = parseStory(String((answer.content as { body: string }).body))
-      } catch {
-        // An answer that is not a story is asked for again by the parent.
-      }
-    }
-    if (!parsed) {
-      await db.apply([{
-        entity: book.entity,
-        book_story: null,
-        $was: was(book, ['book_story']),
-      }])
+    await db.apply([{
+      entity: book.entity,
+      story_request: {
+        prompt: prompt(
+          book,
+          style?.coloring_style as Record<string, unknown> ?? {},
+        ),
+        input,
+        ask: crypto.randomUUID(),
+      },
+      $was: {
+        ...was(book, ['doc', 'coloring_book']),
+        story_request: { ask: null },
+      },
+    }])
+    return { pending: true }
+  } else {
+    let [build] = await db.query(
+      `.build.for=${book.entity.eid}&.build.builder=${STORY}&?build&?failed`,
+    )
+    let [take] = build?.failed ? [] : build
+      ? await db.query(
+        `.built.build=${build.entity.eid}&.built.current=true&?story_suggestion`,
+      )
+      : []
+    if (!build?.failed && !take) return { pending: true }
+    try {
+      result = checked(take!.story_suggestion as Story)
+    } catch {
+      // A suggestion that failed or is not a story is asked for again.
+      await cleared()
       throw new Refusal(
         'The story could not be suggested. Your saved idea is kept.',
       )
     }
-    result = parsed
   }
   let existing = await db.query(`.coloring_page.book=${book.entity.eid}`)
   let updates: Bundle[] = result.pages.map((page, index) => ({
@@ -146,10 +125,10 @@ export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
           ? {}
           : { character: result.character }),
       },
-      book_story: null,
+      story_request: null,
       book_print_review: null,
       book_print_quote: null,
-      $was: was(book, ['doc', 'coloring_book', 'book_story']),
+      $was: was(book, ['doc', 'coloring_book', 'story_request']),
     },
   ])
   return { pending: false }

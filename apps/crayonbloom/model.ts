@@ -11,17 +11,25 @@ export type Input = {
   dedication: string
 }
 export type Art = { blob: string; mime: string; hash: string; input: string }
-export type Book = Bundle & {
+/** What art is drawn from, as the studio saved it (vocab.json `drawing`). */
+export type Drawing = { prompt: string; input: string; attempt: number }
+/** How a drawing stands, read off its build rather than stored: drawing, or
+ * failed with the reason. */
+export type Drawn = {
+  drawing?: Drawing
+  page_drawing?: true
+  page_failed?: { message: string }
+}
+export type Book = Bundle & Drawn & {
   doc: { title: string; body: string }
   coloring_book: Input
   character_art?: Art
-  page_drawing?: { job: string }
-  page_failed?: { message: string }
   book_print_review?: { document: Record<string, unknown>; revision?: string }
   book_print_quote?: { quote: Record<string, unknown> }
   book_print_receipt?: { receipt: Record<string, unknown> }
 }
-export type Page = Bundle & {
+export type Page = Bundle & Drawn & {
+  drawing_anchor?: { page: string; input: string }
   coloring_page: {
     book: string
     position: number
@@ -31,8 +39,6 @@ export type Page = Bundle & {
     seed: number
   }
   artwork?: Art
-  page_drawing?: { job: string }
-  page_failed?: { message: string }
 }
 export type Style = {
   name: string
@@ -41,10 +47,6 @@ export type Style = {
   edge_direction?: string | null
   motif_vocabulary?: string
   page_band?: string | null
-}
-export type Job = Bundle & {
-  page_job: { book: string; page: string; input: string; role: string }
-  session?: { status: string }
 }
 export let ordered = (pages: Page[]) =>
   pages.slice().sort((a, b) =>
