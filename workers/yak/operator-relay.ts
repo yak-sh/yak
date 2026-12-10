@@ -32,7 +32,8 @@ import { runConnectedCommand } from './connected-mcp.ts'
 import type { Listed } from './operator-lists.ts'
 import { spoken } from '@yaks/platform/operator-draw'
 import type { OperatorStore } from './operator-store.ts'
-import { type Ctx, refuse } from './tool.ts'
+import { type Ctx } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as

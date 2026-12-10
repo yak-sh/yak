@@ -33,7 +33,8 @@ import {
   migrateBrowserSignIns,
   viewerRef,
 } from './managed-browser.ts'
-import { type Ctx, inSpace, refuse } from './tool.ts'
+import { type Ctx, inSpace } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import type { Row } from './tool-words.ts'
 
 let connectionList = (space: Space) =>

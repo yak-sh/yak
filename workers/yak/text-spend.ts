@@ -14,7 +14,7 @@ import { CallError } from '@yaks/tools/errors'
 import type { Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { onHold } from './model-spend.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** Dollars a segment of a text costs a space: Telnyx's US rate, $0.004 a
  * segment each way, with the carriers' pass-through fees (up to about

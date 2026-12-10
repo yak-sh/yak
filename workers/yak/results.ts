@@ -3,7 +3,7 @@ import type { Bundle, Graph, Tool } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { structured, texts } from '@yaks/tools/result'
 import { imagesIn, valueIn } from '@yaks/tools/value'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import {
   RESULT_MAX,
   type ResultSummary,

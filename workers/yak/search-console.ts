@@ -9,7 +9,8 @@ import { known } from '@yaks/connections'
 import type { Space } from './directory.ts'
 import { addingAt, ctxOf, ownConnection } from './connections.ts'
 import { askGoogle } from './operator-google.ts'
-import { type Args, type Ctx, inSpace, refuse, SPACE, str } from './tool.ts'
+import { type Args, type Ctx, inSpace, SPACE } from './tool.ts'
+import { refuse, str } from '@yaks/tools/arguments'
 import { type Row } from './tool-words.ts'
 
 /** The integration a person's Search Console connects through. */

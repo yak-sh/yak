@@ -23,7 +23,7 @@ import type { Env } from './env.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { metered } from './metered.ts'
 import { keyed } from './platform-keys.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { fullAt, hashed } from './tools.ts'
 import { served } from './written.ts'
 

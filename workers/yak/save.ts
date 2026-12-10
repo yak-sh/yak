@@ -38,7 +38,8 @@ import { copyText, writeCopyFiles } from './copy-files.ts'
 import { atRelease, filesOf, staged } from './release.ts'
 import type { Who } from './session.ts'
 import { clock } from './timing.ts'
-import { type Ctx, refuse } from './tool.ts'
+import { type Ctx } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import {
   fullAt,
   hashed,

@@ -166,15 +166,8 @@ import { connectedClients } from '@yaks/connections/mcp'
 import { decisionRelay, relayTools, waitingOn } from './operator-relay.ts'
 import { listsOf } from './operator-lists.ts'
 import { ledger } from './ledger.ts'
-import {
-  admin,
-  type Args,
-  type Ctx,
-  inApp,
-  inSpace,
-  refuse,
-  text as argText,
-} from './tool.ts'
+import { admin, type Args, type Ctx, inApp, inSpace } from './tool.ts'
+import { refuse, text as argText } from '@yaks/tools/arguments'
 import { transferEmail } from './app-transfer.ts'
 import { adminTools } from './operator-admin.ts'
 import { platformFault } from './unseen.ts'

@@ -10,7 +10,8 @@ import { type Geocode, geocodeEid, lookup } from '@yaks/maps/lookup'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import type { Env } from './env.ts'
-import { type Args, inSpace, refuse, SPACE, str } from './tool.ts'
+import { type Args, inSpace, SPACE } from './tool.ts'
+import { refuse, str } from '@yaks/tools/arguments'
 import type { Row } from './tool-words.ts'
 
 let GEOCODER = GEOCODERS.nominatim

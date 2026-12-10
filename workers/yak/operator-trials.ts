@@ -52,7 +52,7 @@ import { accounted } from './meter.ts'
 import { onMachine } from '@yaks/platform/operator-machine'
 import { notification } from './operator-updates.ts'
 import type { OperatorStore } from './operator-store.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 type Store = OperatorStore
 

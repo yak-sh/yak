@@ -8,7 +8,7 @@
 // way to the next part.
 
 import { type Bytes, find, reader, until } from './bytes.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 export type Part = {
   name: string

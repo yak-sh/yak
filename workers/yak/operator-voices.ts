@@ -31,7 +31,8 @@ import { attachmentId, type File } from './operator-files.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { keyed } from './platform-keys.ts'
 import { making, ownKey, speaking, voicing } from './speech.ts'
-import { type Ctx, refuse } from './tool.ts'
+import { type Ctx } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 // Spoken at once: about two minutes of speech.
 let MAX_TEXT = 2000

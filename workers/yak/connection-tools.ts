@@ -22,17 +22,8 @@ import {
 import { edgeEid } from '@yaks/edge'
 import { url } from '@yaks/platform/host'
 import { reveal } from '@yaks/secrets'
-import {
-  admin,
-  APP,
-  asCaller,
-  inApp,
-  inSpace,
-  refuse,
-  SPACE,
-  str,
-  text,
-} from './tool.ts'
+import { admin, APP, asCaller, inApp, inSpace, SPACE } from './tool.ts'
+import { refuse, str, text } from '@yaks/tools/arguments'
 import { type Row, worded } from './tool-words.ts'
 import { serviceOffer } from './app-services.ts'
 import { declarationOf } from './declaration.ts'

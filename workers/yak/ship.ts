@@ -10,7 +10,7 @@
 // beside index.html, where the published description has always put them.
 // `into` puts the lot under a folder of the app instead of its root.
 
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 // What a path and a glob are made of, and nothing a shell reads as
 // punctuation. It is tidiness rather than a boundary: the sandbox is the

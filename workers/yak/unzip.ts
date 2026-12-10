@@ -36,7 +36,7 @@
 import type { Streamed } from '@yaks/blob'
 import { CallError } from '@yaks/tools/errors'
 import { type Bytes, exactly, type Reader, reader, until } from './bytes.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** A file in a zip: its path, and its bytes as they unpack, which are read to
  * their end before the next file is. */

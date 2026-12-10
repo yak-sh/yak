@@ -36,7 +36,8 @@ import {
   type Seat,
   type Space,
 } from './directory.ts'
-import { admin, refuse } from './tool.ts'
+import { admin } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 // What a grant token opens with, so identity.ts knows to open it here.
 export let GRANT = 'yaks_'

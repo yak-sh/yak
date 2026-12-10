@@ -3,7 +3,7 @@ import { line } from '@yaks/query'
 import type { Paid, Quote, Sale } from '@yaks/host/payments'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Meta } from '@yaks/platform/meta'
-import { refuse as refusal } from './tool.ts'
+import { refuse as refusal } from '@yaks/tools/arguments'
 
 let refuse = (message: string): never => {
   throw refusal('quote', message)

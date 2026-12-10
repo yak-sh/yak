@@ -54,7 +54,8 @@ import {
   needOf,
   route,
 } from './operator-route.ts'
-import { type Ctx, refuse } from './tool.ts'
+import { type Ctx } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { needed } from './tools.ts'
 import type { Directory } from './directory.ts'
 

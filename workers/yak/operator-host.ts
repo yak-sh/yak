@@ -39,7 +39,7 @@ import {
   type Told,
 } from '@yaks/platform/operator-talk'
 import type { Hearing, VoiceLine } from '@yaks/platform/operator-talk'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { remove } from './operator-remove.ts'
 import { draftEid } from '@yaks/draft'
 import type { Carried } from './support-reply.ts'

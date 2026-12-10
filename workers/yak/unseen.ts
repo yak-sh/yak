@@ -47,7 +47,7 @@ import {
   redacted,
 } from '@yaks/tracker/report'
 import { errorsAt, errorsIn, type Send } from './app-errors.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 // A refusal is NOT a break (C-32652 item 3, T-32655; C-32869 item 5) — one
 // rule, read off whichever half of the answer the platform is holding.

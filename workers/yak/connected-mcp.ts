@@ -24,15 +24,8 @@ import {
   grantees,
   revoke,
 } from '@yaks/connections'
-import {
-  asCaller,
-  type Ctx,
-  inSpace,
-  type Out,
-  refuse,
-  SPACE,
-  str,
-} from './tool.ts'
+import { asCaller, type Ctx, inSpace, type Out, SPACE } from './tool.ts'
+import { refuse, str } from '@yaks/tools/arguments'
 import type { Grantee, McpPage } from '@yaks/platform/connections-page'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'

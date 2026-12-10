@@ -15,7 +15,7 @@
 // the router.
 
 import { globbed } from '@yaks/platform/files'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 import { PLATFORM_PATHS } from '@yaks/platform/home-router'
 export {

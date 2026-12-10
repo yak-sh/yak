@@ -1025,7 +1025,7 @@ export let choose = async (
   let via = (await installed(ctxOf(env).graph.read))
     .find((i) => i.name == integration)?.chat
   if (owner != space || !via) {
-    let { refuse } = await import('./tool.ts')
+    let { refuse } = await import('@yaks/tools/arguments')
     throw refuse('missing', 'This space holds no such chat connection.')
   }
   await ctxOf(env, who).graph.apply([{

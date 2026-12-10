@@ -21,7 +21,7 @@ import type { Door } from '@yaks/durable-object/door'
 import type { Version } from '@yaks/platform/running'
 import { KERNEL } from '@yaks/platform/meta'
 import { KV, shapeOf, slotsOf } from './store-schema.ts'
-import { rejected } from './tool.ts'
+import { rejected } from '@yaks/tools/arguments'
 import { versions } from '@yaks/platform/config'
 
 export type Inspection = {

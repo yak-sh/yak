@@ -28,7 +28,8 @@ import { type Put, smallObject, stage } from '@yaks/blob'
 import { sleep, system } from '@yaks/fp'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { attachedOf, type File } from './operator-files.ts'
-import { type Ctx, inApp, refuse } from './tool.ts'
+import { type Ctx, inApp } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import {
   currentStatus,
   type Told,

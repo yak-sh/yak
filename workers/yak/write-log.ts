@@ -3,7 +3,7 @@
 // its cause is fixed, and a run can be left failed the same way.
 import type { Door } from '@yaks/durable-object/door'
 import { KERNEL } from '@yaks/platform/meta'
-import { rejected } from './tool.ts'
+import { rejected } from '@yaks/tools/arguments'
 
 export type Write = {
   seq: number

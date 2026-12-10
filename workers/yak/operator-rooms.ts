@@ -45,7 +45,7 @@ import type { Room } from '@yaks/platform/operator-draw'
 import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import type { OperatorStore } from './operator-store.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { whoseOf } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
 

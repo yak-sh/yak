@@ -26,7 +26,7 @@ import { ACROSS } from '@yaks/platform/door'
 import type { Env } from './env.ts'
 import { metaOf } from '@yaks/platform/meta'
 import { vouched, type Who } from './session.ts'
-import { EID, refuse } from './tool.ts'
+import { EID, refuse } from '@yaks/tools/arguments'
 
 /** A page's query of its app's store, as `who` with `headers` beside. The
  * page wrote `line` whole, so it is read as written. */

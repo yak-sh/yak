@@ -97,13 +97,8 @@ import {
   queryRefusal,
 } from '@yaks/platform/query-refusal'
 import { apex, type Host, hosted, url as hostUrl } from '@yaks/platform/host'
-import {
-  defaultSpace,
-  inAppRows,
-  inSpace,
-  refuse,
-  unavailable,
-} from './tool.ts'
+import { defaultSpace, inAppRows, inSpace, unavailable } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { inReach } from './declared.ts'
 import { AIM, NARROW, pageFor, UNDO } from './guide.ts'
 import { caught } from '@yaks/workerd/defects'

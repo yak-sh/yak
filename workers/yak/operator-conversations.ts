@@ -16,7 +16,8 @@ import {
 } from '@yaks/session'
 import { changes } from '@yaks/session/wait'
 import type { Space } from './directory.ts'
-import { type Args, refuse } from './tool.ts'
+import { type Args } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import type { Operator } from './operator.ts'
 
 /** Who the Operator's replies name: yaks.app, where it failed, and itself. */

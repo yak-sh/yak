@@ -1,7 +1,7 @@
 import type { Bundle, Graph } from '@yaks/graph'
 import { readResult } from './results.ts'
 import { jqOver } from '@yaks/context/result'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** A jq filter over a kept result (@yaks/context/result `jqOver`). */
 export let queryResult = async (

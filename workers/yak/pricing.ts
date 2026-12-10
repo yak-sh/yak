@@ -7,7 +7,8 @@ import { type Interval, INTERVALS, type Price } from '@yaks/platform/price'
 import { type Host, url } from '@yaks/platform/host'
 import type { Space } from './directory.ts'
 import { refusedSell, selling } from './sell.ts'
-import { type Args, flag, refuse } from './tool.ts'
+import { type Args } from './tool.ts'
+import { flag, refuse } from '@yaks/tools/arguments'
 
 let SAY = 'a price in dollars to the cent, such as 40 or 4.99'
 export let PRICE = { exclusiveMinimum: 0 }

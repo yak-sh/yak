@@ -32,8 +32,8 @@ import {
   type Ctx,
   ownSpace,
   SPACE,
-  text,
 } from './tool.ts'
+import { text } from '@yaks/tools/arguments'
 import type { Row } from './tool-words.ts'
 
 let location = async (ctx: Ctx, args: Args) => {

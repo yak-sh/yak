@@ -35,7 +35,8 @@ import { apex, type Host, url } from '@yaks/platform/host'
 import { says } from '@yaks/platform/routes'
 import { nobody } from './session.ts'
 import { type Ctx, TOOLS } from './tools.ts'
-import { apart, refuse } from './tool.ts'
+import { apart } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 type Args = Record<string, unknown>
 

@@ -11,7 +11,7 @@
 // reaches none of it.
 import { writes } from '@yaks/member'
 import type { Directory, Reach, Role, Space, Walk } from './directory.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 let RANK: Role[] = ['viewer', 'editor', 'owner']
 

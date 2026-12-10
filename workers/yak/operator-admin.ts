@@ -20,7 +20,7 @@ import { freePlan, standing } from './budget.ts'
 import { budgetLines, freeBudgetLine } from '@yaks/platform/budget'
 import { rate } from '@yaks/platform/fee'
 import { perUnit } from '@yaks/platform/price'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { feeOf } from './sell.ts'
 
 let text = (v: unknown) => typeof v == 'string' ? v.trim() : ''

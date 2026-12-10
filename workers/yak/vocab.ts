@@ -1,7 +1,7 @@
 // The vocabulary a configured Worker store speaks, plus an app's own declarations.
 // Store facets own the words; the generated loader resolves those facets once.
 import type { Derived } from '@yaks/sql'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { type Host, url } from '@yaks/platform/host'
 import {
   changed,

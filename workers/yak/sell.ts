@@ -96,7 +96,7 @@ import { hold, take } from './attempts.ts'
 import { whoIs } from './session.ts'
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { adminWho } from './asking.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { caught, defect, refused, refusing } from '@yaks/workerd/defects'
 import {
   checkedQuote,

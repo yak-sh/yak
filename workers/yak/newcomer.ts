@@ -37,7 +37,8 @@ import type { Env as Platform } from './env.ts'
 import { handover, naming } from './handover.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { type Ctx, refuse } from './tool.ts'
+import { type Ctx } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 type Env = { STORE: Namespace }
 

@@ -139,15 +139,8 @@ import {
 import { vouched, type Who } from './session.ts'
 import { clock } from './timing.ts'
 import { headed } from '@yaks/workerd/upgrade'
-import {
-  type Args,
-  type Ctx,
-  inPreviewApp,
-  integerIn,
-  reacquire,
-  refuse,
-  rejected,
-} from './tool.ts'
+import { type Args, type Ctx, inPreviewApp, reacquire } from './tool.ts'
+import { integerIn, refuse, rejected } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import { misfit, unheard } from '@yaks/graph/errors'
 import {

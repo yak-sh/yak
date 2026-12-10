@@ -109,7 +109,7 @@ import { subdomainMail } from './space-mail.ts'
 import { parts } from './form.ts'
 import { gathered } from './bytes.ts'
 import { fromChunks, holding } from '@yaks/blob'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { MOVES } from '@yaks/platform/mascot'
 import { Ask, type Asking } from '@yaks/platform/operator-box'
 import {

@@ -30,7 +30,7 @@ import { receive, THREAD } from './operator-channels.ts'
 import { handOff } from './operator-handoff.ts'
 import { threadsOf } from './operator-threads.ts'
 import type { OperatorStore } from './operator-store.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** What a session_send may reach beyond the person's own sessions. */
 export type Reach = {

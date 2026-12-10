@@ -52,7 +52,7 @@ import { line } from '@yaks/query'
 import { onZone } from '@yaks/platform/routes'
 import { LINK, PLATFORM } from '@yaks/platform/names'
 import type { Host } from '@yaks/platform/host'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { secretKey } from '@yaks/secrets/signed'
 
 // A standing link's life: what a minter gets by asking for nothing, and the

@@ -16,21 +16,16 @@ import { openedAttachment } from './attachments.ts'
 import { metaOf } from '@yaks/platform/meta'
 import { allowed, uncopyable } from './robots.ts'
 import { vouched, type Who } from './session.ts'
+import { APP, type Args, byCaller, type Ctx, inApp, SPACE } from './tool.ts'
 import {
-  APP,
-  type Args,
-  byCaller,
   bytesOf,
-  type Ctx,
-  inApp,
   integerIn,
   refuse,
   rejected,
   SAFE_POSITIVE,
-  SPACE,
   str,
   text,
-} from './tool.ts'
+} from '@yaks/tools/arguments'
 import { type Row } from './tool-words.ts'
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 import { Untaken, type UploadName } from '@yaks/blob/upload'

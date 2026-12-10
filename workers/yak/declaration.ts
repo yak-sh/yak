@@ -11,7 +11,7 @@ import type { Tools } from '@yaks/tools/declared'
 import { type App, type Directory, releaseOf, type Space } from './directory.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { sharing } from './lib/shared.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** An app's words and commands as a release declared them, and the digest of
  * what that release told its store (tools.ts `published`), so a release that

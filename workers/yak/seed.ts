@@ -40,7 +40,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
 import { read } from '@yaks/yaml'
 import { type Sheet, sheet } from './csv.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { seedy } from '@yaks/platform/files'
 import { Pending, ROOM } from '@yaks/api/log'
 

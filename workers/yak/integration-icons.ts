@@ -16,7 +16,7 @@ import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { caught } from '@yaks/workerd/defects'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** Store an explicitly provided icon after checking who may change it. */
 export let suppliedIcon = async (

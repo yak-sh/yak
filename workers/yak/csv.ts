@@ -23,7 +23,7 @@
 import { parse } from 'csv-parse/sync'
 import type { Bundle } from '@yaks/graph'
 import type { Sown } from './seed.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** A component's properties, as the type each takes: the word that names each
  * property's type (vocab.ts `wordsOf`). */

@@ -21,7 +21,7 @@ import type { Env } from './env.ts'
 import { opened, seal } from '@yaks/platform/token'
 import { mail } from './mail.ts'
 import type { Who } from './session.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 // An hour to walk over to the inbox and read the letter. Longer than a
 // sign-in code's ten minutes, because nobody is standing at the form waiting

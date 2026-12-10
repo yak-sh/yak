@@ -11,7 +11,7 @@ import { browserDollars, scriptDollars } from '@yaks/platform/meter'
 import { type Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { onHold, reserved, settled } from './model-spend.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 export type ScriptBill = { space: Space; person: string; call: string }
 export type ScriptTrace = { readonly cpuTime: number }

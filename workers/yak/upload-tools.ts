@@ -21,18 +21,8 @@ import * as directory from './directory.ts'
 import { copyOf } from './directory-copy.ts'
 import { bound, type Env } from './env.ts'
 import { metaOf } from '@yaks/platform/meta'
-import {
-  APP,
-  byCaller,
-  type Ctx,
-  inApp,
-  integerIn,
-  refuse,
-  rejected,
-  SPACE,
-  str,
-  text,
-} from './tool.ts'
+import { APP, byCaller, type Ctx, inApp, SPACE } from './tool.ts'
+import { integerIn, refuse, rejected, str, text } from '@yaks/tools/arguments'
 import type { Row } from './tool-words.ts'
 import { belowFloor, uploaded } from './uploads.ts'
 

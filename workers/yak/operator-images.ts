@@ -19,7 +19,7 @@ import { keepFile, madeFiles } from './operator-channels.ts'
 import { attachmentId, type File } from './operator-files.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { platform, served } from './providers.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { mediaRoom } from './usage.ts'
 
 // What a model refuses that the Operator can correct, or the space's budget

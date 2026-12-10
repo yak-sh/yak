@@ -22,7 +22,8 @@ import { mailbox } from './directory.ts'
 import { read } from './reach.ts'
 import { apex, type Host } from '@yaks/platform/host'
 import { type Ctx, inApp } from './tools.ts'
-import { refuse, SPACE } from './tool.ts'
+import { SPACE } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /**
  * The sentence mail_list carries, because the tool list is where a model

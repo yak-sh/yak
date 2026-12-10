@@ -24,7 +24,8 @@
     "./registry": "./registry.ts",
     "./title": "./title.ts",
     "./readable": "./readable.ts",
-    "./watch": "./watch.ts"
+    "./watch": "./watch.ts",
+    "./arguments": "./arguments.ts"
   },
   "runs": {
     ".": [

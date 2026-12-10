@@ -40,7 +40,7 @@ import { defect } from '@yaks/workerd/defects'
 import { type Ask, fire, receive } from './operator-channels.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { whoseOf } from '@yaks/platform/operator-root'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 type Store = Pick<OperatorStore, 'g'>
 

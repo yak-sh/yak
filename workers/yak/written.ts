@@ -46,7 +46,7 @@ import {
 } from './directory.ts'
 import { assetKey, atRelease, filesAt, filesIn, viewOf } from './release.ts'
 import { vouched, type Who } from './session.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { META } from '@yaks/platform/release-index'
 import {
   atCommit,

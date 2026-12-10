@@ -22,7 +22,7 @@ import type { Join } from '@yaks/platform/manifest'
 import type { Files, Version } from '@yaks/platform/versions'
 import { acting, vouched, type Who } from './session.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import type { AppDraft } from './written.ts'
 import {
   type Bound,

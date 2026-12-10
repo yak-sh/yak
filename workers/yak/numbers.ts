@@ -43,17 +43,8 @@ import type { Env } from './env.ts'
 import { reserved, settled } from './model-spend.ts'
 import { phoneNamed, phones } from './phones.ts'
 import { callbackOf } from './number-door.ts'
-import {
-  APP,
-  type Args,
-  type Ctx,
-  inSpace,
-  noApp,
-  refuse,
-  SPACE,
-  str,
-  text,
-} from './tool.ts'
+import { APP, type Args, type Ctx, inSpace, noApp, SPACE } from './tool.ts'
+import { refuse, str, text } from '@yaks/tools/arguments'
 import { type Row } from './tool-words.ts'
 import { binnedNumber, trashedNumber } from './number-trash.ts'
 import { releaseStatus } from './number-release.ts'

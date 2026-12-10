@@ -16,7 +16,7 @@ import { recentOf, updatesText, workingOf } from './operator-glance.ts'
 import { door, waiting } from './operator-handoff.ts'
 import type { OperatorStore } from './operator-store.ts'
 import type { Reach } from './directory.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** What one space's Operator is doing for a person, as its space tells it. */
 export type Overview = {

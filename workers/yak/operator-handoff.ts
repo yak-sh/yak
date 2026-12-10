@@ -23,7 +23,7 @@ import type { Request } from './operator-channels.ts'
 import { receive } from './operator-channels.ts'
 import { rootAt, spaceOf } from '@yaks/platform/operator-root'
 import type { OperatorStore } from './operator-store.ts'
-import { refuse, rejected } from './tool.ts'
+import { refuse, rejected } from '@yaks/tools/arguments'
 
 /** Ask another space's Builder at the handoff door: a request or a report
  * of a handoff, or an overview of its Operator's work for a person

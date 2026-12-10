@@ -1,7 +1,8 @@
 import type { Bundle } from '@yaks/graph'
 import type { DraftAction } from '@yaks/platform/app-canvas'
 import { issued } from './preview.ts'
-import { type Ctx, inApp, refuse } from './tool.ts'
+import { type Ctx, inApp } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { call, discardOpen } from './tools.ts'
 import { openDraft } from './written.ts'
 

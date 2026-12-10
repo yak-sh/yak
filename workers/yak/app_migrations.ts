@@ -1,4 +1,4 @@
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { sha256 } from '@yaks/graph/sha256'
 
 export type Retirement = { from: string; to: string }

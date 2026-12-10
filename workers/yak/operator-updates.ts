@@ -34,7 +34,7 @@ import {
 } from '@yaks/platform/update-rows'
 
 export type { Place, Shown, Update }
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import type { Approval } from '@yaks/platform/operator-approval-card'
 import type { OperatorStore } from './operator-store.ts'
 import type { Env } from './env.ts'

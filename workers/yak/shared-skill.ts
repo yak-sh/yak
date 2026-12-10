@@ -62,17 +62,8 @@ import {
   SKILL,
   type SkillText,
 } from './operator-skills.ts'
-import {
-  admin,
-  type Args,
-  type Ctx,
-  inSpace,
-  type Out,
-  owns,
-  refuse,
-  str,
-  text,
-} from './tool.ts'
+import { admin, type Args, type Ctx, inSpace, type Out, owns } from './tool.ts'
+import { refuse, str, text } from '@yaks/tools/arguments'
 import type { Who } from './session.ts'
 
 /** A skill the space keeps, as its Operator reads it back. */

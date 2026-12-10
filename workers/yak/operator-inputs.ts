@@ -31,7 +31,7 @@ import {
   keptOf,
   moved,
 } from './operator-files.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 type Store = OperatorStore
 let comp = (row: Bundle | undefined, name: string) =>

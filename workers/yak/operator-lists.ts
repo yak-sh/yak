@@ -31,7 +31,8 @@ import { directoryAt, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { answerAsTheirs } from './operator-relay.ts'
 import { CallError } from '@yaks/tools/errors'
-import { type Ctx, refuse } from './tool.ts'
+import { type Ctx } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** One thing that needs the person: what it is called, what it asks of
  * them in a line, and the choices it offers, the recommended one first. */

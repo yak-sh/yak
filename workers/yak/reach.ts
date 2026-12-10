@@ -53,7 +53,7 @@ import {
   reach as composition,
 } from '@yaks/reach'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
-import { refuse, rejected } from './tool.ts'
+import { refuse, rejected } from '@yaks/tools/arguments'
 import { caught, reported } from '@yaks/workerd/defects'
 import { said as told } from '@yaks/api/log'
 import { answered } from '@yaks/platform/meta'

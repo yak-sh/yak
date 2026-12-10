@@ -18,7 +18,8 @@ import { type App, type Space, url } from './directory.ts'
 import { instructions } from './guide.ts'
 import { told } from './memory.ts'
 import { appEntry, holds, listed } from './standing.ts'
-import { type Ctx, refuse } from './tool.ts'
+import { type Ctx } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { absent, and, eq, or } from '@yaks/query/core'
 
 // What yaks.app is to the Operator, and how it reaches the oracles, is the

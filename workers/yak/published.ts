@@ -39,17 +39,8 @@ import {
 import type { Using } from '@yaks/platform/connections-page'
 import { CWD, TIMEOUT } from '@yaks/sandbox/cloudflare'
 import { vaulted } from '@yaks/platform/vault'
-import {
-  APP,
-  type Ctx,
-  inApp,
-  inSpace,
-  refuse,
-  SPACE,
-  str,
-  text,
-  type Tool,
-} from './tool.ts'
+import { APP, type Ctx, inApp, inSpace, SPACE, type Tool } from './tool.ts'
+import { refuse, str, text } from '@yaks/tools/arguments'
 import { type Row, worded } from './tool-words.ts'
 import { call, recover, sandboxJob } from './tools.ts'
 import type { Supply } from '@yaks/builders'

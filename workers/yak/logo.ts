@@ -15,7 +15,7 @@ import type { directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { parts } from './form.ts'
 import { r2RawObjects } from './lib/objects.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { fullFiles } from './usage.ts'
 
 export { LOGO_TYPES }

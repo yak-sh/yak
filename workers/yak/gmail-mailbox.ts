@@ -28,7 +28,8 @@ import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { mailSpend } from './meter.ts'
 import { diverted } from './post.ts'
-import { APP, owns, refuse, SPACE, str, type Tool } from './tool.ts'
+import { APP, owns, SPACE, type Tool } from './tool.ts'
+import { refuse, str } from '@yaks/tools/arguments'
 
 type Host = Pick<Env, 'STORE'> & Partial<Env>
 

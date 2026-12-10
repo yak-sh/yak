@@ -19,11 +19,10 @@ import {
   type Ctx,
   inApp,
   inSpace,
-  refuse,
   reporter,
   SPACE,
-  str,
 } from './tool.ts'
+import { refuse, str } from '@yaks/tools/arguments'
 import { type ResultHost, resultStore, resultTools } from './result-tools.ts'
 import type { Graph, NamedTool, Tool } from '@yaks/graph'
 import { outlasted, type ScriptRun } from './outlast.ts'

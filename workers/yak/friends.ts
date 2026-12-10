@@ -33,7 +33,8 @@ import {
 import { bound, type Env } from './env.ts'
 import type { Who } from './session.ts'
 import { vouched } from './session.ts'
-import { asCaller, type Ctx, EID, flag, refuse, str, text } from './tool.ts'
+import { asCaller, type Ctx } from './tool.ts'
+import { EID, flag, refuse, str, text } from '@yaks/tools/arguments'
 import type { Update } from './operator-updates.ts'
 import type { Row as ToolRow } from './tool-words.ts'
 

@@ -17,7 +17,8 @@ import type { Vocab } from '@yaks/vocab'
 import { operatorDoor } from './build-door.ts'
 import { writeSpace } from './reach.ts'
 import { firstQueryPage, scope } from '@yaks/platform/query-line'
-import { apart, type Ctx, inSpace, SPACE, str } from './tool.ts'
+import { apart, type Ctx, inSpace, SPACE } from './tool.ts'
+import { str } from '@yaks/tools/arguments'
 
 type SpaceAt = (slug: unknown) => Promise<{ eid: string }>
 

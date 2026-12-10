@@ -5,7 +5,8 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { CallError } from '@yaks/tools'
-import { apart, type Ctx, noApp, ownSpace, rejected, seatIn } from './tool.ts'
+import { apart, type Ctx, noApp, ownSpace, seatIn } from './tool.ts'
+import { rejected } from '@yaks/tools/arguments'
 import type { App, Directory, Space } from './directory.ts'
 import { narrowed } from './grants.ts'
 

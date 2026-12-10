@@ -4,7 +4,8 @@ import { link, unlink } from '@yaks/edge'
 import { USES } from '@yaks/connections/identity'
 import { addressOf, bindingOf, comp, held } from './attached.ts'
 import { ctxOf } from './connections.ts'
-import { APP, inApp, refuse, SPACE, str, text } from './tool.ts'
+import { APP, inApp, SPACE } from './tool.ts'
+import { refuse, str, text } from '@yaks/tools/arguments'
 import { type Row, worded } from './tool-words.ts'
 
 let NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/

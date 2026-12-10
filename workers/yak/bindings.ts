@@ -9,7 +9,7 @@ import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { type Bound, type Config, requests } from './wrangler_app.ts'
 import { NAMESPACE, namespace } from './dispatch.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { accountUrl, failure, passing, resent } from '@yaks/cloudflare/api'
 
 export type Binding = Bound & { eid: string; app: string }

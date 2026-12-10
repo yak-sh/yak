@@ -9,7 +9,7 @@ import type { Answer } from '@yaks/code-mode'
 import { builderOf } from './build-door.ts'
 import type { Env } from './env.ts'
 import { GRAPH, type Graphed } from './operator-graph.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** How long a REPL lasts after its last cell. */
 export let LASTS = 60 * 60_000

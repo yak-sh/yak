@@ -39,7 +39,7 @@ import { holding, type Objects } from '@yaks/blob'
 import { type Bytes, gathered } from './bytes.ts'
 import { type Part, parts } from './form.ts'
 import { r2RawObjects } from './lib/objects.ts'
-import { refuse } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import type { Change } from './written.ts'
 import { releaseMessage } from './versions.ts'
 

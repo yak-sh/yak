@@ -30,10 +30,9 @@ import {
   inApp,
   inSpace,
   noApp,
-  refuse,
-  rejected,
   SPACE,
 } from './tool.ts'
+import { refuse, rejected } from '@yaks/tools/arguments'
 
 type Kind = keyof typeof worker.stores
 let contributions = (kind: Kind) =>
