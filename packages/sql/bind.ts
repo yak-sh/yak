@@ -106,6 +106,7 @@ import {
   lt,
   not,
   notNull,
+  op,
   or,
   type Param,
   type Query,
@@ -244,23 +245,23 @@ export type BindOpts = {
  * `membership(component, archetype)`. */
 export type Counts = { population: string; membership: string }
 
-/** How many entities hold `comp`, as a statement reads it: the sum of its
- * archetypes' counts where the store keeps them, a few rows, and otherwise a
- * count of its table, which a Durable Object bills a row for each row held. */
-let headcount = (ctx: Ctx, comp: string, stored: string): Select => {
+/** How many entities hold `comp`, from the stored archetype populations. */
+let keptCount = (ctx: Ctx, comp: string): Select | undefined => {
   let kept = ctx.counts?.()
-  return kept
-    ? select({
-      cols: [fn('coalesce', fn('sum', col('n', 'p')), lit(0))],
-      from: table(kept.membership, 'm'),
-      joins: [{ how: 'cross', src: table(kept.population, 'p') }],
-      where: and(
-        entryIs(col('component', 'm'), ctx.v, comp),
-        eq(col('archetype', 'p'), col('archetype', 'm')),
-      ),
-    })
-    : select({ cols: [count()], from: raw(stored) })
+  if (!kept) return
+  return select({
+    cols: [fn('coalesce', fn('sum', col('n', 'p')), lit(0))],
+    from: table(kept.membership, 'm'),
+    joins: [{ how: 'cross', src: table(kept.population, 'p') }],
+    where: and(
+      entryIs(col('component', 'm'), ctx.v, comp),
+      eq(col('archetype', 'p'), col('archetype', 'm')),
+    ),
+  })
 }
+
+let headcount = (ctx: Ctx, comp: string, stored: string): Select =>
+  keptCount(ctx, comp) ?? select({ cols: [count()], from: raw(stored) })
 
 // Look only far enough into the indexed range to know which source is smaller.
 let widerThan = (
@@ -4294,6 +4295,25 @@ type Root = {
   holders?: boolean
 }
 
+// An uncensused, two-sided range can drive without counting the required
+// component's whole history. Measure at most TALLIED rows of the indexed
+// window and ask whether the component holds at least that many; favor the
+// window if both reach the cap.
+let rangeFirst = (range: Select, stored: string): Cond => {
+  let span = select({
+    cols: [count()],
+    from: from({ ...range, limit: lit(TALLIED) }),
+  })
+  // An empty required table answers no rows on either road, so probing
+  // its first row when the window is empty is enough.
+  return exists(select({
+    cols: [lit(1)],
+    from: raw(stored),
+    limit: lit(1),
+    offset: fn('max', lit(0), op('-', sub(span), lit(1))),
+  }))
+}
+
 let indexedRelation = (
   ctx: Ctx,
   clauses: Clause[],
@@ -4838,19 +4858,37 @@ let indexedRelation = (
       // row ever created, so a day of usage was read by driving all 601,944
       // usage rows where the day's own range seeks 55,796.
       let at = root.pred!.path.join('.')
-      let range = and(
-        ...flattened(clauses).filter((c): c is Pred =>
-          c.kind == 'pred' && !c.not && !c.where &&
-          c.path.join('.') == at && ['<', '<=', '>', '>='].includes(opOf(c))
-        ).map((c) =>
-          clause(probe, c)
-        ),
+      let bounds = flattened(clauses).filter((c): c is Pred =>
+        c.kind == 'pred' && !c.not && !c.where &&
+        c.path.join('.') == at && ['<', '<=', '>', '>='].includes(opOf(c))
       )
-      // Compare physical keys before reading content or visibility. The
-      // range stops after the component population plus one, read from the
-      // store's counts: a COUNT(*) of the component walks its whole table,
-      // billed a row for each row in a Durable Object.
-      dense = not(widerThan(ctx, drawn(root)!, range, present, stored))
+      let range = select({
+        cols: [lit(1)],
+        from: raw(drawn(root)!),
+        where: and(...bounds.map((c) =>
+          clause(probe, c)
+        )),
+      })
+      let kept = keptCount(ctx, present)
+      let twoSided = bounds.some((c) => opOf(c).startsWith('<')) &&
+        bounds.some((c) => opOf(c).startsWith('>'))
+      if (!kept && twoSided) {
+        // COUNT(*) reads the entire component in a Durable Object. Bound
+        // both probes, and use their answer for both arms of the statement.
+        let first = rangeFirst(range, stored)
+        let name = fresh(ctx, [render(first, ctx.v).sql], '__road_choice_')
+        let chosen = sub(select({ cols: [col('first')], from: table(name) }))
+        return roads(ctx, s, from, root.comp, page, [
+          [owning(), not(chosen)],
+          [indexed, chosen],
+        ], [{
+          name,
+          q: select({ cols: [as(first, 'first')] }),
+          materialized: true,
+        }])
+      }
+      let population = kept ?? select({ cols: [count()], from: raw(stored) })
+      dense = not(exists({ ...range, limit: lit(1), offset: sub(population) }))
     }
     if (seek) {
       let reached = render(reaching(ctx, seek.hops, seek.pred).owners, ctx.v)
@@ -5019,6 +5057,7 @@ let roads = (
   comp: string,
   page: number | undefined,
   arms: [Select, Cond][],
+  with_?: Cte[],
 ): Select => {
   let gated = (q: Select, enabled: Cond) => {
     let gate = render({
@@ -5040,6 +5079,7 @@ let roads = (
   let union = render({
     t: 'compound',
     op: 'union all',
+    with: with_,
     parts: arms.map(([q, enabled]) => gated(q, enabled)),
   }, ctx.v)
   return {

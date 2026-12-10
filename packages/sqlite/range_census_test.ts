@@ -15,6 +15,7 @@ let comp = (properties = {}, index?: string[][]) => ({
 let vocab = loadVocab({
   $defs: {
     entity: comp(),
+    entry: comp(),
     usage: comp({ tokens: { type: 'number' } }),
     bookmark: comp(),
     created: comp({ at: { type: 'string', format: 'date-time' } }, [['at']]),
@@ -102,4 +103,33 @@ test('a range count still excludes a tombstoned owner', () => {
   driver.query(insert('tombstone', { entity: id, deleted_at: at(5, 0) }))
   equal(s.rows(line), [{ value: '', n: 2999 }])
   equal(s.rows(line, { graves: true }), [{ value: '', n: 3000 }])
+})
+
+// The Operator's usage page ran without a stored census. To pick a plan for
+// 500 rows it counted the entire entry table, once for each alternative.
+test('an EID page in a usage window does not count the entry history', () => {
+  let { driver, steps } = stepping()
+  let s = storage(driver, vocab)
+  s.install()
+  let eid = (i: number) => `entry-${String(i).padStart(5, '0')}`
+  let history = Array.from({ length: 30_000 }, (_, i) => ({
+    entity: { eid: eid(i) },
+    entry: {},
+    created: { at: at(1, 0) },
+  }))
+  let recent = Array.from({ length: 550 }, (_, i) => ({
+    entity: { eid: eid(i + history.length) },
+    entry: {},
+    usage: { tokens: 1 },
+    created: { at: at(2, 0) },
+  }))
+  seed(s, [...history, ...recent])
+  let q = `.entry .usage .created.at>=${at(2, 0)} .created.at<${at(3, 0)}` +
+    ` .order=entity.eid .after=${eid(30_009)} .limit=500` +
+    ' .fields=usage.tokens,created.at'
+  let start = steps()
+  let page = s.rows(q)
+  equal(page.map((r) => r.eid), recent.slice(10, 510).map((b) => b.entity.eid))
+  let cost = steps() - start
+  ok(cost < 80_000, `${cost} VM steps`)
 })
