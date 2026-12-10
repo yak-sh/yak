@@ -5,6 +5,7 @@
   "exports": {
     ".": "./mod.ts",
     "./provider": "./provider.ts",
+    "./documents": "./documents.ts",
     "./graph": "./graph.ts"
   },
   "runs": {

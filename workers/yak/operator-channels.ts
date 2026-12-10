@@ -30,7 +30,8 @@ import type { Role, Space } from '@yaks/platform/directory-types'
 import { customFrom, mailSenderToken, operatorAddress } from './mail-sender.ts'
 import { mailedTo } from './post.ts'
 import type { Env } from './env.ts'
-import { extractor, legible } from './documents.ts'
+import { extractor } from './documents.ts'
+import { legible } from '@yaks/workers-ai/documents'
 import { pageText } from '@yaks/platform/document-index'
 import { isPdf, supported } from '@yaks/platform/documents'
 import { envelope, signed, signedFor } from '@yaks/platform/letters'
@@ -349,7 +350,7 @@ export let fileText = async (env: Env, space: Space, file: File) => {
   if (file.mime.startsWith('image/')) {
     // A picture is read by what its bytes are, not the type it was sent
     // with, and one the vision model can't take is converted first.
-    let seen = await legible(env, kept)
+    let seen = await legible(env.IMAGES, kept)
     if (!seen) return UNREAD_PICTURE
     return extractor(
       env,

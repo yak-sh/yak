@@ -2,6 +2,7 @@
 // upload bytes, PDF rasterization and conversion through Workers AI.
 import { mediaTypeOf } from '@yaks/blob'
 import { requestTimedOut } from '@yaks/workers-ai'
+import { markdown } from '@yaks/workers-ai/documents'
 import { type SplitScan, transcribe } from '@yaks/platform/document-ocr'
 import type { Stored } from './graph.ts'
 import { directoryOf } from './directory.ts'
@@ -18,38 +19,6 @@ import {
 
 export let VISION = '@cf/google/gemma-4-26b-a4b-it'
 export let ANSWER = '@cf/google/gemma-4-26b-a4b-it'
-export type Conversion = { format: string; data?: string; error?: string }
-export type Markdown = (
-  file: { name: string; blob: Blob },
-) => Promise<Conversion>
-// Cloudflare Images' code for a format it can't read.
-let UNSUPPORTED = 9520
-
-/**
- * A picture as bytes the vision model reads: PNG, JPEG, GIF and WebP as they
- * are, anything Cloudflare Images reads (an iPhone's HEIC photo, say)
- * converted to JPEG, and undefined for what neither reads.
- */
-export let legible = async (
-  env: Pick<Stored['env'], 'IMAGES'>,
-  bytes: Uint8Array<ArrayBuffer>,
-): Promise<{ bytes: Uint8Array<ArrayBuffer>; mime: string } | undefined> => {
-  let mime = mediaTypeOf(bytes)
-  if (mime) return { bytes, mime }
-  if (!env.IMAGES) return
-  try {
-    let out = await env.IMAGES.input(new Blob([bytes]).stream())
-      .output({ format: 'image/jpeg' })
-    return {
-      bytes: new Uint8Array(await out.response().arrayBuffer()),
-      mime: 'image/jpeg',
-    }
-  } catch (e) {
-    if ((e as { code?: number }).code == UNSUPPORTED) return
-    throw e
-  }
-}
-
 export let documentSource =
   (at: Stored): DocumentSource => async ({ blob, name, mime }) => {
     let env = at.env
@@ -131,17 +100,11 @@ export let extractor = (
       if (plain(mime) || /\.(txt|md)$/i.test(name)) {
         return await file.text()
       }
-      if (!env.AI?.toMarkdown) throw new Error('No document converter bound')
-      let converted = await env.AI.toMarkdown({
-        name: name || 'document',
-        blob: await file.blob(),
-      })
-      if (converted.format == 'error' || converted.data == null) {
-        throw new UnreadableDocument(
-          'Document conversion failed: ' + converted.error,
-        )
+      let converted = await markdown(env.AI, name, file)
+      if ('reason' in converted) {
+        throw new UnreadableDocument(converted.reason)
       }
-      return converted.data
+      return converted.text
     },
   }
 }

@@ -345,7 +345,7 @@ export type Env = AdSettings & {
   AI?: {
     run(model: string, input: unknown, opts?: unknown): Promise<unknown>
     gateway?(id: string): { getUrl(provider?: string): Promise<string> }
-    toMarkdown?: import('./documents.ts').Markdown
+    toMarkdown?: import('@yaks/workers-ai/documents').Markdown
   }
   AI_GATEWAY?: string
   GOOGLE_VERTEX_SERVICE_ACCOUNT?: string
@@ -482,7 +482,7 @@ export type Env = AdSettings & {
     warm(): Promise<void>
   }
   // Cloudflare Images (wrangler.toml `[images]`), which converts a picture
-  // the vision model can't read to one it can (documents.ts `legible`).
+  // the vision model can't read to one it can (@yaks/workers-ai/documents).
   // Absent in a test run and the workerd probes.
   IMAGES?: Images
   MEDIA?: Media

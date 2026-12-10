@@ -48,6 +48,13 @@ equal(reply.usage, {
 Model identifiers are Workers AI's own `@cf/…` names. Tool use depends on the
 model you choose.
 
+## Document conversion
+
+`@yaks/workers-ai/documents` adapts the Workers AI `toMarkdown` binding and
+Cloudflare Images. `markdown` returns converted text or the binding's format
+failure. `legible` keeps image types the vision model can read and asks the
+Images binding to convert other supported formats to JPEG.
+
 ## What is sent and read
 
 A request becomes one
