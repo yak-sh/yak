@@ -194,7 +194,7 @@ export type TreesRead = {
 /** The entries of trees already read, by object id, the newest `most`. A
  * tree's id is the digest of its body, so what one read says stands for good,
  * whichever store it came from: a process that keeps one and hands it to
- * {@link listTrees} and {@link diffTrees} reads each tree once. */
+ * {@link listTrees} reads each tree once. */
 export let treesRead = (most = 4_000): TreesRead => {
   let held = new Map<string, TreeItem[]>()
   return {
@@ -293,75 +293,6 @@ export let listTrees = async (
         : [[path + e.name, shas.get(e.oid)!] as [string, string]]
     )
   return new Map(trees.map((t) => [t, Object.fromEntries(under(t, ''))]))
-}
-
-/** The paths one tree added, changed and removed over another. */
-export type Changes = { added: string[]; changed: string[]; removed: string[] }
-
-/** What each pair of trees changed, the tree before (null for none) to the
- * tree after. A directory both hold the same is the same all the way down, so
- * only the directories that differ are read, and no file's row at all: a file
- * named by the same object id is the same file. The pairs are walked together,
- * a level at a time, so a directory several of them reach is read once.
- *
- * ```ts
- * // let [d] = await diffTrees(g, bytes, [[v1.tree, v2.tree]])
- * // d.changed // ['index.html']
- * ```
- */
-export let diffTrees = async (
-  g: Pick<Writes, 'read'>,
-  bytes: Blobs,
-  pairs: [before: string | null, after: string][],
-  read?: TreesRead,
-): Promise<Changes[]> => {
-  type Step = { n: number; path: string; a: string | null; b: string | null }
-  let entries = new Map<string, TreeItem[]>()
-  let out: Changes[] = pairs.map(() => ({
-    added: [],
-    changed: [],
-    removed: [],
-  }))
-  let steps: Step[] = pairs.flatMap(([a, b], n) =>
-    a == b ? [] : [{ n, path: '', a, b }]
-  )
-  while (steps.length) {
-    let ids = [
-      ...new Set(
-        steps.flatMap((s) => [s.a, s.b]).filter((t): t is string =>
-          !!t && !entries.has(t)
-        ),
-      ),
-    ]
-    for (let [tree, children] of (await treesAt(g, bytes, ids, read)).entries) {
-      entries.set(tree, children)
-    }
-    let named = (tree: string | null) =>
-      new Map((tree ? entries.get(tree)! : []).map((e) => [e.name, e]))
-    let next: Step[] = []
-    for (let { n, path, a, b } of steps) {
-      let [was, now] = [named(a), named(b)]
-      let d = out[n]
-      for (let name of new Set([...was.keys(), ...now.keys()])) {
-        let x = was.get(name), y = now.get(name), at = path + name
-        if (x && y && x.oid == y.oid && x.dir == y.dir) continue
-        if (x?.dir || y?.dir) {
-          next.push({
-            n,
-            path: at + '/',
-            a: x?.dir ? x.oid : null,
-            b: y?.dir ? y.oid : null,
-          })
-        }
-        let file = (e?: TreeItem) => !!e && !e.dir
-        if (file(x)) (file(y) ? d.changed : d.removed).push(at)
-        else if (file(y)) d.added.push(at)
-      }
-    }
-    steps = next
-  }
-  for (let d of out) for (let paths of Object.values(d)) paths.sort()
-  return out
 }
 
 /**
