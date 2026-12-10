@@ -1829,6 +1829,7 @@ export class Store extends Durable {
     return this.#shape(JSON.stringify(widened(
       appDoc(this.#get('vocab') ?? '{}'),
       said.map((text) => appDoc(text)),
+      (name) => shape.vocab.def(name),
     )))
   }
 

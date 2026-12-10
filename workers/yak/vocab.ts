@@ -395,9 +395,11 @@ export let grew = (
 /**
  * `main` with every word `others` add to it: each component it lacks, and
  * each property a component it has lacks, as the other declares it. A word
- * `main` declares keeps its own declaration. What a store's schema holds
- * beside its own words, for the words its branches speak (graph.ts
- * `#fitted`).
+ * main speaks keeps its own declaration, whether `main` declares it or a
+ * package it loads does (`spoken`, its composed `Vocab.def`): a branch that
+ * still declares a component a package now gives main adds only the
+ * properties the package's lacks. What a store's schema holds beside its own
+ * words, for the words its branches speak (graph.ts `#fitted`).
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -405,18 +407,30 @@ export let grew = (
  * let draft = { $defs: {
  *   card: { properties: { name: { type: 'number' }, color: { type: 'string' } } },
  *   note: { properties: { text: { type: 'string' } } },
+ *   job: { properties: { source: { type: 'string' } } },
  * } }
- * assertEquals(widened(main, [draft]).$defs, {
+ * let spoken = (name: string) =>
+ *   name == 'job' ? { properties: { state: { type: 'object' } } } : undefined
+ * assertEquals(widened(main, [draft], spoken).$defs, {
  *   card: { properties: { name: { type: 'string' }, color: { type: 'string' } } },
  *   note: { properties: { text: { type: 'string' } } },
+ *   job: { properties: { source: { type: 'string' }, state: { type: 'object' } } },
  * })
  * ```
  */
-export let widened = (main: VocabDoc, others: VocabDoc[]): VocabDoc => {
+export let widened = (
+  main: VocabDoc,
+  others: VocabDoc[],
+  spoken: (name: string) => PropSchema | undefined = () => undefined,
+): VocabDoc => {
   let defs = { ...main.$defs }
   for (let other of others) {
     for (let [name, def] of Object.entries(other.$defs ?? {})) {
-      let had = defs[name]
+      let had = defs[name] ?? spoken(name)
+      let adds = Object.keys(def.properties ?? {}).some((p) =>
+        !had?.properties?.[p]
+      )
+      if (had && !adds) continue
       defs[name] = had
         ? {
           ...had,
