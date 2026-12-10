@@ -454,7 +454,11 @@ export let hosting = (env: Bindings): Kernel => ({
         cost.reported,
         { source: frozen.provider.name },
       )
-    } else if (!budgetRefusal(receipt.failure)) {
+    } else if (
+      // An interruption is reported as itself; its unknown cost is part of
+      // that one failure, not a second.
+      !budgetRefusal(receipt.failure) && !receipt.failure?.interrupted
+    ) {
       await hosting(env).report(job, {
         code: 'inference_cost',
         interrupted: false,

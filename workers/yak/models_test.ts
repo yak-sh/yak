@@ -300,9 +300,14 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
         return Promise.resolve()
       },
     }
-    // An ask of its own that the executor finished with `reply`: its frozen
-    // request copied from the first, its receipt, and its rows to write.
-    let receipted = async (reply: Comp, more: Comp = {}) => {
+    // An ask of its own that the executor finished with `reply`, or with
+    // `failure`: its frozen request copied from the first, its receipt, and
+    // its rows to write.
+    let receipted = async (
+      reply: Comp | undefined,
+      more: Comp = {},
+      failure?: Comp,
+    ) => {
       let call = crypto.randomUUID(), session = crypto.randomUUID()
       let next = {
         ...job,
@@ -320,7 +325,10 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
       )
       await v.env.MODEL_RECEIPTS!.put(
         next.receipt,
-        JSON.stringify({ call, reply: { model: SEED, ...reply } }),
+        JSON.stringify({
+          call,
+          ...reply ? { reply: { model: SEED, ...reply } } : { failure },
+        }),
       )
       return {
         job: next,
@@ -359,6 +367,16 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
     }
     assertEquals(reports.length, 2)
     assertEquals(reports[0][0].entity.eid, reports[1][0].entity.eid)
+    // A generation cut off after submission is reported once, by the
+    // executor, as its interruption; delivery adds no unknown-cost report.
+    let lost = await receipted(undefined, {}, {
+      code: 'media_missing',
+      interrupted: true,
+      reason: 'No private media receipt for this call',
+    })
+    await store.apply(lost.rows)
+    await host.delivered(lost.job)
+    assertEquals(reports.length, 2)
     assertEquals((await v.spent()).meter!.models, MONTH)
     let [cost] = await v.read(`.entry.session=${session}&.cost&*`)
     assertEquals(cost.cost, { dollars: 0.125, reported: true })
