@@ -35,7 +35,7 @@ import type {
   Route,
   Told,
 } from '@yaks/api'
-import type { Feed, Host, Role } from './mod.ts'
+import type { Feed, Host, Role, View } from './mod.ts'
 import {
   type Config,
   type Configured,
@@ -68,6 +68,7 @@ type Built =
   | 'filters'
   | 'tools'
   | 'registry'
+  | 'over'
   | 'search'
   | 'reply'
   | 'runner'
@@ -448,7 +449,7 @@ export let assemble = (
         revised = at
         made = calls = undefined
       }
-      let makeTools: (() => Registry) | undefined
+      let makeTools: ((view?: View) => Registry) | undefined
       let makeRunner: (() => Runner) | undefined
       let toolPart = part
       let host: Host = {
@@ -533,6 +534,10 @@ export let assemble = (
           if (!makeTools) throw new Error('the tools are not built yet')
           current()
           return made ??= makeTools()
+        },
+        over: (view) => {
+          if (!makeTools) throw new Error('the tools are not built yet')
+          return makeTools(view)
         },
         get runner() {
           if (!makeRunner) throw new Error('the tool runner is not built yet')
@@ -767,15 +772,27 @@ export let assemble = (
       //
       // A plugin's own tools are listed from its vocabulary and run by its
       // `./tools`, imported the first time one of them is called.
-      makeTools = () => {
-        toolPart?.('tools')
+      makeTools = (view?: View) => {
+        // What a view's tools are made over is the view alone: nothing of
+        // this host's own ranking reaches past its sight.
+        let search = view ? view.search : ranked
+        let viewed = (at: Host): Host =>
+          view
+            ? Object.create(at, {
+              graph: { get: () => view.graph },
+              search: { value: view.search },
+              meaning: { value: view.meaning },
+              reader: { value: undefined },
+            })
+            : at
+        if (!view) toolPart?.('tools')
         let sources = new Map<string, NamedTool[]>()
         if (binding.tools?.generic !== false) {
-          let generic = tier({ search: ranked, keywords: vocab.keywords })
-          observed.tier(generic)
+          let generic = tier({ search, keywords: vocab.keywords })
+          if (!view) observed.tier(generic)
           sources.set('@yaks/graph', generic)
         }
-        if (binding.tools) {
+        if (binding.tools && !view) {
           let own = binding.tools.offer(host)
           observed.tier(own, binding.tools.package)
           sources.set(binding.tools.package, own)
@@ -784,8 +801,10 @@ export let assemble = (
           if (facets !== undefined && !facets.includes('tools')) continue
           let tools = loadTools(docs, async () => {
             let code = await observedLoad(plugin, 'tools')
-            let runs =
-              code?.runs?.(forPackage(plugin), optionsOf(plugin, options)) ?? {}
+            let runs = code?.runs?.(viewed(forPackage(plugin)), {
+              ...optionsOf(plugin, options),
+              ...view?.with?.[plugin],
+            }) ?? {}
             let declarations = toolsIn(docs)
             let names = declarations.map((d) => d.name ?? toolName(d))
             let joined = declarations.filter((d) =>
@@ -794,11 +813,13 @@ export let assemble = (
                 'function'
             ).map((d) => d.name ?? toolName(d))
             // loadTools joins the whole module; a missing run rejects that join.
-            observed.runs(
-              plugin,
-              joined,
-              joined.length == names.length ? joined : [],
-            )
+            if (!view) {
+              observed.runs(
+                plugin,
+                joined,
+                joined.length == names.length ? joined : [],
+              )
+            }
             return runs
           }).map((tool) => ({ ...tool, ...toolIn(tool, plugin) }))
           sources.set(plugin, [...sources.get(plugin) ?? [], ...tools])

@@ -106,7 +106,9 @@ await g.apply([
 ])
 
 let tool = async (name: string, args: Record<string, unknown>) => {
-  let out = await runs({ asking: () => asking(g, answering) })[name]!({
+  let out = await runs(undefined, {
+    asking: () => asking(g, answering),
+  })[name]!({
     entity: { eid: crypto.randomUUID() },
     call: { args },
     $actor: { by: jeff },

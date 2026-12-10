@@ -1,7 +1,14 @@
 /** Portable assembly binds the same facets over storage with no box resources. */
 import { memoryBlobs } from '@yaks/blob'
 import { effects } from '@yaks/effects'
-import { type Bundle, type Comp, graph, mint, type Plugin } from '@yaks/graph'
+import {
+  type Bundle,
+  type Comp,
+  type Graph,
+  graph,
+  mint,
+  type Plugin,
+} from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { ramVault } from '@yaks/secrets'
 import { equal, test, throws } from '@yaks/testing'
@@ -12,6 +19,7 @@ import { assemble, assembly, type Binding, prepare } from './assembly.ts'
 import { compositionAnatomy } from './anatomy.ts'
 import type { Config } from './config.ts'
 import type { Facets, Load } from './facets.ts'
+import type { View } from './mod.ts'
 
 let facets: Partial<Facets> = {
   vocab: {
@@ -890,4 +898,69 @@ test('a host’s own tools are made again as their revision moves, and leave out
   let first = host.runner
   said = 'two'
   equal([names(), host.runner === first], [['book_list', 'said_two'], false])
+})
+
+test('tools made over a view read, rank and are lent only what the view gives', async () => {
+  let lent: unknown[] = []
+  let viewing: Partial<Facets> = {
+    vocab: {
+      docs: [{
+        $defs: {
+          book: {
+            component: true,
+            type: 'object',
+            properties: { title: { type: 'string' } },
+          },
+          book_list: { tool: true, description: 'List', input: {} },
+          book_rank: { tool: true, description: 'Rank', input: {} },
+        },
+      }],
+    },
+    tools: {
+      runs: (host, options) => (lent.push(options.lent), {
+        // Each reads what its host lends, not the graph it is called on.
+        book_list: () => host.graph.read('.book'),
+        book_rank: async () => [...await host.search?.('book') ?? []],
+      }),
+    },
+  }
+  let { host } = (await assembly(
+    config,
+    ['graph'],
+    (_, name) => Promise.resolve(viewing[name] ?? null),
+  )).bind({
+    ...binding(),
+    search: (host) => () => host.graph.read('.book'),
+    tools: { package: 'host', offer: () => [] },
+  })
+  await host.graph.apply(['kept', 'hidden'].map((eid) => ({
+    entity: { eid },
+    book: { title: eid },
+  })))
+  let seen = (bs: Bundle[]) => bs.filter((b) => b.entity.eid == 'kept')
+  let graph: Graph = {
+    ...host.graph,
+    read: async (q, o) => seen(await host.graph.read(q, o)),
+  }
+  let ran = async (view: View, name: string) =>
+    (await host.over(view).get(name)!.run(
+      { entity: { eid: mint() }, call: { name, args: {} } },
+      view.graph,
+    ) as Bundle[]).map((b) => b.entity.eid)
+  let names = (view: View) => host.over(view).list().map((t) => t.name)
+  let view = {
+    graph,
+    search: async () => seen(await host.graph.read('.book')),
+    with: { library: { lent: 'over' } },
+  }
+  equal(
+    [await ran(view, 'book_list'), await ran(view, 'book_rank')],
+    [['kept'], ['kept']],
+  )
+  equal(lent, ['over', 'over'])
+  // Without a search of its own, a view ranks nothing, the host's included.
+  equal(await ran({ graph }, 'book_rank'), [])
+  equal(names(view).includes('search'), true)
+  equal(names({ graph }).includes('search'), false)
+  equal(host.tools.some((t) => t.name == 'search'), true)
 })

@@ -1,9 +1,10 @@
 // The space's work its Operator keeps in its own store, with the tools the
 // packages declare for it: tasks and the questions the Operator asks
 // (@yaks/task), and goals and the work that serves them (@yaks/goal). The
-// Operator holds these tools (operator.ts `operatorRoster`) and the connector
-// lists the same declarations (package-tools.ts), so a task or a goal made
-// through either is kept in one place, the space's Operator store.
+// Operator holds these tools as its store composes them
+// (@yaks/platform/operator-own) and the connector lists the same
+// declarations (package-tools.ts), so a task or a goal made through either is
+// kept in one place, the space's Operator store.
 //
 // The connector also lists the sessions that work the space's tasks and the
 // comments on them (@yaks/spawn, @yaks/kernel's `comment_new`): a session is
@@ -58,17 +59,11 @@ let unlisted = new Set([
   'session_wait',
 ])
 
-/** The work tools the Operator holds. */
-export let held = (): NamedTool[] =>
-  [
-    ...loadTools([taskDoc], taskRuns()),
-    ...loadTools([goalDoc], goalRuns()),
-  ].filter((t) => t.name != 'decision_answer')
-
-// Every work tool, the connector's sessions and comments beside the
-// Operator's own.
+// Every work tool the connector runs in the Operator's store: its tasks and
+// goals, and the sessions and comments on them.
 let all = (): NamedTool[] => [
-  ...held(),
+  ...loadTools([taskDoc], taskRuns()),
+  ...loadTools([goalDoc], goalRuns()),
   ...loadTools([spawnDoc], spawnRuns()),
   ...loadTools([kernelDoc], commentRuns()),
 ]

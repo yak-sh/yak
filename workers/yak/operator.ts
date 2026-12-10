@@ -127,14 +127,11 @@ import {
   watched,
 } from '@yaks/tools'
 import { seatsAs } from './people.ts'
-import { asked as showArgs, loadTools, textSearch } from '@yaks/graph/tools'
-import { memoryDoc } from '@yaks/memory/vocab'
-import { trialDoc } from '@yaks/trial/vocab'
-import { type Options as Trials, runs as trialRuns } from '@yaks/trial/tools'
+import { asked as showArgs } from '@yaks/graph/tools'
+import type { Options as Trials } from '@yaks/trial/tools'
 import { ORACLE } from '@yaks/topic'
-import { runs as memoryRuns } from '@yaks/memory/tools'
-import { memoryAudience } from '@yaks/platform/operator-memory'
-import { held, workNames } from './operator-tasks.ts'
+import { GENERIC, own as ownOf } from '@yaks/platform/operator-own'
+import { workNames } from './operator-tasks.ts'
 import { conversationTask } from '@yaks/platform/task-rows'
 import { taskText } from '@yaks/task/text'
 import { worded } from '@yaks/tools'
@@ -461,28 +458,19 @@ let nowhere = (tool: string, error: unknown): error is CallError =>
     tool != 'graph_show' && error.message.includes(' names nothing'))
 let OWN_ONLY = 'This reads your own store: your conversations and their ' +
   "entries, memories and tasks; an app's rows are read with graph_show"
-// Its memories, and the skills the space keeps beside them, are its own
-// store's alone (@yaks/harness `skillRead`).
-let mine = new Set([
-  'memory_save',
-  'memory_recall',
-  'memory_forget',
-  'memory_around',
-  skillRead.name,
-  // The Reads its persona names, the base's read from the directory.
-  'read_open',
-  // A space improves its skills by trials there (operator-trials.ts).
-  ...Object.keys(trialRuns()),
-])
+// The skills the space keeps beside its memories are its own store's alone
+// (@yaks/harness `skillRead`), and the Reads its persona names are the
+// base's, read from the directory.
+let READS = [skillRead.name, 'read_open']
 // The connector's tools the Operator holds as its own: memory_save and
 // memory_recall are its own memories (the space's are store_memory_save and
 // store_memory_recall), the tasks and goals are its own store's
-// (operator-tasks.ts), mail_send is its own letter for the person it works
-// for (an app's is store_mail_send), and operator_chat, operator_read and the
-// conversation tools reach the Operator itself, whose fork, spawn and reads
-// with self are its own of them: held through the connector, a read of its
-// own conversation would leave its object and come back in through the
-// kernel's door.
+// (@yaks/platform/operator-own), mail_send is its own letter for the person
+// it works for (an app's is store_mail_send), and operator_chat,
+// operator_read and the conversation tools reach the Operator itself, whose
+// fork, spawn and reads with self are its own of them: held through the
+// connector, a read of its own conversation would leave its object and come
+// back in through the kernel's door.
 let connectorConversations = [
   'operator_chat',
   'operator_run',
@@ -493,12 +481,14 @@ let connectorConversations = [
   'conversation_read',
   'conversation_recent',
 ]
-let ownNamed = new Set([
-  ...mine,
+// What the apps' listing never offers it, beside the tools its own store
+// holds under the same names (@yaks/platform/operator-own).
+let elsewhere = [
+  ...READS,
   ...workNames,
   'mail_send',
   ...connectorConversations,
-])
+]
 // Where the Operator finds what it no longer holds in front of it, which
 // `SELF` and the memory loop give it, is the base persona's
 // plugins/yaks-app/persona/remembering.md.
@@ -965,21 +955,20 @@ export let operatorRoster = async (
   // who writes in the space: its memories, tasks and conversations are the
   // space's work, none of a stranger's business (D-151808).
   let landing = ledger(g)
-  let self = seenBy(work, { person: ctx.person, member })
+  // Its own tools are its store's composed ones, each over the store as the
+  // person reads it: none of them reads a row they could not.
+  let kept = ownOf(work, { person: ctx.person, member }, {
+    with: { '@yaks/trial': trials ?? {} },
+  })
+  let self = kept.graph
+  let packaged = kept.tools.filter((t) => kept.from(t.name) != GENERIC)
+  let ownNamed = new Set([...elsewhere, ...packaged.map((t) => t.name)])
   let memories = member
-    ? loadTools([memoryDoc], memoryRuns()).map((t) =>
-      t.name == 'memory_save' ? memoryAudience(t, ctx.person) : t
-    )
+    ? packaged.filter((t) => kept.from(t.name) == '@yaks/memory')
     : []
   let own = new Map(
     member
-      ? [
-        ...listing({ graph: self, search: textSearch(self) }),
-        ...memories,
-        ...loadTools([trialDoc], trialRuns(trials)),
-        ...held(),
-        skillRead,
-      ].map(namedTool).map((t) => [t.name, t])
+      ? [...kept.tools, skillRead].map(namedTool).map((t) => [t.name, t])
       : [],
   )
   // Every turn opens the Reads its persona lists, a stranger's helper's too:
@@ -1295,7 +1284,7 @@ export let operatorRoster = async (
     }),
     { ...shaped(reads), run: run(reads, work.g, work.g, 'own') },
     ...[...own.values()]
-      .filter((t) => mine.has(t.name) || workNames.has(t.name))
+      .filter((t) => kept.from(t.name) != GENERIC)
       .map((t) => {
         let tool = watchable(
           {

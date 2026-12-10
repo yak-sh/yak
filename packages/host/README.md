@@ -52,6 +52,14 @@ registers plugin resource cleanup. The concrete host stops admission through
 `close()` before closing its graph or reporter. Cleanup runs once in reverse
 registration order; a failed cleanup still lets the remaining cleanups run.
 
+`Host.over(view)` makes the generic tier and the plugins' tools again over one
+reader's sight of the graph: `view.graph` as they read it, and the `search` and
+`meaning` that rank only among what it admits. Each plugin's runs are handed
+that graph, search and meaning in place of the host's, so a tool reads nothing
+past the view; `view.with` lends a plugin's runs options over it by the plugin's
+name. A space's Operator holds its store's tools so, over the store as its
+person reads it (@yaks/platform/operator-own).
+
 A host with synchronous transactions can call `prepare(config, roles, load)`
 before opening storage, then `assemble(config, roles, load, prepared, opts)`
 inside its transaction. `opts.words` supplies an already-loaded `Words` value

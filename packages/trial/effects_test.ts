@@ -131,7 +131,7 @@ let open = async (model = fake()) => {
   await g.apply([{ entity: { eid: 'space' }, doc: { title: 'A space' } }])
   let tool = async (name: string, args: Record<string, unknown>) => {
     // The runner applies what a tool answers, less its words, as the caller.
-    let out: Bundle[] = await runs({
+    let out: Bundle[] = await runs(undefined, {
       asking: () => asking(g, model.answering),
       notice: (round) => `Cases of ${(round.round as Any).skill} go public.`,
     })[name]!(

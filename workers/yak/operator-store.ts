@@ -392,6 +392,9 @@ export let operatorGraph = (plan: Assembly, bound: Bound) => {
     known,
     // A tool's answer as its reader reads it (@yaks/tools `drawing`).
     readable: drawing(host.vocab, known),
+    /** its composed tools, made over one reader's sight of it (@yaks/host
+     * `over`, @yaks/platform/operator-own) */
+    over: host.over,
   }
 }
 

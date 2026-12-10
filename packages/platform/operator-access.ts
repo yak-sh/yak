@@ -248,9 +248,11 @@ let naming = (g: Graph, bundles: Bundle[]): Named[] =>
 export let seenBy = (
   store: { g: Graph; marks?: Pick<Meta, 'get'> },
   reader: Reader,
-): Graph => {
-  let { g } = store
-  let { visibility } = sight(store, reader)
+): Graph => screened(store.g, sight(store, reader).visibility!)
+
+// `g` as it reads through `visibility`, in every reading of it: a namespace a
+// package's tools read it in (@yaks/graph `toolIn`) keeps the same sight.
+let screened = (g: Graph, visibility: ReadOpts['visibility']): Graph => {
   let narrow = (opts?: ReadOpts): ReadOpts => ({ ...opts, visibility })
   // The batch with every id it names resolved as the reader sees it.
   let within = async (bundles: Bundle[]) => {
@@ -282,8 +284,15 @@ export let seenBy = (
     }
     return out
   }
-  return {
+  let self: Graph = {
     ...g,
+    in: (ns, as) => {
+      let local = g.in(ns, as)
+      return local === g ? self : screened(local, visibility)
+    },
+    scope: (opts) => g.scope(narrow(opts)),
+    ask: (query, opts) => g.ask(query, narrow(opts)),
+    answer: (bundles, opts, screen) => g.answer(bundles, narrow(opts), screen),
     read: (query, opts) => g.read(query, narrow(opts)),
     rows: (query, opts) => g.rows(query, narrow(opts)),
     get: (eids, comps, opts) => g.get(eids, comps, narrow(opts)),
@@ -291,6 +300,7 @@ export let seenBy = (
     address: (ids, kind, opts) => g.address(ids, kind, narrow(opts)),
     apply: async (bundles, opts) => g.apply(await within(bundles), opts),
   }
+  return self
 }
 
 /** A write a person may not make, answered 403 (@yaks/graph `STATUS`). */

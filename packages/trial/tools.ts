@@ -146,8 +146,9 @@ let person = async (graph: Graph, word: string) => {
   return eid
 }
 
-/** The tools this package runs. */
-export let runs = (o: Options = {}): Runs => ({
+/** The tools this package runs, with who answers a round's calls and what
+ * its answers add, as the host lends them over the graph they run on. */
+export let runs = (_host?: unknown, o: Options = {}): Runs => ({
   trial_plan: async (call, graph) => {
     let file = plan(argsOf(call).round)
     let { round, removed } = await load(graph, file, actorOf([call]))

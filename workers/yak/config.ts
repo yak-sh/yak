@@ -266,9 +266,11 @@ export let operatorConfig: Config = {
     { use: '@yaks/kernel', facets: ['vocab'] },
     provenance,
     { use: '@yaks/doc', facets: ['vocab'] },
-    { use: '@yaks/task', facets: ['vocab'] },
-    // The space's goals and the work that serves them (operator-tasks.ts).
-    { use: '@yaks/goal', facets: ['vocab'] },
+    // Its tasks and the questions it asks, and the space's goals and the work
+    // that serves them, with their tools, which the Operator holds over the
+    // store as its person reads it (@yaks/platform/operator-own).
+    { use: '@yaks/task', facets: ['vocab', 'tools'] },
+    { use: '@yaks/goal', facets: ['vocab', 'tools'] },
     { use: '@yaks/project', facets: ['vocab'] },
     { use: '@yaks/persona', facets: ['vocab'] },
     { use: '@yaks/session', facets: ['vocab', 'graph'] },
@@ -317,7 +319,7 @@ export let operatorConfig: Config = {
     // The rounds a skill is compared and improved in (operator-trials.ts),
     // which its public page shows (skill-page.ts), and the names a round's
     // file finds its rows again by.
-    { use: '@yaks/trial', facets: ['vocab'] },
+    { use: '@yaks/trial', facets: ['vocab', 'tools'] },
     // The texts it sends and receives for a person (operator-texts.ts).
     { use: '@yaks/phone', facets: ['vocab'], words: ['text', 'sender'] },
     // What it hears and answers on a chat platform a space connected
@@ -342,7 +344,7 @@ export let operatorConfig: Config = {
     { use: '@yaks/markdown', facets: ['graph'] },
     { use: '@yaks/key', facets: ['vocab', 'graph'] },
     { use: '@yaks/alias', facets: ['vocab', 'graph'] },
-    { use: '@yaks/memory', facets: ['vocab'] },
+    { use: '@yaks/memory', facets: ['vocab', 'tools'] },
     // The wake-ups and subscriptions set for the people it works for, whose
     // firings it runs (`wake_run`, operator-schedules.ts).
     { use: '@yaks/wake', facets: ['vocab', 'graph'], with: { run: true } },

@@ -28,7 +28,7 @@ import type { Effects } from '@yaks/effects'
 import type { Vault } from '@yaks/secrets'
 import type { Finding, Registry, Reply, Runner } from '@yaks/tools'
 import type { Context } from '@yaks/tracker/report'
-import type { Config } from './config.ts'
+import type { Config, Options } from './config.ts'
 import type { Meaning } from './facets.ts'
 import type { Chatter, Sender, Texter } from './senders.ts'
 import type { Keeper } from './keepers.ts'
@@ -44,6 +44,17 @@ export type {
 } from './senders.ts'
 export type { Config, Configured, Options, Plug } from './config.ts'
 export type Role = string
+
+/** One reader's sight of a host's graph ({@link Host.over}): the graph as
+ * they read it, the search and meaning that rank only among what it admits,
+ * and what a plugin's runs are lent over it beside its config's options,
+ * by the plugin's name. */
+export type View = {
+  graph: Graph
+  search?: Search
+  meaning?: Meaning
+  with?: Record<string, Options>
+}
 /** An embedder a plugin lends by name, made from what a config names: its
  * `model` and `dim`. The embedder's `model` names its vector space, and
  * making one loads nothing until its first embed, so asking for the space is
@@ -205,6 +216,15 @@ export interface Host {
   tools: NamedTool[]
   /** Runtime provider catalogs shared by discovery and the runner. */
   registry: Registry
+  /** The generic tier and the plugins' tools of {@link registry}, made again
+   * to run over `view`: one reader's sight of this graph, such as a person's
+   * screened reads. Each plugin's runs are handed a host whose graph, search
+   * and meaning are the view's and nothing of this graph's own, so none reads
+   * or ranks past it: a view that lends no search has no `search` tool, and
+   * one that lends no meaning ranks nothing by it. The concrete host's own
+   * operations are its process's, and are not among them. A caller still
+   * runs each tool on `view.graph`. */
+  over: (view: View) => Registry
   /** Calls to another graph, supplied by a host with accounts. Mixed auth
    * also admits tools the remote host offers signed out. */
   remote?: (

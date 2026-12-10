@@ -113,7 +113,7 @@ fx.handle({
   },
 })
 let tool = async (name: string, args: Record<string, unknown>) => {
-  let out: Bundle[] = await runs({
+  let out: Bundle[] = await runs(undefined, {
     asking: () => ({ ...asking(g, answering), see }),
     page: (round) => `https://tap/${round.entity.eid}`,
   })[name]!(
