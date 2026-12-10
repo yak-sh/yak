@@ -3844,6 +3844,7 @@ let served = async (
     who,
     access: app.access,
     itself: !!itself,
+    worker: app.worker !== '',
   })
   if (to.to == 'refused') {
     return json(

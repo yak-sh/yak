@@ -424,7 +424,8 @@ export type Door =
     part: 'sign-in' | 'nothing' | 'script' | 'editor' | 'interaction'
   }
   | { to: 'data'; part: 'asset'; name: string }
-  /** a page of the app saying it ran, from a visitor who may see it */
+  /** a page of the app saying it ran, from a visitor it may have been served
+   * to */
   | { to: 'seen' }
   /** the app's @yaks/web page, or its `asset` */
   | { to: 'web'; asset?: string }
@@ -445,14 +446,18 @@ export let seen = (access: Mode, who: Asking, itself = false): Seen =>
   itself || appReads(access, who) ? 'page' : who.person ? 'nothing' : 'sign-in'
 
 /** Which door `path`, from an app's root, goes to for `who`, on an app of
- * `access`; `itself` where the app's own worker is asking. */
+ * `access`; `itself` where the app's own worker is asking, and `worker` where
+ * the app runs one. A worker answers ahead of the page's gate (`behind`), so
+ * on any app it may serve a page to anyone, and that page's note that it ran
+ * is taken from anyone. */
 export let door = (
-  { path, method, who, access, itself = false }: {
+  { path, method, who, access, itself = false, worker = false }: {
     path: string
     method: string
     who: Asking
     access: Mode
     itself?: boolean
+    worker?: boolean
   },
 ): Door => {
   if (webPath(path)) {
@@ -460,7 +465,8 @@ export let door = (
       return { to: 'data', part: 'interaction' }
     }
     if (
-      method == 'POST' && path == SEEN && seen(access, who, itself) == 'page'
+      method == 'POST' && path == SEEN &&
+      (worker || seen(access, who, itself) == 'page')
     ) {
       return { to: 'seen' }
     }

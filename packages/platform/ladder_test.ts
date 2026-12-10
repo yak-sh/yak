@@ -296,8 +296,21 @@ test('door: a page says it ran to whoever may see it', () => {
     door({ path: '/_web/seen', method: 'POST', who: nobody, access: 'public' }),
     { to: 'seen' },
   )
-  // A stranger to a private app has no page to have run.
+  // A stranger to a private app has no page to have run, unless its worker
+  // served them one.
   assertEquals(at('/_web/seen', nobody, 'POST').to, 'refused')
+  for (let who of [nobody, outsider]) {
+    assertEquals(
+      door({
+        path: '/_web/seen',
+        method: 'POST',
+        who,
+        access: 'private',
+        worker: true,
+      }),
+      { to: 'seen' },
+    )
+  }
 })
 
 test('door: the web page is a member’s, refused in JSON', () => {
