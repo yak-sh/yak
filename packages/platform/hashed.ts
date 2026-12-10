@@ -14,6 +14,7 @@ import {
   packageOf,
   pins,
   seed,
+  toolkitText,
   wanted as installing,
 } from '@yaks/esbuild'
 import type { Toolkit } from '@yaks/esbuild/compile'
@@ -254,6 +255,7 @@ export let serverModules = async (
       return used[key] = pack[key] ?? await text(node, name)
     },
     read,
+    async (spec) => toolkitText(await modules.catalog(), spec),
   )
   if (!upload) return upload
   let keys = Object.keys(used).sort()
@@ -318,8 +320,10 @@ export let packageEntries = (
 
 // Each bare specifier a script imports by a literal, as a lexer that reads
 // TypeScript too would find it, or an import in a comment, which names a
-// module nobody compiles.
-let BARE = /\b(?:from|import)\s*\(?\s*(['"])([^'"./\s][^'"\s]*)\1/g
+// module nobody compiles. One imported with its type (`with { type: 'text' }`)
+// is a value, no module, which no map names.
+let BARE =
+  /\b(?:from|import)\s*\(?\s*(['"])([^'"./\s][^'"\s]*)\1(?!\s*with\s*\{)/g
 let SCRIPTED = /\.(?:[mc]?[jt]sx?)$/
 
 /** The bare specifiers `files`' scripts import.
@@ -329,7 +333,8 @@ let SCRIPTED = /\.(?:[mc]?[jt]sx?)$/
  * assertEquals(
  *   [...bareIn({
  *     'main.ts': "import { O } from 'three/addons/O.js'\n" +
- *       "import './view.ts'; let x = import('preact')",
+ *       "import './view.ts'; let x = import('preact')\n" +
+ *       "import s from '@yaks/ui/base.css' with { type: 'text' }",
  *     'style.css': "@import 'kit';",
  *     'node_modules/three/x.js': "import 'nope'",
  *   })],

@@ -4,6 +4,7 @@
 // digests describe what was compiled, never a version to ask the registry for.
 import { gt, intersects, minVersion, Range } from 'semver'
 import { parse } from 'es-module-lexer/js'
+import { resolve } from 'resolve.exports'
 import { packageOf, script } from './graph.ts'
 import { dependencies, Unplanned } from './dependencies.ts'
 
@@ -40,6 +41,54 @@ export type Seed = {
   notes: string[]
   aliases?: Readonly<Record<string, string>>
   jsxImportSource?: string
+}
+
+/** The text of the toolkit file `spec` names (`@yaks/ui/base.css`), as its
+ * package's exports map it for a Worker, or undefined where `catalog` holds
+ * no such package or file: what a module imports `with { type }` as a value.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let catalog = {
+ *   '@yaks/ui': {
+ *     files: {
+ *       'package.json': '{"exports":{"./*.css":"./*.css"}}',
+ *       'base.css': 'b{}',
+ *     },
+ *     dependencies: {},
+ *     version: 'v',
+ *   },
+ * }
+ * assertEquals(toolkitText(catalog, '@yaks/ui/base.css'), 'b{}')
+ * assertEquals(toolkitText(catalog, '@yaks/ui/none.css'), undefined)
+ * assertEquals(toolkitText(catalog, 'three/x.css'), undefined)
+ * // With no exports map, a subpath is the file at that path.
+ * let bare = { files: { 'x.css': 'x{}' }, dependencies: {}, version: 'v' }
+ * assertEquals(toolkitText({ '@yaks/x': bare }, '@yaks/x/x.css'), 'x{}')
+ * ```
+ */
+export let toolkitText = (
+  catalog: Catalog,
+  spec: string,
+): string | undefined => {
+  let name = packageOf(spec)
+  let pkg = name ? catalog[name] : undefined
+  if (!name || !pkg) return
+  let subpath = spec.slice(name.length + 1)
+  let manifest = JSON.parse(pkg.files['package.json'] ?? '{}')
+  // With no exports map, a subpath is the file at that path.
+  let path: string | undefined = manifest.exports == null ? subpath : undefined
+  try {
+    let [hit] = path ? [] : resolve(
+      manifest,
+      subpath ? `./${subpath}` : '.',
+      { browser: false, conditions: ['worker', 'workerd'] },
+    ) ?? []
+    path ??= hit?.replace(/^\.\//, '')
+  } catch {
+    // An exports map hides paths it does not declare.
+  }
+  return path ? pkg.files[path] ?? pkg.resources?.[path] : undefined
 }
 
 /** The package supplying an import after the app's renderer is selected. */

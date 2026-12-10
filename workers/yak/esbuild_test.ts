@@ -80,7 +80,7 @@ let PAGE = '<script type="module" src="main.ts"></script>'
 
 let catalog: Catalog = {
   '@yaks/client': {
-    files: { 'mod.ts': 'export let query = () => []' },
+    files: { 'mod.ts': 'export let query = () => []', 'look.css': 'b{}' },
     dependencies: {},
     version: 'client-source-sha',
   },
@@ -1922,6 +1922,28 @@ test('a hashed server source uploads its modules compiled one by one, with no co
   )
   assert((await (form.get('__yak_entry.js') as File).text())
     .includes(`from "./worker.ts"`))
+})
+
+test('a hashed server source uploads a toolkit file it imports as text, with no container', async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+  })
+  await s.write({
+    'worker.ts':
+      "import look from '@yaks/client/look.css' with { type: 'text' }\n" +
+      'export default { fetch: () => new Response(look) }',
+  })
+  await s.tool('app_deploy')
+  assertEquals(s.asks, [])
+  let form = s.uploads.at(-1)!
+  assertStringIncludes(
+    await (form.get('worker.ts') as File).text(),
+    "from './__m/@yaks/client/look.css'",
+  )
+  assertEquals(
+    await (form.get('__m/@yaks/client/look.css') as File).text(),
+    'export default "b{}"',
+  )
 })
 
 // What this kernel's own packer answers with.

@@ -181,6 +181,47 @@ test('JSON and text a server source imports with their type upload as modules of
   )
 })
 
+test("a package's file a server source imports with its type uploads as a module of its value, or needs the compiler where nothing holds it", async () => {
+  let m = made(
+    {
+      'worker.ts': "import { a } from './lib/a.ts'\n" +
+        "import b from '@yaks/ui/base.css' with { type: 'text' }",
+      'lib/a.ts': "import c from '@yaks/ui/Card.css' with { type: 'text' }",
+    },
+    pkgs,
+    map,
+  )
+  let upload = (held: Record<string, string>) =>
+    serverUpload(
+      'worker.ts',
+      m.release,
+      new Set(['worker.ts', 'lib/a.ts']),
+      m.read,
+      () => Promise.reject(new Error('read nothing raw')),
+      (spec) => Promise.resolve(held[spec]),
+    )
+  assertEquals(
+    await upload({
+      '@yaks/ui/base.css': 'b{}',
+      '@yaks/ui/Card.css': 'c{}',
+    }),
+    {
+      modules: [
+        {
+          name: 'worker.ts',
+          code: "import { a } from './lib/a.ts'\n" +
+            "import b from './__m/@yaks/ui/base.css'",
+        },
+        { name: 'lib/a.ts', code: "import c from '../__m/@yaks/ui/Card.css'" },
+        { name: '__m/@yaks/ui/base.css', code: 'export default "b{}"' },
+        { name: '__m/@yaks/ui/Card.css', code: 'export default "c{}"' },
+      ],
+      carry: [],
+    },
+  )
+  assertEquals(await upload({ '@yaks/ui/base.css': 'b{}' }), null)
+})
+
 test('a JavaScript server source that imports a file as text uploads it as a module of its text', async () => {
   let page = made({
     'worker.js': "import shell from './page.html' with { type: 'text' }",

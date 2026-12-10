@@ -529,14 +529,17 @@ export type Upload = {
  * `files` is every file the app holds; `read` is a module's compiled text,
  * by node and name, as `linkWorkers` reads it, and `source` a file's own
  * text, for a JSON or text file a module imports with its type, which uploads
- * as a module of its value.
+ * as a module of its value. `packaged` is the same for a package's file
+ * (`@yaks/ui/base.css`), by its specifier, undefined where the host holds no
+ * text of it; it uploads under `UPLOADED` at that specifier.
  *
  * Undefined when nothing reached is TypeScript or JSX, no package is
  * imported and no file is imported with its type: the source uploads as
  * written, where a file's type is its extension's, so an `.html` imported as
  * text would arrive as bytes. Null when the compiler must build
  * it: a module that does not parse, whose error only the compiler can say,
- * an import with a type other than `json` or `text`, or a static import of a
+ * an import with a type other than `json` or `text`, a package file imported
+ * with its type that `packaged` has no text of, or a static import of a
  * bare specifier neither the map nor the runtime (`node:`, `cloudflare:`)
  * names. A dynamic one is left as written, failing only if it
  * runs, as it would in a page.
@@ -547,15 +550,21 @@ export let serverUpload = async (
   files: ReadonlySet<string>,
   read: (node: Node, name: string) => Promise<string>,
   source: (path: string) => Promise<string>,
+  packaged: (spec: string) => Promise<string | undefined> = () =>
+    Promise.resolve(undefined),
 ): Promise<Upload | null | undefined> => {
   let { modules, imports } = release
   let nameOf = (node: Node) => own(node) ? modules[node.slice(2)] : stem(node)
   let resolve = resolver(files, imports)
   let texts = new Map<Node, string>()
   let values = new Map<Node, string>()
+  // A package file imported with its type is a value, its node its
+  // specifier, which no map names and no module is read for.
+  let valued = (from: Node, spec: string) =>
+    bare(spec) && values.has(spec) ? spec : resolve(from, spec)
   let refused = false
   let { edges } = await graphOf([`./${main}`], async (node) => {
-    if (own(node) && !modules[node.slice(2)]) return []
+    if (bare(node) || own(node) && !modules[node.slice(2)]) return []
     let plain = unattributed(await read(node, nameOf(node)))
     if (!plain) {
       refused = true
@@ -563,30 +572,36 @@ export let serverUpload = async (
     }
     texts.set(node, plain.code)
     for (let [spec, type] of Object.entries(plain.typed)) {
-      let to = resolve(node, spec)
-      if (to && own(to)) values.set(to, type)
+      let to = bare(spec) ? spec : resolve(node, spec)
+      if (to && (own(to) || bare(to))) values.set(to, type)
       else refused = true
     }
     let found = importsIn(plain.code) ?? []
     if (
       found.some(({ n, d }) =>
-        n != null && d == -1 && bare(n) && !Object.hasOwn(imports, n)
+        n != null && d == -1 && bare(n) && !Object.hasOwn(imports, n) &&
+        !Object.hasOwn(plain.typed, n)
       )
     ) refused = true
     return found.flatMap(({ n }) => n == null ? [] : [n])
-  }, resolve)
+  }, valued)
   if (refused) return null
-  await Promise.all(
-    [...values].map(async ([node, type]) =>
-      texts.set(node, VALUES[type](await source(node.slice(2))))
-    ),
+  let held = await Promise.all(
+    [...values].map(async ([node, type]) => {
+      let text = own(node) ? await source(node.slice(2)) : await packaged(node)
+      if (text != null) texts.set(node, VALUES[type](text))
+      return text != null
+    }),
   )
+  if (held.includes(false)) return null
   let nodes = Object.keys(edges)
   if (!values.size && !nodes.some((node) => !own(node) || TYPED.test(node))) {
     return undefined
   }
   let named = (node: Node) =>
-    own(node) ? node.slice(2) : UPLOADED + node.slice(node.lastIndexOf('/') + 1)
+    own(node)
+      ? node.slice(2)
+      : UPLOADED + (bare(node) ? node : node.slice(node.lastIndexOf('/') + 1))
   let linked = nodes.filter((node) => texts.has(node) && !values.has(node))
   let written = await linkedTexts(
     linked,
