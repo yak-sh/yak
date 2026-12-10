@@ -143,7 +143,13 @@ prior chosen takes remain available. Automatic reconciliation does not spend
 again on the same work. An explicit rebuild or changed inputs starts a fresh
 call and clears the failure. A store refusal ends the answer effect after
 recording the failure; unexpected errors also reach the host's effect reporter.
-A late answer cannot fail a newer call.
+
+A model request a restart or deploy cut off after it was sent is one its session
+never asks again, since it may have reached the provider (the session first
+collects the provider's result where the model can give one). The build asks for
+the same work again instead: a new call under the same key, so a deploy never
+costs the work. After `ASKS` (3) calls under one key, the next cut-off writes
+`failed{reason}`. A late answer cannot fail a newer call.
 
 An output wearing `edge{from,to}` and one relation beside it is a link:
 

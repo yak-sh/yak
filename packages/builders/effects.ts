@@ -11,7 +11,7 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp, NamedTool, ReadTx } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { derivedEid } from '@yaks/graph/identity'
+import { derivedEid, mint } from '@yaks/graph/identity'
 import type { Handler, Handlers } from '@yaks/effects'
 import type { Vocab } from '@yaks/vocab'
 import { next, WAKE } from '@yaks/wake'
@@ -26,6 +26,8 @@ let str = (c: Comp | undefined, prop: string): string =>
   c?.[prop] == null ? '' : String(c[prop])
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
+/** How many calls a build makes for one key before a cut-off fails it. */
+export let ASKS = 3
 
 let settle = async (
   eid: string,
@@ -105,9 +107,9 @@ export let ringing = (o: Options): Handler => async (event, tx, write) => {
 export let modeling = (): Handler => async (event, tx, write) => {
   let [said] = await tx.get([event.entity.eid])
   if (!said) return
-  // The build a model session answers, while that session's call is still
-  // the one it waits on: a session that ended without an answer fails it.
-  let ending = async (reason: string) => {
+  // The build a model session answers and the call it waits on, while that
+  // session's call is still the build's.
+  let waiting = async () => {
     let [session] = await tx.get([str(comp(said, 'entry'), 'session')])
     let call = str(comp(session, 'session'), 'source')
     let [asked] = call ? await tx.get([call]) : []
@@ -115,16 +117,41 @@ export let modeling = (): Handler => async (event, tx, write) => {
       ? await tx.get([str(comp(asked, 'call'), 'source')])
       : []
     if (!build || str(comp(build, BUILD), 'call') != call) return
+    return { build, asked: asked! }
+  }
+  // A session that ended without an answer fails its build.
+  let ending = async (reason: string) => {
+    let held = await waiting()
+    if (!held) return
     await write([{
-      entity: build.entity,
+      entity: held.build.entity,
       failed: { reason },
-      $was: { [BUILD]: { call: token(call) } },
+      $was: { [BUILD]: { call: token(held.asked.entity.eid) } },
     }])
   }
-  // A request a restart cut off after it was sent is never asked again, since
-  // it may have reached the provider: the runner marks it failed, for good.
+  // A request a restart or deploy cut off after it was sent may have reached
+  // the provider, so its session never asks it again. A build asks for the
+  // same work: it asks again in a new call under the same key, up to ASKS
+  // calls, then fails.
   if (said.ask && said.interrupted && said.failed) {
-    return await ending(str(comp(said, 'failed'), 'reason'))
+    let held = await waiting()
+    if (!held) return
+    let { build, asked } = held
+    let key = (comp(asked, 'call')?.args as { key?: string } | undefined)?.key
+    let tries = (await tx.read(line`.call.source=${build.entity.eid}&*`))
+      .filter((c) =>
+        (comp(c, 'call')?.args as { key?: string } | undefined)?.key == key
+      )
+    if (tries.length >= ASKS) {
+      return await ending(str(comp(said, 'failed'), 'reason'))
+    }
+    let again = mint()
+    let { to, source, args } = comp(asked, 'call')!
+    return await write([{
+      entity: build.entity,
+      [BUILD]: { call: again },
+      $was: { [BUILD]: { call: token(asked.entity.eid) } },
+    }, { entity: { eid: again }, call: { to, source, args } }])
   }
   if (said.ask) {
     if (str(comp(said, 'attempt'), 'state') != 'completed') return

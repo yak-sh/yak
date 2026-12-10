@@ -25,6 +25,7 @@ import { build, runs } from './tools.ts'
 import { builderDoc } from './vocab.ts'
 import { code as coded } from './code.ts'
 import { loadTools } from '@yaks/graph/tools'
+import { ASKS } from './effects.ts'
 
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
@@ -1141,23 +1142,39 @@ for (let failure of ['interrupted', 'refusal']) {
   })
 }
 
-test('a model request a restart cut off after it was sent fails its build', async () => {
+test('a model request a restart cut off asks again, then fails its build', async () => {
   let { g, runner } = await shop()
   await g.apply([source('a'), {
     ...builder('$s .doc.title=Source', toolEid('builder_model')),
     using: { model: ids.model },
   }])
   let build = await runOf(g, ['a'])
-  await drive(g, runner, build)
-  let [session] = await rows(g, '.session')
   let reason = 'Unfinished dispatched request; inspect before retry'
-  await g.apply([{
-    ...asked(session.entity.eid, 2, crypto.randomUUID(), 'interrupted'),
-    failed: { reason },
-  }])
+  let cut = async () => {
+    await drive(g, runner, build)
+    let call = comp(await one(g, build), 'build')?.call
+    let [session] = await rows(g, `.session.source=${call}`)
+    await g.apply([{
+      ...asked(session.entity.eid, 2, crypto.randomUUID(), 'interrupted'),
+      failed: { reason },
+    }])
+  }
+  for (let n = 1; n < ASKS; n++) {
+    let before = comp(await one(g, build), 'build')?.call
+    await cut()
+    let b = await one(g, build)
+    assertEquals(comp(b, 'failed'), undefined)
+    let all = await calls(g, build)
+    assertEquals(all.length, n + 1)
+    let now = comp(b, 'build')?.call
+    assert(now != before && all.some((c) => c.entity.eid == now))
+    let keys = new Set(all.map((c) => (comp(c, 'call')?.args as Comp).key))
+    assertEquals(keys.size, 1)
+  }
+  await cut()
   assertEquals(comp(await one(g, build), 'failed')?.reason, reason)
   await asking(g, g.vocab)()
-  assertEquals((await calls(g, build)).length, 1)
+  assertEquals((await calls(g, build)).length, ASKS)
 })
 
 test('model tool opens a session using content.body, then adapts its reply', async () => {
