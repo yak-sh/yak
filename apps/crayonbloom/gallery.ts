@@ -1,4 +1,4 @@
-import { type Binding, identifier, Refusal, type Store } from './db.ts'
+import { type Binding, identifier, Refusal, type Store } from '@yaks/store'
 import type { Page } from './model.ts'
 export let gallery = (db: Store, app: Binding) => {
   let selected = async (id: string) => {

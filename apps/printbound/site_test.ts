@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { relative } from './request.ts'
+import { relative } from '@yaks/store/request'
 import { GUIDES, site } from './site.ts'
 
 // The app's files as its FILES binding hands them over.

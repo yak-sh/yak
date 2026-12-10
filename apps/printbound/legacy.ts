@@ -5,7 +5,7 @@
 import { type Bundle, sha256 } from '@yaks/graph'
 import { h } from 'preact'
 import { Button } from '@yaks/ui/parts'
-import { appBase } from './request.ts'
+import { root } from '@yaks/store/request'
 import { note } from './site/note.ts'
 
 export type LegacyStore = {
@@ -23,7 +23,7 @@ let optOut = (request: Request, unsubscribed: boolean): Response => {
     return json({ unsubscribed })
   }
   let page = note(
-    appBase(request).href,
+    root(request).href,
     'Unsubscribe',
     unsubscribed
       ? h('p', {}, 'You are unsubscribed from commercial messages.')

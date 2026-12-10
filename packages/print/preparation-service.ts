@@ -1,6 +1,6 @@
 import { token } from '@yaks/graph/sha256'
 import { DocumentInputError, type Preparation } from './document.ts'
-import { allowed, apply, compare, query } from './orders.ts'
+import { allowed } from '@yaks/store/caller'
 import { InputError } from './refusal.ts'
 import { preparationRecovery } from './preparation-errors.ts'
 import { renewal } from './preparation-renewal.ts'
@@ -45,8 +45,7 @@ let guard = (row: PreparationRow) => ({
   },
 })
 let read = async (ports: ServicePorts, value: unknown) => {
-  let [row] = await query<PreparationRow>(
-    ports.store,
+  let [row] = await ports.store.query<PreparationRow>(
     `.entity.eid=${key(value)}`,
   )
   if (!row?.print_preparation) {
@@ -67,7 +66,7 @@ let owned = async (
     )
   ) throw new InputError('This prepared document is not available')
   if (who.person && !row.print_preparation.person) {
-    await compare(ports.store, [{
+    await ports.store.guarded([{
       entity: row.entity,
       print_preparation: { person: who.person },
       $was: {
@@ -104,8 +103,7 @@ let status = (ports: ServicePorts, row: PreparationRow) =>
     }
 
 let continuation = async (ports: ServicePorts, document: string) => {
-  let [tool] = await query<{ entity: { eid: string } }>(
-    ports.store,
+  let [tool] = await ports.store.query<{ entity: { eid: string } }>(
     '.tool.name=print_prepare_step',
   )
   if (!tool) {
@@ -126,7 +124,7 @@ export let prepareCommand = async (
     let row = await owned(ports, args.document, who)
     if (row.print_document) return status(ports, row)
     let nextCall = await continuation(ports, row.entity.eid)
-    await compare(ports.store, [{
+    await ports.store.guarded([{
       entity: row.entity,
       print_preparation: {
         continuation: nextCall.entity.eid,
@@ -143,7 +141,7 @@ export let prepareCommand = async (
   }
   let state = await ports.begin(args, who), eid = crypto.randomUUID()
   let nextCall = await continuation(ports, eid)
-  await apply(ports.store, [{
+  await ports.store.apply([{
     entity: { eid },
     print_preparation: {
       state,
@@ -184,12 +182,12 @@ export let prepareStep = async (ports: ServicePorts, value: unknown) => {
         print_preparation: { state: next, continuation: nextCall!.entity.eid },
         $was: guard(row),
       }, nextCall!]
-    await compare(ports.store, changes)
+    await ports.store.guarded(changes)
     return status(ports, await read(ports, id))
   } catch (error) {
     let refusal = error instanceof InputError ||
       error instanceof DocumentInputError
-    await compare(ports.store, [{
+    await ports.store.guarded([{
       entity: row.entity,
       print_preparation_failed: {
         at: ports.now(),

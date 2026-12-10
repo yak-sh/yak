@@ -1,13 +1,6 @@
 import { type Bundle, token } from '@yaks/graph'
-import {
-  allowed,
-  guard,
-  identifier,
-  principal,
-  Refusal,
-  type Store,
-  type Who,
-} from './db.ts'
+import { identifier, Refusal, type Store, was } from '@yaks/store'
+import { allowed, principal, type Who } from '@yaks/store/caller'
 import {
   type Art,
   type Book,
@@ -132,7 +125,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
         page_drawing: { job },
         page_failed: null,
         $was: {
-          ...guard(target, [page ? 'coloring_page' : 'coloring_book']),
+          ...was(target, [page ? 'coloring_page' : 'coloring_book']),
           page_drawing: { job: null },
         },
       },
@@ -171,7 +164,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
           page_failed: null,
         }
         : {}),
-      $was: guard(target, [
+      $was: was(target, [
         'page_drawing',
         page ? 'coloring_page' : 'coloring_book',
       ]),
@@ -237,7 +230,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
           }
           : {}),
         ...(old
-          ? { $was: guard(old, ['doc', 'coloring_book']) }
+          ? { $was: was(old, ['doc', 'coloring_book']) }
           : { $was: { entity: { eid: null } } }),
       }])
       return await owned(entity.eid, caller)
@@ -290,7 +283,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
           caption: String(value.caption ?? page.coloring_page.caption),
         },
         page_failed: null,
-        $was: guard(page, ['coloring_page']),
+        $was: was(page, ['coloring_page']),
       }, {
         entity: book.entity,
         book_print_preparation: null,
@@ -394,7 +387,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
           await db.apply([{
             entity: page.entity,
             artwork: { ...art, input: fingerprint(book, page) },
-            $was: guard(page, ['coloring_page']),
+            $was: was(page, ['coloring_page']),
           }])
         } else {
           let prior = all.findLast((p) =>

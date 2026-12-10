@@ -4,7 +4,9 @@ import { gallery } from './gallery.ts'
 import { story } from './story.ts'
 import { printable, printableRequest, sheet } from './printable.ts'
 import { atelier } from './atelier.ts'
-import { type Binding, guard, identifier, Refusal, store, who } from './db.ts'
+import { type Binding, identifier, Refusal, store, was } from '@yaks/store'
+import { who } from '@yaks/store/caller'
+import { relative, root } from '@yaks/store/request'
 import { generation, put, puzzle, settings } from './generation.ts'
 import { printer, printing, seller } from './printing.ts'
 import type { Environment as Printing } from '@yaks/print/runtime'
@@ -66,16 +68,9 @@ let studio = async (env: Env, place: Place, signed: boolean) => {
   )
 }
 export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
-  let address = request.url, url = new URL(address)
-  let mount = request.headers.get('x-yak-mount') ??
-    `/${request.headers.get('x-yak-app') ?? ''}/`
-  if (mount !== '/' && url.pathname === mount.replace(/\/$/, '')) {
-    url.pathname = '/'
-  } else if (url.pathname.startsWith(mount)) {
-    url.pathname = '/' + url.pathname.slice(mount.length)
-  }
-  request = new Request(url, request)
-  request.headers.set('x-yak-address', address)
+  let address = request.url
+  request = relative(request)
+  let url = new URL(request.url)
   // The print steps the platform runs for this app (@yaks/print/rules.json).
   if (
     /^\/service\/(step|quote_step|prepare_step|reconcile)$/.test(url.pathname)
@@ -86,7 +81,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     ])
     return await printService(
       request,
-      await runtime(env, seller(new URL(mount, address), '')),
+      await runtime(env, seller(root(request), '')),
     ) ?? new Response('Not found', { status: 404 })
   }
   let db = store(env.APP), caller = who(request)
@@ -291,7 +286,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
         entity: page.entity,
         page_printable: { blob: stored.blob, input: saved.input },
         page_printable_job: null,
-        $was: guard(page, ['artwork']),
+        $was: was(page, ['artwork']),
       }, { entity: job.entity, call: null, wake: null }])
       return reply({ ok: true })
     }

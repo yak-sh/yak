@@ -1,4 +1,5 @@
 import { line, whole } from '@yaks/query'
+import { store as client } from '@yaks/store'
 import { equal, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -105,7 +106,10 @@ for (
         )
       },
     }
-    let ports = { store, preview: true } as unknown as ServicePorts
+    let ports = {
+      store: client(store),
+      preview: true,
+    } as unknown as ServicePorts
     let failed = await documentStatus(ports, { document: job }, who)
     equal(failed.pending, false)
     equal(

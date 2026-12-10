@@ -1,11 +1,5 @@
-import {
-  type Binding,
-  identifier,
-  principal,
-  Refusal,
-  store,
-  who,
-} from './store.ts'
+import { type Binding, identifier, Refusal, store } from '@yaks/store'
+import { principal, who } from '@yaks/store/caller'
 import { type Attached, type Service, studio } from './source.ts'
 import { stored } from '@yaks/print/render'
 

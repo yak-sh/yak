@@ -18,7 +18,8 @@ import {
 } from './fulfillment.ts'
 import { type Address, type Print, ProviderError, validPrint } from './lulu.ts'
 import { token } from '@yaks/graph/sha256'
-import { allowed, apply, compare, query, type Store } from './orders.ts'
+import type { Store } from '@yaks/store'
+import { allowed } from '@yaks/store/caller'
 import { price, type Pricing } from './pricing.ts'
 
 export type Prepared = Manifest & {
@@ -110,12 +111,12 @@ let ownedDocument = async (
   document: string,
   who: Who,
 ): Promise<DocumentRow> => {
-  let [row] = await query<DocumentRow>(ports.store, `.entity.eid=${document}`)
+  let [row] = await ports.store.query<DocumentRow>(`.entity.eid=${document}`)
   if (!row?.print_document || !owns(row, who)) {
     throw new InputError('This document is not available to this buyer')
   }
   if (who.person && !row.print_preparation.person) {
-    await compare(ports.store, [{
+    await ports.store.guarded([{
       entity: row.entity,
       print_preparation: { person: who.person },
       $was: {
@@ -225,7 +226,7 @@ let priced = async (
     expires: new Date(Date.parse(ports.now()) + 60 * 60_000).toISOString(),
   }
   await ports.issue(quote)
-  await apply(ports.store, [{
+  await ports.store.apply([{
     entity: { eid: quote.id },
     print_quote: { manifest, print, arrival },
   }])
@@ -254,13 +255,12 @@ let quoteLater = async (
   who: Who,
 ) => {
   let { person } = await ordering(ports, args, who)
-  let [tool] = await query<{ entity: { eid: string } }>(
-    ports.store,
+  let [tool] = await ports.store.query<{ entity: { eid: string } }>(
     '.tool.name=print_quote_step',
   )
   if (!tool) throw new Error('The print quote command is not installed')
   let eid = crypto.randomUUID(), call = crypto.randomUUID()
-  await apply(ports.store, [{
+  await ports.store.apply([{
     entity: { eid },
     print_quoting: {
       args,
@@ -277,7 +277,7 @@ let quoteLater = async (
 }
 
 let quoting = async (ports: ServicePorts, value: unknown) => {
-  let [row] = await query<QuotingRow>(ports.store, `.entity.eid=${id(value)}`)
+  let [row] = await ports.store.query<QuotingRow>(`.entity.eid=${id(value)}`)
   if (!row?.print_quoting) throw new InputError('Request a print quote first')
   return row
 }
@@ -330,13 +330,13 @@ export let quoteStep = async (
   let { args, person, via, seller } = row.print_quoting
   try {
     let quote = await priced(ports, args, { person, via, seller })
-    await apply(ports.store, [{ entity: row.entity, print_quoted: { quote } }])
+    await ports.store.apply([{ entity: row.entity, print_quoted: { quote } }])
   } catch (error) {
     if (
       !(error instanceof InputError || error instanceof AccessError ||
         error instanceof ProviderError)
     ) throw error
-    await apply(ports.store, [{
+    await ports.store.apply([{
       entity: row.entity,
       print_quoting_failed: { reason: error.message },
     }])
@@ -350,7 +350,7 @@ let purchased = async (
   who: Who,
 ) => {
   let person = requirePerson(who), quoteId = id(args.quote)
-  let [row] = await query<QuoteRow>(ports.store, `.entity.eid=${quoteId}`)
+  let [row] = await ports.store.query<QuoteRow>(`.entity.eid=${quoteId}`)
   if (!row?.service_quote || !row.print_quote) {
     throw new InputError('Request a print quote first')
   }
@@ -366,7 +366,7 @@ let purchased = async (
   }
   // The immutable quote entity becomes the order; repeated purchase requests
   // reach one checkout and one durable fulfillment intent.
-  await apply(ports.store, [{
+  await ports.store.apply([{
     entity: { eid: quoteId },
     print_order: {
       quote: quoteId,
@@ -387,7 +387,7 @@ let purchased = async (
 }
 
 let ownedOrder = async (ports: ServicePorts, value: unknown, who: Who) => {
-  let [order] = await query<Order>(ports.store, `.entity.eid=${id(value)}`)
+  let [order] = await ports.store.query<Order>(`.entity.eid=${id(value)}`)
   if (
     !order?.print_order || order.print_order.person !== who.person
   ) {
@@ -401,12 +401,11 @@ export let schedule = async (
   order: string,
   delay = 0,
 ): Promise<void> => {
-  let [tool] = await query<{ entity: { eid: string } }>(
-    ports.store,
+  let [tool] = await ports.store.query<{ entity: { eid: string } }>(
     '.tool.name=print_step',
   )
   if (!tool) throw new Error('The print fulfillment command is not installed')
-  await apply(ports.store, [{
+  await ports.store.apply([{
     entity: { eid: order },
     call: { to: tool.entity.eid, args: { order } },
     wake: {
@@ -425,16 +424,15 @@ export let step = async (
     let paid = await ports.payment(order)
     if (paid) await ports.orders.patch(orderId, { print_paid: paid })
     else {
-      let [row] = await query<{ service_quote: { snapshot: string } }>(
-        ports.store,
-        `.entity.eid=${order.print_order.quote}`,
-      )
+      let [row] = await ports.store.query<
+        { service_quote: { snapshot: string } }
+      >(`.entity.eid=${order.print_order.quote}`)
       let quote: Quote = JSON.parse(row.service_quote.snapshot)
       if (Date.parse(quote.expires) <= Date.parse(ports.now())) {
         await ports.orders.patch(orderId, {
           print_expired: { at: ports.now() },
         })
-        await apply(ports.store, [{
+        await ports.store.apply([{
           entity: { eid: orderId },
           call: null,
           wake: null,
@@ -454,7 +452,7 @@ export let step = async (
     ].includes(progress(order)) ||
     (progress(order) === 'cancelled' && !order.print_paid)
   ) {
-    await apply(ports.store, [{
+    await ports.store.apply([{
       entity: { eid: orderId },
       call: null,
       wake: null,

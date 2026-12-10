@@ -1,4 +1,5 @@
 import { whole } from '@yaks/query'
+import { store as client } from '@yaks/store'
 import { assertRejects } from '@std/assert'
 import { equal, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
@@ -113,7 +114,7 @@ let fixture = async (
     }
   }
   let ports = {
-    store,
+    store: client(store),
     sleep: async () => {
       for (let { entity } of await g.read(whole('.print_quoting'))) {
         await step((entity as { eid: string }).eid)

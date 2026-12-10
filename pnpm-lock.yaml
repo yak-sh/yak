@@ -4683,6 +4683,9 @@ importers:
       '@yaks/member':
         specifier: 0.2.36
         version: link:../member
+      '@yaks/store':
+        specifier: 0.2.36
+        version: link:../store
       '@yaks/vocab':
         specifier: 0.2.36
         version: link:../vocab
@@ -5716,6 +5719,22 @@ importers:
       three:
         specifier: ^0.186.1
         version: 0.186.1
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@yaks/testing':
+        specifier: 0.2.36
+        version: link:../testing
+
+  packages/store:
+    dependencies:
+      '@yaks/graph':
+        specifier: 0.2.36
+        version: link:../graph
+      '@yaks/member':
+        specifier: 0.2.36
+        version: link:../member
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -7418,6 +7437,9 @@ importers:
       '@yaks/sqlite':
         specifier: 0.2.36
         version: link:../../packages/sqlite
+      '@yaks/store':
+        specifier: 0.2.36
+        version: link:../../packages/store
       '@yaks/stripe':
         specifier: 0.2.36
         version: link:../../packages/stripe

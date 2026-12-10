@@ -1,0 +1,31 @@
+{
+  "name": "@yaks/store",
+  "version": "0.2.36",
+  "type": "module",
+  "description": "What a yaks app's Worker uses to reach yaks.app: its Store's reads, writes and guarded writes through its binding, the caller the platform vouched for, and its path below the mount.",
+  "exports": {
+    ".": "./mod.ts",
+    "./caller": "./caller.ts",
+    "./request": "./request.ts"
+  },
+  "runs": {
+    ".": [
+      "browser"
+    ],
+    "./caller": [
+      "browser"
+    ],
+    "./request": [
+      "browser"
+    ]
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@yaks/graph": "0.2.36",
+    "@yaks/member": "0.2.36"
+  },
+  "devDependencies": {
+    "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/testing": "0.2.36"
+  }
+}

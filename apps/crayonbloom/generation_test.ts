@@ -92,15 +92,16 @@ test('a completed page streams the original bytes to protected artwork', async (
   let current = artwork
   let driver = generation(
     {
-      query: (query) =>
+      query: <T>(query: string) =>
         Promise.resolve(
-          query.includes('?session') ? [] : [{
+          (query.includes('?session') ? [] : [{
             entity: { eid: 'answer' },
             output: {},
             attachment: { artifact: 'generated' },
-          }],
+          }]) as T[],
         ),
       apply: () => Promise.reject(new Error('unexpected write')),
+      guarded: () => Promise.reject(new Error('unexpected write')),
     },
     {
       async fetch(path, init) {

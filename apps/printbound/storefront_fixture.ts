@@ -3,7 +3,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { printDoc } from '@yaks/print/vocab'
-import { store } from './store.ts'
+import { store } from '@yaks/store'
 
 // A store of `manifest`'s words beside the print words both apps' stores speak
 // (@yaks/print).

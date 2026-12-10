@@ -7,7 +7,7 @@ import {
 } from '@yaks/print/runtime'
 import { AccessError, InputError } from '@yaks/print/refusal'
 import { DocumentInputError } from '@yaks/print/document'
-import { type Binding, guard, json, Refusal, type Store } from './db.ts'
+import { type Binding, json, Refusal, type Store, was } from '@yaks/store'
 import {
   type Book,
   complete,
@@ -147,7 +147,7 @@ export let printing = (
           document: document.id,
         },
         book_print_quote: null,
-        $was: guard(book, ['doc', 'coloring_book']),
+        $was: was(book, ['doc', 'coloring_book']),
       }])
       return document
     }
@@ -159,7 +159,7 @@ export let printing = (
         revision: String(document.id),
       },
       book_print_quote: null,
-      $was: guard(book, ['doc', 'coloring_book']),
+      $was: was(book, ['doc', 'coloring_book']),
     }])
     return document
   }
@@ -208,7 +208,7 @@ export let printing = (
           revision: String(doc.id),
         },
         book_print_quote: null,
-        $was: guard(book, ['book_print_preparation', 'doc', 'coloring_book']),
+        $was: was(book, ['book_print_preparation', 'doc', 'coloring_book']),
       }])
       return doc
     },
@@ -228,7 +228,7 @@ export let printing = (
       await db.apply([{
         entity: book.entity,
         book_print_quote: { quote },
-        $was: guard(book, ['book_print_review']),
+        $was: was(book, ['book_print_review']),
       }])
       return quote
     },
@@ -247,7 +247,7 @@ export let printing = (
       await db.apply([{
         entity: book.entity,
         book_print_receipt: { receipt },
-        $was: guard(book, ['book_print_review', 'book_print_quote']),
+        $was: was(book, ['book_print_review', 'book_print_quote']),
       }])
       return receipt
     },

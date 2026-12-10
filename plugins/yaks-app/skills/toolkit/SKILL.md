@@ -238,6 +238,9 @@ part draws which control.
   nothing.
 - **@yaks/stage**: Three.js scenes, effects, instancing, orbit cameras, picking
   and positional sound over caller-supplied values.
+- **@yaks/store**: What a yaks app's Worker uses to reach yaks.app: its Store's
+  reads, writes and guarded writes through its binding, the caller the platform
+  vouched for, and its path below the mount.
 - **@yaks/sync**: Synchronizes a client graph with a server, applies live query
   updates, and reconciles optimistic writes or reverts them when refused.
 - **@yaks/task**: Task components for a graph: a status computed from marks

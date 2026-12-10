@@ -1,5 +1,6 @@
 import type { atelier } from './atelier.ts'
-import { identifier, Refusal, type Store, type Who } from './db.ts'
+import { identifier, Refusal, type Store } from '@yaks/store'
+import { type Who } from '@yaks/store/caller'
 import { type Book, current, fingerprint, type Page } from './model.ts'
 
 export let collection = (db: Store, engine: ReturnType<typeof atelier>) => ({

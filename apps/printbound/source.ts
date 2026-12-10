@@ -1,13 +1,6 @@
 import { type Bundle, sha256, token } from '@yaks/graph'
-import {
-  allowed,
-  guard,
-  identifier,
-  principal,
-  Refusal,
-  type Store,
-  type Who,
-} from './store.ts'
+import { identifier, Refusal, type Store, was } from '@yaks/store'
+import { allowed, principal, type Who } from '@yaks/store/caller'
 
 export type Source = {
   owner?: string
@@ -121,7 +114,7 @@ export let studio = (db: Store, service: Service) => {
     await db.apply([{
       ...changes,
       entity: book.entity,
-      $was: guard(book, ['doc', 'book_source']),
+      $was: was(book, ['doc', 'book_source']),
     }])
     return { ...book, ...changes }
   }
@@ -203,7 +196,7 @@ export let studio = (db: Store, service: Service) => {
       await db.apply([{
         ...changes,
         ...(row
-          ? { $was: guard(row, ['doc', 'book_source']) }
+          ? { $was: was(row, ['doc', 'book_source']) }
           : { $was: { entity: { eid: null } } }),
       }])
       return await owned(entity.eid, caller)

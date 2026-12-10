@@ -1,6 +1,6 @@
 import { PDFDocument } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
-import { type Binding, guard, Refusal, type Store } from './db.ts'
+import { type Binding, Refusal, type Store, was } from '@yaks/store'
 import { type Runtime } from './generation.ts'
 import { type Book, current, type Page } from './model.ts'
 import type { Place } from './pages/chrome.ts'
@@ -109,7 +109,7 @@ export let printableRequest = async (
     }, {
       entity: page.entity,
       page_printable_job: { job, input: page.artwork.hash },
-      $was: guard(page, ['artwork']),
+      $was: was(page, ['artwork']),
     }])
   }
   let waiting = preparing(place)

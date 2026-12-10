@@ -151,7 +151,8 @@
     "@gabrielbryk/jq-ts": "1.7.0",
     "react": "19.3.0",
     "@yaks/react": "0.2.36",
-    "@yaks/print": "0.2.36"
+    "@yaks/print": "0.2.36",
+    "@yaks/store": "0.2.36"
   },
   "devDependencies": {
     "@std/path": "npm:@jsr/std__path@1.1.2",

@@ -5,7 +5,7 @@
 // The app is private, so a visitor has only what this door hands over.
 import { h } from 'preact'
 import { renderToString } from 'preact-render-to-string'
-import { appBase } from './request.ts'
+import { root } from '@yaks/store/request'
 import { styleLinks, stylesheets } from './look/links.ts'
 import { Bottom, Top } from './site/frame.ts'
 import { Home } from './site/home.ts'
@@ -151,7 +151,7 @@ let answers: Record<
 }
 
 /** What the site answers a visitor, or null where the address is none of
- * its pages or files. The request is one `relative` made (request.ts). */
+ * its pages or files. The request is one `relative` made (@yaks/store/request). */
 export let site = async (
   request: Request,
   env: { FILES: Files },
@@ -165,7 +165,7 @@ export let site = async (
       ? 'studio'
       : path
   let answer = Object.hasOwn(answers, view)
-    ? await answers[view](env.FILES, appBase(request).href, request)
+    ? await answers[view](env.FILES, root(request).href, request)
     : stylesheets.includes(path) || SHELVES.test(path) && !path.includes('..')
     ? await env.FILES.fetch('/' + path)
     : null

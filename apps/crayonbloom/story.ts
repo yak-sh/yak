@@ -1,5 +1,5 @@
 import { type Bundle } from '@yaks/graph'
-import { guard, Refusal, type Store } from './db.ts'
+import { Refusal, type Store, was } from '@yaks/store'
 import type { Runtime } from './generation.ts'
 import { type Book, fingerprint } from './model.ts'
 
@@ -77,7 +77,7 @@ export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
       entity: book.entity,
       book_story: { job },
       $was: {
-        ...guard(book, ['doc', 'coloring_book']),
+        ...was(book, ['doc', 'coloring_book']),
         book_story: { job: null },
       },
     }])
@@ -115,7 +115,7 @@ export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
       await db.apply([{
         entity: book.entity,
         book_story: null,
-        $was: guard(book, ['book_story']),
+        $was: was(book, ['book_story']),
       }])
       throw new Refusal(
         'The story could not be suggested. Your saved idea is kept.',
@@ -149,7 +149,7 @@ export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
       book_story: null,
       book_print_review: null,
       book_print_quote: null,
-      $was: guard(book, ['doc', 'coloring_book', 'book_story']),
+      $was: was(book, ['doc', 'coloring_book', 'book_story']),
     },
   ])
   return { pending: false }

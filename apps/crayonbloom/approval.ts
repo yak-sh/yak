@@ -4,7 +4,7 @@
 // print card, whether to print it as it looks. Only an approved document is
 // quoted; a new document (pages changed, prepared again) is asked anew.
 import type { Bundle } from '@yaks/graph'
-import { identifier, Refusal, type Store } from './db.ts'
+import { identifier, Refusal, type Store } from '@yaks/store'
 import type { Book } from './model.ts'
 import { APPROVE, CHANGE } from './approve.ts'
 

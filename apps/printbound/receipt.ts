@@ -1,8 +1,9 @@
 import { h } from 'preact'
 import { Button, Card, Notice } from '@yaks/ui/parts'
 import { type Order, progress } from '@yaks/print/fulfillment'
-import { query } from '@yaks/print/orders'
-import { appBase, seller } from './request.ts'
+import { store } from '@yaks/store'
+import { seller } from './request.ts'
+import { root } from '@yaks/store/request'
 import { caller, commands } from '@yaks/print/service'
 import { runtime } from '@yaks/print/runtime'
 import type { Environment } from './worker.ts'
@@ -44,12 +45,12 @@ export let receiptPage = async (
   if (
     !id || !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) || !who.person
   ) return denied()
-  let [order] = await query<Order>(env.APP, `.entity.eid=${id}`)
+  let [order] = await store(env.APP).query<Order>(`.entity.eid=${id}`)
   if (!order?.print_order || order.print_order.person !== who.person) {
     return denied()
   }
   if (request.method === 'POST') {
-    if (request.headers.get('origin') !== appBase(request).origin) {
+    if (request.headers.get('origin') !== root(request).origin) {
       return denied()
     }
     await commands(await runtime(env, seller(request)))(
@@ -60,7 +61,7 @@ export let receiptPage = async (
     return new Response(null, {
       status: 303,
       headers: {
-        location: new URL(`receipt?order=${id}`, appBase(request)).href,
+        location: new URL(`receipt?order=${id}`, root(request)).href,
       },
     })
   }
@@ -71,7 +72,7 @@ export let receiptPage = async (
   let links = (order.print_receipt?.tracking ?? []).filter((value) =>
     /^https?:\/\//.test(value)
   )
-  let base = appBase(request).href
+  let base = root(request).href
   let line = (name: string, value: string | number) =>
     h(Slip.Line, {}, h(Slip.Name, {}, name), h(Slip.Value, {}, value))
   let body = note(

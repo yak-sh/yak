@@ -6,7 +6,8 @@ import { derivedEid } from '@yaks/graph/identity'
 import { type Quote } from '@yaks/host/payments'
 import { type Order, type Review } from './fulfillment.ts'
 import { type Cost, lulu, type Printer, type Receipt } from './lulu.ts'
-import { apply, query, repository, type Store } from './orders.ts'
+import { type Binding, type Store, store } from '@yaks/store'
+import { repository } from './orders.ts'
 import { documents } from './render.ts'
 import { products } from './layout.ts'
 import { advance, type Draft, start } from './document.ts'
@@ -16,7 +17,7 @@ import { InputError } from './refusal.ts'
 /** What the app's worker is handed: its graph and its Lulu connection's
  * sentinels, used under the binding `LULU`. */
 export type Environment = {
-  APP: Store
+  APP: Binding
   LULU_KEY?: string
   LULU_SECRET?: string
 }
@@ -65,7 +66,7 @@ type Sale = {
 }
 let json = async <T>(
   name: string,
-  store: Store,
+  store: Binding,
   path: string,
   body?: unknown,
 ): Promise<T> => {
@@ -95,10 +96,7 @@ let json = async <T>(
   return response.json()
 }
 let sale = async (store: Store, order: Order) => {
-  let rows = await query<Sale>(
-    store,
-    `.order.quote=${order.print_order.quote}`,
-  )
+  let rows = await store.query<Sale>(`.order.quote=${order.print_order.quote}`)
   if (rows.length > 1) {
     throw new Error('More than one platform payment names this print quote')
   }
@@ -109,8 +107,7 @@ let sale = async (store: Store, order: Order) => {
  * Its receipts live in the graph so restarting a preview loses no work. */
 export let fixturePrinter = (store: Store, now: () => string): Printer => {
   let read = async (id: string) =>
-    (await query<{ print_fixture: { receipt: Receipt } }>(
-      store,
+    (await store.query<{ print_fixture: { receipt: Receipt } }>(
       `.entity.eid=${id}`,
     ))[0]?.print_fixture?.receipt
   return {
@@ -140,7 +137,7 @@ export let fixturePrinter = (store: Store, now: () => string): Printer => {
         message: 'Preview simulation',
         tracking: [],
       }
-      await apply(store, [{
+      await store.apply([{
         entity: { eid: reference },
         print_fixture: { receipt },
       }])
@@ -153,13 +150,13 @@ export let fixturePrinter = (store: Store, now: () => string): Printer => {
       let next = states[states.indexOf(receipt.status) + 1]
       if (!next) return receipt
       receipt = { ...receipt, status: next, changed: now() }
-      await apply(store, [{ entity: { eid: id }, print_fixture: { receipt } }])
+      await store.apply([{ entity: { eid: id }, print_fixture: { receipt } }])
       return receipt
     },
     cancel: async (id) => {
       let receipt = await read(id)
       if (!receipt) throw new Error('Preview printer lost its receipt')
-      await apply(store, [{
+      await store.apply([{
         entity: { eid: id },
         print_fixture: {
           receipt: { ...receipt, status: 'CANCELED', changed: now() },
@@ -188,8 +185,7 @@ let review = async (
   let decision = derivedEid(
     JSON.stringify([`${key(seller)} review`, order.entity.eid]),
   )
-  let [asked] = await query<{ decided?: { choice?: string } }>(
-    store,
+  let [asked] = await store.query<{ decided?: { choice?: string } }>(
     `.entity.eid=${decision}&?decided`,
   )
   if (asked) {
@@ -203,9 +199,9 @@ let review = async (
       decision,
     }
   }
-  let [row] = await query<
+  let [row] = await store.query<
     { service_quote: { snapshot: string }; print_quote?: { arrival?: object } }
-  >(store, `.entity.eid=${order.print_order.quote}`)
+  >(`.entity.eid=${order.print_order.quote}`)
   let quote: Quote = JSON.parse(row.service_quote.snapshot)
   let { print, manifest } = order.print_order, a = print.address
   let file = (blob: string) =>
@@ -213,7 +209,7 @@ let review = async (
   let arrival = row.print_quote?.arrival as
     | { earliest: string; latest: string }
     | undefined
-  await apply(store, [{
+  await store.apply([{
     entity: { eid: decision },
     task: {},
     filed: { assignee: reviewer },
@@ -264,7 +260,8 @@ export let runtime = async (
   seller: Seller,
   call: typeof fetch = fetch,
 ): Promise<ServicePorts> => {
-  let [configured] = await query<Settings>(env.APP, '.print_service&.limit=1')
+  let graph = store(env.APP)
+  let [configured] = await graph.query<Settings>('.print_service&.limit=1')
   if (!configured) {
     throw new InputError(
       'Set up this preview with its embedded font and print service configuration first',
@@ -279,7 +276,7 @@ export let runtime = async (
     throw new Error(`${seller.name} has incomplete seller configuration`)
   }
   let preview = settings.preview === true
-  let printer = preview ? fixturePrinter(env.APP, now) : lulu({
+  let printer = preview ? fixturePrinter(graph, now) : lulu({
     key: env.LULU_KEY ?? '',
     secret: env.LULU_SECRET ?? '',
     base: settings.sandbox
@@ -293,8 +290,8 @@ export let runtime = async (
     )
   }
   let ports: ServicePorts = {
-    store: env.APP,
-    orders: repository(env.APP),
+    store: graph,
+    orders: repository(graph),
     printer,
     now,
     preview,
@@ -310,8 +307,7 @@ export let runtime = async (
           'A print order cannot change between preview and live fulfillment',
         )
       }
-      let [row] = await query<{ service_quote: { snapshot: string } }>(
-        env.APP,
+      let [row] = await graph.query<{ service_quote: { snapshot: string } }>(
         `.entity.eid=${order.print_order.quote}`,
       )
       let quote: Quote = JSON.parse(row.service_quote.snapshot)
@@ -324,7 +320,7 @@ export let runtime = async (
         throw new Error('Print fulfillment lost its paid order entitlement')
       }
       if (!preview && !order.print_submission && !order.print_receipt) {
-        let current = await sale(env.APP, order)
+        let current = await sale(graph, order)
         if (!current) {
           throw new Error('Print fulfillment lost its platform sale')
         }
@@ -345,7 +341,7 @@ export let runtime = async (
     review: (order) =>
       preview
         ? Promise.resolve({ verdict: 'approved', decision: 'preview' })
-        : review(env.APP, order, settings.reviewer, seller),
+        : review(graph, order, settings.reviewer, seller),
     begin: (draft) => {
       if (!settings.font && !(draft.interior && draft.cover)) {
         throw new InputError(
@@ -367,7 +363,7 @@ export let runtime = async (
       )
     },
     advance: (state, who) => {
-      let source: Store = {
+      let source: Binding = {
         fetch: (path, init) => {
           let url = new URL(path, 'https://source.invalid')
           url.searchParams.set('subject', 'customer')
@@ -386,7 +382,7 @@ export let runtime = async (
         .quote,
     checkout: async (quote) => {
       if (preview) {
-        await apply(env.APP, [{
+        await graph.apply([{
           entity: { eid: quote.id },
           print_preview_paid: { at: now() },
         }])
@@ -402,9 +398,9 @@ export let runtime = async (
       })
     },
     payment: async (order) => {
-      let [quoted] = await query<
+      let [quoted] = await graph.query<
         { service_quote: { snapshot: string }; print_preview_paid?: object }
-      >(env.APP, `.entity.eid=${order.print_order.quote}`)
+      >(`.entity.eid=${order.print_order.quote}`)
       let quote: Quote = JSON.parse(quoted.service_quote.snapshot)
       if (preview) {
         return quoted.print_preview_paid
@@ -416,7 +412,7 @@ export let runtime = async (
           }
           : undefined
       }
-      let paid = await sale(env.APP, order)
+      let paid = await sale(graph, order)
       if (!paid) return undefined
       let o = paid.order
       if (
@@ -476,7 +472,7 @@ export let runtime = async (
           ),
         }
       }
-      let paid = await sale(env.APP, order)
+      let paid = await sale(graph, order)
       if (!paid) throw new Error('The print refund lost its platform payment')
       if (paid.order.status === 'refunded') return { id: paid.entity.eid }
       let reference = derivedEid(

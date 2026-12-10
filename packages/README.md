@@ -71,6 +71,11 @@ grouped approximately by function, **not** by dependency order.
   specs, cover wrap and spine, quotes with delivery dates, checkout as the app
   and the steps that carry a paid order to the printer. CrayonBloom and
   PrintBound each sell through it with their own settings and Lulu connection.
+- **[@yaks/store](./store)** — What a yaks app's Worker uses to reach yaks.app:
+  `store(env.APP)` reads, writes and guarded writes (false when another write
+  moved a `$was` property first), `Refusal` for the caller's no, the caller the
+  platform vouched for (`./caller`) and the path below the app's mount
+  (`./request`).
 - **[@yaks/people](./people)** — An app's own people as
   `individual{first, last, born, email, phone, household, status, deceased, …}`,
   `household{street, street2, city, region, postal, …}` and

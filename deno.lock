@@ -5514,6 +5514,7 @@
             "npm:@yaks/provenance@0.2.36",
             "npm:@yaks/query@0.2.36",
             "npm:@yaks/ram@0.2.36",
+            "npm:@yaks/store@0.2.36",
             "npm:@yaks/testing@0.2.36",
             "npm:@yaks/tools@0.2.36",
             "npm:@yaks/vocab@0.2.36",
@@ -5956,6 +5957,16 @@
             "npm:@types/three@0.186",
             "npm:@yaks/testing@0.2.36",
             "npm:three@~0.186.1"
+          ]
+        }
+      },
+      "packages/store": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@jsr/std__assert@1",
+            "npm:@yaks/graph@0.2.36",
+            "npm:@yaks/member@0.2.36",
+            "npm:@yaks/testing@0.2.36"
           ]
         }
       },
@@ -6661,6 +6672,7 @@
             "npm:@yaks/spend@0.2.36",
             "npm:@yaks/sql@0.2.36",
             "npm:@yaks/sqlite@0.2.36",
+            "npm:@yaks/store@0.2.36",
             "npm:@yaks/stripe@0.2.36",
             "npm:@yaks/sync@0.2.36",
             "npm:@yaks/task@0.2.36",

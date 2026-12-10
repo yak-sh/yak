@@ -3,7 +3,8 @@ import { SERVICE } from '@yaks/print/service'
 import { InputError } from '@yaks/print/refusal'
 import { DocumentInputError } from '@yaks/print/document'
 import { site } from './site.ts'
-import { relative, seller } from './request.ts'
+import { seller } from './request.ts'
+import { relative } from '@yaks/store/request'
 
 /** The worker's bindings: its graph and Lulu connection (@yaks/print), the
  * draft desk and its released files. */
@@ -32,7 +33,7 @@ export default {
       if (page) return page
       let [{ legacyPage }, { store }, { storefront }] = await Promise.all([
         import('./legacy.ts'),
-        import('./store.ts'),
+        import('@yaks/store'),
         import('./storefront.ts'),
       ])
       return await legacyPage(request, store(env.APP)) ??

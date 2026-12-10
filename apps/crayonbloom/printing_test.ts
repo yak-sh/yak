@@ -5,7 +5,7 @@ import manifest from './vocab.json' with { type: 'json' }
 import { type Book, fingerprint, type Page } from './model.ts'
 import { edition, printer, printing, seller } from './printing.ts'
 import { APPROVE } from './approve.ts'
-import { Refusal } from './db.ts'
+import { Refusal } from '@yaks/store'
 
 // The words the workflow's approval step writes beside the app's own.
 let words = {

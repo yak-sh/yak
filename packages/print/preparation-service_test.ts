@@ -13,7 +13,7 @@ import {
   prepareStep,
 } from './preparation-service.ts'
 import { InputError } from './refusal.ts'
-import { query } from './orders.ts'
+import { store as client } from '@yaks/store'
 import type { PreparationRow } from './preparation-service.ts'
 import type { ServicePorts, Who } from './service.ts'
 import { printDoc, printRules } from './vocab.ts'
@@ -78,7 +78,7 @@ test('a delayed preparation step cannot fail a newer attempt', async () => {
     entered = Promise.withResolvers<void>(),
     release = Promise.withResolvers<void>()
   let ports = {
-    store,
+    store: client(store),
     preview: true,
     now: () => '2026-11-10T00:00:00Z',
     begin: () =>
@@ -106,7 +106,7 @@ test('a delayed preparation step cannot fail a newer attempt', async () => {
 test('a prior browser restores a pending guest document to its person without granting another buyer', async () => {
   let store = await fixture(), old = crypto.randomUUID()
   let ports = {
-    store,
+    store: client(store),
     preview: true,
     begin: () =>
       Promise.resolve(
@@ -141,7 +141,9 @@ test('a prior browser restores a pending guest document to its person without gr
       documentStatus(ports, { document: job.id }, { ...bob, browsers: [old] }),
     InputError,
   )
-  let [saved] = await query<PreparationRow>(store, `.entity.eid=${job.id}`)
+  let [saved] = await client(store).query<PreparationRow>(
+    `.entity.eid=${job.id}`,
+  )
   equal(saved.print_preparation.person, alice.person)
   equal('browsers' in saved.print_preparation, false)
 })
@@ -158,7 +160,7 @@ test('preparation refuses invalid input with detail and keeps unexpected diagnos
   ) {
     let store = await fixture(), reports: unknown[] = []
     let ports = {
-      store,
+      store: client(store),
       preview: true,
       now: () => '2026-11-10T00:00:00Z',
       begin: () =>

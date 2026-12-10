@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { relative } from './request.ts'
+import { relative } from '@yaks/store/request'
 import { site } from './site.ts'
 import { type Ports, sending } from './sending.ts'
 import seed from './seed.json' with { type: 'json' }

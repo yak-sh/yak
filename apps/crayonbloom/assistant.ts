@@ -2,7 +2,7 @@
  * the commands `vocab.json` declares: make a book from an idea and its story,
  * and read how a book stands. The studio's own steps (prepare, approve,
  * quote, buy) are the same worker actions the studio presses. */
-import { type Store } from './db.ts'
+import { type Store } from '@yaks/store'
 import { type Book, complete, current, ordered, type Page } from './model.ts'
 import type { Approval } from './approval.ts'
 

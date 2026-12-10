@@ -17,7 +17,7 @@ import {
 } from '../../workers/yak/serving-probe.ts'
 import { answer, approval, approved, ask } from './approval.ts'
 import { APPROVE, CHANGE } from './approve.ts'
-import { store as storeOf } from './db.ts'
+import { store as storeOf } from '@yaks/store'
 import type { Book } from './model.ts'
 
 let read = (path: string) =>
