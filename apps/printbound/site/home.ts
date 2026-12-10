@@ -357,7 +357,7 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
           h(
             Band.Lede,
             {},
-            'Picture books made in ChatGPT are what we print most, but a book made anywhere prints the same way, as long as its pages are 9×7, 8.5×11 or 8.5×8.5 inches.',
+            'PrintBound is built for picture books from ChatGPT, but a book made anywhere prints the same way, as long as its pages are 9×7, 8.5×11 or 8.5×8.5 inches.',
           ),
           cards(MAKES, 'two'),
           h(

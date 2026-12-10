@@ -7,6 +7,7 @@ import {
   assertMatch,
   assertStringIncludes,
 } from '@std/assert'
+import { addressOf } from '@yaks/blob'
 import { parseTools } from '@yaks/tools/declared'
 import * as apps from './apps.ts'
 import { releaseOf } from './directory.ts'
@@ -48,8 +49,23 @@ let words = {
     notes: { tool: true, description: 'Read the notes', query: '.doc' },
   },
 }
+let filing = {
+  $defs: {
+    ...words.$defs,
+    print: {
+      tool: true,
+      description: 'Print a book',
+      floor: 'person',
+      input: {
+        pdf: { type: 'string', file: true },
+        images: { type: 'array', items: { type: 'string' }, file: true },
+      },
+      worker: '/print',
+    },
+  },
+}
 
-let setup = async () => {
+let setup = async (declared: object = words) => {
   let p = platform(SECRET)
   lifecycleStores(p.env)
   let { dir, space, app } = await seeded(p.env, 'private', p.dir)
@@ -59,7 +75,7 @@ let setup = async () => {
   )
   await keepDeclaration(p.env, space, app, releaseOf(app), {
     vocab: {},
-    tools: parseTools(words, ['doc']),
+    tools: parseTools(declared, ['doc']),
   })
   p.env.DISPATCH = {
     get: () => ({
@@ -126,6 +142,47 @@ test('a stranger signs in at an app’s own MCP door and runs what it opened to 
     'notes',
     'order',
   ])
+})
+
+// ChatGPT hands a file from the conversation by a temporary address only its
+// file service answers; the app reads it later, as the customer's own.
+test('a file handed to an app’s door is kept as the customer’s and read by its address', async () => {
+  let { p, rpc } = await setup(filing)
+  await using _ = p
+  let art = new TextEncoder().encode('a page of art')
+  p.env.CHAT_FILE_FETCH = ((input: URL | RequestInfo) =>
+    Promise.resolve(
+      String(input).startsWith('https://files.oaiusercontent.com/')
+        ? new Response(art, { headers: { 'content-type': 'image/png' } })
+        : new Response(null, { status: 404 }),
+    )) as typeof fetch
+  let eli = await as(ELI)
+  let { tools } = (await rpc('tools/list', {}, eli)).body.result
+  let print = tools.find((t: { name: string }) => t.name == 'print')
+  assertEquals(print._meta, { 'openai/fileParams': ['pdf', 'images'] })
+  let chat = {
+    download_url: 'https://files.oaiusercontent.com/page?sig=x',
+    file_id: 'file_1',
+    file_name: 'page.png',
+  }
+  let printed = (await rpc('tools/call', {
+    name: 'print',
+    arguments: {
+      pdf: 'https://example.com/book.pdf',
+      images: [chat, { download_url: 'https://example.com/2.png' }],
+    },
+  }, eli)).body.result
+  let sha = await addressOf(art)
+  assertEquals(printed.structuredContent, {
+    for: ELI,
+    pdf: 'https://example.com/book.pdf',
+    images: [sha, 'https://example.com/2.png'],
+  })
+  let refused = (await rpc('tools/call', {
+    name: 'print',
+    arguments: { pdf: { name: 'book.pdf' } },
+  }, eli)).body.result
+  assert(refused.isError)
 })
 
 test('a stranger’s page reaches only what the app opened to anyone signed in', async () => {

@@ -67,6 +67,17 @@ let fileUrl = (value: string, previous?: URL) => {
   return url
 }
 
+/** Whether `value` is a file ChatGPT supplies from a conversation, which only
+ * its file service may hand over. */
+export let fromChat = (value: string) => {
+  try {
+    fileUrl(value)
+    return true
+  } catch {
+    return false
+  }
+}
+
 let dispositionName = (headers: Headers) => {
   let disposition = headers.get('content-disposition') ?? ''
   let encoded = disposition.match(/(?:^|;)\s*filename\*=UTF-8'[^']*'([^;]+)/i)
@@ -96,7 +107,7 @@ let download = async (
 }
 
 export let downloadChatFile = async (
-  file: ChatFile,
+  file: Omit<ChatFile, 'file_id'>,
   fallbackName: string | undefined,
   send: typeof fetch = fetch,
 ): Promise<{ body: Streamed; name: string; mime: string }> => {

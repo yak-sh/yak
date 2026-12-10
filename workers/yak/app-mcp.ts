@@ -12,6 +12,9 @@
 // that reaches the rest of their account.
 import { appServer, exchange } from '@yaks/platform/app-mcp'
 import { appReads } from '@yaks/platform/app-authority'
+import { Untaken } from '@yaks/blob/upload'
+import { CallError } from '@yaks/tools/errors'
+import { downloadChatFile, fromChat } from '@yaks/platform/connector-upload'
 import { foreign, OAUTH } from '@yaks/platform/routes'
 import { apex, url as hostUrl } from '@yaks/platform/host'
 import type { Acts } from '@yaks/platform/app-command'
@@ -21,6 +24,7 @@ import type { App, Directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
 import { caught } from './defects.ts'
+import { keepArtifact } from './sale-door.ts'
 
 /** The door's two addresses under an app's mount. */
 export let MCP = '/mcp'
@@ -127,6 +131,28 @@ export let appMcp = async (
         acts(who),
         { root: base },
       ),
+    // A file from the conversation is kept as the customer's own, which the
+    // app's worker reads on their behalf as it reads one sent from its page;
+    // an address the assistant gives is the command's to read.
+    file: async (file) => {
+      if (!fromChat(file.download_url)) return file.download_url
+      let got = await downloadChatFile(file, 'file', env.CHAT_FILE_FETCH)
+      try {
+        let kept = await keepArtifact(env, space, app, got.body, got, {
+          buyer: who.person,
+          via: who.via,
+        })
+        return kept.eid
+      } catch (error) {
+        // Too large, or no room left: the assistant tells the person.
+        if (error instanceof Untaken) {
+          throw new CallError(error.code, error.message)
+        }
+        throw error
+      } finally {
+        if (!got.body.stream.locked) await got.body.stream.cancel()
+      }
+    },
     report: (err) =>
       caught(err, { request: `POST ${MCP}`, space: space.slug, app: app.slug }),
   })

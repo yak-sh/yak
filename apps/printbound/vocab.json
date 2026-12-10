@@ -163,7 +163,7 @@
     },
     "prepare": {
       "tool": true,
-      "description": "Make a print-ready book from a story or pictures. For a picture book (product `picture`, 9×7 softcover, or `hardcover`), give `title` and `pages`: one entry per page in order, each `{blob: <https URL of the page's image, PNG or JPEG>}` with the words already lettered into the art, about 2784×2176 pixels for a full 9×7 page; `front` is the cover art's URL. For a finished book, give its PDF's https URL as `pdf`. For a story told in words (product `text`, 6×9 paperback), give `title` and the story as `markdown`. Answers `{id, pending: true}` at once; call document_status with that id until the book is ready.",
+      "description": "Make a print-ready book. A picture book (product `hardcover`, 9×7 landscape hardcover, or `picture`, its softcover): give `title` and `images`, the pages' pictures in order, PNG or JPEG, landscape, about 2784×2176 pixels, each with its words lettered into the art and a margin near every edge kept clear of faces and words, since each page is printed to the edge; `front` is the cover's picture with the title lettered in. In ChatGPT, hand over the pictures made or attached in the conversation; elsewhere give each as {download_url: <https address>}. A finished book: give its PDF as `pdf`. A story told in words (product `text`, 6×9 paperback): give `title` and the story as `markdown`. Answers `{id, pending: true}` at once; call document_status with that id until it answers `pending: false`.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -178,7 +178,8 @@
         },
         "pdf": {
           "type": "string",
-          "description": "The https URL of a finished book's PDF, laid out as the book's pages."
+          "description": "A finished book's PDF, laid out as the book's pages.",
+          "file": true
         },
         "dedication": {
           "type": "string"
@@ -193,23 +194,36 @@
             "booklet"
           ]
         },
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "file": true,
+          "description": "The picture book's pages in order, one picture per page, each printed to the edge."
+        },
         "pages": {
           "type": "array",
           "items": {
             "type": "object"
-          }
+          },
+          "description": "Pages with layout of their own ({blob, bleed, caption, kind}), in place of images."
         },
         "interior": {
-          "type": "string"
+          "type": "string",
+          "file": true
         },
         "cover": {
-          "type": "string"
+          "type": "string",
+          "file": true
         },
         "front": {
-          "type": "string"
+          "type": "string",
+          "file": true
         },
         "back": {
-          "type": "string"
+          "type": "string",
+          "file": true
         },
         "document": {
           "type": "string",

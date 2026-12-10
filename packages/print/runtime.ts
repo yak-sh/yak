@@ -10,7 +10,7 @@ import { type Binding, Refusal, type Store, store } from '@yaks/store'
 import { repository } from './orders.ts'
 import { documents } from './render.ts'
 import { products } from './layout.ts'
-import { advance, type Draft, start } from './document.ts'
+import { advance, type Draft, type PageSource, start } from './document.ts'
 import { type ServicePorts } from './service.ts'
 import { InputError } from './refusal.ts'
 
@@ -248,6 +248,14 @@ let review = async (
 
 // The words a seller's derived ids are kept under: PrintBound's are
 // `printbound review`, `printbound refund`.
+/// pictures(['a', 'b']) -> [{ blob: 'a', bleed: true }, { blob: 'b', bleed: true }]
+/// pictures(undefined) -> undefined
+/** Ordered page art, each page full-bleed: the words are lettered into it. */
+export let pictures = (images: unknown): PageSource[] | undefined =>
+  Array.isArray(images)
+    ? images.map((blob) => ({ blob: String(blob), bleed: true }))
+    : undefined
+
 let key = (seller: Seller) => seller.name.toLowerCase()
 
 /** A failure sent to the platform's tracker through the app's own door. */
@@ -401,11 +409,16 @@ export let runtime = async (
       }
       let spec = products[String(draft.product ?? settings.product)]
       if (!spec) throw new InputError('Choose a supported print product')
+      if (draft.images != null && draft.pages != null) {
+        throw new InputError('Give the pages as images or as pages, not both')
+      }
       return Promise.resolve(
         start(
           spec,
           {
             ...draft,
+            // A picture book's pages as art alone, each printed to the edge.
+            pages: draft.pages ?? pictures(draft.images),
             backText: draft.back_text,
             frontBleed: draft.front_bleed,
             font: settings.font,

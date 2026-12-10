@@ -14,7 +14,7 @@ import { blobPrefix } from './blob-key.ts'
 import { blobBytes } from './files.ts'
 import { uploaded } from './uploads.ts'
 import { Untaken, useOf } from '@yaks/blob/upload'
-import { bodyOf } from '@yaks/blob'
+import { bodyOf, type Put } from '@yaks/blob'
 import {
   backTo,
   giftPortal,
@@ -125,6 +125,40 @@ let orders = async (at: Asked, id: string) => {
   return row ? privateJson(customerReceipt(row)) : missing()
 }
 
+/** Keep `bytes` as a private artifact of one customer of `app`: the seller's
+ * app reads it on their behalf (`subject=customer`), and nobody else can.
+ * A file a customer sends a seller arrives here, by the seller's worker
+ * (`/pay/artifacts`) or by the app's MCP door (app-mcp.ts). */
+export let keepArtifact = async (
+  env: Asked['env'],
+  space: Asked['space'],
+  app: App,
+  bytes: Put,
+  file: { mime: string; name: string },
+  customer: { buyer?: string | null; via?: string | null },
+) => {
+  let kept = await uploaded(
+    env,
+    space,
+    app,
+    storeOf({ env, space, app }),
+    bytes,
+    {
+      ...file,
+      protect: (rows, sha, size) =>
+        protectedArtifact(artifactRows(rows, sha, size), sha, customer),
+    },
+  )
+  return {
+    eid: kept.sha,
+    attachment: kept.use,
+    url: `/${app.slug}/api/pay/artifacts/${kept.sha}`,
+    mime: kept.mime,
+    bytes: kept.bytes,
+    ...kept.size,
+  }
+}
+
 let upload = async (at: Asked) => {
   if (at.req.method != 'POST') return at.json(405, 'method_not_allowed')
   if (!editor(at)) return at.json(403, 'not_an_editor')
@@ -138,31 +172,12 @@ let upload = async (at: Asked) => {
   try {
     name = decodeURIComponent(name)
   } catch { /* Keep the sent name. */ }
-  let file = await uploaded(
-    at.env,
-    at.space,
-    at.app,
-    storeOf(at),
-    bytes,
-    {
+  return privateJson(
+    await keepArtifact(at.env, at.space, at.app, bytes, {
       mime: at.req.headers.get('content-type') ?? 'application/octet-stream',
       name,
-      protect: (rows, sha, size) =>
-        protectedArtifact(
-          artifactRows(rows, sha, size),
-          sha,
-          { buyer, via },
-        ),
-    },
+    }, { buyer, via }),
   )
-  return privateJson({
-    eid: file.sha,
-    attachment: file.use,
-    url: `/${at.app.slug}/api/pay/artifacts/${file.sha}`,
-    mime: file.mime,
-    bytes: file.bytes,
-    ...file.size,
-  })
 }
 
 let entitled = async (at: Asked, sha: string, subject?: Buyer) => {
