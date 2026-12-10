@@ -74,9 +74,9 @@ let paced = (r: Response) => {
   return after >= 0 && after <= PAUSES.at(-1)! ? after : undefined
 }
 
-/** `fetch`, where an idempotent call that Cloudflare fails on its own side
- * (a passing status, or a connection that dropped) is sent again after each
- * pause. A POST its caller says only reads (an analytics
+/** `fetch` (or the one a caller sends through), where an idempotent call
+ * that Cloudflare fails on its own side (a passing status, or a connection
+ * that dropped) is sent again after each pause. A POST its caller says only reads (an analytics
  * query) is `idempotent` too. With a `timeout`, each send has that long to be
  * answered, and one that is not counts as a dropped connection; the caller's
  * own `signal` still stops every send. A 429 asks for a slower pace: it is sent again
@@ -92,7 +92,8 @@ export let resent = async (
   {
     idempotent = IDEMPOTENT.includes((init.method ?? 'GET').toUpperCase()),
     timeout,
-  }: { idempotent?: boolean; timeout?: number } = {},
+    fetch: go = fetch,
+  }: { idempotent?: boolean; timeout?: number; fetch?: typeof fetch } = {},
   wait: (ms: number) => Promise<void> = sleep,
 ): Promise<Response> => {
   let again = idempotent && !(init.body instanceof ReadableStream)
@@ -104,7 +105,7 @@ export let resent = async (
   for (let sent = 0;; sent++) {
     let pause = again ? PAUSES[sent] : undefined
     try {
-      let r = await fetch(url, { ...init, signal: signal(init.signal) })
+      let r = await go(url, { ...init, signal: signal(init.signal) })
       if (r.status == 429 && pause != null) {
         pause = sent < RATE_LIMIT_RESENDS ? paced(r) : undefined
       }

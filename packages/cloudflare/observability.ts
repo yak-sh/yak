@@ -1,7 +1,8 @@
 /** Workers Observability's telemetry query: the events a set of filters picks
  * in a window, as Workers Logs keeps them (seven days). The token needs
  * Workers Observability read on the account and nothing more. */
-import { type Account, accountUrl } from './api.ts'
+import { sleep } from '@yaks/fp'
+import { type Account, accountUrl, failure, resent } from './api.ts'
 
 export type Filter = {
   key: string
@@ -44,12 +45,15 @@ export type Telemetry = Account & {
 
 /** The events the filters pick, newest first, with how many matched in all,
  * which is more than the events when the limit cut them. The answer's own
- * `count` is the events it returned; its series counts every match. */
+ * `count` is the events it returned; its series counts every match. The
+ * query only reads, so one Cloudflare fails on its own side (a 504 when a
+ * scan runs out of its time) is sent again (api.ts `resent`). */
 export let telemetry = async (
   q: Telemetry,
   go: typeof fetch = fetch,
+  wait: (ms: number) => Promise<void> = sleep,
 ): Promise<{ events: Event[]; count: number }> => {
-  let response = await go(
+  let response = await resent(
     accountUrl(q, '/workers/observability/telemetry/query'),
     {
       method: 'POST',
@@ -68,12 +72,13 @@ export let telemetry = async (
           filterCombination: 'and',
         },
       }),
-      signal: AbortSignal.timeout(8000),
     },
+    { idempotent: true, timeout: 8000, fetch: go },
+    wait,
   )
   if (!response.ok) {
     await response.body?.cancel()
-    throw Error(`Workers Logs answered ${response.status}`)
+    throw failure(response.status, `Workers Logs answered ${response.status}`)
   }
   let answer = await response.json() as {
     success?: boolean
