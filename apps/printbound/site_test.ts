@@ -71,7 +71,14 @@ test('the home page links its studio, guides, look and pictures from the address
     let kit = rules.indexOf('.Button {')
     ok(kit >= 0 && rules.indexOf('.Button-go,') > kit)
     let links = hrefs(home, 'body')
-    for (let to of ['studio#new', 'make-a-picture-book-in-chatgpt', '#how']) {
+    for (
+      let to of [
+        'studio#new',
+        'make-a-picture-book-in-chatgpt',
+        'print-from-chatgpt-or-claude',
+        '#how',
+      ]
+    ) {
       ok(links.includes(base + to), to)
     }
     ok(links.every((href) => /^(#main$|https:|mailto:)/.test(href)))

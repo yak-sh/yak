@@ -103,7 +103,9 @@ you the pages as they will print, and quotes a full-color hardcover from $49.99
 plus shipping, with the dates it arrives. A person looks over every order before
 it goes to the press. If you'd rather someone check the file with you first,
 [send it to us](send-your-book) and we reply with a price, a preview and a
-payment link.
+payment link. Made the pages in ChatGPT? You can also
+[order the book from the chat itself](print-from-chatgpt-or-claude), once
+PrintBound is connected.
 
 <h2 id="faq">Common questions</h2>
 

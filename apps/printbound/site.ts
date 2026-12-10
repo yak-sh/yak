@@ -17,6 +17,9 @@ import pictureBook from './pages/make-a-picture-book-in-chatgpt.md' with {
 import chatgptBook from './pages/print-your-chatgpt-book.md' with {
   type: 'text',
 }
+import assistants from './pages/print-from-chatgpt-or-claude.md' with {
+  type: 'text',
+}
 import aiImages from './pages/can-you-print-ai-images.md' with { type: 'text' }
 import terms from './pages/terms.md' with { type: 'text' }
 import refund from './pages/refund.md' with { type: 'text' }
@@ -29,6 +32,7 @@ type Files = { fetch(path: string): Promise<Response> }
 let guides = {
   'make-a-picture-book-in-chatgpt': pictureBook,
   'print-your-chatgpt-book': chatgptBook,
+  'print-from-chatgpt-or-claude': assistants,
   'can-you-print-ai-images': aiImages,
   terms,
   refund,

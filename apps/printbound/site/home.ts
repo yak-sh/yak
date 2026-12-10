@@ -22,6 +22,9 @@ import {
 // up to about 80 pages, and a 32-page softcover laid out from text.
 let HARDCOVER = '$49.99', SOFTCOVER = '$29.99'
 
+// Where a person's assistant reaches PrintBound, as the setup guide gives it.
+let MCP = 'https://printbound.net/mcp'
+
 let HEAD = 'PrintBound — Your book, printed as a full-color hardcover'
 let DESCRIPTION =
   `Made a picture book in ChatGPT, or finished one anywhere else? Upload its PDF and PrintBound prints it as a full-color hardcover and mails it to you. Hardcovers from ${HARDCOVER}, plus shipping.`
@@ -318,6 +321,36 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
               'how to make a picture book in ChatGPT',
             ),
             ', starter prompt included.',
+          ),
+        ),
+      ),
+      h(
+        Band,
+        { mod: 'paper', id: 'chat', 'aria-labelledby': 'chat-title' },
+        h(
+          Band.Inner,
+          {},
+          h(Band.Eyebrow, {}, 'In ChatGPT or Claude'),
+          h(
+            Band.Title,
+            { id: 'chat-title' },
+            'Or order it without leaving the chat.',
+          ),
+          h(
+            Band.Lede,
+            {},
+            'Add PrintBound to ChatGPT or Claude once, then ask it to print the picture book you made together. It shows you the pages, quotes the price with the dates it arrives, and gives you a link to pay. Its address is ',
+            h('code', {}, MCP),
+            '.',
+          ),
+          h(
+            Band.Actions,
+            {},
+            h(
+              Button,
+              { href: to('print-from-chatgpt-or-claude') },
+              'Connect PrintBound',
+            ),
           ),
         ),
       ),

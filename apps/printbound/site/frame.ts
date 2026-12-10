@@ -116,6 +116,11 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
           'Picture-book guide',
         ),
         h('a', { href: to('print-your-chatgpt-book') }, 'Printing guide'),
+        h(
+          'a',
+          { href: to('print-from-chatgpt-or-claude') },
+          'Order from ChatGPT or Claude',
+        ),
         h('a', { href: to('can-you-print-ai-images') }, 'Copyright guide'),
         h('a', { href: to('terms') }, 'Terms'),
         h('a', { href: to('privacy') }, 'Privacy'),
