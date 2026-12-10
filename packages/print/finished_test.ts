@@ -156,3 +156,11 @@ test('an image cover goes on the front and every PDF page stays inside', async (
   equal(doc.pages.filter((p) => p.role == 'interior' && !p.blank).length, 2)
   equal(cover[0].images.length, 9)
 })
+
+test('a blank page in a finished PDF prints blank, in its place', async () => {
+  let pdf = await PDFDocument.load(await finished([LETTER, LETTER]))
+  pdf.insertPage(1, LETTER)
+  let { interior, doc } = await book({ book: await pdf.save() }, {})
+  equal(doc.pages.filter((p) => p.role == 'interior' && !p.blank).length, 2)
+  equal([interior[0].images.length, interior[1].images.length], [0, 1])
+})

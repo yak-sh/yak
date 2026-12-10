@@ -360,7 +360,7 @@ let picture = async (
   let input = isPdf
     ? await supplied(async () => {
       await inspect(bytes, spec.transparency)
-      return PDFDocument.load(bytes, { updateMetadata: false })
+      return opened(bytes)
     })
     : undefined
   if (input && input.getPageCount() != 1) {

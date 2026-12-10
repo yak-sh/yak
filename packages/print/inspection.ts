@@ -242,7 +242,9 @@ export let measure = (
   }
 }
 
-/** Load a PDF as supplied, refusing one that is locked against printing. */
+/** Load a PDF as supplied, refusing one that is locked against printing. A
+ * page without /Contents is blank (PDF 32000 7.7.3.3); it gets an empty
+ * content list, so it embeds like any other page. */
 export let opened = async (bytes: Uint8Array): Promise<PDFDocument> => {
   let pdf = await PDFDocument.load(bytes, {
     updateMetadata: false,
@@ -250,6 +252,11 @@ export let opened = async (bytes: Uint8Array): Promise<PDFDocument> => {
   })
   if (pdf.isEncrypted) {
     throw new Error('PDF security must be removed before printing')
+  }
+  for (let page of pdf.getPages()) {
+    if (!page.node.Contents()) {
+      page.node.set(name('Contents'), pdf.context.obj([]))
+    }
   }
   return pdf
 }
