@@ -11,7 +11,7 @@ import {
   run,
   submit,
 } from './worker.ts'
-import { activated, reusable } from './wrangler.ts'
+import { activated, fingerprint, reusable } from './wrangler.ts'
 
 let job = {
   call: 'original-ask',
@@ -96,6 +96,16 @@ test('a published executor release can only reuse its immutable bundle', async (
     }])
   )
   await throws(() => reusable(hash, [{}]))
+  let version = (bundle: string, created_on: string) => ({
+    annotations: { 'workers/message': `model-bundle:${bundle}` },
+    metadata: { created_on },
+  })
+  let finished = [
+    version('b'.repeat(64), '2026-12-10T14:47:14Z'),
+    version(hash, '2026-12-10T14:48:35Z'),
+  ]
+  equal(reusable(hash, finished), true)
+  await throws(() => reusable('b'.repeat(64), finished))
 })
 
 test('an executor cannot be published before its receipt host is bound', async () => {
@@ -198,4 +208,20 @@ test('a frozen call is served by the plugin serving its provider, lent its key a
     () => host(env, [plugin('other')]).model(job),
     'No provider echo',
   )
+})
+
+test('a bundle hashes the same wherever wrangler wrote it', async () => {
+  let bundle = async (dir: string, js = 'run()') => {
+    let at = await Deno.makeTempDir()
+    await Deno.writeTextFile(`${at}/index.js`, js)
+    await Deno.writeTextFile(`${at}/README.md`, `Bundled into ${dir}`)
+    await Deno.writeTextFile(`${at}/index.js.map`, `{"sourceRoot":"${dir}"}`)
+    try {
+      return await fingerprint(at)
+    } finally {
+      await Deno.remove(at, { recursive: true })
+    }
+  }
+  equal(await bundle('/tmp/a'), await bundle('/tmp/b'))
+  equal(await bundle('/tmp/a') == await bundle('/tmp/a', 'other()'), false)
 })

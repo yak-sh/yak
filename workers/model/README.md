@@ -21,8 +21,10 @@ config names.
 
 The build records the commit and a hash of the bundle, bindings and Wrangler
 pin. It skips an unchanged executor release and refuses to replace a published
-executor release with changed inputs. Give changed code another Worker and
-Workflow name and retain prior executor releases for their accepted calls.
+executor release with changed inputs. A release whose Workflow does not exist
+yet has accepted no call, so deploying finishes it; a deploy cut off after its
+upload is tried again. Give changed code another Worker and Workflow name and
+retain prior executor releases for their accepted calls.
 
 A production kernel build publishes the release main names when it serves
 nothing yet, then binds it (workers/yak/wrangler.ts `executor`), so renaming the
