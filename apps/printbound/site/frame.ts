@@ -77,14 +77,18 @@ export let Top: FunctionComponent<
           { 'aria-label': 'Primary' },
           h(Mast.Link, { href: to('#how') }, 'How it works'),
           h(Mast.Link, { href: to('#gifts') }, 'Gifts'),
-          h(Mast.Link, { href: to('#make') }, 'What you can make'),
+          h(Mast.Link, { href: to('#make') }, 'Other books'),
           h(Mast.Link, { href: to('#pricing') }, 'Pricing'),
           h(
             Mast.Link,
-            { mod: 'quiet', href: to('make-a-picture-book-in-chatgpt') },
-            'Read the free guide',
+            { mod: 'quiet', href: to('studio') },
+            'Your books',
           ),
-          h(Button, { mod: 'go', href: to('studio#new') }, 'Print your book'),
+          h(
+            Button,
+            { mod: 'go', href: to('make-a-picture-book-in-chatgpt') },
+            'Make your book',
+          ),
         ),
     ),
   )
@@ -107,7 +111,11 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
         Foot.Brand,
         {},
         h(Name, { size: 22 }),
-        h(Foot.Tag, {}, 'The image-books you make with AI, printed for real.'),
+        h(
+          Foot.Tag,
+          {},
+          'Picture books you make in ChatGPT, printed as hardcovers.',
+        ),
       ),
       h(
         Foot.Nav,
@@ -116,19 +124,19 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
         h('a', { href: to('#gifts') }, 'Gifts'),
         h('a', { href: to('#pricing') }, 'Pricing'),
         h('a', { href: to('studio') }, 'Your books'),
-        h('a', { href: to('send-your-book') }, 'Send a finished PDF'),
+        h('a', { href: to('send-your-book') }, 'Send us a finished PDF'),
         h(
           'a',
           { href: to('make-a-picture-book-in-chatgpt') },
-          'Picture-book guide',
+          'Make a picture book',
         ),
         h('a', { href: to('print-your-chatgpt-book') }, 'Printing guide'),
         h(
           'a',
           { href: to('print-from-chatgpt-or-claude') },
-          'Order from ChatGPT or Claude',
+          'Add PrintBound to your chat',
         ),
-        h('a', { href: to('can-you-print-ai-images') }, 'Copyright guide'),
+        h('a', { href: to('can-you-print-ai-images') }, 'Printing AI pictures'),
         h('a', { href: to('terms') }, 'Terms'),
         h('a', { href: to('privacy') }, 'Privacy'),
         h('a', { href: to('refund') }, 'Refunds'),
@@ -141,7 +149,6 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
           new Date().getFullYear()
         } PrintBound · Yak Shaving LLC · Questions? `,
         h('a', { href: 'mailto:hello@printbound.net' }, 'hello@printbound.net'),
-        ' · Printed one book at a time.',
       ),
     ),
   )
