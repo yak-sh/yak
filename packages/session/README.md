@@ -181,6 +181,16 @@ once, so the ask answering it anchors the turns after. Every request names its
 session as `Request.conversation`, so between checkpoints a provider that keys
 its prompt cache by conversation reads the unchanged prefix from it.
 
+The yaks.app Operator and the local native harness load the `contextManagement`
+runner plugin. After the provider's recorded cache expiry, a request omits old
+turn notes, answered calls and their results, and answered worker reports. User
+messages, assistant replies, and calls still in progress stay in the request.
+The omitted lines remain in the graph. When a settled reply used more than
+28,000 input tokens, the plugin can use the runner's summarizer to prepare a
+checkpoint for the next request. This is a separate model call with its own
+recorded usage. Hosts supply its lifetime and may narrow which conversations it
+prepares.
+
 A session that wears `drops{}`, or whose persona does, shrinks without a
 summary. A host whose personas wear bases kept in another graph says whether a
 session drops through `Deps.drops`; @yaks/harness reads the persona and each

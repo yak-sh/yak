@@ -678,6 +678,11 @@ once; one nobody can tell is over holds it up until the take runs out (`hold`).
 The lease is not a security boundary against arbitrary graph writes. Provider
 limits still constrain model throughput.
 
+The local harness loads [automatic context management](../session/README.md). A
+cold request leaves out tool responses and child reports the session has already
+answered, and a long settled turn can prepare a checkpoint in the background.
+The default table includes `drop`, `summarize`, and `expand`.
+
 `tools` replaces the default table when supplied. `sessionTools(graph, limits)`
 from `@yaks/session` is the standalone delegation table (its scheduling queries
 use the registered `session.status` derived property).

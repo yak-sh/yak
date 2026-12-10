@@ -45,6 +45,7 @@ import {
   type Answer,
   answerOf,
   type ChildLimits,
+  contextManagement,
   contextTools,
   forkAnswer,
   forkProgress,
@@ -3383,8 +3384,7 @@ export let operating = (
         ? 0.4
         : undefined,
     compactWithCurrent: (using) => using?.provider == local,
-    compactIdle: {
-      tokens: 28_000,
+    ...contextManagement({
       schedule: (work) => retain(tallying(new Map(), work)),
       applies: async (session, model) => {
         if (model != 'gpt-6.2-sol') return false
@@ -3392,7 +3392,7 @@ export let operating = (
         return work.channel == 'chat' && !!work.held.conversation &&
           (await work.ctx).person == work.held.person
       },
-    },
+    }),
     // A summary is asked of the model it answers with now (`current`), its
     // rows written where the store has not met it.
     ...options.name ? { name } : {
@@ -3412,7 +3412,6 @@ export let operating = (
     // Its text is shown as it is written, once it is stored, so a reset
     // under a reply takes back none of what a person saw.
     streaming: true,
-    elideCold: true,
     background: (entry) => UNASKED.has(cameBy(entry).name ?? ''),
     typed: options.typing &&
       ((session, text, inputs) =>

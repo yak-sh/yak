@@ -30,8 +30,7 @@ import { changes } from './wait.ts'
 import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
 import { coldFork, forkRequest } from './fork.ts'
-import { dropTool } from './drop.ts'
-import { expandTool, summarizeTool } from './summarize.ts'
+import { contextTools } from './context-management.ts'
 
 export type ChildLimits = {
   /** Defaults for user-created tasks, resolved before durable queue admission. */
@@ -551,15 +550,6 @@ export let taskEntry = async (
   })
   return { task, child: wordsOf(child) }
 }
-
-/** The tools a session keeps its own context with as it goes: drop leaves
- * its own lines out (./drop.ts), summarize puts its own summary in their
- * place and expand reads them again (./summarize.ts). */
-export let contextTools = (g: Graph): Tool[] => [
-  dropTool(g),
-  summarizeTool(g),
-  expandTool(),
-]
 
 /** The model-facing tools: fork and spawn use the same admission and spawn
  * write as taskEntry, then {@link contextTools}. */

@@ -6,7 +6,12 @@ import * as systemProcess from '@yaks/process/system'
 
 import type { Model } from '@yaks/model'
 import { type Bundle } from '@yaks/graph'
-import type { ChildLimits, Step, Tool } from '@yaks/session'
+import {
+  type ChildLimits,
+  contextManagement,
+  type Step,
+  type Tool,
+} from '@yaks/session'
 import { watchMigrations } from '@yaks/sqlite/migration'
 import { render as tree } from '@yaks/react'
 import type { ReactElement } from 'react'
@@ -149,8 +154,18 @@ export let here = async (
   h.fx.created('mcp_server', mcp.refresh).changed('mcp_server', mcp.refresh)
     .removed('mcp_server', mcp.refresh)
   let named: Tool[] | undefined
+  let checkpoints = new Set<Promise<void>>()
+  let manage = contextManagement({
+    schedule: (work) => {
+      let pending = work()
+      checkpoints.add(pending)
+      let done = () => checkpoints.delete(pending)
+      pending.then(done, done)
+    },
+  })
   let lent: AgentOpts<Harness> = {
     ...binding.limits,
+    ...manage,
     ...opts,
     h,
     model: opts.model,
@@ -208,6 +223,7 @@ export let here = async (
     requestItems: (_, _entries, current) => skillItems(h.g, current),
     report,
     release: async () => {
+      await Promise.allSettled(checkpoints)
       http.close()
       await auth.close()
       await diagnostics().drain()

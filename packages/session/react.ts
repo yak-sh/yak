@@ -2408,8 +2408,7 @@ export let react = async (
   let limits = {
     output: (sending?.tokens ? Number(sending.tokens) : undefined) ??
       (Number(served?.output) || undefined),
-    share: deps.compactShare?.(using, modelName) ??
-      (coldTurn ? undefined : deps.compactAt),
+    share: deps.compactShare?.(using, modelName) ?? deps.compactAt,
     cap: await sized(g, 'compact_at', served, using?.provider) ??
       COMPACT_AT,
   }
