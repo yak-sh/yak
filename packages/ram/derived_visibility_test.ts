@@ -115,6 +115,8 @@ for (let [name, make] of Object.entries(stores)) {
     assertEquals(refs.rows('.pointer.to .count'), [{ value: '', n: 0 }]))
   test(`${name} a hidden reference is absent on its public owner`, () =>
     assertEquals(refs.rows('.pointer !pointer.to'), [{ eid: 'link' }]))
+  test(`${name} a visible reference is not absent under an entity scope`, () =>
+    assertEquals(refs.rows('.pointer !pointer.neighbor'), []))
   test(`${name} conjoined reference presence excludes a hidden target`, () =>
     assertEquals(refs.rows('.pointer.to .pointer.neighbor'), []))
   test(`${name} mixed reference presence reads visible target values`, () =>

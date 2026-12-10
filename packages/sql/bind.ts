@@ -1284,7 +1284,10 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
   // the eid instead put a lookup into the test twice, each a cursor and a
   // subquery's depth: an app's session screen, asked inside a derived
   // property, passed both of workerd's limits (bug 8e1fd922).
-  let held = (op == '' || op == '!') && blank(p.value) && stores
+  // An entity scope can hide an otherwise present reference target. Its
+  // projected value, not its stored key, then decides presence or absence.
+  let held = (op == '' || op == '!') && blank(p.value) && stores &&
+    !ctx.visibility?.entity
   let frag = refs
     ? refEq(ctx, hop.comp, hop.prop, values!)
     : held
