@@ -74,7 +74,7 @@ let nameOf = (row: Bundle | undefined, comp: string) =>
 // serves yet goes to the default's provider (./default.ts); a
 // provider named alone takes the default model only where it is the
 // default's.
-let named = async (
+export let usingNamed = async (
   graph: Graph,
   provider?: string,
   model?: string,
@@ -111,7 +111,7 @@ let following = async (
   provider?: string,
   model?: string,
 ): Promise<Comp> => {
-  if (!prior) return await named(graph, provider, model)
+  if (!prior) return await usingNamed(graph, provider, model)
   let [p, m] = await graph.get([
     String(prior.provider ?? ''),
     String(prior.model ?? ''),
@@ -127,7 +127,7 @@ let following = async (
     let [served] = await graph.get([edge], ['serves'])
     if (served?.serves) provider = held
   }
-  return await named(graph, provider, model ?? nameOf(m, MODEL))
+  return await usingNamed(graph, provider, model ?? nameOf(m, MODEL))
 }
 
 // What a session is doing while it is still working: owing a turn, owing a
@@ -334,7 +334,11 @@ export let runs = (host?: Host): Runs => ({
     if (!prompt && args.tui !== true) {
       throw new Refused('session new needs a prompt without --tui')
     }
-    let using = await named(graph, word(args, 'provider'), word(args, 'model'))
+    let using = await usingNamed(
+      graph,
+      word(args, 'provider'),
+      word(args, 'model'),
+    )
     let effort = word(args, 'effort')
     // A session opened on a topic wears the oracle unless it names another.
     let topic = word(args, 'topic')

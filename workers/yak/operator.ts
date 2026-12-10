@@ -96,8 +96,10 @@ import {
   falling,
   MACHINE,
   MACHINE_ONLY,
+  machineTurns,
   namesFor,
   onMachine,
+  turnOf,
 } from '@yaks/platform/operator-machine'
 import {
   BudgetError,
@@ -2500,14 +2502,31 @@ export let operating = (
   // the hosted model (operator-machine.ts), which is charged as any hosted
   // step is.
   let lent = accounting(implementations[MACHINE], MACHINE, true)
+  // The person's own conversation asks the machine for the whole turn first
+  // (operator-machine.ts `machineTurns`).
+  let turn = accounting(
+    machineTurns(
+      async (req) =>
+        reached('machine', await machineAt(await sessionOf(req.call))),
+      (error) => caught(error, { request: 'operator machine turn' }),
+    ),
+    MACHINE,
+    true,
+  )
+  let turns = async (session: string | undefined, req: Step) =>
+    !!session && !!turnOf(req) && await topOf(g, session) == session
   // A turn nobody asked for at that moment has no hosted leg, so it waits
   // for the machine (`unasked`, `away`).
   models[MACHINE] = Object.assign(
     falling(async (req) => {
       let hosted = await current()
-      let own = namesFor(req.model, agents.machine)
-        .map((name) => ({ model: lent, name }))
-      return await unasked(await sessionOf(req.call)) ? own : [
+      let session = await sessionOf(req.call)
+      let own = [
+        ...await turns(session, req) ? [{ model: turn, name: req.model }] : [],
+        ...namesFor(req.model, agents.machine)
+          .map((name) => ({ model: lent, name })),
+      ]
+      return await unasked(session) ? own : [
         ...own,
         { model: models[hosted.provider], name: hosted.model, hosted: true },
       ]

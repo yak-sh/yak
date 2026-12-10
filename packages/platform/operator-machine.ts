@@ -12,7 +12,15 @@
 // model, and then of the hosted model, which the space pays for as it pays
 // for every hosted step. A step nobody asked for at that moment (a knock, a
 // wake-up) has no hosted model to fall to: it waits for the machine.
-import { type Model, ModelError, type Request } from '@yaks/model'
+//
+// Before any step, a machine that carries on its person's conversation itself
+// is asked for the whole turn (@yaks/model/step `TURN`, @yaks/harness/turns):
+// it is sent the newest words alone, and its own agent's reply is the step's,
+// so the Operator writes it as its message and the turn ends there. A machine
+// that can't answer the turn passes it to the legs above, as any leg does, and
+// each such failure is reported.
+import { message, type Model, ModelError, type Request } from '@yaks/model'
+import { forwarding, TURN } from '@yaks/model/step'
 
 /** The provider an Operator's machine-served steps are asked of
  * (`provider{name, transport: 'machine'}`). */
@@ -63,6 +71,76 @@ export type Lends = { model: string; context?: number }[]
 /** One way to answer a step: a model, the name it is asked under, and whether
  * the space pays for it (a hosted model) rather than the machine's owner. */
 export type Leg = { model: Model; name: string; hosted?: boolean }
+
+/**
+ * What a machine is sent for the turn a step begins (@yaks/model/step
+ * `TURN`): the step's newest words, the user items after the conversation's
+ * last reply, call or result, each saying who it is from, and nothing else of
+ * the Operator's own, since the machine's agent answers with its own
+ * instructions, tools and history. None where the step begins no turn: it
+ * follows the turn's own calls, asks typed questions, or wants media.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { turnOf } from './operator-machine.ts'
+ * let ask = (items: object[]) =>
+ *   turnOf({ model: 'm', items, tools: [{ name: 't', description: '', parameters: {} }], instructions: 'Be the Operator.' } as never)
+ * equal(ask([
+ *   { kind: 'user', text: 'Hi' },
+ *   { kind: 'assistant', text: 'Hello' },
+ *   { kind: 'instruction', text: 'Skills: …' },
+ *   { kind: 'user', text: 'What is open?', from: 'Ada' },
+ * ]), {
+ *   model: 'm',
+ *   items: [{ kind: 'user', text: 'From Ada:\nWhat is open?' }],
+ *   tools: [],
+ * })
+ * equal(ask([{ kind: 'user', text: 'Go' }, { kind: 'call', id: 'c', name: 't', args: '{}' }, { kind: 'result', id: 'c', output: 'ok' }]), undefined)
+ * ```
+ */
+export let turnOf = (req: Request): Request | undefined => {
+  if (req.questions || req.modalities?.some((m) => m != 'text')) return
+  let last = req.items.findLastIndex((i) =>
+    i.kind == 'assistant' || i.kind == 'call' || i.kind == 'result'
+  )
+  let words = req.items.slice(last + 1).filter((i) => i.kind == 'user')
+  if (!words.length) return
+  let {
+    instructions: _instructions,
+    turnContext: _context,
+    cachePrefix: _prefix,
+    anchor: _anchor,
+    held: _held,
+    history: _history,
+    ...rest
+  } = req
+  return { ...rest, items: words.map((i) => message(i)), tools: [] }
+}
+
+/** A model whose one step is a whole turn ({@link turnOf}) on the machine
+ * `reach` finds for it, through its tunnel; each failure of the relay, but a
+ * stop its caller asked for, is told to `report`. */
+export let machineTurns = (
+  reach: (req: Request) => Promise<typeof fetch | null>,
+  report: (error: ModelError) => void,
+): Model =>
+async (req) => {
+  try {
+    let sent = turnOf(req)
+    if (!sent) throw new ModelError('arguments', 'This step begins no turn')
+    let fetch = await reach(req)
+    if (!fetch) {
+      throw new ModelError(
+        'unreachable',
+        'No machine serves the person this conversation is with',
+      )
+    }
+    return await forwarding({ fetch }, { path: TURN })(sent)
+  } catch (error) {
+    if (error instanceof ModelError && !req.signal?.aborted) report(error)
+    throw error
+  }
+}
 
 /**
  * The models a step asking the machine for `asked` goes to, in order: `asked`

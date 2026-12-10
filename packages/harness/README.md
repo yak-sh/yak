@@ -1252,6 +1252,41 @@ subscription, and a model only an unlisted provider serves is refused
 may ask: the machine opens the path to the other host as it opens any other, for
 example in [@yaks/tunnel](../tunnel/README.md)'s `routes`.
 
+### Answering another host's whole turns
+
+A machine can also carry on a conversation another host holds, with an agent of
+its own. Where the config names who answers (`operator`), the same facet answers
+`POST /operator/turn` (@yaks/model/step `TURN`): a step whose user items are the
+conversation's newest words, answered with the reply of a native session here,
+on the step's wire.
+
+```json
+{
+  "use": "@yaks/harness",
+  "with": {
+    "operator": {
+      "persona": "N-15",
+      "project": "P-1",
+      "provider": "claude",
+      "model": "claude-opus-5-5"
+    }
+  }
+}
+```
+
+Each conversation there is one session here, its eid derived from the
+conversation's (`Request.conversation`), started on its first turn wearing
+`persona`, filed in `project` and asking `provider` (with `model` where that
+provider is not the default's). The words are its next input, named by the
+step's id, so a step asked again waits for the same reply, written as whoever
+the request is from (through a tunnel, the persona its config names). The runner
+answers it as it answers every native session, signed in with an account this
+machine offers its runs. A turn that meets a spent allowance fails as `limit`,
+and any other failure as `provider`, so the other host can answer it another
+way. yaks.app asks this for its admin's own Operator conversation
+(@yaks/platform/operator-machine `machineTurns`), and the machine opens the path
+to it as `callers.operator.routes`.
+
 Mouse clicks select session rows, **New session**, and browser controls.
 Clicking a row focuses the sidebar without changing the current mode or
 submitting the draft. In INSERT mode, typing continues in the composer. The

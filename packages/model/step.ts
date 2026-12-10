@@ -56,6 +56,11 @@ import { began, submitted } from './submission.ts'
 /** Where a serving host answers a step. */
 export const PATH = '/model/step'
 
+/** Where a serving host answers a step with a whole turn of a conversation
+ * it carries on itself (@yaks/harness/turns): the step's newest words go in,
+ * and its own agent's reply comes back, on the same wire as a step. */
+export const TURN = '/operator/turn'
+
 /** Milliseconds between the comments a quiet step sends. */
 export const BEAT = 15_000
 
@@ -170,7 +175,7 @@ let fault = (kind: string, message: string) =>
 
 /**
  * The calling host's end: a model that sends each step to the host `fetch`
- * reaches, at {@link PATH} under `base`, and answers with its reply: text as
+ * reaches, at `path` ({@link PATH} by default) under `base`, and answers with its reply: text as
  * it streams, the `usage` the serving provider counted, and no `cost`, since
  * what the step cost the serving host is not what it costs this one. The
  * request's `signal` stops the step on both hosts.
@@ -182,7 +187,7 @@ let fault = (kind: string, message: string) =>
  */
 export let forwarding = (
   lent: Pick<Lent, 'fetch'>,
-  options: { base?: string; clock?: Clock } = {},
+  options: { base?: string; path?: string; clock?: Clock } = {},
 ): Model =>
 async (req) => {
   if (req.modalities?.some((m) => m != 'text')) {
@@ -197,7 +202,8 @@ async (req) => {
   let ask = watched(lent.fetch, stallMs(req), options.clock)
   await submitted(req)
   try {
-    let response = await ask((options.base ?? 'http://machine') + PATH, {
+    let at = (options.base ?? 'http://machine') + (options.path ?? PATH)
+    let response = await ask(at, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

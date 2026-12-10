@@ -1,0 +1,115 @@
+// A whole turn of a conversation held on another host, answered here by an
+// agent of this machine's own: the other host's newest words go in, as a
+// model step (@yaks/model/step `TURN`), and the reply comes back the same way,
+// so the other host writes it as its own assistant's message. yaks.app asks
+// this for its person's own Operator conversation, through their tunnel, and
+// their Operator's words are then this machine's agent's: its persona, its
+// project, its tools, and its provider, signed in with an account this
+// machine offers its runs (@yaks/session/accounts), never the serving
+// process's own login.
+//
+// Each conversation there is one native session here, its eid derived from
+// the conversation's, started on its first turn wearing the persona the
+// config names, filed in its project and asking its provider. Its words are
+// written as the input of that session, named by the step's own id, so a step
+// asked again writes nothing new and waits for the same reply. This process
+// only writes and waits: the runner answers the session wherever the effects
+// role is served (./effects.ts), as it answers every native session.
+//
+// The words are written as whoever the host says asks (a request through the
+// tunnel is the persona the tunnel's config names, through the session
+// standing for the conversation, @yaks/tunnel/routes `arrived`), and the
+// session wears its persona over them.
+
+import type { Actor, Eid, Graph } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
+import { type Model, ModelError } from '@yaks/model'
+import { answerOf, entryStatus, take } from '@yaks/session'
+import { changes } from '@yaks/session/wait'
+import { begin } from './agent.ts'
+import { usingNamed } from './runs.ts'
+
+/** Who answers a turn here: the persona the session wears and the project it
+ * is filed in, each by eid, number or name, and the provider it asks, with
+ * the model where that provider is not the default's. */
+export type Turns = {
+  persona: string
+  project: string
+  provider: string
+  model?: string
+}
+
+// A transcript still working on what it was given.
+let WORKING = ['pending', 'running']
+
+/** The native session here that carries on the conversation `conversation`
+ * held on another host. */
+export let carrying = (conversation: string): Eid =>
+  derivedEid(`operator turn|${conversation}`)
+
+/** The turns `options` says, as a model over `g` whose one step is a whole
+ * turn, its words written as `actor`. A step names its conversation
+ * (`Request.conversation`), and each of its user items is a piece of the
+ * words. A turn that ends at a spent allowance fails as `limit`, and one
+ * that fails otherwise as `provider`, so the asking host may answer it
+ * another way. */
+export let turns = (g: Graph, actor: Actor, options: Turns): Model => {
+  let address = async (said: string, kind: string) =>
+    (await g.address([said], kind)).get(said) ?? said
+  return async (req) => {
+    let conversation = req.conversation
+    let body = req.items.flatMap((i) => i.kind == 'user' ? [i.text] : [])
+      .join('\n\n')
+    if (!conversation || !body.trim() || !actor.by) {
+      throw new ModelError(
+        'arguments',
+        'A turn is words, by somebody, in a named conversation',
+      )
+    }
+    let session = carrying(conversation)
+    // A new session's first words carry the model it asks, as every first
+    // input does; later words keep it.
+    let [held] = await g.get([session], ['session'])
+    let using = held?.session
+      ? undefined
+      : await usingNamed(g, options.provider, options.model)
+    if (using) {
+      await begin(g, undefined, {
+        eid: session,
+        by: actor.by,
+        via: actor.via,
+        persona: await address(options.persona, 'persona'),
+        project: await address(options.project, 'project'),
+        using,
+        title: body.split('\n', 1)[0].slice(0, 160),
+      })
+    }
+    let { input } = await take(g, {
+      session,
+      body,
+      by: actor.by,
+      ...req.call ? { id: req.call } : {},
+      ...using ? { using } : {},
+    })
+    for await (let done of changes(g, { signal: req.signal })) {
+      req.signal?.throwIfAborted()
+      let status = await entryStatus(g, session)
+      if (!WORKING.includes(status)) {
+        let answer = await answerOf(g, session)
+        if (status == 'failed' || answer.broke) {
+          throw new ModelError(
+            answer.fault ? 'provider' : 'limit',
+            answer.fault ?? answer.text,
+          )
+        }
+        return {
+          id: input,
+          model: req.model,
+          items: [{ kind: 'assistant', text: answer.text }],
+        }
+      }
+      if (done) break
+    }
+    throw new ModelError('unreachable', 'the turn ended before its reply')
+  }
+}

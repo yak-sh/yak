@@ -7,7 +7,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { identityEid, mint } from '@yaks/graph'
 import { type Model, ModelError, type Request } from '@yaks/model'
-import { answering } from '@yaks/model/step'
+import { answering, TURN } from '@yaks/model/step'
 import { CALLER } from '@yaks/tunnel'
 import { spawnChild, transcript } from '@yaks/session'
 import { agents } from './config.ts'
@@ -58,6 +58,23 @@ let serve: Model = (req) => {
 let answer = answering(serve, (e) => {
   throw e
 })
+// Whole turns, where the machine carries on its person's conversation itself
+// (`turning`): what each was sent, and whether its allowance is spent.
+let turning = false, turnSpent = false
+let turned: Request[] = []
+let turnAnswer = answering((req) => {
+  turned.push(req)
+  if (turnSpent) {
+    return Promise.reject(new ModelError('limit', 'usage limit reached'))
+  }
+  return Promise.resolve({
+    id: mint(),
+    model: req.model,
+    items: [{ kind: 'assistant', text: 'TaskMaster on the machine' }],
+  })
+}, (e) => {
+  throw e
+})
 // Who the platform told the machine was asking, a step at a time.
 let callers: (string | null)[] = []
 let forwarded: { gateway: string; path: string; prompt: string }[] = []
@@ -72,7 +89,8 @@ let DISPATCH = {
           path: new URL(r.url).pathname,
           prompt: promptOf(await r.clone().json()),
         })
-        return answer(r)
+        if (new URL(r.url).pathname != TURN) return answer(r)
+        return turning ? turnAnswer(r) : new Response(null, { status: 403 })
       },
     }
   },
@@ -183,7 +201,7 @@ test('an admin’s turn in the space whose tunnel is theirs, once chosen, is ans
   assertEquals(t.using, on('machine', lent.model))
   assertEquals(t.said, { body: `the machine's ${lent.model}` })
   // A machine lends its providers to its owner's Operator, and no app.
-  assertEquals(callers, ['operator'])
+  assertEquals([...new Set(callers)], ['operator'])
   assertEquals(t.cost, 0)
   let [provider] = await store.g.get([identityEid('provider', ['machine'])])
   assertEquals(provider.provider, { name: 'machine' })
@@ -198,6 +216,35 @@ test('a member’s turn in the same space is answered by the hosted model, which
   assertEquals(t.hosted, 1)
   assertEquals(t.using, HOSTED)
   assertEquals(t.cost > 0, true)
+})
+
+test('an admin’s own conversation on a machine that carries it is a whole turn there, sent the newest words alone', async () => {
+  turning = true
+  turned.length = 0
+  try {
+    let t = await turn(jeff)
+    assertEquals([t.box, t.hosted, t.cost], [[], 0, 0])
+    assertEquals(t.said, { body: 'TaskMaster on the machine' })
+    assertEquals(turned.length, 1)
+    let [sent] = turned
+    assertEquals([sent.tools, sent.instructions], [[], undefined])
+    assertEquals(sent.items.map((i) => i.kind), ['user'])
+    assertStringIncludes(promptOf(sent), 'Hello')
+    assertEquals(sent.conversation, t.session)
+  } finally {
+    turning = false
+  }
+})
+
+test('a turn its machine has no allowance for goes to the machine’s steps', async () => {
+  turning = turnSpent = true
+  try {
+    let t = await turn(jeff)
+    assertEquals([t.box, t.hosted], [[lent.model], 0])
+    assertEquals(t.said, { body: `the machine's ${lent.model}` })
+  } finally {
+    turning = turnSpent = false
+  }
 })
 
 test('a machine out of allowance passes the step to the hosted model', async () => {
