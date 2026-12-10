@@ -26,14 +26,19 @@ export type Document = {
   interior: { blob: string }
   cover: { blob: string }
 }
-export type Quote = {
+/** One way a quote ships: bought by its own id. */
+export type Level = {
   id: string
+  shipping: { id: string; name: string; cents: number }
+  total: number
+  arrival: { earliest: string; latest: string; estimated_by: string }
+}
+/** A book priced at every shipping level Lulu ships it at. */
+export type Quote = {
   document: string
   expires: string
   currency: string
-  total: number
-  seller: string
-  shipping: { id: string; name: string; cents: number }
+  levels: Level[]
 }
 export type Receipt = {
   id: string
@@ -304,8 +309,10 @@ export let studio = (db: Store, service: Service) => {
       caller: Who,
     ) {
       let book = await owned(id, caller), document = prepared(book)
+      // No level is asked: the quote prices every one, to choose from.
       let asked = await service('quote_request', {
-        ...destination,
+        quantity: destination.quantity,
+        address: destination.address,
         document: document.id,
       }, caller) as { id: string; pending: true }
       await write(book, {
@@ -329,18 +336,20 @@ export let studio = (db: Store, service: Service) => {
       })
       return quote
     },
-    async purchase(id: unknown, caller: Who) {
+    async purchase(id: unknown, shipping: unknown, caller: Who) {
       let book = await owned(id, caller),
         document = prepared(book),
         quote = book.book_quote?.quote
-      if (!quote || quote.document !== document.id) {
+      if (!quote?.levels || quote.document !== document.id) {
         throw new Refusal('Request a quote for the document you reviewed.')
       }
       if (!(Date.parse(quote.expires) > Date.now())) {
         throw new Refusal('This quote expired. Request a fresh quote.')
       }
+      let level = quote.levels.find((l) => l.shipping.id === shipping)
+      if (!level) throw new Refusal('Choose how your book ships.')
       let receipt = await service('purchase', {
-        quote: quote.id,
+        quote: level.id,
         document: document.id,
       }, caller) as Receipt
       await write(book, { entity: book.entity, book_receipt: { receipt } })

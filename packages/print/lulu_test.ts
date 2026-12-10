@@ -76,7 +76,7 @@ test('Lulu quotes bind quantity, full shipping address and selected shipping lev
   })
 })
 
-test('Lulu says when the chosen shipping level arrives, and refuses one it does not offer', async () => {
+test('Lulu says when each level it ships the book at arrives, slowest first', async () => {
   let printer = adapter((url, init) => {
     equal(url.pathname, '/shipping-options/')
     equal(JSON.parse(String(init?.body)).shipping_address, {
@@ -87,27 +87,28 @@ test('Lulu says when the chosen shipping level arrives, and refuses one it does 
     })
     return json([
       {
-        level: 'MAIL',
-        min_delivery_date: '2026-12-28',
-        max_delivery_date: '2027-01-04',
-      },
-      {
         level: 'EXPRESS',
         min_delivery_date: '2026-12-17T00:00:00Z',
         max_delivery_date: '2026-12-19',
       },
+      { level: 'GROUND_HD' },
+      {
+        level: 'MAIL',
+        min_delivery_date: '2026-12-28',
+        max_delivery_date: '2027-01-04',
+      },
     ])
   })
-  equal(await printer.arrival(print), {
-    earliest: '2026-12-17',
-    latest: '2026-12-19',
-  })
-  let refusal = (shipping: string) =>
-    printer.arrival({ ...print, shipping }).then(() => '', (e) => e.message)
-  equal(
-    await refusal('GROUND'),
-    "Lulu doesn't ship this book to this address by Ground. Choose Standard or Express (fastest).",
-  )
+  equal(await printer.levels(print), [
+    {
+      level: 'MAIL',
+      arrival: { earliest: '2026-12-28', latest: '2027-01-04' },
+    },
+    {
+      level: 'EXPRESS',
+      arrival: { earliest: '2026-12-17', latest: '2026-12-19' },
+    },
+  ])
 })
 
 test('Lulu signs in with the key and secret as one Basic credential', async () => {

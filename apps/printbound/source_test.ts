@@ -28,6 +28,7 @@ let text = {
   dedication: 'For family',
 }
 let QUOTING = crypto.randomUUID()
+let LEVELS = [crypto.randomUUID(), crypto.randomUUID()]
 let fixture = (override?: (...args: Parameters<Service>) => unknown) => {
   let { db, g } = memory(manifest),
     calls: [string, Record<string, unknown>][] = []
@@ -38,14 +39,15 @@ let fixture = (override?: (...args: Parameters<Service>) => unknown) => {
       if (name === 'quote_request') return { id: QUOTING, pending: true }
       if (name === 'quote_status') {
         return {
-          id: crypto.randomUUID(),
           document: doc.id,
-          revision: doc.revision,
-          seller: 'PrintBound',
           currency: 'usd',
-          total: 2400,
           expires: new Date(Date.now() + 60_000).toISOString(),
-          shipping: { id: 'MAIL', name: 'Standard', cents: 600 },
+          levels: ['MAIL', 'EXPRESS'].map((id, n) => ({
+            id: LEVELS[n],
+            shipping: { id, name: id, cents: 600 },
+            total: 2400,
+            arrival: { earliest: '', latest: '', estimated_by: 'Lulu' },
+          })),
         }
       }
       return {
@@ -89,7 +91,7 @@ test('failed preparation cannot quote or take payment', async () => {
     'Artwork failed',
   )
   await assertRejects(() => desk.quote(row.entity.eid, {}, alice))
-  await assertRejects(() => desk.purchase(row.entity.eid, alice))
+  await assertRejects(() => desk.purchase(row.entity.eid, 'MAIL', alice))
   assertEquals(bought, 0)
 })
 
@@ -99,14 +101,15 @@ test('quote and checkout carry the reviewed document UUID and progress reads the
   await desk.quote(row.entity.eid, {
     quantity: 2,
     address: { city: 'Chicago' },
-    shipping: 'MAIL',
   }, alice)
-  await assertRejects(() => desk.purchase(row.entity.eid, alice))
+  await assertRejects(() => desk.purchase(row.entity.eid, 'EXPRESS', alice))
+  await desk.quoting(row.entity.eid, alice)
+  await assertRejects(() => desk.purchase(row.entity.eid, 'GROUND', alice))
+  await desk.purchase(row.entity.eid, 'EXPRESS', alice)
   assertEquals(
-    (await desk.quoting(row.entity.eid, alice) as { total: number }).total,
-    2400,
+    calls.find(([name]) => name === 'purchase')![1].quote,
+    LEVELS[1],
   )
-  await desk.purchase(row.entity.eid, alice)
   assertEquals(
     calls.find(([name]) => name === 'quote_request')![1].document,
     doc.id,
@@ -127,7 +130,7 @@ test('quote and checkout carry the reviewed document UUID and progress reads the
     { ...text, id: row.entity.eid, markdown: 'Changed words' },
     alice,
   )
-  await assertRejects(() => desk.purchase(row.entity.eid, alice))
+  await assertRejects(() => desk.purchase(row.entity.eid, 'MAIL', alice))
 })
 
 test('an edit racing preparation preserves the edit and does not attach a stale document', async () => {
@@ -169,7 +172,7 @@ test('pending preparation resumes one stored job and never becomes a reviewed do
   await desk.prepare(row.entity.eid, alice)
   await desk.prepare(row.entity.eid, alice)
   assertEquals(starts, 1)
-  await assertRejects(() => desk.purchase(row.entity.eid, alice))
+  await assertRejects(() => desk.purchase(row.entity.eid, 'MAIL', alice))
   assertEquals((await desk.preparation(row.entity.eid, alice))?.pending, true)
   await desk.preparation(row.entity.eid, alice)
   assertEquals(
@@ -203,7 +206,7 @@ test('a preparation input error preserves its job and resumes the same document 
     Error,
     'Page 2 cannot be read',
   )
-  await assertRejects(() => desk.purchase(row.entity.eid, alice))
+  await assertRejects(() => desk.purchase(row.entity.eid, 'MAIL', alice))
   failed = false
   await desk.prepare(row.entity.eid, alice)
   assertEquals(resumed, doc.id)
@@ -220,7 +223,7 @@ test('a signed continuation binds a guest book before its quote or receipt can b
   await desk.quote(row.entity.eid, {}, alice)
   await desk.quoting(row.entity.eid, alice)
   await assertRejects(() => desk.owned(row.entity.eid, bob))
-  await assertRejects(() => desk.purchase(row.entity.eid, bob))
+  await assertRejects(() => desk.purchase(row.entity.eid, 'MAIL', bob))
   assertEquals(
     (await desk.owned(row.entity.eid, alice)).book_source.owner,
     alice.person,

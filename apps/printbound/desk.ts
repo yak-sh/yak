@@ -256,12 +256,8 @@ export let start = async (root: Element, page: Page) => {
   }
   let acted = (name: string) =>
     pressed(async () => {
-      let result = await request<{ checkout?: string }>(name, {
-        id: book!.entity.eid,
-      })
-      if (name === 'purchase' && result.checkout) {
-        location.assign(result.checkout)
-      } else await open()
+      await request(name, { id: book!.entity.eid })
+      await open()
     })
 
   // A chosen file is kept as the book's: the book is saved first, under the
@@ -317,18 +313,22 @@ export let start = async (root: Element, page: Page) => {
       await preparation(id)
     }),
     quote: sent(async (form) => {
-      let { quantity, shipping, ...address } = read(form)
+      let { quantity, ...address } = read(form)
       let id = book!.entity.eid
-      await request('quote', {
-        id,
-        quantity: Number(quantity),
-        shipping,
-        address,
-      })
+      await request('quote', { id, quantity: Number(quantity), address })
       tell('Asking Lulu for the price and its delivery estimate…')
       await quoting(id)
     }),
-    purchase: acted('purchase'),
+    // The level chosen from the quote is the one bought.
+    purchase: sent(async (form) => {
+      let { shipping } = read(form)
+      let result = await request<{ checkout?: string }>('purchase', {
+        id: book!.entity.eid,
+        shipping,
+      })
+      if (result.checkout) location.assign(result.checkout)
+      else await open()
+    }),
     progress: acted('progress'),
     cancel: acted('cancel'),
   }

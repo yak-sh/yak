@@ -12,13 +12,13 @@ import {
   Button,
   Card,
   Cards,
+  Check,
   Empty,
   Field,
   type FieldProps,
   Form,
   Notice,
 } from '@yaks/ui/parts'
-import { shipping } from '@yaks/print/products'
 import { Desk, Proof, Slip } from './site/parts.ts'
 
 type File = { blob: string }
@@ -29,12 +29,15 @@ type Leaf = File & {
   images?: { dpi: number }[]
 }
 type Trim = { width: number; height: number; dpi: number }
+type Level = {
+  shipping: { id: string; name: string }
+  total: number
+  arrival: { earliest: string; latest: string }
+}
 type Quoted = {
   preview?: boolean
   currency: string
-  total: number
-  shipping?: string | { name: string }
-  arrival?: { earliest: string; latest: string }
+  levels?: Level[]
   expires: string
 }
 type Ordered = {
@@ -109,9 +112,9 @@ let file = (id: string, blob: string) =>
   './studio/file?id=' + encodeURIComponent(id) + '&blob=' +
   encodeURIComponent(blob)
 
-let money = (q: Quoted) =>
+let money = (q: Quoted, cents: number) =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: q.currency })
-    .format(q.total / 100)
+    .format(cents / 100)
 
 // A date Lulu gave, as the buyer reads one: "Tue, Dec 22".
 let day = (iso: string) =>
@@ -328,14 +331,6 @@ let Review = ({ book }: { book: Row | null }) => {
   )
 }
 
-// The levels Lulu ships PrintBound's books at; it ships none of them by
-// Ground.
-let LEVELS = ['MAIL', 'PRIORITY_MAIL', 'EXPEDITED', 'EXPRESS']
-let speed = (q: Quoted) => {
-  let level = typeof q.shipping == 'object' ? q.shipping.name : q.shipping
-  return level && (shipping[level] ?? level)
-}
-
 // How an order stands, in the buyer's words where the provider's are terse.
 let STATUS: Record<string, string> = {
   payment_pending: 'Waiting for payment',
@@ -376,12 +371,6 @@ let Destination = ({ on }: { on: Does }) =>
         max: 100,
         value: 1,
       }),
-      field('to', 'shipping', 'Shipping', {
-        choose: true,
-        children: LEVELS.map((value) =>
-          h('option', { value }, shipping[value])
-        ),
-      }),
       h(
         Form.Actions,
         {},
@@ -390,36 +379,74 @@ let Destination = ({ on }: { on: Does }) =>
     ),
   )
 
-// What printing and sending it comes to, and the press that buys it.
+// What printing and sending it comes to at each way Lulu ships it, and the
+// press that buys the one chosen.
 let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
   h(
     Card,
     {},
     head(q.preview ? 'Simulated PrintBound quote' : 'Your PrintBound quote'),
     h(
-      Slip,
-      {},
-      line('Seller', 'PrintBound'),
-      line('Print, delivery and tax total', money(q), 'total'),
-      line('Shipping', speed(q)),
-      q.arrival && line(
-        'Lulu’s delivery estimate',
-        `${day(q.arrival.earliest)} to ${day(q.arrival.latest)}`,
-      ),
-      line('Valid until', new Date(q.expires).toLocaleString()),
-    ),
-    prose(
-      'Payment is made to PrintBound once. Your selected document stays attached to this quote. When it arrives is up to Lulu and the carrier, so we don’t promise a date.',
-    ),
-    h(
-      Card.Actions,
-      {},
+      Form,
+      { 'data-level': '', onSubmit: on.purchase },
       h(
-        Button,
-        { type: 'button', mod: 'go', onClick: on.purchase },
-        q.preview
-          ? 'Simulate print purchase'
-          : 'Continue to PrintBound checkout',
+        Form.Field,
+        { as: 'fieldset' },
+        h(
+          Form.Label,
+          { as: 'legend' },
+          'Shipping, with Lulu’s delivery estimate',
+        ),
+        (q.levels ?? []).map((l, n) =>
+          h(
+            Check,
+            { key: l.shipping.id },
+            h(Check.Input, {
+              type: 'radio',
+              name: 'shipping',
+              value: l.shipping.id,
+              defaultChecked: !n,
+            }),
+            h(
+              'span',
+              null,
+              h('b', null, `${l.shipping.name} · ${money(q, l.total)}`),
+              ' ',
+              h(
+                Check.Note,
+                null,
+                `Lulu estimates ${day(l.arrival.earliest)} to ${
+                  day(l.arrival.latest)
+                }`,
+              ),
+            ),
+          )
+        ),
+        h(
+          Form.Hint,
+          {},
+          'Each price is the whole order: printing, shipping and tax.',
+        ),
+      ),
+      h(
+        Slip,
+        {},
+        line('Seller', 'PrintBound'),
+        line('Valid until', new Date(q.expires).toLocaleString()),
+      ),
+      prose(
+        'Payment is made to PrintBound once. Your selected document stays attached to this quote. When it arrives is up to Lulu and the carrier, so we don’t promise a date.',
+      ),
+      h(
+        Form.Actions,
+        {},
+        h(
+          Button,
+          { type: 'submit', mod: 'go' },
+          q.preview
+            ? 'Simulate print purchase'
+            : 'Continue to PrintBound checkout',
+        ),
       ),
     ),
   )

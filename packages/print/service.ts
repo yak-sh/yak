@@ -16,7 +16,14 @@ import {
   progress,
   retryAbsent,
 } from './fulfillment.ts'
-import { type Address, type Print, ProviderError, validPrint } from './lulu.ts'
+import {
+  type Address,
+  type Level,
+  type Print,
+  ProviderError,
+  validPrint,
+} from './lulu.ts'
+import { shipping } from './layout.ts'
 import { token } from '@yaks/graph/sha256'
 import type { Store } from '@yaks/store'
 import { allowed } from '@yaks/store/caller'
@@ -180,80 +187,110 @@ let ordering = async (
     package: manifest.specification.sku,
     quantity: Number(args.quantity),
     address: object(args.address) as Address,
+    // None asked prices every level Lulu ships the book at.
     shipping: String(args.shipping ?? ''),
     currency: 'USD',
   })
   return { person, document, manifest, print }
 }
 
+let words = (level: string) => shipping[level] ?? level
+let either = (all: string[]) =>
+  all.length < 2
+    ? all.join('')
+    : `${all.slice(0, -1).join(', ')} or ${all.at(-1)}`
+
+/** Why a book can't go at the chosen level, and the levels it can go at. */
+let unshipped = (level: string, offered: Level[]) =>
+  offered.length
+    ? `Lulu doesn't ship this book to this address by ${words(level)}. Choose ${
+      either(offered.map((o) => words(o.level)))
+    }.`
+    : "Lulu doesn't ship this book to this address."
+
 /** The quote itself, priced at the printer: only the app's own scheduled
- * step calls it, since a buyer's request may not call out to Lulu. */
+ * step calls it, since a buyer's request may not call out to Lulu. One
+ * level asked answers its quote; none asked answers a quote for each level
+ * Lulu ships the book at, each bought by its own id. */
 let priced = async (
   ports: ServicePorts,
   args: Record<string, unknown>,
   who: Who,
 ) => {
   let { person, document, manifest, print } = await ordering(ports, args, who)
-  // Asked together; when both fail, the arrival's refusal names the levels
-  // Lulu ships the book at, where the price's says only that it failed.
-  let [costing, arriving] = await Promise.allSettled([
-    ports.printer.quote(print),
-    ports.printer.arrival(print),
-  ])
-  if (arriving.status == 'rejected') throw arriving.reason
-  if (costing.status == 'rejected') throw costing.reason
-  let cost = costing.value, arrival = arriving.value
-  let printing = cost.subtotal - cost.shipping
-  let items = price(
-    ports.pricing,
-    printing,
-    manifest.specification.id,
-    print.quantity,
-  )
-  let quote: Quote = {
-    id: crypto.randomUUID(),
-    buyer: person,
-    source: who.seller,
-    seller: who.seller,
-    name: manifest.title,
-    document,
-    revision: manifest.revision,
-    specification: manifest.specification.sku,
-    quantity: print.quantity,
-    currency: cost.currency.toLowerCase(),
-    destination: {
-      name: print.address.name,
-      phone: print.address.phone_number,
-      address: {
-        line1: print.address.street1,
-        ...(print.address.street2 ? { line2: print.address.street2 } : {}),
-        city: print.address.city,
-        state: print.address.state_code,
-        postal_code: print.address.postcode,
-        country: print.address.country_code,
+  let offered = await ports.printer.levels(print)
+  let chosen = print.shipping
+    ? offered.filter((o) => o.level === print.shipping)
+    : offered
+  if (!chosen.length) throw new InputError(unshipped(print.shipping, offered))
+  let prints = chosen.map((o) => ({ ...print, shipping: o.level }))
+  let costs = await Promise.all(prints.map((p) => ports.printer.quote(p)))
+  let expires = new Date(Date.parse(ports.now()) + 60 * 60_000).toISOString()
+  let quotes = await Promise.all(chosen.map(async ({ level, arrival }, n) => {
+    let cost = costs[n], print = prints[n]
+    let items = price(
+      ports.pricing,
+      cost.subtotal - cost.shipping,
+      manifest.specification.id,
+      print.quantity,
+    )
+    let quote: Quote = {
+      id: crypto.randomUUID(),
+      buyer: person,
+      source: who.seller,
+      seller: who.seller,
+      name: manifest.title,
+      document,
+      revision: manifest.revision,
+      specification: manifest.specification.sku,
+      quantity: print.quantity,
+      currency: cost.currency.toLowerCase(),
+      destination: {
+        name: print.address.name,
+        phone: print.address.phone_number,
+        address: {
+          line1: print.address.street1,
+          ...(print.address.street2 ? { line2: print.address.street2 } : {}),
+          city: print.address.city,
+          state: print.address.state_code,
+          postal_code: print.address.postcode,
+          country: print.address.country_code,
+        },
       },
-    },
-    shipping: {
-      id: print.shipping,
-      name: print.shipping,
-      cents: cost.shipping,
-    },
-    subtotal: items,
-    tax: cost.tax,
-    total: items + cost.shipping + cost.tax,
-    expires: new Date(Date.parse(ports.now()) + 60 * 60_000).toISOString(),
-  }
-  await ports.issue(quote)
-  await ports.store.apply([{
-    entity: { eid: quote.id },
-    print_quote: { manifest, print, arrival },
-  }])
-  // When the book arrives is up to Lulu and the carrier, so the quote says
-  // whose estimate its dates are: never the seller's promise.
+      shipping: { id: level, name: words(level), cents: cost.shipping },
+      subtotal: items,
+      tax: cost.tax,
+      total: items + cost.shipping + cost.tax,
+      expires,
+    }
+    await ports.issue(quote)
+    await ports.store.apply([{
+      entity: { eid: quote.id },
+      print_quote: { manifest, print, arrival },
+    }])
+    // When the book arrives is up to Lulu and the carrier, so the quote says
+    // whose estimate its dates are: never the seller's promise.
+    return { ...quote, arrival: { ...arrival, estimated_by: 'Lulu' } }
+  }))
+  if (print.shipping) return { ...quotes[0], preview: ports.preview }
+  let [first] = quotes
   return {
-    ...quote,
-    arrival: { ...arrival, estimated_by: 'Lulu' },
+    document,
+    revision: first.revision,
+    name: first.name,
+    quantity: first.quantity,
+    currency: first.currency,
+    destination: first.destination,
+    subtotal: first.subtotal,
+    expires,
     preview: ports.preview,
+    levels: quotes.map(({ id, shipping, tax, total, arrival }) => ({
+      id,
+      shipping,
+      tax,
+      total,
+      arrival,
+    })),
   }
 }
 
@@ -378,7 +415,13 @@ let purchased = async (
     `.entity.eid=${quoteId}`,
   )
   // A quote answered pending is named by its request until it is priced:
-  // that name buys the quote it was priced as.
+  // that name buys the quote it was priced as, or, priced at every level,
+  // none of them until one is chosen.
+  if (row?.print_quoted?.quote.levels) {
+    throw new InputError(
+      "Choose a shipping level: buy it by the id of one of this quote's levels",
+    )
+  }
   let priced = row?.print_quoted?.quote.id
   if (typeof priced === 'string') {
     quoteId = id(priced)

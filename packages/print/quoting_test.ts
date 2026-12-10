@@ -14,7 +14,7 @@ import { wakeDoc } from '@yaks/wake/vocab'
 import { executionComputed } from '@yaks/tools/state'
 import { commands, quoteStep, type ServicePorts } from './service.ts'
 import { AccessError, InputError } from './refusal.ts'
-import { ProviderError } from './lulu.ts'
+import { type Print, ProviderError } from './lulu.ts'
 import type { Pricing } from './pricing.ts'
 import { printDoc, printRules } from './vocab.ts'
 
@@ -56,7 +56,17 @@ let declared = Object.entries(manifest.$defs).flatMap(([name, def]) =>
     : []
 )
 
-// A prepared book belonging to `who`, and a printer that ships it for $5.69.
+// What the fixture printer charges to ship at each level it offers, and
+// when it says each arrives.
+let LEVELS: Record<string, [number, string, string]> = {
+  MAIL: [569, '2026-12-18', '2026-12-22'],
+  PRIORITY_MAIL: [899, '2026-12-16', '2026-12-19'],
+  EXPEDITED: [1999, '2026-12-14', '2026-12-16'],
+  EXPRESS: [3574, '2026-12-12', '2026-12-14'],
+}
+
+// A prepared book belonging to `who`, and a printer that ships it by Standard
+// for $5.69.
 // The printer answers only the app's own scheduled step, as Lulu's connection
 // does live (`visitors: never`); `sleep` is the platform running that step.
 let fixture = async (
@@ -153,9 +163,10 @@ let fixture = async (
         (await g.read(whole(`.entity.eid=${eid}`)))[0],
     },
     printer: {
-      quote: (print: { quantity: number }) =>
+      quote: (print: { quantity: number; shipping: string }) =>
         asApp(async () => {
-          let print_cost = await price() * print.quantity, shipping = 569
+          let print_cost = await price() * print.quantity,
+            [shipping] = LEVELS[print.shipping]
           return {
             currency: 'USD',
             subtotal: print_cost + shipping,
@@ -164,9 +175,14 @@ let fixture = async (
             total: print_cost + shipping + tax,
           }
         }),
-      arrival: () =>
+      levels: () =>
         asApp(() =>
-          Promise.resolve({ earliest: '2026-12-18', latest: '2026-12-22' })
+          Promise.resolve(
+            Object.entries(LEVELS).map(([level, [, earliest, latest]]) => ({
+              level,
+              arrival: { earliest, latest },
+            })),
+          )
         ),
     },
   } as unknown as ServicePorts
@@ -177,7 +193,7 @@ let fixture = async (
 let order = (document: string, extra = {}) => ({
   document,
   quantity: 1,
-  shipping: 'EXPRESS',
+  shipping: 'MAIL',
   address,
   ...extra,
 })
@@ -274,6 +290,52 @@ test('a buyer’s assistant gets the priced quote and Lulu’s delivery estimate
   ])
 })
 
+// Asked for no level, the quote shows the customer every level side by
+// side, each with Lulu's estimate, and they buy the one they choose.
+test('a quote asking no level lists each level Lulu ships the book at, and buys the one chosen', async () => {
+  let { ask, step, g, document } = await fixture(() => Promise.resolve(3421))
+  let asked = await ask(
+    'quote_request',
+    order(document, { shipping: undefined }),
+    who,
+  ) as { id: string }
+  await step(asked.id)
+  let quote = await ask('quote_status', { request: asked.id }, who) as {
+    levels: {
+      id: string
+      shipping: { name: string }
+      total: number
+      arrival: object
+    }[]
+  }
+  equal(
+    quote.levels.map((l) => [l.shipping.name, l.total, l.arrival]),
+    [
+      ['Standard', 5499 + 569 + 150],
+      ['Priority mail', 5499 + 899 + 150],
+      ['Expedited', 5499 + 1999 + 150],
+      ['Express (fastest)', 5499 + 3574 + 150],
+    ].map((row, n) => {
+      let [, earliest, latest] = Object.values(LEVELS)[n]
+      return [...row, { earliest, latest, estimated_by: 'Lulu' }]
+    }),
+  )
+  await assertRejects(
+    () => ask('purchase', { quote: asked.id, document }, who),
+    InputError,
+    'Choose a shipping level',
+  )
+  let express = quote.levels[3].id
+  let bought = await ask('purchase', { quote: express, document }, who) as {
+    checkout: string
+  }
+  let [{ print_order }] = await g.read(whole(`.entity.eid=${express}`))
+  equal(
+    [bought.checkout, (print_order as { print: Print }).print.shipping],
+    [`https://pay.invalid/${express}`, 'EXPRESS'],
+  )
+})
+
 test('a buyer’s quote the app has not priced in time answers pending, for quote_status', async () => {
   let { ask, ports, step, document } = await fixture(() => Promise.resolve(1))
   let slept = 0, at = Date.parse(ports.now())
@@ -296,11 +358,7 @@ test('a seller who prices at cost passes Lulu’s book price, shipping and tax t
     tax: 20,
     pricing: { margin: 0, exact: true },
   })
-  let quote = await ask(
-    'quote',
-    order(document, { shipping: 'MAIL' }),
-    who,
-  ) as {
+  let quote = await ask('quote', order(document), who) as {
     subtotal: number
     shipping: { cents: number }
     tax: number
@@ -339,20 +397,22 @@ test('a printer refusal ends the studio quote with its reason', async () => {
 })
 
 test('a level Lulu does not ship the book at ends the quote naming the levels it does', async () => {
-  let { ask, step, ports, document } = await fixture(() =>
-    Promise.reject(new ProviderError('Lulu POST failed (400): no option'))
-  )
-  let levels =
-    "Lulu doesn't ship this book to this address by Ground. Choose Standard or Express (fastest)."
-  ports.printer.arrival = () => Promise.reject(new InputError(levels))
-  let asked = await ask('quote_request', order(document), who) as {
-    id: string
-  }
+  let { ask, step, ports, document } = await fixture(() => Promise.resolve(1))
+  ports.printer.levels = () =>
+    Promise.resolve(['MAIL', 'EXPRESS'].map((level) => ({
+      level,
+      arrival: { earliest: '2026-12-18', latest: '2026-12-22' },
+    })))
+  let asked = await ask(
+    'quote_request',
+    order(document, { shipping: 'GROUND' }),
+    who,
+  ) as { id: string }
   await step(asked.id)
   await assertRejects(
     () => ask('quote_status', { request: asked.id }, who),
     InputError,
-    levels,
+    "Lulu doesn't ship this book to this address by Ground. Choose Standard or Express (fastest).",
   )
 })
 

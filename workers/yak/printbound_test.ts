@@ -247,7 +247,6 @@ test('a private PrintBound storefront prepares a full book and fulfills only its
     {
       id,
       quantity: 1,
-      shipping: 'MAIL',
       address: {
         name: 'Ana',
         street1: '1 Sample St',
@@ -267,7 +266,7 @@ test('a private PrintBound storefront prepares a full book and fulfills only its
   assertEquals(quote.document, document.id)
   let receipt = await post<{ id: string; status: string; checkout: string }>(
     'studio/purchase',
-    { id },
+    { id, shipping: 'EXPRESS' },
   )
   assert(receipt.checkout)
   assertEquals(receipt.status, 'payment_pending')

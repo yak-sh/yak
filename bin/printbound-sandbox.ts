@@ -8,7 +8,8 @@
 //
 // The interior and cover are written to the public directory, which Lulu
 // must be able to fetch from the URL, and the order is submitted under a
-// fresh reference. It prints Lulu's quote, arrival window and job receipt.
+// fresh reference. It prints Lulu's quote, every level's arrival window and
+// the job receipt.
 import { compose } from '@yaks/print/composition'
 import { products } from '@yaks/print/products'
 import { lulu, type Print } from '@yaks/print/lulu'
@@ -60,7 +61,7 @@ let print: Print = {
   currency: 'USD',
 }
 console.log('quote', await printer.quote(print))
-console.log('arrival', await printer.arrival(print))
+console.log('levels', await printer.levels(print))
 
 let now = () => new Date().toISOString()
 let order: Order = {

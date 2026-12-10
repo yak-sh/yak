@@ -88,8 +88,11 @@ let setup = () => {
           tax: 500,
           total: 3500,
         }),
-      arrival: () =>
-        Promise.resolve({ earliest: '2026-11-17', latest: '2026-11-20' }),
+      levels: () =>
+        Promise.resolve([{
+          level: 'EXPRESS',
+          arrival: { earliest: '2026-11-17', latest: '2026-11-20' },
+        }]),
       find: () =>
         Promise.resolve(jobs.length ? { found: jobs[0] } : { absent: true }),
       submit: (_, print, files) => {

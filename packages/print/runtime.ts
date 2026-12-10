@@ -104,6 +104,15 @@ let sale = async (store: Store, order: Order) => {
   return rows[0]
 }
 
+// What the fake printer charges to ship at each level, and how many days
+// it says each takes.
+let FIXTURE: Record<string, { cents: number; days: [number, number] }> = {
+  MAIL: { cents: 500, days: [10, 14] },
+  PRIORITY_MAIL: { cents: 900, days: [7, 10] },
+  EXPEDITED: { cents: 1500, days: [5, 7] },
+  EXPRESS: { cents: 2500, days: [3, 5] },
+}
+
 /** A persistent fake printer for a new preview space, never a live account.
  * Its receipts live in the graph so restarting a preview loses no work. */
 export let fixturePrinter = (store: Store, now: () => string): Printer => {
@@ -112,18 +121,25 @@ export let fixturePrinter = (store: Store, now: () => string): Printer => {
       `.entity.eid=${id}`,
     ))[0]?.print_fixture?.receipt
   return {
-    quote: (print): Promise<Cost> =>
-      Promise.resolve({
+    quote: (print): Promise<Cost> => {
+      let shipping = FIXTURE[print.shipping]?.cents ?? 500
+      return Promise.resolve({
         currency: print.currency,
-        subtotal: 700 * print.quantity + 500,
-        shipping: 500,
+        subtotal: 700 * print.quantity + shipping,
+        shipping,
         tax: 0,
-        total: 700 * print.quantity + 500,
-      }),
-    arrival: () => {
+        total: 700 * print.quantity + shipping,
+      })
+    },
+    levels: () => {
       let day = (n: number) =>
         new Date(Date.parse(now()) + n * 86_400_000).toISOString().slice(0, 10)
-      return Promise.resolve({ earliest: day(7), latest: day(10) })
+      return Promise.resolve(
+        Object.entries(FIXTURE).map(([level, { days: [from, to] }]) => ({
+          level,
+          arrival: { earliest: day(from), latest: day(to) },
+        })),
+      )
     },
     find: async (reference) => {
       let receipt = await read(reference)
@@ -325,7 +341,7 @@ let unconnected = (env: Environment, seller: Seller): Printer => {
   }
   return {
     quote: missing,
-    arrival: missing,
+    levels: missing,
     find: missing,
     submit: missing,
     status: missing,

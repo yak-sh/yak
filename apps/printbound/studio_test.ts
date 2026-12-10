@@ -104,14 +104,14 @@ let desk = async (view = '/new/' + NEW, answers: Answers = {}) => {
         bind: (_form, place) => void bound.push(place),
         unbind: () => void bound.splice(0),
       }),
-    // FormData's reading of a form of text fields and one select.
+    // FormData's reading of a form of text fields and radios.
     read: (form) =>
       Object.fromEntries(
-        Array.from(form.querySelectorAll('[name]'), (f) => [
+        Array.from(
+          form.querySelectorAll<HTMLInputElement>('[name]'),
+        ).filter((f) => f.type != 'radio' || f.checked).map((f) => [
           f.getAttribute('name'),
-          f.localName == 'select'
-            ? f.querySelector('option')!.getAttribute('value')
-            : (f as HTMLInputElement).value,
+          f.value,
         ]),
       ),
     after: time.after,
@@ -135,6 +135,11 @@ let desk = async (view = '/new/' + NEW, answers: Answers = {}) => {
     sent: (name: string) =>
       posts.filter((p) => p.name == name).map((p) => p.value),
     said: () => root.querySelector('[role=status]')!.textContent,
+    pick: (name: string, value: string) => {
+      for (
+        let radio of root.querySelectorAll<HTMLInputElement>(`[name=${name}]`)
+      ) radio.checked = radio.value == value
+    },
     type: (name: string, text: string) => {
       field(name).value = text
       field(name).dispatchEvent(new Dom('input', { bubbles: true }))
@@ -317,11 +322,17 @@ studio('offers a first book on an empty shelf', await desk(''), (d) => {
   return Promise.resolve()
 })
 
+let level = (id: string, name: string, total: number, days: string[]) => ({
+  shipping: { id, name },
+  total,
+  arrival: { earliest: '2026-12-' + days[0], latest: '2026-12-' + days[1] },
+})
 let quote = {
   currency: 'USD',
-  total: 4210,
-  shipping: 'MAIL',
-  arrival: { earliest: '2026-12-18', latest: '2026-12-22' },
+  levels: [
+    level('MAIL', 'Standard', 4210, ['18', '22']),
+    level('EXPRESS', 'Express (fastest)', 7784, ['14', '15']),
+  ],
   expires: 0,
 }
 let quoted = row('a', prepared)
@@ -349,7 +360,6 @@ studio(
     equal(d.sent('quote'), [{
       id: 'a',
       quantity: 2,
-      shipping: 'MAIL',
       address: {
         name: 'Ada',
         street1: '',
@@ -362,10 +372,17 @@ studio(
       },
     }])
     equal(d.sent('quoting'), [{ id: 'a' }])
-    match(d.root.textContent, /\$42\.10/)
-    match(d.root.textContent, /Lulu’s delivery estimate.*Dec 18.*Dec 22/)
+    match(
+      d.root.textContent,
+      /Standard · \$42\.10 Lulu estimates .*Dec 18 to .*Dec 22/,
+    )
+    match(
+      d.root.textContent,
+      /Express \(fastest\) · \$77\.84 Lulu estimates .*Dec 14 to .*Dec 15/,
+    )
+    d.pick('shipping', 'EXPRESS')
     await d.press('Continue to PrintBound checkout')
-    equal([d.sent('purchase'), d.went], [[{ id: 'a' }], [
+    equal([d.sent('purchase'), d.went], [[{ id: 'a', shipping: 'EXPRESS' }], [
       'https://pay.test/a',
     ]])
   },

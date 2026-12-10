@@ -266,7 +266,7 @@
     },
     "quote": {
       "tool": true,
-      "description": "Price the exact prepared document for a quantity, a shipping address and a shipping level. Returns an immutable quote with its total in cents, its expiry and Lulu's estimate of when the book arrives (`arrival{earliest, latest, estimated_by}`). That estimate is Lulu's, not PrintBound's promise: when a book arrives is up to Lulu and the carrier, so tell the customer it is Lulu's estimate and never promise a delivery date, such as before a holiday. If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
+      "description": "Price the exact prepared document for a quantity and a shipping address, at every shipping level Lulu ships it at there, slowest and cheapest first: Standard, Priority mail, Expedited, Express. Returns the book's price (`subtotal` in cents), the quote's expiry, and `levels`: for each, its own quote `id`, its `shipping{id, name, cents}`, `tax`, `total` in cents, and Lulu's estimate of when the book arrives by it (`arrival{earliest, latest, estimated_by}`). Show the customer every level as a table of its total and Lulu's estimate, and let them choose one; buy it with purchase and that level's `id`. Each estimate is Lulu's, not PrintBound's promise: when a book arrives is up to Lulu and the carrier, so tell the customer the dates are Lulu's estimate and never promise a delivery date, such as before a holiday. If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -321,26 +321,21 @@
             "country_code",
             "phone_number"
           ]
-        },
-        "shipping": {
-          "type": "string",
-          "description": "Shipping level, slowest and cheapest first: MAIL (Standard), PRIORITY_MAIL (Priority mail), EXPEDITED or EXPRESS (fastest). The quote answers Lulu's delivery estimate for it; a level Lulu doesn't ship the book at is refused with the levels it does."
         }
       },
       "required": [
         "document",
         "quantity",
-        "address",
-        "shipping"
+        "address"
       ],
       "worker": "/service/quote",
       "service": {
-        "pricing": "An exact shipping and printing quote is returned before checkout."
+        "pricing": "An exact printing, shipping and tax quote for every shipping level is returned before checkout."
       }
     },
     "quote_status": {
       "tool": true,
-      "description": "Read a quote that `quote` answered pending: the quote once PrintBound has priced it, or why it could not be priced.",
+      "description": "Read a quote that `quote` answered pending: its levels once PrintBound has priced it, as `quote` answers them, or why it could not be priced.",
       "revision": "1",
       "floor": "person",
       "readOnly": true,
@@ -359,7 +354,7 @@
     },
     "purchase": {
       "tool": true,
-      "description": "Open checkout for a quote the customer accepted. Answers a `checkout` URL: give it to the customer, who pays there. Nothing is charged before they pay, and every paid order is checked by hand before it is printed.",
+      "description": "Open checkout for the shipping level the customer chose from a quote: `quote` is that level's `id`. Answers a `checkout` URL: give it to the customer, who pays there. Nothing is charged before they pay, and every paid order is checked by hand before it is printed.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -376,7 +371,7 @@
       ],
       "worker": "/service/purchase",
       "service": {
-        "pricing": "The buyer pays the immutable quote through PrintBound checkout."
+        "pricing": "The buyer pays the chosen level's immutable quote through PrintBound checkout."
       }
     },
     "order_status": {

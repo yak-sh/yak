@@ -122,7 +122,7 @@ export let storefront = async (
     } else if (route === 'quoting') {
       result = await desk.quoting(value.id, caller)
     } else if (route === 'purchase') {
-      result = await desk.purchase(value.id, caller)
+      result = await desk.purchase(value.id, value.shipping, caller)
     } else if (route === 'progress') {
       result = await desk.progress(value.id, caller)
     } else if (route === 'cancel') result = await desk.cancel(value.id, caller)

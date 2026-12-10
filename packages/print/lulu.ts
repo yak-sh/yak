@@ -45,10 +45,14 @@ export type Cost = {
 /** Lulu's estimate of when a book sent at one shipping level arrives:
  * the earliest and latest delivery dates, as ISO dates. */
 export type Arrival = { earliest: string; latest: string }
+/** A shipping level Lulu ships a book at to an address, and its estimate. */
+export type Level = { level: string; arrival: Arrival }
 export type Lookup = { found: Receipt } | { absent: true }
 export type Printer = {
   quote: (input: Print) => Promise<Cost>
-  arrival: (input: Print) => Promise<Arrival>
+  /** The levels Lulu ships the book at to its address, slowest first,
+   * whichever level `input` names. */
+  levels: (input: Print) => Promise<Level[]>
   find: (reference: string) => Promise<Lookup>
   submit: (reference: string, print: Print, files: Files) => Promise<Receipt>
   status: (id: string) => Promise<Receipt>
@@ -93,23 +97,6 @@ let failure = async (response: Response, what: string) => {
     : new ProviderError(`${what} failed (${response.status}): ${text}`)
 }
 
-let words = (level: string) => shipping[level] ?? level
-let either = (all: string[]) =>
-  all.length < 2
-    ? all.join('')
-    : `${all.slice(0, -1).join(', ')} or ${all.at(-1)}`
-
-/** Why a book can't go at the chosen level, and the levels it can go at. */
-let unshipped = (level: string, options: Option[]) => {
-  let levels = new Set(options.map((o) => o.level))
-  let offered = Object.keys(shipping).filter((l) => levels.has(l)).map(words)
-  return offered.length
-    ? `Lulu doesn't ship this book to this address by ${words(level)}. Choose ${
-      either(offered)
-    }.`
-    : "Lulu doesn't ship this book to this address."
-}
-
 export let cents = (value: unknown): number => {
   if (typeof value != 'string' || !/^\d+(\.\d{1,2})?$/.test(value)) {
     throw new ProviderError('Lulu returned an invalid monetary amount')
@@ -141,7 +128,7 @@ export let validPrint = (input: Print): Print => {
   if (
     !Number.isSafeInteger(input.quantity) || input.quantity < 1 ||
     !Number.isSafeInteger(input.pages) || input.pages < 1 || !input.package ||
-    !input.shipping || !input.currency || !input.title || !input.contact
+    !input.currency || !input.title || !input.contact
   ) throw new InputError('Incomplete print specification')
   let a = input.address
   if (
@@ -165,10 +152,11 @@ let lines = (
   pod_package_id: input.package,
   quantity: input.quantity,
 }]
-let destination = (input: Print) => ({
-  shipping_address: input.address,
-  shipping_level: input.shipping,
-})
+// What Lulu prices or prints is sent at one level.
+let destination = (input: Print) => {
+  if (!input.shipping) throw new InputError('Choose a shipping level')
+  return { shipping_address: input.address, shipping_level: input.shipping }
+}
 
 /** Credentials may be platform sentinels; only outbound fetch resolves them. */
 export let lulu = (config: {
@@ -276,7 +264,7 @@ export let lulu = (config: {
       }
       return result
     },
-    arrival: async (input) => {
+    levels: async (input) => {
       validPrint(input)
       let a = input.address
       let options = await call<Option[]>('/shipping-options/', 'POST', {
@@ -293,18 +281,25 @@ export let lulu = (config: {
       if (!Array.isArray(options)) {
         throw new ProviderError('Lulu returned no shipping options')
       }
-      let chosen = options.find((o) => o.level === input.shipping)
-      if (!chosen) throw new InputError(unshipped(input.shipping, options))
       let date = (value?: string) => {
         if (!value || Number.isNaN(Date.parse(value))) {
           throw new ProviderError('Lulu returned no delivery estimate')
         }
         return value.slice(0, 10)
       }
-      return {
-        earliest: date(chosen.min_delivery_date),
-        latest: date(chosen.max_delivery_date),
-      }
+      // Only the levels a buyer has words for, in their order.
+      return Object.keys(shipping).flatMap((level) => {
+        let option = options.find((o) => o.level === level)
+        return option
+          ? [{
+            level,
+            arrival: {
+              earliest: date(option.min_delivery_date),
+              latest: date(option.max_delivery_date),
+            },
+          }]
+          : []
+      })
     },
     submit: async (reference, input, files) => {
       validPrint(input)
