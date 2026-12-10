@@ -488,6 +488,12 @@ export let session = (
       name_collection: { individual: { enabled: true } },
     }
     : { success_url: back(sale.done), cancel_url: back(sale.cancel) }),
+  // The house's page would head itself yaks.app: the buyer is paying the
+  // seller, so it heads itself with their name (a page in elements is the
+  // seller's own, and takes no branding).
+  ...(house && !embedded && sale.descriptor
+    ? { branding_settings: { display_name: sale.descriptor } }
+    : {}),
   ...(sale.email ? { customer_email: sale.email } : {}),
   metadata: house ? marked(sale.tags) : sale.tags,
   ...(sale.per ? renewing(sale) : once(sale, house)),

@@ -208,8 +208,8 @@ test('a checkout is a payment on the seller’s account, its tags on the payment
 
 // The house sells on the platform's own account: no `Stripe-Account`, no
 // application fee whatever the rate, Managed Payments off since it sells
-// printed things as itself, its name after the platform's on the statement,
-// and the mark that tells its events from the platform's plans.
+// printed things as itself, its name after the platform's on the statement
+// and atop the checkout page, and the mark that tells its events from the platform's plans.
 test('a house checkout is a payment on the platform’s own account', async () => {
   using s = stripe(() => ({ url: 'https://checkout.stripe.com/c' }))
   await lent.checkout('', { ...sale, bps: 250, descriptor: 'PrintBound' })
@@ -222,14 +222,15 @@ test('a house checkout is a payment on the platform’s own account', async () =
       body['payment_intent_data[statement_descriptor_suffix]'],
       body['metadata[house]'],
       body['payment_intent_data[metadata][house]'],
+      body['branding_settings[display_name]'],
     ],
-    [false, 'false', 'PRINTBOUND', 'true', 'true'],
+    [false, 'false', 'PRINTBOUND', 'true', 'true', 'PrintBound'],
   )
   // A seller's own account names them already: no suffix, no mark.
   await lent.checkout('acct_1', { ...sale, descriptor: 'PrintBound' })
   equal(
     Object.keys(s.asked[1].body).filter((k) =>
-      /descriptor|house|managed/.test(k)
+      /descriptor|house|managed|branding/.test(k)
     ),
     [],
   )
