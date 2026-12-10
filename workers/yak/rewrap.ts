@@ -21,16 +21,8 @@
 // back under its new release. A deploy uploads wearing `WRAP` already, so the
 // tag is read again just before the write, and a script wearing it is left
 // alone.
-import {
-  answered,
-  ESM,
-  type Module,
-  moduleType,
-  sent,
-  shim,
-  WRAP,
-  wrapping,
-} from './dispatch.ts'
+import { answered, ESM, type Module, moduleType, sent } from './dispatch.ts'
+import { shim, WRAP, wrapping } from '@yaks/platform/app-worker-shim'
 import { observability, WRAPPER } from '@yaks/platform/app-worker-config'
 import { uploadLimits } from '@yaks/platform/app-worker'
 import { Unavailable } from '@yaks/cloudflare/api'

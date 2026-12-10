@@ -112,7 +112,7 @@ test('a draft keeps numeric enum members as numbers and rejects other amounts', 
   equal(result.map((row: { pledge: unknown }) => row.pledge), [{ amount: 25 }])
 })
 
-let { shim } = await import('./dispatch.ts')
+let { shim } = await import('@yaks/platform/app-worker-shim')
 let data = (source: string) =>
   'data:text/javascript,' + encodeURIComponent(source)
 let worker = data(`export default {

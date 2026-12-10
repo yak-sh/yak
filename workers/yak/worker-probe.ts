@@ -1,7 +1,7 @@
 // One app worker beside an isolated HTTP kernel. Dispatch runs the source
 // entry through the shipped shim, whose doors spend the vouched grants.
 import * as io from '@yaks/file/io'
-import { SHIM } from './dispatch.ts'
+import { SHIM } from '@yaks/platform/app-worker-shim'
 import { fresh, type Kernel } from './probe.ts'
 import type { Vars } from './env.ts'
 

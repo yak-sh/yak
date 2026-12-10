@@ -23,7 +23,8 @@ import { fetch as appFetch } from './apps.ts'
 import { appStore } from './directory.ts'
 import { declared } from './directory-fixture.ts'
 import { stated } from './vocab.ts'
-import { commandWorker, GRANT, SELF } from './dispatch.ts'
+import { commandWorker, GRANT } from './dispatch.ts'
+import { SELF } from '@yaks/platform/app-worker-shim'
 import type { Env } from './env.ts'
 
 let answer = async <T = Record<string, unknown>>(

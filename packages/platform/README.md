@@ -1353,3 +1353,6 @@ identity check and directory.
 reports unsupported options, and prepares upload metadata.
 `@yaks/platform/app-migrations` computes pending Durable Object migrations and
 retains retired classes until their owner confirms deletion.
+
+`@yaks/platform/app-worker-shim` generates and versions the entry module that
+provides the scoped `STORE`, `FILES`, and `APP` bindings.

@@ -41,12 +41,10 @@ import {
   scriptName,
   secrets,
   setSecret,
-  SHIM,
-  shim,
   upload,
-  WARMING,
   workerBreak,
 } from './dispatch.ts'
+import { SHIM, shim, WARMING } from '@yaks/platform/app-worker-shim'
 import { WORKER } from '@yaks/platform/files'
 import { AppWorkerTimeout, stalledBy } from '@yaks/platform/app-worker'
 import { CallError } from '@yaks/tools/errors'

@@ -13,7 +13,8 @@ import { client, connector, fresh, signIn, txt } from './probe.ts'
 import { meta, storeOf } from './speaks.ts'
 import { metaOf } from '@yaks/platform/meta'
 import { line } from '@yaks/query'
-import { GRANT, SELF } from './dispatch.ts'
+import { GRANT } from './dispatch.ts'
+import { SELF } from '@yaks/platform/app-worker-shim'
 import {
   adopt,
   crowded,
