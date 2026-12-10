@@ -15,6 +15,7 @@ import {
 } from '@std/assert'
 import type { Answer, Ask } from '@yaks/esbuild'
 import { compile as compiler } from '@yaks/esbuild/compile'
+import { toolkits } from '@yaks/esbuild/plan'
 import { compiled, compiled as compiledFile, strip } from '@yaks/esbuild/strip'
 import {
   APP_MODULES,
@@ -304,9 +305,8 @@ test('TypeScript and npm imports compile at deploy, and serve as JavaScript', as
   assert(await s.seconds() >= 1)
 })
 
-// A later kernel's toolkit, with other source for @yaks/client, as its own
-// assets binding reads it; `back` returns to the toolkit before it, as a
-// process still on the earlier deploy reads it.
+// A later kernel's toolkit, with other source for @yaks/client, through an
+// assets binding of its own; `back` returns to the toolkit before it.
 let later = (s: { env: Awaited<ReturnType<typeof scenario>>['env'] }) => {
   let was = catalog['@yaks/client'].version
   let assets = s.env.ASSETS
@@ -317,6 +317,22 @@ let later = (s: { env: Awaited<ReturnType<typeof scenario>>['env'] }) => {
     catalog['@yaks/client'].version = was
     s.env.ASSETS = assets
   }
+}
+
+// The compiler assets of the kernel serving now, as a process still on its
+// deploy goes on reading them once `later` deploys another.
+let before = (assets: Env['ASSETS']): Env['ASSETS'] => {
+  let kept = structuredClone(catalog)
+  let served: Record<string, unknown> = {
+    '/_compiler/packages.json': kept,
+    '/_compiler/toolkit.json': toolkits(kept),
+  }
+  return {
+    fetch: (req: Request) => {
+      let body = served[new URL(req.url).pathname]
+      return body ? Promise.resolve(Response.json(body)) : assets.fetch(req)
+    },
+  } as Env['ASSETS']
 }
 
 // Run each deployment history once per module load; timed cases check the
@@ -629,7 +645,7 @@ let behindDirectory = await (async () => {
   let job = { app: app.eid, source: app.source! }
   let now = Date.now()
   s.env.CLOCK = { ...system, now: () => now }
-  let earlier = { ...s.env }
+  let earlier = { ...s.env, ASSETS: before(s.env.ASSETS) }
   let graph = meta(s.env)
   let queued = () => graph.query('.release_remake&?wake')
   let due = async () => ((await queued())[0]?.wake as { at?: string })?.at
