@@ -27,7 +27,7 @@
 // standing for the conversation, @yaks/tunnel/routes `arrived`), and the
 // session wears its persona over them.
 
-import type { Actor, Bundle, Eid, Graph } from '@yaks/graph'
+import type { Actor, Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Item, type Model, ModelError } from '@yaks/model'
 import { turnWords } from '@yaks/model/step'
