@@ -70,11 +70,20 @@ test("a native step takes another account with room over the person's own", asyn
   })
 })
 
-test('a native step keeps the offered account its session already has', async () => {
-  let { claude, own, sign } = await box()
+test('a native step keeps the offered account its session already has while it has room', async () => {
+  let { g, claude, own, teams, sign } = await box()
   equal(await sign({ provider: claude, account: own }), {
     using: { provider: claude, account: own },
     home: '/u/.claude',
+  })
+  // One whose five hours are spent gives way to another with room.
+  await g.apply([{
+    entity: { eid: mint() },
+    rate_limit: { ...week(own, 100).rate_limit, window: 300 },
+  }])
+  equal(await sign({ provider: claude, account: own }), {
+    using: { provider: claude, account: teams },
+    home: '/u/.claude-teams',
   })
   // One no longer offered, or another provider's, is chosen again.
   equal(

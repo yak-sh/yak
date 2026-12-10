@@ -108,16 +108,18 @@ session runs on (`session{operator}` not `ended`, whose transcript file sits in
 its directory) is left to them while another account has room, over its pace or
 not. The picker is @yaks/session/accounts, and native sessions take their
 accounts from it too. The choice is recorded on the request, so every later run
-of the session carries on its thread in the same account. A run its plan's limit
-ends moves instead, where another offered account has room: its thread moves to
-that account's transcripts (@yaks/session `moveThread`), the request names the
-new account, and a request telling it to carry on starts its next run there, on
-the same thread and in the same checkout. The run is started with that account's
-variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`), and without it for
-the CLI's default directory, which Claude Code reads its `~/.claude.json`
-beside. A provider that offers no account runs on the server's own environment,
-except Claude and Grok, which start nothing without an offered account and say
-so as a spent plan does. A request naming an account since withdrawn
+of the session carries on its thread in the same account while it has room; a
+session resumed once that account's plan is spent goes on in another with room,
+its thread moved there. A run its plan's limit ends moves instead, where another
+offered account has room: its thread moves to that account's transcripts
+(@yaks/session `moveThread`), the request names the new account, and a request
+telling it to carry on starts its next run there, on the same thread and in the
+same checkout. The run is started with that account's variable
+(`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`), and without it for the CLI's
+default directory, which Claude Code reads its `~/.claude.json` beside. A
+provider that offers no account runs on the server's own environment, except
+Claude and Grok, which start nothing without an offered account and say so as a
+spent plan does. A request naming an account since withdrawn
 (`account{offered: false}`) is given another, its thread moved there. The
 operator's own `~/.claude` is withdrawn so: reserving an account for a person is
 that one write. An account whose plan ends, such as a subscription taken for a

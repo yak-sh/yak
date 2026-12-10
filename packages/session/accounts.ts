@@ -279,7 +279,8 @@ export let accountFull = async (
  * CLI that keeps accounts, that is the offered account `using` names, else
  * the one {@link offered} gives it, written into `using{account}` so the
  * step's ask records it and every later step reads it back: a session keeps
- * one account, and its prompt cache, until it moves to another provider.
+ * one account, and its prompt cache, until it moves to another provider or
+ * that account's plan is spent.
  *
  * Where no offered account has room, the step is not asked: `spent` says why,
  * and the session moves on as from a spent plan. So does one with no offered
@@ -306,7 +307,10 @@ export let accountUsing = async (
   let own = login?.(runner)
   let rows = await offeredTo(g, runner, now, own)
   let named = rows.find((b) => b.entity.eid == using.account)
-  if (named) return { using, home: String(comp(named, 'account')!.home) }
+  let kept = named && await best(g, [named], now, readUsage)
+  if (named && !kept?.full) {
+    return { using, home: String(comp(named, 'account')!.home) }
+  }
   let chosen = await best(g, rows, now, readUsage)
   if (chosen && !chosen.full) {
     return { using: { ...using, account: chosen.eid }, home: chosen.home }

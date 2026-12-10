@@ -372,13 +372,91 @@ test('a first run passes over an account whose five hours are spent', async () =
   assertEquals([env.HOME, env.CLAUDE_CONFIG_DIR], ['/u', undefined])
 })
 
-test('a queued run whose selected account spent its week records why without launching', async () => {
+test('a session resumed on an account whose five hours are spent goes on in another with room, its thread moved there', async () => {
   let { g } = tracked(false)
-  let { own } = await accounts(g)
+  let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })
+  let [jeff, bob] = ['.claude-teams-jeff', '.claude-teams-bob']
+    .map((n) => `${dir}/${n}`)
+  let thread = (home: string) => `${home}/projects/-w/thread.jsonl`
+  Deno.mkdirSync(`${jeff}/projects/-w`, { recursive: true })
+  Deno.writeTextFileSync(thread(jeff), '{}\n')
+  let provider = identityEid('provider', ['claude'])
+  let five = (account: string, used: number) => ({
+    entity: { eid: `L-${used}` },
+    rate_limit: {
+      provider,
+      account,
+      window: 300,
+      used,
+      resets: new Date(ACCOUNT_TIME + 3600_000).toISOString(),
+    },
+  })
+  let launched = launching()
+  try {
+    await g.apply([
+      ...asking('S1', 'E1', 'fix it'),
+      { entity: { eid: provider }, provider: { name: 'claude' } },
+      ...[jeff, bob].map((home) => ({
+        entity: { eid: accountEid(home) },
+        account: { home, provider, offered: true },
+      })),
+      five(accountEid(jeff), 100),
+      five(accountEid(bob), 65),
+      { entity: { eid: 'E1' }, using: { account: accountEid(jeff) } },
+      {
+        entity: { eid: 'S1' },
+        session: { id: 'thread' },
+        process: { pid: 1, command: 'fake' },
+        exit: { code: 0 },
+      },
+      {
+        entity: { eid: 'E2' },
+        entry: { session: 'S1' },
+        content: { body: 'one more thing' },
+        using: { provider: FAKE.provider, account: accountEid(jeff) },
+      },
+    ])
+    await start(g, 'S1', {
+      dir,
+      cwd: dir,
+      adapters: { fake: claude },
+      env: { HOME: dir },
+      clock: clock(ACCOUNT_TIME),
+      launch: launched.launch,
+      signal: AbortSignal.abort(),
+    })
+    assertEquals(launched.envs[0].CLAUDE_CONFIG_DIR, bob)
+    assertEquals(
+      comp((await g.get(['E1']))[0], 'using').account,
+      accountEid(bob),
+    )
+    let there = (path: string) => Deno.stat(path).then(() => true, () => false)
+    assertEquals([await there(thread(jeff)), await there(thread(bob))], [
+      false,
+      true,
+    ])
+  } finally {
+    Deno.removeSync(dir, { recursive: true })
+  }
+})
+
+test('a queued run whose selected account spent its week, with no other with room, records why without launching', async () => {
+  let { g } = tracked(false)
+  let { own, teams } = await accounts(g)
   await g.apply([
     ...asking('S1', 'E1', 'fix it'),
     { entity: { eid: 'E1' }, using: { account: own } },
     { entity: { eid: 'L1' }, rate_limit: { used: 100 } },
+    {
+      entity: { eid: 'L2' },
+      rate_limit: {
+        provider: identityEid('provider', ['claude']),
+        account: teams,
+        window: 10080,
+        used: 100,
+        resets: new Date(ACCOUNT_TIME + 86400_000).toISOString(),
+      },
+    },
   ])
   assertEquals(await started(g, 'S1'), undefined)
   let [session] = await g.get(['S1'])
@@ -386,7 +464,8 @@ test('a queued run whose selected account spent its week records why without lau
   let [receipt] = (await entries(g)).filter((row) => row.stop)
   assertEquals(
     comp(receipt, 'content').body,
-    'No eligible account has plan capacity. .claude has used 100% of its week.',
+    'No eligible account has plan capacity. .claude-teams has used 100% of ' +
+      'its week, .claude has used 100% of its week, 1 assigned.',
   )
 })
 
