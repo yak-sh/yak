@@ -99,7 +99,8 @@ export let FileDrop: FunctionComponent<FileDropProps> = (
       ),
       hint ? h(Drop.Hint, {}, hint) : null,
     ),
-    h(Drop.Said, { role: 'status' }),
+    // What is left out is said only past a ceiling the input names.
+    size || input['data-count'] ? h(Drop.Said, { role: 'status' }) : null,
     h(Drop.Chosen, { 'aria-live': 'polite' }),
   )
 }
