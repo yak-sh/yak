@@ -262,6 +262,22 @@ let headcount = (ctx: Ctx, comp: string, stored: string): Select => {
     : select({ cols: [count()], from: raw(stored) })
 }
 
+// Look only far enough into the indexed range to know which source is smaller.
+let widerThan = (
+  ctx: Ctx,
+  indexed: string,
+  range: Cond,
+  comp: string,
+  stored: string,
+): Cond =>
+  exists(select({
+    cols: [lit(1)],
+    from: raw(indexed),
+    where: range,
+    limit: lit(1),
+    offset: sub(headcount(ctx, comp, stored)),
+  }))
+
 /** What a store counts of itself, read only when a plan asks: how many
  * entities hold a component (`undefined` when the store keeps no count), the
  * entity table's largest id, and, for a store that keeps no count, whether a
@@ -4834,13 +4850,7 @@ let indexedRelation = (
       // range stops after the component population plus one, read from the
       // store's counts: a COUNT(*) of the component walks its whole table,
       // billed a row for each row in a Durable Object.
-      dense = not(exists(select({
-        cols: [lit(1)],
-        from: raw(drawn(root)!),
-        where: range,
-        limit: lit(1),
-        offset: sub(headcount(ctx, present, stored)),
-      })))
+      dense = not(widerThan(ctx, drawn(root)!, range, present, stored))
     }
     if (seek) {
       let reached = render(reaching(ctx, seek.hops, seek.pred).owners, ctx.v)
@@ -6200,6 +6210,71 @@ let spun = (ctx: Ctx, c: Pred): string | undefined => {
     : undefined
 }
 
+// An unscoped count in an indexed time window needs only the two stored
+// components: their keys already reference the entity. The box's 14-day
+// usage count read the entity table for every usage, even those outside the
+// window (bug a86a27d9cf). Count on the chosen road without reading the spine.
+let countInRange = (ctx: Ctx, filters: Clause[]): Select | undefined => {
+  let d = ctx.d
+  if (
+    ctx.candidates || ctx.visibility || d.scoped || d.spine != '"entity"' ||
+    !d.indexed || !d.owned || claims(ctx, 'pred')
+  ) return
+  let clauses = flattened(filters)
+  let owner: string | undefined
+  let bounds: Pred[] = []
+  for (let c of clauses) {
+    let facet = facetOf(ctx, c)
+    if (facet?.present && (!owner || owner == facet.comp)) owner = facet.comp
+    else if (
+      c.kind == 'pred' && !c.not && !c.where && c.path.length == 2 &&
+      ['<', '<=', '>', '>='].includes(opOf(c))
+    ) bounds.push(c)
+    else return
+  }
+  if (!owner || !bounds.length) return
+  let [comp, prop] = bounds[0].path
+  if (
+    comp == owner ||
+    !bounds.every((b) =>
+      b.path[0] == comp && b.path[1] == prop && needOf(ctx, b) == comp
+    ) || tagAt(ctx.v, ctx.derived, comp, prop) != 'time' ||
+    !readsStored(d, ctx.v, owner) || !readsStored(d, ctx.v, comp)
+  ) return
+  let index = leading(ctx, comp, prop)
+  if (!index) return
+  let indexed = d.indexed(comp, index)
+  let stored = d.owned(owner)
+  let probe = { ...ctx, tables: new Set<string>(), correlated: true }
+  let range = and(...bounds.map((b) => clause(probe, b)))
+  let tally = (src: string, beside: string, inner: string, outer: string) =>
+    sub(select({
+      cols: [count()],
+      from: raw(src),
+      joins: [{
+        how: 'cross',
+        src: raw(beside),
+        on: raw(d.joinOn(inner, outer)),
+      }],
+      where: and(range, cond(d.live(d.ownerKey(inner)))),
+    }))
+  return select({
+    cols: [
+      as(lit(''), 'value'),
+      as(
+        when(
+          [[
+            widerThan(ctx, indexed, range, owner, stored),
+            tally(stored, d.owned(comp), comp, owner),
+          ]],
+          tally(indexed, stored, owner, comp),
+        ),
+        'n',
+      ),
+    ],
+  })
+}
+
 let lower = (
   ast: And,
   ctx: Ctx,
@@ -6271,6 +6346,10 @@ let lower = (
       joins: [],
       where: cond(ctx.d.live(ctx.d.ownerKey(counted.comp))),
     })
+  }
+  if (counting && !spine && !ctx.eids && !ctx.correlated && !reads.length) {
+    let range = countInRange(ctx, filters)
+    if (range) return finished(range)
   }
   // A component page (including the platform's negative listing screen)
   // already has a keyed driving table. No catalog is needed to discover it.

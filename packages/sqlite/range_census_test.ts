@@ -1,5 +1,6 @@
 // A component's page within a range of an indexed property reads the range
 // when it holds fewer rows than the component, sized by both its bounds.
+import { col, eq, insert, select, table, val } from '@yaks/sql'
 import { equal, ok, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { storage } from './mod.ts'
@@ -54,3 +55,51 @@ for (
     ok(read < 3000, `${read} VM steps`)
   })
 }
+
+// When the date window contains more stamps than there are usages, the count
+// should probe stamps by usage key. It need not read the entity for any key.
+for (
+  let [window, n, most] of [
+    [` .created.at>=${at(2, 0)} .created.at<${at(3, 0)}`, 5, 500],
+    [` .created.at>=${at(2, 0)} .created.at<${at(4, 0)}`, 5, 80_000],
+    [` .created.at>=${at(4, 0)} .created.at<${at(5, 0)}`, 0, 500],
+  ] as const
+) {
+  let q = `.usage${window} .count`
+  test(`${q} counts through the cheaper component keys`, () => {
+    s.rows(q)
+    let start = steps()
+    equal(s.rows(q), [{ value: '', n }])
+    let read = steps() - start
+    ok(read < most, `${read} VM steps`)
+  })
+}
+
+test('range counts preserve boundary and visibility semantics', () => {
+  let line = `.usage .created.at>=${at(2, 1)} .created.at<${at(2, 4)} .count`
+  equal(s.rows(line), [{ value: '', n: 3 }])
+  equal(s.rows(line, { visibility: { entity: '.entity.eid=usage2-2' } }), [
+    { value: '', n: 1 },
+  ])
+  equal(
+    s.rows(line, {
+      visibility: { components: { usage: '.entity.eid=usage2-2' } },
+    }),
+    [{ value: '', n: 1 }],
+  )
+})
+
+test('a range count still excludes a tombstoned owner', () => {
+  // Leave a physical component row beside the grave to exercise the check
+  // rather than relying on removal having cleared the owner’s components.
+  let id = driver.query(select({
+    cols: [col('id')],
+    from: table('entity'),
+    where: eq(col('eid'), val('usage1-0')),
+  }))[0]?.id
+  if (typeof id != 'number') throw new Error('missing usage owner')
+  let line = `.usage .created.at>=${at(1, 0)} .created.at<${at(2, 0)} .count`
+  driver.query(insert('tombstone', { entity: id, deleted_at: at(5, 0) }))
+  equal(s.rows(line), [{ value: '', n: 2999 }])
+  equal(s.rows(line, { graves: true }), [{ value: '', n: 3000 }])
+})
