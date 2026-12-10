@@ -191,13 +191,13 @@ export let pushRow = (person: string, sub: unknown): Bundle => {
  * equal(subjectOf('x'.repeat(80)).length, 60)
  * ```
  */
-export let subjectOf = (words: string) => {
+export let subjectOf = (words: string): string => {
   let line = words.split('\n').map((l) => l.trim()).find(Boolean) ?? ''
   return line.length > 60 ? line.slice(0, 59).trimEnd() + '…' : line
 }
 
 /** Where on a person's Updates the row `eid` waiting on them is. */
-export let askAnchor = (eid: string) => `ask-${eid}`
+export let askAnchor = (eid: string): string => `ask-${eid}`
 
 /**
  * Where pressing an alert opens: the person's conversation, or their Updates
@@ -211,8 +211,11 @@ export let askAnchor = (eid: string) => `ask-${eid}`
  * equal(openAt(chat, updates), chat)
  * ```
  */
-export let openAt = (conversation: string, updates: string, about?: string) =>
-  about ? `${updates}#${askAnchor(about)}` : conversation
+export let openAt = (
+  conversation: string,
+  updates: string,
+  about?: string,
+): string => about ? `${updates}#${askAnchor(about)}` : conversation
 
 let part = (row: Bundle, name: string) => row[name] as Comp | undefined
 
