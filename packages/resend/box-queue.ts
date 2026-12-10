@@ -1,5 +1,10 @@
-import { type Bucket, BucketUnavailable, patient } from '@yaks/blob/object'
-import { type Clock, sleep, system } from '@yaks/fp'
+import {
+  type Bucket,
+  BucketUnavailable,
+  HEDGE,
+  patient,
+} from '@yaks/blob/object'
+import { type Clock, hedge, sleep, system } from '@yaks/fp'
 import type { DomainRecord, MailDomains } from '@yaks/host/senders'
 import type { Completion, Job, Work } from './box-wire.ts'
 import type { Retrieved } from './receive.ts'
@@ -38,7 +43,9 @@ export type Queue = {
 type Pause = (ms: number, signal?: AbortSignal) => Promise<void>
 
 // A read consumes its body inside the retry, since an R2 body can fail after
-// GET answered. Poll reads stop sending retries when their answer is due.
+// GET answered. Poll reads stop sending retries when their answer is due, and
+// a listing still unanswered after the bucket's HEDGE is sent again beside
+// it: one stalled R2 list outlasted the poll's whole answer (e070ad86).
 let patiently = (bucket: Bucket, pause: Pause) => {
   let read = <T>(call: () => Promise<T>, signal?: AbortSignal) =>
     patient(() => {
@@ -66,8 +73,11 @@ let patiently = (bucket: Bucket, pause: Pause) => {
       ),
     has: async (key: string) =>
       (await patient(() => bucket.head(key), pause)) != null,
-    list: (opts: Parameters<Bucket['list']>[0], signal: AbortSignal) =>
-      read(() => bucket.list(opts), signal),
+    list: (
+      opts: Parameters<Bucket['list']>[0],
+      signal: AbortSignal,
+      time: Clock,
+    ) => read(() => hedge(() => bucket.list(opts), HEDGE, time), signal),
     delete: (key: string) => patient(() => bucket.delete(key), pause),
   }
 }
@@ -145,7 +155,7 @@ export let queue = (
     let cancel = time.after(3_000, () => due.resolve(null))
     try {
       let page = await Promise.race([
-        bucket.list({ prefix: jobs, limit: 16, cursor }, signal),
+        bucket.list({ prefix: jobs, limit: 16, cursor }, signal, time),
         due.promise,
       ])
       if (!page) throw new PollUnavailable()

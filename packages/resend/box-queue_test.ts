@@ -165,3 +165,23 @@ test('an unavailable listing cannot masquerade as an empty page', async () => {
   await check
   await time.advance(3_000)
 })
+
+test('a stalled listing is asked again and the poll answers in time', async () => {
+  let time = clock(), { bucket } = memoryBucket()
+  let lists = 0
+  let pending = queue({
+    ...bucket,
+    list: async (opts) => {
+      if (++lists === 1) await sleep(6_000, undefined, time)
+      return await bucket.list(opts)
+    },
+  }, time.now)
+  let name = 'mail.example.org'
+  await assertRejects(() => pending.domains.setup(name), MailPending)
+  let reply = pending.work(undefined, undefined, time)
+  await time.advance(1_000)
+  await time.advance(2_000)
+  assertEquals((await reply).jobs.map(({ id }) => id), [`setup/${name}`])
+  assertEquals(lists, 2)
+  await time.advance(3_000)
+})

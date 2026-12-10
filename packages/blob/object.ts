@@ -213,7 +213,7 @@ export type Loaded = { bytes: Uint8Array<ArrayBuffer>; version: string }
 type Pause = (ms: number) => Promise<void>
 
 /** How long a whole read waits before asking the bucket a second time. */
-let HEDGE = 1000
+export let HEDGE = 1000
 
 // Consume a buffered read inside the retry: an R2 body can fail after GET
 // has answered, and sending GET again gives that read a fresh body. A read
