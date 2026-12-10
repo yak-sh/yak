@@ -29,11 +29,12 @@ continues. The studio asks with `quote_request` and polls. `quote_status` reads
 the quote, or the reason it could not be priced.
 
 A paid order waits for the seller before it reaches the printer. The first step
-after payment writes one decision, assigned to `print_service.reviewer`, with
-the order's destination, shipping, total and both PDFs; the order reads
-`awaiting_review` until it is answered. "Send it to Lulu" records
-`print_approved` and the order is submitted; "Cancel and refund" cancels it with
-no print job. Preview spaces approve their own simulated orders.
+after payment writes one decision, assigned to `print_service.reviewer` (or,
+when the seller names none, asked of the space's owner), with the order's
+destination, shipping, total and both PDFs; the order reads `awaiting_review`
+until it is answered. "Send it to Lulu" records `print_approved` and the order
+is submitted; "Cancel and refund" cancels it with no print job. Preview spaces
+approve their own simulated orders.
 
 A paid order stores a durable `print_submission{at,reference,attempt}` before
 its first supplier submission. Exactly matching provider receipts are recovered

@@ -45,7 +45,8 @@ type Settings = {
     exact?: boolean
     contact: string
     sandbox?: boolean
-    /** The person who reads every paid order before it is printed. */
+    /** The person who reads every paid order before it is printed; the
+     * owner of the app's space when unset. */
     reviewer?: string
   }
 }
@@ -170,18 +171,14 @@ export let APPROVE = 'Send it to Lulu'
 export let REJECT = 'Cancel and refund'
 
 /** The seller's review of one paid order: a decision in the reviewer's
- * Updates, asked once, whose answer the next fulfillment step reads. */
+ * Updates (the space owner's when the seller names none), asked once,
+ * whose answer the next fulfillment step reads. */
 let review = async (
   store: Store,
   order: Order,
   reviewer: string | undefined,
   seller: Seller,
 ): Promise<Review> => {
-  if (!reviewer) {
-    throw new Error(
-      `${seller.name} has no one to review orders before printing`,
-    )
-  }
   let decision = derivedEid(
     JSON.stringify([`${key(seller)} review`, order.entity.eid]),
   )
@@ -212,7 +209,7 @@ let review = async (
   await store.apply([{
     entity: { eid: decision },
     task: {},
-    filed: { assignee: reviewer },
+    ...reviewer ? { filed: { assignee: reviewer } } : {},
     doc: { title: `Print “${print.title}” for ${a.name}?` },
     decision: {
       question: [

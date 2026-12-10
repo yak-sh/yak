@@ -1118,9 +1118,11 @@ step's query matches it:
     $d .built.slot=approve, built.current=true, decided.choice=Send
 
 - **Who is asked**: whoever wrote the step's builder, the person who asked for
-  the workflow; when their Operator wrote it, the person it was working for.
-  Name someone else in the space with `filed: { assignee }`. Changing
-  `filed.assignee` on a question not yet answered asks it of the new person.
+  the workflow; when their Operator wrote it, the person it was working for. A
+  question the app's own code writes, with no builder behind it, is asked of the
+  space's owner. Name someone else in the space with `filed: { assignee }`.
+  Changing `filed.assignee` on a question not yet answered asks it of the new
+  person.
 - **The question** is shown alone in their Updates, read later and apart from
   any chat, so it says in plain words what it is about and what each choice
   does.

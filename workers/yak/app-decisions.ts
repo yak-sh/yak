@@ -11,8 +11,9 @@
 // writes it on the app's row as theirs. An answer on the app row closes
 // that same copy. The person asked is the row's `filed.assignee`, or else
 // whoever wrote the builder whose output it is: the person who set the
-// workflow up, or, when their Operator wrote it, the person it worked for. A
-// changed `filed.assignee` asks the question of its new person.
+// workflow up, or, when their Operator wrote it, the person it worked for.
+// A question the app's own code asks with nobody named is the space owner's.
+// A changed `filed.assignee` asks the question of its new person.
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
@@ -84,7 +85,8 @@ export let syncing = async (at: Stored, eid: string) => {
   if (typeof decision?.question != 'string' || row.cancelled) {
     return
   }
-  let found = await directoryOf(STORE).appAt(at.app)
+  let dir = directoryOf(STORE)
+  let found = await dir.appAt(at.app)
   if (!found) return
   let tell = telling(at.env as unknown as Env, found.space.eid)
   let decided = comp(row, 'decided')
@@ -95,11 +97,10 @@ export let syncing = async (at: Stored, eid: string) => {
   let assignee = comp(row, 'filed')?.assignee
   let { by: to, via } = assignee
     ? { by: assignee, via: undefined }
-    : await stepper(at.graph, row) ?? {}
+    : await stepper(at.graph, row) ??
+      { by: (await dir.owners(found.space))[0], via: undefined }
   if (!to) {
-    throw new Error(
-      `decision ${eid} has nobody to ask: give it filed.assignee, or write it from a builder a person wrote`,
-    )
+    throw new Error(`decision ${eid} has nobody to ask: its space has no owner`)
   }
   await tell({
     to: String(to),

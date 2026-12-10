@@ -21,7 +21,7 @@ PrintBound both sell through it.
    `margin` (cents added to each order's print cost), `hardcover` (a hardcover's
    least price), `exact` (price to the cent rather than up to .99), `contact`
    (the address Lulu is given) and `reviewer` (the person who reads each paid
-   order before it is printed).
+   order before it is printed; the space's owner when unset).
 4. A Lulu connection the app uses under the binding `LULU`, which its worker
    reads as `env.LULU_KEY` and `env.LULU_SECRET`. The integration is data
    (packages/connections/lulu.json); the egress puts the key in.
