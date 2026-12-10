@@ -274,3 +274,20 @@ test('a fitted listing resolves model names like the full Store', async () => {
   equal(await read(await open().fetch(query)), [200, false, expected])
   await ctx.settled()
 })
+
+test("a caller's plain read, as a blob's redirect asks, uses the fitted reader", async () => {
+  let { ctx, open, request, row, owner } = await cookbook()
+  using _db = ctx.storage
+  let query = request(
+    `/query?names=0&q=${encodeURIComponent(`.entity.eid=${row.entity.eid}&*`)}`,
+    owner,
+  )
+  let expected = await (await open().fetch(query.clone())).text()
+  equal(JSON.parse(expected)[0].doc.title, 'Cake')
+  await ctx.settled()
+  equal(
+    await read(await open(testVersion('next')).fetch(query)),
+    [200, false, expected],
+  )
+  await ctx.settled()
+})

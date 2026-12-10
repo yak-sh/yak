@@ -48,7 +48,7 @@ import {
   storedWindow,
   subscriptionPages,
 } from '@yaks/platform/app-read'
-import { plainListing, storeListing } from '@yaks/platform/store-listing'
+import { plainRead, storeListing } from '@yaks/platform/store-listing'
 import { type Lend, lends, type Lent } from '@yaks/platform/lent'
 import { eraseStore, weighing } from '@yaks/platform/app-storage'
 import { reviveStore, suspendStore } from './app-dormancy.ts'
@@ -709,7 +709,7 @@ let countedAnswer = (answer: Response, tally: Tally): Response => {
 
 let listingDoor = (request: Request, url: URL, kernel: boolean): boolean =>
   request.method == 'GET' &&
-  (kernel ? url.pathname == WAKE : plainListing(url) && ![
+  (kernel ? url.pathname == WAKE : plainRead(url) && ![
     BRANCH,
     'x-yak-base-release',
     'x-yak-speaks',

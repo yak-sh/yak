@@ -25,11 +25,13 @@ let semantic = (c: Clause): boolean =>
   ('clauses' in c && c.clauses.some(semantic)) ||
   (c.kind == 'pred' && c.where != null && semantic(c.where))
 
-/** Listing reads that the fitted graph can answer without a live registry. */
-export let plainListing = ({ pathname, searchParams: q }: URL): boolean => {
+/** Reads that the fitted graph can answer without a live registry: a page's
+ * listing, and a caller's plain read such as the one a bare blob address asks
+ * before its redirect. */
+export let plainRead = ({ pathname, searchParams: q }: URL): boolean => {
   if (
-    pathname != '/query' || q.get('listing') != '1' ||
-    q.get('live') == '1' || q.get('trusted') == '1' ||
+    pathname != '/query' || q.get('live') == '1' ||
+    q.get('trusted') == '1' || q.get('graves') == '1' ||
     (q.has('names') && q.get('names') != '0')
   ) return false
   try {
