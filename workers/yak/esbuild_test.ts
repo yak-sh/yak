@@ -1189,6 +1189,34 @@ test('a compiler with no container free, out of reach, or cut off did not answer
   assertEquals((await s.served('main.ts')).body, '/* main.ts */')
 })
 
+test('a catalog from the other kernel of a deploy rolling out did not answer for now', async () => {
+  await using s = await scenario(compiles)
+  await s.write({ 'index.html': PAGE, 'main.ts': 'let n: number = 1' })
+  let assets = s.env.ASSETS
+  // Two kernels neither of which a compile here has read yet.
+  let kernel = (version: string) => {
+    let made = structuredClone(catalog)
+    made['@yaks/client'].version = version
+    return made
+  }
+  let served: Record<string, unknown> = {
+    '/_compiler/packages.json': kernel('client-source-sha-3'),
+    '/_compiler/toolkit.json': toolkits(kernel('client-source-sha-4')),
+  }
+  s.env.ASSETS = {
+    fetch: (req: Request) => {
+      let body = served[new URL(req.url).pathname]
+      return body ? Promise.resolve(Response.json(body)) : assets.fetch(req)
+    },
+  } as Env['ASSETS']
+  let e = await assertRejects(
+    () => s.tool('app_deploy'),
+    Error,
+    'between two versions',
+  )
+  assert(unheard(e), String(e))
+})
+
 test('the walk reads TypeScript through the compiler, and one out of reach refuses in a sentence', async () => {
   await using s = await scenario(compiles)
   let compiler = s.env.ESBUILD!

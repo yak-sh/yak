@@ -94,7 +94,9 @@ let MODULE = `${BUILT}.worker.js`
 // each invocation: a Store's isolate outlives the kernel deploy whose assets it
 // read, and compiles with the catalog of the kernel serving now. A catalog
 // that is not the toolkit it was asked for came from the other kernel of a
-// deploy rolling out, and is kept by nobody.
+// deploy rolling out, and is kept by nobody: the compiler is `Unsent` for
+// now, as when a deploy replaces it mid-answer (`asked`), so a job's alarm
+// tries again (wake.ts `reporting`) and a deploy is answered, not reported.
 let catalogs = new Map<string, { text: string; catalog: Catalog }>()
 let serving = async (env: Env) => {
   let kit = await current(env)
@@ -112,10 +114,10 @@ let serving = async (env: Env) => {
       !!kit[name] && kit[name].version != version
     )
     if (other) {
-      throw refuse(
-        'stale',
+      throw new Unsent(
         'yaks.app is between two versions while this compiles; try again ' +
           'in a minute',
+        60_000,
       )
     }
     return { text, catalog }
