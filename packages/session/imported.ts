@@ -82,6 +82,7 @@ export let imported = (
   let key = o.stream || o.own === false
     ? `${session} ${o.stream ?? path}`
     : session
+  let requests = o.stream ? key : session
   let out = new Map<Eid, Bundle>()
   let put = (b: Bundle) => {
     let was = out.get(b.entity.eid)
@@ -119,7 +120,7 @@ export let imported = (
     else if (ask) {
       let { id, to, ...asked } = ask
       put({
-        entity: { eid: askOf(session, String(id ?? `${line} ${i}`)) },
+        entity: { eid: askOf(requests, String(id ?? `${line} ${i}`)) },
         ...at,
         ask: { ...asked, ...(to ? { to: row('model', to) } : {}) },
         ...rest,
@@ -131,7 +132,7 @@ export let imported = (
       let name = String(to ?? '')
       if (name) put({ entity: { eid: toolEid(name) }, tool: { name } })
       put({
-        entity: { eid: callOf(session, String(call.id)) },
+        entity: { eid: callOf(requests, String(call.id)) },
         ...at,
         // The name it was called by stays beside the tool it names: a
         // provider that continues the conversation is not served that tool.
@@ -141,7 +142,7 @@ export let imported = (
       })
       return
     }
-    let answers = result && callOf(session, String(result.call))
+    let answers = result && callOf(requests, String(result.call))
     put({
       entity: { eid: derivedEid(`${key} ${line} ${i}`) },
       ...at,

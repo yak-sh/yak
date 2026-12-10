@@ -74,3 +74,39 @@ test('a run that fails says why, and one asked again carries on its thread', asy
   assertEquals(handed?.thread, 'thread-1')
   assertStringIncludes(handed!.instruction, 'Try again')
 })
+
+test("a later machine run's tool calls and results stay separate when the CLI reuses their ids", async () => {
+  let { g, machine } = await space({ cli: 'codex' })
+  let provider = identityEid('provider', [lent('codex', 'mbp')])
+  let result = (output: string) =>
+    JSON.stringify({
+      type: 'item.completed',
+      item: {
+        id: 'item_1',
+        type: 'command_execution',
+        command: 'pwd',
+        status: 'completed',
+        exit_code: 0,
+        aggregated_output: output,
+      },
+    })
+  await take(g, machine, ME)
+  await log(g, machine, 'S1', { lines: [result('first')], exit: 0 }, ME)
+  await g.apply([{
+    entity: { eid: 'E2' },
+    entry: { session: 'S1' },
+    content: { body: 'Continue.' },
+    using: { provider },
+  }])
+  await take(g, machine, ME)
+  await log(g, machine, 'S1', { lines: [result('second')], exit: 0 }, ME)
+  let calls = await g.read('.entry.session=S1 .call .order=entry.seq')
+  let results = await g.read('.entry.session=S1 .result .order=entry.seq *')
+  assertEquals(calls.length, 2)
+  assertEquals(
+    results.map((
+      row,
+    ) => [comp(row, 'result')?.call, comp(row, 'content')?.body]),
+    [[calls[0].entity.eid, 'first'], [calls[1].entity.eid, 'second']],
+  )
+})
