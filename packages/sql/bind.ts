@@ -2223,44 +2223,48 @@ let presence = (ctx: Ctx, cs: Clause[]): string | undefined => {
 // workerd refuses a sixth term (./compound.ts), and a seven-way or in the app
 // is what forced this shape. Each group is still one indexed `in`, so the cut
 // costs nothing that the scan it replaced did not.
-// `!C|<tests of C's row>` tested on a row in hand, where C is a compound
-// (`BindOpts.compounds`): each alternative reads C by the row's key, `!C` as
-// no row of it and every other as a row of it its test holds of, which is
-// exact because `!C` holds wherever C has no row. Left-joined instead, C is
+// An OR tested on a row in hand whose alternatives read a compound C
+// (`BindOpts.compounds`): each such alternative reads C by the row's key, as
+// a row of C its test holds of, or as no row of C where its test holds of an
+// entity that wears none (compiled with C absent). Left-joined instead, C is
 // copied whole: a person's privacy screen on a branch, `!_privacy|…`, read
 // every entity's privacy for each screened word, 128,282 rows for none
-// (bug 7ea335f8). Undefined where the alternatives read anything else.
+// (bug 7ea335f8), and an app reader's screen,
+// `!session|.created.by=…|(!created.by&!created.via)`, read every creation
+// stamp to find one representation, 146,144 rows for 3 (bug d659ede3). An
+// alternative reading no compound keeps its joins. Undefined where one reads
+// a compound beside anything else.
 let byKey = (
   ctx: Ctx,
-  arms: { where: Cond; joins: Link[]; x: Clause }[],
+  arms: { where: Cond; joins: Link[]; branch: Ctx; x: Clause }[],
 ): Cond | undefined => {
-  let none = (x: Clause): x is Pred =>
-    x.kind == 'pred' && x.path.length == 1 && !x.where && !x.not &&
-    opOf(x) == '' && blank(x.value) && !!ctx.compounds?.includes(x.path[0])
-  let lone = arms.map(({ x }) => x).find(none)?.path[0]
-  if (!lone) return
-  let link = arms.find((a) => a.joins.length)?.joins[0]
-  if (
-    !link || link.source != joining(ctx, lone) ||
-    arms.some(({ joins }) =>
-      joins.some((j) => j.source != link.source || j.on != link.on)
-    )
-  ) return
-  let row = (where: Cond) =>
-    exists(select({
-      cols: [val(1)],
-      from: link.table ?? raw(link.source),
-      where: and(raw(link.on), where),
-    }))
-  return or(
-    ...arms.map(({ where, joins, x }) =>
-      !joins.length
-        ? where
-        : none(x) && x.path[0] == lone
-        ? not(row(TRUE))
-        : row(where)
-    ),
-  )
+  let compound = (j: Link) =>
+    ctx.compounds?.find((c) => j.source == joining(ctx, c))
+  if (!arms.some(({ joins }) => joins.some(compound))) return
+  let keyed: Cond[] = []
+  for (let { where, joins, branch, x } of arms) {
+    let comp = joins.length == 1 ? compound(joins[0]) : undefined
+    if (!comp) {
+      if (joins.some(compound)) return
+      for (let table of branch.tables) ctx.tables.add(table)
+      keyed.push(where)
+      continue
+    }
+    let [{ source, on, table }] = joins
+    let row = (test: Cond) =>
+      exists(select({
+        cols: [val(1)],
+        from: table ?? raw(source),
+        where: and(raw(on), test),
+      }))
+    let none = clause({
+      ...branch,
+      tables: new Set(),
+      absent: [...ctx.absent ?? [], comp],
+    }, x)
+    keyed.push(or(row(where), and(none, not(row(TRUE)))))
+  }
+  return or(...keyed)
 }
 
 let union = (ctx: Ctx, alts: Clause[]): Cond => {
@@ -3693,6 +3697,7 @@ let clause = (ctx: Ctx, c: Clause): Cond => {
       let owner = raw(chain(ctx, hops, refKey(ctx, root.comp, root.prop)))
       let opts = {
         absent: ctx.absent,
+        compounds: ctx.compounds,
         backed: ctx.backed,
         tags: ctx.tags,
         derived: ctx.derived,
