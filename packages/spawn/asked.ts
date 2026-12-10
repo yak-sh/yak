@@ -7,7 +7,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { edgeEid } from '@yaks/edge'
 import { newest } from '@yaks/model/route'
 import { line } from '@yaks/query'
-import { firstInput, firstRequest, SESSION } from '@yaks/session'
+import { firstInput, firstRequest, latestRequest, SESSION } from '@yaks/session'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
 import type { Process } from '@yaks/process'
 import type { Job } from './adapters.ts'
@@ -100,8 +100,8 @@ export let requestOf = (b: Bundle | undefined): Bundle | undefined =>
   b?.entry && b.using && !b.lines && !b.ask ? b : undefined
 
 /**
- * Read a session's request out of its transcript: the `using` component on the
- * first entry that has one, and the instruction text stored with it. A request
+ * Read a session's newest request, or the request a running process answers
+ * when `through` names it, and the instruction stored with it. A request
  * that names a provider alone runs the model on the provider's own
  * `using{model}`, so the run is told its model and its asks name it; a CLI
  * left to its own default reports no model to price.
@@ -118,13 +118,30 @@ export let requestOf = (b: Bundle | undefined): Bundle | undefined =>
 export let asked = async (
   g: Graph,
   session: string,
+  through?: string,
 ): Promise<Asked | null> => {
   let [owner] = await g.get([session])
   if (owner?.native) return null
-  let request = await firstRequest(g, session)
+  let newest = through ?? (await latestRequest(g, session))?.entity.eid
+  if (!newest) return null
+  let [request] = await g.get([newest])
   if (!request) return null
-  let using = comp(request, 'using')!
-  if (!using.provider) return null
+  let using = comp(request, 'using')
+  if (!using?.provider) return null
+  let active = proc(owner)?.request
+  let first = await firstRequest(g, session)
+  let prior = active
+    ? active != newest ? (await g.get([active], ['using']))[0] : undefined
+    : first
+  let held = comp(prior, 'using')
+  if (held?.provider == using.provider) {
+    let { effort, ...defaults } = held!
+    using = {
+      ...defaults,
+      ...!using.model || using.model == held?.model ? { effort } : {},
+      ...using,
+    }
+  }
   let [provider] = await g.get([String(using.provider)])
   let row = comp(provider, 'provider')
   if (row?.transport == 'http' || row?.transport == 'machine') return null
@@ -154,7 +171,7 @@ export let asked = async (
     comp(await firstInput(g, session), 'content')
   // `sending{tools}` names exactly the tools a turn is offered (@yaks/session),
   // and a list naming none offers none.
-  let tools = comp(request, 'sending')?.tools
+  let tools = comp(request, 'sending')?.tools ?? comp(first, 'sending')?.tools
   let account = using.account
     ? await accountOf(g, String(using.account))
     : undefined
@@ -176,6 +193,19 @@ export let asked = async (
   }
 }
 
+/** The job a process was launched for. Older processes kept their original
+ * selection on the first request. */
+export let launchedJob = async (
+  g: Graph,
+  session: string,
+  row?: Bundle,
+): Promise<Asked | null> => {
+  row ??= (await g.get([session], [PROCESS]))[0]
+  let through = proc(row)?.request ??
+    (await firstRequest(g, session))?.entity.eid
+  return through ? await asked(g, session, through) : null
+}
+
 /** Carry a session's job onto its next run: on the same provider thread,
  * given what it was told since its last run (@yaks/session `unanswered`); or,
  * for a session whose provider never began a thread, as a first run given
@@ -191,21 +221,8 @@ export let carry = (
   if (row.stop || going(row) || !said.some(requestOf)) return null
   return {
     ...job,
-    ...since(said, job),
-    ...thread == null ? {} : { thread: String(thread) },
-  }
-}
-
-// What a run that carries on is given: everything said to the session since
-// its last run was (@yaks/session `unanswered`), and the newest of it as the
-// request its turns answer.
-let since = (
-  said: Bundle[],
-  job: Asked,
-): Pick<Asked, 'instruction' | 'ask'> => {
-  return {
     instruction: said.map((b) => String(comp(b, 'content')?.body ?? ''))
       .join('\n\n'),
-    ask: { ...job.ask, through: said.at(-1)!.entity.eid },
+    ...thread == null ? {} : { thread: String(thread) },
   }
 }

@@ -90,7 +90,7 @@ let operated = async (g: Graph, homes: Map<string, string>) => {
 // this recently.
 const ASKING = 10 * 60_000
 
-// Count the first account request once per session: of each command run not
+// Count the most recent account request once per session: of each command run not
 // over, and of each native session asking in the last ten minutes. A request
 // committed before its process starts takes a share too, so a burst sees its
 // own assignments.
@@ -101,13 +101,13 @@ let assigned = async (g: Graph, now: number) => {
     !g.vocab.comp('exit') ? [] : g.read(
       line`.entry .using.account !ask !lines .entry.session.session
         !entry.session.exit !entry.session.stop !entry.session.native
-        .entry.session.session.ended!=true .order=entry.seq
+        .entry.session.session.ended!=true .order=-entry.seq
         .fields=entry.session,using.account`,
     ),
     // When a native session asked is @yaks/provenance's `created`.
     !g.vocab.comp('created') ? [] : g.read(
       line`.entry .ask .using.account .entry.session.native
-        .created.at>${since} .order=entry.seq
+        .created.at>${since} .order=-entry.seq
         .fields=entry.session,using.account`,
     ),
   ])

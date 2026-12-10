@@ -68,6 +68,8 @@ export type Spec = {
   cwd?: string
   /** its whole environment — the child inherits nothing else */
   env?: Record<string, string>
+  /** text sent to the detached command's standard input */
+  stdin?: string
 }
 
 /** How the supervisor works, all optional. */
@@ -155,6 +157,7 @@ let files = (dir: string, eid: string) => ({
   pid: `${dir}/${eid}.pid`,
   code: `${dir}/${eid}.code`,
   started: `${dir}/${eid}.started`,
+  input: `${dir}/${eid}.in`,
 })
 
 // The Linux user manager keeps this directory on tmpfs across yak restarts.
@@ -197,7 +200,9 @@ export let paths = (
 // would end the wrapper before it wrote the code. After the code, on the same
 // line, comes what the platform counts of how the child ended (`count`).
 let wrapper = (count: string) =>
-  '"$@" >> "$TASKS_OUT" 2>> "$TASKS_ERR" & trap "" INT TERM; ' +
+  'exec 3< "${TASKS_INPUT:-/dev/null}" || exit; ' +
+  'if [ -n "$TASKS_INPUT" ]; then rm -f -- "$TASKS_INPUT"; fi; ' +
+  '"$@" <&3 3<&- >> "$TASKS_OUT" 2>> "$TASKS_ERR" & trap "" INT TERM; ' +
   `echo "$$ $!" > "$TASKS_PID"; wait $!; c=$?; oom="${count}"; ` +
   'if ! printf "%s %s\\n" "$c" "${oom:-0}" > "$TASKS_CODE"; then ' +
   'reason=exit_write_failed; dir=${TASKS_CODE%/*}; ' +
@@ -318,6 +323,7 @@ let spawn = async (
   dir: string,
   platform: Platform,
   recovery?: string,
+  input?: string,
 ) => {
   let f = files(dir, eid)
   let script = `${dir}/wrapper.sh`
@@ -328,6 +334,7 @@ let spawn = async (
     TASKS_PID: f.pid,
     TASKS_CODE: f.code,
     TASKS_RECOVERY: recovery ?? '',
+    TASKS_INPUT: input ?? '',
   }
   let p = platform({
     unit: unit(eid),
@@ -793,12 +800,25 @@ export let launch = async (
   // alive and already finished. The output files are appended to.
   await clear(f.pid)
   await clear(f.code)
+  await clear(f.input)
+  if (spec.stdin != null) {
+    await disk.writeFile(f.input, spec.stdin, { flag: 'wx', mode: 0o600 })
+  }
   if (recovery) {
     await disk.mkdir(resolve(recovery, '..'), { recursive: true, mode: 0o700 })
     await clear(recovery)
   }
   await disk.writeFile(f.started, String(Date.now()))
-  await spawn(eid, argv, cwd, spec.env ?? {}, dir, platform, recovery)
+  await spawn(
+    eid,
+    argv,
+    cwd,
+    spec.env ?? {},
+    dir,
+    platform,
+    recovery,
+    spec.stdin == null ? undefined : f.input,
+  )
   let pid = 0
   for (let end = Date.now() + (o.birth ?? 10_000); !pid && Date.now() < end;) {
     pid = await pidOf(f.pid)

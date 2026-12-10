@@ -56,14 +56,13 @@ import { type Built, line, sub } from '@yaks/query'
 import { Stale } from '@yaks/graph/errors'
 import { enqueue, sleep } from '@yaks/effects'
 import type { Room } from '@yaks/machine/room'
-import { derivedEid } from '@yaks/graph/identity'
+import { derivedEid, identityEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { human } from '@yaks/id'
 import {
   accounted,
   CLAIM,
   cleanEnd,
-  firstRequest,
   latestRequest,
   parked,
   planWait,
@@ -73,6 +72,7 @@ import {
   requested,
   rouse,
   saidOf,
+  seqOf,
   SESSION,
   sessionEnv,
   textOf,
@@ -119,14 +119,23 @@ import {
   assigning,
   best,
   offered,
+  offeredTo,
   PLAN_SPENT,
   PlanSpent,
   roomAt,
   spentPlan,
 } from '@yaks/session/accounts'
-import { continuing } from './brief.ts'
+import { continuing, conversation } from './brief.ts'
 import { complete } from './completion.ts'
-import { type Asked, asked, carry, going, proc } from './asked.ts'
+import {
+  type Asked,
+  asked,
+  carry,
+  going,
+  graded,
+  launchedJob,
+  proc,
+} from './asked.ts'
 
 export { type Account, offeredTo } from '@yaks/session/accounts'
 export { type Asked, asked, carry, requestOf, spelling } from './asked.ts'
@@ -324,6 +333,7 @@ export let accountFor = async (
   job: Asked,
   now: number = systemClock.now(),
   usage?: string,
+  login?: string,
 ): Promise<Account | undefined> => {
   if (!adapter.account || job.recorded && job.account) return job.account
   let readUsage = (g: Graph) => cached(g, usage)
@@ -331,9 +341,18 @@ export let accountFor = async (
   let kept = named &&
     await best(g, await g.get([named.eid], ['account']), now, readUsage)
   if (named && !kept?.full) return named
-  let chosen = await offered(g, adapter.account, now, undefined, readUsage)
+  let chosen = await best(
+    g,
+    await offeredTo(g, adapter.account, now, login),
+    now,
+    readUsage,
+  )
   if (chosen?.full && !job.recorded) throw new PlanSpent(spentPlan(chosen))
-  if (!chosen && adapter.offeredOnly) {
+  let own = login &&
+    comp(await one(g, accountEid(login), ['account']), 'account')
+  let withdrawn = own &&
+    (own.offered === false || Date.parse(String(own.expires)) <= now)
+  if (!chosen && (adapter.offeredOnly || withdrawn)) {
     throw new PlanSpent(
       `No ${adapter.account} account is offered to runs, so ${job.session} ` +
         'starts nothing.',
@@ -368,56 +387,60 @@ let outOfPlan = async (g: Graph, session: string, error: PlanSpent) => {
 const MOVED = "Your account's plan limit ended your last turn, and you now " +
   'run on another account. Carry on where you left off.'
 
-// A run its plan's limit ended carries on in another offered account of its
-// CLI with room (`offered`), on its thread, moved to that account
-// (@yaks/session `moveThread`), and the session's account moves with it: its
-// request names the new one, and so does the request that tells it to carry
-// on. Nothing moves for a run that plays a recording, nor where no other
-// account has room or its thread is not where its account keeps threads.
-// Whether it moved.
-let moveOn = async (
+// Prefer another account of the same CLI, then use Codex if Claude's plan
+// has no room. Both selections become ordinary continuation requests.
+let nextPlan = async (
   g: Graph,
-  session: string,
+  job: Asked,
+  request: Bundle,
   o: Opts,
-): Promise<boolean> => {
-  let job = await asked(g, session).catch(() => null)
+): Promise<Bundle | undefined> => {
   let adapter = adapterOf(job, o)
   let runner = adapter?.account
-  if (!job || job.recorded || !adapter || !runner) return false
-  let env = runEnv(adapter, job, o)
-  let from = signedIn(runner, { get: (name) => env[name] })
+  if (job.recorded || !adapter || !runner) return
+  let from = loginOf(adapter, job, o)
   let now = (o.clock ?? systemClock).now()
-  let fromAccount = from && accountEid(from)
-  let to = fromAccount &&
-    await offered(
-      g,
-      runner,
-      now,
-      (eid) => eid != fromAccount,
-      (g) => cached(g, o.usage),
-    )
-  if (!from || !to || to.full) return false
-  let thread = comp(await one(g, session), SESSION)?.id
-  if (
-    thread != null &&
-    !await moveThread({ runner, dir: from }, to.home, String(thread))
-  ) return false
-  let [first, last] = await Promise.all([
-    firstRequest(g, session),
-    latestRequest(g, session),
-  ])
-  await g.apply([
-    { entity: { eid: first!.entity.eid }, using: { account: to.eid } },
-    {
-      entity: {
-        eid: derivedEid(`spawn moving ${session} ${last?.entity.eid ?? ''}`),
-      },
-      entry: { session },
-      using: { ...comp(first, 'using'), account: to.eid },
-      content: { body: MOVED },
+  let to = await offered(
+    g,
+    runner,
+    now,
+    (eid) => !from || eid != accountEid(from),
+    (g) => cached(g, o.usage),
+  )
+  let using: Comp | false | undefined = to && !to.full
+    ? { ...comp(request, 'using'), account: to.eid }
+    : runner == 'claude' && await codexPlan(g, job, o, now)
+  if (!using) return
+  return {
+    entity: { eid: derivedEid(`spawn moving ${request.entity.eid}`) },
+    entry: { session: job.session },
+    using,
+    content: {
+      body: using.provider == comp(request, 'using')?.provider
+        ? MOVED
+        : "Claude's plan limit ended your last turn. Continue on Codex.",
     },
-  ], { trusted: true })
-  return true
+  }
+}
+
+let codexPlan = async (g: Graph, job: Asked, o: Opts, now: number) => {
+  if (job.bare) return
+  let provider = identityEid('provider', ['codex'])
+  let row = await one(g, provider, ['provider', 'using'])
+  let codex = (o.adapters ?? known).codex
+  let served = comp(row, 'provider')
+  if (
+    !codex || served?.transport != 'process' || served.machine ||
+    served.recorded
+  ) return
+  let login = loginOf(codex, { ...job, account: undefined }, o)
+  let choice = await best(g, await offeredTo(g, 'codex', now, login), now)
+  if (!choice || choice.full) return
+  let grade = job.ask.to &&
+    comp(await one(g, String(job.ask.to), ['model']), 'model')?.grade
+  let model = (grade && (await graded(g, provider, String(grade)))?.model) ||
+    comp(row, 'using')?.model
+  if (typeof model == 'string') return { provider, model, account: choice.eid }
 }
 
 // How long a run cut off waits where nothing says when its plan resets.
@@ -432,15 +455,15 @@ const UNSAID = 60 * 60_000
 // was written is undone.
 let waitOnPlan = async (g: Graph, session: string, o: Opts): Promise<void> => {
   if (!waitsOnPlans(g)) return
-  let job = await asked(g, session).catch(() => null)
+  let job = await launchedJob(g, session)
   let adapter = adapterOf(job, o)
   let runner = adapter?.account
   if (!job || job.recorded || !adapter || !runner) return
-  let env = runEnv(adapter, job, o)
-  let from = signedIn(runner, { get: (name) => env[name] })
+  let from = loginOf(adapter, job, o)
   let now = (o.clock ?? systemClock).now()
   let end = await receiptOf(g, session)
-  let limit = str(comp(end, 'content')?.body)
+  let ending = end && await one(g, end.entity.eid, ['content'])
+  let limit = str(comp(ending, 'content')?.body)
   let read = await roomAt(g, runner, now, (g) => cached(g, o.usage))
   let at = read && Date.parse(read) > now
     ? read
@@ -482,6 +505,12 @@ let runEnv = (
   return adapter.account && job.account
     ? signingIn(adapter.account, job.account.home, env)
     : env
+}
+
+let loginOf = (adapter: Adapter, job: Asked, o: Opts) => {
+  let env = runEnv(adapter, job, o)
+  return adapter.account &&
+    signedIn(adapter.account, { get: (name) => env[name] })
 }
 
 // What a run used says which ask it answers the way a daemon's ask entry
@@ -567,7 +596,10 @@ export let follow = async (
       if (over) {
         let now = await ran(g, session)
         let pid = (b?: Bundle) => comp(b, PROCESS)?.pid
-        if (comp(now, EXIT) == null || pid(now) != pid(row)) return
+        if (
+          comp(now, EXIT) == null || pid(now) != pid(row) ||
+          proc(now)?.request != proc(row)?.request
+        ) return
         // A run handed to another process (this one leaving, at a restart) is
         // finished by its new watcher alone: two taking its checkout back at
         // once each pull files from under the other.
@@ -576,7 +608,7 @@ export let follow = async (
         let well = await finish(g, session, o, run.through)
         if (well != null) {
           let reboot = comp(now, EXIT)?.reason == 'reboot'
-          await onward(g, session, o, well, reboot).catch(told(o))
+          await onward(g, session, o, well, reboot, now!).catch(told(o))
           return
         }
         wait = poll * 20
@@ -698,23 +730,26 @@ export let start = async (
       ? !await requested(g, session)
       : await answered(g, session, await latestRequest(g, session))
   ) return null
+  let active = proc(row)?.request
+  if (active && row[EXIT] && !await receiptOf(g, session, active)) return null
   if (admit && !await admit()) return null
   let request = job
-  let thread = comp(row, SESSION)?.id
+  let self = comp(row, SESSION)
+  let thread = self?.id
+  let prior = row[PROCESS] ? await launchedJob(g, session, row) : null
+  let fresh = prior
+    ? prior.provider != job.provider || thread == null && !!self?.transcript
+    : !!self?.transcript
   if (row?.[PROCESS]) {
     // A session that ran before carries on its provider's thread, given what
     // it was told since. One whose start was cut off before its provider
     // began a thread begins now, given everything it was told.
-    let said = thread == null
+    let said = thread == null && !fresh
       ? await everything(g, session)
       : await unanswered(g, session)
     let carried = carry(row, job, said)
     if (!carried) return null
-    let briefs = await continuing(g, session)
-    job = {
-      ...carried,
-      instruction: [...briefs, carried.instruction].join('\n\n'),
-    }
+    job = carried
   }
   // A bare run has no tools to work in a checkout with, so none is cut for
   // it: it starts in an empty directory of its own.
@@ -728,9 +763,32 @@ export let start = async (
   let account = await assigning(g, async () => {
     let chosen
     try {
-      chosen = await accountFor(g, adapter, request, o.clock?.now(), o.usage)
+      let login = adapter.account == 'codex'
+        ? loginOf(adapter, { ...request, account: undefined }, o)
+        : undefined
+      chosen = await accountFor(
+        g,
+        adapter,
+        request,
+        o.clock?.now(),
+        o.usage,
+        login,
+      )
     } catch (error) {
       if (!(error instanceof PlanSpent)) throw error
+      if (row[PROCESS] && adapter.account == 'claude' && !request.recorded) {
+        let now = (o.clock ?? systemClock).now()
+        let using = await codexPlan(g, request, o, now)
+        if (using) {
+          await g.apply([{
+            entity: { eid: derivedEid(`spawn moving ${request.ask.through}`) },
+            entry: { session },
+            using,
+            content: { body: "Claude's plan has no room. Continue on Codex." },
+          }], { trusted: true })
+          return false as const
+        }
+      }
       await outOfPlan(g, session, error)
       return false as const
     }
@@ -738,52 +796,70 @@ export let start = async (
     // box's default login, and one begun on an account since withdrawn or
     // spent lives there. Move it before recording the selected login.
     if (
-      row[PROCESS] && thread != null && chosen &&
-      request.account?.eid != chosen.eid
+      prior && !fresh && thread != null && chosen &&
+      prior.account?.eid != chosen.eid
     ) {
-      let from = signedIn(
-        adapter.account!,
-        { get: (name) => runEnv(adapter, request, o)[name] },
-      )
+      let from = loginOf(adapter, prior, o)
       if (from && from != chosen.home) {
-        await moveThread(
+        let moved = await moveThread(
           { runner: adapter.account!, dir: from },
           chosen.home,
           String(thread),
         )
+        fresh = !!prior.account && !moved
       }
     }
     let selection = {
       entity: { eid: String(request.ask.through) },
       using: {
         ...request.ask.to ? { model: String(request.ask.to) } : {},
-        ...chosen ? { account: chosen.eid } : {},
+        ...adapter.account ? { account: chosen?.eid ?? null } : {},
       },
     }
-    return await take(g, session, row, home ?? system.cwd(), selection)
+    return await take(g, session, row, home ?? system.cwd(), selection, fresh)
       ? chosen
       : false
   })
   if (account === false) return null
-  if (account) job = { ...job, account }
+  if (adapter.account) job = { ...job, account }
   let run: Run
   let t: Tail
   try {
+    if (row[PROCESS] || fresh) {
+      let history = fresh
+        ? await conversation(g, session, String(request.ask.through))
+        : ''
+      let briefs = await continuing(g, session)
+      job = {
+        ...job,
+        ...fresh
+          ? {
+            thread: undefined,
+            newThread: derivedEid(`spawn thread ${request.ask.through}`),
+          }
+          : {},
+        instruction: [
+          history,
+          ...briefs,
+          fresh ? request.instruction : job.instruction,
+        ]
+          .filter(Boolean).join('\n\n'),
+      }
+    }
     let cwd = job.bare
       ? await emptied(session, o)
       : o.worktrees
       ? await cut(g, session, o)
       : o.cwd
     let persona = await given(g, session, cwd ?? system.cwd(), adapter)
+    let stdin = fresh && adapter.stdin ? job.instruction : undefined
     let [program, ...args] = adapter.argv({
       ...job,
+      stdin: stdin != null,
       persona,
       mcp: o.mcp,
       without: o.without?.[job.provider],
     })
-    if (account && !job.recorded) {
-      await accountFor(g, adapter, job, o.clock?.now(), o.usage)
-    }
     // Placed before the child writes a line: a log cleaned since the last run
     // is new, and its lines are numbered on from where the transcript stands.
     t = await tail(g, paths(session, o).out, { session })
@@ -792,16 +868,20 @@ export let start = async (
       args,
       cwd,
       env: sessionEnv(session, runEnv(adapter, job, o)),
+      ...stdin == null ? {} : { stdin },
     }, {
       ...o,
       eid: session, // one entity: the transcript is the thing running
     })
   } catch (e) {
-    await g.apply([{ entity: { eid: session }, ...held(row) }])
-    if (e instanceof PlanSpent) {
-      await outOfPlan(g, session, e)
-      return null
-    }
+    await g.apply([{
+      entity: { eid: session },
+      ...held(row),
+      ...row[PROCESS]
+        ? { [PROCESS]: { ...proc(row), request: active ?? null } }
+        : {},
+      ...fresh ? { session: { id: thread ?? null } } : {},
+    }])
     throw e
   }
   // A stop can land while the wrapper starts, before its process row exists.
@@ -849,6 +929,7 @@ let take = async (
   row: Bundle | undefined,
   cwd: string,
   selection: Bundle,
+  fresh: boolean,
 ): Promise<boolean> => {
   if (going(row)) return false
   if (unlaunched(row) && await watcherOf(g, row) != 'over') return false
@@ -861,8 +942,15 @@ let take = async (
       entity: { eid: session },
       // Every claim writes over a value the last one left: a first run's
       // `cwd`, a later run's `command`, which only a launch writes.
-      [PROCESS]: { pid: null, command: null, cwd, watcher: selfEid() },
+      [PROCESS]: {
+        pid: null,
+        command: null,
+        cwd,
+        watcher: selfEid(),
+        request: selection.entity.eid,
+      },
       [EXIT]: null,
+      session: { ended: null, ...fresh ? { id: null } : {} },
       brief: null,
       $was: {
         [EXIT]: { code: token(was[EXIT]?.code) },
@@ -871,6 +959,7 @@ let take = async (
           command: token(p.command),
           cwd: token(p.cwd),
           watcher: token(p.watcher),
+          request: token(p.request),
         },
       },
     }, selection])
@@ -889,15 +978,21 @@ export let finish = async (
   o: Opts = {},
   through?: string,
 ): Promise<boolean | undefined> => {
+  through ??= proc(await ran(g, session))?.request ?? undefined
   let next = await ended(g, session, o, through)
   try {
-    // A run carried on in another account, or retried, goes on as one that
-    // ended well.
+    if (next == 'restart') return true
+    let row = await ran(g, session)
+    let code = comp(row, EXIT)?.code
+    if (
+      !row?.stop && ![129, 130, 143].includes(Number(code)) &&
+      await requested(g, session)
+    ) {
+      return true
+    }
     if (next == 'limit') {
-      if (await moveOn(g, session, o)) return true
       await waitOnPlan(g, session, o)
     }
-    if (next == 'restart') return true
     if (next == 'retry') return await retry(g, session), true
     let well = cleanEnd(await ran(g, session))
     if (well) await rouse(g, session)
@@ -920,7 +1015,14 @@ let onward = async (
   o: Opts,
   well: boolean,
   reboot: boolean,
+  previous: Bundle,
 ): Promise<void> => {
+  let same = async () => {
+    let row = await ran(g, session)
+    let p = proc(previous), n = proc(row)
+    return !!row?.[EXIT] && p?.request == n?.request && p?.pid == n?.pid
+  }
+  if (!await same()) return
   if (well && reboot) {
     // The restart receipt already queued the continuation in the same write.
     if (!g.vocab.comp('effect') && await requested(g, session)) {
@@ -928,12 +1030,14 @@ let onward = async (
     }
     return
   }
-  if (!well || !await parked(g, session)) {
+  let pending = well && await requested(g, session)
+  if (!pending && (!well || !await parked(g, session))) {
     if (o.worktrees) await taken(g, session, checkoutOf(session, o.worktrees))
+    if (!await same()) return
     await trash(emptyOf(session, o))
-    await clean(session, o)
+    if (await same()) await clean(session, o)
   }
-  if (!well || !await requested(g, session)) return
+  if (!pending) return
   // The original effect may already have seen the live process and settled.
   // Once the session can launch again, put its request back in the queue.
   if (g.vocab.comp('effect')) {
@@ -945,15 +1049,13 @@ let onward = async (
 // Read a run's log on, from where its transcript stands, against the request
 // in force: the newest, which is what the run being read answers.
 let readOn = async (g: Graph, session: string, o: Opts): Promise<void> => {
-  let job = await asked(g, session).catch(() => null)
+  let job = await launchedJob(g, session)
   let adapter = adapterOf(job, o)
-  let request = await latestRequest(g, session)
   if (job && adapter) {
-    let ask = { ...job.ask, through: request?.entity.eid ?? job.ask.through }
     loose(
       o,
-      follow(g, session, reading(adapter, job, o, ask), o, {
-        through: String(ask.through),
+      follow(g, session, reading(adapter, job, o), o, {
+        through: String(job.ask.through),
       }),
     )
   }
@@ -1145,16 +1247,24 @@ export let resume = async (g: Graph, o: Opts = {}): Promise<Run[]> => {
   return runs
 }
 
-// Whether a request has its ending after it: a run asks once and ends once,
-// and an ending answers every request before it.
+// An ending answers the request its process took and whatever came before it.
 let answered = async (
   g: Graph,
   session: string,
   request: Bundle | undefined,
 ): Promise<boolean> => {
   let stop = await receiptOf(g, session)
-  let seq = (b?: Bundle) => Number(comp(b, 'entry')?.seq ?? 0)
-  return !!stop && seq(stop) > seq(request)
+  let through = comp(stop, 'ask')?.through
+  if (!stop || !request) return !!stop
+  if (through == request.entity.eid) return true
+  let active = proc(await ran(g, session))?.request
+  let boundary = through && active
+    ? await one(g, String(through), ['entry'])
+    : stop
+  let entry = request.entry
+    ? request
+    : await one(g, request.entity.eid, ['entry'])
+  return !!boundary && !!entry && seqOf(boundary) >= seqOf(entry)
 }
 
 // The launch time belongs to the process whose exit we observed. Keep its
@@ -1231,6 +1341,10 @@ let ended = async (
       end.last ? `: ${end.last}` : ''
     }`
     : ''
+  let limited = !stopped && no == DECLINED.rate_limit
+  let job = limited && request ? await launchedJob(g, session, row) : null
+  let move = job && request ? await nextPlan(g, job, request, o) : undefined
+  let queued = move && (await latestRequest(g, session))?.entity.eid
   await g.apply([{
     entity: {
       eid: (o.mint ?? (() =>
@@ -1256,7 +1370,9 @@ let ended = async (
       content: { body: why },
       output: { source: session },
     }),
-  }], { trusted: true })
+  }, ...move && queued == request?.entity.eid ? [move] : []], {
+    trusted: true,
+  })
   // A run nobody asked to stop that ended any way but cleanly is a failure,
   // told where it is seen. One its provider declined ended as the provider
   // chose, and its starter hears why (./completion.ts); one that played a
@@ -1274,7 +1390,7 @@ let ended = async (
   } else if (
     code !== 0 && !stopped && !again && !reboot &&
     (!no || no == DECLINED.server_error) &&
-    !(await asked(g, session).catch(() => null))?.recorded
+    !(await launchedJob(g, session, row))?.recorded
   ) {
     let { how, last, own } = end!
     failure(
@@ -1536,7 +1652,7 @@ let mtime = async (path: string) => {
 let own = async (g: Graph, session: string, o: Opts) => {
   let path = paths(session, o).out
   if (await mtime(path) == null) return null
-  let job = await asked(g, session).catch(() => null)
+  let job = await launchedJob(g, session)
   let adapter = adapterOf(job, o)
   return adapter ? { path, read: adapter.read } : null
 }

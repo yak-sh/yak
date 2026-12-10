@@ -96,7 +96,11 @@ export * from './readers.ts'
 export * from './children.ts'
 export { contextManagement, contextTools } from './context-management.ts'
 export { forkAnswer, forkProgress, forkReceipt } from './fork.ts'
-export { CONTEXT, tokens as estimateTokens } from './compact.ts'
+export {
+  CONTEXT,
+  context as compactedContext,
+  tokens as estimateTokens,
+} from './compact.ts'
 export { summarizing } from './compact_ask.ts'
 export { type Figures, meterLine, money } from './meter.ts'
 export * from './answer.ts'

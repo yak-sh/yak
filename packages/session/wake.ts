@@ -85,18 +85,31 @@ export let resting = async (
 // newest ask read through, or its newest stop, whichever is later; 0 where it
 // has neither.
 let given = async (g: Graph, session: Eid): Promise<number> => {
+  let hasAsk = g.vocab.prop('ask', 'through')
+  let fields = hasAsk ? ['entry.seq', 'ask.through'] : ['entry.seq']
   let newest = (q: Built) =>
     g.read(
-      line`.entry.session=${session}&${sub(q)}&.order=-entry.seq&.limit=1`,
+      line`.entry.session=${session}&${
+        sub(q)
+      }&.order=-entry.seq&.limit=1&.fields=${fields}`,
     )
-  let [[ask], [stop]] = await Promise.all([
-    newest(line`.ask`),
+  let [[ask], [stop], row] = await Promise.all([
+    hasAsk ? newest(line`.ask`) : [],
     newest(line`.${STOP_ENTRY}`),
+    g.vocab.comp('process') ? one(g, session, ['process']) : undefined,
   ])
   let through = comp(ask, 'ask')?.through
-  let [read] = through == null ? [] : await g.get([String(through)], ['entry'])
+  // A managed stop acknowledges its own request, even when a newer input
+  // arrived before the process finished and its receipt was written.
+  let ended = comp(row, 'process')?.request && comp(stop, 'ask')?.through
+  let refs = [
+    ...new Set([through, ended].filter((id) => id != null).map(String)),
+  ]
+  let rows = refs.length ? await g.get(refs, ['entry']) : []
   return Math.max(
-    ...[read, stop].map((b) => Number(comp(b, 'entry')?.seq ?? 0)),
+    0,
+    ...[...rows, ended == null ? stop : undefined]
+      .map((b) => Number(comp(b, 'entry')?.seq ?? 0)),
   )
 }
 

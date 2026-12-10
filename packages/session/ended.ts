@@ -29,7 +29,7 @@ import { runs } from '@yaks/process'
 import { CLAIM, SESSION } from './comp.ts'
 import { versionOf } from './files.ts'
 import { UNFINISHED } from './state.ts'
-import { parked } from './wake.ts'
+import { parked, requested } from './wake.ts'
 import { awaited } from './woken.ts'
 import { planWaits } from './plan-wait.ts'
 
@@ -172,7 +172,11 @@ export let goneSessions = async (g: Graph, o: Sweep = {}): Promise<Eid[]> => {
     let rests = !owes && !holding.has(eid)
     if (b.process) {
       if (budget.has(eid)) continue
-      if (b.exit && (rests || (owes && s.transcript))) gone.push(eid)
+      if (
+        b.exit && (rests || (owes && s.transcript)) && !await requested(g, eid)
+      ) {
+        gone.push(eid)
+      }
       continue
     }
     let [file] = s.transcript ? await g.get([String(s.transcript)]) : []

@@ -44,6 +44,8 @@ import {
   handoffOf,
   newestOf,
   planWaitLine,
+  requested,
+  seqOf,
   usingOf,
 } from '@yaks/session'
 import { human } from '@yaks/id'
@@ -169,16 +171,28 @@ let settled = async (
 let begun = async (
   graph: Graph,
   s: Eid,
+  request: Eid,
   stopping?: AbortSignal,
 ): Promise<Bundle[]> => {
-  let comps = ['process', 'exit', 'session'].filter((c) => graph.vocab.comp(c))
+  let comps = ['process', 'exit', 'session', 'stop'].filter((c) =>
+    graph.vocab.comp(c)
+  )
   for await (let done of changes(graph, { signal: stopping })) {
     let [row] = await graph.get([s], comps)
     let status = (row?.session as Comp | undefined)?.status
-    if ((row?.process as Comp | undefined)?.pid != null && !row?.exit) {
-      return await graph.get([s])
+    let process = row?.process as Comp | undefined
+    let active = process?.request
+    if (process?.pid != null && !row?.exit && typeof active == 'string') {
+      if (active == request) return await graph.get([s])
+      let [running, asked] = await graph.get([active, request], ['entry'])
+      if (running?.entry && asked?.entry && seqOf(running) >= seqOf(asked)) {
+        return await graph.get([s])
+      }
     }
-    if (!WORKING.includes(String(status)) || done) {
+    if (
+      done || row?.stop ||
+      (!WORKING.includes(String(status)) && !await requested(graph, s))
+    ) {
       return await newest(graph, s)
     }
   }
@@ -388,15 +402,18 @@ export let runs = (host?: Host): Runs => ({
     let model = word(args, 'model')
     let using = prior
     if (provider || model || !prior) {
-      using = {
-        ...prior?.effort ? { effort: prior.effort } : {},
-        ...await following(graph, prior, provider, model),
-      }
+      let chosen = await following(graph, prior, provider, model)
+      using = chosen.provider == prior?.provider && chosen.model == prior?.model
+        ? { ...prior, ...chosen }
+        : chosen
     }
     // A knock needs no model: the run going on chose its own. One that names
     // a model this graph asks takes the conversation over here, whatever
     // harness ran it so far: that harness may have run out.
-    let over = (provider || model) && !await commanded(graph, using)
+    let command = await commanded(graph, using)
+    let changed = (provider || model) &&
+      (using?.provider != prior?.provider || using?.model != prior?.model)
+    let over = (provider || model) && !command
     // The words these come from are linked where they were said (`from`):
     // a knock's are rendered when it is delivered (@yaks/session `owing`),
     // and a native session reads its entry as written, so they are in it.
@@ -405,7 +422,7 @@ export let runs = (host?: Host): Runs => ({
       b,
       ...linking(b.entity.eid, 'cites', from),
     ]
-    if (!over && await outside(graph, s, prior)) {
+    if (!over && !changed && await outside(graph, s, prior)) {
       return await graph.apply(cites({
         ...about ? ask(s, about, body, actor?.by) : {
           entity: { eid: crypto.randomUUID() },
@@ -418,6 +435,7 @@ export let runs = (host?: Host): Runs => ({
     let words = await quoted(graph, from)
     // Taking over another harness's conversation, the model is told so.
     let note = over ? await handoffOf(graph, s) : undefined
+    let request = crypto.randomUUID()
     await graph.apply([
       ...note
         ? [{
@@ -429,7 +447,7 @@ export let runs = (host?: Host): Runs => ({
         }]
         : [],
       ...cites({
-        entity: { eid: crypto.randomUUID() },
+        entity: { eid: request },
         entry: { session: s },
         content: { body: [body, words].filter(Boolean).join('\n\n') },
         ...using ? { using } : {},
@@ -446,8 +464,8 @@ export let runs = (host?: Host): Runs => ({
         : [],
     ])
     if (args.wait === false) return await graph.get([s])
-    return await commanded(graph, using)
-      ? await begun(graph, s, host?.stopping)
+    return command
+      ? await begun(graph, s, request, host?.stopping)
       : await settled(graph, s, host?.stopping)
   },
   model_list: async (call, graph) => {

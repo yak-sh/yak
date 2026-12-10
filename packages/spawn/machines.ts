@@ -193,12 +193,19 @@ export let take = async (
   for (let session of await askedOf(g, machine)) {
     let job = await owed(g, session).catch(() => null)
     if (!job) continue
+    let [request] = await g.get([String(job.ask.through)], ['using'])
+    if (!await machineSpeaker(g, request, machine)) continue
     let row = await one(g, session)
     let was = proc(row)
     try {
       await g.apply(signed([{
         entity: { eid: session },
-        [PROCESS]: { pid: null, command: job.speaks, cwd: null },
+        [PROCESS]: {
+          pid: null,
+          command: job.speaks,
+          cwd: null,
+          request: job.ask.through,
+        },
         [EXIT]: null,
         brief: null,
         $was: {
@@ -229,13 +236,30 @@ let speaker = async (
   session: string,
   machine: string,
 ): Promise<string | undefined> => {
-  let request = await firstRequest(g, session)
+  let request = await runningRequest(g, session, firstRequest)
+  return await machineSpeaker(g, request, machine)
+}
+
+let machineSpeaker = async (
+  g: Graph,
+  request: Bundle | undefined,
+  machine: string,
+): Promise<string | undefined> => {
   let provider = comp(
     await one(g, str(comp(request, 'using')?.provider)),
     'provider',
   )
   if (!provider || provider.machine != machine) return
   return str(provider.api ?? provider.name)
+}
+
+let runningRequest = async (
+  g: Graph,
+  session: string,
+  legacy: typeof firstRequest,
+) => {
+  let request = proc(await one(g, session))?.request
+  return request ? (await g.get([request]))[0] : await legacy(g, session)
 }
 
 /** What a machine hands back of a run: its CLI's output lines from `from`,
@@ -292,7 +316,7 @@ export let log = async (
   if (rows.length) await g.apply(signed(rows, actor), { trusted: true })
   if (got.exit === undefined) return
   let code = got.exit
-  let request = await latestRequest(g, session)
+  let request = await runningRequest(g, session, latestRequest)
   await g.apply(
     signed([
       {

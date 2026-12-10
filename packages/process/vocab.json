@@ -85,6 +85,13 @@
           "ref": "entity",
           "death": "detach",
           "description": "the process (an entity) launching it and reading how it goes, or the one that took it up after; a run whose watcher is over is the next process's to take up, and one it never launched is started again"
+        },
+        "request": {
+          "$id": "urn:uuid:f19d2d5c-1db1-4897-b76d-4a7402a156f1",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "the graph request this launch answers, when a caller records one"
         }
       }
     },

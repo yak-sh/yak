@@ -25,6 +25,7 @@ import {
   planWaits,
   receiptOf,
   reported,
+  requested,
   saidOf,
   speaking,
   textOf,
@@ -70,6 +71,7 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
     'brief',
   ])
   if (!row || row.process && !row.exit) return
+  if (!row.stop && await requested(g, session)) return
   if (comp(row, 'exit')?.reason == 'reboot' && !row.stop) return
   if (cleanEnd(row) && await parked(g, session)) return
   let end = await receiptOf(g, session)

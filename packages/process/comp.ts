@@ -85,6 +85,8 @@ export type Process = {
   /** the process launching it and reading how it goes, or the one that took
    * it up after: an entity, not a pid */
   watcher?: string | null
+  /** the graph request this launch answers */
+  request?: string | null
 }
 
 /** What a process of ours runs on, as it says about itself. */

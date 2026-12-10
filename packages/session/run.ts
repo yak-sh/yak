@@ -41,7 +41,7 @@ import {
   retryingStep,
   type Step,
 } from './react.ts'
-import { hasAsk, openOf, usingOf } from './reach.ts'
+import { hasAsk, openOf, receiptOf, usingOf } from './reach.ts'
 import { outside } from './providers.ts'
 import {
   kindOf,
@@ -799,9 +799,9 @@ let release = async (g: Graph, e: Event, tx: ReadTx): Promise<void> => {
 
 /**
  * Let go of the claims a transcript whose run is over holds, except those a
- * managed run that ended cleanly (`row`, its process, exit and stop) is parked
- * on: a task still waiting on a dependency, or every one while a request
- * waits for its next run. What `session_release` does once a transcript
+ * managed run is parked on: a task still waiting on a dependency after a
+ * clean ending, or every one while a request waits for its next run or the
+ * process's ending is still being imported. What `session_release` does once a transcript
  * stops, for a host that runs no effects of this package's (@yaks/spawn
  * ./machines.ts, ending a run a developer's machine handed back).
  *
@@ -817,13 +817,19 @@ export let letGo = async (
   row?: Bundle,
 ): Promise<void> => {
   let parked = cleanEnd(row)
-  let owed = parked && await requested(g, session)
+  let request = comp(row, 'process')?.request
+  if (
+    (parked || typeof request == 'string') && !row?.[STOP_ENTRY] && (
+      await requested(g, session) ||
+      typeof request == 'string' && !await receiptOf(g, session, request)
+    )
+  ) return
   for (
     let held of await g.read(
       line`.${CLAIM}.session=${session}&.fields=entity.eid`,
     )
   ) {
-    if (owed || parked && await waits(g, session, held.entity.eid)) {
+    if (parked && await waits(g, session, held.entity.eid)) {
       continue
     }
     await unclaim(g, held.entity.eid, session)

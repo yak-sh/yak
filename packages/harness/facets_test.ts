@@ -440,11 +440,15 @@ test('a follow-up to a finished spawned session answers once its run has started
       call: { args: { session: s, text: 'go on' } },
     }, h.g)
     let asked = line`.entry.session=${s}&.content.body=${'go on'}`
-    for await (let _ of changes(h.g)) if ((await h.g.read(asked)).length) break
+    let request: string | undefined
+    for await (let _ of changes(h.g)) {
+      request = (await h.g.read(asked))[0]?.entity.eid
+      if (request) break
+    }
     // Launched as @yaks/spawn leaves it: the run's reply is minutes away.
     await h.g.apply([{
       entity: { eid: s },
-      process: { pid: 2, command: 'claude' },
+      process: { pid: 2, command: 'claude', request },
       exit: null,
     }])
     let [row] = await sent

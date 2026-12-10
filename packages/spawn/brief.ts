@@ -1,7 +1,15 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { human } from '@yaks/id'
 import { line } from '@yaks/query'
-import { asksOn, asksSaid, CLAIM } from '@yaks/session'
+import {
+  asksOn,
+  asksSaid,
+  CLAIM,
+  compactedContext,
+  kindOf,
+  textOf,
+} from '@yaks/session'
+import { transcript } from '@yaks/session/transcript'
 import { quotes } from '@yaks/memory'
 
 /** The current task spec, the words it comes from (each memory it cites,
@@ -40,3 +48,30 @@ export let continuing = async (
     graph,
     await graph.read(line`.${CLAIM}.session=${session}&.task&*`),
   )
+
+// A new CLI thread takes over from the graph transcript, using the same
+// checkpoint and suffix the native runner would read.
+export let conversation = async (
+  g: Graph,
+  session: string,
+  current: string,
+): Promise<string> => {
+  let entries = compactedContext(await transcript(g, session))
+  let turns = entries.flatMap<Record<string, unknown>>((b) => {
+    if (b.entity.eid == current || b.prompt || b.task_context) return []
+    if (b.notice && !b.checkpoint) return []
+    let kind = b.checkpoint ? 'Checkpoint' : kindOf(b)
+    let call = b.call as Comp | undefined
+    if (call) return [{ kind: 'call', name: call.name, args: call.args }]
+    let body = textOf(b)
+    return body &&
+        ['input', 'output', 'result', 'Checkpoint'].includes(kind ?? '')
+      ? [{ kind, body }]
+      : []
+  })
+  return turns.length
+    ? 'Continue this conversation in a new CLI thread. Earlier tool calls ' +
+      'and results are history. Use your own tools from here on.\n\n' +
+      turns.map((turn) => JSON.stringify(turn)).join('\n')
+    : ''
+}

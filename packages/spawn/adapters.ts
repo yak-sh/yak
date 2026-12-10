@@ -46,12 +46,16 @@ export type Job = {
   effort?: string
   /** what it was asked to do */
   instruction: string
+  /** the instruction is supplied through standard input */
+  stdin?: boolean
   /** the persona it runs with, where its checkout's instruction file does not
    * already say it (@yaks/persona `owed`) */
   persona?: string
   /** the provider's own id for the conversation this run carries on, where
    * the session ran before; a first run has none */
   thread?: string
+  /** id for a new thread where the graph session already had another one */
+  newThread?: string
   /** the MCP servers it is connected to, by name to URL, each told the
    * session in `x-via`; a name the provider already has is replaced */
   mcp?: Record<string, string>
@@ -74,6 +78,8 @@ export type Adapter = {
   /** the command line to run it with, the CLI's own program first; a provider
    * whose row names a `command` is run as that program instead */
   argv: (job: Job) => string[]
+  /** the CLI can read a prompt from standard input */
+  stdin?: boolean
   /** what each line of its output means (@yaks/session) */
   read: Reader
   /** the instruction file its provider reads at the root of its checkout */
@@ -176,7 +182,9 @@ export let claude: Adapter = {
   argv: (j) => [
     'claude',
     '-p',
-    ...(j.thread ? ['--resume', j.thread] : ['--session-id', j.session]),
+    ...(j.thread
+      ? ['--resume', j.thread]
+      : ['--session-id', j.newThread ?? j.session]),
     '--output-format',
     'stream-json',
     '--verbose', // stream-json in print mode requires it
@@ -187,8 +195,9 @@ export let claude: Adapter = {
     // -- ends the options: the instruction is a positional, so content that
     // opens with a dash parses as content and not as an unknown flag.
     '--',
-    j.instruction,
+    ...j.stdin ? [] : [j.instruction],
   ],
+  stdin: true,
   read: readers.claude,
   file: 'CLAUDE.md',
   // After its last turn, `claude -p` waits on the background agents it
@@ -270,9 +279,10 @@ export let codex: Adapter = {
       ...configured(j),
       '--',
       ...(j.thread ? [j.thread] : []),
-      j.instruction,
+      j.stdin ? '-' : j.instruction,
     ]
   },
+  stdin: true,
   read: readers.codex,
   file: 'AGENTS.md',
   account: 'codex',

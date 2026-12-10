@@ -17,7 +17,7 @@ import { onDisk } from '@yaks/file/local'
 import { planWaits, sessionDerived, sessions, unwait } from '@yaks/session'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../sqlite/testing.ts'
-import { claude } from './adapters.ts'
+import { claude, codex } from './adapters.ts'
 import { asked, detached, down, finish, follow, resume, start } from './run.ts'
 import { FILTERED, LIMIT, UNREACHABLE } from './standin.ts'
 import {
@@ -134,7 +134,7 @@ for (let resumed of [false, true]) {
       })
       let argv = launched.started[0]
       assertEquals(argv[argv.indexOf('--model') + 1], 'opus')
-      let [request] = await g.get(['E1'])
+      let [request] = await g.get([resumed ? 'E3' : 'E1'])
       assertEquals(comp(request, 'using').model, opus)
       await g.apply([{
         entity: { eid: FAKE.provider },
@@ -427,7 +427,7 @@ test('a session resumed on an account whose five hours are spent goes on in anot
     })
     assertEquals(launched.envs[0].CLAUDE_CONFIG_DIR, bob)
     assertEquals(
-      comp((await g.get(['E1']))[0], 'using').account,
+      comp((await g.get(['E2']))[0], 'using').account,
       accountEid(bob),
     )
     let there = (path: string) => Deno.stat(path).then(() => true, () => false)
@@ -571,8 +571,7 @@ test("a run its five hours end carries on in another account with room, its thre
       false,
       true,
     ])
-    let [request] = await g.get(['E1'])
-    assertEquals(comp(request, 'using').account, accountEid(jeff))
+    assertEquals((await asked(g, 'S1'))?.account?.eid, accountEid(jeff))
     // Its second run's five hours ended too, and the first account has none
     // left: it ends there.
     let ending = (await entries(g)).filter((e) => e.stop)
@@ -984,6 +983,120 @@ test('a provider row names its command, and the CLI it speaks names its adapter'
     STANDIN.command,
     'clean',
   ])
+})
+
+test('when no Claude account has room, Codex continues the same session from its checkpoint', async () => {
+  let { g } = tracked(false)
+  let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })
+  let claudeProvider = identityEid('provider', ['claude'])
+  let codexProvider = identityEid('provider', ['codex'])
+  let model = identityEid('model', ['gpt-sol'])
+  let claudeHome = `${dir}/.claude-teams`
+  let codexHome = `${dir}/.codex`
+  let commands: string[] = []
+  let codexArgs: string[] = []
+  let instruction = ''
+  let errors: unknown[] = []
+  let settled = () => Promise.resolve()
+  let detach = detached((release) => {
+    settled = release
+  })
+  try {
+    await g.apply([
+      ...standing('S1', 'E1', 'hours'),
+      { entity: { eid: claudeProvider }, provider: { name: 'claude' } },
+      {
+        entity: { eid: accountEid(claudeHome) },
+        account: { home: claudeHome, provider: claudeProvider, offered: true },
+      },
+      {
+        entity: { eid: codexProvider },
+        provider: { name: 'codex', transport: 'process' },
+        using: { model },
+      },
+      {
+        entity: { eid: accountEid(codexHome) },
+        account: { home: codexHome, provider: codexProvider },
+      },
+      { entity: { eid: model }, model: { name: 'gpt-sol' } },
+      { ...link(codexProvider, 'serves', model), serves: { name: 'gpt-sol' } },
+      { entity: { eid: 'S1' }, session: { id: 'claude-thread' } },
+      {
+        entity: { eid: mint() },
+        entry: { session: 'S1' },
+        content: { body: 'obsolete text' },
+      },
+      {
+        entity: { eid: mint() },
+        entry: { session: 'S1' },
+        checkpoint: {},
+        notice: {},
+        content: { body: 'checkpoint with the outstanding work' },
+      },
+      {
+        entity: { eid: mint() },
+        entry: { session: 'S1' },
+        output: { source: 'S1' },
+        content: { body: 'The file has been edited.' },
+      },
+    ])
+    await start(g, 'S1', {
+      dir,
+      cwd: dir,
+      env: { HOME: dir },
+      usage: dir,
+      clock: clock(ACCOUNT_TIME),
+      adapters: { claude, codex },
+      detach,
+      report: (error) => void errors.push(error),
+      launch: async (store, spec, opts) => {
+        commands.push(spec.command)
+        assert(commands.length <= 2)
+        if (spec.command != 'codex') return playing(store, spec, opts)
+        codexArgs = spec.args ?? []
+        instruction = spec.stdin ?? ''
+        await Deno.writeTextFile(
+          `${dir}/S1.out`,
+          [
+            { type: 'thread.started', thread_id: 'codex-thread' },
+            {
+              type: 'item.completed',
+              item: { type: 'agent_message', text: 'Continued on Codex.' },
+            },
+            {
+              type: 'turn.completed',
+              usage: { input_tokens: 1, output_tokens: 2 },
+            },
+          ].map((line) => JSON.stringify(line)).join('\n') + '\n',
+          { append: true },
+        )
+        await store.apply([{
+          entity: { eid: 'S1' },
+          process: { pid: 2, command: spec.command },
+          exit: { code: 0 },
+        }])
+        return { eid: 'S1', pid: 2, done: Promise.resolve(0), elapsed: () => 0 }
+      },
+    })
+    await settled()
+    assertEquals(errors, [])
+    assertEquals(commands, [STANDIN.command, 'codex'])
+    assertEquals(codexArgs.slice(0, 2), ['exec', '--json'])
+    assertEquals(codexArgs.at(-1), '-')
+    assertStringIncludes(instruction, 'checkpoint with the outstanding work')
+    assertStringIncludes(instruction, 'The file has been edited.')
+    assert(!instruction.includes('obsolete text'))
+    let [row] = await g.get(['S1'])
+    assertEquals(comp(row, 'session').id, 'codex-thread')
+    assert(
+      (await entries(g)).some((b) =>
+        comp(b, 'content')?.body == 'Continued on Codex.'
+      ),
+    )
+    assertEquals((await planWaits(g)).size, 0)
+  } finally {
+    Deno.removeSync(dir, { recursive: true })
+  }
 })
 
 test('a clean run ends with no failure', async () => {

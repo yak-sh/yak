@@ -6,6 +6,10 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'
+import { identityEid } from '@yaks/graph/identity'
+import { start } from '@yaks/spawn'
+import { codex } from '../spawn/adapters.ts'
+import { seed } from './agent.ts'
 import { line } from '@yaks/query'
 import { look } from '@yaks/session/service'
 import { textOf } from '@yaks/session'
@@ -122,4 +126,85 @@ test("choosing a model in the TUI for another harness's session takes it over", 
     chosen.asked[0].items.map(said).join('\n'),
     'Until here this conversation ran on grok',
   )
+})
+
+test('an explicit Codex send waits for the Claude process and starts a fresh thread', async () => {
+  let h = await harness()
+  let dir = Deno.makeTempDirSync()
+  let session = mint(), original = mint()
+  let claude = identityEid('provider', ['claude'])
+  let model = identityEid('model', ['claude-opus'])
+  let command: string | undefined,
+    argv: string[] | undefined,
+    stdin: string | undefined
+  try {
+    await h.g.apply([
+      ...seed({ provider: 'claude', model: 'claude-opus' }),
+      { entity: { eid: claude }, provider: { transport: 'process' } },
+      {
+        entity: { eid: identityEid('provider', ['codex']) },
+        provider: { name: 'codex', transport: 'process' },
+      },
+      {
+        entity: { eid: session },
+        session: { id: 'claude-thread' },
+        process: { pid: 1, command: 'claude', request: original },
+      },
+      {
+        entity: { eid: original },
+        entry: { session },
+        using: { provider: claude, model },
+        content: { body: 'Remember the release is ready.' },
+      },
+    ])
+    await runs().session_send!({
+      entity: { eid: mint() },
+      call: {
+        args: {
+          session,
+          text: 'Report the release state.',
+          provider: 'codex',
+          model: 'gpt-6.2-sol',
+          wait: false,
+        },
+      },
+    }, h.g)
+    let opts = {
+      dir,
+      cwd: dir,
+      env: { HOME: dir },
+      adapters: { codex },
+      signal: AbortSignal.abort(),
+      launch: (_store, spec, o) => {
+        command = spec.command
+        argv = spec.args
+        stdin = spec.stdin
+        return Promise.resolve({
+          eid: o?.eid ?? session,
+          pid: 2,
+          done: Promise.resolve(0),
+          elapsed: () => 0,
+        })
+      },
+    } satisfies NonNullable<Parameters<typeof start>[2]>
+    assertEquals(await start(h.g, session, opts), null)
+    await h.g.apply([
+      { entity: { eid: session }, exit: { code: 0 } },
+      {
+        entity: { eid: mint() },
+        entry: { session },
+        ask: { through: original },
+        stop: {},
+      },
+    ])
+    await start(h.g, session, opts)
+    assertEquals(command, 'codex')
+    assertEquals(argv?.slice(0, 2), ['exec', '--json'])
+    assertStringIncludes(argv?.join(' ') ?? '', '-m gpt-6.2-sol')
+    assertStringIncludes(stdin ?? '', 'Remember the release is ready.')
+    assertStringIncludes(stdin ?? '', 'Report the release state.')
+  } finally {
+    Deno.removeSync(dir, { recursive: true })
+    await h.close()
+  }
 })
