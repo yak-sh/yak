@@ -93,7 +93,7 @@ import {
 } from '@yaks/platform/operator-source'
 export { cameBy } from '@yaks/platform/operator-source'
 import { contactCard } from './operator-contact-card.ts'
-import { approvalCard } from './operator-approval-card.ts'
+import { approvalCard } from '@yaks/platform/operator-approval-card'
 import { RECALL_SOURCE, remembered } from './operator-recall.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>

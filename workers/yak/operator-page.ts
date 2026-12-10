@@ -38,7 +38,7 @@ import {
 import { markup as renderToString } from '@yaks/html'
 import type { Staging } from '@yaks/web/stage'
 import { Button, Card, Empty, Icon, Stack } from '@yaks/ui/parts'
-import { WAS } from './operator-approval-card.ts'
+import { WAS } from '@yaks/platform/operator-approval-card'
 import type { Env } from './env.ts'
 import {
   type App,

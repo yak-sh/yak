@@ -1,4 +1,4 @@
-// An approval as a line of its person's conversation (operator-approvals.ts):
+// An approval as a line of its person's conversation (yaks.app's operator-approvals.ts):
 // what its row holds, the digest its link and its card are bound to, and the
 // card the web draws of it. Pure, so the browser's conversation draws it too.
 import type { Bundle } from '@yaks/graph'

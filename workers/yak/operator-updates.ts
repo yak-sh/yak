@@ -35,7 +35,7 @@ import {
 
 export type { Place, Shown, Update }
 import { refuse } from './tool.ts'
-import type { Approval } from './operator-approval-card.ts'
+import type { Approval } from '@yaks/platform/operator-approval-card'
 import type { OperatorStore } from './operator-store.ts'
 import type { Env } from './env.ts'
 import type { Role, Space } from './directory.ts'

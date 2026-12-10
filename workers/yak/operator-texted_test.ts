@@ -22,7 +22,7 @@ import { handleChannels, receive } from './operator-channels.ts'
 import { endpoints } from './endpoints.ts'
 import { opened } from './lib/token.ts'
 import { line } from '@yaks/query'
-import { type Approval, digestOf } from './operator-approval-card.ts'
+import { type Approval, digestOf } from '@yaks/platform/operator-approval-card'
 import type { Ctx } from './tools.ts'
 
 let store = operatorMemory()

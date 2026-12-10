@@ -27,7 +27,7 @@ import {
   waiting,
 } from './operator-approvals.ts'
 import { seenBy } from './operator-access.ts'
-import { approvalCard } from './operator-approval-card.ts'
+import { approvalCard } from '@yaks/platform/operator-approval-card'
 import type { Member } from './operator-route.ts'
 import { updatesOf, updating } from './operator-updates.ts'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'

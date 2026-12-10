@@ -92,7 +92,7 @@ import {
   WAS,
   type Was,
   wasOf,
-} from './operator-approval-card.ts'
+} from '@yaks/platform/operator-approval-card'
 import {
   allows,
   type Member,
