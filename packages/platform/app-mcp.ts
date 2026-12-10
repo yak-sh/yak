@@ -16,6 +16,7 @@ import {
 } from '@yaks/mcp'
 import { schemaOf, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { CallError } from '@yaks/tools/errors'
+import { display } from '@yaks/tools/display'
 import { admits, type Caller, type Reply } from './app-command.ts'
 
 /** What an app's door is built from: how it presents itself, the app's
@@ -69,15 +70,32 @@ let picture = (v: unknown) =>
     ? { data: v.base64, mime: v.mime }
     : null
 
+// The door is the app's own, so a command's words are its answer alone: the
+// command and the app it ran in, which yaks.app's connector names among many
+// apps, are what the assistant just called.
+let words = (reply: Reply, value: unknown) =>
+  reply.json !== undefined
+    ? display(value)
+    : object(value) && Array.isArray(value.rows)
+    ? display(value.rows)
+    : reply.text
+
 /** A command's answer as a tool result: its words for a client that reads
  * text, and its value for one that reads structure.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * equal(resultOf({ text: 'ok', value: {}, json: { n: 1 } }), {
- *   content: [{ type: 'text', text: 'ok' }],
- *   structuredContent: { n: 1 },
- * })
+ * import { display } from '@yaks/tools/display'
+ * equal(
+ *   resultOf({ text: 'quote: answered in shop/shop', value: {}, json: { n: 1 } }),
+ *   {
+ *     content: [{ type: 'text', text: display({ n: 1 }) }],
+ *     structuredContent: { n: 1 },
+ *   },
+ * )
+ * equal(resultOf({ text: 'ok', value: { done: true } }).content, [
+ *   { type: 'text', text: 'ok' },
+ * ])
  * equal(
  *   resultOf({
  *     text: 'page',
@@ -100,7 +118,7 @@ export let resultOf = (reply: Reply): Result => {
     }
   }
   return {
-    content: [{ type: 'text', text: reply.text }],
+    content: [{ type: 'text', text: words(reply, value) }],
     structuredContent: object(value) ? value : { value },
   }
 }
