@@ -26,7 +26,7 @@ import type { Wire } from '@yaks/durable-object'
 import { operatorMemory } from './operator-testing.ts'
 import { type Asker, FRESH, LAPSE, operatorApi } from './operator-api.ts'
 import { operatorFrames } from './operator-host.ts'
-import type { Lines } from './operator-draw.ts'
+import type { Lines } from '@yaks/platform/operator-draw'
 import { state } from './testing.ts'
 
 let id = () => crypto.randomUUID()

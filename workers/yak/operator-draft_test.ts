@@ -171,7 +171,7 @@ let scripts = sourceModules(base, {
     '../../packages/platform/operator-voice-browser.ts',
     import.meta.url,
   ),
-  '/_talk.js': new URL('./operator-rows.ts', import.meta.url),
+  '/_talk.js': new URL(import.meta.resolve('@yaks/platform/operator-rows')),
   '/_words.js': { default: pageDocs(operatorVocab.docs) },
 })
 

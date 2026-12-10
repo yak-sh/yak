@@ -10,8 +10,8 @@ import {
   operatorRequest,
 } from './operator-host.ts'
 import type { Operator } from './operator.ts'
-import type { Lines, OpenedFold } from './operator-draw.ts'
-import { mountTalk } from './operator-talk-browser.ts'
+import type { Lines, OpenedFold } from '@yaks/platform/operator-draw'
+import { mountTalk } from '@yaks/platform/operator-conversation-browser'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
 

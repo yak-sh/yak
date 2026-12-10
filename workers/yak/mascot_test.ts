@@ -7,7 +7,7 @@ import { JSDOM } from 'jsdom'
 import type { Bundle } from '@yaks/graph'
 import { frame, talk } from './operator-view.ts'
 import { shell } from './pages.ts'
-import { IDLE, Idle, MOVES } from './mascot.ts'
+import { IDLE, Idle, MOVES } from '@yaks/platform/mascot'
 import { createElement as h } from 'react'
 import { markup } from '@yaks/html'
 

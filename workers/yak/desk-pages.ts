@@ -12,7 +12,7 @@ import {
 } from './frame.ts'
 import { AGENT } from './docs.ts'
 import { Button, Card, Field, Icon } from '@yaks/ui/parts'
-import { icons } from './icons.ts'
+import { icons } from '@yaks/platform/icons'
 import { createElement as h } from 'react'
 import { LONGEST } from '@yaks/persona/name'
 import {
@@ -61,7 +61,7 @@ import {
   type PaymentView,
   paymentView,
 } from '@yaks/platform/payment-view'
-import { Yak } from './mascot.ts'
+import { Yak } from '@yaks/platform/mascot'
 
 import {
   type DeskPage,

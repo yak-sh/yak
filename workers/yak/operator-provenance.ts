@@ -1,6 +1,6 @@
 // Sources of persisted Operator channel messages, before entry.from was kept.
 import type { Bundle, Comp } from '@yaks/graph'
-import { cameBy } from './operator-draw.ts'
+import { cameBy } from '@yaks/platform/operator-draw'
 
 /** Channel provenance is separate from the member whose permissions apply.
  * Older wakes and voice requests carry the member's actor stamp, although

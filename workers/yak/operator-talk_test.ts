@@ -15,11 +15,14 @@ import { namer } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
 import { TAKE } from '@yaks/ux/conversation'
 import { frame, talk } from './operator-view.ts'
-import { mountTalk, type Talking } from './operator-talk-browser.ts'
+import {
+  mountTalk,
+  type Talking,
+} from '@yaks/platform/operator-conversation-browser'
 import { pageGraph } from '@yaks/platform/page-graph'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
-import type { Lines, OpenedFold } from './operator-draw.ts'
+import type { Lines, OpenedFold } from '@yaks/platform/operator-draw'
 
 let task = { entity: { eid: 'task-1' } } as Bundle
 let at = '2026-11-13T12:00:00.000Z'

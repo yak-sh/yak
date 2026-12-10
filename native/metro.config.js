@@ -1,10 +1,10 @@
 // The shell's bundle reaches into the repository for what it is made of: the
 // kit's parts, the in-memory DOM they render into, the painter, and the
-// Operator's drawing of its lines (workers/yak/operator-draw.ts). A
+// Operator's drawing of its lines (@yaks/platform/operator-draw). A
 // `@yaks/<name>/<path>` import is the file packages/<name>'s package.json
 // exports at `./<path>`. Every package the
 // shell itself holds (React, React Native, Preact) resolves from here, so a
-// file in packages/ or workers/ shares the shell's one copy.
+// file in packages/ shares the shell's one copy.
 const { getDefaultConfig } = require('expo/metro-config')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -12,10 +12,7 @@ const fs = require('node:fs')
 const repo = path.resolve(__dirname, '..')
 const config = getDefaultConfig(__dirname)
 
-config.watchFolders = [
-  path.join(repo, 'packages'),
-  path.join(repo, 'workers', 'yak'),
-]
+config.watchFolders = [path.join(repo, 'packages')]
 
 // The file a package exports at a subpath, by its package.json.
 const exported = (name) => {

@@ -96,7 +96,11 @@ import {
   turnOf,
   type Worked,
 } from './operator-view.ts'
-import { type Aside, type HelperLine, ordered } from './operator-aside.ts'
+import {
+  type Aside,
+  type HelperLine,
+  ordered,
+} from '@yaks/platform/operator-aside'
 import { going, type Standing } from '@yaks/platform/work-standing'
 import { type Spending, spent } from './operator-spending.ts'
 import { margins, metadata } from './operator-metadata.ts'
@@ -113,7 +117,7 @@ import {
   standsFor,
   type Thread,
   wire,
-} from './operator-draw.ts'
+} from '@yaks/platform/operator-draw'
 import {
   integrationNamed,
   type Named as ToolNamed,

@@ -3,7 +3,7 @@ import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { Time } from '@yaks/ui/parts'
 import { markup } from './html.ts'
-import { dates } from './dates.ts'
+import { dates } from '@yaks/platform/dates'
 
 let at = '2026-11-06T15:42:00Z'
 let now = Date.parse('2026-11-09T15:42:00Z')

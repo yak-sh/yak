@@ -1,7 +1,7 @@
 // The dashboard's sidebar choices; Sidebar owns their drawing.
 import { createElement as h } from 'react'
 import { type Item, Sidebar } from './sidebar.ts'
-import { icons as glyphs } from './icons.ts'
+import { icons as glyphs } from '@yaks/platform/icons'
 import { sideParts, type SideView } from '@yaks/platform/side-parts'
 import type { DeskPage } from './pages.ts'
 import { type Host, spaceHost, url } from '@yaks/platform/host'

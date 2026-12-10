@@ -5,7 +5,7 @@ import { parseHTML } from 'linkedom'
 import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { type Item, Sidebar } from './sidebar.ts'
-import { icons } from './icons.ts'
+import { icons } from '@yaks/platform/icons'
 
 let items: Item[] = [
   { href: '/first', label: 'First', icon: icons.bot },

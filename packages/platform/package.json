@@ -385,7 +385,20 @@
     "./token": "./token.ts",
     "./operator-root": "./operator-root.ts",
     "./operator-access": "./operator-access.ts",
-    "./oracle-move": "./oracle-move.ts"
+    "./oracle-move": "./oracle-move.ts",
+    "./operator-draw": "./operator-draw.ts",
+    "./operator-aside": "./operator-aside.ts",
+    "./operator-box": "./operator-box.ts",
+    "./operator-box-browser": "./operator-box-browser.ts",
+    "./operator-rows": "./operator-rows.ts",
+    "./operator-contact-card": "./operator-contact-card.ts",
+    "./operator-api-page": "./operator-api-page.ts",
+    "./dates": "./dates.ts",
+    "./dates-browser": "./dates-browser.ts",
+    "./mascot": "./mascot.ts",
+    "./icons": "./icons.ts",
+    "./operator-conversation": "./operator-conversation.ts",
+    "./operator-conversation-browser": "./operator-conversation-browser.ts"
   },
   "runs": {
     ".": [

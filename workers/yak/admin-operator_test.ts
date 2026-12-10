@@ -17,7 +17,7 @@ import { operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { conversationOf } from './operator-host.ts'
-import { dates } from './dates.ts'
+import { dates } from '@yaks/platform/dates'
 import { COOKIE, sign } from '@yaks/platform/token'
 
 let p = platform('admin-operator', { SESSION_SECRET: 'secret' })

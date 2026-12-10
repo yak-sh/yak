@@ -13,7 +13,7 @@ export let CHOICE = { approve: 'Approve', decline: 'Decline' }
 
 /** An approval as what it asks of its person, a decision assigned to them
  * in the space: Needs you in their Updates and alerted the way they chose
- * (operator-alerts.ts), answered by Approve or Decline from any of them. */
+ * (yaks.app's operator-alerts.ts), answered by Approve or Decline from any of them. */
 export let asking = (a: Pick<Approval, 'person' | 'say'>, space: string) => ({
   task: {},
   doc: { title: `${a.say}?` },
@@ -47,7 +47,7 @@ export let WAS: Record<Was, string> = {
 
 /** Why an approval nobody answered no longer waits: what it acts on is
  * settled, so it leaves Updates, and a press of it says this
- * (`cancelled.reason`, operator-approvals.ts `settling`). */
+ * (`cancelled.reason`, yaks.app's operator-approvals.ts `settling`). */
 export let SETTLED = {
   /** the Operator asked for the same act again, in a newer approval */
   again: 'It was asked for again, and the newer request is the one to ' +
@@ -96,7 +96,7 @@ export type Approval = {
   /** when it would have lapsed, on a row written while approvals did; read
    * now only by its digest, which its link is bound to */
   expires?: string
-  /** why it waits (operator-route.ts); identity where absent */
+  /** why it waits (yaks.app's operator-route.ts); identity where absent */
   why?: 'identity' | 'authority'
   /** everyone who may answer it; the person alone where absent */
   approvers?: string[]
@@ -148,7 +148,7 @@ let CARD = {
 
 /** An approval as a line of its person's conversation: a card saying what
  * it would do, with Approve and Decline the page's script presses in place
- * (operator-page.ts), or, once answered here or anywhere else, how it
+ * (yaks.app's operator-page.ts), or, once answered here or anywhere else, how it
  * stands. It waits until it is answered. */
 export let approvalCard = (b: Bundle) => {
   let a = b.operator_approval as Approval

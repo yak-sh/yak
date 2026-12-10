@@ -4,14 +4,14 @@
 // what the server draws with the runtime's globals, which have no DOM, so the
 // DOM half of a module lives in its `-browser` file.
 import { createElement as h } from 'react'
-import type { AppView } from '@yaks/platform/operator-reply-view'
-import type { Hearing } from '@yaks/platform/operator-talk'
-import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
-import { chatApp, type ChatMark } from '@yaks/platform/operator-replies'
-import type { MarkedApp } from '@yaks/platform/routes'
+import type { AppView } from './operator-reply-view.ts'
+import type { Hearing } from './operator-talk.ts'
+import { BROWSER_VOICE } from './operator-voice.ts'
+import { chatApp, type ChatMark } from './operator-replies.ts'
+import type { MarkedApp } from './routes.ts'
 import { hydrate, render } from '@yaks/react/draw'
 import { Host } from '@yaks/markdown'
-import { pageGraph } from '@yaks/platform/page-graph'
+import { pageGraph } from './page-graph.ts'
 import type { Bundle } from '@yaks/graph'
 import { isPromise } from '@yaks/fp'
 import { replicate } from '@yaks/sync'
@@ -49,7 +49,7 @@ import {
   reread,
   Talk,
   typingAt,
-} from './operator-talk.ts'
+} from './operator-conversation.ts'
 
 /** The conversation the server drew under `at`, as the page holds it. */
 export let parsed = (at: ParentNode): Held | null => {
@@ -111,7 +111,7 @@ export type Talking = ReturnType<typeof mountTalk>
 /**
  * The conversation mounted over what the server drew in `box`, in the tab's
  * page graph (@yaks/platform/page-graph), drawn for `person` and grown with
- * the store's `words` (`_words.js`, assets.ts): a step's frame (`heard`), a
+ * the store's `words` (`_words.js`, yaks.app's assets.ts): a step's frame (`heard`), a
  * reply's words as written so far (`typed`), a whole read (`read`, the
  * `?talk=` answer's HTML) and
  * Stop pressed (`stopped`).
@@ -515,7 +515,7 @@ export let mountTalk = (
     doing: () => held?.doing,
     /** the sequence the page's reads start after */
     from: () => held?.from,
-    /** a step's frame (operator-view.ts `frame`) */
+    /** a step's frame (yaks.app's operator-view.ts `frame`) */
     heard: (
       o: {
         task: string

@@ -30,7 +30,7 @@ import { kindOf, textOf, type Tool } from '@yaks/session'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { runConnectedCommand } from './connected-mcp.ts'
 import type { Listed } from './operator-lists.ts'
-import { spoken } from './operator-draw.ts'
+import { spoken } from '@yaks/platform/operator-draw'
 import type { OperatorStore } from './operator-store.ts'
 import { type Ctx, refuse } from './tool.ts'
 

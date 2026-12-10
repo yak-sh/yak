@@ -3,8 +3,8 @@ import { createElement as h, type ReactNode } from 'react'
 import { Button, Form, Icon, layer, SideNav } from '@yaks/ui/parts'
 import { HOLD } from '@yaks/ui/navigate'
 import { fitScript } from '@yaks/ux/fit-list'
-import { type IconName, icons } from './icons.ts'
-import { Idle } from './mascot.ts'
+import { type IconName, icons } from '@yaks/platform/icons'
+import { Idle } from '@yaks/platform/mascot'
 import { managePath } from '@yaks/platform/routes'
 import {
   acrossBadge,

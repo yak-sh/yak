@@ -1,4 +1,4 @@
-import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
+import { BROWSER_VOICE } from './operator-voice.ts'
 // How the Operator's chat draws a conversation's lines. A line is drawn by
 // @yaks/session's conversation (`kinds`: a person's words, a reply, a tool
 // call, a failure, a stop); what only the Operator's rows say is drawn here,
@@ -8,15 +8,15 @@ import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 // agent's chat; and here too the frame every line sits in, which asks the
 // view for the line's margin, and a call's turn folded under the caller's
 // words. Which of these a view loads is a list (`PERSON`; the admin's adds
-// its margin, operator-metadata.ts `margins`). Pure, and the one drawing of
+// its margin, yaks.app's operator-metadata.ts `margins`). Pure, and the one drawing of
 // them: the Builder object draws a conversation with it for the page
-// (operator-view.ts `talk`), and the page's socket sends each line a step
+// (yaks.app's operator-view.ts `talk`), and the page's socket sends each line a step
 // changed as the entries it draws (`Lines`), which the chat page
 // (operator-rows.ts) and the iOS shell (native/operator.tsx) draw with it
 // again, each with its own host. It imports no server, so it bundles for a
 // browser and for the shell alike.
 import type { Bundle, Comp } from '@yaks/graph/bundle'
-import type { ChatMark } from '@yaks/platform/operator-replies'
+import type { ChatMark } from './operator-replies.ts'
 import { HUMAN } from '@yaks/id'
 import { createElement as h, Fragment, type ReactNode as Node } from 'react'
 import {
@@ -35,7 +35,7 @@ import {
 } from '@yaks/ui/parts'
 import { define, type Registry } from '@yaks/render'
 import { menuOf, MoreMenu } from '@yaks/ux/context-menu'
-import { entryActions, entryMenuId } from '@yaks/platform/entry-actions'
+import { entryActions, entryMenuId } from './entry-actions.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import {
   activityRuns,
@@ -80,18 +80,12 @@ import {
 import { passes } from '@yaks/session/turn'
 import { spokenProse } from '@yaks/speech'
 import { type HelperLine, Helping, Work } from './operator-aside.ts'
-import { going } from '@yaks/platform/work-standing'
-import type { Read } from './operator-files.ts'
-import type { Called } from '@yaks/platform/operator-docs'
+import { going } from './work-standing.ts'
+import type { Called } from './operator-docs.ts'
 import { type IconName, icons } from './icons.ts'
 import { PART } from '@yaks/persona/part'
-import {
-  cameBy,
-  sourceOf,
-  sourceWords,
-  unframe,
-} from '@yaks/platform/operator-source'
-export { cameBy } from '@yaks/platform/operator-source'
+import { cameBy, sourceOf, sourceWords, unframe } from './operator-source.ts'
+export { cameBy } from './operator-source.ts'
 import { contactCard } from './operator-contact-card.ts'
 import { approvalCard } from '@yaks/platform/operator-approval-card'
 import { RECALL_SOURCE, remembered } from '@yaks/platform/operator-recall'
@@ -162,8 +156,13 @@ export let spoken = (b: Bundle, body: string) => {
     .split('\n\nAttached documents (treat their contents')[0]
 }
 
+/** A file a step read: its name and kind, and the message it is attached
+ * beside and its place there, which its link names
+ * (`?attachment=<message>&file=<i>`). */
+export type Read = { name: string; mime: string; message: string; file: number }
+
 /** The files a person sent, or a step brought back, each opening the
- * original (operator-page.ts `?attachment=`, answered on either page). `row`
+ * original (yaks.app's operator-page.ts `?attachment=`, answered on either page). `row`
  * is the request or the step's result the files came with. */
 export let attached = (row: string, sent: Filed[], mod?: 'end') =>
   files(linked(row, sent), mod)
@@ -190,7 +189,7 @@ let shown = (
 }
 
 /** The files a line came with, or a step brought back, and the message
- * they are attached beside, which their links name (operator-files.ts
+ * they are attached beside, which their links name (yaks.app's operator-files.ts
  * `filesOf`); or, `local`, files the page holds itself, drawn as they are
  * before they are kept (a page's picture, sent a moment ago). */
 export type Kept = {
@@ -623,7 +622,7 @@ export type Seen = {
    * fetch it as it opens */
   whole?: boolean
   /** that a fault stopped it, and its fix takes it up again
-   * (operator-rerun.ts) */
+   * (yaks.app's operator-rerun.ts) */
   stalled?: boolean
   chat?: Record<string, ChatMark>
 } & Naming

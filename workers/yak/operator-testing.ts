@@ -43,7 +43,7 @@ import { markup as renderToString } from '@yaks/html'
 import { Host } from '@yaks/markdown'
 import { Folds } from '@yaks/ux/conversation'
 import { opening } from '@yaks/session/conversation'
-import { drawLines, type Lines } from './operator-draw.ts'
+import { drawLines, type Lines } from '@yaks/platform/operator-draw'
 import type { Row } from './operator-view.ts'
 
 /** What an ask could call: the tools it was sent, and the ones `tool_load`

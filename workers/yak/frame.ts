@@ -38,7 +38,7 @@ import {
 import { ACCOUNT, ADMIN, MANAGE, managePath } from '@yaks/platform/routes'
 import { FRAME, TITLE } from '@yaks/ui/navigate'
 import { OWN, SCROLL } from '@yaks/web/picture'
-import { icons } from './icons.ts'
+import { icons } from '@yaks/platform/icons'
 import type { DockView } from '@yaks/platform/friends-dock-view'
 import { sidecarView } from '@yaks/platform/sidecar-view'
 import { blockersSlot, type BlockersView } from '@yaks/platform/blockers-view'

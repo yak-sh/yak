@@ -110,8 +110,8 @@ import { parts } from './form.ts'
 import { gathered } from './bytes.ts'
 import { fromChunks, holding } from '@yaks/blob'
 import { refuse } from './tool.ts'
-import { MOVES } from './mascot.ts'
-import { Ask, type Asking } from './operator-box.ts'
+import { MOVES } from '@yaks/platform/mascot'
+import { Ask, type Asking } from '@yaks/platform/operator-box'
 import {
   ALERTING,
   alertingOf,
@@ -161,13 +161,19 @@ import {
   Glance,
   glanceOf,
   type HelperLine,
-} from './operator-aside.ts'
+} from '@yaks/platform/operator-aside'
 import { Mark } from '@yaks/platform/work-standing'
-import { framed, input, type Line, type Lines, row } from './operator-draw.ts'
+import {
+  framed,
+  input,
+  type Line,
+  type Lines,
+  row,
+} from '@yaks/platform/operator-draw'
 import { PICTURES, reply, textual, trouble } from '@yaks/session/conversation'
 import { DOCUMENTS } from '@yaks/platform/documents'
 import { phoneAddress } from './phones.ts'
-import { icons } from './icons.ts'
+import { icons } from '@yaks/platform/icons'
 import {
   ALL,
   allLater,

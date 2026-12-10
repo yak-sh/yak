@@ -4,7 +4,7 @@
 // their drawing.
 import { createElement as h } from 'react'
 import { Sidebar } from './sidebar.ts'
-import { icons } from './icons.ts'
+import { icons } from '@yaks/platform/icons'
 import {
   aboutPath,
   countOf,

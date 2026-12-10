@@ -74,7 +74,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { VoiceLine } from '@yaks/platform/operator-talk'
 import { short } from '@yaks/id'
 import { CALLED, channelOf, HEARD, NOTED } from './operator-view.ts'
-import { cameBy } from './operator-draw.ts'
+import { cameBy } from '@yaks/platform/operator-draw'
 import { fetchable } from './newcomer.ts'
 import { listing } from '@yaks/mcp'
 import {

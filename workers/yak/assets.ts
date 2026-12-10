@@ -94,7 +94,11 @@ export let ASSETS: Asset[] = [
   { name: '_overlays.js', bundle: here('./overlay-browser.ts'), named: true },
   { name: 'chart.js', bundle: here('./chart.js'), named: true },
   { name: 'data.js', bundle: of('@yaks/data-editor/editor') },
-  { name: '_dates.js', bundle: here('./dates-browser.ts'), named: true },
+  {
+    name: '_dates.js',
+    bundle: of('@yaks/platform/dates-browser'),
+    named: true,
+  },
   {
     name: 'voice.js',
     bundle: here('../../packages/platform/operator-voice-browser.ts'),
@@ -160,11 +164,11 @@ export let ASSETS: Asset[] = [
   },
   // React and React DOM, for every platform page (./page-imports.ts).
   { name: '_react.js', bundle: here('./page-react.ts'), named: true },
-  // The Operator chat's conversation (operator-rows.ts), for its page alone.
+  // The Operator chat's conversation (@yaks/platform/operator-rows), for its page alone.
   { name: '_page-client.js', bundle: of('@yaks/client'), named: true },
   {
     name: '_talk.js',
-    bundle: here('./operator-rows.ts'),
+    bundle: of('@yaks/platform/operator-rows'),
     ...operator,
     named: true,
   },

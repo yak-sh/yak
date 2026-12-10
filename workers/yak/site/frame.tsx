@@ -18,7 +18,7 @@ import {
   PLATFORM_BACKGROUND,
   PLATFORM_DARK_BACKGROUND,
 } from '@yaks/platform/woven'
-import { Idle } from '../mascot.ts'
+import { Idle } from '@yaks/platform/mascot'
 import { fields } from '../link-preview.ts'
 import { attr, said, text } from './copy.ts'
 

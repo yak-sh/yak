@@ -4,7 +4,7 @@
 // over what the server drew, as part of `_talk.js` (operator-rows.ts).
 //
 // The box holds the person's words as their draft and says when they are
-// sent or Stop is pressed; the page says where each goes (operator-page.ts
+// sent or Stop is pressed; the page says where each goes (yaks.app's operator-page.ts
 // `chatScript`). The page's own along it: who the words go to on a helper's
 // page, the yak beside it (mascot.ts `Idle`), its file slot, the microphone
 // (operator-voice-browser.ts). operator-box-browser.ts mounts it (`mountAsk`).
@@ -17,8 +17,8 @@
 // back. The page holds them in the form's file input, so they go with the
 // words however the form is sent.
 import { createElement as h } from 'react'
-import { appQuestion } from '@yaks/platform/app-canvas-view'
-import type { AppView } from '@yaks/platform/operator-reply-view'
+import { appQuestion } from './app-canvas-view.ts'
+import type { AppView } from './operator-reply-view.ts'
 import type { Bundle } from '@yaks/graph'
 import type { Drafts } from '@yaks/ux'
 import { Conversation } from '@yaks/ux/conversation'

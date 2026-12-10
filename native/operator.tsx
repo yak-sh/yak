@@ -1,6 +1,6 @@
 // The Operator, drawn natively: the person's conversation as the chat page's
 // socket sends it, each line as the entries it draws
-// (workers/yak/operator-draw.ts `Lines`), drawn by the drawing the web page
+// (@yaks/platform/operator-draw `Lines`), drawn by the drawing the web page
 // uses and painted by @yaks/native as a kit-built app is (kit.tsx). Words
 // typed here are sent the way the page's box sends them.
 import { type ComponentRef, useEffect, useRef, useState } from 'react'
@@ -15,7 +15,7 @@ import {
   type Lines,
   look as talkLook,
   put,
-} from '../workers/yak/operator-draw.ts'
+} from '@yaks/platform/operator-draw'
 import { colors, Draw, Host } from './kit.tsx'
 import { report } from './report.ts'
 import { APEX, type Space } from './yaks.ts'

@@ -13,7 +13,8 @@ import type { Graph } from '@yaks/graph'
 import { attachmentKey } from './attachment-key.ts'
 import { FILES } from './operator-file-marks.ts'
 import type { Space } from './directory.ts'
-import type { Kept } from './operator-draw.ts'
+import type { Kept, Read } from '@yaks/platform/operator-draw'
+export type { Read }
 
 /** A line's files and the message they are attached beside, which the
  * conversation's links to them name (`?attachment=<message>&file=<i>`). */
@@ -95,11 +96,6 @@ export let drawnFiles = async (
   }
   return out
 }
-
-/** A file a step read: its name and kind, and the message it is attached
- * beside and its place there, which its link names
- * (`?attachment=<message>&file=<i>`). */
-export type Read = { name: string; mime: string; message: string; file: number }
 
 // The 64 hex digits an attachment's bytes are kept by (attachments.ts).
 let ADDRESS = /^[0-9a-f]{64}$/

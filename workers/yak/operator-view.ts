@@ -24,7 +24,7 @@ import { Host } from '@yaks/markdown'
 import { Folds } from '@yaks/ux/conversation'
 import { Rows } from '@yaks/ui/parts'
 import { moment } from './html.ts'
-import type { Doing } from './mascot.ts'
+import type { Doing } from '@yaks/platform/mascot'
 import {
   asked,
   cameBy,
@@ -39,10 +39,10 @@ import {
   VIA,
   type View,
   wire,
-} from './operator-draw.ts'
+} from '@yaks/platform/operator-draw'
 import { called, type Names, opening, theirs } from '@yaks/session/conversation'
-import { readerAt, Talk } from './operator-talk.ts'
-import { type HelperLine, type Turn, Work } from './operator-aside.ts'
+import { readerAt, Talk } from '@yaks/platform/operator-conversation'
+import { type HelperLine, type Turn, Work } from '@yaks/platform/operator-aside'
 import { going, type Standing } from '@yaks/platform/work-standing'
 
 let comp = (b: Bundle | undefined, name: string) =>

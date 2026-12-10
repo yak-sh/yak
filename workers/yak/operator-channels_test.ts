@@ -63,7 +63,7 @@ import { textSigned } from './operator-channels.ts'
 import { embeds } from './testing.ts'
 import { PER_SEGMENT } from './text-spend.ts'
 import type { Bundle } from '@yaks/graph'
-import type { Lines } from './operator-draw.ts'
+import type { Lines } from '@yaks/platform/operator-draw'
 import type { Binding } from '@yaks/cloudflare-mail'
 
 let fixture = async () => {

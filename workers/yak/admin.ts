@@ -105,7 +105,7 @@ import { lost, oops, shell } from './pages.ts'
 import { deskFrame } from './desk-pages.ts'
 import { adminFrame, FRAMED } from './frame.ts'
 import { LIVE } from '@yaks/web/picture'
-import { type IconName, icons } from './icons.ts'
+import { type IconName, icons } from '@yaks/platform/icons'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { DAYS, NOT_ON, platformOf, statsFor, statsOf } from './views.ts'
 import {

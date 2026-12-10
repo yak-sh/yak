@@ -1,11 +1,11 @@
-// What the chat is doing now (operator-page.ts `talkPage`), at the top of the
-// pane at the page's right (frame.ts `Aside`): what the conversation is
+// What the chat is doing now (yaks.app's operator-page.ts `talkPage`), at the top of the
+// pane at the page's right (yaks.app's frame.ts `Aside`): what the conversation is
 // doing, and the helpers it set going, each with its title, how it stands
 // and, while it works, its step and how long it has taken, or once it ended,
 // how long ago. Where the pane is not in sight (put away, or a phone), the
 // bar's button to it wears a summary (`Glance`), a dot for the turn and for
 // each helper and a "+N" past `DOTS`. The Builder object works out
-// what it holds (operator-view.ts `turnOf`, `helping`) and sends it on the
+// what it holds (yaks.app's operator-view.ts `turnOf`, `helping`) and sends it on the
 // page's socket as data; this draws it, in the Builder for the page's first
 // drawing and in the browser as `_talk.js` (operator-rows.ts) for each frame,
 // and says how long each has lasted, which the page keeps current. A helper
@@ -16,13 +16,7 @@
 import { createElement as h, type ReactNode as Node } from 'react'
 import { MarkdownInline } from '@yaks/markdown'
 import { Card, Dot, More, Popover, Rows } from '@yaks/ui/parts'
-import {
-  going,
-  Mark,
-  type Standing,
-  tone,
-  word,
-} from '@yaks/platform/work-standing'
+import { going, Mark, type Standing, tone, word } from './work-standing.ts'
 import type { Doing } from './mascot.ts'
 
 /** What a conversation's turn is doing while it runs, and since when. */
@@ -65,7 +59,7 @@ export let LONG = 20_000
 /**
  * Whether the conversation is at work that will take a while, `now`: a
  * helper running, or its turn going for `LONG` or more. That is when the
- * page offers an alert for when it is done (operator-page.ts
+ * page offers an alert for when it is done (yaks.app's operator-page.ts
  * `alertsOffer`).
  *
  * ```ts
@@ -237,7 +231,7 @@ export let glanceOf = ({ turn, helpers, self }: Aside) => {
   }
 }
 
-/** The summary the bar's button to the aside wears (frame.ts `Aside`'s
+/** The summary the bar's button to the aside wears (yaks.app's frame.ts `Aside`'s
  * `mark`) where the aside is put away: dots and "+N" after the icon. Its
  * `data-label` describes the activity to screen readers. */
 export let Glance = ({ aside }: { aside: Aside }) => {
@@ -257,7 +251,7 @@ export let Glance = ({ aside }: { aside: Aside }) => {
 /** The aside: on a helper's page the helper's own row (`self`), which says
  * how it stands, when it began or ended, what it came to and its model;
  * then Helpers once a helper was started, and below them `reach`, the ways
- * to reach the Operator (operator-ways.ts). The turn under way is said once,
+ * to reach the Operator (yaks.app's operator-ways.ts). The turn under way is said once,
  * under the conversation's lines (operator-talk.ts `Talk`), never here too.
  * Hidden while no helper was started and there is nothing below them. */
 export let Aside = (

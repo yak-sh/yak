@@ -1,5 +1,5 @@
 // The Operator chat page's conversation, drawn by @yaks/ux's `Conversation`
-// on the server (operator-view.ts `talk`) and again in the browser over what
+// on the server (yaks.app's operator-view.ts `talk`) and again in the browser over what
 // the server drew, as part of `_talk.js` (operator-rows.ts).
 //
 // The page holds the lines the server drew as it drew them, and a page graph
@@ -16,14 +16,14 @@
 // `Talk`, `heard`, `reread` and `prior` are pure; operator-talk-browser.ts
 // reads what the server drew (`parsed`) and mounts it (`mountTalk`).
 import { createElement as h, Fragment } from 'react'
-import type { ChatMark } from '@yaks/platform/operator-replies'
+import type { ChatMark } from './operator-replies.ts'
 import {
   type AppView,
   displayReplies,
   type Folded,
   replyStyle,
   replyViews,
-} from '@yaks/platform/operator-reply-view'
+} from './operator-reply-view.ts'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
@@ -229,7 +229,7 @@ let kept = <K extends 'person' | 'called' | 'opens'>(
 // The outside chats a page holds, with those a read sent over them: what the
 // page holds of a chat (its lines once read whole, or that they could not be
 // fetched) stays when a later read sends it without its lines, as a fold of
-// another chat in its line does (operator-host.ts `opening`).
+// another chat in its line does (yaks.app's operator-host.ts `opening`).
 let threadsHeld = (
   was: Lines['threads'] = {},
   sent: Lines['threads'] = {},
@@ -290,7 +290,7 @@ export let heard = (was: Held, sent: Lines): Held => {
  * kept where it was. A read answers for every line past where it starts
  * (`from`), and for none before its first line when it says earlier ones
  * came before it; the lines it holds from before that (an earlier read, or
- * an app's older exchanges, operator-host.ts `withAppHistory`) say nothing
+ * an app's older exchanges, yaks.app's operator-host.ts `withAppHistory`) say nothing
  * of the rest. The person's own words it answers for and left out are put
  * back too (`missing`, which the tracker hears of). */
 export let reread = (
@@ -362,7 +362,7 @@ export let prior = (was: Held, read: Held, before: string): Held => {
 }
 
 /** What the page holds once `ids` were removed from the conversation
- * (operator-remove.ts): those lines are no longer anyone's to see. */
+ * (yaks.app's operator-remove.ts): those lines are no longer anyone's to see. */
 export let removed = (held: Held, ids: string[]): Held => ({
   ...held,
   lines: held.lines.filter((l) => !ids.includes(l.id)),

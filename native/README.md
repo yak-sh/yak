@@ -27,7 +27,7 @@ as their web pages in a web view holding the same session (D-148409).
 - `operator.tsx`: the space's Operator, drawn natively. It reads the person's
   conversation from the chat page (`?talk=&lines=1`) and keeps it current over
   the page's socket (`?live=1&lines=1`), which sends each line as the entries it
-  draws (workers/yak/operator-draw.ts `Lines`). Each line is drawn by the
+  draws (packages/platform/operator-draw.ts `Lines`). Each line is drawn by the
   drawing the web page uses, and painted by @yaks/native under that file's
   `look`. Words typed in its box are posted to the chat page, as its own box
   sends them.

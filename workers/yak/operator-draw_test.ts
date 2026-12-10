@@ -21,7 +21,7 @@ import {
   type Seen,
   type View,
   wire,
-} from './operator-draw.ts'
+} from '@yaks/platform/operator-draw'
 import { margins, metadata } from './operator-metadata.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { define } from '@yaks/render'

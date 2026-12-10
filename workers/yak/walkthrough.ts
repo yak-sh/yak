@@ -21,7 +21,7 @@ import { toolEid } from '@yaks/tools/result'
 import type { Env } from './env.ts'
 import { builderOf, SPACE, WALKTHROUGH } from './build-door.ts'
 import { keptValue } from './results.ts'
-import { spoken } from './operator-draw.ts'
+import { spoken } from '@yaks/platform/operator-draw'
 
 /** One step of a walkthrough as it leaves the demo space (`said`): what was
  * said in it, the person's request first, the names of the tools it called,

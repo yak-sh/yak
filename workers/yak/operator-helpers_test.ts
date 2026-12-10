@@ -11,7 +11,7 @@ import { platform } from './directory-rows-probe.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootAt } from '@yaks/platform/operator-root'
 import { conversationOf } from './operator-host.ts'
-import { helperDrawn } from './operator-rows.ts'
+import { helperDrawn } from '@yaks/platform/operator-rows'
 import { parseHTML } from 'linkedom'
 import { call, type Ctx } from './tools.ts'
 

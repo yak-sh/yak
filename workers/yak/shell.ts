@@ -14,7 +14,7 @@ import { asset, links, styleHint } from './sheets.ts'
 import { island } from '@yaks/platform/site-nav'
 import { SiteHeader } from '@yaks/platform/site-header'
 import { said } from './site/copy.ts'
-import { Idle } from './mascot.ts'
+import { Idle } from '@yaks/platform/mascot'
 import { tags as previewTags } from './link-preview.ts'
 
 let SHEET = 'style.css'

@@ -1,6 +1,6 @@
-// The Operator page's half of its store's door (operator-api.ts): @yaks/api's
+// The Operator page's half of its store's door (yaks.app's operator-api.ts): @yaks/api's
 // `/apply` and `/query`, asked once. It runs in the browser as part of
-// `_talk.js` (assets.ts).
+// `_talk.js` (yaks.app's assets.ts).
 import type { Bundle } from '@yaks/graph'
 
 /** How long a write waits on its door before it is given up, ms: a request

@@ -41,7 +41,7 @@ import {
 import { known } from '@yaks/connections'
 import { addingAt, ctxOf } from './connections.ts'
 import { directoryOf, type Space } from './directory.ts'
-import type { Room } from './operator-draw.ts'
+import type { Room } from '@yaks/platform/operator-draw'
 import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import type { OperatorStore } from './operator-store.ts'

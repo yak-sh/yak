@@ -4,7 +4,7 @@
 // says why.
 import { createElement as h } from 'react'
 import { hydrate, render } from '@yaks/react/draw'
-import type { CanvasChoice } from '@yaks/platform/app-canvas-view'
+import type { CanvasChoice } from './app-canvas-view.ts'
 import { type Filed, PICTURES } from '@yaks/session/conversation'
 import {
   Ask,
