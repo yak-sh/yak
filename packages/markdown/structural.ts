@@ -110,6 +110,16 @@ let spanned = <T extends { raw: string }>(
       : found
   }
 
+// A topic named in prose, `[[Locust Grove]]`: its name between doubled
+// brackets, on one line, with no bracket or bar inside. A store that composes
+// @yaks/topic swaps it on the way in for a link to the topic of that name
+// (`[Locust Grove](<eid>)`); left unswapped, it is drawn as written.
+let WIKI = /^\[\[([^[\]|\n]{1,120})\]\]/
+let wiki = (src: string): number | undefined => {
+  let i = src.slice(0, AHEAD).indexOf('[[')
+  return i < 0 ? undefined : i
+}
+
 let lexer = new Marked({
   gfm: true,
   tokenizer: {
@@ -141,6 +151,17 @@ let lexer = new Marked({
       let m = REF.exec(src)
       if (!m || /[\w#-]/.test(before.at(-1)?.raw.at(-1) ?? '')) return undefined
       return { type: 'ref', raw: m[0], text: m[0], id: m[0] }
+    },
+  }, {
+    name: 'wiki',
+    level: 'inline',
+    start: wiki,
+    tokenizer: (src: string) => {
+      let m = WIKI.exec(src)
+      let name = m?.[1].trim()
+      return m && name
+        ? { type: 'wiki', raw: m[0], text: m[0], name }
+        : undefined
     },
   }],
 })
@@ -201,6 +222,7 @@ export let mentions = (tokens: Token[]): Mention[] => {
 let rewritten = (
   source: string,
   f: (id: string) => string | undefined,
+  topic?: (name: string) => string | undefined,
 ): string => {
   let edits: [number, number, string][] = []
   let kids = (t: Token): Token[] =>
@@ -215,12 +237,15 @@ let rewritten = (
     for (let t of tokens) {
       let i = source.slice(at, to).indexOf(t.raw)
       if (i < 0) {
-        if (t.type != 'ref') at = walk(kids(t), at, to)
+        if (t.type != 'ref' && t.type != 'wiki') at = walk(kids(t), at, to)
         continue
       }
       i += at
       let end = i + t.raw.length
-      if (t.type == 'ref') {
+      if (t.type == 'wiki') {
+        let word = topic?.(String((t as Tokens.Generic).name))
+        if (word != null) edits.push([i, end, word])
+      } else if (t.type == 'ref') {
         let word = f(t.raw)
         if (word != null && word != t.raw) edits.push([i, end, word])
       } else if (t.type == 'link' && named((t as Tokens.Link).href)) {
@@ -270,6 +295,37 @@ export let eids = (source: string): string[] => {
   })
   return [...out]
 }
+
+/** The topics prose names as `[[Name]]`, in reading order, once each by
+ * name as written. Code keeps its brackets literal, so none in it is listed.
+ * What {@link linked} is asked to swap. */
+/// topicNames('[[Locust Grove]] plans Pro; ask [[Neal Olson]], not `[[code]]`') -> ['Locust Grove', 'Neal Olson']
+/// topicNames('no topic here') -> []
+export let topicNames = (source: string): string[] => {
+  if (!source.includes('[[')) return []
+  let out = new Set<string>()
+  rewritten(source, () => undefined, (name) => {
+    out.add(name)
+    return undefined
+  })
+  return [...out]
+}
+
+/** Prose with each `[[Name]]` that `at` names an entity for swapped for a
+ * link to it, `[Name](<eid>)`: the form a link written to an id is stored in,
+ * so it reads as its name and resolves by its id. One `at` names nothing for
+ * stays as written, and so does everything in code. */
+/// linked('[[Locust Grove]] plans Pro', (n) => n == 'Locust Grove' ? 'q1' : undefined) -> '[Locust Grove](q1) plans Pro'
+export let linked = (
+  source: string,
+  at: (name: string) => string | undefined,
+): string =>
+  source.includes('[[')
+    ? rewritten(source, () => undefined, (name) => {
+      let eid = at(name)
+      return eid == null ? undefined : `[${name}](${eid})`
+    })
+    : source
 
 // An id a person types for an entity, as prose holds it before it is stored:
 // a human id or a short handle. An eid is already what is stored, and a SHA

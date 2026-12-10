@@ -19,7 +19,7 @@ A topic is an entity (a record identified by `entity.eid`) carrying:
 - `content{body}` ([@yaks/tools](../tools)), the **contents**: what is
   understood about the subject, written as one document.
 
-Its edges are relations that already exist, never new ones:
+Its edges are these relations:
 
 | Relation              | Package                   | Means                                                                |
 | --------------------- | ------------------------- | -------------------------------------------------------------------- |
@@ -27,6 +27,25 @@ Its edges are relations that already exist, never new ones:
 | `requires`            | [@yaks/task](../task)     | a topic to understand first                                          |
 | `reads`, `references` | [@yaks/kernel](../kernel) | related things, listed but not held                                  |
 | `cites{hash}`         | [@yaks/kernel](../kernel) | its sources: verbatim words, sessions, entries, memories             |
+| `is_a`                | this package              | what it is: Locust Grove `is_a` Organization                         |
+
+`is_a` runs from a topic to a category, and a category is a topic like any other
+(Organization, Church, Customer). It is only a link to follow and query,
+`.is_a->Q-12` or `.is_a.edge.to=…`: nothing is inherited, and neither end must
+carry anything.
+
+## Naming a topic in prose
+
+Prose names a topic the way a wiki does: `[[Locust Grove]]` in any text the
+vocabulary declares `prose` (a task's, comment's, memory's or mail's body). On
+the way in (`mentioned`, ./graph.ts, in the `normalize` phase) each one is
+swapped for a link to the topic of that name, `[Locust Grove](<eid>)`, the form
+a link written to an id is stored in, and a `references` edge from the text's
+entity to the topic records it. The name is matched as `topic{name}` folds it,
+so any case finds the topic. A name no topic has yet makes a small one, titled
+as written. Code keeps its brackets literal. The grammar is @yaks/markdown's
+(`topicNames`, `linked`), and a reader sees the link drawn with the topic's id,
+`[Locust Grove](Q-12)`.
 
 Beliefs ([@yaks/memory](../memory)) are about topics (`belief{scope, about}`): a
 memory marks what was said, a belief concludes something from memories and cites

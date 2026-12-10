@@ -63,6 +63,11 @@ host says where each leads through `Refs`, `(id) => href | undefined`, passed as
 An id the host can open is an `a.Body_Ref` carrying `data-ref`; one it cannot
 open stays its words, and with no host every id is words.
 
+A topic named as `[[Name]]` is a `wiki` token, drawn as written. A store
+composing @yaks/topic swaps it on the way in for a link to that topic:
+`topicNames(source)` lists the names outside code, and `linked(source, at)`
+writes each one `at` answers an eid for as `[Name](<eid>)`.
+
 An eid (a UUID) in prose is never drawn whole. The host's `Ids`,
 `(eid) => id | undefined`, passed as `{ ids }`, names it: the entity's id
 (`P-1`) where the host already holds the entity or keeps its series in memory.

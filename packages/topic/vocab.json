@@ -22,6 +22,15 @@
         }
       }
     },
+    "is_a": {
+      "$id": "urn:uuid:4a8c1644-83e0-4eae-b5d9-b5acc1f9049c",
+      "component": true,
+      "type": "object",
+      "edge": "is_a",
+      "reversed": "has instance",
+      "properties": {},
+      "description": "edge tag, between topics: this one is a that one. Locust Grove is_a Organization; a category is a topic like any other (Organization, Church, Customer). Only a link to follow and query: it carries no inheritance and asks nothing of either end"
+    },
     "attended": {
       "$id": "urn:uuid:8ef6ae6c-92d6-4cb2-9ae0-59fcaf47997d",
       "component": true,

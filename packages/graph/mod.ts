@@ -91,6 +91,7 @@ export * from './coalesce.ts'
 export * from './graph.ts'
 export * from './aggregate.ts'
 export * from './said.ts'
+export * from './prose.ts'
 export * from './status.ts'
 
 export * from './edit.ts'
