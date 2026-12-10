@@ -47,6 +47,7 @@ import { CallError, refused } from '@yaks/tools/errors'
 import { browserRequestId } from '@yaks/trace/browser'
 import {
   bounded,
+  browsePermissions,
   type BrowseVisit,
   checkBrowseWaits,
   type Cookie,
@@ -345,9 +346,7 @@ let prepared = async (
     steps: steps.map((step) =>
       'open' in step ? { ...step, open: mark(step.open) } : step
     ),
-    allow: Array.isArray(asked.allow)
-      ? asked.allow.filter((p) => typeof p == 'string')
-      : [],
+    allow: browsePermissions(asked.allow),
     // axe-core belongs to app_preview. A browser visit reads the page and
     // takes the steps it was asked to take.
     audit: false,

@@ -612,6 +612,16 @@ test('a page opens holding the permissions asked for, as a person who allowed th
   equal(did, [`allow notifications on https://${k.host}`])
 })
 
+test('a permission the browser does not know is refused before a browser opens', async () => {
+  let seen = visits.length
+  let r = await browse(
+    { url: manage.url, allow: ['checkout.stripe.com'] },
+    { cookie: checks.cookie },
+  )
+  equal(r.status, 400)
+  equal(visits.length, seen)
+})
+
 test('a person, a bearer and a page off our zone are each refused', async () => {
   let seen = visits.length
   equal((await browse(manage, { cookie: stranger.cookie })).status, 403)

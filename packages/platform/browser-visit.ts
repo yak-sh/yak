@@ -778,6 +778,58 @@ export let checkBrowseWaits = (
   }
 }
 
+/** The permissions a visit's page can hold, by the names the browser knows. */
+export let PERMISSIONS = [
+  'geolocation',
+  'midi',
+  'midi-sysex',
+  'notifications',
+  'camera',
+  'microphone',
+  'background-sync',
+  'ambient-light-sensor',
+  'accelerometer',
+  'gyroscope',
+  'magnetometer',
+  'accessibility-events',
+  'clipboard-read',
+  'clipboard-write',
+  'clipboard-sanitized-write',
+  'payment-handler',
+  'persistent-storage',
+  'idle-detection',
+]
+
+/**
+ * The permissions asked for, each one the browser knows; a site or anything
+ * else is the caller's mistake.
+ *
+ * ```ts
+ * import { assertEquals, assertThrows } from '@std/assert'
+ * import { browsePermissions } from '@yaks/platform/browser-visit'
+ * assertEquals(browsePermissions(['notifications', 7]), ['notifications'])
+ * assertThrows(
+ *   () => browsePermissions(['checkout.stripe.com']),
+ *   Error,
+ *   'allow names browser permissions, not checkout.stripe.com',
+ * )
+ * ```
+ */
+export let browsePermissions = (asked: unknown): string[] => {
+  let allow = Array.isArray(asked)
+    ? asked.filter((p): p is string => typeof p == 'string')
+    : []
+  let unknown = allow.find((p) => !PERMISSIONS.includes(p))
+  if (unknown !== undefined) {
+    throw new CallError(
+      'arguments',
+      `allow names browser permissions, not ${unknown.slice(0, 100)}.`,
+      `A permission is one of ${PERMISSIONS.join(', ')}.`,
+    )
+  }
+  return allow
+}
+
 let stepWait = (step: Step) => 'wait' in step ? Math.max(0, step.wait) : 0
 
 export let waiting = (
