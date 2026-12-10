@@ -28,6 +28,14 @@ repository's.
   which is how renewal happens) and `zone` (the account's zone for a name, made
   where there is none). `answered(response)` in `./api` reads the
   `{success, errors, result}` envelope every call answers.
+- `./hostnames`: Cloudflare for SaaS custom hostnames on one zone
+  (`{zone, token, api?}`), the way a person's own domain is served: `custom`
+  looks one up by its name (never a stored id), `provision` asks for one with an
+  HTTP-validated certificate, and `release` gives one back, answering whether
+  there was one. `steps(custom, owned)` reads how far it has come (ownership,
+  DNS, validation, certificate) in words an agent can say to the person,
+  `stageOf` sums them as `active`, `pending` or `error`, and `reading` writes
+  them as lines.
 - `./scripts`: `putSecret({CF_ACCOUNT, token}, script, name, value)` puts a
   secret on a Worker script, which deploys its current version again with it.
   Cloudflare never answers a secret's value back.

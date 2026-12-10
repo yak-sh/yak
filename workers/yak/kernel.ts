@@ -96,7 +96,7 @@ import { apex } from '@yaks/platform/host'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
 import { anonymousPage, copyOf } from './directory-copy.ts'
-import type { Step } from './domains.ts'
+import { reading, type Step } from '@yaks/cloudflare/hostnames'
 import { bound, type Env, type Inbound } from './env.ts'
 import { lost, provisioning } from './pages.ts'
 import { conversionOf, keep } from './arrival.ts'
@@ -219,7 +219,7 @@ let settling = async (
   host: string,
   attached?: dirPart.Host,
 ): Promise<Response | null> => {
-  let { customOf, reading, refresh } = await import('./domains.ts')
+  let { customOf, refresh } = await import('./domains.ts')
   let how: Step[] | null = null
   let stage: dirPart.HostStage = attached?.stage == 'error'
     ? 'error'

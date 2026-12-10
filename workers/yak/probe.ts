@@ -8,7 +8,7 @@ import { challenge } from '@yaks/oauth'
 import { afterAll, cleanup, clock } from '@yaks/testing'
 import { COOKIE, sign, verify } from './lib/token.ts'
 import { unsealed } from './invite.ts'
-import type { Custom } from './domains.ts'
+import type { Custom } from '@yaks/cloudflare/hostnames'
 import type { Command } from './declared.ts'
 import type { Bundle } from '@yaks/graph'
 import {

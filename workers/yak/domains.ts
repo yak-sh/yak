@@ -1,30 +1,23 @@
-// A person's own domain, on Cloudflare's side (T-33038). The `hostname`
-// component says which place a domain serves — a space, or one app of it
-// (platform.rs, T-33037, T-34596) — and index.ts already routes by it; this
-// file is the other half: the custom hostname at Cloudflare, and a plain
-// reading of how far provisioning has come. Nothing here knows or cares which
-// of the two a hostname carries.
-//
-// The three tools over it live in tools.ts. What is here is the account API
-// and the mapping, because the mapping is the part that has to be right: an
-// agent walking a person through their registrar can only say "your CNAME
-// hasn't arrived yet" instead of "it's still pending" if we hand it the
-// difference. So `steps()` joins the ownership check to Cloudflare's verdicts:
-// the records they added, the hostname Cloudflare accepted and the certificate
-// it issued. A word we have never seen falls
-// through as `waiting` carrying that word, which is the truth: we do not know
-// it, and pretending it is fine would be worse.
-//
-// The custom hostname is keyed by the hostname on both sides, so Cloudflare's
-// own id is never stored (platform.rs): one copy of the fact, and it cannot
-// drift. Every call here looks the hostname up by name.
+// A person's own domain on yaks.app (T-33038). The `hostname` component says
+// which place a domain serves (a space, or one app of it, T-34596) and
+// index.ts routes by it; this file wires the custom hostname at Cloudflare
+// (@yaks/cloudflare/hostnames, which also reads how far provisioning has come)
+// and the domains a space buys (@yaks/domains) to the directory.
 //
 // The token is the platform's own (CF_HOSTNAMES_TOKEN, `wrangler secret put`):
 // Zone → SSL and Certificates → Edit on the yaks.app zone, and nothing else.
-// Unset, every door here refuses saying so — a domain half-attached would
+// Unset, every door here refuses saying so: a domain half-attached would
 // leave a billable hostname at Cloudflare with nothing pointing at it.
-import { answered } from './dispatch.ts'
-import { resent } from '@yaks/cloudflare/api'
+import {
+  type Custom,
+  custom,
+  provision as provisioned,
+  release as released,
+  stageOf,
+  type Step,
+  steps,
+  type Zone,
+} from '@yaks/cloudflare/hostnames'
 import type { Env } from './env.ts'
 import { apex as hostApex, type Host } from '@yaks/platform/host'
 import {
@@ -134,33 +127,16 @@ export let records = (
 let txt = (r?: Partial<Rec> | null): r is Rec =>
   r?.type?.toLowerCase() == 'txt' && !!r.name && !!r.value
 
-// The custom hostname as Cloudflare answers it — the fields read here, and
-// no more. `verification_errors` is what it says about the hostname pointing
-// at us; `ssl` is the certificate's own half.
-export type Custom = {
-  id: string
-  hostname: string
-  status?: string
-  verification_errors?: string[]
-  ownership_verification?: { type: string; name: string; value: string }
-  ssl?: {
-    status?: string
-    validation_errors?: { message?: string }[]
+// The zone custom hostnames attach to (@yaks/cloudflare/hostnames), once
+// `reachable` has said the platform has one.
+let zone = (env: Env): Zone => {
+  reachable(env)
+  return {
+    zone: env.CF_ZONE!,
+    token: env.CF_HOSTNAMES_TOKEN!,
+    api: env.HOSTNAMES_API,
   }
 }
-
-let api = (env: Env, path: string) =>
-  `${env.HOSTNAMES_API ?? 'https://api.cloudflare.com/client/v4'}` +
-  `/zones/${env.CF_ZONE}/custom_hostnames${path}`
-
-let sent = (env: Env, path: string, init: RequestInit = {}) =>
-  resent(api(env, path), {
-    ...init,
-    headers: {
-      authorization: `Bearer ${env.CF_HOSTNAMES_TOKEN}`,
-      ...(init.headers as Record<string, string> ?? {}),
-    },
-  })
 
 // Whether this platform can reach Cloudflare at all. Every door asks first,
 // because the alternative to refusing is a half-attached domain. A missing
@@ -173,155 +149,15 @@ export let reachable = (env: Env) => {
   }
 }
 
-// The custom hostname for this name, or null. The hostname is the key on
-// Cloudflare's side too, so this is the lookup every door starts from.
-export let customOf = async (env: Env, host: string) => {
-  reachable(env)
-  let found = await answered(
-    await sent(env, `?hostname=${encodeURIComponent(host)}`),
-  ) as Custom[]
-  return found.find((c) => c.hostname == host) ?? null
-}
+/** The custom hostname for this name, or null: the lookup every door starts
+ * from. */
+export let customOf = (env: Env, host: string) => custom(zone(env), host)
 
-// Certificate HTTP validation is separate from ownership. Cloudflare can
-// activate a hostname from a leftover CNAME; only the ownership TXT challenge
-// below proves the person making this attachment controls its DNS.
-export let provision = async (env: Env, host: string) => {
-  reachable(env)
-  return await answered(
-    await sent(env, '', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        hostname: host,
-        ssl: {
-          method: 'http',
-          type: 'dv',
-          settings: { min_tls_version: '1.2' },
-        },
-      }),
-    }),
-  ) as Custom
-}
+/** Ask Cloudflare for the hostname `host`. */
+export let provision = (env: Env, host: string) => provisioned(zone(env), host)
 
-// Give the hostname back. Answers whether there was one: a hostname
-// Cloudflare has already dropped is not a failure to detach, it is a detach
-// with nothing left to do.
-export let release = async (env: Env, host: string) => {
-  let custom = await customOf(env, host)
-  if (!custom) return false
-  await answered(await sent(env, `/${custom.id}`, { method: 'DELETE' }))
-  return true
-}
-
-// ── Reading ownership, routing and certificate readiness ──────────────────
-
-export type State = 'done' | 'waiting' | 'error'
-export type Step = {
-  step: 'ownership' | 'dns' | 'validation' | 'certificate'
-  state: State
-  said: string
-}
-
-// Cloudflare's hostname `status`, which is the validation step: whether it
-// has accepted this hostname as one we may serve.
-// developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/domain-support/hostname-validation/validation-status/
-let VALID: Record<string, [State, string]> = {
-  active: ['done', 'Cloudflare serves this hostname'],
-  active_redeploying: ['done', 'serving, with a change going out'],
-  pending: ['waiting', 'Cloudflare has not seen the record point here yet'],
-  provisioning: ['waiting', 'Cloudflare is setting the hostname up'],
-  moved: [
-    'error',
-    'the record stopped pointing here, so Cloudflare gave up on it — put ' +
-    'the CNAME back and detach and attach the domain again',
-  ],
-  blocked: ['error', 'Cloudflare will not serve this hostname'],
-  deleted: [
-    'error',
-    'Cloudflare dropped the hostname after a week of it pointing nowhere — ' +
-    'detach the domain and attach it again',
-  ],
-}
-
-// And `ssl.status`, which is the certificate step.
-// developers.cloudflare.com/ssl/reference/certificate-statuses/
-let CERT: Record<string, [State, string]> = {
-  active: ['done', 'the certificate is issued and serving'],
-  initializing: ['waiting', 'the certificate has not been asked for yet'],
-  pending_validation: [
-    'waiting',
-    'the certificate authority is waiting for the hostname to resolve here',
-  ],
-  pending_issuance: ['waiting', 'the certificate authority is issuing it'],
-  pending_deployment: ['waiting', 'the certificate is going out to the edge'],
-  pending_deletion: ['waiting', 'the certificate is being withdrawn'],
-  expired: ['error', 'the certificate expired'],
-  deleted: ['error', 'the certificate is gone'],
-}
-
-// A word neither table knows: `waiting`, carrying the word itself. A timeout
-// is the one shape worth recognising by pattern, because every one of them
-// says the same thing and the list of them grows.
-let read = (
-  table: Record<string, [State, string]>,
-  status: string | undefined,
-): [State, string] =>
-  !status ? ['waiting', 'Cloudflare has not said yet'] : table[status] ??
-    (/_timed_out$/.test(status)
-      ? ['error', `Cloudflare gave up: ${status.replace(/_/g, ' ')}`]
-      : ['waiting', `Cloudflare says ${status.replace(/_/g, ' ')}`])
-
-// The DNS step. Cloudflare is the one that can see whether the name resolves
-// here, and it says so in `verification_errors` — "custom hostname does not
-// CNAME to this zone." while the record is missing or not propagated yet. Its
-// own words are handed on, because they are more specific than ours would be.
-// CNAME flattening at an apex is why we ask Cloudflare rather than resolving
-// the name ourselves: a flattened apex has no CNAME to find, and it works.
-let dns = (c: Custom): [State, string] => {
-  let errs = c.verification_errors ?? []
-  let missing = errs.find((e) => /cname/i.test(e))
-  if (missing) {
-    return [
-      'waiting',
-      `${missing.replace(/\.$/, '')} — it is not added, or ` +
-      'not propagated yet',
-    ]
-  }
-  if (errs.length) return ['error', errs.join('; ')]
-  if (c.status == 'moved' || c.status == 'deleted') {
-    return ['error', 'the hostname stopped pointing here']
-  }
-  if (c.status == 'pending' && !c.ssl?.status) {
-    return ['waiting', 'Cloudflare has not looked for the record yet']
-  }
-  return c.status == 'pending'
-    ? ['waiting', 'Cloudflare is still checking where the name points']
-    : ['done', 'the name resolves here']
-}
-
-let pair = ([state, said]: [State, string]) => ({ state, said })
-
-export let steps = (c: Custom, owned = false): Step[] => {
-  let bad = (c.ssl?.validation_errors ?? [])
-    .map((e) => e.message).filter(Boolean).join('; ')
-  let cert = read(CERT, c.ssl?.status)
-  return [
-    {
-      step: 'ownership',
-      state: owned ? 'done' : 'waiting',
-      said: owned
-        ? 'hostname ownership is verified'
-        : 'add the ownership TXT record to verify control of this hostname',
-    },
-    { step: 'dns', ...pair(dns(c)) },
-    { step: 'validation', ...pair(read(VALID, c.status)) },
-    {
-      step: 'certificate',
-      ...pair(bad && cert[0] != 'done' ? ['error', bad] : cert),
-    },
-  ]
-}
+/** Give the hostname back, answering whether there was one. */
+export let release = (env: Env, host: string) => released(zone(env), host)
 
 // A TXT answer consists of quoted strings; join its fragments before comparing
 // the whole token. A different name, a CNAME or an unsuccessful lookup proves
@@ -561,24 +397,6 @@ export let refresh = async (env: Env, row: Hostname, custom: Custom | null) => {
   }
   return { how, stage, records: records(row.name, env, verification) }
 }
-
-// What the entity's `stage` becomes: active once all four are done, error
-// the moment any of them is, pending otherwise.
-export let stageOf = (steps: Step[]) =>
-  steps.some((s) => s.state == 'error')
-    ? 'error' as const
-    : steps.every((s) => s.state == 'done')
-    ? 'active' as const
-    : 'pending' as const
-
-// The steps as lines an agent reads out, in the order they happen: what is
-// left to wait for is always the tail of the list.
-export let reading = (steps: Step[]) =>
-  steps.map((s) =>
-    `${
-      s.state == 'done' ? '✓' : s.state == 'error' ? '✗' : '…'
-    } ${s.step}: ${s.said}`
-  ).join('\n')
 
 // ── Domains a person buys (@yaks/domains) ─────────────────────────────────
 

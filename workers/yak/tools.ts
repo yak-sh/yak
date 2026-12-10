@@ -272,12 +272,12 @@ import {
   HOST,
   provision,
   reachable,
-  reading,
   records as domainRecords,
   refresh,
   registryOf,
 } from './domains.ts'
 import { find as findDomains, offerLine } from '@yaks/domains'
+import { reading } from '@yaks/cloudflare/hostnames'
 import { type Mail, placed, readMail, ready, setUp } from './domain-mail.ts'
 import { subdomainBox, subdomainMail } from './space-mail.ts'
 import type { DomainRecord } from '@yaks/host/senders'
