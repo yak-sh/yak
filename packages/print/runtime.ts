@@ -246,16 +246,23 @@ let review = async (
   return { verdict: 'pending', decision }
 }
 
+/// pictureBook({ images: ['a'] }) -> { pages: [{ blob: 'a', bleed: true }], lettered: true }
+/// pictureBook({ markdown: '# Pip' }) -> {}
+/** A picture book given as its pictures alone: the model letters the words
+ * into every page and the title into the front (M-12523), so each page is
+ * printed to the edge and nothing is lettered over the front. */
+export let pictureBook = (
+  draft: Record<string, unknown>,
+): { pages?: PageSource[]; lettered?: true } =>
+  Array.isArray(draft.images)
+    ? {
+      pages: draft.images.map((blob) => ({ blob: String(blob), bleed: true })),
+      lettered: true,
+    }
+    : {}
+
 // The words a seller's derived ids are kept under: PrintBound's are
 // `printbound review`, `printbound refund`.
-/// pictures(['a', 'b']) -> [{ blob: 'a', bleed: true }, { blob: 'b', bleed: true }]
-/// pictures(undefined) -> undefined
-/** Ordered page art, each page full-bleed: the words are lettered into it. */
-export let pictures = (images: unknown): PageSource[] | undefined =>
-  Array.isArray(images)
-    ? images.map((blob) => ({ blob: String(blob), bleed: true }))
-    : undefined
-
 let key = (seller: Seller) => seller.name.toLowerCase()
 
 /** A failure sent to the platform's tracker through the app's own door. */
@@ -417,8 +424,7 @@ export let runtime = async (
           spec,
           {
             ...draft,
-            // A picture book's pages as art alone, each printed to the edge.
-            pages: draft.pages ?? pictures(draft.images),
+            ...pictureBook(draft),
             backText: draft.back_text,
             frontBleed: draft.front_bleed,
             font: settings.font,
