@@ -1,7 +1,9 @@
 import { APP_ROLES } from '@yaks/platform/app-authority'
 import { builtIn } from '@yaks/member'
 import { appRoleTools } from '@yaks/platform/app-role-tools'
-import { knownRoles, roleGrants } from '@yaks/platform/app-roles'
+import { an, memberTools } from '@yaks/member/seats'
+import { grantTool } from '@yaks/member/grant'
+import { type AppGrant, knownRoles, roleGrants } from '@yaks/platform/app-roles'
 import { appRoleRows } from './directory.ts'
 import { appVocab } from './vocab.ts'
 import { DOMAIN_RENEWAL } from '@yaks/platform/plans'
@@ -143,7 +145,7 @@ import {
   withoutJoin,
 } from '@yaks/platform/manifest'
 import { commandsOf } from '@yaks/platform/app-commands'
-import { mode, reaches, reads } from '@yaks/member'
+import { mode, reads } from '@yaks/member'
 import type { PropSchema, VocabDoc } from '@yaks/vocab'
 import type { Props, Sheet } from './csv.ts'
 import {
@@ -418,7 +420,7 @@ import {
   VISITORS,
 } from '@yaks/platform/meter'
 import { holding } from './held.ts'
-import { an, invitedWords, room, send } from './invite.ts'
+import { room, send } from './invite.ts'
 import { aloud, peopleOwned, shown } from './people.ts'
 import {
   committed,
@@ -630,8 +632,6 @@ let ACCESS = {
     'and change what they added. Friends apps also let confirmed friends of ' +
     'a space owner read. Writing requires a writer role unless the app is open.',
 }
-
-let ROLES: Role[] = ['owner', 'editor', 'viewer']
 
 // One file of a write, as `files` and each of `drafts` list them.
 let FILE = {
@@ -1108,14 +1108,6 @@ let restorable = async (ctx: Ctx, args: Args, operator: boolean) => {
   }
 }
 
-let role = (v: unknown): Role => {
-  let s = text(v, 'role')
-  if (!(ROLES as string[]).includes(s)) {
-    throw refuse('arguments', `role: one of ${ROLES.join(', ')}`)
-  }
-  return s as Role
-}
-
 // An address, in the one spelling the platform stores (signin.ts canon), so
 // an invite and the sign-in that answers it are the same person.
 let address = (v: unknown) => {
@@ -1125,15 +1117,6 @@ let address = (v: unknown) => {
   }
   return at
 }
-
-// What a member tool adds about the Operators a seat's change took out of
-// the space (operator-reach.ts `leftWith`).
-let operatorsOut = (spaces: Space[]) =>
-  spaces.length
-    ? `; ${spaces.map((s) => `${s.slug}'s Operator`).join(' and ')} no longer ${
-      spaces.length > 1 ? 'work' : 'works'
-    } there`
-    : ''
 
 let slug = (v: unknown, what: string) => {
   let s = text(v, what)
@@ -4518,23 +4501,6 @@ let told = (access: Access) =>
 // which would send half a sentence in somebody's name. Control characters go
 // because a letter is lines; markup cannot happen at all, since mail.ts
 // escapes the whole body into the html part.
-let NOTE = 500
-
-let noteOf = (v: unknown) => {
-  let said = text(v, 'note')
-    // deno-lint-ignore no-control-regex
-    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
-    .trim()
-  if (said.length > NOTE) {
-    throw refuse(
-      'limit',
-      `note: ${said.length} characters, and a note is at most ${NOTE} — ` +
-        'a line or two saying what this is, not a newsletter',
-    )
-  }
-  return said
-}
-
 /** Refused where the caller already owns as many free spaces as they get:
  * their own allowance, else one person's (@yaks/platform/plans `freeSpaces`,
  * `SPACES`, T-131887). A space in the trash is on
@@ -4790,6 +4756,90 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
       renewal: DOMAIN_RENEWAL,
     }
   },
+})
+
+// Who a space or an app is for (@yaks/member/seats), over the directory, the
+// invitation's letter and the Operators a seat lets in.
+let seatRows = memberTools<
+  Ctx,
+  Space,
+  App,
+  { eid: string; role: Role },
+  AppGrant
+>({
+  space: SPACE,
+  friend: FRIEND,
+  address,
+  mint: mintEid,
+  time: (ctx, stage, run) => (ctx.clock ?? clock()).time(stage, run),
+  addressee: async (ctx, args) => {
+    let email = address(await recipientOf(ctx.dir, ctx.person, args))
+    let name = args.name == null
+      ? undefined
+      : nameOf(text(args.name, 'name'), email)
+    return { email, name, them: await addressee(meta(ctx.env), email, name) }
+  },
+  open: async (ctx, args) => {
+    let { space, who } = await owns(ctx, args)
+    let as = vouched(who)
+    return {
+      space,
+      app: async (slug) =>
+        await ctx.dir.app(space, slug) ?? await Promise.reject(
+          await noApp(ctx, space, slug),
+        ),
+      personAt: (email) => ctx.dir.personAt(email),
+      member: (person) => ctx.dir.member(space, person),
+      grants: (app, person) => ctx.dir.appGrants(app, person),
+      invites: (to, person) => ctx.dir.appInvites(to, person),
+      roles: (app, names) => selectedRoles(ctx, space, app, names),
+      granting: (app, person, held, names) =>
+        roleGrants(app.eid, person, held, names),
+      stamp: async (entities) => {
+        await ctx.dir.stamp({ entities }, as)
+      },
+      apply: async (entities) => {
+        await ctx.dir.apply({ entities }, as)
+      },
+      platform: async (entities) => {
+        await stamp(ctx.env, { entities })
+      },
+      change: (had, role) => ctx.dir.changeMember(had, role, as),
+      leftWith: (person, now) => leftWith(ctx.dir, space, person, now, as),
+      left: async (person) => {
+        if ((await ctx.dir.apps(space)).length) {
+          await reachChanged(ctx.env, person)
+        }
+      },
+      room: () => room(ctx.dir, ctx.person),
+      send: (letter) =>
+        background(
+          send(ctx.env, ctx.dir, { ...letter, by: ctx.person }).then(
+            () => {},
+            (e) => caught(e, { tool: 'member_add', space: space.slug }),
+          ),
+        ),
+    }
+  },
+})
+
+// The token that signs a terminal in (@yaks/member/grant, grants.ts, T-34385).
+let grantRow = grantTool<Ctx, Space>({
+  prefix: GRANT,
+  hours: { default: DEFAULT, range: GRANT_HOURS },
+  person: (ctx) => ctx.person,
+  signed: (ctx) => ctx.who,
+  ledger: (ctx) => {
+    let secret = ctx.env.SESSION_SECRET
+    let book = ledger(ctx.env.OAUTH_KV, ctx.dir)
+    if (!secret || !book) return undefined
+    return {
+      held: async (token) => (await granted(token, secret, book))?.id,
+      revoke: (person, named) => revoke(book, person, named),
+      mint: (want) => mint(secret, book, want),
+    }
+  },
+  space: async (ctx, args) => (await inSpace(ctx, args)).space,
 })
 
 // The platform's own rows. The roster every door serves is these plus what
@@ -9115,415 +9165,8 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'member_add',
-    role: 'owner',
-    // The seat is additive and member_remove takes it back; the letter is
-    // what leaves, and asking twice mails twice — so not idempotent either.
-    destructive: false,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        friend: FRIEND,
-        email: str('their email address, when they are not a friend'),
-        app: str(
-          'the app slug they are being invited to, and the only app they get: ' +
-            'they have access to this app and nothing else in the space. ' +
-            'Leave it out to add them to the space, which reaches every app ' +
-            'in it',
-        ),
-        name: str(
-          'what to call them: the name their apps show beside what they ' +
-            'write. Leave it out and they go by the front of their address ' +
-            'until they change it in their own settings',
-        ),
-        note: str(
-          "the person's own message to them, placed at the top of the " +
-            'invitation email as written and quoted as theirs; a line or ' +
-            'two, at most 500 characters. Leave it out and the email is the ' +
-            'invitation alone',
-        ),
-        roles: {
-          type: 'array',
-          description: 'Role names for one app. Use app_roles to list them.',
-          items: { type: 'string' },
-        },
-        role: {
-          type: 'string',
-          enum: [...ROLES],
-          description:
-            'editor (the default) reads and writes, viewer only reads, and ' +
-            'owner manages the space when no app is named',
-        },
-      },
-    },
-    run: async (ctx, args) => {
-      // Each wait a named stage on the call's `Server-Timing` (timing.ts).
-      let c = ctx.clock ?? clock()
-      // Who the address names is read beside the owner check, since neither
-      // waits on the other (T-124082); a refusal of the caller still comes
-      // first. It is the platform's row for that address, minted with the
-      // invitation below if it has never seen one: the invitation is what
-      // makes the person, and their sign-in later finds this same row by the
-      // same address (signin.ts `addressee`). What to call them, if the
-      // invitation said, names them in the letter and stands as their name
-      // until they choose one themselves; left out, they go by the front of
-      // their address (T-34236).
-      let [owned, named] = await c.time('owns', () =>
-        Promise.allSettled([
-          owns(ctx, args),
-          (async () => {
-            let email = address(await recipientOf(ctx.dir, ctx.person, args))
-            let name = args.name == null
-              ? undefined
-              : nameOf(text(args.name, 'name'), email)
-            return {
-              email,
-              name,
-              them: await addressee(meta(ctx.env), email, name),
-            }
-          })(),
-        ]))
-      if (owned.status == 'rejected') throw owned.reason
-      let { space, who } = owned.value
-      if (named.status == 'rejected') throw named.reason
-      let { email, name, them } = named.value
-      let person = them.eid
-      let want = args.role == null ? 'editor' : role(args.role)
-      // Read before anything is written: a note too long is a refusal, and a
-      // refused invitation mails nothing at all (T-32963).
-      let note = args.note == null ? '' : noteOf(args.note)
-      // What they were invited to: the app, if one was named, else the
-      // space. Accepting lands them on the app (invite.ts `linkOf`): the
-      // space's own address is its front page or a list of what they may open
-      // (T-33040), and neither is the thing they were invited to look at
-      // (C-32624 item 4).
-      let app = args.app == null
-        ? null
-        : await ctx.dir.app(space, text(args.app, 'app'))
-      if (args.app != null && !app) throw await noApp(ctx, space, args.app)
-      if (!app && args.roles != null) {
-        throw refuse('arguments', 'Name an app to assign app roles')
-      }
-      let names = app
-        ? await selectedRoles(ctx, space, app, args.roles ?? [want])
-        : [want]
-      if (!names.length) throw refuse('arguments', 'Choose at least one role')
-      let to = app ? app.eid : space.eid
-      // Where they stand here, and whether one more letter may go, asked
-      // together. Somebody the platform has never seen stands nowhere, so
-      // nothing is asked about them. The letter's count is only read here
-      // and written below with the invitation, so a refusal still writes and
-      // mails nothing.
-      let [here, counting] = await c.time('read', () =>
-        Promise.allSettled([
-          them.fresh ? [] : Promise.all([
-            ctx.dir.member(space, person),
-            app ? ctx.dir.appGrants(app, person) : [],
-            ctx.dir.appInvites(to, person),
-          ]),
-          room(ctx.dir, ctx.person),
-        ]))
-      if (here.status == 'rejected') throw here.reason
-      let [had, held = [], pending = []] = here.value
-      let standing = pending[0]
-      if (app && (held.length || had)) {
-        let entities = [
-          ...roleGrants(app.eid, person, held, names),
-          ...pending.map(({ eid }) => ({ entity: { eid }, tombstone: {} })),
-        ]
-        await Promise.all([
-          entities.length && ctx.dir.stamp({ entities }, vouched(who)),
-          them.write.length && stamp(ctx.env, { entities: them.write }),
-        ])
-        return {
-          text: `${email} holds ${
-            names.join(', ')
-          } on ${space.slug}/${app.slug}`,
-          space,
-          value: { invited: false },
-        }
-      }
-      if (!app && had) {
-        await Promise.all([
-          ctx.dir.changeMember(had, want, vouched(who)),
-          them.write.length && stamp(ctx.env, { entities: them.write }),
-        ])
-        let unreached = !reaches(want, had.role)
-          ? await leftWith(ctx.dir, space, person, want, vouched(who))
-          : []
-        return {
-          text:
-            `${email} is now ${
-              an(want)
-            } ${want} of ${space.slug} (was ${had.role})` +
-            operatorsOut(unreached),
-          space,
-          value: { invited: false, unreached: unreached.map((s) => s.slug) },
-        }
-      }
-      // Anyone else is invited, and nothing is theirs until they accept
-      // (invite.ts, T-37880). The letter is counted on the inviter's hour,
-      // written in the one batch with the invitation and the person it names,
-      // and never on the space's monthly emails (T-131892).
-      if (counting.status == 'rejected') throw counting.reason
-      let matched = new Map(pending.map((row) => [row.role, row]))
-      let spare = pending.filter((row) => !names.includes(row.role))
-      let rows = names.map((role) => ({
-        entity: {
-          eid: matched.get(role)?.eid ?? spare.shift()?.eid ?? mintEid(),
-        },
-        invite: { to, person, role },
-      }))
-      let eid = rows[0].entity.eid
-      await c.time('invite', () =>
-        ctx.dir.stamp({
-          entities: [
-            ...them.write,
-            ...rows,
-            ...spare.map((row) => ({
-              entity: { eid: row.eid },
-              tombstone: {},
-            })),
-            counting.value,
-          ],
-        }, vouched(who)))
-      // The letter goes after the answer (T-124082): posting it was a second
-      // of the call, and the answer says nothing that depends on it. One that
-      // will not leave is reported where it fails (invite.ts `send`), and
-      // their People list says no letter went (people.ts).
-      background(
-        send(ctx.env, ctx.dir, {
-          invite: eid,
-          place: { space, app },
-          email,
-          role: names.join(', '),
-          by: ctx.person,
-          name,
-          note,
-        }).then(
-          () => {},
-          (e) => caught(e, { tool: 'member_add', space: space.slug }),
-        ),
-      )
-      return {
-        text: invitedWords({
-          email,
-          role: names.join(', '),
-          place: { space, app },
-          standing: !!standing,
-          note,
-        }),
-        space,
-        value: { invited: true },
-      }
-    },
-  },
-  {
-    name: 'member_remove',
-    role: 'owner',
-    destructive: true,
-    idempotent: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        email: str('their email address'),
-        app: str(
-          'the app slug they were invited to: revokes that app invitation ' +
-            'and leaves the rest. Omit to revoke space-wide membership; ' +
-            'independent app invitations remain',
-        ),
-      },
-      required: ['email'],
-    },
-    run: async (ctx, args) => {
-      let { space, who } = await owns(ctx, args)
-      let email = address(args.email)
-      let person = await ctx.dir.personAt(email)
-      // The other rung, taken back (T-37615): a guest of one app holds a
-      // grant and no seat, so asking the roster about them answers nobody.
-      let app = args.app == null
-        ? null
-        : await ctx.dir.app(space, text(args.app, 'app'))
-      if (args.app != null && !app) throw await noApp(ctx, space, args.app)
-      // An invitation not yet accepted is withdrawn the same way: the row
-      // goes, and the letter's link opens onto nothing (invite.ts).
-      let pending = person
-        ? await ctx.dir.appInvites(app ? app.eid : space.eid, person)
-        : []
-      if (pending.length) {
-        await ctx.dir.apply({
-          entities: pending.map(({ eid }) => ({
-            entity: { eid },
-            tombstone: {},
-          })),
-        }, vouched(who))
-        return {
-          text: `the invitation for ${email} to ${space.slug}` +
-            (app ? `/${app.slug}` : '') + ' is withdrawn',
-          space,
-        }
-      }
-      let held = app && person ? await ctx.dir.appGrants(app, person) : []
-      // Removing someone already gone is done: the answer says so, so a
-      // retry stops here (T-5749).
-      if (app) {
-        if (!held.length) {
-          return {
-            text: `${email} is not a guest of ${space.slug}/${app.slug}; ` +
-              'nothing to remove',
-            space,
-          }
-        }
-        await ctx.dir.apply({
-          entities: held.map(({ eid }) => ({ entity: { eid }, tombstone: {} })),
-        }, vouched(who))
-        return {
-          text: `${email} no longer holds ${space.slug}/${app.slug}`,
-          space,
-        }
-      }
-      let had = person && await ctx.dir.member(space, person)
-      if (!had) {
-        return {
-          text: `${email} is not a member of ${space.slug}; nothing to remove`,
-          space,
-        }
-      }
-      await ctx.dir.changeMember(had, null, vouched(who))
-      // Nor do the Operators their seat let in (operator-reach.ts, T-708).
-      let unreached = await leftWith(
-        ctx.dir,
-        space,
-        person!,
-        null,
-        vouched(who),
-      )
-      // The removed person's lists moved the other way: every view the
-      // space's apps declared is out of their reach, and the member walk no
-      // longer finds them (declared.ts, T-33004).
-      if ((await ctx.dir.apps(space)).length) {
-        await reachChanged(ctx.env, person)
-      }
-      return {
-        text: `${email} is no longer a member of ${space.slug}` +
-          operatorsOut(unreached),
-        space,
-        value: { unreached: unreached.map((s) => s.slug) },
-      }
-    },
-  },
-  // The token that signs a terminal in (grants.ts, T-34385). It is the one
-  // tool here whose answer is a secret, so the words around it say what to do
-  // with it in one line and what it is worth in the next.
-  {
-    name: 'grant',
-    role: 'self',
-    // It mints; the undo of a mint is the revoke that is also here, and a
-    // revoke ends a token that was going to end anyway.
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        hours: {
-          type: 'number',
-          description: `how long it lasts, in hours: ${DEFAULT} by ` +
-            `default, more than ${GRANT_HOURS.exclusiveMinimum} and at most ${GRANT_HOURS.maximum}`,
-        },
-        space: str(
-          'limit it to this space slug: a token naming one reaches that ' +
-            "space's apps and nothing else of the person's",
-        ),
-        revoke: str(
-          'revoke a token instead of creating one: its id, a prefix of ' +
-            'one, or the token itself. Every other argument is ignored when ' +
-            'this is given',
-        ),
-      },
-      if: { not: { required: ['revoke'] } },
-      then: { properties: { hours: GRANT_HOURS } },
-    },
-    run: async (ctx, args) => {
-      let secret = ctx.env.SESSION_SECRET
-      let book = ledger(ctx.env.OAUTH_KV, ctx.dir)
-      if (!secret || !book) {
-        throw refuse('unavailable', 'grants are not switched on here')
-      }
-      if (ctx.who?.space && ctx.who.via == 'session') {
-        throw refuse(
-          'access',
-          'A credential for one space cannot manage account grants. ' +
-            'Use the connector or the browser where you signed in.',
-        )
-      }
-      if (args.revoke != null) {
-        let said = text(args.revoke, 'revoke')
-        // The token itself names its grant: what `yak logout` hands back, so
-        // a terminal ends the token it holds without ever reading its id.
-        // Never said back, since the answer is kept where a token must not be.
-        let token = said.startsWith(GRANT)
-        let named = token ? (await granted(said, secret, book))?.id : said
-        // A grant ends itself and nothing else: one that leaked must not be
-        // able to sign the person out of every other terminal.
-        if (ctx.who?.via == 'grant' && named != ctx.who.grant) {
-          throw refuse(
-            'access',
-            'This call is signed in with a grant, and a grant can revoke ' +
-              'only itself. Revoke others where you signed in — the ' +
-              'connector, or the browser.',
-          )
-        }
-        let gone = named ? await revoke(book, ctx.person, named) : []
-        return {
-          text: gone.length
-            ? `Revoked ${gone.join(', ')}. Whatever was holding ` +
-              `${gone.length > 1 ? 'those tokens' : 'that token'} is signed ` +
-              'out within the minute.'
-            : token
-            ? 'That token is not live: it expired, or was revoked already.'
-            : `Nothing of yours is named ${said}. A grant is gone the moment ` +
-              'it expires, so an old one needs no revoking.',
-        }
-      }
-      // A grant cannot mint a grant. Otherwise a token that leaked would keep
-      // minting itself a fresh one for as long as anybody held it, and a
-      // short life that renews itself is not a short life. One comes from
-      // where the person actually signed in.
-      if (ctx.who?.via == 'grant') {
-        throw refuse(
-          'access',
-          'This call is signed in with a grant, and a grant cannot mint ' +
-            'another. Ask for one where you signed in — the connector, or ' +
-            'the browser.',
-        )
-      }
-      // Naming a space they cannot reach is refused here, where the refusal
-      // can say which — a grant is never more than the person, so a narrowing
-      // to somewhere they do not belong would only ever be a token that
-      // reaches nothing.
-      let space = args.space == null ? null : (await inSpace(ctx, args)).space
-      let hours = args.hours == null ? DEFAULT : Number(args.hours)
-      let { grant, token } = await mint(secret, book, {
-        person: ctx.person,
-        space,
-        hours,
-      })
-      return {
-        text: `yak login ${token}\n\n` +
-          'Paste that line into a terminal where the `yak` CLI is ' +
-          'installed. The token is shown once and kept nowhere it can be ' +
-          'read back — if it is lost, mint another. It is this person, with ' +
-          'exactly the access they have here and no more, until ' +
-          `${new Date(grant.exp * 1000).toISOString()} — ` +
-          `${hours} ${hours == 1 ? 'hour' : 'hours'} from now.` +
-          (space ? ` It reaches ${space.slug} and no other space.` : '') +
-          `\n\nTake it back sooner: grant with revoke ${grant.id}.`,
-      }
-    },
-  },
+  ...seatRows,
+  grantRow,
   {
     name: 'screen_pair',
     destructive: false,

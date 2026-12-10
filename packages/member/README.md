@@ -412,11 +412,13 @@ invitation handler.
 
 ## Exports
 
-| Import path          | Exports                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------ |
-| `@yaks/member`       | Component definitions, access helpers, policy, write guard, plugin and error listed below. |
-| `@yaks/member/vocab` | `memberDoc` and `docs`, the array of vocabulary documents.                                 |
-| `@yaks/member/words` | `role`, `level`, `mode` and the access rules over them, without the rest of the package.   |
+| Import path          | Exports                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `@yaks/member`       | Component definitions, access helpers, policy, write guard, plugin and error listed below.     |
+| `@yaks/member/vocab` | `memberDoc` and `docs`, the array of vocabulary documents.                                     |
+| `@yaks/member/words` | `role`, `level`, `mode` and the access rules over them, without the rest of the package.       |
+| `@yaks/member/seats` | `memberTools(host)`: the connector's `member_add` and `member_remove`, and the words they say. |
+| `@yaks/member/grant` | `grantTool(host)`: the connector's `grant`, a sign-in token as the person, and its revoke.     |
 
 The main export includes:
 
@@ -437,6 +439,26 @@ The main export includes:
 | `memberKeywords`, `floorsIn`, `readersIn`, `shownIn`, `floored`, `conditioned`, `permitsIn`, `permitted`; `Permits` | Permission declarations, their validation and loaded forms.                                                     |
 | `personal`, `personalsIn`, `unowned`; `Personal`                                                                    | Person-owned policy, its validated declarations and their refusals.                                             |
 | `privacy`, `declarationsOf`, `kept`, `PRIVACY`; `Declared`, `Privacy`                                               | Each entity's kept privacy: how it is reckoned, written, found stale and read.                                  |
+
+## The guest list and grants as tools
+
+`memberTools(host)` (`./seats`) is the connector's `member_add` and
+`member_remove`: a seat on the space reaches every app in it, a grant on one app
+reaches that app alone, and anyone not already in is invited, holding nothing
+until they accept. Asking again revises the invitation that stands; removing
+withdraws a pending invitation before it touches a seat. `host.open(ctx, args)`
+answers `Seats`, the space the caller owns with its seats, grants and
+invitations, the writes as the caller, the inviter's letter count and the letter
+itself. `invitedWords`, `noteOf`, `seat` and `an` are the words and readings the
+tools use.
+
+`grantTool(host)` (`./grant`) is the connector's `grant`: a token that signs a
+terminal in as the person for a few hours, perhaps narrowed to one space. A
+grant revokes only itself and never mints another, and a credential narrowed to
+one space manages no grants. The host's `Ledger` keeps, mints and revokes them.
+
+Each row is a name, an input and `run`; the host gives it its title and
+description. yaks.app fills both hosts in workers/yak `tools.ts`.
 
 ## What is deliberately not here
 

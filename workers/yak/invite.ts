@@ -107,36 +107,6 @@ export let allowed = async (env: Env, dir: Directory, person: string) => {
   await stamp(env, { entities: [await room(dir, person)] })
 }
 
-/** The article a role takes: an editor, an owner, a viewer. */
-export let an = (role: string) => /^[aeiou]/i.test(role) ? 'an' : 'a'
-
-/**
- * What member_add tells the inviter once the invitation stands. Asked again
- * for somebody who never accepted, that is the news when they say they cannot
- * get in, so the answer says so first.
- */
-export let invitedWords = (o: {
-  email: string
-  role: string
-  place: Place
-  /** the invitation was already there, and another letter goes */
-  standing: boolean
-  note?: string
-}) => {
-  let { space, app } = o.place
-  return `${o.email} ${
-    o.standing ? 'had not accepted yet, and stays' : 'is'
-  } invited as ${an(o.role)} ${o.role} of ` +
-    (app
-      ? `${space.slug}/${app.slug} and nothing else in ${space.slug}`
-      : space.slug) +
-    ` — ${o.standing ? 'another letter' : 'the invitation'}${
-      o.note ? ' and your note are' : ' is'
-    } on its way to them. It is theirs once they accept it from ` +
-    `the letter, whose link also signs them in; until then nothing ` +
-    `of ${space.slug} is in their reach, and member_remove withdraws it`
-}
-
 /**
  * The letter for an invitation standing: the first, or another for somebody
  * who has not accepted yet. The space's Operator writes it (mail.ts `owe`),

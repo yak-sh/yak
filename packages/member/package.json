@@ -6,7 +6,9 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
-    "./words": "./words.ts"
+    "./words": "./words.ts",
+    "./seats": "./seats.ts",
+    "./grant": "./grant.ts"
   },
   "runs": {
     ".": [
@@ -24,6 +26,7 @@
     "@yaks/host": "0.2.36",
     "@yaks/match": "0.2.36",
     "@yaks/query": "0.2.36",
+    "@yaks/tools": "0.2.36",
     "@yaks/vocab": "0.2.36"
   },
   "devDependencies": {

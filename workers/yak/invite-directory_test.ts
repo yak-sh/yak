@@ -8,14 +8,7 @@ import {
 } from '@std/assert'
 import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import {
-  accept,
-  acceptLink,
-  door,
-  invitedWords,
-  placeOf,
-  taken,
-} from './invite.ts'
+import { accept, acceptLink, door, placeOf, taken } from './invite.ts'
 import { invitedHere, refusedSaid, shut, waiting } from './apps.ts'
 import { shared } from './side.ts'
 import { type Offer } from './pages.ts'
@@ -140,18 +133,6 @@ test("a private app's page tells an invited friend it waits, and a stranger noth
   assertStringIncludes(
     await (await at('bo')).text(),
     'No apps at this address',
-  )
-})
-
-test('asked again, the owner hears the friend never accepted', () => {
-  assertStringIncludes(
-    invitedWords({
-      email: emailOf('ana'),
-      role: 'editor',
-      place: { space, app: diary },
-      standing: true,
-    }),
-    'had not accepted yet',
   )
 })
 

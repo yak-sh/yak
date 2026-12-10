@@ -1,0 +1,112 @@
+import { test } from '@yaks/testing'
+import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
+import type { Bundle } from '@yaks/graph'
+import { CallError } from '@yaks/tools/errors'
+import { memberTools, type Named, noteOf, type Row, seat } from './seats.ts'
+
+test('a seat and a note are read as an owner gives them', () => {
+  assertEquals(seat('viewer'), 'viewer')
+  assertThrows(() => seat('admin'), CallError, 'one of owner, editor, viewer')
+  assertEquals(noteOf(' see you\x07 there '), 'see you there')
+  assertThrows(() => noteOf('x'.repeat(501)), CallError, 'at most 500')
+})
+
+// The space `ada`, its app `menu`, and what each call wrote and sent.
+let space = { eid: 'space', slug: 'ada' }
+let app = { eid: 'app', slug: 'menu' }
+let tools = (o: {
+  seats?: Record<string, Row>
+  invites?: Row[]
+  grants?: { eid: string }[]
+} = {}) => {
+  let wrote: Bundle[][] = [], sent: unknown[] = [], changed: unknown[] = []
+  let [add, remove] = memberTools<null, Named, Named>({
+    space: {},
+    friend: {},
+    address: (v) => String(v),
+    mint: () => 'minted',
+    time: (_ctx, _stage, run) => run(),
+    addressee: (_ctx, args) =>
+      Promise.resolve({
+        email: String(args.email),
+        them: { eid: `p:${args.email}`, write: [] },
+      }),
+    open: () =>
+      Promise.resolve({
+        space,
+        app: (slug) =>
+          slug == 'menu'
+            ? Promise.resolve(app)
+            : Promise.reject(new CallError('missing', `no app ${slug}`)),
+        personAt: (email) => Promise.resolve(`p:${email}`),
+        member: (person) => Promise.resolve(o.seats?.[person] ?? null),
+        grants: () => Promise.resolve(o.grants ?? []),
+        invites: () => Promise.resolve(o.invites ?? []),
+        roles: (_app, names) => Promise.resolve(names as string[]),
+        granting: (_app, person, _held, names) =>
+          names.map((role) => ({ entity: { eid: role }, grant: { person } })),
+        stamp: (b) => (wrote.push(b), Promise.resolve()),
+        apply: (b) => (wrote.push(b), Promise.resolve()),
+        platform: () => Promise.resolve(),
+        change: (
+          had,
+          role,
+        ) => (changed.push([had.eid, role]), Promise.resolve()),
+        leftWith: () => Promise.resolve([{ eid: 'o', slug: 'bob' }]),
+        left: () => Promise.resolve(),
+        room: () => Promise.resolve({ entity: { eid: 'counted' } }),
+        send: (letter) => sent.push(letter),
+      }),
+  })
+  let run = (t: typeof add) => (args: Record<string, unknown>) =>
+    t.run(null, args)
+  return { add: run(add), remove: run(remove), wrote, sent, changed }
+}
+
+test('somebody new is invited, counted on the inviter, and sent a letter', async () => {
+  let t = tools()
+  let { text, value } = await t.add({ email: 'cy@x.com', note: 'hi' })
+  assertEquals(value, { invited: true })
+  assertEquals(t.wrote[0].map((b) => b.entity.eid), ['minted', 'counted'])
+  assertEquals((t.sent[0] as { role: string }).role, 'editor')
+  assert(text.startsWith('cy@x.com is invited as an editor of ada'), text)
+})
+
+test('asking again revises the invitation that stands rather than adding one', async () => {
+  let t = tools({ invites: [{ eid: 'had', role: 'viewer' }] })
+  let { text } = await t.add({ email: 'cy@x.com', role: 'viewer' })
+  assertEquals(t.wrote[0][0].entity.eid, 'had')
+  assert(text.includes('had not accepted yet'), text)
+})
+
+test('a member is given another seat, and told which Operators that leaves out', async () => {
+  let seats = { 'p:cy@x.com': { eid: 'seat', role: 'owner' } }
+  let t = tools({ seats })
+  let { text } = await t.add({ email: 'cy@x.com', role: 'viewer' })
+  assertEquals(t.changed, [['seat', 'viewer']])
+  assertEquals(
+    text,
+    "cy@x.com is now a viewer of ada (was owner); bob's Operator no longer works there",
+  )
+  await assertRejects(
+    () => t.add({ email: 'cy@x.com', roles: ['cook'] }),
+    CallError,
+    'Name an app',
+  )
+})
+
+test('removing withdraws an invitation first, and someone gone is nothing to do', async () => {
+  let t = tools({ invites: [{ eid: 'inv', role: 'editor' }] })
+  assertEquals(
+    (await t.remove({ email: 'cy@x.com', app: 'menu' })).text,
+    'the invitation for cy@x.com to ada/menu is withdrawn',
+  )
+  assertEquals(
+    (await tools().remove({ email: 'cy@x.com' })).text,
+    'cy@x.com is not a member of ada; nothing to remove',
+  )
+  assertEquals(
+    (await tools().remove({ email: 'cy@x.com', app: 'menu' })).text,
+    'cy@x.com is not a guest of ada/menu; nothing to remove',
+  )
+})

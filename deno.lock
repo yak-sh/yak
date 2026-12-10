@@ -5113,6 +5113,7 @@
             "npm:@yaks/ram@0.2.36",
             "npm:@yaks/sqlite@0.2.36",
             "npm:@yaks/testing@0.2.36",
+            "npm:@yaks/tools@0.2.36",
             "npm:@yaks/vocab@0.2.36"
           ]
         }

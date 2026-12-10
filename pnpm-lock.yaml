@@ -3781,6 +3781,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.36
         version: link:../query
+      '@yaks/tools':
+        specifier: 0.2.36
+        version: link:../tools
       '@yaks/vocab':
         specifier: 0.2.36
         version: link:../vocab
