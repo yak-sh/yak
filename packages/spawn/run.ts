@@ -58,6 +58,7 @@ import { enqueue, sleep } from '@yaks/effects'
 import type { Room } from '@yaks/machine/room'
 import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
+import { human } from '@yaks/id'
 import {
   accounted,
   CLAIM,
@@ -65,18 +66,24 @@ import {
   firstRequest,
   latestRequest,
   parked,
+  planWait,
   type Reader,
   receiptOf,
+  reported,
   requested,
   rouse,
+  saidOf,
   SESSION,
   sessionEnv,
+  textOf,
   told as everything,
   unanswered,
+  unwait,
+  waitsOnPlans,
 } from '@yaks/session'
 import { pull, recount, type Tail, tail } from '@yaks/session/tail'
 import { home as signedIn, moveThread } from '@yaks/session/files'
-import { accountEid, signingIn } from '@yaks/model'
+import { accountEid, resetSaid, signingIn } from '@yaks/model'
 import { cached } from '@yaks/session/usage'
 import { kept } from '@yaks/session/service'
 import {
@@ -114,6 +121,7 @@ import {
   offered,
   PLAN_SPENT,
   PlanSpent,
+  roomAt,
   spentPlan,
 } from '@yaks/session/accounts'
 import { continuing } from './brief.ts'
@@ -251,6 +259,7 @@ let failure = (
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
+let str = (v: unknown): string => v == null ? '' : String(v)
 
 let one = async (
   g: Graph,
@@ -407,6 +416,57 @@ let moveOn = async (
     },
   ], { trusted: true })
   return true
+}
+
+// How long a run cut off waits where nothing says when its plan resets.
+const UNSAID = 60 * 60_000
+
+// A run its plan's limit ended, with no other account to go on in, waits on
+// budget (@yaks/session `planWait`) until an offered account has room again:
+// when the plan readings say one does (`roomAt`), else when the limit's own
+// words say it resets, else an hour on. Then its operator is knocked with the
+// run, its task and what it was doing, and chooses whether it resumes. The
+// session stays live meanwhile: a sweep that marked it over before the wait
+// was written is undone.
+let waitOnPlan = async (g: Graph, session: string, o: Opts): Promise<void> => {
+  if (!waitsOnPlans(g)) return
+  let job = await asked(g, session).catch(() => null)
+  let adapter = adapterOf(job, o)
+  let runner = adapter?.account
+  if (!job || job.recorded || !adapter || !runner) return
+  let env = runEnv(adapter, job, o)
+  let from = signedIn(runner, { get: (name) => env[name] })
+  let now = (o.clock ?? systemClock).now()
+  let end = await receiptOf(g, session)
+  let limit = str(comp(end, 'content')?.body)
+  let read = await roomAt(g, runner, now, (g) => cached(g, o.usage))
+  let at = read && Date.parse(read) > now
+    ? read
+    : resetSaid(limit, now) ?? new Date(now + UNSAID).toISOString()
+  let name = human(g.vocab)
+  let [row] = await g.get([session], [SESSION])
+  let { tasks } = await reported(g, session)
+  let worked = tasks.length ? await g.get(tasks, ['doc']) : []
+  let said = await saidOf(g, session)
+  let doing = said ? textOf(said) : ''
+  let note = [
+    `${name(row)}${
+      worked.map((t) => ` on ${name(t)} (${str(comp(t, 'doc')?.title)})`)
+        .join(',')
+    } was cut off by its plan's limit, and no other account had room. ` +
+    'An account has room now: resume it (session_send), rebrief it, or ' +
+    'stop it.',
+    limit && `Its ending: ${limit}`,
+    doing && `What it was doing:\n\n${doing}`,
+  ].filter(Boolean).join('\n\n')
+  await g.apply([
+    planWait(session, {
+      at,
+      ...from ? { account: accountEid(from) } : {},
+      note,
+    }),
+    { entity: { eid: session }, [SESSION]: { ended: null } },
+  ], { trusted: true, stamp: false })
 }
 
 // The environment a run starts in: the server's own, the adapter's
@@ -792,8 +852,10 @@ let take = async (
   if (unlaunched(row) && await watcherOf(g, row) != 'over') return false
   let was = held(row)
   let p = (was[PROCESS] ?? {}) as Process
+  // A run waiting on budget is dealt with once it runs again.
+  let waited = await unwait(g, session)
   try {
-    await g.apply([{
+    await g.apply([...waited, {
       entity: { eid: session },
       // Every claim writes over a value the last one left: a first run's
       // `cwd`, a later run's `command`, which only a launch writes.
@@ -829,7 +891,10 @@ export let finish = async (
   try {
     // A run carried on in another account, or retried, goes on as one that
     // ended well.
-    if (next == 'limit' && await moveOn(g, session, o)) return true
+    if (next == 'limit') {
+      if (await moveOn(g, session, o)) return true
+      await waitOnPlan(g, session, o)
+    }
     if (next == 'restart') return true
     if (next == 'retry') return await retry(g, session), true
     let well = cleanEnd(await ran(g, session))

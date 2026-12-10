@@ -6,7 +6,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { absolute } from '@yaks/file/local'
 import { accountEid, ACCOUNTS } from '@yaks/model'
-import { freest, type Reading } from '@yaks/model/route'
+import { freed, freest, type Reading } from '@yaks/model/route'
 import { line } from '@yaks/query'
 
 /** An account a run signs in with: its row, and its directory; `closed`
@@ -132,6 +132,56 @@ export let assigning = <T>(g: Graph, choose: () => Promise<T>): Promise<T> => {
   return turn
 }
 
+// The plan readings of these account rows: their `rate_limit` rows, and
+// Claude's usage cache where one of them is Claude's.
+let readingsOf = async (
+  g: Graph,
+  rows: Bundle[],
+  readUsage?: ReadUsage,
+): Promise<Reading[]> => {
+  let [readings, cache] = await Promise.all([
+    g.read(
+      line`.rate_limit.account=${
+        rows.map((b) => b.entity.eid)
+      } .fields=rate_limit`,
+    ),
+    readUsage &&
+      rows.some((b) =>
+        comp(b, 'account')?.provider == identityEid('provider', ['claude'])
+      )
+      ? readUsage(g)
+      : [],
+  ])
+  return [...cache.filter((b) => b.rate_limit), ...readings]
+    .map((b) => b.rate_limit as Reading)
+}
+
+/**
+ * When an offered account of a CLI's provider has room for a run again, as
+ * its plan readings say (@yaks/model `freed`): `now` where one has room
+ * already, and nothing where no reading says when a spent window resets.
+ *
+ * ```ts
+ * import { roomAt } from '@yaks/session/accounts'
+ *
+ * // let at = await roomAt(graph, 'claude', Date.now())
+ * ```
+ */
+export let roomAt = async (
+  g: Graph,
+  runner: string,
+  now: number,
+  readUsage?: ReadUsage,
+): Promise<string | undefined> => {
+  let rows = await offeredTo(g, runner, now)
+  if (!rows.length) return
+  return freed({
+    accounts: rows.map((b) => ({ account: b.entity.eid, name: '' })),
+    readings: await readingsOf(g, rows, readUsage),
+    now,
+  })
+}
+
 /** Rank offered account rows with the usage and assignments in this graph. */
 export let best = async (
   g: Graph,
@@ -143,14 +193,8 @@ export let best = async (
   let homes = new Map(
     rows.map((b) => [b.entity.eid, String(comp(b, 'account')!.home)]),
   )
-  let [readings, cache, kept, running] = await Promise.all([
-    g.read(line`.rate_limit.account=${[...homes.keys()]} .fields=rate_limit`),
-    readUsage &&
-      rows.some((b) =>
-        comp(b, 'account')?.provider == identityEid('provider', ['claude'])
-      )
-      ? readUsage(g)
-      : [],
+  let [readings, kept, running] = await Promise.all([
+    readingsOf(g, rows, readUsage),
     rows.length > 1 ? operated(g, homes) : [],
     rows.length > 1 ? assigned(g, now) : new Map<string, number>(),
   ])
@@ -160,8 +204,7 @@ export let best = async (
       name: home.slice(home.lastIndexOf('/') + 1),
       running: running.get(account),
     })),
-    readings: [...cache.filter((b) => b.rate_limit), ...readings]
-      .map((b) => b.rate_limit as Reading),
+    readings,
     now,
     kept,
   })

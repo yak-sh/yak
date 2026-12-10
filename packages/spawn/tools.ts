@@ -44,6 +44,7 @@ import {
   SESSION,
   sessionFor,
   sessionViews,
+  unwait,
   usingOf,
 } from '@yaks/session'
 import { render } from '@yaks/text'
@@ -553,11 +554,12 @@ export let runs = (
         managed = !row.native &&
           comp(provider, 'provider')?.transport == 'process'
       }
+      // A run stopped never resumes, so its wait on budget goes with it.
       await graph.apply(signed([{
         entity: { eid: managed ? row.entity.eid : uuid() },
         ...managed ? {} : { entry: { session: row.entity.eid } },
         stop: {},
-      }], who(call)))
+      }, ...await unwait(graph, row.entity.eid)], who(call)))
       return [said(call, `${name} asked to stop`)]
     },
 

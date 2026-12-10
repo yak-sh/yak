@@ -30,7 +30,8 @@
 // started the run or watches the task, only their reading is. When a helper
 // exits, each task it took one for reaches that session as one line: the
 // task, its verdict as the helper leaves it (done, cancelled, stopped for a
-// run somebody asked to stop, ended early for one that otherwise did not end
+// run somebody asked to stop, waiting on budget for one its plan's limit cut
+// off, ended early for one that otherwise did not end
 // cleanly, or not ready), and the report's id.
 //
 // The helpers' trail is `.helping.project=<project>`: each session, with what
@@ -51,6 +52,7 @@ import { HELPER, HELPING, ROUTINE } from './routine.ts'
 import { operatorOf } from './watch.ts'
 import { STOP_ENTRY } from './native.ts'
 import { cleanEnd } from './wake.ts'
+import { planWaits } from './plan-wait.ts'
 import { settled, statusOf } from '@yaks/task'
 
 type G = Pick<Graph, 'vocab' | 'read' | 'get' | 'apply'>
@@ -347,11 +349,17 @@ let hearer = async (g: G, item: Bundle): Promise<Eid | undefined> => {
 }
 
 // The verdict on a task as a helper leaves it: settled; for a run somebody
-// asked to stop, stopped; for one that did not end cleanly otherwise, ended
-// early; and otherwise not ready.
-let verdict = (status: string | null, run?: Bundle): string => {
+// asked to stop, stopped; for one its plan's limit left waiting on budget,
+// until when; for one that did not end cleanly otherwise, ended early; and
+// otherwise not ready.
+let verdict = (
+  status: string | null,
+  run?: Bundle,
+  waits?: string,
+): string => {
   if (status == 'done' || status == 'cancelled') return status
   if (run?.[STOP_ENTRY]) return 'stopped'
+  if (waits) return `waits on budget until ${waits}`
   return run && !cleanEnd(run) ? 'ended early' : 'not ready'
 }
 
@@ -389,12 +397,13 @@ let verdicts = async (g: G, helper: Bundle): Promise<void> => {
     let status = statusOf(g.vocab, task)
     if (report ? !run?.process || !run.exit : !settled(status)) continue
     seen.add(task.entity.eid)
+    let waits = run && (await planWaits(g, [via])).get(via)
     let title = fold(str(comp(task, 'doc').title), 80)
     await handUp(
       g,
       helper,
       `told ${task.entity.eid}`,
-      `${name(task)} ${verdict(status, run)}` +
+      `${name(task)} ${verdict(status, run, waits)}` +
         (title ? `: ${title}` : '') +
         (report ? ` (report ${name(item)})` : ''),
       await hearer(g, item),

@@ -272,6 +272,70 @@ const FULL = 90
 // headroom weighs twice as much as the same difference in weekly pace.
 const RUN = 20
 
+// An account's newest reading of a window, of the plan or of its limit on
+// one model.
+let newestOf = (
+  readings: Reading[],
+  account: Eid,
+  window: number,
+  capped = false,
+) =>
+  readings.filter((r) =>
+    r.account == account && r.window == window && !r.model == !capped
+  ).sort((x, y) => (y.at ?? '').localeCompare(x.at ?? ''))[0]
+
+// Whether a reading is of a window its account has spent: its five hours
+// nearly used, or its week used up, however far under pace a Fable reset
+// would put it.
+let spends = (r: Reading, now: number) =>
+  !(r.resets && Date.parse(r.resets) <= now) &&
+  r.used >= (r.window == WEEK ? 100 : FULL)
+
+/**
+ * When the first of these accounts has room for a run again, as
+ * {@link freest} weighs room: the latest reset among each account's spent
+ * windows, the soonest of those. `now` where one has room already. Nothing
+ * where an account's spent window says no reset, or there are no accounts.
+ *
+ * ```ts
+ * import { freed } from './route.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let now = Date.parse('2026-12-10T12:00:00Z')
+ * let read = (account: string, window: number, used: number, resets?: string) =>
+ *   ({ provider: 'claude', account, window, used, resets })
+ * let accounts = [{ account: 'a', name: 'a' }, { account: 'b', name: 'b' }]
+ * // Each account's five hours spent: the sooner reset.
+ * equal(freed({ accounts, now, readings: [
+ *   read('a', 300, 100, '2026-12-10T15:00:00Z'),
+ *   read('b', 300, 95, '2026-12-10T14:00:00Z'),
+ * ] }), '2026-12-10T14:00:00Z')
+ * // An account whose week is spent too is free once both reset.
+ * equal(freed({ accounts: accounts.slice(0, 1), now, readings: [
+ *   read('a', 300, 100, '2026-12-10T15:00:00Z'),
+ *   read('a', 10080, 100, '2026-12-12T00:00:00Z'),
+ * ] }), '2026-12-12T00:00:00Z')
+ * // One with room is free now.
+ * equal(freed({ accounts, now, readings: [read('a', 300, 100, '2026-12-10T15:00:00Z')] }), '2026-12-10T12:00:00.000Z')
+ * equal(freed({ accounts: accounts.slice(0, 1), now, readings: [read('a', 300, 100)] }), undefined)
+ * ```
+ */
+export let freed = (
+  asked: { accounts: Account[]; readings: Reading[]; now: number },
+): string | undefined => {
+  let { readings, now } = asked
+  let times = asked.accounts.map((a) => {
+    let spent = [WEEK, HOURS].map((w) => newestOf(readings, a.account, w))
+      .filter((r): r is Reading => !!r && spends(r, now))
+    if (spent.some((r) => !r.resets)) return undefined
+    return Math.max(now, ...spent.map((r) => Date.parse(r.resets!)))
+  }).filter((t): t is number => t != null)
+  if (!times.length) return undefined
+  let first = Math.min(...times)
+  let said = readings.find((r) => r.resets && Date.parse(r.resets) == first)
+  return said?.resets ?? new Date(first).toISOString()
+}
+
 /**
  * Rank account headroom by weekly pace ({@link pace}), five-hour usage, and
  * work already assigned. Subtract five-hour usage and 20 points per assigned
@@ -347,18 +411,10 @@ export let freest = (
   let { readings, now } = asked
   let kept = new Set(asked.kept)
   let current = (r: Reading) => !(r.resets && Date.parse(r.resets) <= now)
-  // An account's newest reading of a window, of the plan or of its limit on
-  // one model.
   let newest = (a: Account, window: number, capped = false) =>
-    readings.filter((r) =>
-      r.account == a.account && r.window == window && !r.model == !capped
-    ).sort((x, y) => (y.at ?? '').localeCompare(x.at ?? ''))[0]
-  // The reading of a window it has spent: its five hours nearly used, or its
-  // week used up, however far under pace a Fable reset would put it.
+    newestOf(readings, a.account, window, capped)
   let spent = (week?: Reading, hours?: Reading) =>
-    [week, hours].find((r) =>
-      r && current(r) && r.used >= (r.window == WEEK ? 100 : FULL)
-    )
+    [week, hours].find((r) => r && spends(r, now))
   // Points under pace, and what the reason says where it is not a number.
   let weigh = (a: Account, r?: Reading): { under: number; fresh?: string } => {
     if (!r) return { under: 100, fresh: 'has no reading of its week' }

@@ -22,6 +22,7 @@ import {
   cleanEnd,
   entryStatus,
   parked,
+  planWaits,
   receiptOf,
   reported,
   saidOf,
@@ -83,6 +84,9 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
   let cut = await unfinished(g, session)
   let interrupted = row.stop ||
     comp(ending, 'failed')?.reason == 'Asked to stop'
+  // A run its plan's limit cut off, with no other account to go on in,
+  // waits on budget (./run.ts `waitOnPlan`).
+  let waits = (await planWaits(g, [session])).get(session)
   // A run somebody stopped ended as they asked: the title says so first, so
   // its reader does not take the signal's exit code for a crash.
   let exited = `exited ${str(comp(row, 'exit')?.code)}`
@@ -90,6 +94,8 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
     `${name(row)} — ${
       spent
         ? 'plan capacity unavailable'
+        : waits
+        ? `waits on budget until ${waits}`
         : interrupted
         ? `asked to stop, ${exited}`
         : exited
@@ -106,8 +112,16 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
   // `ended`): its last words are what it was doing, not what stopped it.
   let why = ending?.failed ? str(comp(ending, 'content')?.body) : ''
   let report = await reportOf(g, row)
-  let body = [title, why && `Ended: ${why}`, stopped, report != why && report]
-    .filter(Boolean).join('\n\n')
+  let wait = waits &&
+    `No other account had room. At ${waits}, when an account has room ` +
+      'again, you are knocked to resume it, rebrief it or stop it.'
+  let body = [
+    title,
+    why && `Ended: ${why}`,
+    wait,
+    stopped,
+    report != why && report,
+  ].filter(Boolean).join('\n\n')
   let reports = tasks.length ? tasks : ['']
   let actor = await speaking(g, row)
   for (let target of reports) {
@@ -119,6 +133,8 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
     let [task] = target ? await g.get([target]) : []
     let outcome = interrupted
       ? 'stopped'
+      : waits
+      ? 'open'
       : !cleanEnd(row) || ending?.failed
       ? 'failed'
       : cut.length || task?.task && !settled(statusOf(g.vocab, task))

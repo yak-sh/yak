@@ -824,6 +824,21 @@
         }
       }
     },
+    "plan_wait": {
+      "$id": "urn:uuid:7fe2b8db-47e5-4772-8ca0-2ab37ae5b4bc",
+      "component": true,
+      "type": "object",
+      "description": "on a wake aimed at a session a provider's plan limit cut off while no other offered account had room: the run waits on budget. The wake is due when an account has room again, and its firing knocks the session's operator, who resumes, rebriefs or stops it; nothing resumes it by itself. Until then the session stays live and session_list says when. A new run of the session, or a stop, clears the wake's `at`",
+      "properties": {
+        "account": {
+          "$id": "urn:uuid:44cf9c7d-a8f3-48c6-b5f3-b6a9ac698526",
+          "type": "string",
+          "ref": "account",
+          "death": "keep",
+          "description": "the account whose plan limit cut the run off"
+        }
+      }
+    },
     "woken": {
       "$id": "urn:uuid:721d56f9-7579-479e-95f1-faa540d6a800",
       "component": true,

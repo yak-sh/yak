@@ -15,7 +15,9 @@
 // it only mid-turn or while it is parked there (./wake.ts); otherwise the claim
 // goes with the mark. A wake still to fire that reaches it keeps it too
 // (./woken.ts `awaited`): a session that stays on a topic rests a day between
-// turns and is not over. Anything new said to it clears the mark (./reopen.ts).
+// turns and is not over. So does a run's wait on budget (./plan-wait.ts),
+// until its operator is knocked. Anything new said to it clears the mark
+// (./reopen.ts).
 
 import { line } from '@yaks/query'
 import * as fs from '@yaks/file/io'
@@ -29,6 +31,7 @@ import { versionOf } from './files.ts'
 import { UNFINISHED } from './state.ts'
 import { parked } from './wake.ts'
 import { awaited } from './woken.ts'
+import { planWaits } from './plan-wait.ts'
 
 // A log this recent may belong to a process that has yet to list itself.
 let SETTLING = 5 * 60 * 1000
@@ -145,6 +148,7 @@ export let goneSessions = async (g: Graph, o: Sweep = {}): Promise<Eid[]> => {
   }
   let holding = new Set(held.map((b) => String(comp(b, CLAIM).session)))
   let coming = await awaited(g)
+  let budget = await planWaits(g)
   await read([...new Set([...open.map((b) => b.entity.eid), ...holding])])
   // A subagent runs in the process of the session at the top of its line.
   let root = async (b: Bundle): Promise<Bundle> => {
@@ -166,6 +170,7 @@ export let goneSessions = async (g: Graph, o: Sweep = {}): Promise<Eid[]> => {
     let owes = UNFINISHED.includes(String(s.status))
     let rests = !owes && !holding.has(eid)
     if (b.process) {
+      if (budget.has(eid)) continue
       if (b.exit && (rests || (owes && s.transcript))) gone.push(eid)
       continue
     }
@@ -175,7 +180,7 @@ export let goneSessions = async (g: Graph, o: Sweep = {}): Promise<Eid[]> => {
     // what it holds does only while its turn is unfinished or it is parked
     // there.
     if (!path) {
-      let keeps = coming.has(eid) ||
+      let keeps = coming.has(eid) || budget.has(eid) ||
         holding.has(eid) && (owes || await parked(g, eid))
       if (!keeps && await quiet(g, b, now - (owes ? STALLED : QUIET))) {
         gone.push(eid)

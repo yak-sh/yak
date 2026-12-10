@@ -14,7 +14,7 @@ import { processes } from '@yaks/process'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { onDisk } from '@yaks/file/local'
-import { sessionDerived, sessions } from '@yaks/session'
+import { planWaits, sessionDerived, sessions, unwait } from '@yaks/session'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../sqlite/testing.ts'
 import { claude } from './adapters.ts'
@@ -499,6 +499,20 @@ test("a run its five hours end carries on in another account with room, its thre
     let ending = (await entries(g)).filter((e) => e.stop)
       .map((e) => comp(e, 'failed')?.reason)
     assertEquals(ending, ['Plan limit reached', 'Plan limit reached'])
+    // No account has room: it waits on budget until the first five hours
+    // reset, live meanwhile, and its starter hears when.
+    let reset = '2026-11-24T19:50:00.000Z'
+    let [wait] = await g.read('.plan_wait .wake *')
+    assertEquals(
+      [comp(wait, 'wake').target, comp(wait, 'wake').at],
+      ['S1', reset],
+    )
+    assertEquals(comp(wait, 'plan_wait').account, accountEid(jeff))
+    assertStringIncludes(String(comp(wait, 'wake').note), 'resume it')
+    assertEquals([...await planWaits(g, ['S1'])], [['S1', reset]])
+    assertEquals(comp((await g.get(['S1']))[0], 'session')?.ended, undefined)
+    // A new run of it is the wait dealt with.
+    assertEquals((await unwait(g, 'S1')).length, 1)
   } finally {
     Deno.removeSync(dir, { recursive: true })
   }

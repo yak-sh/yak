@@ -228,3 +228,81 @@ export let limitRows = (read: Limit[], at?: string): Bundle[] => {
     })),
   ]
 }
+
+const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
+
+// The milliseconds a time zone is ahead of UTC at `at`.
+let offset = (zone: string, at: number): number => {
+  let parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    }).formatToParts(at).map((p) => [p.type, Number(p.value)]),
+  )
+  let wall = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second,
+  )
+  return wall - Math.floor(at / 1000) * 1000
+}
+
+/**
+ * When a provider's limit message says its window resets, as Claude says it
+ * ("You've hit your 5-hour limit · resets 10pm (America/Detroit)", "resets
+ * Dec 12, 5pm"): the next such moment after `now`, in the zone it names, else
+ * UTC. Nothing where the text says no reset.
+ *
+ * ```ts
+ * import { resetSaid } from './limits.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let now = Date.parse('2026-12-09T20:00:00Z') // 3pm in Detroit
+ * equal(resetSaid("You've hit your 5-hour limit · resets 10pm (America/Detroit)", now), '2026-12-10T03:00:00.000Z')
+ * equal(resetSaid('resets 3:50pm (America/Detroit)', now), '2026-12-09T20:50:00.000Z')
+ * equal(resetSaid('resets 2:30pm (America/Detroit)', now), '2026-12-10T19:30:00.000Z')
+ * equal(resetSaid('resets Dec 12, 5pm (America/Detroit)', now), '2026-12-12T22:00:00.000Z')
+ * equal(resetSaid('resets 12am', now), '2026-12-10T00:00:00.000Z')
+ * equal(resetSaid("You've reached your Fable limit.", now), undefined)
+ * ```
+ */
+export let resetSaid = (text: string, now: number): string | undefined => {
+  let m = text.match(
+    /resets\s+(?:([a-z]{3})[a-z]*\s+(\d{1,2}),?\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([^)]+)\))?/i,
+  )
+  if (!m) return undefined
+  let [, month, day, h, min, half, zone = 'UTC'] = m
+  let hour = Number(h) % 12 + (half.toLowerCase() == 'pm' ? 12 : 0)
+  let shift: number
+  try {
+    shift = offset(zone, now)
+  } catch {
+    return undefined
+  }
+  let wall = new Date(now + shift)
+  let at = (y: number, mo: number, d: number) => {
+    let guess = Date.UTC(y, mo, d, hour, Number(min ?? 0)) - shift
+    // Across a change of offset, the zone's own offset at that moment.
+    return guess + shift - offset(zone, guess)
+  }
+  let y = wall.getUTCFullYear()
+  if (month) {
+    let mo = MONTHS.indexOf(month.toLowerCase())
+    if (mo < 0) return undefined
+    let t = at(y, mo, Number(day))
+    if (t <= now) t = at(y + 1, mo, Number(day))
+    return new Date(t).toISOString()
+  }
+  let t = at(y, wall.getUTCMonth(), wall.getUTCDate())
+  if (t <= now) t = at(y, wall.getUTCMonth(), wall.getUTCDate() + 1)
+  return new Date(t).toISOString()
+}

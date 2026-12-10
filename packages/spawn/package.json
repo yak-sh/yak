@@ -48,6 +48,7 @@
     "@yaks/sqlite": "0.2.36",
     "@yaks/task": "0.2.36",
     "@yaks/testing": "0.2.36",
+    "@yaks/wake": "0.2.36",
     "smol-toml": "^1.9.1"
   }
 }

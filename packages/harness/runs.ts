@@ -37,7 +37,14 @@ import {
   stringify,
   sub,
 } from '@yaks/query'
-import { ask, askedOf, handoffOf, newestOf, usingOf } from '@yaks/session'
+import {
+  ask,
+  askedOf,
+  handoffOf,
+  newestOf,
+  planWaitLine,
+  usingOf,
+} from '@yaks/session'
 import { human } from '@yaks/id'
 import { changes } from '@yaks/session/wait'
 import { begin, seed, through } from './agent.ts'
@@ -279,8 +286,11 @@ let sessionList: Runs[string] = async (call, graph) => {
       .clauses,
   ))
   let page = rows.slice(0, size)
-  let waiting = await waitingStarts(graph, page)
-  if (rows.length <= size && !waiting) return page
+  let [waiting, budget] = await Promise.all([
+    waitingStarts(graph, page),
+    planWaitLine(graph, page),
+  ])
+  if (rows.length <= size && !waiting && !budget) return page
   // The first `.after` of a query is the one it reads from, so the next page's
   // query replaces the cursor this one arrived with.
   let rest = asked.clauses.filter((c) => c.kind != 'after')
@@ -293,6 +303,7 @@ let sessionList: Runs[string] = async (call, graph) => {
     content: {
       body: [
         waiting,
+        budget,
         next && (
           `More sessions match than this page of ${size}. Query ` +
           `\`${next}\` reads the next page, a larger limit a longer one, and ` +

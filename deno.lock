@@ -5853,6 +5853,7 @@
             "npm:@yaks/text@0.2.36",
             "npm:@yaks/tools@0.2.36",
             "npm:@yaks/vocab@0.2.36",
+            "npm:@yaks/wake@0.2.36",
             "npm:smol-toml@^1.9.1"
           ]
         }

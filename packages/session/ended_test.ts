@@ -22,6 +22,7 @@ import { sessionDoc } from './comp.ts'
 import { attemptComputed } from './attempt.ts'
 import { statusComputed } from './state.ts'
 import { endGone, runningSessions } from './ended.ts'
+import { planWait } from './plan-wait.ts'
 import { sessions } from './plugin.ts'
 import { running as runner } from './run.ts'
 import { versionOf } from './files.ts'
@@ -433,6 +434,24 @@ test('a managed run is ended by its exit, never by the process files', async () 
     exit: { code: 1 },
   })
   assertEquals(await sweep(g), ['off'])
+})
+
+test('a managed run its plan limit cut off stays live while it waits on budget', async () => {
+  let s = store(), g = locked(s)
+  for (let eid of ['waits', 'fired']) {
+    await session(s, g, eid, eid, log(3), {
+      entity: { eid },
+      process: { pid: 7 },
+      exit: { code: 1 },
+    })
+  }
+  let at = new Date(Date.now() + HOUR).toISOString()
+  await seed(
+    s,
+    planWait('waits', { at, note: 'resume it' }),
+    { ...planWait('fired', { at, note: 'resume it' }), wake: { at: null } },
+  )
+  assertEquals(await sweep(g), ['fired'])
 })
 
 test('a managed run that exited and rests is marked unless it is parked on a claim', async () => {

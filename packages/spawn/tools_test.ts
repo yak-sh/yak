@@ -26,12 +26,15 @@ import { personaDoc } from '@yaks/persona'
 import {
   actorOf,
   carrying,
+  planWait,
+  planWaits,
   sessionDoc,
   sessions,
   statusOf,
   wake,
 } from '@yaks/session'
 import { toolsDoc } from '@yaks/tools/vocab'
+import { wakeDoc } from '@yaks/wake/vocab'
 import { fileDoc } from '@yaks/file/vocab'
 import { machineDoc } from '@yaks/machine/vocab'
 import {
@@ -71,6 +74,7 @@ let host = () => {
       edgeDoc,
       notifyDoc,
       provenanceDoc,
+      wakeDoc,
     ],
     [kernelKeywords, idKeywords, nameKeywords, edgeKeywords],
   )
@@ -849,6 +853,22 @@ for (
     assert(read() < 100, `read ${read()} rows`)
   })
 }
+
+test('a stop takes a run off its wait on budget, so it never resumes', async () => {
+  let { g } = host()
+  await g.apply([
+    {
+      entity: { eid: 's' },
+      session: {},
+      process: { pid: 1 },
+      exit: { code: 1 },
+    },
+    planWait('s', { at: '2026-12-11T03:00:00.000Z', note: 'resume it' }),
+  ])
+  assertEquals([...await planWaits(g, ['s'])].length, 1)
+  await tools.session_stop!(...asked(g, { session: 's' }))
+  assertEquals([...await planWaits(g, ['s'])], [])
+})
 
 test('a wait answers "still running" rather than killing anything', async () => {
   let { g } = host()

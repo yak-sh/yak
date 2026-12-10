@@ -18,6 +18,7 @@ import { projectDoc } from '@yaks/project'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { notifyDoc } from '@yaks/notify'
 import { taskDoc } from '@yaks/task'
+import { wakeDoc } from '@yaks/wake/vocab'
 import { sessionDoc, sessions } from '@yaks/session'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { fileDoc } from '@yaks/file/vocab'
@@ -45,6 +46,7 @@ export let host: Vocab = loadVocab(
     personaDoc,
     projectDoc,
     taskDoc,
+    wakeDoc,
     spawnDoc,
   ],
   [edgeKeywords],

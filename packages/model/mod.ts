@@ -144,6 +144,7 @@ export {
   limitEid,
   limitRows,
   metering,
+  resetSaid,
   signingIn,
   spent,
 } from './limits.ts'

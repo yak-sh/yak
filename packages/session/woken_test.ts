@@ -27,6 +27,7 @@ import { sessionDoc } from './comp.ts'
 import { statusComputed } from './state.ts'
 import { running } from './run.ts'
 import { awaited } from './woken.ts'
+import { planWait } from './plan-wait.ts'
 import { listen } from './listen.ts'
 
 let vocab = loadVocab([
@@ -304,4 +305,18 @@ test('a wake that watches a query knocks only for a change, with what changed', 
     'What changed (1 new):',
   ])
   equal((await heard(SUN)).length, 1)
+})
+
+test('a run its plan limit cut off knocks its operator, not itself, when budget is back', async () => {
+  let b = await box(['operator', { operator: true }], ['cut', {}])
+  let note = 'S-1 was cut off by its plan limit: resume, rebrief or stop it.'
+  await b.g.apply([
+    ...halted('cut'),
+    planWait('cut', { at: new Date(SAT + HOUR).toISOString(), note }),
+  ], { trusted: true })
+  equal((await fire(b, SAT)).filter((k) => k.body == note), [])
+  equal((await fire(b, SAT + HOUR)).filter((k) => k.body == note), [{
+    target: 'operator',
+    body: note,
+  }])
 })

@@ -5468,6 +5468,9 @@ importers:
       '@yaks/testing':
         specifier: 0.2.36
         version: link:../testing
+      '@yaks/wake':
+        specifier: 0.2.36
+        version: link:../wake
       smol-toml:
         specifier: ^1.9.1
         version: 1.9.1
