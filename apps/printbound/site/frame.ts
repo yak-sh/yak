@@ -4,8 +4,11 @@
  *
  * Every link is written from the app's own address (`base`, ending in a
  * slash), so a page reads the same at printbound.net and under a space's
- * mount. */
+ * mount. A page is drawn to HTML by `draw`, which tells the kit's parts that
+ * `base`'s host is the page's own site, so a link to it stays in the tab. */
 import { type ComponentChildren, type FunctionComponent, h } from 'preact'
+import { renderToString } from 'preact-render-to-string'
+import { Site } from '@yaks/markdown/site'
 import { Button, Skip } from '@yaks/ui/parts'
 import { styleLinks } from '../look/links.ts'
 import { Foot, Mast, Wordmark } from './parts.ts'
@@ -86,6 +89,10 @@ export let Top: FunctionComponent<
     ),
   )
 }
+
+/** `node` as HTML, drawn on the site `base` is the address of. */
+export let draw = (base: string, node: ComponentChildren): string =>
+  renderToString(h(Site.Provider, { value: [new URL(base).hostname] }, node))
 
 /** The foot. */
 export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {

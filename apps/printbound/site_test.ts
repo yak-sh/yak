@@ -89,6 +89,17 @@ test('the home page links its studio, guides, look and pictures from the address
   }
 })
 
+test('a link to the app stays in the tab on its pages and the studio’s bar', async () => {
+  for (let place of PLACES) {
+    for (let at of ['', 'terms', 'studio', 'send-your-book']) {
+      let opened = await page(at, place)
+      let own = [...opened.querySelectorAll('a[href^="' + place[0] + '"]')]
+      ok(own.length > 0, at)
+      ok(own.every((a) => !a.hasAttribute('target')), at)
+    }
+  }
+})
+
 test('every guide and policy renders its released text without a file request', async () => {
   let before = reads.length
   for (let name of GUIDES) {

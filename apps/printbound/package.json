@@ -6,6 +6,7 @@
     "@yaks/draft": "platform",
     "@yaks/forms": "platform",
     "@yaks/ui": "platform",
+    "@yaks/markdown": "platform",
     "preact": "^10.29.1",
     "preact-render-to-string": "^6.7.0",
     "@yaks/print": "platform",

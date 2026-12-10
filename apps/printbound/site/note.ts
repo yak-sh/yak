@@ -1,8 +1,7 @@
 /** A short page that says one thing to one person: how their order stands,
  * what they chose about mail. Its title over what it holds, in the frame. */
 import { type ComponentChildren, h } from 'preact'
-import { renderToString } from 'preact-render-to-string'
-import { Page } from './frame.ts'
+import { draw, Page } from './frame.ts'
 import { Reading } from './parts.ts'
 
 /** The page, as a browser is sent it. */
@@ -11,7 +10,8 @@ export let note = (
   title: string,
   ...children: ComponentChildren[]
 ): string =>
-  '<!doctype html>\n' + renderToString(
+  '<!doctype html>\n' + draw(
+    base,
     h(
       Page,
       { base, head: title, description: '', path: '' },

@@ -7,7 +7,7 @@ import { h } from 'preact'
 import { renderToString } from 'preact-render-to-string'
 import { address, root, signIn } from '@yaks/store/request'
 import { styleLinks, stylesheets } from './look/links.ts'
-import { Bottom, Top } from './site/frame.ts'
+import { Bottom, draw, Top } from './site/frame.ts'
 import { Home } from './site/home.ts'
 import { Guide, read } from './site/doc.ts'
 import { SEND, Send } from './site/send.ts'
@@ -89,10 +89,10 @@ let framed = async (
       )
       .replace(
         '<!--mast-->',
-        renderToString(h(Top, { base, studio, signIn })),
+        draw(base, h(Top, { base, studio, signIn })),
       )
       .replace('<!--main-->', main)
-      .replace('<!--foot-->', renderToString(h(Bottom, { base }))),
+      .replace('<!--foot-->', draw(base, h(Bottom, { base }))),
     // The studio's bar says whether its visitor is signed in, so no cache
     // keeps it for another.
     {
@@ -111,7 +111,7 @@ let answers: Record<
     request: Request,
   ) => Response | Promise<Response>
 > = {
-  '': (_files, base) => page(renderToString(h(Home, { base }))),
+  '': (_files, base) => page(draw(base, h(Home, { base }))),
   studio: (files, base, request) =>
     framed(files, base, 'studio.html', {
       studio: true,
@@ -121,13 +121,13 @@ let answers: Record<
     }),
   [SEND]: (files, base) =>
     framed(files, base, 'send.html', {
-      main: renderToString(h(Send, { base })),
+      main: draw(base, h(Send, { base })),
     }),
   ...Object.fromEntries(
     Object.entries(guides).map(([path, source]) => [
       path,
       (_files: Files, base: string) =>
-        page(renderToString(h(Guide, { base, doc: read(source), path }))),
+        page(draw(base, h(Guide, { base, doc: read(source), path }))),
     ]),
   ),
   ...Object.fromEntries(
