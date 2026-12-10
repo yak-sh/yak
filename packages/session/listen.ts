@@ -35,7 +35,11 @@
 // persona it wears (@yaks/persona's `persona.home`, "the project it works
 // for"), with every project filed under that home at any depth, since a
 // sub-project's work is done under its parent's persona (@yaks/project). A
-// session wearing no persona has no project and hears only its own replies.
+// persona can run other projects beside its home (@yaks/persona's `runs`
+// edge from it to each), and those, with what is filed under them, are its
+// projects too: TaskMaster's persona is homed at the graph's project and runs
+// the ventures its owner handed it. A session wearing no persona has no
+// project and hears only its own replies.
 //
 // A letter no session wrote to, or whose writer can no longer hear it, is the
 // project's from the start: a new letter to the project's address (a platform
@@ -51,7 +55,7 @@
 //
 // What is held for a project a person operates is the operator's alone: a
 // project is operated when a session a person opened (`session.operator`)
-// wears a persona homed at it or at a project it is filed under. TaskMaster is
+// wears a persona homed at or running it or a project it is filed under. TaskMaster is
 // such a session, and the agents it starts wear the same persona, so without
 // this the first of them to call a tool would take the platform's feedback
 // at its hook. While no operator can hear, the item stays held, and the next
@@ -276,6 +280,48 @@ export let above = (tree: Projects, project: Eid): Eid[] => {
 
 type Routing = Pick<Graph, 'vocab' | 'read' | 'get'>
 
+/** The projects each of these personas works for at the top: its home, and
+ * each project it runs beside it (@yaks/persona's `runs` edges). */
+let roots = async (
+  g: Routing,
+  personas: Eid[],
+): Promise<Map<Eid, Eid[]>> => {
+  let out = new Map(personas.map((p) => [p, [] as Eid[]]))
+  if (!personas.length || !g.vocab.prop('persona', 'home')) return out
+  for (let b of await g.get(personas, ['persona'])) {
+    let home = str(comp(b, 'persona').home)
+    if (home) out.get(b.entity.eid)?.push(home)
+  }
+  for (let b of await ran(g, eq('edge.from', value(personas)))) {
+    out.get(str(comp(b, 'edge').from))?.push(str(comp(b, 'edge').to))
+  }
+  return out
+}
+
+/** The `runs` edges `clause` picks, each with its ends. */
+let ran = async (g: Routing, clause: Clause): Promise<Bundle[]> =>
+  g.vocab.comp('runs')
+    ? await g.read(and(present('runs'), clause, fields('edge.from', 'edge.to')))
+    : []
+
+/** The personas that work for any of these projects at the top: homed at
+ * one, or running one. */
+let reaching = async (g: Routing, projects: Eid[]): Promise<Eid[]> =>
+  projects.length && g.vocab.prop('persona', 'home')
+    ? [
+      ...new Set([
+        ...eids(
+          await g.read(and(
+            eq('persona.home', value(projects)),
+            fields('entity.eid'),
+          )),
+        ),
+        ...(await ran(g, eq('edge.to', value(projects))))
+          .map((b) => str(comp(b, 'edge').from)),
+      ]),
+    ]
+    : []
+
 let operators = async (
   g: Routing,
   reached: Eid[],
@@ -286,9 +332,11 @@ let operators = async (
   let known = tree ?? await projects(g)
   let homes = new Map(reached.map((p) => [p, above(known, p)]))
   let choices = [...new Set([...homes.values()].flat())]
+  let personas = await reaching(g, choices)
+  if (!personas.length) return new Map()
   let open = await g.read(and(
     eq(SESSION + '.operator', 'true'),
-    eq(SESSION + '.persona.persona.home', value(choices)),
+    eq(SESSION + '.persona', value(personas)),
     absent(SESSION + '.ended'),
     ...standing ? [present(SESSION + '.standing')] : [],
     fields(SESSION + '.persona', SESSION + '.standing'),
@@ -297,10 +345,7 @@ let operators = async (
   let live = open.filter((s) => !gone.has(s.entity.eid))
   if (!live.length) return new Map()
   let persona = (b: Bundle) => str(comp(b, SESSION).persona)
-  let homed = new Map(
-    (await g.get([...new Set(live.map(persona))], ['persona']))
-      .map((b) => [b.entity.eid, str(comp(b, 'persona').home)]),
-  )
+  let tops = await roots(g, [...new Set(live.map(persona))])
   // With one operator there is no transcript ordering to read.
   let ranked = live.length == 1
     ? live
@@ -316,7 +361,7 @@ let operators = async (
   let out = new Map<Eid, Eid>()
   for (let [project, ancestors] of homes) {
     let operator = ranked.find((s) =>
-      ancestors.includes(homed.get(persona(s)) ?? '')
+      tops.get(persona(s))?.some((p) => ancestors.includes(p))
     )
     if (operator) out.set(project, operator.entity.eid)
   }
@@ -348,26 +393,27 @@ export let below = (tree: Projects, project: Eid): Eid[] => {
   return found
 }
 
-/** The projects a session works for: the home of the persona it wears, and
- * every project filed under that home at any depth, from `tree` when the
- * caller keeps one. None when it wears no persona. */
+/** The projects a session works for: the home of the persona it wears and
+ * each project the persona runs, with every project filed under one at any
+ * depth, from `tree` when the caller keeps one. None when it wears no
+ * persona. */
 export let worksFor = async (
   graph: Pick<Graph, 'vocab' | 'read' | 'get'>,
   s: Bundle | undefined,
   tree?: Projects,
 ): Promise<Eid[]> => {
   let persona = str(comp(s, SESSION).persona)
-  if (!persona || !graph.vocab.prop('persona', 'home')) return []
-  let [worn] = await graph.read(
-    and(eq('entity.eid', persona), fields('persona.home')),
-  )
-  let home = str(comp(worn, 'persona').home)
-  return home ? below(tree ?? await projects(graph), home) : []
+  if (!persona) return []
+  let tops = (await roots(graph, [persona])).get(persona) ?? []
+  if (!tops.length) return []
+  let known = tree ?? await projects(graph)
+  return [...new Set(tops.flatMap((p) => below(known, p)))]
 }
 
 /** The projects among `reach` that no person operates: none of them is the
- * home, or filed under the home, of a persona a session a person opened
- * (`session.operator`) wears, whether or not that session can hear now. What
+ * home of a persona a session a person opened (`session.operator`) wears, a
+ * project it runs, or filed under one, whether or not that session can hear
+ * now. What
  * is held for an operated project waits for its operator. */
 let unoperated = async (
   graph: Pick<Graph, 'vocab' | 'read' | 'get'>,
@@ -379,8 +425,7 @@ let unoperated = async (
     line`.${SESSION}.operator=true&.${SESSION}.persona&.fields=${SESSION}.persona`,
   )
   let personas = [...new Set(worn.map((b) => str(comp(b, SESSION).persona)))]
-  let homes = personas.length ? await graph.get(personas, ['persona']) : []
-  let run = homes.map((b) => str(comp(b, 'persona').home)).filter(Boolean)
+  let run = [...(await roots(graph, personas)).values()].flat()
   if (!run.length) return reach
   let known = tree ?? await projects(graph)
   let operated = new Set(run.flatMap((home) => below(known, home)))
@@ -435,13 +480,15 @@ export let heirs = async (
       ],
     ),
   ]
-  // The native transcripts wearing a persona homed there, then those at work.
-  // The status is a read of its own: in one statement SQLite reads it off
-  // every session the path finds, outside ones included, before the tests
-  // beside it.
+  // The native transcripts wearing a persona homed there or running one of
+  // them, then those at work. The status is a read of its own: in one
+  // statement SQLite reads it off every session the path finds, outside ones
+  // included, before the tests beside it.
+  let personas = await reaching(graph, homes)
+  if (!personas.length) return []
   let homed = await natives(
     graph,
-    [eq(`${SESSION}.persona.persona.home`, value(homes))],
+    [eq(`${SESSION}.persona`, value(personas))],
     ['session.standing', 'session.operator'],
   )
   let working = await atWork(graph, eids(homed))

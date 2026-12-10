@@ -54,6 +54,15 @@
       },
       "description": "instructions an agent runs with: the doc body on the same entity is the instruction text"
     },
+    "runs": {
+      "$id": "urn:uuid:0ce3af4d-fc17-4486-9d37-f4f9f6df1437",
+      "component": true,
+      "type": "object",
+      "edge": "runs",
+      "reversed": "run by",
+      "properties": {},
+      "description": "the relation on a link from a persona to a project it runs beside its home: what is held for that project, and for every project filed under it, is the persona's as its home's is"
+    },
     "persona_read": {
       "tool": true,
       "page": true,

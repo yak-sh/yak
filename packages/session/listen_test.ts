@@ -12,6 +12,7 @@ import { projectDoc } from '@yaks/project/vocab'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeEid } from '@yaks/edge'
 import { sessionDoc } from './comp.ts'
 import { ended, hear, heirs, listen, pending, said } from './listen.ts'
 import { statusComputed } from './state.ts'
@@ -129,6 +130,7 @@ let words = loadVocab([
   toolsDoc,
   personaDoc,
   projectDoc,
+  edgeDoc,
 ], [idKeywords])
 let wrote = (by: string, to: string, n = 1): Bundle[] => [
   {
@@ -376,6 +378,30 @@ let away = await platform(
 let gone = await platform(
   { entity: { eid: 'master' }, session: { ended: true } },
 )
+// A venture beside the graph's project, which the operator's persona runs:
+// a customer writes to the venture's address, and a bug knocks the venture.
+let venture: Bundle[] = [
+  { entity: { eid: 'shop' }, project: {} },
+  { entity: { eid: 'till' }, email: { address: 'hello@shop.example' } },
+  { entity: { eid: 'till' }, filed: { project: 'shop' } },
+  {
+    entity: { eid: 'letter' },
+    mail: { from: 'customer@example.com', target: 'till' },
+    doc: { title: 'my book' },
+  },
+  {
+    entity: { eid: 'shop-bug' },
+    knock: { target: 'shop' },
+    doc: { body: 'x' },
+  },
+]
+let runs = (to: string): Bundle => ({
+  entity: { eid: edgeEid('common', 'runs', to) },
+  edge: { from: 'common', to },
+  runs: {},
+})
+let running = await platform(...venture, runs('shop'))
+let unrun = await platform(...venture)
 for (
   let [hears, session, heard, what] of [
     [
@@ -407,6 +433,24 @@ for (
       'returned',
       ['bug', 'feedback'],
       'the next session a person opens hears what was owed meanwhile',
+    ],
+    [
+      running,
+      'master',
+      ['bug', 'feedback', 'letter', 'shop-bug'],
+      'the operator hears what is held for a project its persona runs beside its home',
+    ],
+    [
+      running,
+      'worker',
+      ['nudge'],
+      'an agent wearing that persona does not take the run project’s letters',
+    ],
+    [
+      unrun,
+      'master',
+      ['bug', 'feedback'],
+      'a project the persona neither is homed at nor runs is not the operator’s',
     ],
   ] as const
 ) {
@@ -674,3 +718,19 @@ let scopedHeirs = await heirs({
 }, mixedHeirItems)
 test('hidden comment target filings cannot add project heirs', () =>
   equal(scopedHeirs, ['busy']))
+
+// The native standing operator, settled between turns, is woken for a letter
+// to a venture its persona runs, as for one to its home.
+let woken = office()
+await woken.apply([
+  { entity: { eid: 'graph' }, project: {} },
+  { entity: { eid: 'common' }, persona: { home: 'graph' } },
+  ...transcript('master', 'common', 'settled'),
+  { entity: { eid: 'master' }, session: { operator: true, standing: 'TM' } },
+  ...venture,
+  runs('shop'),
+], { trusted: true })
+test('a letter to a venture the persona runs wakes its native standing operator', async () =>
+  equal(await heirs(woken, await woken.get(['letter', 'shop-bug'])), [
+    'master',
+  ]))
