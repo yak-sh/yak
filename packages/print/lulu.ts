@@ -124,6 +124,50 @@ let receipt = (body: Wire): Receipt => {
   }
 }
 
+// The most characters Lulu takes in each address field it caps, as its
+// OpenAPI spec says, with the field in a customer's words.
+let caps: [keyof Address, number, string][] = [
+  ['name', 35, 'The name'],
+  ['street1', 30, 'The street address'],
+  ['street2', 30, 'The apartment or unit line'],
+  ['city', 30, 'The city'],
+  ['postcode', 64, 'The postal code'],
+]
+let length = (text = '') => [...text].length
+
+/** A street too long for one of Lulu's lines, broken between words onto the
+ * free second line when both halves fit, so nothing is lost. */
+let split = (a: Address): Address => {
+  if (length(a.street1) <= 30 || a.street2?.trim()) return a
+  let words = a.street1.trim().split(/\s+/), n = words.length
+  while (n > 1 && length(words.slice(0, n).join(' ')) > 30) n--
+  let street2 = words.slice(n).join(' ')
+  return street2 && length(street2) <= 30
+    ? { ...a, street1: words.slice(0, n).join(' ').replace(/,$/, ''), street2 }
+    : a
+}
+
+/** The address as Lulu takes it, or a refusal naming the field it won't. */
+let fit = (address: Address): Address => {
+  let a = split(address)
+  for (let [field, most, words] of caps) {
+    let n = length(a[field])
+    if (n > most) {
+      throw new InputError(
+        `${words} (${field}) is ${n} characters; Lulu takes at most ${most}. Shorten it.`,
+      )
+    }
+  }
+  if (!/^[A-Za-z]{2}$/.test(a.country_code)) {
+    throw new InputError(
+      "The country (country_code) must be the country's two-letter code, such as US.",
+    )
+  }
+  return a
+}
+
+/** The print as Lulu takes it, its address fitted to Lulu's fields, or a
+ * refusal to say to the customer. */
 export let validPrint = (input: Print): Print => {
   if (
     !Number.isSafeInteger(input.quantity) || input.quantity < 1 ||
@@ -134,7 +178,7 @@ export let validPrint = (input: Print): Print => {
   if (
     ![a.name, a.street1, a.city, a.country_code, a.postcode].every((s) =>
       typeof s === 'string' && s.trim()
-    ) ||
+    ) || (a.street2 != null && typeof a.street2 !== 'string') ||
     typeof a.phone_number !== 'string' ||
     !/^\+?[\d\s\-./()]{8,20}$/.test(a.phone_number)
   ) {
@@ -142,7 +186,7 @@ export let validPrint = (input: Print): Print => {
       'A complete shipping address and phone number are required',
     )
   }
-  return input
+  return { ...input, address: fit(a) }
 }
 
 let lines = (
@@ -238,8 +282,8 @@ export let lulu = (config: {
   }
   return {
     find,
-    quote: async (input) => {
-      validPrint(input)
+    quote: async (print) => {
+      let input = validPrint(print)
       let body = await call('/print-job-cost-calculations/', 'POST', {
         line_items: lines(input),
         ...destination(input),
@@ -264,8 +308,8 @@ export let lulu = (config: {
       }
       return result
     },
-    levels: async (input) => {
-      validPrint(input)
+    levels: async (print) => {
+      let input = validPrint(print)
       let a = input.address
       let options = await call<Option[]>('/shipping-options/', 'POST', {
         currency: input.currency,
@@ -301,8 +345,8 @@ export let lulu = (config: {
           : []
       })
     },
-    submit: async (reference, input, files) => {
-      validPrint(input)
+    submit: async (reference, print, files) => {
+      let input = validPrint(print)
       let body = await call('/print-jobs/', 'POST', {
         external_id: reference,
         contact_email: input.contact,

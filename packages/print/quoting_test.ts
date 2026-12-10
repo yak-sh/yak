@@ -381,6 +381,38 @@ test('a studio quote refuses an incomplete address before anything is scheduled'
   )
 })
 
+test("a street too long for Lulu's line is quoted on two, and a city too long is refused before anything is scheduled", async () => {
+  let { ask, step, document } = await fixture(() => Promise.resolve(3421))
+  let street1 = '1234 North Lakeshore Drive Unit 1207B'
+  let asked = await ask(
+    'quote_request',
+    order(document, { address: { ...address, street1 } }),
+    who,
+  ) as { id: string }
+  await step(asked.id)
+  let quote = await ask('quote_status', { request: asked.id }, who) as {
+    destination: { address: object }
+  }
+  equal(quote.destination.address, {
+    line1: '1234 North Lakeshore Drive',
+    line2: 'Unit 1207B',
+    city: 'Sturgis',
+    state: 'MI',
+    postal_code: '49091',
+    country: 'US',
+  })
+  await assertRejects(
+    () =>
+      ask(
+        'quote_request',
+        order(document, { address: { ...address, city: 'C'.repeat(31) } }),
+        who,
+      ),
+    InputError,
+    'The city (city) is 31 characters; Lulu takes at most 30. Shorten it.',
+  )
+})
+
 test('a printer refusal ends the studio quote with its reason', async () => {
   let { ask, step, document } = await fixture(() =>
     Promise.reject(new ProviderError('Lulu could not reach that address'))

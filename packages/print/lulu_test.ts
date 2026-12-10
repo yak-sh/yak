@@ -1,5 +1,11 @@
 import { equal, test } from '@yaks/testing'
-import { lulu, type Print, ProviderError } from './lulu.ts'
+import {
+  type Address,
+  lulu,
+  type Print,
+  ProviderError,
+  validPrint,
+} from './lulu.ts'
 import { AccessError } from './refusal.ts'
 
 let print: Print = {
@@ -209,6 +215,61 @@ test('Lulu cancellation uses the documented status update and requires confirmat
   await failed(() =>
     adapter(() => json({ name: 'IN_PRODUCTION' })).cancel('123')
   )
+})
+
+test("an address is fitted to Lulu's fields, or refused naming the field and its limit", () => {
+  let fitted = (address: Partial<Address>) => {
+    try {
+      return validPrint({ ...print, address: { ...print.address, ...address } })
+        .address
+    } catch (e) {
+      return (e as Error).message
+    }
+  }
+  let long = '1234 North Lakeshore Drive Unit 1207B'
+  let cases: [Partial<Address>, Partial<Address> | string][] = [
+    [{ street1: '1 A St' }, { street1: '1 A St' }],
+    [{ street1: long }, {
+      street1: '1234 North Lakeshore Drive',
+      street2: 'Unit 1207B',
+    }],
+    [{ street1: 'Lucky Garden, 11, West Gate, Wetherby' }, {
+      street1: 'Lucky Garden, 11, West Gate',
+      street2: 'Wetherby',
+    }],
+    [
+      { street1: long, street2: 'Rear' },
+      'The street address (street1) is 37 characters; Lulu takes at most 30. Shorten it.',
+    ],
+    [
+      { street1: 'A'.repeat(31) },
+      'The street address (street1) is 31 characters; Lulu takes at most 30. Shorten it.',
+    ],
+    [
+      { street2: 'Building C, Floor 4, Suite 4120' },
+      'The apartment or unit line (street2) is 31 characters; Lulu takes at most 30. Shorten it.',
+    ],
+    [
+      { name: 'Bartholomew Montgomery-Fitzwilliams' + 'X' },
+      'The name (name) is 36 characters; Lulu takes at most 35. Shorten it.',
+    ],
+    [
+      { city: 'Llanfairpwllgwyngyllgogerychwyrn' },
+      'The city (city) is 32 characters; Lulu takes at most 30. Shorten it.',
+    ],
+    [
+      { country_code: 'USA' },
+      "The country (country_code) must be the country's two-letter code, such as US.",
+    ],
+  ]
+  for (let [address, expected] of cases) {
+    equal(
+      fitted(address),
+      typeof expected == 'string'
+        ? expected
+        : { ...print.address, ...expected },
+    )
+  }
 })
 
 test('missing shipping phone fails before a provider call', async () => {
