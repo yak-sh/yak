@@ -321,6 +321,13 @@ export let runtime = async (
     throw await unready(env, seller, 'has incomplete print_service settings')
   }
   let now = () => new Date().toISOString()
+  let link = (blob: string) =>
+    json<{ url: string; expires: number }>(
+      seller.name,
+      env.APP,
+      `/pay/artifacts/${encodeURIComponent(blob)}/link`,
+      {},
+    )
   let preview = settings.preview === true
   let connected = !!env.LULU_KEY && !!env.LULU_SECRET
   let printer = preview ? fixturePrinter(graph, now) : connected
@@ -494,19 +501,13 @@ export let runtime = async (
           'application/octet-stream',
       }
     },
+    link,
     assets: async (document) => {
-      let link = async (blob: string) =>
-        (await json<{ url: string }>(
-          seller.name,
-          env.APP,
-          `/pay/artifacts/${encodeURIComponent(blob)}/link`,
-          {},
-        )).url
       let [interior, cover] = await Promise.all([
         link(document.interior.blob),
         link(document.cover.blob),
       ])
-      return { interior, cover }
+      return { interior: interior.url, cover: cover.url }
     },
     refund: async (order) => {
       if (preview) {

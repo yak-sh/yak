@@ -90,7 +90,7 @@ let fixture = async (
         specification: { id: product, sku: `${product}-sku` },
         interior: { blob: 'i', hash: 'i', pages: 32 },
         cover: { blob: 'c', hash: 'c', pages: 1 },
-        pages: [],
+        pages: [{ blob: 'p' }],
       },
     },
   }])
@@ -139,6 +139,13 @@ let fixture = async (
       }])
       return quote
     },
+    file: (blob: string) =>
+      Promise.resolve({ mime: 'image/png', base64: blob }),
+    link: (blob: string) =>
+      Promise.resolve({
+        url: `https://files.invalid/${blob}`,
+        expires: Date.parse('2026-12-09T15:15:00Z'),
+      }),
     checkout: (quote: { id: string }) =>
       Promise.resolve({ url: `https://pay.invalid/${quote.id}` }),
     orders: {
@@ -346,4 +353,19 @@ test('a pricing step that fails unexpectedly ends the studio quote with words to
     InputError,
     'This could not be priced just now. Request the quote again.',
   )
+})
+
+// A page is a picture to show; a whole book's PDF is too big to hand over,
+// so it is a link the customer opens.
+test('document_file hands a page as a picture and a PDF as a link', async () => {
+  let { ask, document } = await fixture(() => Promise.resolve(3421))
+  let file = (blob: string) => ask('document_file', { document, blob }, who)
+  equal(await file('p'), { mime: 'image/png', base64: 'p' })
+  for (let blob of ['i', 'c']) {
+    equal(await file(blob), {
+      mime: 'application/pdf',
+      url: `https://files.invalid/${blob}`,
+      expires: '2026-12-09T15:15:00.000Z',
+    })
+  }
 })

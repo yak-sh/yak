@@ -41,6 +41,9 @@ export type ServicePorts = Fulfillment & {
   checkout: (quote: Quote, who: Who) => Promise<{ url: string }>
   payment: (order: Order) => Promise<Order['print_paid']>
   file: (blob: string) => Promise<{ base64: string; mime: string }>
+  /** A signed address the file is read at for a while, where its bytes are
+   * too many to hand over: a finished book's PDF. */
+  link: (blob: string) => Promise<{ url: string; expires: number }>
   sleep: (ms: number) => Promise<void>
   preview: boolean
   pricing: Pricing
@@ -147,6 +150,16 @@ let documentFile = async (
     throw new InputError(
       'This file is not part of the selected print document',
     )
+  }
+  // A page's preview is a picture an assistant shows; a whole book's PDF is
+  // megabytes, which it is handed as an address to open instead.
+  if (blob === manifest.interior.blob || blob === manifest.cover.blob) {
+    let { url, expires } = await ports.link(blob)
+    return {
+      mime: 'application/pdf',
+      url,
+      expires: new Date(expires).toISOString(),
+    }
   }
   return ports.file(blob)
 }

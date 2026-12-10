@@ -229,7 +229,7 @@
     },
     "document_file": {
       "tool": true,
-      "description": "Read one page preview (PNG) or PDF of a prepared book, by the `blob` document_status listed: `{mime, base64}`.",
+      "description": "Read one file of a prepared book, by the `blob` document_status listed: a page preview is a picture to show the customer; the interior or cover PDF is `{mime, url, expires}`, a link the customer opens for the next 15 minutes.",
       "revision": "1",
       "floor": "person",
       "readOnly": true,
