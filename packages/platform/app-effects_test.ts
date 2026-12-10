@@ -17,6 +17,7 @@ import { kernelDoc } from './app-vocab.ts'
 import { effects as pool } from '@yaks/effects'
 import { effectDoc } from '@yaks/effects/vocab'
 import { addressOf, memoryBlobs } from '@yaks/blob'
+import { faults } from '@yaks/api'
 import { bare } from './lent.ts'
 
 // The host's own graph, as a host that lends the store none writes through.
@@ -98,7 +99,8 @@ test('builders install preserves legacy provenance in a store declaring builders
 })
 
 // A row written before the scan existed. Replaying backfill after the scan
-// should see the completed empty component and skip it.
+// should see the completed empty component and skip it. A row naming bytes
+// the store lacks settles too, and is reported.
 test('backfill scans existing upload bytes through the durable effect pool', async () => {
   let vocab = loadVocab([metaDoc, kernelDoc, effectDoc])
   let storage = ram(vocab)
@@ -125,11 +127,14 @@ test('backfill scans existing upload bytes through the durable effect pool', asy
   let missing = await g.read(metadataBackfill.find)
   equal(missing.map((row) => row.entity.eid).sort(), [eid, gone].sort())
   await g.apply(missing.flatMap(metadataBackfill.move), { trusted: true })
-  await fx.work(g)
+  let reported: string[] = []
+  let quiet = faults((err) => reported.push((err as Error).message))
+  await fx.work(g).finally(quiet)
   equal((await g.get([eid, gone], ['metadata'])).map((row) => row.metadata), [
     {},
     {},
   ])
+  equal(reported, [`missing blob ${gone}`])
   equal(await g.read(metadataBackfill.find), [])
   await fx.stop()
 })

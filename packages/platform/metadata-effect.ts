@@ -1,4 +1,5 @@
 // The post-commit scan belongs to the content address, shared by every attachment.
+import { fault } from '@yaks/api'
 import { type Blobs, holding, type Opened } from '@yaks/blob'
 import type { Handler } from '@yaks/effects'
 import type { Comp } from '@yaks/graph'
@@ -44,8 +45,10 @@ async (event, tx, write) => {
   if (typeof size != 'number' || row.metadata) return
   let blobs = await store()
   let source = blobs.open ? await blobs.open(eid) : await blobs.get(eid)
-  // Historical graph rows can outlive their objects. A missing object has
-  // no metadata. A storage failure still propagates to the effect pool.
+  // Rows naming bytes the store does not hold are a wrong write to find and
+  // repair, so a missing object is reported; its scan settles empty, so the
+  // effect does not retry it. A storage failure propagates to the effect pool.
+  if (!source) fault(new Error(`missing blob ${eid}`), 'metadata_extract')
   let metadata = source ? await scan(source, pdf) : {}
   try {
     await write([{
