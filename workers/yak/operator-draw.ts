@@ -94,7 +94,7 @@ import {
 export { cameBy } from '@yaks/platform/operator-source'
 import { contactCard } from './operator-contact-card.ts'
 import { approvalCard } from '@yaks/platform/operator-approval-card'
-import { RECALL_SOURCE, remembered } from './operator-recall.ts'
+import { RECALL_SOURCE, remembered } from '@yaks/platform/operator-recall'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined

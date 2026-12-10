@@ -4489,6 +4489,9 @@ importers:
       '@yaks/member':
         specifier: 0.2.36
         version: link:../member
+      '@yaks/memory':
+        specifier: 0.2.36
+        version: link:../memory
       '@yaks/model':
         specifier: 0.2.36
         version: link:../model

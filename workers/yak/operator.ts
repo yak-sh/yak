@@ -13,7 +13,7 @@ import {
   waitedSince,
 } from './operator-timing.ts'
 import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
-import { RECALL_SOURCE } from './operator-recall.ts'
+import { RECALL_SOURCE } from '@yaks/platform/operator-recall'
 import { recallParts } from '@yaks/memory/earlier'
 import { url as hostUrl } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'

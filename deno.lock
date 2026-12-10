@@ -5434,6 +5434,7 @@
             "npm:@yaks/match@0.2.36",
             "npm:@yaks/mcp@0.2.36",
             "npm:@yaks/member@0.2.36",
+            "npm:@yaks/memory@0.2.36",
             "npm:@yaks/model@0.2.36",
             "npm:@yaks/names@0.2.36",
             "npm:@yaks/notify@0.2.36",
