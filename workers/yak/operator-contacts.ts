@@ -18,7 +18,8 @@ import { contactCode } from '@yaks/platform/letters'
 import { managePath } from '@yaks/platform/routes'
 import { CONSENT } from './operator-texts.ts'
 import { provePhone } from './phone-contact.ts'
-import { alert, alertsRow } from './operator-alerts.ts'
+import { alert } from './operator-alerts.ts'
+import { alertsRow } from '@yaks/notify/alerts'
 import type { Routed } from './operator-route.ts'
 
 type Contact = {

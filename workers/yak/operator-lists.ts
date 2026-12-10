@@ -9,6 +9,7 @@
 // (operator-relay.ts `answerAsTheirs`); an answer of words alone is drawn as
 // its lines. A server on a machine that is off is said to be, and the page is
 // drawn anyway.
+import { askAnchor } from '@yaks/notify/alerts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { createElement as h, type ReactNode as Node } from 'react'
@@ -301,10 +302,6 @@ export let listsOf = async (
   let { mentions, read } = await listingOf(env, person, space)
   return { lists: await read(wait), ...mentions ? { mentions } : {} }
 }
-
-/** The id of an ask's row on the Updates page, which an alert about it
- * opens at (operator-alerts.ts `openAt`). */
-export let askAnchor = (eid: string) => `ask-${eid}`
 
 /** Where one of a person's Updates is on their Updates page, which an
  * alert of it opens at. */

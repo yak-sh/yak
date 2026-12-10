@@ -15,7 +15,7 @@ import {
   TEXTING,
   textingRows,
 } from '@yaks/platform/operator-settings'
-import { routeOf } from './operator-alerts.ts'
+import { routeOf } from '@yaks/notify/alerts'
 import { writes } from '@yaks/member'
 import type { Bundle } from '@yaks/graph'
 import { logoPath } from '@yaks/platform/routes'

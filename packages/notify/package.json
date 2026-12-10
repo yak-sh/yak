@@ -7,7 +7,8 @@
     "./vocab": "./vocab.ts",
     "./attention": "./attention.ts",
     "./whereabouts": "./whereabouts.ts",
-    "./tab": "./tab.ts"
+    "./tab": "./tab.ts",
+    "./alerts": "./alerts.ts"
   },
   "runs": {
     ".": [
@@ -23,7 +24,9 @@
     "@yaks/graph": "0.2.36",
     "@yaks/vocab": "0.2.36",
     "@yaks/fp": "0.2.36",
-    "@yaks/query": "0.2.36"
+    "@yaks/query": "0.2.36",
+    "@yaks/push": "0.2.36",
+    "@yaks/tools": "0.2.36"
   },
   "devDependencies": {
     "@yaks/kernel": "0.2.36",

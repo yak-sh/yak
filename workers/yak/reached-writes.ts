@@ -12,7 +12,7 @@ import {
 import { CallError } from '@yaks/tools/errors'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
-import { alertsRow, pushRow } from './operator-alerts.ts'
+import { alertsRow, pushRow } from '@yaks/notify/alerts'
 import { stopping } from './operator-texts.ts'
 import { provePhone } from './phone-contact.ts'
 import { vouched, type Who } from './session.ts'

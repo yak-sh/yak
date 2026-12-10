@@ -9,14 +9,23 @@
 // written to there directly instead, by the bot that speaks for the space,
 // when their Discord account is linked. A reply to a text or an email reaches the
 // Operator as any text or email from them does. What a person writes, and
-// what is told to everyone in a space, stays in Updates.
-import { type Reach, reachBy } from '@yaks/notify/whereabouts'
+// what is told to everyone in a space, stays in Updates. Where an alert goes
+// and what it tells are @yaks/notify/alerts'; this sends it.
+import { reachBy } from '@yaks/notify/whereabouts'
+import {
+  openAt,
+  type Route,
+  routeFor,
+  subjectOf,
+  type Told,
+  toldOf,
+  type Way,
+} from '@yaks/notify/alerts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { Unreachable } from '@yaks/chat'
 import { Blocked } from '@yaks/phone'
 import { Unsent } from '@yaks/mail'
 import {
-  isSubscription,
   pushAll,
   type Subscription,
   subscriptionEid,
@@ -35,184 +44,14 @@ import type { Env } from './env.ts'
 import { url } from '@yaks/platform/host'
 import { alerted } from '@yaks/platform/letters'
 import { chatPath, logoPath, managePath, talkPath } from '@yaks/platform/routes'
-import {
-  askAnchor,
-  listsOf,
-  needCount,
-  updateAnchor,
-} from './operator-lists.ts'
+import { listsOf, needCount, updateAnchor } from './operator-lists.ts'
 import { caught } from '@yaks/workerd/defects'
 import { type Ctx, refuse } from './tool.ts'
-import type { Texting } from './operator-texts.ts'
 import type { Direct } from './chat.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { rootAt } from './operator-root.ts'
 
 type Store = OperatorStore
-
-/** The ways a person may choose to be alerted. */
-export let ALERTING = ['push', 'text', 'email', 'updates'] as const
-export type Alerting = typeof ALERTING[number]
-/** A way an alert goes: one a person may choose, or Discord, where they are
- * written to while they are on it and away from yaks.app. */
-export type Way = Alerting | 'discord'
-/** Where one alert goes: the browsers allowed, a number agreed to, an
- * address, or their Discord account. */
-export type Route =
-  | { by: 'push'; to: Subscription[] }
-  | { by: 'text' | 'email'; to: string }
-  | { by: 'discord'; to: Direct }
-
-// What each choice falls back to when it is gone, in order.
-let ORDER = {
-  push: ['push', 'text', 'email'],
-  text: ['text', 'email', 'push'],
-  email: ['email', 'text', 'push'],
-} as const
-
-/**
- * Where an alert reaches a person: the way they chose, else by text when they
- * agreed to texts and by email when not. When the way chosen is gone (every
- * browser took back its subscription, texts stopped, no address) it goes the
- * next way; only in Updates, nowhere.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { routeOf } from './operator-alerts.ts'
- * let ana = { number: '+12695550142' }
- * let tab = { endpoint: 'https://push.example/1', keys: { p256dh: '', auth: '' } }
- * equal(routeOf(null, ana, 'ana@bot.yak.sh'), { by: 'text', to: ana.number })
- * equal(routeOf(null, null, 'ana@bot.yak.sh'), { by: 'email', to: 'ana@bot.yak.sh' })
- * equal(routeOf('email', ana, 'ana@bot.yak.sh')?.by, 'email')
- * equal(routeOf('text', null, 'ana@bot.yak.sh')?.by, 'email')
- * equal(routeOf('push', ana, 'ana@bot.yak.sh', [tab]), { by: 'push', to: [tab] })
- * equal(routeOf('push', ana, 'ana@bot.yak.sh')?.by, 'text')
- * equal(routeOf('updates', ana, 'ana@bot.yak.sh'), null)
- * equal(routeOf(null, null, null), null)
- * ```
- */
-export let routeOf = (
-  chosen: Alerting | null,
-  texting: Pick<Texting, 'number'> | null,
-  email: string | null,
-  pushes: Subscription[] = [],
-  except?: Way,
-): Route | null => {
-  let wanted = chosen ?? (texting ? 'text' : 'email')
-  if (wanted == 'updates') return null
-  let ways: Record<string, Route | null> = {
-    push: pushes.length ? { by: 'push', to: pushes } : null,
-    text: texting ? { by: 'text', to: texting.number } : null,
-    email: email ? { by: 'email', to: email } : null,
-  }
-  return ORDER[wanted].filter((way) => way != except).map((way) => ways[way])
-    .find(Boolean) ?? null
-}
-
-/** Where an alert written at `at` reaches `person` now, as the directory
- * has them and as where they are changes it (`present`): on Discord, `direct`
- * where their account there is reached, else the way they chose. A browser
- * allowed after it was written is not told it: turning alerts on brings what
- * happens next, never what was already owed. `except` skips a channel that
- * refused this alert. */
-export let routeFor = async (
-  dir: Directory,
-  person: string,
-  at?: string,
-  except?: Way,
-  reach?: Reach,
-  direct?: Direct,
-): Promise<Route | null> => {
-  let [chosen, texting, email, pushes] = await Promise.all([
-    dir.alerts(person),
-    dir.texting(person),
-    dir.emailAt(person),
-    dir.pushes(person),
-  ])
-  let before = at ? pushes.filter((b) => !b.since || b.since <= at) : pushes
-  let way = present(chosen, reach)
-  if (way == 'discord' && direct && except != 'discord') {
-    return { by: 'discord', to: direct }
-  }
-  return routeOf(
-    way == 'discord' ? chosen : way,
-    texting,
-    email,
-    before.map(subscription),
-    except,
-  )
-}
-
-/**
- * The way chosen, as where the person is now changes it (whereabouts.ts
- * `reachBy`): looking at this Operator's tab, nothing is sent, as the tab
- * shows it; with the tab in the background or elsewhere on yaks.app, a
- * browser notification first; on Discord and away from yaks.app, a direct
- * message there. Someone who chose Updates alone is never sent anything.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { present } from './operator-alerts.ts'
- * equal(present('text', 'tab'), 'updates')
- * equal(present('text', 'notification'), 'push')
- * equal(present('updates', 'notification'), 'updates')
- * equal(present('email', 'usual'), 'email')
- * equal(present(null, 'discord'), 'discord')
- * equal(present('updates', 'discord'), 'updates')
- * ```
- */
-export let present = (
-  chosen: Alerting | null,
-  reach?: Reach,
-): Way | null =>
-  chosen == 'updates' || reach == 'tab'
-    ? 'updates'
-    : reach == 'notification'
-    ? 'push'
-    : reach == 'discord'
-    ? 'discord'
-    : chosen
-
-// A browser as a push goes to it, without when it was allowed.
-let subscription = ({ endpoint, keys }: Subscription): Subscription => ({
-  endpoint,
-  keys,
-})
-
-/** The directory row keeping how `person` chose to be alerted. */
-export let alertsRow = (person: string, channel: string): Bundle => {
-  if (!(ALERTING as readonly string[]).includes(channel)) {
-    throw refuse(
-      'arguments',
-      'Choose a browser notification, text, email or Updates only.',
-    )
-  }
-  return { entity: { eid: person }, operator_alerts: { channel } }
-}
-
-/** The directory row keeping that `person` answered Not now, `at`, to
- * alerts offered on a device; it is not offered them again. */
-export let declinedRow = (person: string, at: string): Bundle => ({
-  entity: { eid: person },
-  operator_alerts: { declined: at },
-})
-
-/** The directory row keeping a browser `person` allowed notifications on,
- * as the page's `pushManager.subscribe` gave it. */
-export let pushRow = (person: string, sub: unknown): Bundle => {
-  if (!isSubscription(sub)) {
-    throw refuse('arguments', 'That browser gave no subscription to push to.')
-  }
-  return {
-    entity: { eid: subscriptionEid(sub.endpoint) },
-    push_subscription: {
-      person,
-      endpoint: sub.endpoint,
-      p256dh: sub.keys.p256dh,
-      auth: sub.keys.auth,
-    },
-  }
-}
 
 /** yaks.app's VAPID identity, kept as the JWK in `PUSH_VAPID_KEY`, or null
  * when push is not switched on. */
@@ -221,90 +60,10 @@ export let vapidOf = (env: Env): Vapid | null =>
     ? { key: JSON.parse(env.PUSH_VAPID_KEY), subject: 'mailto:hello@yaks.app' }
     : null
 
-// An alert's first line, cut to `most` characters.
-let lineOf = (words: string, most: number) => {
-  let line = words.split('\n').map((l) => l.trim()).find(Boolean) ?? ''
-  return line.length > most ? line.slice(0, most - 1).trimEnd() + '…' : line
-}
-
-// An email's subject: the alert's first line, cut to a glance.
-let subjectOf = (words: string) => lineOf(words, 60)
-
-/**
- * Where pressing an alert opens: the person's conversation, or their Updates
- * at what it is about where it names something (the row waiting there with
- * that id, operator-lists.ts `askAnchor`).
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { openAt } from './operator-alerts.ts'
- * let [chat, updates] = ['https://yaks.app/ana', 'https://yaks.app/ana/updates']
- * equal(openAt(chat, updates, 'e1'), `${updates}#ask-e1`)
- * equal(openAt(chat, updates), chat)
- * ```
- */
-export let openAt = (conversation: string, updates: string, about?: string) =>
-  about ? `${updates}#${askAnchor(about)}` : conversation
-
 let part = (row: Bundle, name: string) => row[name] as Comp | undefined
 
 let checkAt = (env: Env, space: Space) =>
   url(env, `${managePath('operator', space.slug)}?handled=1`)
-
-/** What an alert tells, read off the row it is of: a notification's words
- * to whom it names, or a decision's question to the person it is assigned
- * to (`asks`, opened at it in their Updates, where it is answered); nothing
- * for a decision already answered.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { toldOf } from './operator-alerts.ts'
- * equal(toldOf({
- *   entity: { eid: 'n' },
- *   notification: { to: 'ana', about: 'app' },
- *   doc: { title: 'Recipes: fixed', body: 'It prints again.' },
- * }), { to: 'ana', words: 'It prints again.', subject: 'Recipes: fixed', about: 'app' })
- * let ask = {
- *   entity: { eid: 'd' },
- *   task: {},
- *   doc: { title: 'Email bo@x.com?' },
- *   decision: { question: 'Email bo@x.com?', choices: [] },
- *   filed: { assignee: 'ana' },
- * }
- * equal(toldOf(ask), { to: 'ana', words: 'Email bo@x.com?', asks: true })
- * equal(toldOf({ ...ask, decided: { choice: 'Approve' } }), null)
- * ```
- */
-export let toldOf = (row: Bundle): Told | null => {
-  let note = part(row, 'notification'), doc = part(row, 'doc')
-  let decision = part(row, 'decision')
-  if (decision) {
-    if (row.decided || row.cancelled || row.completed) return null
-    return {
-      to: String(part(row, 'filed')?.assignee ?? ''),
-      words: String(decision.question ?? '').trim(),
-      asks: true,
-    }
-  }
-  let subject = String(doc?.title ?? '').trim()
-  let about = String(note?.about ?? '')
-  return {
-    to: String(note?.to ?? ''),
-    words: String(doc?.body ?? '').trim(),
-    ...subject ? { subject } : {},
-    ...about ? { about } : {},
-  }
-}
-
-/** What one alert tells `to`: its words, the line naming what happened,
- * what it tells of, and whether it asks them something to answer. */
-export type Told = {
-  to: string
-  words: string
-  subject?: string
-  about?: string
-  asks?: boolean
-}
 
 /**
  * The `operator_alert` effect: notification or decision `eid` (`toldOf`),
@@ -409,7 +168,7 @@ let sent = async (
   dir: Directory,
   space: Space,
   person: string,
-  route: Route,
+  route: Route<Direct>,
   note: Note,
 ): Promise<Bundle[] | Way> => {
   let { words, subject, id } = note

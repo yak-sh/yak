@@ -61,6 +61,27 @@ knock's target cascades to the knock, while a notification keeps its `to` and
 `about`, and a knock its `from`. Chat references instead use `death: detach`,
 clearing the reference when its target is deleted.
 
+## Alerts
+
+`@yaks/notify/alerts` is pure: where an alert reaches a person away from the
+page they would read it on, and what it tells them. Sending it is the host's
+(yaks.app's is workers/yak operator-alerts.ts, moving here with the rest of
+D-456's move 8).
+
+- `ALERTING` are the ways a person may choose: `push`, `text`, `email` or
+  `updates`. `alertsRow(person, way)`, `declinedRow(person, at)` and
+  `pushRow(person, subscription)` are the rows that keep their choice, a Not
+  now, and a browser they allowed.
+- `routeOf(chosen, texting, email, pushes, except)` is where one alert goes: the
+  way they chose, else the next way that is not gone, or none for Updates alone.
+  `routeFor(reads, person, at, except, reach, direct)` reads those from the host
+  (`Reads`) and lets where they are now (`present`, from `reachBy`) change it:
+  nothing while they look at the tab, a browser notification while it is in the
+  background, a direct message on Discord.
+- `toldOf(row)` is what a notification or an open decision tells, and to whom;
+  `subjectOf(words)` its subject line; `openAt(chat, updates, about)` where
+  pressing it opens, at `askAnchor(eid)` on their Updates.
+
 Email belongs to [@yaks/mail](../mail), and scheduled reminders belong to
 [@yaks/wake](../wake). This package does not send either.
 
@@ -74,7 +95,8 @@ and returns patches for its personal mark. `ancestry(graph, letter)` follows
 ancestors. It checks `mail.message_id` and `notified.message_id` where the graph
 declares them, so an empty identity created for a Message-ID reference does not
 become the thread root. `@yaks/notify/vocab` also exports `docs: [notifyDoc]`
-for plugin loaders. There are no tools or effect handlers here.
+for plugin loaders. `@yaks/notify/alerts` is above. There are no tools or effect
+handlers here.
 
 To refresh the mark on an existing subscription, apply the bundles returned by
 `attention` to that subscription's eid:
