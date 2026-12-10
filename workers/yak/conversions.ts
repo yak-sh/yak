@@ -9,7 +9,7 @@
 // the networks yaks.app tells.
 import type { Env } from './env.ts'
 import type { Conversion } from './arrival.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 export type Network = {
   name: string

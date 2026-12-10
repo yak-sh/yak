@@ -3,7 +3,7 @@
 import type { Env } from './env.ts'
 import { type Conversion, conversionOf, type Told } from './arrival.ts'
 import { type Network, tell } from './conversions.ts'
-import { background } from './defects.ts'
+import { background } from '@yaks/workerd/defects'
 import { meta } from './meta-ads.ts'
 
 export let NETWORKS: Network[] = [meta]

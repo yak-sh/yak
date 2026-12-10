@@ -62,7 +62,7 @@ import { IDEMPOTENCY } from '@yaks/api/headers'
 import { VERSION } from './running.ts'
 import type { Env } from './env.ts'
 import { fetchOf } from './door.ts'
-import { caught, defect } from './defects.ts'
+import { caught, defect } from '@yaks/workerd/defects'
 import { evicted, jittered } from '@yaks/durable-object/resets'
 import {
   Durable,

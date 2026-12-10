@@ -41,7 +41,7 @@ import { spaceHost } from '@yaks/platform/host'
 import { KERNEL, type Meta, meta, metaOf } from './meta.ts'
 import type { Env } from './env.ts'
 import { changeNote, own, pins, same } from '@yaks/platform/versions'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { writerName } from './stamps.ts'
 import { directoryPages } from '@yaks/platform/directory-pages'
 import {

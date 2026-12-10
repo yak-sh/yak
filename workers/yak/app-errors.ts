@@ -6,7 +6,7 @@ import { sign } from '@yaks/tracker/ticket'
 import type { App, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
-import { elapsed, recall, writing } from './lib/hops.ts'
+import { elapsed, recall, writing } from '@yaks/workerd/hops'
 
 /** One decoded tracker request. The transport owns credentials, HTTP and its deadline. */
 export type Send = (path: string, init: RequestInit) => Promise<unknown>

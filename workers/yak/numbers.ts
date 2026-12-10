@@ -57,7 +57,7 @@ import {
 import { type Row } from './tool-words.ts'
 import { binnedNumber, trashedNumber } from './number-trash.ts'
 import { releaseStatus } from './number-release.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { searched, slowPhone } from './number-search.ts'
 import { claimVoice, legacySeat, ownerSeats } from './number-voice.ts'
 export { heldNumber, trashedNumber } from './number-trash.ts'

@@ -12,7 +12,7 @@ import { alert, pushRow } from './operator-alerts.ts'
 import { letterFor } from './operator-channels.ts'
 import { operatorPost } from './metered.ts'
 import { endpoints } from './endpoints.ts'
-import { caught, within } from './defects.ts'
+import { caught, within } from '@yaks/workerd/defects'
 
 let setup = async (email = false) => {
   let { env } = platform('operator-alerts-outage')

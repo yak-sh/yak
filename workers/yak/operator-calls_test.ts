@@ -26,7 +26,7 @@ import { platform } from './directory-rows-probe.ts'
 import { stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
 import { textDoor } from './operator-texts.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import {
   type Around,
   converse,

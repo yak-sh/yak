@@ -34,7 +34,7 @@ import { bound, type Env } from './env.ts'
 import { meta } from './meta.ts'
 import { owe } from './mail.ts'
 import { step } from './funnel.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 /** When yaks.app began giving trials (`TRIALS`, an ISO time), or none while
  * it gives none. */

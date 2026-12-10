@@ -36,8 +36,8 @@ import { recordLive, recordPush } from './versions.ts'
 import { ownBy } from './written.ts'
 import { filesAt } from './release.ts'
 import { r2RawObjects } from './lib/objects.ts'
-import { caught } from './defects.ts'
-import { waiting } from './lib/waits.ts'
+import { caught } from '@yaks/workerd/defects'
+import { waiting } from '@yaks/workerd/waits'
 
 // A stage of the push on the request's clock (git_door.ts), where it has one.
 let timing = (ctx: Ctx) => <T>(name: string, work: () => Promise<T>) =>

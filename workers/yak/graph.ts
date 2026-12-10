@@ -500,8 +500,8 @@ import {
   invocationKey,
   refusing,
   stopped,
-} from './defects.ts'
-import { standing, tagged } from './lib/waits.ts'
+} from '@yaks/workerd/defects'
+import { standing, tagged } from '@yaks/workerd/waits'
 import { held, lateness, type Ran } from './lib/held.ts'
 import { mask } from '@yaks/query/core'
 import {
@@ -513,7 +513,7 @@ import {
   type Tally,
   tallying,
   waited,
-} from './lib/hops.ts'
+} from '@yaks/workerd/hops'
 import { once, timed } from './lib/stage.ts'
 import { headed } from '@yaks/workerd/upgrade'
 import {

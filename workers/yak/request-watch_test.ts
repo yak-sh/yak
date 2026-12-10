@@ -1,9 +1,9 @@
 import { clock, equal, ok, test, throws } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { apart, elapsed, tallying } from './lib/hops.ts'
+import { apart, elapsed, tallying } from '@yaks/workerd/hops'
 import { entry } from './defects-runtime.ts'
 import { TIME_LEFT } from '@yaks/workerd/fetch'
-import { timeouts } from './lib/waits.ts'
+import { timeouts } from '@yaks/workerd/waits'
 
 let fixture = () => {
   let rows: Bundle[][] = [], time = clock()

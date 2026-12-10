@@ -129,7 +129,7 @@ export let classes: Record<string, Deferred> = {
         new WebSocketRequestResponsePair('ping', 'pong'),
       )
       let { machineRelay } = await import('@yaks/browser/machine-relay')
-      let { caught } = await import('../defects.ts')
+      let { caught } = await import('@yaks/workerd/defects')
       return machineRelay(
         ctx,
         (accept, protocol) => {
@@ -282,7 +282,7 @@ export let classes: Record<string, Deferred> = {
   Files: entered(WorkerEntrypoint, ['fetch'], async (_ctx, env) => {
     let { stored } = await import('@yaks/workerd/cache')
     let { fetch } = await import('../files.ts')
-    let { failing } = await import('../defects.ts')
+    let { failing } = await import('@yaks/workerd/defects')
     return {
       fetch: (req: Request) =>
         stored(openFiles, req, (req) => fetch(req, env), {
@@ -360,7 +360,7 @@ export let classes: Record<string, Deferred> = {
     ['send', 'fetch', 'fault'],
     async (_ctx, env) => {
       let { swapped } = await import('../sandbox.ts')
-      let { caught } = await import('../defects.ts')
+      let { caught } = await import('@yaks/workerd/defects')
       let send = (req: Request, container: string) =>
         swapped(env, container, req)
       return {

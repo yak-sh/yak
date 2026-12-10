@@ -5,8 +5,8 @@
 // (`meter-graph`). metered.ts holds the counted doors a letter and an app's
 // model API pass; facets/directory-effects.ts seeds the directory's recurring
 // usage schedule.
-import { reached } from './lib/hops.ts'
-import { caught } from './defects.ts'
+import { reached } from '@yaks/workerd/hops'
+import { caught } from '@yaks/workerd/defects'
 import type { Host } from '@yaks/platform/host'
 import { monthOf } from '@yaks/platform/meter'
 import type { Spend } from '@yaks/platform/plans'

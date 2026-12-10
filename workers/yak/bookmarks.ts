@@ -18,7 +18,7 @@
 // `putBack`).
 import { refuse } from '@yaks/api/refuse'
 import { Refused } from '@yaks/graph/errors'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 /** The storage methods recovery is made of, each optional because a back
  * end may offer none of them. */

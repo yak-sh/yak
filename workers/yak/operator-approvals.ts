@@ -64,7 +64,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { decisionRequest } from '@yaks/platform/operator-decisions'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
 import {

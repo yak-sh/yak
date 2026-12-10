@@ -20,6 +20,7 @@ import {
   inApp,
   inSpace,
   refuse,
+  reporter,
   SPACE,
   str,
 } from './tool.ts'
@@ -29,12 +30,11 @@ import { outlasted, type ScriptRun } from './outlast.ts'
 import { runKey } from './outlast-home.ts'
 import { connectedTools } from './connected-mcp.ts'
 import { admitted, hearing } from './refusals.ts'
-import { reporter } from './defects.ts'
 import { opened, operatorIn, operatorOf, ran } from './repl.ts'
 import type { Answer, Called, Timed } from '@yaks/code-mode'
 import { clock } from './timing.ts'
 import { sharing } from './lib/shared.ts'
-import { ambient, routed } from './lib/hops.ts'
+import { ambient, routed } from '@yaks/workerd/hops'
 import { META_STORE } from './directory.ts'
 import { url } from '@yaks/platform/host'
 import { type Env, hasScriptBrowser } from './env.ts'

@@ -3,7 +3,7 @@
 // storage are fixtures. The copy and its deadline are the production ones.
 import { clock, equal, ok, test } from '@yaks/testing'
 import { edged, fetch as appFetch } from './apps.ts'
-import { within as tracked } from './defects.ts'
+import { within as tracked } from '@yaks/workerd/defects'
 import { directory, type Row } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { EPOCH, type ServingCopyDoor, STALL } from './directory-copy.ts'

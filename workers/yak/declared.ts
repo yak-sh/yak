@@ -71,7 +71,7 @@ import {
 import { ctxOf } from './connections.ts'
 import { admit, type Caller, Refused, usable } from '@yaks/egress'
 import { egressOf } from './outbound.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 /** One app, as a command names it: `recipes`, or `yourname/recipes` where two
  * spaces spell one slug. */

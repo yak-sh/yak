@@ -25,7 +25,7 @@ import { compiler } from './testing.ts'
 import { buildPreview } from './preview.ts'
 import { RECORD, SETTLE } from '@yaks/platform/preview'
 import { decode, META } from '@yaks/platform/release-index'
-import { apart } from './lib/hops.ts'
+import { apart } from '@yaks/workerd/hops'
 import { crossed } from '../../packages/durable-object/testing.ts'
 
 let outlasts = (

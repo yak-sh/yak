@@ -81,9 +81,9 @@ import { FILED } from '@yaks/api/refuse'
 import { type Bound, type Config, metadata, WRAPPER } from './wrangler_app.ts'
 import { WORKER } from '@yaks/platform/files'
 import { refuse, rejected } from './tool.ts'
-import { background, caught, refused, reported } from './defects.ts'
+import { background, caught, refused, reported } from '@yaks/workerd/defects'
 import { modules } from '@yaks/esbuild'
-import { elapsed } from './lib/hops.ts'
+import { elapsed } from '@yaks/workerd/hops'
 import {
   archived,
   type Retirement,

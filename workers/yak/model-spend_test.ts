@@ -15,7 +15,7 @@ import { meta } from './meta.ts'
 import { plans } from '@yaks/platform/standing'
 import { expired, reserved, settled, TAB, tabbed } from './model-spend.ts'
 import { accounted } from './meter.ts'
-import { routed, type Tally, tallying, wrote } from './lib/hops.ts'
+import { routed, type Tally, tallying, wrote } from '@yaks/workerd/hops'
 import {
   browseScript,
   reserveScript,

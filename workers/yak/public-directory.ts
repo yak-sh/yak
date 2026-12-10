@@ -3,7 +3,7 @@
 import { Durable, type State } from '@yaks/durable-object/object'
 import { driver } from '@yaks/durable-object/sql'
 import { col, type CreateTable, eq, select, table, val } from '@yaks/sql'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import {
   ServingCopy,

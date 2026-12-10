@@ -32,7 +32,7 @@ import {
 import { render, seen } from './browser.ts'
 import { actions } from './browser/testing.ts'
 import { type Audit, report } from '@yaks/platform/preview-audit'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
 

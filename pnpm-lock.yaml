@@ -6971,6 +6971,12 @@ importers:
       '@yaks/host':
         specifier: 0.2.36
         version: link:../host
+      '@yaks/tools':
+        specifier: 0.2.36
+        version: link:../tools
+      '@yaks/tracker':
+        specifier: 0.2.36
+        version: link:../tracker
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0

@@ -14,7 +14,7 @@ import { receive } from './operator-channels.ts'
 import { operatorContext } from './operator.ts'
 import { listCommands, runCommand } from './declared.ts'
 import { apiCall, integrationsTold } from './operator-integrations.ts'
-import { spansOf, tallying, traced } from './lib/hops.ts'
+import { spansOf, tallying, traced } from '@yaks/workerd/hops'
 import {
   eventBody,
   googleTools,

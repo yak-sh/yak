@@ -8,7 +8,7 @@
 import type { Bundle } from '@yaks/graph'
 import { brokenRows } from '@yaks/platform/space-apps'
 import { shelf } from './apps.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { Directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'

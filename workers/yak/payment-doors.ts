@@ -21,7 +21,7 @@ import {
 } from './billing.ts'
 import { apply as shopped, sandboxGift } from './sell.ts'
 import { payments, sandboxPayments, via } from './payments.ts'
-import { defect } from './defects.ts'
+import { defect } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 
 /** Where the provider's doors are: every path under it is theirs to answer

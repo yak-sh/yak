@@ -8,7 +8,7 @@ import { fetch, keptBytes, PREFIX } from './files.ts'
 import { declarationOf, keepDeclaration } from './declaration.ts'
 import { platform } from './serving-probe.ts'
 import type { App, Space } from './directory.ts'
-import { type Tally, tallying } from './lib/hops.ts'
+import { type Tally, tallying } from '@yaks/workerd/hops'
 
 let { env, files } = platform()
 let calls: Request[] = []

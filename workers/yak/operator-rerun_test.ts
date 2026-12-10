@@ -14,7 +14,7 @@ import { operating } from './operator.ts'
 import { breakTask, handleChannels, receive } from './operator-channels.ts'
 import { rerun } from './operator-rerun.ts'
 import { conversationOf } from './operator-host.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { faultOf } from '@yaks/tracker'
 
 let reports: Bundle[] = []

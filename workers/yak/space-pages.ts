@@ -30,7 +30,7 @@ import { sideApps } from '@yaks/platform/side-rows'
 import { CallError } from '@yaks/tools/errors'
 import { shelf } from './apps.ts'
 import { offerDomain } from './app-transfer.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { type Directory, type Space, walkTo } from './directory.ts'
 import { chooseDomain } from './domain-renewal.ts'
 import {

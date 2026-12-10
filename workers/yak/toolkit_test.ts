@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import type { Toolkits } from '@yaks/esbuild/plan'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { current } from './toolkit.ts'
 

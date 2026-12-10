@@ -13,7 +13,7 @@ import { generatedIconKey, ICON_PNG } from '@yaks/platform/app-icon'
 import { MANIFEST } from '@yaks/platform/routes'
 import { ensureSplash, pageSheets, palette } from '@yaks/platform/splash'
 import { singleFlight } from '@yaks/fp'
-import { defect } from '../defects.ts'
+import { defect } from '@yaks/workerd/defects'
 
 let released = ({ app, space }: OnOffer) =>
   (app.version ?? 0) > 0 && !app.trashed && !space.trashed

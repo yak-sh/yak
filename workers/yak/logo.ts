@@ -10,7 +10,7 @@ import {
   openLogo,
   type ResizeLogo,
 } from '@yaks/platform/space-logo'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { parts } from './form.ts'

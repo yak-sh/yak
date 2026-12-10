@@ -9,7 +9,7 @@ import { operatorModel, operatorService } from './operator-testing.ts'
 import { receive, type Request } from './operator-channels.ts'
 import { rerun } from './operator-rerun.ts'
 import { present } from './whereabouts.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 
 // A conversation a yaks.app bug stopped, taken up again once it is fixed,
 // keeps whatever made its stopped words ask for a tap (T-3464): how they

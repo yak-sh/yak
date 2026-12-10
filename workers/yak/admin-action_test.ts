@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { audit, recorded } from './admin-action.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 
 let reports: Bundle[][] = []

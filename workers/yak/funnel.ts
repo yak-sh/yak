@@ -8,7 +8,7 @@
 // took it. Three months, as for a view.
 import type { Funnel, FunnelFollowed, FunnelSplit } from '@yaks/platform/funnel'
 import type { Env } from './env.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { sessionPerson } from './session.ts'
 import type { Host } from '@yaks/platform/host'
 import { fromOurs } from './page-report.ts'

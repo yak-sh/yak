@@ -59,7 +59,7 @@ import {
   SEED_DIRECTORY,
 } from '../directory.ts'
 import { reclaimFiles } from '../file-retirement-graph.ts'
-import { caught } from '../defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { Env } from '../env.ts'
 import { type Letter, letterRows } from '../mail.ts'
 import { KERNEL, meta as directoryStore } from '../meta.ts'

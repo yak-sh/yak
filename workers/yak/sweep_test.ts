@@ -15,7 +15,7 @@ import type { Swept } from '@yaks/platform/mover'
 import { platform } from './testing.ts'
 import { builderOf } from './build-door.ts'
 import { WAKE } from './door.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import * as identity from './identity.ts'
 
 let SECRET = 'a probe secret'

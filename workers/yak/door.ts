@@ -18,7 +18,7 @@ import { FRIEND_READER } from '@yaks/platform/app-authority'
 import type { Caller } from '@yaks/egress'
 import type { Clock } from '@yaks/fp'
 import { answerBy } from '@yaks/workerd/fetch'
-import type { Wait } from './lib/waits.ts'
+import type { Wait } from '@yaks/workerd/waits'
 import {
   apart,
   elapsed,
@@ -28,8 +28,14 @@ import {
   hop,
   WAITS,
   writing,
-} from './lib/hops.ts'
-import { background, caught, defect, filed, reported } from './defects.ts'
+} from '@yaks/workerd/hops'
+import {
+  background,
+  caught,
+  defect,
+  filed,
+  reported,
+} from '@yaks/workerd/defects'
 import { behind, refuses, settled, stamp } from './running.ts'
 import { confirmedRefusal } from './query-line.ts'
 import { borrows } from '@yaks/reach'

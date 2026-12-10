@@ -33,7 +33,7 @@ import { sessionAt, vouched, type Who } from './session.ts'
 import { KERNEL, meta, metaOf } from './meta.ts'
 import { divided, gauged, level } from '@yaks/platform/standing'
 import { holding } from './held.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { Pending } from '@yaks/api/log'
 import { scheduleMark } from './used.ts'
 import {

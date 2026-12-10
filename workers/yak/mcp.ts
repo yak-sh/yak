@@ -124,10 +124,10 @@ import {
   said,
 } from './stream.ts'
 import { type Clock, clock, timed } from './timing.ts'
-import { background, caught, failing, reporter } from './defects.ts'
+import { background, caught, failing } from '@yaks/workerd/defects'
 import { admitted, hearing } from './refusals.ts'
 import { isTestAddress } from '@yaks/platform/bots'
-import { apart, refuse } from './tool.ts'
+import { apart, refuse, reporter } from './tool.ts'
 import { inApp } from './attachment-core.ts'
 import { url as hostUrl } from '@yaks/platform/host'
 import { QUERY_GUIDE } from '@yaks/platform/query-refusal'

@@ -54,7 +54,7 @@ import {
   pointed,
   renewal,
 } from '@yaks/platform/domain-settings'
-import { background, caught } from './defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 import { running } from './running.ts'
 import { within } from '@yaks/fp'
 import { plans } from './payments.ts'

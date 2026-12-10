@@ -84,7 +84,7 @@ import { pageAt, SEEN } from '@yaks/platform/kept'
 import { fetch as siteFetch } from './site.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { IDEMPOTENCY } from '@yaks/api/headers'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { Wire as MemberWire } from './stream.ts'
 import { state } from './testing.ts'
 

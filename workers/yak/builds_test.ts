@@ -2,7 +2,7 @@
 import { clock, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import {
   assertEquals,
   assertInstanceOf,

@@ -3,7 +3,7 @@ import { clock, equal, match, ok, test, throws } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { reported, type Tally, waited } from './lib/hops.ts'
+import { reported, type Tally, waited } from '@yaks/workerd/hops'
 import { fitOf, shapeOf, stands } from './store-schema.ts'
 import { formatted } from './query-text.ts'
 

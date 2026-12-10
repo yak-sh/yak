@@ -16,7 +16,7 @@ import {
 import { url as hostUrl } from '@yaks/platform/host'
 import { json } from '@yaks/platform/refused'
 import { CallError } from '@yaks/tools/errors'
-import { refusing } from './defects.ts'
+import { refusing } from '@yaks/workerd/defects'
 import * as directory from './directory.ts'
 import { copyOf } from './directory-copy.ts'
 import { bound, type Env } from './env.ts'

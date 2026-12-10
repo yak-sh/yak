@@ -18,7 +18,7 @@ import { connecting } from './connections.ts'
 import { directory, over } from './directory.ts'
 import { platform } from './testing.ts'
 import { KERNEL, meta } from './meta.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { choose, Listening, offers, serves } from './chat.ts'
 
 let KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))

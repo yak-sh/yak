@@ -15,7 +15,7 @@ import { mailFrom } from '@yaks/platform/host'
 import { shown } from '@yaks/phone'
 import type { chatRows } from './connections.ts'
 import { phoneAddress } from './phones.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { Place, Unset } from './chat.ts'
 
 /** Every way to reach a space's Operator, as its page lists them: its email

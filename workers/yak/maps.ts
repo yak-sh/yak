@@ -4,7 +4,7 @@
 // the Cache API keeps answers there (docs.protomaps.com/deploy/cloudflare).
 import { serve } from '@yaks/maps/tiles'
 import { TILES_DEFAULT } from '@yaks/maps/providers'
-import { background, caught } from './defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 
 /** Where the door is mounted on the apex. */

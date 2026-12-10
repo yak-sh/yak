@@ -1,7 +1,7 @@
 import { clock as virtual, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { clock, timed } from './timing.ts'
-import { heavy, hop } from './lib/hops.ts'
+import { heavy, hop } from '@yaks/workerd/hops'
 
 test('worker Server-Timing names wall time total', async () => {
   let time = virtual(1000)

@@ -1,7 +1,7 @@
 import { clock, equal, test, throws } from '@yaks/testing'
 import { crossed } from '../../packages/durable-object/testing.ts'
 import { outlasted } from './outlast.ts'
-import { watching } from './lib/waits.ts'
+import { watching } from '@yaks/workerd/waits'
 
 let body = (text: string) => ({
   said: [{ entity: { eid: '$said' }, content: { body: text } }],

@@ -30,7 +30,7 @@ import { declarationOf } from './declaration.ts'
 import type { Env } from './env.ts'
 import type { Reach } from './reach.ts'
 import { appVocab } from './vocab.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { Durable, type State } from '@yaks/durable-object/object'
 import { sharing } from './lib/shared.ts'
 

@@ -7,7 +7,7 @@ import {
 import { minted } from '@yaks/graph/identity'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Model, Reply } from '@yaks/model'
-import { background, caught } from './defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import {
   ambient,
@@ -17,7 +17,7 @@ import {
   tallying,
   traced,
   tracing,
-} from './lib/hops.ts'
+} from '@yaks/workerd/hops'
 import type { Called } from '@yaks/code-mode'
 
 export let recording = (env: Env) =>

@@ -2,7 +2,7 @@
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { Store } from './graph.ts'
 import { state } from './testing.ts'
 import { doorOf } from './door.ts'

@@ -35,7 +35,7 @@ import type { Env } from './env.ts'
 import type { Space } from './directory.ts'
 import { type Ctx, refuse } from './tool.ts'
 import { ctxOf, ownConnections, pageOf } from './connections.ts'
-import { recall } from './lib/hops.ts'
+import { recall } from '@yaks/workerd/hops'
 import { roomApi, roomApis } from './operator-rooms.ts'
 import type { OperatorStore } from './operator-store.ts'
 

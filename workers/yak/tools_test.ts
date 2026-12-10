@@ -38,7 +38,7 @@ import { driver } from '@yaks/durable-object'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { snapshot } from '../../packages/sqlite/testing.ts'
 import { storage } from '@yaks/sqlite'
-import { hop } from './lib/hops.ts'
+import { hop } from '@yaks/workerd/hops'
 import { appStore, directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { inApp } from './tool.ts'
@@ -63,7 +63,7 @@ import { stages } from '../../bin/app-deploy-time.ts'
 import { running } from './agent.ts'
 import { copyOf, type ServingCopyDoor } from './directory-copy.ts'
 import { ServingCopy } from '@yaks/platform/serving-copy'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 
 // Every app app_list answered as data, across its spaces.
 let apps = (out: Out) =>

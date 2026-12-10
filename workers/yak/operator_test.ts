@@ -27,7 +27,7 @@ import { appDoc, appVocab } from './vocab.ts'
 import { withKinds } from '@yaks/platform/app-commands'
 import { declared } from './directory-fixture.ts'
 import { trashSpace } from './erase.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 
 let owner = crypto.randomUUID()
 let fixture = async () => {

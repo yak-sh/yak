@@ -9,7 +9,7 @@ import { compiler, platform as runtimePlatform } from './testing.ts'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { coded } from './agent-code.ts'
 import { reserveScript } from './script-spend.ts'
-import { tallying } from './lib/hops.ts'
+import { tallying } from '@yaks/workerd/hops'
 
 test('remote MCP tools run in code mode while the connector keeps its published roster', async () => {
   let { env } = platform('mcp-code', {

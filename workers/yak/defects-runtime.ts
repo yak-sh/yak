@@ -1,7 +1,7 @@
 // Runtime retention for tracker delivery and its bounded repeat windows.
 import { waitUntil } from 'cloudflare:workers'
 import { faults } from '@yaks/api'
-import { caught, defect, within } from './defects.ts'
+import { caught, defect, within } from '@yaks/workerd/defects'
 import { instrument as tracked } from '@yaks/tracker/instrument'
 import { disconnected, origin } from '@yaks/tracker/report'
 import type { Env } from './env.ts'
@@ -10,7 +10,7 @@ import { learn, restarting } from './running.ts'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
 import { timedOut } from '@yaks/platform/routes'
-import { tagged, watching } from './lib/waits.ts'
+import { tagged, watching } from '@yaks/workerd/waits'
 import { timeLeft } from '@yaks/workerd/fetch'
 
 /** How long before its caller gives up a request answers that it timed out. */

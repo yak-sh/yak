@@ -60,7 +60,7 @@ import {
   printable,
   type Tally,
   tallying,
-} from './lib/hops.ts'
+} from '@yaks/workerd/hops'
 import { headed } from '@yaks/workerd/upgrade'
 
 export type Clock = ReturnType<typeof clock>

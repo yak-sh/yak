@@ -9,7 +9,7 @@
 // domain again finishes the setup.
 import type { Mail } from '@yaks/domains/attach'
 import { MailPending } from '@yaks/resend/box-queue'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { MailDomain } from './directory.ts'
 import { mailHost } from './domains.ts'
 import type { Env } from './env.ts'

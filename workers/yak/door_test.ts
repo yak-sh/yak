@@ -18,10 +18,10 @@ import {
 } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { retry as retryWrite } from './write-log.ts'
-import { counts, tallying } from './lib/hops.ts'
+import { counts, tallying } from '@yaks/workerd/hops'
 import { directory } from './directory.ts'
 import { EPOCH } from './directory-copy.ts'
-import { caught, within } from './defects.ts'
+import { caught, within } from '@yaks/workerd/defects'
 import { FILED } from '@yaks/api/refuse'
 import type { Bundle, Comp } from '@yaks/graph'
 

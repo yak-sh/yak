@@ -333,7 +333,7 @@ let boot = async (
     .all([
       import('./kernel.ts'),
       import('./testing.ts'),
-      import('./defects.ts'),
+      import('@yaks/workerd/defects'),
     ])
   let secret = signed?.secret ?? crypto.randomUUID()
   let log = crypto.randomUUID()

@@ -6,7 +6,7 @@ import {
   sharing as shared,
   singleFlight,
 } from '@yaks/fp'
-import { background, caught, invocationKey } from '../defects.ts'
+import { background, caught, invocationKey } from '@yaks/workerd/defects'
 
 export let inFlight = singleFlight(invocationKey, background)
 

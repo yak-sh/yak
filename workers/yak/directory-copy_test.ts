@@ -14,11 +14,11 @@ import {
   type ServingCopyDoor,
   STALL,
 } from './directory-copy.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { RETIRED, ServingCopy } from '@yaks/platform/serving-copy'
 import { directory } from './directory.ts'
 import { storeOf } from './door.ts'
-import { tallying } from './lib/hops.ts'
+import { tallying } from '@yaks/workerd/hops'
 import { type Namespace } from '@yaks/durable-object/door'
 
 let fixture = () => {

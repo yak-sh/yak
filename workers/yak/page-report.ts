@@ -17,7 +17,7 @@
 // variant), is tagged as it says, and names the commit it was published from. A repeat of a break is one more occurrence of its bug
 // in the tracker, which groups it (@yaks/tracker `faultKey`) and notifies once.
 import { type Break, door, flood, pageAttempt } from '@yaks/tracker/report'
-import { caught, defect } from './defects.ts'
+import { caught, defect } from '@yaks/workerd/defects'
 import { apex, type Host } from '@yaks/platform/host'
 import { refusal } from './unseen.ts'
 import { reportInteractions } from '@yaks/platform/interaction-report'

@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Result } from '@yaks/code-mode'
-import { ambient, type Tally, tallying } from '../lib/hops.ts'
+import { ambient, type Tally, tallying } from '@yaks/workerd/hops'
 import { bridging } from './script-worker.ts'
 
 // Where an RPC call is delivered: outside every request.

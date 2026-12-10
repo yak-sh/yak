@@ -13,7 +13,7 @@ import {
   toolStaged,
   waitedSince,
 } from './operator-timing.ts'
-import { elapsed, type Tally, tallying, traced } from './lib/hops.ts'
+import { elapsed, type Tally, tallying, traced } from '@yaks/workerd/hops'
 
 let owner = crypto.randomUUID()
 let rows: Bundle[] = []

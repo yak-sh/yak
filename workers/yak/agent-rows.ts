@@ -7,7 +7,7 @@
 // Disconnect is done here as the person.
 import type { Bundle } from '@yaks/graph'
 import { agentsRow } from '@yaks/platform/agents'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 

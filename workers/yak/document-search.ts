@@ -11,7 +11,7 @@ import type { Answer, Asked } from './apps.ts'
 import { appStore } from './directory.ts'
 import { KERNEL } from './meta.ts'
 import { modelAccess, modelRun } from './models.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 type Common = { eid: string; text: string; score?: number }
 export type PageHit = Common & {

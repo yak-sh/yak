@@ -29,7 +29,7 @@
 import { DRAFT, objects, RECEIVE } from '@yaks/git'
 import { door, type Found } from '@yaks/git/door'
 import { writes } from '@yaks/member'
-import { background, bound as bindReport, caught } from './defects.ts'
+import { background, bound as bindReport, caught } from '@yaks/workerd/defects'
 import { r2Objects } from './lib/objects.ts'
 import { type Directory, directory, type Space } from './directory.ts'
 import * as dirPart from './directory.ts'
@@ -40,7 +40,7 @@ import { meta } from './meta.ts'
 import type { Arrived } from '@yaks/platform/routes'
 import { nobody, type Who, whoIs } from './session.ts'
 import { type Clock, clock, timed } from './timing.ts'
-import { left, timeouts, waiting } from './lib/waits.ts'
+import { left, timeouts, waiting } from '@yaks/workerd/waits'
 
 // Who is cloning, and what they hold in this space. The password is a `yaks_`
 // grant: the one credential the platform puts in a person's own hands, minted

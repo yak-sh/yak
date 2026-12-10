@@ -16,7 +16,7 @@ import {
 import { origin, pageAttempt } from '@yaks/tracker/report'
 import { carrying } from './apps.ts'
 import { protectedCookie } from './browser-cookie.ts'
-import { defect, filing, within } from './defects.ts'
+import { defect, filing, within } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { oops } from './pages.ts'
 import { slid } from './session.ts'

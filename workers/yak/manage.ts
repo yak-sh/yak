@@ -95,8 +95,8 @@ import {
   visitsRows,
 } from './side.ts'
 import { warmApp, warmApps } from './app-warm.ts'
-import { reached } from './lib/hops.ts'
-import { background, caught } from './defects.ts'
+import { reached } from '@yaks/workerd/hops'
+import { background, caught } from '@yaks/workerd/defects'
 import { codeAhead } from './referral.ts'
 import { within } from '@yaks/fp'
 import { waitingCounts } from '@yaks/platform/update-waiting'

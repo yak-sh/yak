@@ -20,8 +20,14 @@ import {
   regionalLook,
   regionalSpace,
 } from '@yaks/platform/regional-route'
-import { elapsed, hop } from '../lib/hops.ts'
-import { background, caught, failing, responding, within } from '../defects.ts'
+import { elapsed, hop } from '@yaks/workerd/hops'
+import {
+  background,
+  caught,
+  failing,
+  responding,
+  within,
+} from '@yaks/workerd/defects'
 import { inFlight, sharing } from '../lib/shared.ts'
 import {
   r2RawObjects,

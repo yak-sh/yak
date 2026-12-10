@@ -4,7 +4,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { door, servableOf, servedAs } from './files.ts'
 import { SERVABILITY_AGE } from '@yaks/platform/kept'
 import type { Env } from './env.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 
 // A binding that loses its first `cuts` calls the way the runtime does.
 let cutting = (cuts: number) => {

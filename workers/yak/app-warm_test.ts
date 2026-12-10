@@ -1,6 +1,6 @@
 import { clock, equal, ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { assertEquals } from '@std/assert'
 import { warmApp, warmApps } from './app-warm.ts'
 import { WARMING } from './dispatch.ts'

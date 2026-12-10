@@ -12,11 +12,11 @@ import {
   delivery,
   redone,
   refusing,
-  reporter,
   responding,
   streaming,
   within,
-} from './defects.ts'
+} from '@yaks/workerd/defects'
+import { reporter } from './tool.ts'
 import { Pending } from '@yaks/api/log'
 import type { Ctx } from './tools.ts'
 import { Unsent } from '@yaks/host/senders'

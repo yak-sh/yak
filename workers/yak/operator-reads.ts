@@ -12,9 +12,9 @@ import { derivedEid } from '@yaks/graph/identity'
 import { cosine, type Embedder } from '@yaks/embedding'
 import type { Reads } from '@yaks/persona'
 import { readsOf, readText } from '@yaks/harness/worn'
-import { invocationKey } from './defects.ts'
+import { invocationKey } from '@yaks/workerd/defects'
 import { FLOORS } from './embedding.ts'
-import { reached } from './lib/hops.ts'
+import { reached } from '@yaks/workerd/hops'
 
 /** How many Reads one turn's words open at most. */
 let MOST = 2

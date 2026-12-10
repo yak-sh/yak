@@ -29,9 +29,15 @@ import { onceRead, restart, type Restartable } from './running.ts'
 import * as dirPart from './directory.ts'
 import type { Settings } from './operator-settings.ts'
 import type { Env } from './env.ts'
-import { caught, refusing, stopped } from './defects.ts'
+import { caught, refusing, stopped } from '@yaks/workerd/defects'
 import { refuse } from '@yaks/api/refuse'
-import { elapsed, hop, reported, type Tally, tallying } from './lib/hops.ts'
+import {
+  elapsed,
+  hop,
+  reported,
+  type Tally,
+  tallying,
+} from '@yaks/workerd/hops'
 import { headed } from '@yaks/workerd/upgrade'
 import {
   type Browsers,

@@ -154,7 +154,7 @@ import {
   type Tally,
   writing,
   wrote,
-} from './lib/hops.ts'
+} from '@yaks/workerd/hops'
 import { refusal } from '@yaks/api/refuse'
 import { CallError } from '@yaks/tools/errors'
 import {
@@ -166,8 +166,8 @@ import {
   restored,
   written,
 } from './meta.ts'
-import { waiting } from './lib/waits.ts'
-import { background, caught, refusing } from './defects.ts'
+import { waiting } from '@yaks/workerd/waits'
+import { background, caught, refusing } from '@yaks/workerd/defects'
 import { mailFrom } from '@yaks/platform/host'
 import { payments } from './config.ts'
 import { firstOf } from '@yaks/platform/routes'

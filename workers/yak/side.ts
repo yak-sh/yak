@@ -1,4 +1,4 @@
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 // What the person's own pages draw, read from the directory: the sidebar's
 // spaces and apps (@yaks/platform/side-rows), their account, browsers and
 // friends (@yaks/platform/account-rows), the apps a space's Apps page lists

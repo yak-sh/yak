@@ -23,7 +23,7 @@ import { KERNEL, meta } from './meta.ts'
 import { platform } from './testing.ts'
 import { Store } from './graph.ts'
 import type { Rule } from './mover.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 
 let PERSON = derivedEid('fixture:person')
 let ADMIN = derivedEid('fixture:admin')

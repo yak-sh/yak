@@ -40,7 +40,7 @@ import { callbackOf } from './number-door.ts'
 import { spaceNow } from './model-spend.ts'
 import { purchaseConfirmed } from './numbers.ts'
 import { syncVoice, voiceOf } from './number-voice.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { type Tally, tally } from './phone-slow.ts'
 
 type Line = {

@@ -16,7 +16,7 @@ import { appVocab } from './vocab.ts'
 import { type App, appStore, type Space } from './directory.ts'
 import { address, representation } from '@yaks/blob'
 import type { Bundle, Comp } from '@yaks/graph'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { faults } from '@yaks/api'
 import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
 

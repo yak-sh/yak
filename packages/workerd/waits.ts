@@ -5,7 +5,7 @@
 // asked (`what`, such as a store and path), so a stall names where it stands.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { type Clock, system } from '@yaks/fp'
-import { answerBy } from '@yaks/workerd/fetch'
+import { answerBy } from './fetch.ts'
 
 export type Wait = { name: string; ms: number; what?: string }
 type Scope = {
@@ -75,7 +75,7 @@ export let watching = (
 }
 
 /** Supply the response timing even when the request is still running. */
-export let timeouts = (timing: () => string) => {
+export let timeouts = (timing: () => string): void => {
   let scope = here.getStore()
   if (scope) scope.timing = timing
 }
@@ -98,5 +98,5 @@ export let left = (): number | undefined => {
 }
 
 /** Waits as a tag: JSON, or `none`. */
-export let tagged = (waits: Wait[], none: string) =>
+export let tagged = (waits: Wait[], none: string): string =>
   waits.length ? JSON.stringify(waits) : none

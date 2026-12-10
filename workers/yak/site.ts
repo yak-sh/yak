@@ -40,7 +40,7 @@ import {
   visitor,
 } from '@yaks/platform/kept'
 import { matches } from '@yaks/blob/serve'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { compatibleDrawing } from '@yaks/platform/drawing'
 import {
   aim,

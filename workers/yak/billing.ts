@@ -86,7 +86,7 @@ import { dollars } from '@yaks/platform/standing'
 
 import { step } from './funnel.ts'
 import { sessionAt } from './session.ts'
-import { defect } from './defects.ts'
+import { defect } from '@yaks/workerd/defects'
 import { plans } from './payments.ts'
 import { sendable } from '@yaks/mail'
 import { CallError } from '@yaks/tools/errors'

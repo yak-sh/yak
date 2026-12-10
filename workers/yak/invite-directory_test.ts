@@ -24,7 +24,7 @@ import {
 } from './directory.ts'
 import type { Env } from './env.ts'
 import { platformVocab } from './vocab.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { setImmediate } from 'node:timers'
 import { seal } from './lib/token.ts'
 

@@ -23,7 +23,7 @@ import { asking } from './asking.ts'
 import type { App, Directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { keepArtifact } from './sale-door.ts'
 
 /** The door's two addresses under an app's mount. */

@@ -33,7 +33,7 @@ import { draftsOf } from './written.ts'
 import { opened, seal } from './lib/token.ts'
 import { sessionAt } from './session.ts'
 import { place, within } from '@yaks/workerd/rate'
-import { failing } from './defects.ts'
+import { failing } from '@yaks/workerd/defects'
 import { LIFE } from './signin.ts'
 import { pairing, screenCode, watching } from './pages.ts'
 

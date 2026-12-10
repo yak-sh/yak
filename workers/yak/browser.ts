@@ -4,7 +4,7 @@
 import { system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import type { Env } from './env.ts'
-import { background, caught } from './defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 import type { Checked } from '@yaks/platform/preview-audit'
 import {
   bounded,

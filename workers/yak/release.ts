@@ -22,7 +22,7 @@ import {
 import type { Hashed } from '@yaks/platform/hashed'
 import { rootOf, type Serving, serving } from '@yaks/platform/files'
 import { RECORD as PREVIEW_RECORD } from '@yaks/platform/preview'
-import { elapsed } from './lib/hops.ts'
+import { elapsed } from '@yaks/workerd/hops'
 import { addressed, BUILT, type Files, own, SHA } from '@yaks/platform/versions'
 import {
   checkedIndex,

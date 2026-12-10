@@ -72,8 +72,8 @@ import {
   warning,
 } from './usage-alert.ts'
 import { type Answer as Asked, ask, said } from '@yaks/cloudflare/analytics'
-import { caught } from './defects.ts'
-import { elapsed } from './lib/hops.ts'
+import { caught } from '@yaks/workerd/defects'
+import { elapsed } from '@yaks/workerd/hops'
 import { visited } from './views.ts'
 
 // The whole month so far, grouped by Durable Object id. Invocation type

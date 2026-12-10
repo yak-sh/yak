@@ -17,7 +17,7 @@ import {
   updatesOf,
   updating,
 } from './operator-updates.ts'
-import { elapsed } from './lib/hops.ts'
+import { elapsed } from '@yaks/workerd/hops'
 import {
   addressed,
   type Bundle,
@@ -77,7 +77,7 @@ import { once } from '@yaks/vocab/wire'
 import { toldOf } from '@yaks/session/told'
 import { dispatchStatus } from '@yaks/session/admission'
 import { labelOf, type Tool } from '@yaks/model'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { onMachine } from '@yaks/platform/operator-machine'
 import {
   frame,

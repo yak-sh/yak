@@ -17,7 +17,7 @@
 import { line, sub } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 /** Where a store says its wakes are in @yaks/wake's words: the pass's cursor
  * while it goes on, `done` once it has. A store made new is born done. */

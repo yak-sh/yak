@@ -17,7 +17,7 @@
 import { mode, reads } from '@yaks/member'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { openable, pictureOf, reputing, type Shown, shown } from './gallery.ts'
 import { PAGE, pageAt, publisherAt } from '@yaks/platform/routes'
 import { reputationOf } from './gallery-row.ts'

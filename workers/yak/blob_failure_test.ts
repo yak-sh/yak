@@ -7,7 +7,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { memoryBlobs, representation } from '@yaks/blob'
 import { routes } from '@yaks/blob/routes'
 import * as files from './files.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { r2RawObjects } from './lib/objects.ts'
 import { platform } from './serving-probe.ts'
 

@@ -41,7 +41,7 @@ import {
   needCount,
   updateAnchor,
 } from './operator-lists.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { type Ctx, refuse } from './tool.ts'
 import type { Texting } from './operator-texts.ts'
 import type { Direct } from './chat.ts'

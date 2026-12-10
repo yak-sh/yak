@@ -47,6 +47,9 @@ Six subpaths serve a Worker made from a config:
 | `@yaks/workerd/rate`    | `within`, `source`, `tooMany`: a door's per-source ceiling, a Rate Limiting binding                                                                                                        |
 | `@yaks/workerd/cache`   | `stored`: local Cache API reads with detached fills, read around past 500 ms; `through`, `hit`, `purging`: a cached entrypoint's service hop, bounded fallback, cache status and tag purge |
 | `@yaks/workerd/purge`   | `purge`, `Purger`, `purger`, `SPREAD`: purges by tag through one Durable Object that keeps the account's purge bucket, and how long one takes to reach every colo                          |
+| `@yaks/workerd/defects` | `within`, `caught`, `defect`, `refusing`, `responding`: an invocation's failures reported where they are caught, into the tracker's `ERRORS` queue (@yaks/tracker/report), each once       |
+| `@yaks/workerd/hops`    | `tallying`, `hop`, `recall`, `writing`: a request's round trips to stores, counted where they are made, and a read it already made answered again until it writes there                    |
+| `@yaks/workerd/waits`   | `waiting`, `watching`: what a request stands on now and what it waited on, so a stalled answer names where it stands                                                                       |
 
 ## A Worker from a config
 

@@ -54,7 +54,7 @@ import {
 } from '@yaks/reach'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { refuse, rejected } from './tool.ts'
-import { caught, reported } from './defects.ts'
+import { caught, reported } from '@yaks/workerd/defects'
 import { said as told } from '@yaks/api/log'
 import { answered } from './meta.ts'
 import { sandboxed } from '@yaks/platform/installs'

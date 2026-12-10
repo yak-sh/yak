@@ -14,7 +14,7 @@ import {
 } from '@yaks/platform/integration-icons'
 import type { Env } from './env.ts'
 import { KERNEL, meta } from './meta.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { refuse } from './tool.ts'
 
 /** Store an explicitly provided icon after checking who may change it. */

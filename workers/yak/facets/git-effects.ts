@@ -7,7 +7,7 @@ import type { Options } from './store.ts'
 import { gitSweep } from '../jobs.ts'
 import { STEP } from '../wake.ts'
 import type { Row } from '../directory.ts'
-import { defect } from '../defects.ts'
+import { defect } from '@yaks/workerd/defects'
 
 /** How long a prune of an erased app's history may stay owed, while pushes
  * and releases keep winning its passes, before it is filed as a bug (ms). */

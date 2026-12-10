@@ -26,7 +26,7 @@ import {
 } from '@yaks/speech'
 import { workerUpgrade } from '@yaks/workerd'
 import type { Answer } from './apps.ts'
-import { defect } from './defects.ts'
+import { defect } from '@yaks/workerd/defects'
 import type { Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { reserved } from './model-spend.ts'

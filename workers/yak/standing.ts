@@ -61,7 +61,7 @@ import { told } from './memory.ts'
 import { generated, index, kindsOf } from '@yaks/platform/app-commands'
 import { meant, shapeOf, unwritten } from './vocab.ts'
 import { installWarning } from './installed-icons.ts'
-import { background, caught } from './defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 import type { Ctx } from './tools.ts'
 import { sharing } from './lib/shared.ts'
 

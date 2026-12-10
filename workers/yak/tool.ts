@@ -16,6 +16,7 @@ import type { Security } from '@yaks/mcp'
 import { edits, type Level, mode, writes } from '@yaks/member'
 import { appRoleStanding } from './directory.ts'
 import type { Binding } from '@yaks/platform/connected-activity'
+import type { Bundle, Comp } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { Refused } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
@@ -52,7 +53,14 @@ import type { OperatorScope } from './outlast.ts'
 import { type Caller, titling, vouched, type Who } from './session.ts'
 import type { Clock } from './timing.ts'
 import type { Called } from '@yaks/code-mode'
-import { wrote } from './lib/hops.ts'
+import { wrote } from '@yaks/workerd/hops'
+import {
+  caught,
+  defect,
+  type Hit,
+  refused,
+  toolTags,
+} from '@yaks/workerd/defects'
 import { allows, type Need } from './operator-route.ts'
 
 export type Ctx = {
@@ -1461,3 +1469,25 @@ async function reached(
     }
   }
 }
+
+let accountOf = async (ctx: Ctx): Promise<Hit | undefined> => {
+  if (!ctx.person) return undefined
+  let test = await ctx.dir.tested(ctx.person).catch((error) => {
+    caught(error, { request: 'read reporting account', person: ctx.person })
+    return false
+  })
+  return { id: ctx.person, account: test ? 'test' : 'person' }
+}
+
+/** A connector failure keeps the named tool, space, app, client and account.
+ * A write a tool's store kept is its answer, already reported where it was
+ * held back ({@link refused}). */
+export let reporter =
+  (ctx: Ctx, client?: string) =>
+  async (err: unknown, call?: Bundle, tool?: string) => {
+    if (refused(err)) return
+    defect(err, {
+      ...toolTags(tool, (call?.call as Comp | undefined)?.args),
+      client,
+    }, { hit: await accountOf(ctx) })
+  }

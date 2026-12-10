@@ -1,5 +1,5 @@
 import { ctxOf } from './connections.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { url } from '@yaks/platform/host'
 import {
   friendPermissionPatch,
@@ -47,7 +47,7 @@ import {
 } from '@yaks/graph'
 import { MCPError, nameOf } from '@yaks/mcp-client'
 import { CallError } from '@yaks/tools/errors'
-import { spanned } from './lib/hops.ts'
+import { spanned } from '@yaks/workerd/hops'
 
 // The tunnel's code is loaded by the first server on a machine, which almost
 // nobody has. A server is connected in a space (@yaks/connections/mcp

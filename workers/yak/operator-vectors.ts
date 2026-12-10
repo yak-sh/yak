@@ -12,7 +12,7 @@ import type { Env } from './env.ts'
 import { SPACE } from './embedding-model.ts'
 import { spaceOf } from './operator-root.ts'
 import type { OperatorStore, Vectors } from './operator-store.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 export let operatorVectors = (
   env: Env,

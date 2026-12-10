@@ -25,7 +25,7 @@ import {
 } from '@yaks/ui/parts'
 import { runConnectedCommands } from './connected-mcp.ts'
 import { type Asked, reachedIn } from '@yaks/connections/mcp'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { directoryAt, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { answerAsTheirs } from './operator-relay.ts'

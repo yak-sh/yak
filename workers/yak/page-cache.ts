@@ -51,7 +51,7 @@ import { scheduleUse, wake } from './used.ts'
 import { seen, viewed } from './views.ts'
 import { browserOf } from './session.ts'
 import { possiblePerson } from './directory-copy.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { FRONT_VIEW, isView } from './view-point.ts'
 
 /** What a page of an app owes as the gateway answers it: its count

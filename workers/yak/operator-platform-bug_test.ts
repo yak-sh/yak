@@ -10,7 +10,7 @@ import { call } from './tools.ts'
 import { noted } from './unseen.ts'
 import { ran } from './dispatch.ts'
 import { nobody } from './session.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { platformBug } from './operator.ts'
 
 let tags = (row: Bundle) =>

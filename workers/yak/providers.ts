@@ -30,7 +30,7 @@ import { plugged, setting } from './provider-names.ts'
 import { ctxOf } from './connections.ts'
 import { vaultOf } from './vault.ts'
 import { type Env, hasStore } from './env.ts'
-import { background, invocationKey } from './defects.ts'
+import { background, invocationKey } from '@yaks/workerd/defects'
 import { keyed } from './platform-keys.ts'
 
 // Published catalogues are shared within an isolate by transport. The

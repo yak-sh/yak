@@ -13,7 +13,7 @@ import { directory, fetch as directoryFetch } from './directory.ts'
 import { operatorContext } from './operator.ts'
 import { letIn as admit } from './operator-reach.ts'
 import { call, TOOLS } from './tools.ts'
-import { tallying } from './lib/hops.ts'
+import { tallying } from '@yaks/workerd/hops'
 
 await using p = platform(SECRET)
 let { env } = p

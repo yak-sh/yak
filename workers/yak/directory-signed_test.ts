@@ -30,7 +30,7 @@ import {
 } from '@yaks/platform/serving-copy'
 import { ADA_OWNS, seeded, visit } from './serving-probe.ts'
 import { preparedPlatform } from './testing.ts'
-import { type Wait, watching } from './lib/waits.ts'
+import { type Wait, watching } from '@yaks/workerd/waits'
 
 let flush = async () => {
   // A turn apart: gathered reads leave on the next task (directory-copy.ts

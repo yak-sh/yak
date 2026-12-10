@@ -104,7 +104,11 @@ export let apart = <T>(work: () => T): T =>
  * `tally` names one outright, for a caller holding the map itself — a test
  * driving a seam with no request around it (versions_test.ts). Left out, the
  * ambient one is used, which is the whole point of this module. */
-export let hop = (name: string, n = 1, tally = here.getStore()) => {
+export let hop = (
+  name: string,
+  n = 1,
+  tally: Tally | undefined = here.getStore(),
+): void => {
   if (tally) tally.set(name, (tally.get(name) ?? 0) + n)
 }
 
@@ -137,7 +141,7 @@ export let writing = <T>(store: string, send: () => Promise<T>): Promise<T> => {
  * reads again, as after its own write. For a request waiting on another's
  * write (versions.ts `waiting`), which its first reading would otherwise
  * answer for as long as it waits. */
-export let forget = (store: string) => {
+export let forget = (store: string): void => {
   hop(`wrote:${store}`)
   hop(`routed:${store}`)
 }
@@ -229,7 +233,7 @@ export let holding = <T>(
 /** The two numbers a request reports: store hops, and bucket operations —
  * every `r2.*` verb summed, since what matters to a caller is how many times
  * the bucket was asked, not which verb asked it. */
-export let counts = (tally: Tally) => {
+export let counts = (tally: Tally): { hops: number; r2: number } => {
   let r2 = 0
   for (let [name, n] of tally) if (name.startsWith('r2.')) r2 += n
   return { hops: tally.get('hops') ?? 0, r2 }
@@ -242,7 +246,7 @@ export let waited = (
   waking: boolean,
   since: number,
   now: number,
-) => {
+): void => {
   if (waking) tally.set('wake', now - since)
 }
 
@@ -261,8 +265,8 @@ let HEAVY = 512
 export let heavy = (
   rows: number,
   shape: () => string,
-  tally = here.getStore(),
-) => {
+  tally: Tally | undefined = here.getStore(),
+): void => {
   if (!tally || rows < HEAVY) return
   let held = heavies.get(tally)
   if (!held) heavies.set(tally, held = [])
@@ -312,7 +316,7 @@ export let printable = (text: string): string =>
 export let WAITS = 'x-yak-waits'
 
 /** The waits a store's answer names, onto this request's tally. */
-export let heard = (header: string | null) => {
+export let heard = (header: string | null): void => {
   for (let said of header?.split(',') ?? []) {
     let [name, ms] = said.split('=')
     if (name?.endsWith('_wait') && /^\d+$/.test(ms ?? '')) hop(name, Number(ms))
@@ -330,11 +334,11 @@ let spans = new WeakMap<Tally, Span[]>()
 /** Trace each wait `tally` makes from now on (`spansOf`): where the sum of a
  * stage's waits says how long it waited, these say on what, and which waits
  * overlapped. */
-export let traced = (tally: Tally) => void spans.set(tally, [])
+export let traced = (tally: Tally): void => void spans.set(tally, [])
 
 /** Trace `tally`'s waits from now on, where they are not traced already: a
  * caller timing one stretch of a request keeps what the request traced. */
-export let tracing = (tally: Tally) => {
+export let tracing = (tally: Tally): void => {
   if (!spans.has(tally)) traced(tally)
 }
 

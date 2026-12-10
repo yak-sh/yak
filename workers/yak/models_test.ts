@@ -39,7 +39,7 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 
 import * as apps from './apps.ts'
 import { ctxOf } from './connections.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { as as signedIn, visit } from './serving-probe.ts'
 import { cleanup, test, until } from '@yaks/testing'
 import { hosting, RELEASE } from './inference.ts'

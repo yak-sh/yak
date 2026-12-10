@@ -574,7 +574,7 @@ let asked = async (
   let person = who['x-yak-person']
   if (person && signed !== false) {
     let { present } = await import('./whereabouts.ts')
-    let { caught } = await import('./defects.ts')
+    let { caught } = await import('@yaks/workerd/defects')
     await present(env, { person, channel: 'email', state: 'used' }).catch((
       e,
     ) => caught(e, { request: 'email whereabouts' }))

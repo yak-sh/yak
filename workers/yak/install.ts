@@ -2,7 +2,7 @@
 import { writes } from '@yaks/member'
 import type { Directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
-import { refusing } from './defects.ts'
+import { refusing } from '@yaks/workerd/defects'
 import { createElement as h } from 'react'
 import { Button, Card, Form, Notice, Select } from '@yaks/ui/parts'
 import { url } from '@yaks/platform/host'

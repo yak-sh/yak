@@ -57,7 +57,7 @@ import {
 } from './gitobj.ts'
 import { type Line, line } from '@yaks/query'
 import { directoryPages } from '@yaks/platform/directory-pages'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import {
   GRACE,
   holds,

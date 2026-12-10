@@ -20,7 +20,7 @@ import type { App, Directory } from './directory.ts'
 import { addressed, BUILT } from '@yaks/platform/versions'
 import { META } from '@yaks/platform/release-index'
 import { digest } from '@yaks/graph/sha256'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 
 let memory = () => {
   let held = new Map<string, Uint8Array<ArrayBuffer>>()

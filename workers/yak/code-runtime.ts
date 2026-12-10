@@ -10,7 +10,7 @@ import {
   untouched,
 } from '@yaks/durable-object/resets'
 import { CallError } from '@yaks/tools/errors'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { ScriptBill, ScriptTrace } from './script-spend.ts'
 import type { ScriptAttempt } from './outlast.ts'
 

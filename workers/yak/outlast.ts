@@ -24,9 +24,9 @@ import { CallError } from '@yaks/tools/errors'
 import { WAITED } from '@yaks/platform/operator-timing'
 import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Caller } from './session.ts'
-import { reported } from './defects.ts'
+import { reported } from '@yaks/workerd/defects'
 import { opened, seal } from './lib/token.ts'
-import { left } from './lib/waits.ts'
+import { left } from '@yaks/workerd/waits'
 import { homeOf } from './outlast-home.ts'
 
 export type OperatorScope = {

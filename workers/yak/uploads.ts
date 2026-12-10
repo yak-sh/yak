@@ -50,7 +50,7 @@ import { KERNEL, type Meta, metaOf } from './meta.ts'
 import type { Who } from './session.ts'
 import { fullFiles } from './usage.ts'
 import { Pending } from '@yaks/api/log'
-import { background, filed as reportFault } from './defects.ts'
+import { background, filed as reportFault } from '@yaks/workerd/defects'
 
 // Where an app's uploaded bytes live: the prefix its row was born with
 // (blob-key.ts `blobPrefix`), which no rename moves and erasing the app

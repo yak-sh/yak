@@ -34,7 +34,7 @@ import {
 import { observability, WRAPPER } from './wrangler_app.ts'
 import { uploadLimits } from '@yaks/platform/app-worker'
 import { Unavailable } from '@yaks/cloudflare/api'
-import { defect } from './defects.ts'
+import { defect } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import type { Bundle } from '@yaks/graph'
 import { sleep } from '@yaks/fp'

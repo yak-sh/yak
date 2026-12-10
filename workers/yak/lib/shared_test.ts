@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { within } from '../defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { inFlight, sharing } from './shared.ts'
 
 let asking = <T>(run: () => T) => {

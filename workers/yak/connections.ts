@@ -147,8 +147,8 @@ import {
   signInAt,
 } from '@yaks/platform/routes'
 import { telling } from '@yaks/platform/cookie'
-import { background, caught } from './defects.ts'
-import { apart, reached } from './lib/hops.ts'
+import { background, caught } from '@yaks/workerd/defects'
+import { apart, reached } from '@yaks/workerd/hops'
 import { opened, seal } from './lib/token.ts'
 import { mail } from './mail.ts'
 import { domainOf, lapsed, vouched, type Who, whoIs } from './session.ts'

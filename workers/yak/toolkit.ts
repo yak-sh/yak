@@ -26,7 +26,7 @@ import { filesIn } from './release.ts'
 import { r2RawObjects, releaseIndex, servedObjects } from './lib/objects.ts'
 import { BUILT } from '@yaks/platform/versions'
 import { sharing } from './lib/shared.ts'
-import { invocationKey } from './defects.ts'
+import { invocationKey } from '@yaks/workerd/defects'
 import { digest } from '@yaks/graph/sha256'
 
 /** Where a release keeps the digests of the toolkit it was compiled with. */

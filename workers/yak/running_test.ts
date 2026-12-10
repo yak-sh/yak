@@ -26,7 +26,7 @@ import {
   space as spaceFixture,
   state,
 } from './testing.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { answered, KERNEL, metaOf } from './meta.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Bundle, mint, token } from '@yaks/graph'

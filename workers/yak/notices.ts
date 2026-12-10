@@ -15,7 +15,7 @@ import { KERNEL } from './meta.ts'
 import { opened, seal } from './lib/token.ts'
 import { noticeEnabled } from '@yaks/platform/notices-vocab'
 import { place, tooMany, within } from '@yaks/workerd/rate'
-import { failing } from './defects.ts'
+import { failing } from '@yaks/workerd/defects'
 
 type Subscription = Bundle & {
   notice_subscription: {

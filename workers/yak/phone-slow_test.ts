@@ -3,7 +3,7 @@
 import { equal, test } from '@yaks/testing'
 import { Unsent } from '@yaks/host/senders'
 import { fresh } from './probe.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { noted, SLOW, tally } from './phone-slow.ts'
 import type { Env } from './env.ts'
 

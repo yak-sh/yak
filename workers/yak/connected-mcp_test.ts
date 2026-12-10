@@ -43,7 +43,7 @@ import type { D1Like } from '@yaks/d1'
 import { vaultOf } from './vault.ts'
 import { PLATFORM_OBJECT } from './door.ts'
 import { KERNEL, meta } from './meta.ts'
-import { spansOf, type Tally, tallying, traced } from './lib/hops.ts'
+import { spansOf, type Tally, tallying, traced } from '@yaks/workerd/hops'
 
 // The machine, and the gateway in the apps' namespace that reaches it while
 // it is `up`.

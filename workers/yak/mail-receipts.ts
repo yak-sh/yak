@@ -14,7 +14,7 @@ import { lent } from './lent.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { storeOf } from './door.ts'
 import { builderOf, SPACE } from './build-door.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 export let receipts = async (
   request: Request,

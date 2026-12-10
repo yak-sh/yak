@@ -24,7 +24,7 @@ import { opened, seal } from './lib/token.ts'
 import { carried } from './protocol.ts'
 import { sessionAt, type Who } from './session.ts'
 import { held, sessionId } from './browser-sessions.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 /** What a frame's ticket says: whose it is and what it came in on, the
  * parent it sits in (`origin`), and the space and app it shows. A ticket

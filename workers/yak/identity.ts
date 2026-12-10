@@ -157,7 +157,7 @@ import { bound, type Env } from './env.ts'
 import { door, taken } from './invite.ts'
 import { bounce, letterRows, mailable } from './mail.ts'
 import { type Clock, clock, timed } from './timing.ts'
-import { apart, elapsed, recall, writing } from './lib/hops.ts'
+import { apart, elapsed, recall, writing } from '@yaks/workerd/hops'
 
 // What the sign-in card says when no letter can leave: the deploy's operator
 // reads which secret is missing, and a visitor reads that nothing is wrong
@@ -247,7 +247,13 @@ import {
 import type { SessionSeed } from './browser-sessions.ts'
 import { DASHBOARD, PENCIL, WHO } from '@yaks/platform/site-nav'
 import { versionOf } from './running.ts'
-import { background, caught, defect, failing, refusing } from './defects.ts'
+import {
+  background,
+  caught,
+  defect,
+  failing,
+  refusing,
+} from '@yaks/workerd/defects'
 import { step } from './funnel.ts'
 import {
   arrival,

@@ -2,7 +2,7 @@
 // context keeps tags and duplicate catches together without retaining request
 // headers, queries, bodies or console arguments. Repeat windows retain counts.
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { type Bundle, type Comp } from '@yaks/graph'
+import type { Bundle } from '@yaks/graph'
 import { status } from '@yaks/graph/errors'
 import { CallError, refused as toolRefusal } from '@yaks/tools/errors'
 import { FILED } from '@yaks/api/refuse'
@@ -18,18 +18,20 @@ import {
   refused as refusal,
   type WindowClock,
 } from '@yaks/tracker/report'
-import type { Env } from './env.ts'
 import { Pending } from '@yaks/api/log'
 import { moved } from '@yaks/durable-object/resets'
 import { stopped } from '@yaks/durable-object/ceiling'
-import type { Ctx } from './tools.ts'
 
 export type Hit = { id: string; account: 'person' | 'test' }
 type Tags = Record<string, string | null | undefined>
-type Bindings = Pick<
-  Partial<Env>,
-  'ERRORS' | 'ENVIRONMENT' | 'CF_VERSION_METADATA' | 'WORKER_NAME'
->
+/** What a Worker binds for reporting: the tracker's queue, the environment
+ * and deployment it runs as. */
+export type Bindings = {
+  ERRORS?: { send(rows: Bundle[]): Promise<void> }
+  ENVIRONMENT?: string
+  CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string }
+  WORKER_NAME?: string
+}
 type Invocation = {
   env: Bindings
   tags: Tags
@@ -115,11 +117,11 @@ export let bound = <A extends unknown[], R>(
 }
 
 /** An accepted write has already been reported where it failed. */
-export let refused = (error: unknown) =>
+export let refused = (error: unknown): boolean =>
   error instanceof Pending || refusal(error)
 
 /** A caught failure is still ours when the catch answers a fallback. */
-export let caught = (error: unknown, tags: Tags) => {
+export let caught = (error: unknown, tags: Tags): void => {
   if (!refused(error)) defect(error, tags)
 }
 
@@ -160,7 +162,7 @@ export let refusing = (error: unknown, tags: Tags): number => {
 
 /** A tenant catch delivered through its own tracker scope. An outer catch
  * must retain that single occurrence rather than reporting a platform bug. */
-export let reported = (error: unknown) => {
+export let reported = (error: unknown): void => {
   if (error && typeof error == 'object') context.getStore()?.seen.add(error)
 }
 
@@ -367,25 +369,3 @@ export let toolTags = (tool: string | undefined, args: unknown): Tags => {
   let slug = (v: unknown) => typeof v == 'string' ? v : undefined
   return { tool, space: slug(said.space), app: slug(said.app) }
 }
-
-let accountOf = async (ctx: Ctx): Promise<Hit | undefined> => {
-  if (!ctx.person) return undefined
-  let test = await ctx.dir.tested(ctx.person).catch((error) => {
-    caught(error, { request: 'read reporting account', person: ctx.person })
-    return false
-  })
-  return { id: ctx.person, account: test ? 'test' : 'person' }
-}
-
-/** A connector failure keeps the named tool, space, app, client and account.
- * A write a tool's store kept is its answer, already reported where it was
- * held back ({@link refused}). */
-export let reporter =
-  (ctx: Ctx, client?: string) =>
-  async (err: unknown, call?: Bundle, tool?: string) => {
-    if (refused(err)) return
-    defect(err, {
-      ...toolTags(tool, (call?.call as Comp | undefined)?.args),
-      client,
-    }, { hit: await accountOf(ctx) })
-  }

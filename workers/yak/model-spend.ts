@@ -21,7 +21,7 @@ import {
 } from './directory.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import { meta } from './meta.ts'
-import { reached, valuesOnly } from './lib/hops.ts'
+import { reached, valuesOnly } from '@yaks/workerd/hops'
 
 type Env = { STORE: Namespace }
 export type Kind = 'models' | 'realtime' | 'texts'

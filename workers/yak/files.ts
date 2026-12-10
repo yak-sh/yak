@@ -36,10 +36,16 @@ import {
   servableAt,
 } from '@yaks/platform/kept'
 import { stored, through } from '@yaks/workerd/cache'
-import { elapsed, hop } from './lib/hops.ts'
+import { elapsed, hop } from '@yaks/workerd/hops'
 import { placed, type Served, storeOf } from './door.ts'
 import { answered, KERNEL, metaOf } from './meta.ts'
-import { background, caught, failing, relayed, responding } from './defects.ts'
+import {
+  background,
+  caught,
+  failing,
+  relayed,
+  responding,
+} from '@yaks/workerd/defects'
 import type { Env, Fetcher } from './env.ts'
 import { drawn } from './raster.ts'
 import type { Config } from './wrangler_app.ts'

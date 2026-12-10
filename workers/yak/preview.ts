@@ -45,7 +45,12 @@ import {
 } from './directory.ts'
 import * as directoryPart from './directory.ts'
 import { copyOf } from './directory-copy.ts'
-import { background, caught, defect, within as observing } from './defects.ts'
+import {
+  background,
+  caught,
+  defect,
+  within as observing,
+} from '@yaks/workerd/defects'
 import {
   bearing,
   carried,
@@ -195,8 +200,8 @@ import {
   previewWaiting,
   styleGuideRead,
 } from '@yaks/platform/routes'
-import { tagged, waiting, watching as byDeadline } from './lib/waits.ts'
-import { apart } from './lib/hops.ts'
+import { tagged, waiting, watching as byDeadline } from '@yaks/workerd/waits'
+import { apart } from '@yaks/workerd/hops'
 import { previewHome } from './outlast-home.ts'
 
 let encode = (value: string) => new TextEncoder().encode(value)

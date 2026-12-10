@@ -181,7 +181,12 @@ import { meta } from './meta.ts'
 import type { Held } from './build-door.ts'
 import { HEED_OPERATOR } from './door.ts'
 import { accounted, resultOf, type Whose } from './meter.ts'
-import { background as retain, caught, defect, filed } from './defects.ts'
+import {
+  background as retain,
+  caught,
+  defect,
+  filed,
+} from '@yaks/workerd/defects'
 import { hearing } from './refusals.ts'
 import {
   ambient,
@@ -194,7 +199,7 @@ import {
   type Tally,
   tallying,
   traced,
-} from './lib/hops.ts'
+} from '@yaks/workerd/hops'
 import type { OperatorStore } from './operator-store.ts'
 import { embedder, FLOORS, withheld } from './embedding.ts'
 import { type Embedder, sharingText, Withheld } from '@yaks/embedding'

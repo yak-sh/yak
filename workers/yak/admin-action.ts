@@ -1,6 +1,6 @@
 import { mint } from '@yaks/graph'
 import { stamp } from './directory.ts'
-import { defect } from './defects.ts'
+import { defect } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
 

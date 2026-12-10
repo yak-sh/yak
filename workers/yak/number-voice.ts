@@ -6,7 +6,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { Login, Voice, Ways } from '@yaks/phone'
 import { type Built, line as q } from '@yaks/query'
 import { left } from '@yaks/platform/meter'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import {
   directoryOf,
   idOf,

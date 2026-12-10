@@ -6,7 +6,7 @@ import { seeds } from '@yaks/connections'
 // service's initial, reported.
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { platform } from './serving-probe.ts'
 import { logoDoor } from './catalog.ts'
 

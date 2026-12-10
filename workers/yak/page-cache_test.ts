@@ -12,7 +12,7 @@ import { owed } from './facets/pages-graph.ts'
 import { asked, keep, unkept } from './page-cache.ts'
 import { keepable, kept, passed, visitor } from '@yaks/platform/kept'
 import { clock } from './timing.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { WAKE } from './door.ts'
 import { dataset } from './testing.ts'
 

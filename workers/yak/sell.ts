@@ -97,7 +97,7 @@ import { whoIs } from './session.ts'
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { adminWho } from './asking.ts'
 import { refuse } from './tool.ts'
-import { caught, defect, refused, refusing } from './defects.ts'
+import { caught, defect, refused, refusing } from '@yaks/workerd/defects'
 import {
   checkedQuote,
   checkoutQuote,

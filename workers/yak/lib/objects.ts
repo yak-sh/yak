@@ -9,10 +9,10 @@ import {
 } from '@yaks/blob'
 import { assetBytes } from '@yaks/platform/asset-bytes'
 import { addressed } from '@yaks/platform/versions'
-import { background, failing, streaming } from '../defects.ts'
+import { background, failing, streaming } from '@yaks/workerd/defects'
 import { sleep } from '@yaks/fp'
 import { storedBytes } from '@yaks/workerd/cache'
-import { apart, elapsed, hop, type Tally } from './hops.ts'
+import { apart, elapsed, hop, type Tally } from '@yaks/workerd/hops'
 import { releaseFiles } from '../release.ts'
 import type { Env } from '../env.ts'
 

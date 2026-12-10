@@ -3,7 +3,7 @@
 // the provider's answer, so one that stays slow is reported (phone-slow.ts).
 import type { Offer } from '@yaks/phone'
 import { Unsent } from '@yaks/host/senders'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { noted } from './phone-slow.ts'
 

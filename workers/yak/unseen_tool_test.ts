@@ -21,7 +21,7 @@ import {
   trackedIn,
 } from './unseen.ts'
 import type { Who } from './session.ts'
-import { tallying } from './lib/hops.ts'
+import { tallying } from '@yaks/workerd/hops'
 import type { Send } from './app-errors.ts'
 import { parked } from '@yaks/api/log'
 

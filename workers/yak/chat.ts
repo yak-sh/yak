@@ -29,7 +29,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { type Line, line } from '@yaks/query'
 import { after, type Clock, system } from '@yaks/fp'
-import { recall } from './lib/hops.ts'
+import { recall } from '@yaks/workerd/hops'
 import {
   type Answer,
   type Basics,
@@ -89,7 +89,7 @@ let need = async () => ({
   ...await import('./vault.ts'),
   ...await import('./directory.ts'),
   ...await import('./meta.ts'),
-  ...await import('./defects.ts'),
+  ...await import('@yaks/workerd/defects'),
 })
 let CONNECTION = 'connection'
 let HEARS = 'chat_hears'

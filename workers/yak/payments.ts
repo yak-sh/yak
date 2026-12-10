@@ -20,7 +20,7 @@ import { payments as config, sandboxPayments as sandbox } from './config.ts'
 import { sharing } from './lib/shared.ts'
 import { type Directory, directory, fetch, type Space } from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 // One lending per environment. Its options read the environment as they are
 // used, so a key put after the first call is used by the next.

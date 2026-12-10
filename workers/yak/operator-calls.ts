@@ -71,7 +71,7 @@ import {
 } from '@yaks/speech'
 import { directoryOf, type Space } from './directory.ts'
 import type { Env } from './env.ts'
-import { defect } from './defects.ts'
+import { defect } from '@yaks/workerd/defects'
 import { opened, seal } from './lib/token.ts'
 import { apex } from '@yaks/platform/host'
 import { clockItem, timePolicy } from '@yaks/platform/local-time'

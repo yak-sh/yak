@@ -41,7 +41,7 @@ import {
   url,
 } from './directory.ts'
 import { reachChanged } from './declared.ts'
-import { background, caught } from './defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { type Host, spaceHost, url as hostUrl } from '@yaks/platform/host'
 import { owe } from './mail.ts'
@@ -52,7 +52,7 @@ import { INVITE } from '@yaks/platform/names'
 import { refuse } from './tool.ts'
 import { CallError } from '@yaks/tools/errors'
 import { tell } from './operator-updates.ts'
-import { apart } from './lib/hops.ts'
+import { apart } from '@yaks/workerd/hops'
 import { remembered } from './arrival.ts'
 import { credit } from './referral.ts'
 

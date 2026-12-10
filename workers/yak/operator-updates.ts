@@ -39,7 +39,7 @@ import type { Approval } from '@yaks/platform/operator-approval-card'
 import type { OperatorStore } from './operator-store.ts'
 import type { Env } from './env.ts'
 import type { Role, Space } from './directory.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { rootAt } from './operator-root.ts'
 import { builderOf, SPACE } from './build-door.ts'
 

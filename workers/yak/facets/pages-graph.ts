@@ -63,7 +63,7 @@ import { mint } from '@yaks/graph'
 import { owe } from '@yaks/effects'
 import { after } from '@yaks/fp'
 import type { Options } from './store.ts'
-import { background, caught } from '../defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 import { APP_PARTS, idOf, publishingOf, SPACE_PARTS } from '../directory.ts'
 import { promptly, purge } from '@yaks/workerd/purge'
 import {

@@ -5,7 +5,7 @@ import { spent } from '@yaks/platform/meter'
 import { platform } from './directory-rows-probe.ts'
 import { space as spaceOf } from './directory-fixture.ts'
 import { endpoints } from './endpoints.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import type { File } from './operator-files.ts'
 import { textedOperator } from './operator-texts.ts'
 

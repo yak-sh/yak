@@ -2,7 +2,7 @@ import { type Bundle, mint } from '@yaks/graph'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { settingsEid, settingsOf } from '@yaks/platform/space-pages'
 import { clock, equal, test } from '@yaks/testing'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { manage } from './manage.ts'
 import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 

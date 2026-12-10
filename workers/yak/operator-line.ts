@@ -53,7 +53,7 @@ import {
   type Replies,
   shown,
 } from '@yaks/phone'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { mobile } from '@yaks/phone/mobile'
 import { ownPhones as owned, phoneOf } from './phones.ts'
 import { charged } from './text-spend.ts'

@@ -36,7 +36,7 @@ import { builderOf, SPACE } from './build-door.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { acting, vouched, type Who } from './session.ts'
 import type { AppDraft } from './written.ts'
-import { background, caught } from './defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 
 /** Which rows a release merges (app_deploy `rows`): none, the default, or
  * all its draft's preview wrote. */

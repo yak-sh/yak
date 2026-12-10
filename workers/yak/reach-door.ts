@@ -134,7 +134,7 @@ import {
   SPACE,
 } from './build-door.ts'
 import { wearing } from './operator-settings.ts'
-import { caught, defect } from './defects.ts'
+import { caught, defect } from '@yaks/workerd/defects'
 import {
   type Directory,
   directoryAt,

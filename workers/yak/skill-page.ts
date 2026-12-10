@@ -21,7 +21,7 @@
 // (shared-skill.ts `linked`).
 import type { Directory, SkillOffer, Space } from './directory.ts'
 import type { Env } from './env.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import { publisherAt } from '@yaks/platform/routes'
 import {
   type Reputation,

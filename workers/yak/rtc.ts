@@ -28,7 +28,7 @@ import { refusedSpend } from '@yaks/platform/standing'
 import { reserved } from './model-spend.ts'
 import type { Answer } from './apps.ts'
 import { source, visitorKey, within } from '@yaks/workerd/rate'
-import { defect, failing } from './defects.ts'
+import { defect, failing } from '@yaks/workerd/defects'
 
 /** Realtime's egress price, in dollars a byte. */
 let BYTE = 0.05 / 1e9

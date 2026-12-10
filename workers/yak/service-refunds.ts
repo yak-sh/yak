@@ -8,7 +8,7 @@ import { refuse } from './tool.ts'
 import type { Stored } from './graph.ts'
 import { shops } from './payments.ts'
 import type { Handler } from '@yaks/effects'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 export type RefundRow = Bundle & {
   refund_request: {

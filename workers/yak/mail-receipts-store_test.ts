@@ -6,7 +6,7 @@ import { receipts } from './mail-receipts.ts'
 import { mailTags } from './post.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { storeOf } from './door.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 import { assertRejects } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
 

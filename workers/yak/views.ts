@@ -55,8 +55,8 @@ import {
   table,
 } from '@yaks/sql/core'
 import type { Answer } from './apps.ts'
-import { background, caught } from './defects.ts'
-import { elapsed } from './lib/hops.ts'
+import { background, caught } from '@yaks/workerd/defects'
+import { elapsed } from '@yaks/workerd/hops'
 import { failure, resent } from '@yaks/cloudflare/api'
 import { FUNNEL, isView, pointOf, ranOf, type Visited } from './view-point.ts'
 import {

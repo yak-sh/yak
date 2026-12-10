@@ -42,7 +42,7 @@ import {
 } from '../domains.ts'
 import { placed, setUp } from '../domain-mail.ts'
 import { written } from '../zone.ts'
-import { caught, defect } from '../defects.ts'
+import { caught, defect } from '@yaks/workerd/defects'
 import { plans } from '../payments.ts'
 
 type Graph = Ports['graph']

@@ -11,7 +11,7 @@ import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { chatted, operatorMemory } from './operator-testing.ts'
 import { operating } from './operator.ts'
-import { within } from './defects.ts'
+import { within } from '@yaks/workerd/defects'
 
 type Event = Record<string, unknown>
 let sse = (events: Event[]) =>

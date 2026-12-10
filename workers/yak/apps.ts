@@ -264,8 +264,8 @@ import {
   failing,
   onFile,
   refusing,
-} from './defects.ts'
-import { apart } from './lib/hops.ts'
+} from '@yaks/workerd/defects'
+import { apart } from '@yaks/workerd/hops'
 import { sharing } from './lib/shared.ts'
 import {
   atApp,

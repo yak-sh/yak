@@ -30,7 +30,7 @@ import { type Registered, registered } from '@yaks/connections'
 import { url } from '@yaks/platform/host'
 import { cookieValue, opened, seal } from './lib/token.ts'
 import { vaulted, vaultOf } from './vault.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 
 /** A provider a person signs in with, as data. */

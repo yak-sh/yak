@@ -8,7 +8,7 @@
 //
 // The drawing is yak-raster's (raster/), the Worker behind the RASTER binding.
 import type { Env } from './env.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 
 export { ICON_SVG } from '@yaks/platform/app-icon'
 

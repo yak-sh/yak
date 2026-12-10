@@ -15,7 +15,7 @@
 import { identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { type Host, signupAddress, url } from '@yaks/platform/host'

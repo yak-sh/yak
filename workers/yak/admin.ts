@@ -125,7 +125,7 @@ import {
   stopped,
 } from '@yaks/platform/funnel'
 import { type ByDay, series } from '@yaks/ui/chart'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import {
   creditPools,
   subscriptionCredits,

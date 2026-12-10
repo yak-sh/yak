@@ -51,7 +51,7 @@ import { daySlot, type Said } from '@yaks/platform/updates-day'
 
 export { type Apps, bySha, chatAt, draftAt }
 import { PICTURES } from '@yaks/session/conversation'
-import { background, caught } from './defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 import { attachmentKey } from './attachment-key.ts'
 import { type Directory, directory, directoryOf, fetch } from './directory.ts'
 import { EID, inApp } from './tool.ts'

@@ -29,7 +29,7 @@ import { ownedPrefix } from '@yaks/platform/file-root'
 // answers for the address the request came in on.
 import { bodyOf, carried, mimeOf, prefixed, stage } from '@yaks/blob'
 import { identityEid } from '@yaks/graph/identity'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { App, Directory, PublicFile, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { blobBytes } from './files.ts'

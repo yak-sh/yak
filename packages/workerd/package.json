@@ -12,7 +12,10 @@
     "./purge": "./purge.ts",
     "./fetch": "./fetch.ts",
     "./gzip": "./gzip.ts",
-    "./upgrade": "./upgrade.ts"
+    "./upgrade": "./upgrade.ts",
+    "./defects": "./defects.ts",
+    "./hops": "./hops.ts",
+    "./waits": "./waits.ts"
   },
   "runs": {
     ".": [
@@ -30,7 +33,9 @@
     "@yaks/durable-object": "0.2.36",
     "@yaks/fp": "0.2.36",
     "@yaks/graph": "0.2.36",
-    "@yaks/host": "0.2.36"
+    "@yaks/host": "0.2.36",
+    "@yaks/tools": "0.2.36",
+    "@yaks/tracker": "0.2.36"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

@@ -7,7 +7,7 @@
 // `LATE` after its write is reported, once.
 import type { Handlers } from '@yaks/effects'
 import { purge, Unpurged } from '@yaks/workerd/purge'
-import { caught } from '../defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import type { Options } from './store.ts'
 
 /** How long after the first refusal a stored purge is tried again (ms). */

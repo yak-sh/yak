@@ -14,7 +14,7 @@
 import { type D1Vault, d1Vault } from '@yaks/d1'
 import type { Vault } from '@yaks/secrets'
 import type { Env } from './env.ts'
-import { elapsed } from './lib/hops.ts'
+import { elapsed } from '@yaks/workerd/hops'
 
 let no = (): never => {
   throw new Error('no vault is set up here')

@@ -11,9 +11,9 @@ import type { Namespace } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { storeOf } from './door.ts'
 import { answered, KERNEL } from './meta.ts'
-import { background, failing } from './defects.ts'
+import { background, failing } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
-import { elapsed, hop } from './lib/hops.ts'
+import { elapsed, hop } from '@yaks/workerd/hops'
 import {
   EIDS_INLINE,
   filterKey,

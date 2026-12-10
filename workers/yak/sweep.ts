@@ -64,7 +64,7 @@ import { ICONS } from '@yaks/platform/app-icon'
 import { backfill, VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
 import { queuePoster } from '@yaks/platform/stream-posters'
 import { r2RawObjects } from './lib/objects.ts'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 export { ICONS, VIDEO_POSTERS }
 
 export let PATH = '/api/move'

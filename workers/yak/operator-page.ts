@@ -51,9 +51,9 @@ import {
 } from './directory.ts'
 import { chatRows } from './connections.ts'
 import { reachOf } from './operator-reach.ts'
-import { background, caught } from './defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 import type { File as Kept } from './operator-files.ts'
-import { reached } from './lib/hops.ts'
+import { reached } from '@yaks/workerd/hops'
 import {
   builderOf,
   carried,

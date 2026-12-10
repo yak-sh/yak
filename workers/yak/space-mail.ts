@@ -20,7 +20,7 @@
 import { apex, spaceHost } from '@yaks/platform/host'
 import type { DomainRecord } from '@yaks/host/senders'
 import { MailPending } from '@yaks/resend/box-queue'
-import { caught } from './defects.ts'
+import { caught } from '@yaks/workerd/defects'
 import {
   type App,
   type Directory,

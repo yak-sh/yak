@@ -8,9 +8,9 @@ import {
   digest,
 } from '@yaks/resend/box-wire'
 import { decoded } from '@yaks/resend/receive'
-import { background, caught } from './defects.ts'
+import { background, caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
-import { left, waiting } from './lib/waits.ts'
+import { left, waiting } from '@yaks/workerd/waits'
 import { dropMailSender, hasMailSender, setMailSender } from './mail-sender.ts'
 import { publishSubdomainMail } from './space-mail.ts'
 
