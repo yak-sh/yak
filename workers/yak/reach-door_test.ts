@@ -590,7 +590,7 @@ test('a tab reads its space’s plan and month, and only its owner acts on them'
   )
 })
 
-test('a tab reads its space’s Connections and presses its buttons through the door, its owner alone', async () => {
+test('a tab reads its space’s Connections and presses its buttons through the door, its owner or the platform admin alone', async () => {
   let own = (await k.dir.seated(ada.person)).find((s) => s.own)!.space.eid
   let line = connectionsPage(own, '')
   let [row] = await rowsOf(ada, line)
@@ -623,6 +623,17 @@ test('a tab reads its space’s Connections and presses its buttons through the 
     'The requested connection is no longer available in the space.',
   ])
   equal((await press(bea, { do: 'disconnect' })).status, 403)
+  // The platform admin reads and presses it as its owner, with no seat in
+  // the space (T-6877).
+  let admin = { cookie: k.owner.cookie, person: k.owner.person }
+  let rain = crypto.randomUUID()
+  await meta(k).apply([{
+    entity: { eid: rain },
+    connection: { owner: own, integration: 'rain', status: 'connected' },
+  }])
+  equal(pageOf(await rowsOf(admin, line))?.list.map((c) => c.eid), [rain])
+  let pressed = await press(admin, { do: 'disconnect', connection: rain })
+  equal(actedOf(pressed.body), { say: 'Disconnected.' })
 })
 
 test('a tab writes its person’s account, messages and asks through the door, and only theirs', async () => {

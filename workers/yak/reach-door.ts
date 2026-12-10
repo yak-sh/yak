@@ -138,6 +138,7 @@ import { caught, defect } from './defects.ts'
 import {
   type Directory,
   directoryAt,
+  type Role,
   type Seat,
   url as appUrl,
 } from './directory.ts'
@@ -148,7 +149,7 @@ import { upgrading } from './protocol.ts'
 import { KERNEL, meta } from './meta.ts'
 import { type Reach, read, rereading, socketsOf, watch } from './reach.ts'
 import { reachWrite } from './agent.ts'
-import { inAppRows } from './tool.ts'
+import { admin, inAppRows } from './tool.ts'
 import { nobody, vouched, type Who } from './session.ts'
 import type { Clock } from './timing.ts'
 import { acting, updatesApply, waitingRows } from './updates.ts'
@@ -197,12 +198,22 @@ let reading = (env: Env, dir: Directory, who: Who, person: string) => {
       ...r,
       who: { ...r.who, ...who.via ? { via: who.via } : {} },
     }))
+  // The person's seat in the space `eid` names when `keeps` its role, or the
+  // platform admin's standing there as an owner without one (tool.ts
+  // `roleIn`): support acts on a person's space without joining it.
+  let standing = async (eid: string, keeps: (role: Role) => boolean) => {
+    let seat = (await dir.seated(person)).find((s) =>
+      s.space.eid == eid && !s.space.trashed && keeps(s.role)
+    )
+    if (seat || !await admin({ dir, person })) return seat
+    let space = await dir.at(eid)
+    return space && !space.trashed
+      ? { space, role: 'owner' as Role, administrative: true }
+      : undefined
+  }
   // The person's seat in the space a cards line asks about, when it lets
   // them write there: none, and the line is answered with nothing.
-  let seatIn = async (eid: string) =>
-    (await dir.seated(person)).find((s) =>
-      s.space.eid == eid && !s.space.trashed && writes(s.role)
-    )
+  let seatIn = (eid: string) => standing(eid, writes)
   // The Operator's settings in the space of `seat`, after writing `set`
   // there, when given, as its settings page's row.
   let settingsOf = async (
@@ -256,10 +267,7 @@ let reading = (env: Env, dir: Directory, who: Who, person: string) => {
   }
   // The person's seat in the space a Connections line asks about, when they
   // own it: the page is its owners' alone (apps.ts `manage`).
-  let owning = async (eid: string) =>
-    (await dir.seated(person)).find((s) =>
-      s.space.eid == eid && !s.space.trashed && s.role == 'owner'
-    )
+  let owning = (eid: string) => standing(eid, (role) => role == 'owner')
   // The Connections page of the space `seat` is in, as `ask` asks it.
   let connectionsAt = async (
     seat: NonNullable<Awaited<ReturnType<typeof owning>>>,
@@ -755,7 +763,8 @@ let socketFor = (
       if (closed) return
       if (!seat) return sink({ bundles: [], reset: true })
       let ask = builderOf(env, space)
-      let held = (seat: Seat) => seated(seat.space, { ...who, role: seat.role })
+      let held = (seat: Pick<Seat, 'space' | 'role'>) =>
+        seated(seat.space, { ...who, role: seat.role })
       stop = watching(
         doorOf((req) => ask(() => req)),
         seat.space.slug,

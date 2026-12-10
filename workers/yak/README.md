@@ -439,6 +439,26 @@ yak admin revert <sha> --as admin@bot.yak.sh
 yak admin move --rehearse --as admin@bot.yak.sh  # every store rehearses the mover's rules
 ```
 
+Support in a person’s space goes through the platform role, never a seat. The
+platform’s admin, an owner of `yak`, stands as an owner in every space without
+being a member of it: at every tool door (tool.ts `roleIn`), on a space’s
+Connections page and the page graph’s door (reach-door.ts `standing`), and in
+the directory’s connection guard (connection-access.ts). So
+`--as
+admin@bot.yak.sh` changes an app’s settings, releases it, reads and
+repairs its store and asks for its connections in any space, each act recorded
+as the admin through the call’s session. Nobody joins a person’s space to help
+in it, and no bot account is added as a member. Only a space’s own owners delete
+or restore the space itself. A key for a space’s connection is asked for with
+`store_connection_need`, then saved from 1Password as the Connections page saves
+a pasted one:
+
+```sh
+yak command store_connection_list --space <space> --as admin@bot.yak.sh
+yak admin key <connection eid> 'op://Vault/Item/credential' --as admin@bot.yak.sh
+yak admin key <connection eid> --fields '{"client_key":"op://Vault/Item/username","client_secret":"op://Vault/Item/password"}' --as admin@bot.yak.sh
+```
+
 An account’s credential is a connection in the CLI’s graph, never a token file;
 `yak auth --as <account>` signs one in without a browser.
 

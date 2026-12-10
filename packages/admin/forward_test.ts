@@ -266,3 +266,14 @@ test("forwarding allows the door reading an app's uses", async () => {
   let uses = request('https://yaks.app/api/uses?app=jeff%2Frecipes')
   equal((await handler(uses)).status, 200)
 })
+
+test('forwarding allows the page graph’s apply, where a space’s page is pressed', async () => {
+  let apply = request('https://yaks.app/manage/account/reach/apply', 'session')
+  equal((await handler(apply)).status, 200)
+  equal(
+    (await handler(
+      request('https://yaks.app/manage/account/reach/query', 'session'),
+    )).status,
+    403,
+  )
+})

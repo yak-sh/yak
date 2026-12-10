@@ -354,18 +354,12 @@ export let notMember = async (
   // reads as that account's, not the space's. A caller is told only their
   // own address.
   let as = ctx.person ? await ctx.dir.emailAt(ctx.person) : null
-  let read = fileAdvice && broad && await admin(ctx)
-    ? `This call lists the app’s files for a platform admin.\napp_files ${
-      JSON.stringify({ space: space.slug, app: target, op: 'list' })
-    }\n`
-    : ''
   return new CallError(
     'access',
     `${as ? `${as} is not` : 'not'} a member of ${space.slug}.`,
-    read +
-      (choices.length
-        ? `Retry with ${choices.sort().join(' or ')} as the target. `
-        : '') +
+    (choices.length
+      ? `Retry with ${choices.sort().join(' or ')} as the target. `
+      : '') +
       `${await yours(ctx, seats, fileAdvice)} ` +
       'If you have access through another account, make the call as that ' +
       "account: reconnect with it, or name it with the yak CLI's --as. " +
@@ -762,22 +756,26 @@ export let admin = async (
   return !!meta && seats.get(meta.eid) == 'owner'
 }
 
-// The caller's role in a space: their seat's. Where the door says `over` —
-// the graph tier naming an app (agent.ts `named`), reversible app trash and
-// restore, and app_rollback (tools.ts) — the platform's admin stands as an
-// owner in every space. App writes still go through the store's own rules
-// and journal, recorded as the admin (T-63550).
+// The caller's standing in a space: their seat's, or the platform's. The
+// platform's admin stands as an owner in every space without a seat in it, so
+// support acts on a person's space (its connections and keys, its apps'
+// settings, store reads and repairs, releases) at every door that admits a
+// caller here, and nobody joins a space to help in it (T-6877). Writes still
+// go through the store's own rules and journal, recorded as the admin acting
+// through the call's session.
 //
 // `seat` is the role when it was read already, in the same snapshot as the
 // space (`reacquire`).
 let roleIn = async (
   ctx: Ctx,
   space: Space,
-  over: boolean,
   seat?: Role | null,
-) => {
+): Promise<{ role: Role | null; administrative?: boolean }> => {
   let role = seat !== undefined ? seat : await ctx.dir.role(space, ctx.person)
-  return role != 'owner' && over && await admin(ctx) ? 'owner' : role
+  if (role == 'owner') return { role }
+  return await admin(ctx)
+    ? { role: 'owner', administrative: true }
+    : { role, administrative: false }
 }
 
 // The space a call names with the caller's seat in it, its apps (the one it
@@ -953,15 +951,21 @@ let callerIn = async (
         'connect with a credential that reaches it.',
     )
   }
-  let who = asCaller(
-    ctx,
-    administrative === undefined
-      ? await roleIn(ctx, space, over, seat)
-      : administrative
-      ? 'owner'
-      : seat ?? null,
-  )
-  if (administrative ?? (over && await admin(ctx))) who.administrative = true
+  let standing = administrative === undefined
+    ? await roleIn(ctx, space, seat)
+    : administrative
+    ? { role: 'owner' as const, administrative }
+    : {
+      role: seat !== undefined ? seat : await ctx.dir.role(space, ctx.person),
+      administrative,
+    }
+  let who = asCaller(ctx, standing.role)
+  // Where the door says `over`, an owner who is the admin stands as the admin
+  // too, so personal rows open to them in the platform's own space as in any
+  // other.
+  if (standing.administrative ?? (over && await admin(ctx))) {
+    who.administrative = true
+  }
   if (who.role != 'owner' && app && appGrant) {
     Object.assign(
       who,
@@ -1117,13 +1121,15 @@ let seated = async (
         : await entered(scope, args, over)
       if (!space) throw refuse('missing', 'the selected space no longer exists')
       selected = space
+      // A space's own trash doors are its owners' alone: the platform's
+      // standing never deletes or restores a space.
       let who = await callerIn(
         scope,
         space,
         write,
         over,
         page?.role,
-        page?.administrative,
+        trash ? false : page?.administrative,
       )
       if (write && !trash) {
         await awake(scope, space, who, undefined, false, undefined, !named)
@@ -1211,7 +1217,8 @@ export let owns = async (ctx: Ctx, args: Args) =>
   owner(await inSpace(ctx, args, true))
 
 /** The owner writing in a space wherever it is, the trash included: the
- * trash's own doors, space_delete and space_restore. */
+ * trash's own doors, space_delete and space_restore, which only the space's
+ * own owners call. */
 export let spaceBin = (ctx: Ctx, args: Args) =>
   seated(ctx, args, 'owner', false, true)
 

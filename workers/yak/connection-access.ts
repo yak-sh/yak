@@ -7,6 +7,7 @@ import { writers } from '@yaks/graph/provenance'
 import { Refused } from '@yaks/graph/errors'
 import { hook } from '@yaks/graph/plugin'
 import { line } from '@yaks/query'
+import { PLATFORM_SPACE } from '@yaks/platform/names'
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
@@ -28,12 +29,22 @@ let patches = (bundles: Bundle[]): Bundle[] => {
   return [...out.values()]
 }
 
+// Whether `person` owns the connection: it is theirs, or they own the space
+// it belongs to, or they own the platform's space, whose admin acts on any
+// space as its owner (tool.ts `roleIn`).
 let owned = (tx: Tx, person: string | null, owner: unknown) =>
   typeof owner != 'string' || !person ? false : owner == person ? true : after(
-    tx.read(
-      line`.member.space=${owner}&.member.person=${person}&.member.role=owner`,
-    ),
-    (rows) => rows.length > 0,
+    tx.read(line`.space.store=${PLATFORM_SPACE}`),
+    (meta) =>
+      after(
+        tx.read(
+          line`.member.space=${[
+            owner,
+            ...meta.map((m) => m.entity.eid),
+          ]}&.member.person=${person}&.member.role=owner`,
+        ),
+        (rows) => rows.length > 0,
+      ),
   )
 
 /** The authenticated person behind a writer, independent of its byline. */

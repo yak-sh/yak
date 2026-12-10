@@ -80,7 +80,7 @@ let NOTES = vocabFile({ note: { at: txt } }, {
   },
 })
 
-test('only a space owner can inspect and retry held store writes', async () => {
+test('only a space owner or the platform admin inspects and retries held store writes', async () => {
   let k = await kernel()
   try {
     let slug = `review${crypto.randomUUID().slice(0, 8)}`
@@ -139,25 +139,18 @@ test('only a space owner can inspect and retry held store writes', async () => {
     ) {
       assertStringIncludes(await platform.tool(name, target), answer)
     }
-    await assertRejects(
-      () => platform.tool('app_errors', { ...target, seen: ['all'] }),
-      Error,
-      'Your spaces are',
-    )
-    let refused = await assertRejects(
-      () => platform.tool('store_inspect', target),
-      Error,
-      `admin_store_inspect ${JSON.stringify(target)}`,
-    )
-    assertStringIncludes(refused.message, 'Your spaces are')
-    assertEquals(
-      await platform.narrow(
-        'admin_store_inspect',
-        target,
-        '.result[0].output.value | has("physical")',
-      ),
-      true,
-    )
+    // With no seat, the platform admin acts as the space's owner (T-6877).
+    await platform.tool('app_errors', { ...target, seen: ['all'] })
+    for (let name of ['store_inspect', 'admin_store_inspect']) {
+      assertEquals(
+        await platform.narrow(
+          name,
+          target,
+          '.result[0].output.value | has("physical")',
+        ),
+        true,
+      )
+    }
     await platform.tool('store_trace', { ...target, next: 1 })
     assertStringIncludes(
       await owner.tool('store_writes', { space: slug, app: 'notes' }),

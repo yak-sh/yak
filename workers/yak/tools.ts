@@ -1294,24 +1294,16 @@ let titled = (v: unknown) => {
 // The caller as the space's owner, on one of its apps. Offering an app to the
 // whole platform is the space's act, not one its editors make: an editor
 // writes the app's files, and publishing hands the code to strangers.
-// `over` is the platform admin's standing as an owner in every space, which
-// only an ask that skips gallery review uses (`skipping`).
+// `over` reads the platform admin's standing in the same snapshot as the
+// space, which an ask that skips gallery review asks of (`skipping`).
 let ownsApp = async (ctx: Ctx, args: Args, over = false) =>
   owner(await inApp(ctx, args, true, over))
 
-let inspectsApp = async (ctx: Ctx, args: Args, forInspection = false) => {
+let inspectsApp = async (ctx: Ctx, args: Args) => {
   try {
     return owner(await retainedApp(ctx, args))
   } catch (e) {
     if (e instanceof CallError && e.code == 'access') {
-      if (forInspection && await admin(ctx)) {
-        let call = JSON.stringify(args)
-        throw refuse(
-          'access',
-          `Retry with admin_store_inspect ${call} using your platform-admin account. ` +
-            e.message,
-        )
-      }
       throw refuse(
         'access',
         e.message +
@@ -4825,7 +4817,7 @@ let storeInspection = (administrative: boolean): Row => ({
     }
     let { space, store } = administrative
       ? await retainedApp(ctx, args, true)
-      : await inspectsApp(ctx, args, true)
+      : await inspectsApp(ctx, args)
     let seq = args.seq == null ? undefined : Number(args.seq)
     if (seq != null && !integerIn(seq, SAFE_POSITIVE)) {
       throw refuse('arguments', 'seq must be a positive integer')

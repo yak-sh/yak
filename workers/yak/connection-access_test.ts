@@ -10,7 +10,14 @@ import { memberDoc } from '@yaks/member/vocab'
 import { connectionAccess } from './connection-access.ts'
 
 let vocab = loadVocab([kernelDoc, edgeDoc, connectionsDoc, memberDoc, {
-  $defs: { fixture: { component: true, type: 'object', properties: {} } },
+  $defs: {
+    fixture: { component: true, type: 'object', properties: {} },
+    space: {
+      component: true,
+      type: 'object',
+      properties: { store: { type: 'string' } },
+    },
+  },
 }], [
   edgeKeywords,
 ])
@@ -25,7 +32,9 @@ let setup = async (direct = false, owner = 'space') => {
   })
   let l = { ...link('app', 'uses', 'key'), uses: { binding: 'KEY', direct } }
   await g.apply([
-    ...['space', 'owner', 'editor', 'app', 'other', 'agent'].map((eid) => ({
+    ...['space', 'owner', 'editor', 'admin', 'app', 'other', 'agent'].map((
+      eid,
+    ) => ({
       entity: { eid },
       fixture: {},
     })),
@@ -36,6 +45,11 @@ let setup = async (direct = false, owner = 'space') => {
     {
       entity: { eid: 'seat' },
       member: { space: 'space', person: 'owner', role: 'owner' },
+    },
+    { entity: { eid: 'meta' }, space: { store: 'yak' } },
+    {
+      entity: { eid: 'platform-seat' },
+      member: { space: 'meta', person: 'admin', role: 'owner' },
     },
     l,
   ], { trusted: true })
@@ -135,5 +149,14 @@ test('an editor can request a new direct connection and rename a sentinel bindin
   assertEquals((await fresh.g.get([fresh.l.entity.eid]))[0].uses, {
     binding: 'RENAMED',
     direct: false,
+  })
+})
+
+let platform = await setup()
+test('the platform admin changes a space’s direct mode without a seat in it', async () => {
+  await platform.apply(platform.change({ direct: true }), 'admin')
+  assertEquals((await platform.g.read('.uses'))[0].uses, {
+    binding: 'KEY',
+    direct: true,
   })
 })

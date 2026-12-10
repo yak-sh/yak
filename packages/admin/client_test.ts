@@ -14,7 +14,7 @@ import type { Host } from '@yaks/host'
 import { integrationEid } from '@yaks/connections/identity'
 import { ramVault, sealed, secrets, secretsDoc } from '@yaks/secrets'
 import { CallError } from '@yaks/tools'
-import { client } from './client.ts'
+import { client, key } from './client.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -114,4 +114,61 @@ test('a client value typed as an argument is refused before accounts or 1Passwor
     'op://',
   )
   equal(reads, 0)
+})
+
+test('a space’s connection key is read from 1Password and pressed on its page, never printed', async () => {
+  let output: string[] = [], pressed: unknown
+  let run = key((ref) => Promise.resolve(`kept-${ref.split('/').at(-1)}`))
+  let fetch = globalThis.fetch
+  globalThis.fetch = ((url, init) => {
+    if (String(url).endsWith('/mcp')) {
+      return Promise.resolve(Response.json({
+        result: {
+          structuredContent: {
+            result: [{
+              entity: { eid: 'lulu' },
+              connection: { owner: { eid: 'crayons', name: 'crayons' } },
+            }],
+          },
+        },
+      }))
+    }
+    equal(new URL(String(url)).pathname, '/manage/account/reach/apply')
+    let [act] = JSON.parse(String(init?.body))
+    pressed = act.connectionAct
+    return Promise.resolve(Response.json([{
+      entity: act.entity,
+      connectionActed: { say: 'Credentials saved.' },
+    }]))
+  }) as typeof fetch
+  try {
+    equal(
+      await run(
+        {
+          connection: 'lulu',
+          fields: JSON.stringify({
+            client_key: 'op://v/lulu/username',
+            client_secret: 'op://v/lulu/password',
+          }),
+        },
+        host,
+        context((line) => output.push(line)),
+      ),
+      0,
+    )
+    equal(pressed, {
+      space: 'crayons',
+      page: '/',
+      form: {
+        do: 'key',
+        connection: 'lulu',
+        'key.client_key': 'kept-username',
+        'key.client_secret': 'kept-password',
+      },
+    })
+    equal(output.length, 1)
+    equal(output[0].includes('kept-'), false)
+  } finally {
+    globalThis.fetch = fetch
+  }
 })

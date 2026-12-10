@@ -163,7 +163,8 @@ let spend = (req: Request, res: Response) =>
 
 // The Connections page already reads the person's seats for its space picker.
 // That read also admits them. The ordinary route still resolves redirects
-// and addresses where the caller does not have a seat.
+// and addresses where the caller does not have a seat, and admits the
+// platform admin there as an owner (tool.ts `roleIn`).
 let managingSpace = async (
   dir: ReturnType<typeof directory>,
   slug: string,
@@ -184,7 +185,7 @@ let managingSpace = async (
     null,
     person,
     view == 'operator' || view == 'updates' || view == 'matches' ||
-      view == 'dashboard' || view == 'versions',
+      view == 'dashboard' || view == 'versions' || view == 'connections',
     roster,
     view == 'dashboard' ? { caller: 'member' } : undefined,
   )

@@ -2731,3 +2731,42 @@ test('the platform admin reads, patches and rolls back an app it holds no seat i
     await k.stop()
   }
 })
+
+// Support acts on a person's space through the platform role, never by
+// joining it (T-6877): the admin releases, changes an app's settings and
+// reads the space's connections at the doors its owner uses, with no seat.
+test('the platform admin releases, sets and reads connections in a space it holds no seat in', async () => {
+  let k = await kernel()
+  try {
+    let them = await k.account()
+    let theirs = connector(k, them.cookie)
+    let admin = connector(k, k.owner.cookie)
+    let stranger = connector(k, (await k.account()).cookie)
+    let space = unique('help')
+    let at = { space, app: 'shop' }
+    await owned(k, them.person, space)
+    await theirs.tool('app_new', {
+      blank: true,
+      space,
+      slug: 'shop',
+      title: 'shop',
+    })
+    for (let agent of [stranger, admin]) {
+      let acts = [
+        () => agent.tool('app_files', { ...at, path: 'a.txt', content: 'a' }),
+        () => agent.tool('app_deploy', at),
+        () => agent.tool('app_set', { ...at, slug: 'store' }),
+        () => agent.answer('store_connection_list', { space }),
+      ]
+      if (agent == stranger) {
+        for (let act of acts) await assertRejects(act, Error, 'not a member')
+      } else for (let act of acts) await act()
+    }
+    assertStringIncludes(
+      await theirs.tool('app_versions', { space, app: 'store' }),
+      'v1',
+    )
+  } finally {
+    await k.stop()
+  }
+})

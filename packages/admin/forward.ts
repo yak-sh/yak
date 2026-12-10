@@ -25,13 +25,15 @@ export type Forwarding = {
 }
 
 // These paths are served by the platform itself, never by uploaded app code.
+// The page graph's apply is how the admin presses a space's page as its
+// owner would, a key saved on its Connections page among them (T-6877).
 let allowed = (url: URL) => {
   if (url.protocol != 'https:' || url.port || url.username || url.password) {
     return false
   }
   if (url.hostname == 'yaks.app') {
     return url.pathname == ICONS || url.pathname == VIDEO_POSTERS ||
-      /^\/(?:mcp|invite|login\/link|api\/(?:fee|house|operator-calls|budget|comp|spaces|support|funnel|move|relocate|operator-copy|operator-graph|store-copy|graves|uses|account|tunnel)|space\/[a-z0-9-]+\/delete)$/
+      /^\/(?:mcp|invite|login\/link|manage\/account\/reach\/apply|api\/(?:fee|house|operator-calls|budget|comp|spaces|support|funnel|move|relocate|operator-copy|operator-graph|store-copy|graves|uses|account|tunnel)|space\/[a-z0-9-]+\/delete)$/
         .test(url.pathname)
   }
   return /^[a-z0-9][a-z0-9-]*\.yaks\.app$/.test(url.hostname) &&

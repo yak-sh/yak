@@ -20,7 +20,7 @@ import { CONTRACTS } from '@yaks/platform/support-contract'
 
 import * as systemProcess from '@yaks/process/system'
 import { sleep } from '@yaks/fp'
-import { type Bundle, type Comp, minted } from '@yaks/graph'
+import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
 import { timed } from '@yaks/api/timing'
 import { brokerKey, type Registered, registration } from '@yaks/connections'
 
@@ -32,6 +32,7 @@ import {
   LINK,
   PLATFORM,
   PLATFORM_STORE,
+  REACH,
   SLUG,
 } from '@yaks/platform/names'
 import type { Swept } from '@yaks/platform/mover'
@@ -1461,6 +1462,44 @@ export let keepClient = (
 // `brokerKey`).
 export let keepBroker = (session: string, name: string, key: string) =>
   storeApply(session, PLATFORM_STORE, [brokerKey(name, key)])
+
+/** A press of a space's Connections page as this account
+ * (@yaks/platform/connections-page `connectionAct`): the page graph's door
+ * (workers/yak/reach-door.ts) does what the page's own post does, so a key
+ * saved this way binds the apps using it as one pasted there. The platform
+ * admin presses any space's page as its owner (T-6877). Answers what the page
+ * would say; a refusal throws. */
+export let connectionPress = async (
+  session: string,
+  space: string,
+  form: Record<string, string>,
+): Promise<string> => {
+  let eid = mint()
+  let r = await sent(
+    `https://${zone()}${REACH}/apply`,
+    session,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify([
+        { entity: { eid }, connectionAct: { space, page: '/', form } },
+      ]),
+    },
+    false,
+    true,
+  )
+  let body = await bodyOf(r)
+  if (!r.ok) {
+    let refusal = refusedResponse(r, body)
+    throw new CallError(refusal.code, refusal.message)
+  }
+  let acted = (body as Bundle[]).find((b) => b.entity?.eid == eid)
+    ?.connectionActed as { say?: string; no?: boolean } | undefined
+  if (!acted || acted.no) {
+    throw new CallError('refused', acted?.say ?? 'the page answered nothing')
+  }
+  return acted.say ?? 'done'
+}
 
 // An app's `/who` (workers/yak/apps.ts) is deliberately absent from this file.
 // It answers for ONE app's store, so asking it a question about the person —

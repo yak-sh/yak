@@ -114,4 +114,40 @@ export let commands: CliCommand[] = [{
   },
   run: async (args, host, context) =>
     (await import('./client.ts')).broker()(args, host, context),
+}, {
+  noun: 'admin',
+  verb: 'key',
+  title: 'Keep the key of a space’s connection',
+  description:
+    'Save the key for a connection a space asked for, as its Connections page saves a pasted one, binding the apps that use it. As the platform admin this works in any space with no seat in it. The connection is the eid store_connection_list answers; ask for one first with store_connection_need. Each value is an op:// reference read only by this terminal command and never printed.\n\n  yak admin key <connection eid> \'op://Vault/Item/credential\' --as admin@bot.yak.sh\n  yak admin key <connection eid> --fields \'{"client_key":"op://Vault/Item/username","client_secret":"op://Vault/Item/password"}\' --as admin@bot.yak.sh',
+  positional: ['connection', 'key'],
+  name: 'admin_key',
+  globals: ['as'],
+  inputSchema: {
+    type: 'object',
+    properties: {
+      connection: {
+        type: 'string',
+        description: 'the connection’s eid, from store_connection_list',
+      },
+      key: {
+        type: 'string',
+        description: 'an op:// reference to the key, for a one-field key',
+      },
+      fields: {
+        type: 'string',
+        description:
+          'a JSON object of each field’s name to an op:// reference, for a key of several fields',
+      },
+      as: {
+        type: 'string',
+        description:
+          'a saved yaks.app account, matched by its email address or the part before @. Defaults to your own email, then the oldest saved account',
+      },
+    },
+    required: ['connection'],
+    additionalProperties: false,
+  },
+  run: async (args, host, context) =>
+    (await import('./client.ts')).key()(args, host, context),
 }]
