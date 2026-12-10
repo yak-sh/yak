@@ -1420,6 +1420,7 @@ test("a release's new files compile once and are kept in the bucket in one write
     ESBUILD: {
       fetch: () => Promise.resolve(new Response(null, { status: 500 })),
       strip,
+      warm: () => Promise.resolve(),
       compiled: (path: string, source: string, options: FileOptions) => (
         ran.push(path), compiled(path, source, options)
       ),
@@ -1528,6 +1529,7 @@ test('a subpath no export names is nothing to compile, and the compiler is asked
       fetch:
         () => (asked++, Promise.resolve(new Response('no', { status: 404 }))),
       strip,
+      warm: () => Promise.resolve(),
       compiled,
     },
   } as Partial<Env>, catalog)

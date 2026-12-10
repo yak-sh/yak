@@ -789,7 +789,7 @@ test('a write to a draft nobody previewed builds its state before its first prev
 
 test('a burst of writes builds its draft once, after the last, and the preview after it compiles nothing', async () => {
   let time = clock(Date.now())
-  let compiles = 0
+  let compiles = 0, warms = 0
   let asks: string[] = []
   let k = await fresh({}, (env) => {
     outlasts(env, undefined, time)
@@ -813,6 +813,7 @@ test('a burst of writes builds its draft once, after the last, and the preview a
     }
     env.ESBUILD = {
       strip,
+      warm: () => (warms++, Promise.resolve()),
       compiled: compiledFile,
       fetch: () =>
         Promise.resolve(Response.json({
@@ -852,6 +853,8 @@ test('a burst of writes builds its draft once, after the last, and the preview a
     }
     await k.settled()
     assertEquals(compiles, made)
+    // The compiler wakes while the writes settle, before the build asks.
+    assertEquals(warms > 0, true)
     await time.advance(SETTLE)
     await until(() => compiles == made + 1, { label: 'the last write built' })
     let preview = await agent.answer('app_preview', {
@@ -893,6 +896,7 @@ test('a first draft preview sets up its branch while the draft compiles', async 
     }
     env.ESBUILD = {
       strip,
+      warm: () => Promise.resolve(),
       compiled: compiledFile,
       fetch: async () => {
         compiling.resolve()
@@ -979,6 +983,7 @@ test('a draft preview keeps the state it built when its serving release is made 
     }
     env.ESBUILD = {
       strip,
+      warm: () => Promise.resolve(),
       compiled: compiledFile,
       fetch: () =>
         Promise.resolve(Response.json({
@@ -1139,6 +1144,7 @@ test('a draft preview handle resumes preparation after a restart', async () => {
     }
     env.ESBUILD = {
       strip,
+      warm: () => Promise.resolve(),
       compiled: compiledFile,
       fetch: async () => {
         builds++
@@ -1239,6 +1245,7 @@ test('draft previews reuse the compile and npm pins after edits', async () => {
     }
     env.ESBUILD = {
       strip,
+      warm: () => Promise.resolve(),
       compiled: compiledFile,
       fetch: async (req) => {
         let { ask } = await req.json() as {
@@ -1506,6 +1513,7 @@ test('a private preview link reports preparation while draft files build', async
     }
     env.ESBUILD = {
       strip,
+      warm: () => Promise.resolve(),
       compiled: compiledFile,
       fetch: async () => {
         builds++

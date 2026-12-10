@@ -240,9 +240,14 @@ job, `compiler_serialize` measures serializing the answer, and
 forwards these metrics beside its own `compile` round-trip duration.
 `compiler_start` appears when the container starts during the call.
 `compiler_container` spans that startup and the wait for its response headers.
-`compiler_retry` measures the first attempt when a job is replayed. The host
-reports `compiler_resources` for writing compiled assets and `worker_upload` for
-uploading the executable. Hit and miss counts remain in the JSON answer.
+`compiler_call` spans the Worker in front of the container sending the job to
+its answer's headers: the container's time and the wake of the Durable Object
+that holds it, which the container's own clock never sees. `compiler_retry`
+measures the first attempt when a job is replayed. A caller that knows a compile
+is coming calls the binding's `warm` to start the container ahead of it. The
+host reports `compiler_resources` for writing compiled assets and
+`worker_upload` for uploading the executable. Hit and miss counts remain in the
+JSON answer.
 
 ## Platform toolkit sources
 

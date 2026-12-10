@@ -33,17 +33,20 @@ export let forwarded = async (
       }),
       retry,
     )
+  // `call` spans a send to its answer's headers, the compiler object's own
+  // wake included, which the container's `container` cannot see.
   let began = Date.now()
   try {
     let answer = await sent(false)
     if (
       answer.status != REPLACED && answer.status != KILLED &&
       !await disconnected(answer)
-    ) return answer
+    ) return timed(answer, { call: Date.now() - began })
     await answer.body?.cancel()
   } catch (e) {
     if (!retryable(e)) throw e
   }
-  let retry = Date.now() - began
-  return timed(await sent(true), { retry })
+  let again = Date.now()
+  let answer = await sent(true)
+  return timed(answer, { retry: again - began, call: Date.now() - again })
 }

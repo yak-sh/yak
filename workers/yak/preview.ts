@@ -902,6 +902,20 @@ let building = async (
   let ctx = { env, dir, person }
   let { work } = await draftWork(ctx, space, app, of, link)
   if (await recorded(env, work.source)) return
+  // The build compiles once the writes settle, and a compiler idle for two
+  // minutes has slept: it wakes while they settle, not once the build asks
+  // (bug 8afb4151).
+  if (env.ESBUILD) {
+    background(
+      env.ESBUILD.warm().catch((e) =>
+        caught(e, {
+          request: 'compiler warm',
+          space: space.slug,
+          app: app.slug,
+        })
+      ),
+    )
+  }
   await prepare(ctx, work, 0, SETTLE).catch((e) => {
     // A draft that does not build is said to the preview that asks for it.
     if (!(e instanceof CallError)) throw e

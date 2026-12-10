@@ -453,8 +453,13 @@ export type Env = {
   // yak-esbuild, whose container compiles an app's TypeScript and npm imports
   // at deploy, and which strips TypeScript to JavaScript for the module walk
   // and code mode, so sucrase is in its upload and not this one (esbuild.ts
-  // `stripping`). Absent in a test run and the workerd probes.
-  ESBUILD?: Fetcher & { strip: Strip; compiled: Compile }
+  // `stripping`). Its `warm` wakes the compiler ahead of a compile its
+  // caller knows is coming. Absent in a test run and the workerd probes.
+  ESBUILD?: Fetcher & {
+    strip: Strip
+    compiled: Compile
+    warm(): Promise<void>
+  }
   // Cloudflare Images (wrangler.toml `[images]`), which converts a picture
   // the vision model can't read to one it can (documents.ts `legible`).
   // Absent in a test run and the workerd probes.

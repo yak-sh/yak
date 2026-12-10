@@ -14,16 +14,22 @@ test('compiler jobs carry the kernel catalog and preserve container answers', as
     equal(await req.text(), job)
     return response
   }
+  let answer = await forwarded(
+    new Request('http://binding/', {
+      method: 'POST',
+      headers: { 'x-yak-compiler-job': '1' },
+      body: job,
+    }),
+    send,
+  )
   equal(
-    await forwarded(
-      new Request('http://binding/', {
-        method: 'POST',
-        headers: { 'x-yak-compiler-job': '1' },
-        body: job,
-      }),
-      send,
-    ),
-    response,
+    [answer.status, await answer.json()],
+    [200, { errors: ['main.ts: unexpected token'] }],
+  )
+  // The call to the compiler, its object's wake included, is timed.
+  equal(
+    /^compiler_call;dur=\d/.test(answer.headers.get('server-timing')!),
+    true,
   )
   equal(
     (await forwarded(
@@ -77,7 +83,9 @@ test('a compile the compiler restarted under is sent once more, whole', async ()
     let answer = await forwarded(job(), send)
     equal(answer.status, 200)
     equal(
-      answer.headers.get('server-timing')?.startsWith('compiler_retry;dur='),
+      /^compiler_retry;dur=[\d.]+, compiler_call;dur=/.test(
+        answer.headers.get('server-timing')!,
+      ),
       true,
     )
     equal(jobs, ['{"ask":{}}', '{"ask":{}}'])

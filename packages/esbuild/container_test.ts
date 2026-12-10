@@ -84,6 +84,17 @@ test('concurrent compiler jobs share startup and reuse a warm container', async 
   })
 })
 
+test('a warmed compiler starts its container once, and the job after it finds it up', async () => {
+  let machine = host(async (req) =>
+    req.method == 'HEAD' ? new Response(null) : new Response(await req.text())
+  )
+  let compile = compiler(machine.container)
+  let [, answer] = await Promise.all([compile.warm(), compile(job('a'))])
+  equal(await answer.text(), 'a')
+  await compile.warm()
+  equal(machine.seen().starts, 1)
+})
+
 test('the compiler distinguishes a stopped subprocess or container from a killed container', async () => {
   let machine = host((req) => {
     if (req.method == 'HEAD') return Promise.resolve(new Response(null))

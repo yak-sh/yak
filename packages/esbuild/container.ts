@@ -93,7 +93,9 @@ let failure = async (container: Container, error: unknown) => {
 
 /** Keep the compiler warm with the runtime's idle timeout. Only a caller
  * starting or using the compiler holds its Durable Object awake. A `shelf`
- * answers what the container keeps beyond its life, at {@link SHELF}. */
+ * answers what the container keeps beyond its life, at {@link SHELF}. Its
+ * `warm` starts the container without a job, for a caller that knows one is
+ * coming: a job sent while it starts waits for the same start. */
 export let compiler = (
   container: Container,
   now = Date.now,
@@ -156,7 +158,7 @@ export let compiler = (
     return opening = open().finally(() => opening = undefined)
   }
 
-  return async (request: Request): Promise<Response> => {
+  let compile = async (request: Request): Promise<Response> => {
     let began = now()
     let started, answer
     try {
@@ -180,4 +182,13 @@ export let compiler = (
       ...started == null ? {} : { start: Math.max(0, started - began) },
     })
   }
+  let warm = async (): Promise<void> => {
+    try {
+      await ready()
+    } catch (error) {
+      prepared = false
+      throw error
+    }
+  }
+  return Object.assign(compile, { warm })
 }

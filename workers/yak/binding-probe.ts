@@ -354,7 +354,12 @@ export let limiter = (limit: number, period: number): Limiter => {
 export let compiler = (
   compile: (req: Request) => Promise<Response> = () =>
     Promise.resolve(new Response('no compiler here', { status: 500 })),
-): NonNullable<Env['ESBUILD']> => ({ fetch: compile, strip, compiled })
+): NonNullable<Env['ESBUILD']> => ({
+  fetch: compile,
+  strip,
+  compiled,
+  warm: () => Promise.resolve(),
+})
 
 export let bindings = (secret: string, vars: Vars = {}) => {
   // A person's stream (stream.ts), one object per person, made on demand and

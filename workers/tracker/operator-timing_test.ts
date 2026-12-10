@@ -220,6 +220,15 @@ test("a deploy is slow only beyond its compiler's container, cold start and comp
     'compiler_total;dur=3650.1, compiler_container;dur=5725.000, compiler_start;dur=1767.000'
   equal(compilerStages(header), 'wake;dur=1767, compiler;dur=3958')
   equal(compilerStages('compiler_total;dur=3'), null)
+  // The call to a cold compiler waits on its object's wake before the
+  // container's clock starts: that wait is the wake's too.
+  let cold = `${header}, compiler_call;dur=9500`
+  equal(compilerStages(cold), 'wake;dur=5542, compiler;dur=3958')
+  equal(deploy(18_000, cold), [])
+  equal(
+    compilerStages('compiler_container;dur=3000, compiler_call;dur=3040'),
+    'wake;dur=40, compiler;dur=3000',
+  )
   equal(deploy(12_536, header), [])
   equal(deploy(16_000, header), [
     'Slow turn: tool app_deploy took 16000 ms (budget 10000 ms, beside 1767 ms starting its compiler and 3958 ms in the compiler)',

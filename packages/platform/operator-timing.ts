@@ -105,8 +105,11 @@ export let COMPILED = 'compiler'
 export let COMPILE = 15_000
 
 /** The compiler's own Server-Timing entries as the stages a turn part's
- * budget reads: its cold start as {@link WOKE}, the rest of its container's
- * time as {@link COMPILED}. */
+ * budget reads: the container's time on the job as {@link COMPILED}, and
+ * the rest of the call as {@link WOKE}: its container's cold start, and the
+ * wake of the object holding it, which its `call` sees and its container
+ * cannot: a cold object's fetch ran 3.7 s longer than its container
+ * counted (bug 8afb4151). */
 export let compilerStages = (header: string | null): string | null => {
   let ms = (name: string) =>
     Number(
@@ -114,11 +117,13 @@ export let compilerStages = (header: string | null): string | null => {
         header ?? '',
       )?.[1] ?? 0,
     )
-  let container = ms('container'), start = ms('start')
+  let container = ms('container'), start = ms('start'), call = ms('call')
   if (!container) return null
+  let compiled = Math.max(0, container - start)
+  let woke = Math.round(call ? Math.max(start, call - compiled) : start)
   return [
-    ...start ? [`${WOKE};dur=${Math.round(start)}`] : [],
-    `${COMPILED};dur=${Math.round(Math.max(0, container - start))}`,
+    ...woke ? [`${WOKE};dur=${woke}`] : [],
+    `${COMPILED};dur=${Math.round(compiled)}`,
   ].join(', ')
 }
 

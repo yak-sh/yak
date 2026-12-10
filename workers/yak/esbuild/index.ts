@@ -43,6 +43,10 @@ export class Compiler extends DurableObject<Env> {
     return this.#compile(request)
   }
 
+  warm(): Promise<void> {
+    return this.#compile.warm()
+  }
+
   take(key: string): Promise<ArrayBuffer | null> {
     return this.#shelf.take(key)
   }
@@ -73,6 +77,12 @@ export default class extends WorkerEntrypoint {
         this.env.COMPILER.getByName(retry ? 'replacement' : HOME)
           .fetch(job),
     )
+  }
+
+  // Wake the compiler ahead of a job its caller knows is coming, so the job
+  // finds the object and its container up.
+  warm(): Promise<void> {
+    return this.env.COMPILER.getByName(HOME).warm()
   }
 
   strip(path: string, source: string): string | Promise<string> {
