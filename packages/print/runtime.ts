@@ -48,6 +48,8 @@ type Settings = {
     /** The person who reads every paid order before it is printed; the
      * owner of the app's space when unset. */
     reviewer?: string
+    /** The seller's name at the bottom-right of a picture book's back. */
+    colophon?: string
   }
 }
 type Sale = {
@@ -261,6 +263,22 @@ export let pictureBook = (
     }
     : {}
 
+/** A picture book's cover is drawn, never lettered over (M-12527, decided
+ * 2026-07-08): its front with the title in the art, and a wordless motif on
+ * its back. */
+let pictureCover = (draft: Record<string, unknown>) => {
+  if (!draft.front || !draft.back) {
+    throw new InputError(
+      "A picture book needs its cover drawn: `front`, a page-sized picture with the title lettered in, and `back`, a quiet wordless motif in the book's palette, with no characters and no words.",
+    )
+  }
+  if (draft.back_text) {
+    throw new InputError(
+      "A picture book's back carries no words: leave out `back_text`.",
+    )
+  }
+}
+
 // The words a seller's derived ids are kept under: PrintBound's are
 // `printbound review`, `printbound refund`.
 let key = (seller: Seller) => seller.name.toLowerCase()
@@ -419,6 +437,7 @@ export let runtime = async (
       if (draft.images != null && draft.pages != null) {
         throw new InputError('Give the pages as images or as pages, not both')
       }
+      if (draft.images != null) pictureCover(draft)
       return Promise.resolve(
         start(
           spec,
@@ -428,6 +447,7 @@ export let runtime = async (
             backText: draft.back_text,
             frontBleed: draft.front_bleed,
             font: settings.font,
+            colophon: settings.colophon,
           } as Draft,
         ),
       )

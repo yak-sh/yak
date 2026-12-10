@@ -115,9 +115,11 @@ the book does.
 Generate one more landscape image: the front cover, with **the title lettered
 into the illustration, and nothing else**. No subtitle, no author credit; covers
 read best when the title stars the hero's name (_Maya & the Moon Garden_). Keep
-the lettering well inside the safe area and spelled exactly. If you want a back
-cover too, make it a quiet wordless pattern that echoes the book's palette: no
-scene, no characters.
+the lettering well inside the safe area and spelled exactly. Then make the back
+cover, the same size: a quiet wordless pattern that echoes the book's palette,
+with no scene, no characters and no words. The front's art wraps around the
+spine, the spine carries the title, and we set our name small in the back's
+bottom-right corner.
 
 <h2 id="print-ready">What makes a page print-ready</h2>
 

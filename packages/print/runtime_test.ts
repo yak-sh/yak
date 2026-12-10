@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertThrows } from '@std/assert'
 import type { Refusal } from '@yaks/store'
 import { test } from '@yaks/testing'
 import type { Quote } from '@yaks/host/payments'
@@ -96,6 +96,43 @@ test('a seller with no contact reports incomplete settings', async () =>
   assertEquals(await unready({ ...live, contact: '' }, true, none), [
     'CrayonBloom has incomplete print_service settings',
   ]))
+
+// The cover package locked on 2026-07-08 (M-12527): a picture book's cover
+// is drawn, its front with the title in the art and its back a wordless
+// motif, and the seller's colophon is set at the back's bottom-right.
+test('a picture book is begun only with a drawn front and a wordless back, 2026-07-08', async () => {
+  let APP = {
+    fetch: () =>
+      Promise.resolve(Response.json([{
+        print_service: {
+          ...live,
+          product: 'hardcover',
+          font: 'f',
+          colophon: 'PrintBound',
+        },
+      }])),
+  }
+  let ports = await runtime({ APP, LULU_KEY: 'k', LULU_SECRET: 's' }, {
+    name: 'PrintBound',
+    base: new URL('https://print.example/'),
+    success: () => 'studio',
+    cancel: 'studio',
+  })
+  let who = {} as Parameters<typeof ports.begin>[1]
+  let begin = (draft: Record<string, unknown>) => ports.begin(draft, who)
+  let book = { title: 'Pip', images: ['a', 'b'], front: 'f', back: 'm' }
+  let begun = await begin(book)
+  assertEquals(begun.draft.colophon, 'PrintBound')
+  assertEquals(begun.draft.lettered, true)
+  for (let without of [{ front: undefined }, { back: undefined }]) {
+    assertThrows(() => begin({ ...book, ...without }), Error, 'drawn')
+  }
+  assertThrows(
+    () => begin({ ...book, back_text: 'Once upon a time' }),
+    Error,
+    'no words',
+  )
+})
 
 test('a seller with no Lulu connection finds out at its first Lulu call', async () =>
   assertEquals(

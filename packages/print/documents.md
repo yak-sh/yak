@@ -27,6 +27,13 @@ between the title and author bands, retaining native print resolution. The
 default front artwork fills the cover. Neither mode enlarges insufficient
 resolution artwork.
 
+A `lettered` cover's art carries its own words. Its back picture sits on the
+back board and its front picture on the front board, each reflected over its
+turn-ins, and the front's art wraps the spine and runs a little onto the back,
+so the one seam is where the spine meets the back. Nothing is set over the
+front: the spine carries the title alone in white with a soft shadow, and a
+seller's `colophon` (`print_service`) sits at the bottom-right of back art.
+
 `layout.ts` owns binding padding, trim, bleed, perfect-bound spines and casewrap
 board bands. `inspection.ts` uses pdf-lib's object and stream parser, walks font
 resources and nested artwork, and follows content transforms to measure image

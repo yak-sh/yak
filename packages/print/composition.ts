@@ -26,6 +26,7 @@ import {
   count,
   fit,
   floor,
+  type Geometry,
   geometry,
   placed,
   type Product,
@@ -60,6 +61,8 @@ export type Draft = {
   frontBleed?: boolean
   back?: string
   backText?: string
+  /** The seller's name at the bottom-right of a lettered book's back art. */
+  colophon?: string
   dedication?: string
   typography?: { size?: number; leading?: number }
 }
@@ -549,20 +552,40 @@ let jacket = async (
     )
     return true
   }
+  // The front's art wraps the spine and runs a little onto the back, so the
+  // one seam is where the spine meets the back (M-12527).
   let around = box.front - box.spine - 18
+  await board(sheet, spec, box, source, 'the front cover', box.front, [
+    around,
+    sheet.getWidth(),
+  ])
+  return false
+}
+
+/** A board's picture on the wraparound: its trim on the board at `left`,
+ * and reflected across each of its edges, kept between `from` and `to`. */
+let board = async (
+  sheet: PDFPage,
+  spec: Product,
+  box: Geometry,
+  source: Leaf,
+  what: string,
+  left: number,
+  [from, to]: [number, number],
+) => {
   sheet.pushOperators(
     pushGraphicsState(),
-    rectangle(around, 0, sheet.getWidth() - around, box.height),
+    rectangle(from, 0, to - from, box.height),
     clip(),
     endPath(),
   )
   let at = placed(source.trim, source.trim, {
-    x: box.front,
+    x: left,
     y: box.edge,
     width: spec.width,
     height: spec.height,
   })
-  let draw = await lay(sheet, spec, source, at, 'the front cover')
+  let draw = await lay(sheet, spec, source, at, what)
   for (let i of [-1, 0, 1]) {
     for (let j of [-1, 0, 1]) {
       if (!i && !j) continue
@@ -573,7 +596,6 @@ let jacket = async (
     }
   }
   sheet.pushOperators(popGraphicsState())
-  return false
 }
 
 let imagePages = async (
@@ -621,6 +643,81 @@ let imagePages = async (
   }
 }
 
+/** A line of type on a cover, in pt; `rotate` in degrees. */
+export type Run = {
+  text: string
+  x: number
+  y: number
+  size: number
+  rotate?: number
+}
+
+/** The type on a cover whose art carries its own words (M-12527): the title
+ * alone on the spine, reading top to bottom, and the colophon at the back's
+ * bottom-right. No byline, and nothing lettered over the front or the back's
+ * art. A spine too narrow to read carries nothing. */
+export let lettering = (
+  spec: Product,
+  box: Geometry,
+  title: string,
+  font: Pick<PDFFont, 'widthOfTextAtSize'>,
+  colophon?: string,
+): Run[] => {
+  let runs: Run[] = []
+  let requested = Math.min(16, box.spine * .5)
+  let size = Math.min(
+    requested,
+    Math.floor(
+      requested * (spec.height - 72) /
+        font.widthOfTextAtSize(title, requested) * 10,
+    ) / 10,
+  )
+  if (box.text && size >= 9) {
+    // Turned a quarter clockwise, the letters stand to the right of the
+    // baseline, about seven tenths of the size tall.
+    runs.push({
+      text: title,
+      size,
+      x: box.edge + spec.width + box.spine / 2 - size * .35,
+      y: box.height / 2 + font.widthOfTextAtSize(title, size) / 2,
+      rotate: -90,
+    })
+  }
+  if (colophon) {
+    let size = 11
+    runs.push({
+      text: colophon,
+      size,
+      x: box.back + spec.width - box.safe -
+        font.widthOfTextAtSize(colophon, size),
+      y: box.edge + box.safe,
+    })
+  }
+  return runs
+}
+
+/** White type with a soft shadow, readable over any art. */
+let shadowed = (page: PDFPage, font: PDFFont, run: Run) => {
+  let off = run.size * .06, rotate = degrees(run.rotate ?? 0)
+  page.drawText(run.text, {
+    font,
+    size: run.size,
+    x: run.x + off,
+    y: run.y - off,
+    rotate,
+    color: grayscale(0),
+    opacity: .5,
+  })
+  page.drawText(run.text, {
+    font,
+    size: run.size,
+    x: run.x,
+    y: run.y,
+    rotate,
+    color: grayscale(1),
+  })
+}
+
 export let cover = async (
   spec: Product,
   draft: Draft,
@@ -629,15 +726,33 @@ export let cover = async (
 ): Promise<Uint8Array> => {
   let pdf = await fresh(), box = geometry(spec, pages)
   let page = pdf.addPage([box.width, box.height])
-  let complete = draft.front && draft.lettered &&
-    await jacket(
-      page,
-      spec,
-      box,
-      await read(draft.front),
-      draft.frontPage ?? 1,
-    )
-  if (complete) return pdf.save()
+  if (draft.lettered) {
+    // The back's motif on its board up to the seam, then the front's art
+    // over the spine and a little past it; the colophon rides only on back
+    // art, never on a bare back.
+    if (draft.back) {
+      let motif = await leaf(spec, await read(draft.back), 1)
+      await board(page, spec, box, motif, 'the back cover', box.back, [
+        0,
+        box.back + spec.width,
+      ])
+    }
+    let complete = draft.front &&
+      await jacket(
+        page,
+        spec,
+        box,
+        await read(draft.front),
+        draft.frontPage ?? 1,
+      )
+    if (complete) return pdf.save()
+    let font = await face(pdf, draft, read)
+    let colophon = draft.back ? draft.colophon : undefined
+    for (let run of lettering(spec, box, draft.title, font, colophon)) {
+      shadowed(page, font, run)
+    }
+    return pdf.save()
+  }
   let font = await face(pdf, draft, read)
   let panel = (x: number) => ({
     x,
@@ -648,7 +763,7 @@ export let cover = async (
   if (draft.back) {
     await picture(page, spec, await read(draft.back), panel(0), true, false)
   }
-  if (draft.front && !draft.lettered) {
+  if (draft.front) {
     let bleed = draft.frontBleed !== false
     let title = Math.max(
       72,
@@ -681,18 +796,16 @@ export let cover = async (
     )
   }
   let safe = box.safe, titleY = box.height - box.edge - safe - 24
-  if (!draft.lettered) {
-    paragraph(
-      page,
-      font,
-      draft.title,
-      box.front + safe,
-      titleY,
-      24,
-      spec.width - 2 * safe,
-    )
-  }
-  if (draft.author && !draft.lettered) {
+  paragraph(
+    page,
+    font,
+    draft.title,
+    box.front + safe,
+    titleY,
+    24,
+    spec.width - 2 * safe,
+  )
+  if (draft.author) {
     paragraph(
       page,
       font,
