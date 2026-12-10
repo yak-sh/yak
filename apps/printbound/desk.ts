@@ -115,8 +115,15 @@ export let start = async (root: Element, page: Page) => {
 
   // The sheet is the one node from its draw to the next, so a line said in
   // between repaints the line alone and leaves every field as typed.
+  // preact draws beside what it did not draw, so the page's placeholder is
+  // cleared before the first.
   let sheet: ComponentChild = null, said = { text: '', bad: false }, drawn = 0
-  let paint = () => render(h(Fragment, {}, sheet, h(Said, said)), root)
+  let blank = true
+  let paint = () => {
+    if (blank) root.replaceChildren()
+    blank = false
+    render(h(Fragment, {}, sheet, h(Said, said)), root)
+  }
   let tell = (text: string, bad = false) => {
     said = { text, bad }
     paint()
@@ -213,22 +220,22 @@ export let start = async (root: Element, page: Page) => {
     if (turn === opening) answered()
   }
 
-  let preparation = async (id: string): Promise<void> => {
-    let result = await request<{ pending?: boolean }>('preparation', { id })
-    if (result.pending) {
-      after(POLL, () => preparation(id).catch(fail))
-      return
+  // Asks after what the book is waiting on until it is done, then draws the
+  // book with it and stops saying it is waiting.
+  let awaiting = (name: string) => {
+    let ask = async (id: string): Promise<void> => {
+      let result = await request<{ pending?: boolean }>(name, { id })
+      if (result?.pending) {
+        after(POLL, () => ask(id).catch(fail))
+        return
+      }
+      if (pageId !== id) return
+      said = { text: '', bad: false }
+      await open()
     }
-    if (pageId === id) await open()
+    return ask
   }
-  let quoting = async (id: string): Promise<void> => {
-    let result = await request<{ pending?: boolean }>('quoting', { id })
-    if (result?.pending) {
-      after(POLL, () => quoting(id).catch(fail))
-      return
-    }
-    if (pageId === id) await open()
-  }
+  let preparation = awaiting('preparation'), quoting = awaiting('quoting')
 
   let sent =
     (send: (form: HTMLFormElement) => Promise<unknown>) =>

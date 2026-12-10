@@ -317,10 +317,15 @@ studio(
   },
 )
 
-studio('offers a first book on an empty shelf', await desk(''), (d) => {
-  equal(d.pressable('Start a book').getAttribute('href'), 'studio/new')
-  return Promise.resolve()
-})
+studio(
+  'offers a first book on an empty shelf, in place of its placeholder',
+  await desk(''),
+  (d) => {
+    equal(d.pressable('Start a book').getAttribute('href'), 'studio/new')
+    equal(d.root.textContent!.includes('Opening your saved books'), false)
+    return Promise.resolve()
+  },
+)
 
 let level = (id: string, name: string, total: number, days: string[]) => ({
   shipping: { id, name },
@@ -371,7 +376,7 @@ studio(
         phone_number: '',
       },
     }])
-    equal(d.sent('quoting'), [{ id: 'a' }])
+    equal([d.sent('quoting'), d.said()], [[{ id: 'a' }], ''])
     match(
       d.root.textContent,
       /Standard · \$42\.10 Lulu estimates .*Dec 18 to .*Dec 22/,
@@ -423,7 +428,7 @@ studio(
     equal([d.said(), asked], ['Preparing composed pages…', 1])
     await d.time.advance(1000)
     await tick()
-    equal([asked, d.bound], [2, ['book:a', 'shipping:a']])
+    equal([asked, d.bound, d.said()], [2, ['book:a', 'shipping:a'], ''])
   },
 )
 
