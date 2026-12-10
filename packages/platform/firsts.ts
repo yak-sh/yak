@@ -23,6 +23,7 @@
 // `arrived` on each person's row (workers/yak arrivals.ts), named by the most
 // telling thing it holds (`cameFrom`).
 import { BOT } from './bots.ts'
+import { doorSays } from './funnel.ts'
 
 type Row = { entity: { eid: string } } & Record<string, unknown>
 
@@ -200,8 +201,9 @@ export let firstApps = (d: Directory): Map<string, string> => {
  * Where each person came from, in a few words, by person: the campaign their
  * link named, else the app whose badge they followed (by its slug), who
  * invited them (by their address), the assistant whose connector they came
- * by, the home page they opened, or only the way in (`login`, `box`,
- * `email`, `text`). One who signed up before arrivals were kept is
+ * by, else the way in (`login`, `box`, `email`, `text`) with the home page
+ * they had opened (funnel.ts `doorSays`): a build begun in its box apart from
+ * a sign-in after opening it. One who signed up before arrivals were kept is
  * `unknown`.
  *
  * @example
@@ -214,17 +216,23 @@ export let firstApps = (d: Directory): Map<string, string> => {
  *     { entity: { eid: 'bo' }, arrived: { door: 'login', app: { eid: 'r' } } },
  *     { entity: { eid: 'cy' }, arrived: { door: 'invitation', inviter: 'ann' } },
  *     { entity: { eid: 'di' }, arrived: { door: 'box', page: 'church', campaign: 'meta//pilot' } },
+ *     { entity: { eid: 'ed' }, arrived: { door: 'login', page: 'ask' } },
+ *     { entity: { eid: 'fy' }, arrived: { door: 'box', page: 'ask' } },
+ *     { entity: { eid: 'gu' }, arrived: { door: 'email' } },
  *   ],
  *   members: [],
  *   apps: [{ entity: { eid: 'r' }, app: { slug: 'recipes' } }],
  *   agents: [],
  *   sessions: [],
  * })
- * assertEquals(['ann', 'bo', 'cy', 'di'].map(from), [
+ * assertEquals(['ann', 'bo', 'cy', 'di', 'ed', 'fy', 'gu'].map(from), [
  *   'unknown',
  *   'badge of recipes',
  *   'invited by ann@example.com',
  *   'campaign meta//pilot',
+ *   'login, had opened home page variant ask',
+ *   'box on home page variant ask',
+ *   'email',
  * ])
  * ```
  */
@@ -247,9 +255,7 @@ export let cameFrom = (d: Directory): (person: string) => string => {
       ? `invited by ${said(inviter, 'email', 'address')}`
       : a.assistant
       ? `assistant ${a.assistant}`
-      : a.page
-      ? `page ${a.page}`
-      : String(a.door)
+      : doorSays(String(a.door), a.page ? String(a.page) : undefined)
   }
 }
 
@@ -337,13 +343,13 @@ export let weekSays = (week: string) => {
  * assertEquals(
  *   firstsLines([
  *     { week: '2026-09-28', n: 0, from: [] },
- *     { week: '2026-10-05', n: 3, from: [['page church', 2], ['unknown', 1]] },
+ *     { week: '2026-10-05', n: 3, from: [['login, had opened home page variant church', 2], ['unknown', 1]] },
  *   ]),
  *   [
  *     "Outside people's first apps by week (Monday to Sunday, UTC):",
  *     '  Week             First apps  Came from',
  *     '  Sep 28 to Oct 4  0',
- *     '  Oct 5 to 11      3           page church 2, unknown 1',
+ *     '  Oct 5 to 11      3           login, had opened home page variant church 2, unknown 1',
  *   ],
  * )
  * ```

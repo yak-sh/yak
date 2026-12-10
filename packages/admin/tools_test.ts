@@ -267,7 +267,7 @@ test("funnel reads the platform's counts from a time or a duration back", async 
               new Map([['ann', ann]]),
               '2026-11-01T00:00Z',
               new Date().toISOString(),
-              () => 'page church',
+              () => 'login, had opened home page variant church',
             ),
           ),
           'People since 2026-11-01T00:00:00.000Z:',

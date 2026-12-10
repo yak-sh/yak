@@ -98,6 +98,25 @@ export type FunnelPerson = {
 }
 
 /**
+ * The way a person came in, with the home page they had opened: a build begun
+ * in that page's box, or another door (a sign-in) with the page beside it,
+ * which says they opened it at some point before, not that it sent them.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(doorSays('box', 'ask'), 'box on home page variant ask')
+ * assertEquals(doorSays('login', 'ask'), 'login, had opened home page variant ask')
+ * assertEquals(doorSays('login'), 'login')
+ * ```
+ */
+export let doorSays = (door: string, page?: string): string =>
+  !page
+    ? door
+    : door == 'box'
+    ? `box on home page variant ${page}`
+    : `${door}, had opened home page variant ${page}`
+
+/**
  * Where one person came from, in a line.
  *
  * ```ts
@@ -110,14 +129,17 @@ export type FunnelPerson = {
  *     page: 'church',
  *     campaign: 'meta//pilot',
  *   }),
- *   '  2026-11-18 14:02 dana@example.com: login, page church, campaign meta//pilot',
+ *   '  2026-11-18 14:02 dana@example.com: login, had opened home page variant church, campaign meta//pilot',
+ * )
+ * assertEquals(
+ *   cameLine({ at: '2026-11-18T14:02:09.000Z', who: 'eve@example.com', door: 'box', page: 'ask' }),
+ *   '  2026-11-18 14:02 eve@example.com: box on home page variant ask',
  * )
  * ```
  */
 export let cameLine = (p: FunnelPerson): string => {
   let said = [
-    p.door,
-    p.page && `page ${p.page}`,
+    doorSays(p.door, p.page),
     p.campaign && `campaign ${p.campaign}`,
     p.slug && `badge of ${p.slug}`,
     p.assistant && `assistant ${p.assistant}`,
