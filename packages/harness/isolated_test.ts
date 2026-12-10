@@ -179,6 +179,7 @@ test('an exposed session holds its sandbox, submit_patch and the named reads, no
     }
     equal(r.named!(), [])
     equal(r.resolveTools, undefined)
+    equal(r.web, false)
     ok(
       String(await r.resolveInstructions!(undefined, 'fixer')).startsWith(
         'The persona.\n\nYou work in an isolated sandbox',

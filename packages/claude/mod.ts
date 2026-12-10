@@ -47,6 +47,8 @@ export type Options = {
   /** the account directory a request that names none signs in with, as the
    * host chooses it (@yaks/model `Lent.signIn`) */
   signIn?: Lent['signIn']
+  /** offer the CLI's own web search and page fetch ({@link WEB}) */
+  web?: boolean
   clock?: Parameters<typeof watchdog>[1]
   spawn?: (program: string, options: CommandOptions) => Child
 }
@@ -96,21 +98,35 @@ let HOUR = { type: 'ephemeral', ttl: '1h' } as const
  * its transcript still cached. */
 export let CACHE_ENV = { ENABLE_PROMPT_CACHING_1H: '1' }
 
+/** The CLI's own web tools, which it runs itself within a step and answers
+ * the model with, the way an API runs its hosted web search and page fetch
+ * (@yaks/anthropic ./web.ts). A step offering them may make USES uses before
+ * it answers or calls a harness tool, each one more message of the model's. */
+const WEB = ['WebSearch', 'WebFetch']
+let USES = 8
+
 /** The public text and tool requests of one completed assistant frame. The
  * CLI lists the harness's tools as `mcp__harness__<name>`, while the
  * transcript it replays names each call by its own name, so Claude asks for a
- * tool by either; both are that tool. A call to anything else goes to the
- * harness as asked, which answers it with a refusal the model reads, as it
- * does every provider's. */
+ * tool by either; both are that tool. A use of the CLI's own web tools
+ * ({@link WEB}) is the CLI's to run, and no call. A call to anything else goes
+ * to the harness as asked, which answers it with a refusal the model reads, as
+ * it does every provider's. */
 export let items = (message: Record<string, unknown>): Item[] => {
   if (!Array.isArray(message.content)) {
     throw new ModelError('claude_protocol', 'Missing assistant content')
   }
+  let text = 0
   return message.content.flatMap((p): Item[] => {
     if (p.type == 'text') {
-      return [{ kind: 'assistant', text: p.text, id: String(message.id) }]
+      return [{
+        kind: 'assistant',
+        text: p.text,
+        id: textId(String(message.id), text++),
+      }]
     }
     if (p.type == 'thinking' || p.type == 'redacted_thinking') return []
+    if (hosted(p)) return []
     if (p.type == 'tool_use') {
       let name = String(p.name).replace(/^mcp__harness__/, '')
       return [{ kind: 'call', id: p.id, name, args: JSON.stringify(p.input) }]
@@ -125,6 +141,21 @@ export let items = (message: Record<string, unknown>): Item[] => {
 /** One line of the CLI's stream-json output. */
 // deno-lint-ignore no-explicit-any
 export type Frame = Record<string, any>
+
+// Distinct text items in one message must not share a streaming key.
+let textId = (message: string, at: number) => at ? `${message}:${at}` : message
+
+// A use of a tool the CLI runs itself.
+let hosted = (p: Frame) => p.type == 'tool_use' && WEB.includes(p.name)
+
+// Two messages' usage as one: a step that read the web read and wrote what
+// each message the model wrote around its reads did.
+let plus = (a: Usage | undefined, b: Usage): Usage => {
+  if (!a) return b
+  let sum: Record<string, number> = { ...a }
+  for (let [k, n] of Object.entries(b)) sum[k] = (sum[k] ?? 0) + (n ?? 0)
+  return sum as Usage
+}
 
 /** A reply's usage from the API's usage fields, which count cache reads and
  * writes beside `input_tokens`; here they are parts of it. A write kept an
@@ -201,7 +232,10 @@ export type Turn = {
  * tells whatever of its text no delta carried, so the text told is always the
  * reply's text. Usage is the count the message ended with, which its
  * `message_delta` carries; an `assistant` frame holds the count it started
- * with. A message that requests a call is read through its `message_delta`,
+ * with. A message that used the CLI's web tools ({@link WEB}) is followed by
+ * the one the model writes with what they read, and the reply holds both, its
+ * usage their sum; any other second message is a protocol error.
+ * A message that requests a call is read through its `message_delta`,
  * which the CLI writes before it dispatches the call, and reading stops there.
  * Otherwise it stops at the turn's `result`. The plan limits the stream
  * reports on the way are kept with the turn, and with the failure where the
@@ -213,15 +247,37 @@ export let read = async (
 ): Promise<Turn> => {
   let turn: Turn = { session: '', terminal: false, limits: [] }
   let id = ''
-  // Content block index to its place among the assistant items.
+  // The message's content block index to its place among the reply's
+  // assistant items, the first of which is `base`.
   let place = new Map<number, number>()
+  let base = 0
   let told: string[] = []
-  // The message's usage as last reported, newest fields winning.
+  // The message's usage as last reported, newest fields winning, and what the
+  // turn's earlier messages counted.
   let usage: Frame = {}
+  let before: Usage | undefined
+  let count = () => plus(before, counted(usage))
+  // Whether the message read last handed the CLI a web tool to run.
+  let reading = false
+  // A message after the first goes on from the web reads the last one asked.
+  let next = (message: string) => {
+    if (message == id) return
+    if (turn.reply) {
+      if (!reading) {
+        throw new ModelError('claude_protocol', 'More than one model turn')
+      }
+      before = turn.reply.usage
+      usage = {}
+      place = new Map()
+      base = turn.reply.items.filter((i) => i.kind == 'assistant').length
+      reading = false
+    }
+    id = message
+  }
   let tell = (index: number, text: string) => {
     if (!text) return
     told[index] = (told[index] ?? '') + text
-    req.onText?.({ index, id, text })
+    req.onText?.({ index, id: textId(id, index - base), text })
   }
   for await (let frame of frames) {
     if (frame.session_id && !turn.session) {
@@ -240,38 +296,38 @@ export let read = async (
     if (frame.type == 'stream_event') {
       let e = frame.event ?? {}
       if (e.type == 'message_start') {
-        id = String(e.message?.id)
+        next(String(e.message?.id))
         usage = { ...e.message?.usage }
       }
       if (e.type == 'message_delta') {
         usage = { ...usage, ...e.usage }
-        if (turn.reply) turn.reply.usage = counted(usage)
+        if (turn.reply) turn.reply.usage = count()
         if (turn.reply?.items.some((i) => i.kind == 'call')) break
       }
       if (e.type == 'content_block_start') {
         began(req)
-        if (e.content_block?.type == 'text') place.set(e.index, place.size)
+        if (e.content_block?.type == 'text') {
+          place.set(e.index, base + place.size)
+        }
       }
       let at = place.get(e.index)
       if (e.delta?.type == 'text_delta' && at != null) tell(at, e.delta.text)
     }
     if (frame.type == 'assistant') {
-      if (turn.reply && turn.reply.id != frame.message?.id) {
-        throw new ModelError('claude_protocol', 'More than one model turn')
-      }
       if (frame.error) throw refused(frame, turn.limits)
       began(req)
       let message = frame.message
-      id = String(message.id)
+      next(String(message.id))
       let prior = turn.reply?.items ?? []
       let output = items(message)
+      if (message.content.some(hosted)) reading = true
       // The frame's count is the message's start: never below a later one.
       usage = { ...message.usage, ...usage }
       turn.reply = {
         id,
         model: message.model ?? req.model,
         items: [...prior, ...output],
-        usage: counted(usage),
+        usage: count(),
       }
       let at = prior.filter((i) => i.kind == 'assistant').length
       for (let item of output) {
@@ -294,11 +350,12 @@ export let read = async (
   return turn
 }
 
-/** The CLI's arguments for one model at one effort. A step's prompt and tools
- * are not among them: they reach the process with the step (`opening`), so
- * the process can start before its step is known. Built-ins, settings, hooks,
- * slash commands and saved sessions are all off. */
-export let argv = (model: string, effort?: string): string[] => [
+/** The CLI's arguments for one model at one effort, offering the web or not.
+ * A step's prompt and tools are not among them: they reach the process with
+ * the step (`opening`), so the process can start before its step is known.
+ * Built-ins but the web's, settings, hooks, slash commands and saved sessions
+ * are all off. */
+export let argv = (model: string, effort?: string, web = false): string[] => [
   '-p',
   '--model',
   model,
@@ -309,10 +366,10 @@ export let argv = (model: string, effort?: string): string[] => [
   '--verbose',
   '--include-partial-messages',
   '--max-turns',
-  '1',
+  String(web ? 1 + USES : 1),
   '--no-session-persistence',
   '--tools',
-  '',
+  web ? WEB.join(',') : '',
   '--strict-mcp-config',
   '--setting-sources',
   '',
@@ -322,14 +379,14 @@ export let argv = (model: string, effort?: string): string[] => [
   '--permission-mode',
   'dontAsk',
   '--allowedTools',
-  'mcp__harness__*',
+  ['mcp__harness__*', ...web ? WEB : []].join(','),
   ...effort ? ['--effort', effort] : [],
 ]
 
 /** The control request that opens a step: its system prompt, and the harness
  * as an SDK-hosted MCP server, which the CLI asks for its tools over the same
- * stdin and stdout (`offer`). */
-export let opening = (req: Request): string =>
+ * stdin and stdout (`offer`), beside the web's where `web` offers them. */
+export let opening = (req: Request, web = false): string =>
   JSON.stringify({
     type: 'control_request',
     request_id: crypto.randomUUID(),
@@ -338,7 +395,10 @@ export let opening = (req: Request): string =>
       systemPrompt: [[
         'You are the model of a graph-native harness. The user message contains the authoritative transcript, one JSON item per block, oldest first.',
         'Continue that transcript, responding to its latest user or tool result. Prior assistant/call/result items are history, not new requests.',
-        'Use only the offered harness MCP tools. The graph harness executes your calls after this turn. Do not simulate tool results.',
+        (web
+          ? 'Use only the offered harness MCP tools, and WebSearch and WebFetch to read the web.'
+          : 'Use only the offered harness MCP tools.') +
+        ' The graph harness executes your harness calls after this turn. Do not simulate tool results.',
         req.instructions ?? '',
       ].join('\n\n')],
       sdkMcpServers: ['harness'],
@@ -372,10 +432,18 @@ let signedIn = (opts: Options, account?: string): Record<string, string> => {
   return env
 }
 
+// Whether a step is offered the web: where its host offers it, and not held
+// to sites (@yaks/model `Request.sites`), which the CLI's tools are not.
+let webbed = (opts: Options, req: Request) =>
+  !!opts.web && req.web !== false && !req.sites
+
 let start = async (opts: Options, req: Request) => {
   let cwd = await io.makeTempDir({ prefix: 'yak-claude-' })
   let child = (opts.spawn ?? spawn)(opts.command ?? 'claude', {
-    args: [...opts.args ?? [], ...argv(req.model, req.effort)],
+    args: [
+      ...opts.args ?? [],
+      ...argv(req.model, req.effort, webbed(opts, req)),
+    ],
     cwd,
     stdin: 'piped',
     stdout: 'piped',
@@ -438,7 +506,12 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
   // The process the next step of each model, effort and account takes.
   let spares = new Map<string, Promise<Proc | undefined>>()
   let key = (req: Request) =>
-    JSON.stringify([req.model, req.effort ?? null, req.account ?? null])
+    JSON.stringify([
+      req.model,
+      req.effort ?? null,
+      req.account ?? null,
+      webbed(opts, req),
+    ])
   let spare = (req: Request) => {
     if (spares.has(key(req))) return
     spares.set(key(req), start(opts, req).catch(() => undefined))
@@ -498,7 +571,7 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
       stderr.catch(() => {})
       let writer = child.stdin.getWriter()
       let send = (line: string) => writer.write(new TextEncoder().encode(line))
-      await send(opening(req) + input(req))
+      await send(opening(req, webbed(opts, req)) + input(req))
       spare(req)
       let reader = lines(watchedBody(child.stdout, 0, undefined, signal))
         .getReader()

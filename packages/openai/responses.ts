@@ -273,7 +273,7 @@ export let body = (
   let tools = [
     ...req.tools.map((t) => ({ type: 'function', strict: false, ...t })),
     ...images ? [{ ...images.tool, type: 'image_generation' }] : [],
-    ...web ? [searching(req.sites)] : [],
+    ...web && req.web !== false ? [searching(req.sites)] : [],
   ].sort(toolOrder)
   let inline = req.cachePrefix?.tools && req.instructions &&
     /^gpt-6(?:[.-]|$)/.test(req.model) && !req.sites

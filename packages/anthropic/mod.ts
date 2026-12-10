@@ -427,7 +427,7 @@ export let messages = (options: Options): Model => {
     let scoped = inline ? offered.filter((t) => !shared.has(t.name)) : []
     let visible: (ToolParam | HostedParam)[] = [
       ...inline ? offered.filter((t) => shared.has(t.name)) : offered,
-      ...options.web ? web(req.model, req.sites) : [],
+      ...options.web && req.web !== false ? web(req.model, req.sites) : [],
     ]
     let additions: ToolSystem = {
       role: 'system',

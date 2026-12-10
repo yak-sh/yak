@@ -4,6 +4,7 @@ import { ModelError } from '@yaks/model'
 import type { Reply, Request, TextDelta } from '@yaks/model'
 import { execPath } from 'node:process'
 import {
+  argv,
   claude,
   type Frame,
   input,
@@ -102,6 +103,7 @@ test('a call names its tool bare or as the CLI lists it, and an unoffered one go
       ['graph_query', 'graph_query'],
       ['app_files', 'app_files'],
       ['Bash', 'Bash'],
+      ['mcp__harness__WebFetch', 'WebFetch'],
     ]
   ) {
     assertEquals(called(asked), [{ kind: 'call', id: 'x', name, args: '{}' }])
@@ -504,4 +506,81 @@ test('a rate limit or server error passes, deferred until a spent window resets;
   assertEquals(after > 590_000 && after <= 600_000, true)
   assertEquals((await failed('server_error')).retry, {})
   assertEquals((await failed('billing_error', spent)).retry, undefined)
+})
+
+test('a step reading the web is one reply: the CLI runs its web tools, and the reply holds what the model wrote around them', async () => {
+  let start = (id: string) =>
+    event({
+      type: 'message_start',
+      message: { id, usage: { input_tokens: 10, output_tokens: 1 } },
+    })
+  let of = (id: string, ...content: Frame[]) => ({
+    type: 'assistant',
+    message: { id, content },
+  })
+  let use = (name: string) => ({ type: 'tool_use', name, id: name, input: {} })
+  let deltas: TextDelta[] = []
+  let { reply } = await read({ ...req, onText: (d) => deltas.push(d) }, [
+    start('m1'),
+    begin(0, 'text'),
+    piece(0, 'reading'),
+    of('m1', { type: 'text', text: 'reading' }),
+    of('m1', use('WebFetch')),
+    event({ type: 'message_delta', usage: { output_tokens: 4 } }),
+    { type: 'user', message: { content: [{ type: 'tool_result' }] } },
+    start('m2'),
+    begin(0, 'text'),
+    piece(0, 'found it'),
+    of('m2', { type: 'text', text: 'found it' }),
+    of('m2', { type: 'text', text: 'more' }),
+    of('m2', use('mcp__harness__graph_query')),
+    event({ type: 'message_delta', usage: { output_tokens: 6 } }),
+  ])
+  assertEquals(deltas.map((d) => [d.index, d.text]), [
+    [0, 'reading'],
+    [1, 'found it'],
+    [2, 'more'],
+  ])
+  assertEquals(deltas.map((d) => d.id), ['m1', 'm2', 'm2:1'])
+  assertEquals(
+    reply!.items.map((i) => 'name' in i ? i.name : 'text' in i && i.text),
+    ['reading', 'found it', 'more', 'graph_query'],
+  )
+  assertEquals(
+    [reply!.usage?.input_tokens, reply!.usage?.output_tokens],
+    [20, 10],
+  )
+  await assertRejects(
+    () => read(req, [said({ type: 'text', text: 'one' }), of('n')]),
+    ModelError,
+    'More than one model turn',
+  )
+})
+
+test('the CLI offers its web tools only to a step that reads the web', () => {
+  let after = (args: string[], flag: string) =>
+    args.flatMap((a, i) => a == flag ? [args[i + 1]] : [])
+  assertEquals(after(argv('haiku'), '--tools'), [''])
+  let web = argv('haiku', undefined, true)
+  assertEquals(after(web, '--tools'), ['WebSearch,WebFetch'])
+  assertEquals(after(web, '--allowedTools'), [
+    'mcp__harness__*,WebSearch,WebFetch',
+  ])
+})
+
+test('a request without web access cannot enable the CLI web tools', async () => {
+  for (let policy of [{ web: false as const }, { sites: ['example.com'] }]) {
+    await using model = claude({
+      web: true,
+      spawn: (_program, options) => {
+        assertEquals(options.args?.[options.args.indexOf('--tools') + 1], '')
+        throw new Error('checked arguments')
+      },
+    })
+    await assertRejects(
+      () => model({ ...req, ...policy }),
+      Error,
+      'checked arguments',
+    )
+  }
 })

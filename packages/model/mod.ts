@@ -335,6 +335,8 @@ export type Request = {
    * name under one included), with no search; where absent, the web they
    * offer is the provider's whole web */
   sites?: string[]
+  /** Whether this request may use provider-hosted web tools. */
+  web?: false
   /** how long, in seconds, the request asks its provider to keep the prefix
    * it caches; a provider offers a few lifetimes and keeps the longest one
    * not over this, or its default where none fits or this is absent */

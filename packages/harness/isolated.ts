@@ -519,6 +519,7 @@ export let isolate = (
     ]
     return {
       ...runner,
+      web: false,
       tools,
       named: () => [],
       toolSnapshot: () => Promise.resolve(tools),

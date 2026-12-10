@@ -31,24 +31,38 @@ which reads stream-json input and writes stream-json output. The step's explicit
 system prompt arrives in the process's `initialize` control request, and the
 graph history as JSON transcript data in one user message. Settings sources,
 hooks, slash commands, auto-memory and nonessential traffic are disabled.
-`--tools ''` disables built-ins. The harness is an SDK-hosted MCP server
-(`sdkMcpServers`): the CLI asks it for its tools over the same stdin and stdout,
-and it advertises exactly the request's tool definitions. It **never executes a
-tool**: a `tools/call` is never answered. On the completed assistant tool-use
-frame the adapter kills the child, returning neutral calls to the harness, whose
-ordinary loop persists and executes them. A call names its tool bare
-(`graph_query`) or as the CLI lists it (`mcp__harness__graph_query`); a call to
-a tool the step did not offer reaches the harness as asked, and the harness
-answers it with a refusal the model can read and recover from. `--max-turns 1`
-also bounds the CLI's loop. Text-only completion must end in a successful
-result. `--include-partial-messages` makes the CLI send text as it is written,
-and each piece reaches the request's `onText` as it arrives; the completed frame
-tells only what no piece carried. There are no retries within this adapter;
-durable submission/acknowledgement uses the same model callbacks as the HTTP
-providers. A message the CLI ends with `error: "rate_limit"` or `"server_error"`
-(a 429 or a 5xx) is `busy` and passes, as an API's is: the session asks again
-after a backoff, and where the stream said a plan window is spent, defers until
-it resets, an hour at most. Any other error is the CLI's no (`claude`).
+`--tools` disables built-ins but the web's. The harness is an SDK-hosted MCP
+server (`sdkMcpServers`): the CLI asks it for its tools over the same stdin and
+stdout, and it advertises exactly the request's tool definitions. It **never
+executes a tool**: a `tools/call` is never answered. On the completed assistant
+tool-use frame the adapter kills the child, returning neutral calls to the
+harness, whose ordinary loop persists and executes them. A call names its tool
+bare (`graph_query`) or as the CLI lists it (`mcp__harness__graph_query`); a
+call to a tool the step did not offer reaches the harness as asked, and the
+harness answers it with a refusal the model can read and recover from.
+`--max-turns` also bounds the CLI's loop. Text-only completion must end in a
+successful result. `--include-partial-messages` makes the CLI send text as it is
+written, and each piece reaches the request's `onText` as it arrives; the
+completed frame tells only what no piece carried. There are no retries within
+this adapter; durable submission/acknowledgement uses the same model callbacks
+as the HTTP providers. A message the CLI ends with `error: "rate_limit"` or
+`"server_error"` (a 429 or a 5xx) is `busy` and passes, as an API's is: the
+session asks again after a backoff, and where the stream said a plan window is
+spent, defers until it resets, an hour at most. Any other error is the CLI's no
+(`claude`).
+
+## The web
+
+A step reads the web with the CLI's own `WebSearch` and `WebFetch`, as a step on
+an API reads it with the API's hosted search and fetch (@yaks/anthropic,
+@yaks/openai): on by default, off with the provider's `web: false` option or
+`HARNESS_WEB=0`. Isolated sessions cannot browse. The tools are also off for a
+request held to `sites`, which the CLI cannot enforce. The CLI runs them itself
+within the step, up to eight uses, and the model goes on with what they read in
+a message of its own; the reply holds the text of every message, its usage their
+sum, and ends at a harness call or the turn's result as any step does. What a
+search or fetch read is not kept: the transcript holds what the model wrote of
+it, as it does for an API's.
 
 The graph records each ask, assistant text, requested call, harness result, CLI
 session/message ids and reported token usage: input, output, what was read from

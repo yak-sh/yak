@@ -324,6 +324,8 @@ export type WorkTiming =
 
 /** What `react` is handed beside the graph. */
 export type Deps = {
+  /** Disable provider-hosted browsing for this runner. */
+  web?: false
   /** Experimental durable request admission with transient text. */
   owner?: Eid
   /** Whether a holder of a call's claim ended without writing its `exit`, so
@@ -1102,6 +1104,7 @@ let summarize = async (
   let [effort] = String(comp(row ?? {} as Bundle, MODEL)?.efforts ?? '')
     .split(/\s+/).filter(Boolean)
   let req: Request = {
+    ...deps.web === false ? { web: false as const } : {},
     model: name,
     ...effort ? { effort } : {},
     instructions: 'Summarize this transcript for its next model turn. ' +
@@ -2523,6 +2526,7 @@ export let react = async (
     ]
   }
   let req: Request = {
+    ...deps.web === false ? { web: false as const } : {},
     signal: deps.signal,
     model: spelled,
     ...signed?.home ? { account: signed.home } : {},
