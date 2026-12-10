@@ -270,18 +270,41 @@ test("a session asked of a developer's machine runs there and reports on its tas
       type: 'assistant',
       message: { content: [{ type: 'text', text }] },
     })
+  let init = JSON.stringify({
+    type: 'system',
+    subtype: 'init',
+    session_id: job.session,
+  })
   await work('session_log', {
     machine: 'mbp',
     session: job.session,
-    lines: [said('Tuned.')],
+    lines: [init, said('Tuned.')],
     pid: 9,
+    exit: 0,
+  })
+  equal(
+    (await store.g.read(line`.comment.target=${made.entity.eid}`)).length,
+    0,
+  )
+  let continued = handedOf(
+    body(await store.readable(await work('session_take', { machine: 'mbp' }))),
+  )!
+  equal(continued.session, job.session)
+  equal(continued.thread, job.session)
+  equal(continued.instruction.includes('Check the pedals too.'), true)
+  await work('session_log', {
+    machine: 'mbp',
+    session: job.session,
+    lines: [init, said('Pedals checked.')],
+    pid: 10,
     exit: 0,
   })
   let peeked = body(await work('session_peek', { session: job.session }))
   equal(peeked.includes('Tuned.'), true)
+  equal(peeked.includes('Pedals checked.'), true)
   let notes = await store.g.read(line`.comment.target=${made.entity.eid}&*`)
   equal(notes.length, 1)
-  equal(String((notes[0].doc as Comp).body).includes('Tuned.'), true)
+  equal(String((notes[0].doc as Comp).body).includes('Pedals checked.'), true)
   // Its claim went with it: the task is asked of a machine again.
   await work('session_spawn', { task: id(made), provider: 'claude on mbp' })
   let again = handedOf(body(await work('session_take', { machine: 'mbp' })))!

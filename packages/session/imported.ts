@@ -70,6 +70,8 @@ export let imported = (
     /** the path it was opened at, which names the entries of a file other
      * than the session's first */
     path?: string
+    /** the request naming a later run of a stream without a source file */
+    stream?: Eid
     line: number
     person?: Eid
     prose?: boolean
@@ -77,7 +79,9 @@ export let imported = (
   },
 ): Bundle[] => {
   let { session, file, path, line } = o
-  let key = o.own === false ? `${session} ${path}` : session
+  let key = o.stream || o.own === false
+    ? `${session} ${o.stream ?? path}`
+    : session
   let out = new Map<Eid, Bundle>()
   let put = (b: Bundle) => {
     let was = out.get(b.entity.eid)

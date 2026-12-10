@@ -230,16 +230,6 @@ export let take = async (
   }
 }
 
-// The CLI a session's run speaks, where it was asked of `machine`.
-let speaker = async (
-  g: Graph,
-  session: string,
-  machine: string,
-): Promise<string | undefined> => {
-  let request = await runningRequest(g, session, firstRequest)
-  return await machineSpeaker(g, request, machine)
-}
-
 let machineSpeaker = async (
   g: Graph,
   request: Bundle | undefined,
@@ -251,15 +241,6 @@ let machineSpeaker = async (
   )
   if (!provider || provider.machine != machine) return
   return str(provider.api ?? provider.name)
-}
-
-let runningRequest = async (
-  g: Graph,
-  session: string,
-  legacy: typeof firstRequest,
-) => {
-  let request = proc(await one(g, session))?.request
-  return request ? (await g.get([request]))[0] : await legacy(g, session)
 }
 
 /** What a machine hands back of a run: its CLI's output lines from `from`,
@@ -286,7 +267,13 @@ export let log = async (
   got: Logged,
   actor: { by: string; via?: string },
 ): Promise<void> => {
-  let cli = await speaker(g, session, machine)
+  let first = await firstRequest(g, session)
+  let active = proc(await one(g, session))?.request
+  // Line numbers restart at zero for each run. Keep the first run's entry
+  // identities for replays, and give each continuation its own stream.
+  let stream = active != first?.entity.eid ? active ?? undefined : undefined
+  let request = stream ? (await g.get([stream], ['using']))[0] : first
+  let cli = await machineSpeaker(g, request, machine)
   if (!cli) {
     throw new CallError('session', `${session} was not asked of this machine`)
   }
@@ -308,7 +295,7 @@ export let log = async (
   let open = held.part
   if (open) said.push([{ entries: [open.entry] }, open.line])
   let rows = said.flatMap(([one, line]) =>
-    imported(one, { session, line }).filter((b) => !b.rate_limit)
+    imported(one, { session, line, stream }).filter((b) => !b.rate_limit)
   )
   if (got.pid != null) {
     rows.push({ entity: { eid: session }, [PROCESS]: { pid: got.pid } })
@@ -316,7 +303,7 @@ export let log = async (
   if (rows.length) await g.apply(signed(rows, actor), { trusted: true })
   if (got.exit === undefined) return
   let code = got.exit
-  let request = await runningRequest(g, session, latestRequest)
+  let end = active ? request : await latestRequest(g, session)
   await g.apply(
     signed([
       {
@@ -326,11 +313,11 @@ export let log = async (
       {
         entity: {
           eid: derivedEid(
-            `spawn ending ${session} ${request?.entity.eid ?? ''}`,
+            `spawn ending ${session} ${end?.entity.eid ?? ''}`,
           ),
         },
         entry: { session },
-        ...request ? { ask: { through: request.entity.eid } } : {},
+        ...end ? { ask: { through: end.entity.eid } } : {},
         stop: {},
         ...code === 0 ? {} : {
           failed: {
