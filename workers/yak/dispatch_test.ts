@@ -523,6 +523,24 @@ test('what the worker sends out is said to be the app’s, for this visitor', as
   })
 })
 
+test('a command runs at the address its caller asked, the app’s own domain or ours', async () => {
+  let m = mirror()
+  let env = envOf(() => m.get())
+  let at = async (root?: string) => {
+    await commandWorker(env, space, app, who, '/inspect', {}, { root })
+    return [m.seen().url, m.seen().headers.get(MOUNT)]
+  }
+  assertEquals(await at('https://her.com/'), ['https://her.com/inspect', '/'])
+  assertEquals(await at('https://her.com/recipes/'), [
+    'https://her.com/recipes/inspect',
+    null,
+  ])
+  assertEquals(await at(), ['https://jeff.yaks.app/recipes/inspect', null])
+  let home = { ...app, home: true }
+  await commandWorker(env, space, home, who, '/inspect', {})
+  assertEquals(m.seen().url, 'https://jeff.yaks.app/inspect')
+})
+
 test('declared commands have bounded CPU and only scheduled calls have context', async () => {
   let m = mirror()
   let asked: unknown[] = []

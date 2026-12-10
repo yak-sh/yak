@@ -3,7 +3,7 @@ import { Button, Card, Notice } from '@yaks/ui/parts'
 import { type Order, progress } from '@yaks/print/fulfillment'
 import { store } from '@yaks/store'
 import { seller } from './request.ts'
-import { root } from '@yaks/store/request'
+import { address, root, signIn } from '@yaks/store/request'
 import { caller, commands } from '@yaks/print/service'
 import { runtime } from '@yaks/print/runtime'
 import type { Environment } from './worker.ts'
@@ -42,9 +42,16 @@ export let receiptPage = async (
 ): Promise<Response> => {
   let url = new URL(request.url)
   let id = url.searchParams.get('order'), who = caller(request)
-  if (
-    !id || !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) || !who.person
-  ) return denied()
+  if (!id || !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) {
+    return denied()
+  }
+  // A buyer back from a checkout their assistant opened has no session on
+  // this domain yet: they sign in and come back to this receipt.
+  if (!who.person) {
+    return ['GET', 'HEAD'].includes(request.method)
+      ? Response.redirect(signIn(address(request)), 303)
+      : denied()
+  }
   let [order] = await store(env.APP).query<Order>(`.entity.eid=${id}`)
   if (!order?.print_order || order.print_order.person !== who.person) {
     return denied()

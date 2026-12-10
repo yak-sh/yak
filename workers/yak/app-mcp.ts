@@ -125,6 +125,7 @@ export let appMcp = async (
         tool,
         args,
         acts(who),
+        { root: base },
       ),
     report: (err) =>
       caught(err, { request: `POST ${MCP}`, space: space.slug, app: app.slug }),

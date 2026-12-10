@@ -71,7 +71,7 @@ import { scriptOf, storeName, url } from './directory.ts'
 import type { Env } from './env.ts'
 import { accountUrl, answered, resent } from '@yaks/cloudflare/api'
 import { oops } from './pages.ts'
-import { ADDRESS, bearing, GRANT, MOUNT } from '@yaks/platform/routes'
+import { ADDRESS, aim, bearing, GRANT, MOUNT } from '@yaks/platform/routes'
 import type { Who } from './session.ts'
 import { browsersOf } from './attribution.ts'
 import type { Dispatch } from './door.ts'
@@ -856,7 +856,10 @@ let buffered = async (res: Response) =>
 
 /** Run one declared command in the app's own worker, with the same scoped
  * grants an ordinary visit receives. The caller chooses the actor; a wake
- * runs as the app, while an MCP call runs as its person. */
+ * runs as the app, while an MCP call runs as its person. A caller asked at
+ * the app's own domain names that `root`, and the command runs at it as a
+ * visit there would (@yaks/platform/routes `aim`), so what the worker links
+ * (a checkout's return, a receipt) is on the address its person uses. */
 export let commandWorker = async (
   env: Pick<Env, 'DISPATCH' | 'SESSION_SECRET' | 'APEX' | 'CLOCK'>,
   space: Space,
@@ -868,15 +871,24 @@ export let commandWorker = async (
     call?: string
     at?: string
     source?: string
+    root?: string
     report?: (req: Request, error: Error) => Promise<void>
   } = {},
 ): Promise<Response> => {
-  let endpoint = new URL(path.slice(1), url(space, app, env))
-  let req = new Request(endpoint, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(args),
-  })
+  let root = new URL(opts.root ?? url(space, app, env))
+  let asked = new URL(path.slice(1), root)
+  // A root at the hostname's top is the app's own; below it, its path
+  // already names the app.
+  let req = aim(
+    new Request(asked, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(args),
+    }),
+    asked.host,
+    { space, app: root.pathname == '/' ? app : null },
+    env,
+  )
   let res
   try {
     res = await called(

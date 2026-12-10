@@ -39,7 +39,8 @@ export let commandAt = async (
   tool: ToolDef,
   args: Record<string, unknown>,
   door: Acts,
-  execution: { call?: string; at?: string; source?: string } = {},
+  execution: { call?: string; at?: string; source?: string; root?: string } =
+    {},
 ): Promise<Reply> => {
   let at = `${space.slug}/${app.slug}`
   return await commandReply(at, who, name, tool, args, {
