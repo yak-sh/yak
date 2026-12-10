@@ -1,5 +1,6 @@
 // Lulu's wire adapter. HTTP and credential sentinels are supplied by the app;
 // quoting never submits a job. https://api.lulu.com/api-docs/openapi-specs/openapi_public.yml
+import { shipping } from './layout.ts'
 import { AccessError, InputError } from './refusal.ts'
 
 export type Address = {
@@ -90,6 +91,23 @@ let failure = async (response: Response, what: string) => {
       text.startsWith('yaks.app refused this call:')
     ? new AccessError(`Lulu cannot be reached for you: ${text}`)
     : new ProviderError(`${what} failed (${response.status}): ${text}`)
+}
+
+let words = (level: string) => shipping[level] ?? level
+let either = (all: string[]) =>
+  all.length < 2
+    ? all.join('')
+    : `${all.slice(0, -1).join(', ')} or ${all.at(-1)}`
+
+/** Why a book can't go at the chosen level, and the levels it can go at. */
+let unshipped = (level: string, options: Option[]) => {
+  let levels = new Set(options.map((o) => o.level))
+  let offered = Object.keys(shipping).filter((l) => levels.has(l)).map(words)
+  return offered.length
+    ? `Lulu doesn't ship this book to this address by ${words(level)}. Choose ${
+      either(offered)
+    }.`
+    : "Lulu doesn't ship this book to this address."
 }
 
 export let cents = (value: unknown): number => {
@@ -276,11 +294,7 @@ export let lulu = (config: {
         throw new ProviderError('Lulu returned no shipping options')
       }
       let chosen = options.find((o) => o.level === input.shipping)
-      if (!chosen) {
-        throw new InputError(
-          'Lulu does not ship to this address at the chosen speed. Choose another shipping speed.',
-        )
-      }
+      if (!chosen) throw new InputError(unshipped(input.shipping, options))
       let date = (value?: string) => {
         if (!value || Number.isNaN(Date.parse(value))) {
           throw new ProviderError('Lulu returned no delivery estimate')

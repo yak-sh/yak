@@ -337,6 +337,24 @@ test('a printer refusal ends the studio quote with its reason', async () => {
   )
 })
 
+test('a level Lulu does not ship the book at ends the quote naming the levels it does', async () => {
+  let { ask, step, ports, document } = await fixture(() =>
+    Promise.reject(new ProviderError('Lulu POST failed (400): no option'))
+  )
+  let levels =
+    "Lulu doesn't ship this book to this address by Ground. Choose Standard or Express (fastest)."
+  ports.printer.arrival = () => Promise.reject(new InputError(levels))
+  let asked = await ask('quote_request', order(document), who) as {
+    id: string
+  }
+  await step(asked.id)
+  await assertRejects(
+    () => ask('quote_status', { request: asked.id }, who),
+    InputError,
+    levels,
+  )
+})
+
 test('a pricing step that fails unexpectedly ends the studio quote with words to retry', async () => {
   let { ask, g, document } = await fixture(() => Promise.resolve(1))
   let asked = await ask('quote_request', order(document), who) as {

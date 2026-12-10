@@ -18,6 +18,7 @@ import {
   Form,
   Notice,
 } from '@yaks/ui/parts'
+import { shipping } from '@yaks/print/products'
 import { Desk, Proof, Slip } from './site/parts.ts'
 
 type File = { blob: string }
@@ -327,16 +328,12 @@ let Review = ({ book }: { book: Row | null }) => {
   )
 }
 
-let SHIPPING: Record<string, string> = {
-  MAIL: 'Standard',
-  PRIORITY_MAIL: 'Priority mail',
-  GROUND: 'Ground',
-  EXPEDITED: 'Expedited',
-  EXPRESS: 'Express (fastest)',
-}
+// The levels Lulu ships PrintBound's books at; it ships none of them by
+// Ground.
+let LEVELS = ['MAIL', 'PRIORITY_MAIL', 'EXPEDITED', 'EXPRESS']
 let speed = (q: Quoted) => {
   let level = typeof q.shipping == 'object' ? q.shipping.name : q.shipping
-  return level && (SHIPPING[level] ?? level)
+  return level && (shipping[level] ?? level)
 }
 
 // How an order stands, in the buyer's words where the provider's are terse.
@@ -381,8 +378,8 @@ let Destination = ({ on }: { on: Does }) =>
       }),
       field('to', 'shipping', 'Shipping', {
         choose: true,
-        children: Object.entries(SHIPPING).map(([value, words]) =>
-          h('option', { value }, words)
+        children: LEVELS.map((value) =>
+          h('option', { value }, shipping[value])
         ),
       }),
       h(

@@ -78,6 +78,15 @@ export let products: Record<string, Product> = {
   }),
 }
 
+/** Lulu's shipping levels in a buyer's words, slowest first. */
+export let shipping: Record<string, string> = {
+  MAIL: 'Standard',
+  PRIORITY_MAIL: 'Priority mail',
+  GROUND: 'Ground',
+  EXPEDITED: 'Expedited',
+  EXPRESS: 'Express (fastest)',
+}
+
 export let count = (spec: Product, pages: number): number => {
   let n = Math.ceil(Math.max(pages, spec.minimum) / spec.multiple) *
     spec.multiple

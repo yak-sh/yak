@@ -262,6 +262,8 @@ export let commandReply = async (
 
 // A refusal of what a command was sent says which command and where: a
 // caller running several reads "title is required" as about none of them.
+// What the command said is kept as its cause, for a door that is the app's
+// own.
 let named = async <T>(
   name: string,
   at: string,
@@ -273,6 +275,7 @@ let named = async <T>(
     if (!(e instanceof CallError) || e.code != 'arguments') throw e
     let said = new CallError(e.code, `${name} in ${at}: ${e.summary}`, e.detail)
     said.ask = e.ask
+    said.cause = e
     throw said
   }
 }

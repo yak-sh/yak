@@ -237,14 +237,27 @@ export let resultOf = (reply: Reply): Result => {
   }
 }
 
-/** A refusal as a tool result the assistant reads and can act on. */
-export let refusalOf = (err: CallError): Result => ({
-  content: [{
-    type: 'text',
-    text: [err.summary, err.detail].filter(Boolean).join(' '),
-  }],
-  isError: true,
-})
+/** A refusal as a tool result the assistant reads and can act on: what the
+ * command said, since the door is the app's own (see `words`).
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { CallError } from '@yaks/tools/errors'
+ * let said = new CallError('arguments', 'quote in shop/shop: Choose Standard.')
+ * said.cause = new CallError('arguments', 'Choose Standard.')
+ * equal(refusalOf(said).content, [{ type: 'text', text: 'Choose Standard.' }])
+ * ```
+ */
+export let refusalOf = (err: CallError): Result => {
+  let said = err.cause instanceof CallError ? err.cause : err
+  return {
+    content: [{
+      type: 'text',
+      text: [said.summary, said.detail].filter(Boolean).join(' '),
+    }],
+    isError: true,
+  }
+}
 
 /** The protocol server for one caller at one app. */
 export let appServer = (door: Door): Server => {

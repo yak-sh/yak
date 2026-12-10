@@ -324,7 +324,7 @@
         },
         "shipping": {
           "type": "string",
-          "description": "Lulu shipping level: MAIL, PRIORITY_MAIL, GROUND, EXPEDITED or EXPRESS."
+          "description": "Shipping level, slowest and cheapest first: MAIL (Standard), PRIORITY_MAIL (Priority mail), EXPEDITED or EXPRESS (fastest). The quote answers its delivery dates; a level Lulu doesn't ship the book at is refused with the levels it does."
         }
       },
       "required": [

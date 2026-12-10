@@ -194,10 +194,15 @@ let priced = async (
   who: Who,
 ) => {
   let { person, document, manifest, print } = await ordering(ports, args, who)
-  let [cost, arrival] = await Promise.all([
+  // Asked together; when both fail, the arrival's refusal names the levels
+  // Lulu ships the book at, where the price's says only that it failed.
+  let [costing, arriving] = await Promise.allSettled([
     ports.printer.quote(print),
     ports.printer.arrival(print),
   ])
+  if (arriving.status == 'rejected') throw arriving.reason
+  if (costing.status == 'rejected') throw costing.reason
+  let cost = costing.value, arrival = arriving.value
   let printing = cost.subtotal - cost.shipping
   let items = price(
     ports.pricing,

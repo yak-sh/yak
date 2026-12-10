@@ -102,7 +102,12 @@ test('Lulu says when the chosen shipping level arrives, and refuses one it does 
     earliest: '2026-12-17',
     latest: '2026-12-19',
   })
-  await failed(() => printer.arrival({ ...print, shipping: 'GROUND' }))
+  let refusal = (shipping: string) =>
+    printer.arrival({ ...print, shipping }).then(() => '', (e) => e.message)
+  equal(
+    await refusal('GROUND'),
+    "Lulu doesn't ship this book to this address by Ground. Choose Standard or Express (fastest).",
+  )
 })
 
 test('Lulu signs in with the key and secret as one Basic credential', async () => {
