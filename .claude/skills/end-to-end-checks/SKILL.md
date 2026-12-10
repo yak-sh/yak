@@ -134,12 +134,14 @@ owner view and invite another test account to a fixture app to exercise a
 member role. Keep customer, personal and demo spaces out of platform tests.
 
 When your task is to change an app, build in that app's draft and exercise it
-with `app_preview` before releasing. Use your assigned access to the app.
-Draft preview uses its own branch of app data. For a platform check, keep
-join, submit, post and send steps in the test space. When investigating a
-production report, use the platform admin's read-only view. For Connections,
-open the space under **Spaces** in `/admin`, choose **View Connections as**
-for the owner, and open that address with `yak admin browse <address> --as admin`.
+with `app_preview` before releasing. In a person's space, act
+`--as admin@bot.yak.sh` through the platform role, never a seat
+(workers/yak/README.md). Draft preview uses its own branch of app data. For a
+platform check, keep join, submit, post and send steps in the test space. When
+investigating a production report, use the platform admin's read-only view. For
+Connections, open the space under **Spaces** in `/admin`, choose **View
+Connections as** for the owner, and open that address with
+`yak admin browse <address> --as admin`.
 For app records, use `yak admin query <space>/<app> '<query>' --as admin`.
 For a tool on a person's app, such as timing `app_files` or `app_versions`,
 add `--as admin`: the session's default checks account holds no seat there.
@@ -207,8 +209,10 @@ when the command exits.
 ### A build Jeff will open
 
 Build an app Jeff will open in `yourname`, where he can open it signed in as
-himself. Use that app's draft and preview, then release the version he will
-open. Leave a linked build in place when the run ends.
+himself. Build it `--as admin@bot.yak.sh`: the platform admin stands as an owner
+there without a seat, as in any person's space, and checks holds none. Use that
+app's draft and preview, then release the version he will open. Leave a linked
+build in place when the run ends.
 
 An Operator's model varies from run to run, so one run of a behavior proves little:
 send the same kind of request three or more times and count. Comparing two

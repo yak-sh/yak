@@ -167,6 +167,11 @@ one paste and nothing else to think about.
   secret: the connection serves within a minute, and the Worker secret of
   the same name is deleted once it does. The rest of this section is for
   keys the box uses.
+- **A key for a person's or venture's space is saved by the platform admin.**
+  Ask with `store_connection_need --space <space> … --as admin`, then save it
+  from 1Password with `yak admin key <connection eid> 'op://…' --as admin`
+  (`--fields` for several). Nobody joins the space to do it, and no bot
+  account is made its member (workers/yak/README.md).
 - **Look before you ask.** The key he gave weeks ago is probably already here.
   A yaks.app key shows on the `yak` space's connections page, or with
   `yak command store_connection_list --space yak --as admin`. For the box,
