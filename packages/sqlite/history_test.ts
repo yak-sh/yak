@@ -7,6 +7,7 @@ import {
   fn,
   type History,
   join,
+  lit,
   NOW,
   select,
   type Stmt,
@@ -433,5 +434,62 @@ test('confirmed purge erases all versions of its subjects and keeps other histor
       (b.page as { title?: string })?.title == 'second private'
     ),
     true,
+  )
+})
+
+test('install repairs standing versions even when the vocabulary is behind live', async () => {
+  let db = open(':memory:')
+  cleanup(() => db.close())
+  db.query(CLOCK)
+  let newer = loadVocab([{
+    $defs: {
+      page: {
+        component: true,
+        properties: { title: { type: 'string' }, n: { type: 'number' } },
+      },
+    },
+  }])
+  let older = loadVocab([{
+    $defs: {
+      page: { component: true, properties: { title: { type: 'string' } } },
+    },
+  }])
+  let s = storage(db, older, { history })
+  let g = graph({ storage: s, vocab: older })
+  await g.apply([{ entity: { eid: 'page' }, page: { title: 'original' } }])
+  // Another writer grew the live table without growing its history. The old
+  // install receipt must not let the next opener skip repairing it.
+  db.query({
+    t: 'alter table',
+    table: 'page',
+    add: { name: 'n', type: 'real', notNull: true, default: lit(7) },
+  })
+  equal(s.install(), [])
+  equal(s.install(), [])
+  let columns = db.query({
+    t: 'pragma',
+    name: 'table_info',
+    arg: 'page$versions',
+  })
+  equal(
+    columns.filter((c) => c.name == 'n')
+      .map((c) => [c.type, c.notnull, c.dflt_value]),
+    [['REAL', 0, null]],
+  )
+  equal(moded(db, older, { history }, { at: 1 }).get(['page'])[0].page, {
+    title: 'original',
+  })
+  let updated = graph({
+    storage: storage(db, newer, { history, schemaReady: () => true }),
+    vocab: newer,
+  })
+  await updated.apply([{ entity: { eid: 'page' }, page: { n: 42 } }])
+  equal(
+    db.query(select({
+      cols: [col('title'), col('n')],
+      from: table('page$versions'),
+      order: [col('$from')],
+    })),
+    [{ title: 'original', n: null }, { title: 'original', n: 42 }],
   )
 })

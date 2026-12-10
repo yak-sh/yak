@@ -610,7 +610,14 @@ let versioned = (driver: Driver, vocab: Vocab, paced: boolean): Error[] => {
     let found = stood[comp]?.cols.find((r) => r.name == c)
     return found ? String(found.type ?? '') : undefined
   }
-  let left = add(driver, historySchema(vocab, typed))
+  let left = add(
+    driver,
+    historySchema(vocab, typed, (comp) =>
+      stood[comp]?.cols.map((r) => ({
+        name: String(r.name),
+        type: String(r.type ?? ''),
+      })) ?? []),
+  )
   let made = (name: string) => !had.has(name)
   let seed = paced ? reshapes(vocab, made) : seeds(vocab, made)
   for (let s of holds(driver, vocab, seed)) driver.query(s)
@@ -688,6 +695,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   // What a store with history adds beside its own schema, run and printed
   // with it.
   let besides = base.history ? historySchema(vocab) : []
+  let versions = besides.flatMap((s) => s.t == 'create table' ? [s.name] : [])
   let printed = () => {
     let own = plan(vocab, base.derived, !!driver.file).print
     return besides.length ? sha256(`${own};history`) : own
@@ -753,7 +761,11 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
         on[i].length && on[i].every((c) => stand.has(c)) ? [s.name] : []
       ),
     ]
-    return [printed(), shape(driver, [...answers, ...strays]), ...strays]
+    return [
+      printed(),
+      shape(driver, [...answers, ...versions, ...strays]),
+      ...strays,
+    ]
       .join(' ')
   }
   // Everything a component's first write may make (./raise.ts): the store's

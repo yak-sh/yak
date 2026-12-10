@@ -36,6 +36,7 @@ import {
   and,
   as,
   col,
+  type Column,
   type CreateIndex,
   type CreateTable,
   type Driver,
@@ -124,6 +125,21 @@ export let covered = (vocab: Vocab): Set<string> => {
 /** A column's declared type as its live table holds it, where it stands. */
 export type Typed = (comp: string, column: string) => string | undefined
 
+type LiveColumns = (comp: string) => readonly Pick<Column, 'name' | 'type'>[]
+
+// A type read from a standing table may have been quoted or parameterized.
+// Give live-only columns the same SQLite affinity without treating that type
+// name as a fragment of DDL.
+let liveAffinity = (declared: string | undefined): string | undefined => {
+  let type = declared?.toUpperCase()
+  if (!type) return undefined
+  if (type.includes('INT')) return 'integer'
+  if (/CHAR|CLOB|TEXT/.test(type)) return 'text'
+  if (type.includes('BLOB')) return 'blob'
+  if (/REAL|FLOA|DOUB/.test(type)) return 'real'
+  return 'numeric'
+}
+
 /**
  * The tables beside each component table: copies of its columns, typed as the
  * live table declares them (`typed`, else the vocabulary), so a version holds
@@ -136,11 +152,14 @@ export type Typed = (comp: string, column: string) => string | undefined
 export let besideDdl = (
   vocab: Vocab,
   typed: Typed = () => undefined,
+  live: LiveColumns = () => [],
 ): Stmt[] => {
   let indexes = indexed(vocab)
   return [...covered(vocab)].flatMap((comp): Stmt[] => {
     let name = beside(comp)
     let physical = storageName(vocab, name)
+    let declared = stored(vocab, comp)
+    let known = new Set(['entity', BRANCH, FROM, TO, ...declared])
     let made: CreateTable = {
       t: 'create table',
       name,
@@ -152,9 +171,16 @@ export let besideDdl = (
           notNull: true,
           ref: { table: 'entity', cols: ['id'] },
         },
-        ...stored(vocab, comp).map((c) => ({
+        ...declared.map((c) => ({
           name: c,
           type: typed(comp, c) ?? affinity(vocab, comp, c),
+        })),
+        // The live table can be ahead of the fitting vocabulary (e.g. a
+        // release used a newer layout, then rolled back). Keep room for those
+        // values too, without copying live defaults or constraints onto history.
+        ...live(comp).filter((c) => !known.has(c.name)).map((c) => ({
+          name: c.name,
+          type: liveAffinity(c.type),
         })),
         { name: BRANCH, type: 'integer', notNull: true, default: lit(0) },
         { name: FROM, type: 'integer' },
@@ -202,8 +228,12 @@ export let besideDdl = (
 /** Everything a store with history needs beside its own schema: the tables of
  * versions, typed as `typed` says the live ones stand, and the branch table.
  * The live tables are not restated: history changes none of them. */
-export let historySchema = (vocab: Vocab, typed?: Typed): Stmt[] => [
-  ...besideDdl(vocab, typed),
+export let historySchema = (
+  vocab: Vocab,
+  typed?: Typed,
+  live?: LiveColumns,
+): Stmt[] => [
+  ...besideDdl(vocab, typed, live),
   ...shapeDdl,
   BRANCH_DDL,
   {
