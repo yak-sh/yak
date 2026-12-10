@@ -233,14 +233,20 @@ test('a take answering what a page said before an edit is kept as history only',
   assertEquals((await f.desk.pages(book))[0].artwork, undefined)
 })
 
-test('a failed drawing says why, the pages waiting on it say so, and a redraw asks for a new attempt', async () => {
+test("a failed drawing says so in the parent's words, the pages waiting on it say so, and a redraw asks for a new attempt", async () => {
   let f = await fixture(), book = await f.desk.save(input, alice)
   let pages = await f.desk.outline(book.entity.eid, alice)
   await f.desk.draw(book.entity.eid, alice)
   await f.drawn(book.entity.eid)
-  await f.failed(pages[0].entity.eid, 'The model declined this scene.')
+  await f.failed(
+    pages[0].entity.eid,
+    'Unfinished dispatched request; inspect before retry',
+  )
   let [first, second] = await f.desk.pages(book)
-  assertEquals(first.page_failed?.message, 'The model declined this scene.')
+  assertEquals(
+    first.page_failed?.message,
+    'This drawing did not finish. Redraw it; your other pages are kept.',
+  )
   assertEquals(
     second.page_failed?.message,
     'Page 1 could not be drawn; redraw it first.',

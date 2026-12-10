@@ -66,7 +66,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
     await stood(row, [row])
     return row
   }
-  // How each drawing stands, read off its build: one that failed says why,
+  // How each drawing stands, read off its build: one that failed says so,
   // one still asked for is drawing. Nothing about it is stored.
   let stood = async (book: Book, rows: (Book | Page)[]) => {
     let asked = rows.filter((row) => {
@@ -80,14 +80,16 @@ export let atelier = (db: Store, io: AtelierIO) => {
       }&?build&?failed`,
     )
     for (let row of asked) {
-      let failed = builds.find((b) =>
+      // The build's reason is the platform's, written for whoever runs it; a
+      // parent is told what happened in CrayonBloom's words.
+      let failed = builds.some((b) =>
         (b.build as { for: string; stale?: unknown }).for === row.entity.eid &&
         !(b.build as { stale?: unknown }).stale && b.failed
-      )?.failed as { reason?: string } | undefined
+      )
       if (failed) {
         row.page_failed = {
-          message: failed.reason ??
-            'This artwork could not be drawn. Your completed pages are kept.',
+          message:
+            'This drawing did not finish. Redraw it; your other pages are kept.',
         }
       } else row.page_drawing = true
     }
