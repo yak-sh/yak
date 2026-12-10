@@ -21,7 +21,6 @@ let setup = () => {
     print_order: {
       quote: 'quote',
       person: 'buyer',
-      source: 'source',
       document: 'document',
       manifest: {
         revision: 'revision',

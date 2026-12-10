@@ -76,11 +76,7 @@ for (
     })
     await native.ensure()
     let job = crypto.randomUUID(), call = crypto.randomUUID()
-    let who: Who = {
-      person: crypto.randomUUID(),
-      source: crypto.randomUUID(),
-      seller: crypto.randomUUID(),
-    }
+    let who: Who = { person: crypto.randomUUID(), seller: crypto.randomUUID() }
     let state = start(products.text, {
       title: 'Saved book',
       markdown: 'Kept text',

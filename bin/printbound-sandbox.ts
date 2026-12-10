@@ -68,7 +68,6 @@ let order: Order = {
   print_order: {
     quote: 'sandbox',
     person: 'sandbox',
-    source: 'sandbox',
     document: 'sandbox',
     manifest: {
       revision: 'sandbox',

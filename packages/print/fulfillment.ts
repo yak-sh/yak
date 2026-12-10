@@ -13,12 +13,10 @@ export type Order = {
   print_order: {
     quote: string
     person: string
-    source: string
     document: string
     manifest: Manifest
     print: Print
     preview?: boolean
-    authority?: string
   }
   print_payment_blocked?: { at: string; reason: string }
   print_expired?: { at: string }

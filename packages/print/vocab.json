@@ -3,7 +3,7 @@
   "$defs": {
     "print_order": {
       "$id": "urn:uuid:cdbf25b8-a7b5-449c-a477-e0ed13f166cb",
-      "description": "A print purchase: its immutable quote, buyer and originating app, exact document manifest and provider print specification.",
+      "description": "A print purchase: its immutable quote and buyer, exact document manifest and provider print specification.",
       "properties": {
         "quote": {
           "$id": "urn:uuid:a484da5a-2b68-4016-892d-175c961870eb",
@@ -13,10 +13,6 @@
           "$id": "urn:uuid:f308473c-f82b-4219-bf38-a5e43520a867",
           "type": "string"
         },
-        "source": {
-          "$id": "urn:uuid:4cd8c296-67dc-482b-b3b0-94e649d47766",
-          "type": "string"
-        },
         "document": {
           "$id": "urn:uuid:91dfa84b-9ce0-4d40-948e-17311dbbc794",
           "type": "string"
@@ -24,10 +20,6 @@
         "print": {
           "$id": "urn:uuid:bc67b4e3-3634-41ff-8693-4df21b1d5292",
           "type": "object"
-        },
-        "authority": {
-          "$id": "urn:uuid:2ad09302-cf4b-4ab8-8c8a-370bee033bd0",
-          "type": "string"
         },
         "preview": {
           "$id": "urn:uuid:a7672cb4-b055-413a-a13e-4aee0ae5ad32",
@@ -382,7 +374,7 @@
     },
     "print_preparation": {
       "$id": "urn:uuid:97470b09-9655-4812-8b78-46d1d283b747",
-      "description": "A customer-scoped document preparation checkpoint and its originating app authority, resumed by bounded scheduled commands.",
+      "description": "A customer-scoped document preparation checkpoint, resumed by bounded scheduled commands.",
       "readers": "editor",
       "writers": "editor",
       "properties": {
@@ -398,22 +390,14 @@
           "$id": "urn:uuid:84c0a53b-14e1-42df-8e8b-5639143919fa",
           "type": "string"
         },
-        "source": {
-          "$id": "urn:uuid:cda5f0e6-6530-44c3-be97-cc3ae3e61708",
-          "type": "string"
-        },
         "seller": {
           "$id": "urn:uuid:ff5fca73-596f-47f6-8e79-282b862f3e93",
-          "type": "string"
-        },
-        "authority": {
-          "$id": "urn:uuid:1900af44-4ae0-4e37-be1c-7ad4ace7939f",
           "type": "string"
         },
         "run": {
           "$id": "urn:uuid:4ad5c3aa-cee5-4981-92e2-3c68651b70d4",
           "type": "string",
-          "description": "The current preparation attempt; reconnecting or retrying changes it so older work cannot overwrite the new continuation."
+          "description": "The current preparation attempt; resuming or retrying changes it so older work cannot overwrite the new continuation."
         },
         "continuation": {
           "$id": "urn:uuid:02c469ff-3c0b-40ce-8cd5-1488f269f938",
@@ -525,16 +509,8 @@
           "$id": "urn:uuid:c15ae5ca-fe67-46ee-99e4-d5dc1f25c814",
           "type": "string"
         },
-        "source": {
-          "$id": "urn:uuid:e6bc5269-056b-49f5-b922-f92e4d65f69c",
-          "type": "string"
-        },
         "seller": {
           "$id": "urn:uuid:d37b8543-64cd-4430-901e-a5c98e43475d",
-          "type": "string"
-        },
-        "authority": {
-          "$id": "urn:uuid:b3f5b309-98af-461e-accd-f3c089a20967",
           "type": "string"
         }
       },

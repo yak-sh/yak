@@ -310,8 +310,6 @@ export let runtime = async (
           'A print order cannot change between preview and live fulfillment',
         )
       }
-      // A paid order is the merchant's obligation even after its originating
-      // connection is revoked. This receipt grants no new purchase authority.
       let [row] = await query<{ service_quote: { snapshot: string } }>(
         env.APP,
         `.entity.eid=${order.print_order.quote}`,
@@ -321,7 +319,6 @@ export let runtime = async (
         !order.print_paid?.payment || order.print_paid.total !== quote.total ||
         order.print_paid.currency !== quote.currency ||
         order.print_order.person !== quote.buyer ||
-        order.print_order.source !== quote.source ||
         order.print_order.manifest.revision !== quote.revision
       ) {
         throw new Error('Print fulfillment lost its paid order entitlement')
@@ -383,24 +380,6 @@ export let runtime = async (
         state,
         documents(env.APP, source, who, state.draft.font, call),
       )
-    },
-    verifyPreparation: async (who) => {
-      if (!who.authority) return
-      let response = await env.APP.fetch('/service/verify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ authority: who.authority }),
-      })
-      if (response.status === 403) {
-        throw new InputError(
-          'The source connection was revoked; reconnect before resuming preparation',
-        )
-      }
-      if (!response.ok) {
-        throw new Error(
-          'The platform could not verify the preparation authority',
-        )
-      }
     },
     issue: async (quote) =>
       (await json<{ quote: Quote }>(seller.name, env.APP, '/pay/quotes', quote))

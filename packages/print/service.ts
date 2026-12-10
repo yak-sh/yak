@@ -29,16 +29,13 @@ export type Prepared = Manifest & {
 export type Who = {
   person?: string
   via?: string
-  source: string
   seller: string
-  authority?: string
   browsers?: string[]
 }
 export type ServicePorts = Fulfillment & {
   store: Store
   begin: (draft: Record<string, unknown>, who: Who) => Promise<Preparation>
   advance: (state: Preparation, who: Who) => Promise<Preparation | Prepared>
-  verifyPreparation: (who: Who) => Promise<void>
   issue: (quote: Quote) => Promise<Quote>
   checkout: (quote: Quote, who: Who) => Promise<{ url: string }>
   payment: (order: Order) => Promise<Order['print_paid']>
@@ -197,7 +194,7 @@ let priced = async (
   let quote: Quote = {
     id: crypto.randomUUID(),
     buyer: person,
-    source: who.source,
+    source: who.seller,
     seller: who.seller,
     name: manifest.title,
     document,
@@ -242,9 +239,7 @@ type QuotingRow = {
     call: string
     person: string
     via?: string
-    source: string
     seller: string
-    authority?: string
   }
   print_quoted?: { quote: Record<string, unknown> }
   print_quoting_failed?: { reason: string }
@@ -272,9 +267,7 @@ let quoteLater = async (
       call,
       person,
       via: who.via,
-      source: who.source,
       seller: who.seller,
-      authority: who.authority,
     },
   }, {
     entity: { eid: call },
@@ -295,10 +288,9 @@ let quoteStatus = async (
   who: Who,
 ) => {
   let row = await quoting(ports, args.request)
-  if (
-    row.print_quoting.person !== requirePerson(who) ||
-    row.print_quoting.source !== who.source
-  ) throw new InputError('This quote belongs to another buyer')
+  if (row.print_quoting.person !== requirePerson(who)) {
+    throw new InputError('This quote belongs to another buyer')
+  }
   if (row.print_quoting_failed) {
     throw new InputError(row.print_quoting_failed.reason)
   }
@@ -314,7 +306,7 @@ let QUOTE_WAIT = 4_000, QUOTE_POLL = 500
 
 /** A quote in one call: the request is priced by the app's own step, as a
  * studio quote is, and read back once it is. Every caller asks this way, an
- * assistant through the connector and an app's service call alike. */
+ * assistant through the connector and the app's own pages alike. */
 let quoted = async (
   ports: ServicePorts,
   args: Record<string, unknown>,
@@ -335,15 +327,9 @@ export let quoteStep = async (
 ): Promise<{ done: boolean }> => {
   let row = await quoting(ports, value)
   if (row.print_quoted || row.print_quoting_failed) return { done: true }
-  let { args, person, via, source, seller, authority } = row.print_quoting
+  let { args, person, via, seller } = row.print_quoting
   try {
-    let quote = await priced(ports, args, {
-      person,
-      via,
-      source,
-      seller,
-      authority,
-    })
+    let quote = await priced(ports, args, { person, via, seller })
     await apply(ports.store, [{ entity: row.entity, print_quoted: { quote } }])
   } catch (error) {
     if (
@@ -370,13 +356,12 @@ let purchased = async (
   }
   let quote: Quote = JSON.parse(row.service_quote.snapshot)
   if (
-    quote.buyer !== person || quote.source !== who.source ||
-    quote.seller !== who.seller ||
+    quote.buyer !== person || quote.seller !== who.seller ||
     (args.document != null && args.document !== quote.document &&
       args.document !== quote.revision)
   ) {
     throw new InputError(
-      'This quote belongs to another buyer, source or document',
+      'This quote belongs to another buyer or document',
     )
   }
   // The immutable quote entity becomes the order; repeated purchase requests
@@ -386,12 +371,10 @@ let purchased = async (
     print_order: {
       quote: quoteId,
       person,
-      source: who.source,
       preview: ports.preview,
       document: quote.document,
       manifest: row.print_quote.manifest,
       print: row.print_quote.print,
-      ...(who.authority ? { authority: who.authority } : {}),
     },
   }])
   await schedule(ports, quoteId)
@@ -406,9 +389,7 @@ let purchased = async (
 let ownedOrder = async (ports: ServicePorts, value: unknown, who: Who) => {
   let [order] = await query<Order>(ports.store, `.entity.eid=${id(value)}`)
   if (
-    !order?.print_order ||
-    order.print_order.person !== who.person ||
-    order.print_order.source !== who.source
+    !order?.print_order || order.print_order.person !== who.person
   ) {
     throw new InputError('This order is not available to this buyer')
   }
@@ -520,8 +501,6 @@ export let SERVICE: RegExp =
 export let caller = (request: Request): Who => {
   let seller = request.headers.get('x-yak-app-eid') ?? ''
   let person = request.headers.get('x-yak-person') ?? undefined
-  let raw = request.headers.get('x-yak-command-source'), origin
-  if (raw?.startsWith('{')) origin = JSON.parse(raw)
   return {
     person,
     browsers: person
@@ -529,8 +508,6 @@ export let caller = (request: Request): Who => {
       : undefined,
     via: request.headers.get('x-yak-via') ?? undefined,
     seller,
-    source: origin?.app ?? seller,
-    authority: origin?.authority,
   }
 }
 

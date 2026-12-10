@@ -190,7 +190,7 @@ test('a preparation input error preserves its job and resumes the same document 
         ? {
           id: doc.id,
           pending: false,
-          error: 'Reconnect the source before resuming.',
+          error: 'Page 2 cannot be read.',
         }
         : doc
     }
@@ -201,7 +201,7 @@ test('a preparation input error preserves its job and resumes the same document 
   await assertRejects(
     () => desk.preparation(row.entity.eid, alice),
     Error,
-    'Reconnect the source',
+    'Page 2 cannot be read',
   )
   await assertRejects(() => desk.purchase(row.entity.eid, alice))
   failed = false

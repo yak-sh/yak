@@ -73,7 +73,7 @@ let fixture = async () => {
   return store
 }
 
-test('a delayed revoked preparation cannot fail a newer reconnected attempt', async () => {
+test('a delayed preparation step cannot fail a newer attempt', async () => {
   let store = await fixture(),
     entered = Promise.withResolvers<void>(),
     release = Promise.withResolvers<void>()
@@ -85,25 +85,17 @@ test('a delayed revoked preparation cannot fail a newer reconnected attempt', as
       Promise.resolve(
         start(products.text, { title: 'My book', markdown: 'Kept text' }),
       ),
-    verifyPreparation: async () => {
+    advance: async () => {
       entered.resolve()
       await release.promise
-      throw new InputError('Reconnect the source')
+      throw new InputError('Page 2 cannot be read')
     },
   } as unknown as ServicePorts
-  let who: Who = {
-    person: crypto.randomUUID(),
-    source: crypto.randomUUID(),
-    seller: crypto.randomUUID(),
-    authority: 'old',
-  }
+  let who: Who = { person: crypto.randomUUID(), seller: crypto.randomUUID() }
   let job = await prepareCommand(ports, { title: 'My book' }, who)
   let delayed = prepareStep(ports, job.id)
   await entered.promise
-  await prepareCommand(ports, { document: job.id }, {
-    ...who,
-    authority: 'fresh',
-  })
+  await prepareCommand(ports, { document: job.id }, who)
   release.resolve()
   await delayed
   let status = await documentStatus(ports, { document: job.id }, who)
@@ -121,11 +113,7 @@ test('a prior browser restores a pending guest document to its person without gr
         start(products.text, { title: 'Saved book', markdown: 'Kept text' }),
       ),
   } as unknown as ServicePorts
-  let guest: Who = {
-    via: old,
-    source: crypto.randomUUID(),
-    seller: crypto.randomUUID(),
-  }
+  let guest: Who = { via: old, seller: crypto.randomUUID() }
   let job = await prepareCommand(ports, { title: 'Saved book' }, guest)
   let alice: Who = {
     ...guest,
@@ -161,7 +149,7 @@ test('a prior browser restores a pending guest document to its person without gr
 test('preparation refuses invalid input with detail and keeps unexpected diagnostics out of customer status', async () => {
   for (
     let error of [
-      new InputError('Reconnect this source before resuming.'),
+      new InputError('Page 2 cannot be read.'),
       new DocumentInputError('Page 3 needs an image with at least 300 DPI.'),
       new Error('<html><h1>Private upstream diagnostic</h1></html>', {
         cause: new Error('Original transport failure'),
@@ -177,17 +165,13 @@ test('preparation refuses invalid input with detail and keeps unexpected diagnos
         Promise.resolve(
           start(products.text, { title: 'Kept book', markdown: 'Saved words' }),
         ),
-      verifyPreparation: () => Promise.reject(error),
+      advance: () => Promise.reject(error),
       report: (cause: unknown) => {
         reports.push(cause)
         return Promise.resolve()
       },
     } as unknown as ServicePorts
-    let who: Who = {
-      person: crypto.randomUUID(),
-      source: crypto.randomUUID(),
-      seller: crypto.randomUUID(),
-    }
+    let who: Who = { person: crypto.randomUUID(), seller: crypto.randomUUID() }
     let job = await prepareCommand(ports, { title: 'Kept book' }, who),
       escaped: unknown
     try {

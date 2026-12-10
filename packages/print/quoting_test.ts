@@ -21,7 +21,6 @@ let manifest = { $defs: { ...printDoc.$defs, ...printRules.$defs } }
 let seller = crypto.randomUUID()
 let who = {
   person: crypto.randomUUID(),
-  source: seller,
   seller,
 }
 let address = {
@@ -74,7 +73,7 @@ let fixture = async (
     tool: { name: 'print_quote_step' },
   }, {
     entity: { eid: document },
-    print_preparation: { person: who.person, source: who.source },
+    print_preparation: { person: who.person },
     print_document: {
       manifest: {
         title: 'Amelia’s Christmas Ballet',

@@ -36,7 +36,7 @@ test('a refused checkout carries the platform’s reason', async () => {
     },
   )
   await assertRejects(
-    () => ports.checkout({ id: 'q' } as Quote, { source: 's', seller: 's' }),
+    () => ports.checkout({ id: 'q' } as Quote, { seller: 's' }),
     Error,
     '/pay/checkout failed (400): success and cancel stay inside this app',
   )

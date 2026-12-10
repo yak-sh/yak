@@ -2,20 +2,19 @@
 
 The app declares `prepare`, `document_status`, `document_file`, `quote`,
 `purchase`, `order_status` and `cancel` commands. Each worker call uses the
-platform's verified person, instrument and originating app. Customers receive
-their selected document, quote or order; the service uses its own private graph
-and Lulu connection.
+platform's verified person and instrument. Customers receive their own document,
+quote or order; the app uses its own private graph and Lulu connection.
 
 Preparation returns a private document UUID immediately and advances durable
 checkpoints through bounded scheduled commands. `document_status` returns a
 manifest only after all pages and PDFs pass inspection. Failed source reads
-retain completed checkpoints; reconnecting can renew tickets for the same
-immutable artwork. Quotes bind that UUID, document revision, quantity, full
-destination with shipping phone, shipping level, subtotal, tax and total. The
-platform issues the immutable quote and creates the PrintBound checkout; a
-caller cannot replace its price or destination. Expired unpaid quotes stop
-scheduling work. A verified platform payment restarts its order even if the
-callback arrives after expiry.
+retain completed checkpoints; resuming can renew tickets for the same immutable
+artwork. Quotes bind that UUID, document revision, quantity, full destination
+with shipping phone, shipping level, subtotal, tax and total. The platform
+issues the immutable quote and creates the app's own checkout; a caller cannot
+replace its price or destination. Expired unpaid quotes stop scheduling work. A
+verified platform payment restarts its order even if the callback arrives after
+expiry.
 
 Every quote carries Lulu's `arrival{earliest, latest}` for its shipping level,
 read from `/shipping-options/`. A buyer holds no role on the space, so the
@@ -50,9 +49,8 @@ rows. It checks platform payment facts before the first print submission, renews
 private artifact URLs immediately before submission, records provider receipts,
 and continues after process interruption without depending on a page being open.
 An external refund or dispute blocks a new print submission. Already accepted
-print jobs remain observable, cancellable and refundable as merchant obligations
-even after the originating service connection is revoked. No new purchase
-authority comes from an old paid receipt.
+print jobs remain observable, cancellable and refundable as merchant
+obligations.
 
 Provider status is preserved verbatim: `CREATED` and `UNPAID` do not mean that a
 book entered production. Cancellation is confirmed by the provider before

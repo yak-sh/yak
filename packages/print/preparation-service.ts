@@ -14,9 +14,7 @@ export type PreparationRow = {
     continuation?: string
     person?: string
     via?: string
-    source: string
     seller: string
-    authority?: string
   }
   print_document?: { manifest: Prepared }
   print_preparation_failed?: {
@@ -36,9 +34,16 @@ let key = (value: unknown): string => {
   return value
 }
 let whoOf = (row: PreparationRow): Who => {
-  let { person, via, source, seller, authority } = row.print_preparation
-  return { person, via, source, seller, authority }
+  let { person, via, seller } = row.print_preparation
+  return { person, via, seller }
 }
+/** A preparation write lands only on the state and attempt it read. */
+let guard = (row: PreparationRow) => ({
+  print_preparation: {
+    state: token(row.print_preparation.state),
+    run: token(row.print_preparation.run),
+  },
+})
 let read = async (ports: ServicePorts, value: unknown) => {
   let [row] = await query<PreparationRow>(
     ports.store,
@@ -59,8 +64,7 @@ let owned = async (
     !allowed(
       { owner: row.print_preparation.person, via: row.print_preparation.via },
       who,
-    ) ||
-    row.print_preparation.source !== who.source
+    )
   ) throw new InputError('This prepared document is not available')
   if (who.person && !row.print_preparation.person) {
     await compare(ports.store, [{
@@ -125,20 +129,12 @@ export let prepareCommand = async (
     await compare(ports.store, [{
       entity: row.entity,
       print_preparation: {
-        ...row.print_preparation,
         continuation: nextCall.entity.eid,
         state: renewal(row.print_preparation.state, args),
         run: crypto.randomUUID(),
-        ...(who.authority ? { authority: who.authority } : {}),
       },
       print_preparation_failed: null,
-      $was: {
-        print_preparation: {
-          state: token(row.print_preparation.state),
-          run: token(row.print_preparation.run),
-          authority: token(row.print_preparation.authority),
-        },
-      },
+      $was: guard(row),
     }, nextCall])
     return status(ports, await read(ports, row.entity.eid))
   }
@@ -155,9 +151,7 @@ export let prepareCommand = async (
       run: crypto.randomUUID(),
       person: who.person,
       via: who.via,
-      source: who.source,
       seller: who.seller,
-      authority: who.authority,
     },
   }, nextCall])
   return { id: eid, pending: true, preview: ports.preview }
@@ -175,15 +169,7 @@ export let prepareStep = async (ports: ServicePorts, value: unknown) => {
     return status(ports, row)
   }
   try {
-    await ports.verifyPreparation(whoOf(row))
     let next = await ports.advance(row.print_preparation.state, whoOf(row))
-    let guard = {
-      print_preparation: {
-        state: token(row.print_preparation.state),
-        run: token(row.print_preparation.run),
-        authority: token(row.print_preparation.authority),
-      },
-    }
     let nextCall = 'revision' in next ? null : await continuation(ports, id)
     let changes = 'revision' in next
       ? [{
@@ -191,12 +177,12 @@ export let prepareStep = async (ports: ServicePorts, value: unknown) => {
         print_document: { manifest: next },
         print_preparation: { continuation: null },
         print_preparation_done: { at: ports.now() },
-        $was: guard,
+        $was: guard(row),
       }]
       : [{
         entity: row.entity,
         print_preparation: { state: next, continuation: nextCall!.entity.eid },
-        $was: guard,
+        $was: guard(row),
       }, nextCall!]
     await compare(ports.store, changes)
     return status(ports, await read(ports, id))
@@ -212,13 +198,7 @@ export let prepareStep = async (ports: ServicePorts, value: unknown) => {
           : preparationRecovery,
         refusal,
       },
-      $was: {
-        print_preparation: {
-          state: token(row.print_preparation.state),
-          run: token(row.print_preparation.run),
-          authority: token(row.print_preparation.authority),
-        },
-      },
+      $was: guard(row),
     }])
     if (!refusal) {
       await ports.report(error, {

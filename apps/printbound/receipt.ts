@@ -34,8 +34,7 @@ let denied = () =>
     headers: { 'cache-control': 'private, no-store' },
   })
 
-/** The buyer may manage this paid obligation at the seller even if the
- * originating app no longer holds a service connection. */
+/** The buyer's receipt: where they follow and cancel a paid order. */
 export let receiptPage = async (
   request: Request,
   env: Environment,
@@ -56,10 +55,7 @@ export let receiptPage = async (
     await commands(await runtime(env, seller(request)))(
       'cancel',
       { order: id },
-      {
-        ...who,
-        source: order.print_order.source,
-      },
+      who,
     )
     return new Response(null, {
       status: 303,
