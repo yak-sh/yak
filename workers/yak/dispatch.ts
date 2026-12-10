@@ -93,7 +93,12 @@ import { running } from '@yaks/platform/running'
 import { failed, noted, refusal } from './unseen.ts'
 import { ours } from './asking.ts'
 import { FILED } from '@yaks/api/refuse'
-import { type Bound, type Config, metadata, WRAPPER } from './wrangler_app.ts'
+import {
+  type Bound,
+  type Config,
+  metadata,
+  WRAPPER,
+} from '@yaks/platform/app-worker-config'
 import { WORKER } from '@yaks/platform/files'
 import { shownVersion } from '@yaks/platform/app-recovery'
 import { refuse, rejected } from '@yaks/tools/arguments'
@@ -112,7 +117,7 @@ import {
   type Retirement,
   retirementExports,
   retirements,
-} from './app_migrations.ts'
+} from '@yaks/platform/app-migrations'
 
 // The namespace the account holds (`wrangler dispatch-namespace create
 // yak-apps`), named here as well as in wrangler.toml because the upload
@@ -206,7 +211,7 @@ export let scriptName = (store: string) =>
 // every binding its script holds whatever the shim passes it.
 //
 // `ai` is the name the app's config gives the models its space may spend on
-// (wrangler_app.ts `ai`), and it is a door for the same reason:
+// (app-worker-config.ts `ai`), and it is a door for the same reason:
 // `env.AI.run(model, input)` is the app itself posting `./api/ai/run`, which
 // meters the call against the space's budget (models.ts). The Cloudflare account's
 // own Workers AI binding is never on an app's script.

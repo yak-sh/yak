@@ -14,7 +14,12 @@ import {
   provision,
   retained,
 } from './bindings.ts'
-import { type Config, idReport, parse, type Parsed } from './wrangler_app.ts'
+import {
+  type Config,
+  idReport,
+  parse,
+  type Parsed,
+} from '@yaks/platform/app-worker-config'
 import type { Compiled } from './esbuild.ts'
 import { meta } from './speaks.ts'
 import { refuse } from '@yaks/tools/arguments'

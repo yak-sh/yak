@@ -407,6 +407,8 @@
     "./agent-consent": "./agent-consent.ts",
     "./app-mcp": "./app-mcp.ts",
     "./app-worker": "./app-worker.ts",
+    "./app-worker-config": "./app-worker-config.ts",
+    "./app-migrations": "./app-migrations.ts",
     "./object-hosts": "./object-hosts.ts",
     "./app-effects": "./app-effects.ts",
     "./app-decision": "./app-decision.ts",

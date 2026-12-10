@@ -499,7 +499,7 @@ export let publicAssets = (value: unknown): string[] | null => {
 
 /** What serving honors of a wrangler config's text, and nothing it would
  * refuse: a host that deploys checks the whole config (workers/yak
- * wrangler_app.ts `parse`), and one serving a release as it stands reads
+ * app-worker-config.ts `parse`), and one serving a release as it stands reads
  * only these, leaving out what is not one. */
 /// serving('{"assets": {"directory": "./dist/"}}') -> { assets: { directory: 'dist' } }
 /// serving('{"main": "src/w.js", "assets": {"not_found_handling": "none"}}') -> { main: 'src/w.js', assets: { not_found_handling: 'none' } }

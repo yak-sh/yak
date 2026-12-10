@@ -89,7 +89,7 @@ import type { Rows } from './draft-merge.ts'
 import { configured, deployWorker } from './deploy_worker.ts'
 import { ON_FAIL, onFail, testPaths, testsSaid } from '@yaks/platform/app-tests'
 import { retirementLetter } from './durable-retirement.ts'
-import { type Config, sourceOf } from './wrangler_app.ts'
+import { type Config, sourceOf } from '@yaks/platform/app-worker-config'
 import {
   type Compiled,
   compiled,

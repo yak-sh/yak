@@ -3,10 +3,12 @@ import { sha256 } from '@yaks/graph/sha256'
 
 export type Retirement = { from: string; to: string }
 
-export let retiredName = (tag: string, name: string) =>
+export let retiredName = (tag: string, name: string): string =>
   'YakRetired_' + sha256(JSON.stringify([tag, name]))
 
-export let retirements = (migrations: Record<string, unknown>[] = []) =>
+export let retirements = (
+  migrations: Record<string, unknown>[] = [],
+): Retirement[] =>
   migrations.flatMap(({ tag, deleted_classes }) =>
     Array.isArray(deleted_classes)
       ? deleted_classes.map((from: string) => ({
@@ -18,22 +20,22 @@ export let retirements = (migrations: Record<string, unknown>[] = []) =>
 
 // A confirmation advances Cloudflare's tag without changing the person's
 // migration history. The next deploy continues after that history's tag.
-export let confirmedTag = (tag: string, id: string) =>
+export let confirmedTag = (tag: string, id: string): string =>
   `yak-confirm:${encodeURIComponent(logicalTag(tag))}:${id}`
 
-export let logicalTag = (tag: string) => {
+export let logicalTag = (tag: string): string => {
   let held = /^yak-confirm:([^:]*):[0-9a-f-]{36}$/.exec(tag)
   return held ? decodeURIComponent(held[1]) : tag
 }
 
-export let retirementExports = (names: string[]) =>
+export let retirementExports = (names: string[]): string =>
   names.map((name) =>
     `export class ${name} { fetch() { return new Response('This storage is retained until its owner confirms deletion.', { status: 410 }) } }`
   ).join('\n')
 
 export let archived = (script: {
   named_handlers?: { name: string }[]
-}) =>
+}): string[] =>
   (script.named_handlers ?? []).map((h) => h.name).filter((name) =>
     /^YakRetired_[0-9a-f]{64}$/.test(name)
   )

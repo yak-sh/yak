@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import { retiredName } from './app_migrations.ts'
+import { retiredName } from '@yaks/platform/app-migrations'
 import {
   carried,
   drop,

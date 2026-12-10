@@ -7,7 +7,11 @@ import type { App } from '@yaks/platform/directory-types'
 import { type Env, hasAppAccount } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { type Bound, type Config, requests } from './wrangler_app.ts'
+import {
+  type Bound,
+  type Config,
+  requests,
+} from '@yaks/platform/app-worker-config'
 import { appAccountCall, NAMESPACE, namespace } from './dispatch.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { failure, passing } from '@yaks/cloudflare/api'

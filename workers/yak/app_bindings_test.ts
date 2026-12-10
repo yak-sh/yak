@@ -21,7 +21,7 @@ import { connect, envOf, need } from '@yaks/connections'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { ctxOf } from './connections.ts'
-import type { Config } from './wrangler_app.ts'
+import type { Config } from '@yaks/platform/app-worker-config'
 
 let PERSON = 'a0000000-0000-4000-8000-0000000000ad'
 let who = { 'x-yak-person': PERSON, 'x-yak-role': 'owner' }

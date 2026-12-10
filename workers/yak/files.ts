@@ -49,7 +49,7 @@ import {
 } from '@yaks/workerd/defects'
 import type { Env, Fetcher } from './env.ts'
 import { drawn } from './raster.ts'
-import type { Config } from './wrangler_app.ts'
+import type { Config } from '@yaks/platform/app-worker-config'
 import * as shared from './shared.ts'
 import { inFlight } from './lib/shared.ts'
 import { system } from '@yaks/fp'

@@ -4,7 +4,7 @@ import {
   confirmedTag,
   migrationMetadata,
   retiredName,
-} from './app_migrations.ts'
+} from './app-migrations.ts'
 
 let history = [
   { tag: 'v1', new_sqlite_classes: ['Room'] },

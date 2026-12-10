@@ -1347,3 +1347,9 @@ provider subscriptions. `@yaks/platform/payment-doors` dispatches verified
 webhooks to the host's billing and selling handlers.
 `@yaks/platform/budget-door` reads and updates the space budget using the host's
 identity check and directory.
+## App Worker configuration
+
+`@yaks/platform/app-worker-config` reads an app's Wrangler configuration,
+reports unsupported options, and prepares upload metadata.
+`@yaks/platform/app-migrations` computes pending Durable Object migrations and
+retains retired classes until their owner confirms deletion.

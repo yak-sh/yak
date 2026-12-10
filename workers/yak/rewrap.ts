@@ -31,14 +31,14 @@ import {
   WRAP,
   wrapping,
 } from './dispatch.ts'
-import { observability, WRAPPER } from './wrangler_app.ts'
+import { observability, WRAPPER } from '@yaks/platform/app-worker-config'
 import { uploadLimits } from '@yaks/platform/app-worker'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { defect } from '@yaks/workerd/defects'
 import { type Env, hasAppAccount } from './env.ts'
 import type { Bundle } from '@yaks/graph'
 import { sleep } from '@yaks/fp'
-import { retirementExports } from './app_migrations.ts'
+import { retirementExports } from '@yaks/platform/app-migrations'
 
 /** The directory's wrap row, and the daily pass it is seeded with. */
 export let ROW = 'yak-wrap'

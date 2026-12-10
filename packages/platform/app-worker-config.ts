@@ -1,8 +1,8 @@
 // The part of Wrangler an app can carry without a build step. Resource ids
 // come from the directory: accepting an account id from an app would let one
 // tenant ask for another tenant's data.
-import { migrationMetadata } from './app_migrations.ts'
-import { uploadLimits } from '@yaks/platform/app-worker'
+import { type MigrationMetadata, migrationMetadata } from './app-migrations.ts'
+import { uploadLimits } from './app-worker.ts'
 import {
   type Assets,
   cacheWorkerPaths,
@@ -13,17 +13,19 @@ import {
   NOT_FOUND,
   publicAssets,
   WORKER,
-} from '@yaks/platform/files'
+} from './files.ts'
 // The upload wrapper is platform-owned, never the app's `main`.
-export let WRAPPER = '__yak_entry.js'
+export let WRAPPER: string = '__yak_entry.js'
 // The server source an app wrote in TypeScript, which app_deploy compiles
 // (esbuild.ts). worker.js is read first when an app has both.
-export let TYPED = 'worker.ts'
+export let TYPED: string = 'worker.ts'
 
 /** The app's server source: the one its config names, else worker.js, else
  * worker.ts when that is the one the app has. */
-export let sourceOf = (config: Config, has: (path: string) => boolean) =>
-  config.main ?? (!has(WORKER) && has(TYPED) ? TYPED : WORKER)
+export let sourceOf = (
+  config: Config,
+  has: (path: string) => boolean,
+): string => config.main ?? (!has(WORKER) && has(TYPED) ? TYPED : WORKER)
 
 export type ResourceType = 'd1' | 'r2_bucket' | 'vectorize'
 export type Bound = {
@@ -79,7 +81,7 @@ export type Request = {
   preset?: string
 }
 
-export let HONORED = [
+export let HONORED: string[] = [
   'main',
   'compatibility_date',
   'compatibility_flags',
@@ -472,7 +474,7 @@ export let requests = (config: Config): Request[] => [
   })),
 ]
 
-export let idReport = (config: Config, bound: Bound[]) => {
+export let idReport = (config: Config, bound: Bound[]): string[] => {
   let report: string[] = []
   for (
     let [key, type, id] of [
@@ -503,7 +505,12 @@ type Observability = {
 /** Native invocation and binding spans explain a dispatch that never answered.
  * An app's script keeps console and invocation logs off: its failures land in
  * its own store, where its owner's agent reads them (T-33178). */
-export let observability = (prior?: Observability | null) => {
+export let observability = (prior?: Observability | null): {
+  enabled: boolean
+  redact_query_string: boolean
+  logs: Record<string, unknown>
+  traces: Record<string, unknown>
+} => {
   let logged = prior?.enabled ?? false
   return {
     ...prior,
@@ -525,7 +532,16 @@ export let metadata = (
   tag?: string,
   durableOwner?: { script_name: string; dispatch_namespace: string },
   secrets: Record<string, string> = {},
-) => {
+): {
+  main_module: string
+  compatibility_date: string
+  compatibility_flags?: string[]
+  bindings: Record<string, unknown>[]
+  migrations?: MigrationMetadata
+  keep_bindings: string[]
+  limits: typeof uploadLimits
+  observability: ReturnType<typeof observability>
+} => {
   let bindings: Record<string, unknown>[] = []
   for (let [name, value] of Object.entries(config.vars ?? {})) {
     bindings.push(

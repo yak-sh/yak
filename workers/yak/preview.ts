@@ -190,7 +190,7 @@ import {
   type View,
   type Visit,
 } from '@yaks/platform/browser-visit'
-import { sourceOf } from './wrangler_app.ts'
+import { sourceOf } from '@yaks/platform/app-worker-config'
 import { walled } from '@yaks/platform/installs'
 import { screen as screenAt } from './screen.ts'
 import { sharing } from './lib/shared.ts'

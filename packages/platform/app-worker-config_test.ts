@@ -6,8 +6,8 @@ import {
   metadata,
   parse,
   requests,
-} from './wrangler_app.ts'
-import type { Bound } from './wrangler_app.ts'
+} from './app-worker-config.ts'
+import type { Bound } from './app-worker-config.ts'
 
 let read = (value: unknown) => parse(JSON.stringify(value))
 

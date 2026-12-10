@@ -6,7 +6,7 @@ import { configured, deployWorker } from './deploy_worker.ts'
 import { retirementLetter, retirementRequested } from './durable-retirement.ts'
 import { scriptName } from './dispatch.ts'
 import { storeName } from './directory.ts'
-import { retiredName } from './app_migrations.ts'
+import { retiredName } from '@yaks/platform/app-migrations'
 
 let env!: Env
 let k = await fresh({ CF_WORKERS_TOKEN: 'fixture-token' }, (e) => env = e)
