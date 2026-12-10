@@ -60,9 +60,11 @@ let fixture = async () => {
   return { db, book, page, read }
 }
 
-test('the consumer renews original artwork tickets on resume, only reviews a complete composed document, and quotes it once approved', async () => {
+test('the consumer renews original artwork tickets on resume, only reviews a complete composed document, and quotes it once approved and priced', async () => {
   let f = await fixture(),
     job = crypto.randomUUID(),
+    asked = crypto.randomUUID(),
+    priced = false,
     requests: [string, Record<string, unknown>][] = [],
     links = 0,
     ready = false,
@@ -102,8 +104,13 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
           : { id: job, pending: true },
       )
     }
-    if (name === 'quote') {
-      return Promise.resolve({ id: crypto.randomUUID(), document: job })
+    if (name === 'quote') return Promise.resolve({ id: asked, pending: true })
+    if (name === 'quote_status') {
+      return Promise.resolve(
+        priced
+          ? { id: crypto.randomUUID(), document: job }
+          : { id: asked, pending: true },
+      )
     }
     throw new Error('Checkout before review')
   }, { preview: true, font: '' })
@@ -149,6 +156,18 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
   }])
   await press.quote(reviewed, [f.page], { quantity: 1 })
   assertEquals(requests.at(-1)![1].document, job)
+  // The printer answers the quote pending: it is asked after until priced.
+  let pricing = await f.read()
+  assertEquals(await press.quoting(pricing), { id: asked, pending: true })
+  await assertRejects(
+    () => press.purchase(pricing, [f.page]),
+    Refusal,
+    'still being worked out',
+  )
+  priced = true
+  let quote = await press.quoting(await f.read())
+  assertEquals(quote?.document, job)
+  assertEquals((await f.read()).book_print_quote?.quote, quote)
 })
 
 test('a refusal from the print service reaches the parent on the card in its own words', async () => {

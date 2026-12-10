@@ -605,7 +605,7 @@
     "quote_print": {
       "tool": true,
       "floor": "person",
-      "description": "Price printing and shipping an approved coloring book to an address: the quote's total in cents, tax and Lulu's estimate of when it arrives (`arrival`). That estimate is Lulu's, not CrayonBloom's promise: tell the customer so and never promise a delivery date.",
+      "description": "Price printing and shipping an approved coloring book to an address: the quote's total in cents, tax and Lulu's estimate of when it arrives (`arrival`). That estimate is Lulu's, not CrayonBloom's promise: tell the customer so and never promise a delivery date. A quote answered `pending` is still being priced: read it with read_coloring_book in a few seconds.",
       "input": {
         "id": {
           "type": "string",

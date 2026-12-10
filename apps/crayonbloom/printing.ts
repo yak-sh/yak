@@ -177,8 +177,24 @@ export let printing = (
     }
     return doc
   }
+  // A quote the printer is still pricing is answered pending, named by its
+  // request: asked after here, and kept once it is priced.
+  let quoting = async (book: Book) => {
+    let quote = book.book_print_quote?.quote
+    if (!quote?.pending) return quote ?? null
+    let priced = await service(book)('quote_status', { request: quote.id })
+    if (priced.pending) return priced
+    await db.apply([{
+      entity: book.entity,
+      book_print_quote: { quote: priced },
+      $was: was(book, ['book_print_quote']),
+    }])
+    book.book_print_quote = { quote: priced }
+    return priced
+  }
   return {
     prepare,
+    quoting,
     async preparation(book: Book, pages: Page[]) {
       if (!complete(book, pages)) {
         throw new Refusal(
@@ -233,7 +249,12 @@ export let printing = (
       return quote
     },
     async purchase(book: Book, pages: Page[]) {
-      let doc = document(book, pages), quote = book.book_print_quote?.quote
+      let doc = document(book, pages), quote = await quoting(book)
+      if (quote?.pending) {
+        throw new Refusal(
+          'Your price is still being worked out. Try again in a moment.',
+        )
+      }
       if (!quote || quote.document !== doc.id) {
         throw new Refusal('Request a quote for the document you reviewed.')
       }

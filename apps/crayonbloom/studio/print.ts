@@ -158,6 +158,12 @@ let quoted = (quote: Quote): Told => [
   ],
 ]
 
+/** A quote the printer is still pricing. */
+let pricing: Told = [
+  'Your print quote',
+  [h('p', {}, 'Working out your price…')],
+]
+
 /** How an order stands: its heading, then what it holds. */
 let ordered = (receipt: Receipt): Told => [
   receipt.preview ? 'Simulated print receipt' : 'Your print receipt',
@@ -198,7 +204,10 @@ let ordered = (receipt: Receipt): Told => [
 let Answers = ({ book }: { book: Book }) => {
   let quote = book.book_print_quote?.quote,
     receipt = book.book_print_receipt?.receipt
-  let [first, ...rest] = [quote && quoted(quote), receipt && ordered(receipt)]
+  let [first, ...rest] = [
+    quote && (quote.pending ? pricing : quoted(quote)),
+    receipt && ordered(receipt),
+  ]
     .filter((told): told is Told => !!told)
   return first
     ? h(

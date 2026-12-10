@@ -166,6 +166,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     if (action === 'shelf') return reply(await engine.shelf(caller))
     if (action === 'book') {
       let book = await engine.owned(url.searchParams.get('id'), caller)
+      await press.quoting(book)
       return reply({
         book: { ...book, approval: await approval(db, book) },
         pages: await engine.pages(book),
@@ -287,6 +288,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       pages = await engine.pages(book),
       result: unknown
     if (action === 'status') {
+      await press.quoting(book)
       result = summary(book, pages, link, await approval(db, book))
     } else if (action === 'story') result = await story(db, runtime)(book)
     else if (action === 'outline') {
@@ -316,6 +318,8 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       result = await answer(db, book, value.choice)
     } else if (action === 'quote') {
       result = await press.quote(book, pages, value)
+    } else if (action === 'quoting') {
+      result = await press.quoting(book)
     } else if (action === 'purchase') {
       result = await press.purchase(book, pages)
     } else if (action === 'progress') result = await press.progress(book)

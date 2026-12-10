@@ -12,6 +12,8 @@ export type Edition = {
 /** What a destination costs, and until when. */
 export type Quote = {
   preview?: boolean
+  /** still being priced: only its request's id is known */
+  pending?: boolean
   currency: string
   /** in the currency's hundredths */
   total: number

@@ -240,6 +240,14 @@ export let run = async (world: World): Promise<void> => {
       await open()
     }
   }
+  let pricing = async (id: string) => {
+    let result = await request('quoting', { id })
+    if (result?.pending) {
+      setTimeout(() => pricing(id).catch(fail), 1000)
+      return
+    }
+    if (pageId === id) await open()
+  }
   let preparation = async (id: string) => {
     let result = await request('preparation', { id })
     if (result.pending) {
@@ -357,12 +365,16 @@ export let run = async (world: World): Promise<void> => {
         })
       } else {
         let { quantity, shipping, ...address } = filled(form)
-        await request('quote', {
+        let quote = await request('quote', {
           id: book!.entity.eid,
           quantity: Number(quantity),
           shipping,
           address,
         })
+        if (quote.pending) {
+          tell('Working out your price…')
+          return pricing(book!.entity.eid)
+        }
       }
       await open()
     } catch (e) {
