@@ -45,11 +45,17 @@ export let mem = (): Driver => open(':memory:')
  * (workerd's compound select of five: `{ compoundSelect: 5 }`), so a statement
  * that engine would refuse is refused here too. */
 export let bounded = (limits: Limits): Driver => {
-  let db = new Database(':memory:')
-  limit(db, limits)
-  let d = driver(db)
+  let d = driver(limited(limits))
   d.query({ t: 'pragma', name: 'foreign_keys', value: 'on' })
   return d
+}
+
+/** A fresh in-memory database held to an engine's own `limits`, for a
+ * driver of its own (`stepping`). */
+export let limited = (limits: Limits): Database => {
+  let db = new Database(':memory:')
+  limit(db, limits)
+  return db
 }
 
 let statementCosts = () =>

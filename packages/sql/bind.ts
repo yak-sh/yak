@@ -2251,6 +2251,18 @@ let byKey = (
       continue
     }
     let [{ source, on, table }] = joins
+    // Within a row of C, the alternatives nested in its test read that same
+    // row, not C again by key: re-keyed, each level nested its own subquery
+    // of C, and a person's privacy screen on a branch passed SQLite's depth
+    // limit (bug 7aa0e708).
+    let inside = {
+      ...branch,
+      tables: new Set<string>(),
+      compounds: ctx.compounds?.filter((c) => c != comp),
+    }
+    let test = clause(inside, x)
+    let held = joinsOf(inside)
+    if (held.length == 1 && held[0].source == source) where = test
     let row = (test: Cond) =>
       exists(select({
         cols: [val(1)],

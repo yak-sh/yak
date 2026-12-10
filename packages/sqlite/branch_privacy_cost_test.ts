@@ -2,12 +2,13 @@ import { as, col, fn, type History, NOW, select, table } from '@yaks/sql'
 import { equal, ok, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { branch, moded, storage } from './mod.ts'
-import { stepping } from './testing.ts'
+import { limited, stepping } from './testing.ts'
 
 // A person's read is screened by each entity's privacy, `!_privacy|…`, which
 // keeps no versions and so on a branch reads as a compound of the branch's
 // rows and main's. Left-joined, SQLite copies it whole: a ledger's page of
-// two records on a branch read 128,282 rows (bug 7ea335f8).
+// two records on a branch read 128,282 rows (bug 7ea335f8). Held to
+// workerd's expression depth, as a Durable Object's store is.
 
 let vocab = loadVocab([{
   $defs: {
@@ -34,7 +35,7 @@ let history: History = {
   },
   tip: select({ cols: [as(fn('max', col('id')), 'id')], from: table('clock') }),
 }
-let { driver, scanned } = stepping()
+let { driver, scanned } = stepping(limited({ exprDepth: 100 }))
 driver.query({
   t: 'create table',
   name: 'clock',
