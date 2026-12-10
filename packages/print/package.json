@@ -76,6 +76,7 @@
     "@yaks/query": "0.2.36",
     "@yaks/ram": "0.2.36",
     "@yaks/testing": "0.2.36",
-    "@yaks/tools": "0.2.36"
+    "@yaks/tools": "0.2.36",
+    "@yaks/wake": "0.2.36"
   }
 }

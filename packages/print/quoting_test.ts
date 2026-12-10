@@ -10,6 +10,7 @@ import { provenanceDoc } from '@yaks/provenance'
 import { idDoc } from '@yaks/id/vocab'
 import { toolEid } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
+import { wakeDoc } from '@yaks/wake/vocab'
 import { executionComputed } from '@yaks/tools/state'
 import { commands, quoteStep, type ServicePorts } from './service.ts'
 import { AccessError, InputError } from './refusal.ts'
@@ -37,11 +38,15 @@ let address = {
 // The app's whole manifest with every rule it declares, as its store runs
 // them, so a rule that cannot join refuses here as it does there. `order` is
 // the platform's paid order, as the payment rule reads it.
-let vocab = loadVocab([toolsDoc, kernelDoc, provenanceDoc, idDoc, {
+let vocab = loadVocab([toolsDoc, kernelDoc, provenanceDoc, idDoc, wakeDoc, {
   $defs: {
     order: {
       component: true,
       properties: { quote: { type: 'string', ref: 'entity' } },
+    },
+    service_quote: {
+      component: true,
+      properties: { snapshot: { type: 'string' } },
     },
   },
 }, manifest as VocabDoc], [kernelKeywords])
@@ -72,6 +77,9 @@ let fixture = async (
   await g.apply([{
     entity: { eid: toolEid('print_quote_step') },
     tool: { name: 'print_quote_step' },
+  }, {
+    entity: { eid: toolEid('print_step') },
+    tool: { name: 'print_step' },
   }, {
     entity: { eid: document },
     print_preparation: { person: who.person },
@@ -124,7 +132,19 @@ let fixture = async (
     pricing,
     contact: 'printbound@yaks.app',
     now: () => '2026-12-09T15:00:00Z',
-    issue: (quote: unknown) => Promise.resolve(quote),
+    issue: async (quote: { id: string }) => {
+      await g.apply([{
+        entity: { eid: quote.id },
+        service_quote: { snapshot: JSON.stringify(quote) },
+      }])
+      return quote
+    },
+    checkout: (quote: { id: string }) =>
+      Promise.resolve({ url: `https://pay.invalid/${quote.id}` }),
+    orders: {
+      read: async (eid: string) =>
+        (await g.read(whole(`.entity.eid=${eid}`)))[0],
+    },
     printer: {
       quote: (print: { quantity: number }) =>
         asApp(async () => {
@@ -182,6 +202,23 @@ test('a studio quote is priced by the scheduled step and read back with its deli
     () => ask('quote_status', { request: asked.id }, { ...who, person: 'b' }),
     InputError,
   )
+})
+
+// An assistant told a quote is pending holds only the request's id, and buys
+// with it once quote_status says it is priced.
+test('a quote answered pending is bought by the id it was answered with', async () => {
+  let { ask, step, document } = await fixture(() => Promise.resolve(3421))
+  let asked = await ask('quote_request', order(document), who) as {
+    id: string
+  }
+  await step(asked.id)
+  let quote = await ask('quote_status', { request: asked.id }, who) as {
+    id: string
+  }
+  let bought = await ask('purchase', { quote: asked.id, document }, who) as {
+    checkout: string
+  }
+  equal(bought.checkout, `https://pay.invalid/${quote.id}`)
 })
 
 // The fixture seller adds $20 an order and sells a hardcover for no less

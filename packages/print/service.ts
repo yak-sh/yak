@@ -350,7 +350,16 @@ let purchased = async (
   who: Who,
 ) => {
   let person = requirePerson(who), quoteId = id(args.quote)
-  let [row] = await ports.store.query<QuoteRow>(`.entity.eid=${quoteId}`)
+  let [row] = await ports.store.query<QuoteRow & Partial<QuotingRow>>(
+    `.entity.eid=${quoteId}`,
+  )
+  // A quote answered pending is named by its request until it is priced:
+  // that name buys the quote it was priced as.
+  let priced = row?.print_quoted?.quote.id
+  if (typeof priced === 'string') {
+    quoteId = id(priced)
+    ;[row] = await ports.store.query(`.entity.eid=${quoteId}`)
+  }
   if (!row?.service_quote || !row.print_quote) {
     throw new InputError('Request a print quote first')
   }

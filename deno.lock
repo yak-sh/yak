@@ -5519,6 +5519,7 @@
             "npm:@yaks/testing@0.2.36",
             "npm:@yaks/tools@0.2.36",
             "npm:@yaks/vocab@0.2.36",
+            "npm:@yaks/wake@0.2.36",
             "npm:fast-png@8.0.0",
             "npm:marked@18.2.0",
             "npm:pdf-lib@1.17.1"
