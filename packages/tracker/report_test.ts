@@ -101,6 +101,10 @@ test('caught omits refusals and report survives a failing sink and fallback', as
   }
   await caught(new CallError('input', 'no'), context)
   await caught(new Refused('no'), context)
+  class Named extends CallError {
+    override name = 'Named'
+  }
+  await caught(new Named('arguments', 'no such account'), context)
   equal(called, 0)
   await caught(new Error('broken'), context)
   equal(called, 1)

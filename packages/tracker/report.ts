@@ -3,6 +3,7 @@
 
 import type { Actor, Bundle } from '@yaks/graph'
 import { status, unheard } from '@yaks/graph/errors'
+import { CallError } from '@yaks/tools/errors'
 import { comp, type Crumb, type Level, str } from './model.ts'
 import { faultOf, rerunOf } from './fault.ts'
 export { faultOf, normalize } from './fault.ts'
@@ -120,13 +121,14 @@ export let disconnected = (error: unknown): boolean =>
 /** Refusals are control flow, not tracked mistakes, and neither is a caller
  * that hung up, nor a service that did not answer for now (@yaks/graph
  * `unheard`), which is asked again: only one that stays slow is reported,
- * by whoever watches it. Hosts can exclude their own accepted/deferred
- * operation before calling caught. */
+ * by whoever watches it. A CallError is known by its mark, not its name, so
+ * a subclass that names itself (@yaks/connections' `AccountError`) is one
+ * too. Hosts can exclude their own accepted/deferred operation before calling
+ * caught. */
 export let refused = (error: unknown): boolean => {
   let e = error && typeof error == 'object' ? error : {}
-  let named = 'name' in e ? e.name : ''
   let code = 'status' in e ? e.status : undefined
-  return named == 'CallError' || status(error) < 500 || unheard(error) ||
+  return error instanceof CallError || status(error) < 500 || unheard(error) ||
     (typeof code == 'number' && code >= 400 && code < 500) ||
     disconnected(error)
 }
