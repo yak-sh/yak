@@ -14,8 +14,13 @@
 // Two sections, because there are two things a persona does with a document:
 // it includes one (the body appears in full, so the reader has read it before
 // starting) or it lists one (a line saying it exists, so the reader can ask
-// for it). A third section would be a budget, and the budget belongs to the
-// caller: it is the one that knows the size of the context window.
+// for it). A section for a budget would be wrong, because the budget belongs
+// to the caller: it is the one that knows the size of the context window.
+//
+// Between them, the goals of the projects the persona runs (./worn.ts), a
+// line each: its title and its measure. A goal's body is the why behind it,
+// which an agent asks for by id like any Read; what it needs every turn is
+// what the goal is and how to tell where it stands.
 //
 // Authored order, and nothing cleverer. The fleet's materializer sorted these
 // by a warmth score that decayed against the wall clock, so two documents
@@ -59,7 +64,17 @@ export type Worn = {
    * or a persona it includes contains. Resolved at delivery, never part of
    * its text. */
   queries: Bundle[]
+  /** the open goals of the projects it runs (@yaks/goal), in number order:
+   * one line apiece, its title and its measure */
+  goals: Bundle[]
 }
+
+/** The heading over the goals a persona carries. */
+export let GOALS = '## Goals'
+
+// Printed once, under that heading.
+let AIM =
+  'What the work here serves. Nothing finishes a goal; work satisfies it.'
 
 /** The heading over the documents a persona only mentions by id. */
 export let NAMED = '## Reads'
@@ -94,6 +109,14 @@ let prop = (b: Bundle, name: string): string => {
  *
  * ---
  *
+ * ## Goals
+ *
+ * What the work here serves. Nothing finishes a goal; work satisfies it.
+ *
+ * - V-2 Every command is fast — measure: p95 of common commands
+ *
+ * ---
+ *
  * ## Reads
  *
  * Named here, not carried — ask the graph for one by id.
@@ -108,12 +131,13 @@ let prop = (b: Bundle, name: string): string => {
 export let voice = (vocab: Vocab): (worn: Worn) => string => {
   let print = printed(vocab)
   return (worn) => {
-    let { said, reads } = print(worn)
+    let { said, goals, reads } = print(worn)
+    let list = (l: Listed) =>
+      [l.head, l.lines.map((s) => s.text).join('\n')].join('\n\n')
     return [
       ...said.map((p) => p.text),
-      ...reads
-        ? [[reads.head, reads.lines.map((l) => l.text).join('\n')].join('\n\n')]
-        : [],
+      ...goals ? [list(goals)] : [],
+      ...reads ? [list(reads)] : [],
     ].join(PART) + '\n'
   }
 }
@@ -123,24 +147,34 @@ export let voice = (vocab: Vocab): (worn: Worn) => string => {
  * from. */
 export type Said = { b: Bundle; text: string }
 
+/** A section of a persona printed a line per bundle: its heading, then the
+ * lines. */
+export type Listed = { head: string; lines: Said[] }
+
 /** A persona as {@link voice} prints it, in parts: what it says in full,
- * in order, and the Reads it names by title, each line beside the bundle it
- * names. `voice` joins these and nothing else, so a page drawing them draws
- * the very text an agent is given. */
+ * in order, the goals it carries, and the Reads it names by title, each line
+ * beside the bundle it names. `voice` joins these and nothing else, so a page
+ * drawing them draws the very text an agent is given. */
 export type Printed = {
   said: Said[]
-  reads?: { head: string; lines: Said[] }
+  goals?: Listed
+  reads?: Listed
 }
 
 /** A persona as {@link voice} prints it, in its parts. */
 export let printed = (vocab: Vocab): (worn: Worn) => Printed => {
   let id = human(vocab)
   let head = (b: Bundle): string => safe(`${id(b)} ${prop(b, TITLE)}`).trim()
-  return ({ persona, contains, names }) => {
+  let aim = (b: Bundle): string => {
+    let measure = safe(String((b.goal as Comp | undefined)?.measure ?? ''))
+      .trim()
+    return `- ${head(b)}${measure ? ` — measure: ${measure}` : ''}`
+  }
+  return ({ persona, contains, names, goals }) => {
     // A body's eids are drawn as the ids of what the persona carries, or as
     // short handles (@yaks/markdown `drawn`): an agent never reads a uuid.
     let own = new Map(
-      [persona, ...contains, ...names].filter((b) => b.entity.num)
+      [persona, ...contains, ...names, ...goals].filter((b) => b.entity.num)
         .map((b) => [b.entity.eid, id(b)]),
     )
     let part = (b: Bundle): Said => ({
@@ -152,6 +186,14 @@ export let printed = (vocab: Vocab): (worn: Worn) => Printed => {
     })
     return {
       said: [persona, ...contains].map(part),
+      ...goals.length
+        ? {
+          goals: {
+            head: `${GOALS}\n\n${AIM}`,
+            lines: goals.map((b) => ({ b, text: aim(b) })),
+          },
+        }
+        : {},
       ...names.length
         ? {
           reads: {

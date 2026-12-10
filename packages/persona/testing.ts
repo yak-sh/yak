@@ -55,7 +55,7 @@ let doc: VocabDoc = {
     filed: {
       component: true,
       type: 'object',
-      properties: { project: { type: 'string' } },
+      properties: { project: { type: 'string', ref: 'project' } },
     },
     repo: {
       component: true,
@@ -93,6 +93,13 @@ let doc: VocabDoc = {
       component: true,
       type: 'object',
       properties: { query: { type: 'string' } },
+    },
+    goal: {
+      component: true,
+      type: 'object',
+      kind: true,
+      prefix: 'V',
+      properties: { scope: { type: 'string' }, measure: { type: 'string' } },
     },
   },
 }

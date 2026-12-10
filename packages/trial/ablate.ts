@@ -75,7 +75,7 @@ let without = (worn: Worn, gone: (b: Bundle) => boolean): Worn => ({
 })
 
 /// let doc = (eid: string, title: string) => ({ entity: { eid }, doc: { title, body: title } })
-/// let worn = { persona: doc('p', 'P'), contains: [doc('a', 'A'), doc('b', 'B')], names: [], tools: [], queries: [] } as never
+/// let worn = { persona: doc('p', 'P'), contains: [doc('a', 'A'), doc('b', 'B')], names: [], tools: [], queries: [], goals: [] } as never
 /// let say = (w: { contains: { entity: { eid: string } }[] }) => w.contains.map((b) => b.entity.eid).join('')
 /// let suite = { key: 's', title: 'S', skill: 'standing', output: ['behavior'], behavior: true, cases: [{ key: 'c', title: 'C', body: '' }] }
 /// let edges = new Map([['a', 'ea'], ['b', 'eb']])

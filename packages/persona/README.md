@@ -68,7 +68,7 @@ relationships. The minimal example has no linked documents.
 
 Rendering behavior:
 
-Six things this shape decides:
+Seven things this shape decides:
 
 - **It returns text.** Where the document goes — `AGENTS.md` in a repo, the
   system prompt of a spawned agent, a card in a browser — is the caller's
@@ -100,6 +100,14 @@ Six things this shape decides:
   its eid, and `wear(storage, vocab, bases)` reads it from `bases` (by default
   the same storage). That is how one platform persona sits under every space's
   own, read again each time it is worn, with nothing copied into the spaces.
+- **A persona running a project carries its goals.** A persona whose `home` is a
+  project, other than the persona that project `contains` (which every agent
+  there hears), carries the open goals ([@yaks/goal](../goal)) of its home, of
+  every project filed under it, and those with no scope, in `worn.goals`. They
+  print as a `## Goals` section before the Reads, one line each: the goal's id
+  and title, then its `goal.measure` where it has one. A goal archived, deleted,
+  or proposed and not approved is not open, and leaves the text the next time
+  the persona is worn; the persona files are written again when one moves.
 
 At each nesting level, documents are ordered by their edge's `ord` property,
 then by the target entity id. Missing `ord` values sort last. Nested personas

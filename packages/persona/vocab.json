@@ -98,13 +98,16 @@
         "content",
         "contains",
         "reads",
-        "archived"
+        "archived",
+        "goal"
       ],
       "changed": [
         "persona.home",
         "doc.title",
         "doc.body",
-        "content.body"
+        "content.body",
+        "goal.scope",
+        "goal.measure"
       ],
       "removed": [
         "persona",
@@ -113,10 +116,11 @@
         "contains",
         "reads",
         "edge",
-        "archived"
+        "archived",
+        "goal"
       ],
-      "target": ".persona|.edges_to.edge.from.persona|.contains|.reads|.project .repo",
-      "description": "write the persona files again: a persona, its home, text a persona says in doc or content, a link carrying or reading it (read by the ends it had once it is gone), or a project with a repository archived or restored moved",
+      "target": ".persona|.edges_to.edge.from.persona|.contains|.reads|.goal|.project .repo",
+      "description": "write the persona files again: a persona, its home, text a persona says in doc or content, a link carrying or reading it (read by the ends it had once it is gone), a goal set, rescoped, archived or deleted, or a project with a repository archived or restored moved",
       "option": "files"
     },
     "skill": {

@@ -15,7 +15,7 @@
 // moved, so a run only has to avoid passes nothing asked for: a text edit or a
 // new link counts when it touches something the last pass said, and archiving
 // or restoring a project with a repository counts because that moves its
-// checkout in or out of the files. A host that has not made a pass yet counts
+// checkout in or out of the files, as archiving a goal a file says does. A host that has not made a pass yet counts
 // every one, and its first pass learns the set. Passes run one at a time; the timer is dropped when the
 // host shuts down.
 
@@ -54,9 +54,10 @@ type Fired = Parameters<Handlers[string]>
  * said (none until a pass has been made, and then every write counts). Text or
  * a link counts when it touches what the last pass said, a link that went
  * read by the ends its `edge` had (@yaks/effects `Event.before`); a persona
- * moving always does. A project with a repository put away or brought back
- * does too: the last pass never said it while it was archived, and its
- * checkout is what the files are written into. */
+ * or a goal moving always does. Archiving what the last pass said does, and a
+ * project with a repository put away or brought back does too: the last pass
+ * never said it while it was archived, and its checkout is what the files are
+ * written into. */
 export let moves = async (
   e: Fired[0],
   tx: Fired[1],
@@ -65,6 +66,7 @@ export let moves = async (
   let about = (...eids: unknown[]) =>
     !said.size || eids.some((x) => said.has(String(x)))
   if (e.name == 'archived') {
+    if (said.has(e.entity.eid)) return true
     let [row] = await tx.get([e.entity.eid], ['project', 'repo'])
     return !!(row?.project && row.repo)
   }

@@ -73,3 +73,14 @@ test('an update patches what it names, keeps the rest, and links more work', asy
   })
   equal((await satisfying(goal)).sort(), ['cache', 'fix'])
 })
+
+test('a measure is set, replaced and cleared like the rest of goal', async () => {
+  let [m] = await call('goal_new', { title: 'Quick', measure: 'p95 of /' })
+  equal(m.goal, { measure: 'p95 of /' })
+  let eid = m.entity.eid
+  let measure = async () => ((await g.get([eid]))[0].goal as Comp).measure
+  await call('goal_update', { goal: eid, measure: 'p99 of /' })
+  equal(await measure(), 'p99 of /')
+  await call('goal_update', { goal: eid, measure: null })
+  equal(await measure(), undefined)
+})

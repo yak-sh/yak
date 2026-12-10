@@ -36,11 +36,18 @@
 // answers the whole read synchronously and a remote one needs exactly one
 // chain of calls (@yaks/edge's `reach` walks the same way).
 //
+// A persona that works for a project (`persona.home`) and is not the one its
+// home contains, which every agent there hears, runs that project: it carries
+// the open goals (@yaks/goal) of its home and of every project filed under it,
+// and those that hold everywhere. They are read whenever it is worn, so a goal
+// set, archived or deleted is in or out of what it says from the next read on,
+// with nobody editing the persona.
+//
 // Two sets of what personas say combine the same way: {@link fold} says
 // several as one, the way a sub-project's agents hear every common persona
 // above them, and {@link beside} leaves out what another file already says.
 
-import { and, eq, type Input, list, present } from '@yaks/query'
+import { and, eq, type Input, list, present, walk } from '@yaks/query'
 import { after, each, isPromise } from '@yaks/fp'
 import type { Bundle, Eid, Storage } from '@yaks/graph'
 import { EDGE, linkable } from '@yaks/edge'
@@ -62,6 +69,10 @@ export let TOOL = 'tool'
  * text. */
 export let QUERY = 'board'
 
+/** A standing purpose (@yaks/goal): a persona running its project carries
+ * it, one line apiece. */
+export let GOAL = 'goal'
+
 // How deep personas may be nested. A base under a base under a base is a graph
 // somebody drew by hand; deeper than this means a cycle, and a cycle is what
 // the `seen` set already stops.
@@ -73,6 +84,8 @@ let DEPTH = 8
 export type Reads = Pick<Storage, 'read' | 'get'>
 
 let value = (eids: Eid[]): Input => eids.length == 1 ? eids[0] : list(...eids)
+
+let eidOf = (b: Bundle): Eid => b.entity.eid
 
 // A document put forward for a decision (@yaks/kernel's `proposed`) is a
 // suggestion until somebody decides it, and one declined stays a suggestion:
@@ -117,6 +130,53 @@ let both = <A, B>(
   b: B | Promise<B>,
 ): [A, B] | Promise<[A, B]> =>
   isPromise(a) || isPromise(b) ? Promise.all([a, b]) : [a, b]
+
+let str = (b: Bundle | undefined, comp: string, prop: string): string => {
+  let v = (b?.[comp] as Record<string, unknown> | undefined)?.[prop]
+  return typeof v == 'string' ? v : ''
+}
+
+let numbered = (a: Bundle, b: Bundle): number =>
+  Number(a.entity.num ?? Infinity) - Number(b.entity.num ?? Infinity) ||
+  eidOf(a).localeCompare(eidOf(b))
+
+// The open goals of the projects `persona` runs: its home and every project
+// filed under it, unless its home contains it as the persona every agent
+// there hears. A goal put away (`archived`) or proposed and not approved is
+// not open; one with no scope holds everywhere.
+let goalsOf = (
+  storage: Reads,
+  vocab: Vocab,
+  persona: Bundle,
+): Bundle[] | Promise<Bundle[]> => {
+  let home = str(persona, PERSONA, 'home')
+  let tag = linkable(vocab)[CONTAINS]
+  if (!home || !vocab.comp(GOAL) || !vocab.comp('project')) return []
+  let common = tag
+    ? storage.read(
+      and(
+        eq(`${EDGE}.from`, home),
+        eq(`${EDGE}.to`, eidOf(persona)),
+        present(tag),
+      ),
+    )
+    : []
+  let under = vocab.comp('filed')
+    ? storage.read(and(present('project'), walk('filed.project', '->', home)))
+    : []
+  return after(both(common, under), ([held, subs]) => {
+    if (held.length) return []
+    let runs = new Set([home, ...subs.filter((b) => !b.archived).map(eidOf)])
+    return after(
+      storage.read(and(present(GOAL))),
+      (goals) =>
+        goals.filter((b) => {
+          let scope = str(b, GOAL, 'scope')
+          return (!scope || runs.has(scope)) && !b.archived && !undecided(b)
+        }).sort(numbered),
+    )
+  })
+}
 
 /**
  * The documents one persona is built from, read out of a storage. Returns
@@ -192,6 +252,7 @@ let gathered = (
     after(both(storage.get([eid]), linked([eid])), ([found, first]) => {
       let persona = found[0]
       if (!persona?.[PERSONA]) return undefined
+      let goals = goalsOf(storage, vocab, persona)
       let contained = new Map<Eid, Bundle>()
       let names = new Map<Eid, Bundle>()
       let tools = new Map<Eid, Bundle>()
@@ -249,27 +310,27 @@ let gathered = (
               },
             ))
         }),
-        () => {
-          // Inclusion wins: a document listed in one place and included in
-          // another is included once, and never appears twice. The persona
-          // itself is neither — its text is what the document opens with.
-          for (let id of contained.keys()) {
-            names.delete(id)
-          }
-          names.delete(eid)
-          return {
-            persona,
-            contains: [...contained.values()],
-            names: [...names.values()],
-            tools: [...tools.values()],
-            queries: [...queries.values()],
-          }
-        },
+        () =>
+          after(goals, (goals) => {
+            // Inclusion wins: a document listed in one place and included in
+            // another is included once, and never appears twice. The persona
+            // itself is neither — its text is what the document opens with.
+            for (let id of contained.keys()) {
+              names.delete(id)
+            }
+            names.delete(eid)
+            return {
+              persona,
+              contains: [...contained.values()],
+              names: [...names.values()],
+              tools: [...tools.values()],
+              queries: [...queries.values()],
+              goals,
+            }
+          }),
       )
     })
 }
-
-let eidOf = (b: Bundle): Eid => b.entity.eid
 
 /**
  * Several personas said as one: the first leads, and each after it is
@@ -284,6 +345,7 @@ export let fold = (head: Worn, ...more: Worn[]): Worn => {
   let names = new Map(head.names.map((b) => [eidOf(b), b]))
   let tools = new Map(head.tools.map((b) => [eidOf(b), b]))
   let queries = new Map(head.queries.map((b) => [eidOf(b), b]))
+  let goals = new Map(head.goals.map((b) => [eidOf(b), b]))
   for (let w of more) {
     for (let b of [w.persona, ...w.contains]) {
       if (eidOf(b) != lead && !contained.has(eidOf(b))) {
@@ -295,6 +357,7 @@ export let fold = (head: Worn, ...more: Worn[]): Worn => {
     for (let b of w.queries) {
       if (!queries.has(eidOf(b))) queries.set(eidOf(b), b)
     }
+    for (let b of w.goals) if (!goals.has(eidOf(b))) goals.set(eidOf(b), b)
   }
   for (let id of [lead, ...contained.keys()]) names.delete(id)
   return {
@@ -303,6 +366,7 @@ export let fold = (head: Worn, ...more: Worn[]): Worn => {
     names: [...names.values()],
     tools: [...tools.values()],
     queries: [...queries.values()],
+    goals: [...goals.values()].sort(numbered),
   }
 }
 
@@ -310,18 +374,21 @@ export let fold = (head: Worn, ...more: Worn[]): Worn => {
  * What `w` says that `said` does not: a document `said` includes is dropped in
  * both forms, and one it only names loses only its name, since including it in
  * full still earns its place. `w` keeps its own lead and its tools, which are
- * offered, not said, and its queries, whose rows are delivered. How a file
- * read beside another avoids saying anything twice.
+ * offered, not said, its queries, whose rows are delivered, and the goals
+ * `said` does not carry. How a file read beside another avoids saying
+ * anything twice.
  */
 export let beside = (w: Worn, said: Worn): Worn => {
   let included = new Set([said.persona, ...said.contains].map(eidOf))
   let named = new Set([...included, ...said.names.map(eidOf)])
+  let aimed = new Set(said.goals.map(eidOf))
   return {
     persona: w.persona,
     contains: w.contains.filter((b) => !included.has(eidOf(b))),
     names: w.names.filter((b) => !named.has(eidOf(b))),
     tools: w.tools,
     queries: w.queries,
+    goals: w.goals.filter((b) => !aimed.has(eidOf(b))),
   }
 }
 

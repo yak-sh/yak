@@ -6,8 +6,10 @@ completion operation; query its `satisfies` relationships to see progress.
 
 ## Stored data and exports
 
-- `goal{scope}` marks an objective. Optional `scope` references its project;
-  omitting it makes the objective unscoped.
+- `goal{scope, measure}` marks an objective. Optional `scope` references its
+  project; omitting it makes the objective unscoped. Optional `measure` says in
+  a line how to tell where it stands. A persona running the project carries each
+  open goal's title and measure ([@yaks/persona](../persona)).
 - `satisfies{}` is a relationship tag. On an entity with `edge{from, to}`, it
   means the work at `from` contributed to the goal at `to`. Load
   [@yaks/edge](../edge) to create and query these relationships.
@@ -21,12 +23,12 @@ implementation or duties.
 `@yaks/goal/tools` exports `runs()`, the implementations of the tools
 ./vocab.json declares. Each returns bundles for its host to apply.
 
-- `goal_new{title, body, scope, satisfied_by}` sets a goal. Each id in
+- `goal_new{title, body, scope, measure, satisfied_by}` sets a goal. Each id in
   `satisfied_by` gets a `satisfies` link from that work to the goal.
 - `goal_list{query, limit}` returns whole goals, narrowed by `.goal`. Without a
   query it returns every goal, since none is ever finished.
-- `goal_update{goal, title, body, scope, satisfied_by}` patches what it names
-  (`null` clears) and links more work.
+- `goal_update{goal, title, body, scope, measure, satisfied_by}` patches what it
+  names (`null` clears) and links more work.
 
 The work that served a goal is `.satisfies&.edge.to=<goal>`.
 

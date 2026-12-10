@@ -18,6 +18,11 @@
           "ref": "project",
           "death": "keep",
           "description": "the project it holds for; absent means everywhere"
+        },
+        "measure": {
+          "$id": "urn:uuid:5f36bbba-e9cc-425d-8760-aae450e52db1",
+          "type": "string",
+          "description": "how to tell where it stands, in a line: what to read or run, and which way is better"
         }
       },
       "description": "a purpose that is never finished — work `satisfies` it rather than completing it"
@@ -65,6 +70,11 @@
             "type": "string"
           },
           "description": "Ids of the work that served this goal: each becomes a satisfies link from it to the goal."
+        },
+        "measure": {
+          "type": "string",
+          "description": "How to tell where it stands, in a line: what to read or run, and which way is better. Operators carry it beside the title.",
+          "short": "m"
         }
       },
       "required": [
@@ -150,6 +160,14 @@
             "type": "string"
           },
           "description": "Ids of the work that served this goal: each becomes a satisfies link from it to the goal."
+        },
+        "measure": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How to tell where it stands, in a line: what to read or run, and which way is better. Operators carry it beside the title.",
+          "short": "m"
         }
       },
       "required": [

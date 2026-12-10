@@ -293,3 +293,20 @@ test('bringing a project with a repository back owes persona files', async () =>
   await shelve(g, null)
   equal((await queued()).length, 1)
 })
+
+test('archiving a goal a file says starts a pass', async () => {
+  let g = world()
+  await g.apply([...checkout, { entity: { eid: 'aim' }, goal: {} }])
+  equal(await archive(g, new Set(['persona', 'aim']), 'aim', true), true)
+})
+
+test('setting, rescoping or deleting a goal owes persona files', async () => {
+  let { g, queued, clear } = fixture()
+  await g.apply([{ entity: { eid: 'aim' }, goal: {} }])
+  equal((await queued()).length, 1)
+  for (let goal of [{ scope: 'p1' }, { measure: 'p95' }, null]) {
+    await clear()
+    await g.apply([{ entity: { eid: 'aim' }, goal }])
+    equal((await queued()).length, 1, JSON.stringify(goal))
+  }
+})

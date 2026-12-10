@@ -24,6 +24,7 @@ let who = (over: Partial<Worn> = {}): Worn => ({
   names: [],
   tools: [],
   queries: [],
+  goals: [],
   ...over,
 })
 

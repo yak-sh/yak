@@ -12,6 +12,7 @@ import {
   link,
   memory,
   said,
+  says,
   thin,
   voiced,
   world,
@@ -247,4 +248,43 @@ test('a contained saved query is run at delivery, never carried or said', () => 
 test('personas folded as one run every query once', () => {
   let one = now(asking, 'n1')!, two = now(asking, 'n2')!
   assertEquals(ids(fold(two, one).queries), ['q2', 'q1'])
+})
+
+// n1 works for p1, which s1 is filed under; n2 is p1's common persona. Goals
+// hold for p1, s1, another project, everywhere, and one is put away and one
+// only proposed.
+let aims = (...bundles: Bundle[]) =>
+  graph(
+    { ...voiced('n1', 'TaskMaster', 'the voice'), persona: { home: 'p1' } },
+    { ...voiced('n2', 'common', 'for all'), persona: { home: 'p1' } },
+    { entity: { eid: 'p1' }, project: {} },
+    { entity: { eid: 's1' }, project: {}, filed: { project: 'p1' } },
+    { entity: { eid: 'p2' }, project: {} },
+    link('p1', 'contains', 'n2'),
+    aim('g1', { scope: 'p1', measure: 'p95' }),
+    aim('g2', {}),
+    aim('g3', { scope: 's1' }),
+    aim('g4', { scope: 'p2' }),
+    { ...aim('g5', { scope: 'p1' }), archived: {} },
+    { ...aim('g6', { scope: 'p1' }), proposed: {} },
+    ...bundles,
+  )
+// The store numbers them in the order they are written: g1 is V-1.
+let aim = (eid: string, goal: Record<string, string>): Bundle =>
+  says(eid, eid, 'why', { goal })
+
+test('a persona running a project carries the open goals of it, its sub-projects and everywhere', () => {
+  assertEquals(ids(now(aims(), 'n1')!.goals), ['g1', 'g2', 'g3'])
+})
+
+test("the project's common persona carries no goals, and neither does a homeless one", () => {
+  let g = aims(voiced('n3', 'base', 'nowhere'))
+  assertEquals(ids(now(g, 'n2')!.goals), [])
+  assertEquals(ids(now(g, 'n3')!.goals), [])
+})
+
+test('a goal is said a line apiece, its title and its measure', () => {
+  let text = voice(said)(now(aims(), 'n1')!)
+  assert(text.includes('- V-1 g1 — measure: p95\n- V-2 g2\n- V-3 g3\n'), text)
+  assert(!text.includes('why'))
 })

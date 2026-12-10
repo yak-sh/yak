@@ -55,7 +55,11 @@ export let runs = (): Runs => ({
     return [
       {
         entity: { eid: '$goal' },
-        goal: args.scope == null ? {} : { scope: String(args.scope) },
+        goal: Object.fromEntries(
+          ['scope', 'measure'].flatMap((k) =>
+            args[k] == null ? [] : [[k, String(args[k])]]
+          ),
+        ),
         doc,
       },
       ...serving(args, '$goal', '$goal-link'),
@@ -70,7 +74,7 @@ export let runs = (): Runs => ({
     let goal = String(args.goal)
     let patch = {
       ...said(args, 'doc', ['title', 'body']),
-      ...said(args, 'goal', ['scope']),
+      ...said(args, 'goal', ['scope', 'measure']),
     }
     return [
       ...Object.keys(patch).length ? [{ entity: { eid: goal }, ...patch }] : [],

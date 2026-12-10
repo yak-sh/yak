@@ -98,7 +98,7 @@ export let changed = (worn: Worn, part: string, words?: string): Worn => {
  * contains it and no words, takes it out: its body the whole persona as it
  * would be printed (`say`), its sets the rows adopting it writes. */
 /// let doc = (eid: string, body: string) => ({ entity: { eid }, doc: { title: eid, body } })
-/// let worn = { persona: doc('p', 'P'), contains: [doc('a', 'A')], names: [], tools: [], queries: [] }
+/// let worn = { persona: doc('p', 'P'), contains: [doc('a', 'A')], names: [], tools: [], queries: [], goals: [] }
 /// let say = (w: typeof worn) => [w.persona, ...w.contains].map((b) => b.doc.body).join('|')
 /// let edit = proposal({ eid: 'n', title: 'Edit a', worn, part: 'a', words: 'B', say })
 /// [edit.variant, edit.proposed, edit.doc] -> [{ body: 'P|B', sets: [{ entity: { eid: 'a' }, doc: { body: 'B' } }] }, {}, { title: 'Edit a' }]
@@ -556,11 +556,48 @@ let Reads = (
   )
 }
 
+/** The goals, as printed: their heading, then a line each, each line a link
+ * to the goal it says. */
+let Goals = (
+  { page, goals }: { page: Page; goals: NonNullable<Printed['goals']> },
+) => {
+  let tokens = cost([goals.head, ...goals.lines.map((l) => l.text)].join('\n'))
+  return h(
+    ui.Printed.Part,
+    { id: 'part-goals', 'data-part': 'goals' },
+    h(ui.Printed.Text, {}, goals.head),
+    ...goals.lines.map((s) =>
+      h(
+        ui.Printed.Text,
+        { key: s.b.entity.eid, 'data-goal': s.b.entity.eid },
+        h('a', { href: page.io.link(s.b.entity.eid) }, s.text),
+      )
+    ),
+    h(
+      ui.Printed.Margin,
+      {},
+      h(
+        ui.Printed.Fact,
+        {},
+        h('strong', { 'data-cost': tokens }, count(tokens, 'token')),
+      ),
+      h(
+        ui.Printed.Fact,
+        {},
+        `${
+          count(goals.lines.length, 'open goal')
+        } of the projects it runs, read each time it is worn.`,
+      ),
+    ),
+  )
+}
+
 /** The whole text, by its parts, as a bar. */
 let Bar = (
-  { page, said, reads }: {
+  { page, said, goals, reads }: {
     page: Page
     said: Said[]
+    goals?: Printed['goals']
     reads?: Printed['reads']
   },
 ) =>
@@ -585,10 +622,20 @@ let Bar = (
           : undefined,
       })
     }),
+    goals
+      ? h(ui.Shares.Share, {
+        key: 'goals',
+        i: said.length,
+        href: '#part-goals',
+        share: cost(goals.lines.map((l) => l.text).join('\n')) /
+          Math.max(1, page.total),
+        title: `Goals: ${count(goals.lines.length, 'line')}`,
+      })
+      : null,
     reads
       ? h(ui.Shares.Share, {
         key: 'reads',
-        i: said.length,
+        i: said.length + (goals ? 1 : 0),
         href: '#part-reads',
         share: cost(reads.lines.map((l) => l.text).join('\n')) /
           Math.max(1, page.total),
@@ -610,6 +657,7 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
       : { text: '' }
   })
   let said = value.parts?.said ?? []
+  let goals = value.parts?.goals
   let reads = value.parts?.reads
   let around = useAround(
     io,
@@ -641,6 +689,7 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
           { 'data-facts': '' },
           count(total, 'token'),
           `${count(said.length, 'part')} in full`,
+          ...goals ? [count(goals.lines.length, 'goal')] : [],
           ...reads ? [count(reads.lines.length, 'Read')] : [],
           ...pending ? [count(pending, 'proposal') + ' waiting'] : [],
         )
@@ -649,7 +698,7 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
     !ready && !said.length ? h(ui.Loading, {}) : h(
       ui.Stack,
       {},
-      h(Bar, { page, said, reads }),
+      h(Bar, { page, said, goals, reads }),
       h(
         ui.Printed,
         {},
@@ -660,6 +709,12 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
             i ? h(ui.Printed.Rule, { key: `rule-${i}` }, '---') : null,
             h(Part, { key: s.b.entity.eid, page, s, own: i == 0 }),
           ]),
+          goals
+            ? [
+              h(ui.Printed.Rule, { key: 'rule-goals' }, '---'),
+              h(Goals, { key: 'goals', page, goals }),
+            ]
+            : null,
           reads
             ? [
               h(ui.Printed.Rule, { key: 'rule-reads' }, '---'),
