@@ -90,6 +90,12 @@ import Star from 'lucide/dist/esm/icons/star.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Table from 'lucide/dist/esm/icons/table.mjs'
 // @ts-types="@yaks/ui/lucide"
+import Table2 from 'lucide/dist/esm/icons/table-2.mjs'
+// @ts-types="@yaks/ui/lucide"
+import LayoutGrid from 'lucide/dist/esm/icons/layout-grid.mjs'
+// @ts-types="@yaks/ui/lucide"
+import BookmarkPlus from 'lucide/dist/esm/icons/bookmark-plus.mjs'
+// @ts-types="@yaks/ui/lucide"
 import Workflow from 'lucide/dist/esm/icons/workflow.mjs'
 // @ts-types="@yaks/ui/lucide"
 import X from 'lucide/dist/esm/icons/x.mjs'
@@ -102,6 +108,9 @@ let glyphs: Record<string, IconNode> = {
   lightbulb: Lightbulb,
   stamp: Stamp,
   table: Table,
+  'table-2': Table2,
+  'layout-grid': LayoutGrid,
+  'bookmark-plus': BookmarkPlus,
   map: Map,
   'message-circle': MessageCircle,
   list: List,

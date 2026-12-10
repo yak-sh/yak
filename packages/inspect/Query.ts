@@ -7,8 +7,11 @@
  * rows with no value last either way. The order is the line's own
  * `.order[last]=`, so the page's address keeps it through a reload or a
  * shared link; a line typed with a plain `.order=` runs as it was written
- * until a heading is pressed. An aggregate shows as what it counts: a number, or
- * each value beside how many hold it.
+ * until a heading is pressed. A host that keeps a choice of columns (a saved
+ * board's) hands it in as `columns`, and with `choose` the table offers a
+ * Columns menu of every component the rows carry, each turned on or off.
+ * An aggregate shows as what it counts: a number, or each value beside how
+ * many hold it.
  *
  * @module
  */
@@ -24,7 +27,7 @@ import {
   tokens,
   windowOf,
 } from '@yaks/query'
-import { Head, Rows, Value } from '@yaks/ui'
+import { Head, Menu, Rows, Value } from '@yaks/ui'
 import type { Bundle, Io } from './host.ts'
 import { Grid, paged, SIZE } from './grid.ts'
 import { comp, comps, count, line, named } from './read.ts'
@@ -69,6 +72,34 @@ export let shared = (rows: Bundle[]): string[] =>
     ? comps(rows[0]).map(([n]) => n).filter((n) => rows.every((b) => b[n]))
     : []
 
+/**
+ * Every component the rows carry, in the order they first appear.
+ *
+ * ```ts
+ * import { carried } from './Query.ts'
+ * carried([
+ *   { entity: { eid: 'a' }, doc: {}, task: {} },
+ *   { entity: { eid: 'b' }, goal: {}, doc: {} },
+ * ]) // ['doc', 'task', 'goal']
+ * ```
+ */
+export let carried = (rows: Bundle[]): string[] => [
+  ...new Set(rows.flatMap((b) => comps(b).map(([n]) => n))),
+]
+
+/**
+ * The columns a choice gives: `name` added at the end, or taken out. Taking
+ * out the last leaves none, which shows what every row carries again.
+ *
+ * ```ts
+ * import { toggled } from './Query.ts'
+ * toggled(['doc', 'task'], 'goal') // ['doc', 'task', 'goal']
+ * toggled(['doc', 'task'], 'doc') // ['task']
+ * ```
+ */
+export let toggled = (columns: string[], name: string): string[] =>
+  columns.includes(name) ? columns.filter((c) => c != name) : [...columns, name]
+
 // The values a component holds that are there, in the order it holds them.
 let held = (b: Bundle, name: string) =>
   Object.entries(comp(b, name)).filter(([, v]) => v != null && v !== '')
@@ -107,6 +138,7 @@ export let runBy = (text: string, order?: string): string =>
 // What a component holds, in a cell: its first few values that are there,
 // each as a person reads it.
 let summed = (io: Io, b: Bundle, name: string) => {
+  if (!b[name]) return null
   let set = held(b, name)
   return set.length
     ? set.slice(0, 3).flatMap(([k, v], i) => [
@@ -159,8 +191,44 @@ let Tallied = ({ io, id, tally }: {
   })
 }
 
+// The Columns menu: every component the rows carry, the shown ones checked.
+let Chooser = ({ all, shown, choose }: {
+  all: string[]
+  shown: string[]
+  choose: (columns: string[]) => void
+}) =>
+  h(
+    Menu.Fold,
+    { 'data-columns': '' },
+    h(Menu.Summary, {}, 'Columns'),
+    h(
+      Menu,
+      { mod: 'below' },
+      ...all.map((n) =>
+        h(
+          Menu.Item,
+          {
+            key: n,
+            type: 'button',
+            role: 'menuitemcheckbox',
+            'aria-checked': shown.includes(n),
+            onClick: () => choose(toggled(shown, n)),
+          },
+          shown.includes(n) ? '✓ ' : '\u2003',
+          n,
+        )
+      ),
+    ),
+  )
+
 /** The rows a query answers, a page at a time. */
-let Answered = ({ io, text, ast }: { io: Io; text: string; ast: Query }) => {
+let Answered = ({ io, text, ast, columns, choose }: {
+  io: Io
+  text: string
+  ast: Query
+  columns?: string[]
+  choose?: (columns: string[]) => void
+}) => {
   let id = key('query', text)
   let own = windowOf(ast).limit != null
   let run = ast.clauses.find((c): c is Order => c.kind == 'order')
@@ -177,11 +245,11 @@ let Answered = ({ io, text, ast }: { io: Io; text: string; ast: Query }) => {
   )
   let all = rows(got.rows)
   useSets(io, all)
-  let cols = shared(all)
+  let cols = columns?.length ? columns : shared(all)
   useNamed(io, mentioned(all, cols))
   // A column the rows run by keeps its property, whichever rows came back.
   let by = order?.replace(/^-/, '')
-  return waiting(got.rows) ?? h(Grid, {
+  let table = h(Grid, {
     io,
     id,
     rows: all,
@@ -199,11 +267,29 @@ let Answered = ({ io, text, ast }: { io: Io; text: string; ast: Query }) => {
       })),
     ],
   })
+  return waiting(got.rows) ??
+    (choose
+      ? h(
+        'div',
+        { className: 'Inspect_Chosen' },
+        h(Chooser, {
+          all: [...new Set([...cols, ...carried(all)])],
+          shown: cols,
+          choose,
+        }),
+        table,
+      )
+      : table)
 }
 
 /** A query's own page. */
 export let QueryPage = (
-  { io, text }: { io: Io; text: string },
+  { io, text, columns, choose }: {
+    io: Io
+    text: string
+    columns?: string[]
+    choose?: (columns: string[]) => void
+  },
 ): JSX.Element => {
   let { ast, agg, error } = read(text)
   let got = io.ask(agg ? { answer: { query: text, typed: true } } : {})
@@ -224,6 +310,6 @@ export let QueryPage = (
       : agg
       ? waiting(a) ??
         h(Tallied, { io, id: key('query', text), tally: a?.tally ?? {} })
-      : h(Answered, { io, text, ast: ast! }),
+      : h(Answered, { io, text, ast: ast!, columns, choose }),
   )
 }

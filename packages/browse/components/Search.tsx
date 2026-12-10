@@ -6,8 +6,10 @@ import { entityPath, searchPath } from '../url.ts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Hit, idOf, kindOrder, plural } from '../types.ts'
 import { searchOpen } from '../live.ts'
-import { follow, navigate } from './nav.tsx'
-import { Loading, Palette as Frame } from '@yaks/ui'
+import { actionsAt, follow, navigate } from './nav.tsx'
+import { Button, Loading, Palette as Frame } from '@yaks/ui'
+import { naming, saved, Saving } from './views/Results.tsx'
+import { FIRST } from '../boards.ts'
 import { Icon } from './icons.tsx'
 import { fields } from './fields.tsx'
 import { Entity } from './Entity.tsx'
@@ -124,6 +126,14 @@ export let Search = ({ open, clock = system }: {
     setSel(0)
     fields.set(FIELD, '')
     setDrag(false)
+    naming.value = null
+    saved.value = null
+  }
+  // The line as a search to save: shown as it first opens.
+  let search = { query: q.trim(), view: FIRST, columns: [] }
+  let name = () => {
+    saved.value = null
+    naming.value = search.query
   }
   let seek = async (q: string, signal: AbortSignal) => {
     let mine = ++seq.current
@@ -215,11 +225,27 @@ export let Search = ({ open, clock = system }: {
                 setDrag(true)
               }}
               onDragEnd={() => setDrag(false)}
+              onContextMenu={actionsAt([{
+                label: 'save as a board',
+                run: name,
+              }])}
             >
               <Icon name='arrow-up-right' />
             </Page>
           )}
+          {!!q.trim() && (
+            <Button
+              type='button'
+              mod='quiet'
+              aria-label='Save search'
+              data-tip='save as a board'
+              onClick={name}
+            >
+              <Icon name='bookmark-plus' />
+            </Button>
+          )}
         </Line>
+        {!!q.trim() && <Saving search={search} />}
         {waiting
           ? <Loading>Searching…</Loading>
           : err

@@ -76,7 +76,12 @@ export let all: View[] = [
     view: 'Inspect.Query',
     match: and(),
     Render: ({ io, ctx }) =>
-      h(QueryPage, { io, text: String(ctx.query ?? '') }),
+      h(QueryPage, {
+        io,
+        text: String(ctx.query ?? ''),
+        columns: ctx.columns as string[] | undefined,
+        choose: ctx.choose as ((columns: string[]) => void) | undefined,
+      }),
   },
 ]
 

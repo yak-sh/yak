@@ -12,7 +12,7 @@ import {
   subWindow,
 } from '../../live.ts'
 import { orderOf, parseQuery, windowOf } from '../../query.ts'
-import { block, Button, Rows } from '@yaks/ui'
+import { block, Button, Cards, Rows } from '@yaks/ui'
 import { Answer } from '@yaks/ux'
 import { menuAt } from '../nav.tsx'
 import { useFilteredQuery, usePassOf } from '../Filter.tsx'
@@ -70,9 +70,15 @@ export let BoardList = ({ e }: { e: Ent }) => (
   <QueryList eid={e.eid} query={String(e.board?.query ?? '')} />
 )
 
-// Saved boards and built-in listings share filtering, paging and row faces.
+// Saved boards, searches and built-in listings share filtering, paging and
+// row faces. `grid` lays the rows out as cards side by side (Grid.Tile), as
+// many to a line as fit, one to a line on a phone.
 export let QueryList = (
-  { eid, query: saved }: { eid: string; query: string },
+  { eid, query: saved, grid = false }: {
+    eid: string
+    query: string
+    grid?: boolean
+  },
 ) => {
   let root = useRef<HTMLDivElement>(null)
   let [size, setSize] = useState(0)
@@ -163,18 +169,24 @@ export let QueryList = (
       return undefined
     }
   }, [eid, saved, page.eids])
+  let loadMore = (
+    <Button type='button' mod='quiet' onClick={grow}>
+      Load more{total != null && ` (${more} remaining)`}
+    </Button>
+  )
   let answered = answeredOf(rows ?? [], {
     ready: page.ready,
     subscription: boardRead,
   })
-  if (!rows && !answered.refused) return <Rows elRef={root} />
+  let Frame = grid ? Cards : Rows
+  if (!rows && !answered.refused) return <Frame elRef={root} />
   // The member sub is a WINDOW now (live.ts boardLine), so `rows` is a page of
   // the board and not the board. "+N more" counts against the total the server
   // STATED, or the feed would say "+300 more" while four thousand match — the
   // silent truncation this row exists to prevent. The ephemeral filter is
   // part of this page's query, so the total follows it too.
   return (
-    <Rows elRef={root} mod='ruled' aria-busy={!page.ready}>
+    <Frame elRef={root} mod={!grid && 'ruled'} aria-busy={!page.ready}>
       <Answer
         answered={answered}
         empty='No results.'
@@ -184,27 +196,27 @@ export let QueryList = (
       >
         {(eids) => (
           <>
-            {eids.map((eid) => (
-              // a feed row dragged onto a canvas spawns the entity as a card
-              <Rows.Item
-                key={eid}
-                draggable={capable('canvas')}
-                onDragStart={(ev: DragEvent) => dragData(ev, eid, 'Full')}
-              >
-                <Entity eid={eid} view='Feed.List.Tile' />
-              </Rows.Item>
-            ))}
-            {page.ready && more > 0 && (
-              <Rows.More>
-                <Button type='button' mod='quiet' onClick={grow}>
-                  Load more{total != null && ` (${more} remaining)`}
-                </Button>
-              </Rows.More>
+            {eids.map((eid) =>
+              grid ? <Entity key={eid} eid={eid} view='Grid.Tile' /> : (
+                // a feed row dragged onto a canvas spawns the entity as a card
+                <Rows.Item
+                  key={eid}
+                  draggable={capable('canvas')}
+                  onDragStart={(ev: DragEvent) => dragData(ev, eid, 'Full')}
+                >
+                  <Entity eid={eid} view='Feed.List.Tile' />
+                </Rows.Item>
+              )
             )}
+            {page.ready && more > 0 && (grid ? loadMore : (
+              <Rows.More>
+                {loadMore}
+              </Rows.More>
+            ))}
           </>
         )}
       </Answer>
-    </Rows>
+    </Frame>
   )
 }
 
@@ -214,7 +226,9 @@ export let QueryList = (
 // plus the entity's verbs. With no special List.Tile renderer, the registry
 // falls through to each entity shape's plain Tile face.
 let Line = block('div', 'ListTile', { Title: 'span' })
-let summary = (e: Ent) =>
+/** What an entity is called in a line: its title, or the first line it says,
+ * or its kind. */
+export let summary = (e: Ent) =>
   (e.mail ? unmime(e.doc?.title ?? '') : e.doc?.title) ||
   e.doc?.body?.split('\n').find((line) => line.trim()) || e.kind
 

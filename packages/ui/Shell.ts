@@ -2,7 +2,8 @@
  * An app's frame: a sidebar of places beside the one page you are on. The
  * `Side` holds the app's `Brand`, a `Find` box around its search (an `Icon`
  * and a bare `Field`), and an `Item` per place, each an `Icon` and a `Label`
- * with an optional `Count`; the place you are on wears `Item-on`. The `Main`
+ * with an optional `Count`; the place you are on wears `Item-on`, and a place
+ * something dragged would land in, `Item-over`. The `Main`
  * column is the page: its `Bar` (a `Menu` for the sidebar where the window is
  * narrow, the page's `Title`, which an `Icon` may lead, then its `Tools`,
  * whatever the page offers) over the `Body`, which scrolls. Where the window
@@ -94,6 +95,7 @@ export let sheet = (c: Colors): Sheet => ({
   Shell_Find: { block: true, gap: true },
   Shell_Item: { block: true, spaced: true, fg: c.text },
   'Shell_Item-on': { fg: c.accent, bold: true },
+  'Shell_Item-over': { fg: c.accent, underline: true },
   Shell_Icon: { hidden: true },
   Shell_Count: { fg: c.muted },
   Shell_Shade: { hidden: true },
@@ -113,10 +115,10 @@ let { Side, Brand, Find, Item, Icon, Label, Count, Main, Bar, Title, Body } =
 let dot = h(Shell.Glyph, { width: 16, height: 16, viewBox: '0 0 16 16' }, [
   h('circle', { cx: 8, cy: 8, r: 5, fill: 'none', stroke: 'currentColor' }),
 ])
-let place = (label: string, on?: boolean, count?: string) =>
+let place = (label: string, on?: boolean | 'over', count?: string) =>
   h(
     Item,
-    { href: '#', mod: on && 'on' },
+    { href: '#', mod: on == 'over' ? 'over' : on && 'on' },
     h(Icon, {}, dot),
     h(Label, {}, label),
     count && h(Count, {}, count),
@@ -146,7 +148,7 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
-    'Shell, Side, Brand, Find, Item, Item-on, Icon, Label, Count, Main, Bar, Title, Body, Grip, Aside',
+    'Shell, Side, Brand, Find, Item, Item-on, Item-over, Icon, Label, Count, Main, Bar, Title, Body, Grip, Aside',
     h(
       Shell,
       { style: { height: '18rem', width: '40rem', maxWidth: '100%' } },
@@ -161,7 +163,7 @@ export let specimens = (): Specimen[] => [
           h(Field, { mod: 'bare', placeholder: 'Search' }),
         ),
         place('Inbox', true, '3'),
-        place('Projects'),
+        place('Projects', 'over'),
         place('Sessions'),
       ),
       h(

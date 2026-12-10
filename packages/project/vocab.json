@@ -20,6 +20,17 @@
           "type": "string",
           "format": "query",
           "description": "the filter that is the board; the empty query selects nothing"
+        },
+        "view": {
+          "$id": "urn:uuid:588e5259-4ef6-4d25-9192-1f875ae65663",
+          "type": "string",
+          "description": "the view the board opens on, by its name: Board (tasks in columns by status), List, Table or Grid; none opens on Board"
+        },
+        "columns": {
+          "$id": "urn:uuid:d0d11d2c-51b6-4e8b-91ff-6fcc32138e1e",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the components its Table shows as columns, by name and in order; none shows the components every row carries"
         }
       }
     },

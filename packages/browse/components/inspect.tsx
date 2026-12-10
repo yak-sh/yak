@@ -202,6 +202,8 @@ let PageBody = (
     view: string
     eid?: string
     query?: string
+    columns?: string[]
+    choose?: (columns: string[]) => void
   },
 ) => {
   let entry = resolve(registry, { entity: { eid } }, view, vocab)
@@ -240,12 +242,19 @@ export let PastPage = (
   h(Past, { e: held(eid) ?? { entity: { eid } }, io: inspectIo, id, at, lost })
 
 export let InspectPage = (
-  { query, map }: { query?: string; map?: boolean },
+  { query, map, columns, choose }: {
+    query?: string
+    map?: boolean
+    columns?: string[]
+    choose?: (columns: string[]) => void
+  },
 ) =>
   h(PagePart, {
     view: map ? 'Inspect.Map' : 'Inspect.Query',
     eid: map ? 'browse-map' : `browse-query:${query}`,
     query,
+    columns,
+    choose,
   })
 
 /** What a package's `./views` facet offers the app: its renderers, its

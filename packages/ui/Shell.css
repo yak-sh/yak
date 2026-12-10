@@ -83,6 +83,11 @@
   background: color-mix(in srgb, var(--text) 10%, transparent);
   font-weight: 600;
 }
+.Shell_Item-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: var(--soft);
+}
 .Shell_Icon {
   flex: none;
   display: inline-flex;

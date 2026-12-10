@@ -587,7 +587,12 @@ export type Venture = {
 // A board is a saved filter over tasks: `query` speaks the query.ts
 // grammar ('.filed.project=…&.task.status=open,wip'); empty/null selects NOTHING —
 // a board that means "every task" says `.task`.
-export type BoardTag = { eid: string; query?: string | null }
+export type BoardTag = {
+  eid: string
+  query?: string | null
+  view?: string | null
+  columns?: string[] | null
+}
 
 // A tiling layout (D-14718): the doc names it, root its top pane.
 export type LayoutTag = { eid: string; root?: string | null }

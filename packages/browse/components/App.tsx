@@ -11,11 +11,19 @@ import {
   newPath,
   schemaAt,
 } from '../navigation.ts'
-import { addressId, entityPath, searchAt } from '../url.ts'
+import { addressId, entityPath } from '../url.ts'
 import { useEffect, useRef } from 'react'
 import { walk } from '@yaks/ux/keys'
 import { idOf } from '../types.ts'
-import { config, ent, entityRead, mode, myClient, useHold } from '../live.ts'
+import {
+  config,
+  ent,
+  entityRead,
+  mode,
+  mutate,
+  myClient,
+  useHold,
+} from '../live.ts'
 import { block, Loading, Section, Shell, Tabs, Viewport } from '@yaks/ui'
 import { filterable, FilterInput } from './Filter.tsx'
 import { applicable } from './registry.ts'
@@ -35,7 +43,9 @@ import {
 } from './nav.tsx'
 import { useDrafts } from '../domain-host.tsx'
 import { Run, run } from './Run.tsx'
-import { Search, searchOpen, SearchPage } from './Search.tsx'
+import { Search, searchOpen } from './Search.tsx'
+import { SearchResults, SearchTools } from './views/Results.tsx'
+import { boardView, REMEMBERED, searchOf, viewChange } from '../boards.ts'
 import { Status } from './Status.tsx'
 import { Entity } from './Entity.tsx'
 import { tips } from '@yaks/ui'
@@ -110,7 +120,7 @@ export let Page = ({ at }: { at: string }) => {
   // cache an entity reached by direct URL is in no defining set, so this is
   // what loads it; a no-op under a whole-graph cache.
   let url = new URL(at, 'http://x')
-  let search = searchAt(at)
+  let found = searchOf(at)
   let making = newAt(at)
   // `?at=<transaction>` reads the entity as it was just after it; an id that
   // names a deleted entity reads what it held last.
@@ -142,14 +152,21 @@ export let Page = ({ at }: { at: string }) => {
   // spatial face eagerly renders every pinned card and floods a phone (the
   // mobile door, views/List.tsx). Other pages keep their first face.
   let coarse = globalThis.matchMedia?.('(pointer: coarse)').matches
-  let view = t?.view && tabs.includes(t.view)
+  // A board opens on the view it remembers (board.view), and choosing one of
+  // its results views remembers that one (../boards.ts).
+  let view = e?.board
+    ? boardView(e, tabs, t?.view)
+    : t?.view && tabs.includes(t.view)
     ? t.view
     : coarse && tabs[0] == 'Canvas' && tabs.includes('List')
     ? 'List'
     : tabs[0]
   let show = (v: string) => {
     let url = new URL(at, 'http://x')
-    if (v == tabs[0]) url.searchParams.delete('v')
+    let change = e && viewChange(e, v)
+    if (change) mutate(change)
+    let first = e?.board && REMEMBERED.has(v) ? v : tabs[0]
+    if (v == first) url.searchParams.delete('v')
     else url.searchParams.set('v', v)
     navigate(url.pathname + url.search, { replace: true })
   }
@@ -178,7 +195,7 @@ export let Page = ({ at }: { at: string }) => {
                 <Entity eid={page.eid} view='Bar.Title' />
               </>
             )
-            : search != null
+            : found
             ? (
               <>
                 <Shell.Icon>
@@ -207,6 +224,7 @@ export let Page = ({ at }: { at: string }) => {
         </Shell.Title>
         <Shell.Tools>
           {filter && <FilterInput eid={filter} />}
+          {found && <SearchTools search={found} />}
           {page && (
             <Tabs>
               {tabs.length > 1 && tabs.map((v) => (
@@ -266,8 +284,8 @@ export let Page = ({ at }: { at: string }) => {
           ? <New at={making} />
           : schemaAt(at)
           ? <InspectPage map />
-          : search != null
-          ? <SearchPage query={search} />
+          : found
+          ? <SearchResults search={found} />
           : place
           ? (
             <>

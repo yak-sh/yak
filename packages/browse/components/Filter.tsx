@@ -25,7 +25,7 @@ export let filterField = (eid: string) => `filter:${eid}`
 
 // the faces that listen — the titlebar consults this to decide whether
 // the current view earns the input or just the spacer
-export let filterable = new Set(['Board', 'List'])
+export let filterable = new Set(['Board', 'List', 'Table', 'Grid'])
 
 // the bar's current text, for a face that must know whether it is SCREENING
 // at all: a count the server computed over the saved query is the truth only

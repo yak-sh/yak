@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { openOverlay } from '@yaks/ui/overlays'
 import { useObserved } from '@yaks/ux'
 import { useDerived } from './read.ts'
@@ -10,9 +10,10 @@ import { useDerived } from './read.ts'
 import { signal } from '@preact/signals-core'
 import { derivedEid } from '@yaks/graph/identity'
 import { Button, Shell } from '@yaks/ui'
-import { hosting, pagePath } from '../hosting.ts'
+import { hosting, pagePath, webOrigin } from '../hosting.ts'
 import {
   type Destination,
+  destinationPath,
   destinations,
   type Place,
   placeAt,
@@ -26,6 +27,8 @@ import { Icon } from './icons.tsx'
 import { follow, route } from './nav.tsx'
 import { destinationOffers, homeOffer } from './offers.ts'
 import { Waiting } from './inspect.tsx'
+import { droppedSearch } from '../boards.ts'
+import { save } from './views/Results.tsx'
 
 let { Brand, Find, Item, Label, Count } = Shell
 
@@ -90,6 +93,21 @@ export let SidebarMenu = () => {
   )
 }
 
+// The places that hold boards, where a dragged search's link is dropped to
+// save it: the saved searches, and the favorites, which keep it a favorite.
+let holders = (): Record<string, boolean> => ({
+  [destinationPath('searches')]: false,
+  [destinationPath('favorites')]: true,
+})
+
+// What a drag carries, as a search on this page's origin.
+let carried = (ev: DragEvent) =>
+  droppedSearch(
+    ev.dataTransfer?.getData('text/uri-list') ||
+      ev.dataTransfer?.getData('text/plain') || '',
+    [globalThis.location?.origin, webOrigin()],
+  )
+
 // The app's name: the box's, or an app store's slug under its mount.
 let brand = () => hosting().page.split('/').filter(Boolean)[0] ?? 'Tasks'
 
@@ -116,6 +134,28 @@ export let Navigation = () => {
   }
   let actor = useObserved(owner)
   let home = homeOffer()
+  let [over, setOver] = useState('')
+  let holds = holders()
+  // A drag's data is only readable on drop, so a place lights for any link
+  // dragged over it and saves what the drop turns out to carry.
+  let dropping = (path: string) =>
+    path in holds
+      ? {
+        onDragOver: (ev: DragEvent) => {
+          if (!ev.dataTransfer?.types.includes('text/uri-list')) return
+          ev.preventDefault()
+          setOver(path)
+        },
+        onDragLeave: () => setOver(''),
+        onDrop: (ev: DragEvent) => {
+          setOver('')
+          let found = carried(ev)
+          if (!found) return
+          ev.preventDefault()
+          save(found, '', holds[path])
+        },
+      }
+      : {}
   return (
     <Shell.Side aria-label='Navigation' elRef={side}>
       <Brand href={pagePath('/')} onClick={go('/')}>
@@ -141,9 +181,10 @@ export let Navigation = () => {
         <Item
           key={p.path}
           href={pagePath(p.path)}
-          mod={p.path == lit && 'on'}
+          mod={[p.path == lit && 'on', p.path == over && 'over']}
           aria-current={p.path == lit ? 'page' : undefined}
           onClick={go(p.path)}
+          {...dropping(p.path)}
         >
           <Shell.Icon>
             <Icon className='Shell_Glyph' name={p.icon} size={16} />

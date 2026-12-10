@@ -35,8 +35,24 @@ Loading, a refused query, and no matches have distinct feedback.
 
 Each result is the entity's shared tile, so a mail has its subject, a comment
 its words, and a session its work—not a search-specific untitled placeholder.
-The arrow beside the query opens an inspector table at `/?.task`; that address
-is also a draggable link for keeping or sharing a query.
+The arrow beside the query opens the search's own page at `/?.task`; that
+address is also a draggable link for keeping or sharing a query.
+
+A search's page shows its results as a **Table** (the default), a **List** or a
+**Grid** of cards, picked from the tabs in its bar; the address keeps the choice
+(`/?.goal&v=Grid`). The table's columns are the components the rows carry, every
+row's by default; its Columns menu turns each on or off (`&cols=doc,goal`). A
+query that counts or tallies shows only as its table.
+
+**Saving a search** makes it a board, `board{query, view, columns}
+doc{title}`,
+listed under Saved searches. The bookmark in the palette or in the search page's
+bar, or Save on the right-click menu of the palette's link, opens a line to name
+it in place; Enter saves it, named the query where nothing is typed, and the
+line says which board it became. Dropping the link on Saved searches in the
+sidebar saves it too, and on Favorites saves it as a favorite. A board opens on
+the view it was saved with, and remembers a results view (Board, List, Table,
+Grid or Split) and the table's columns chosen on it later (boards.ts).
 
 ## New
 

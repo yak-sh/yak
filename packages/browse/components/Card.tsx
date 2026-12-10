@@ -28,6 +28,8 @@ export let icons: Record<string, string> = {
   Wake: 'alarm-clock',
   Canvas: 'map',
   List: 'list',
+  Table: 'table-2',
+  Grid: 'layout-grid',
   Full: 'file-text',
   Board: 'kanban',
   Split: 'columns-2',
@@ -107,10 +109,12 @@ export let Card = (
   // Collection faces render the board header, not its incident history.
   // Switching to Full/Debug acquires the ordinary route (and its edges).
   let collection = p.view == 'Board' ||
-    (p.view == 'List' && !!ent(p.target).board)
+    (['List', 'Table', 'Grid'].includes(p.view) && !!ent(p.target).board)
   useEntity(
     p.target,
-    collection ? 'doc.title,board.query,project.color' : undefined,
+    collection
+      ? 'doc.title,board.query,board.view,board.columns,project.color'
+      : undefined,
   )
   // A canvas can hold many boards outside the viewport. Keep their frames
   // and titles in place, but acquire member pages only as a tile approaches.

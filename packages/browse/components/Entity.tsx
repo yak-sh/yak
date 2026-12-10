@@ -56,6 +56,7 @@ import { MemoryTile } from './views/Memory.tsx'
 import { TaskTile } from './views/TaskTile.tsx'
 import { BoardMeta, BoardTile } from './views/BoardTile.tsx'
 import { BoardList, List, ListEntry, ListTile } from './views/List.tsx'
+import { BoardGrid, BoardTable, GridTile } from './views/Results.tsx'
 import { Canvas } from './Canvas.tsx'
 import { IdFace, Inline, SessionId, TaskInline } from './views/Inline.tsx'
 import { Dependency } from './views/Dependency.tsx'
@@ -127,6 +128,23 @@ define([
     view: 'List',
     match: parse('.board'),
     Render: (props) => <BoardList {...props} />,
+  },
+  // A board's results as a table and as a grid of cards (views/Results.tsx),
+  // and the card any entity is in a grid. Deferred like List above.
+  {
+    view: 'Table',
+    match: parse('.board'),
+    Render: (props) => <BoardTable {...props} />,
+  },
+  {
+    view: 'Grid',
+    match: parse('.board'),
+    Render: (props) => <BoardGrid {...props} />,
+  },
+  {
+    view: 'Grid.Tile',
+    match: and(),
+    Render: (props) => <GridTile {...props} />,
   },
   ...secretViews.renderers,
   ...connectionViews.renderers,
@@ -334,6 +352,8 @@ define([
   'Canvas',
   'Board',
   'List',
+  'Table',
+  'Grid',
   'Split',
   'Layout',
   // After every view a package offers as a tab (./offers.ts), which come
