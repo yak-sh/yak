@@ -290,6 +290,23 @@ test('a session with no process to ask about ends quiet, owing and holding nothi
   assertEquals(await endGone(g, later), [])
 })
 
+test('a standing native session stays open until it stops', async () => {
+  let s = store(), g = locked(s)
+  await seed(s, {
+    entity: { eid: 'locus' },
+    session: { id: 'locus', standing: 'operator' },
+    native: {},
+  })
+  let later = { now: Date.now() + 3 * HOUR }
+  assertEquals(await endGone(g, later), [])
+  await seed(s, {
+    entity: { eid: 'halt' },
+    entry: { session: 'locus', seq: 1 },
+    stop: {},
+  })
+  assertEquals(await endGone(g, later), ['locus'])
+})
+
 test('a session a wake still to fire reaches is not over, however quiet', async () => {
   let s = store(), g = locked(s)
   let on = (eid: string, topic: string) => ({

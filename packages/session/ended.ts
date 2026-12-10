@@ -16,8 +16,8 @@
 // goes with the mark. A wake still to fire that reaches it keeps it too
 // (./woken.ts `awaited`): a session that stays on a topic rests a day between
 // turns and is not over. So does a run's wait on budget (./plan-wait.ts),
-// until its operator is knocked. Anything new said to it clears the mark
-// (./reopen.ts).
+// until its operator is knocked. A standing native session stays open
+// between turns. Anything new said to a session clears the mark (./reopen.ts).
 
 import { line } from '@yaks/query'
 import * as fs from '@yaks/file/io'
@@ -137,7 +137,7 @@ export let goneSessions = async (g: Graph, o: Sweep = {}): Promise<Eid[]> => {
     line`.${SESSION} !${SESSION}.ended .fields=entity.eid`,
   )
   let held = await g.read(line`.${CLAIM}.session .fields=${CLAIM}.session`)
-  let parts = [SESSION, 'spawned', 'process', 'exit', 'created']
+  let parts = [SESSION, 'spawned', 'process', 'exit', 'created', 'native']
   let rows = new Map<string, Bundle>()
   let read = async (eids: string[]) => {
     let wanted = eids.filter((eid) => !rows.has(eid))
@@ -166,6 +166,7 @@ export let goneSessions = async (g: Graph, o: Sweep = {}): Promise<Eid[]> => {
   for (let b of [...rows.values()]) {
     let s = comp(b, SESSION)
     if (!b[SESSION] || s.ended == true) continue
+    if (b.native && s.standing && s.status != 'stopped') continue
     let eid = b.entity.eid
     let owes = UNFINISHED.includes(String(s.status))
     let rests = !owes && !holding.has(eid)

@@ -58,11 +58,8 @@
 // session a person opens for the project hears it. Only a project nobody has
 // ever operated gives what is held for it to any session that works for it.
 //
-// "The next session" is one at work. A native transcript at rest (settled
-// between turns, however long ago) hears only what is addressed to it, never
-// what is held for its project: a settled transcript is never over, so every
-// one the project ever ran would otherwise stay an heir, and each item would
-// wake one to spend a model turn on news meant for a live line of work.
+// Project news reaches a session at work or a standing operator. Other
+// native transcripts between turns wake only for items addressed to them.
 //
 // Nothing starts a session for a held reply when none comes: it waits for
 // one. Only a person's comment on an open task does (./start.ts).
@@ -267,6 +264,79 @@ export let projects = async (
       : [],
   )
 
+/** A project and every project it is filed under, nearest first. */
+export let above = (tree: Projects, project: Eid): Eid[] => {
+  let found = [project]
+  for (let up = tree.get(project); up && !found.includes(up);) {
+    found.push(up)
+    up = tree.get(up)
+  }
+  return found
+}
+
+type Routing = Pick<Graph, 'vocab' | 'read' | 'get'>
+
+let operators = async (
+  g: Routing,
+  reached: Eid[],
+  tree?: Projects,
+  standing = false,
+): Promise<Map<Eid, Eid>> => {
+  if (!reached.length || !g.vocab.prop(SESSION, 'operator')) return new Map()
+  let known = tree ?? await projects(g)
+  let homes = new Map(reached.map((p) => [p, above(known, p)]))
+  let choices = [...new Set([...homes.values()].flat())]
+  let open = await g.read(and(
+    eq(SESSION + '.operator', 'true'),
+    eq(SESSION + '.persona.persona.home', value(choices)),
+    absent(SESSION + '.ended'),
+    ...standing ? [present(SESSION + '.standing')] : [],
+    fields(SESSION + '.persona', SESSION + '.standing'),
+  ))
+  let gone = await ended(g, open)
+  let live = open.filter((s) => !gone.has(s.entity.eid))
+  if (!live.length) return new Map()
+  let persona = (b: Bundle) => str(comp(b, SESSION).persona)
+  let homed = new Map(
+    (await g.get([...new Set(live.map(persona))], ['persona']))
+      .map((b) => [b.entity.eid, str(comp(b, 'persona').home)]),
+  )
+  // With one operator there is no transcript ordering to read.
+  let ranked = live.length == 1
+    ? live
+    : (await Promise.all(live.map(async (s) => {
+      let [entry] = await g.read(
+        line`.entry.session=${s.entity.eid}&.order=-entry.seq&.limit=1&.fields=created.at`,
+      )
+      return { s, at: str(comp(entry, 'created').at) }
+    }))).sort((a, b) =>
+      Number(!!comp(b.s, SESSION).standing) -
+        Number(!!comp(a.s, SESSION).standing) || b.at.localeCompare(a.at)
+    ).map(({ s }) => s)
+  let out = new Map<Eid, Eid>()
+  for (let [project, ancestors] of homes) {
+    let operator = ranked.find((s) =>
+      ancestors.includes(homed.get(persona(s)) ?? '')
+    )
+    if (operator) out.set(project, operator.entity.eid)
+  }
+  return out
+}
+
+/** The project's operator who can still hear it, on this project or an
+ * ancestor. Its standing operator comes first, then the one who spoke last. */
+export let operatorOf = async (
+  g: Routing,
+  project: Eid,
+): Promise<Eid | undefined> => (await operators(g, [project])).get(project)
+
+/** The standing operator for a project, if it can hear. */
+export let standingOperatorOf = async (
+  g: Routing,
+  project: Eid,
+): Promise<Eid | undefined> =>
+  (await operators(g, [project], undefined, true)).get(project)
+
 /** A project and every project filed under it at any depth. */
 export let below = (tree: Projects, project: Eid): Eid[] => {
   let found = [project], seen = new Set(found)
@@ -317,12 +387,9 @@ let unoperated = async (
   return reach.filter((p) => !operated.has(p))
 }
 
-/** The native transcripts at work that may hear these items once they are
- * held: mid-turn, each wearing a persona whose home is a project an item
- * reached, or a project that one is filed under. One settled between turns
- * hears none of it, and an outside session hears it on its own calls, so the
- * feed never reads either. Whether an item is held yet is {@link held}'s to
- * say. */
+/** The native transcripts eligible for these projects' held news: sessions
+ * at work and the standing operator. Whether an item is held yet is
+ * {@link held}'s to say. */
 export let heirs = async (
   graph: Pick<Graph, 'vocab' | 'read' | 'get'>,
   letters: Bundle[],
@@ -375,9 +442,28 @@ export let heirs = async (
   let homed = await natives(
     graph,
     [eq(`${SESSION}.persona.persona.home`, value(homes))],
-    [`${SESSION}.persona`],
+    ['session.standing', 'session.operator'],
   )
-  return atWork(graph, eids(homed))
+  let working = await atWork(graph, eids(homed))
+  let standing = new Set(
+    eids(
+      homed.filter((b) =>
+        comp(b, SESSION).operator == true && comp(b, SESSION).standing
+      ),
+    ),
+  )
+  if (!standing.size) return working
+  // A reached address stands for the project it is filed under.
+  let named = (await graph.get(reached, ['project', 'filed'])).flatMap((b) =>
+    b.project ? [b.entity.eid] : [str(comp(b, 'filed').project)].filter(Boolean)
+  )
+  let selected = await operators(graph, [...new Set(named)], undefined, true)
+  return [
+    ...new Set([
+      ...working,
+      ...[...selected.values()].filter((s) => standing.has(s)),
+    ]),
+  ]
 }
 
 /** The letters that reached these projects (any, left out), unsaid: every
@@ -590,8 +676,7 @@ let pause = (every: Ear['every'], stop?: AbortSignal) =>
   })
 
 /** Select what this listener hears. Addressed items do not wait for a turn;
- * project-held items do, for native transcripts only. Read held items lazily:
- * a native transcript at rest must neither consume nor read its project's news.
+ * project-held items are read only for a session eligible to hear them.
  * Author exclusion and deduplication are shared by the native bus and outside
  * listeners. */
 export let pendingItems = async (
@@ -741,7 +826,7 @@ export let pending = async (
   let [owner] = await graph.read(
     and(
       eq('entity.eid', session),
-      fields('session.persona', 'session.operator'),
+      fields('session.persona', 'session.operator', 'session.standing'),
     ),
   )
   let [process] = vocab.comp('process')
@@ -779,15 +864,25 @@ export let pending = async (
   // other only what is held for projects nobody operates. Most passes find
   // nothing held, so the operators are read only when something is.
   let operator = comp(owner, SESSION).operator == true
+  let standing = operator && !!comp(owner, SESSION).standing
   let owed = async () => {
     let found = await held(graph, session, reach)
-    if (operator || !found.length) return found
-    let open = await unoperated(graph, reach, news?.projects)
+    if (!found.length) return found
+    let open: Eid[]
+    if (operator) {
+      let selected = await operators(graph, reach, news?.projects, true)
+      open = reach.filter((p) => {
+        let current = selected.get(p)
+        return current == session || (!current && working)
+      })
+    } else {
+      open = await unoperated(graph, reach, news?.projects)
+    }
     return open.length == reach.length ? found : held(graph, session, open)
   }
   return owing(
     graph,
-    await pendingItems(session, native, working, addressed, owed),
+    await pendingItems(session, native, working || standing, addressed, owed),
   )
 }
 

@@ -164,10 +164,22 @@ let routed = async (bundles: Bundle[], items: Bundle[], tx: Tx) => {
       ? str(comp(b, 'knock').about)
       : ''
   let tasks = await wearing(tx, unique(knocks.map(update)), 'task')
+  // A child can finish after its operator hands the project off. Its
+  // receipt reaches the standing successor the same way direct updates do.
+  let parent = (b: Bundle) => str(comp(senders.get(via(b)), 'spawned').parent)
+  let receipts = knocks.filter((b) =>
+    b.comment && comp(b, 'knock').outcome && parent(b) && parent(b) != target(b)
+  )
+  let recipients = unique(receipts.map(target))
+  let standing = new Set(
+    (recipients.length ? await tx.get(recipients, [SESSION]) : [])
+      .filter((b) => comp(b, SESSION).standing).map((b) => b.entity.eid),
+  )
+  let inherited = new Set(receipts.filter((b) => standing.has(target(b))))
   let direct = (b: Bundle) => {
     let sender = senders.get(via(b))
     return sender?.[HELPING] || comp(sender, SESSION).topic ||
-      tasks.has(update(b))
+      tasks.has(update(b)) || inherited.has(b)
   }
   let theirs = await answering(tx, letters)
   let routine = new Set([

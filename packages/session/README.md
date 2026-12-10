@@ -1437,11 +1437,11 @@ operated gives what is held for it to any session that works for it. A mark said
 at the hook door or beside a tool reply names the session that heard it as
 `notified.via`, as `yak session listen` does.
 
-The next session is one at work. An outside session hears what is held on its
-own calls; a native transcript hears it only mid-turn (`pending` or `running`).
-One settled between turns hears only what is addressed to it, since a settled
-transcript is never over and would otherwise wake for every alert its project
-ever gets.
+A native operator marked `session{operator: true, standing}` hears its project's
+news between turns. It stays open while quiet and takes precedence over other
+operator sessions for the project's new knocks. Ordinary native sessions hear
+project news while working (`pending` or `running`), and they wake between turns
+for items addressed to them. Outside sessions hear news on their own calls.
 
 Nothing starts a session for a held reply; it waits for one. A managed spawn in
 the project's checkout, with the thread as its brief and the project's common

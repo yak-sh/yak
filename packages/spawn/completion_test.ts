@@ -179,6 +179,39 @@ test('a run whose starter is over reports to the nearest session up its line', a
   equal(lines[0].endsWith('Fixed it; checks pass.'), true)
 })
 
+test('a standing operator hears the completion of a former operator’s child', async () => {
+  let changed = bare([
+    ...rows.filter((b) => b.entity.eid != 'parent'),
+    {
+      entity: { eid: 'parent' },
+      session: { persona: 'project-agent', operator: true, ended: true },
+    },
+    { entity: { eid: 'child' }, spawned: { parent: 'parent' } },
+    {
+      entity: { eid: 'project' },
+      project: {},
+      helper: { persona: 'project-agent' },
+    },
+    { entity: { eid: 'project-agent' }, persona: { home: 'project' } },
+    {
+      entity: { eid: 'locus' },
+      session: {
+        persona: 'project-agent',
+        operator: true,
+        standing: 'operator',
+      },
+    },
+  ])
+  await complete(changed, 'child')
+  let [report] = await changed.read('.comment.target=work&*')
+  equal(report.knock, { target: 'locus', about: 'work', outcome: 'open' })
+  let [heard] = await pending(changed, 'locus')
+  equal(heard?.item.entity.eid, report.entity.eid)
+  equal((await changed.get(['child'], ['spawned']))[0]?.spawned, {
+    parent: 'parent',
+  })
+})
+
 test('a failed run reports its exit and preserves the last account of its work', async () => {
   await complete(failure, 'child')
   let [report] = await failure.read('.comment.target=work&*')

@@ -64,7 +64,15 @@ import { Refused } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
 import { CLAIM, SESSION } from './comp.ts'
-import { ended, type Projects, projects, taken } from './listen.ts'
+import {
+  above,
+  ended,
+  operatorOf,
+  projects,
+  standingOperatorOf,
+  taken,
+} from './listen.ts'
+export { operatorOf } from './listen.ts'
 import { HELPING } from './routine.ts'
 
 type G = Pick<Graph, 'vocab' | 'read' | 'get' | 'apply'>
@@ -154,41 +162,6 @@ let projectOf = (rows: Map<Eid, Bundle>, eid: Eid): Eid => {
   return str(comp(rows.get(persona), 'persona').home)
 }
 
-// A project and every project it is filed under, nearest first.
-let above = (tree: Projects, project: Eid): Eid[] => {
-  let found = [project]
-  for (let up = tree.get(project); up && !found.includes(up);) {
-    found.push(up)
-    up = tree.get(up)
-  }
-  return found
-}
-
-/** The operator of a project still able to hear: a session a person opened
- * wearing a persona homed there or at a project it is filed under (the
- * projects ./listen.ts gives such a session what is held for), not over, the
- * one that spoke last. */
-export let operatorOf = async (
-  g: G,
-  project: Eid,
-): Promise<Eid | undefined> => {
-  if (!g.vocab.prop(SESSION, 'operator')) return
-  let homes = above(await projects(g), project)
-  if (!homes.length) return
-  let open = await g.read(
-    line`.${SESSION}.operator=true&.${SESSION}.persona.persona.home=${homes}&!${SESSION}.ended&.fields=${SESSION}.ended`,
-  )
-  let gone = await ended(g, open)
-  let live = open.filter((s) => !gone.has(s.entity.eid))
-  let last = await Promise.all(live.map(async (s) => {
-    let [entry] = await g.read(
-      line`.entry.session=${s.entity.eid}&.order=-entry.seq&.limit=1&.fields=created.at`,
-    )
-    return { eid: s.entity.eid, at: str(comp(entry, 'created').at) }
-  }))
-  return last.toSorted((a, b) => b.at.localeCompare(a.at))[0]?.eid
-}
-
 /** Where each watcher's knock goes: its session while that can hear, else
  * its project's operator, else the project. A person's goes to the session
  * standing for their conversation with their assistant ({@link standingFor}),
@@ -258,7 +231,13 @@ let DEPTH = 8
 let placed = async (g: G, eid: Eid): Promise<Bundle | undefined> =>
   (await g.read(
     line`.entity.eid=${eid}&.${SESSION}&.fields=${
-      [`${SESSION}.source`, `${SESSION}.ended`, `${SESSION}.transcript`]
+      [
+        `${SESSION}.source`,
+        `${SESSION}.ended`,
+        `${SESSION}.transcript`,
+        `${SESSION}.operator`,
+        `${SESSION}.persona`,
+      ]
         .concat(g.vocab.comp('spawned') ? ['spawned.parent'] : [])
         .concat(g.vocab.comp('helping') ? ['helping.project'] : [])
     }`,
@@ -316,8 +295,9 @@ let named = async (g: Addressing, id: string): Promise<Eid | ''> => {
  * Where a managed run's ending is reported: the task its spawn call names,
  * else the tasks it holds, and the session to knock, which is the one that
  * started it or, that one being over, the nearest up its own line that can
- * still hear. @yaks/spawn's completion writes its receipt by this, and
- * {@link knocks} leaves that receipt to be the one knock. A helper's own
+ * still hear. If that line has ended, a former operator's standing
+ * successor hears the report. @yaks/spawn's completion uses this route,
+ * and {@link knocks} leaves that receipt to be the one knock. A helper's own
  * ending (./help.ts) knocks nobody: what it did is in the graph, and what
  * needs its operator it handed up itself.
  *
@@ -349,14 +329,21 @@ export let reported = async (
   let seen = new Set<Eid>([run])
   let at = str(comp(row, 'spawned').parent) ||
     str(comp(call, 'entry').session) || str(comp(call, 'created').via)
+  let former = ''
   while (at && !seen.has(at) && seen.size < DEPTH) {
     seen.add(at)
     let s = await placed(g, at)
     if (!s) break
     if (!(await ended(g, [s])).has(at)) return { tasks, to: at }
+    if (comp(s, SESSION).operator == true) {
+      former = str(comp(s, SESSION).persona)
+    }
     at = str(comp(s, 'spawned').parent)
   }
-  return { tasks }
+  let [persona] = former ? await g.get([former], ['persona']) : []
+  let home = str(comp(persona, 'persona').home)
+  let to = home ? await standingOperatorOf(g, home) : undefined
+  return to ? { tasks, to } : { tasks }
 }
 
 // Who hears a change another way, so is not knocked for it. A comment: the

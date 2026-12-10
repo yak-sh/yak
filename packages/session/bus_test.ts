@@ -784,6 +784,68 @@ test('project-held news waits for a native turn, but addressed news never waits'
   ])
 })
 
+let operatorNews = await scene(async () => {
+  let g = await fresh()
+  await g.apply([
+    { entity: { eid: 'project' }, project: {} },
+    { entity: { eid: 'app' }, project: {}, filed: { project: 'project' } },
+    { entity: { eid: 'persona' }, persona: { home: 'project' } },
+    {
+      entity: { eid: 'hello' },
+      email: { address: 'hello@example.app' },
+      filed: { project: 'app' },
+    },
+    ...['locus', 'chat', 'busy-chat'].flatMap((id) => [
+      {
+        entity: { eid: id },
+        session: {
+          persona: 'persona',
+          operator: true,
+          ...id == 'locus' ? { standing: 'project operator' } : {},
+        },
+      },
+      {
+        entity: { eid: id + '-ask' },
+        entry: { session: id },
+        using: {},
+        content: { body: 'Hello' },
+      },
+      ...id == 'busy-chat' ? [] : [{
+        entity: { eid: id + '-reply' },
+        entry: { session: id },
+        output: { source: id + '-ask' },
+        content: { body: 'Hi' },
+      }],
+    ]),
+    {
+      entity: { eid: 'project-mail' },
+      mail: { from: 'owner@example.app', target: 'hello' },
+      doc: { title: 'Project mail' },
+    },
+    {
+      entity: { eid: 'project-knock' },
+      knock: { target: 'app' },
+      doc: { body: 'Project knock' },
+    },
+  ], { trusted: true })
+  let pass = scope()
+  pass.items.add('project-mail')
+  pass.items.add('project-knock')
+  let lines = await due(g, pass)
+  await give(g, lines)
+  return {
+    delivered: lines.map(({ session, item }) => [session, item.entity.eid])
+      .sort(),
+    repeated: (await due(g, pass)).map(({ item }) => item.entity.eid),
+  }
+})
+
+test('the bus wakes the standing operator for project mail and knocks once', () =>
+  assertEquals(operatorNews(), {
+    delivered: [['locus', 'project-knock'], ['locus', 'project-mail']],
+    repeated: [],
+  }))
+
 // A decision and an assigned record are correspondence even without a claim.
 // Neither is a task: a person's comment on an open task is the task's to take
 // up (`taken`), not its creator's.
