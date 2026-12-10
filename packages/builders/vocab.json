@@ -176,7 +176,7 @@
             "entry.session",
             "cost.dollars"
           ],
-          "description": "the dollars its calls spent, summed: each call's own `cost` and the entries of each session a call opened; absent where none records any"
+          "description": "the dollars its calls spent, summed: each call's own `cost` and the entries of each session a call opened; absent where none records any. Read only where named (`.fields=build.cost`): a whole `build` leaves it out"
         },
         "inputs": {
           "$id": "urn:uuid:ab78b2ef-e6fa-4e72-8cbf-ad212e2315cd",

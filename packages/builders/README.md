@@ -94,7 +94,9 @@ true}` (@yaks/model), whatever becomes of the build.
 The model adapter keeps only the outputs of a model's answer: what its session
 spent is its entries'. `build.cost` is computed, never stored: every call the
 build made, each call's own `cost` and the entries of the session the model tool
-opened for it, summed. `derived()` in `@yaks/builders/vocab` is its SQL.
+opened for it, summed. It is read only where a query names it
+(`.fields=build.cost`), since it walks whole transcripts. `derived()` in
+`@yaks/builders/vocab` is its SQL.
 
 Each output lists only the selected input entities it used. **Wiring** is the
 builder definition's mapping from an output slot's reference properties to

@@ -3,6 +3,11 @@
 // whose source it is: the `cost` a code tool's answer carried onto its call,
 // and the entries of the session the model tool opened for it
 // (`session.source`), which record what each request cost (@yaks/session).
+//
+// The sum walks every entry of those sessions, thousands for one build, so a
+// whole read of `build` leaves it out, as `session.cost` is left out of a
+// session's: `.fields=build.cost` asks for it. A listing of an app's 17 builds
+// read 119,401 rows to give each its cost (bug 10bd02a0).
 
 import type { DerivedProp } from '@yaks/sql'
 import {
@@ -17,9 +22,11 @@ import {
   unionAll,
 } from '@yaks/sql/core'
 
-/** `build.cost` as SQL, for @yaks/sqlite's derived-property registry. */
+/** `build.cost` as SQL, for @yaks/sqlite's derived-property registry, read
+ * only where a query names it. */
 export let buildCost: DerivedProp = {
   tag: 'number',
+  whole: false,
   expr: (owner) => {
     let calls = {
       from: table('call', 'c'),
