@@ -31,6 +31,13 @@ let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
 let rows = async (g: Graph, q: string) => await g.read(whole(`${q}&*`))
 let one = async (g: Graph, eid: string) => (await g.get([eid]))[0]
+// `build.cost` walks whole transcripts, so only a read that names it has it.
+let costOf = async (g: Graph, eid: string) =>
+  comp(
+    (await g.read(whole(`.entity.eid=${eid} .fields=build.cost`)))[0],
+    'build',
+  )
+    ?.cost
 // A build and an output, found by their keys.
 let runOf = async (
   g: Graph,
@@ -1280,7 +1287,7 @@ test('generated audio answers once instead of its companion prose', async () => 
       !!output.chosen,
     ),
   )
-  assertEquals(comp(await one(g, build), 'build')?.cost, 0.08)
+  assertEquals(await costOf(g, build), 0.08)
   assertEquals((await rows(g, '.cost')).length, 1)
   assertEquals(failed, [])
   // A copied failed build can recover the same paid call without reconciling.
@@ -1307,7 +1314,7 @@ test('generated audio answers once instead of its companion prose', async () => 
   await g.apply([again!])
   assertEquals((await rows(g, `.output.source=${call.entity.eid}`)).length, 1)
   assertEquals(await outOf(g, build), output!.entity.eid)
-  assertEquals(comp(await one(g, build), 'build')?.cost, 0.08)
+  assertEquals(await costOf(g, build), 0.08)
 })
 
 test('prose a model writes beside a tool call is not its answer', async () => {
@@ -1351,10 +1358,9 @@ test("a build's cost sums what its calls said and its sessions spent", async () 
     },
   }
   let { g, runner } = await shop({}, [], [paid])
-  let cost = async (build: string) => comp(await one(g, build), 'build')?.cost
   await g.apply([source('a'), builder()])
   let build = await runOf(g, ['a'])
-  assertEquals(await cost(build), undefined)
+  assertEquals(await costOf(g, build), undefined)
   await drive(g, runner, build)
   let [asked] = await calls(g, build)
   assertEquals(comp(await one(g, asked.entity.eid), 'cost'), {
@@ -1363,7 +1369,7 @@ test("a build's cost sums what its calls said and its sessions spent", async () 
   })
   await g.apply([source('a', 'second')])
   await drive(g, runner, build)
-  assertEquals(await cost(build), 0.5)
+  assertEquals(await costOf(g, build), 0.5)
 
   let { g: m, runner: r } = await shop()
   await m.apply([source('a'), {
@@ -1380,7 +1386,7 @@ test("a build's cost sums what its calls said and its sessions spent", async () 
     usage: { input_tokens: 10 },
     cost: { dollars: 0.125, reported: true },
   }])
-  assertEquals(comp(await one(m, modeled), 'build')?.cost, 0.125)
+  assertEquals(await costOf(m, modeled), 0.125)
 })
 
 test('a model builder renders an empty selected collection in its prompt', async () => {
