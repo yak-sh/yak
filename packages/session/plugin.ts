@@ -1,5 +1,6 @@
 import { resultEntries } from './result-entry.ts'
 import { sequencing } from './append.ts'
+import { answering } from './answering.ts'
 import { weighing } from './cost.ts'
 // The package as a graph plugin: the vocabulary, the rules, and the audit.
 //
@@ -32,7 +33,8 @@ export type SessionOpts = AuditOpts
  * hook that refuses a take of a held lock, refuses a component of this
  * package's that names the wrong kind of entity, and weighs a request's `cost`
  * at its model's price where the provider reported none ({@link weighing}),
- * and marks a knock that is a helper's to take (./routine.ts);
+ * marks a knock that is a helper's to take (./routine.ts), and links a
+ * person's new words to the replies they answer (./answering.ts);
  * an `authorize` hook that holds a write through a door's session to its own
  * writer ({@link attributing});
  * and an `audit` hook that records a collision after the rollback.
@@ -64,15 +66,18 @@ export let sessions = (opts: SessionOpts = {}): Plugin => {
         after(naming(b, tx, err), (named) =>
           after(resultEntries(named, tx, err), (joined) =>
             after(
-              sequencing(joined, tx, err),
+              after(
+                sequencing(joined, tx, err),
+                (sequenced) =>
+                  answering(sequenced, tx, err, ctx),
+              ),
               (placed) =>
                 after(
                   weighing(placed, tx, err),
                   (weighed) =>
                     after(
                       reopening(weighed, tx, err),
-                      (reopened) =>
-                        routing(reopened, tx, err, ctx),
+                      (reopened) => routing(reopened, tx, err, ctx),
                     ),
                 ),
             ))),

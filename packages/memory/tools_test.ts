@@ -66,6 +66,12 @@ let around: VocabDoc = {
       to: { ...ref, death: 'cascade' },
     }, true),
     worked: comp(),
+    answers: comp(),
+    output: comp({ source: ref }),
+    call: comp({ to: ref, name: { type: 'string' }, args: { type: 'object' } }),
+    ask: comp({}),
+    notice: comp({}),
+    result: comp({ call: ref }),
     cites: comp({ hash: { type: 'string' } }),
     claim: comp({ session: ref }),
     quarantined: comp({
@@ -202,6 +208,36 @@ test('words said a moment ago are read in from the session, then marked', async 
   await write(g, await hearing.memory_save!(saving, g) as Bundle[], agent)
   assertEquals(asked, ['s1'])
   assertEquals(await marks(g), ['s1.1'])
+})
+
+test("cited words of a person's are handed after what they answer", async () => {
+  let g = fresh()
+  await writers(g)
+  await write(g, [{ entity: { eid: 'jeff' }, doc: { title: 'Jeff' } }])
+  await write(g, [{
+    ...said('s1', 1, 'I propose four goals\n\n- ten paying'),
+    output: {},
+  }], agent)
+  await write(g, [said('s1', 2, 'those sound good')], jeff)
+  await write(g, [
+    { entity: { eid: 'v1' }, task: {} },
+    { entity: { eid: 'l1' }, edge: { from: 'v1', to: 's1.2' }, cites: {} },
+    { entity: { eid: 'l2' }, edge: { from: 's1.2', to: 's1.1' }, answers: {} },
+  ], agent)
+  // Cited without a memory's mark: a person's entry is their words still.
+  let [, , head, answered, ...rest] = (await quotes(g, ['v1'])).get('v1')!
+    .split('\n')
+  assert(/ · Jeff · .* · in /.test(head), head)
+  assert(
+    /^In answer to .* · 2026-09-01 \d\d:\d\d UTC:$/.test(answered),
+    answered,
+  )
+  assertEquals(rest, [
+    '> > I propose four goals',
+    '> >',
+    '> > - ten paying',
+    '> those sound good',
+  ])
 })
 
 test('what cites a memory is handed its words whole, with who, when and why', async () => {
@@ -630,22 +666,61 @@ let transcript = async (g: G) => {
   await write(g, [said('s2', 5, 'elsewhere')])
 }
 
+// The conversation memory_around says, as the line of words each entry is
+// drawn with, minus the ids.
+let conversed = async (g: G, args: Record<string, unknown>) =>
+  String(part((await ask('memory_around', args, g))[0], 'content').body)
+    .split('\n\n').map((l: string) =>
+      l.split('\n').at(-1)!.replace(/^#\S+ · /, '')
+    )
+
 test('around reads an entry as grep -C reads a line', async () => {
   let g = fresh()
   await transcript(g)
-  let seqs = async (args: Record<string, unknown>) =>
-    (await ask('memory_around', args, g)).map((b) => part(b, 'entry').seq)
-  assertEquals(await seqs({ id: 's1.5', before: 2, after: 1 }), [2, 4, 5, 6])
-  assertEquals(await seqs({ id: 's1.5' }), [1, 2, 4, 5, 6, 7, 9])
-  assertEquals(await seqs({ id: 's1.1', before: 0, after: 0 }), [1])
-  // Whole: every component rides back, the words among them.
-  let [e] = await ask('memory_around', { id: 's1.9', before: 0 }, g)
-  assertEquals(part(e, 'content').body, 'line 9')
+  let lines = (args: Record<string, unknown>) => conversed(g, args)
+  assertEquals(await lines({ id: 's1.5', before: 2, after: 1 }), [
+    'line 2',
+    'line 4',
+    'line 5',
+    'line 6',
+  ])
+  assertEquals((await lines({ id: 's1.5' })).length, 7)
+  assertEquals(await lines({ id: 's1.1', before: 0, after: 0 }), ['line 1'])
   await assertRejects(
     () => ask('memory_around', { id: 's1' }, g),
     Refused,
     'no transcript entry',
   )
+})
+
+test('around says who said what, and each tool call, result or notice in a line, never a request', async () => {
+  let g = fresh()
+  await writers(g)
+  await write(g, [{ entity: { eid: 'jeff' }, doc: { title: 'Jeff' } }])
+  await write(g, [{ entity: { eid: 's1' }, doc: { title: 'S-1' } }])
+  await write(g, [said('s1', 1, 'set the goals')], jeff)
+  await write(g, [
+    { entity: { eid: 'k' }, entry: { session: 's1', seq: 2 }, ask: {} },
+    {
+      entity: { eid: 'c' },
+      entry: { session: 's1', seq: 3 },
+      call: { name: 'goal_new', args: { title: 'x'.repeat(400) } },
+    },
+    { ...said('s1', 4, 'made V-1\nand V-2'), result: {} },
+    { ...said('s1', 5, 'T-1 ended'), notice: {} },
+    { ...said('s1', 6, 'I set four goals.\n\nMore?'), output: {} },
+  ], agent)
+  let [said_] = await ask('memory_around', { id: 's1.1', after: 9 }, g)
+  let text = part(said_, 'content').body as string
+  let lines = text.split('\n\n').map((l) => l.replace(/^#\S+ · /, ''))
+  assert(lines[0].startsWith('Jeff · 2026-09-01 '), lines[0])
+  assert(lines[0].endsWith('\nset the goals'), lines[0])
+  assert(lines[1].startsWith('call goal_new {"title":"xxx'), lines[1])
+  assert(lines[1].endsWith('…') && lines[1].length < 200, lines[1])
+  assertEquals(lines[2], 'result made V-1 and V-2')
+  assertEquals(lines[3], 'notice T-1 ended')
+  assert(lines[4].startsWith('S-1 · '), lines[4])
+  assert(text.endsWith('I set four goals.\n\nMore?'), text)
 })
 
 // A task, two comments on it, a reply to the first and a reply to that.

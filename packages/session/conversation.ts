@@ -28,6 +28,7 @@ import {
   type ReactNode as Node,
   useContext,
 } from 'react'
+import { theirs } from './theirs.ts'
 import { Host, type Options } from '@yaks/markdown'
 import {
   Attachments,
@@ -55,6 +56,7 @@ import { markdown } from './prose.ts'
 
 export { type Joined, joined } from './joined.ts'
 export { markdown } from './prose.ts'
+export { NOT_INPUT, theirs } from './theirs.ts'
 
 type Comp = Record<string, unknown>
 let comp = (b: Bundle | undefined, name: string) =>
@@ -557,30 +559,6 @@ export let thought = (b: Bundle): Said | undefined =>
       is: 'step',
     }
     : undefined
-
-/** What a transcript's kinds are that are none of the person's words. */
-export let NOT_INPUT = [
-  'operator_stopped',
-  'output',
-  'result',
-  'refusal',
-  'exception',
-  'notice',
-  'task_context',
-  'failed',
-  'stop',
-  'interrupted',
-  'call',
-  'reasoning',
-  'ask',
-  'prompt',
-  'tool_progress',
-]
-
-/** A person's own words: an entry with words that is none of the other
- * kinds. */
-export let theirs = (b: Bundle): boolean =>
-  !!comp(b, 'content')?.body && !NOT_INPUT.some((c) => b[c])
 
 /** What a person wrote. A task's first input is the task itself as JSON (its
  * row, and on older sessions its comments): its body is what they wrote. */

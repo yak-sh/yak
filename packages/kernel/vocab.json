@@ -501,6 +501,15 @@
       },
       "description": "somebody checked this entity against what it claims and found it holds; only the act of checking writes it, never an edit to the entity"
     },
+    "answers": {
+      "$id": "urn:uuid:7ec280ef-a3ee-4d2d-be3c-6708e4c0ca42",
+      "component": true,
+      "type": "object",
+      "edge": "answers",
+      "reversed": "answered by",
+      "properties": {},
+      "description": "edge tag: a person's words answer that: from their transcript entry to each model output they had not yet answered, the newest few, written when the entry is captured. A short answer (\"those sound good\", \"option 2\") is read with what it answers"
+    },
     "wants": {
       "$id": "urn:uuid:dde65506-dd1b-4897-995c-8055f6db0914",
       "component": true,

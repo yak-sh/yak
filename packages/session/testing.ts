@@ -76,6 +76,13 @@ let doc: VocabDoc = {
       reversed: 'worked on by',
       properties: {},
     },
+    answers: {
+      component: true,
+      type: 'object',
+      edge: 'answers',
+      reversed: 'answered by',
+      properties: {},
+    },
   },
 }
 

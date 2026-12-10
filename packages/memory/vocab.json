@@ -328,7 +328,7 @@
         "done": "Looked back over the conversation",
         "icon": "read"
       },
-      "description": "Return whole transcript entries around an entry, in order, including tool calls and results. before and after count entries. Refuses a non-entry id.",
+      "description": "The conversation around a transcript entry, in order: who said what, whole, and each tool call, result, thought or notice as one line, each line with its id. before and after count lines, requests to a model left out (what a request used and cost is its own read). Refuses a non-entry id.",
       "input": {
         "id": {
           "type": "string",
