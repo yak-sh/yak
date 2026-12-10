@@ -9,6 +9,7 @@ import { sessionDoc } from './comp.ts'
 import { sessionViews } from './lines.ts'
 import { asks } from './name.ts'
 import { define } from '@yaks/render'
+import { views as genericViews } from '@yaks/render/views'
 import { views as processViews } from '@yaks/process/views'
 import { processDoc } from '@yaks/process/vocab'
 
@@ -103,4 +104,26 @@ test('a session’s Title is what it works on, never the command that launched i
     }, 'plain')
   assertEquals(title({ [asks('s1').claim]: [task] }), 'Fix the cake')
   assertEquals(title({}), '#s1')
+})
+
+test('a reference to an operator names the recipient independently of their work history', () => {
+  let views = define([...sessionViews.renderers, ...genericViews.renderers])
+  let session = { entity: { eid: 's1' }, session: { id: 's1', operator: true } }
+  let task = { entity: { eid: 't1' }, doc: { title: 'Fix the cake' } }
+  let ctx = {
+    id: () => 'S-3',
+    query: (q: string) => q == asks('s1').work ? [task] : [],
+  }
+  let reference = (b: Bundle) =>
+    render(views, b, 'Reference.Inline', vocab, ctx, 'plain')
+  assertEquals(reference(session), 'S-3')
+  assertEquals(
+    reference({ ...session, doc: { title: 'TaskMaster' } }),
+    'TaskMaster',
+  )
+  assertEquals(reference({ ...session, session: { id: 's1' } }), 'Fix the cake')
+  assertEquals(
+    render(views, session, 'Title', vocab, ctx, 'plain'),
+    'Fix the cake',
+  )
 })

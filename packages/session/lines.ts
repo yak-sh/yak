@@ -112,6 +112,10 @@ let tile: Rendering = (b, h, ctx) => {
 // launched it. A host that holds none of it names it by its id.
 let title: Rendering = (b, h, ctx) => {
   let s = ctx as typeof ctx & Shown<unknown>
+  // A reference addresses the operator, whose conversation spans many tasks.
+  if (ctx.in == 'Reference' && comp(b, SESSION)?.operator == true) {
+    return h('span', null, String(comp(b, 'doc')?.title || s.id(b)))
+  }
   let read = Object.fromEntries(
     Object.entries(asks(b.entity.eid)).map(([k, q]) => [k, s.query?.(q)]),
   ) as Read
