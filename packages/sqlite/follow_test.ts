@@ -66,6 +66,19 @@ test('a file is added the columns its tables lack', () => {
   ])
 })
 
+test('an index on a column a standing table gains is built after the column', () => {
+  let db = fresh()
+  add(db, [log([{ name: 'at', type: 'text' }]), {
+    t: 'create index',
+    name: 'log.at',
+    on: 'log',
+    cols: [col('at')],
+    ifNot: true,
+  }])
+  assertEquals(columns(db, 'log'), ['id', 'at'])
+  assertEquals(objects(db, { name: 'log.at' }).length, 1)
+})
+
 test('a pass reads the columns only of tables that stood declared otherwise', () => {
   let db = fresh(), asked: unknown[] = []
   let query = db.query.bind(db)

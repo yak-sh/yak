@@ -129,17 +129,22 @@ export let grow = (
   })
 }
 
-/** Run `stmts`, each of which only adds what is missing, then the columns
- * their standing tables lack, in one unit under the write lock. An index over
- * a populated table is owed rather than built, and a unique index the rows
- * already there break is left unbuilt and returned for the caller to report
- * (./owe.ts). */
+/** Run `stmts`, each of which only adds what is missing, in one unit under
+ * the write lock: their tables, then the columns the standing ones lack, then
+ * everything else, so an index, trigger or view naming a column a table gained
+ * finds it there. An index over a populated table is owed rather than built,
+ * and a unique index the rows already there break is left unbuilt and
+ * returned for the caller to report (./owe.ts). */
 export let add = (driver: Driver, stmts: Stmt[]): Error[] =>
   unit(driver, () => {
     let held = catalogue(driver)
-    let left = build(driver, stmts)
-    for (let s of grow(driver, stmts, held)) driver.query(s)
-    return left
+    let tables = stmts.filter((s) => s.t == 'create table')
+    let left = build(driver, tables)
+    for (let s of grow(driver, tables, held)) driver.query(s)
+    return [
+      ...left,
+      ...build(driver, stmts.filter((s) => s.t != 'create table')),
+    ]
   })
 
 /** What a composed schema names, for {@link follow} to shed what a file holds
