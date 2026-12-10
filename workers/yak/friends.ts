@@ -30,7 +30,7 @@ import type { Who } from './session.ts'
 import { vouched } from './session.ts'
 import { asCaller, type Ctx } from './tool.ts'
 import { EID, flag, refuse, str, text } from '@yaks/tools/arguments'
-import type { Update } from './operator-updates.ts'
+import type { Update } from '@yaks/platform/operator-updates'
 import type { Row as ToolRow } from './tool-words.ts'
 
 export type { Befriended, Seen, Shared }

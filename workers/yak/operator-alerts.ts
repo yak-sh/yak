@@ -1,5 +1,5 @@
 // How a space's Operator tells its person something away from the page. What
-// it tells them is a notification in their Updates (operator-updates.ts
+// it tells them is a notification in their Updates (@yaks/platform/operator-updates
 // `notification`), and each one the Operator writes a person is also told to
 // them the way they chose (`operator_alerts{channel}`, on their directory
 // row): a notification on each browser they allowed (@yaks/push); a text to
@@ -203,7 +203,7 @@ let waitingOn = async (
   space: string,
 ) => {
   try {
-    let { alertUpdatesOf } = await import('./operator-updates.ts')
+    let { alertUpdatesOf } = await import('@yaks/platform/operator-updates')
     let [listed, read] = await Promise.all([
       listsOf(env, person, space),
       alertUpdatesOf(store, person, space),
@@ -265,7 +265,7 @@ let replyAt = async (
 ) => {
   let to = part(row, 'reply')?.to
   if (!to) return undefined
-  let { placed } = await import('./operator-updates.ts')
+  let { placed } = await import('@yaks/platform/operator-updates')
   let { chatAt } = await import('./updates.ts')
   let [words] = await store.g.get([String(to)])
   let from = await placed(store, words)
@@ -383,7 +383,7 @@ let assignee = (row: Bundle) => String(part(row, 'filed')?.assignee ?? '')
  * way they chose (`alert`). */
 export let notificationSend = (ctx: Ctx, space: Space, store: Store): Tool =>
   told(async ({ words, subject, about, via, from }) => {
-    let { notification } = await import('./operator-updates.ts')
+    let { notification } = await import('@yaks/platform/operator-updates')
     let row = notification({
       to: ctx.person,
       words,

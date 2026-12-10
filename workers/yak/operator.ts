@@ -262,7 +262,7 @@ import { imageNew } from './operator-images.ts'
 import { voiceTools } from './operator-voices.ts'
 import { googleAccounts, googleTold, googleTools } from './operator-google.ts'
 import { apiCall, integrationsTold } from './operator-integrations.ts'
-import { notification } from './operator-updates.ts'
+import { notification } from '@yaks/platform/operator-updates'
 import {
   type Lending,
   pickTools,
@@ -385,7 +385,7 @@ let ON_TASK =
   ' This session carries on that task: its conversation and tools are recorded on it. Set status done on it only when the requested work is finished; leave it open when asking a question, reporting a limit, or explaining unfinished work.'
 
 // What every session is told where it is given the tool that asks the person
-// it works for to choose (operator-updates.ts).
+// it works for to choose (@yaks/platform/operator-updates).
 let ASKING =
   ' Ask the person you work for: the question reaches them in their Updates under Needs you, with a button for each choice, and what they choose comes back to you in your conversation with them. It is shown alone there, read later and apart from this conversation, so its question says in plain words, to them, what it is about and what choosing does. It is also told to them the way they chose to be alerted, so it reaches them away from this conversation; send no notification_send about it. Use it for a choice that is theirs to make (spending money, sending to people, deleting, or between options of an app), not to confirm routine work or to ask which way to build something. A choice can show what it means beside it, by an id in its shows: an image’s attachment id (from image_new, or a file sent in the conversation), a doc’s id for prose, or a draft’s id (from app_files) to show that draft of an app as it stands, each on its own preview, so options can be chosen between; an app’s eid shows their own draft of it.'
 

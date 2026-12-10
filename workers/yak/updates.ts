@@ -9,7 +9,7 @@ import {
 // from its Operator a person can reply to, at `/<space>/updates`
 // (@yaks/platform/routes `talkPath('updates', …)`), beside the chat app's side
 // (operator-page.ts `updatesPage`). They are @yaks/inbox's, read in the
-// Operator's store (operator-updates.ts): what needs the person first, with a
+// Operator's store (@yaks/platform/operator-updates): what needs the person first, with a
 // button for each choice, then what happened, newest first. A choice, or
 // words about one, go into their conversation, and the chat they went to
 // opens. Every space's together are at `/updates` (`allUpdatesCards`), the
@@ -24,7 +24,7 @@ import { operatorDoor } from './build-door.ts'
 import { backTo, chatPath, talkPath } from '@yaks/platform/routes'
 import { apex } from '@yaks/platform/host'
 import { browserImmutable } from '@yaks/platform/kept'
-import type { Update } from './operator-updates.ts'
+import type { Update } from '@yaks/platform/operator-updates'
 import {
   type Apps,
   bySha,
@@ -95,7 +95,7 @@ export type Missed = { space: Space; error: unknown }
 type Asking = { seen?: boolean; filter?: UpdateFilter; dir?: Directory }
 
 /** A person's Updates across the spaces they stand in: @yaks/inbox read in
- * each space's Operator store (operator-updates.ts), as one list, what needs
+ * each space's Operator store (@yaks/platform/operator-updates), as one list, what needs
  * them first and then newest first, each with its space, and how many wait
  * on them in all and in each space (`by`, by slug). A space whose Operator
  * did not answer is left out, its failure in `missed` for the caller. One space's Updates

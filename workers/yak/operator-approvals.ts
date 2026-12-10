@@ -67,13 +67,7 @@ import { decisionRequest } from '@yaks/platform/operator-decisions'
 import { caught } from '@yaks/workerd/defects'
 import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
-import {
-  entryStatus,
-  steered,
-  type Tool,
-  type ToolContext,
-  topOf,
-} from '@yaks/session'
+import { steered, type Tool, type ToolContext, topOf } from '@yaks/session'
 import { integrationNamed } from '@yaks/session/conversation'
 import { Button, Form, Logo } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
@@ -104,6 +98,7 @@ import {
 import { directoryOf } from './directory.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
+import { settledBy } from '@yaks/platform/operator-updates'
 import { opened, seal } from '@yaks/platform/token'
 import { refuse, text } from '@yaks/tools/arguments'
 import { needed } from './tools.ts'
@@ -558,26 +553,6 @@ let againOf = async (
     ),
   )).flat()
 }
-
-// When approvals stopped lapsing: a row whose `expires` passed before
-// this had lapsed unanswered, and asks nothing now.
-let LAPSING = '2026-12-05T04:02:41Z'
-
-/** Why approval `a`, which nobody answered, is settled though nothing
- * marked it (`SETTLED`), if it is: it lapsed while approvals did, or the
- * run that asked it, a run of its own (a helper's, not the conversation it
- * works for), stopped or failed first. A run that finished after asking
- * waits on the person, as it asked. */
-export let settledBy = async (
-  g: Store['g'],
-  a: Approval,
-): Promise<string | undefined> =>
-  a.expires && a.expires < LAPSING
-    ? SETTLED.lapsed
-    : await topOf(g, a.session) != a.session &&
-        ['stopped', 'failed'].includes(await entryStatus(g, a.session))
-    ? SETTLED.ended
-    : undefined
 
 /** The decision asking `person` about the approval `eid`. */
 export let askOf = (eid: string, person: string) =>

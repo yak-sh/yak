@@ -498,9 +498,11 @@ export class Builder extends Durable {
             return no(400, 'Choose a handoff request, report or overview.')
           }
           // What happened in the space, for its people's Updates
-          // (operator-updates.ts `tell`).
+          // (build-door.ts `tell`).
           if (url.pathname == '/operator/tell') {
-            let { notification } = await import('./operator-updates.ts')
+            let { notification } = await import(
+              '@yaks/platform/operator-updates'
+            )
             let { store } = await this.#stored()
             await store.g.apply([notification(await request.json(), space)], {
               trusted: true,

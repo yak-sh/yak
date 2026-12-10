@@ -27,7 +27,7 @@ import type { Who } from './session.ts'
 import { vouched } from './session.ts'
 import { APP, inApp, owner, SPACE } from './tool.ts'
 import { EID, flag, refuse, str } from '@yaks/tools/arguments'
-import type { Update } from './operator-updates.ts'
+import type { Update } from '@yaks/platform/operator-updates'
 import type { Row as ToolRow } from './tool-words.ts'
 import { FRIEND, recipientOf } from './friends.ts'
 

@@ -326,7 +326,7 @@ export let operatorConfig: Config = {
     // (chat.ts): each answer a row @yaks/chat's `chat_post` posts through the
     // chatter the store lends for its platform.
     { use: '@yaks/chat', facets: ['vocab', 'effects'] },
-    // A person's Updates from the Operator (operator-updates.ts): what it
+    // A person's Updates from the Operator (@yaks/platform/operator-updates): what it
     // tells them, which of it answers what they wrote, and what each has
     // read.
     {

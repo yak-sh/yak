@@ -50,7 +50,7 @@ import type { Env } from './env.ts'
 import { skillAt } from './skill-page.ts'
 import { accounted } from './meter.ts'
 import { onMachine } from '@yaks/platform/operator-machine'
-import { notification } from './operator-updates.ts'
+import { notification } from '@yaks/platform/operator-updates'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { refuse } from '@yaks/tools/arguments'
 

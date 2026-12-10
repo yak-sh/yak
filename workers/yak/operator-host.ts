@@ -15,8 +15,8 @@ import {
   openedIn,
   updateCounts,
   updatesOf,
-  updating,
-} from './operator-updates.ts'
+} from '@yaks/platform/operator-updates'
+import { updating } from './operator-updates.ts'
 import { elapsed } from '@yaks/workerd/hops'
 import {
   addressed,
@@ -2658,7 +2658,7 @@ let told = async (
   id: string,
   say: string,
 ) => {
-  let { notification } = await import('./operator-updates.ts')
+  let { notification } = await import('@yaks/platform/operator-updates')
   let how = request.channel == 'texted' ? 'text' : 'letter'
   let root = await rootAt(store, request.space, member)
   let [held] = await store.g.get([root], ['session'])

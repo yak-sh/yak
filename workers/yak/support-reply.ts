@@ -38,7 +38,7 @@ import {
   type Thread,
   told,
 } from './support.ts'
-import type { Telling } from './operator-updates.ts'
+import type { Telling } from '@yaks/platform/operator-updates'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { topOf } from '@yaks/session'
 
@@ -169,7 +169,7 @@ export let heard = async (
   store: Store,
   c: Carried,
 ): Promise<{ session: string | null }> => {
-  let { notification } = await import('./operator-updates.ts')
+  let { notification } = await import('@yaks/platform/operator-updates')
   let session = c.session
     ? await conversation(store, c.session, c.person)
     : null

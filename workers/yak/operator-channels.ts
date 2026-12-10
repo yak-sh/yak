@@ -215,7 +215,7 @@ export type Request = {
   model?: string
   provider?: string
   // What in their Updates the words answer, on the `update` channel
-  // (operator-updates.ts); the wake-up that fired, on the `wake` channel;
+  // (@yaks/platform/operator-updates); the wake-up that fired, on the `wake` channel;
   // the letter or text of the Operator's that they reply to, on the `letter`
   // and `texted` channels; that reply, on the `escalated` channel; the eid
   // on their machine of what it told of, on the `machine` channel; the
@@ -2284,7 +2284,7 @@ export let handleChannels = (
       // the caller's for a phone call's, everyone's in the space for a voice
       // room's, and the notice in Updates points to it.
       if (request.channel == NOTES) {
-        let { notification } = await import('./operator-updates.ts')
+        let { notification } = await import('@yaks/platform/operator-updates')
         let { madeDoc, POINTED } = await import(
           '@yaks/platform/operator-docs'
         )

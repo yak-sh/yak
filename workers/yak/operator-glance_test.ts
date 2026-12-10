@@ -4,7 +4,7 @@ import { equal, test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
 import { operatorMemory } from './operator-testing.ts'
 import { rootOf } from '@yaks/platform/operator-root'
-import { notification } from './operator-updates.ts'
+import { notification } from '@yaks/platform/operator-updates'
 import {
   type Glance,
   looks,
@@ -80,7 +80,7 @@ await store.g.apply([
     ...at(),
   },
 ], { trusted: true })
-// Answered by their press (operator-updates.ts), at 20:20.
+// Answered by their press (@yaks/platform/operator-updates), at 20:20.
 await store.g.apply([{
   entity: { eid: potluck },
   decided: { choice: 'Friday', by: person, at: '2026-11-06T20:20:00.000Z' },

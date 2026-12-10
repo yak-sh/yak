@@ -20,7 +20,7 @@ import type { Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { updates } from './updates.ts'
 import { AGAIN, AHEAD, FRAME, READY } from '@yaks/ui/navigate'
-import type { Telling } from './operator-updates.ts'
+import type { Telling } from '@yaks/platform/operator-updates'
 import { SPACE } from './build-door.ts'
 import { updatesAt } from '@yaks/platform/updates-view'
 

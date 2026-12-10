@@ -46,7 +46,7 @@ import { spaceOf } from '@yaks/platform/operator-root'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { paged } from './build-door.ts'
 import { PROTOCOL, protocolled } from './protocol.ts'
-import { updatesOf, waitingOf } from './operator-updates.ts'
+import { updatesOf, waitingOf } from '@yaks/platform/operator-updates'
 
 /** How long a socket's held seat stands unread: older, it is read again on
  * the socket's next frame or delivery, so a person whose seat was taken away

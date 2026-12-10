@@ -1,4 +1,4 @@
-// A person's Updates from their space's Operator (operator-updates.ts): what
+// A person's Updates from their space's Operator (@yaks/platform/operator-updates): what
 // it asks them, what it tells the space, a choice or words sent back into
 // their conversation, and what each has read.
 import { test } from '@yaks/testing'
@@ -18,8 +18,8 @@ import {
   entryAt,
   notification,
   type Update,
-  updating,
-} from './operator-updates.ts'
+} from '@yaks/platform/operator-updates'
+import { updating } from './operator-updates.ts'
 import { parseHTML } from 'linkedom'
 import { allUpdatesPage, chatPage, updatesPage } from './operator-page.ts'
 import { chatAt, shownAnswer, updatesAnswer, updatesApply } from './updates.ts'

@@ -11,7 +11,7 @@ import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
-import { updatesOf } from './operator-updates.ts'
+import { updatesOf } from '@yaks/platform/operator-updates'
 
 let p = platform('operator-decide')
 let [ada, eid] = [crypto.randomUUID(), crypto.randomUUID()]

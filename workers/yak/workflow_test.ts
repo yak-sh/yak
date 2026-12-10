@@ -18,7 +18,7 @@ import { appArrived } from './app-texts.ts'
 import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { SPACE } from './build-door.ts'
 import { KERNEL } from '@yaks/platform/meta'
-import type { Update } from './operator-updates.ts'
+import type { Update } from '@yaks/platform/operator-updates'
 
 let NUMBER = '+12695550100'
 let words = {

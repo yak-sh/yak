@@ -200,7 +200,7 @@ import {
   mentionsOf,
   waitsOf,
 } from './operator-lists.ts'
-import type { UpdateCounts } from './operator-updates.ts'
+import type { UpdateCounts } from '@yaks/platform/operator-updates'
 import { talkBeside } from './talk-beside.ts'
 import { ActivityLists } from '@yaks/platform/operator-activity-view'
 import { ConnectedAgents } from '@yaks/platform/connected-activity-view'

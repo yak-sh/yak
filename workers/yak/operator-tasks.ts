@@ -42,7 +42,7 @@ export let workDocs = [taskDoc, goalDoc, spawnDoc, kernelDoc]
 
 // A decision is the Operator's question to the person it works for: it asks
 // with decision_new, and the person answers in their Updates, whose answer
-// goes on into their conversation (operator-updates.ts), or in their own
+// goes on into their conversation (@yaks/platform/operator-updates), or in their own
 // words to it, which it records as theirs (operator-relay.ts
 // `decisionRelay`). So the Operator never answers one itself, and the
 // connector, whose caller is that person, offers neither half. A choice the

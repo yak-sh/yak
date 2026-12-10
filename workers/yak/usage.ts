@@ -468,7 +468,7 @@ export let capNotice = (space: MeteredSpace, now: Date, env: Host = {}) => {
 }
 
 // Each line told to the space's owners, in their Updates and the way each
-// chose to be alerted (operator-updates.ts `tell`, which reports its own
+// chose to be alerted (build-door.ts `tell`, which reports its own
 // failures).
 let capsTold = async (
   env: Env,

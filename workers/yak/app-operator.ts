@@ -40,7 +40,7 @@ import { url } from '@yaks/platform/host'
 import { keepFile, PAGE, type Request as Intake } from './operator-channels.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { rootAt } from '@yaks/platform/operator-root'
-import { notification } from './operator-updates.ts'
+import { notification } from '@yaks/platform/operator-updates'
 import {
   recordInput,
   type RecordStatus,
