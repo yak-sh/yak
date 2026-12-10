@@ -6,8 +6,11 @@
  * `Chosen`, an `Item` a file: its `Picture` where it is one,
  * its `Name`, its `Size` and a button that takes it back; `Item-unread` is
  * one of a kind that is not read, with a `Note` that says so. `Said` is what
- * was left out, past the input's ceilings. `Progress` shows bytes sent. `Zone-over` is a zone with files
- * held over it.
+ * was left out, past the input's ceilings. `Progress` shows bytes sent.
+ * `Zone-over` is a zone with files held over it. `FileDrop` draws the whole
+ * of one, a file field: the kit's Field of `type: 'file'` is one. What lists
+ * the chosen files, takes a drop and shows a form's progress is
+ * ./drop-browser.ts.
  *
  * `Drop-gather` is a part that takes a drop or a paste anywhere on it (a chat
  * app's message box), whose caller draws what it holds (@yaks/ui
@@ -18,12 +21,13 @@
  */
 
 import type { Sheet } from './sheet.ts'
-import { createElement as h } from 'react'
-import { block, type Part } from './el.ts'
+import { createElement as h, type FunctionComponent, useEffect } from 'react'
+import { block, type Part, type Props } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
 import { Field } from './Field.ts'
 import { Logo } from './Logo.ts'
+import { drops, type Page } from './drop-browser.ts'
 
 /** A place to drop files on, and what is chosen. */
 export let Drop:
@@ -58,6 +62,47 @@ export let Drop:
     Progress: 'progress',
     Said: 'p',
   })
+
+/** What a file field takes besides its input's own props: `hint` says
+ * what it takes, `size` is the most bytes of one file, and `sends` sends its
+ * form as soon as one is chosen. */
+export type FileDropProps = Props & {
+  hint?: string
+  size?: number
+  sends?: boolean
+}
+
+/** A file field: a zone to drop files on or press to choose them, holding
+ * the input `props` describe, and under it what was left out and what is
+ * chosen. Drawn in a browser, it listens for its drops itself. */
+export let FileDrop: FunctionComponent<FileDropProps> = (
+  { hint, size, sends, className, class: named, mod, ...input },
+) => {
+  useEffect(() => drops(globalThis as unknown as Page), [])
+  return h(
+    Drop,
+    { className, class: named, mod },
+    h(
+      Drop.Zone,
+      {},
+      h(Drop.File, {
+        ...input,
+        type: 'file',
+        'data-size': size,
+        'data-sends': sends ? '' : undefined,
+      }),
+      h(
+        Drop.Say,
+        {},
+        h(Drop.Choose, {}, input.multiple ? 'Choose files' : 'Choose a file'),
+        input.multiple ? ' or drop them here' : ' or drop it here',
+      ),
+      hint ? h(Drop.Hint, {}, hint) : null,
+    ),
+    h(Drop.Said, { role: 'status' }),
+    h(Drop.Chosen, { 'aria-live': 'polite' }),
+  )
+}
 
 /** What it is, in a line. */
 export let description =
@@ -130,6 +175,25 @@ export let specimens = (): Specimen[] => [
         item('recipes.zip', '48 KB', {
           unread: "This kind of file isn't read. It is kept as it is.",
         }),
+      ),
+    ),
+  ],
+  [
+    'Drop, Progress',
+    h(
+      Chosen,
+      {},
+      h(
+        Item,
+        {},
+        h(Drop.Name, {}, 'my-book.pdf'),
+        h(Drop.Size, {}, '48 MB'),
+        h(Drop.Progress, { max: 1, value: .4, 'aria-label': 'Sending' }),
+        h(
+          Button,
+          { type: 'button', 'aria-label': 'Remove my-book.pdf' },
+          'Remove',
+        ),
       ),
     ),
   ],

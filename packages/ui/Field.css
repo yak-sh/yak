@@ -1,6 +1,6 @@
 /* A field has a visible edge before focus, so an empty placeholder is still
    recognizably a control. Bare fields belong inside an already framed part. */
-:is(.Field, :where([data-yak-kit]) :where(select:not(.Select_Native), textarea, input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='image'], [type='button'], [type='submit'], [type='reset']))) {
+:is(.Field, :where([data-yak-kit]) :where(select:not(.Select_Native), textarea, input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset']))) {
   font: inherit;
   color: var(--text);
   background: var(--surface);
@@ -39,39 +39,4 @@
   filter: none;
   outline: 0;
   padding: 0;
-}
-/* A file field: the kit's press to choose a file, its name beside it. The
-   press stands inside the field's height (Surface.css), never cut off by
-   it, and draws as the kit's Button does. */
-:is(.Field, :where([data-yak-kit]) input)[type='file'] {
-  padding: 3px;
-  padding-inline-end: var(--half-gap);
-  font-size: var(--small);
-  cursor: pointer;
-
-  &::file-selector-button {
-    box-sizing: border-box;
-    block-size: 100%;
-    margin: 0;
-    margin-inline-end: var(--half-gap);
-    padding: 0 var(--half-gap);
-    font: var(--small)/1.25 var(--font);
-    color: var(--accent);
-    background: none;
-    border: 1px solid var(--border2);
-    border-radius: var(--radius);
-    cursor: pointer;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover::file-selector-button {
-      background: var(--soft);
-    }
-  }
-  &:disabled {
-    opacity: .5;
-    cursor: default;
-    &::file-selector-button {
-      cursor: default;
-    }
-  }
 }

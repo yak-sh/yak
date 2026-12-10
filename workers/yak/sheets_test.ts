@@ -222,8 +222,8 @@ test('sheets: each file the pages name is kept under a name of its bytes, as it 
     assertEquals(named(`/${names[file]}`), `/${file}`)
   }
   assertEquals(
-    asset({}, 'drop.js', names),
-    `https://yaks.app/${names['drop.js']}`,
+    asset({}, 'idle.js', names),
+    `https://yaks.app/${names['idle.js']}`,
   )
   assertEquals(asset({}, 'og.png', names), 'https://yaks.app/og.png')
   assertMatch(client(names)!, /^client\.[0-9a-f]{10}\.js$/)

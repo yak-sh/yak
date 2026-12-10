@@ -247,7 +247,7 @@ export let controls = ({ doc, client, kinds = [], files, accepts }) => {
       changed()
       return show(sha)
     }
-    // The drop zone (@yaks/ui `Drop`, the platform's drop.js); what is kept
+    // The drop zone (@yaks/ui `Drop`, @yaks/ui/drop-browser); what is kept
     // shows above it, so it lists nothing chosen of its own.
     let pick = drawNativeInput(h, {
       class: 'Drop_File',

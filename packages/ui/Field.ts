@@ -6,6 +6,9 @@
  * keyboard: a browser shows its own, and a terminal, which has no focus to
  * show it by, paints a cursor there (@yaks/tui reads it as `data-caret`).
  *
+ * A field of `type: 'file'` is a place to drop a file on or press to choose
+ * one (./Drop.ts `FileDrop`), never the browser's own file button.
+ *
  * Once drawn, a text field owns what is typed in it. A `value` is shown when
  * it changes, as a draft synced from elsewhere does, and the caret and
  * selection move with the text around them (`moved`), so typing in the
@@ -26,6 +29,7 @@ import {
 } from 'react'
 import { Surface } from './Surface.ts'
 import { Select } from './Select.ts'
+import { FileDrop, type FileDropProps } from './Drop.ts'
 import { el, type Part, type Props } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 
@@ -47,10 +51,17 @@ export type FieldProps =
     | {
       choose?: false
       lines?: false
-      type: 'file' | 'date' | 'time' | 'datetime-local'
+      type: 'date' | 'time' | 'datetime-local'
       as?: 'input'
       placeholder?: never
     }
+    | (Omit<FileDropProps, 'type'> & {
+      choose?: false
+      lines?: false
+      type: 'file'
+      as?: 'input'
+      placeholder?: never
+    })
     | { choose?: false; placeholder: string }
   )
 
@@ -102,10 +113,17 @@ let show = (el: Typed, value: string) => {
   )
 }
 
-/** A text field, or a Select given `choose`. */
+/** A text field, a Select given `choose`, or a drop zone for a file. */
 export let Field: FunctionComponent<FieldProps> = (props) =>
   props.choose
     ? h(Select, { ...props, choose: undefined, as: undefined })
+    : props.type == 'file'
+    ? h(FileDrop, {
+      ...props,
+      lines: undefined,
+      caret: undefined,
+      as: undefined,
+    })
     : h(Typing, props)
 
 let Typing: FunctionComponent<FieldProps> = (

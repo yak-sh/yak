@@ -7,6 +7,7 @@
  *
  * @module
  */
+import { sent as bar } from '@yaks/ui/drop-browser'
 
 /** What sending reaches beyond the page. */
 export type Ports = {
@@ -56,8 +57,11 @@ export let sending = (form: HTMLFormElement, ports: Ports) => {
     if (kept) return kept
     tell(`Sending ${file.name}…`)
     let result = await ports.upload(at, control.name, file, {
-      progress: (share) => tell(`Sending ${file.name}: ${percent(share)}`),
-    })
+      progress: (share) => {
+        bar(control, share)
+        tell(`Sending ${file.name}: ${percent(share)}`)
+      },
+    }).finally(() => bar(control, null))
     if (typeof result == 'string') throw new Refused(result)
     sent.set(file, result.eid)
     return result.eid

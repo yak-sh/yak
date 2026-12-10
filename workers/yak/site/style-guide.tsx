@@ -197,7 +197,7 @@ export let StyleGuide = () => (
         <script type='module' src='chart.js' />
         <script type='module' src='_select.js' />
         <script type='module' src='_overlays.js' />
-        <script src='drop.js' defer />
+        <script type='module' src='_drop.js' />
       </>
     }
   >

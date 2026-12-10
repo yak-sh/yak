@@ -92,6 +92,7 @@ export let ASSETS: Asset[] = [
     named: true,
   },
   { name: '_overlays.js', bundle: here('./overlay-browser.ts'), named: true },
+  { name: '_drop.js', bundle: of('@yaks/ui/drop-page'), named: true },
   { name: 'chart.js', bundle: here('./chart.js'), named: true },
   { name: 'data.js', bundle: of('@yaks/data-editor/editor') },
   {
@@ -401,7 +402,6 @@ export let ASSETS: Asset[] = [
     'deploy.js',
     'follow.js',
     'frames.js',
-    'drop.js',
     'idle.js',
     'side.js',
     'note.js',

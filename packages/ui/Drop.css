@@ -131,3 +131,50 @@
   min-height: 0;
   padding: var(--half-gap);
 }
+
+/* A file input a kit page wrote by hand is a drop zone too, as far as a
+   sheet can make one: a dashed place to drop a file on, the chooser's press
+   in the zone's words. The browser takes a file dropped on it. */
+:where([data-yak-kit]) input[type='file']:not(.Drop_File) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 6rem;
+  padding: var(--gap);
+  border: 1px dashed var(--border2);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--small);
+  text-align: center;
+  cursor: pointer;
+
+  &::file-selector-button {
+    display: block;
+    margin: 0 auto var(--half-gap);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: var(--size);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    cursor: pointer;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      border-color: var(--accent);
+    }
+  }
+  &:focus-visible {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  &:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+  }
+}

@@ -12,7 +12,6 @@ import { At } from '@yaks/ui/At'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Copy } from '@yaks/ui/Copy'
-import { Drop } from '@yaks/ui/Drop'
 import { Empty } from '@yaks/ui/Empty'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Field } from '@yaks/ui/Field'
@@ -237,48 +236,8 @@ export let MOVES = 'You can change it at any time. Every app moves with it, ' +
   'and the old address sends people to the new one until someone else ' +
   'takes that name.'
 
-/** A file field people drop files on or choose them with; `sends` sends its
- * form as soon as one is chosen. */
-export let fileDrop = (o: {
-  name: string
-  label: string
-  hint?: string
-  multiple?: boolean
-  required?: boolean
-  accept?: string
-  size?: number
-  sends?: boolean
-}) =>
-  h(
-    Drop,
-    null,
-    h(
-      Drop.Zone,
-      null,
-      h(Drop.File, {
-        type: 'file',
-        name: o.name,
-        'aria-label': o.label,
-        multiple: o.multiple,
-        required: o.required,
-        accept: o.accept,
-        'data-size': o.size,
-        'data-sends': o.sends ? '' : undefined,
-      }),
-      h(
-        Drop.Say,
-        null,
-        h(Drop.Choose, null, `Choose ${o.multiple ? 'files' : 'a file'}`),
-        ` or drop ${o.multiple ? 'them' : 'it'} here`,
-      ),
-      o.hint ? h(Drop.Hint, null, o.hint) : null,
-    ),
-    o.size ? h(Drop.Said, { role: 'status' }) : null,
-    h(Drop.Chosen, { 'aria-live': 'polite' }),
-  )
-
 /** Deploying by dropping a file (T-34230): the one door on this platform that
- * makes an app with no assistant in the room. A drop zone (`fileDrop`) and
+ * makes an app with no assistant in the room. A file Field (@yaks/ui/Field) and
  * the name the app lives at, one plain form that posts to `/deploy`
  * (yaks.app's drop.ts) and needs no script at all. A page's script may fill
  * the name in from the file's own (`nameFrom`); nothing it does is required
@@ -296,9 +255,10 @@ export let dropZone = (slug?: string, to = '/deploy') =>
       action: to,
       enctype: 'multipart/form-data',
     },
-    fileDrop({
+    h(Field, {
+      type: 'file',
       name: 'file',
-      label: 'Website files',
+      'aria-label': 'Website files',
       hint: 'A .zip of your website files, or a single index.html',
       required: true,
     }),

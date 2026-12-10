@@ -1,14 +1,11 @@
-// The drop zone's one listener (public/drop.js), acted on as a person would:
-// files dragged over and let go, a choice, a removal.
-import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+// The drop zone's one listener (./drop-browser.ts), acted on as a person
+// would: files dragged over and let go, a choice, a removal, a send.
+import { equal as assertEquals, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
+import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { fileDrop } from '@yaks/platform/page-parts'
-
-let code = await Deno.readTextFile(
-  new URL('./public/drop.js', import.meta.url),
-)
+import { Field } from './Field.ts'
+import { drops, type Page, sent } from './drop-browser.ts'
 
 // What a browser's DataTransfer holds of it: files in, a list out.
 class Held {
@@ -22,24 +19,25 @@ class Held {
 let page = (multiple = true) => {
   let { document, window } = parseHTML(
     `<!doctype html><html><body><form>${
-      renderToString(fileDrop({ name: 'file', label: 'Files', multiple }))
+      renderToString(
+        h(Field, {
+          type: 'file',
+          name: 'file',
+          'aria-label': 'Files',
+          multiple,
+        }),
+      )
     }</form><p id="away"></p></body></html>`,
   )
   let on: Record<string, (e: unknown) => void> = {}
-  new Function(
-    'document',
-    'addEventListener',
-    'DataTransfer',
-    'Event',
-    'URL',
-    code,
-  )(
+  drops({
     document,
-    (type: string, fn: (e: unknown) => void) => on[type] = fn,
-    Held,
-    window.Event,
-    { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
-  )
+    addEventListener: (type: string, fn: (e: never) => void) =>
+      on[type] = fn as (e: unknown) => void,
+    DataTransfer: Held,
+    Event: window.Event,
+    URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
+  } as unknown as Page)
   let input = document.querySelector('.Drop_File') as HTMLInputElement
   let zone = document.querySelector('.Drop_Zone')!
   let files: File[] = []
@@ -85,6 +83,13 @@ let page = (multiple = true) => {
           li.querySelector('.Drop_Size')!.textContent,
         ].filter(Boolean).join(' ')
       ),
+    sent: (share: number | null) => {
+      sent(input, share)
+      let bar = document.querySelector('.Drop_Progress') as
+        | HTMLProgressElement
+        | null
+      return bar && bar.value / bar.max
+    },
     remove: (i: number) =>
       (document.querySelectorAll('.Drop_Item button')[i] as HTMLElement)
         .click(),
@@ -125,4 +130,12 @@ test('a file held beside a zone is kept from opening in place of the page, and o
   assertEquals(p.held(p.away), [true, 'none'])
   assertEquals(p.held(p.away, true), [true, ''])
   assertEquals(p.lit(), false)
+})
+
+test('a form sending a chosen file shows how much is sent, and takes the bar away when done', () => {
+  let p = page(false)
+  p.drop('book.pdf')
+  assertEquals(p.sent(.25), .25)
+  assertEquals(p.sent(.5), .5)
+  assertEquals(p.sent(null), null)
 })

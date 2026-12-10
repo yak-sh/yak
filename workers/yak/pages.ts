@@ -379,11 +379,11 @@ ${
     main.includes('data-alerts-offer')
       ? `<script type="module" src="${module('_alerts.js')}"></script>`
       : ''
-  }<script src="${file('drop.js')}" defer></script><script type="module" src="${
-    module('away.js')
-  }" data-home="${esc(apex(env))}"></script>${deployed(env)}${
-    preloads(scripts)
-  }</body>
+  }<script type="module" src="${
+    module('_drop.js')
+  }"></script><script type="module" src="${module('away.js')}" data-home="${
+    esc(apex(env))
+  }"></script>${deployed(env)}${preloads(scripts)}</body>
 </html>`
   let responseHeaders = new Headers({
     'content-type': 'text/html; charset=utf-8',
@@ -554,7 +554,7 @@ export let spaceBinned = (at: {
 
 // Constant text, no interpolation, and every write to the page is a field's
 // value — the page never speaks HTML on a person's behalf (`inline` below
-// takes the same line). A drop says `change` too (public/drop.js).
+// takes the same line). A drop says `change` too (@yaks/ui/drop-browser).
 export let dropping = () =>
   run(`
 let deploy = document.querySelector('.Deploy')

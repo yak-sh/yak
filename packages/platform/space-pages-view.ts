@@ -28,7 +28,6 @@ import {
   addressBox,
   empty,
   fieldsOf,
-  fileDrop,
   heading,
   labeled,
   MOVES,
@@ -165,9 +164,10 @@ let logoCard = (s: SpaceSettings, note?: Note) =>
         { slug: s.slug, title: s.title, owner: true, own: false, logo: s.logo },
         'large',
       ),
-      fileDrop({
+      h(Field, {
+        type: 'file',
         name: 'logo',
-        label: 'Logo',
+        'aria-label': 'Logo',
         hint: 'PNG, JPEG, WebP or GIF',
         accept: LOGO_TYPES,
         required: true,
