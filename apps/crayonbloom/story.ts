@@ -67,7 +67,8 @@ export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
         ? {
           using: {
             provider: 'workers-ai',
-            model: runtime.story_model ?? '@cf/zai-org/glm-5.3-flash',
+            model: runtime.story_model ??
+              '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
           },
           sending: { instructions: 'Answer the requested story JSON only.' },
         }
