@@ -337,6 +337,50 @@ let kept =
     return text
   }
 
+// Whether a condition asks a subquery of its own.
+let asks = (e: Expr): boolean => {
+  switch (e.t) {
+    case 'exists':
+    case 'sub':
+      return true
+    case 'raw':
+      return /\bselect\b/i.test(e.sql)
+    case 'in':
+      return !Array.isArray(e.set) || e.set.some(asks) || asks(e.e)
+    case 'op':
+      return e.parts.some(asks)
+    case 'fn':
+      return e.args.some(asks)
+    case 'not':
+    case 'neg':
+    case 'null':
+    case 'cast':
+    case 'as':
+    case 'desc':
+      return asks(e.e)
+    case 'case':
+      return [e.of, e.else, ...e.arms.flat()].some((x) => !!x && asks(x))
+    default:
+      return false
+  }
+}
+
+// The subquery an EXISTS or IN asks, its WHERE read from a FROM subquery
+// where that WHERE asks subqueries of its own. SQLite counts a subquery's
+// WHERE in the height of the expression holding it and again when it resolves
+// that WHERE, at every level it is nested: under three EXISTS a condition
+// counts four times against workerd's depth of 100, and a derived property
+// read under an app's screen was refused (bug 8e1fd922). From a FROM subquery
+// it counts once, and SQLite flattens a plain one back into the query reading
+// it, so the plan is the same. One it would not flatten (a LIMIT, an ORDER, a
+// grouping, DISTINCT, a WITH) is asked as written.
+let asked = (q: Query): Query =>
+  q.t == 'select' && q.where && asks(q.where) && !q.with && !q.distinct &&
+    !q.group?.length && !q.having && !q.order?.length && !q.limit &&
+    !q.offset
+    ? { t: 'select', from: { t: 'from', q } }
+    : q
+
 let expr: (e: Expr, c: Ctx) => string = kept((e: Expr, c: Ctx): string => {
   switch (e.t) {
     case 'raw':
@@ -385,10 +429,10 @@ let expr: (e: Expr, c: Ctx) => string = kept((e: Expr, c: Ctx): string => {
           ? list(e.set, c)
           : e.set.t == 'each'
           ? written(e.set.list, c) ?? query(array(e.set.list), c)
-          : query(e.set, inner(c))
+          : query(asked(e.set), inner(c))
       })`
     case 'exists':
-      return `exists (${query(e.q, inner(c))})`
+      return `exists (${query(asked(e.q), inner(c))})`
     case 'sub':
       return `(${query(e.q, inner(c))})`
     case 'case':

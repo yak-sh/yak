@@ -660,15 +660,15 @@ test('reference equality compares indexed keys, not projected eids', () => {
   )
   assertEquals(many.params, [JSON.stringify(targets)])
   for (let { sql } of [one, many]) assert(!sql.includes('__re'), sql)
-  // Projection-based semantics still handle absent values, ranges and text
-  // matching; these must not be mistaken for a list of literal reference ids.
-  for (
-    let query of [
-      '!note.about',
-      '.note.about=a..z',
-      '.note.about~=target',
-    ]
-  ) {
+  // Absence is whether the reference stores an id.
+  let absent = compile(parse('!note.about'), v).sql
+  assert(
+    absent.includes('"note"."about" is null') && !absent.includes('__re'),
+    absent,
+  )
+  // Projection-based semantics still handle ranges and text matching; these
+  // must not be mistaken for a list of literal reference ids.
+  for (let query of ['.note.about=a..z', '.note.about~=target']) {
     let { sql } = compile(parse(query), v)
     assert(sql.includes('__re'), sql)
   }
@@ -688,7 +688,10 @@ test('reference equality compares indexed keys, not projected eids', () => {
 
 test('reverse NONE and compound child conditions bind without outer-owner leakage', () => {
   let none = compile(parse('.notes!.note.stars=5'), v)
-  assert(/not \(?exists \(select 1 from "note"/.test(none.sql), none.sql)
+  assert(
+    /not \(?exists \((select \* from \()?select 1 from "note"/.test(none.sql),
+    none.sql,
+  )
   assertEquals(none.params, [5])
   let ast = and({
     ...present('notes'),

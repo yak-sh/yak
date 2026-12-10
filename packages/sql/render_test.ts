@@ -3,6 +3,7 @@ import { loadVocab } from '@yaks/vocab'
 import { open } from '../sqlite/db.ts'
 import { textual } from '../sqlite/testing.ts'
 import {
+  among,
   and,
   as,
   col,
@@ -10,13 +11,14 @@ import {
   exists,
   insert,
   lit,
+  not,
   render,
   select,
   table,
   val,
   when,
 } from './mod.ts'
-import { type Cte, raw, type Stmt } from './ast.ts'
+import { type Cte, type Expr, raw, type Stmt } from './ast.ts'
 import { deep, DEPTH, inline, LENGTH, VARIABLES } from './render.ts'
 
 test('compiled fragments inline values outside quoted text and names', () => {
@@ -435,4 +437,41 @@ test('a recursive relation past the depth stays as it was written', () => {
     Array.from({ length: 60 }, (_, i) => `"t${i}"`).join(' join ') +
     ') select 1 from "up" where exists (select 1 from "up")'
   equal(render(raw(sql), VARIABLES, DEPTH).sql, sql)
+})
+
+// A WHERE some 30 deep in an IN, under three EXISTS: SQLite counts a
+// subquery's WHERE again at every level it is nested in, which was 130 deep
+// for a statement holding 34.
+test('a subquery nested in subqueries reads within workerd’s expression depth', () => {
+  let db = textual({ exprDepth: DEPTH })
+  let run = (node: Stmt) => {
+    let { sql, params } = render(node)
+    return db.run(sql, params)
+  }
+  try {
+    run({ t: 'create table', name: 't', cols: [{ name: 'id' }] })
+    run(insert('t', { id: 1 }))
+    let same = (of: string) => eq(col('id', of), col('id', 't'))
+    let deep = Array.from({ length: 15 }).reduce<Expr>(
+      (e) => not(not(e)),
+      same('d'),
+    )
+    let inner: Expr = among(
+      col('id', 't'),
+      select({ cols: [col('id', 'd')], from: table('t', 'd'), where: deep }),
+    )
+    for (let  of of['c', 'b', 'a']) {
+      inner = exists(select({
+        cols: [lit(1)],
+        from: table('t', of),
+        where: and(same(of), inner),
+      }))
+    }
+    equal(
+      run(select({ cols: [col('id')], from: table('t'), where: inner })),
+      [{ id: 1 }],
+    )
+  } finally {
+    db.close()
+  }
 })

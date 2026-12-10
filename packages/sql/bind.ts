@@ -1276,10 +1276,19 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
   // (`refEq`) and reads no value: the eid it names is never read, so its
   // expression is never built (under a scope, that read names the entities a
   // reference may land on, a relation of its own).
-  let refs = op == '' && values?.length && def?.category == 'ref' &&
-    !def.computed && !ctx.derived[`${hop.comp}.${hop.prop}`] && ctx.d.refCol
+  let stores = def?.category == 'ref' && !def.computed &&
+    !ctx.derived[`${hop.comp}.${hop.prop}`] && !!ctx.d.refCol
+  let refs = op == '' && values?.length && stores
+  // A reference is blank where it stores no id (`refPresent`), since an
+  // entity a reference names keeps its row (@yaks/sqlite `write.ts`). Reading
+  // the eid instead put a lookup into the test twice, each a cursor and a
+  // subquery's depth: an app's session screen, asked inside a derived
+  // property, passed both of workerd's limits (bug 8e1fd922).
+  let held = (op == '' || op == '!') && blank(p.value) && stores
   let frag = refs
     ? refEq(ctx, hop.comp, hop.prop, values!)
+    : held
+    ? ctx.d.refPresent(ctx.d.refCol!(hop.comp, hop.prop), op == '')
     : compared(ctx, hop, op, p)
   if (!frag) {
     throw new Unsupported('this predicate', `.${hop.comp}.${hop.prop} ${p.op}`)
@@ -7624,7 +7633,12 @@ let ownerReads = (
         if (a) scope.set(keyOf(a), vouching(src, inherited, here))
       }
       for (let src of from) admit(src, q.where)
-      for (let { src, on } of joins) admit(src, on)
+      // A joined row is tied by its ON or by the WHERE every row the select
+      // keeps meets: the status of a session read each entry's text through a
+      // cross join tied to the entry below it, and screened it again.
+      for (let { src, on } of joins) {
+        admit(src, on && q.where ? and(on, q.where) : on ?? q.where)
+      }
       if (shapes) {
         let rows = new Set<string>()
         for (let src of sources) {
