@@ -121,6 +121,11 @@ export let modeling = (): Handler => async (event, tx, write) => {
       $was: { [BUILD]: { call: token(call) } },
     }])
   }
+  // A request a restart cut off after it was sent is never asked again, since
+  // it may have reached the provider: the runner marks it failed, for good.
+  if (said.ask && said.interrupted && said.failed) {
+    return await ending(str(comp(said, 'failed'), 'reason'))
+  }
   if (said.ask) {
     if (str(comp(said, 'attempt'), 'state') != 'completed') return
     let replies = await tx.read(

@@ -1141,6 +1141,25 @@ for (let failure of ['interrupted', 'refusal']) {
   })
 }
 
+test('a model request a restart cut off after it was sent fails its build', async () => {
+  let { g, runner } = await shop()
+  await g.apply([source('a'), {
+    ...builder('$s .doc.title=Source', toolEid('builder_model')),
+    using: { model: ids.model },
+  }])
+  let build = await runOf(g, ['a'])
+  await drive(g, runner, build)
+  let [session] = await rows(g, '.session')
+  let reason = 'Unfinished dispatched request; inspect before retry'
+  await g.apply([{
+    ...asked(session.entity.eid, 2, crypto.randomUUID(), 'interrupted'),
+    failed: { reason },
+  }])
+  assertEquals(comp(await one(g, build), 'failed')?.reason, reason)
+  await asking(g, g.vocab)()
+  assertEquals((await calls(g, build)).length, 1)
+})
+
 test('model tool opens a session using content.body, then adapts its reply', async () => {
   let { g, runner, failed } = await shop()
   await g.apply([source('a'), {
