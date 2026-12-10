@@ -18,7 +18,7 @@ import {
   storeAnswer,
 } from './operator-page.ts'
 import { type StoreDoor } from '@yaks/platform/routes'
-import { rootOf } from './operator-root.ts'
+import { rootOf } from '@yaks/platform/operator-root'
 import { REACH } from '@yaks/platform/page-graph'
 import { talkAsked, talkRow, type Told } from '@yaks/platform/operator-talk'
 import {

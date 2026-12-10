@@ -54,7 +54,7 @@ import { caught } from '@yaks/workerd/defects'
 import { adminWho } from './asking.ts'
 import { elapsed } from '@yaks/workerd/hops'
 import { derivedEid } from '@yaks/graph/identity'
-import { rootOf } from './operator-root.ts'
+import { rootOf } from '@yaks/platform/operator-root'
 
 let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
 

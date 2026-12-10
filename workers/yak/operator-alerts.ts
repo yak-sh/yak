@@ -49,7 +49,7 @@ import { caught } from '@yaks/workerd/defects'
 import { type Ctx, refuse } from './tool.ts'
 import type { Direct } from './chat.ts'
 import type { OperatorStore } from './operator-store.ts'
-import { rootAt } from './operator-root.ts'
+import { rootAt } from '@yaks/platform/operator-root'
 
 type Store = OperatorStore
 

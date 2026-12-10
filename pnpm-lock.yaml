@@ -4471,6 +4471,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.36
         version: link:../graph
+      '@yaks/harness':
+        specifier: 0.2.36
+        version: link:../harness
       '@yaks/host':
         specifier: 0.2.36
         version: link:../host

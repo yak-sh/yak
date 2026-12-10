@@ -22,7 +22,7 @@ import { operatorContext } from './operator.ts'
 import { seatsAs } from './people.ts'
 import { present } from './whereabouts.ts'
 import { operatorActivity } from '@yaks/platform/operator-activity'
-import { seenBy } from './operator-access.ts'
+import { seenBy } from '@yaks/platform/operator-access'
 
 // A person asks their Operator to tell them when something in the space
 // changes: it subscribes to a query, a wake that watches it (@yaks/wake

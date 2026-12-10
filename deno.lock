@@ -5428,6 +5428,7 @@
             "npm:@yaks/fts@0.2.36",
             "npm:@yaks/git@0.2.36",
             "npm:@yaks/graph@0.2.36",
+            "npm:@yaks/harness@0.2.36",
             "npm:@yaks/host@0.2.36",
             "npm:@yaks/html@0.2.36",
             "npm:@yaks/id@0.2.36",

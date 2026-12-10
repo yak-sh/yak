@@ -13,7 +13,7 @@ import type { ByDay } from '@yaks/ui/chart'
 import type { WorkSpend } from '@yaks/platform/meter'
 import { workRow } from '@yaks/platform/meter-graph'
 import { investigatorOf } from './operator-escalate.ts'
-import { spaceOf } from './operator-root.ts'
+import { spaceOf } from '@yaks/platform/operator-root'
 import { KERNEL, meta } from './meta.ts'
 import type { Env } from './env.ts'
 

@@ -14,7 +14,7 @@ import {
   receive,
   type Request as Intake,
 } from './operator-channels.ts'
-import { rootOf } from './operator-root.ts'
+import { rootOf } from '@yaks/platform/operator-root'
 
 // The Operator finds what it was told after it has left its context: its own
 // conversations, forks and memories are in its own store, read with the same

@@ -40,7 +40,7 @@ import type { OperatorStore } from './operator-store.ts'
 import type { Env } from './env.ts'
 import type { Role, Space } from './directory.ts'
 import { caught } from '@yaks/workerd/defects'
-import { rootAt } from './operator-root.ts'
+import { rootAt } from '@yaks/platform/operator-root'
 import { builderOf, SPACE } from './build-door.ts'
 
 type Store = OperatorStore

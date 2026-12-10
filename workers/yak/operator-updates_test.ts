@@ -12,7 +12,7 @@ import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
 import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
-import { rootOf } from './operator-root.ts'
+import { rootOf } from '@yaks/platform/operator-root'
 import { line } from '@yaks/query'
 import {
   entryAt,

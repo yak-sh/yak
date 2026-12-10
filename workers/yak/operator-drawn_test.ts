@@ -6,7 +6,7 @@ import { toolEid } from '@yaks/tools/result'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { conversationOf } from './operator-host.ts'
-import { rootOf } from './operator-root.ts'
+import { rootOf } from '@yaks/platform/operator-root'
 
 let store = await operatorStore(durable())
 let root = rootOf(crypto.randomUUID(), crypto.randomUUID())

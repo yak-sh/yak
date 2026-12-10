@@ -16,8 +16,8 @@ import { WINDOW } from '../../packages/workers-ai/testing.ts'
 import { operating } from './operator.ts'
 import { drain } from './operator-store.ts'
 import { handleChannels, receive } from './operator-channels.ts'
-import { rootOf } from './operator-root.ts'
-import { seenBy } from './operator-access.ts'
+import { rootOf } from '@yaks/platform/operator-root'
+import { seenBy } from '@yaks/platform/operator-access'
 
 let message =
   'do operators have tools for looking through connections? searching, listing, etc. How would they get info about them. i want to ask menno, "if i connect youtube, could you sync each sermon livestream video into our sermons data? thumbnail, title, series, link, description, etc. can you automate new ones for every saturday?". and i want him to understand what i\'m talking about, start building the integration and it should be marked as requested for me. and then, he should be able to schedule a weekly task that spawns a helper to get the video for the week and update the sermons. alternatively, he should be able to write a script that runs instead of a helper. but, the helper might be a bit more robust. perhaps some combo; the script runs and the helper checks its correct. so, basically, let\'s ensure this use-case is supported'

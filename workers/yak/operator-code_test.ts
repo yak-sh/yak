@@ -11,7 +11,7 @@ import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
 import { operating } from './operator.ts'
 import { drain } from './operator-store.ts'
 import { handleChannels, receive } from './operator-channels.ts'
-import { rootOf } from './operator-root.ts'
+import { rootOf } from '@yaks/platform/operator-root'
 
 // A REPL's cells run in their own object, which the test evaluator stands in
 // for, so the binding is never asked.

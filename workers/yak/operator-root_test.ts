@@ -16,7 +16,7 @@ import {
   receive,
   type Request as Intake,
 } from './operator-channels.ts'
-import { rootOf } from './operator-root.ts'
+import { rootOf } from '@yaks/platform/operator-root'
 import { conversationOf, workOf } from './operator-host.ts'
 
 // A person's messages reach their one conversation with the Operator, which

@@ -7,7 +7,7 @@ import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { fire, receive } from './operator-channels.ts'
-import { rootOf } from './operator-root.ts'
+import { rootOf } from '@yaks/platform/operator-root'
 import { drain } from './operator-store.ts'
 import { present } from './whereabouts.ts'
 

@@ -59,12 +59,18 @@ import {
   placed,
   seenBy,
   theirFiles,
-} from './operator-access.ts'
+} from '@yaks/platform/operator-access'
 import { type Held, WALKED, WALKTHROUGH } from './build-door.ts'
 import type { Copy } from './operator-skills.ts'
 import type { Operator } from './operator.ts'
 import type { Request } from './operator-channels.ts'
-import { askedAt, rootAt, rootOf, spaceOf, titleAt } from './operator-root.ts'
+import {
+  askedAt,
+  rootAt,
+  rootOf,
+  spaceOf,
+  titleAt,
+} from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
 import { attachmentId, drawnFiles, type File, moved } from './operator-files.ts'
 import { attachmentOf } from '@yaks/blob/attachment'
@@ -3115,7 +3121,7 @@ export let operatorRequest = async (
   // connected Claude (operator-skills.ts).
   if (path == '/operator/skills') {
     let { kept } = await import('./operator-skills.ts')
-    let { seenBy } = await import('./operator-access.ts')
+    let { seenBy } = await import('@yaks/platform/operator-access')
     return Response.json({
       files: await kept(seenBy(store, { person, member: writes(held.role) })),
     })
@@ -3124,7 +3130,7 @@ export let operatorRequest = async (
   // update it (shared-skill.ts). Keeping one is a write: an editor's.
   if (path == '/operator/skill') {
     let { skillText } = await import('./operator-skills.ts')
-    let { seenBy } = await import('./operator-access.ts')
+    let { seenBy } = await import('@yaks/platform/operator-access')
     let found = await skillText(
       seenBy(store, { person, member: writes(held.role) }),
       String(args.title ?? ''),

@@ -428,7 +428,7 @@ export class Builder extends Durable {
         // Operator is paid for from it (operator-root.ts `spacedAt`).
         let named = request.headers.get(SPACE)
         if (named) {
-          let { spacedAt } = await import('./operator-root.ts')
+          let { spacedAt } = await import('@yaks/platform/operator-root')
           spacedAt((await this.#stored()).store, named)
         }
         // A reply to the Operator's letter is the kernel's to bring (inbox.ts),
@@ -1002,7 +1002,7 @@ export class Builder extends Durable {
         // `named`).
         let named = (person: string) =>
           dirPart.directoryOf(this.#env.STORE).nameAt(person)
-        let { spaceOf } = await import('./operator-root.ts')
+        let { spaceOf } = await import('@yaks/platform/operator-root')
         let spaceId = () => this.ctx.id?.name ?? spaceOf(store)
         store.chatApps = async () => {
           let eid = await spaceId()
@@ -1151,7 +1151,7 @@ export class Builder extends Durable {
       let eid = this.ctx.id?.name
       if (!eid) {
         // An older alarm can arrive without the object's name.
-        let { spaceOf } = await import('./operator-root.ts')
+        let { spaceOf } = await import('@yaks/platform/operator-root')
         eid = await spaceOf((await this.#stored()).store)
       }
       space = eid ? await dirPart.directoryOf(this.#env.STORE).at(eid) : null
@@ -1198,13 +1198,13 @@ export class Builder extends Durable {
             return backfill(attachmentBackfill(store, this.#env))
           },
           oracles: async () => {
-            let { oracleBackfill } = await import('./oracle-move.ts')
+            let { oracleBackfill } = await import('@yaks/platform/oracle-move')
             return backfill(oracleBackfill(store))
           },
           // The projects the oracle pass hid before it knew a project from
           // an oracle (oracle-move.ts).
           projects: async () => {
-            let { projectRepair } = await import('./oracle-move.ts')
+            let { projectRepair } = await import('@yaks/platform/oracle-move')
             return backfill(projectRepair(store))
           },
           owners: async () => {
@@ -1257,7 +1257,7 @@ export class Builder extends Durable {
               (this.#ctx.storage as Bookmarked).getCurrentBookmark!()
             let place: Promise<dirPart.Space | null> | undefined
             let space = () =>
-              place ??= import('./operator-root.ts')
+              place ??= import('@yaks/platform/operator-root')
                 .then(({ spaceOf }) => spaceOf(store))
                 .then((eid) =>
                   eid ? dirPart.directoryOf(this.#env.STORE).at(eid) : null
@@ -1302,7 +1302,7 @@ export class Builder extends Durable {
             let { heardWakes } = await import('./heard-wake-move.ts')
             let judged = await heardWakes(store)
             if (judged) {
-              let { spaceOf } = await import('./operator-root.ts')
+              let { spaceOf } = await import('@yaks/platform/operator-root')
               console.info('yak operator heard wakes', {
                 space: await spaceOf(store),
                 ...judged,
@@ -1336,7 +1336,7 @@ export class Builder extends Durable {
           // (@yaks/platform/operator-docs).
           made: async () => {
             let { madeBackfill } = await import('@yaks/platform/operator-docs')
-            let { rootAt } = await import('./operator-root.ts')
+            let { rootAt } = await import('@yaks/platform/operator-root')
             return backfill(
               madeBackfill(
                 store,
@@ -1384,7 +1384,7 @@ export class Builder extends Durable {
           : []
       })
     let { store } = await this.#stored()
-    let { spaceOf } = await import('./operator-root.ts')
+    let { spaceOf } = await import('@yaks/platform/operator-root')
     let place = this.ctx.id?.name ?? await spaceOf(store)
     if (!place) return
     let { present } = await import('./whereabouts.ts')
@@ -1402,7 +1402,7 @@ export class Builder extends Durable {
     let { person, administrative } = held.read ?? {}
     if (!person || held.lends) return
     let { store } = await this.#stored()
-    let { spaceOf } = await import('./operator-root.ts')
+    let { spaceOf } = await import('@yaks/platform/operator-root')
     let space = this.ctx.id?.name ?? await spaceOf(store)
     if (!space) return
     // Read again: the store may have kept a subscription on it meanwhile.

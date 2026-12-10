@@ -46,7 +46,7 @@ import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { refuse } from './tool.ts'
-import { whoseOf } from './operator-root.ts'
+import { whoseOf } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
 
 /** How many of a room's messages lead up to words said to the Operator

@@ -24,7 +24,7 @@ import {
   spawnChild,
   type ToolContext,
 } from '@yaks/session'
-import { owns } from './operator-access.ts'
+import { owns } from '@yaks/platform/operator-access'
 import type { Held } from './build-door.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { type Args, refuse } from './tool.ts'

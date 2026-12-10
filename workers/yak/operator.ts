@@ -153,7 +153,7 @@ import {
   type OperatorCtx,
   operatorDirectory,
 } from './operator-context.ts'
-import { conversant, type Reader, seenBy } from './operator-access.ts'
+import { conversant, type Reader, seenBy } from '@yaks/platform/operator-access'
 import { NAMING } from './operator-conversations.ts'
 import { writes } from '@yaks/member'
 import { inReach } from './declared.ts'
@@ -237,7 +237,7 @@ import {
   oddReport,
   reportSafety,
 } from './operator-escalate.ts'
-import { rootAt, spaceOf } from './operator-root.ts'
+import { rootAt, spaceOf } from '@yaks/platform/operator-root'
 import { textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
 import { updatesList } from './operator-glance.ts'

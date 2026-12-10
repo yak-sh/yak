@@ -26,7 +26,7 @@ import {
   type Turn,
   waiting,
 } from './operator-approvals.ts'
-import { seenBy } from './operator-access.ts'
+import { seenBy } from '@yaks/platform/operator-access'
 import { approvalCard } from '@yaks/platform/operator-approval-card'
 import type { Member } from './operator-route.ts'
 import { updatesOf, updating } from './operator-updates.ts'

@@ -91,7 +91,7 @@ import {
   upgrading,
 } from './speech.ts'
 import type { Operator } from './operator.ts'
-import { ownerOf } from './operator-access.ts'
+import { ownerOf } from '@yaks/platform/operator-access'
 import { NOTES, receive, requestId } from './operator-channels.ts'
 import { type Look, looks, recentText } from './operator-glance.ts'
 import { settingsAt, SPACE } from './build-door.ts'

@@ -12,14 +12,14 @@ import { operatorMemory } from './operator-testing.ts'
 import { operatorStore, operatorVocab } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { snapshot } from '../../packages/sqlite/testing.ts'
-import { seenBy } from './operator-access.ts'
+import { seenBy } from '@yaks/platform/operator-access'
 import { OWNERS } from '@yaks/platform/operator-owner'
 import {
   MEMORY_OWNERS,
   memoryOwnerBackfill,
 } from '@yaks/platform/operator-memory'
 import { ownerBackfill } from './owner-move.ts'
-import { ORACLES } from './oracle-move.ts'
+import { ORACLES } from '@yaks/platform/oracle-move'
 import { inputOf } from '@yaks/session/intake'
 import { standingBrief } from '@yaks/platform/operator-brief'
 

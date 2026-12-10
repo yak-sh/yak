@@ -153,7 +153,7 @@ import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
 import { paneOf } from './operator-view.ts'
 import type { HelperPage } from './operator-host.ts'
-import { outcomeOf } from './operator-root.ts'
+import { outcomeOf } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
 import {
   Aside,

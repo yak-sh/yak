@@ -39,7 +39,7 @@ import { type Runner, toolEid } from '@yaks/tools'
 import { defect } from '@yaks/workerd/defects'
 import { type Ask, fire, receive } from './operator-channels.ts'
 import type { OperatorStore } from './operator-store.ts'
-import { whoseOf } from './operator-root.ts'
+import { whoseOf } from '@yaks/platform/operator-root'
 import { refuse } from './tool.ts'
 
 type Store = Pick<OperatorStore, 'g'>

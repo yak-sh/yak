@@ -4,7 +4,7 @@ import { addressed, type Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { short } from '@yaks/id'
 import { operatorMemory } from './operator-testing.ts'
-import { owns } from './operator-access.ts'
+import { owns } from '@yaks/platform/operator-access'
 import { remove } from './operator-remove.ts'
 
 let store = operatorMemory()

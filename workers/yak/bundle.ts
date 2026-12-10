@@ -41,7 +41,7 @@ let operatorRead = (meta: Metafile) => {
     'build.ts',
     'defects-runtime.ts',
     'code-runtime.ts',
-    'operator-root.ts',
+    '@yaks/platform/operator-root',
     'operator-store.ts',
     'operator-host.ts',
     'operator-api.ts',

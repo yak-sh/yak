@@ -14,14 +14,15 @@ import type { Meta } from '@yaks/sqlite'
 import { absent, and, eq, or, pred, present } from '@yaks/query/core'
 import { OWNERS, visibleOwner } from '@yaks/platform/operator-owner'
 import { MEMORY_OWNERS } from '@yaks/platform/operator-memory'
-import type { Held } from './build-door.ts'
 import type { Conversing } from '@yaks/harness/conversations'
-import type { OperatorStore } from './operator-store.ts'
+import type { Store } from './operator-root.ts'
 import { spaceOf } from './operator-root.ts'
 import { ORACLES } from './oracle-move.ts'
 import { inputOf } from '@yaks/session/intake'
 
-type Store = OperatorStore
+/** Who a store is asked for: a person in a space, and whether they hold the
+ * platform's administrative access. */
+type Held = { person: string; space: string; administrative?: boolean }
 type Owner = Pick<Held, 'person' | 'space'>
 
 // What ownership is read by. A session's row is never read whole: its status
@@ -183,7 +184,7 @@ let oracles = (person: string, kept: boolean) =>
 /** Who reads the Operator's store: a person, and whether they write in its
  * space (`member`, @yaks/member `writes`). */
 /** `actor` is the agent asking for the person where it is not their own
- * hand (build-door.ts `Held`): what it writes is stamped as its own. */
+ * hand (the kernel's `Held`): what it writes is stamped as its own. */
 export type Reader = { person: string; member: boolean; actor?: string }
 
 /** What `reader` reads the Operator's store with: what is another person's

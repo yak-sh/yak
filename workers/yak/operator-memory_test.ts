@@ -11,7 +11,7 @@ import { memoryDoc } from '@yaks/memory/vocab'
 import { runs } from '@yaks/memory/tools'
 import { memoryAudience } from '@yaks/platform/operator-memory'
 import { operatorMemory } from './operator-testing.ts'
-import { seenBy } from './operator-access.ts'
+import { seenBy } from '@yaks/platform/operator-access'
 
 let [ada, bea] = [crypto.randomUUID(), crypto.randomUUID()]
 let store = operatorMemory()

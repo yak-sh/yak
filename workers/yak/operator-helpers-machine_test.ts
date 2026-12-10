@@ -14,7 +14,7 @@ import { platform } from './directory-probe.ts'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { rootAt } from './operator-root.ts'
+import { rootAt } from '@yaks/platform/operator-root'
 import { call, type Ctx } from './tools.ts'
 import { builderOf, SPACE } from './build-door.ts'
 

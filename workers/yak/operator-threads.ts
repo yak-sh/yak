@@ -17,7 +17,7 @@
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { topOf } from '@yaks/session'
-import { briefly } from './operator-root.ts'
+import { briefly } from '@yaks/platform/operator-root'
 import { namesOf, roomsOf, SAID, takenBy } from './operator-rooms.ts'
 import type { OperatorStore } from './operator-store.ts'
 

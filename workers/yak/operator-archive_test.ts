@@ -12,7 +12,7 @@ import {
 import { rows } from './operator-view.ts'
 import { namer } from '@yaks/session/conversation'
 import { recentOf } from './operator-glance.ts'
-import { rootOf } from './operator-root.ts'
+import { rootOf } from '@yaks/platform/operator-root'
 import { talking } from './operator-testing.ts'
 
 let space = crypto.randomUUID(), person = crypto.randomUUID()

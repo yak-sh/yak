@@ -4,7 +4,7 @@
 import { equal, test } from '@yaks/testing'
 import { attachmentRows, attachmentsSeen } from '@yaks/blob/attachment'
 import { operatorMemory } from './operator-testing.ts'
-import { theirFiles } from './operator-access.ts'
+import { theirFiles } from '@yaks/platform/operator-access'
 
 let store = operatorMemory()
 let space = crypto.randomUUID(),

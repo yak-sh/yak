@@ -23,7 +23,7 @@ import { consentEid } from '@yaks/phone'
 import { meta } from './meta.ts'
 import { mac, mint, spend } from './signin.ts'
 import { contactBackfill } from './contact-move.ts'
-import { seenBy } from './operator-access.ts'
+import { seenBy } from '@yaks/platform/operator-access'
 
 let setup = async (name: string, email?: string, time?: Clock) => {
   let { env, dir } = platform('contacts-' + name)

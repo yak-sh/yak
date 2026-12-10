@@ -45,7 +45,7 @@ import { OPERATOR_CONTEXT_LIMIT } from '@yaks/platform/operator-door'
 import { url } from '@yaks/platform/host'
 import { keepFile, PAGE, type Request as Intake } from './operator-channels.ts'
 import type { OperatorStore } from './operator-store.ts'
-import { rootAt } from './operator-root.ts'
+import { rootAt } from '@yaks/platform/operator-root'
 import { notification } from './operator-updates.ts'
 import {
   recordInput,

@@ -34,7 +34,7 @@ import {
 import type { Role, Space } from './directory.ts'
 import { proofOf, type Request, SMS } from './operator-channels.ts'
 import type { OperatorStore } from './operator-store.ts'
-import { rootAt, whoseOf } from './operator-root.ts'
+import { rootAt, whoseOf } from '@yaks/platform/operator-root'
 import { chatRows, privateIn } from './operator-rooms.ts'
 import { PLATFORMS } from './chat.ts'
 import { accountLink } from '@yaks/platform/routes'

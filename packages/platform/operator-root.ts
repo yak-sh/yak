@@ -3,10 +3,13 @@
 // (operator-channels.ts).
 import { line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
+import type { Graph } from '@yaks/graph'
+import type { Meta } from '@yaks/sqlite'
 import type { ToolContext } from '@yaks/session'
-import type { OperatorStore } from './operator-store.ts'
 
-type Store = OperatorStore
+/** What these read of an Operator's store: its graph and the marks its file
+ * keeps. */
+export type Store = { g: Graph; marks?: Pick<Meta, 'get' | 'set'> }
 
 /** The one conversation a person has with a space's Operator: every message
  * they send it, by chat, email or text, is the next input of this session,

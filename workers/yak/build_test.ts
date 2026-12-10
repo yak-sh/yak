@@ -33,7 +33,7 @@ import {
   state,
   type Turn,
 } from './testing.ts'
-import { rootOf } from './operator-root.ts'
+import { rootOf } from '@yaks/platform/operator-root'
 import { clock, test, until } from '@yaks/testing'
 import { line } from '@yaks/query'
 import { opened, seal, sign } from '@yaks/platform/token'

@@ -8,14 +8,14 @@ import { operatorStore, operatorVocab } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { snapshot } from '../../packages/sqlite/testing.ts'
 import { operatorApi } from './operator-api.ts'
-import { seenBy } from './operator-access.ts'
+import { seenBy } from '@yaks/platform/operator-access'
 import {
   BATCH,
   oracleBackfill,
   ORACLES,
   projectRepair,
   PROJECTS,
-} from './oracle-move.ts'
+} from '@yaks/platform/oracle-move'
 import { oracleOf } from './operator-oracles.ts'
 import { state } from './testing.ts'
 
