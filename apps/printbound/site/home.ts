@@ -439,7 +439,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
                 h(
                   Sparks.Item,
                   { mod: 'aside' },
-                  `Only have the words? A softcover laid out from a pasted chat or Markdown file is from ${SOFTCOVER}.`,
+                  `A book of only words costs less: paste in your text and we lay it out as a softcover, from ${SOFTCOVER}.`,
                 ),
               ),
             ),
@@ -591,7 +591,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
               h(
                 Faq.Answer,
                 {},
-                'Your book is used only to print it, nothing more. We never sell your data, and we delete your content and the print-ready PDF within 30 days of fulfilment — or within 30 days of a refund, if we never print it. See our ',
+                'We use your book only to print it. We never sell your data, and we delete your files whenever you ask. See our ',
                 h('a', { href: to('privacy') }, 'Privacy Policy'),
                 ' for the full details.',
               ),
