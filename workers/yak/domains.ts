@@ -55,7 +55,7 @@ import {
   renewal,
 } from '@yaks/platform/domain-settings'
 import { background, caught } from '@yaks/workerd/defects'
-import { running } from './running.ts'
+import { running } from '@yaks/platform/running'
 import { within } from '@yaks/fp'
 import { plans } from './payments.ts'
 import { choiceOf } from './domain-renewal.ts'

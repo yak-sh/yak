@@ -22,7 +22,7 @@
 // together are written together, and an object that stops before the write
 // forgets them, as it forgets a line past REMEMBERED.
 import { sha256 } from '@yaks/graph/sha256'
-import { onceRead } from './running.ts'
+import { onceRead } from '@yaks/platform/running'
 
 /** The names a line is refused with when it does not compile (@yaks/query's
  * parser, @yaks/sql, @yaks/match, @yaks/vocab). */

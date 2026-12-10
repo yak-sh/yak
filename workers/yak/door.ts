@@ -36,8 +36,8 @@ import {
   filed,
   reported,
 } from '@yaks/workerd/defects'
-import { behind, refuses, settled, stamp } from './running.ts'
-import { confirmedRefusal } from './query-line.ts'
+import { behind, refuses, settled, stamp } from '@yaks/platform/running'
+import { confirmedRefusal } from '@yaks/platform/query-line'
 import { borrows } from '@yaks/reach'
 import { type Refusal, refuse } from '@yaks/api'
 import type { Vocab } from '@yaks/vocab'

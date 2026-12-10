@@ -23,7 +23,7 @@ import type { Env } from './env.ts'
 import { PAGES, uriOf, whole } from './guide.ts'
 import { type Host, hosted, replyTo, spaceHost, url } from '@yaks/platform/host'
 import { PITCH, PLATFORM } from '@yaks/platform/names'
-import { VERSION } from './running.ts'
+import { VERSION } from '@yaks/platform/running'
 import { publicPage } from '@yaks/platform/kept'
 import { cleanPageHref } from '@yaks/client/router'
 

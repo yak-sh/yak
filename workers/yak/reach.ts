@@ -59,7 +59,7 @@ import { said as told } from '@yaks/api/log'
 import { answered } from './meta.ts'
 import { sandboxed } from '@yaks/platform/installs'
 import { overBudget } from '@yaks/platform/directory-pages'
-import { trashSearch } from './trash-wire.ts'
+import { trashSearch } from '@yaks/platform/trash-wire'
 import {
   filterBytes,
   holding,

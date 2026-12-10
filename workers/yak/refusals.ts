@@ -48,7 +48,7 @@ import { background, caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { INTERNAL, toPlatform } from './mail-config.ts'
 import { KERNEL, meta } from './meta.ts'
-import { running, VERSION } from './running.ts'
+import { running, VERSION } from '@yaks/platform/running'
 import type { Ctx } from './tool.ts'
 
 /** The most occurrences one report counts; the rest wait for the next. */

@@ -16,7 +16,7 @@ import { refusalOf } from '@yaks/tools'
 import type { Vocab } from '@yaks/vocab'
 import { operatorDoor } from './build-door.ts'
 import { writeSpace } from './reach.ts'
-import { firstQueryPage, scope } from './query-line.ts'
+import { firstQueryPage, scope } from '@yaks/platform/query-line'
 import { apart, type Ctx, inSpace, SPACE, str } from './tool.ts'
 
 type SpaceAt = (slug: unknown) => Promise<{ eid: string }>

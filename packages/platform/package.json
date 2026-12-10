@@ -376,7 +376,10 @@
     "./visitor": "./visitor.ts",
     "./report-audience": "./report-audience.ts",
     "./toolkit": "./toolkit.ts",
-    "./eid-keeper": "./eid-keeper.ts"
+    "./eid-keeper": "./eid-keeper.ts",
+    "./running": "./running.ts",
+    "./query-line": "./query-line.ts",
+    "./trash-wire": "./trash-wire.ts"
   },
   "runs": {
     ".": [

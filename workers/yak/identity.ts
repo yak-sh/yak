@@ -246,7 +246,7 @@ import {
 } from './session.ts'
 import type { SessionSeed } from './browser-sessions.ts'
 import { DASHBOARD, PENCIL, WHO } from '@yaks/platform/site-nav'
-import { versionOf } from './running.ts'
+import { versionOf } from '@yaks/platform/running'
 import {
   background,
   caught,

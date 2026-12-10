@@ -90,7 +90,7 @@ import { ceiling, serve, unseenBlock } from './unseen.ts'
 import { appVocab, directoryWord, packagesOf, platformVocab } from './vocab.ts'
 import { CallError } from '@yaks/tools/errors'
 import { lined } from '@yaks/platform/page-wire'
-import { scope, unasked } from './query-line.ts'
+import { scope, unasked } from '@yaks/platform/query-line'
 import {
   QUERY_GUIDE,
   queryProperty,

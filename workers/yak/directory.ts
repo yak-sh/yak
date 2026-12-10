@@ -87,7 +87,11 @@ import {
 // its own store.
 import { knownOptions, Refused } from '@yaks/graph/errors'
 import type { Trash, TrashPage } from '@yaks/graph/trash'
-import { type Restored, trashPage, trashSearch } from './trash-wire.ts'
+import {
+  type Restored,
+  trashPage,
+  trashSearch,
+} from '@yaks/platform/trash-wire'
 import type { Reload } from '@yaks/platform'
 import type { Comp } from '@yaks/platform/comp'
 import { FREE_BUDGET_QUERY, freeBudgetOf } from '@yaks/platform/budget'

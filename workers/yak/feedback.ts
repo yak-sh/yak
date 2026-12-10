@@ -7,7 +7,7 @@ import { caught, failing } from '@yaks/workerd/defects'
 import { opened, seal } from './lib/token.ts'
 import { meta } from './meta.ts'
 import { EITHER } from './preauth.ts'
-import { VERSION } from './running.ts'
+import { VERSION } from '@yaks/platform/running'
 import { titling, vouched } from './session.ts'
 import { lastApp } from './stream.ts'
 import {

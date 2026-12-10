@@ -41,7 +41,7 @@ import { SHORT } from '@yaks/id'
 import { type App, type Directory, type Space, url } from './directory.ts'
 import { admin } from './tool.ts'
 import { caught } from '@yaks/workerd/defects'
-import { VERSION } from './running.ts'
+import { VERSION } from '@yaks/platform/running'
 
 /** Where a thread is read in a browser: `link`. */
 export let SUPPORT = '/support'

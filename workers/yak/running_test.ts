@@ -18,7 +18,12 @@ import { Store } from './graph.ts'
 import { Wire } from './stream.ts'
 import { Builder } from './build.ts'
 import type { Env } from './env.ts'
-import { learn, skewed, WORKER_VERSION, WORKER_VERSION_AT } from './running.ts'
+import {
+  learn,
+  skewed,
+  WORKER_VERSION,
+  WORKER_VERSION_AT,
+} from '@yaks/platform/running'
 import {
   app as appFixture,
   bucket,

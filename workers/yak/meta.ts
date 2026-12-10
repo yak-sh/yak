@@ -21,7 +21,7 @@ import { applyBatches } from '@yaks/api'
 // (directory.ts vouch), so it cannot arrive from outside.
 import type { Bundle } from '@yaks/graph'
 import type { Trash, TrashPage } from '@yaks/graph/trash'
-import { type Restored, trashSearch } from './trash-wire.ts'
+import { type Restored, trashSearch } from '@yaks/platform/trash-wire'
 import { knownOptions, Stale, STATUS } from '@yaks/graph/errors'
 import { storeOf } from './door.ts'
 import { coalesced, type Door, type Namespace } from '@yaks/durable-object/door'

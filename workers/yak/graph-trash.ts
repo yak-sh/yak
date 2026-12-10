@@ -7,7 +7,7 @@ import { purgeEntities, readTrash, restoring } from '@yaks/graph/trash'
 import { json } from '@yaks/api'
 import { appReader, vouchOf, writer } from '@yaks/platform/app-authority'
 
-import { type Restored, trashPage } from './trash-wire.ts'
+import { type Restored, trashPage } from '@yaks/platform/trash-wire'
 
 let eidsOf = (value: unknown): string[] => {
   if (

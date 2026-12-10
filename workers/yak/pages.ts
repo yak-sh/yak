@@ -82,7 +82,7 @@ import {
   PLATFORM_DARK_BACKGROUND,
 } from '@yaks/platform/woven'
 
-import { versionOf } from './running.ts'
+import { versionOf } from '@yaks/platform/running'
 
 import { asset, links, preloads, styleHint } from './sheets.ts'
 import { FRAMED } from './frame.ts'
