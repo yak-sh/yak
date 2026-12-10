@@ -1946,6 +1946,24 @@ test('a hashed server source uploads a toolkit file it imports as text, with no 
   )
 })
 
+test('a hashed server source uploads a file whose import attributes end in a comma, with no container', async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+  })
+  await s.write({
+    'worker.ts': "import terms from './terms.md' with {\n  type: 'text',\n}\n" +
+      'export default { fetch: () => new Response(terms) }',
+    'terms.md': '# Terms',
+  })
+  await s.tool('app_deploy')
+  assertEquals(s.asks, [])
+  let form = s.uploads.at(-1)!
+  assertEquals(
+    await (form.get('terms.md') as File).text(),
+    'export default "# Terms"',
+  )
+})
+
 // What this kernel's own packer answers with.
 let packer = { [PACKED_BY]: String(PACKER) }
 

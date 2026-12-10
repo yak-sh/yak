@@ -13,7 +13,7 @@
 // links neither, so its walk reads JavaScript alone and needs no `Strip`. A
 // file that does not parse is a leaf: whatever loads it (esbuild, the runtime,
 // the browser) says why, in a better sentence than a walk could.
-import { parse } from 'es-module-lexer/js'
+import { type ImportSpecifier, parse } from 'es-module-lexer/js'
 
 /** An app file's bytes, or null when the app has no file at that path. */
 export type Read = (path: string) => Promise<Uint8Array<ArrayBuffer> | null>
@@ -65,6 +65,30 @@ let STARTS =
  */
 export let startsIn = (code: string): string[] =>
   [...code.matchAll(STARTS)].map((m) => m[2])
+
+/** Where a static import's attributes (`with { type: 'text' }`) open in
+ * `code`, the lexer's import `imported`, or -1 where it has none. The lexer
+ * reads attributes that end in a comma (`with {\n  type: 'text',\n}`, as
+ * deno fmt writes a long import) but says -1 for where they open: their
+ * brace is then the one after the specifier's `with`.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { parse } from 'es-module-lexer/js'
+ * let at = (code: string) => attributesAt(code, parse(code)[0][0])
+ * assertEquals(at("import a from './a.md' with { type: 'text' }"), 28)
+ * assertEquals(at("import a from './a.md' with {\n  type: 'text',\n}"), 28)
+ * assertEquals(at("import a from './a.md'"), -1)
+ * ```
+ */
+export let attributesAt = (
+  code: string,
+  { e, a, d, at }: ImportSpecifier,
+): number => {
+  if (a >= 0 || d != -1 || !at?.length) return a
+  let said = /^['"]\s*(?:with|assert)\s*\{/.exec(code.slice(e))
+  return said ? e + said[0].length - 1 : -1
+}
 
 type Imported = { specifier: string; text: boolean }
 type Lexed = { imports: Imported[]; started: string[] }

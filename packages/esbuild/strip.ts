@@ -7,7 +7,7 @@
 import { parse } from 'es-module-lexer/js'
 import { type Transform, transform } from 'sucrase'
 import { type FileOptions, kindOf } from './file.ts'
-import type { Strip } from './graph.ts'
+import { attributesAt, type Strip } from './graph.ts'
 
 // What each kind of file has stripped. JavaScript is returned as written.
 let STRIP: Record<string, Transform[]> = {
@@ -34,6 +34,8 @@ let CSS_FILE = /\.css(?:[?#].*)?$/
  *   "import d from './d.json' with { type: 'json' }\n\n" +
  *     "import e from './e.json' with { type: 'json' }\nimport 'x'",
  * )
+ * let long = "import f from './f.json' with {\n  type: 'json',\n}"
+ * assertEquals(attributed(long), long)
  * ```
  */
 export let attributed = (code: string): string => {
@@ -44,8 +46,9 @@ export let attributed = (code: string): string => {
     return code
   }
   let out = code
-  for (let { n, d, a, e, ss, se } of [...imports].reverse()) {
-    if (d != -1 || a != -1 || n == null) continue
+  for (let imported of [...imports].reverse()) {
+    let { n, d, e, ss, se } = imported
+    if (d != -1 || attributesAt(code, imported) != -1 || n == null) continue
     if (JSON_FILE.test(n)) {
       out = out.slice(0, e + 1) + " with { type: 'json' }" + out.slice(e + 1)
     } else if (CSS_FILE.test(n) && /^import\s*['"]/.test(code.slice(ss, se))) {

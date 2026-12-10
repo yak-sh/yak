@@ -11,7 +11,7 @@
 // needs no linking: it is itself.
 import { type ImportSpecifier, parse } from 'es-module-lexer/js'
 import type { Keep } from './file.ts'
-import { startsIn } from './graph.ts'
+import { attributesAt, startsIn } from './graph.ts'
 
 // A module's imports as the lexer reads them; null when it does not parse.
 // A `.js` file is kept as written (@yaks/esbuild/strip), so a person's
@@ -206,6 +206,10 @@ let VALUES: Record<string, (text: string) => string> = {
  *   unattributed("import w from './w.json' with { type: 'json' }\nlet n = 1"),
  *   { code: "import w from './w.json'\nlet n = 1", typed: { './w.json': 'json' } },
  * )
+ * assertEquals(
+ *   unattributed("import t from './t.md' with {\n  type: 'text',\n}\nt"),
+ *   { code: "import t from './t.md'\nt", typed: { './t.md': 'text' } },
+ * )
  * assertEquals(unattributed("import a from './a.css' with { type: 'css' }"), null)
  * assertEquals(unattributed("import w from './w.js'\nlet n = {"), null)
  * ```
@@ -217,9 +221,11 @@ export let unattributed = (
   let typed: Record<string, string> = {}
   let imports = importsIn(code)
   if (!imports) return null
-  for (let { n, e, d, a, at: said } of imports) {
+  for (let imported of imports) {
+    let { n, e, d, at: said } = imported
     if (!said?.length) continue
     let type = said.find(([key]) => key == 'type')?.[1]
+    let a = attributesAt(code, imported)
     if (n == null || d != -1 || a < 0 || !type || !VALUES[type]) return null
     typed[n] = type
     // From after the specifier's closing quote through the attributes' brace.
