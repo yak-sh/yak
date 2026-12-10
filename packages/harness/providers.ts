@@ -6,26 +6,64 @@
 import { given, subpaths, used } from '@yaks/cli/config'
 import { artifactStore } from '@yaks/blob/identify'
 import type { SignIns } from '@yaks/connections'
+import type { Comp } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import type { Plug } from '@yaks/host'
-import type { Lent, Model, ProviderFacet } from '@yaks/model'
+import {
+  accountHome,
+  type Lent,
+  type Model,
+  ModelError,
+  type ProviderFacet,
+  type Runner,
+} from '@yaks/model'
+import { accountUsing } from '@yaks/session/accounts'
+import { cached } from '@yaks/session/usage'
 import type { Harness } from './store.ts'
 
+/** The account a step signs in with, where the graph keeps accounts
+ * (@yaks/session/accounts): the offered one the picker spawned runs use
+ * chooses, weighed with the plan readings `claude-budget` caches. The login a
+ * CLI signs in with unnamed is used only where it is not withdrawn from runs,
+ * so a step never falls to the operator's own `~/.claude`. */
+export let accounts = (
+  h: Pick<Harness, 'g'>,
+  env: (name: string) => string | undefined,
+) => {
+  let login = (runner: string) => accountHome(runner as Runner, env)
+  let account = (using: Comp | undefined) =>
+    accountUsing(h.g, using, Date.now(), (g) => cached(g), login)
+  let signIn = async (runner: string) => {
+    let provider = identityEid('provider', [runner])
+    let { home, spent } = await account({ provider })
+    if (spent) throw new ModelError('limit', spent)
+    return home
+  }
+  return h.g.vocab.comp('account') ? { account, signIn } : {}
+}
+
 /** What this machine lends its providers: `fetch`, the configured person's
- * sign-ins, the graph's artifact store and `env`. */
+ * sign-ins, the account a CLI signs in with (`accounts`), the graph's
+ * artifact store and `env`. Every lender lends the same: a step another host
+ * forwards here signs in as one this host runs itself does. */
 export let lending = (
-  h: Pick<Harness, 'person' | 'artifacts'>,
+  h: Pick<Harness, 'person' | 'artifacts' | 'g'>,
   signin: Pick<SignIns, 'key' | 'refresh'>,
   fetch: typeof globalThis.fetch,
   env: (name: string) => string | undefined,
-): Lent => ({
-  fetch,
-  key: async (integration) =>
-    h.person ? await signin.key(h.person, integration) : undefined,
-  refresh: async (integration, stale) =>
-    h.person ? await signin.refresh(h.person, integration, stale) : undefined,
-  store: artifactStore(h.artifacts),
-  env,
-})
+): Lent => {
+  let { signIn } = accounts(h, env)
+  return {
+    fetch,
+    key: async (integration) =>
+      h.person ? await signin.key(h.person, integration) : undefined,
+    refresh: async (integration, stale) =>
+      h.person ? await signin.refresh(h.person, integration, stale) : undefined,
+    store: artifactStore(h.artifacts),
+    env,
+    ...signIn && { signIn },
+  }
+}
 
 /** Every configured provider, keyed by `provider.name`. Two plugins serving
  * one name are refused: which of them answers would be an accident of order. */

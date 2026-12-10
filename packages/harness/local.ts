@@ -4,9 +4,8 @@
 
 import * as systemProcess from '@yaks/process/system'
 
-import { accountHome, type Model, ModelError, type Runner } from '@yaks/model'
-import { identityEid } from '@yaks/graph/identity'
-import { type Bundle, type Comp } from '@yaks/graph'
+import type { Model } from '@yaks/model'
+import { type Bundle } from '@yaks/graph'
 import type { ChildLimits, Step, Tool } from '@yaks/session'
 import { watchMigrations } from '@yaks/sqlite/migration'
 import { render as tree } from '@yaks/react'
@@ -26,10 +25,8 @@ import type { Harness } from './store.ts'
 import { graphTools, harnessTools, skillTools } from './tools.ts'
 import { skillItems } from './skills.ts'
 import { pooledHttp } from './http.ts'
-import { configured, lending } from './providers.ts'
+import { accounts, configured, lending } from './providers.ts'
 import { kindsIndex } from '@yaks/vocab/runtime'
-import { accountUsing } from '@yaks/session/accounts'
-import { cached } from '@yaks/session/usage'
 
 export { type Harness, hosted } from './store.ts'
 export { graphTools, harnessTools } from './tools.ts'
@@ -130,25 +127,10 @@ export let here = async (
   let env = opts.env ?? systemProcess.env.get
   let http = pooledHttp(opts.http)
   let auth = authorize(h)
-  // A local CLI signs in with the account the picker spawned runs use
-  // chooses, weighed with the plan readings `claude-budget` caches. The login
-  // it signs in with unnamed is used only where it is not withdrawn from runs.
-  let login = (runner: string) => accountHome(runner as Runner, env)
-  let signing = (using: Comp | undefined) =>
-    accountUsing(h.g, using, Date.now(), (g) => cached(g), login)
+  let { account } = accounts(h, env)
   let providers = await configured(
     h.plugins,
-    {
-      ...lending(h, auth.signin, http.fetch, env),
-      ...h.g.vocab.comp('account') && {
-        signIn: async (runner: string) => {
-          let provider = identityEid('provider', [runner])
-          let { home, spent } = await signing({ provider })
-          if (spent) throw new ModelError('limit', spent)
-          return home
-        },
-      },
-    },
+    lending(h, auth.signin, http.fetch, env),
   ).catch(async (error) => {
     http.close()
     await auth.close()
@@ -175,7 +157,7 @@ export let here = async (
     providers: { ...providers, ...opts.providers },
     // A session keeps the account its first step was given, and its
     // prompt cache with it.
-    ...h.g.vocab.comp('account') && { account: signing },
+    ...account && { account },
     tools: opts.tools ??
       [
         ...harnessTools(h.g, {
