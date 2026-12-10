@@ -5,9 +5,19 @@
 // remembers a view chosen on it later. A board is also a page a dragged
 // search's link can be dropped on to save (the sidebar's places that hold
 // boards). Everything here is data in and changes out.
-import { queryAt, querySearch } from '@yaks/query'
+import { labeled, queryAt, querySearch } from '@yaks/query'
 import { localPath } from './hosting.ts'
-import type { Change, Ent } from './types.ts'
+import { type Change, type Ent, vocab } from './types.ts'
+
+/** A stored query as a person reads it: the graph may hold a query's
+ * components by id, and a line it cannot read is left as it is. */
+export let readable = (query: string): string => {
+  try {
+    return labeled(query, vocab)
+  } catch {
+    return query
+  }
+}
 
 /** The views any results show in, by their registry names. */
 export let RESULTS = ['List', 'Table', 'Grid']

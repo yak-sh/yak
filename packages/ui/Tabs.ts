@@ -4,7 +4,9 @@
  * caller's (an icon, a word), and so is what pressing it does. `Tabs.Badge`,
  * inside a tab, counts what waits behind it.
  *
- * `Tab-line` gives each control its own line in a terminal.
+ * `Tab-line` gives each control its own line in a terminal. `Tabs-row` keeps
+ * every tab on one line however many there are, for a bar that scrolls
+ * sideways when they outrun it (a `Shell`'s tools on a phone).
  *
  * Tabs can hold what they show: a `TabSet` is the same block on a fieldset,
  * `TabSet.Legend` naming the choice and each `TabSet.Item` a radio, its `Tab`
@@ -86,6 +88,20 @@ export let specimens = (): Specimen[] => [
       {},
       h(Tab, { mod: ['line', 'on'] }, 'All'),
       h(Tab, { mod: 'line' }, 'Selected'),
+    ),
+  ],
+  [
+    'Tabs-row',
+    h(
+      'div',
+      { style: { inlineSize: '9rem', overflowX: 'auto' } },
+      h(
+        Tabs,
+        { mod: 'row' },
+        ...['Board', 'List', 'Table', 'Grid', 'Split'].map((t, i) =>
+          h(Tab, { type: 'button', key: t, mod: !i && 'on' }, t)
+        ),
+      ),
     ),
   ],
   [

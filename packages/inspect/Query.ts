@@ -9,14 +9,16 @@
  * shared link; a line typed with a plain `.order=` runs as it was written
  * until a heading is pressed. A host that keeps a choice of columns (a saved
  * board's) hands it in as `columns`, and with `choose` the table offers a
- * Columns menu of every component the rows carry, each turned on or off.
+ * Columns menu of every component the rows carry, each turned on or off. A
+ * line `kept` elsewhere (a saved board's) is never rewritten by a heading:
+ * the table runs its rows by that column in its own state instead.
  * An aggregate shows as what it counts: a number, or each value beside how
  * many hold it.
  *
  * @module
  */
 
-import { createElement as h, type JSX } from 'react'
+import { createElement as h, Fragment, type JSX } from 'react'
 import {
   conjoin,
   type Order,
@@ -27,7 +29,7 @@ import {
   tokens,
   windowOf,
 } from '@yaks/query'
-import { Head, Menu, Rows, Value } from '@yaks/ui'
+import { Head, Menu, Rows, Toolbar, Value } from '@yaks/ui'
 import type { Bundle, Io } from './host.ts'
 import { Grid, paged, SIZE } from './grid.ts'
 import { comp, comps, count, line, named } from './read.ts'
@@ -222,12 +224,13 @@ let Chooser = ({ all, shown, choose }: {
   )
 
 /** The rows a query answers, a page at a time. */
-let Answered = ({ io, text, ast, columns, choose }: {
+let Answered = ({ io, text, ast, columns, choose, kept }: {
   io: Io
   text: string
   ast: Query
   columns?: string[]
   choose?: (columns: string[]) => void
+  kept?: boolean
 }) => {
   let id = key('query', text)
   let own = windowOf(ast).limit != null
@@ -254,7 +257,9 @@ let Answered = ({ io, text, ast, columns, choose }: {
     id,
     rows: all,
     total: own ? all.length : got.total?.count,
-    sorts: { order, to: (o) => io.go(io.find(runBy(text, o))) },
+    sorts: kept
+      ? undefined
+      : { order, to: (o) => io.go(io.find(runBy(text, o))) },
     columns: [
       {
         name: 'id',
@@ -270,13 +275,17 @@ let Answered = ({ io, text, ast, columns, choose }: {
   return waiting(got.rows) ??
     (choose
       ? h(
-        'div',
-        { className: 'Inspect_Chosen' },
-        h(Chooser, {
-          all: [...new Set([...cols, ...carried(all)])],
-          shown: cols,
-          choose,
-        }),
+        Fragment,
+        {},
+        h(
+          Toolbar,
+          { mod: 'plain' },
+          h(Chooser, {
+            all: [...new Set([...cols, ...carried(all)])],
+            shown: cols,
+            choose,
+          }),
+        ),
         table,
       )
       : table)
@@ -284,11 +293,12 @@ let Answered = ({ io, text, ast, columns, choose }: {
 
 /** A query's own page. */
 export let QueryPage = (
-  { io, text, columns, choose }: {
+  { io, text, columns, choose, kept }: {
     io: Io
     text: string
     columns?: string[]
     choose?: (columns: string[]) => void
+    kept?: boolean
   },
 ): JSX.Element => {
   let { ast, agg, error } = read(text)
@@ -310,6 +320,6 @@ export let QueryPage = (
       : agg
       ? waiting(a) ??
         h(Tallied, { io, id: key('query', text), tally: a?.tally ?? {} })
-      : h(Answered, { io, text, ast: ast!, columns, choose }),
+      : h(Answered, { io, text, ast: ast!, columns, choose, kept }),
   )
 }

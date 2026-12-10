@@ -13,7 +13,7 @@ import { uuid, vocab } from '../../types.ts'
 import { webOrigin } from '../../hosting.ts'
 import { labeled } from '@yaks/query'
 import { offerPlaces } from '../offers.ts'
-import { menu } from '../nav.tsx'
+import { menu, route } from '../nav.tsx'
 import { fields } from '../fields.tsx'
 import '../../domain-host.tsx'
 
@@ -56,6 +56,7 @@ let page = (comp: Record<string, unknown>) => {
   ])
   return {
     board,
+    asked: () => wire.asked().map((a) => a.subscribe),
     free: () => {
       wire.free()
       cache.value = {}
@@ -145,7 +146,7 @@ test('a board shows its results as a grid of cards', async () => {
   }
 })
 
-test("a board's table shows the columns it keeps, and a choice is kept on the board", async () => {
+test("a board's table shows the columns it keeps, a choice is kept on the board, and a heading sorts in place", async () => {
   let p = page({ view: 'Table', columns: ['doc'] })
   let shown = mount(<BoardTable e={ent(p.board)} />)
   try {
@@ -165,6 +166,13 @@ test("a board's table shows the columns it keeps, and a choice is kept on the bo
     await fire(choices[2], 'click')
     await until(() => ent(p.board).board?.columns?.length == 2)
     assertEquals(ent(p.board).board?.columns, ['doc', 'filed'])
+    let at = route.value
+    await fire(
+      shown.root.querySelector('[role=columnheader] button.Table_Sort')!,
+      'click',
+    )
+    await until(() => p.asked().some((l) => l.includes('.order')))
+    assertEquals(route.value, at)
   } finally {
     shown.free()
     p.free()

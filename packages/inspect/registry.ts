@@ -81,6 +81,7 @@ export let all: View[] = [
         text: String(ctx.query ?? ''),
         columns: ctx.columns as string[] | undefined,
         choose: ctx.choose as ((columns: string[]) => void) | undefined,
+        kept: !!ctx.kept,
       }),
   },
 ]

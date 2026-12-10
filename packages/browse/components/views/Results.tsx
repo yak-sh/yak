@@ -15,6 +15,7 @@ import { Card, Composer, Notice, Tabs } from '@yaks/ui'
 import { parse } from '@yaks/query'
 import {
   columnsChange,
+  readable,
   RESULTS,
   saveChanges,
   type Search,
@@ -47,13 +48,14 @@ export let aggregated = (query: string): boolean => {
 // A board as a table: its query's rows, a column per component, the columns
 // it keeps (board.columns) or, where it keeps none, what every row carries.
 export let BoardTable = ({ e }: { e: Ent }) => {
-  let query = useFilteredQuery(e.eid, String(e.board?.query ?? ''))
+  let query = useFilteredQuery(e.eid, readable(String(e.board?.query ?? '')))
   let columns = e.board?.columns ?? []
   return (
     <InspectPage
       query={query}
       columns={columns}
       choose={(cols) => mutate(columnsChange(e, cols))}
+      kept
     />
   )
 }
@@ -166,7 +168,7 @@ export let Saving = ({ search }: { search: Search }) => {
 // The search page's tools, in its bar: a tab for each way to show the
 // results, and Save.
 export let SearchTools = ({ search }: { search: Search }) => (
-  <Tabs>
+  <Tabs mod='row'>
     {!aggregated(search.query) && RESULTS.map((v) => (
       <Tabs.Tab
         type='button'

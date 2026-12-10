@@ -226,7 +226,7 @@ export let Page = ({ at }: { at: string }) => {
           {filter && <FilterInput eid={filter} />}
           {found && <SearchTools search={found} />}
           {page && (
-            <Tabs>
+            <Tabs mod='row'>
               {tabs.length > 1 && tabs.map((v) => (
                 <Tab
                   type='button'
