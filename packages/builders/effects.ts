@@ -27,7 +27,12 @@ let str = (c: Comp | undefined, prop: string): string =>
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
 /** How many calls a build makes for one key before a cut-off fails it. */
-export let ASKS = 3
+export let ASKS = 5
+/** How long a cut-off build waits before each ask again, doubling. A deploy
+ * rolls out over about a minute and cuts every request in flight as it goes,
+ * so an ask sent at once dies in the same rollout, and deploys can come a few
+ * minutes apart. */
+export let AGAIN = [60_000, 120_000, 240_000, 480_000]
 
 let settle = async (
   eid: string,
@@ -104,7 +109,12 @@ export let ringing = (o: Options): Handler => async (event, tx, write) => {
 /** A model's reply becomes the same output.value a code tool would answer,
  * once the ask it answers has completed: a streamed reply is written as it
  * arrives, and only the completed ask says its text is whole. */
-export let modeling = (): Handler => async (event, tx, write) => {
+export let modeling = (o: Pick<Options, 'vocab' | 'now'>): Handler =>
+async (
+  event,
+  tx,
+  write,
+) => {
   let [said] = await tx.get([event.entity.eid])
   if (!said) return
   // The build a model session answers and the call it waits on, while that
@@ -131,8 +141,8 @@ export let modeling = (): Handler => async (event, tx, write) => {
   }
   // A request a restart or deploy cut off after it was sent may have reached
   // the provider, so its session never asks it again. A build asks for the
-  // same work: it asks again in a new call under the same key, up to ASKS
-  // calls, then fails.
+  // same work: it asks again in a new call under the same key, once the
+  // rollout that cut it has passed (AGAIN), up to ASKS calls, then fails.
   if (said.ask && said.interrupted && said.failed) {
     let held = await waiting()
     if (!held) return
@@ -147,11 +157,17 @@ export let modeling = (): Handler => async (event, tx, write) => {
     }
     let again = mint()
     let { to, source, args } = comp(asked, 'call')!
+    let wait = AGAIN[Math.min(tries.length, AGAIN.length) - 1]
+    let at = new Date(Date.parse((o.now ?? clock)()) + wait).toISOString()
     return await write([{
       entity: build.entity,
       [BUILD]: { call: again },
       $was: { [BUILD]: { call: token(asked.entity.eid) } },
-    }, { entity: { eid: again }, call: { to, source, args } }])
+    }, {
+      entity: { eid: again },
+      call: { to, source, args },
+      ...o.vocab.comp(WAKE) ? { [WAKE]: { at } } : {},
+    }])
   }
   if (said.ask) {
     if (str(comp(said, 'attempt'), 'state') != 'completed') return
@@ -233,7 +249,7 @@ export let watches = (o: Options): Handlers => ({
   builder_open: opening(o),
   builder_edit: editing(o),
   builder_ring: ringing(o),
-  builder_model_answer: modeling(),
+  builder_model_answer: modeling(o),
   builder_answer: answering(o.vocab),
 })
 

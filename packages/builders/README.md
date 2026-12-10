@@ -148,7 +148,9 @@ A model request a restart or deploy cut off after it was sent is one its session
 never asks again, since it may have reached the provider (the session first
 collects the provider's result where the model can give one). The build asks for
 the same work again instead: a new call under the same key, so a deploy never
-costs the work. After `ASKS` (3) calls under one key, the next cut-off writes
+costs the work. The new call waits on a `wake` until the rollout that cut it has
+passed (`AGAIN`: a minute, doubling), since one sent at once dies in the same
+rollout. After `ASKS` (5) calls under one key, the next cut-off writes
 `failed{reason}`. A late answer cannot fail a newer call.
 
 An output wearing `edge{from,to}` and one relation beside it is a link:

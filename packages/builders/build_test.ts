@@ -25,7 +25,7 @@ import { build, runs } from './tools.ts'
 import { builderDoc } from './vocab.ts'
 import { code as coded } from './code.ts'
 import { loadTools } from '@yaks/graph/tools'
-import { ASKS } from './effects.ts'
+import { AGAIN, ASKS } from './effects.ts'
 
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
@@ -1142,8 +1142,8 @@ for (let failure of ['interrupted', 'refusal']) {
   })
 }
 
-test('a model request a restart cut off asks again, then fails its build', async () => {
-  let { g, runner } = await shop()
+test('a model request a restart cut off asks again after the rollout, then fails its build', async () => {
+  let { g, runner } = await shop({ now: noon })
   await g.apply([source('a'), {
     ...builder('$s .doc.title=Source', toolEid('builder_model')),
     using: { model: ids.model },
@@ -1168,6 +1168,12 @@ test('a model request a restart cut off asks again, then fails its build', async
     assertEquals(all.length, n + 1)
     let now = comp(b, 'build')?.call
     assert(now != before && all.some((c) => c.entity.eid == now))
+    // Asked again once the deploy that cut it has rolled out.
+    let again = all.find((c) => c.entity.eid == now)
+    assertEquals(
+      comp(again, 'wake')?.at,
+      new Date(Date.parse(noon()) + AGAIN[n - 1]).toISOString(),
+    )
     let keys = new Set(all.map((c) => (comp(c, 'call')?.args as Comp).key))
     assertEquals(keys.size, 1)
   }
