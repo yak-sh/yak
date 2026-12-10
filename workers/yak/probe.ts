@@ -11,6 +11,7 @@ import { unsealed } from './invite.ts'
 import type { Custom } from '@yaks/cloudflare/hostnames'
 import type { Command } from './declared.ts'
 import type { Bundle } from '@yaks/graph'
+import { DIRECTORY_STALL } from '@yaks/platform/door'
 import {
   ACCOUNT,
   accountEid,
@@ -222,7 +223,8 @@ export type Kernel = Door & {
   // steps.
   views: { points: { indexes?: string[]; blobs?: string[] }[] }
   stop: () => Promise<void>
-  // In-process HTTP probes can inspect what crossed the tracker queue door.
+  // In-process HTTP probes can inspect what crossed the tracker queue door,
+  // less a directory stall timed by the wall clock (`unTimed`).
   reported: Bundle[]
   flushReports: () => Promise<void>
   // And wait for what a request left running after it answered: the
@@ -379,7 +381,7 @@ let boot = async (
   if (send) {
     p.env.ERRORS = {
       send: (rows) => {
-        reported.push(...rows)
+        reported.push(...unTimed(rows, p.env))
         return send(rows)
       },
     }
@@ -1812,3 +1814,21 @@ export let bearerFor = async (
 export let registered = async (k: Pick<Kernel, 'cloudflare'>) =>
   (await (await fetch(`${k.cloudflare}/probe/registrar`)).json())
     .result as Record<string, { auto_renew: boolean }>
+
+/** A report less any directory stall the kernel timed by the wall clock, and
+ * the request rows such a stall cites: in process, that time is the test
+ * box's load, not the code under test, so a busy box files one in any test.
+ * A test that drives `CLOCK` times the directory itself and hears every
+ * stall. */
+let unTimed = (rows: Bundle[], env: Env): Bundle[] => {
+  if (env.CLOCK) return rows
+  let stalls = rows.filter((row) =>
+    (row.error as { fault?: string } | undefined)?.fault == DIRECTORY_STALL
+  )
+  let cited = new Set(
+    stalls.map((row) => (row.during as { request?: string })?.request),
+  )
+  return rows.filter((row) =>
+    !stalls.includes(row) && !cited.has(row.entity.eid)
+  )
+}
