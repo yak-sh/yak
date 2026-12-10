@@ -527,6 +527,14 @@
       "title": "Comment on an entity",
       "description": "Comment on any entity, attributed to the caller. reply_to answers a comment on that target; omitted starts a branch. Returns applied bundles.",
       "input": {
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "ref": "memory"
+          },
+          "description": "Memory ids (M-…) of the person's words this comment comes from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+        },
         "target": {
           "type": "string",
           "ref": "entity",

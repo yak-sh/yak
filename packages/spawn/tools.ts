@@ -61,6 +61,8 @@ import {
 import { spelling } from './asked.ts'
 import { adapters } from './adapters.ts'
 import { briefs } from './brief.ts'
+import { linking } from '@yaks/edge'
+import { quoted } from '@yaks/memory'
 import { importing } from '@yaks/fp/imports'
 import { reportOf } from './completion.ts'
 import { ENDED, over } from './over.ts'
@@ -376,18 +378,29 @@ export let runs = (
       // second writer. Only the run starting under the write refuses it, and
       // it is then still the run on this task.
       let name = human(graph.vocab)(on)
+      // The words the instruction comes from are linked from the entry that
+      // hands it over (`from`), and rendered in it: the entry is what the run
+      // reads.
+      let from = (args.from ?? []) as string[]
+      let words = await quoted(graph, from)
       let handed = async (): Promise<string | undefined> => {
         let run = await carrying(graph, task)
         if (!run) return
+        let input = uuid()
         try {
           await graph.apply(
             signed(
-              await handing(
-                graph,
-                run,
-                task,
-                str(args.instruction) || `Carry on with ${name}.`,
-              ),
+              [
+                ...await handing(
+                  graph,
+                  run,
+                  task,
+                  [str(args.instruction) || `Carry on with ${name}.`, words]
+                    .filter(Boolean).join('\n\n'),
+                  { eid: input },
+                ),
+                ...linking(input, 'cites', from),
+              ],
               who(call),
             ),
           )
@@ -449,7 +462,9 @@ export let runs = (
         `Work ${name} in your own checkout. You already hold its claim under this session.`,
         ...await briefs(graph, [on]),
         str(args.instruction),
+        words,
       ].filter(Boolean).join('\n\n')
+      let brief = uuid()
       // The request, plus the lease recording who is doing the work. The
       // lease is guarded, so handing an agent work a run still going holds
       // rejects the whole transaction rather than starting a second run on
@@ -508,7 +523,7 @@ export let runs = (
                 : {},
             },
             {
-              entity: { eid: uuid() },
+              entity: { eid: brief },
               [ENTRY]: { session },
               [CONTENT]: { body: instruction },
               using: {
@@ -519,6 +534,7 @@ export let runs = (
               },
             },
             { entity: { eid: task }, claim: { session } },
+            ...linking(brief, 'cites', from),
           ], who(call)),
         )
       })

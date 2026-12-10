@@ -59,6 +59,7 @@ import {
 } from './readers.ts'
 import { reapLeases } from './reap.ts'
 import { endGone } from './ended.ts'
+import { absolute } from '@yaks/file/local'
 import {
   behind,
   callOf,
@@ -775,6 +776,42 @@ let through = async (
   } finally {
     await t?.stream?.close()
   }
+}
+
+/**
+ * Read what a Claude Code session has said into the graph now, to the end of
+ * its transcript, rather than at the duty's next look: for a reader that
+ * needs words said a moment ago, such as a save marking what a person just
+ * typed (@yaks/memory `memory_save`). Only a session the duty has read before
+ * names its transcript; any other, and a managed run, is left to the duty.
+ * The entries are the ones the duty would write, under the same ids, so the
+ * two never write a line twice. What `person` typed is signed with them.
+ *
+ * ```ts
+ * import { caught } from '@yaks/session/service'
+ *
+ * // await caught(graph, session, { person: 'jeff' })
+ * ```
+ */
+export let caught = async (
+  g: Graph,
+  session: Eid,
+  o: { person?: string; signal?: AbortSignal } = {},
+): Promise<void> => {
+  let [s] = await g.get([session], [SESSION])
+  let { id, transcript } = (s?.[SESSION] ?? {}) as Comp
+  if (typeof id != 'string' || typeof transcript != 'string') return
+  let [file] = await g.get([transcript])
+  let path = file && await absolute(g, file)
+  if (!path?.endsWith(`/${id}.jsonl`)) return
+  let person = o.person &&
+    ((await g.address([o.person])).get(o.person) ?? o.person)
+  await through(g, { id, path }, {
+    ...(person ? { person: person as Eid } : {}),
+    full: FULL,
+    now: Date.now(),
+    signal: o.signal,
+  })
 }
 
 /**

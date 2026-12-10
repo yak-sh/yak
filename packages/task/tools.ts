@@ -23,6 +23,7 @@ import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Refused } from '@yaks/graph/errors'
 import { conjoin, type Line, line, whole } from '@yaks/query'
 import { taskText } from './text.ts'
+import { linking } from '@yaks/edge'
 
 // Where the work is filed, as arguments. The two that name an entity arrive
 // as eids: a person types `P-19`, and the runner resolves every argument the
@@ -136,7 +137,7 @@ let chain = (
 ): Args[] => {
   let ids = steps.map((_, i) => `$step-${i + 1}`)
   return steps.map((step, i) => ({
-    ...picked(defaults, PLACES),
+    ...picked(defaults, [...PLACES, 'from']),
     ...(typeof step == 'string' ? { title: step } : step),
     id: ids[i],
     ...(parent ? { parent } : {}),
@@ -215,9 +216,13 @@ let plans = (args: Args): Bundle[] => {
         ),
       },
       ...links.map((l, n) => link(l, fresh(`$task-link-${i}-${n}`))),
+      ...linking(eid, 'cites', froms(task.from)),
     ]
   })
 }
+
+/** The memories a caller says the work comes from (`from`): one or several. */
+let froms = (v: unknown): string[] => (v == null ? [] : [v].flat()).map(String)
 
 type Link = { from: string; relation: string; to: string }
 
@@ -270,7 +275,16 @@ let updates = async (args: Args, graph: Graph): Promise<Bundle[]> => {
         : {}),
     }
   })
-  let links = rows.flatMap(required)
+  let links = [
+    ...rows.flatMap(required),
+    ...rows.flatMap((task) =>
+      froms(task.from).map((to) => ({
+        from: String(task.task),
+        relation: 'cites',
+        to,
+      }))
+    ),
+  ]
   return [
     ...await edited(graph, edits),
     ...links.map((l, n) => link(l, `$task-link-${n}`)),
@@ -303,6 +317,7 @@ let decision = (args: Args, pick: unknown, why?: string): Bundle[] => {
   return [
     made,
     ...shows('$decision', choices),
+    ...linking('$decision', 'cites', froms(args.from)),
     ...(steps?.length
       ? plans({ tasks: chain(steps, args, { after: ['$decision'] }) })
       : []),

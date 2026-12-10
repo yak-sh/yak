@@ -43,6 +43,7 @@
   "description": "Shared identity, marks and relationship components for graphs of work, with vocabulary documents, a completion plugin, citation helpers and a comment tool.",
   "dependencies": {
     "@yaks/draft": "0.2.36",
+    "@yaks/edge": "0.2.36",
     "@yaks/fp": "0.2.36",
     "@yaks/graph": "0.2.36",
     "@yaks/query": "0.2.36",

@@ -151,6 +151,14 @@
       "title": "Say more to a session here",
       "description": "Send a session more input; words about the task it holds are kept on that task as a comment, so its next run reads every ask. A session running outside the graph (a spawned agent, a Claude Code session) hears it at its next tool call, and the call returns at once with the knock that carries it; one whose run has ended runs again, and the call returns the session once that run has started; for any other, waits for the reply unless wait:false.",
       "input": {
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "ref": "memory"
+          },
+          "description": "Memory ids (M-…) of the person's words these words comes from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+        },
         "wait": {
           "type": "boolean",
           "description": "wait for the reply (default true)"

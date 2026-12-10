@@ -34,7 +34,7 @@
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line as q, sub } from '@yaks/query'
-import { argsOf } from '@yaks/graph/call'
+import { argsOf, who } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { guarded, witnessed } from '@yaks/doc'
 export { witnessed } from '@yaks/doc'
@@ -107,9 +107,10 @@ export let holding = async (
   return found.find((b) => flat(words(b)).includes(want))
 }
 
-/** What a recall asks of its host: words ranked by meaning, where it keeps
- * vectors, and where to say that ranking failed. */
-export type Ranking = Partial<Pick<Host, 'meaning' | 'report'>>
+/** What the tools ask of their host: words ranked by meaning, where it keeps
+ * vectors, where to say that ranking failed, and a session's latest words
+ * read in, where they are read from a transcript ({@link Host.hear}). */
+export type Ranking = Partial<Pick<Host, 'meaning' | 'report' | 'hear'>>
 
 // The memories nearest the words in meaning, among those `asked` admits
 // without them, closest first: none where the host keeps no vectors.
@@ -132,119 +133,136 @@ let nearest = async (host: Ranking, asked: Asked): Promise<string[]> => {
 export let runs = (
   host: Ranking = {},
   { space }: { space?: string } = {},
-): Runs => ({
-  memory_save: async (call, graph): Promise<Bundle[]> => {
-    let args = argsOf(call)
-    let named = str(args.id)
-    let scope = str(args.scope)
-    let feedback = args.feedback
-    let by = str(feedback)
-    let where: Omit<Marking, 'eid'> = {
-      ...(space ? { space } : {}),
-      ...(scope ? { scope } : {}),
-      context: str(args.context),
-      about: str(args.about),
-      ...(feedback == null ? {} : { feedback: by || true }),
-    }
-    if (!named) {
-      let said = str(args.said).trim()
-      let on = str(args.on)
-      let at = on
-        ? space ? await held(graph, on, space) : (await graph.get([on]))[0]
-        : said && by
-        ? await holding(graph, said, by, space)
-        : undefined
-      if (on && !at) {
-        throw new Refused(space ? `no memory: ${on}` : `nothing is ${on}`)
-      }
-      if (on && !words(at!)) throw new Refused(`${on} holds no words`)
-      if (on && said && !flat(words(at!)).includes(flat(said))) {
-        throw new Refused(`${on} does not hold those words: ${said}`)
-      }
-      if (at) return marked({ eid: at.entity.eid, ...where })
-      if (!said) throw new Refused(EMPTY)
-      return saved({ eid: '$memory', said, title: str(args.title), ...where })
-    }
-    let was = await held(graph, named, space)
-    if (!was) throw new Refused(`no memory: ${named}`)
-    // The words, and the one precondition that matters. A patch that leaves
-    // them alone needs no token; one that replaces words the memory actually
-    // holds must pass the token for the words it held. Words a memory marks on
-    // something more than itself — a comment, an entry, a task — are what
-    // happened there, and are never replaced.
-    let doc: Comp = {}
-    if (args.title != null) doc.title = str(args.title)
-    if (args.said != null) doc.body = str(args.said)
-    let said = args.said != null
-    if (said && graph.vocab.kindOf(was) != MEMORY) {
-      throw new Refused(
-        `${named} is a mark on what was said there, and a memory never ` +
-          'replaces those words',
-      )
-    }
-    if (said && comp(was, 'doc').body != null && !args.was) {
-      throw new Refused(unread(named))
-    }
-    let memory: Comp = {}
-    if (scope) memory.scope = scope
-    if (args.context != null) memory.context = str(args.context)
-    if (args.about != null) memory.about = str(args.about)
-    return [guarded({
-      entity: { eid: named },
-      ...(Object.keys(doc).length ? { doc } : {}),
-      ...(Object.keys(memory).length ? { [MEMORY]: memory } : {}),
-      ...(feedback == null ? {} : { [FEEDBACK]: by ? { by } : {} }),
-    }, said ? str(args.was) || null : undefined)]
-  },
-
-  memory_recall: async (call, graph): Promise<Bundle[]> => {
-    let args = argsOf(call)
-    let named = ids(args.ids)
-    let near = str(args.near)
-    let scope = str(args.scope)
-    let asked: Asked = {
-      limit: Number(args.limit ?? LIMIT),
-      ...(space ? { space } : {}),
-      said: str(args.said),
-      ...(near ? { near } : {}),
-      ...(scope ? { scope } : {}),
-      ...(args.feedback ? { feedback: true } : {}),
-      ...(named.length ? { eids: named } : {}),
-    }
-    let ranked = asked.said?.trim() && !near && !named.length
-      ? await nearest(host, asked)
-      : []
-    let read = async (a: Asked) => (await graph.read(line(a))).map(witnessed)
-    return ranked.length
-      ? ordered(ranked, await read({ ...asked, said: '', eids: ranked }))
-      : await read(asked)
-  },
-
-  // A memory made to hold words is trashed whole; a mark leaves the words
-  // where they were said and takes only itself away. Both leave by the
-  // store's trash, so nothing forgotten is erased.
-  memory_forget: async (call, graph): Promise<Bundle[]> => {
-    let named = str(argsOf(call).id)
-    let was = await held(graph, named, space)
-    if (!was) throw new Refused(`no memory: ${named}`)
-    let entity = { eid: was.entity.eid }
-    return [
-      graph.vocab.kindOf(was) == MEMORY
-        ? { entity, $delete: true }
-        : { entity, [MEMORY]: null, [FEEDBACK]: null },
-    ]
-  },
-
-  memory_source: async (call, graph): Promise<Bundle[]> => {
-    let args = argsOf(call)
-    let said = str(args.said)
-    let by = str(args.by)
+): Runs => {
+  // Where the graph holds what `by` said. Words said in the session saving
+  // them a moment ago may not be read in from its transcript yet, so a save
+  // that finds nothing has the host read that session in, and looks again:
+  // the words are marked where they were said, never copied.
+  let heard = async (
+    graph: Graph,
+    said: string,
+    by: string,
+    via: string,
+  ): Promise<Bundle | undefined> => {
     let found = await holding(graph, said, by, space)
-    if (!found) {
-      throw new Refused(`nothing ${by} wrote holds those words: ${said}`)
-    }
-    return [found]
-  },
+    if (found || !via || !host.hear) return found
+    await host.hear(via)
+    return await holding(graph, said, by, space)
+  }
+  return {
+    memory_save: async (call, graph): Promise<Bundle[]> => {
+      let args = argsOf(call)
+      let named = str(args.id)
+      let scope = str(args.scope)
+      let feedback = args.feedback
+      let by = str(feedback)
+      let where: Omit<Marking, 'eid'> = {
+        ...(space ? { space } : {}),
+        ...(scope ? { scope } : {}),
+        context: str(args.context),
+        about: str(args.about),
+        ...(feedback == null ? {} : { feedback: by || true }),
+      }
+      if (!named) {
+        let said = str(args.said).trim()
+        let on = str(args.on)
+        let at = on
+          ? space ? await held(graph, on, space) : (await graph.get([on]))[0]
+          : said && by
+          ? await heard(graph, said, by, str(who(call)?.via))
+          : undefined
+        if (on && !at) {
+          throw new Refused(space ? `no memory: ${on}` : `nothing is ${on}`)
+        }
+        if (on && !words(at!)) throw new Refused(`${on} holds no words`)
+        if (on && said && !flat(words(at!)).includes(flat(said))) {
+          throw new Refused(`${on} does not hold those words: ${said}`)
+        }
+        if (at) return marked({ eid: at.entity.eid, ...where })
+        if (!said) throw new Refused(EMPTY)
+        return saved({ eid: '$memory', said, title: str(args.title), ...where })
+      }
+      let was = await held(graph, named, space)
+      if (!was) throw new Refused(`no memory: ${named}`)
+      // The words, and the one precondition that matters. A patch that leaves
+      // them alone needs no token; one that replaces words the memory actually
+      // holds must pass the token for the words it held. Words a memory marks on
+      // something more than itself — a comment, an entry, a task — are what
+      // happened there, and are never replaced.
+      let doc: Comp = {}
+      if (args.title != null) doc.title = str(args.title)
+      if (args.said != null) doc.body = str(args.said)
+      let said = args.said != null
+      if (said && graph.vocab.kindOf(was) != MEMORY) {
+        throw new Refused(
+          `${named} is a mark on what was said there, and a memory never ` +
+            'replaces those words',
+        )
+      }
+      if (said && comp(was, 'doc').body != null && !args.was) {
+        throw new Refused(unread(named))
+      }
+      let memory: Comp = {}
+      if (scope) memory.scope = scope
+      if (args.context != null) memory.context = str(args.context)
+      if (args.about != null) memory.about = str(args.about)
+      return [guarded({
+        entity: { eid: named },
+        ...(Object.keys(doc).length ? { doc } : {}),
+        ...(Object.keys(memory).length ? { [MEMORY]: memory } : {}),
+        ...(feedback == null ? {} : { [FEEDBACK]: by ? { by } : {} }),
+      }, said ? str(args.was) || null : undefined)]
+    },
 
-  ...around,
-})
+    memory_recall: async (call, graph): Promise<Bundle[]> => {
+      let args = argsOf(call)
+      let named = ids(args.ids)
+      let near = str(args.near)
+      let scope = str(args.scope)
+      let asked: Asked = {
+        limit: Number(args.limit ?? LIMIT),
+        ...(space ? { space } : {}),
+        said: str(args.said),
+        ...(near ? { near } : {}),
+        ...(scope ? { scope } : {}),
+        ...(args.feedback ? { feedback: true } : {}),
+        ...(named.length ? { eids: named } : {}),
+      }
+      let ranked = asked.said?.trim() && !near && !named.length
+        ? await nearest(host, asked)
+        : []
+      let read = async (a: Asked) => (await graph.read(line(a))).map(witnessed)
+      return ranked.length
+        ? ordered(ranked, await read({ ...asked, said: '', eids: ranked }))
+        : await read(asked)
+    },
+
+    // A memory made to hold words is trashed whole; a mark leaves the words
+    // where they were said and takes only itself away. Both leave by the
+    // store's trash, so nothing forgotten is erased.
+    memory_forget: async (call, graph): Promise<Bundle[]> => {
+      let named = str(argsOf(call).id)
+      let was = await held(graph, named, space)
+      if (!was) throw new Refused(`no memory: ${named}`)
+      let entity = { eid: was.entity.eid }
+      return [
+        graph.vocab.kindOf(was) == MEMORY
+          ? { entity, $delete: true }
+          : { entity, [MEMORY]: null, [FEEDBACK]: null },
+      ]
+    },
+
+    memory_source: async (call, graph): Promise<Bundle[]> => {
+      let args = argsOf(call)
+      let said = str(args.said)
+      let by = str(args.by)
+      let found = await holding(graph, said, by, space)
+      if (!found) {
+        throw new Refused(`nothing ${by} wrote holds those words: ${said}`)
+      }
+      return [found]
+    },
+
+    ...around,
+  }
+}

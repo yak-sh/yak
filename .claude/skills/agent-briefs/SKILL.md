@@ -65,16 +65,23 @@ that would serve the agent better.
 ## What a brief carries
 
 **The task as the spec.** File it first: the outcome and the pointers, short
-(M-14370), steps as a numbered list, with the owner's words verbatim in it. The task body is the brief.
+(M-14370), steps as a numbered list, and his words linked with `from`. The task
+body is the brief.
 Edit it there, then start the run with `session_spawn` with
 `{task: "T-…", provider: "codex"}` (or `provider: "claude"`). The request
 carries the body and asks the agent to read `graph_show` with `ids: ["T-…"]`
 (CLI: `yak graph show T-… --json`) for updates. The task outlives your context,
 and it's where the next agent, and the owner, look (M-3715).
 
-**His words, as he said them**, wherever they set the direction. A paraphrase
-can only hold less than what he said, and each relay drifts it further
-(M-31946).
+**His words, linked where he said them**, wherever they set the direction. A
+paraphrase can only hold less than what he said, and each relay drifts it
+further (M-31946). Mark the message he typed as a memory (`memory_save` with
+`said` and `feedback`, which marks his entry and never copies it), then pass its
+id as `from: ["M-…"]` to `task_new`, `design_new`, `comment_new`,
+`session_spawn` or `session_send`. That writes a `cites` edge to his entry, and
+the brief or knock the agent receives renders his words whole, with when and
+where he said them. The graph holds them once; don't paste them into the body
+as well.
 
 **What should be true, not how it is today.** The code in front of you is the
 loudest voice in the room, and it isn't his. "Per tab", "add only" and "as it
@@ -82,8 +89,8 @@ works now" get built to preserve exactly what he may want gone. Before a
 constraint goes in, ask whether it came from him or from the code; if you can't
 say, check his words (M-37958).
 
-**A brief never designs.** For a data model or any design, it carries his words
-verbatim, the outcome he wants, and pointers to what exists; the agent
+**A brief never designs.** For a data model or any design, it cites his words
+(`from`), the outcome he wants, and pointers to what exists; the agent
 researches and designs the components, properties and names (`vocabulary`,
 `design-docs`). Your own off-the-cuff model in a brief is one he has to
 contradict, and every correction sends you back to the agent with a paraphrase
@@ -185,8 +192,10 @@ only when they're one change in one place.
 
 ## A running agent
 
-- **An addition that keeps its purpose**: SendMessage it with the owner's words
-  verbatim, and record them on the task as well.
+- **An addition that keeps its purpose**: `session_send` it with `from` naming
+  the memory on his words, which the session receives whole. A subagent of your
+  own has no graph delivery, so SendMessage it his words as he said them, and
+  record them on the task with `comment_new` and `from`.
 - **A reframe**, where the owner changed what the work is for: the old brief is
   still in the agent's history, and a redirect doesn't unsay it (M-33551). Stop
   it (TaskStop) and start a fresh agent whose brief carries only the new

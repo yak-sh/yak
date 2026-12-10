@@ -19,6 +19,7 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
+import { linking } from '@yaks/edge'
 
 // The text a person reads. A body nobody supplied is omitted rather than
 // written as an empty string — a design is written to be argued with, and the
@@ -35,12 +36,15 @@ export let runs = (): Runs => ({
   design_new: (call): Bundle[] => {
     let args = argsOf(call)
     let project = args.project == null ? undefined : String(args.project)
-    return [{
-      entity: { eid: '$design' },
-      design: {},
-      doc: docIn(args),
-      ...(project ? { filed: { project } } : {}),
-    }]
+    return [
+      {
+        entity: { eid: '$design' },
+        design: {},
+        doc: docIn(args),
+        ...(project ? { filed: { project } } : {}),
+      },
+      ...linking('$design', 'cites', (args.from ?? []) as string[]),
+    ]
   },
 
   design_decide: (call): Bundle[] => {

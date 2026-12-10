@@ -329,6 +329,7 @@ test('an argument sent as a string holding its JSON is the value it spells', () 
     let [args, read] of [
       [{ bundles: JSON.stringify(bundles) }, { bundles }],
       [{ bundles: [JSON.stringify(bundles[0])] }, { bundles }],
+      [{ bundles: JSON.stringify(bundles[0]) }, { bundles }],
       [{ bundles, component: '["topic", "edge"]' }, {
         bundles,
         component: ['topic', 'edge'],
@@ -344,7 +345,7 @@ test('a refusal says which argument wants what, in plain words', () => {
   for (
     let [args, said] of [
       [{}, 'missing bundles'],
-      [{ bundles: 'many' }, 'bundles: wants an array, not a string'],
+      [{ bundles: 'many' }, 'bundles.0: wants an object, not a string'],
       [{ bundles: [{}] }, 'bundles.0: missing entity'],
       [{ bundles: [], check: 'yes' }, 'check: wants a boolean, not a string'],
       [{ bundles: [], mode: 'c' }, 'mode: wants one of "a", "b", not "c"'],

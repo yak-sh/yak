@@ -20,7 +20,8 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import { identityEid } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
-import { edgeEid } from '@yaks/edge'
+import { edgeEid, linking } from '@yaks/edge'
+import { quoted } from '@yaks/memory'
 import { BEST, type Runs } from '@yaks/graph/tools'
 import type { Host } from '@yaks/host'
 
@@ -396,16 +397,25 @@ export let runs = (host?: Host): Runs => ({
     // a model this graph asks takes the conversation over here, whatever
     // harness ran it so far: that harness may have run out.
     let over = (provider || model) && !await commanded(graph, using)
+    // The words these come from are linked where they were said (`from`):
+    // a knock's are rendered when it is delivered (@yaks/session `owing`),
+    // and a native session reads its entry as written, so they are in it.
+    let from = (args.from ?? []) as string[]
+    let cites = (b: Bundle): Bundle[] => [
+      b,
+      ...linking(b.entity.eid, 'cites', from),
+    ]
     if (!over && await outside(graph, s, prior)) {
-      return await graph.apply([{
+      return await graph.apply(cites({
         ...about ? ask(s, about, body, actor?.by) : {
           entity: { eid: crypto.randomUUID() },
           doc: { body },
           knock: { target: s, ...actor?.by ? { from: actor.by } : {} },
         },
         ...actor ? { $actor: actor } : {},
-      }])
+      }))
     }
+    let words = await quoted(graph, from)
     // Taking over another harness's conversation, the model is told so.
     let note = over ? await handoffOf(graph, s) : undefined
     await graph.apply([
@@ -418,21 +428,21 @@ export let runs = (host?: Host): Runs => ({
           $actor: through(s),
         }]
         : [],
-      {
+      ...cites({
         entity: { eid: crypto.randomUUID() },
         entry: { session: s },
-        content: { body },
+        content: { body: [body, words].filter(Boolean).join('\n\n') },
         ...using ? { using } : {},
         $actor: through(s, caller(call)),
-      },
+      }),
       // The request says it to the session, so its copy on the task is
       // marked said: nothing hears it a second time.
       ...about
-        ? [{
+        ? cites({
           ...ask(s, about, body, actor?.by),
           ...graph.vocab.comp('notified') ? { notified: {} } : {},
           ...actor ? { $actor: actor } : {},
-        }]
+        })
         : [],
     ])
     if (args.wait === false) return await graph.get([s])

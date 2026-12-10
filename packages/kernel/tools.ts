@@ -10,6 +10,7 @@
 import type { Bundle } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
+import { linking } from '@yaks/edge'
 
 /** The implementations of the tools ./vocab.json declares. A function that
  * builds them, the way every entry point here is, though this one needs nothing
@@ -18,13 +19,17 @@ import type { Runs } from '@yaks/graph/tools'
 export let runs = (): Runs => ({
   comment_new: (call): Bundle[] => {
     let args = argsOf(call)
-    return [{
-      entity: { eid: '$comment' },
-      doc: { body: String(args.body) },
-      comment: {
-        target: String(args.target),
-        ...(args.reply_to ? { reply_to: String(args.reply_to) } : {}),
+    return [
+      {
+        entity: { eid: '$comment' },
+        doc: { body: String(args.body) },
+        comment: {
+          target: String(args.target),
+          ...(args.reply_to ? { reply_to: String(args.reply_to) } : {}),
+        },
       },
-    }]
+      // The words it comes from, linked where they were said (`from`).
+      ...linking('$comment', 'cites', (args.from ?? []) as string[]),
+    ]
   },
 })

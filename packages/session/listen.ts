@@ -109,6 +109,7 @@ import {
   present,
   walk,
 } from '@yaks/query'
+import { quotes } from '@yaks/memory'
 import { safe } from '@yaks/text'
 import type { Vocab } from '@yaks/vocab'
 import { CLAIM, SESSION } from './comp.ts'
@@ -822,6 +823,10 @@ export let owing = async (
   // The words say the id a person wrote, which the store keeps as its eid.
   let ids = await called(graph, items.flatMap((b) => mentioned(words(b))))
   let calls: Ids = (eid) => ids.get(eid)
+  // The words an item comes from (`cites` to a memory) follow its line whole:
+  // the graph holds them once, where they were said, and the session hearing
+  // the item reads them here (@yaks/memory ./quote.ts).
+  let cited = await quotes(graph, items.map((b) => b.entity.eid))
   let out: Owed[] = [], knocks = new Map<string, Owed>()
   for (let item of items) {
     let key = item.knock && !item.comment && words(item)
@@ -832,7 +837,10 @@ export let owing = async (
       first.same.push(item)
       continue
     }
-    let line = said(vocab, item, named, state, writer(item, sessions), calls)
+    let line = [
+      said(vocab, item, named, state, writer(item, sessions), calls),
+      cited.get(item.entity.eid),
+    ].filter(Boolean).join('\n\n')
     let starter = starters.get(str(comp(item, 'created').via))
     let owed: Owed = { item, line, same: [], ...starter ? { starter } : {} }
     if (key) knocks.set(key, owed)

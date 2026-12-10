@@ -791,6 +791,11 @@ let composed = async (
         fetch: freshFetch(),
         cwd: process.cwd,
         tailText: disk.tailTextSync,
+        hear: async (session) => {
+          if (!g) return
+          let { caught } = await import('@yaks/session/service')
+          await caught(g, session, { person: config.person })
+        },
         vault,
         // A key given to the box can be kept in 1Password too
         // (@yaks/connections `keep`), where this machine has `op`.

@@ -99,7 +99,8 @@ const typeOf = (v: unknown) =>
 // value; where it takes a string too, only an array is read, since a list sent
 // as one string is never one name while JSON text is a fair string. One reading
 // at this boundary for every tool, rather than a refusal the caller misreads.
-// Read in place, in the copy `validateToolInput` made.
+// A list sent as one bare item (`from: "M-136"` where a list of ids is taken)
+// is the list of that one. Read in place, in the copy `validateToolInput` made.
 const spelled = (schema: unknown, value: unknown, now: number): unknown => {
   if (!isNode(schema)) return value
   if (typeof value == 'string') {
@@ -137,7 +138,9 @@ const timed = (format: unknown, value: unknown, now: number): unknown => {
 
 const unquoted = (types: string[], text: string): unknown => {
   let named = types.includes('string')
-  if (named ? !/^\s*\[/.test(text) : !types.length) return text
+  let listed = /^\s*\[/.test(text)
+  if (!named && !listed && types.includes('array')) return [text]
+  if (named ? !listed : !types.length) return text
   let parsed: unknown
   try {
     parsed = JSON.parse(text)

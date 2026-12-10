@@ -332,3 +332,50 @@ test('decision_new steps wait on the answer, filed like the decision', async () 
   ])
   assertEquals((await filed(g, 'Paste the key')).domain, 'box')
 })
+
+// Each task a call files, and the memories it cites, by placeholder.
+let citing = (bundles: Bundle[]) =>
+  bundles.filter((b) => b.cites).map((b) =>
+    `${comp(b, 'edge').from} cites ${comp(b, 'edge').to}`
+  )
+
+test('a task cites the words it comes from, as do its steps and a decision', async () => {
+  assertEquals(
+    citing(
+      await tools.task_new!(...asked({
+        title: 'Drop the goals page',
+        from: ['m1', 'm2'],
+        steps: ['Save a goals query'],
+      })) as Bundle[],
+    ),
+    [
+      '$task cites m1',
+      '$task cites m2',
+      '$step-1 cites m1',
+      '$step-1 cites m2',
+    ],
+  )
+  assertEquals(
+    citing(
+      await tools.decision_new!(...asked({
+        question: 'Keep the page?',
+        choices: [{ label: 'yes', description: 'keep' }, {
+          label: 'no',
+          description: 'drop',
+        }],
+        recommended: 'no',
+        from: ['m1'],
+      })) as Bundle[],
+    ),
+    ['$decision cites m1'],
+  )
+  assertEquals(
+    citing(
+      await tools.task_update!(
+        { entity: { eid: 'c1' }, call: { args: { task: 't', from: ['m1'] } } },
+        { get: () => [], read: () => [] } as unknown as Graph,
+      ) as Bundle[],
+    ),
+    ['t cites m1'],
+  )
+})

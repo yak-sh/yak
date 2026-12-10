@@ -118,6 +118,14 @@
       },
       "description": "Create one task, an atomic batch, or a chain of steps. Rows inherit filing; id ($name), parent and requires connect trees/dependencies; steps chain in order. check previews without saving. Returns applied bundles.",
       "input": {
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "ref": "memory"
+          },
+          "description": "Memory ids (M-…) of the person's words this work comes from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+        },
         "title": {
           "type": "string",
           "description": "Short, one-line summary of the work."
@@ -346,6 +354,14 @@
       },
       "description": "Patch one task or atomic updates; rows inherit top-level fields. Omitted fields stay; null clears. status writes started/completion/cancellation marks. requires links the task to prerequisites it waits for. edit replaces, appends or prepends body text with a concurrency guard; body with was checks the supplied read token. Returns applied bundles.",
       "input": {
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "ref": "memory"
+          },
+          "description": "Memory ids (M-…) of the person's words this task comes from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+        },
         "task": {
           "type": "string",
           "ref": "task",
@@ -677,6 +693,14 @@
       },
       "description": "Ask a task question with 2–4 choices and a recommended label; a choice may show an image, prose or a draft by its id. Assign the person being asked. Requiring work waits for its answer. Returns applied bundles.",
       "input": {
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "ref": "memory"
+          },
+          "description": "Memory ids (M-…) of the person's words this decision comes from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+        },
         "question": {
           "type": "string",
           "minLength": 1
@@ -842,6 +866,14 @@
       },
       "description": "Record a choice you made yourself between 2–4 options, the one you took and why, so it can be read later beside the work it shaped. It asks nobody, is answered as yours, and is done at once. Returns applied bundles.",
       "input": {
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "ref": "memory"
+          },
+          "description": "Memory ids (M-…) of the person's words this decision comes from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+        },
         "question": {
           "type": "string",
           "minLength": 1,

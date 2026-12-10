@@ -4187,6 +4187,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/edge@0.2.36",
             "npm:@yaks/graph@0.2.36",
             "npm:@yaks/testing@0.2.36",
             "npm:@yaks/vocab@0.2.36"
@@ -4661,6 +4662,7 @@
             "npm:@yaks/markdown@0.2.36",
             "npm:@yaks/mcp-client@0.2.36",
             "npm:@yaks/mcp@0.2.36",
+            "npm:@yaks/memory@0.2.36",
             "npm:@yaks/model-cli@0.2.33",
             "npm:@yaks/model@0.2.36",
             "npm:@yaks/openai@0.2.36",
@@ -5845,6 +5847,7 @@
             "npm:@yaks/kernel@0.2.36",
             "npm:@yaks/machine@0.2.36",
             "npm:@yaks/mail@0.2.36",
+            "npm:@yaks/memory@0.2.36",
             "npm:@yaks/model@0.2.36",
             "npm:@yaks/names@0.2.36",
             "npm:@yaks/notify@0.2.36",

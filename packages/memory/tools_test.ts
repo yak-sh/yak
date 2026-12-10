@@ -21,6 +21,7 @@ import { memoryDoc } from './comp.ts'
 import { type Asked, heard, line } from './recall.ts'
 import { saved } from './save.ts'
 import { runs, unread, witnessed } from './tools.ts'
+import { quotes } from './quote.ts'
 
 // What a memory lives among: the portfolio it is scoped to, the people and
 // sessions that write, transcripts, comments and tasks that hold words, and
@@ -65,6 +66,7 @@ let around: VocabDoc = {
       to: { ...ref, death: 'cascade' },
     }, true),
     worked: comp(),
+    cites: comp({ hash: { type: 'string' } }),
     claim: comp({ session: ref }),
     quarantined: comp({
       at: { type: 'string', format: 'date-time', ...stamp },
@@ -181,6 +183,49 @@ test('the words are marked where their speaker first said them', async () => {
     part(await read(g, kept), 'doc').body,
     'always commit your changes',
   )
+})
+
+test('words said a moment ago are read in from the session, then marked', async () => {
+  let g = fresh()
+  await writers(g)
+  // The transcript holds the words; the graph has them once the host reads
+  // that session in.
+  let asked: string[] = []
+  let hearing = runs({
+    hear: async (session) => {
+      asked.push(session)
+      await write(g, [said('s1', 1, 'drop the goals page')], jeff)
+    },
+  })
+  let saving = { ...call({ said: 'drop the goals page', feedback: 'jeff' }) }
+  saving.$actor = agent
+  await write(g, await hearing.memory_save!(saving, g) as Bundle[], agent)
+  assertEquals(asked, ['s1'])
+  assertEquals(await marks(g), ['s1.1'])
+})
+
+test('what cites a memory is handed its words whole, with who, when and why', async () => {
+  let g = fresh()
+  await writers(g)
+  await write(g, [{ entity: { eid: 'jeff' }, doc: { title: 'Jeff' } }])
+  await write(g, [said('s1', 1, 'drop the goals page\n\nfor now')], jeff)
+  await save({ on: 's1.1', context: 'after the standup' }, g, agent)
+  await write(g, [
+    { entity: { eid: 't1' }, task: {} },
+    { entity: { eid: 't2' }, task: {} },
+    { entity: { eid: 'l1' }, edge: { from: 't1', to: 's1.1' }, cites: {} },
+  ], agent)
+  let handed = await quotes(g, ['t1', 't2'])
+  assertEquals([...handed.keys()], ['t1'])
+  let [heading, , head, ...rest] = handed.get('t1')!.split('\n')
+  assert(heading.startsWith('The words this comes from, verbatim'))
+  assert(/ · Jeff · 2026-09-01 \d\d:\d\d UTC · in /.test(head), head)
+  assertEquals(rest, [
+    'after the standup',
+    '> drop the goals page',
+    '>',
+    '> for now',
+  ])
 })
 
 // A quote of Jeff's words, older than the entry where he said them, written

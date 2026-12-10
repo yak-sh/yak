@@ -30,6 +30,14 @@
       "title": "Propose a design",
       "description": "File a proposal, stamped as caller. Returns applied bundles.",
       "input": {
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "ref": "memory"
+          },
+          "description": "Memory ids (M-…) of the person's words this design comes from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+        },
         "title": {
           "type": "string",
           "description": "One-line proposal title."

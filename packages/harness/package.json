@@ -49,6 +49,7 @@
     "@yaks/markdown": "0.2.36",
     "@yaks/mcp": "0.2.36",
     "@yaks/mcp-client": "0.2.36",
+    "@yaks/memory": "0.2.36",
     "@yaks/model": "0.2.36",
     "@yaks/persona": "0.2.36",
     "@yaks/process": "0.2.36",
