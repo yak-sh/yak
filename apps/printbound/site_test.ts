@@ -142,6 +142,13 @@ test('the studio’s page file wears the bar and the foot', async () => {
 })
 
 test('the studio asks only a visitor not signed in to sign in', async () => {
+  for (let place of PLACES) {
+    let link = (await page('studio/new', place))
+      .querySelector('header [data-account]')!
+    let to = new URL(link.getAttribute('href')!)
+    equal(to.searchParams.get('return'), place[0] + 'studio/new')
+    equal(link.getAttribute('target'), '_self')
+  }
   let person = { 'x-yak-person': crypto.randomUUID() }
   ok(
     !(await page('studio', PLACES[1], person)).querySelector('[data-account]'),

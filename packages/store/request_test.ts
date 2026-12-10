@@ -1,5 +1,16 @@
 import { equal, test } from '@yaks/testing'
-import { relative } from './request.ts'
+import { address, relative, signIn } from './request.ts'
+
+test('signing in hands the person back to the public page they asked for', () => {
+  let page = address(relative(
+    new Request('https://print.example/studio/new?x=1', {
+      headers: { 'x-yak-mount': '/', 'x-yak-app': 'preview' },
+    }),
+  ))
+  let to = new URL(signIn(page))
+  equal(to.origin + to.pathname, 'https://yaks.app/login')
+  equal(to.searchParams.get('return'), 'https://print.example/studio/new?x=1')
+})
 
 test('mount normalization preserves legacy capability query and request body', async () => {
   let input = new Request(

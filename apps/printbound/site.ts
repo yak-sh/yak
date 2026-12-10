@@ -5,7 +5,7 @@
 // The app is private, so a visitor has only what this door hands over.
 import { h } from 'preact'
 import { renderToString } from 'preact-render-to-string'
-import { root } from '@yaks/store/request'
+import { address, root, signIn } from '@yaks/store/request'
 import { styleLinks, stylesheets } from './look/links.ts'
 import { Bottom, Top } from './site/frame.ts'
 import { Home } from './site/home.ts'
@@ -69,9 +69,9 @@ let framed = async (
   files: Files,
   base: string,
   name: string,
-  { studio, signedIn, main = '' }: {
+  { studio, signIn, main = '' }: {
     studio?: boolean
-    signedIn?: boolean
+    signIn?: string
     main?: string
   } = {},
 ) => {
@@ -85,7 +85,7 @@ let framed = async (
       )
       .replace(
         '<!--mast-->',
-        renderToString(h(Top, { base, studio, signedIn })),
+        renderToString(h(Top, { base, studio, signIn })),
       )
       .replace('<!--main-->', main)
       .replace('<!--foot-->', renderToString(h(Bottom, { base }))),
@@ -116,7 +116,9 @@ let answers: Record<
   studio: (files, base, request) =>
     framed(files, base, 'studio.html', {
       studio: true,
-      signedIn: request.headers.has('x-yak-person'),
+      signIn: request.headers.has('x-yak-person')
+        ? undefined
+        : signIn(address(request)),
     }),
   [SEND]: (files, base) =>
     framed(files, base, 'send.html', {

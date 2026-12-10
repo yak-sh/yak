@@ -24,9 +24,20 @@ export let relative = (request: Request): Request => {
   return result
 }
 
+/** The public address the person asked for, on the platform's zone or the
+ * app's own domain. */
+export let address = (request: Request): URL =>
+  new URL(request.headers.get('x-yak-address') ?? request.url)
+
 /** The app's public root, for links and payment returns. */
 export let root = (request: Request): URL =>
-  new URL(
-    mounted(request),
-    request.headers.get('x-yak-address') ?? request.url,
-  )
+  new URL(mounted(request), address(request))
+
+/** Where a person signs in to yaks.app and is handed back to `page`. On an
+ * app's own domain the platform asks their consent and hands that host a
+ * sign-in of its own, since the platform's cookie never rides there. */
+export let signIn = (page: string | URL): string => {
+  let to = new URL('https://yaks.app/login')
+  to.searchParams.set('return', String(page))
+  return to.href
+}

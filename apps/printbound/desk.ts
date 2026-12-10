@@ -83,11 +83,12 @@ let asking =
     return body
   }
 
-// Signing in comes back to the book that is open.
+// Signing in comes back to the book that is open, wherever the studio has
+// moved since its page was drawn.
 let returning = (document: Document, location: Page['location']) => {
   let account = document.querySelector<HTMLAnchorElement>('[data-account]')
   account?.addEventListener('click', () => {
-    let login = new URL('https://yaks.app/login')
+    let login = new URL(account.href)
     login.searchParams.set('return', location.href)
     account.href = login.href
   })
