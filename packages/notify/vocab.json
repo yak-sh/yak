@@ -46,6 +46,7 @@
         "target": {
           "$id": "urn:uuid:b6db3189-88c6-4904-a132-f83436322fa1",
           "type": "string",
+          "index": true,
           "ref": "entity",
           "death": "cascade"
         },

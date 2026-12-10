@@ -5,6 +5,7 @@ import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { parse } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
+import notify from '../notify/vocab.json' with { type: 'json' }
 import { driver } from '../sqlite/native.ts'
 import { sqlitePath } from '../sqlite/sqlitepath.ts'
 import {
@@ -25,7 +26,21 @@ let vocab = loadVocab({
     entity: { component: true, properties: { num: { type: 'number' } } },
     entry: {
       component: true,
-      properties: { link: { type: 'string', ref: 'entity' } },
+      unique: [['link', 'seq']],
+      properties: {
+        link: { type: 'string', ref: 'entity' },
+        seq: { type: 'number' },
+      },
+    },
+    knock: {
+      component: true,
+      index: notify.$defs.knock.index.filter(({ props }) =>
+        props[0] == 'target'
+      ),
+      properties: {
+        target: { ...notify.$defs.knock.properties.target, $id: undefined },
+        at: { type: 'string', format: 'date-time' },
+      },
     },
     comment: {
       component: true,
@@ -54,7 +69,8 @@ let vocab = loadVocab({
 let db = new Database(':memory:'), sql = driver(db)
 let tables: Record<string, string[]> = {
   entity: ['eid', 'num'],
-  entry: ['link'],
+  entry: ['link', 'seq'],
+  knock: ['target', 'at'],
   comment: ['kind'],
   listing: ['slug'],
   created: ['at'],
@@ -70,7 +86,7 @@ for (let [name, cols] of Object.entries(tables)) {
       { name: name == 'entity' ? 'id' : 'entity', type: 'integer', pk: true },
       ...cols.map((name) => ({
         name,
-        type: ['num', 'to', 'link'].includes(name)
+        type: ['num', 'to', 'link', 'seq', 'target'].includes(name)
           ? 'integer' as const
           : 'text' as const,
       })),
@@ -96,6 +112,21 @@ sql.query({
   on: 'entry',
   cols: [col('link')],
 })
+for (let { props } of vocab.indexes('knock')) {
+  if (props[0] != 'target' || props.length != 1) continue
+  sql.query({
+    t: 'create index',
+    name: 'knock_target',
+    on: 'knock',
+    cols: [col('target')],
+  })
+}
+sql.query({
+  t: 'create index',
+  name: 'entry_link_seq',
+  on: 'entry',
+  cols: [col('link'), col('seq')],
+})
 // Two entities share each moment, numbered against their ids, so the number
 // breaks a tie in the other order than the index keeps; every thousandth has
 // no moment, one has an empty one, and the newest few are no entry.
@@ -112,7 +143,11 @@ for (let id = 1; id <= 4096; id++) {
     sql.query(insert('entry', {
       entity: id,
       link: id <= 64 ? 4 : id == 3998 ? 5 : null,
+      seq: id,
     }))
+  }
+  if (id > 4000) {
+    sql.query(insert('knock', { entity: id, target: id == 4001 ? 5 : 4 }))
   }
   if (id == 50 || id == 3000) {
     sql.query(
@@ -401,4 +436,16 @@ test('a page of few owners under a screen is written under the depth of an engin
     read(line, hidden).eids,
   )
   assertEquals(read(line, hidden).eids, ['row-50'])
+})
+
+// A transcript and its knocks may both run out before the page fills, even
+// when the store has many newer creations. A knock without its own send
+// timestamp still belongs in this view, which orders by the creation stamp.
+test('a page of transcript entries and knocks seeks both by their target', () => {
+  let line = '(.entry.link=row-5 .entry.seq>3990)' +
+    '|(.knock.target=row-5 .created.at>2026-01-01T00:00:00Z)' +
+    ' .order=-created.at .limit=18 .fields=entry.seq,knock.target,created.at'
+  let { eids, steps } = read(line, { stable: true })
+  assertEquals(eids, ['row-4001', 'row-3998'])
+  assert(steps < 5_000, `${steps} VM instructions for two matching rows`)
 })
