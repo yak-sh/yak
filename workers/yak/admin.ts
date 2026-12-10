@@ -133,7 +133,7 @@ import {
 import { ELEVENLABS } from '@yaks/speech'
 import { keyed as withPlatformKeys } from './platform-keys.ts'
 import { operatorDoor } from './build-door.ts'
-import { type Listed, listed, type Worked } from './operator-view.ts'
+import { type Listed, listed, type Worked } from '@yaks/platform/operator-view'
 import {
   ADMIN,
   ADMIN_CONNECTIONS,
@@ -162,7 +162,7 @@ import { adminWho } from './asking.ts'
 import { browsingAdmin } from './browse.ts'
 import { type Item, Sidebar } from './sidebar.ts'
 import { type Asked, type Counted, spendingBody } from './admin-spending.ts'
-import { reconciled, type Spending } from './operator-spending.ts'
+import { reconciled, type Spending } from '@yaks/platform/operator-spending'
 import { receiptEid } from './model-spend.ts'
 import { type Clock, clock } from './timing.ts'
 

@@ -26,7 +26,7 @@ import {
 } from '@yaks/session'
 import { owns } from '@yaks/platform/operator-access'
 import type { Held } from './build-door.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { type Args } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Operator } from './operator.ts'

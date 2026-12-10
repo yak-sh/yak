@@ -22,7 +22,7 @@ export let join = async (
     { entities: [grant] },
     { 'x-yak-person': person, 'x-yak-role': 'owner' },
   )
-  await (await import('./operator-updates.ts')).tell(env, space, {
+  await (await import('./build-door.ts')).tell(env, space, {
     to: space.eid,
     words: `${await dir.nameAt(person) ?? 'Someone'} joined ${
       app.title || app.slug

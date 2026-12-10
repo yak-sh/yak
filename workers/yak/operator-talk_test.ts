@@ -14,7 +14,7 @@ import { panelView } from '@yaks/platform/operator-panel-view'
 import { namer } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
 import { TAKE } from '@yaks/ux/conversation'
-import { frame, talk } from './operator-view.ts'
+import { frame, talk } from '@yaks/platform/operator-view'
 import {
   mountTalk,
   type Talking,

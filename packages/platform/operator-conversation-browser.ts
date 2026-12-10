@@ -515,7 +515,7 @@ export let mountTalk = (
     doing: () => held?.doing,
     /** the sequence the page's reads start after */
     from: () => held?.from,
-    /** a step's frame (yaks.app's operator-view.ts `frame`) */
+    /** a step's frame (./operator-view.ts `frame`) */
     heard: (
       o: {
         task: string

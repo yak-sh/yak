@@ -73,7 +73,7 @@ import { passes } from '@yaks/session/turn'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VoiceLine } from '@yaks/platform/operator-talk'
 import { short } from '@yaks/id'
-import { CALLED, channelOf, HEARD, NOTED } from './operator-view.ts'
+import { CALLED, channelOf, HEARD, NOTED } from '@yaks/platform/operator-view'
 import { cameBy } from '@yaks/platform/operator-draw'
 import { fetchable } from './newcomer.ts'
 import { listing } from '@yaks/mcp'
@@ -188,7 +188,7 @@ import {
   tallying,
   traced,
 } from '@yaks/workerd/hops'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { embedder, FLOORS, withheld } from './embedding.ts'
 import { type Embedder, sharingText, Withheld } from '@yaks/embedding'
 import { embeddings } from './metered.ts'
@@ -217,7 +217,7 @@ import { HANDOFF, handoffNote } from '@yaks/platform/operator-handoff'
 import { handoffsTool } from './operator-handoff.ts'
 import { sessionSend } from './operator-send.ts'
 import { spacesTool } from './operator-staff.ts'
-import { attachedOf, type File } from './operator-files.ts'
+import { attachedOf, type File } from '@yaks/platform/operator-files'
 import {
   escalate,
   escalationAnswer,
@@ -303,7 +303,7 @@ import {
   TOPIC,
   topicOf,
 } from './operator-oracles.ts'
-import { attachmentKey } from './attachment-key.ts'
+import { attachmentKey } from '@yaks/platform/attachment-key'
 import { connectionNamed, outsiders, spaceConnections } from './connections.ts'
 import { sandboxed } from '@yaks/platform/installs'
 

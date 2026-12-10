@@ -5424,6 +5424,7 @@
             "npm:@yaks/durable-object@0.2.36",
             "npm:@yaks/edge@0.2.36",
             "npm:@yaks/effects@0.2.36",
+            "npm:@yaks/embedding@0.2.36",
             "npm:@yaks/esbuild@0.2.36",
             "npm:@yaks/extension@0.2.36",
             "npm:@yaks/file@0.2.36",

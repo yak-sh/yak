@@ -36,12 +36,9 @@ import {
 export type { Place, Shown, Update }
 import { refuse } from '@yaks/tools/arguments'
 import type { Approval } from '@yaks/platform/operator-approval-card'
-import type { OperatorStore } from './operator-store.ts'
-import type { Env } from './env.ts'
-import type { Role, Space } from '@yaks/platform/directory-types'
-import { caught } from '@yaks/workerd/defects'
+import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { Role } from '@yaks/platform/directory-types'
 import { rootAt } from '@yaks/platform/operator-root'
-import { builderOf, SPACE } from './build-door.ts'
 
 type Store = OperatorStore
 let comp = (b: Bundle | undefined, name: string) =>
@@ -764,38 +761,4 @@ export let updating = async (
     { id: str('id') || undefined, also: opened },
   )
   return { request }
-}
-
-/** Tell a space's people something, through its Operator's store: the
- * kernel's to bring (build.ts `/operator/tell`), for nobody in particular.
- * A failure is reported, and never fails what it tells of. */
-export let tell = async (
-  env: Env,
-  space: Pick<Space, 'eid' | 'slug'>,
-  telling: Telling,
-) => {
-  try {
-    await recordUpdate(env, space.eid, telling)
-  } catch (e) {
-    caught(e, { request: 'operator tell', space: space.slug })
-  }
-}
-
-/** Store an Update, surfacing delivery errors to a caller that retries. */
-export let recordUpdate = async (env: Env, space: string, telling: Telling) => {
-  let response = await builderOf(env, space)(() =>
-    new Request('https://builder/operator/tell', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        [SPACE]: space,
-      },
-      body: JSON.stringify(telling),
-    })
-  )
-  await response.body?.cancel()
-  if (!response.ok) {
-    throw new Error(`the Operator was not told (${response.status})`)
-  }
 }

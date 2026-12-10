@@ -14,9 +14,9 @@ import {
 import { queryMemory } from '@yaks/durable-object'
 import type { Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { owns } from '@yaks/platform/operator-access'
-import { attachmentKey } from './attachment-key.ts'
+import { attachmentKey } from '@yaks/platform/attachment-key'
 import {
   asIs,
   fileText,
@@ -30,7 +30,7 @@ import {
   filesOf,
   keptOf,
   moved,
-} from './operator-files.ts'
+} from '@yaks/platform/operator-files'
 import { refuse } from '@yaks/tools/arguments'
 
 type Store = OperatorStore

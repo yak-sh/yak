@@ -31,7 +31,7 @@ import type { Calling } from '@yaks/tunnel/hosted'
 import { runConnectedCommand } from './connected-mcp.ts'
 import type { Listed } from './operator-lists.ts'
 import { spoken } from '@yaks/platform/operator-draw'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 

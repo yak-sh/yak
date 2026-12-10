@@ -5,7 +5,7 @@ import { operatorMemory } from './operator-testing.ts'
 import { conversationOf, type Reading } from './operator-host.ts'
 import { TAKE } from '@yaks/ux/conversation'
 import { attachmentRows } from '@yaks/blob/attachment'
-import { attachedOf } from './operator-files.ts'
+import { attachedOf } from '@yaks/platform/operator-files'
 import { inputOf } from '@yaks/session/intake'
 
 let store = operatorMemory()

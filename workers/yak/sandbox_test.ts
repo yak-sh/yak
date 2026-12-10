@@ -53,7 +53,7 @@ import { meta } from './speaks.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { PUBLISHED } from './published.ts'
 import { SECONDS } from '@yaks/platform/plans'
-import { attachmentKey } from './attachment-key.ts'
+import { attachmentKey } from '@yaks/platform/attachment-key'
 import { digest } from '@yaks/graph/sha256'
 import {
   operatorMemory,

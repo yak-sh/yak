@@ -300,7 +300,7 @@ export let personalArrived = async (
   arrival: Arrival & { via: string },
 ) => {
   let { shown } = await import('@yaks/phone')
-  let { tell } = await import('./operator-updates.ts')
+  let { tell } = await import('./build-door.ts')
   let from = shown(arrival.from) || arrival.from
   for (let owner of await directoryOf(env.STORE).owners(space)) {
     await tell(env, space, {

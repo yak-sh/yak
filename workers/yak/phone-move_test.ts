@@ -1,7 +1,8 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { operatorMemory } from './operator-testing.ts'
-import { phoneMove, phoneRule, phoneTexts } from './phone-move.ts'
+import { phoneMove, phoneTexts } from '@yaks/platform/phone-move'
+import { phoneRule } from './phone-move.ts'
 import { textOf } from './operator-channels.ts'
 
 let store = operatorMemory()

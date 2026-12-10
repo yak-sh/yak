@@ -11,7 +11,7 @@ import { operatorDoor } from './build-door.ts'
 import type { Who } from './session.ts'
 import type { Bundle } from '@yaks/graph'
 
-import { attachmentPrefix } from './attachment-key.ts'
+import { attachmentPrefix } from '@yaks/platform/attachment-key'
 
 /** The space's Operator attachments, a @yaks/blob store under their prefix,
  * counted as every trip to the bucket is (lib/objects.ts). */

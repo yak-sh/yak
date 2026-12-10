@@ -8,9 +8,9 @@ import { link } from '@yaks/edge'
 import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { attachedOf, type File } from './operator-files.ts'
+import { attachedOf, type File } from '@yaks/platform/operator-files'
 import { attachmentOf, attachmentRows } from '@yaks/blob/attachment'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 
 export let ATTACHMENTS = 'operator:attachments'
 let states = new WeakMap<object, string>()

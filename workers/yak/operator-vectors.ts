@@ -11,7 +11,8 @@ import { once } from '@yaks/fp'
 import type { Env } from './env.ts'
 import { SPACE } from './embedding-model.ts'
 import { spaceOf } from '@yaks/platform/operator-root'
-import type { OperatorStore, Vectors } from './operator-store.ts'
+import type { Vectors } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { caught } from '@yaks/workerd/defects'
 
 export let operatorVectors = (

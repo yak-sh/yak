@@ -28,7 +28,7 @@ import { seal } from '@yaks/platform/token'
 import { callOf, notesOf, type Ticket } from './operator-calls.ts'
 import type { Operator } from './operator.ts'
 import { roomAt, roomsOf } from './operator-rooms.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { refuse } from '@yaks/tools/arguments'
 
 /** How long the Operator stays in a voice room at most, in minutes. */

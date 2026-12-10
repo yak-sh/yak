@@ -30,7 +30,7 @@ import { ownerOf } from '@yaks/platform/operator-access'
 import { receive, THREAD } from './operator-channels.ts'
 import { handOff } from './operator-handoff.ts'
 import { threadsOf } from './operator-threads.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { refuse } from '@yaks/tools/arguments'
 
 /** What a session_send may reach beyond the person's own sessions. */

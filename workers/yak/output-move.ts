@@ -10,7 +10,7 @@ import { line, sub } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import { attachmentOf, attachmentRows } from '@yaks/blob/attachment'
-import { attachedOf, type File } from './operator-files.ts'
+import { attachedOf, type File } from '@yaks/platform/operator-files'
 import { OUTPUTS } from './operator-store.ts'
 
 /** How many results one batch reads. */

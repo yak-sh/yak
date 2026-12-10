@@ -5,7 +5,7 @@ import { bucket } from './binding-probe.ts'
 import { space } from './directory-fixture.ts'
 import { attached } from './attachments.ts'
 import type { Env } from './env.ts'
-import type { File } from './operator-files.ts'
+import type { File } from '@yaks/platform/operator-files'
 
 let media = [
   { type: 'image/png', url: 'data:image/png;base64,aW1hZ2U=' },

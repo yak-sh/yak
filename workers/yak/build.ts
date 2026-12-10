@@ -6,7 +6,7 @@ import { recording, recordTurn } from './operator-timing.ts'
 // its first name, Builder, which the Worker's binding and every object
 // already made are known by.
 import { chatApp, threadChat } from '@yaks/platform/operator-replies'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import type { Press } from './operator-approvals.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import {
@@ -1245,14 +1245,16 @@ export class Builder extends Durable {
           // How each line's words came, in @yaks/session's `channel`
           // (channel-move.ts).
           channels: async () => {
-            let { channelBackfill } = await import('./channel-move.ts')
+            let { channelBackfill } = await import(
+              '@yaks/platform/channel-move'
+            )
             return backfill(channelBackfill(store))
           },
           words: async () => {
             let { wordsBackfill } = await import(
               '@yaks/platform/operator-words'
             )
-            let { CHANNELED } = await import('./channel-move.ts')
+            let { CHANNELED } = await import('@yaks/platform/channel-move')
             if (!store.marks?.get(CHANNELED)) return waiting()
             let backup = () =>
               (this.#ctx.storage as Bookmarked).getCurrentBookmark!()

@@ -39,7 +39,7 @@ import {
   told,
 } from './support.ts'
 import type { Telling } from './operator-updates.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { topOf } from '@yaks/session'
 
 type Store = OperatorStore

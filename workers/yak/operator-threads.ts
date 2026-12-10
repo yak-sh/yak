@@ -19,7 +19,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { topOf } from '@yaks/session'
 import { briefly } from '@yaks/platform/operator-root'
 import { namesOf, roomsOf, SAID, takenBy } from './operator-rooms.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 
 type Store = Pick<OperatorStore, 'g'>
 

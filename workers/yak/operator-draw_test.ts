@@ -22,12 +22,12 @@ import {
   type View,
   wire,
 } from '@yaks/platform/operator-draw'
-import { margins, metadata } from './operator-metadata.ts'
+import { margins, metadata } from '@yaks/platform/operator-metadata'
 import { derivedEid } from '@yaks/graph/identity'
 import { define } from '@yaks/render'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { namer } from '@yaks/session/conversation'
-import { HEARD, rows } from './operator-view.ts'
+import { HEARD, rows } from '@yaks/platform/operator-view'
 import { sentRows } from './operator-testing.ts'
 import { sourceReference } from '@yaks/platform/operator-source'
 

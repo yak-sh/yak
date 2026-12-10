@@ -402,7 +402,17 @@
     "./operator-conversation-browser": "./operator-conversation-browser.ts",
     "./door": "./door.ts",
     "./meta": "./meta.ts",
-    "./directory-types": "./directory-types.ts"
+    "./directory-types": "./directory-types.ts",
+    "./operator-view": "./operator-view.ts",
+    "./channel-move": "./channel-move.ts",
+    "./operator-metadata": "./operator-metadata.ts",
+    "./operator-spending": "./operator-spending.ts",
+    "./operator-remove": "./operator-remove.ts",
+    "./operator-files": "./operator-files.ts",
+    "./attachment-key": "./attachment-key.ts",
+    "./operator-file-marks": "./operator-file-marks.ts",
+    "./operator-store": "./operator-store.ts",
+    "./phone-move": "./phone-move.ts"
   },
   "runs": {
     ".": [
@@ -445,6 +455,7 @@
     "@yaks/esbuild": "0.2.36",
     "@yaks/file": "0.2.36",
     "@yaks/extension": "0.2.36",
+    "@yaks/embedding": "0.2.36",
     "@yaks/fp": "0.2.36",
     "@yaks/fts": "0.2.36",
     "@yaks/git": "0.2.36",

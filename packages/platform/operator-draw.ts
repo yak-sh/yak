@@ -10,7 +10,7 @@ import { BROWSER_VOICE } from './operator-voice.ts'
 // words. Which of these a view loads is a list (`PERSON`; the admin's adds
 // its margin, yaks.app's operator-metadata.ts `margins`). Pure, and the one drawing of
 // them: the Builder object draws a conversation with it for the page
-// (yaks.app's operator-view.ts `talk`), and the page's socket sends each line a step
+// (./operator-view.ts `talk`), and the page's socket sends each line a step
 // changed as the entries it draws (`Lines`), which the chat page
 // (operator-rows.ts) and the iOS shell (native/operator.tsx) draw with it
 // again, each with its own host. It imports no server, so it bundles for a

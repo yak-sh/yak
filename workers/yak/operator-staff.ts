@@ -15,7 +15,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { recentOf, updatesText, workingOf } from './operator-glance.ts'
 import { door, waiting } from './operator-handoff.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import type { Reach } from '@yaks/platform/directory-types'
 import { refuse } from '@yaks/tools/arguments'
 

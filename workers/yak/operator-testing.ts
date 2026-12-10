@@ -4,13 +4,8 @@ import { ram } from '@yaks/ram'
 import { statusComputed } from '@yaks/session/status'
 import { attemptComputed } from '../../packages/session/attempt.ts'
 import { executionComputed } from '@yaks/tools'
-import {
-  type Bound,
-  memoryPlan,
-  NUMBERS,
-  operatorGraph,
-  operatorVocab,
-} from './operator-store.ts'
+import { memoryPlan, NUMBERS, operatorVocab } from './operator-store.ts'
+import { type Bound, operatorGraph } from '@yaks/platform/operator-store'
 import type { Listed, Model, Price, Request as Ask } from '@yaks/model'
 import { choosing } from '@yaks/platform/operator-model'
 import { KERNEL } from '@yaks/platform/meta'
@@ -45,7 +40,7 @@ import { Host } from '@yaks/markdown'
 import { Folds } from '@yaks/ux/conversation'
 import { opening } from '@yaks/session/conversation'
 import { drawLines, type Lines } from '@yaks/platform/operator-draw'
-import type { Row } from './operator-view.ts'
+import type { Row } from '@yaks/platform/operator-view'
 
 /** What an ask could call: the tools it was sent, and the ones `tool_load`
  * lists for it to load (@yaks/session `tool_load`). */

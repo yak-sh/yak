@@ -22,7 +22,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { enqueue } from '@yaks/effects'
 import { steered, topOf, transcript } from '@yaks/session'
 import type { Explanation } from '@yaks/tracker/resolution'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import type { Env } from './env.ts'
 import type { Request } from './operator-channels.ts'
 

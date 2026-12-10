@@ -9,7 +9,7 @@ import {
   operatorRequest,
   standingAt,
 } from './operator-host.ts'
-import { rows } from './operator-view.ts'
+import { rows } from '@yaks/platform/operator-view'
 import { namer } from '@yaks/session/conversation'
 import { recentOf } from './operator-glance.ts'
 import { rootOf } from '@yaks/platform/operator-root'

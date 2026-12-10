@@ -33,7 +33,7 @@ import {
 } from '@yaks/session'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import { proofOf, type Request, SMS } from './operator-channels.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { rootAt, whoseOf } from '@yaks/platform/operator-root'
 import { chatRows, privateIn } from './operator-rooms.ts'
 import { PLATFORMS } from './chat.ts'

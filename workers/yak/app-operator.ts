@@ -38,7 +38,7 @@ import { chatPath } from '@yaks/platform/routes'
 import { OPERATOR_CONTEXT_LIMIT } from '@yaks/platform/operator-door'
 import { url } from '@yaks/platform/host'
 import { keepFile, PAGE, type Request as Intake } from './operator-channels.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { rootAt } from '@yaks/platform/operator-root'
 import { notification } from './operator-updates.ts'
 import {

@@ -38,7 +38,7 @@ import { run } from '@yaks/wake/run'
 import { type Runner, toolEid } from '@yaks/tools'
 import { defect } from '@yaks/workerd/defects'
 import { type Ask, fire, receive } from './operator-channels.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { whoseOf } from '@yaks/platform/operator-root'
 import { refuse } from '@yaks/tools/arguments'
 

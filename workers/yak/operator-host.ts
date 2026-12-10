@@ -40,7 +40,7 @@ import {
 } from '@yaks/platform/operator-talk'
 import type { Hearing, VoiceLine } from '@yaks/platform/operator-talk'
 import { refuse } from '@yaks/tools/arguments'
-import { remove } from './operator-remove.ts'
+import { remove } from '@yaks/platform/operator-remove'
 import { draftEid } from '@yaks/draft'
 import type { Carried } from './support-reply.ts'
 import { effectInvocation } from '@yaks/effects'
@@ -72,11 +72,16 @@ import {
   titleAt,
 } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
-import { attachmentId, drawnFiles, type File, moved } from './operator-files.ts'
+import {
+  attachmentId,
+  drawnFiles,
+  type File,
+  moved,
+} from '@yaks/platform/operator-files'
 import { attachmentOf } from '@yaks/blob/attachment'
-import { phoneTexts } from './phone-move.ts'
-import { channeled } from './channel-move.ts'
-import type { OperatorStore } from './operator-store.ts'
+import { phoneTexts } from '@yaks/platform/phone-move'
+import { channeled } from '@yaks/platform/channel-move'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import type { Walked, Walkthrough } from './walkthrough.ts'
 import { transcript } from '@yaks/session/transcript'
 import { once } from '@yaks/vocab/wire'
@@ -95,15 +100,15 @@ import {
   talk,
   turnOf,
   type Worked,
-} from './operator-view.ts'
+} from '@yaks/platform/operator-view'
 import {
   type Aside,
   type HelperLine,
   ordered,
 } from '@yaks/platform/operator-aside'
 import { going, type Standing } from '@yaks/platform/work-standing'
-import { type Spending, spent } from './operator-spending.ts'
-import { margins, metadata } from './operator-metadata.ts'
+import { type Spending, spent } from '@yaks/platform/operator-spending'
+import { margins, metadata } from '@yaks/platform/operator-metadata'
 import { define } from '@yaks/render'
 import { TAKE } from '@yaks/ux/conversation'
 import {

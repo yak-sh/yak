@@ -1,0 +1,169 @@
+/**
+ * The Operator's store as a graph, independent of where its rows are kept: its
+ * composed plan bound to the storage, blobs, senders and chatters a host lends
+ * it. yaks.app's Builder object binds it to its durable storage
+ * (workers/yak/operator-store.ts); a test binds it to memory.
+ *
+ * @module
+ */
+import type { Graph, Storage } from '@yaks/graph'
+import { graph } from '@yaks/graph'
+import type { Vocab } from '@yaks/vocab'
+import type { Meta } from '@yaks/sqlite'
+import type { Extension } from '@yaks/sql'
+import type { Assembly } from '@yaks/host/assembly'
+import type { Host, Meaning } from '@yaks/host'
+import { lent } from '@yaks/durable-object/compose'
+import { type Effects, effects } from '@yaks/effects'
+import { type Blobs, memoryBlobs } from '@yaks/blob'
+import { called, type Held, held } from '@yaks/id/graph'
+import { drawing } from '@yaks/tools/readable'
+import type { Embedder, Sleeper } from '@yaks/embedding'
+import type { Bundle } from '@yaks/graph'
+import { caught } from '@yaks/workerd/defects'
+import { apart } from '@yaks/workerd/hops'
+import type { ChatApps } from './operator-replies.ts'
+import type { Reader } from './operator-access.ts'
+
+/** The store's graph and what reads it: its effects, its words, what it
+ * calls an entity and how a tool's answer reads. */
+export type Graphed = {
+  g: Graph
+  fx: Effects
+  meaning?: Meaning
+  vocab: Vocab
+  chatter: (via: string) => ReturnType<NonNullable<Host['chatter']>>
+  known: Held
+  readable: (answer: Bundle[]) => Promise<Bundle[]>
+  /** its composed tools, made over one reader's sight of it (@yaks/host
+   * `over`, @yaks/platform/operator-own) */
+  over: Host['over']
+}
+
+/** The Operator's work graph, and where its file keeps what was done to it
+ * once (channel-move.ts `channeled`), which a store in memory has nowhere
+ * to keep. */
+export type OperatorStore = Graphed & {
+  marks?: Meta
+  upkeep?: () => number | null
+  /** Whether its spine holds a number in each series, not one across them
+   * all (@yaks/sqlite `sole`), which a stated pair needs. */
+  lettered?: () => boolean
+  /** Background passes share half the object's windows with schema upkeep. */
+  waiting?: () => number
+  /** its vectors' drains, where the object lends an embedder */
+  vectors?: Sleeper
+  /** meaning ranked only among what the reader can read in this store */
+  meaningFor?: (
+    reader: Reader,
+    share?: (model: Embedder) => Embedder,
+  ) => Meaning
+  /** where the logo of each integration named is drawn from, as the
+   * platform keeps it (yaks.app's connections.ts `logosOf`), where the object lends it */
+  logos?: (named: string[]) => Promise<Record<string, string | null>>
+  /** The display names and locations of apps a chat can be sent from. */
+  chatApps?: ChatApps
+}
+
+/** What a composition of the Operator's store is bound to: its storage, given
+ * the clause compilers its plugins and `extend` add; where its bodies are
+ * kept; the senders its letters leave through, by the name its config gives
+ * (yaks.app's metered.ts `operatorPost`), and the chatters its chat answers are posted
+ * through, by platform (yaks.app's chat.ts `chatters`); how the file is brought to its
+ * schema; and its effects' options. */
+export type Bound = {
+  storage: (extend: Extension[]) => Storage
+  blobs?: Blobs
+  extend?: Extension[]
+  senders?: Host['senders']
+  chatters?: Host['chatters']
+  chatter?: Host['chatter']
+  fit?: () => void
+  effects?: Parameters<typeof effects>[1]
+  /** the drains of its vectors, which a committed write starts */
+  vectors?: Sleeper
+  /** words ranked by meaning among its texts (@yaks/host `meaning`) */
+  meaning?: Meaning
+}
+
+/** The Operator's work graph, independent of its durable storage boundary:
+ * `plan` bound to the storage `bound` lends. */
+export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
+  // The store is no process host: nothing it composes runs a duty, holds a
+  // secret or ends a process.
+  let { host } = plan.bind({
+    host: {
+      ...lent('operator', bound.blobs ?? memoryBlobs()),
+      senders: bound.senders ?? {},
+      chatters: bound.chatters ?? {},
+      chatter: bound.chatter,
+      ...bound.meaning ? { meaning: bound.meaning } : {},
+    },
+    // A text a write changed is embedded once it has committed.
+    ...bound.vectors
+      ? {
+        graph: (options: Parameters<typeof graph>[0]) =>
+          graph({
+            ...options,
+            plugins: [
+              ...options.plugins ?? [],
+              { name: 'yak/embed', hooks: { effect: bound.vectors!.wrote } },
+            ],
+          }),
+      }
+      : {},
+    storage: (_host, extend) => bound.storage(extend),
+    extend: () => bound.extend ?? [],
+    schema: () => bound.fit?.(),
+    // Several runs at once: a person's next words, an email and a tool call
+    // are taken while a session waits on its model. Each incarnation owes its
+    // start-up runs as it first works the pool, so it takes up what the one
+    // before it left held (@yaks/session `session_recover`).
+    // What a package's effect writes back (a letter's outcome) is the
+    // store's own write.
+    effects: (host, disabled) =>
+      effects(host.vocab, {
+        singleOwner: true,
+        startup: 'join',
+        defer: (handler) => handler != 'session_tool',
+        // A response's ten reads can use ten slots while its model and the
+        // next inbound message are still running.
+        max: 12,
+        disabled,
+        write: (bundles) => host.graph.apply(bundles, { trusted: true }),
+        // No request waits on the pool, so none counts its trips (hops.ts).
+        apart,
+        ...bound.effects,
+      }),
+  })
+  let known = naming(host.vocab, host.graph)
+  return {
+    g: host.graph,
+    fx: host.fx,
+    meaning: host.meaning,
+    vocab: host.vocab,
+    /** the chatter lent it for a platform (yaks.app's chat.ts `chatters`) */
+    chatter: (via: string) => host.chatters?.[via] ?? host.chatter?.(via),
+    known,
+    // A tool's answer as its reader reads it (@yaks/tools `drawing`).
+    readable: drawing(host.vocab, known),
+    over: host.over,
+  }
+}
+
+/**
+ * What the store calls an entity, by eid (`T-2`). A reader that names the
+ * eids reads only those. A reader without them can use the held series.
+ */
+let naming = (vocab: Vocab, g: Graph): Held => {
+  let small = held(vocab, g)
+  return (eids) => {
+    let names = eids
+      ? called(g, eids, vocab).then((ids) => (eid: string) => ids.get(eid))
+      : small()
+    return names.catch((error) => {
+      caught(error, { request: 'operator ids' })
+      return () => undefined
+    })
+  }
+}

@@ -1,4 +1,4 @@
-import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
+import { BROWSER_VOICE } from './operator-voice.ts'
 // What the Operator's chat app shows of its work (operator-page.ts
 // `chatPage`): each task as one conversation, its lines drawn by
 // operator-draw.ts in @yaks/ux's Conversation (operator-talk.ts `Talk`) under
@@ -12,7 +12,7 @@ import {
   appStarts as STARTS,
   appWork as WORKS,
   appWrites as WRITES,
-} from '@yaks/platform/operator-go-step'
+} from './operator-go-step.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { statusOf } from '@yaks/session/status'
 import { blocks, parse } from '@yaks/markdown/structural'
@@ -23,8 +23,8 @@ import { markup as renderToString } from '@yaks/html'
 import { Host } from '@yaks/markdown'
 import { Folds } from '@yaks/ux/conversation'
 import { Rows } from '@yaks/ui/parts'
-import { moment } from './html.ts'
-import type { Doing } from '@yaks/platform/mascot'
+import { pretty } from '@yaks/ui/relative'
+import type { Doing } from './mascot.ts'
 import {
   asked,
   cameBy,
@@ -39,11 +39,15 @@ import {
   VIA,
   type View,
   wire,
-} from '@yaks/platform/operator-draw'
+} from './operator-draw.ts'
 import { called, type Names, opening, theirs } from '@yaks/session/conversation'
-import { readerAt, Talk } from '@yaks/platform/operator-conversation'
-import { type HelperLine, type Turn, Work } from '@yaks/platform/operator-aside'
-import { going, type Standing } from '@yaks/platform/work-standing'
+import { readerAt, Talk } from './operator-conversation.ts'
+import { type HelperLine, type Turn, Work } from './operator-aside.ts'
+import { going, type Standing } from './work-standing.ts'
+
+// A moment in prose, in UTC as the server writes it.
+let moment = (iso: string) =>
+  pretty(iso, 'UTC') ? `${pretty(iso, 'UTC')} UTC` : ''
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined

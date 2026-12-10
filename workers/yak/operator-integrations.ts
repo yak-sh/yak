@@ -38,7 +38,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { ctxOf, ownConnections, pageOf } from './connections.ts'
 import { recall } from '@yaks/workerd/hops'
 import { roomApi, roomApis } from './operator-rooms.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 
 /** A connected service the Operator may call, and its integration. */
 export type Held = { held: Bundle; i: Integration }

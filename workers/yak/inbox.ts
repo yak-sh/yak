@@ -216,7 +216,7 @@ export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
     if (!requested) {
       let [owner] = await dir.owners(space)
       if (owner) {
-        let { recordUpdate } = await import('./operator-updates.ts')
+        let { recordUpdate } = await import('./build-door.ts')
         await recordUpdate(env, space.eid, {
           id,
           to: owner,

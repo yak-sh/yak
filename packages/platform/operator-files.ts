@@ -12,8 +12,8 @@ import { and, eq, fields, list } from '@yaks/query/core'
 import type { Graph } from '@yaks/graph'
 import { attachmentKey } from './attachment-key.ts'
 import { FILES } from './operator-file-marks.ts'
-import type { Space } from '@yaks/platform/directory-types'
-import type { Kept, Read } from '@yaks/platform/operator-draw'
+import type { Space } from './directory-types.ts'
+import type { Kept, Read } from './operator-draw.ts'
 export type { Read }
 
 /** A line's files and the message they are attached beside, which the

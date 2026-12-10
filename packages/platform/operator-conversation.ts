@@ -1,5 +1,5 @@
 // The Operator chat page's conversation, drawn by @yaks/ux's `Conversation`
-// on the server (yaks.app's operator-view.ts `talk`) and again in the browser over what
+// on the server (./operator-view.ts `talk`) and again in the browser over what
 // the server drew, as part of `_talk.js` (operator-rows.ts).
 //
 // The page holds the lines the server drew as it drew them, and a page graph

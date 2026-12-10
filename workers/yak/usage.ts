@@ -476,7 +476,7 @@ let capsTold = async (
   spaces: MeteredSpace[],
   now: Date,
 ) => {
-  let { tell } = await import('./operator-updates.ts')
+  let { tell } = await import('./build-door.ts')
   for (let space of spaces) {
     let notice = capNotice(space, now, env)
     if (!notice) continue

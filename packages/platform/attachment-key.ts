@@ -1,4 +1,4 @@
-import type { Space } from '@yaks/platform/directory-types'
+import type { Space } from './directory-types.ts'
 
 /** Where the space keeps the Operator's attachments in the bucket. */
 export let attachmentPrefix = (space: Pick<Space, 'store'>) =>

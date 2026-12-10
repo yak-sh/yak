@@ -28,7 +28,7 @@ import { signupTools, textControl } from './operator-signup.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { lineBackfill, LINES } from './line-move.ts'
 import { conversationOf, workOf } from './operator-host.ts'
-import { listed as listing } from './operator-view.ts'
+import { listed as listing } from '@yaks/platform/operator-view'
 import { updatesOf } from './operator-updates.ts'
 import { parseHTML } from 'linkedom'
 import {

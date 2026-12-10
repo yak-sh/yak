@@ -4,12 +4,8 @@ import { whole } from '@yaks/query'
 import { identityEid } from '@yaks/graph'
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import {
-  drain,
-  FITTED,
-  type OperatorStore,
-  operatorStore,
-} from './operator-store.ts'
+import { drain, FITTED, operatorStore } from './operator-store.ts'
+import { type OperatorStore } from '@yaks/platform/operator-store'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { driver } from '@yaks/durable-object/sql'
 import { meta } from '@yaks/sqlite'

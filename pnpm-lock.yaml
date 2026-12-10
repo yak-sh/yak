@@ -4459,6 +4459,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.36
         version: link:../effects
+      '@yaks/embedding':
+        specifier: 0.2.36
+        version: link:../embedding
       '@yaks/esbuild':
         specifier: 0.2.36
         version: link:../esbuild

@@ -24,6 +24,7 @@ import { answered } from '@yaks/platform/meta'
 import { type Door, finite } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
 import { rejected } from '@yaks/tools/arguments'
+import type { Telling } from './operator-updates.ts'
 
 /** What a socket remembers about itself across a hibernation: who is on the
  * other end, and which space they opened it in. The attachment is the only
@@ -513,4 +514,38 @@ export let resultDoor = async (
       : error
   }
   return response.json()
+}
+
+/** Tell a space's people something, through its Operator's store: the
+ * kernel's to bring (build.ts `/operator/tell`), for nobody in particular.
+ * A failure is reported, and never fails what it tells of. */
+export let tell = async (
+  env: Env,
+  space: Pick<Space, 'eid' | 'slug'>,
+  telling: Telling,
+) => {
+  try {
+    await recordUpdate(env, space.eid, telling)
+  } catch (e) {
+    caught(e, { request: 'operator tell', space: space.slug })
+  }
+}
+
+/** Store an Update, surfacing delivery errors to a caller that retries. */
+export let recordUpdate = async (env: Env, space: string, telling: Telling) => {
+  let response = await builderOf(env, space)(() =>
+    new Request('https://builder/operator/tell', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-yak-kernel': '1',
+        [SPACE]: space,
+      },
+      body: JSON.stringify(telling),
+    })
+  )
+  await response.body?.cancel()
+  if (!response.ok) {
+    throw new Error(`the Operator was not told (${response.status})`)
+  }
 }

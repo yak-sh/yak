@@ -21,7 +21,7 @@ import { FILE_BYTES } from '@yaks/code-mode'
 import { groupBy, lanes, size } from '@yaks/fp'
 import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
 import { retried } from '@yaks/durable-object/resets'
-import { tell } from './operator-updates.ts'
+import { tell } from './build-door.ts'
 import { operatorTools } from './operator-tools.ts'
 import { leftWith } from './operator-reach.ts'
 import { mcpConnect, mcpRemove } from './connected-mcp.ts'
@@ -3329,7 +3329,7 @@ let heldBack = async (
   to: number,
   at: number,
 ) => {
-  let { tell } = await import('./operator-updates.ts')
+  let { tell } = await import('./build-door.ts')
   for (let owner of await ctx.dir.owners(space)) {
     await tell(ctx.env, space, {
       to: owner,

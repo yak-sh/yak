@@ -51,7 +51,7 @@ import { skillAt } from './skill-page.ts'
 import { accounted } from './meter.ts'
 import { onMachine } from '@yaks/platform/operator-machine'
 import { notification } from './operator-updates.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { refuse } from '@yaks/tools/arguments'
 
 type Store = OperatorStore

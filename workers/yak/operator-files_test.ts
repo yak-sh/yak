@@ -22,7 +22,7 @@ import { directoryOf } from './directory.ts'
 import { embeds, platform } from './testing.ts'
 import { operatorService } from './operator-testing.ts'
 import { chatPage, operatorAnswer } from './operator-page.ts'
-import { onPage } from './operator-view.ts'
+import { onPage } from '@yaks/platform/operator-view'
 import { mountAsk } from '@yaks/platform/operator-box-browser'
 
 let p = platform('operator-files')

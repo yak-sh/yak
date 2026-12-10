@@ -5,7 +5,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import type { Env } from './env.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 

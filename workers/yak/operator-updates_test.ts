@@ -24,7 +24,7 @@ import { parseHTML } from 'linkedom'
 import { allUpdatesPage, chatPage, updatesPage } from './operator-page.ts'
 import { chatAt, shownAnswer, updatesAnswer, updatesApply } from './updates.ts'
 import { clock } from './timing.ts'
-import { attachmentKey } from './attachment-key.ts'
+import { attachmentKey } from '@yaks/platform/attachment-key'
 import { chatPath, spaced, talkPath } from '@yaks/platform/routes'
 import { present } from './whereabouts.ts'
 

@@ -222,7 +222,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           let [where, origin, { recordUpdate }] = await Promise.all([
             directory.at(space),
             directory.appAt(idOf(row.badge_referral.app)),
-            import('../operator-updates.ts'),
+            import('../build-door.ts'),
           ])
           if (!where || where.trashed) return
           let owners = await directory.owners(where)

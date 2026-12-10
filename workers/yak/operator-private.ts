@@ -20,7 +20,7 @@ import {
   ROOM,
   type Standing,
 } from './operator-approvals.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { WAS } from '@yaks/platform/operator-approval-card'
 
 type Store = Pick<OperatorStore, 'g'>

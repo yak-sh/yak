@@ -68,7 +68,7 @@ import { apex } from '@yaks/platform/host'
 import { isTestNumber } from '@yaks/platform/bots'
 import { opened, seal } from '@yaks/platform/token'
 import { meta } from './speaks.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import type { Routed } from './operator-route.ts'
 
 export { ownPhones as owned } from './phones.ts'

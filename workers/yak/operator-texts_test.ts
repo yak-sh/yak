@@ -6,7 +6,7 @@ import { platform } from './directory-rows-probe.ts'
 import { space as spaceOf } from './directory-fixture.ts'
 import { endpoints } from './endpoints.ts'
 import { within } from '@yaks/workerd/defects'
-import type { File } from './operator-files.ts'
+import type { File } from '@yaks/platform/operator-files'
 import { textedOperator } from './operator-texts.ts'
 
 let runtime = platform('operator-text-media')

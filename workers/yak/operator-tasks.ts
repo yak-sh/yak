@@ -34,7 +34,7 @@ import { line } from '@yaks/query'
 import { conversationTask, taskWord } from '@yaks/platform/task-rows'
 import { writes } from '@yaks/member'
 import type { Held } from './build-door.ts'
-import type { OperatorStore } from './operator-store.ts'
+import type { OperatorStore } from '@yaks/platform/operator-store'
 import { receive } from './operator-channels.ts'
 
 /** The declarations of the work the Operator's store keeps. */

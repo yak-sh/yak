@@ -10,7 +10,7 @@ import { call, type Ctx } from './tools.ts'
 import { staged } from './release.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { keepFile } from './operator-channels.ts'
-import { attachmentId } from './operator-files.ts'
+import { attachmentId } from '@yaks/platform/operator-files'
 import { lifecycleStores } from './app-lifecycle-probe.ts'
 
 let { env, dir } = platform('command-file')

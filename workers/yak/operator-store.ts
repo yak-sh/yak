@@ -1,31 +1,25 @@
 import type { Stmt } from '@yaks/sql'
-import type { ChatApps } from '@yaks/platform/operator-replies'
 // The space's private work stays beside its builder, put back apart from any
 // app's store (store_restore with `operator`, build.ts `/restore`).
 // Its store is composed from its config (config.ts `operatorConfig`) through
 // @yaks/host's assembly, as the Store object composes each kind it serves.
 import { bindStorage, statements } from '@yaks/sqlite'
-import type { Graph, ReadOpts, Storage } from '@yaks/graph'
-import type { Vocab } from '@yaks/vocab'
-import { called, type Held, held } from '@yaks/id/graph'
-import { drawing } from '@yaks/tools/readable'
-import type { Extension } from '@yaks/sql'
+import type { Graph, ReadOpts } from '@yaks/graph'
 import { driver, type DurableStorage } from '@yaks/durable-object/sql'
 import { bounded } from '@yaks/durable-object/ceiling'
 import { storage } from '@yaks/durable-object/store'
 import { type Config, used } from '@yaks/host/config'
 import type { Assembly } from '@yaks/host/assembly'
-import type { Host } from '@yaks/host'
-import { lent, planned } from '@yaks/durable-object/compose'
+import { planned } from '@yaks/durable-object/compose'
 import { wordsOf } from '@yaks/host/words'
 import { trialDoc } from '@yaks/trial/vocab'
 import { deliverChild } from '@yaks/session'
 import { type Effects, effects, expireDaily, type Handler } from '@yaks/effects'
-import { type Blobs, blobSchema, memoryBlobs, sqliteBlobs } from '@yaks/blob'
+import { blobSchema, sqliteBlobs } from '@yaks/blob'
 import { prefixes } from '@yaks/id'
-import { phoneTexts } from './phone-move.ts'
-import { channeled, CHANNELS } from './channel-move.ts'
-import { FILES, INTAKE } from './operator-file-marks.ts'
+import { phoneTexts } from '@yaks/platform/phone-move'
+import { channeled, CHANNELS } from '@yaks/platform/channel-move'
+import { FILES, INTAKE } from '@yaks/platform/operator-file-marks'
 import { operatorDoc } from '@yaks/platform/operator-vocab'
 import { deliverWatches, watchRecords } from '@yaks/platform/operator-watches'
 import { spaceOf } from '@yaks/platform/operator-root'
@@ -39,23 +33,25 @@ import { TOLD } from './instructions-move.ts'
 import { MADE_DOCS } from '@yaks/platform/operator-docs'
 import { LINES } from './line-move.ts'
 import { caught } from '@yaks/workerd/defects'
-import { apart } from '@yaks/workerd/hops'
 import { RETRY, SLICE } from '@yaks/durable-object/alarm'
 import { adopt, indexed, schema as ftsSchema, search } from '@yaks/fts'
-import { installed, type Meta, meta, printOf, sole } from '@yaks/sqlite'
+import { installed, meta, printOf, sole } from '@yaks/sqlite'
 import {
   type Embedder,
   schema as vectorSchema,
-  type Sleeper,
   sleeper,
   triggers as queueTriggers,
   watch as watchEmbedding,
 } from '@yaks/embedding'
-import { graph } from '@yaks/graph'
 import type { Meaning } from '@yaks/host'
 import { ranking, texts } from './embedding-read.ts'
 import { type Reader, sight } from '@yaks/platform/operator-access'
 import { operatorConfig } from './config.ts'
+import {
+  type Bound,
+  operatorGraph,
+  type OperatorStore,
+} from '@yaks/platform/operator-store'
 import { load, vocabFacets } from './operator-load.ts'
 import { vocabsOf } from './vocabs.ts'
 
@@ -282,136 +278,6 @@ export let operatorStore = async (
     upkeep: store.upkeep,
     lettered: () => !sole(sql),
     waiting: () => bounded(durable).under(0.5),
-  }
-}
-
-/** The Operator's work graph, and where its file keeps what was done to it
- * once (channel-move.ts `channeled`), which a store in memory has nowhere
- * to keep. */
-export type OperatorStore = ReturnType<typeof operatorGraph> & {
-  marks?: Meta
-  upkeep?: () => number | null
-  /** Whether its spine holds a number in each series, not one across them
-   * all (@yaks/sqlite `sole`), which a stated pair needs. */
-  lettered?: () => boolean
-  /** Background passes share half the object's windows with schema upkeep. */
-  waiting?: () => number
-  /** its vectors' drains, where the object lends an embedder */
-  vectors?: Sleeper
-  /** meaning ranked only among what the reader can read in this store */
-  meaningFor?: (
-    reader: Reader,
-    share?: (model: Embedder) => Embedder,
-  ) => Meaning
-  /** where the logo of each integration named is drawn from, as the
-   * platform keeps it (connections.ts `logosOf`), where the object lends it */
-  logos?: (named: string[]) => Promise<Record<string, string | null>>
-  /** The display names and locations of apps a chat can be sent from. */
-  chatApps?: ChatApps
-}
-
-/** What a composition of the Operator's store is bound to: its storage, given
- * the clause compilers its plugins and `extend` add; where its bodies are
- * kept; the senders its letters leave through, by the name its config gives
- * (metered.ts `operatorPost`), and the chatters its chat answers are posted
- * through, by platform (chat.ts `chatters`); how the file is brought to its
- * schema; and its effects' options. */
-export type Bound = {
-  storage: (extend: Extension[]) => Storage
-  blobs?: Blobs
-  extend?: Extension[]
-  senders?: Host['senders']
-  chatters?: Host['chatters']
-  chatter?: Host['chatter']
-  fit?: () => void
-  effects?: Parameters<typeof effects>[1]
-  /** the drains of its vectors, which a committed write starts */
-  vectors?: Sleeper
-  /** words ranked by meaning among its texts (@yaks/host `meaning`) */
-  meaning?: Meaning
-}
-
-/** The Operator's work graph, independent of its durable storage boundary:
- * `plan` bound to the storage `bound` lends. */
-export let operatorGraph = (plan: Assembly, bound: Bound) => {
-  // The store is no process host: nothing it composes runs a duty, holds a
-  // secret or ends a process.
-  let { host } = plan.bind({
-    host: {
-      ...lent('operator', bound.blobs ?? memoryBlobs()),
-      senders: bound.senders ?? {},
-      chatters: bound.chatters ?? {},
-      chatter: bound.chatter,
-      ...bound.meaning ? { meaning: bound.meaning } : {},
-    },
-    // A text a write changed is embedded once it has committed.
-    ...bound.vectors
-      ? {
-        graph: (options: Parameters<typeof graph>[0]) =>
-          graph({
-            ...options,
-            plugins: [
-              ...options.plugins ?? [],
-              { name: 'yak/embed', hooks: { effect: bound.vectors!.wrote } },
-            ],
-          }),
-      }
-      : {},
-    storage: (_host, extend) => bound.storage(extend),
-    extend: () => bound.extend ?? [],
-    schema: () => bound.fit?.(),
-    // Several runs at once: a person's next words, an email and a tool call
-    // are taken while a session waits on its model. Each incarnation owes its
-    // start-up runs as it first works the pool, so it takes up what the one
-    // before it left held (@yaks/session `session_recover`).
-    // What a package's effect writes back (a letter's outcome) is the
-    // store's own write.
-    effects: (host, disabled) =>
-      effects(host.vocab, {
-        singleOwner: true,
-        startup: 'join',
-        defer: (handler) => handler != 'session_tool',
-        // A response's ten reads can use ten slots while its model and the
-        // next inbound message are still running.
-        max: 12,
-        disabled,
-        write: (bundles) => host.graph.apply(bundles, { trusted: true }),
-        // No request waits on the pool, so none counts its trips (hops.ts).
-        apart,
-        ...bound.effects,
-      }),
-  })
-  let known = naming(host.vocab, host.graph)
-  return {
-    g: host.graph,
-    fx: host.fx,
-    meaning: host.meaning,
-    vocab: host.vocab,
-    /** the chatter lent it for a platform (chat.ts `chatters`) */
-    chatter: (via: string) => host.chatters?.[via] ?? host.chatter?.(via),
-    known,
-    // A tool's answer as its reader reads it (@yaks/tools `drawing`).
-    readable: drawing(host.vocab, known),
-    /** its composed tools, made over one reader's sight of it (@yaks/host
-     * `over`, @yaks/platform/operator-own) */
-    over: host.over,
-  }
-}
-
-/**
- * What the store calls an entity, by eid (`T-2`). A reader that names the
- * eids reads only those. A reader without them can use the held series.
- */
-let naming = (vocab: Vocab, g: Graph): Held => {
-  let small = held(vocab, g)
-  return (eids) => {
-    let names = eids
-      ? called(g, eids, vocab).then((ids) => (eid: string) => ids.get(eid))
-      : small()
-    return names.catch((error) => {
-      caught(error, { request: 'operator ids' })
-      return () => undefined
-    })
   }
 }
 

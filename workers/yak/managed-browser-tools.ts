@@ -215,7 +215,7 @@ let valid = async <T>(
 let keptDownload = async (ctx: Ctx, space: Space, file: unknown) => {
   let { name, type, base64 } = file as Download
   let { keepFile } = await import('./operator-channels.ts')
-  let { attachmentId } = await import('./operator-files.ts')
+  let { attachmentId } = await import('@yaks/platform/operator-files')
   let kept = await keepFile(ctx.env, space, name, type, unbase64(base64))
   return {
     attachment: attachmentId(kept),

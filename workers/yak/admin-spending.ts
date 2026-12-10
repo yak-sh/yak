@@ -31,7 +31,7 @@ import {
   type Ran,
   type Run,
   type Spending,
-} from './operator-spending.ts'
+} from '@yaks/platform/operator-spending'
 
 /** A space as the page counts it. */
 export type Counted = {

@@ -34,7 +34,8 @@ import {
 } from './operator-channels.ts'
 import { operating, operatorContext } from './operator.ts'
 import { answering, operatorRequest } from './operator-host.ts'
-import { drain, type OperatorStore } from './operator-store.ts'
+import { drain } from './operator-store.ts'
+import { type OperatorStore } from '@yaks/platform/operator-store'
 import { inputOf } from '@yaks/session/intake'
 
 // One Operator per store, as the Builder object keeps, answered by `model`.

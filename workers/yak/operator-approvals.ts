@@ -103,7 +103,7 @@ import {
 } from './operator-route.ts'
 import { directoryOf } from './directory.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
-import type { OperatorStore as Store } from './operator-store.ts'
+import type { OperatorStore as Store } from '@yaks/platform/operator-store'
 import { opened, seal } from '@yaks/platform/token'
 import { refuse, text } from '@yaks/tools/arguments'
 import { needed } from './tools.ts'

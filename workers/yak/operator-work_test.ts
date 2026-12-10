@@ -13,7 +13,7 @@ import { within } from '@yaks/workerd/defects'
 import { occurrenceOf } from '@yaks/wake'
 import { runner, toolEid } from '@yaks/tools'
 import { short } from '@yaks/id'
-import { remove } from './operator-remove.ts'
+import { remove } from '@yaks/platform/operator-remove'
 
 let { env } = platform('operator-work', {
   CODE_MODE: evaluate,

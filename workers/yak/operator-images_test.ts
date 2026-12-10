@@ -11,11 +11,11 @@ import { parseHTML } from 'linkedom'
 import { directoryOf, stamp } from './directory.ts'
 import { FILES } from '@yaks/platform/plans'
 import { monthOf } from '@yaks/platform/meter'
-import { filesOf, keptOf } from './operator-files.ts'
+import { filesOf, keptOf } from '@yaks/platform/operator-files'
 import { imageNew } from './operator-images.ts'
 import { theirFiles } from '@yaks/platform/operator-access'
 import { operatorMemory } from './operator-testing.ts'
-import { rows } from './operator-view.ts'
+import { rows } from '@yaks/platform/operator-view'
 import { platform } from './testing.ts'
 
 let PNG =
