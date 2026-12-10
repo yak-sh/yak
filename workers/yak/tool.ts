@@ -359,7 +359,9 @@ export let notMember = async (
       `${await yours(ctx, seats, fileAdvice)} ` +
       'If you have access through another account, make the call as that ' +
       "account: reconnect with it, or name it with the yak CLI's --as. " +
-      `To get access to ${space.slug}, ask an owner to invite you with member_add ` +
+      'A support or admin agent never takes a seat: it makes the call as ' +
+      'the platform admin (--as admin@bot.yak.sh), who acts in every space ' +
+      `as its owner. To get access to ${space.slug}, ask an owner to invite you with member_add ` +
       JSON.stringify({
         space: space.slug,
         email: '<your sign-in email>',

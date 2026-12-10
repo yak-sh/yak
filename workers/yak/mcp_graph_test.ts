@@ -2700,6 +2700,7 @@ test('the platform admin reads, patches and rolls back an app it holds no seat i
         error.message,
         'ask an owner to invite you with member_add',
       )
+      assertStringIncludes(error.message, 'as the platform admin')
       assertStringIncludes(
         error.message,
         JSON.stringify({
@@ -2754,6 +2755,8 @@ test('the platform admin releases, sets and reads connections in a space it hold
     for (let agent of [stranger, admin]) {
       let acts = [
         () => agent.tool('app_files', { ...at, path: 'a.txt', content: 'a' }),
+        () => agent.tool('app_files', { ...at, op: 'list' }),
+        () => agent.tool('app_files', { ...at, op: 'read', path: 'a.txt' }),
         () => agent.tool('app_deploy', at),
         () => agent.tool('app_set', { ...at, slug: 'store' }),
         () => agent.answer('store_connection_list', { space }),

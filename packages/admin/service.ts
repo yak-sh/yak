@@ -234,7 +234,7 @@ export let RELEASED: Release[] = [
     as: 'jeff@yak.sh',
   },
   ...repoApps('crayonbloom', ['crayonbloom'], 'jeff@yak.sh'),
-  ...repoApps('printbound', ['printbound'], 'printbound@bot.yak.sh'),
+  ...repoApps('printbound', ['printbound']),
 ]
 
 /** A commit's first deployment: its sha, when it went live (ms), and the

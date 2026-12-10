@@ -4,7 +4,7 @@
 //   wrangler d1 execute printbound-waitlist --remote --json \
 //     --command "SELECT * FROM signups ORDER BY id" > signups.json
 //   deno run -A bin/printbound-load.ts signups.json \
-//     [--at printbound/printbound] [--as printbound@bot.yak.sh]
+//     [--at printbound/printbound] [--as admin@bot.yak.sh]
 //
 // The input is wrangler's own answer. Each signup keeps its consent evidence
 // and the digest of its mailed unsubscribe token; nothing is sent. Signups are
@@ -27,7 +27,7 @@ if (!path) {
   throw new Error('Usage: deno run -A bin/printbound-load.ts <signups.json>')
 }
 let at = flag('at') ?? 'printbound/printbound'
-let as = flag('as') ?? 'printbound@bot.yak.sh'
+let as = flag('as') ?? 'admin@bot.yak.sh'
 
 let [answer] = JSON.parse(await Deno.readTextFile(path)) as {
   results: Row[]

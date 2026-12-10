@@ -153,15 +153,15 @@ The backup directory supplies `bucket-inventory.json` and `objects/`.
 ## PrintBound production store
 
 The production app is `printbound/printbound` (private, the space's front page;
-space `printbound`, owner `printbound@bot.yak.sh`, Plus comped). Its
-`print_service` is `{preview: true, product: picture, margin: 0}`, so quotes and
-receipts come from the fixture printer, no Lulu order can start, and no merchant
-is connected. Bounded reads on 2026-11-10 found 0 orders, quotes, addresses,
-fulfilment jobs, legal holds and erasure requests, so no customer book or
-payment exists to move. `bin/printbound-load.ts` loads the 38 waitlist signups
-under installation `cloudflare/printbound-waitlist`, each with its consent
-evidence and its unsubscribe digest, staged under that installation's private
-instrument; the source rows hash to
+space `printbound`, owned by Jeff, Plus comped; agents act there as the platform
+admin). Its `print_service` is `{preview: true, product: picture, margin: 0}`,
+so quotes and receipts come from the fixture printer, no Lulu order can start,
+and no merchant is connected. Bounded reads on 2026-11-10 found 0 orders,
+quotes, addresses, fulfilment jobs, legal holds and erasure requests, so no
+customer book or payment exists to move. `bin/printbound-load.ts` loads the 38
+waitlist signups under installation `cloudflare/printbound-waitlist`, each with
+its consent evidence and its unsubscribe digest, staged under that
+installation's private instrument; the source rows hash to
 `8fdbf7f76766f200e85cd83e725cc5623a5a3df9d9668812aae7dd667e65d199`. The old
 `/unsubscribe?token=…` link suppresses on opening and on RFC 8058's one-click
 POST, as the source did. A delta replay is the same read and load:
