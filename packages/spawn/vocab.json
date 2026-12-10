@@ -32,8 +32,27 @@
         "model": {
           "type": "string",
           "ref": "model",
-          "description": "id or registered name of the model the run uses; optional, by default the model row in the provider's using{model} (the opus alias for Claude). The resolved choice is recorded on the session before launch and passed explicitly to the CLI",
+          "description": "id or registered name of the model the run uses, an explicit override of its grade. The resolved choice is recorded on the session before launch and passed explicitly to the CLI",
           "short": "m"
+        },
+        "grade": {
+          "type": "string",
+          "enum": [
+            "small",
+            "mid",
+            "strong",
+            "frontier"
+          ],
+          "description": "the tier of model the work needs (`model.grade`): small (Haiku, Luna), mid (Sonnet, Terra), strong (Opus, Sol) or frontier (Fable, Astra); by default the grade its work asks. The run gets the newest model of that grade its provider serves, on whichever subscription has room",
+          "short": "g"
+        },
+        "work": {
+          "type": "string",
+          "enum": [
+            "design",
+            "code"
+          ],
+          "description": "what the work is: `design` (design, planning, strategy, UI and prose a person reads) goes to the providers that take it (`provider.work`, Claude) on a frontier model, and `code` (the default, every other change) to any on a strong one"
         },
         "persona": {
           "type": "string",

@@ -180,6 +180,87 @@ test('a burst of spawns shares five-hour headroom across Claude and Codex', asyn
   assertEquals((await spawn(tasks[3], claude)).account, jeff)
 })
 
+test('work names a grade, and the plan with room runs its newest model of it', async () => {
+  let { g } = host()
+  let claude = identityEid('provider', ['claude'])
+  let codex = identityEid('provider', ['codex'])
+  let model = (name: string) => identityEid('model', [name])
+  let served = [
+    [claude, 'opus-5', 'strong', '2026-10-01'],
+    [claude, 'opus-5-5', 'strong', '2026-11-06'],
+    [claude, 'fable', 'frontier', '2026-11-13'],
+    [codex, 'sol', 'strong', '2026-11-19'],
+    [codex, 'astra', 'frontier', '2026-11-19'],
+  ] as const
+  await g.apply([
+    {
+      entity: { eid: claude },
+      provider: { name: 'claude', transport: 'process' },
+    },
+    {
+      entity: { eid: codex },
+      provider: { name: 'codex', transport: 'process', work: ['code'] },
+    },
+    ...served.flatMap(([provider, name, grade, at]) => [
+      { entity: { eid: model(name) }, model: { name, grade } },
+      {
+        ...link(provider, 'serves', model(name)),
+        serves: { name },
+        created: { at },
+      },
+    ]),
+    ...[[claude, '/u/.claude', 60], [codex, '/u/.codex', 10]].flatMap((
+      [provider, home, used],
+    ) => [
+      {
+        entity: { eid: accountEid(String(home)) },
+        account: { provider, home, offered: true },
+      },
+      {
+        entity: { eid: mint() },
+        rate_limit: {
+          account: accountEid(String(home)),
+          provider,
+          used,
+          window: 300,
+        },
+      },
+    ]),
+  ], { trusted: true })
+  let spawn = async (args: Record<string, unknown>) => {
+    let task = mint()
+    await g.apply([{ entity: { eid: task }, task: {} }])
+    await through(g, 'session_spawn', { task, ...args })
+    let [row] = await g.get([task], ['claim'])
+    let session = String(comp(row, 'claim')?.session)
+    let [request] = await g.read(line`.entry.session=${session} .using *`)
+    let using = comp(request, 'using')!
+    return [using.provider, using.model]
+  }
+  // Coding asks a strong model, of the plan with the most room.
+  assertEquals(await spawn({}), [codex, model('sol')])
+  // Design goes only where it is taken, on the frontier.
+  assertEquals(await spawn({ work: 'design' }), [
+    claude,
+    model('fable'),
+  ])
+  // A named provider runs its newest model of the grade.
+  assertEquals(await spawn({ provider: claude }), [
+    claude,
+    model('opus-5-5'),
+  ])
+  // A model named overrides the grade.
+  assertEquals(
+    await spawn({ provider: claude, model: model('opus-5') }),
+    [claude, model('opus-5')],
+  )
+  await assertRejects(
+    () => spawn({ grade: 'small' }),
+    Error,
+    'no local CLI account is available for code work on a small model',
+  )
+})
+
 test('spawns skip spent windows and refuse exhausted choices before claiming the task', async () => {
   let { g } = host()
   let claude = identityEid('provider', ['claude'])

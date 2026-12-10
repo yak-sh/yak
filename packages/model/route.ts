@@ -205,6 +205,60 @@ export let onward = (
   }
 }
 
+/** How capable a model is (`model.grade`), weakest first. Work names a grade,
+ * never a model or a provider. */
+export const GRADES = ['small', 'mid', 'strong', 'frontier'] as const
+export type Grade = typeof GRADES[number]
+
+/** The kinds of agent work (`provider.work`) and the grade each asks where it
+ * names none: design, planning, strategy, UI and prose a person reads on the
+ * frontier, every other change on the strong models. */
+export const WORK = {
+  design: 'frontier',
+  code: 'strong',
+} as const satisfies Record<string, Grade>
+export type Work = keyof typeof WORK
+
+/** A model a provider serves (its `serves` edge), the model's grade, and
+ * when the provider began serving it (`created.at`). */
+export type Served = {
+  provider: Eid
+  model: Eid
+  name: string
+  grade?: string
+  at?: string
+}
+
+/**
+ * Each provider's newest model of `grade`: of the models it serves in that
+ * grade, the one it began serving last, so a new model takes its grade by its
+ * row and its `serves` edge. An edge with no time is the oldest.
+ *
+ * ```ts
+ * import { newest } from './route.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let served = [
+ *   { provider: 'claude', model: 'opus-5', name: 'opus-5', grade: 'strong' },
+ *   { provider: 'claude', model: 'opus-5-5', name: 'opus-5-5', grade: 'strong', at: '2026-11-06' },
+ *   { provider: 'claude', model: 'fable', name: 'fable', grade: 'frontier', at: '2026-11-13' },
+ *   { provider: 'codex', model: 'sol', name: 'sol', grade: 'strong', at: '2026-11-19' },
+ * ]
+ * equal(newest(served, 'strong').map((s) => s.model), ['opus-5-5', 'sol'])
+ * equal(newest(served, 'frontier').map((s) => s.model), ['fable'])
+ * equal(newest(served, 'small'), [])
+ * ```
+ */
+export let newest = (served: Served[], grade: string): Served[] => {
+  let best = new Map<Eid, Served>()
+  for (let s of served) {
+    if (s.grade != grade) continue
+    let held = best.get(s.provider)
+    if (!held || (s.at ?? '') > (held.at ?? '')) best.set(s.provider, s)
+  }
+  return [...best.values()]
+}
+
 /** An account an offering may run on (`account`), and what it is called,
  * for the reason. */
 export type Account = { account: Eid; name: string; running?: number }

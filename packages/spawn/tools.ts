@@ -58,7 +58,8 @@ import {
   type ReadUsage,
   spentPlan,
 } from '@yaks/session/accounts'
-import { spelling } from './asked.ts'
+import { graded, spelling } from './asked.ts'
+import { type Grade, WORK, type Work } from '@yaks/model/route'
 import { adapters } from './adapters.ts'
 import { briefs } from './brief.ts'
 import { linking } from '@yaks/edge'
@@ -96,9 +97,13 @@ let PREVIEW = {
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
+// Which provider and account a spawn naming no provider runs on: of the
+// command-line providers that take this kind of work (`provider.work`) and
+// serve the model asked, else one of its grade, the account furthest under
+// its plan's pace (@yaks/session/accounts `best`).
 let automatic = async (
   g: Graph,
-  model: string,
+  ask: { model: string; grade: string; work: Work },
   now: number,
   defaultCodex?: string,
 ) => {
@@ -107,7 +112,12 @@ let automatic = async (
     let p = comp(row, 'provider')!
     let cli = str(p.name)
     if (p.machine || p.recorded || adapters[cli]?.account !== cli) return []
-    if (model && await spelling(g, row.entity.eid, model) == null) return []
+    let takes = p.work as string[] | undefined
+    if (takes && !takes.includes(ask.work)) return []
+    let serves = ask.model
+      ? await spelling(g, row.entity.eid, ask.model) != null
+      : await graded(g, row.entity.eid, ask.grade) != null
+    if (!serves) return []
     return offeredTo(g, cli, now, defaultCodex)
   }))
   let accounts = eligible.flat()
@@ -115,7 +125,9 @@ let automatic = async (
   if (!choice) {
     throw new CallError(
       'provider',
-      'no local CLI account is available for this spawn; name a provider or offer an account',
+      `no local CLI account is available for ${
+        ask.model ? 'this model' : `${ask.work} work on a ${ask.grade} model`
+      }; name a provider or offer an account`,
     )
   }
   if (choice.full) throw new CallError('account', spentPlan(choice))
@@ -447,6 +459,8 @@ export let runs = (
         )
       }
       let effort = str(args.effort)
+      let work = (str(args.work) || 'code') as Work
+      let grade = (str(args.grade) || WORK[work]) as Grade
       let cli = str(served?.api ?? served?.name)
       let account = args.account == null
         ? undefined
@@ -475,7 +489,7 @@ export let runs = (
           let { env } = await box()
           let choice = await automatic(
             graph,
-            model,
+            { model, grade, work },
             now,
             accountHome('codex', env.get),
           )
@@ -504,6 +518,9 @@ export let runs = (
             )
           }
         }
+        // Work names a grade, and the provider runs its newest model of it;
+        // a provider that grades none of its models runs its own default.
+        if (!model) model = (await graded(graph, provider, grade))?.model ?? ''
         await graph.apply(
           signed([
             {

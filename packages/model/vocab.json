@@ -80,6 +80,19 @@
           "type": "boolean",
           "description": "its runs play recordings (packages/spawn/standin.ts), so how one ends is chosen: an ending that is not clean is written on the session, and no failure is reported of it"
         },
+        "work": {
+          "$id": "urn:uuid:fe64a1dc-a1fd-4fba-81db-0d62302fc259",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "design",
+              "code"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "the kinds of agent work a spawn routes to it: `design` (design, planning, strategy, UI and prose a person reads) and `code` (every other change); every kind where it names none"
+        },
         "fallback": {
           "$id": "urn:uuid:6ff4319e-b1ef-40a8-a18a-3750b0c4d245",
           "type": "boolean"
@@ -156,10 +169,12 @@
           "$id": "urn:uuid:21d22f8d-9fdb-4110-85f0-70513f79273f",
           "type": "string",
           "enum": [
-            "frontier",
+            "small",
             "mid",
-            "small"
-          ]
+            "strong",
+            "frontier"
+          ],
+          "description": "how capable the model is, its tier, weakest first: small (Haiku, Luna), mid (Sonnet, Terra), strong (Opus, Sol), frontier (Fable, Astra). Work names a grade and the router asks, of a provider with room, its newest model in it (@yaks/model/route `newest`)"
         },
         "label": {
           "$id": "urn:uuid:67947c53-9be2-4bb6-9ec3-2964a045201c",
@@ -571,9 +586,10 @@
     },
     "grades": {
       "enum": [
-        "frontier",
+        "small",
         "mid",
-        "small"
+        "strong",
+        "frontier"
       ]
     },
     "transports": {

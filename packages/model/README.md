@@ -397,8 +397,15 @@ answers; `why` says in one line what it learned. There are two. A pinned
 offering (`pinned`, the time it was pinned) is the answer whatever the plans
 read. Otherwise the offerings whose plan has a reading are weighed, the one with
 the most of its longest window left first, and a window that has reset since its
-reading counts as unused. A parameter for a later rule (the work's kind) is
-another property of what is asked.
+reading counts as unused. A parameter for a later rule is another property of
+what is asked.
+
+Work names a grade, never a model. `GRADES` are a model's tiers (`model.grade`),
+weakest first: `small` (Haiku, Luna), `mid` (Sonnet, Terra), `strong` (Opus,
+Sol) and `frontier` (Fable, Astra). `WORK` is the grade each kind of work asks
+where it names none: `design` on the frontier, `code` on the strong models.
+`newest(served, grade)` is each provider's newest model of a grade, the one
+whose `serves` edge it began last, so a new model joins its tier by its row.
 
 `pace(window, now, back)` is a window's usage against its pace: the share of it
 gone, the points used less `back`, the points a reset gives back, and the

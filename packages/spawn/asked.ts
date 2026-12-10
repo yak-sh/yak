@@ -5,6 +5,8 @@
 // reads a request the way ./run.ts does.
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { edgeEid } from '@yaks/edge'
+import { newest } from '@yaks/model/route'
+import { line } from '@yaks/query'
 import { firstInput, firstRequest, SESSION } from '@yaks/session'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
 import type { Process } from '@yaks/process'
@@ -61,6 +63,35 @@ export let spelling = async (
   let [edge] = await g.get([edgeEid(provider, 'serves', model)])
   let name = comp(edge, 'serves')?.name
   return name == null ? undefined : String(name)
+}
+
+/** What `provider` runs for work of `grade`: the newest model of that grade
+ * it serves (@yaks/model/route `newest`), its name for it and the model's
+ * eid; `{}`, its own default model, where it grades none of the models it
+ * serves; nothing where it grades some but none of `grade`. */
+export let graded = async (
+  g: Graph,
+  provider: string,
+  grade: string,
+): Promise<{ model?: string; name?: string } | undefined> => {
+  let edges = await g.read(
+    line`.serves .edge.from=${provider} .fields=serves.name,edge.to,created.at`,
+  )
+  let to = (b: Bundle) => String(comp(b, 'edge')?.to)
+  let grades = new Map(
+    (await g.get(edges.map(to), ['model'])).filter(Boolean)
+      .map((b) => [b.entity.eid, comp(b, 'model')?.grade]),
+  )
+  let served = edges.map((b) => ({
+    provider,
+    model: to(b),
+    name: String(comp(b, 'serves')?.name),
+    grade: grades.get(to(b)) as string | undefined,
+    at: comp(b, 'created')?.at as string | undefined,
+  }))
+  if (!served.some((s) => s.grade)) return {}
+  let [chosen] = newest(served, grade)
+  return chosen && { model: chosen.model, name: chosen.name }
 }
 
 /** An entry that asks for a managed turn. Imported selections and served

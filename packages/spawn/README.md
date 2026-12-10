@@ -70,14 +70,11 @@ The `@yaks/spawn/effects` handlers run after the batch commits. They read the
 CLI the provider speaks (`provider.api`, else its `name`), select the matching
 `claude`, `codex`, `grok`, `gemini` or `antigravity` adapter, validate the
 requested effort against the model, and start the command: the adapter's own
-program, or the one the row names in `provider.command`. A request that names a
-provider alone runs the model in the provider's own `using{model}`. Configure
-Claude's default with the `opus` model row, retaining the alias so the CLI
-resolves its current release. The selected model is recorded on the request
-before launch and passed explicitly to the CLI, including on resumed runs.
-Claude's transcript also records the release that answered; Codex's JSON output
-never says which model answered. Grok (xAI's Grok Build,
-`grok -p --output-format streaming-messages-json`) prints Claude Code's
+program, or the one the row names in `provider.command`. The selected model is
+recorded on the request before launch and passed explicitly to the CLI,
+including on resumed runs. Claude's transcript also records the release that
+answered; Codex's JSON output never says which model answered. Grok (xAI's Grok
+Build, `grok -p --output-format streaming-messages-json`) prints Claude Code's
 stream-json format, read by @yaks/session `grokStream` (a shell call's result as
 the text the model saw), and signs in with its own account (`GROK_HOME`), a Grok
 subscription (`grok login --device-auth`) or an API key. Gemini CLI
@@ -88,6 +85,18 @@ instructions of its own, so the persona heads the prompt. Each prints its reply
 in fragments, which the importer joins into one entry (@yaks/session
 `Said.part`). Providers handled over HTTP have no command adapter and remain the
 responsibility of the in-process `@yaks/session` daemon.
+
+Work names a **grade** (`model.grade`: `small`, `mid`, `strong`, `frontier`),
+not a model: `yak session spawn T-1 --grade frontier`. Without one, the kind of
+work (`--work`) says it: `design` (design, planning, strategy, UI and prose a
+person reads) asks `frontier`, and `code`, the default, asks `strong`. The run
+gets the newest model of that grade its provider serves, the one whose `serves`
+edge is newest (@yaks/model/route `newest`), so a new model takes its grade by
+its row. A provider that grades none of its models runs its own `using{model}`.
+Omit the provider and the spawn is routed across the providers that take the
+work (`provider.work`; one naming none takes every kind) and serve a model of
+the grade, to the account with the most room. `--model` names one model and
+overrides the grade.
 
 A CLI signs in with an **account**, an `account{home, provider}` row naming its
 config directory (`~/.claude`, `~/.claude-teams-bob`); a second account is one
