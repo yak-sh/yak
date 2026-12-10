@@ -1319,3 +1319,14 @@ system for another host. `@yaks/platform/vocab` is a JSON document with no
 runtime calls. The routes and graph facets act through what a host lends them,
 and the kernel's own exports (`door`, `meta`, `vault`) need Cloudflare's
 bindings. `released` and `cli` read a directory on this machine.
+
+## Space spending
+
+`@yaks/platform/counted-spend` records mail, store bytes, model dollars,
+container seconds, realtime and texts through a directory write.
+`@yaks/platform/model-spend` reserves and settles a call's cost against the
+shared space budget. Its `Ledger` supplies directory reads and transactional
+writes. `@yaks/platform/model-accounting` quotes hosted model calls and settles
+measured usage. A completed call with no measurement releases its reservation;
+its estimate does not count against the budget. A recovered result uses the same
+receipt as the original call.

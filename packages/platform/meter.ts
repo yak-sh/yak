@@ -1,7 +1,7 @@
 // A space's month: what it spent, what its plan (./plans.ts) and its owner
 // let it spend, and the patches a spend makes. All of it is arithmetic on a
-// space as the directory reads it (`Metered`); workers/yak counts the spends
-// and writes them, and ./standing.ts says where a space stands.
+// space as the directory reads it (`Metered`). ./counted-spend.ts writes the
+// spends through the host's directory, and ./standing.ts says where a space stands.
 import { type ByDay, kept, summed } from '@yaks/ui/chart'
 import {
   allowance,
