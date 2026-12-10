@@ -130,7 +130,7 @@ let PAGES = [
 let FAQ = [
   [
     'Which AI can I use?',
-    'ChatGPT and Claude both connect to PrintBound, and so can any AI app or agent that lets you add a connector. ChatGPT can draw a picture book with you; Claude writes books of words, which we print as paperbacks.',
+    'ChatGPT and Claude both connect to PrintBound, and so can any AI app or agent that lets you add a connector. Any of them can help you write a book of words, which we print as a paperback. For a picture book, use ChatGPT, which draws the pages.',
   ],
   [
     'Will pictures from ChatGPT look sharp in print?',
@@ -358,7 +358,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             Band.Lede,
             {},
-            'Building your own agent? It connects to PrintBound at the same address.',
+            'Building your own agent? That address is PrintBound’s MCP server, and your agent can connect to it the same way.',
           ),
           h(
             Band.Actions,

@@ -145,9 +145,7 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
       h(
         Foot.Legal,
         {},
-        `© ${
-          new Date().getFullYear()
-        } PrintBound · Yak Shaving LLC · Questions? `,
+        `© ${new Date().getFullYear()} PrintBound · Questions? `,
         h('a', { href: 'mailto:hello@printbound.net' }, 'hello@printbound.net'),
       ),
     ),
