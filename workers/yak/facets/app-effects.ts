@@ -1,10 +1,10 @@
 // yaks.app's yak/app effects: the Cloudflare work beside what
-// @yaks/platform/app-effects runs on any host (a store's builders kept with
-// their provenance): a document's text, a hearing, an upload no longer
-// served, a death told to the space, a refund and a notice.
+// @yaks/platform/app-effects runs on any host. This facet lends its PDF
+// metadata reader and document converter, and binds the Worker's hearing,
+// upload withdrawal, death, refund and notice effects.
 import { directoryOf } from '../directory.ts'
 import { uploadBlobs } from '../uploads.ts'
-import { extraction, rasterMetadata } from '../documents.ts'
+import { documentSource, rasterMetadata } from '../documents.ts'
 import { effects as everywhere } from '@yaks/platform/app-effects'
 import type { Host } from '@yaks/host'
 import type { Handlers } from '@yaks/effects'
@@ -23,6 +23,7 @@ export let effects = (host: Host, options: Options): Handlers => {
       store: {
         ...at,
         pdfMetadata: at.env.RASTER && rasterMetadata(at.env.RASTER),
+        documentSource: documentSource(at),
         uploadBlobs: async () => {
           let { env, app } = at
           let { STORE, BLOBS } = env
@@ -45,9 +46,6 @@ export let effects = (host: Host, options: Options): Handlers => {
     // An app decision in its person's Updates (app-decisions.ts).
     decision_ask: async (event) =>
       await (await import('../app-decisions.ts')).syncing(at, event.entity.eid),
-    document_extract: maintenance((event, _tx, _write, attempt) =>
-      extraction(at, event.entity.eid, attempt)
-    ),
     // Loaded as a store first hears, not as every store wakes.
     speech_hear: async (event, _tx, _write, attempt) =>
       await (await import('../hearings.ts')).hearWhole(

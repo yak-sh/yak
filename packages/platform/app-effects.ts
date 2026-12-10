@@ -1,9 +1,6 @@
 // The `yak/app` effects facet: what it runs on any host, a store's builders
-// kept with their provenance once a release brings them. The rest of what
-// yak/app declares (a document's text, a hearing, an upload's bytes, a death
-// told to the space, a sale refunded, a notice posted) is Cloudflare work, so
-// yaks.app's own facet runs those beside these (workers/yak
-// facets/app-effects.ts) and a host without it owes them no run.
+// kept with their provenance once a release brings them, metadata from
+// upload bytes, and cited text where the host lends a document converter.
 import type { Bundle } from '@yaks/graph'
 import { effectInvocation, type Handlers } from '@yaks/effects'
 import { line } from '@yaks/query'
@@ -11,6 +8,7 @@ import type { Host } from '@yaks/host'
 import { preserve } from '@yaks/builders'
 import { maintenance, type Options } from './lent.ts'
 import { extractMetadata } from './metadata-effect.ts'
+import { extraction } from './document-index.ts'
 import { kernelDoc } from './app-vocab.ts'
 
 let metadataId = kernelDoc.$defs!.metadata.$id
@@ -23,6 +21,13 @@ export let effects = (host: Host, { store }: Options): Handlers => ({
           () => store.uploadBlobs ? store.uploadBlobs() : host.artifacts,
           store.pdfMetadata,
         ),
+      ),
+    }
+    : {},
+  ...store.documentSource
+    ? {
+      document_extract: maintenance(
+        extraction(store.graph ?? host.graph, store.documentSource),
       ),
     }
     : {},

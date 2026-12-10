@@ -40,6 +40,15 @@ The root import exports `platformDoc`, `reloadLevel` and `status`.
 plugin loaders. Load the declarations into a graph and use its storage adapter
 to keep the rows:
 
+## Cited documents
+
+The app store indexes an upload as one
+`document_page{document, blob, page, location, text}` per cited page and records
+completion in `document_text{blob, pages}`. The host lends a converter through
+`documentSource` in `@yaks/platform/lent`. The platform effect resumes after
+pages it already saved. `@yaks/platform/document-search` combines the store's
+text and semantic results and uses the current attachment when citing a page.
+
 ```ts
 import { platformDoc } from '@yaks/platform'
 import { loadVocab } from '@yaks/vocab'

@@ -6,11 +6,20 @@ import { statements, storage } from '@yaks/sqlite'
 import { fields, find, schema as ftsSchema, search } from '@yaks/fts'
 import { hashEmbedder, meaning, schema, sweep } from '@yaks/embedding'
 import { storeWords } from './vocab.ts'
-import { type Extractor, indexDocument, pageBundle } from './documents.ts'
+import {
+  type Extractor,
+  indexDocument,
+  pageBundle,
+} from '@yaks/platform/document-index'
 import { documentPages } from '@yaks/platform/document-graph'
 import { transcribe } from '@yaks/platform/document-ocr'
 import { failure, requestTimedOut } from '@yaks/workers-ai'
-import { cited, type Hit, hits, type PageHit } from './document-search.ts'
+import {
+  cited,
+  type Hit,
+  hits,
+  type PageHit,
+} from '@yaks/platform/document-search'
 
 let vocab = storeWords('app').vocab
 let indexes = ftsSchema(fields(vocab))

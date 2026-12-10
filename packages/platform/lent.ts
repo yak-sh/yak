@@ -6,6 +6,7 @@ import type { Handler } from '@yaks/effects'
 import type { Bound, Bundle, Graph, Plugin } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
 import type { PdfMetadata } from './documents.ts'
+import type { DocumentSource } from './document-index.ts'
 import type { Hashed } from './hashed.ts'
 import type { Assets, Packing } from './fingerprint.ts'
 import type { Kept } from '@yaks/esbuild/file'
@@ -54,6 +55,8 @@ export type Lent = {
   uploadBlobs?: () => Blobs | Promise<Blobs>
   /** Parse PDF metadata outside the process that owns the graph. */
   pdfMetadata?: (body: ReadableStream<Uint8Array>) => Promise<PdfMetadata>
+  /** Open an upload for cited text extraction through the host's converter. */
+  documentSource?: DocumentSource
 }
 
 /** The options each of these facets is bound with. */
