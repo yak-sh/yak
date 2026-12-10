@@ -309,19 +309,12 @@ import {
   type Context,
   context,
   during,
-  type Event,
   installContext,
-  outcome,
   peek,
   record,
   shareChannel,
 } from '@yaks/trace'
-import {
-  type RequestState,
-  sampleRequest,
-  selectedRequest,
-  selectRequest,
-} from '@yaks/timing'
+import { type RequestTraces, requestTraces } from '@yaks/timing/traced'
 import {
   phases,
   physical as inspected,
@@ -1084,13 +1077,6 @@ installContext({
   run: (ctx, work) => traceContext.run(ctx, work),
 })
 
-type TraceRows = {
-  statements: number
-  rowsRead: number
-  rowsWritten: number
-  largest?: { rowsRead: number; rowsWritten: number; sql: string }
-}
-
 // A directory write that changes nothing an authorization reads raises no
 // serving fence. Each word says whether it does where it is declared, with
 // the `fence` keyword (@yaks/platform/fence): a use receipt (used.ts), a
@@ -1205,10 +1191,8 @@ export class Store extends Durable {
   #profile: ReturnType<typeof profile> | null = null
   // Constructor work belongs to the first fetch that woke this incarnation.
   #pending: Tally = new Map()
-  #traceNext = 0
-  #traceRate = 0
-  #traceQuota: RequestState = new Map()
-  #traceRows = new AsyncLocalStorage<TraceRows>()
+  // Its requests' traces (@yaks/timing/traced), steered at `/trace`.
+  #traces!: RequestTraces
   // What this object ran lately and the rows each read (lib/held.ts), so a
   // request it held long says what held it (`#slow`).
   #lately = held()
@@ -1235,26 +1219,7 @@ export class Store extends Durable {
       this.#lately.read(doing, rowsRead, this.#now(), shape)
     }
     if (rowsWritten != null) hop('rowsWritten', rowsWritten)
-    let counted = this.#traceRows.getStore()
-    if (counted) {
-      counted.statements++
-      counted.rowsRead += rowsRead ?? 0
-      counted.rowsWritten += rowsWritten ?? 0
-      let rows = Math.max(rowsRead ?? 0, rowsWritten ?? 0)
-      if (
-        shape && rows > Math.max(
-            512,
-            counted.largest?.rowsRead ?? 0,
-            counted.largest?.rowsWritten ?? 0,
-          )
-      ) {
-        counted.largest = {
-          rowsRead: rowsRead ?? 0,
-          rowsWritten: rowsWritten ?? 0,
-          sql: shape(),
-        }
-      }
-    }
+    this.#traces.counted(rowsRead, rowsWritten, shape)
   }
   #people = new Map<string, string | null>()
   #live!: ReturnType<typeof sockets>
@@ -1500,6 +1465,53 @@ export class Store extends Durable {
     this.#ctx = ctx
     this.#bind = bind
     this.#rules = rules
+    this.#traces = requestTraces({
+      owner: this,
+      package: 'workers/yak',
+      now: this.#now,
+      off: bind.STORE_TRACING == 'off',
+      deliver: bind.ERRORS && ((rows) => {
+        let queue = bind.ERRORS!, store = this.#name()
+        // A trace is already complete. Queue latency must not hold the
+        // response it describes. Deliver the whole capture in one send.
+        this.#behind(async () => {
+          try {
+            await queue.send(rows)
+          } catch (error) {
+            defect(error, { request: 'trace delivery', store })
+          }
+        })
+      }),
+      // HTTP already carries vouched scope. Alarms/sockets can use metadata
+      // planted by deploy/control, but only selected work pays for that lookup.
+      scope: (request) => ({
+        space: request?.headers.get('x-yak-space') ??
+          (this.#started.ran ? this.#said('space') : null),
+        app: request?.headers.get('x-yak-app') ??
+          (this.#started.ran ? this.#said('app') : null),
+      }),
+      // The directory has no app scope for a tracker trace. The operator who
+      // asked for this capture can still see the statement costs in its log.
+      requested: (name, spans, rowsRead) => {
+        if (this.#name() != PLATFORM_STORE || rowsRead < 10_000) return
+        let costs = profile(({ total, statements }) =>
+          console.log(
+            'yak directory request rows',
+            name,
+            JSON.stringify({ total, statements }),
+          )
+        )
+        for (let span of spans) {
+          if (span.kind != 'sql' || span.stage != 'end') continue
+          costs.observe({
+            shape: span.name,
+            rowsRead: span.counts?.rowsRead ?? 0,
+            rowsWritten: span.counts?.rowsWritten ?? 0,
+          })
+        }
+        costs.flush()
+      },
+    })
     // What this object's statements may cost before it stops until a window
     // ends (@yaks/durable-object `bounded`, refusing as defects-runtime.ts
     // `instrument` made it): its doors ask it first, so a stopped store
@@ -4250,7 +4262,13 @@ export class Store extends Durable {
     let url = request && new URL(request.url)
     return await this.#ran(
       url ? `${request!.method} ${url.pathname}` : name,
-      () => this.#tracing(name, run, request),
+      () =>
+        this.#traces.run(
+          name,
+          run,
+          request,
+          url?.pathname == '/trace',
+        ),
       url && url.pathname != '/call' ? asked(url) : undefined,
       name,
     )
@@ -4273,167 +4291,6 @@ export class Store extends Durable {
     } finally {
       this.#lately.end(doing, this.#now())
     }
-  }
-
-  async #tracing<T>(
-    name: string,
-    run: () => T | Promise<T>,
-    request?: Request,
-  ): Promise<T> {
-    if (
-      this.#bind.STORE_TRACING == 'off' ||
-      !this.#bind.ERRORS && !peek(this) && !peek()
-    ) return run()
-    let control = request && new URL(request.url).pathname == '/trace'
-    let requested = !control && this.#traceNext > 0
-    if (requested) this.#traceNext--
-    let random = this.#traceRate ? Math.random() : 0
-    let sample = { requested, rate: this.#traceRate, random }
-    let detailed = peek(this) || peek() || !control && selectedRequest({
-          ...sample,
-          rowsRead: 0,
-          rowsWritten: 0,
-        })
-    if (control && !detailed) return run()
-    let start = performance.now()
-    let origin = this.#now() - start
-    let resolve = async () => {
-      try {
-        return { ok: true as const, value: await run() }
-      } catch (error) {
-        return { ok: false as const, error }
-      }
-    }
-    let activity = { kind: 'request' as const, name, package: 'workers/yak' }
-    let meter: TraceRows = {
-      statements: 0,
-      rowsRead: 0,
-      rowsWritten: 0,
-    }
-    let captured = detailed
-      ? await record(this, () => during(peek(this)!.begin(activity), resolve), {
-        history: false,
-      })
-      : {
-        result: await this.#traceRows.run(meter, resolve),
-        spans: [] as Event[],
-      }
-    if (!detailed && !selectedRequest(meter)) {
-      if (!captured.result.ok) throw captured.result.error
-      return captured.result.value
-    }
-    if (!detailed) {
-      let time = performance.now()
-      let { largest, ...counts } = meter
-      captured.spans.push({
-        ...activity,
-        id: 'request',
-        stage: 'end',
-        start,
-        time,
-        duration: time - start,
-        counts,
-      })
-      if (largest) {
-        let { sql, ...counts } = largest
-        captured.spans.push({
-          id: 'sql',
-          parent: 'request',
-          kind: 'sql',
-          name: 'largest statement',
-          stage: 'end',
-          time,
-          sql,
-          counts: { ...counts, statements: 1 },
-        })
-      }
-    }
-    let root = captured.spans[0]
-    if (root) {
-      let result = captured.result
-      let status = result.ok && result.value instanceof Response
-        ? result.value.status
-        : undefined
-      captured.spans[0] = {
-        ...root,
-        outcome: !result.ok
-          ? outcome(result.error)
-          : status != null && status >= 500
-          ? 'error'
-          : status != null && status >= 400
-          ? 'refused'
-          : root.outcome,
-      }
-    }
-    let rowsRead = root?.counts?.rowsRead ?? 0
-    let rowsWritten = root?.counts?.rowsWritten ?? 0
-    let selected = !control && this.#bind.ERRORS && root
-      ? selectRequest({
-        op: root.kind,
-        name: root.name,
-        now: this.#now(),
-        rowsRead,
-        rowsWritten,
-        ...sample,
-      }, this.#traceQuota)
-      : undefined
-    if (selected) this.#traceQuota = selected.state
-    let queue = this.#bind.ERRORS
-    if (selected?.reason && queue) {
-      // The directory has no app scope for a tracker trace. The operator who
-      // asked for this capture can still see the statement costs in its log.
-      if (requested && this.#name() == PLATFORM_STORE && rowsRead >= 10_000) {
-        let costs = profile(({ total, statements }) =>
-          console.log(
-            'yak directory request rows',
-            name,
-            JSON.stringify({ total, statements }),
-          )
-        )
-        for (let span of captured.spans) {
-          if (span.kind != 'sql' || span.stage != 'end') continue
-          costs.observe({
-            shape: span.name,
-            rowsRead: span.counts?.rowsRead ?? 0,
-            rowsWritten: span.counts?.rowsWritten ?? 0,
-          })
-        }
-        costs.flush()
-      }
-      // HTTP already carries vouched scope. Alarms/sockets can use metadata
-      // planted by deploy/control, but only selected work pays for that lookup.
-      // A trace is a report, so storage gone under the run costs the sample,
-      // never the run's own answer or error.
-      let space = request?.headers.get('x-yak-space') ??
-        (this.#started.ran ? this.#said('space') : null)
-      let app = request?.headers.get('x-yak-app') ??
-        (this.#started.ran ? this.#said('app') : null)
-      if (space) {
-        let rows = sampleRequest(captured.spans, {
-          origin,
-          eid: crypto.randomUUID(),
-          during: { space, ...app ? { app } : {} },
-          rowsRead,
-          rowsWritten,
-          requested: true,
-          repeats: selected.repeats,
-        })
-        if (rows) {
-          let store = this.#name()
-          // A trace is already complete. Queue latency must not hold the
-          // response it describes. Deliver the whole capture in one send.
-          this.#behind(async () => {
-            try {
-              await queue.send(rows)
-            } catch (error) {
-              defect(error, { request: 'trace delivery', store })
-            }
-          })
-        }
-      }
-    }
-    if (!captured.result.ok) throw captured.result.error
-    return captured.result.value
   }
 
   /**
@@ -7652,26 +7509,14 @@ export class Store extends Durable {
       if (!kernel || request.method != 'POST') {
         return json({ error: 'NotFound', message: 'no route' }, 404)
       }
-      let { next, rate } = await request.json() as {
-        next?: number
-        rate?: number
+      let steered = this.#traces.steer(await request.json())
+      if (typeof steered == 'string') {
+        return json({ error: 'Refused', message: steered }, 400)
       }
-      if (
-        !Number.isSafeInteger(next) || next! < 0 || next! > 100 ||
-        (rate != null && (!Number.isFinite(rate) || rate < 0 || rate > 1))
-      ) {
-        return json({
-          error: 'Refused',
-          message: 'next must be 0..100 and rate must be 0..1',
-        }, 400)
-      }
-      this.#traceNext = next!
-      if (rate != null) this.#traceRate = rate
       let space = request.headers.get('x-yak-space')
       if (space && this.#get('space') != space) this.#put('space', space)
       return json({
-        next: this.#traceNext,
-        rate: this.#traceRate,
+        ...steered,
         delivery: !!this.#bind.ERRORS,
         lifetime: 'this Store incarnation; eviction clears next and rate',
       })

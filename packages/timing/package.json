@@ -10,7 +10,8 @@
     "./views": "./views.ts",
     "./operator": "./operator.ts",
     "./interaction": "./interaction.ts",
-    "./interaction-browser": "./interaction-browser.ts"
+    "./interaction-browser": "./interaction-browser.ts",
+    "./traced": "./traced.ts"
   },
   "runs": {
     ".": [

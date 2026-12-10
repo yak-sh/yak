@@ -237,6 +237,39 @@ equal(next.reason, 'automatic')
 equal(next.repeats, 1)
 ```
 
+`requestTraces({ owner, package, now, off?, deliver?, scope, requested? })`
+(`@yaks/timing/traced`) is that host's loop, which a Store runs each request
+through. `counted(rowsRead, rowsWritten, shape?)` is where the host's driver
+reports each statement; `run(name, work, request?, control?)` counts the rows a
+request's statements read and write, records it in full when a capture watches
+`owner` (@yaks/trace `peek`), and hands a selected one's rows to `deliver` once
+it ends, scoped by `scope(request)`: a request with no space is not sent.
+`steer({ next, rate })` traces the next `next` requests (0 to 100) and samples
+the rest at `rate`, for this incarnation, and answers why when it refuses. With
+no `deliver`, only a capture records.
+
+```ts
+import { requestTraces } from '@yaks/timing/traced'
+import { equal } from '@yaks/testing'
+
+let sent: unknown[][] = []
+let traces = requestTraces({
+  owner: {},
+  package: 'example',
+  now: () => 0,
+  deliver: (rows) => void sent.push(rows),
+  scope: () => ({ space: 'a3f19c02-4b00-4000-8000-000000000003' }),
+})
+await traces.run('small', () => traces.counted(10, 0))
+equal(sent.length, 0)
+await traces.run('large', () => traces.counted(20_000, 0, () => 'SELECT ?'))
+equal(sent.length, 1)
+equal(traces.steer({ next: 500 }), 'next must be 0..100 and rate must be 0..1')
+equal(traces.steer({ next: 1 }), { next: 1, rate: 0 })
+await traces.run('asked', () => 'answer')
+equal(sent.length, 2)
+```
+
 `project(spans, { origin, eid, during?, repeats? })` performs projection without
 selection. It returns one trace bundle followed by one bundle per span, copying
 tracker context onto every bundle so independently delivered chunks retain their
