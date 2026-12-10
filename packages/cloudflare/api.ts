@@ -76,14 +76,17 @@ let paced = (r: Response) => {
 
 /** `fetch` (or the one a caller sends through), where an idempotent call
  * that Cloudflare fails on its own side (a passing status, or a connection
- * that dropped) is sent again after each pause. A POST its caller says only reads (an analytics
- * query) is `idempotent` too. With a `timeout`, each send has that long to be
- * answered, and one that is not counts as a dropped connection; the caller's
- * own `signal` still stops every send. A 429 asks for a slower pace: it is sent again
- * only after the Retry-After it names, and only when that is no longer than
- * the longest pause; Cloudflare's API blocks a token that went over its limit
- * for five minutes and names no wait on GraphQL, and a resend inside the
- * block only spends more of the limit. The last answer is the caller's; a connection
+ * that dropped) is sent again after each pause. A POST its caller says only
+ * reads (an analytics query) is `idempotent` too. A status the caller
+ * `answers` itself is handed back at once: a 504 on a query that ran out of
+ * Cloudflare's time fails the same way when sent again unchanged. With a
+ * `timeout`, each send has that long to be answered, and one that is not
+ * counts as a dropped connection; the caller's own `signal` still stops every
+ * send. A 429 asks for a slower pace: it is sent again only after the
+ * Retry-After it names, and only when that is no longer than the longest
+ * pause; Cloudflare's API blocks a token that went over its limit for five
+ * minutes and names no wait on GraphQL, and a resend inside the block only
+ * spends more of the limit. The last answer is the caller's; a connection
  * still dropping after the last pause is thrown as {@link Unavailable}, and
  * a call sent once throws what its fetch threw. */
 export let resent = async (
@@ -92,8 +95,14 @@ export let resent = async (
   {
     idempotent = IDEMPOTENT.includes((init.method ?? 'GET').toUpperCase()),
     timeout,
+    answers = [],
     fetch: go = fetch,
-  }: { idempotent?: boolean; timeout?: number; fetch?: typeof fetch } = {},
+  }: {
+    idempotent?: boolean
+    timeout?: number
+    answers?: number[]
+    fetch?: typeof fetch
+  } = {},
   wait: (ms: number) => Promise<void> = sleep,
 ): Promise<Response> => {
   let again = idempotent && !(init.body instanceof ReadableStream)
@@ -109,7 +118,9 @@ export let resent = async (
       if (r.status == 429 && pause != null) {
         pause = sent < RATE_LIMIT_RESENDS ? paced(r) : undefined
       }
-      if (pause == null || !passing(r.status)) return r
+      if (pause == null || !passing(r.status) || answers.includes(r.status)) {
+        return r
+      }
       await r.body?.cancel()
     } catch (e) {
       if (!again || init.signal?.aborted) throw e

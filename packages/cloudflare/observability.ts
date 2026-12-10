@@ -43,11 +43,27 @@ export type Telemetry = Account & {
   datasets?: string[]
 }
 
+let HOUR = 3_600_000
+
+/** Two answers for the halves of one window as one: the newest events of
+ * both, up to the limit, and every match either counted. */
+let joined = (
+  limit: number,
+  newer: { events: Event[]; count: number },
+  older: { events: Event[]; count: number },
+) => ({
+  events: [...newer.events, ...older.events].slice(0, limit),
+  count: newer.count + older.count,
+})
+
 /** The events the filters pick, newest first, with how many matched in all,
  * which is more than the events when the limit cut them. The answer's own
  * `count` is the events it returned; its series counts every match. The
- * query only reads, so one Cloudflare fails on its own side (a 504 when a
- * scan runs out of its time) is sent again (api.ts `resent`). */
+ * query only reads, so one Cloudflare fails on its own side is sent again
+ * (api.ts `resent`), except a 504: Cloudflare gives a query a few seconds,
+ * and a scan over a wide window (a `match` over two days of every Worker)
+ * runs out of them every time it is sent. That window is read as two
+ * halves, each halved again while it still runs out, down to an hour. */
 export let telemetry = async (
   q: Telemetry,
   go: typeof fetch = fetch,
@@ -73,9 +89,19 @@ export let telemetry = async (
         },
       }),
     },
-    { idempotent: true, timeout: 8000, fetch: go },
+    { idempotent: true, timeout: 8000, answers: [504], fetch: go },
     wait,
   )
+  if (response.status == 504 && q.until - q.since > HOUR) {
+    await response.body?.cancel()
+    let middle = q.since + Math.floor((q.until - q.since) / 2)
+    let newer = await telemetry({ ...q, since: middle }, go, wait)
+    let older = await telemetry({ ...q, until: middle }, go, wait)
+    return joined(q.limit, newer, {
+      ...older,
+      events: older.events.filter((e) => e.timestamp < middle),
+    })
+  }
   if (!response.ok) {
     await response.body?.cancel()
     throw failure(response.status, `Workers Logs answered ${response.status}`)
