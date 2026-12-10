@@ -366,7 +366,14 @@ a:hover {
   }
   .Hero .Bookshot {
     order: -1;
-    margin-bottom: .5rem;
+    width: min(100%, 15rem);
+    margin: 0 auto .25rem;
+  }
+  .Hero_Sub {
+    margin-bottom: 1.2rem;
+  }
+  .Hero .Prompt-say {
+    margin-inline: auto;
   }
 }
 
