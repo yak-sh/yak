@@ -157,7 +157,7 @@
             "type": "string",
             "ref": "memory"
           },
-          "description": "Memory ids (M-…) of the person's words these words comes from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+          "description": "Memory ids (M-…) of the person's words these words come from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
         },
         "wait": {
           "type": "boolean",
