@@ -169,7 +169,7 @@ test('A mailed unsubscribe link suppresses its own signup on opening, as the sou
   equal(await suppressed(second), false)
   let opened = (await open('/unsubscribe?token=aa11'))!
   equal(opened.status, 200)
-  match(await opened.text(), /You are unsubscribed/)
+  match(await opened.text(), /You’re unsubscribed/)
   equal(await suppressed(first), true)
   equal((await open('/unsubscribe?token=bb22', 'POST'))!.status, 200)
   equal(await suppressed(second), true)
