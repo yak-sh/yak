@@ -216,6 +216,63 @@ for (let first of ['bare', 'versioned']) {
   })
 }
 
+// A host whose writes wait until it is told to land them, as a Store that
+// must start for its first write does, and the work the door holds past
+// its answers.
+let held = () => {
+  let h = {
+    blobs: memoryBlobs(),
+    graph: graph({
+      storage: ram(vocab),
+      vocab,
+      provenance: false,
+      plugins: [representations()],
+    }),
+  }
+  let kept: Promise<void>[] = [], gates: (() => void)[] = []
+  let apply = h.graph.apply.bind(h.graph)
+  let slow = {
+    ...h.graph,
+    read: h.graph.read.bind(h.graph),
+    apply: (async (...args: Parameters<typeof apply>) => {
+      await new Promise<void>((open) => gates.push(open))
+      return await apply(...args)
+    }) as typeof apply,
+  }
+  let ask = door({ ...h, graph: slow }, {
+    keep: (work) => void kept.push(work),
+  })
+  let land = async () => {
+    gates.splice(0).forEach((open) => open())
+    await Promise.all(kept)
+  }
+  return { h, ask, land }
+}
+
+for (let mime of ['image/png', 'application/octet-stream']) {
+  test(`a bare ${mime} address redirects before its representation lands`, async () => {
+    let { h, ask, land } = held()
+    let sha = await addressOf(png)
+    await h.blobs.put(sha, png)
+    await h.graph.apply([{
+      entity: { eid: sha },
+      artifact: { address: sha, size: png.length, media_type: mime },
+    }], { trusted: true })
+    let alias = await ask(new Request(at(sha)))
+    assertEquals(alias.status, 302)
+    assertEquals((await h.graph.read('.representation')).length, 0)
+    let got = await ask(new Request(alias.headers.get('location')!))
+    assertEquals(got.headers.get('content-type'), 'image/png')
+    assertEquals(new Uint8Array(await got.arrayBuffer()), png)
+    await land()
+    let [rep] = await h.graph.read('.representation')
+    assertEquals(
+      alias.headers.get('location'),
+      at(`${sha}/${rep.entity.eid}`),
+    )
+  })
+}
+
 test('the same upload twice is one object and one row', async () => {
   let h = host(), ask = door(h)
   let sha = await addressOf(text)

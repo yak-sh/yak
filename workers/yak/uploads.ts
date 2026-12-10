@@ -50,7 +50,7 @@ import { KERNEL, type Meta, metaOf } from './meta.ts'
 import type { Who } from './session.ts'
 import { fullFiles } from './usage.ts'
 import { Pending } from '@yaks/api/log'
-import { filed as reportFault } from './defects.ts'
+import { background, filed as reportFault } from './defects.ts'
 
 // Where an app's uploaded bytes live: the prefix its row was born with
 // (blob-key.ts `blobPrefix`), which no rename moves and erasing the app
@@ -368,6 +368,7 @@ export let blobDoor = async (
       return reply
     },
     tags: { space: space.slug, app: app.slug },
+    keep: background,
   })
   let route = door.find((r) => routed(r, req.method, url.pathname))
   return route

@@ -17,6 +17,7 @@ import { type App, appStore, type Space } from './directory.ts'
 import { address, representation } from '@yaks/blob'
 import type { Bundle, Comp } from '@yaks/graph'
 import { within } from './defects.ts'
+import { faults } from '@yaks/api'
 import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
 
 test('private app blobs keep the cache behind authorization', async () => {
@@ -168,7 +169,10 @@ test('an anonymous blob read revives a removed immutable representation', async 
   assertEquals(live.identity.tables.includes('representation'), true)
 })
 
-test('a dropped representation write never redirects to an absent file', async () => {
+test('a dropped representation write still serves the file it redirects to', async () => {
+  let told: unknown[] = [], kept: Promise<void>[] = []
+  let time = clock()
+  using _ = { [Symbol.dispose]: faults((e) => void told.push(e)) }
   await using scenario = platform()
   let { env } = scenario
   let { space, app } = await seeded(env, 'open')
@@ -200,10 +204,24 @@ test('a dropped representation write never redirects to an absent file', async (
       },
     }
   }
-  let result = await apps.fetch(visit(`/cookbook/api/blob/${file.sha}`), env)
-  assertEquals(result.status, 503)
-  assertEquals(result.headers.get('location'), null)
+  let visited = (path: string) =>
+    within(
+      env,
+      {},
+      () => apps.fetch(visit(path), env),
+      time,
+      { retain: (work) => void kept.push(work) },
+    )
+  let alias = await visited(`/cookbook/api/blob/${file.sha}`)
+  assertEquals(alias.status, 302)
+  let got = await visited(new URL(alias.headers.get('location')!).pathname)
+  assertEquals(new Uint8Array(await got.arrayBuffer()), bytes)
+  await Promise.all(kept)
   assertEquals(await graph.query('.representation'), [])
+  assertEquals(
+    told.some((e) => String(e).includes('was not written')),
+    true,
+  )
 })
 
 // What the store says about one upload, each way it can.

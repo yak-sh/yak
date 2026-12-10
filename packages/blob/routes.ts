@@ -139,6 +139,10 @@ export type Options = Omit<Upload, 'store'> & {
   unavailable?: (request: Request, error: unknown, answer: Response) => Response
   /** what the host adds to the failures this door reports */
   tags?: Record<string, string>
+  /** Hold work past the answer (a Worker's `waitUntil`), so a read keeps the
+   * representation its rows fix without waiting on the write; without it
+   * the door waits. */
+  keep?: (work: Promise<void>) => void
 }
 
 export type Slice = {
@@ -404,7 +408,8 @@ export let routes = (
     }) ?? await naming.current?.(read, sha)
     if (!said) return null
     let rep = representation(scope, sha, said.mime, said.name)
-    if (eid && rep.eid != eid) return null
+    // An address with a type its bytes fixed is checked against that type:
+    // the row fixing it may not have landed yet (`keep`).
     if (!eid) {
       let [row] = await read(line`.entity.eid=${rep.eid} .representation`)
       if (
@@ -417,15 +422,33 @@ export let routes = (
     let fixed = await contentType(head.bytes, said.mime, head.whole)
     rep = representation(scope, sha, fixed, said.name)
     if (eid && rep.eid != eid) return null
+    let writing = keepRep(rep, fixed != said.mime ? said.fix(fixed) : [])
+    if (!options.keep) await writing
+    else {
+      // The rows say this representation now, so its address answers before
+      // the row lands: a read of it that finds no row derives it again
+      // (`recovered`). Waiting would hold a redirect on the write, which
+      // starts a Store that has only answered reads (seconds).
+      options.keep(writing.catch((e) => {
+        if (!(e instanceof Stale) && !(e instanceof Pending)) {
+          fault(e, `GET ${PREFIX}*`, options.tags)
+        }
+      }))
+    }
+    return rep
+  }
+
+  let keepRep = async (
+    rep: ReturnType<typeof representation>,
+    fixes: Bundle[],
+  ) => {
     let applied = await host.graph.apply([
       { entity: { eid: rep.eid }, representation: rep.row },
-      ...fixed != said.mime ? said.fix(fixed) : [],
+      ...fixes,
     ], { trusted: true })
-    // A redirect to a representation the store did not keep is a broken link.
     if (!applied.some((b) => b.entity.eid == rep.eid && b.representation)) {
       throw new Error(`the representation ${rep.eid} was not written`)
     }
-    return rep
   }
 
   let recovered = async (sha: string, eid?: string | null) => {
