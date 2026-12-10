@@ -87,8 +87,8 @@ import { PART } from '@yaks/persona/part'
 import { cameBy, sourceOf, sourceWords, unframe } from './operator-source.ts'
 export { cameBy } from './operator-source.ts'
 import { contactCard } from './operator-contact-card.ts'
-import { approvalCard } from '@yaks/platform/operator-approval-card'
-import { RECALL_SOURCE, remembered } from '@yaks/platform/operator-recall'
+import { approvalCard } from './operator-approval-card.ts'
+import { RECALL_SOURCE, remembered } from './operator-recall.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
