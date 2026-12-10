@@ -366,7 +366,7 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     at.graph,
     lent,
     undefined,
-    (provider) => lending(at, provider),
+    (provider) => lending(at, provider, lent[provider]),
   )
   return running(at.graph, {
     holder: app,

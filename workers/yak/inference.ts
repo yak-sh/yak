@@ -8,6 +8,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import {
+  type Affordable,
   affordable,
   charged,
   type Executor,
@@ -16,6 +17,7 @@ import {
   type InferenceReceipt,
   inferenceReply,
   type MediaReceipt,
+  type Model,
   ModelError,
   type Price,
   requestBound,
@@ -44,6 +46,8 @@ type PrivateRequest = FrozenRequest & {
   app: string
   price?: Price
   context?: number
+  /** The model's own quote for a call priced by the call, such as an image */
+  quote?: Affordable
 }
 type Bindings = Partial<Env>
 let identity = (call: string, executor = RELEASE): Inference => ({
@@ -143,6 +147,17 @@ let quoted = (
     ? affordable(price, requestBound(req, context), remaining, req.tokens)
     : null
 
+/** What a frozen call holds against `remaining`: its model's own quote for a
+ * call priced by the call, else its token bound. */
+let weighed = (
+  frozen: Pick<PrivateRequest, 'request' | 'price' | 'quote'>,
+  context: number | undefined,
+  remaining: number,
+) =>
+  frozen.quote
+    ? frozen.quote.dollars <= remaining ? frozen.quote : null
+    : quoted(frozen.request, frozen.price, context, remaining)
+
 let matching = (
   hold: Awaited<ReturnType<typeof reservation>>,
   space: string,
@@ -168,6 +183,7 @@ let hosted = serves(plugins)
 export let lending = async (
   at: Stored,
   provider: string,
+  lent?: Model,
 ): Promise<Executor | undefined> => {
   if (
     at.context?.app.scope == 'store' ||
@@ -180,12 +196,7 @@ export let lending = async (
   // A pinned ask must never fall back to an inline purchase.
   return {
     name: RELEASE,
-    // TODO(T-6872): media output is priced by the call (a model's own
-    // `quote`), which `quoted` and ModelHost's `claim` cannot weigh yet, so
-    // such a call would be refused as over budget. It runs inline until the
-    // kernel prices it for the executor.
-    available: (asked) =>
-      enabled && !asked?.modalities?.some((m) => m != 'text'),
+    available: () => enabled,
     submit: async (call, req) => {
       let [ask] = await at.graph.get([call])
       let pinned = ask?.inference as Comp | undefined
@@ -206,18 +217,20 @@ export let lending = async (
             | number
             | undefined
           let providerInfo = await freeze(at.env, at.app!, provider, req.model)
+          // A request priced by the call is quoted by its model alone, as
+          // an inline call is (meter.ts `accounted`).
+          let own = lent?.quote?.(req, 0) !== undefined
+          let weigh = (remaining: number) =>
+            own
+              ? lent!.quote!(req, remaining) ?? null
+              : quoted(req, price, context, remaining)
           let prior = await reservation({ STORE: at.env.STORE! }, call)
           let quote = prior
-            ? quoted(
-              req,
-              price,
-              context,
-              matching(prior, found.space.eid).dollars,
-            )
+            ? weigh(matching(prior, found.space.eid).dollars)
             : (await reserved(
               { STORE: at.env.STORE! },
               found.space,
-              (remaining) => quoted(req, price, context, remaining),
+              weigh,
               call,
               {
                 source: provider,
@@ -238,6 +251,7 @@ export let lending = async (
             request: frozenRequest({ ...req, call, tokens: quote.tokens }),
             price,
             context,
+            ...own ? { quote } : {},
           }
           await bucket(at.env).put(job.request, JSON.stringify(frozen))
         }
@@ -319,12 +333,7 @@ export let hosting = (env: Bindings): Kernel => ({
           { STORE: env.STORE! },
           found.space,
           (remaining) => {
-            let quote = quoted(
-              frozen.request,
-              frozen.price,
-              context,
-              remaining,
-            )
+            let quote = weighed(frozen, context, remaining)
             return quote?.tokens == desired ? quote : null
           },
           job.call,
@@ -340,7 +349,7 @@ export let hosting = (env: Bindings): Kernel => ({
     }
     try {
       let hold = matching(prior, found.space.eid)
-      let quote = quoted(frozen.request, frozen.price, context, hold.dollars)
+      let quote = weighed(frozen, context, hold.dollars)
       if (quote?.tokens != desired) {
         throw new ModelError(
           'limit',

@@ -406,6 +406,48 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
   }
 })
 
+// 12.5 cents of the space's allowance is left (`hosted`). The session has no
+// input, so no turn takes the ask up.
+for (let [dollars, claimed] of [[0.1, true], [0.2, false]] as const) {
+  test(`a call its model prices, such as an image, is claimed at that quote only when it fits: $${dollars}`, async () => {
+    let { v, space } = await hosted()
+    cleanup(v.close)
+    let ask = crypto.randomUUID()
+    let job = {
+      call: ask,
+      executor: 'yak-model-v1',
+      request: `inference/yak-model-v1/${ask}/request`,
+      receipt: `inference/yak-model-v1/${ask}/receipt`,
+    }
+    await v.env.MODEL_RECEIPTS!.put(
+      job.request,
+      JSON.stringify({
+        call: ask,
+        executor: job.executor,
+        app: v.app.eid,
+        provider: { name: 'openrouter', key: 'credential-sentinel' },
+        request: { call: ask, model: SEED, items: [], tools: [], tokens: 0 },
+        quote: { dollars, tokens: 0 },
+      }),
+    )
+    let session = crypto.randomUUID()
+    await metaOf(appStore(v.env.STORE, space, v.app, v.env), KERNEL).apply([{
+      entity: { eid: session },
+      session: {},
+    }, {
+      entity: { eid: ask },
+      entry: { session },
+      ask: { to: identityEid('model', [SEED]) },
+      inference: { executor: job.executor, request: job.request },
+    }])
+    let answer = await hosting(v.env).claim(job)
+    assertEquals(
+      'claimed' in answer ? answer.claimed : answer.refused.code,
+      claimed || 'limit',
+    )
+  })
+}
+
 test('a hosted text call freezes and sends the output its remaining space budget can afford', async () => {
   let { v, dispatched, quiet } = await hosted()
   cleanup(v.close)

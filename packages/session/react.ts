@@ -2392,10 +2392,6 @@ export let react = async (
       v == 'text' || v == 'image' || v == 'audio'
     )
     : undefined
-  if (
-    !unfinished?.inference && executor?.available &&
-    !await executor.available({ modalities })
-  ) executor = undefined
   // Resolve media once, before admission, and project beside its source entry.
   let media: Map<Eid, Item[]> | undefined
   let dynamic: Item[]
