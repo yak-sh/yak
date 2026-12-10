@@ -96,10 +96,22 @@ export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
   if (runtime.preview) result = fixture(book)
   else {
     let [session] = await db.query(`.entity.eid=${selected.job}&?failed`)
+    // A request a restart cut off fails at its entry, and the runner's
+    // notice saying so is an output too, but no one's answer.
     let rows = await db.query(
-      `.entry.session=${selected.job}&?content&?output&?refusal`,
+      `.entry.session=${selected.job}&?content&?output&?refusal&?failed&?notice`,
     )
-    if (session?.failed || rows.some((r) => r.refusal)) {
+    let answer = rows.findLast((r) => r.output && r.content && !r.notice),
+      parsed: Story | undefined
+    if (!session?.failed && !rows.some((r) => r.refusal || r.failed)) {
+      if (!answer) return { pending: true, job: selected.job }
+      try {
+        parsed = parseStory(String((answer.content as { body: string }).body))
+      } catch {
+        // An answer that is not a story is asked for again by the parent.
+      }
+    }
+    if (!parsed) {
       await db.apply([{
         entity: book.entity,
         book_story: null,
@@ -109,9 +121,7 @@ export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
         'The story could not be suggested. Your saved idea is kept.',
       )
     }
-    let answer = rows.findLast((r) => r.output && r.content)
-    if (!answer) return { pending: true, job: selected.job }
-    result = parseStory(String((answer.content as { body: string }).body))
+    result = parsed
   }
   let existing = await db.query(`.coloring_page.book=${book.entity.eid}`)
   let updates: Bundle[] = result.pages.map((page, index) => ({

@@ -71,6 +71,23 @@ export let memory = (manifest: VocabDoc) => {
     },
     refusal: { component: true, type: 'object', properties: {} },
     interrupted: { component: true, type: 'object', properties: {} },
+    // A model request's choice and fate (@yaks/session).
+    using: {
+      component: true,
+      type: 'object',
+      properties: { provider: { type: 'string' }, model: { type: 'string' } },
+    },
+    sending: {
+      component: true,
+      type: 'object',
+      properties: { instructions: { type: 'string' } },
+    },
+    failed: {
+      component: true,
+      type: 'object',
+      properties: { reason: { type: 'string' } },
+    },
+    notice: { component: true, type: 'object', properties: {} },
     wake: {
       component: true,
       type: 'object',

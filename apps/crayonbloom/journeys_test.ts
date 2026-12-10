@@ -171,3 +171,30 @@ test('free printable requests enqueue one retained job and perform no layout in 
     job: jobs[0].entity.eid,
   })
 })
+
+test('a story request that failed or came back unreadable is asked for again', async () => {
+  let live = { ...runtime, preview: false }
+  for (
+    let ending of [
+      // A restart cut the request off: its entry failed, and the runner's
+      // notice of it is an output.
+      [{ failed: { reason: 'restart' }, interrupted: {} }, {
+        notice: {},
+        output: {},
+        content: { body: 'The previous model request was interrupted.' },
+      }],
+      [{ output: {}, content: { body: 'Once upon a time' } }],
+    ]
+  ) {
+    let f = await fixture(), suggest = story(f.db, live)
+    let { job } = await suggest(f.book) as { job: string }
+    await f.db.apply(ending.map((line, i) => ({
+      entity: { eid: crypto.randomUUID() },
+      entry: { session: job, seq: i + 2 },
+      ...line,
+    })))
+    await assertRejects(async () => suggest(await f.read()))
+    assertEquals((await f.read()).book_story, undefined)
+    assertEquals((await suggest(await f.read())).pending, true)
+  }
+})
