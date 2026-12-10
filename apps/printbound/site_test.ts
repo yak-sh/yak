@@ -2,6 +2,10 @@ import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { relative } from '@yaks/store/request'
 import { GUIDES, site } from './site.ts'
+import { h } from 'preact'
+import { renderToString } from 'preact-render-to-string'
+import { Home } from './site/home.ts'
+import { Send } from './site/send.ts'
 
 // The app's files as its FILES binding hands them over.
 let reads: string[] = []
@@ -61,6 +65,20 @@ let css = (document: Document) =>
   [...document.querySelectorAll('link[rel=stylesheet]')].map((link) =>
     link.getAttribute('href')!
   )
+
+test('Christmas is promised only while Express still arrives before the 25th', () => {
+  let says = (today: string) =>
+    ([[Home, 'In time for Christmas'], [
+      Send,
+      'Need it for Christmas',
+    ]] as const)
+      .map(([page, promise]) =>
+        renderToString(h(page, { base: '/', today })).includes(promise)
+      )
+  equal(says('2026-12-10'), [true, true])
+  equal(says('2026-12-11'), [false, false])
+  equal(says('2026-10-31'), [false, false])
+})
 
 test('the home page links its studio, guides, look and pictures from the address it is opened at', async () => {
   for (let place of PLACES) {

@@ -30,8 +30,15 @@ let DESCRIPTION =
   `Made a picture book in ChatGPT, or finished one anywhere else? Upload its PDF and PrintBound prints it as a full-color hardcover and mails it to you. Hardcovers from ${HARDCOVER}, plus shipping.`
 
 // The last day a hardcover ordered with Express shipping is sure to arrive
-// before Christmas, as Lulu's dates stood on 9 December (due 21–23 December).
-let EXPRESS_FOR_CHRISTMAS = '12-11'
+// before Christmas. Lulu's Express dates for a 9×7 hardcover ordered on
+// 10 December were 22–24 December to DC, Minnesota and California; each day
+// later moves them a day, so an order on the 11th could arrive on the 25th.
+let EXPRESS_FOR_CHRISTMAS = '12-10'
+
+/** Whether a hardcover ordered on `today` (YYYY-MM-DD) with Express shipping
+ * still arrives before December 25. */
+export let forChristmas = (today: string) =>
+  today.slice(5) >= '11-01' && today.slice(5) <= EXPRESS_FOR_CHRISTMAS
 
 // What an engine reads of the page: no ratings or review counts until there
 // are some.
@@ -174,8 +181,6 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
     'Make one in ChatGPT',
   )
   let send = h('a', { href: to('send-your-book') }, 'send it to us')
-  let christmas = today.slice(5) <= EXPRESS_FOR_CHRISTMAS &&
-    today.slice(5) >= '11-01'
   return h(
     Page,
     { base, head: HEAD, description: DESCRIPTION, path: '', data: data(base) },
@@ -207,7 +212,7 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
             h(
               Hero.Aside,
               {},
-              christmas
+              forChristmas(today)
                 ? 'In time for Christmas: a hardcover ordered now with Express shipping arrives before December 25. Your quote shows the dates before you pay.'
                 : 'Your quote shows the price and the dates your book arrives before you pay.',
             ),
