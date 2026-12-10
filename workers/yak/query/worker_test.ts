@@ -208,9 +208,6 @@ test('the front serves anonymous, authenticated and sandboxed queries through th
             },
           },
           YAK: {
-            send: () => {
-              throw Error('A worker query reached the gateway')
-            },
             fetch: () => {
               throw Error('A worker query reached the gateway')
             },
