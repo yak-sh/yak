@@ -18,7 +18,8 @@ import { d1 } from '../../packages/d1/testing.ts'
 import { platform } from './directory-rows-probe.ts'
 import { ai, modelPage, platform as hosted } from './testing.ts'
 import { type App, appStore, directory, over } from './directory.ts'
-import { KERNEL, meta, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import {
   arrived,
   choose,

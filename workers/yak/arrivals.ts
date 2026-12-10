@@ -20,7 +20,8 @@ import { line } from '@yaks/query'
 import type { Arrived } from './arrival.ts'
 import { idOf, type Row, testIs } from './directory.ts'
 import type { Namespace } from '@yaks/durable-object/door'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 
 type Env = { STORE: Namespace }
 

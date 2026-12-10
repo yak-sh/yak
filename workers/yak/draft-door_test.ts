@@ -14,7 +14,7 @@ import {
 import { appStore, storeName } from './directory.ts'
 import { GRANT, owning } from './dispatch.ts'
 import { fetch } from './apps.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 
 let setup = async () => {
   let p = platform(SECRET)

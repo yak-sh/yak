@@ -36,7 +36,7 @@ import {
   spaceCommit,
   spaceMoved,
 } from './gitobj.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { RELEASE_MESSAGE } from '@yaks/platform/versions'
 
 export let releaseMessage = (message: unknown, field?: string): string => {

@@ -22,9 +22,9 @@ import {
   type Space,
   url,
 } from './directory.ts'
-import { ACROSS } from './door.ts'
+import { ACROSS } from '@yaks/platform/door'
 import type { Env } from './env.ts'
-import { metaOf } from './meta.ts'
+import { metaOf } from '@yaks/platform/meta'
 import { vouched, type Who } from './session.ts'
 import { EID, refuse } from './tool.ts'
 

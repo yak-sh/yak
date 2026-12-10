@@ -18,7 +18,7 @@ import {
 import { backoff, evicted, retried } from '@yaks/durable-object'
 import { listen, rostered, said, told } from './stream.ts'
 import { asked } from './walkthrough.ts'
-import { fetchOf } from './door.ts'
+import { fetchOf } from '@yaks/platform/door'
 import { namespace } from '../../packages/durable-object/testing.ts'
 
 let space: Space = spaceOf({

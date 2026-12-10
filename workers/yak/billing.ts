@@ -106,7 +106,7 @@ import {
 } from './domains.ts'
 import { boughtRenewal, choiceOf, paidReceipt } from './domain-renewal.ts'
 import { keepName } from './names.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 
 // ---- the plan, derived from one subscription -----------------------------
 

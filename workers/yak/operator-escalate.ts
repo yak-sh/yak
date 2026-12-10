@@ -45,7 +45,7 @@ import {
   safetyRoute,
   safetyWords,
 } from '@yaks/platform/operator-safety'
-import { KERNEL, type Meta } from './meta.ts'
+import { KERNEL, type Meta } from '@yaks/platform/meta'
 import { toPlatform } from './mail-config.ts'
 import {
   allows,

@@ -2,7 +2,7 @@
 // reset can leave an interrupted write to inspect and explicitly retry after
 // its cause is fixed, and a run can be left failed the same way.
 import type { Door } from '@yaks/durable-object/door'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { rejected } from './tool.ts'
 
 export type Write = {

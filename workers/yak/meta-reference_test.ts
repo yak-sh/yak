@@ -11,7 +11,8 @@ import { fetch as appFetch } from './apps.ts'
 import { serviceConsent } from './service-consent.ts'
 import { appStore, directoryOf, releaseOf } from './directory.ts'
 import { keepDeclaration } from './declaration.ts'
-import { KERNEL, meta, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { serviceFrom, verifyService } from './service-call.ts'
 
 test('internal graph reads retain canonical references while public named reads retain their privacy', async () => {

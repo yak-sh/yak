@@ -18,7 +18,7 @@ import {
   seated,
   woken,
 } from './build-door.ts'
-import { PLATFORM_OBJECT, WAKE, WARM } from './door.ts'
+import { PLATFORM_OBJECT, WAKE, WARM } from '@yaks/platform/door'
 import { RETRY } from '@yaks/durable-object/alarm'
 import { driver } from '@yaks/durable-object/sql'
 import { tables } from '@yaks/sqlite/physical'
@@ -54,7 +54,8 @@ import { roomEid, type Said } from '@yaks/chat'
 import { PASS } from '@yaks/session/turn'
 import { arrived, guestId } from './chat.ts'
 import { install, registration, seeds } from '@yaks/connections'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { roomCall } from './chat-voice.ts'
 import { operating } from './operator.ts'
 import { setupOf } from './speech.ts'

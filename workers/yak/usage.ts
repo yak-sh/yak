@@ -63,7 +63,8 @@ import { atStored, capLine, level } from '@yaks/platform/standing'
 import { ceilings, FILES, WARN } from '@yaks/platform/plans'
 import { INTERNAL, letterRows } from './mail.ts'
 import type { Host } from '@yaks/platform/host'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import {
   type Alerts,
   billingStart,

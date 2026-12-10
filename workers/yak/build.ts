@@ -47,7 +47,7 @@ import {
 import { lendsOf } from '@yaks/extension/wire'
 import { managePath } from '@yaks/platform/routes'
 import type { Handoff } from '@yaks/platform/operator-handoff'
-import { HEARD, WAKE, WARM } from './door.ts'
+import { HEARD, WAKE, WARM } from '@yaks/platform/door'
 import { type Tab, tabSaid, tabsState } from '@yaks/notify/whereabouts'
 import { COPY, copying } from './store-copy.ts'
 import { GRAPH, type Graphed } from './operator-graph.ts'

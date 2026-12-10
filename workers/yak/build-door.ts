@@ -3,7 +3,14 @@
 import { audit } from './admin-action.ts'
 import { jittered, retried } from '@yaks/durable-object/resets'
 import { type Level, level } from '@yaks/member'
-import { ahead, type FetchCall, fetchOf, HEARD, WAKE, WARM } from './door.ts'
+import {
+  ahead,
+  type FetchCall,
+  fetchOf,
+  HEARD,
+  WAKE,
+  WARM,
+} from '@yaks/platform/door'
 import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
 import type { Space } from './directory.ts'
@@ -13,7 +20,7 @@ import { acting, vouched, type Who } from './session.ts'
 import { url } from '@yaks/platform/host'
 import { chatPath, managePath } from '@yaks/platform/routes'
 import { operatorCall } from '@yaks/platform/operator-door'
-import { answered } from './meta.ts'
+import { answered } from '@yaks/platform/meta'
 import { type Door, finite } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
 import { rejected } from './tool.ts'

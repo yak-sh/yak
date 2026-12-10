@@ -10,7 +10,7 @@ import { DIM, MODEL } from './embedding.ts'
 import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
 import { fetch } from './apps.ts'
 import { appStore } from './directory.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 
 let vectors = hashEmbedder(DIM), ocr = 0, answered = 0
 let p = platform({

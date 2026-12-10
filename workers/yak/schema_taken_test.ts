@@ -5,7 +5,7 @@
 import { equal, test } from '@yaks/testing'
 import { bounded } from '@yaks/durable-object/ceiling'
 import { Store } from './graph.ts'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { state } from './testing.ts'
 
 test("a waking store's schema pass is told only as a scan, never a runaway", async () => {

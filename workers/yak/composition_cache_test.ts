@@ -1,7 +1,7 @@
 // Fixed store compositions survive unrelated app declarations in the isolate.
 import { assertStrictEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { GIT_STORE } from './door.ts'
+import { GIT_STORE } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { shapeOf } from './graph.ts'
 

@@ -52,7 +52,7 @@ import {
 } from '@yaks/query'
 import type { Settled } from '@yaks/sql'
 import { Unknown, type VocabDoc } from '@yaks/vocab'
-import { GIT_STORE } from './door.ts'
+import { GIT_STORE } from '@yaks/platform/door'
 import { ownStore } from './store-schema.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Mark, Rehearsal, Stamp } from '@yaks/platform/mover'

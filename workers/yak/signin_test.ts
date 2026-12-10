@@ -36,7 +36,7 @@ import { chose, nameOf } from './names.ts'
 import type { Bundle } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { held as holding } from './signin-fixture.ts'
-import type { Meta } from './meta.ts'
+import type { Meta } from '@yaks/platform/meta'
 
 let n = 0
 let row = (

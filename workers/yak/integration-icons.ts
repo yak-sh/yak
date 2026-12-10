@@ -13,7 +13,8 @@ import {
   siteIcon,
 } from '@yaks/platform/integration-icons'
 import type { Env } from './env.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { caught } from '@yaks/workerd/defects'
 import { refuse } from './tool.ts'
 

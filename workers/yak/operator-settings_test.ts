@@ -12,7 +12,8 @@ import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { BASE, bases, held, personaFor, setting } from './operator-persona.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 
 let owner = crypto.randomUUID()

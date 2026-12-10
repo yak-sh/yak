@@ -1,7 +1,7 @@
 // Current trash state and its acknowledged dormancy delivery.
 import type { ReadTx } from '@yaks/graph'
-import { storeOf } from './door.ts'
-import { KERNEL } from './meta.ts'
+import { storeOf } from './speaks.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { appAbout, spaceOf, storeName } from './directory.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 

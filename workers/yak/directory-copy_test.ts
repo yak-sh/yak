@@ -17,7 +17,7 @@ import {
 import { within } from '@yaks/workerd/defects'
 import { RETIRED, ServingCopy } from '@yaks/platform/serving-copy'
 import { directory } from './directory.ts'
-import { storeOf } from './door.ts'
+import { storeOf } from './speaks.ts'
 import { tallying } from '@yaks/workerd/hops'
 import { type Namespace } from '@yaks/durable-object/door'
 

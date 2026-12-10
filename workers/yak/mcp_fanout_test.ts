@@ -14,7 +14,7 @@ import { type Comp, mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import { operatorContext, operatorRoster } from './operator.ts'
 import { operatorMemory } from './operator-testing.ts'
-import { PLATFORM_OBJECT } from './door.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { type Namespace } from '@yaks/durable-object/door'
 
 let watched = async () => {

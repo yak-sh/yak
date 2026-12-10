@@ -7,7 +7,7 @@ import { Stale } from '@yaks/graph/errors'
 import { mode, reads } from '@yaks/member'
 import { type App, appStore, type Space } from './directory.ts'
 import type { Env } from './env.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import type { Stored } from './graph.ts'
 import { recognized } from './recognized.ts'
 

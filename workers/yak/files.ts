@@ -37,8 +37,9 @@ import {
 } from '@yaks/platform/kept'
 import { stored, through } from '@yaks/workerd/cache'
 import { elapsed, hop } from '@yaks/workerd/hops'
-import { placed, type Served, storeOf } from './door.ts'
-import { answered, KERNEL, metaOf } from './meta.ts'
+import { placed, type Served } from '@yaks/platform/door'
+import { storeOf } from './speaks.ts'
+import { answered, KERNEL, metaOf } from '@yaks/platform/meta'
 import {
   background,
   caught,

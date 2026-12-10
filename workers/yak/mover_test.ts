@@ -8,7 +8,7 @@ import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { type Bundle, type Comp, graph, Stale, token } from '@yaks/graph'
 import { loadVocab, pick, Unknown, type VocabDoc } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'
-import { doorOf } from './door.ts'
+import { doorOf } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Rehearsal, type Standing } from '@yaks/platform/mover'
 import { commitRule } from './git-move.ts'
@@ -17,7 +17,7 @@ import { shapeOf, Store } from './graph.ts'
 import { storage as sqliteStorage } from '@yaks/sqlite'
 import { blobRead, blobs, sqliteBlobs } from '@yaks/blob'
 import { metaKeywords } from './vocab.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import {
   batch,
   dispatchMove,

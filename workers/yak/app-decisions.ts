@@ -27,7 +27,7 @@ import { appStore, directoryOf } from './directory.ts'
 import { builderOf, SPACE } from './build-door.ts'
 import type { Stored } from './graph.ts'
 import type { Env } from './env.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined

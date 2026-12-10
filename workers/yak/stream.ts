@@ -61,7 +61,7 @@ import { watched } from '@yaks/api/reached'
 import { IDEMPOTENCY } from '@yaks/api/headers'
 import { VERSION } from '@yaks/platform/running'
 import type { Env } from './env.ts'
-import { fetchOf } from './door.ts'
+import { fetchOf } from '@yaks/platform/door'
 import { caught, defect } from '@yaks/workerd/defects'
 import { evicted, jittered } from '@yaks/durable-object/resets'
 import {

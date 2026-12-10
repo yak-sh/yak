@@ -66,7 +66,7 @@ import { ctxOf, ownConnection, pageOf } from './connections.ts'
 import { apex } from '@yaks/platform/host'
 import { isTestNumber } from '@yaks/platform/bots'
 import { opened, seal } from '@yaks/platform/token'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import type { OperatorStore } from './operator-store.ts'
 import type { Routed } from './operator-route.ts'
 

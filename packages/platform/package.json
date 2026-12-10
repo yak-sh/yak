@@ -398,7 +398,9 @@
     "./mascot": "./mascot.ts",
     "./icons": "./icons.ts",
     "./operator-conversation": "./operator-conversation.ts",
-    "./operator-conversation-browser": "./operator-conversation-browser.ts"
+    "./operator-conversation-browser": "./operator-conversation-browser.ts",
+    "./door": "./door.ts",
+    "./meta": "./meta.ts"
   },
   "runs": {
     ".": [

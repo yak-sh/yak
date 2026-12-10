@@ -6,7 +6,8 @@ import type { Comp } from '@yaks/graph'
 import { cleanup, equal, ok, test } from '@yaks/testing'
 import { connector, fresh, signedIn, signIn, unique } from './probe.ts'
 import type { Env } from './env.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 
 let env!: Env
 let k = await fresh({}, (value) => env = value)

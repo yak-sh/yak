@@ -367,7 +367,10 @@ export let ahead = (
 
 let stamped = (req: Request) => (stamp(req.headers), req)
 
-type QueryVocab = () => Promise<Vocab>
+/** What a store speaks, loaded only when a refusal must be checked against
+ * it: the host composes it, from its config (the directory's) or an app's
+ * declaration. */
+export type QueryVocab = () => Promise<Vocab>
 
 let GRAPH_WAIT = 10_000
 
@@ -460,9 +463,7 @@ export let left = (
 }
 
 let queryVocab = async (name: string, req: Request, load?: QueryVocab) => {
-  if (name == PLATFORM_STORE) {
-    return (await import('./vocab.ts')).platformVocab()
-  }
+  if (name == PLATFORM_STORE) return await load?.()
   if (req.headers.has(BRANCH) || req.headers.has('x-yak-speaks')) return
   try {
     return await load?.()
@@ -475,7 +476,7 @@ let storeAnswer = async (
   name: string,
   req: Request,
   answer: Response,
-  appVocab?: QueryVocab,
+  vocab?: QueryVocab,
   uses?: () => Promise<Record<string, string> | undefined>,
 ): Promise<Response> => {
   if (answer.status != 503) return answer
@@ -496,10 +497,10 @@ let storeAnswer = async (
   }
   if (url.pathname != '/query' || status != 400) return answer
   if (old?.error != 'Unknown' && old?.error != 'Unsupported') return answer
-  let vocab = await queryVocab(name, req, appVocab)
-  if (!vocab) return answer
+  let speaks = await queryVocab(name, req, vocab)
+  if (!speaks) return answer
   let line = url.searchParams.get('q') ?? ''
-  let current = confirmedRefusal(line, vocab, old)
+  let current = confirmedRefusal(line, speaks, old)
   if (!current) return answer
   // Use the same release's routing as the Store. An across query that
   // names only local words is compiled by the store's own vocabulary.
@@ -520,13 +521,15 @@ let storeAnswer = async (
  * kill for the store's limits or a refusal for memory is a defect, reported
  * before anything retries. A caller that will send a write again itself (a
  * page resending after a 202) names the idempotency key, and the door keeps
- * it. `wait` waits out each pause before a resend. */
+ * it. `wait` waits out each pause before a resend. `vocab` is what the store
+ * speaks, which a refusal an older store gave mid-deploy is checked against;
+ * without it, that refusal is answered as the skew it came in. */
 export let storeOf = (
   ns: Namespace,
   name: string,
   app?: Served,
   wait?: (ms: number) => Promise<void>,
-  appVocab?: QueryVocab,
+  vocab?: QueryVocab,
   clock?: Clock,
 ): Door => {
   let send = (req: Request) => {
@@ -559,7 +562,7 @@ export let storeOf = (
     let answer = async (req: Request, received?: () => void) => {
       let response = await send(req)
       received?.()
-      return storeAnswer(name, req, response, appVocab, uses)
+      return storeAnswer(name, req, response, vocab, uses)
     }
     let path = new URL(req.url).pathname
     if (!app || app.base != null || (path != '/query' && path != '/apply')) {

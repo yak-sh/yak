@@ -16,7 +16,7 @@ import { line } from '@yaks/query'
 import { defect } from '@yaks/workerd/defects'
 import { stamp } from './directory.ts'
 import type { Env } from './env.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 
 /** How long a provider answers slowly before that is reported. */
 export let SLOW = 60 * 60_000

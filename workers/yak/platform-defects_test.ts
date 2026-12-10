@@ -9,7 +9,7 @@ import { CallError } from '@yaks/tools'
 import { caught, defect, within } from '@yaks/workerd/defects'
 import { reporter } from './tool.ts'
 import type { Ctx } from './tools.ts'
-import { storeOf } from './door.ts'
+import { storeOf } from './speaks.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 
 let tagsOf = (row: Bundle) =>

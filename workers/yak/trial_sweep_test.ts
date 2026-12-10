@@ -7,7 +7,8 @@ import { line } from '@yaks/query'
 import { platform } from './testing.ts'
 import { directory, fetch, stamp } from './directory.ts'
 import { bound } from './env.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { trials } from './trial.ts'
 
 let DAY = 86_400_000

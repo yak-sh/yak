@@ -5,8 +5,9 @@ import { line } from '@yaks/query'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { arrived, PLATFORMS } from './chat.ts'
 import { platform as rows } from './directory-rows-probe.ts'
-import { PLATFORM_OBJECT } from './door.ts'
-import { KERNEL, meta } from './meta.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/door'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { platform } from './testing.ts'
 
 let WEEK = 7 * 86_400_000

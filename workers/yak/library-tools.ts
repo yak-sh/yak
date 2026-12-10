@@ -13,7 +13,7 @@ import { CallError } from '@yaks/tools/errors'
 import type { App, Space } from './directory.ts'
 import { DOCUMENTS, supported } from '@yaks/platform/documents'
 import { openedAttachment } from './attachments.ts'
-import { metaOf } from './meta.ts'
+import { metaOf } from '@yaks/platform/meta'
 import { allowed, uncopyable } from './robots.ts'
 import { vouched, type Who } from './session.ts'
 import {

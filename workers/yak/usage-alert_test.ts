@@ -5,7 +5,8 @@ import { type Hour, type Usage, warning } from './usage-alert.ts'
 import { API } from '@yaks/cloudflare/analytics'
 import { sweep } from './usage.ts'
 import { platform } from './testing.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 
 let at = (hour: number) =>
   new Date(`2026-09-28T${String(hour).padStart(2, '0')}:00:00Z`)

@@ -16,7 +16,7 @@ import {
   type Space,
 } from './directory.ts'
 import type { Env } from './env.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 
 export type Source = { space: Space; app: App }
 

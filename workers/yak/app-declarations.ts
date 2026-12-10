@@ -3,7 +3,7 @@
 // independent of a Durable Object and its installation duties.
 import type { Actor, Bundle, Graph } from '@yaks/graph'
 import { json, readBody } from '@yaks/api'
-import { ACCEPTED } from './door.ts'
+import { ACCEPTED } from '@yaks/platform/door'
 import { appDoc, grew, unlent, unmixed, unsaid } from './vocab.ts'
 import { type Left, reseeded } from '@yaks/platform/reseed'
 

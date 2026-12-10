@@ -136,7 +136,8 @@ import type {
   Answer as DomainTransferAnswer,
   Offer as DomainTransferOffer,
 } from '@yaks/platform/domain-transfer'
-import { type Fetcher, STATIC_QUERY, storeOf } from './door.ts'
+import { type Fetcher, STATIC_QUERY } from '@yaks/platform/door'
+import { storeOf } from './speaks.ts'
 import { type Door, type Namespace, received } from '@yaks/durable-object/door'
 import {
   PLATFORM_SPACE,
@@ -163,13 +164,12 @@ import { refusal } from '@yaks/api/refuse'
 import { CallError } from '@yaks/tools/errors'
 import {
   answered,
-  directoryStore,
   KERNEL,
   type Meta,
-  meta as metaStore,
   restored,
   written,
-} from './meta.ts'
+} from '@yaks/platform/meta'
+import { directoryStore, meta as metaStore } from './speaks.ts'
 import { waiting } from '@yaks/workerd/waits'
 import { background, caught, refusing } from '@yaks/workerd/defects'
 import { mailFrom } from '@yaks/platform/host'

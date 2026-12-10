@@ -33,7 +33,7 @@ import {
   walkTo,
 } from './directory.ts'
 import type { Env } from './env.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { nothingHere, page } from './pages.ts'
 import { plans } from './payments.ts'
 import { sessionAt } from './session.ts'

@@ -10,7 +10,8 @@
 // connecting the payment account they already have.
 import { reveal, sealed, secretEid, unsealed } from '@yaks/secrets'
 import type { Env } from './env.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { vaultOf } from '@yaks/platform/vault'
 
 // The vault's name for an attempt of one kind waiting on its return.

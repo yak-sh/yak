@@ -1,0 +1,44 @@
+// What the directory speaks, bound into @yaks/platform's doors for this
+// Worker. The directory's vocabulary is composed from this Worker's config and
+// generated loader (vocab.ts), so the platform's door is handed it rather than
+// reaching for it: a refusal an older directory gave mid-deploy is checked
+// against it. It loads only when a refusal is checked, so a cold start composes
+// no vocabulary it never reads (T-37974).
+import type { Clock } from '@yaks/fp'
+import type { Door, Namespace } from '@yaks/durable-object/door'
+import {
+  type QueryVocab,
+  type Served,
+  storeOf as door,
+} from '@yaks/platform/door'
+import {
+  directoryStore as directoryDoor,
+  type Meta,
+  meta as directory,
+} from '@yaks/platform/meta'
+import { PLATFORM_STORE } from '@yaks/platform/names'
+
+let speaks: QueryVocab = async () =>
+  (await import('./vocab.ts')).platformVocab()
+
+/** The directory's store (@yaks/platform/meta `meta`). */
+export let meta = (
+  env: { STORE: Namespace; META?: Meta; CLOCK?: Clock },
+): Meta => directory(env, speaks)
+
+/** The directory's transport (@yaks/platform/meta `directoryStore`). */
+export let directoryStore = (
+  env: { STORE: Namespace; CLOCK?: Clock },
+): Door => directoryDoor(env, speaks)
+
+/** The door to one store (@yaks/platform/door `storeOf`), the directory's
+ * told what it speaks. */
+export let storeOf = (
+  ns: Namespace,
+  name: string,
+  app?: Served,
+  wait?: (ms: number) => Promise<void>,
+  vocab?: QueryVocab,
+  clock?: Clock,
+): Door =>
+  door(ns, name, app, wait, name == PLATFORM_STORE ? speaks : vocab, clock)

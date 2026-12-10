@@ -53,7 +53,7 @@ import {
   recordThread,
 } from '@yaks/platform/operator-record'
 import { aboutPath } from '@yaks/platform/space-switch'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { blobKey } from './uploads.ts'
 import { vouched, type Who } from './session.ts'
 import type { Stored } from './graph.ts'

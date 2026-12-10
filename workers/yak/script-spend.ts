@@ -6,7 +6,7 @@
 import { HOSTED_LIMITS } from '@yaks/code-mode'
 import { ModelError } from '@yaks/model'
 import { line } from '@yaks/query'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { browserDollars, scriptDollars } from '@yaks/platform/meter'
 import { type Space } from './directory.ts'
 import type { Env } from './env.ts'

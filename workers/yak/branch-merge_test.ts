@@ -5,8 +5,8 @@
 import { equal, test } from '@yaks/testing'
 import { ownedBy } from './directory-fixture.ts'
 import { directory, fetch as directoryFetch, storeName } from './directory.ts'
-import { storeOf } from './door.ts'
-import { KERNEL } from './meta.ts'
+import { storeOf } from './speaks.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { declared, platform } from './testing.ts'
 
 let p = platform('branch merge')

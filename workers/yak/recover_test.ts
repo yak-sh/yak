@@ -12,7 +12,7 @@
 // is the half that can be wrong in a way we could have prevented.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import { doorOf } from './door.ts'
+import { doorOf } from '@yaks/platform/door'
 import { Store } from './graph.ts'
 import { state } from './testing.ts'
 import { mark, moment, oldest, putBack, recorded, WINDOW } from './recover.ts'

@@ -32,7 +32,7 @@ import {
   type Setting,
   talkPath,
 } from '@yaks/platform/routes'
-import { WAKE } from './door.ts'
+import { WAKE } from '@yaks/platform/door'
 import { DASHBOARD, WHO } from '@yaks/platform/site-nav'
 import { type CanvasSlot, SLOT } from '@yaks/platform/app-canvas-view'
 import { AHEAD, FRAME, NAVIGATE } from '@yaks/ui/navigate'

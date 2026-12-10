@@ -3,7 +3,8 @@ import { cleanup, equal, ok, test } from '@yaks/testing'
 import { connector, fresh, signIn } from './probe.ts'
 import { signupTools } from './operator-signup.ts'
 import type { Env } from './env.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 
 let env!: Env
 let k = await fresh({}, (value) => env = value)

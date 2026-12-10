@@ -89,7 +89,7 @@ import {
 } from '@yaks/platform/giving'
 import { opened, seal } from '@yaks/platform/token'
 import { bound, type Env } from './env.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { type Door, MANAGE, manageAt } from '@yaks/platform/routes'
 import { telling } from '@yaks/platform/cookie'
 import { hold, take } from './attempts.ts'

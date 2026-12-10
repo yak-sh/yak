@@ -8,7 +8,7 @@ import { equal, test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { parseTools } from '@yaks/tools/declared'
 import type { Bundle, Comp } from '@yaks/graph'
-import type { Dispatch } from '../../workers/yak/door.ts'
+import type { Dispatch } from '@yaks/platform/door'
 import { appStore, storeName } from '../../workers/yak/directory.ts'
 import {
   ADA,

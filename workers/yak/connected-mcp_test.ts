@@ -41,8 +41,9 @@ import { compiler, platform as runtime } from './testing.ts'
 import { d1 } from '../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
 import { vaultOf } from '@yaks/platform/vault'
-import { PLATFORM_OBJECT } from './door.ts'
-import { KERNEL, meta } from './meta.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/door'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { spansOf, type Tally, tallying, traced } from '@yaks/workerd/hops'
 
 // The machine, and the gateway in the apps' namespace that reaches it while

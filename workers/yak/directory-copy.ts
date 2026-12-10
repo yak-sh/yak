@@ -5,7 +5,7 @@ import { HOST_COOKIE } from './browser-cookie.ts'
 // signed access, where a copied body stands only while the independent serving
 // copy holds its revision current. Directory mutations fence that revision
 // before committing, so cold and fenced copies wait for the directory.
-import { type Fetcher } from './door.ts'
+import { type Fetcher } from '@yaks/platform/door'
 import { reset } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
 import { background, defect, invocationKey } from '@yaks/workerd/defects'

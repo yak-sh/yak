@@ -3,7 +3,7 @@
 // signin.ts asks of the store.
 import { type Bundle, graph, type Taken } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import type { Meta } from './meta.ts'
+import type { Meta } from '@yaks/platform/meta'
 import { platformVocab } from './vocab.ts'
 import { plugins } from './facets/signin-graph.ts'
 import type { Options } from './facets/store.ts'

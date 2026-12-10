@@ -174,7 +174,8 @@ export let NOT_EMAIL = 'Enter a valid email address.'
 export let NO_MAILBOX = 'that address takes no mail. Check it and try again'
 export let NOT_ADDRESS = 'Enter a valid email address or US mobile ' +
   'number. Check it and try again.'
-import { KERNEL, type Meta, meta } from './meta.ts'
+import { KERNEL, type Meta } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { lost } from './pages.ts'
 import {
   acted,

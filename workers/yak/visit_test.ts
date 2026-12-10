@@ -8,7 +8,7 @@ import { test } from '@yaks/testing'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { client, connector, fresh, signIn, txt, vocabFile } from './probe.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { GRANT, SELF } from './dispatch.ts'
 import {
   crowded,

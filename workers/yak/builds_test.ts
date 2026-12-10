@@ -19,7 +19,7 @@ import {
   rebuild,
 } from './builds.ts'
 import type { Env } from './env.ts'
-import type { Meta } from './meta.ts'
+import type { Meta } from '@yaks/platform/meta'
 import { mint } from '@yaks/graph'
 
 let event = (type: string): Built => ({

@@ -6,7 +6,7 @@ import { pickedOf, SIDE_SPACES } from '@yaks/platform/side-rows'
 import { updateOffers } from '@yaks/platform/update-rows'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import { Store } from './graph.ts'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { state } from './testing.ts'
 
 // The selection for one person's seats and the spaces those seats name.

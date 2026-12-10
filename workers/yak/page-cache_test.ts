@@ -13,7 +13,7 @@ import { asked, keep, unkept } from './page-cache.ts'
 import { keepable, kept, passed, visitor } from '@yaks/platform/kept'
 import { clock } from './timing.ts'
 import { within } from '@yaks/workerd/defects'
-import { WAKE } from './door.ts'
+import { WAKE } from '@yaks/platform/door'
 import { dataset } from './testing.ts'
 
 let space = { eid: 's', slug: 'ada', store: 'ada.5e1f00' }

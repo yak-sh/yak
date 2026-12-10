@@ -22,7 +22,8 @@ import {
 import type { Tool } from '@yaks/session'
 import type { Env } from './env.ts'
 import { type Directory, directory, fetch, url } from './directory.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import type { Host as HostEnv } from '@yaks/platform/host'
 
 /** The directory as whereabouts reads and writes it. */

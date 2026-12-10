@@ -19,7 +19,8 @@ import {
   ctxOf,
   linkOwn,
 } from './connections.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 
 let { env } = platform('discord-link', {
   VAULT: d1() as unknown as D1Like,

@@ -21,8 +21,8 @@ import {
   visit,
 } from './serving-data-probe.ts'
 import { type App, appStore, storeName } from './directory.ts'
-import { ACROSS, HEED_OPERATOR } from './door.ts'
-import { KERNEL } from './meta.ts'
+import { ACROSS, HEED_OPERATOR } from '@yaks/platform/door'
+import { KERNEL } from '@yaks/platform/meta'
 import { homesOf } from './homes.ts'
 import { fetch as serve } from './apps.ts'
 import { fetch as preview } from './preview.ts'

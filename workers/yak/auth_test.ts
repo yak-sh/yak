@@ -32,7 +32,7 @@ import { GRANT, granted, granting } from './dispatch.ts'
 import { grantEid, Store, vouchOf } from './graph.ts'
 import type { Who } from './session.ts'
 import { vouched } from './session.ts'
-import { storeOf } from './door.ts'
+import { storeOf } from './speaks.ts'
 
 let state = () => ({
   storage: durable(),

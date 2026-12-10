@@ -20,7 +20,7 @@ import { USES } from '@yaks/connections/identity'
 import type { Bundle, Comp } from '@yaks/graph'
 import { type App, directoryOf, type Space } from './directory.ts'
 import type { Env } from './env.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import type { Reaches } from './page-token.ts'
 
 /** The name an app reads a store by when its attach names none: the store's

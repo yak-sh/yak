@@ -2,9 +2,10 @@
 import { cleanup, equal, ok, test } from '@yaks/testing'
 import { connector, fresh, signIn } from './probe.ts'
 import { appStore } from './directory.ts'
-import { ACCEPTED } from './door.ts'
+import { ACCEPTED } from '@yaks/platform/door'
 import type { Env } from './env.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 
 let env!: Env
 let k = await fresh({}, (value) => env = value)

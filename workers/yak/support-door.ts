@@ -7,7 +7,7 @@ import * as dirPart from './directory.ts'
 import { type Directory, directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { vouched } from './session.ts'
 import {
   answer,

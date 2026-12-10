@@ -1,12 +1,12 @@
 import type { Bundle } from '@yaks/graph'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 // The mover's sweep door (sweep.ts) over the platform in memory: the owner of
 // the platform's space lists every store and reaches one at a time; nobody
 // else does, and a name the directory does not hold wakes nothing.
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { appStore, directory, stamp } from './directory.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import * as dirPart from './directory.ts'
 import { sign } from '@yaks/platform/token'
 import * as sweep from './sweep.ts'
@@ -14,7 +14,7 @@ import type { Grave } from '@yaks/platform/graves'
 import type { Swept } from '@yaks/platform/mover'
 import { platform } from './testing.ts'
 import { builderOf } from './build-door.ts'
-import { WAKE } from './door.ts'
+import { WAKE } from '@yaks/platform/door'
 import { within } from '@yaks/workerd/defects'
 import * as identity from './identity.ts'
 

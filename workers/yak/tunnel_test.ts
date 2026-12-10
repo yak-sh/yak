@@ -1,4 +1,4 @@
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'

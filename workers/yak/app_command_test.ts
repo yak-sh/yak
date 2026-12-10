@@ -13,7 +13,7 @@ import { keepDeclaration } from './declaration.ts'
 import { listCommands } from './declared.ts'
 import { errorsAt } from './app-errors.ts'
 import type { Comp } from '@yaks/graph'
-import type { Dispatch } from './door.ts'
+import type { Dispatch } from '@yaks/platform/door'
 import {
   ADA,
   ADA_OWNS,

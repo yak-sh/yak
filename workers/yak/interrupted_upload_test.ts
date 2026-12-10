@@ -5,8 +5,8 @@ import type { Bundle } from '@yaks/graph'
 import { within } from '@yaks/workerd/defects'
 import { Store } from './graph.ts'
 import { state } from './testing.ts'
-import { doorOf } from './door.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { doorOf } from '@yaks/platform/door'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 
 let store = new Store(state('ada/notes'))
 let door = doorOf((r) => store.fetch(r), 'ada/notes')

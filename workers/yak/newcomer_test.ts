@@ -42,7 +42,7 @@ import {
 import { collected } from './erase.ts'
 import { answer } from './admin.ts'
 import { type Id, idOf, META } from './directory.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { COOKIE, sign } from '@yaks/platform/token'
 import { links, onceLink, stand } from './link.ts'
 import { ledger, mint } from './grants.ts'

@@ -1038,7 +1038,8 @@ test('the Voice card shows back the voice and speed each save picked, and offers
 
 test("a voice the platform's talking model can't speak in gives way on the Voice card to the one its calls use", async () => {
   let { BASE } = await import('@yaks/platform/operator-model')
-  let { KERNEL, meta } = await import('./meta.ts')
+  let { KERNEL } = await import('@yaks/platform/meta')
+  let { meta } = await import('./speaks.ts')
   let platformCalls = (speech: Record<string, string | null>) =>
     meta(p.env).apply([{ entity: { eid: BASE }, speech }], KERNEL)
   await platformCalls({ model: 'gpt-live-1.1', backend: 'operator' })

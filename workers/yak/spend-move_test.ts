@@ -6,7 +6,7 @@ import { investigatorOf } from './operator-escalate.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { platform } from './testing.ts'
 import { stamp } from './directory.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import type { WorkSpend } from '@yaks/platform/meter'
 import { spendBackfill, SPENT_PEOPLE } from './spend-move.ts'
 

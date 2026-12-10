@@ -7,7 +7,7 @@
 // The browser is the part a probe cannot boot, so the test posts what a
 // browser would post; that the page carries the reporter at all is asserted
 // on the served bytes.
-import { PLATFORM_OBJECT } from './door.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import {
   assert,
   assertEquals,

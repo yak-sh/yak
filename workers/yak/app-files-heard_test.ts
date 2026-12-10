@@ -9,7 +9,7 @@ import { toolEid } from '@yaks/tools'
 import type { Env } from './env.ts'
 import { connector, fresh, unique } from './probe.ts'
 import { directoryOf, META } from './directory.ts'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { operatorContext, operatorRoster } from './operator.ts'
 import { operatorMemory } from './operator-testing.ts'
 

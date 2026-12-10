@@ -6,7 +6,7 @@ import { cleanup, equal, test } from '@yaks/testing'
 import { assertMatch } from '@std/assert'
 import { digest } from '@yaks/graph/sha256'
 import { parseHTML } from 'linkedom'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { connector, seed, unique } from './probe.ts'
 import { serverSource, workerKernel } from './worker-probe.ts'
 

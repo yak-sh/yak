@@ -22,7 +22,7 @@ import {
   repository,
   revivedGit,
 } from './gitobj.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { type Ctx, reacquire } from './tool.ts'
 import {
   type DeferredRelease,

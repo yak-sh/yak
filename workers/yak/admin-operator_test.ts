@@ -1,5 +1,5 @@
 import { line } from '@yaks/query'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { TOOLS } from './tools.ts'
 // The admin's view of a space's Operator (admin.ts `operatorPage`): every
 // person's conversation with it, each opening on the page its chat app

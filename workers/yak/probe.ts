@@ -32,7 +32,7 @@ import { domainsApi } from '../../packages/resend/testing.ts'
 import { Ajv } from 'ajv'
 import { run as jq } from '@gabrielbryk/jq-ts'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
-import { PLATFORM_OBJECT } from './door.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/door'
 
 type Log = {
   mail: Map<string, Letter[]>
@@ -262,7 +262,7 @@ let account =
   (env: Env, host: string) => async (email = `${unique('probe')}@${host}`) => {
     let [{ arrive }, { meta }, { minted, sessionStart }] = await Promise.all([
       import('./signin.ts'),
-      import('./meta.ts'),
+      import('./speaks.ts'),
       import('./session.ts'),
     ])
     let req = new Request(`https://${host}/`)

@@ -20,7 +20,7 @@ import {
   type Space,
   storeName,
 } from './directory.ts'
-import { storeOf } from './door.ts'
+import { storeOf } from './speaks.ts'
 import type { Env } from './env.ts'
 import { vouched, type Who } from './session.ts'
 import { type Reach, read, rereading, written } from './reach.ts'

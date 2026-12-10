@@ -75,7 +75,7 @@ import { Store } from './graph.ts'
 import { RULES } from './mover.ts'
 import { sessionMove } from './session-move.ts'
 import { inProcess } from '@yaks/durable-object/door'
-import { PLATFORM_OBJECT } from './door.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
 /**

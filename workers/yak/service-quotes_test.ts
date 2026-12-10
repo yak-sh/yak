@@ -12,7 +12,7 @@ import {
   quotedSale,
   readQuote,
 } from './service-quotes.ts'
-import type { Meta } from './meta.ts'
+import type { Meta } from '@yaks/platform/meta'
 
 let now = Date.parse('2026-11-10T00:00:00Z')
 let id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`

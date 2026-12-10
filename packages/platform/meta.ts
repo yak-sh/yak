@@ -23,7 +23,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Trash, TrashPage } from '@yaks/graph/trash'
 import { type Restored, trashSearch } from '@yaks/platform/trash-wire'
 import { knownOptions, Stale, STATUS } from '@yaks/graph/errors'
-import { storeOf } from './door.ts'
+import { type QueryVocab, storeOf } from './door.ts'
 import { coalesced, type Door, type Namespace } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { changingRoutes } from '@yaks/platform/route-memory'
@@ -255,9 +255,12 @@ export let metaOf = (
 // directory asked in-process (`META`) has no door, so its adapter does.
 let doors = new WeakMap<object, WeakMap<Namespace, Meta>>()
 
-/** The directory transport for reads whose batch is owned by one invocation. */
+/** The directory transport for reads whose batch is owned by one invocation.
+ * `vocab` is what the directory speaks (the host composes it from its config):
+ * a refusal an older directory gave mid-deploy is checked against it. */
 export let directoryStore = (
   env: { STORE: Namespace; CLOCK?: Clock },
+  vocab?: QueryVocab,
 ): Door => {
   let pause = jittered(env.CLOCK)
   return storeOf(
@@ -265,6 +268,7 @@ export let directoryStore = (
     PLATFORM_STORE,
     undefined,
     (ms) => waiting('directory_retry_wait', () => pause(ms)),
+    vocab,
   )
 }
 
@@ -297,6 +301,7 @@ let invalidating = (ns: Namespace, live: Meta): Meta => ({
  * (T-34844). In-process, the question is a method call. */
 export let meta = (
   env: { STORE: Namespace; META?: Meta; CLOCK?: Clock },
+  vocab?: QueryVocab,
 ): Meta => {
   if (env.META && !env.STORE) return env.META
   let ns = env.STORE
@@ -307,7 +312,7 @@ export let meta = (
   if (held) return held
   held = env.META ? invalidating(ns, env.META) : metaOf(
     coalesced(
-      directoryStore(env),
+      directoryStore(env, vocab),
       (request) => {
         let url = new URL(request.url)
         return (url.pathname == '/query' || url.pathname == '/reads') &&

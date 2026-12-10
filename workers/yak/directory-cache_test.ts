@@ -1,7 +1,8 @@
 import { equal, ok, test } from '@yaks/testing'
-import { STATIC_QUERY, storeOf } from './door.ts'
+import { STATIC_QUERY } from '@yaks/platform/door'
+import { storeOf } from './speaks.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { platform, seeded } from './serving-probe.ts'
 
 let p = platform()

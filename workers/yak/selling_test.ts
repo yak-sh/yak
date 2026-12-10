@@ -1,5 +1,6 @@
 import { line } from '@yaks/query'
-import { KERNEL, meta, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 /// <reference lib="deno.ns" />
 // Selling through the platform in memory: the shop example, checkout inputs,
 // a seller's signed events, account removal and the platform fee.

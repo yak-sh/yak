@@ -88,7 +88,8 @@ let need = async () => ({
   ...await import('./connections.ts'),
   ...await import('@yaks/platform/vault'),
   ...await import('./directory.ts'),
-  ...await import('./meta.ts'),
+  ...await import('@yaks/platform/meta'),
+  ...await import('./speaks.ts'),
   ...await import('@yaks/workerd/defects'),
 })
 let CONNECTION = 'connection'

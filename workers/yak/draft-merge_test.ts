@@ -14,7 +14,7 @@ import { platform } from './testing.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { handler } from './kernel.ts'
 import { type Ctx, TOOLS } from './tools.ts'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { asked, type Asking, DRAFT, settled } from './draft-merge.ts'
 
 // What the space's Operator was asked (build.ts `/operator/ask`); the rest

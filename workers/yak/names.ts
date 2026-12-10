@@ -4,7 +4,7 @@ import {
   type NameSource,
   suppliedName,
 } from '@yaks/platform/named'
-import { KERNEL, type Meta } from './meta.ts'
+import { KERNEL, type Meta } from '@yaks/platform/meta'
 
 export { suppliedName as chose }
 

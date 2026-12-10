@@ -5,7 +5,7 @@ import { line, sub } from '@yaks/query'
 import type { Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import type { Env } from './env.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 
 export let LINES = 'operator:line-tickets'
 

@@ -8,7 +8,8 @@ import { connector, fresh, signIn } from './probe.ts'
 import type { Env } from './env.ts'
 import { HELD, previewed } from './newcomer.ts'
 import { refresh } from './domains.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 
 let env!: Env
 let k = await fresh({}, (e) => {

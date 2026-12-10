@@ -11,7 +11,7 @@ import {
   url as urlOf,
 } from './directory.ts'
 import type { Env } from './env.ts'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { apart, refuse } from './tool.ts'
 import { builderOf, SPACE } from './build-door.ts'
 import { requestId } from './operator-channels.ts'

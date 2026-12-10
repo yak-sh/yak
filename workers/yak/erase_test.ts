@@ -39,7 +39,7 @@ import {
   overdue,
   ranked,
 } from './directory.ts'
-import { PLATFORM_OBJECT } from './door.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { MORE } from './wake.ts'
 import * as dirPart from './directory.ts'
 import type { App, Host, Space } from './directory.ts'
@@ -55,7 +55,8 @@ import { platform } from './deploy-probe.ts'
 import { spending, workbench } from './sandbox.ts'
 import { named } from '@yaks/sandbox/cloudflare'
 import type { Who } from './session.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { call } from './tools.ts'
 
 let space = (over: Partial<Space> = {}): Space => ({

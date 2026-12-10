@@ -9,7 +9,7 @@ import { speech } from '@yaks/platform/document-ocr'
 import { ANSWER } from './documents.ts'
 import type { Answer, Asked } from './apps.ts'
 import { appStore } from './directory.ts'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { modelAccess, modelRun } from './models.ts'
 import { caught } from '@yaks/workerd/defects'
 

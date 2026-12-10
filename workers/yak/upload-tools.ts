@@ -20,7 +20,7 @@ import { refusing } from '@yaks/workerd/defects'
 import * as directory from './directory.ts'
 import { copyOf } from './directory-copy.ts'
 import { bound, type Env } from './env.ts'
-import { metaOf } from './meta.ts'
+import { metaOf } from '@yaks/platform/meta'
 import {
   APP,
   byCaller,

@@ -16,7 +16,7 @@ import {
   stamp,
 } from './directory.ts'
 import type { Env } from './env.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { spaceNow } from './model-spend.ts'
 import { phoneNamed } from './phones.ts'
 

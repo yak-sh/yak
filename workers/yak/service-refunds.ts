@@ -3,7 +3,7 @@
 import { type Line, line } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import type { Refunded, Shops } from '@yaks/host/payments'
-import type { Meta } from './meta.ts'
+import type { Meta } from '@yaks/platform/meta'
 import { refuse } from './tool.ts'
 import type { Stored } from './graph.ts'
 import { shops } from './payments.ts'

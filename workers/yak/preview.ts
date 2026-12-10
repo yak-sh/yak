@@ -22,7 +22,7 @@
 // what building it sets up again. This file does the reading and building
 // they name: the directory, the draft's rows, R2 and the dispatch namespace.
 import { stated } from './vocab.ts'
-import { ACCEPTED, stalledOn, STORE_TIMEOUT } from './door.ts'
+import { ACCEPTED, stalledOn, STORE_TIMEOUT } from '@yaks/platform/door'
 import { FORM } from '@yaks/forms/routes'
 import { declarationOf } from './declaration.ts'
 import {
@@ -62,7 +62,7 @@ import {
   upload,
 } from './dispatch.ts'
 import { bound, type Env } from './env.ts'
-import { answered } from './meta.ts'
+import { answered } from '@yaks/platform/meta'
 import { report } from '@yaks/platform/preview-audit'
 import { fitted } from '@yaks/platform/preview-fit'
 import { WAITED } from '@yaks/platform/operator-timing'

@@ -5,7 +5,7 @@ import { line } from '@yaks/query'
 import { equal, ok, test, until } from '@yaks/testing'
 import * as apps from './apps.ts'
 import { appStore } from './directory.ts'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { vale } from './models-probe.ts'
 import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
 

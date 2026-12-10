@@ -6,7 +6,7 @@ import { test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { toolEid } from '@yaks/tools'
 import { parseTools } from '@yaks/tools/declared'
-import type { Dispatch } from './door.ts'
+import type { Dispatch } from '@yaks/platform/door'
 import { appStore, storeName } from './directory.ts'
 import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 

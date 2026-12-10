@@ -141,7 +141,7 @@ import {
   stage,
 } from '@yaks/blob'
 import { declarationOf } from './declaration.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { Pending } from '@yaks/api/log'
 import { FILED, IDEMPOTENCY } from '@yaks/api/headers'
 import { belowFloor, blobDoor, blobImageSource } from './uploads.ts'
@@ -222,7 +222,7 @@ import { json, MEMBER, SAYS, WAITING } from '@yaks/platform/refused'
 import { Refused } from '@yaks/graph/errors'
 import { mistaken } from './mistake.ts'
 import { edits, mode, reads, writes } from '@yaks/member'
-import { ACROSS } from './door.ts'
+import { ACROSS } from '@yaks/platform/door'
 import { type Clock, clock, timed } from './timing.ts'
 import {
   asked,

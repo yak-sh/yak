@@ -8,7 +8,7 @@ import type { Door as Shown } from '@yaks/forms/fill'
 import type { Answer, Asked } from './apps.ts'
 import type { Door } from '@yaks/durable-object/door'
 import { appStore } from './directory.ts'
-import { KERNEL } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { ADDRESS } from '@yaks/platform/routes'
 import { resend } from '@yaks/platform/page-wire'
 

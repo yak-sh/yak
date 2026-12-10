@@ -9,9 +9,9 @@ import {
   ACCEPTED,
   doorOf,
   PLATFORM_OBJECT,
-  storeOf as door,
   STORES_AT,
-} from './door.ts'
+} from '@yaks/platform/door'
+import { storeOf as door } from './speaks.ts'
 import {
   type Answer,
   namespace,

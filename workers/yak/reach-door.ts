@@ -142,11 +142,13 @@ import {
   type Seat,
   url as appUrl,
 } from './directory.ts'
-import { fetchOf, storeOf } from './door.ts'
+import { fetchOf } from '@yaks/platform/door'
+import { storeOf } from './speaks.ts'
 import { jittered } from '@yaks/durable-object/resets'
 import type { Env } from './env.ts'
 import { upgrading } from './protocol.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { type Reach, read, rereading, socketsOf, watch } from './reach.ts'
 import { reachWrite } from './agent.ts'
 import { admin, inAppRows } from './tool.ts'

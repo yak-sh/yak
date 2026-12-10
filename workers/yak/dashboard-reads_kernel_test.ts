@@ -12,7 +12,7 @@ import {
 import { checking } from '@yaks/platform/bots'
 import { NAVIGATE } from '@yaks/ui/navigate'
 import { FRESH } from '@yaks/web/picture'
-import { WAKE, WARM } from './door.ts'
+import { WAKE, WARM } from '@yaks/platform/door'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Stored } from '@yaks/workerd/cache'
 import { system } from '@yaks/fp'

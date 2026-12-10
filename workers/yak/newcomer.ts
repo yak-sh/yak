@@ -35,7 +35,8 @@ import type { Preview, Row, Space } from './directory.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Env as Platform } from './env.ts'
 import { handover, naming } from './handover.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { type Ctx, refuse } from './tool.ts'
 
 type Env = { STORE: Namespace }

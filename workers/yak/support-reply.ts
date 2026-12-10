@@ -27,7 +27,7 @@ import { line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Env } from './env.ts'
-import { KERNEL, type Meta } from './meta.ts'
+import { KERNEL, type Meta } from '@yaks/platform/meta'
 import { directoryOf, ownOf, type Row, seatsLine } from './directory.ts'
 import {
   type Message,

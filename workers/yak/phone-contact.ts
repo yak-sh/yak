@@ -2,7 +2,7 @@
 // Existing holders keep their number; only a texted code can replace it.
 import type { Env } from './env.ts'
 import { directoryOf, type Space } from './directory.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { codeText, mayText, mint, spend, visitor } from './signin.ts'
 import { REPLIES, texts } from './operator-texts.ts'
 import { phoneOf } from './phones.ts'
@@ -10,7 +10,7 @@ import { charged } from './text-spend.ts'
 import { refuse, rejected } from './tool.ts'
 import { status } from '@yaks/graph/errors'
 import type { Arrival } from './signin.ts'
-import type { Meta } from './meta.ts'
+import type { Meta } from '@yaks/platform/meta'
 
 let claim = async (
   store: Meta,

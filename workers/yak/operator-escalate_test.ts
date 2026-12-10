@@ -22,7 +22,7 @@ import {
   reportSafety,
 } from './operator-escalate.ts'
 import { short } from '@yaks/id'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { askOf, waiting } from './operator-approvals.ts'
 import { conversationOf } from './operator-host.ts'

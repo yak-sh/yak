@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { SENT } from './door.ts'
+import { SENT } from '@yaks/platform/door'
 import { queryCache } from './query-cache.ts'
 
 test('a query reuses bytes until the data changes, preserving its headers', async () => {

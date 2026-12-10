@@ -53,8 +53,10 @@ import {
   refEid,
   refreshSpacePack,
 } from './gitobj.ts'
-import { KERNEL, meta } from './meta.ts'
-import { PLATFORM_OBJECT, storeOf } from './door.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/door'
+import { storeOf } from './speaks.ts'
 import { retryEffects } from './write-log.ts'
 import { unpack } from '../../packages/git/unpack.ts'
 

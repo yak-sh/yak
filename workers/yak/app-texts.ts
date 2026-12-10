@@ -34,7 +34,7 @@ import {
 } from '@yaks/phone'
 import { type App, appStore, directoryOf, type Space } from './directory.ts'
 import type { Env } from './env.ts'
-import { KERNEL, type Meta, metaOf } from './meta.ts'
+import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { countedTexts } from './meter.ts'
 import { charged, costOf } from './text-spend.ts'
 

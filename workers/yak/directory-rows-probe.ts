@@ -30,7 +30,7 @@ import { refusal } from '@yaks/api'
 import { status } from '@yaks/graph/errors'
 import { assertEquals } from '@std/assert'
 import { stale, useUntil } from './used.ts'
-import { doorOf, GIT_STORE, PLATFORM_OBJECT } from './door.ts'
+import { doorOf, GIT_STORE, PLATFORM_OBJECT } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import {
   EPOCH,
@@ -47,7 +47,7 @@ import {
   type Row,
   whereaboutsAsked,
 } from './directory.ts'
-import { type Meta, metaOf } from './meta.ts'
+import { type Meta, metaOf } from '@yaks/platform/meta'
 import { gitVocab, platformVocab } from './vocab.ts'
 import { bindings } from './binding-probe.ts'
 import {

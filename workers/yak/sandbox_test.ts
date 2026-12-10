@@ -49,7 +49,7 @@ import {
 import { SENTINEL } from '@yaks/secrets'
 import { HELD, named } from '@yaks/sandbox/cloudflare'
 import { doomed, erase, trashSpace } from './erase.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { PUBLISHED } from './published.ts'
 import { SECONDS } from '@yaks/platform/plans'

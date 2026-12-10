@@ -179,9 +179,9 @@ import { transferEmail } from './app-transfer.ts'
 import { adminTools } from './operator-admin.ts'
 import { platformFault } from './unseen.ts'
 import type { Env } from './env.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import type { Held } from './build-door.ts'
-import { HEED_OPERATOR } from './door.ts'
+import { HEED_OPERATOR } from '@yaks/platform/door'
 import { accounted, resultOf, type Whose } from './meter.ts'
 import {
   background as retain,

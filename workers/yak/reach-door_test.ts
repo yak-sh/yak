@@ -109,8 +109,8 @@ import { PAGE } from '@yaks/ui/navigate'
 import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 import { manage } from './manage.ts'
 import { pageGraph, WHO } from './reach-door.ts'
-import { PLATFORM_OBJECT } from './door.ts'
-import { KERNEL } from './meta.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/door'
+import { KERNEL } from '@yaks/platform/meta'
 import { SEAT, seatOf, SPACE } from './build-door.ts'
 import {
   connector,

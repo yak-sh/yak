@@ -54,7 +54,8 @@ import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { refuse } from './tool.ts'
 import { vaulted, vaultOf } from '@yaks/platform/vault'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 
 /** The broker whose catalog is offered. */
 export let BROKER = 'nango'

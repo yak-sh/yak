@@ -49,7 +49,7 @@ import {
   unseat,
 } from '@yaks/sqlite'
 import type { Vocab } from '@yaks/vocab'
-import { GIT_STORE } from './door.ts'
+import { GIT_STORE } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import {
   documented,

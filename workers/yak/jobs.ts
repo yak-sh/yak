@@ -6,7 +6,8 @@
 import type { Bound } from '@yaks/graph'
 import type { Env } from './env.ts'
 import { reporting } from './wake.ts'
-import { KERNEL, meta } from './meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from './speaks.ts'
 import { idOf } from './directory.ts'
 import type { Remake } from './remake.ts'
 

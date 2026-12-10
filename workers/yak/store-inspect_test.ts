@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import type { Event } from '@yaks/trace'
 import { inspect, phases } from './store-inspect.ts'
-import { storeOf } from './door.ts'
+import { storeOf } from './speaks.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 
 let span = (

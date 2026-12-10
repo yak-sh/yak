@@ -4,7 +4,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import type { Refund, Refunded, Shops } from '@yaks/host/payments'
 import { appVocab } from './vocab.ts'
-import type { Meta } from './meta.ts'
+import type { Meta } from '@yaks/platform/meta'
 import {
   recordRefund,
   recoverRefund,

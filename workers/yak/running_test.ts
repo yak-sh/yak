@@ -7,7 +7,8 @@
 import { clock, equal, test, until } from '@yaks/testing'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import { assert, assertEquals, assertMatch } from '@std/assert'
-import { ACROSS, doorOf, fetchOf, storeOf } from './door.ts'
+import { ACROSS, doorOf, fetchOf } from '@yaks/platform/door'
+import { storeOf } from './speaks.ts'
 import { backoff } from '@yaks/durable-object/resets'
 import { sleep } from '@yaks/fp'
 import { refusal, refuse } from '@yaks/api'
@@ -32,7 +33,7 @@ import {
   state,
 } from './testing.ts'
 import { within } from '@yaks/workerd/defects'
-import { answered, KERNEL, metaOf } from './meta.ts'
+import { answered, KERNEL, metaOf } from '@yaks/platform/meta'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Bundle, mint, token } from '@yaks/graph'
 import {

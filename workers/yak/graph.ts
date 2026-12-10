@@ -454,10 +454,10 @@ import {
   SENT,
   STATIC_QUERY,
   STORE_TIMEOUT,
-  storeOf,
   WAKE,
   WARM,
-} from './door.ts'
+} from '@yaks/platform/door'
+import { storeOf } from './speaks.ts'
 import {
   type Door as StoreDoor,
   doorOf as opened,
@@ -490,7 +490,7 @@ import { type Mark, type Stamp, type Standing } from '@yaks/platform/mover'
 import { borrows, withBorrowedDocs } from '@yaks/reach'
 import { BEAT, onceRead, skewed, versionOf } from '@yaks/platform/running'
 import { type Relocating, relocation } from './relocate.ts'
-import { answered, KERNEL, type Meta, metaOf } from './meta.ts'
+import { answered, KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { BINARY } from '@yaks/vocab/wire'
 import { minted } from '@yaks/platform/page-wire'
 import {

@@ -36,7 +36,7 @@ import { recall } from '@yaks/workerd/hops'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { caught } from '@yaks/workerd/defects'
 import { chose, keepName } from './names.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 
 /** The integrations a person's calendar, mail and files connect through. */
 export let CALENDAR = 'google-calendar'

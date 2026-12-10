@@ -5,7 +5,7 @@
 import puppeteer from '@cloudflare/puppeteer'
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import axe from './axe.json' with { type: 'json' }
-import type { Fetcher } from '../door.ts'
+import type { Fetcher } from '@yaks/platform/door'
 import { answer } from '@yaks/platform/browser-visit'
 import type { Hold } from '@yaks/fp'
 

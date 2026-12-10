@@ -238,7 +238,7 @@ import {
   retryEffects,
   said as writesSaid,
 } from './write-log.ts'
-import { KERNEL, metaOf } from './meta.ts'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { inspect as inspectStore } from './store-inspect.ts'
 // Only functions, and only ever called: tools.ts and standing.ts are a
 // cycle through declared.ts, so nothing from there may be read while this
@@ -246,7 +246,7 @@ import { inspect as inspectStore } from './store-inspect.ts'
 import { appEntry, commandLine, tooLong } from './standing.ts'
 import { installWarning } from './installed-icons.ts'
 import { listable } from './shelf.ts'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import {
   doomed,
   door,
@@ -382,7 +382,7 @@ import { acting, vouched, type Who } from './session.ts'
 import { type Clock, clock } from './timing.ts'
 import { addressee, canon } from './signin.ts'
 import { nameOf } from './names.ts'
-import { ACCEPTED } from './door.ts'
+import { ACCEPTED } from '@yaks/platform/door'
 import { type Edit, patching } from '@yaks/platform/app-patch'
 import { type Door } from '@yaks/durable-object/door'
 import {

@@ -13,7 +13,7 @@ import * as apps from './apps.ts'
 import { releaseOf } from './directory.ts'
 import { keepDeclaration } from './declaration.ts'
 import { appAt } from './app-mcp.ts'
-import type { Dispatch } from './door.ts'
+import type { Dispatch } from '@yaks/platform/door'
 import {
   ADA,
   ADA_OWNS,

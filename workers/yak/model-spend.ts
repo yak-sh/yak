@@ -20,7 +20,7 @@ import {
   stamp,
 } from './directory.ts'
 import type { Namespace } from '@yaks/durable-object/door'
-import { meta } from './meta.ts'
+import { meta } from './speaks.ts'
 import { reached, valuesOnly } from '@yaks/workerd/hops'
 
 type Env = { STORE: Namespace }

@@ -4,7 +4,7 @@ import type { Handlers } from '@yaks/effects'
 import { effectsIn } from '@yaks/vocab'
 import type { Options } from './store.ts'
 import { contributed } from '../attribution.ts'
-import { KERNEL } from '../meta.ts'
+import { KERNEL } from '@yaks/platform/meta'
 import { maintenance } from '@yaks/platform/lent'
 
 export let effects = (_host: unknown, options: Options): Handlers => {

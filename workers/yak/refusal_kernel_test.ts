@@ -5,7 +5,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { handler } from './kernel.ts'
 import type { Env } from './env.ts'
-import { answered } from './meta.ts'
+import { answered } from '@yaks/platform/meta'
 import { CallError } from '@yaks/tools'
 
 test('escaped refusals keep their JSON and status at machine doors, and pages stay pages', async () => {
