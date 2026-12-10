@@ -35,6 +35,7 @@ import { platformPath } from '@yaks/platform/home-router'
 import { rootOf, type Serving } from '@yaks/platform/files'
 import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
 import { resolved } from '@yaks/esbuild/resolve'
+import { toolkits } from '@yaks/esbuild/plan'
 import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
 import { type KeptPackage, PACKER, Unexported } from '@yaks/esbuild/file'
 import {
@@ -74,7 +75,7 @@ import { type Config, sourceOf } from './wrangler_app.ts'
 import { url } from '@yaks/platform/host'
 import { compilerStages } from '@yaks/platform/operator-timing'
 import { fillable, noted, valid as sharedPath } from './shared.ts'
-import { maker, RECORD, used } from './toolkit.ts'
+import { current, maker, RECORD, used } from './toolkit.ts'
 import { keepShared } from './shared-files.ts'
 import { sharing } from './lib/shared.ts'
 
@@ -89,18 +90,38 @@ let MODULE = `${BUILT}.worker.js`
 // one of this version's static assets (bin/compiler-packages.ts) read then:
 // in the script, it was 40% of what every isolate loaded and parsed, each
 // waking Store's included (T-123910, T-37974).
-// Kept per assets binding, the isolate's one in a deployment: a platform made
-// in a test reads its own, so what it reads never rests on an earlier one.
-let catalogs = new WeakMap<Env['ASSETS'], string>()
-let CATALOG = (env: Env) =>
-  sharing(catalogs, env.ASSETS, async () => {
+// Kept by the digest of the toolkit it is (toolkit.ts `maker`), which is read
+// each invocation: a Store's isolate outlives the kernel deploy whose assets it
+// read, and compiles with the catalog of the kernel serving now. A catalog
+// that is not the toolkit it was asked for came from the other kernel of a
+// deploy rolling out, and is kept by nobody.
+let catalogs = new Map<string, { text: string; catalog: Catalog }>()
+let serving = async (env: Env) => {
+  let kit = await current(env)
+  return sharing(catalogs, await maker(env), async () => {
     let r = await env.ASSETS.fetch(
       new Request(url(env, '/_compiler/packages.json')),
     )
-    if (r.ok) return await r.text()
-    await r.body?.cancel()
-    throw new Error(`compiler catalog ${r.status}`)
-  })
+    if (!r.ok) {
+      await r.body?.cancel()
+      throw new Error(`compiler catalog ${r.status}`)
+    }
+    let text = await r.text()
+    let catalog = JSON.parse(text) as Catalog
+    let other = Object.entries(toolkits(catalog)).some(([name, { version }]) =>
+      !!kit[name] && kit[name].version != version
+    )
+    if (other) {
+      throw refuse(
+        'stale',
+        'yaks.app is between two versions while this compiles; try again ' +
+          'in a minute',
+      )
+    }
+    return { text, catalog }
+  }, 1)
+}
+let CATALOG = async (env: Env) => (await serving(env)).text
 
 type Cache = {
   compiler: string
@@ -612,10 +633,8 @@ let packagesNamed = async (
   )
 }
 
-// The catalog as data, once per isolate, as its text is (`CATALOG`).
-let catalogsRead = new WeakMap<Env['ASSETS'], Catalog>()
-let catalogOf = (env: Env): Promise<Catalog> =>
-  sharing(catalogsRead, env.ASSETS, async () => JSON.parse(await CATALOG(env)))
+let catalogOf = async (env: Env): Promise<Catalog> =>
+  (await serving(env)).catalog
 
 /** Whether `space`'s apps release their scripts as modules of their own
  * (`HASHED_MODULES_SPACES`, slugs, or `*` for every space). */

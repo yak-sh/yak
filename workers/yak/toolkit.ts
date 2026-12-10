@@ -26,16 +26,22 @@ import { filesIn } from './release.ts'
 import { r2RawObjects, releaseIndex, servedObjects } from './lib/objects.ts'
 import { BUILT } from '@yaks/platform/versions'
 import { sharing } from './lib/shared.ts'
+import { invocationKey } from './defects.ts'
 import { digest } from '@yaks/graph/sha256'
 
 /** Where a release keeps the digests of the toolkit it was compiled with. */
 export let RECORD = `${BUILT}.toolkit.json`
 let COMPILED = `${BUILT}.compile.json`
 
-// Per assets binding, the isolate's one in a deployment, as esbuild.ts keeps
-// its catalog. A kernel whose assets hold no toolkit.json (a probe's) reads
-// the digests out of its catalog.
-let kits = new WeakMap<Env['ASSETS'], Toolkits>()
+// Read once per invocation, never kept past it. A kernel's assets are its own
+// version's, but a Store or Builder host reaches them through a binding to the
+// kernel (@yaks/platform/object-hosts `ObjectAssets`) that answers for whichever
+// kernel serves now, and its isolate outlives a kernel's deploy. Kept per
+// binding there, a Store went on compiling with the toolkit of the kernel
+// before: its remake made a release the new toolkit compiled again with the
+// old one, whose modules lacked what the app imported. A kernel whose assets
+// hold no toolkit.json (a probe's) reads the digests out of its catalog.
+let kits = new WeakMap<object, WeakMap<Env['ASSETS'], Toolkits>>()
 let asset = async (env: Pick<Env, 'ASSETS'> & Partial<Env>, path: string) => {
   let r = await env.ASSETS.fetch(new Request(url(env, path)))
   if (r.ok) return await r.json()
@@ -43,17 +49,21 @@ let asset = async (env: Pick<Env, 'ASSETS'> & Partial<Env>, path: string) => {
   return null
 }
 
-/** The toolkit this platform compiles with. */
+/** The toolkit the kernel serving now compiles with. */
 export let current = (
   env: Pick<Env, 'ASSETS'> & Partial<Env>,
-): Promise<Toolkits> =>
-  sharing(kits, env.ASSETS, async () => {
+): Promise<Toolkits> => {
+  let scope = invocationKey() ?? {}
+  let kept = kits.get(scope) ?? new WeakMap()
+  kits.set(scope, kept)
+  return sharing(kept, env.ASSETS, async () => {
     let made = await asset(env, '/_compiler/toolkit.json')
     if (made) return made as Toolkits
     let catalog = await asset(env, '/_compiler/packages.json')
     if (catalog) return toolkits(catalog as Parameters<typeof toolkits>[0])
     throw new Error('no compiler toolkit among the assets')
   })
+}
 
 /** What every compile on this platform is made by, as one digest: each
  * toolkit package's source and the compiler's own. Nothing else of a kernel
