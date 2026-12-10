@@ -696,7 +696,8 @@ export let lettering = (
   return runs
 }
 
-/** White type with a soft shadow, readable over any art. */
+/** White type over a gray shadow, readable over any art. The shadow is opaque
+ * ink: a printer takes no live transparency the product hasn't allowed. */
 let shadowed = (page: PDFPage, font: PDFFont, run: Run) => {
   let off = run.size * .06, rotate = degrees(run.rotate ?? 0)
   page.drawText(run.text, {
@@ -705,8 +706,7 @@ let shadowed = (page: PDFPage, font: PDFFont, run: Run) => {
     x: run.x + off,
     y: run.y - off,
     rotate,
-    color: grayscale(0),
-    opacity: .5,
+    color: grayscale(.5),
   })
   page.drawText(run.text, {
     font,

@@ -164,3 +164,21 @@ test('a blank page in a finished PDF prints blank, in its place', async () => {
   equal(doc.pages.filter((p) => p.role == 'interior' && !p.blank).length, 2)
   equal([interior[0].images.length, interior[1].images.length], [0, 1])
 })
+
+test('a picture book’s lettered cover is flat ink where its product takes no transparency', async () => {
+  let f = io({ art: png(2700) })
+  let state: Preparation | Manifest = start(products['hardcover-square'], {
+    title: 'Pip',
+    font: 'font',
+    pages: Array(32).fill({ blob: 'art', bleed: true }),
+    front: 'art',
+    back: 'art',
+    lettered: true,
+    colophon: 'PrintBound',
+  })
+  while (!('revision' in state)) {
+    state = await advance(JSON.parse(JSON.stringify(state)), f.io)
+  }
+  let [cover] = await inspect(ok(f.blobs.get(state.cover.blob)))
+  equal(cover.fonts.length, 1)
+})
