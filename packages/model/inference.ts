@@ -12,8 +12,11 @@ import {
 export type Executor = {
   /** A durable admission mark distinguishes these asks from older inline work. */
   name?: string
-  /** New asks may dispatch only while the independently deployed service is live. */
-  available?: () => boolean | Promise<boolean>
+  /** New asks may dispatch only while the independently deployed service is
+   * live, and only those asking output it serves (`modalities`). */
+  available?: (
+    asked?: Pick<Request, 'modalities'>,
+  ) => boolean | Promise<boolean>
   submit: (call: string, request: Request) => Promise<void>
   resume: (call: string) => Promise<Reply | undefined>
 }

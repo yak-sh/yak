@@ -160,6 +160,20 @@ await scenario(
 )
 
 await scenario(
+  'a live executor that serves no media output leaves a media ask inline',
+  async (p, equal) => {
+    p.g.apply([{ entity: { eid: M }, model: { modalities: ['image'] } }], {
+      trusted: true,
+    })
+    p.r.executor!.available = (asked) =>
+      !asked?.modalities?.some((m) => m != 'text')
+    equal((await react(p.g, 'session', p.r)).status, 'settled')
+    equal(p.inline(), 1)
+    equal(p.submitted, [])
+  },
+)
+
+await scenario(
   'accepted asks resume their receipt while the hosted executor is unavailable',
   async (p, equal) => {
     pending(p)

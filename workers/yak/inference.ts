@@ -180,7 +180,12 @@ export let lending = async (
   // A pinned ask must never fall back to an inline purchase.
   return {
     name: RELEASE,
-    available: () => enabled,
+    // TODO(T-6872): media output is priced by the call (a model's own
+    // `quote`), which `quoted` and ModelHost's `claim` cannot weigh yet, so
+    // such a call would be refused as over budget. It runs inline until the
+    // kernel prices it for the executor.
+    available: (asked) =>
+      enabled && !asked?.modalities?.some((m) => m != 'text'),
     submit: async (call, req) => {
       let [ask] = await at.graph.get([call])
       let pinned = ask?.inference as Comp | undefined
