@@ -50,6 +50,8 @@ export type Sending = {
   prepared?: (hash: FileHash) => void | Promise<void>
   /** Number of requests sending parts of this file concurrently. */
   lanes?: number
+  /** Send it in parts whatever its size; else only from 32 MiB. */
+  parts?: boolean
 }
 
 let SPLIT = 32 * MIB
@@ -102,6 +104,7 @@ async (
     hash,
     prepared,
     lanes = 4,
+    parts = false,
   } = {},
 ) => {
   let name = named ?? (file as File).name ?? ''
@@ -111,7 +114,7 @@ async (
       signal?.throwIfAborted()
       return ask(path, { ...init, signal })
     })
-  if (file.size < SPLIT) {
+  if (file.size < (parts ? 1 : SPLIT)) {
     return receipt(
       await send('blob', {
         method: 'POST',

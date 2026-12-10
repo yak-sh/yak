@@ -1,6 +1,6 @@
 /** A finished book sent to PrintBound by hand: the send-your-book page's
  * form (site/send.ts), sent through the platform's form door. Each chosen
- * file goes first, a large one in parts, and the door is then given the
+ * file goes first, in parts, and the door is then given the
  * answers, each named by its question, with the uploads' addresses; the door
  * keeps the sign-up and writes the letters (@yaks/forms). Nothing after
  * that is automatic: we check the file by hand and reply.

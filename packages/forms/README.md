@@ -354,9 +354,9 @@ What it draws:
   of radios to press, or a list to pick from past six choices; `choices` is a
   box for each; `check` is one box, and unticked is no answer, so a required one
   must be ticked. `file` uploads the chosen file to the form app and keeps its
-  blob reference as the answer. `./file`'s `upload` sends it, one of 32 MiB or
-  more in parts (@yaks/blob/browser), and says how much has arrived to a page
-  that draws its own form.
+  blob reference as the answer. `./file`'s `upload` sends it in parts whatever
+  its size (@yaks/blob/browser), each part tried again on its own, and says how
+  much has arrived to a page that draws its own form.
 - **Repeat groups.** Each entry of a `repeat` is a card of its own questions,
   numbered from its label ("Child 1"), with Add and Remove. A required repeat
   starts with one entry and keeps at least one.

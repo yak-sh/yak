@@ -56,7 +56,9 @@ let again = async <T>(call: () => Promise<T>): Promise<T> => {
 }
 
 /** The default upload: the chosen file's bytes to the form app's blob door,
- * a large one in parts (@yaks/blob/browser). */
+ * in parts whatever its size (@yaks/blob/browser), each part tried again on
+ * its own: a stranger's connection, or a filter on it, can fail a file sent
+ * whole every time it is tried. */
 export let upload = async (
   at: string,
   question: string,
@@ -76,6 +78,7 @@ export let upload = async (
   }
   try {
     let sent = await uploading(ask, again)(file, {
+      parts: true,
       progress: (part, parts) =>
         progress?.(Math.min(1, parts.length * part / file.size)),
     })
