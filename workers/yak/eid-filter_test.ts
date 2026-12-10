@@ -4,7 +4,8 @@ import { eidFilter, FORM, mayHold } from '@yaks/reach/filter'
 import { type Bundle, mint, sha256 } from '@yaks/graph'
 import { aliasEid } from '@yaks/alias'
 import { toBase64 } from '@yaks/fp'
-import { holding, keeper, type Kept, type Published } from './eid-filter.ts'
+import { holding, type Published } from './eid-filter.ts'
+import { keeper, type Kept } from '@yaks/platform/eid-keeper'
 import {
   FILL,
   filterBackfill,
@@ -21,6 +22,7 @@ let store = (kept: Kept | null = null) => {
   let bytes = new Map<string, Uint8Array>()
   // What runs while the bytes are kept, as a write landing then would.
   let during = () => {}, packs = true
+  let behind: (() => Promise<unknown>)[] = []
   let k = keeper({
     added: () => eids.length,
     eids: () => eids,
@@ -28,11 +30,16 @@ let store = (kept: Kept | null = null) => {
     keep: (next) => void (kept = next),
     put: (key, b) => (bytes.set(key, b), during(), Promise.resolve()),
     tell: (f) => (told.push(f), Promise.resolve(packs)),
+    now: () => 0,
+    sleep: () => Promise.resolve(),
+    behind: (work) => void behind.push(work),
+    report: () => {},
   })
   let named = () => bytes.get(`eids/${told.at(-1)?.filter}`)
   return {
     k,
     told,
+    behind,
     bytes,
     packs: (able: boolean) => void (packs = able),
     gain: (eid: string) => void eids.push(eid),
@@ -63,6 +70,20 @@ test('a store tells a filter only while it holds every eid it has', async () => 
   s.during(() => {})
   assertEquals(await s.k.made(), true)
   assertEquals([s.holds('c'), s.holds('d')], [true, true])
+})
+
+// After a write the store takes back a filter it outgrew before answering,
+// and makes it again behind the answer, at most once a REMAKE.
+test('a store makes its filter again behind a write, at most once a while', async () => {
+  let s = store()
+  await s.k.after(true)
+  assertEquals(s.behind.length, 1)
+  await s.behind.shift()!()
+  assertEquals(s.holds('a'), true)
+  await s.k.after(false)
+  s.gain('b')
+  await s.k.after(true)
+  assertEquals([s.told.at(-1), s.behind.length], [null, 0])
 })
 
 // A filter made the way filters were made before still holds every eid, so

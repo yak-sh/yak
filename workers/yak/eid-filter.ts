@@ -1,20 +1,10 @@
-// Which eids an app's store may hold (D-501), kept so a read across a reach
-// asks only the stores that may hold an eid (@yaks/reach `holds`), rather than
-// every store, most of which hold nothing of it and may have to start to say
-// so.
-//
-// The store makes the filter (@yaks/reach/filter) over every eid on its spine,
-// keeps its bytes in the bucket under their own digest, and tells the
-// directory that key (graph.ts `/eids`), with bytes for small filters. The
-// spine counts each eid it gains (@yaks/sqlite `added`), and the filter is made
-// at a count. A store that gained an eid since tells the directory it has no
-// filter before it answers the write that made it, and so the reach asks it.
-// It makes the filter again a little later, off any answer's path. A read
-// across a reach asks the directory which filters the stores name as it
+// Which eids an app's store may hold (D-501), as the directory and the reach
+// read it: the store keeps its filter (@yaks/platform/eid-keeper) and tells
+// the directory its key (graph.ts `/eids`), with bytes for small filters. A
+// read across a reach asks the directory which filters the stores name as it
 // begins (`namedFilters`), so an invalidated filter costs a read, never an eid.
-import { eidFilter, FORM, mayHold, type Probe, probe } from '@yaks/reach/filter'
-import { minted, sha256 } from '@yaks/graph'
-import { toBase64 } from '@yaks/fp'
+import { mayHold, type Probe, probe } from '@yaks/reach/filter'
+import { minted } from '@yaks/graph'
 import { aliasEid, namedEid } from '@yaks/alias'
 import { storedBytes } from '@yaks/workerd/cache'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -27,104 +17,12 @@ import { elapsed, hop } from './lib/hops.ts'
 import {
   EIDS_INLINE,
   filterKey,
-  INLINE,
   inlineBytes,
   matches,
   type Published,
   published,
 } from '@yaks/platform/directory-eid-filter'
 export { type Published } from '@yaks/platform/directory-eid-filter'
-
-/** What a store last made and told: the filter's digest, the count of eids
- * its spine had gained when it was made, whether the directory names it now,
- * and the way it was made (`FORM`) and published (`packed`). */
-export type Kept = Published & {
-  at: number
-  told: boolean
-  form?: number
-  packed?: true
-}
-
-/** What a store keeps its filter with. */
-export type Keeping = {
-  /** how many eids the spine has ever gained (@yaks/sqlite `added`) */
-  added: () => number
-  /** every eid on the spine */
-  eids: () => string[]
-  kept: () => Kept | null
-  keep: (k: Kept) => void
-  /** the bytes, kept under their key */
-  put: (key: string, bytes: Uint8Array) => Promise<void>
-  /** tell the directory what is current; true if it kept the publication */
-  tell: (filter: Published | null) => Promise<boolean>
-}
-
-/** A store's filter, kept current. `moved` follows every write, and is what
- * its answer waits for; `made` is the filter made again, off the answer's
- * path. Each answers whether the directory now names a filter holding every
- * eid on the spine, made the way filters are made now, and each runs after
- * the one before it, so the directory hears them in the order they were
- * decided. A filter made another way still holds every eid, so it stays told
- * until the one made again replaces it. */
-export let keeper = (io: Keeping) => {
-  let last: Promise<unknown> = Promise.resolve()
-  let turn = <T>(work: () => Promise<T>): Promise<T> => {
-    let run = last.then(work, work)
-    last = run.catch(() => {})
-    return run
-  }
-  return {
-    moved: () =>
-      turn(async () => {
-        let k = io.kept()
-        if (!k?.told) return false
-        if (k.at == io.added()) return k.form == FORM && !!k.packed
-        await io.tell(null)
-        io.keep({ ...k, told: false })
-        return false
-      }),
-    made: () =>
-      turn(async () => {
-        let at = io.added(), k = io.kept()
-        let same = k && k.at == at && k.form == FORM ? k : null
-        if (same?.told && same.packed) return true
-        let next: Published
-        if (same && (same.packed || same.inline != null)) {
-          let { filter, inline } = same
-          next = { filter, inline }
-        } else {
-          let bytes = eidFilter(io.eids())
-          let filter = sha256(bytes)
-          next = {
-            filter,
-            inline: bytes.length <= INLINE ? toBase64(bytes) : '',
-          }
-          // Keep the bucket copy for readers on the older version.
-          if (k?.filter != filter) await io.put(filterKey(filter), bytes)
-        }
-        // An eid gained while the bytes were kept leaves the filter short:
-        // it is told only once nothing has moved since it was made.
-        let told = io.added() == at
-        let packed = told && await io.tell(next)
-        io.keep({
-          ...next,
-          at,
-          told,
-          form: FORM,
-          ...packed ? { packed: true } : {},
-        })
-        return packed
-      }),
-    /** The directory told no filter, whatever this store believed it told:
-     * for a store whose rows are about to be put back as they were. */
-    forgot: () =>
-      turn(async () => {
-        await io.tell(null)
-        let k = io.kept()
-        if (k) io.keep({ ...k, told: false })
-      }),
-  }
-}
 
 /** The directory told which filter app `app`'s store `store` holds, or null
  * for none (graph.ts `/eids`). A store the app's row no longer names is not

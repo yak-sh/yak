@@ -579,7 +579,8 @@ import {
   filterReply,
   published,
 } from '@yaks/platform/directory-eid-filter'
-import { keeper, tell as tellEids } from './eid-filter.ts'
+import { tell as tellEids } from './eid-filter.ts'
+import { keeper } from '@yaks/platform/eid-keeper'
 import { added } from '@yaks/sqlite/meta'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
 import { commandReply } from '@yaks/platform/app-command'
@@ -668,9 +669,6 @@ let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
 // of reads (`/reads`) carries many; `ABOUT` keeps the said line short.
 let ABOUT = 320
 
-// How often a store that has outgrown its eid filter makes it again
-// (`#eidsAfter`): the reach asks it every read by eid until it does.
-let REMAKE = 30_000
 let asked = (url: URL): string =>
   url.searchParams.getAll('q').map(mask).join(' + ').slice(0, ABOUT)
 
@@ -5713,7 +5711,7 @@ export class Store extends Durable {
     )
   }
 
-  // Which eids this app's store may hold (eid-filter.ts, D-501), told to the
+  // Which eids this app's store may hold (@yaks/platform/eid-keeper), told to the
   // directory so a read across a reach asks this store only for an eid it
   // may hold. Only the store an app's row names keeps one, and not while its
   // rows are being put back as they were (`#rewindApp`).
@@ -5732,13 +5730,14 @@ export class Store extends Durable {
         this.#get('name')!,
         filter,
       ),
+    now: () => this.#now(),
+    sleep: (ms) => sleep(ms, undefined, clockOf(this.#time)),
+    // Behind the answer, and so no request's round trips (lib/hops.ts).
+    behind: (work) => this.#ctx.waitUntil?.(apart(work)),
+    report: (error, request) => defect(error, { request, store: this.#name() }),
   })
-  // Whether the directory names a filter holding every eid here, as this
-  // incarnation last found it, and when it last made one again.
-  #eidsCurrent = false
   #eidsFilling?: Promise<void>
   #eidsFillOffset = 0
-  #eidsMade = -Infinity
 
   #keepsEids(): boolean {
     if (!this.#sql || !this.#bind.STORE || !this.#bind.BLOBS) return false
@@ -5749,46 +5748,15 @@ export class Store extends Durable {
   }
   #rewinding = false
 
-  // After an answer or a run that may have written: the directory told no
-  // filter where it names one this store has outgrown, before the answer
-  // leaves, and, behind a request's answer (`remake`), the filter made again,
-  // at most once a `REMAKE`: a clock's tick or a socket's message asks the
-  // directory nothing it need not. A read changes nothing, and asks nothing
-  // once a check found the filter current. What fails here is reported, and
-  // fails neither the answer nor the socket's handler it follows.
-  #eidsAfter(wrote: boolean, remake = true): Promise<void> {
-    return this.#eidsKept(wrote, remake).catch((error) =>
+  // After an answer or a run that may have written (@yaks/platform/eid-keeper
+  // `after`). What fails here is reported, and fails neither the answer nor
+  // the socket's handler it follows.
+  async #eidsAfter(wrote: boolean, remake = true): Promise<void> {
+    try {
+      if (this.#keepsEids()) await this.#eids.after(wrote, remake)
+    } catch (error) {
       defect(error, { request: 'eid filter', store: this.#name() })
-    )
-  }
-
-  async #eidsKept(wrote: boolean, remake: boolean): Promise<void> {
-    if (!this.#keepsEids()) return
-    if (wrote || !this.#eidsCurrent) {
-      // What the directory did not hear is said again behind the answer.
-      let told = (tries: number): Promise<boolean | null> =>
-        this.#eids.moved().catch(async (error) => {
-          defect(error, { request: 'eid filter moved', store: this.#name() })
-          if (!tries) return null
-          await sleep(1000, undefined, clockOf(this.#time))
-          return told(tries - 1)
-        })
-      let current = await told(0)
-      if (current == null) this.#ctx.waitUntil?.(apart(() => told(3)))
-      this.#eidsCurrent = !!current
     }
-    if (
-      !remake || this.#eidsCurrent || this.#now() - this.#eidsMade < REMAKE
-    ) return
-    this.#eidsMade = this.#now()
-    // Behind the answer, and so no request's round trips (lib/hops.ts).
-    this.#ctx.waitUntil?.(apart(() =>
-      this.#eids.made().then(
-        (current) => void (this.#eidsCurrent = current),
-        (error) =>
-          defect(error, { request: 'eid filter', store: this.#name() }),
-      )
-    ))
   }
 
   #tell = weighing({

@@ -4519,6 +4519,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.36
         version: link:../query
+      '@yaks/reach':
+        specifier: 0.2.36
+        version: link:../reach
       '@yaks/react':
         specifier: 0.2.36
         version: link:../react

@@ -375,7 +375,8 @@
     "./splash": "./splash.ts",
     "./visitor": "./visitor.ts",
     "./report-audience": "./report-audience.ts",
-    "./toolkit": "./toolkit.ts"
+    "./toolkit": "./toolkit.ts",
+    "./eid-keeper": "./eid-keeper.ts"
   },
   "runs": {
     ".": [
@@ -440,6 +441,7 @@
     "@yaks/provenance": "0.2.36",
     "@yaks/push": "0.2.36",
     "@yaks/query": "0.2.36",
+    "@yaks/reach": "0.2.36",
     "@yaks/render": "0.2.36",
     "@yaks/secrets": "0.2.36",
     "@yaks/session": "0.2.36",
