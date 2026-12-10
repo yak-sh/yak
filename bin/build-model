@@ -1,5 +1,6 @@
 #!/bin/sh
-# Workers Builds deploys one executor release independently from the kernel.
+# Publishes the executor release workers/model/wrangler.toml names; a production
+# kernel build does the same for a release that serves nothing yet.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"

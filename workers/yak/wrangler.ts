@@ -21,6 +21,7 @@ import { openAsBlob } from 'node:fs'
 import type { Metafile } from 'esbuild'
 import { parse, stringify } from 'smol-toml'
 import { imaged } from './sandbox/base.ts'
+import { run as publishModel } from '../model/wrangler.ts'
 import { installed } from '@yaks/cli/dependencies'
 import { releaseAssetKey, releaseScript } from '@yaks/web/release-assets'
 import { once, sleep } from '@yaks/fp'
@@ -834,17 +835,22 @@ export let siblingImages = async (
 
 type Bundle = { entry: string; output: string }
 
-// The executor has an independent Builds connection. Naming it before that
-// project publishes its first release would prevent kernel deployment, so
-// only a fully serving release grants the kernel its service binding.
+// The executor's release is frozen once published (workers/model/wrangler.ts),
+// so a production kernel build publishes the release main names when it has
+// never been published, then binds it. Naming a Worker that does not serve
+// would prevent kernel deployment, so only a fully serving release grants the
+// kernel its service binding.
 
 /** The executor's release name when these arguments are a production deploy
- * and it fully serves; nothing otherwise. Reads no bundle, so it runs while
- * the kernel bundles. */
+ * and it fully serves, publishing it first if it serves nothing; nothing
+ * otherwise. Reads no bundle, so it runs while the kernel bundles. */
 export let executor = async (
   args: string[],
   read: Reads['deployments'] = cloudflare.deployments,
   root = dir,
+  // A no-op for a release published unchanged; refuses (non-zero or throws)
+  // to replace a published release with changed code.
+  publish: () => Promise<number> = () => publishModel(['deploy']),
 ): Promise<string | undefined> => {
   if (
     command(args) != 'deploy' || envs(args).length ||
@@ -855,13 +861,15 @@ export let executor = async (
   if (typeof name != 'string') {
     throw Error('Executor config has no release name')
   }
-  if (!sole(await read(model))) {
-    console.log(
-      `${name}: no fully serving executor release; hosted calls remain inline`,
-    )
-    return
-  }
-  return name
+  if (sole(await read(model))) return name
+  let published = await publish().catch((error) => {
+    console.log(`${name}: executor release not published: ${error}`)
+    return 1
+  })
+  if (published == 0 && sole(await read(model))) return name
+  console.log(
+    `${name}: no fully serving executor release; hosted calls remain inline`,
+  )
 }
 
 /** These arguments with the serving executor {@link executor} named bound as

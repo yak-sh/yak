@@ -15,33 +15,25 @@ deno run -A workers/model/wrangler.ts deploy --dry-run
 ```
 
 The wrapper runs the Wrangler @yaks/cloudflare pins, and reuses the pnpm
-installation and workspace import paths. A push to main deploys through this
-Worker's own Workers Builds connection. The kernel build does not deploy the
-executor.
-
-| Workers Builds setting  | Value                                                                                                                       |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Repository              | `yak-sh/yak`                                                                                                                |
-| Production branch       | `main`                                                                                                                      |
-| Root directory          | repository root                                                                                                             |
-| Build command           | empty                                                                                                                       |
-| Deploy command          | `sh bin/build-model`                                                                                                        |
-| Build variable          | `SKIP_DEPENDENCY_INSTALL=1`                                                                                                 |
-| Build caching           | enabled                                                                                                                     |
-| Watch paths             | `workers/model/*`, `packages/*`, `bin/build-model`, `workers/yak/wrangler.ts`, `workers/yak/package.json`, `pnpm-lock.yaml` |
-| Non-production branches | disabled                                                                                                                    |
+installation and workspace import paths. `sh bin/build-model` (or
+`deno run -A workers/model/wrangler.ts deploy`) publishes the release this
+config names.
 
 The build records the commit and a hash of the bundle, bindings and Wrangler
 pin. It skips an unchanged executor release and refuses to replace a published
 executor release with changed inputs. Give changed code another Worker and
-Workflow name, connect its independent build, and retain prior executor releases
-for their accepted calls. Switching new calls to a release and retiring a
-drained release are kernel integration work.
+Workflow name and retain prior executor releases for their accepted calls.
+
+A production kernel build publishes the release main names when it serves
+nothing yet, then binds it (workers/yak/wrangler.ts `executor`), so renaming the
+release in `wrangler.toml` ships it with the next kernel deploy. A change under
+`workers/model` alone is outside the kernel's watch paths and waits for the next
+one. Retiring a drained release is kernel integration work.
 
 ## Account setup
 
-Create the private R2 bucket `yak-model-receipts` and the Workers Builds
-connection before activation. Bucket creation is an account operation:
+Create the private R2 bucket `yak-model-receipts` before activation. Bucket
+creation is an account operation:
 
 ```sh
 npx --yes --prefer-offline wrangler@4.111.0 r2 bucket create yak-model-receipts
@@ -54,19 +46,14 @@ There is no public route or workers.dev endpoint. Provider credentials are
 forwarded at the executor's outbound boundary; private request objects contain
 no credential values.
 
-Configure the independent build in the Cloudflare dashboard or use a user-scoped
-token with Workers Builds Configuration Edit. Ordinary Worker deployment
-credentials do not configure the repository connection.
-
 ## Kernel integration
 
 A production kernel build inspects this executor release's deployments before
-uploading. It adds the `MODEL` service binding only when one version serves all
-traffic. Before the independent Workers Builds project publishes its first
-release, or when deployment inspection fails, hosted calls keep running inline.
-The next kernel build after publication enables dispatch to the executor;
-staging and local probes keep running inline. The kernel's `MODEL_RECEIPTS`
-binding reads the same private bucket as the executor's `RECEIPTS` binding.
+uploading. It publishes a release that serves nothing yet, then adds the `MODEL`
+service binding only when one version serves all traffic. When publishing or
+deployment inspection fails, hosted calls keep running inline; staging and local
+probes always do. The kernel's `MODEL_RECEIPTS` binding reads the same private
+bucket as the executor's `RECEIPTS` binding.
 
 The kernel freezes the request privately before pinning `inference` on the ask.
 For ask `a`, the `Inference` Workflow parameters are:

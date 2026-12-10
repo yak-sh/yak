@@ -67,13 +67,14 @@ route traffic back to the kernel, remove `PUBLIC_SITE` from the front and
 `PUBLIC_FILES` from the kernel. The kernel's `SITE` and `FILES` bindings serve
 those requests as before.
 
-Hosted model execution has its own [executor release](../model/README.md),
-independently deployed by Workers Builds. A production kernel build adds its
-`MODEL` service binding only after that release has one fully serving version.
-Until then, or if deployment inspection fails, hosted calls run inline. Staging
-and local probes run inline. `MODEL_RECEIPTS` reads the executor's private
-request and receipt bucket. Kernel builds never deploy or replace an executor
-release.
+Hosted model execution has its own [executor release](../model/README.md), a
+Worker and Workflow frozen once published. A production kernel build publishes
+the release `workers/model/wrangler.toml` names when it serves nothing yet, and
+adds its `MODEL` service binding only once that release has one fully serving
+version. If publishing or deployment inspection fails, hosted calls run inline.
+Staging and local probes run inline. `MODEL_RECEIPTS` reads the executor's
+private request and receipt bucket. Kernel builds never replace a published
+executor release.
 
 `MAPS` is the `yak-maps` bucket every app's maps draw from (@yaks/maps,
 maps.ts): the Protomaps planet archive and its label fonts, served read only at

@@ -371,6 +371,9 @@ let withModelConfig = async (check: (kernel: string) => Promise<void>) => {
     Deno.removeSync(root, { recursive: true })
   }
 }
+// A publish that cannot change what serves: the release is frozen, or the
+// build's credentials cannot deploy it.
+let refused = () => Promise.resolve(1)
 for (
   let [name, result, available] of [
     ['unpublished', [], false],
@@ -396,10 +399,15 @@ for (
       let args = ['deploy', '--message', 'commit']
       let bound = modelBound(
         args,
-        await executor(args, (config) => {
-          assertEquals(config, '../model/wrangler.toml')
-          return Promise.resolve(result)
-        }, kernel),
+        await executor(
+          args,
+          (config) => {
+            assertEquals(config, '../model/wrangler.toml')
+            return Promise.resolve(result)
+          },
+          kernel,
+          refused,
+        ),
         kernel,
       )
       try {
@@ -524,6 +532,47 @@ test('a local dev run puts yak-front first and shares its vars with both bound W
     Deno.removeSync(root, { recursive: true })
   }
 })
+
+for (
+  let [name, publish, available] of [
+    ['published', () => Promise.resolve(0), true],
+    ['refused', refused, false],
+    ['failed', () => Promise.reject(Error('no credentials')), false],
+  ] as const
+) {
+  test(`a production build binds a never-published executor release only once it is ${name}`, () =>
+    withModelConfig(async (kernel) => {
+      let served: unknown = []
+      let bound = await executor(
+        ['deploy'],
+        () => Promise.resolve(served),
+        kernel,
+        () => {
+          served = modelDeployment([{ version_id: 'v1', percentage: 100 }])
+          return publish()
+        },
+      )
+      assertEquals(bound, available ? 'model-v1' : undefined)
+    }))
+}
+
+test('a fully serving executor release is bound without publishing', () =>
+  withModelConfig(async (kernel) => {
+    assertEquals(
+      await executor(
+        ['deploy'],
+        () =>
+          Promise.resolve(
+            modelDeployment([{ version_id: 'v1', percentage: 100 }]),
+          ),
+        kernel,
+        () => {
+          throw Error('a serving release must not be published again')
+        },
+      ),
+      'model-v1',
+    )
+  }))
 
 test('local and staging commands leave executor activation to production builds', async () => {
   for (
