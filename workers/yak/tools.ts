@@ -2122,9 +2122,11 @@ let published = async (
     }
   }
   // A store seeded before takes a seed that moved since the newest release:
-  // what it changed, where nobody has changed that row since (T-6780).
+  // what it changed, where nobody has changed that row since (T-6780). Read
+  // once here: recording the release below marks `app` seeded.
+  let reseeding = !!app.seeded
   let willSeed = !repair && deferred?.final !== false && keys.some(seedy) &&
-    (!app.seeded || seedsMoved(pinned, head.files ?? null).length > 0)
+    (!reseeding || seedsMoved(pinned, head.files ?? null).length > 0)
   // The manifest as a value, for its commands (below) and its views.
   let sent = source?.trim() ? read(source, vocabFile) : {}
   // A tool is checked against the names, so the names are all this reads: the
@@ -2589,7 +2591,7 @@ let published = async (
         unwritten(split.mine, vocabFile).map((one) => `\n${one}`).join('') +
         // The data the app came with, said once; a later release whose seed
         // moved says what it brought up to date and what it left.
-        (app.seeded ? resownSaid(sowed, resown) : sownSaid(sowed)) +
+        (reseeding ? resownSaid(sowed, resown) : sownSaid(sowed)) +
         // A word another app in the space already homes: this app writes it,
         // and the answer says where its rows land (T-32728).
         livesIn(uses).map((one) => `\n${one}`).join('') +
