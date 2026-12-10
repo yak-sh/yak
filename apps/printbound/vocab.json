@@ -435,7 +435,7 @@
     },
     "document_status": {
       "tool": true,
-      "description": "Read a book prepare is making: `pending` with progress while it is composed, then its manifest: the title, the product, the interior and cover PDFs and every page's preview, each a `blob` that document_file reads. Show the customer the pages before asking for an address.",
+      "description": "Read a book prepare is making: `pending: true` while it is composed, with `prepared` page previews made of `total` once its pages are counted; then, `pending: false`, its manifest: the title, the product, the interior and cover PDFs and every page's preview, each a `blob` that document_file reads. Show the customer the pages before asking for an address.",
       "revision": "1",
       "floor": "person",
       "readOnly": true,

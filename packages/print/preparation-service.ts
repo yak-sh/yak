@@ -1,5 +1,5 @@
 import { token } from '@yaks/graph/sha256'
-import { DocumentInputError, type Preparation } from './document.ts'
+import { DocumentInputError, type Preparation, progress } from './document.ts'
 import { allowed } from '@yaks/store/caller'
 import { InputError } from './refusal.ts'
 import { preparationRecovery } from './preparation-errors.ts'
@@ -92,7 +92,7 @@ let status = (ports: ServicePorts, row: PreparationRow) =>
       id: row.entity.eid,
       pending: !row.print_preparation_failed,
       preview: ports.preview,
-      prepared: row.print_preparation.state.pages.length,
+      ...progress(row.print_preparation.state),
       ...(row.print_preparation_failed
         ? {
           error: row.print_preparation_failed.refusal === true

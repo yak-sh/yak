@@ -152,6 +152,25 @@ let planned = async (state: Preparation, io: DocumentIO) => {
   })
 }
 
+/** How far a preparation has come: the page previews made, and, once its
+ * interior and cover are made and their pages counted, how many it makes.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let page = {} as never, state = { pages: [page] } as never
+ * equal(progress(state), { prepared: 1 })
+ * let counted = { pages: [page], inspected: { interior: [page, page], cover: [page] } }
+ * equal(progress(counted as never), { prepared: 1, total: 3 })
+ * ``` */
+export let progress = (state: Preparation) => ({
+  prepared: state.pages.length,
+  ...state.inspected
+    ? {
+      total: state.inspected.interior.length + state.inspected.cover.length,
+    }
+    : {},
+})
+
 /** Each call completes one bounded stage. Only immutable artifact references
  * cross the checkpoint; no PDF document or decoded bitmap survives a step. */
 export let advance = async (
@@ -224,8 +243,8 @@ export let advance = async (
     preflight(spec, interior, cover)
     return { ...state, inspected: { interior, cover } }
   }
-  let count = state.inspected.interior.length + state.inspected.cover.length
-  if (state.pages.length < count) {
+  let { prepared, total } = progress(state)
+  if (prepared < total!) {
     let pending = [
       ...state.inspected.interior.map((page) => ({
         page,
