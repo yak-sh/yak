@@ -25,7 +25,8 @@ rm -rf "$bin/.yak"
 # A command checks node_modules against the lockfile only when the lockfile is
 # newer than pnpm's record of its last install, which the check moves forward
 # when they agree: otherwise every command would start a second Deno first.
-# What an install prints goes to stderr: stdout is the command's answer.
+# An install is quiet (packages/cli/dependencies.ts); what a failed one prints
+# goes to stderr: stdout is the command's answer.
 cat >"$bin/yak" <<EOF
 #!/bin/sh
 [ '$root/node_modules/.pnpm/lock.yaml' -nt '$root/pnpm-lock.yaml' ] ||

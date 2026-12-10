@@ -123,17 +123,20 @@ export let installed = async (
     remove(root, ['.', ...members(root)].map((path) => `${path}/node_modules`))
     if (source && await linkWorkspace(source, root)) return true
   }
-  // pnpm's progress goes to stderr: whatever installs, a command building its
-  // runtime snapshot (./runtime.ts) among them, keeps stdout for its answer.
-  let child = spawnCommand('pnpm', {
+  // An install says nothing to whoever ran the command that needed it: a `yak`
+  // call's output is an agent's tool result and a session's report, and a
+  // landing that moved a dependency makes the next call install. Only a failed
+  // install shows what pnpm said.
+  let { code, stdout, stderr } = await spawnCommand('pnpm', {
     args: ['install', '--frozen-lockfile', '--prefer-offline'],
     cwd: root,
     stdin: 'null',
-    stdout: 'piped',
-  }).spawn()
-  for await (let chunk of child.stdout) await platform.stderr.write(chunk)
-  let { code } = await child.status
-  if (code) throw new Error(`pnpm install in ${root} exited ${code}`)
+  }).output()
+  if (code) {
+    await platform.stderr.write(stdout)
+    await platform.stderr.write(stderr)
+    throw new Error(`pnpm install in ${root} exited ${code}`)
+  }
   await io.writeTextFile(installedFrom(root), lockfile)
   return true
 }
