@@ -1427,6 +1427,7 @@ test('an unknown property names the component joining two kinds', () => {
         properties: {
           shelf: { type: 'string', ref: 'entity' },
           volume: { type: 'string', ref: 'book' },
+          publication: { type: 'string', ref: 'entity' },
         },
       },
       label: {
@@ -1437,12 +1438,50 @@ test('an unknown property names the component joining two kinds', () => {
         },
       },
     },
-    kinds: { shelf: {}, book: {} },
+    kinds: { shelf: {}, book: {}, publication: { is: ['book', 'label'] } },
   })
   let message = assertThrows(() => w.aim('shelf.book'), Unknown).message
   assertStringIncludes(message, '.placement.shelf=…&.placement.volume=…')
   assert(!message.includes('.shelf&.book'))
   assert(!message.includes('.label.'))
+  let kindOnly = assertThrows(() => w.aim('shelf.publication'), Unknown)
+  assertStringIncludes(
+    kindOnly.message,
+    '.placement.shelf=…&.placement.publication=…',
+  )
+})
+
+test('an unknown property names a join between components without kinds', () => {
+  let w = loadVocab({
+    $defs: {
+      artifact: {
+        component: true,
+        properties: { size: { type: 'number' } },
+      },
+      call: {
+        component: true,
+        properties: { name: { type: 'string' } },
+      },
+      built: {
+        component: true,
+        properties: {
+          artifact: { type: 'string', ref: 'artifact' },
+          call: { type: 'string', ref: 'call' },
+        },
+      },
+      attachment: {
+        component: true,
+        properties: {
+          artifact: { type: 'string', ref: 'artifact' },
+          call: { type: 'string' },
+        },
+      },
+    },
+  })
+  let message = assertThrows(() => w.aim('artifact.call'), Unknown).message
+  assertStringIncludes(message, '.built.artifact=…&.built.call=…')
+  assert(!message.includes('.artifact&.call'))
+  assert(!message.includes('.attachment.'))
 })
 
 // A name alone that no component has is refused with where to look: the

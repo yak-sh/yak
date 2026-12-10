@@ -1008,10 +1008,10 @@ let NAMES = new Set(['name', 'label', 'title'])
 let TITLE = 'title'
 let RARE = 3
 
-// A generic entity reference can name its target in the property, as in
-// member{space, person, role}.
+// Reference targets may be components without a kind. A generic entity
+// reference can name its target in the property, as in member{space, person}.
 let joining = (v: Vocab, from: string, to: string): string[] => {
-  if (from == to || !v.kind(to)?.is.length) return []
+  if (from == to || !(v.comp(to) || v.kind(to)?.is.length)) return []
   return v.all.flatMap((c) => {
     if (c == from || c == to) return []
     let refs = v.props(c).map((p) => {
