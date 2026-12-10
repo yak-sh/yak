@@ -12,7 +12,7 @@ import {
   type SideView,
 } from '@yaks/platform/side-parts'
 import type { Env } from './env.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
 import type { Beside } from './operator-page.ts'
 import { spaceHost, url } from '@yaks/platform/host'

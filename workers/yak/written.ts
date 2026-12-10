@@ -36,14 +36,13 @@ import { Stale } from '@yaks/graph/errors'
 import { derivedEid, mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import {
-  type App,
   appAbout,
   appDraftOf,
   type Directory,
   type Row,
-  type Space,
   writtenOf,
 } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { assetKey, atRelease, filesAt, filesIn, viewOf } from './release.ts'
 import { vouched, type Who } from './session.ts'
 import { refuse } from '@yaks/tools/arguments'

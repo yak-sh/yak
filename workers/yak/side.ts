@@ -30,13 +30,8 @@ import {
 } from '@yaks/platform/side-rows'
 import type { Env } from './env.ts'
 import { visitDayRows, visitRows } from './views.ts'
-import {
-  type App,
-  appRoleRows,
-  type Directory,
-  type Space,
-  walkTo,
-} from './directory.ts'
+import { appRoleRows, type Directory, walkTo } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { warmApps } from './app-warm.ts'
 import { type Listed, listedRows, listedSpace } from '@yaks/platform/space-apps'
 import {

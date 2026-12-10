@@ -67,7 +67,7 @@ import type { Face } from '@yaks/platform/connections-page'
 import { esc, markup, raw } from './html.ts'
 import { unesc } from '@yaks/platform/escape'
 
-import type { Panes, Role } from './directory.ts'
+import type { Panes, Role } from '@yaks/platform/directory-types'
 
 import { qr } from './referral.ts'
 

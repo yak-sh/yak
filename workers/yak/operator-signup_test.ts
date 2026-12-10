@@ -26,7 +26,7 @@ import { stores } from './app-store-probe.ts'
 import { appVocab } from './vocab.ts'
 import { declared } from './directory-fixture.ts'
 import type { Env } from './env.ts'
-import type { Role } from './directory.ts'
+import type { Role } from '@yaks/platform/directory-types'
 
 let { env, dir } = platform('signup-operator')
 let spaceId = crypto.randomUUID(), member = crypto.randomUUID()

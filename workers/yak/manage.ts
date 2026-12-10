@@ -14,13 +14,8 @@ import { lookingAhead } from '@yaks/ui/ahead'
 import { apex, spaceHost, url as hostUrl } from '@yaks/platform/host'
 import { browserImmutable } from '@yaks/platform/kept'
 import { heard, type Said, telling, unsaid } from '@yaks/platform/cookie'
-import {
-  directory,
-  directoryAt,
-  type Seat,
-  type Space,
-  walkTo,
-} from './directory.ts'
+import { directory, directoryAt, type Seat, walkTo } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import type { Env } from './env.ts'
 import type { Beside } from './operator-page.ts'

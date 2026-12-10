@@ -12,7 +12,8 @@ import {
   sessionPackage,
   sessionStep,
 } from '@yaks/platform/lenses'
-import type { App, Directory, Space } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { storeName } from './directory.ts'
 import type { Objects } from '@yaks/blob'
 import { pins } from '@yaks/platform/versions'

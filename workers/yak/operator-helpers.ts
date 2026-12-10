@@ -30,7 +30,7 @@ import type { OperatorStore } from './operator-store.ts'
 import { type Args } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Operator } from './operator.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 
 export let helperParent = async (
   store: OperatorStore,

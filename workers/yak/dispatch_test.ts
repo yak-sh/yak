@@ -25,7 +25,7 @@ import { faultOf } from '@yaks/tracker/report'
 import { COOKIE, seal, sign } from '@yaks/platform/token'
 import { tokenOf as grantToken } from './grants.ts'
 import { paging } from './page-token.ts'
-import type { App, Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { space as spaceOf } from './directory-fixture.ts'
 import {
   ahead,

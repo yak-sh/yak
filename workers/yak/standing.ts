@@ -40,13 +40,8 @@ import { once } from '@yaks/fp'
 import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
 import { clock } from './timing.ts'
 import { r2Objects, r2RawObjects } from './lib/objects.ts'
-import {
-  type App,
-  META_STORE,
-  releaseOf,
-  type Space,
-  url,
-} from './directory.ts'
+import { META_STORE, releaseOf, url } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import type { Host } from '@yaks/platform/host'
 import {

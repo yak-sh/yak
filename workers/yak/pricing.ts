@@ -5,7 +5,7 @@
 // (@yaks/platform/price), so a new one reaches new buyers only.
 import { type Interval, INTERVALS, type Price } from '@yaks/platform/price'
 import { type Host, url } from '@yaks/platform/host'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { refusedSell, selling } from './sell.ts'
 import { type Args } from './tool.ts'
 import { flag, refuse } from '@yaks/tools/arguments'

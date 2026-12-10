@@ -41,14 +41,12 @@ import { Button, Card, Empty, Icon, Stack } from '@yaks/ui/parts'
 import { WAS } from '@yaks/platform/operator-approval-card'
 import type { Env } from './env.ts'
 import {
-  type App,
   type Directory,
   directoryOf,
-  type Panes,
-  type Space,
   url as appUrl,
   walkTo,
 } from './directory.ts'
+import type { App, Panes, Space } from '@yaks/platform/directory-types'
 import { chatRows } from './connections.ts'
 import { reachOf } from './operator-reach.ts'
 import { background, caught } from '@yaks/workerd/defects'

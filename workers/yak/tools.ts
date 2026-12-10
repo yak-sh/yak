@@ -162,9 +162,7 @@ import { glance, perusal, peruse } from './files_read.ts'
 import { drawn, ICON_SVG } from './raster.ts'
 import { type Unfound, unfound, unfoundSaid } from '@yaks/platform/asset-url'
 import {
-  type Access,
   addresses,
-  type App,
   appStore,
   clamped,
   daysLeft,
@@ -183,16 +181,20 @@ import {
   META_STORE,
   MODES,
   NO_UPTAKE,
-  type Preview,
   ranked,
   RESERVED,
-  type Role,
-  type Space,
   stamp,
   TITLE,
   unspaced,
   url,
 } from './directory.ts'
+import type {
+  Access,
+  App,
+  Preview,
+  Role,
+  Space,
+} from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { isFleetAddress } from '@yaks/platform/bots'
 import { HELD, previewing } from './newcomer.ts'

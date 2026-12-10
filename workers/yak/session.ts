@@ -20,7 +20,8 @@
 // mint one (identity.ts) and the router the renewal hangs off (index.ts) are
 // elsewhere; what a session is belongs beside who is asking.
 import { COOKIE, cookie, opened, seal, sign } from '@yaks/platform/token'
-import type { Directory, Role } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { Role } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { apex, type Host } from '@yaks/platform/host'
 import { ADDRESS, hostOf } from '@yaks/platform/routes'

@@ -15,13 +15,12 @@ import { type Offer } from './pages.ts'
 import { invited as invitationPage } from './signin-pages.ts'
 import { aloud, peopleOwned, type Person, shown } from './people.ts'
 import {
-  type App,
   type Directory,
   directoryRows,
   type Held,
   type Listing,
-  type Space,
 } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { platformVocab } from './vocab.ts'
 import { within } from '@yaks/workerd/defects'

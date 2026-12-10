@@ -28,14 +28,8 @@ import type { Bundle } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { type ReviewDelivery, sendReview } from '@yaks/workflow/effects'
 import type { Answer } from './apps.ts'
-import {
-  type App,
-  appStore,
-  directory,
-  directoryOf,
-  type Space,
-  walkTo,
-} from './directory.ts'
+import { appStore, directory, directoryOf, walkTo } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { itsApp } from './dispatch.ts'
 import { bound, type Env } from './env.ts'

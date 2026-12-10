@@ -7,7 +7,7 @@
 // drawn from, and serves a picture a side of a round is.
 import type { Matches } from '@yaks/platform/operator-matches'
 import type { Env } from './env.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
 import { operatorDoor } from './build-door.ts'
 import { fileAnswer } from './updates.ts'

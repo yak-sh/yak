@@ -1,7 +1,7 @@
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import type { Args, Ctx, Tool } from './tool.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
 import { inSpace, SPACE } from './tool.ts'
 import { refuse, rejected, str } from '@yaks/tools/arguments'

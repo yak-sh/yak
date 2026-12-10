@@ -9,7 +9,7 @@ import { approvals, asker, ROOM } from './operator-approvals.ts'
 import { pressAnswer } from './operator-private.ts'
 import { chatRows } from './operator-rooms.ts'
 import type { Env } from './env.ts'
-import type { Role, Space } from './directory.ts'
+import type { Role, Space } from '@yaks/platform/directory-types'
 
 let store = operatorMemory()
 let person = crypto.randomUUID(), session = crypto.randomUUID()

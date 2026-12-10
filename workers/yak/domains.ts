@@ -21,12 +21,8 @@ import {
 import type { Env } from './env.ts'
 import { apex, APEX_WAYS, ready } from '@yaks/domains/attach'
 import { apex as hostApex, type Host } from '@yaks/platform/host'
-import {
-  type Directory,
-  type Host as Hostname,
-  type Space,
-  stamp,
-} from './directory.ts'
+import { type Directory, type Host as Hostname, stamp } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { unveiled } from './newcomer.ts'
 import { token } from '@yaks/graph/sha256'
 import { CallError } from '@yaks/tools/errors'

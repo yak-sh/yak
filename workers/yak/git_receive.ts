@@ -13,7 +13,8 @@ import { type Bundle } from '@yaks/graph'
 import { spaceHost } from '@yaks/platform/host'
 import { owned } from '@yaks/platform/versions'
 import { CallError } from '@yaks/tools/errors'
-import { type App, appStore, type Space } from './directory.ts'
+import { appStore } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import {
   atCommit,
   held,

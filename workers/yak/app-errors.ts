@@ -3,7 +3,7 @@
 import { type Built, line, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { sign } from '@yaks/tracker/ticket'
-import type { App, Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
 import { elapsed, recall, writing } from '@yaks/workerd/hops'

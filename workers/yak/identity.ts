@@ -116,10 +116,10 @@ import {
   idOf,
   newcomerIs,
   type Row,
-  type Space,
   testIs,
   unspaced,
 } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { type Book, listing, through } from './grant-rows.ts'
 import {
   doomed,

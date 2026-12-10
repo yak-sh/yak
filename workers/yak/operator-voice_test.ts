@@ -4,7 +4,7 @@
 import { equal, test } from '@yaks/testing'
 import { operatorAnswer } from './operator-page.ts'
 import type { Env } from './env.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { mint } from '@yaks/graph'
 
 let person = mint()

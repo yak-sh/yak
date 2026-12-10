@@ -10,7 +10,7 @@ import {
   type Reply,
   workerReply,
 } from '@yaks/platform/app-command'
-import { type App, type Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { commandWorker, workerBreak } from './dispatch.ts'
 import type { Env } from './env.ts'
 import { toolsOf } from './declaration.ts'

@@ -10,7 +10,7 @@ import {
 } from '@yaks/platform/operator-browser'
 import type { Told, Tool, ToolContext } from '@yaks/session'
 import { unbase64 } from './bytes.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import type { OperatorStore } from './operator-store.ts'
 

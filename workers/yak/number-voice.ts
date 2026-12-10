@@ -12,9 +12,9 @@ import {
   idOf,
   type PhoneLine,
   type Row,
-  type Space,
   stamp,
 } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
 import { spaceNow } from './model-spend.ts'

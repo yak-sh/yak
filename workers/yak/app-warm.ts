@@ -4,7 +4,7 @@
 // unchanged: its worker is started through the platform's wrapper, which
 // answers the start itself (dispatch.ts `WARMING`), so none of the app's code
 // is asked anything and its pages are gated as they always are.
-import type { App, Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { scriptOf, storeName } from './directory.ts'
 import type { Env } from './env.ts'
 import { nowhere, script, scriptName, WARMING } from './dispatch.ts'

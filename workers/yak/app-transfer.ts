@@ -18,10 +18,10 @@ import {
   fetch,
   idOf,
   type Row,
-  type Space,
   type Walk,
   walkTo,
 } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { bound, type Env } from './env.ts'
 import type { Who } from './session.ts'
 import { vouched } from './session.ts'

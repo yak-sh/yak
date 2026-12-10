@@ -17,7 +17,7 @@ import {
 // (`updatesAcross`).
 import type { Bundle } from '@yaks/graph'
 import { bound, type Env } from './env.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { operatorDoor } from './build-door.ts'

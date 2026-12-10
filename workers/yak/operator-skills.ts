@@ -17,7 +17,7 @@ import { caught } from '@yaks/workerd/defects'
 import { vouched, type Who } from './session.ts'
 import { asCaller, type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Upstream } from '@yaks/platform/upstream'
 
 /** The Builder's route answering {@link kept}. */

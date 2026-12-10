@@ -10,7 +10,7 @@
 import type { Mail } from '@yaks/domains/attach'
 import { MailPending } from '@yaks/resend/box-queue'
 import { caught } from '@yaks/workerd/defects'
-import type { MailDomain } from './directory.ts'
+import type { MailDomain } from '@yaks/platform/directory-types'
 import { mailHost } from './domains.ts'
 import type { Env } from './env.ts'
 import { MAIL_VIA, mailDomains } from './mail-domains.ts'

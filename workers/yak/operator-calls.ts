@@ -69,7 +69,8 @@ import {
   type Turns,
   turns,
 } from '@yaks/speech'
-import { directoryOf, type Space } from './directory.ts'
+import { directoryOf } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { defect } from '@yaks/workerd/defects'
 import { opened, seal } from '@yaks/platform/token'

@@ -2,7 +2,8 @@
 // stored report left empty.
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import { type App, appStore, type Space } from './directory.ts'
+import { appStore } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { ADA, seeded } from './serving-data-probe.ts'

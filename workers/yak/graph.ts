@@ -477,11 +477,11 @@ import { type Reach, read, written } from './reach.ts'
 import { vouched, vouchedAs, type Who } from './session.ts'
 import {
   mailbox,
-  type Role,
   SEED_DIRECTORY,
   stamp,
   whereaboutsAsked,
 } from './directory.ts'
+import type { Role } from '@yaks/platform/directory-types'
 import { monthOf, rowDollars } from '@yaks/platform/meter'
 import type { Payer } from '@yaks/durable-object/ceiling'
 import { beside, computed, type Reached, reached } from '@yaks/api/reached'

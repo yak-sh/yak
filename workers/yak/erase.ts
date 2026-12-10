@@ -36,7 +36,6 @@ import { wiped } from './build-door.ts'
 import { reachChanged, toolsOf, viewsMoved } from './declared.ts'
 import {
   addresses,
-  type App,
   appStore,
   clamped,
   type Directory,
@@ -47,10 +46,10 @@ import {
   type PhoneLine,
   ranked,
   type Row as DirRow,
-  type Space,
   storeName,
   url,
 } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { drop } from './dispatch.ts'
 import { deleteBindings } from './bindings.ts'

@@ -122,14 +122,8 @@ import type { Bundle, Comp, Taken } from '@yaks/graph'
 import { hooked, refusal } from '@yaks/hook'
 import { givenOf, loginFields } from '@yaks/connections/form'
 import { reveal, SECRET } from '@yaks/secrets'
-import {
-  type App,
-  appStore,
-  directory,
-  scriptOf,
-  type Space,
-  walkTo,
-} from './directory.ts'
+import { appStore, directory, scriptOf, walkTo } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { ceilings } from '@yaks/platform/plans'

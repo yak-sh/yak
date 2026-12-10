@@ -18,14 +18,8 @@ import { durable, INTENT, Pending } from '@yaks/api/log'
 import { FILED } from '@yaks/api/refuse'
 import { misfit, Refused, STATUS, status } from '@yaks/graph/errors'
 import { CallError, claimConflict } from '@yaks/tools/errors'
-import {
-  type App,
-  appStore,
-  META_STORE,
-  ranked,
-  type Space,
-  storeName,
-} from './directory.ts'
+import { appStore, META_STORE, ranked, storeName } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { vouched, type Who } from './session.ts'
 import { edits, mode } from '@yaks/member'

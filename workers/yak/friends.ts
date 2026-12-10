@@ -23,13 +23,8 @@ import { type Built, line, sub } from '@yaks/query'
 import { ordered } from '@yaks/platform/presence'
 import { friendsOf, friendWhereabouts, standingsOf } from './friend-reads.ts'
 import { nameOf } from './names.ts'
-import {
-  type Directory,
-  directory,
-  fetch,
-  type Seat,
-  type Space,
-} from './directory.ts'
+import { type Directory, directory, fetch, type Seat } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { bound, type Env } from './env.ts'
 import type { Who } from './session.ts'
 import { vouched } from './session.ts'

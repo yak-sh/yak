@@ -3,14 +3,8 @@
 // integration live in directory-signed and graph tests, not this decision test.
 import { clock, equal, ok, test, throws } from '@yaks/testing'
 import { answered, renewing, running } from './agent.ts'
-import {
-  type App,
-  appStore,
-  type Directory,
-  META,
-  type Role,
-  type Space,
-} from './directory.ts'
+import { appStore, type Directory, META } from './directory.ts'
+import type { App, Role, Space } from '@yaks/platform/directory-types'
 import {
   EPOCH,
   type ServingCopyDoor,

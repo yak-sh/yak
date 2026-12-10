@@ -1,4 +1,4 @@
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Settings as PageSettings } from '@yaks/platform/operator-settings'
 
 /** The Operator's settings, as its page and its door speak them. Its persona

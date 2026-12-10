@@ -7,7 +7,8 @@ import { assert, assertEquals } from '@std/assert'
 import { CallError } from '@yaks/tools'
 import { apart, type Ctx, noApp, ownSpace, seatIn } from './tool.ts'
 import { rejected } from '@yaks/tools/arguments'
-import type { App, Directory, Space } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { narrowed } from './grants.ts'
 
 test("a door's 4xx is a refusal with its code, and a 5xx a defect", () => {

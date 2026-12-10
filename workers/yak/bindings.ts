@@ -3,7 +3,7 @@
 // on retry and a failed deploy never strands storage without an owner.
 import { line } from '@yaks/query'
 import { sha256, token } from '@yaks/graph/sha256'
-import type { App } from './directory.ts'
+import type { App } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'

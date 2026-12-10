@@ -9,7 +9,8 @@
 // to read off the log.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import type { App, Directory, Gallery, Space } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { App, Gallery, Space } from '@yaks/platform/directory-types'
 import {
   bound,
   card,

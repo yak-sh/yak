@@ -13,13 +13,8 @@ import { type Bundle, identityEid } from '@yaks/graph'
 import { CallError } from '@yaks/tools'
 import { durable } from './testing.ts'
 import { Store } from './graph.ts'
-import {
-  type App,
-  appStore,
-  draftStore,
-  type Space,
-  storeName,
-} from './directory.ts'
+import { appStore, draftStore, storeName } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { storeOf } from './speaks.ts'
 import type { Env } from './env.ts'
 import { vouched, type Who } from './session.ts'

@@ -4444,6 +4444,9 @@ importers:
       '@yaks/doc':
         specifier: 0.2.36
         version: link:../doc
+      '@yaks/domains':
+        specifier: 0.2.24
+        version: link:../domains
       '@yaks/draft':
         specifier: 0.2.36
         version: link:../draft
@@ -4585,6 +4588,9 @@ importers:
       '@yaks/tracker':
         specifier: 0.2.36
         version: link:../tracker
+      '@yaks/tunnel':
+        specifier: 0.2.36
+        version: link:../tunnel
       '@yaks/ui':
         specifier: 0.2.36
         version: link:../ui

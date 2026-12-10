@@ -23,7 +23,7 @@ import {
   voices,
 } from '@yaks/speech'
 import type { Tool } from '@yaks/session'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { attachmentBytes } from './attachments.ts'
 import { keepFile, madeFiles } from './operator-channels.ts'

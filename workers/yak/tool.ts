@@ -36,16 +36,14 @@ import {
 import type { Steps } from '@yaks/tools/title'
 import type { Image } from '@yaks/tools/value'
 import {
-  type App,
   appStore,
   type Directory,
   inTrash,
   META_STORE,
   type Page,
-  type Role,
   type Seat,
-  type Space,
 } from './directory.ts'
+import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { bound, type Env } from './env.ts'
 import { directory } from './directory.ts'
 import * as directoryPart from './directory.ts'

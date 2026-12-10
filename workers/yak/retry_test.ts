@@ -3,7 +3,7 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStrictEquals } from '@std/assert'
 import { operatorDoor, WALKED, WALKTHROUGH, wiped } from './build-door.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { space as spaceOf } from './directory-fixture.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'

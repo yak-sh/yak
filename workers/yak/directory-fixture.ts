@@ -1,6 +1,7 @@
 import type { Env } from './env.ts'
 import { type Declaration, keepDeclaration } from './declaration.ts'
-import { type App, type Directory, releaseOf, type Space } from './directory.ts'
+import { type Directory, releaseOf } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 
 /** What a deploy keeps beside the release it selects, for a fixture that
  * stamps an app's version instead of deploying: by default no words and no

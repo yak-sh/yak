@@ -12,7 +12,7 @@ import { and, eq, fields, list } from '@yaks/query/core'
 import type { Graph } from '@yaks/graph'
 import { attachmentKey } from './attachment-key.ts'
 import { FILES } from './operator-file-marks.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Kept, Read } from '@yaks/platform/operator-draw'
 export type { Read }
 

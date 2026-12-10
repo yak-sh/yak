@@ -21,13 +21,8 @@ import { cmp } from '@yaks/fp'
 import { addressId, format, names as numbered, short } from '@yaks/id'
 import { derivedEid } from '@yaks/graph/identity'
 import * as dirPart from './directory.ts'
-import {
-  type App,
-  appStore,
-  directory,
-  type Space,
-  stamp,
-} from './directory.ts'
+import { appStore, directory, stamp } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { bound, type Env } from './env.ts'
 import { sessionAt, vouched, type Who } from './session.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'

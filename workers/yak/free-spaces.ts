@@ -6,7 +6,8 @@
 // whose person has none of their own, on that space's row as
 // `role_free_spaces{owner, editor, viewer}`.
 import * as dirPart from './directory.ts'
-import { directory, type Role, stamp } from './directory.ts'
+import { directory, stamp } from './directory.ts'
+import type { Role } from '@yaks/platform/directory-types'
 import { freeSpaces } from '@yaks/platform/plans'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'

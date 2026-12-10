@@ -28,7 +28,7 @@ import {
 } from '@yaks/connections'
 import type { Tool } from '@yaks/session'
 import type { Env } from './env.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { addingAt, ctxOf, ownConnections, settling } from './connections.ts'

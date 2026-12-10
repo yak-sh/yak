@@ -3,7 +3,8 @@ import { assert, assertEquals, assertRejects } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { type Trash, trashOrder, type TrashPage } from '@yaks/graph/trash'
 import { d1 } from '../../packages/d1/testing.ts'
-import type { Directory, Space } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import {
   restoreCredential,

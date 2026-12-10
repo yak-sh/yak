@@ -9,12 +9,8 @@ import {
 import { mode, reads } from '@yaks/member'
 import { mayCall } from '@yaks/tools/declared'
 import { toolsOf } from './declaration.ts'
-import {
-  type App,
-  appRoleFor,
-  type Directory,
-  type Space,
-} from './directory.ts'
+import { appRoleFor, type Directory } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
 

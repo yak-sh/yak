@@ -9,7 +9,8 @@ import { storage } from '@yaks/sqlite'
 import { archetypes } from '@yaks/archetype'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { numbered, platformVocab } from './vocab.ts'
-import { type App, directoryRows, type Row } from './directory.ts'
+import { directoryRows, type Row } from './directory.ts'
+import type { App } from '@yaks/platform/directory-types'
 import { pruned } from './written.ts'
 
 let vocab = platformVocab()

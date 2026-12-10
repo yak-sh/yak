@@ -21,7 +21,7 @@ import {
 // (`prefixes`). A key under no app's prefix still counts for the space, so the
 // apps' files can sum to less than the space's. The shapes, `Held` and
 // `Holding`, are @yaks/platform/standing's.
-import type { App, Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Held, Holding } from '@yaks/platform/standing'
 
 let sum = (ns: Iterable<number>) => [...ns].reduce((a, b) => a + b, 0)

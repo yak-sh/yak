@@ -35,14 +35,13 @@ import {
   woven,
 } from './apps.ts'
 import {
-  type App,
   appStore,
   directory,
   type PreviewLink,
   releaseOf,
-  type Space,
   url as appUrl,
 } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import * as directoryPart from './directory.ts'
 import { copyOf } from './directory-copy.ts'
 import {

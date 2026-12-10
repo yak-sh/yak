@@ -1,6 +1,7 @@
 // The gallery's browser door uses the same installation as the connector.
 import { writes } from '@yaks/member'
-import type { Directory, Space } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { refusing } from '@yaks/workerd/defects'
 import { createElement as h } from 'react'

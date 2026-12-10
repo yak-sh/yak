@@ -1,7 +1,7 @@
 // Expiry suspends temporary stores with their original receipt and bytes.
 // Time passing never authorizes a permanent purge.
 import { Refused } from '@yaks/graph/errors'
-import type { App, Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 
 export type Context = { app: App; space: Space }
 export type Expiry = {

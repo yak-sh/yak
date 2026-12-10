@@ -7,7 +7,7 @@ import { keptAt } from '@yaks/platform/kept'
 import { fetch, keptBytes, PREFIX } from './files.ts'
 import { declarationOf, keepDeclaration } from './declaration.ts'
 import { platform } from './serving-probe.ts'
-import type { App, Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { type Tally, tallying } from '@yaks/workerd/hops'
 
 let { env, files } = platform()

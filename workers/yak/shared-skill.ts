@@ -24,13 +24,8 @@ import { score } from '@yaks/names'
 // a link to its source and holds none of its text. Either is reviewed before
 // it is listed.
 import type { Actor } from '@yaks/graph'
-import {
-  NO_UPTAKE,
-  type SkillOffer,
-  type Space,
-  stamp,
-  type Uptake,
-} from './directory.ts'
+import { NO_UPTAKE, type SkillOffer, stamp, type Uptake } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import {
   credit,
   hostable,

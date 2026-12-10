@@ -3,13 +3,8 @@ import type { Arrival, Keyword } from '@yaks/phone'
 import { Blocked, keyword } from '@yaks/phone'
 import { formKeyword } from '@yaks/forms/text'
 import { type Bundle, derivedEid, type Graph } from '@yaks/graph'
-import {
-  appStore,
-  directoryOf,
-  type Role,
-  type Space,
-  url as urlOf,
-} from './directory.ts'
+import { appStore, directoryOf, url as urlOf } from './directory.ts'
+import type { Role, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { apart } from './tool.ts'

@@ -27,6 +27,7 @@ import { type Level, writes } from '@yaks/member'
 import { directory } from './directory.ts'
 import { onceRead, restart, type Restartable } from '@yaks/platform/running'
 import * as dirPart from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Settings } from './operator-settings.ts'
 import type { Env } from './env.ts'
 import { caught, refusing, stopped } from '@yaks/workerd/defects'
@@ -1146,7 +1147,7 @@ export class Builder extends Durable {
   override async alarm(): Promise<void> {
     if (this.ceiling.stopped(true)) return await super.alarm()
     let revivals = this.#revivals
-    let space: dirPart.Space | null
+    let space: Space | null
     try {
       let eid = this.ctx.id?.name
       if (!eid) {
@@ -1255,7 +1256,7 @@ export class Builder extends Durable {
             if (!store.marks?.get(CHANNELED)) return waiting()
             let backup = () =>
               (this.#ctx.storage as Bookmarked).getCurrentBookmark!()
-            let place: Promise<dirPart.Space | null> | undefined
+            let place: Promise<Space | null> | undefined
             let space = () =>
               place ??= import('@yaks/platform/operator-root')
                 .then(({ spaceOf }) => spaceOf(store))

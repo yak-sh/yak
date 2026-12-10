@@ -1,6 +1,7 @@
 import { instrumentEid } from '@yaks/platform/instrument'
 import { claim, settled, type Visit, visitAt } from '@yaks/platform/visits'
-import { type App, type Space, storeName } from './directory.ts'
+import { storeName } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { storeOf } from './speaks.ts'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'

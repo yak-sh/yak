@@ -163,7 +163,7 @@ let extract = async (
 
 export let extractor = (
   env: Stored['env'],
-  space: import('./directory.ts').Space,
+  space: import('@yaks/platform/directory-types').Space,
   body: ArrayBuffer | (() => Promise<ReadableStream<Uint8Array>>),
   name: string,
   mime?: string,

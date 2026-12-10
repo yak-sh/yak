@@ -24,13 +24,8 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Choice, Conflict } from '@yaks/journal'
 import type { Door } from '@yaks/durable-object/door'
-import {
-  type App,
-  appStore,
-  type Directory,
-  directoryOf,
-  type Space,
-} from './directory.ts'
+import { appStore, type Directory, directoryOf } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { builderOf, SPACE } from './build-door.ts'
 import { instrumentEid } from '@yaks/platform/instrument'

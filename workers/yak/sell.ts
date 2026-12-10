@@ -62,15 +62,13 @@ import type {
 } from '@yaks/host/payments'
 import * as dirPart from './directory.ts'
 import {
-  type App,
   appStore,
   type Directory,
   directory,
-  type Seller,
-  type Space,
   stamp,
   url as appUrl,
 } from './directory.ts'
+import type { App, Seller, Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import {
   confirmFundraiser,

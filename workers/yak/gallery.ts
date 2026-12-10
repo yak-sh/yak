@@ -59,15 +59,14 @@ import { mediaTypeOf, type Objects } from '@yaks/blob'
 import { blobPrefix } from './blob-key.ts'
 import { opened, seal } from '@yaks/platform/token'
 import {
-  type App,
   type Directory,
   NO_UPTAKE,
   type OnOffer,
   type Shared,
-  type Space,
   stamp,
   url,
 } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import {
   type Reputation,

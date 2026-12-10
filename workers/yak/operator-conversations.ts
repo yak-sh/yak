@@ -15,7 +15,7 @@ import {
   transcriptBack,
 } from '@yaks/session'
 import { changes } from '@yaks/session/wait'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { type Args } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Operator } from './operator.ts'

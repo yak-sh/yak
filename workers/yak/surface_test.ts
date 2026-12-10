@@ -31,7 +31,7 @@ import { TOOLS } from './tools.ts'
 import { platformVocab } from './vocab.ts'
 import { HAS_NOTES, passage, section } from './standing.ts'
 import type { Entry } from './standing.ts'
-import type { App, Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 
 // The shapes a classifier reads as an instruction about content. Small on
 // purpose: an imperative about the call ("pass the files in one call", "leave

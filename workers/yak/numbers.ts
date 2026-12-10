@@ -31,13 +31,12 @@ import { next } from '@yaks/wake'
 import { token } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import {
-  type App,
   type Directory,
   directoryOf,
   type PhoneLine,
-  type Space,
   stamp,
 } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { requested } from './confirm.ts'
 import type { Env } from './env.ts'
 import { reserved, settled } from './model-spend.ts'

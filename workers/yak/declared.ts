@@ -28,7 +28,8 @@
 // in is reachable on the web and not here, because a call names an app by slug
 // and has no space to resolve it against — the door would have to remember
 // which apps this session has opened, and it remembers nothing (mcp.ts).
-import { type App, appStore, type Directory, type Space } from './directory.ts'
+import { appStore, type Directory } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { CallError } from '@yaks/tools/errors'

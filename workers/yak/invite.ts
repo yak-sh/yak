@@ -32,14 +32,8 @@ import { roleGrants } from '@yaks/platform/app-roles'
 import { token } from '@yaks/graph/sha256'
 import { mode, reads } from '@yaks/member'
 import { opened, seal } from '@yaks/platform/token'
-import {
-  type App,
-  type Directory,
-  type Role,
-  type Space,
-  stamp,
-  url,
-} from './directory.ts'
+import { type Directory, stamp, url } from './directory.ts'
+import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { reachChanged } from './declared.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'

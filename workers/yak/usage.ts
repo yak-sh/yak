@@ -43,10 +43,10 @@ import {
   directory,
   type MeteredApp,
   type MeteredSpace,
-  type Space,
   stampInPages,
   storeName,
 } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import {
   capped,
   type Counts,

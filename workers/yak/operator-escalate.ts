@@ -31,7 +31,7 @@ import {
   type Tool,
   type ToolContext,
 } from '@yaks/session'
-import type { Role, Space } from './directory.ts'
+import type { Role, Space } from '@yaks/platform/directory-types'
 import { proofOf, type Request, SMS } from './operator-channels.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { rootAt, whoseOf } from '@yaks/platform/operator-root'

@@ -63,13 +63,8 @@ import { writes } from '@yaks/member'
 import { acceptsOf, filed } from './uploads.ts'
 import { Untaken } from '@yaks/blob/upload'
 import * as dirPart from './directory.ts'
-import {
-  type App,
-  appStore,
-  directory,
-  directoryOf,
-  type Space,
-} from './directory.ts'
+import { appStore, directory, directoryOf } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { bound, type Env, type Inbound } from './env.ts'
 import { signupAddress, url } from '@yaks/platform/host'
 import { KERNEL, metaOf } from '@yaks/platform/meta'

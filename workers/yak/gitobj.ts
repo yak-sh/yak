@@ -52,7 +52,7 @@ import {
   pruneHistory,
   revivedHistory,
 } from '@yaks/platform/git-history'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 
 export { MAIN, refEid }
 

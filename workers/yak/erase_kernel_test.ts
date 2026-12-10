@@ -12,7 +12,7 @@ import {
 } from '@std/assert'
 import { test } from '@yaks/testing'
 import { ticket } from './erase.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import {
   apexPost,
   attach,

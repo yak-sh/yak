@@ -13,7 +13,7 @@ import {
 } from '@yaks/model'
 import { queryMemory } from '@yaks/durable-object'
 import type { Env } from './env.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { OperatorStore } from './operator-store.ts'
 import { owns } from '@yaks/platform/operator-access'
 import { attachmentKey } from './attachment-key.ts'

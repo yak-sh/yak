@@ -9,14 +9,13 @@
 // posted as a candidate over release '0', then selected by the first request
 // that names the release.
 import {
-  type App,
   appStore,
   type Directory,
   releaseOf,
-  type Space,
   storeAt,
   storeName,
 } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { type Declaration, declarationOf } from './declaration.ts'
 import { ACCEPTED } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'

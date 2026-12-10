@@ -1,4 +1,5 @@
-import type { App, Directory, Role, Space } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { App, Role, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 
 /** Pressing Join: the grant written, and the space's people told who joined,

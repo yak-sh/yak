@@ -31,7 +31,8 @@ import {
   tallyEid,
 } from '@yaks/platform/newcomer-builds'
 import { type Directory, idOf, newcomerIs, stamp } from './directory.ts'
-import type { Preview, Row, Space } from './directory.ts'
+import type { Row } from './directory.ts'
+import type { Preview, Space } from '@yaks/platform/directory-types'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Env as Platform } from './env.ts'
 import { handover, naming } from './handover.ts'

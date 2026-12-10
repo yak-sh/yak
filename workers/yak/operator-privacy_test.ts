@@ -12,7 +12,7 @@ import { seenBy } from '@yaks/platform/operator-access'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { platform } from './testing.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 
 let store = operatorMemory()
 let [

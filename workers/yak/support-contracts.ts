@@ -27,11 +27,11 @@ import { operatorDoor } from './build-door.ts'
 import {
   type Directory,
   directoryOf,
-  type Space,
   stamp,
   type Walk,
   walkTo,
 } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
 import { nothingHere, page } from './pages.ts'

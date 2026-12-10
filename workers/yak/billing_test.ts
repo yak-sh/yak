@@ -21,7 +21,7 @@ import {
   wanted,
 } from './billing.ts'
 import { plans } from './payments.ts'
-import type { Plan } from './directory.ts'
+import type { Plan } from '@yaks/platform/directory-types'
 import { tierOf } from '@yaks/platform/plans'
 import { begun } from '@yaks/platform/trial'
 

@@ -72,11 +72,11 @@ import {
   idOf,
   newcomerIs,
   type Row,
-  type Space,
   SPACE_PARTS,
   spaceOf,
   testIs,
 } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import { type Tally, tally } from '@yaks/platform/trial'
 import {

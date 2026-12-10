@@ -14,7 +14,8 @@
 // door would leave the read cache answering the old one for a TTL.
 
 import * as dirPart from './directory.ts'
-import { type Directory, directory, type Space, stamp } from './directory.ts'
+import { type Directory, directory, stamp } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
 import { budget, monthOf, starterOf } from '@yaks/platform/meter'

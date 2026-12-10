@@ -400,7 +400,8 @@
     "./operator-conversation": "./operator-conversation.ts",
     "./operator-conversation-browser": "./operator-conversation-browser.ts",
     "./door": "./door.ts",
-    "./meta": "./meta.ts"
+    "./meta": "./meta.ts",
+    "./directory-types": "./directory-types.ts"
   },
   "runs": {
     ".": [
@@ -501,7 +502,9 @@
     "html2canvas-pro": "2.6.6",
     "@yaks/match": "0.2.36",
     "@yaks/wake": "0.2.36",
-    "@yaks/d1": "0.2.36"
+    "@yaks/d1": "0.2.36",
+    "@yaks/domains": "0.2.24",
+    "@yaks/tunnel": "0.2.36"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

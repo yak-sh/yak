@@ -6,7 +6,7 @@
 // `askGoogle`), never handing the token on.
 import type { Bundle } from '@yaks/graph'
 import { known } from '@yaks/connections'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { addingAt, ctxOf, ownConnection } from './connections.ts'
 import { askGoogle } from './operator-google.ts'
 import { type Args, type Ctx, inSpace, SPACE } from './tool.ts'

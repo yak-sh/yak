@@ -28,7 +28,8 @@ import {
   setCap,
 } from './billing.ts'
 import { caught, defect } from '@yaks/workerd/defects'
-import type { Directory, Space } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { sentence } from './html.ts'
 import { payments, shareDonationAccount, via } from './payments.ts'

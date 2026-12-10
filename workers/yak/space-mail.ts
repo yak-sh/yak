@@ -21,13 +21,8 @@ import { apex, spaceHost } from '@yaks/platform/host'
 import type { DomainRecord } from '@yaks/host/senders'
 import { MailPending } from '@yaks/resend/box-queue'
 import { caught } from '@yaks/workerd/defects'
-import {
-  type App,
-  type Directory,
-  directoryOf,
-  type Space,
-  stamp,
-} from './directory.ts'
+import { type Directory, directoryOf, stamp } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import type { Env } from './env.ts'
 import { MAIL_VIA, mailDomains } from './mail-domains.ts'

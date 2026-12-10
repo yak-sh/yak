@@ -1,7 +1,7 @@
 import { parseHTML } from 'linkedom'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import type { App } from './directory.ts'
+import type { App } from '@yaks/platform/directory-types'
 import { markup } from './html.ts'
 import { appsView, fixing, operated } from '@yaks/platform/space-apps-view'
 import { chatPath } from '@yaks/platform/routes'

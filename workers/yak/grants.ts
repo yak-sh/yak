@@ -29,13 +29,8 @@ import { opened, seal } from '@yaks/platform/token'
 import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { type Line, line } from '@yaks/query'
-import {
-  type Directory,
-  type Reach,
-  type Role,
-  type Seat,
-  type Space,
-} from './directory.ts'
+import { type Directory, type Seat } from './directory.ts'
+import type { Reach, Role, Space } from '@yaks/platform/directory-types'
 import { admin } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 

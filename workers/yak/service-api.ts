@@ -1,6 +1,7 @@
 // App pages and workers use the same scoped service operations as commands.
 import { CallError, refused } from '@yaks/tools/errors'
-import type { App, Directory, Space } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { itsApp } from './dispatch.ts'
 import type { Who } from './session.ts'

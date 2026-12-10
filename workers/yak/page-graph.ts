@@ -15,13 +15,8 @@ import {
   friendsStatus,
   playLink,
 } from '@yaks/platform/app-friends'
-import {
-  type App,
-  appStore,
-  type Directory,
-  type Space,
-  url,
-} from './directory.ts'
+import { appStore, type Directory, url } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { ACROSS } from '@yaks/platform/door'
 import type { Env } from './env.ts'
 import { metaOf } from '@yaks/platform/meta'

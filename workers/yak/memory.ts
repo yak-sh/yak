@@ -19,7 +19,7 @@
 // memory's sentence lives. Nothing breaks either way.
 import { heard, LAST, line, passage } from '@yaks/memory'
 import type { Bundle } from '@yaks/graph'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
 import { listedIn } from './package-tools.ts'

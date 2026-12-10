@@ -8,7 +8,8 @@ import {
   assertThrows,
 } from '@std/assert'
 import type { ByDay } from '@yaks/ui/chart'
-import type { Row, Space } from './directory.ts'
+import type { Row } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { line } from '@yaks/query'
 import { TILES } from './admin.ts'
 import {
@@ -826,7 +827,7 @@ test('every reading is written, however many pages they fill', async () => {
 
 test('each reading writes a row its days, and a space its apps added up', async () => {
   let app = (eid: string, slug: string) =>
-    ({ eid, slug, meter: null }) as unknown as dirPart.App
+    ({ eid, slug, meter: null }) as unknown as App
   let { entities } = await measured(
     [{
       space: { eid: 's', slug: 'ada', meter: null } as Space,
@@ -862,7 +863,7 @@ test('a reading writes only the apps it moved', async () => {
       eid,
       slug: eid,
       meter: { ...none(), month: '2026-09', requests, files: 0, at },
-    }) as unknown as dirPart.App
+    }) as unknown as App
   let today = NOW.toISOString()
   let yesterday = new Date(NOW.getTime() - 86_400_000).toISOString()
   let { entities } = await measured(

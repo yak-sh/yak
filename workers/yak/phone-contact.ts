@@ -1,7 +1,8 @@
 // Proving a new number is shared by settings and conversation contacts.
 // Existing holders keep their number; only a texted code can replace it.
 import type { Env } from './env.ts'
-import { directoryOf, type Space } from './directory.ts'
+import { directoryOf } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { meta } from './speaks.ts'
 import { codeText, mayText, mint, spend, visitor } from './signin.ts'
 import { REPLIES, texts } from './operator-texts.ts'

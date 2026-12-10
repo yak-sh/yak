@@ -13,7 +13,7 @@ import {
 } from '@yaks/platform/door'
 import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { type Settings, worn } from './operator-settings.ts'
 import type { Env } from './env.ts'
 import { acting, vouched, type Who } from './session.ts'

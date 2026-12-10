@@ -7,7 +7,7 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test, until } from '@yaks/testing'
 import { domainsApi } from '../../packages/resend/testing.ts'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import {
   arrives,
   client,

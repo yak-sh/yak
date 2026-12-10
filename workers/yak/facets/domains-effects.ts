@@ -32,7 +32,7 @@ import { inStore } from './directory-effects.ts'
 import type { Directory } from '../directory.ts'
 import type { Options } from './store.ts'
 import type { Env } from '../env.ts'
-import type { MailDomain } from '../directory.ts'
+import type { MailDomain } from '@yaks/platform/directory-types'
 import {
   customOf,
   provision,

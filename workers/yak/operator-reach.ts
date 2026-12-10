@@ -10,7 +10,8 @@
 // let it into is for whoever writes at home, and someone with no seat here
 // reaches none of it.
 import { writes } from '@yaks/member'
-import type { Directory, Reach, Role, Space, Walk } from './directory.ts'
+import type { Directory, Walk } from './directory.ts'
+import type { Reach, Role, Space } from '@yaks/platform/directory-types'
 import { refuse } from '@yaks/tools/arguments'
 
 let RANK: Role[] = ['viewer', 'editor', 'owner']

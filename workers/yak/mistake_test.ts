@@ -8,7 +8,7 @@ import { ram } from '@yaks/ram'
 import { answered } from '@yaks/platform/meta'
 import { mistaken } from './mistake.ts'
 import { breaks, folds, line, type Seen } from './unseen.ts'
-import type { App } from './directory.ts'
+import type { App } from '@yaks/platform/directory-types'
 
 let words = loadVocab([{
   $defs: {

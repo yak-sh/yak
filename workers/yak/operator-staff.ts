@@ -10,12 +10,13 @@
 // its own people directly.
 import { line } from '@yaks/query'
 import type { Tool } from '@yaks/session'
-import { directoryOf, type Space } from './directory.ts'
+import { directoryOf } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { recentOf, updatesText, workingOf } from './operator-glance.ts'
 import { door, waiting } from './operator-handoff.ts'
 import type { OperatorStore } from './operator-store.ts'
-import type { Reach } from './directory.ts'
+import type { Reach } from '@yaks/platform/directory-types'
 import { refuse } from '@yaks/tools/arguments'
 
 /** What one space's Operator is doing for a person, as its space tells it. */

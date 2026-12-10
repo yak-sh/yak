@@ -7,7 +7,8 @@ import { equal, ok, test } from '@yaks/testing'
 import { delivered } from '@yaks/stripe/testing'
 import { platform } from './directory-rows-probe.ts'
 import { paymentDoor } from './payment-doors.ts'
-import { type Space, stamp } from './directory.ts'
+import { stamp } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import {
   buyable,
   capped,

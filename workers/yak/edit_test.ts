@@ -5,7 +5,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { aloneOf, editOf, seenBadge } from './apps.ts'
-import type { App, Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { pageScript } from './page-script.ts'
 import { assets } from './binding-probe.ts'
 import { chatPath } from '@yaks/platform/routes'

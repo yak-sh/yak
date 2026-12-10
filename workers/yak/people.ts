@@ -4,15 +4,8 @@
 // friend can't get in" has the same first step on both (T-123886). It is the
 // owner's alone: an invitation names an address the owner typed, and that is
 // nobody else's to read.
-import {
-  type App,
-  type Directory,
-  type Held,
-  type Listing,
-  type Role,
-  type Space,
-  walkTo,
-} from './directory.ts'
+import { type Directory, type Held, type Listing, walkTo } from './directory.ts'
+import type { App, Role, Space } from '@yaks/platform/directory-types'
 import type { Host } from '@yaks/platform/host'
 import type { Bundle } from '@yaks/graph'
 import { conjoin, line, whole } from '@yaks/query'

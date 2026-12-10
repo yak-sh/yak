@@ -82,6 +82,7 @@ import { connected, named, reaching, ROWS, searching } from './agent.ts'
 import { scope as queryScope } from '@yaks/platform/query-line'
 import { anonymous, asked, opened, READS, scope } from './anon.ts'
 import * as dirPart from './directory.ts'
+import type { App } from '@yaks/platform/directory-types'
 import { directory, url } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { ledger } from './ledger.ts'
@@ -458,7 +459,7 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
   let machine = activityMachine(meta?.[MACHINE_META])
   let agent = meta?.[CLIENT_META] == 'yak' ? 'yak' : auth.agent ?? UNNAMED
   let apps = new Map<string, ActivityApp>()
-  let app = ({ eid, slug }: Pick<dirPart.App, 'eid' | 'slug'>) => {
+  let app = ({ eid, slug }: Pick<App, 'eid' | 'slug'>) => {
     if (apps.size < 2) apps.set(eid, { id: eid, name: slug })
   }
   let on = (reach: Reach[], rows: Bundle[]) => {

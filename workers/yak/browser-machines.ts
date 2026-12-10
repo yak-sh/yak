@@ -6,7 +6,8 @@ import { sha256 } from '@yaks/graph/sha256'
 import type { BrowserMachine } from '@yaks/platform/managed-browser-wire'
 import type { RegisteredMachine } from '@yaks/spawn/machines'
 import { builderOf, SPACE } from './build-door.ts'
-import type { Directory, Space } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 
 export let browserRelayed = (env: Env, machine: BrowserMachine): Relay => ({

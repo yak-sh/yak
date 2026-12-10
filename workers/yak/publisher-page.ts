@@ -13,12 +13,8 @@
 // (domains.ts), or else its own subdomain. The installs are counted when the
 // page is read, never stored, the way each listing counts its own
 // (gallery-row.ts `reputation`).
-import {
-  type Directory,
-  NO_UPTAKE,
-  type SkillOffer,
-  type Space,
-} from './directory.ts'
+import { type Directory, NO_UPTAKE, type SkillOffer } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { card, listed, openable, type Shown } from './gallery.ts'
 import { pageAt, PUBLISHER, publisherAt } from '@yaks/platform/routes'

@@ -109,16 +109,14 @@ import { included, type ReadPartial } from '@yaks/platform/partials'
 import { languageAt, LANGUAGES } from '@yaks/copy'
 import { door as publicDoor, served as publicFile } from './public-files.ts'
 import {
-  type App,
   appStore,
   daysLeft,
   type Directory,
   directory,
-  type Role,
-  type Space,
   storeName,
   url as urlOf,
 } from './directory.ts'
+import type { App, Role, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import {
   ahead,

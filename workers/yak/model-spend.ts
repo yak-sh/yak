@@ -15,10 +15,10 @@ import {
   directoryOf,
   META_STORE,
   type Row,
-  type Space,
   spaceOf,
   stamp,
 } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Namespace } from '@yaks/durable-object/door'
 import { meta } from './speaks.ts'
 import { reached, valuesOnly } from '@yaks/workerd/hops'

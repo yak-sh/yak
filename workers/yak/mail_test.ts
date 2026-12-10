@@ -46,7 +46,8 @@ import {
   transport,
 } from './post.ts'
 import { mailFrom } from '@yaks/platform/host'
-import { type App, type Host, seeding, type Space } from './directory.ts'
+import { type Host, seeding } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 
 test('an app writes from a local part at the apex, or at its mail domain', () => {
   assertEquals(mailFrom('ada', 'cookbook'), 'ada.cookbook@yaks.app')

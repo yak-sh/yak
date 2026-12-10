@@ -28,16 +28,15 @@ import { cleanup, clock, test, until } from '@yaks/testing'
 import * as apps from './apps.ts'
 import * as fileDoor from './files.ts'
 import {
-  type App,
   appAbout,
   appStore,
   directory,
   type Row,
-  type Space,
   spaceOf,
   stamp,
   storeName,
 } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { pageScript } from './page-script.ts'
 import { badged, badgeOf } from '@yaks/platform/woven'
 import { CLIENT_SCRIPT, readAsset } from './site-assets-probe.ts'

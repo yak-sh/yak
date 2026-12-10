@@ -1,6 +1,7 @@
 import { assertEquals, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
-import type { Reach, Seat } from './directory.ts'
+import type { Seat } from './directory.ts'
+import type { Reach } from '@yaks/platform/directory-types'
 import { readingReach } from './operator-reach.ts'
 
 let home = { eid: 'home' } as Seat['space']

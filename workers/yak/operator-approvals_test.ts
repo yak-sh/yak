@@ -33,7 +33,7 @@ import { updatesOf, updating } from './operator-updates.ts'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import type { Env } from './env.ts'
 import type { OperatorStore } from './operator-store.ts'
-import type { Role, Space } from './directory.ts'
+import type { Role, Space } from '@yaks/platform/directory-types'
 
 let SECRET = 'secret'
 let place = crypto.randomUUID()

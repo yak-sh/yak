@@ -4,7 +4,7 @@ import { within } from '@yaks/workerd/defects'
 import { assertEquals } from '@std/assert'
 import { warmApp, warmApps } from './app-warm.ts'
 import { WARMING } from './dispatch.ts'
-import type { App, Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { STUCK } from './wake.ts'
 

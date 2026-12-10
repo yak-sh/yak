@@ -16,7 +16,8 @@
 // and only a ticket erases it.
 import { apex, type Host } from '@yaks/platform/host'
 import { bullets, confirmation, envelope } from '@yaks/platform/letters'
-import type { Directory, Space } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { opened, seal } from '@yaks/platform/token'
 import { mail } from './mail.ts'

@@ -17,7 +17,8 @@
 // Inviting yourself is against the terms, and is watched (the admin's
 // Invites page), never refused here.
 import type { Plans } from '@yaks/host/payments'
-import type { Directory, Referral, Space } from './directory.ts'
+import type { Directory, Referral } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'

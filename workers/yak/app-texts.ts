@@ -32,7 +32,8 @@ import {
   type Sender,
   stoppedBy,
 } from '@yaks/phone'
-import { type App, appStore, directoryOf, type Space } from './directory.ts'
+import { appStore, directoryOf } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { countedTexts } from './meter.ts'

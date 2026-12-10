@@ -5,7 +5,7 @@
 // are mcp_test.ts's, through the whole kernel.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import type { App, Space } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
 import {
   type Entry,

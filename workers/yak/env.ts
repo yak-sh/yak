@@ -400,7 +400,10 @@ export type Env = {
   DIRECTORY?: Fetcher
   GIT_PACKS?: {
     refresh(
-      space: Pick<import('./directory.ts').Space, 'eid' | 'store'>,
+      space: Pick<
+        import('@yaks/platform/directory-types').Space,
+        'eid' | 'store'
+      >,
       tip: string,
     ): Promise<void>
   }

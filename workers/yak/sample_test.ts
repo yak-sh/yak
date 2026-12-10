@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertNotEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { type App, directoryOf, storeAt } from './directory.ts'
+import { directoryOf, storeAt } from './directory.ts'
+import type { App } from '@yaks/platform/directory-types'
 import { storeOf } from './speaks.ts'
 import type { Env } from './env.ts'
 import { connector, fresh, owned, txt, vocabFile } from './probe.ts'

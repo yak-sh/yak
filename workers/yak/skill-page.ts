@@ -19,7 +19,8 @@
 // yaks.app hosts shows its licence notice; one whose licence allows no copy
 // shows a link to its source in place of its instructions
 // (shared-skill.ts `linked`).
-import type { Directory, SkillOffer, Space } from './directory.ts'
+import type { Directory, SkillOffer } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { caught } from '@yaks/workerd/defects'
 import { publisherAt } from '@yaks/platform/routes'

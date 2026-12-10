@@ -25,8 +25,10 @@
 // joining; a grant already written stays until member_remove takes it, as
 // any grant does.
 import { line, parse, stringify, sub } from '@yaks/query'
-import type { Directory, Role, Space } from './directory.ts'
-import { type App, appStore } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { Role, Space } from '@yaks/platform/directory-types'
+import { appStore } from './directory.ts'
+import type { App } from '@yaks/platform/directory-types'
 import { declarationOf } from './declaration.ts'
 import type { Env } from './env.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'

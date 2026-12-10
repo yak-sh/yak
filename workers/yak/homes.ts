@@ -14,13 +14,8 @@ import type { VocabDoc } from '@yaks/vocab'
 import { Denied, mode, reads } from '@yaks/member'
 import { borrowed } from '@yaks/reach'
 import { sandboxed } from '@yaks/platform/installs'
-import {
-  type App,
-  appRoleStanding,
-  type Directory,
-  type Role,
-  type Space,
-} from './directory.ts'
+import { appRoleStanding, type Directory } from './directory.ts'
+import type { App, Role, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import type { Reach } from './reach.ts'
 import type { Who } from './session.ts'

@@ -3,7 +3,7 @@
 // (operator-channels.ts `keepFile`). That digest is its attachment id: what
 // the conversation calls it, and what library_add and sandbox_write read it by.
 import { artifactBytes, type Blobs, prefixed } from '@yaks/blob'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { r2Objects } from './lib/objects.ts'
 import { refuse } from '@yaks/tools/arguments'

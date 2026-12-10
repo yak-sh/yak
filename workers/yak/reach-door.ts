@@ -138,10 +138,10 @@ import { caught, defect } from '@yaks/workerd/defects'
 import {
   type Directory,
   directoryAt,
-  type Role,
   type Seat,
   url as appUrl,
 } from './directory.ts'
+import type { Role } from '@yaks/platform/directory-types'
 import { fetchOf } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { jittered } from '@yaks/durable-object/resets'

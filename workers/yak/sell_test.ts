@@ -27,7 +27,7 @@ import {
 } from './sell.ts'
 import { packed, type Paid, unpacked } from '@yaks/host/payments'
 import { fee, rate } from '@yaks/platform/fee'
-import type { Space } from './directory.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { space as spaceOf } from './directory-fixture.ts'
 import { page as drawn } from './site/mod.ts'
 

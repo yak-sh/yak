@@ -1,4 +1,5 @@
-import { type App, type Directory, type Space } from './directory.ts'
+import { type Directory } from './directory.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Args, Ctx, Out } from './tool.ts'
 
 export let DEMO = 'yourname'

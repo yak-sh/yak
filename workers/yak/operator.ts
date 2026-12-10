@@ -141,12 +141,8 @@ import { worded } from '@yaks/tools'
 import { keepResult, resultValue } from './results.ts'
 import { outputView } from '@yaks/context'
 import type { Handlers } from '@yaks/effects'
-import {
-  type Directory,
-  directoryOf,
-  type Role,
-  type Space,
-} from './directory.ts'
+import { type Directory, directoryOf } from './directory.ts'
+import type { Role, Space } from '@yaks/platform/directory-types'
 import { readingReach } from './operator-reach.ts'
 import {
   localReach,

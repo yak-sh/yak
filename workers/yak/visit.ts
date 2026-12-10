@@ -21,7 +21,8 @@ import {
   storeCookie,
   type Visit,
 } from '@yaks/platform/visits'
-import type { App, Directory } from './directory.ts'
+import type { Directory } from './directory.ts'
+import type { App } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import type { Host } from '@yaks/platform/host'
 import { KERNEL } from '@yaks/platform/meta'
