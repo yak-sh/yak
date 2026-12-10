@@ -3,7 +3,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Directory, Seat } from './directory.ts'
 import { answer, at } from './install.ts'
-import { sign } from './lib/token.ts'
+import { sign } from '@yaks/platform/token'
 import { dataset } from './testing.ts'
 import { connector, kernel, signIn, unique } from './probe.ts'
 

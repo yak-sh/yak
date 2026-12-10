@@ -2,7 +2,7 @@ import { settingsDrafts } from '@yaks/platform/settings-drafts'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { vouched, type Who } from './session.ts'
-import { vaultOf } from './vault.ts'
+import { vaultOf } from '@yaks/platform/vault'
 
 export let settingsDraft = (
   req: Request,

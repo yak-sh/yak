@@ -36,7 +36,7 @@ import {
 import { rootOf } from './operator-root.ts'
 import { clock, test, until } from '@yaks/testing'
 import { line } from '@yaks/query'
-import { opened, seal, sign } from './lib/token.ts'
+import { opened, seal, sign } from '@yaks/platform/token'
 import { calling, streamDoor, type Ticket } from './operator-calls.ts'
 import type { Bundle } from '@yaks/graph'
 import { manage } from './manage.ts'

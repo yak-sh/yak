@@ -13,7 +13,7 @@ import { assertRejects, assertThrows } from '@std/assert'
 import { Denied } from '@yaks/member'
 import { attributed } from './attribution.ts'
 import { browserOf, SESSION } from './session.ts'
-import { COOKIE, seal } from './lib/token.ts'
+import { COOKIE, seal } from '@yaks/platform/token'
 
 let vocab = loadVocab({
   $defs: {

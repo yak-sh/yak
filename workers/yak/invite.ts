@@ -31,7 +31,7 @@ import type { Bundle } from '@yaks/graph'
 import { roleGrants } from '@yaks/platform/app-roles'
 import { token } from '@yaks/graph/sha256'
 import { mode, reads } from '@yaks/member'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import {
   type App,
   type Directory,

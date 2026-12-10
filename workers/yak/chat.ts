@@ -86,7 +86,7 @@ import { named } from '@yaks/session/turn'
 let need = async () => ({
   ...await import('@yaks/connections'),
   ...await import('./connections.ts'),
-  ...await import('./vault.ts'),
+  ...await import('@yaks/platform/vault'),
   ...await import('./directory.ts'),
   ...await import('./meta.ts'),
   ...await import('@yaks/workerd/defects'),

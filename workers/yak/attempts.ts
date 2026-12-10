@@ -11,7 +11,7 @@
 import { reveal, sealed, secretEid, unsealed } from '@yaks/secrets'
 import type { Env } from './env.ts'
 import { KERNEL, meta } from './meta.ts'
-import { vaultOf } from './vault.ts'
+import { vaultOf } from '@yaks/platform/vault'
 
 // The vault's name for an attempt of one kind waiting on its return.
 let nameOf = (kind: string, state: string) => `${kind}:${state}`

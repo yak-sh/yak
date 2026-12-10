@@ -1,7 +1,7 @@
 import { COOKIE, cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
 import { apex, type Host } from '@yaks/platform/host'
 import { hostOf } from '@yaks/platform/routes'
-import { cookie, opened, verify } from './lib/token.ts'
+import { cookie, opened, verify } from '@yaks/platform/token'
 import type { Env } from './env.ts'
 
 export { HOST_COOKIE } from '@yaks/platform/cookie'

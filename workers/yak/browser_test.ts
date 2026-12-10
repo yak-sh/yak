@@ -11,7 +11,7 @@ import {
   signIn,
   vocabFile,
 } from './probe.ts'
-import { COOKIE, sign, verify } from './lib/token.ts'
+import { COOKIE, sign, verify } from '@yaks/platform/token'
 import { browserOf, SESSION } from './session.ts'
 
 type Row = Record<string, Record<string, unknown> | undefined>

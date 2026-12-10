@@ -46,7 +46,7 @@
 //
 // A forged pass fails its mac before any read. A letter's signed pass selects
 // only its own code, so an old link spends none of another browser's tries.
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import { type Row, type Rows, shelf } from './grants.ts'
 import { line } from '@yaks/query'
 import { onZone } from '@yaks/platform/routes'

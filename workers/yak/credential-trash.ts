@@ -9,7 +9,7 @@ import type { Kind } from './confirm.ts'
 import { type Directory, idOf, type Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { vouched, type Who } from './session.ts'
-import { vaulted, vaultOf } from './vault.ts'
+import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { refuse } from './tool.ts'
 
 export type Credential = Trashed & {

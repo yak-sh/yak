@@ -7,7 +7,7 @@ import {
   assertRejects,
   assertStringIncludes,
 } from '@std/assert'
-import { COOKIE, sign } from './lib/token.ts'
+import { COOKIE, sign } from '@yaks/platform/token'
 import {
   allowed,
   client,

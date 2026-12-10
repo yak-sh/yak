@@ -379,7 +379,9 @@
     "./eid-keeper": "./eid-keeper.ts",
     "./running": "./running.ts",
     "./query-line": "./query-line.ts",
-    "./trash-wire": "./trash-wire.ts"
+    "./trash-wire": "./trash-wire.ts",
+    "./vault": "./vault.ts",
+    "./token": "./token.ts"
   },
   "runs": {
     ".": [
@@ -478,7 +480,8 @@
     "@yaks/html": "0.2.36",
     "html2canvas-pro": "2.6.6",
     "@yaks/match": "0.2.36",
-    "@yaks/wake": "0.2.36"
+    "@yaks/wake": "0.2.36",
+    "@yaks/d1": "0.2.36"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

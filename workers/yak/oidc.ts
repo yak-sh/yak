@@ -28,8 +28,8 @@ import {
 } from '@yaks/oauth'
 import { type Registered, registered } from '@yaks/connections'
 import { url } from '@yaks/platform/host'
-import { cookieValue, opened, seal } from './lib/token.ts'
-import { vaulted, vaultOf } from './vault.ts'
+import { cookieValue, opened, seal } from '@yaks/platform/token'
+import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 

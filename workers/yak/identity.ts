@@ -90,7 +90,7 @@ import {
   type OAuthHelpers,
   OAuthProvider,
 } from '@cloudflare/workers-oauth-provider'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import {
   agentsOf,
   disconnect,

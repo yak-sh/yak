@@ -57,7 +57,7 @@
 import { r2Objects } from './lib/objects.ts'
 import { mediaTypeOf, type Objects } from '@yaks/blob'
 import { blobPrefix } from './blob-key.ts'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import {
   type App,
   type Directory,

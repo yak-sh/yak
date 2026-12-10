@@ -6,7 +6,7 @@ import {
   assertMatch,
   assertStringIncludes,
 } from '@std/assert'
-import { opened } from './lib/token.ts'
+import { opened } from '@yaks/platform/token'
 import { test, until } from '@yaks/testing'
 import {
   connector,

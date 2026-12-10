@@ -4,7 +4,7 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { owns } from '@yaks/member'
 import { instrumentEid } from '@yaks/platform/instrument'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 
 export type SaleAccess = { buyer?: string | null; via?: string | null }
 export type Buyer = {

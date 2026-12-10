@@ -1,6 +1,6 @@
 import { scriptBrowser } from '@yaks/browser/script'
 import { type Env, hasScriptBrowser } from './env.ts'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 
 /** Each Dynamic Worker gets its own signed browser references. The loader
  * accepts a Worker service binding and keeps its props in the parent Worker. */

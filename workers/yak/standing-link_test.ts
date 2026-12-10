@@ -1,7 +1,7 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import { connector, kernel, signIn } from './probe.ts'
-import { cookieValue, verify } from './lib/token.ts'
+import { cookieValue, verify } from '@yaks/platform/token'
 
 let k = await kernel(), owner = await signIn(k), visitor = await signIn(k)
 let post = (
@@ -36,11 +36,12 @@ await k.dir.stamp({
     phone: { number: '+12025550123' },
   }],
 })
-let phoneCookie = `yak_session=${await (await import('./lib/token.ts')).sign({
-  person: phonePerson,
-  space: null,
-  exp: Math.floor(Date.now() / 1000) + 3600,
-}, k.secret)}`
+let phoneCookie = `yak_session=${await (await import('@yaks/platform/token'))
+  .sign({
+    person: phonePerson,
+    space: null,
+    exp: Math.floor(Date.now() / 1000) + 3600,
+  }, k.secret)}`
 let phoneLink = new URL(
   (await (await post('/login/link', phoneCookie, {})).json()).url,
 )

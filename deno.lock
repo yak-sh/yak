@@ -5412,6 +5412,7 @@
             "npm:@yaks/code@0.2.36",
             "npm:@yaks/connections@0.2.36",
             "npm:@yaks/copy@0.2.36",
+            "npm:@yaks/d1@0.2.36",
             "npm:@yaks/data-editor@0.2.36",
             "npm:@yaks/doc@0.2.36",
             "npm:@yaks/draft@0.2.36",

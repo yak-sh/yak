@@ -5,7 +5,7 @@
 // provider only for an agent's token, so a page served to a signed-in browser
 // does not compile the sign-in door (T-148770).
 import { type Host, url as hostUrl } from '@yaks/platform/host'
-import { verify } from './lib/token.ts'
+import { verify } from '@yaks/platform/token'
 import { sessionCookie } from './browser-cookie.ts'
 import { type Directory, directory, type Role } from './directory.ts'
 import { copyOf } from './directory-copy.ts'

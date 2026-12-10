@@ -7,7 +7,7 @@
 //
 // It shares the browser session's revocation and expiry. The role is read
 // live on every call, like the cookie's.
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { sha256 } from '@yaks/graph/sha256'
 import { SESSION } from './session.ts'

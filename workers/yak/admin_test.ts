@@ -19,7 +19,7 @@ import type { Meter } from '@yaks/platform/meter'
 import { STARTER } from '@yaks/platform/plans'
 import { analytics, platform } from './testing.ts'
 import type { Env } from './env.ts'
-import { COOKIE, sign } from './lib/token.ts'
+import { COOKIE, sign } from '@yaks/platform/token'
 import { drawn } from './render/mod.ts'
 import { referralEid } from './referral.ts'
 

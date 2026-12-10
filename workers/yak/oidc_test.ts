@@ -11,7 +11,7 @@ import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { platform } from './testing.ts'
 import { KERNEL, meta } from './meta.ts'
-import { COOKIE, cookieValue, verify } from './lib/token.ts'
+import { COOKIE, cookieValue, verify } from '@yaks/platform/token'
 import * as identity from './identity.ts'
 import { NOT_FINISHED, PROVIDERS, UNVERIFIED } from './oidc.ts'
 

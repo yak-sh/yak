@@ -36,7 +36,7 @@ import {
   spaceAct,
   unique,
 } from './probe.ts'
-import { COOKIE, cookieValue, verify } from './lib/token.ts'
+import { COOKIE, cookieValue, verify } from '@yaks/platform/token'
 import { SENDS } from './signin.ts'
 import { NO_MAIL, NO_MAILBOX, NOT_EMAIL } from './identity.ts'
 import { ours } from './asking.ts'

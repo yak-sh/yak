@@ -584,7 +584,7 @@ import { keeper } from '@yaks/platform/eid-keeper'
 import { added } from '@yaks/sqlite/meta'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
 import { commandReply } from '@yaks/platform/app-command'
-import { vaulted, vaultOf } from './vault.ts'
+import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { connectionAccess } from './connection-access.ts'
 import {
   decoded,

@@ -8,7 +8,7 @@ import { test } from '@yaks/testing'
 import { kv } from './testing.ts'
 import { kernel } from './probe.ts'
 import { assert, assertEquals, assertRejects } from '@std/assert'
-import { seal } from './lib/token.ts'
+import { seal } from '@yaks/platform/token'
 import type { Directory, Space } from './directory.ts'
 import {
   GRANT,

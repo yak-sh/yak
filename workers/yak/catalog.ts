@@ -53,7 +53,7 @@ import { within } from '@yaks/fp'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { refuse } from './tool.ts'
-import { vaulted, vaultOf } from './vault.ts'
+import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { KERNEL, meta } from './meta.ts'
 
 /** The broker whose catalog is offered. */

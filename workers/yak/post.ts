@@ -30,7 +30,7 @@ import type { App, Directory, Space } from './directory.ts'
 import { type Post, posts } from './config.ts'
 import { keyed } from './platform-keys.ts'
 import { customFrom, mailSenderToken, mailVia } from './mail-sender.ts'
-import { vaulted } from './vault.ts'
+import { vaulted } from '@yaks/platform/vault'
 
 // Apply at the transport so app effects and platform letters obey one rule.
 // A letter every recipient of which is the fleet's own (@yaks/platform/bots

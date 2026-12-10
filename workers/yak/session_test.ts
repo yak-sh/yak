@@ -15,8 +15,14 @@ import {
   assertMatch,
   assertStringIncludes,
 } from '@std/assert'
-import { COOKIE, seal, sealedOld, sign, verify } from './lib/token.ts'
-import { CUT } from './lib/token_legacy.ts'
+import {
+  COOKIE,
+  CUT,
+  seal,
+  sealedOld,
+  sign,
+  verify,
+} from '@yaks/platform/token'
 import { GRANT as VISIT, granted, granting } from './dispatch.ts'
 import { GRANT, tokenOf } from './grants.ts'
 import {

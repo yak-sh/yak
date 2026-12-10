@@ -14,7 +14,7 @@ import { platform } from './testing.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { rootOf } from './operator-root.ts'
-import { COOKIE, sign } from './lib/token.ts'
+import { COOKIE, sign } from '@yaks/platform/token'
 import { monthOf } from '@yaks/platform/meter'
 import { receiptEid } from './model-spend.ts'
 

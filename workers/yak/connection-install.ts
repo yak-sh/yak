@@ -21,7 +21,7 @@ import * as directory from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { page } from './pages.ts'
 import { whoIs } from './session.ts'
-import { vaulted } from './vault.ts'
+import { vaulted } from '@yaks/platform/vault'
 
 let KIND = 'connection-install'
 let COOKIE = '__Host-yak_install'

@@ -3,7 +3,7 @@ import { instrumentEid } from '@yaks/platform/instrument'
 import { placeOf, type Whereabouts } from '@yaks/platform/place'
 import { type Directory, directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
-import type { Claims } from './lib/token.ts'
+import type { Claims } from '@yaks/platform/token'
 import type { Bundle } from '@yaks/graph'
 import { background, caught } from '@yaks/workerd/defects'
 

@@ -41,7 +41,7 @@ import {
   type Ticket,
   voiced,
 } from './operator-calls.ts'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'

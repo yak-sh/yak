@@ -5,7 +5,7 @@
 import type { Own } from '@yaks/phone'
 import { apex } from '@yaks/platform/host'
 import type { Env } from './env.ts'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 
 let secretOf = (env: Env) => {
   if (!env.SESSION_SECRET) throw new Error('SESSION_SECRET is not set')

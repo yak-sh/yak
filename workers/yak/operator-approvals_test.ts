@@ -11,7 +11,7 @@ import { line } from '@yaks/query'
 import { decisionRequestId } from '@yaks/platform/operator-decisions'
 import type { Tool } from '@yaks/session'
 import { operatorMemory } from './operator-testing.ts'
-import { opened } from './lib/token.ts'
+import { opened } from '@yaks/platform/token'
 import {
   acquainted,
   answered,

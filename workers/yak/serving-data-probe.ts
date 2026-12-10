@@ -2,7 +2,7 @@
 // (testing.ts) under one session secret, Ada signed in the way the browser
 // carries her, and her space and her app written the way `space_new` and
 // `app_new` write them.
-import { sign } from './lib/token.ts'
+import { sign } from '@yaks/platform/token'
 import { type Directory, directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'

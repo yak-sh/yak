@@ -25,7 +25,7 @@
 // `cancelled`. The directory is one strongly consistent store, so a grant
 // revoked is refused at once everywhere; KV, eventually consistent, kept a
 // revoked grant answering for a minute wherever it had been read (T-1353).
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { type Line, line } from '@yaks/query'

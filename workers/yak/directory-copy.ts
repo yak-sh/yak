@@ -1,4 +1,4 @@
-import { cookieValue } from './lib/token.ts'
+import { cookieValue } from '@yaks/platform/token'
 import { HOST_COOKIE } from './browser-cookie.ts'
 // The directory answers every read itself, and a copy of its answers stands in
 // when it stalls: publicDirectory for anonymous pages, signedDirectory for

@@ -25,7 +25,7 @@ import { WAITED } from '@yaks/platform/operator-timing'
 import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Caller } from './session.ts'
 import { reported } from '@yaks/workerd/defects'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import { left } from '@yaks/workerd/waits'
 import { homeOf } from './outlast-home.ts'
 

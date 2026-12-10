@@ -15,7 +15,7 @@ import {
   safeNext,
   spender,
 } from './handoff.ts'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 

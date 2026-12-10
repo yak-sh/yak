@@ -633,7 +633,7 @@ export let appKey = async (
   person?: string | null,
   space?: string,
 ): Promise<Own | undefined> => {
-  let { vaulted } = await import('./vault.ts')
+  let { vaulted } = await import('@yaks/platform/vault')
   if (!vaulted(env)) return undefined
   let { CONNECTION, credential, grantedTo, used } = await import(
     '@yaks/connections'
@@ -685,7 +685,7 @@ export let ownKey = async (
   space: Pick<Space, 'eid'>,
   provider: Provider,
 ): Promise<Own | undefined> => {
-  let { vaulted } = await import('./vault.ts')
+  let { vaulted } = await import('@yaks/platform/vault')
   if (!vaulted(env) || !ctx.person) return undefined
   let { credential } = await import('@yaks/connections')
   let { hostKey, reachedIn } = await import('@yaks/connections/mcp')

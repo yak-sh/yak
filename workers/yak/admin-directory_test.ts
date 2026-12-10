@@ -4,7 +4,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { answer, PAGE, staff } from './admin.ts'
 import { directoryOf, META } from './directory.ts'
-import { COOKIE, sign, verify } from './lib/token.ts'
+import { COOKIE, sign, verify } from '@yaks/platform/token'
 import { lost } from './pages.ts'
 import { platform } from './testing.ts'
 

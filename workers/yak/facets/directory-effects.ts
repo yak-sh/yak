@@ -34,7 +34,7 @@ import {
   retireOrphans,
 } from '@yaks/connections/mcp-retirement'
 import { letterRows } from '../mail.ts'
-import { vaultOf } from '../vault.ts'
+import { vaultOf } from '@yaks/platform/vault'
 import { ctxOf } from '../connections.ts'
 
 /** What the directory is born holding: a schedule for each sweep. */

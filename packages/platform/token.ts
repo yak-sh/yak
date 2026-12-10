@@ -34,8 +34,11 @@ import {
   secretKey,
   signedWith,
 } from '@yaks/secrets/signed'
-import { COOKIE, cookieValue } from '@yaks/platform/cookie'
+import { COOKIE, cookieValue } from './cookie.ts'
 import { oldUse, today } from './token_legacy.ts'
+
+/** The moment the last token sealed with no use was minted, rounded up. */
+export { CUT } from './token_legacy.ts'
 
 export type Claims = {
   person: string

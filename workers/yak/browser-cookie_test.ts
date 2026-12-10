@@ -7,7 +7,7 @@ import {
   sessionCookie,
   SHARED_UNTIL,
 } from './browser-cookie.ts'
-import { COOKIE, cookieValue, sign } from './lib/token.ts'
+import { COOKIE, cookieValue, sign } from '@yaks/platform/token'
 import { bindings } from './binding-probe.ts'
 import { connector, kernel, signIn } from './probe.ts'
 

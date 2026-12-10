@@ -87,7 +87,7 @@ import {
   receipt as giftReceipt,
   statement,
 } from '@yaks/platform/giving'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import { bound, type Env } from './env.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { type Door, MANAGE, manageAt } from '@yaks/platform/routes'

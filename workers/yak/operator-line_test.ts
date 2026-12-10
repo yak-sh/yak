@@ -382,7 +382,7 @@ let wrongNumber = await lineDoor(
   'voipms',
   voipms,
 )
-let { seal } = await import('./lib/token.ts')
+let { seal } = await import('@yaks/platform/token')
 let oldTicket = await seal(
   'line',
   { connection: connection.entity.eid },
@@ -494,7 +494,7 @@ let upgradeDone = await lineBackfill(upgrading, env)
 let upgradeAgain = await lineBackfill(upgrading, env)
 let upgradeMark = receipts.get(LINES)
 let upgradeWrites = of('setSMS').length - upgradeStart
-let { opened } = await import('./lib/token.ts')
+let { opened } = await import('@yaks/platform/token')
 let upgradedClaims = await opened(
   'line',
   new URL(upgraded).pathname.slice('/voipms/'.length),

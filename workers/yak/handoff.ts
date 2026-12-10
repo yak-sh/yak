@@ -12,7 +12,7 @@ import type { Host } from '@yaks/platform/host'
 import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import { foreign, HANDOFF } from '@yaks/platform/routes'
 
 export { HANDOFF }

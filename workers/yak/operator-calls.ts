@@ -72,7 +72,7 @@ import {
 import { directoryOf, type Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { defect } from '@yaks/workerd/defects'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import { apex } from '@yaks/platform/host'
 import { clockItem, timePolicy } from '@yaks/platform/local-time'
 import { safetyStance } from '@yaks/platform/operator-safety'

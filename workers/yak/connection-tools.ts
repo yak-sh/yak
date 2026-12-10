@@ -39,7 +39,7 @@ import { declarationOf } from './declaration.ts'
 import { INTEGRATIONS, rating, said } from './integrations.ts'
 import { EITHER } from './preauth.ts'
 import { workerKey } from './platform-keys.ts'
-import { vaulted } from './vault.ts'
+import { vaulted } from '@yaks/platform/vault'
 import {
   barred,
   comp,

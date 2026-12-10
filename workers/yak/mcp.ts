@@ -133,7 +133,7 @@ import { url as hostUrl } from '@yaks/platform/host'
 import { QUERY_GUIDE } from '@yaks/platform/query-refusal'
 import { source, within } from '@yaks/workerd/rate'
 import * as appAddress from './app-address.ts'
-import { opened as unseal, seal } from './lib/token.ts'
+import { opened as unseal, seal } from '@yaks/platform/token'
 import { foresee } from './unseen.ts'
 import { scheduleUse } from './used.ts'
 

@@ -62,7 +62,7 @@ import {
   workerWaits,
 } from '@yaks/platform/app-worker'
 import { mint } from '@yaks/graph'
-import { COOKIE, opened, seal } from './lib/token.ts'
+import { COOKIE, opened, seal } from '@yaks/platform/token'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { atApp } from '@yaks/platform/visits'
 import { sha256 } from '@yaks/graph/sha256'

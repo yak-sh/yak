@@ -24,7 +24,7 @@ import { connector, fresh as kernel, signIn } from './probe.ts'
 import type { Env } from './env.ts'
 import { speaking } from './speech.ts'
 import { platform } from './testing.ts'
-import { vaultOf } from './vault.ts'
+import { vaultOf } from '@yaks/platform/vault'
 
 let asked: string[] = []
 let eleven = endpoints(globalThis).open((req) => {

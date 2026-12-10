@@ -7,7 +7,7 @@ import { signInAt } from '@yaks/platform/routes'
 import { type App, type Directory, directory, type Space } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import { held, page, send } from './pages.ts'
 import { type Who, whoIs } from './session.ts'
 import {

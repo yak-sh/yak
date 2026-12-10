@@ -13,7 +13,7 @@ import { call } from './tools.ts'
 import { type Step, step } from './funnel.ts'
 import { visitOf } from '@yaks/platform/visits'
 import { ledgerOf } from './visit.ts'
-import { opened, seal } from './lib/token.ts'
+import { opened, seal } from '@yaks/platform/token'
 import { cookieValue } from '@yaks/platform/cookie'
 import { fromOurs } from './page-report.ts'
 

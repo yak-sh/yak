@@ -13,14 +13,14 @@
 // drop.
 import { type D1Vault, d1Vault } from '@yaks/d1'
 import type { Vault } from '@yaks/secrets'
-import type { Env } from './env.ts'
+import type { D1Like } from '@yaks/d1'
 import { elapsed } from '@yaks/workerd/hops'
 
 let no = (): never => {
   throw new Error('no vault is set up here')
 }
 
-type HostedVault = Vault & Pick<D1Vault, 'erase'>
+export type HostedVault = Vault & Pick<D1Vault, 'erase'>
 
 let shut: HostedVault = {
   salt: no,
@@ -81,16 +81,18 @@ let timed = (vault: D1Vault): D1Vault => {
   }
 }
 
+/** The bindings a vault is kept with: the database and its key's base64. */
+export type Vaulting = { VAULT?: D1Like; VAULT_KEY?: string }
+
 // Per binding, then per key: the workerd probes share one database between
 // kernels that may each be handed a key.
 let vaults = new WeakMap<object, Map<string, HostedVault>>()
 
 /** Whether this deploy can keep a key. */
-export let vaulted = (env: Partial<Env>): boolean =>
-  !!env.VAULT && !!env.VAULT_KEY
+export let vaulted = (env: Vaulting): boolean => !!env.VAULT && !!env.VAULT_KEY
 
 /** The vault over this env's bindings, or the shut one. */
-export let vaultOf = (env: Partial<Env>): HostedVault => {
+export let vaultOf = (env: Vaulting): HostedVault => {
   let { VAULT: db, VAULT_KEY: key } = env
   if (!db || !key) return shut
   let keyed = vaults.get(db) ?? new Map<string, HostedVault>()

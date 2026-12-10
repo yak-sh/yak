@@ -16,7 +16,7 @@ import { Store } from './graph.ts'
 import { storeOf } from './door.ts'
 import { KERNEL } from './meta.ts'
 import { platform, slot } from './testing.ts'
-import { sign } from './lib/token.ts'
+import { sign } from '@yaks/platform/token'
 import * as sweep from './sweep.ts'
 import type { Rule } from './mover.ts'
 

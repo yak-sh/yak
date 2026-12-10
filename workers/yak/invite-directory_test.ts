@@ -26,7 +26,7 @@ import type { Env } from './env.ts'
 import { platformVocab } from './vocab.ts'
 import { within } from '@yaks/workerd/defects'
 import { setImmediate } from 'node:timers'
-import { seal } from './lib/token.ts'
+import { seal } from '@yaks/platform/token'
 
 let SECRET = 'secret'
 

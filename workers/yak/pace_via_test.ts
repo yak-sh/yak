@@ -13,7 +13,7 @@ import {
   seed,
   signIn,
 } from './probe.ts'
-import { COOKIE, seal, sign } from './lib/token.ts'
+import { COOKIE, seal, sign } from '@yaks/platform/token'
 import { browserOf, SESSION } from './session.ts'
 import { GRANT, granting } from './dispatch.ts'
 import { link } from '@yaks/edge'

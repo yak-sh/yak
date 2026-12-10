@@ -14,7 +14,7 @@ import { NOT_EMAIL } from './identity.ts'
 import type { Env } from './env.ts'
 import { channels } from './operator-channels.ts'
 import { onceLink, type Pass } from './link.ts'
-import { cookieValue, opened, verify } from './lib/token.ts'
+import { cookieValue, opened, verify } from '@yaks/platform/token'
 
 let FREE = '+18885550100'
 let texts: {

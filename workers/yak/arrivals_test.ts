@@ -20,7 +20,7 @@ import {
 import type { Env } from './env.ts'
 import { arrivals } from './arrivals.ts'
 import { COOKIE as CAME, REFERRAL } from './arrival.ts'
-import { COOKIE } from './lib/token.ts'
+import { COOKIE } from '@yaks/platform/token'
 import { START } from './newcomer.ts'
 import { meta } from './meta.ts'
 import type { Row } from './directory.ts'

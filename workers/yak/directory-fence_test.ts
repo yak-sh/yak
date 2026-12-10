@@ -41,7 +41,7 @@ import {
 import { db, slot, state } from './testing.ts'
 import { mint, spend } from './signin.ts'
 import { metaKeywords } from './vocab.ts'
-import { vaultOf } from './vault.ts'
+import { vaultOf } from '@yaks/platform/vault'
 
 let baseline: {
   open: Checkpoint
