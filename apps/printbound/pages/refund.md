@@ -37,7 +37,7 @@ send the book back unless we ask.
 ## Canceling an order.
 
 You can cancel an order yourself, from your order's page or in the studio. If
-you ordered in ChatGPT or Claude, you can also ask the assistant to cancel it.
+your AI assistant placed the order, you can also ask it to cancel.
 Or email [hello@printbound.net](mailto:hello@printbound.net) with your order
 number.
 

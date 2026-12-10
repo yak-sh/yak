@@ -12,9 +12,9 @@ head: Terms of Service — PrintBound
 > it. We won't print some things, and if we turn down your order, you get a full
 > refund.
 
-PrintBound prints and binds books you make, often with an AI assistant such as
-ChatGPT or Claude, and mails them to you. By placing an order, you agree to
-these Terms.
+PrintBound prints and binds books you make, usually with an AI assistant, and
+mails them to you. Your assistant can send us the book, or you can upload it
+yourself. By placing an order, you agree to these Terms.
 
 [Who can order](#eligibility) · [Your content](#yourcontent) ·
 [What we won't print](#prohibited) · [Refusing or canceling](#refuse) ·
