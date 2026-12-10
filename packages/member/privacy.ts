@@ -1,5 +1,5 @@
-// Who may read each entity, kept on it as `_privacy{person, shut, signed,
-// floor, hash}`, so a person's read is screened by one component rather than
+// Who may read each entity, kept on it as `_privacy{person, via, shut,
+// signed, floor, hash}`, so a person's read is screened by one component rather than
 // by every declaration a store holds. Asked per derived input, that screen was
 // past what workerd's SQLite takes: an app store's `.session` read named it 38
 // times, through a reference to what a page inherits from (T-156127).
@@ -25,6 +25,7 @@ import {
   eq,
   joined,
   line,
+  list,
   or,
   sub,
 } from '@yaks/query/core'
@@ -91,8 +92,12 @@ export type Privacy = {
   stale: Built[]
   /** Whether a store holds no stale entity. */
   current: (read: Read) => Maybe<boolean>
-  /** The entities a reader may read by their privacy. */
-  seen: (who: string | null | undefined, level: Level | null) => And
+  /** The entities a reader, holding `browsers`, may read by their privacy. */
+  seen: (
+    who: string | null | undefined,
+    level: Level | null,
+    browsers?: readonly string[],
+  ) => And
   /** The rule that keeps every entity's privacy in a transaction. */
   keeping: (tx: Tx, below?: Tx, settling?: () => void) => Tracker
 }
@@ -112,6 +117,7 @@ export type Privacy = {
  * let page = { entity: { eid: 'p' }, page: { document: 'd' }, order: {} }
  * assertEquals(p.of(page, (eid) => docs[eid as 'd']), {
  *   person: 'ana',
+ *   via: null,
  *   shut: null,
  *   signed: null,
  *   floor: 'editor',
@@ -145,11 +151,16 @@ export let privacy = (declared: Declared): Privacy => {
   /** What a source lends the entities inheriting from it. */
   let part = [...new Set([...owners, ...floors].map(([name]) => name))]
 
-  // Whom a source's components name, and the floors they ask.
+  // Whom a source's components name, and the floors they ask. A component
+  // bound to nobody names the instrument the source was made through.
   let lend = (b: Bundle, persons: (string | null)[], asked: Set<Floor>) => {
+    let via = (b.created as Comp | undefined)?.via
     for (let [name, by] of owners) {
       let c = b[name] as Comp | undefined
-      if (c) persons.push(c[by] == null ? null : String(c[by]))
+      if (!c) continue
+      persons.push(
+        c[by] != null ? 'person:' + c[by] : via ? 'via:' + via : null,
+      )
     }
     for (let [name] of floors) {
       let floor = b[name] && asks.get(name)!(b)
@@ -178,8 +189,10 @@ export let privacy = (declared: Declared): Privacy => {
     let [first] = persons
     let one = first != null && persons.every((p) => p == first)
     let floor = LEVELS.findLast((l) => asked.has(l)) ?? null
+    let [kind, eid] = (one && first?.split(/:(.*)/)) || []
     return {
-      person: one ? first : null,
+      person: kind == 'person' ? eid : null,
+      via: kind == 'via' ? eid : null,
       shut: persons.length && !one ? true : null,
       signed: asked.has('person') ? true : null,
       floor,
@@ -189,7 +202,7 @@ export let privacy = (declared: Declared): Privacy => {
 
   let same = (a: Comp | null, b: Comp | null) =>
     !a == !b && (!a ||
-      ['person', 'shut', 'signed', 'floor', 'hash'].every((p) =>
+      ['person', 'via', 'shut', 'signed', 'floor', 'hash'].every((p) =>
         (a[p] ?? null) == (b![p] ?? null)
       ))
 
@@ -204,18 +217,21 @@ export let privacy = (declared: Declared): Privacy => {
     eids: string[],
   ): Maybe<Bundle[]> => {
     if (!eids.length) return []
-    return after(get(eids, [...bearing, PRIVACY]), (rows) => {
+    return after(get(eids, [...bearing, 'created', PRIVACY]), (rows) => {
       let wanted = [...new Set(rows.filter((r) => !dead(r)).flatMap(sources))]
-      return after(wanted.length ? get(wanted, part) : [], (found) => {
-        let held = new Map(found.map((b) => [b.entity.eid, b]))
-        return rows.filter((r) => !dead(r)).flatMap((e) => {
-          let want = of(e, (eid) => held.get(eid))
-          let had = (e[PRIVACY] as Comp | undefined) ?? null
-          return same(had, want)
-            ? []
-            : [{ entity: { eid: e.entity.eid }, [PRIVACY]: want }]
-        })
-      })
+      return after(
+        wanted.length ? get(wanted, [...part, 'created']) : [],
+        (found) => {
+          let held = new Map(found.map((b) => [b.entity.eid, b]))
+          return rows.filter((r) => !dead(r)).flatMap((e) => {
+            let want = of(e, (eid) => held.get(eid))
+            let had = (e[PRIVACY] as Comp | undefined) ?? null
+            return same(had, want)
+              ? []
+              : [{ entity: { eid: e.entity.eid }, [PRIVACY]: want }]
+          })
+        },
+      )
     })
   }
 
@@ -243,8 +259,13 @@ export let privacy = (declared: Declared): Privacy => {
       (rows) => !rows.length && current(read, i + 1),
     )
 
-  /** The entities `who`, holding `level`, may read by their privacy. */
-  let seen = (who: string | null | undefined, level: Level | null) => {
+  /** The entities `who`, holding `level` and `browsers`, may read by their
+   * privacy. */
+  let seen = (
+    who: string | null | undefined,
+    level: Level | null,
+    browsers: readonly string[] = [],
+  ) => {
     let at = (prop: string) => `${PRIVACY}.${prop}`
     let reached = LEVELS.filter((l) => reaches(level, l))
     return and(or(
@@ -253,6 +274,9 @@ export let privacy = (declared: Declared): Privacy => {
         who
           ? or(absent(at('person')), eq(at('person'), who))
           : absent(at('person')),
+        browsers.length
+          ? or(absent(at('via')), eq(at('via'), list(...browsers)))
+          : absent(at('via')),
         absent(at('shut')),
         ...who ? [] : [absent(at('signed'))],
         reached.length

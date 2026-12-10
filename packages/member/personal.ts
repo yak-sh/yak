@@ -1,11 +1,12 @@
 // A person's private rows and aspects, and rows kept to readers holding a
 // level on the app. App roles never confer ownership.
 import { after } from '@yaks/fp'
-import { absent, and, eq, or, present } from '@yaks/query/core'
+import { absent, and, eq, list, or, present } from '@yaks/query/core'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { dead } from '@yaks/graph/bundle'
 import { isPromise } from '@yaks/fp'
 import type {
+  Actor,
   Bundle,
   Comp,
   HookContext,
@@ -101,6 +102,15 @@ export let personalsIn = (vocab: Vocab, overrides: Personal = {}): Personal => {
 let caller = (opts: ReadOpts) =>
   opts.person !== undefined && !opts.administrative
 
+// The instruments a reader holds: the browser a guest reads through, or each
+// one a signed-in person claims.
+let claims = (opts: ReadOpts) => opts.browsers ?? []
+
+// The instrument a row was made through: what holds a private row its owner
+// was never bound on, as @yaks/member `owns` says.
+let viaOf = (row: Bundle | undefined) =>
+  (row?.created as Comp | undefined)?.via as string | undefined
+
 // The level a read carries, as the host verified it; anything else is none.
 let vouched = (l: unknown): Level | null =>
   LEVELS.includes(l as Level) ? l as Level : null
@@ -155,7 +165,10 @@ export let personal = (
   }))
   // What a write's ownership is checked by, and what a read's visibility is.
   let owned = [...new Set([...Object.keys(owners), ...Object.keys(through)])]
-  let comps = [...owned, ...floors.map(([name]) => name)]
+  // What ownership is read from: those, and the instrument a row was made
+  // through.
+  let owning = [...owned, 'created']
+  let comps = [...owning, ...floors.map(([name]) => name)]
   let entityOwned = entries.filter(([, by]) => by != 'entity')
   // The components that may be kept from this reader: those whose readers'
   // highest floor it does not stand on. One that asks by conditions is kept
@@ -180,16 +193,32 @@ export let personal = (
     }) ||
     entityOwned.some(([name, by]) => {
       let c = row[name] as Comp | undefined
-      return c && (!opts.person || c[by] != opts.person)
+      return c && !(opts.person && c[by] == opts.person) &&
+        !(c[by] == null && claims(opts).includes(viaOf(row)!))
     })
-  // The entities `who` may see: each holds no private component, or holds it
-  // as theirs, and holds none kept from them.
-  let mine = (who: string | null | undefined, hidden: string[]) =>
-    and(
+  // The entities `who`, holding `browsers`, may see: each holds no private
+  // component, or holds it as theirs, and holds none kept from them. A private
+  // component bound to nobody is its instrument's: the browser it was made
+  // through, before and after that browser signs in.
+  let mine = (
+    who: string | null | undefined,
+    browsers: readonly string[],
+    hidden: string[],
+  ) => {
+    let theirs = (owner: string, by: string, at = '') =>
+      or(
+        absent(`${at}${owner}`),
+        ...who ? [eq(`${at}${owner}.${by}`, who)] : [],
+        ...browsers.length
+          ? [and(
+            absent(`${at}${owner}.${by}`),
+            eq(`${at}created.via`, list(...browsers)),
+          )]
+          : [],
+      )
+    return and(
       ...hidden.map((name) => absent(name)),
-      ...entityOwned.map(([name, by]) =>
-        who ? or(absent(name), eq(`${name}.${by}`, who)) : absent(name)
-      ),
+      ...entityOwned.map(([name, by]) => theirs(name, by)),
       ...inherited.map(([name, prop]) => {
         let source = `${name}.${prop}`
         return or(
@@ -198,17 +227,13 @@ export let personal = (
             present(source),
             ...hidden.map((kept) => absent(`${source}.${kept}`)),
             ...entityOwned.map(([owner, by]) =>
-              who
-                ? or(
-                  absent(`${source}.${owner}`),
-                  eq(`${source}.${owner}.${by}`, who),
-                )
-                : absent(`${source}.${owner}`)
+              theirs(owner, by, `${source}.`)
             ),
           ),
         )
       }),
     )
+  }
   // Each entity's privacy, kept where the vocabulary declares `_privacy`
   // (./privacy.ts). A store is read by it once it holds no entity whose
   // privacy is missing or stale, and by the declarations until then: asked
@@ -231,26 +256,31 @@ export let personal = (
   // The entities this reader sees: by their privacy, or by the declarations.
   let sight = (opts: ReadOpts, tx: ReadTx, hidden: string[]) =>
     stored(tx)
-      ? keeps!.seen(opts.person, vouched(opts.level))
-      : mine(opts.person, hidden)
+      ? keeps!.seen(opts.person, vouched(opts.level), claims(opts))
+      : mine(opts.person, claims(opts), hidden)
   let check = (
     bundles: Bundle[],
     tx: Tx,
-    person: string | null,
+    writer: Actor,
     bind = false,
     born = new Set<string>(),
     held = new Map<string, Bundle | undefined>(),
   ) => {
     let missing = [...new Set(bundles.map((b) => b.entity.eid))]
       .filter((eid) => !held.has(eid))
-    return after(missing.length ? tx.get(missing, owned) : [], (rows) => {
+    return after(missing.length ? tx.get(missing, owning) : [], (rows) => {
       for (let eid of missing) held.set(eid, undefined)
       for (let row of rows) held.set(row.entity.eid, row)
+      let person = writer.by ?? null
       return bundles.map((bundle) => {
         let b = bundle
         let eid = b.entity.eid
         let row = held.get(eid)
         if (!row) born.add(eid)
+        // Whether the writer came through the instrument this row was made
+        // through, which holds what it made until a person is bound on it.
+        let through = !!writer.via &&
+          (born.has(eid) ? !viaOf(row) : viaOf(row) == writer.via)
         for (let [name, by] of entries) {
           let was = row?.[name] as Comp | null | undefined
           let patch = b[name] as Comp | null | undefined
@@ -268,20 +298,31 @@ export let personal = (
           }
           if (was) {
             // Every aspect of a private entity belongs to its owner. Dropping
-            // the ownership component could publish its other aspects.
-            if (!person || was[by] != person) refuse()
+            // the ownership component could publish its other aspects. One
+            // bound to nobody is its instrument's, and a person writing
+            // through that instrument adopts it: binds it to themself.
+            let adopts = was[by] == null && through
+            if (!(person && was[by] == person) && !adopts) refuse()
+            let binds = adopts && !!person && patch?.[by] == person
             if (
               touched && (patch == null ||
-                Object.hasOwn(patch, by) && patch[by] != was[by])
+                Object.hasOwn(patch, by) && patch[by] != was[by] && !binds)
             ) refuse()
+            if (adopts && person && !binds) {
+              if (!bind) refuse()
+              b = { ...b, [name]: { ...patch, [by]: person } }
+            }
           } else if (patch) {
             // Private ownership is chosen at birth. An editor cannot hide an
             // existing public person or game row by claiming its identity.
             if (
               row && !born.has(eid) && !entityOwned.some(([comp]) => row[comp])
             ) refuse()
-            if (!person || patch[by] != null && patch[by] != person) refuse()
-            if (patch[by] == null) {
+            if (patch[by] != null && patch[by] != person) refuse()
+            // A guest's row is bound to nobody: the instrument it comes
+            // through holds it.
+            if (!person && !writer.via) refuse()
+            if (patch[by] == null && person) {
               if (!bind) refuse()
               b = { ...b, [name]: { ...patch, [by]: person } }
             }
@@ -344,13 +385,13 @@ export let personal = (
     },
     wants: (
       bundles,
-    ) => [{ eids: bundles.map((b) => b.entity.eid), comps: owned }],
+    ) => [{ eids: bundles.map((b) => b.entity.eid), comps: owning }],
     authorize: (bundles, tx, _error, context) =>
       context?.trusted || !entries.length
         ? bundles
-        : check(bundles, tx, writerOf(bundles).by ?? null, true),
+        : check(bundles, tx, writerOf(bundles), true),
     track: (tx, found, context?: HookContext) => {
-      let by = writerOf(context?.bundles ?? []).by ?? null
+      let by = writerOf(context?.bundles ?? [])
       let born = new Set<string>()
       // All writes cross this tracker. Retain the ownership state it has
       // checked, including known absence, for later writes in this transaction.

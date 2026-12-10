@@ -109,6 +109,14 @@
           "stamped": true,
           "description": "The one person it is kept to; none where it is kept to no one in particular."
         },
+        "via": {
+          "$id": "urn:uuid:69a0f271-b8a7-4b25-be67-18201a1716dc",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "The instrument it is kept to: the browser a guest made it through, where no person is bound on it."
+        },
         "shut": {
           "$id": "urn:uuid:abe1cba3-486a-49bf-abf9-4d7fb61da6d0",
           "type": "boolean",

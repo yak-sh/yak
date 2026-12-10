@@ -26,6 +26,8 @@ let ref = { type: 'string', ref: 'entity', death: 'keep' }
 let words: VocabDoc = {
   $defs: {
     entity: { component: true, type: 'object' },
+    // As these trusted writes give it, never stamped.
+    created: { component: true, type: 'object', properties: { via: ref } },
     person: { component: true, type: 'object', properties: {} },
     note: {
       component: true,
@@ -59,6 +61,9 @@ let through = { page: 'source' }
 let keeping = loadVocab([memberDoc, words], [memberKeywords])
 let declaring = loadVocab([words], [memberKeywords])
 
+// Browsers, which name no entity in the store, as an instrument's eid does not.
+let phone = crypto.randomUUID(), laptop = crypto.randomUUID()
+
 let READERS: ReadOpts[] = [
   { person: null },
   { person: null, level: 'viewer' },
@@ -68,6 +73,10 @@ let READERS: ReadOpts[] = [
   { person: 'ana', level: 'editor' },
   { person: 'bo', level: 'owner' },
   { person: 'cy', level: 'editor' },
+  // A guest's browser, another browser, and the person it signed in as.
+  { person: null, browsers: [phone] },
+  { person: null, browsers: [laptop] },
+  { person: 'ana', browsers: [phone] },
 ]
 
 let at = (eid: string, rest: object = {}): Bundle => ({
@@ -95,6 +104,13 @@ let SEED: Bundle[] = [
   at('p7', { page: { source: crypto.randomUUID() } }),
   at('p8', { page: { source: 'n1' }, note: { by: 'bo' } }),
   at('p9', { page: { source: 'n4' }, ticket: {} }),
+  // A guest's own, bound to no person: its browser's.
+  at('g1', { note: {}, created: { via: phone } }),
+  at('g2', { note: {}, memo: {}, created: { via: phone } }),
+  at('g3', { note: {}, memo: { owner: 'bo' }, created: { via: phone } }),
+  at('g4', { note: {} }),
+  at('p10', { page: { source: 'g1' } }),
+  at('p11', { page: { source: 'g1' }, created: { via: laptop } }),
 ]
 
 // The same writes into two stores of each kind, one keeping privacy.
@@ -155,10 +171,11 @@ for (let [name, make] of Object.entries(stores)) {
         [at('x', { memo: { owner: 'bo' } })], // a public source made private
         [at('p6', { page: { source: 'n2' } })], // a page moved to another source
         [at('p3', { page: { source: 'x' } })], // a page given a source
-        [at('p1', { page: null })], // a page that stops inheriting
+        [at('p1', { page: null, plain: {} })], // a page that stops inheriting
         [{ entity: { eid: 'n2' }, $delete: true }], // a source deleted
-        [at('t1', { ticket: null })], // an entity that stops bearing
+        [at('t1', { ticket: null, plain: {} })], // an entity that stops bearing
         [at('o1', { [PRIVACY]: null })], // a privacy written by hand is put back
+        [at('g1', { note: { by: 'ana' } })], // a guest's source adopted
       ] as Bundle[][]
     ) {
       await write(change)

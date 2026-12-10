@@ -347,16 +347,26 @@ can also supply a component-to-owner map in the facet's `personal` option. The
 shared draft vocabulary declares its own `by` policy.
 
 Every external read supplies `ReadOpts.person`: the verified person eid, or
-`null` for a guest. Reads with no person are internal. Visibility applies before
-filters, projections, references, aggregates and subscription membership, even
-for native reads. Guests cannot read a private entity whose owner is missing.
-Whole-entity ownership also protects every component and the entity's deletion.
-Private entity ownership is chosen at creation; an ordinary write cannot make an
-existing public entity private. Creation binds an omitted owner to the writer,
-and nobody can transfer that owner or remove its ownership component. Removing
-the entity is the owner's act. Private components on a person's entity are
-writable only by that person. Rules and reference cascades pass through the same
-transaction checks.
+`null` for a guest, and `ReadOpts.browsers`: the instruments the host verified
+the reader holds (a guest's one browser, or each browser a signed-in person
+claims). Reads with no person are internal. Visibility applies before filters,
+projections, references, aggregates and subscription membership, even for native
+reads. Whole-entity ownership also protects every component and the entity's
+deletion. Private entity ownership is chosen at creation; an ordinary write
+cannot make an existing public entity private. Creation binds an omitted owner
+to the writer, and nobody can transfer that owner or remove its ownership
+component. Removing the entity is the owner's act.
+
+A guest's own rows work the same way before anyone signs in. A guest writing
+through a browser (an actor with `via` and no `by`) creates a private entity
+bound to nobody, and the browser it was made through (`created.via`) holds it,
+as `owns` says: that browser reads, edits and removes it, and so does the person
+who signs in through it, by the browser their sign-in claims. The first write
+that person makes to it through that browser binds the owner to them, so it is
+theirs from then on, from any browser, and the browser alone no longer holds it.
+A private entity bound to nobody and made through no instrument reads to nobody.
+Private components on a person's entity are writable only by that person. Rules
+and reference cascades pass through the same transaction checks.
 
 App editors and space owners gain no authority over another person's private
 data. Explicit `ReadOpts.administrative` grants administrative reads only when

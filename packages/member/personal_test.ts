@@ -403,3 +403,76 @@ for (let person of ['alice', 'bob', null]) {
     })
   }
 }
+
+// A guest's own rows: made through a browser before any sign-in, held by that
+// browser, and bound to the person who signs in through it at their next write.
+let stamping = loadVocab({
+  $defs: {
+    ...defs.$defs,
+    created: {
+      component: true,
+      type: 'object',
+      properties: {
+        by: { type: 'string', ref: 'entity', death: 'keep', stamped: true },
+        via: { type: 'string', ref: 'entity', death: 'keep', stamped: true },
+      },
+    },
+  },
+})
+let phone = crypto.randomUUID(), laptop = crypto.randomUUID()
+let guested = () => {
+  let g = graph({ vocab: stamping, storage: ram(stamping) })
+  g.apply([{ entity: { eid: 'alice' } }, { entity: { eid: 'bob' } }])
+  g.use(personal(stamping, { draft: 'by' }))
+  g.apply(signed([{ entity: { eid: 'kept' }, draft: { text: 'mine' } }], {
+    via: phone,
+  }))
+  return g
+}
+let texts = (g: ReturnType<typeof guested>, opts: object) =>
+  sync(g.read('.draft', opts)).map((b) => (b.draft as Comp).text)
+let as = (g: ReturnType<typeof guested>, who: object, draft: object) =>
+  g.apply(signed([{ entity: { eid: 'kept' }, draft }], who))
+test('a guest makes a private row bound to nobody, held by its browser', () =>
+  equal(sync(guested().get(['kept']))[0].draft, { text: 'mine' }))
+for (
+  let [reader, opts, seen] of [
+    ['its browser', { person: null, browsers: [phone] }, ['mine']],
+    ['another browser', { person: null, browsers: [laptop] }, []],
+    ['a guest naming no browser', { person: null }, []],
+    ['the person signed in through it', {
+      person: 'alice',
+      browsers: [phone],
+    }, ['mine']],
+    ['a person through another browser', {
+      person: 'bob',
+      browsers: [laptop],
+    }, []],
+  ] as const
+) {
+  test(`a guest's row reads to ${reader}`, () =>
+    equal(texts(guested(), opts), [...seen]))
+}
+test("a guest's browser edits its row, and another browser cannot", () => {
+  let g = guested()
+  as(g, { via: phone }, { text: 'edited' })
+  assertThrows(() => as(g, { via: laptop }, { text: 'taken' }))
+  assertThrows(() => as(g, {}, { text: 'nobody' }))
+  equal(texts(g, { person: null, browsers: [phone] }), ['edited'])
+})
+test('signing in through the browser adopts the row at the next write', () => {
+  let g = guested()
+  as(g, { by: 'alice', via: phone }, { text: 'signed in' })
+  equal(sync(g.get(['kept']))[0].draft, { by: 'alice', text: 'signed in' })
+  equal(texts(g, { person: 'alice' }), ['signed in'])
+  // Bound to her, the browser no longer holds it for anyone else.
+  equal(texts(g, { person: null, browsers: [phone] }), [])
+  assertThrows(() => as(g, { via: phone }, { text: 'guest again' }))
+  assertThrows(() => as(g, { by: 'bob', via: phone }, { text: 'bob' }))
+})
+test('a person adopts a row only through the browser holding it', () =>
+  assertThrows(() =>
+    as(guested(), { by: 'bob', via: laptop }, { by: 'bob', text: 'claimed' })
+  ))
+test('a guest cannot bind its row to a person', () =>
+  assertThrows(() => as(guested(), { via: phone }, { by: 'alice' })))
