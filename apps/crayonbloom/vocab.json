@@ -592,7 +592,7 @@
           "type": "string",
           "enum": [
             "Approve for print",
-            "Make changes"
+            "Change pages"
           ]
         }
       },
