@@ -294,8 +294,13 @@ Jeff's: a reading writes nothing in Meta.
   spent}` beside it. Checkout, the billing portal and
   what a subscription changing does to the plan are in workers/yak/billing.ts;
   the provider's webhook doors are @yaks/stripe's, served by
-  workers/yak/payment-doors.ts. How metering and refusals work is `yaks-app`.
-- **The site.** A home page is data in workers/yak/variant.ts: a name, the page
+  workers/yak/payment-doors.ts. Both are older code moving to @yaks/platform
+  and @yaks/stripe (T-163670), where new billing code goes. How metering and
+  refusals work is `yaks-app`.
+- **The site.** The files named here are where today's pages are; a new page
+  is a component in the package that owns what it shows (`ui-building`,
+  "yaks.app's own pages"), never another file in workers/yak/site/ (M-17).
+  A home page is data in workers/yak/variant.ts: a name, the page
   it is drawn from and its share of the visitors `/` draws. A page with a share
   is one `/` is split with (today's page, and site/build.tsx, which leads with
   the app a visitor gets). A page with none is a landing page for one audience,

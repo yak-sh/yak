@@ -3,8 +3,15 @@
 What it is and what every binding is for: `wrangler.toml`. The doors:
 `index.ts`.
 
-New code goes in a @yaks/* package, never here: this Worker only wires packages
-together (M-17).
+New code goes in a @yaks/* package, never here (M-17). This Worker is becoming
+wrangler.toml, `config.ts`, the generated imports and an entry (D-456); every
+other file here is code moving into the package that owns it (T-163653). A new
+route is a package's `./worker` facet in `config.ts` `worker`; a new tool,
+effect or store behavior is a package's `./tools`, `./effects` or `./graph` in a
+store's plugin list; a binding or secret reaches a package as an option
+(`{"binding": NAME}`, `{"secret": NAME}`). When the code you need to extend is
+still only here, move it out first. What this README describes by file is where
+today's code is, not where to add more.
 
 Deploy is one command, from the repo root:
 

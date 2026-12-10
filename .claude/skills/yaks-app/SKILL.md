@@ -1,9 +1,9 @@
 ---
 name: yaks-app
 description: >
-  Use for workers/yak, kernel Workers, stores, app vocab/rows, platform words,
-  connector tools/prompts/guides, space spending, or building and fixing yaks
-  apps. For changes to a hosted app, start its space's Operator on the box.
+  Use for yaks.app platform code (its packages and workers/yak), kernel Workers,
+  stores, app vocab/rows, platform words, connector tools/prompts/guides, space
+  spending, or building and fixing yaks apps. For changes to a hosted app, start its space's Operator on the box.
   Shapes are vocabulary; migrations are data-migration; pricing is
   yaks-app-business.
 ---
@@ -51,13 +51,54 @@ what to fix, never the trash.
 workers/yak/README.md is the reference for bindings, the Worker's own secrets
 and setup; this is the map and the feel.
 
-New code goes in a @yaks/* package, never in workers/yak: workers/yak only wires
-packages together (M-17).
+## Where new work goes
+
+New code goes in a @yaks/* package, never in workers/yak (M-17). workers/yak is
+becoming wrangler.toml, `config.ts`, the generated imports and an entry of about
+30 lines (D-456). Every other file in it is code on its way out: change one to
+fix it or to move it out, never to add to it. The parts below name the
+workers/yak files that hold today's code so you can find it, not as the place to
+extend.
+
+A whole feature lives in the package that owns its idea, its effects included.
+Splitting one into a pure half in a package and its routes, tools, store hooks
+or binding calls in workers/yak is how workers/yak keeps growing. Each of those
+has a door in the package:
+
+- **A route** is the package's `./worker` facet, `routes(options, env)`, with
+  the plugin added to `config.ts` `worker.plugins` (@yaks/workerd's README, "A
+  Worker from a config"). A route in `kernel.ts` is old code.
+- **A binding or secret** is a plugin option, `{"binding": NAME}` or
+  `{"secret": NAME}`, read from the Worker's env when accessed. A package never
+  needs workers/yak to reach Cloudflare for it.
+- **A store's words, tools, effects and rules** are the package's `./vocab`,
+  `./tools`, `./effects` and `./graph`, listed in that kind of store's plugin
+  list: `directoryConfig` and `operatorConfig` in `config.ts`, `appConfig` in
+  @yaks/platform/config. A `./tools` tool in the directory or app
+  config is listed on the connector with no line in `tools.ts`
+  (package-tools.ts `storedTools`).
+- **Cloudflare's own half** belongs to @yaks/workerd (the Worker, its router),
+  @yaks/durable-object (the object class and its alarm loop),
+  @yaks/cloudflare-mail, @yaks/workers-ai or @yaks/cloudflare (the account API,
+  deploys, analytics).
+- **The hosting platform** (the directory, serving a release, platform tools,
+  budgets and plans) is @yaks/platform's.
+- **The Operator** has no package of its own: it is a persona and the session a
+  person opened wearing it. Its conversation is @yaks/session's, its schedules
+  @yaks/wake's, its channels @yaks/mail's, @yaks/phone's and @yaks/notify's, its
+  page's parts @yaks/ux's and each owner's `./ui`.
+
+When what you are extending exists only in workers/yak (a `Store` hook in
+graph.ts, a tool in tools.ts, the Operator's turn in operator.ts, a part of
+operator-page.ts), move that part into the package first, or give the package
+the door it lacks (M-39503), then build there. T-163653 lists the moves and the
+package each area goes to; the move for your area is the one to do or to follow.
 
 ## The parts
 
 - **The kernel Worker** (`workers/yak`). `index.ts` is the entry the runtime
-  loads; `kernel.ts` is the router, and every route runs inside one catch that
+  loads, composed by @yaks/workerd from `config.ts` `worker`; a new route is a
+  package's `./worker` facet there. `kernel.ts` is the older router, and every route runs inside one catch that
   reports a failure (`unseen.ts` `fault`) and lets a deliberate no pass
   (`unseen.ts` `refusal`). A door with a catch-all of its own answers through
   `defects.ts` `refusing`: a refusal or a relayed answer keeps its status, and a
@@ -70,7 +111,9 @@ packages together (M-17).
   goes to the kernel unchanged. So a module it imports reaches no graph stack;
   check the upload's size when you add one. A first-time visitor gets their
   instrument at the first door that uses one, not with a kept page.
-- **A store**: one Durable Object per app (`graph.ts`), a graph composed from
+- **A store**: one Durable Object per app (`graph.ts`, moving to
+  @yaks/durable-object's one object class and @yaks/platform's plugins,
+  T-163669; a new store behavior is a plugin's facet), a graph composed from
   the packages: `appVocab(manifest)`, @yaks/durable-object's storage over
   @yaks/sqlite, `graph()`, `api()` and sockets. It owns no behavior of its own.
   Every object is hinted to eastern North America (door.ts `STORES_AT`), and
@@ -84,7 +127,7 @@ packages together (M-17).
   on and names the new object in `app.store`. `yak admin relocate [--move]` does
   it for every far app, and answers each store's line.
 - **The directory**: the store named `yak/platform` on the platform's own
-  vocabulary (`directory.ts`, `meta.ts`): spaces, apps, members, deploys. Its
+  vocabulary (`directory.ts`, `meta.ts`, moving to @yaks/platform, T-163668): spaces, apps, members, deploys. Its
   file stands in the object `PLATFORM_OBJECT` (`door.ts`), near Chicago; an
   object can't move, so moving it is a new name there and a copy. Every door
   asks it who may do what before a request reaches an app's store. What its
@@ -161,7 +204,10 @@ packages together (M-17).
   so a socket that lives as long as a tab never ends in the kernel. An object
   holding one is billed for its wall time, so it is one per person, not per
   tab.
-- **The connector**: `mcp.ts` and `tools.ts`, the tools Claude and ChatGPT call;
+- **The connector**: the tools Claude and ChatGPT call. A new tool is declared
+  in the owning package's vocab and run by its `./tools` facet, listed in a
+  store's config; the older tools are in `tools.ts` and the door in `mcp.ts`,
+  both moving to each owner's `./tools` and @yaks/mcp (T-163667);
   `prompts/` and `public/docs/` are what those assistants read.
 - **An app's own MCP server**: `app-mcp.ts` answers `<app>/mcp` for every app,
   the address a business hands its customers' assistants (printbound.net/mcp).
@@ -169,8 +215,9 @@ packages together (M-17).
   (@yaks/platform/app-command `admits`: a `floor: "person"` command is open to
   anyone signed in, even on a private app), and its OAuth token is granted for
   that one door (oauth-provider.ts `unwrapped`), never the person's account.
-- **Spending**: `models.ts` and `meter.ts`, one model and voice budget per space
-  (D-398), spent against @yaks/platform's `plans`, `meter` and `standing`. A
+- **Spending**: one model and voice budget per space (D-398), spent against
+  @yaks/platform's `plans`, `meter` and `standing`, where new spending code
+  goes; `models.ts` and `meter.ts` are the Worker's older half (T-163670). A
   spend names its source (a provider, `voice`, `texts`, `browser`;
   @yaks/platform/meter `SOURCES`), which the space's `trend` keeps by the day
   beside what a paying plan covered; /admin/spending (admin-spending.ts) reads

@@ -49,8 +49,12 @@ What the walls are made of:
 - **One home per idea.** A move deletes the old copy and moves every caller in
   the same change (M-17871). A domain component with two consumers gets a
   package of its own rather than a room inside one of them (M-39550).
-- **New yaks.app code goes in a @yaks/* package (M-17).** workers/yak only
-  wires packages together. What the browser door (packages/web) or the browsing
+- **New yaks.app code goes in a @yaks/* package (M-17), effects and all.**
+  workers/yak is a config and an entry; its other files are code moving out
+  (D-456). A feature's routes, tools, store hooks and binding calls are its
+  package's `./worker`, `./tools`, `./effects` and `./graph` facets, given
+  bindings as options, never a pure half in a package and the rest in the
+  Worker (`yaks-app`, "Where new work goes"). What the browser door (packages/web) or the browsing
   app (packages/browse) do that isn't theirs belongs in a package too, open
   source like the rest (M-37867).
 - **SQL is @yaks/sql's AST**, and only SQL-facing packages know SQLite exists
