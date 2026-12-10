@@ -6393,9 +6393,9 @@ export class Store extends Durable {
       return this.#fell(name, 'unnamed')
     }
     this.#listingExpiry ??= this.#ctx.storage.get<Expiry>?.('expires')
-    if (await this.#pendingRewind(name)?.catch(() => true)) {
-      return this.#fell(name, 'rewind')
-    }
+    // Asked of the bucket while the shape below is worked out, not before it:
+    // the answer is a round trip to R2, a quarter second on a cold read.
+    let rewound = this.#pendingRewind(name)?.catch(() => true)
     // A store that keeps versions is shaped and planned with them, as `#build`
     // would. Its live tables are what a read on main reads (@yaks/sqlite
     // history.ts), and a branch's or an earlier version's read names its
@@ -6427,6 +6427,7 @@ export class Store extends Durable {
       : Object.keys(JSON.parse(this.#get('uses') ?? '{}')).length
       ? 'uses'
       : null
+    if (await rewound) return this.#fell(name, 'rewind')
     if (why) return this.#fell(name, why)
 
     if (await this.#listingExpiry) return this.#fell(name, 'expires')
