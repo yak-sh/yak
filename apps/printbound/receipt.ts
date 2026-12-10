@@ -9,26 +9,8 @@ import { runtime } from '@yaks/print/runtime'
 import type { Environment } from './worker.ts'
 import { note } from './site/note.ts'
 import { Slip } from './site/parts.ts'
+import { said, settled } from './status.ts'
 
-let labels: Record<string, string> = {
-  payment_pending: 'Waiting for payment',
-  paid: 'Payment received',
-  reconciling: 'Confirming your print order',
-  created: 'Checking print files',
-  unpaid: 'Waiting for the printer payment',
-  payment_in_progress: 'Printer payment processing',
-  production_delayed: 'Paid; waiting for the production delay',
-  production_ready: 'Ready for production',
-  in_production: 'Printing',
-  shipped: 'Shipped',
-  delivered: 'Delivered',
-  cancelled: 'Cancelled',
-  refunded: 'Refunded',
-  rejected: 'The printer rejected the files',
-  expired: 'This unpaid quote expired',
-  payment_refunded: 'Payment refunded before printing',
-  payment_disputed: 'Payment disputed; printing is on hold',
-}
 let denied = () =>
   new Response('This receipt is not available.', {
     status: 403,
@@ -93,20 +75,20 @@ export let receiptPage = async (
         h(
           Notice,
           {},
-          'Preview simulation. No payment was taken and no print order was sent.',
+          'This is a test order. Nothing was charged, and nothing went to the printer.',
         ),
       h(
         Slip,
         {},
-        line('Status', labels[status] ?? status.replaceAll('_', ' ')),
+        line('Status', said(status)),
         line('Quantity', order.print_order.print.quantity),
-        line('Document revision', order.print_order.manifest.revision),
+        line('Order number', id),
       ),
       order.print_cancel_denied &&
         h(
           'p',
           {},
-          'The printer could not cancel this order before production.',
+          'The printer had already started on this book, so it couldn’t be canceled.',
         ),
       h(
         Card.Actions,
@@ -115,13 +97,11 @@ export let receiptPage = async (
           h(Button, { href, rel: 'noreferrer' }, 'Track shipment')
         ),
         h(Button, { href: `${base}receipt?order=${id}` }, 'Refresh status'),
-        !['refunded', 'cancelled', 'shipped', 'delivered', 'expired'].includes(
-          status,
-        ) &&
+        !settled(status) &&
           h(
             Card.Form,
             { method: 'post' },
-            h(Button, { mod: 'danger' }, 'Request cancellation'),
+            h(Button, { mod: 'danger' }, 'Cancel order'),
           ),
       ),
     ),

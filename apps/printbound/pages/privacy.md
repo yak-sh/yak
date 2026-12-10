@@ -1,38 +1,41 @@
 ---
 title: Privacy Policy
 eyebrow: Legal
-description: How PrintBound uses what you submit to prepare and fulfill your book, and how to ask for it to be deleted.
+description: What PrintBound does with your book and your details, who else sees them, and how to have them deleted.
 head: Privacy Policy — PrintBound
 ---
 
 <!-- deno-fmt-ignore-file -->
 
-PrintBound is operated by Yak Shaving LLC. We use the text, images and documents
-you submit to prepare your book, and the name, email, phone and destination you
-provide to fulfill your order. Your drafts and documents stay private.
+PrintBound is run by Yak Shaving LLC. We use the words, pictures and files you
+give us only to make and print your book, and your name, email, phone number
+and address only to get it to you. Your books are private to you. We look at
+one only to check and print an order, or when you ask us for help with it.
 
-## Payment and printing
+## Who else sees your details.
 
-PrintBound is the print seller. Stripe processes your payment; we do not store
-full payment-card numbers. Lulu receives the document and delivery details
-needed to print and ship the order. yaks.app provides hosting, private storage
-and account access.
+- **Stripe** takes your payment. We never see or keep your full card number.
+- **Lulu**, the press that prints your book, gets its files and the address it
+  ships to.
+- **yaks.app** hosts PrintBound and stores your books privately.
 
-## Your choices
+We never sell your data.
 
-We do not sell your data. A draft is kept so you can return to it. Contact
-[hello@printbound.net](mailto:hello@printbound.net) to request access,
-corrections or deletion; payment records may need to be retained for accounting
-and legal obligations.
+## Keeping and deleting your book.
 
-## Messages
+We keep your book so you can come back to it and order it again. To see what
+we have, correct it or have it deleted, email
+[hello@printbound.net](mailto:hello@printbound.net). We may have to keep a
+record of a payment for tax and accounting.
 
-Creating a draft or making a purchase does not subscribe you to marketing email.
-Existing unsubscribe choices remain in force. Order and support messages are
-separate from marketing.
+## Email.
 
-## Children
+Making a book or buying one doesn't sign you up for marketing email. If you
+unsubscribed before, you stay unsubscribed. Email about your order, and our
+replies to your questions, aren't marketing.
 
-Adults submit books and make purchases. Do not submit someone else's personal
-details or images without permission. A parent or guardian must give permission
-for a child's image.
+## Children.
+
+An adult makes the book and places the order. Don't send us someone else's
+details or pictures of them without their permission, and a child's picture
+needs their parent's or guardian's permission.

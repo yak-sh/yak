@@ -26,9 +26,13 @@ let optOut = (request: Request, unsubscribed: boolean): Response => {
     root(request).href,
     'Unsubscribe',
     unsubscribed
-      ? h('p', {}, 'You are unsubscribed from commercial messages.')
+      ? h(
+        'p',
+        {},
+        'You’re unsubscribed. PrintBound won’t send you news or offers.',
+      )
       : [
-        h('p', {}, 'You can stop commercial messages from PrintBound.'),
+        h('p', {}, 'Stop getting news and offers from PrintBound by email.'),
         h('form', { method: 'post' }, h(Button, { mod: 'go' }, 'Unsubscribe')),
       ],
   )
