@@ -10,8 +10,6 @@
   --raised-shadow: none;
 
   &.Button {
-    --ink: var(--button-ink);
-    --line: var(--button-line);
     --button-color: var(--ink);
     --button-outline: var(--line);
   }
@@ -72,6 +70,14 @@
   :where(.KitGuide) &[data-example='hover'] {
     --button-fill: var(--soft);
   }
+}
+/* A .Button's words and border are its --ink and --line, which an app's skin
+   sets on .Button and its variants. They follow the kit's --button-ink and
+   --button-line only where the skin says nothing: this rule weighs nothing,
+   so any rule of the app's outranks it. */
+:where(.Button) {
+  --ink: var(--button-ink);
+  --line: var(--button-line);
 }
 /* offers what is not there yet */
 .Button-add {
