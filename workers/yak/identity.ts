@@ -2083,17 +2083,18 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     let person = await browser(env, req)
     let row = await addressed(env, person)
     step(env, 'connector_start', req, { who: addressIn(row ?? undefined) })
-    if (!person || !row) {
-      return signCard(env, { q, who: await clientName(env, ask) })
-    }
     let shop = forUs(ask.resource, env) ? null : await doorOf(env, ask.resource)
+    let named = shop ? shop.app.title || shop.app.slug : undefined
+    if (!person || !row) {
+      return signCard(env, { q, who: await clientName(env, ask), shop: named })
+    }
     return askAllow(
       row.email?.address ?? shown(row.phone!.number),
       q,
       await clientName(env, ask),
       await consenting(secret(env), person, q),
       env,
-      shop ? shop.app.title || shop.app.slug : undefined,
+      named,
     )
   }
 

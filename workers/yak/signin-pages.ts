@@ -164,6 +164,10 @@ let copying = (copy: Copy) => ({
 //
 // `copy` is the published app `back` installs, when it is one (`copying`).
 //
+// `shop` names the one app an assistant asks to use (app-mcp.ts), where it
+// asks for that alone: a customer connecting a shop to Claude reads the
+// shop's name, never a pitch for building apps.
+//
 // `by` names whoever's invite link a stranger opened (referral.ts `linkOf`):
 // the card says who invited them and what their own space starts with, and
 // the code is kept on their browser (arrival.ts), so signing up here, in the
@@ -179,16 +183,27 @@ export let askEmail = (at: {
   copy?: Copy
   providers?: Offered[]
   by?: string
+  shop?: string
 }, env: Host = {}) => {
   let copy = at.copy && copying(at.copy)
   let invite = at.by == null ? null : inviteCard(at.by)
+  let shop = at.shop && at.who
+    ? {
+      title: `Use ${at.shop} from ${at.who}`,
+      lead: `Sign in to use ${at.shop}.`,
+    }
+    : null
   return door(
     env,
     {
-      title: invite?.title ?? copy?.title ?? 'Sign in or sign up',
+      title: shop?.title ?? invite?.title ?? copy?.title ??
+        'Sign in or sign up',
       preview: at.preview ??
-        destination(at.back ?? (at.q ? '/oauth/authorize' : null), env),
-      lead: at.why ?? invite?.lead ?? copy?.lead ??
+        (shop ? undefined : destination(
+          at.back ?? (at.q ? '/oauth/authorize' : null),
+          env,
+        )),
+      lead: at.why ?? shop?.lead ?? invite?.lead ?? copy?.lead ??
         welcome(at.back ?? null, env),
       status: at.status ?? 200,
       dates: false,
@@ -204,7 +219,7 @@ export let askEmail = (at: {
       h(
         'p',
         { 'data-replay-show': '' },
-        at.who ? `${at.who} would like to use your apps. ` : '',
+        at.who ? `${at.who} would like to use ${at.shop ?? 'your apps'}. ` : '',
         `Enter your ${
           at.texts ? 'email or mobile number' : 'email'
         } to get a sign-in code.`,

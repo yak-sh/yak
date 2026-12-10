@@ -175,8 +175,15 @@ test('a token granted for an app’s door opens it and nothing else', async () =
   await seed(k, [{ slug, apps: [name] }])
   let host = `${slug}.${k.host}`
   let door = `https://${host}/${name}/mcp`
-  let stranger = await signIn(k)
   let ask = await authorizing(k, { name: 'An assistant', resource: door })
+  // Signed out, the customer is asked to sign in to that app, not sold apps.
+  let card = await (await k.at(k.host, `/oauth/authorize?${ask.q}`)).text()
+  assertMatch(card, new RegExp(`Use ${name} from An assistant`))
+  assertMatch(
+    card,
+    new RegExp(`An assistant [^<]*would like to use ${name}\\.`),
+  )
+  let stranger = await signIn(k)
   let consent = await (await k.at(k.host, `/oauth/authorize?${ask.q}`, {
     headers: { cookie: stranger.cookie },
   })).text()
