@@ -765,14 +765,16 @@ export let admin = async (
 // through the call's session.
 //
 // `seat` is the role when it was read already, in the same snapshot as the
-// space (`reacquire`).
+// space (`reacquire`). The platform is asked only when the seat is `short` of
+// what the call needs, so a member's own call reads the directory once.
 let roleIn = async (
   ctx: Ctx,
   space: Space,
+  short: (role: Role | null) => boolean,
   seat?: Role | null,
 ): Promise<{ role: Role | null; administrative?: boolean }> => {
   let role = seat !== undefined ? seat : await ctx.dir.role(space, ctx.person)
-  if (role == 'owner') return { role }
+  if (!short(role)) return { role }
   return await admin(ctx)
     ? { role: 'owner', administrative: true }
     : { role, administrative: false }
@@ -951,8 +953,11 @@ let callerIn = async (
         'connect with a credential that reaches it.',
     )
   }
+  let short = (role: Role | null) =>
+    !role || write == 'owner' && role != 'owner' || !!write && !writes(role) ||
+    !!ctx.need && ctx.need != 'self' && !allows(role, ctx.need)
   let standing = administrative === undefined
-    ? await roleIn(ctx, space, seat)
+    ? await roleIn(ctx, space, short, seat)
     : administrative
     ? { role: 'owner' as const, administrative }
     : {
