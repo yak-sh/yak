@@ -7,10 +7,7 @@ export let upgrading = (req: Request): boolean =>
 
 let CALLER = 'x-yak-outbound-caller'
 
-type Outbound = {
-  fetch(req: Request): Promise<Response>
-  send(req: Request, caller: unknown): Promise<Response>
-}
+type Outbound = { fetch(req: Request): Promise<Response> }
 
 /** Attribute a platform request to the app named by the dispatch binding. */
 export let appRequest = (req: Request, app: string): Request => {
@@ -39,14 +36,17 @@ export let appQuery = (
     : null
 }
 
-/** Carry an upgrade over the private service's HTTP interface. RPC cannot
- * serialize the WebSocket attached to a 101 response. */
+/** Carry a call, with its caller, over the private service's HTTP interface,
+ * the way every other relay here answers. Over JS RPC, a body the service
+ * relays from another service could arrive with chunks swapped: a resolved
+ * capnp QueuedClient let a later ByteStream write overtake an earlier one
+ * (capnproto/capnproto#2919, cloudflare/workerd#8382). RPC cannot carry the
+ * WebSocket of a 101 response either. */
 export let outgoing = (
   req: Request,
   caller: unknown,
   service: Outbound,
 ): Promise<Response> => {
-  if (!upgrading(req)) return service.send(req, caller)
   let headers = new Headers(req.headers)
   headers.set(CALLER, JSON.stringify(caller))
   return service.fetch(new Request(req, { headers }))

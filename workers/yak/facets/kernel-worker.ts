@@ -334,8 +334,10 @@ export let classes: Record<string, Deferred> = {
     return { told: (c: Conversion) => told(env, c) }
   }),
   // An app's worker calling out (outbound.ts): the namespace's outbound
-  // Worker, yak-out (outbound/), hands each fetch back here with the CALLER
-  // dispatch.ts said. Fetch carries the WebSocket on an upgrade response.
+  // Worker, yak-out (outbound/), hands each fetch back here over HTTP with
+  // the CALLER dispatch.ts said (@yaks/platform/app-outbound `outgoing`).
+  // `send` is the JS RPC form a yak-out of an earlier release calls while
+  // this Worker rolls out ahead of it.
   Outbound: entered(WorkerEntrypoint, ['send', 'fetch'], async (_ctx, env) => {
     let { fromApp } = await import('../outbound.ts')
     let send = (req: Request, caller: Caller) =>
@@ -350,8 +352,9 @@ export let classes: Record<string, Deferred> = {
   }),
   ...scriptClasses(),
   // A sandbox container's calls to this platform and its spaces, handed here
-  // by yak-sandbox (sandbox/index.ts), which holds the container but not the
-  // secret its placeholder is swapped with (sandbox.ts `swapped`).
+  // over HTTP by yak-sandbox (sandbox/index.ts), which holds the container
+  // but not the secret its placeholder is swapped with (sandbox.ts
+  // `swapped`). `send` is the JS RPC form an earlier yak-sandbox calls.
   SandboxOutbound: entered(
     WorkerEntrypoint,
     ['send', 'fetch', 'fault'],

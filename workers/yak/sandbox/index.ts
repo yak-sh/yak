@@ -33,7 +33,6 @@ import { rehandshake } from '@yaks/workerd/upgrade'
 type Env = Host & {
   KERNEL: {
     fetch(req: Request): Promise<Response>
-    send(req: Request, container: string): Promise<Response>
     fault(message: string, container: string): Promise<void>
   }
   BLOBS: Parameters<typeof recovery>[2] & Parameters<typeof snapshot>[0]
