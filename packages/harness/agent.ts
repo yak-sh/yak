@@ -682,14 +682,20 @@ export let lend = <H extends Host>(
       const key = boundary ?? session
       const held = phase === 'call' && offered.get(key)
       if (held) return [...tools, ...held]
-      if (!name && !(await usingOf(h.g, session))?.grade) {
-        let using = await (opts.defaultUsing?.() ?? defaultUsing(h.g))
-        let [row] = await h.g.get([String(using.model)])
-        Object.assign(
-          compact,
-          { provider: undefined },
-          await resolveModel(using, row),
-        )
+      if (!name && opts.compact !== false) {
+        let current = await usingOf(h.g, session)
+        if (!current?.grade) {
+          let using = await (opts.defaultUsing?.() ?? defaultUsing(h.g))
+          if (using.grade && current?.model) using = current
+          let [row] = using.model ? await h.g.get([String(using.model)]) : []
+          if (row) {
+            Object.assign(
+              compact,
+              { provider: undefined },
+              await resolveModel(using, row),
+            )
+          }
+        }
       }
       await (seeded ??= seedMissing(
         h.g,
@@ -941,7 +947,11 @@ export let agent = <H extends Host>(opts: Opts<H>): Agent<H> => {
         entry: { session },
         notice: {},
         ...note ? { [CONTENT]: { body: note } } : {},
-        using: { ...using, ...prior, ...chosen },
+        using: {
+          ...using,
+          ...prior?.effort ? { effort: prior.effort } : {},
+          ...chosen,
+        },
         $actor: through(session),
       }])
     },

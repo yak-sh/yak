@@ -13,6 +13,7 @@ import {
   eq,
   fields,
   limit,
+  line,
   list,
   order,
   present,
@@ -27,6 +28,8 @@ export type Options = {
   now?: () => number
   /** the effort a fixer asks for */
   effort?: string
+  /** Whether a measured subscription can carry this fixer on its tier. */
+  subscriptionAvailable?: (using: Comp, now: number) => Promise<boolean>
   /** the home project; `nofix` on it mutes every fixer */
   project?: string
   /** the most fixers running at once (default 2) */
@@ -290,12 +293,20 @@ export let fixing = (g: Graph, options: Options = {}) => {
       }
     }
     if (history.some((f) => active(f))) return none
+    let status = comp(latest, 'session')?.status
+    let retry = latest && status == 'failed' && g.vocab.comp('refusal') &&
+      comp(
+          (await g.read(
+            line`.entry.session=${latest.entity.eid} .order=-entry.seq .limit=1 .fields=refusal`,
+          ))[0],
+          'refusal',
+        )?.code == 'subscription_capacity'
     let continuing = !reopen &&
       (!opening || str(comp(latest, 'created')?.at) >= opening) &&
       latest?.native && !latest.exit &&
       !latest.stop &&
       !comp(latest, 'session')?.ended &&
-      comp(latest, 'session')?.status == 'settled'
+      (status == 'settled' || retry)
     if (!continuing && !reopen) {
       // History is a receipt, not a permanent veto. Terminal native sessions
       // get a fresh request after cooldown; their stopped transcript stays put.
@@ -333,7 +344,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
       // Existing transcripts lack a receipt. Adopt today's evidence silently.
       return { asked: [{ entity: latest.entity, ...receipt }] }
     }
-    if (continuing && !report && !deploy) return none
+    if (continuing && !report && !deploy && !retry) return none
     // A fixer at work on its bug hears new reports of it together, once a
     // cooldown after it was last woken: a bug that recurs on every turn
     // would wake it each minute to reread its whole context for the same news.
@@ -342,7 +353,8 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let woke = continuing ? await lastUsing(g, latest.entity.eid) : undefined
     let now = (options.now ?? Date.now)()
     if (
-      woke && !deploy && young(woke, options.cooldown ?? 30 * 60_000, now)
+      woke && !deploy && !retry &&
+      young(woke, options.cooldown ?? 30 * 60_000, now)
     ) {
       return none
     }
@@ -356,13 +368,17 @@ export let fixing = (g: Graph, options: Options = {}) => {
         said: 'Its fixer starts once the task it waits on is done.',
       }
     }
-    // A woken fixer goes on with the provider, model and account it ran on
-    // while that account has room: another one starts its whole context
-    // cold, and a Claude cache write costs twice the input it caches.
+    // Keep a legacy fixer's warm account while its legacy default has room.
+    // A tier request uses the current subscription policy even for old fixers.
     let own = comp(woke, 'using')
-    let { using, full } = own && !await accountFull(g, own, now)
-      ? { using: own, full: false }
-      : await pass.offering()
+    let { using, full } = await pass.offering()
+    if (
+      !using.grade && own && !own.grade &&
+      !await accountFull(g, own, now)
+    ) {
+      using = own
+      full = false
+    }
     if (full) {
       return {
         asked: [],
@@ -374,6 +390,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
       {
         entity: { eid: session },
         ...continuing ? {} : { session: { operator: false } },
+        ...!continuing && using.grade ? { native: {} } : {},
         ...receipt,
       },
       {
@@ -460,10 +477,13 @@ export let fixing = (g: Graph, options: Options = {}) => {
       },
       unexited: () => running ??= reading(unexited),
       offering: () =>
-        offering ??= defaultUsing(g).then(async (using) => ({
-          using,
-          full: await accountFull(g, using, (options.now ?? Date.now)()),
-        })),
+        offering ??= defaultUsing(g).then(async (using) => {
+          let now = (options.now ?? Date.now)()
+          let full = using.grade
+            ? !await options.subscriptionAvailable?.(using, now)
+            : await accountFull(g, using, now)
+          return { using, full }
+        }),
     }
     let fix = (read: () => Promise<Work | undefined>) =>
       serial(async () => {

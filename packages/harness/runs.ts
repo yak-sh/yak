@@ -26,6 +26,7 @@ import { BEST, type Runs } from '@yaks/graph/tools'
 import type { Host } from '@yaks/host'
 
 import { MODEL, PROVIDER, windows } from '@yaks/model'
+import { WORK, type Work } from '@yaks/model/route'
 import {
   absent,
   and,
@@ -51,7 +52,13 @@ import {
 import { human } from '@yaks/id'
 import { changes } from '@yaks/session/wait'
 import { begin, seed, through } from './agent.ts'
-import { defaultUsing, pin, routing } from './default.ts'
+import {
+  defaultOffering,
+  defaultUsing,
+  pin,
+  routing,
+  usingFor,
+} from './default.ts'
 import { selectedUsing } from './model_selection.ts'
 import { configured, lending } from './providers.ts'
 import { signins } from '@yaks/connections'
@@ -88,15 +95,14 @@ export let usingNamed = async (
     let served = await graph.read(line`.serves .edge.to=${eid} .limit=1`)
     if (served.length) return { model: eid }
   }
-  let fallback = provider && model ? undefined : await defaultUsing(graph)
+  let fallback = provider && model ? undefined : await defaultOffering(graph)
   let [p, m] = fallback
     ? await graph.get([String(fallback.provider), String(fallback.model)])
     : []
-  if (provider && !model && provider != nameOf(p, PROVIDER)) {
-    throw new Refused(`Choose a model for ${provider}`)
-  }
   provider ??= nameOf(p, PROVIDER)!
-  model ??= nameOf(m, MODEL)!
+  if (!model && provider == nameOf(p, PROVIDER)) model = nameOf(m, MODEL)
+  if (!model) throw new Refused(`Choose a model for ${provider}`)
+  if (!provider) throw new Refused(`Choose a provider for ${model}`)
   await graph.apply(seed({ provider, model }), { trusted: true })
   return {
     provider: identityEid(PROVIDER, [provider]),
@@ -120,7 +126,7 @@ let following = async (
     String(prior.model ?? ''),
   ])
   let held = nameOf(p, PROVIDER)
-  if (!model && (!provider || provider == held)) return prior
+  if (!model && (!provider || provider == held && !prior.grade)) return prior
   if (model && !provider && prior.provider) {
     let edge = edgeEid(
       String(prior.provider),
@@ -349,16 +355,22 @@ export let runs = (host?: Host): Runs => ({
     if (!prompt && args.tui !== true) {
       throw new Refused('session new needs a prompt without --tui')
     }
-    let using = await usingNamed(
-      graph,
-      word(args, 'provider'),
-      word(args, 'model'),
-    )
+    let provider = word(args, 'provider')
+    let model = word(args, 'model')
+    let tier = word(args, 'tier')
+    let kind = word(args, 'kind') as Work | undefined
+    let work = word(args, 'work')
+    let using = model || provider
+      ? await usingNamed(graph, provider, model)
+      : tier || kind
+      ? { grade: tier ?? WORK[kind!], work: kind ?? 'code' }
+      : work
+      ? await usingFor(graph, work)
+      : await defaultUsing(graph)
     let effort = word(args, 'effort')
     // A session opened on a topic wears the oracle unless it names another.
     let topic = word(args, 'topic')
     let persona = word(args, 'persona') ?? (topic ? ORACLE : undefined)
-    let work = word(args, 'work')
     let home = args.workspace
       ? {
         workspace: String(args.workspace),
@@ -472,7 +484,9 @@ export let runs = (host?: Host): Runs => ({
     if (!host) throw new Error('model list needs a host')
     let provider = word(argsOf(call), 'provider') ??
       nameOf(
-        (await graph.get([String((await defaultUsing(graph)).provider)]))[0],
+        (await graph.get([String((await defaultOffering(graph))?.provider)]))[
+          0
+        ],
         PROVIDER,
       )
     let h = hosted(host)
@@ -507,7 +521,9 @@ export let runs = (host?: Host): Runs => ({
     if (model || args.clear) await pin(graph, model, { by: caller(call) })
     let routes = (await routing(graph)).map((r) => r.name)
     let using = await defaultUsing(graph)
-    let name = nameOf((await graph.get([String(using.model)]))[0], MODEL)
+    let name = using.grade
+      ? `the ${using.grade} tier`
+      : nameOf((await graph.get([String(using.model)]))[0], MODEL)
     let now = `${name}${using.why ? ` (${using.why})` : ''}`
     return [text(
       call,

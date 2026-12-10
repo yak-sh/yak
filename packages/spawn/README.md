@@ -19,11 +19,15 @@ The task body is the agent's spec. Create it, optionally edit it, and spawn:
 ```sh
 yak task new "Fix the parser" --body @brief.md
 yak task update T-123 --body @revised-brief.md
-yak session spawn T-123 --provider codex --model gpt-6.2-sol --effort high
+yak session spawn T-123 --tier strong --effort high
 ```
 
-`--provider claude` uses Claude Code through the same lifecycle. Spawn takes the
-claim atomically and includes the task body in the request. With `worktrees`
+Without a provider or model override, spawn picks the newest model of the tier
+on a verified Claude or Codex subscription with room under its weekly pace. Use
+`--work design` for design, planning, strategy, UI, and prose. It selects
+Claude, with Opus available when Fable's weekly cap is full. A request with a
+named provider or model remains an explicit selection. Spawn takes the claim
+atomically and includes the task body in the request. With `worktrees`
 configured, each run has its own branch off main, in a checkout made from a
 spare cut ahead of time (@yaks/git/host `keepSpare`), so a run starts about a
 second after it is asked rather than after a whole checkout and install; each

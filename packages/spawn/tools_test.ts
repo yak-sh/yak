@@ -21,7 +21,7 @@ import { docDoc } from '@yaks/doc'
 import { taskDoc } from '@yaks/task'
 import { notifyDoc } from '@yaks/notify'
 import { provenanceDoc } from '@yaks/provenance'
-import { accountEid, modelDoc } from '@yaks/model'
+import { accountEid, limitEid, modelDoc } from '@yaks/model'
 import { personaDoc } from '@yaks/persona'
 import {
   actorOf,
@@ -130,15 +130,21 @@ let through = async (
 let body = (bundles: Bundle[]) =>
   String(comp(bundles[0], 'content')?.body ?? '')
 
-test('a burst of spawns shares five-hour headroom across Claude and Codex', async () => {
+test('a burst with an explicit model shares five-hour headroom across its offered accounts', async () => {
   let { g } = host()
   let claude = identityEid('provider', ['claude'])
   let codex = identityEid('provider', ['codex'])
   let bob = accountEid('/u/.claude-bob')
   let jeff = accountEid('/u/.claude-jeff')
   let openai = accountEid('/u/.codex')
+  let model = identityEid('model', ['comparison'])
   let tasks = ['one', 'two', 'three', 'four'].map(() => mint())
   await g.apply([
+    { entity: { eid: model }, model: { name: 'comparison' } },
+    ...[claude, codex].map((p) => ({
+      ...link(p, 'serves', model),
+      serves: { name: 'comparison' },
+    })),
     ...[claude, codex].map((eid, i) => ({
       entity: { eid },
       provider: { name: i ? 'codex' : 'claude', transport: 'process' },
@@ -160,7 +166,11 @@ test('a burst of spawns shares five-hour headroom across Claude and Codex', asyn
     ...tasks.map((eid) => ({ entity: { eid }, task: {} })),
   ])
   let spawn = async (task: string, provider?: string) => {
-    await through(g, 'session_spawn', { task, ...provider ? { provider } : {} })
+    await through(g, 'session_spawn', {
+      task,
+      model,
+      ...provider ? { provider } : {},
+    })
     let [row] = await g.get([task], ['claim'])
     let session = comp(row, 'claim')!.session
     let [request] = await g.read(
@@ -192,6 +202,24 @@ test('work names a grade, and the plan with room runs its newest model of it', a
     [codex, 'sol', 'strong', '2026-11-19'],
     [codex, 'astra', 'frontier', '2026-11-19'],
   ] as const
+  let now = Date.now()
+  let at = new Date(now - 60_000).toISOString()
+  let resets = new Date(now + 80 * 3_600_000).toISOString()
+  let reading = (
+    provider: string,
+    home: string,
+    used: number,
+    model?: string,
+  ) => ({
+    account: accountEid(home),
+    provider,
+    window: 10080,
+    used,
+    resets,
+    at,
+    ...model ? { model } : { overage: false, overage_at: at },
+  })
+  let cap = limitEid(claude, 10080, accountEid('/u/.claude'), model('fable'))
   await g.apply([
     {
       entity: { eid: claude },
@@ -199,7 +227,7 @@ test('work names a grade, and the plan with room runs its newest model of it', a
     },
     {
       entity: { eid: codex },
-      provider: { name: 'codex', transport: 'process', work: ['code'] },
+      provider: { name: 'codex', transport: 'process' },
     },
     ...served.flatMap(([provider, name, grade, at]) => [
       { entity: { eid: model(name) }, model: { name, grade } },
@@ -209,7 +237,7 @@ test('work names a grade, and the plan with room runs its newest model of it', a
         created: { at },
       },
     ]),
-    ...[[claude, '/u/.claude', 60], [codex, '/u/.codex', 10]].flatMap((
+    ...[[claude, '/u/.claude', 65], [codex, '/u/.codex', 10]].flatMap((
       [provider, home, used],
     ) => [
       {
@@ -217,15 +245,16 @@ test('work names a grade, and the plan with room runs its newest model of it', a
         account: { provider, home, offered: true },
       },
       {
-        entity: { eid: mint() },
-        rate_limit: {
-          account: accountEid(String(home)),
-          provider,
-          used,
-          window: 300,
+        entity: {
+          eid: limitEid(String(provider), 10080, accountEid(String(home))),
         },
+        rate_limit: reading(String(provider), String(home), Number(used)),
       },
     ]),
+    {
+      entity: { eid: cap },
+      rate_limit: reading(claude, '/u/.claude', 90, model('fable')),
+    },
   ], { trusted: true })
   let spawn = async (args: Record<string, unknown>) => {
     let task = mint()
@@ -245,6 +274,8 @@ test('work names a grade, and the plan with room runs its newest model of it', a
     claude,
     model('fable'),
   ])
+  await g.apply([{ entity: { eid: cap }, rate_limit: { used: 100 } }])
+  assertEquals(await spawn({ work: 'design' }), [claude, model('opus-5-5')])
   // A named provider runs its newest model of the grade.
   assertEquals(await spawn({ provider: claude }), [
     claude,
@@ -258,7 +289,7 @@ test('work names a grade, and the plan with room runs its newest model of it', a
   await assertRejects(
     () => spawn({ grade: 'small' }),
     Error,
-    'no local CLI account is available for code work on a small model',
+    'No subscription has verified room under pace',
   )
 })
 
@@ -267,13 +298,24 @@ test('spawns skip spent windows and refuse exhausted choices before claiming the
   let claude = identityEid('provider', ['claude'])
   let codex = identityEid('provider', ['codex'])
   let task = mint(), other = mint()
+  let model = identityEid('model', ['routed'])
+  let now = Date.now()
+  let at = new Date(now - 60_000).toISOString()
+  let resets = (h: number) => new Date(now + h * 3_600_000).toISOString()
   let plans = [
     { provider: claude, home: '/u/.claude-bob', window: 300, used: 100 },
     { provider: claude, home: '/u/.claude-jeff', window: 10080, used: 100 },
-    { provider: codex, home: '/u/.codex', window: 10080, used: 70 },
+    { provider: codex, home: '/u/.codex', window: 10080, used: 30 },
   ]
-  let meters = plans.map(() => mint())
+  let meters = plans.map(({ provider, window, home }) =>
+    limitEid(provider, window, accountEid(home))
+  )
   await g.apply([
+    { entity: { eid: model }, model: { name: 'routed', grade: 'strong' } },
+    ...[claude, codex].map((p) => ({
+      ...link(p, 'serves', model),
+      serves: { name: 'routed' },
+    })),
     ...[claude, codex].map((eid, i) => ({
       entity: { eid },
       provider: { name: i ? 'codex' : 'claude', transport: 'process' },
@@ -285,7 +327,16 @@ test('spawns skip spent windows and refuse exhausted choices before claiming the
       },
       {
         entity: { eid: meters[i] },
-        rate_limit: { account: accountEid(home), provider, used, window },
+        rate_limit: {
+          account: accountEid(home),
+          provider,
+          used,
+          window,
+          at,
+          resets: resets(window == 300 ? 2 : 48),
+          overage: false,
+          overage_at: at,
+        },
       },
     ]),
     ...[task, other].map((eid) => ({ entity: { eid }, task: {} })),
@@ -310,11 +361,11 @@ test('spawns skip spent windows and refuse exhausted choices before claiming the
   let session = String(comp(claimed, 'claim')?.session)
   let [request] = await g.read(line`.entry.session=${session} .using *`)
   assertEquals(comp(request, 'using')?.account, accountEid('/u/.codex'))
-  await g.apply([{ entity: { eid: meters[2] }, rate_limit: { used: 100 } }])
+  await g.apply([{ entity: { eid: meters[2] }, rate_limit: { overage: true } }])
   await assertRejects(
     () => spawn({ task: other }),
     Error,
-    'No eligible account has plan capacity',
+    'No subscription has verified room under pace',
   )
   assertEquals((await g.get([other], ['claim']))[0].claim, undefined)
 })

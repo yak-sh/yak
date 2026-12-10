@@ -3,12 +3,11 @@
 // fixers) reads the same default without loading the agent loop. A session
 // opened on a piece of work asks what that work's project says its work runs
 // on ({@link usingFor}), and the default where the project says nothing.
-// Either may be routed: a row that `routes` offerings is answered by the
-// router (@yaks/model/route) over the plans' readings, or its pinned offering
-// ({@link pin}), and by its own `using` only where the router can't say.
+// A tier is resolved by the native runner. Existing graph profiles may
+// instead name an offering or route a list of offerings.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { line } from '@yaks/query'
+import { type Built, line } from '@yaks/query'
 import { identityEid } from '@yaks/graph/identity'
 import { onward, type Reading, type Route, route } from '@yaks/model/route'
 import { CallError } from '@yaks/tools/errors'
@@ -22,12 +21,16 @@ let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
 /** An offering a row routes, and the `routes` edge that routes it. */
 export type Routing = Route & { edge: Eid }
 
+type Reads = Pick<Graph, 'get'> & {
+  read: (q: Built) => Bundle[] | Promise<Bundle[]>
+}
+
 /** The offerings a row (otherwise {@link HARNESS}) routes: the `serves` edges
  * its `routes` edges point at, each with the provider whose plan meters it, in
  * the edges' order (`edge.ord`, then the earliest routed), so offerings that
  * weigh alike keep one order. */
 export let routing = async (
-  g: Graph,
+  g: Reads,
   of: Eid = HARNESS,
 ): Promise<Routing[]> => {
   let at = (b: Bundle) => String(comp(b, 'created').at ?? '')
@@ -66,15 +69,32 @@ export let routing = async (
   })
 }
 
-// What the router chooses for a row: `using{provider, model, why}`, or
-// nothing where the row routes no offering or no plan of theirs has a reading.
-let routed = async (g: Graph, of: Eid): Promise<Comp | undefined> => {
+let configuredUsing = async (
+  g: Reads,
+  of: Eid,
+  using?: Comp,
+): Promise<Comp | undefined> => {
   let routes = await routing(g, of)
-  if (!routes.length) return undefined
-  let readings = (await g.read('.rate_limit')).map((b) =>
+  let pin = route({ routes, readings: [], now: 0 })
+  if (pin) return pin
+  if (using?.grade) {
+    let { grade, work, effort } = using
+    return { grade, ...work ? { work } : {}, ...effort ? { effort } : {} }
+  }
+  return await legacyUsing(g, using, routes)
+}
+
+let legacyUsing = async (
+  g: Reads,
+  using?: Comp,
+  routes: Routing[] = [],
+): Promise<Comp | undefined> => {
+  if (!routes.length) return using?.provider && using.model ? using : undefined
+  let readings = (await g.read(line`.rate_limit`)).map((b) =>
     b.rate_limit as Reading
   )
-  return route({ routes, readings, now: Date.now() })
+  return route({ routes, readings, now: Date.now() }) ??
+    (using?.provider && using.model ? using : undefined)
 }
 
 /** Where a session asking `using` goes on once that model's plan is spent:
@@ -134,22 +154,24 @@ export let pin = async (
   if (marks.length) await g.apply(marks, { trusted: true })
 }
 
-/** What a native session asks when nothing names it: of the offerings
- * {@link HARNESS} routes, the one the router chooses, with its reason
- * (`using.why`); else the `using{provider, model}` on {@link HARNESS}. One
- * write changes either and no release does. */
-export let defaultUsing = async (g: Graph): Promise<Comp> => {
-  let chosen = await routed(g, HARNESS)
-  if (chosen) return chosen
+/** The native work default on the harness package row. A model pin
+ * explicitly overrides the tier. */
+export let defaultUsing = async (g: Reads): Promise<Comp> => {
   let [row] = await g.get([HARNESS], ['using'])
-  let using = row?.using as Comp | undefined
-  if (!using?.provider || !using.model) {
+  let using = await configuredUsing(g, HARNESS, row?.using as Comp | undefined)
+  if (!using) {
     throw new CallError(
       'model',
-      `Choose a model: no default using{provider, model} on ${HARNESS}`,
+      `Choose a model or tier: no default using on ${HARNESS}`,
     )
   }
   return using
+}
+
+/** Compatibility for commands explicitly naming one half of an offering. */
+export let defaultOffering = async (g: Graph): Promise<Comp | undefined> => {
+  let [row] = await g.get([HARNESS], ['using'])
+  return await legacyUsing(g, row?.using as Comp | undefined, await routing(g))
 }
 
 /** What a session opened on a piece of work asks: what the project a task is
@@ -162,7 +184,10 @@ export let usingFor = async (g: Graph, work: string): Promise<Comp> => {
     [String((row?.filed as Comp | undefined)?.project ?? '')].filter(Boolean),
     ['using'],
   ))[0]
-  let using = (project && await routed(g, project.entity.eid)) ??
-    project?.using as Comp | undefined
-  return using?.provider && using.model ? using : await defaultUsing(g)
+  let using = project && await configuredUsing(
+    g,
+    project.entity.eid,
+    project.using as Comp | undefined,
+  )
+  return using ?? await defaultUsing(g)
 }

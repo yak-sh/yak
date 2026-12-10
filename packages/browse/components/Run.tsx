@@ -13,6 +13,7 @@ import {
   usingOf,
 } from '../providers.ts'
 import { sessionFrames, type SpawnAsk, spawnPlan } from '../client.ts'
+import { box, hosting } from '../hosting.ts'
 import { type Change, idOf, vocab } from '../types.ts'
 import {
   block,
@@ -23,7 +24,10 @@ import {
   Select,
   usePlaceAt,
 } from '@yaks/ui'
-import { HARNESS } from '@yaks/harness/default'
+import type { Bundle, Comp } from '@yaks/graph'
+import { defaultUsing, HARNESS } from '@yaks/harness/default'
+import { WORK } from '@yaks/model/route'
+import { line } from '@yaks/query'
 import { menu, navigate, screenTarget } from './nav.tsx'
 
 // The Run door: a task's "run session…" verb opens this over the point
@@ -59,7 +63,7 @@ let close = () => run.value = null
 // The table, read once per page from the graph: the providers, their
 // models, and the `serves` edges between them (providers.ts tableOf).
 export let providers = signal<Provider[]>([])
-let read = async (q: string) =>
+let read = async (q: string): Promise<Bundle[]> =>
   await (await fetch(`${base()}/query?q=${encodeURIComponent(q)}`)).json()
 export let load = async () => {
   if (!['provider', 'model', 'serves'].every((name) => vocab.comp(name))) {
@@ -73,12 +77,20 @@ export let load = async () => {
   } catch { /* no table, no form — the verb simply does nothing yet */ }
 }
 
-// The model a native session asks when no one chose one: the using{provider,
-// model} on the harness's own row (@yaks/harness/default), which
-// `yak session new` asks too. Refused where the host names none.
-export let nativeUsing = async (): Promise<
-  { provider: string; model?: string }
-> => {
+// The local native chat shares the harness default, including explicit pins.
+// App mounts use the using{provider, model} their own host configured.
+export let nativeUsing = async (): Promise<Comp> => {
+  if (hosting() === box) {
+    return await defaultUsing({
+      read,
+      get: (ids, fields) =>
+        !ids.length
+          ? []
+          : fields?.length
+          ? read(line`.entity.eid=${ids} .fields=${fields}`)
+          : read(line`.entity.eid=${ids} *`),
+    })
+  }
   let [row] = vocab.comp('using')
     ? await read(`.entity.eid=${HARNESS} ?using`)
     : []
@@ -92,10 +104,8 @@ export let nativeUsing = async (): Promise<
   }
 }
 
-// Every door's spawn (the Run form, :fix, :chat, the TUI): the plan
-// (spawnPlan), its names resolved to the entities the table holds, and the
-// write @yaks/spawn makes. The instruction is the prompt, else the task's id
-// and title, the way session_spawn words it.
+// A local task run asks the CLI router for a tier. A taskless local chat asks
+// the native harness default. Explicit selections use the provider catalogue.
 export let spawnOf = async (
   ask: SpawnAsk & { task?: string; prompt?: string },
 ): Promise<{ session: string; changes: Change[] }> => {
@@ -104,19 +114,30 @@ export let spawnOf = async (
   ) {
     throw new Error('this host does not run sessions')
   }
-  if (!providers.value.length) await load()
-  let plan = spawnPlan(providers.value, ask, await liveBlocked())
-  if (!plan.provider) throw new Error('no matching provider/model')
+  let automatic = !ask.provider && !ask.model
+  let local = hosting() === box
+  let native = automatic && local && !ask.task
+  let using: Comp
+  if (automatic && local) {
+    using = native ? await nativeUsing() : { grade: WORK.code, work: 'code' }
+    if (ask.effort) using = { ...using, effort: ask.effort }
+  } else {
+    if (!providers.value.length) await load()
+    let explicit = automatic && !ask.task ? { ...ask, provider: 'codex' } : ask
+    let plan = spawnPlan(providers.value, explicit, await liveBlocked())
+    if (!plan.provider) throw new Error('no matching provider/model')
+    using = usingOf(providers.value, { ...plan, provider: plan.provider })
+  }
   let task = ask.task ? ent(ask.task) : undefined
   let body = ask.prompt ||
     [task && idOf(task), task?.doc?.title].filter(Boolean).join(' — ')
   let session = uuid()
-  let using = usingOf(providers.value, { ...plan, provider: plan.provider })
   return {
     session,
     changes: sessionFrames(session, body, using, {
       task: ask.task,
       operator: false,
+      native,
     }),
   }
 }
@@ -163,21 +184,17 @@ let Form = ({ a }: { a: Ask }) => {
     if (!providers.value.length) load()
   }, [])
 
-  // Every choice is DERIVED, never stored beside the menu: a pick the
-  // menu no longer offers falls back to its first entry, and effort to
-  // the picked model's first, with nothing to keep in sync. Each model is
-  // offered ONCE — the transport is chosen at start by readiness.
+  let automatic = hosting() === box
   let ms = catalog(useObserved(providers))
-  let m = ms.find((x) => x.model == choice) ?? ms[0]
+  let m = ms.find((x) => x.model == choice) ?? (automatic ? undefined : ms[0])
   let ef = m?.efforts.includes(effort) ? effort : m?.efforts[0]
 
   let go = async () => {
-    if (!m) return
+    if (!m && !automatic) return
     let at = spot(a)
     let { session: eid, changes } = await spawnOf({
       task: a.eid,
-      provider: await choose(m),
-      model: m.model,
+      ...(m ? { provider: await choose(m), model: m.model } : {}),
       ...(ef ? { effort: ef } : {}),
     })
     let card = uuid()
@@ -228,10 +245,11 @@ let Form = ({ a }: { a: Ask }) => {
       <Row>
         <Name>Model</Name>
         <Select
-          value={m?.model}
+          value={m?.model ?? ''}
           onChange={(e: Event) =>
             setChoice((e.target as HTMLSelectElement).value)}
         >
+          {automatic && <option value=''>Automatic</option>}
           {ms.map((x) => (
             <option key={x.model} value={x.model}>{x.label}</option>
           ))}
@@ -250,7 +268,9 @@ let Form = ({ a }: { a: Ask }) => {
           </Select>
         </Row>
       )}
-      <Button type='button' mod='go' disabled={!m} onClick={go}>Start</Button>
+      <Button type='button' mod='go' disabled={!m && !automatic} onClick={go}>
+        Start
+      </Button>
     </Overlay>
   )
 }

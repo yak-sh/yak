@@ -83,7 +83,7 @@ import {
 } from '@yaks/session'
 import { pull, recount, type Tail, tail } from '@yaks/session/tail'
 import { home as signedIn, moveThread } from '@yaks/session/files'
-import { accountEid, resetSaid, signingIn } from '@yaks/model'
+import { accountEid, accountHome, resetSaid, signingIn } from '@yaks/model'
 import { cached } from '@yaks/session/usage'
 import { kept } from '@yaks/session/service'
 import {
@@ -127,6 +127,7 @@ import {
 } from '@yaks/session/accounts'
 import { continuing, conversation } from './brief.ts'
 import { complete } from './completion.ts'
+import { cliSubscription } from './subscription.ts'
 import {
   type Asked,
   asked,
@@ -361,9 +362,15 @@ export let accountFor = async (
   return chosen && { eid: chosen.eid, home: chosen.home }
 }
 
-let outOfPlan = async (g: Graph, session: string, error: PlanSpent) => {
+let outOfPlan = async (
+  g: Graph,
+  session: string,
+  error: PlanSpent,
+  expected?: string,
+) => {
   let request = await latestRequest(g, session)
-  if (!request || await answered(g, session, request)) return
+  if (!request || expected && request.entity.eid != expected) return
+  if (await answered(g, session, request)) return
   let row = await ran(g, session)
   if (going(row) || unlaunched(row) && await watcherOf(g, row) != 'over') {
     return
@@ -400,6 +407,21 @@ let nextPlan = async (
   if (job.recorded || !adapter || !runner) return
   let from = loginOf(adapter, job, o)
   let now = (o.clock ?? systemClock).now()
+  let selected = comp(request, 'using')
+  if (selected?.grade) {
+    let { using } = await selectSubscription(
+      g,
+      selected,
+      o,
+      (eid) => !from || eid != accountEid(from),
+    )
+    return using && {
+      entity: { eid: derivedEid(`spawn moving ${request.entity.eid}`) },
+      entry: { session: job.session },
+      using,
+      content: { body: MOVED },
+    }
+  }
   let to = await offered(
     g,
     runner,
@@ -502,6 +524,17 @@ let runEnv = (
   o: Opts,
 ): Record<string, string> => {
   let env = { ...o.env ?? system.env.toObject(), ...adapter.env }
+  if (job.subscription) {
+    for (let key in env) {
+      if (
+        /^(ANTHROPIC_|CLAUDE_CODE_(?:OAUTH_|USE_)|OPENAI_|CODEX_API_KEY$)/.test(
+          key,
+        )
+      ) {
+        delete env[key]
+      }
+    }
+  }
   return adapter.account && job.account
     ? signingIn(adapter.account, job.account.home, env)
     : env
@@ -697,6 +730,141 @@ let given = async (
   return owes.text
 }
 
+// The same verified subscription route is used before a claim and at the
+// runner boundary, including requests written directly by Browse.
+let selectSubscription = (
+  g: Graph,
+  using: Comp,
+  o: Opts,
+  accepts?: (eid: string) => boolean,
+) =>
+  cliSubscription(
+    g,
+    using,
+    (o.clock ?? systemClock).now(),
+    (g) => cached(g, o.usage),
+    accountHome('codex', (name) => o.env ? o.env[name] : system.env.get(name)),
+    accepts,
+  )
+
+let prepare = async (
+  g: Graph,
+  session: string,
+  row: Bundle,
+  input: Bundle,
+  o: Opts,
+) => {
+  let named = comp(input, 'using')
+  let selected: Comp | undefined
+  if (named?.grade) {
+    let held = named.account
+      ? await selectSubscription(g, named, o, (eid) => eid == named.account)
+      : undefined
+    let result = held?.using && held.using.model == named.model
+      ? held
+      : await selectSubscription(g, named, o)
+    selected = result.using
+    if (!selected) {
+      await outOfPlan(
+        g,
+        session,
+        new PlanSpent(result.spent!),
+        input.entity.eid,
+      )
+      return
+    }
+  }
+  let job = await asked(g, session, input.entity.eid, selected)
+  let adapter = adapterOf(job, o)
+  if (!job || !adapter) return
+  let request = job
+  let self = comp(row, SESSION)
+  let thread = self?.id
+  let prior = row[PROCESS] ? await launchedJob(g, session, row) : null
+  let fresh = prior
+    ? prior.provider != job.provider || thread == null && !!self?.transcript
+    : !!self?.transcript
+  if (row?.[PROCESS]) {
+    // A session that ran before carries on its provider's thread, given what
+    // it was told since. One whose start was cut off before its provider
+    // began a thread begins now, given everything it was told.
+    let said = thread == null && !fresh
+      ? await everything(g, session)
+      : await unanswered(g, session)
+    let carried = carry(row, job, said)
+    if (!carried) return
+    job = carried
+  }
+  // A bare run has no tools to work in a checkout with, so none is cut for
+  // it: it starts in an empty directory of its own.
+  let home = job.bare
+    ? emptyOf(session, o)
+    : o.worktrees
+    ? checkoutOf(session, o.worktrees)
+    : o.cwd
+  let chosen
+  try {
+    let login = adapter.account == 'codex'
+      ? loginOf(adapter, { ...request, account: undefined }, o)
+      : undefined
+    chosen = job.subscription ? job.account : await accountFor(
+      g,
+      adapter,
+      request,
+      o.clock?.now(),
+      o.usage,
+      login,
+    )
+  } catch (error) {
+    if (!(error instanceof PlanSpent)) throw error
+    if (row[PROCESS] && adapter.account == 'claude' && !request.recorded) {
+      let now = (o.clock ?? systemClock).now()
+      let using = await codexPlan(g, request, o, now)
+      if (using) {
+        await g.apply([{
+          entity: { eid: derivedEid(`spawn moving ${request.ask.through}`) },
+          entry: { session },
+          using,
+          content: { body: "Claude's plan has no room. Continue on Codex." },
+        }], { trusted: true })
+        return
+      }
+    }
+    await outOfPlan(g, session, error)
+    return
+  }
+  // A thread begun before its request recorded an account lives in the
+  // box's default login, and one begun on an account since withdrawn or
+  // spent lives there. Move it before recording the selected login.
+  if (
+    prior && !fresh && thread != null && chosen &&
+    prior.account?.eid != chosen.eid
+  ) {
+    let from = loginOf(adapter, prior, o)
+    if (from && from != chosen.home) {
+      let moved = await moveThread(
+        { runner: adapter.account!, dir: from },
+        chosen.home,
+        String(thread),
+      )
+      fresh = !!prior.account && !moved
+    }
+  }
+  let selection = {
+    entity: { eid: String(request.ask.through) },
+    using: {
+      ...selected,
+      ...request.ask.to ? { model: String(request.ask.to) } : {},
+      ...adapter.account ? { account: chosen?.eid ?? null } : {},
+    },
+  }
+  if (!await take(g, session, row, home ?? system.cwd(), selection, fresh)) {
+    return
+  }
+  if (adapter.account) job = { ...job, account: chosen }
+  return { job, adapter, fresh, thread, request }
+}
+
 /**
  * Start a session's provider, with the persona its checkout is owed, and read
  * its output back into the transcript.
@@ -720,108 +888,20 @@ export let start = async (
   admit?: () => Promise<boolean>,
 ): Promise<Run | null> => {
   let row = await one(g, session)
-  if (!row || row.stop || going(row)) return null
-  let job = await asked(g, session)
-  if (!job) return null
-  let adapter = adapterOf(job, o)
-  if (!adapter) return null
+  if (!row || row.stop || row.native || going(row)) return null
+  let input = await latestRequest(g, session)
+  if (!input) return null
   if (
     row[PROCESS]
       ? !await requested(g, session)
-      : await answered(g, session, await latestRequest(g, session))
+      : await answered(g, session, input)
   ) return null
   let active = proc(row)?.request
   if (active && row[EXIT] && !await receiptOf(g, session, active)) return null
   if (admit && !await admit()) return null
-  let request = job
-  let self = comp(row, SESSION)
-  let thread = self?.id
-  let prior = row[PROCESS] ? await launchedJob(g, session, row) : null
-  let fresh = prior
-    ? prior.provider != job.provider || thread == null && !!self?.transcript
-    : !!self?.transcript
-  if (row?.[PROCESS]) {
-    // A session that ran before carries on its provider's thread, given what
-    // it was told since. One whose start was cut off before its provider
-    // began a thread begins now, given everything it was told.
-    let said = thread == null && !fresh
-      ? await everything(g, session)
-      : await unanswered(g, session)
-    let carried = carry(row, job, said)
-    if (!carried) return null
-    job = carried
-  }
-  // A bare run has no tools to work in a checkout with, so none is cut for
-  // it: it starts in an empty directory of its own.
-  let home = job.bare
-    ? emptyOf(session, o)
-    : o.worktrees
-    ? checkoutOf(session, o.worktrees)
-    : o.cwd
-  // Resolve unstamped requests and reserve their account in the same write
-  // that takes the run. The next pick sees this one before checkout or launch.
-  let account = await assigning(g, async () => {
-    let chosen
-    try {
-      let login = adapter.account == 'codex'
-        ? loginOf(adapter, { ...request, account: undefined }, o)
-        : undefined
-      chosen = await accountFor(
-        g,
-        adapter,
-        request,
-        o.clock?.now(),
-        o.usage,
-        login,
-      )
-    } catch (error) {
-      if (!(error instanceof PlanSpent)) throw error
-      if (row[PROCESS] && adapter.account == 'claude' && !request.recorded) {
-        let now = (o.clock ?? systemClock).now()
-        let using = await codexPlan(g, request, o, now)
-        if (using) {
-          await g.apply([{
-            entity: { eid: derivedEid(`spawn moving ${request.ask.through}`) },
-            entry: { session },
-            using,
-            content: { body: "Claude's plan has no room. Continue on Codex." },
-          }], { trusted: true })
-          return false as const
-        }
-      }
-      await outOfPlan(g, session, error)
-      return false as const
-    }
-    // A thread begun before its request recorded an account lives in the
-    // box's default login, and one begun on an account since withdrawn or
-    // spent lives there. Move it before recording the selected login.
-    if (
-      prior && !fresh && thread != null && chosen &&
-      prior.account?.eid != chosen.eid
-    ) {
-      let from = loginOf(adapter, prior, o)
-      if (from && from != chosen.home) {
-        let moved = await moveThread(
-          { runner: adapter.account!, dir: from },
-          chosen.home,
-          String(thread),
-        )
-        fresh = !!prior.account && !moved
-      }
-    }
-    let selection = {
-      entity: { eid: String(request.ask.through) },
-      using: {
-        ...request.ask.to ? { model: String(request.ask.to) } : {},
-        ...adapter.account ? { account: chosen?.eid ?? null } : {},
-      },
-    }
-    return await take(g, session, row, home ?? system.cwd(), selection, fresh)
-      ? chosen
-      : false
-  })
-  if (account === false) return null
-  if (adapter.account) job = { ...job, account }
+  let prepared = await assigning(g, () => prepare(g, session, row, input, o))
+  if (!prepared) return null
+  let { job, adapter, fresh, thread, request } = prepared
   let run: Run
   let t: Tail
   try {

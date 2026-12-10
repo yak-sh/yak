@@ -96,18 +96,15 @@ every open bug. The home project and `nofix` are read once a pass, and the
 running fixers once until the pass requests a fixer. A bug whose work the pass
 writes reads its task and fixers again. The request is a `session{operator}`
 with `fixer{bug}`, an `entry{session}` with `content{body}` and
-`using{provider, model, effort, why}`, and a `claim{session}` on the task. The
-provider and model are the native harness's default (`defaultUsing` from
-`@yaks/harness/default`: the offering its router chooses, the pinned one where
-`yak model pin` pinned one, else the `using` on the harness's package row), read
-when the request is written, so the graph write that changes every native
-session's model changes the fixers' too; the request fails while no default is
-set. If that default uses a local command and all eligible accounts have reached
-their plan capacity, the bug's task stays available without a fixer request. The
-follower checks again on its periodic pass so eligible work starts once an
-account resets. No process starts inside the follower; the native harness
-answers the request. Anyone can write a bug's words, so the fixer runs isolated:
-a sandbox holding a snapshot of the source, without the box's shell, keys or CLI
+`using{grade, work, effort}`, and a `claim{session}` on the task. Fixers request
+the native harness default, including an explicit model pin where configured.
+When the default names a tier, the follower waits for verified subscription
+capacity before requesting a fixer. It checks again on each periodic pass. The
+native harness selects the account at the ask. If capacity changes between
+filing the request and asking the model, the follower retries the same fixer
+when capacity returns. Anyone can write a bug's words, so the fixer runs
+isolated: a sandbox holding a snapshot of the source, without the box's shell,
+keys or CLI
 ([@yaks/harness](../harness/README.md#sessions-outside-words-start)). It hands
 its fix to a lander with `submit_patch`; the lander takes the task's claim and
 does the steps below that need the box. The entry identifies the task by id and
@@ -242,7 +239,7 @@ service.
 paths. `remote` is the platform tracker Worker, the same `{url, secret}` as
 @yaks/tracker's own `remote`, polled every 30 seconds at most. With neither, the
 follower has nothing to do. `project` is an id or a name. `effort` is what each
-fixer asks of the default model. `cap` defaults to 2; `cooldown` defaults to
+fixer asks of the native default. `cap` defaults to 2; `cooldown` defaults to
 1800000 ms; a changed tracker answer starts a pass within a second, and `every`
 (default 60000 ms) re-checks the gates and task marks when nothing changed.
 `cli` is the command line a fixer runs the tracker's tools with (default `yak`):

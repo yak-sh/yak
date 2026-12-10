@@ -4,12 +4,13 @@
 // conversation is with it: a message to it begins a native session wearing it
 // on the host's default model (D-130780), as `yak session new --persona`
 // does. On a topic it is with the oracle, the session opened on the topic
-// (D-131941), as `yak session new --topic` does. On any other document the
-// chat plan picks a provider. The conversation alone is `Conversation`, the
+// (D-131941), as `yak session new --topic` does. The box opens its document
+// chats on the native default too. The conversation alone is `Conversation`, the
 // part a topic's page asks its host for.
 import { useRef, useState } from 'react'
 import { ORACLE } from '@yaks/topic'
 import { sessionFrames } from '../client.ts'
+import { box as boxHost, hosting } from '../hosting.ts'
 import { mutate, myActor, uuid } from '../live.ts'
 import { catalog, type Provider, usingOf } from '../providers.ts'
 import type { Change, Ent } from '../types.ts'
@@ -72,15 +73,16 @@ export let chatChanges = (
   session: string,
   actor: string,
   target: string,
-  using: { provider: string; model?: string; effort?: string },
+  using: Record<string, unknown>,
   body: string,
   voice?: Voice,
+  native = !!voice,
 ): Change[] => [
   ...(old ? [{ eid: old, name: 'chat', comp: null } as Change] : []),
   ...sessionFrames(session, body, using, {
     operator: true,
     ...voice,
-    native: !!voice,
+    native,
   }),
   { eid: session, name: 'chat', comp: { actor, target } },
 ]
@@ -120,8 +122,11 @@ export let Starter = (
     setState('Starting chat…')
     try {
       let voice = voiceOf(e)
-      let using = voice ? await nativeUsing() : await planned()
-      mutate(...chatChanges(old, uuid(), actor, e.eid, using, body, voice))
+      let native = !!voice || hosting() === boxHost
+      let using = native ? await nativeUsing() : await planned()
+      mutate(
+        ...chatChanges(old, uuid(), actor, e.eid, using, body, voice, native),
+      )
       done()
     } catch (error) {
       setState(error instanceof Error ? error.message : String(error))

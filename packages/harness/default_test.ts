@@ -6,7 +6,7 @@ import { assertRejects } from '@std/assert'
 import type { Model } from '@yaks/model'
 import { type Comp, identityEid } from '@yaks/graph'
 import { link } from '@yaks/edge'
-import { HARNESS, pin, usingFor } from './default.ts'
+import { defaultUsing, HARNESS, pin, usingFor } from './default.ts'
 import { seed } from './agent.ts'
 import { local } from './local.ts'
 import { harness } from './testing.ts'
@@ -124,6 +124,23 @@ test('the default is the routed offering whose plan has the most usage left', as
       'opus',
       'sol',
     ])
+
+    // A tier config takes the automatic lane even with legacy offers on the
+    // graph. The model pin remains an explicit choice.
+    await h.g.apply([{
+      entity: { eid: HARNESS },
+      using: { grade: 'strong', work: 'code' },
+    }], { trusted: true })
+    equal(await defaultUsing(h.g), { grade: 'strong', work: 'code' })
+    let s = await a.start('hello')
+    await a.idle(s)
+    let [refusal] = await h.g.read(line`.entry.session=${s} .refusal *`)
+    equal(refusal.refusal, { code: 'subscription_capacity' })
+    equal(asked.at(-1), 'openai sol')
+    await pin(h.g, 'opus')
+    equal(await start(), 'opus is pinned')
+    await pin(h.g)
+    equal(await start({ model: M('sol') }), undefined)
   } finally {
     await a.close()
   }

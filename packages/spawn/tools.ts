@@ -67,6 +67,7 @@ import { quoted } from '@yaks/memory'
 import { importing } from '@yaks/fp/imports'
 import { reportOf } from './completion.ts'
 import { ENDED, over } from './over.ts'
+import { cliSubscription } from './subscription.ts'
 import { runs as machineRuns } from './machines.ts'
 
 /** What config can set for these tools. */
@@ -97,13 +98,10 @@ let PREVIEW = {
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
-// Which provider and account a spawn naming no provider runs on: of the
-// command-line providers that take this kind of work (`provider.work`) and
-// serve the model asked, else one of its grade, the account furthest under
-// its plan's pace (@yaks/session/accounts `best`).
+// An explicit model with no named provider is still an override.
 let automatic = async (
   g: Graph,
-  ask: { model: string; grade: string; work: Work },
+  ask: { model: string; work: Work },
   now: number,
   defaultCodex?: string,
 ) => {
@@ -114,9 +112,7 @@ let automatic = async (
     if (p.machine || p.recorded || adapters[cli]?.account !== cli) return []
     let takes = p.work as string[] | undefined
     if (takes && !takes.includes(ask.work)) return []
-    let serves = ask.model
-      ? await spelling(g, row.entity.eid, ask.model) != null
-      : await graded(g, row.entity.eid, ask.grade) != null
+    let serves = await spelling(g, row.entity.eid, ask.model) != null
     if (!serves) return []
     return offeredTo(g, cli, now, defaultCodex)
   }))
@@ -125,9 +121,7 @@ let automatic = async (
   if (!choice) {
     throw new CallError(
       'provider',
-      `no local CLI account is available for ${
-        ask.model ? 'this model' : `${ask.work} work on a ${ask.grade} model`
-      }; name a provider or offer an account`,
+      'no local CLI account is available for this model; name a provider or offer an account',
     )
   }
   if (choice.full) throw new CallError('account', spentPlan(choice))
@@ -461,6 +455,7 @@ export let runs = (
       let effort = str(args.effort)
       let work = (str(args.work) || 'code') as Work
       let grade = (str(args.tier) || str(args.grade) || WORK[work]) as Grade
+      let routed = !provider && !model
       let cli = str(served?.api ?? served?.name)
       let account = args.account == null
         ? undefined
@@ -485,11 +480,26 @@ export let runs = (
       // it.
       await assigning(graph, async () => {
         let now = system.now()
-        if (!provider) {
+        let why: unknown
+        if (routed) {
+          let { env } = await box()
+          let { using, spent } = await cliSubscription(
+            graph,
+            { grade, work },
+            now,
+            readUsage,
+            accountHome('codex', env.get),
+          )
+          if (!using) throw new CallError('account', spent!)
+          provider = str(using.provider)
+          model = str(using.model)
+          account = str(using.account)
+          why = using.why
+        } else if (!provider) {
           let { env } = await box()
           let choice = await automatic(
             graph,
-            { model, grade, work },
+            { model, work },
             now,
             accountHome('codex', env.get),
           )
@@ -545,6 +555,7 @@ export let runs = (
               [CONTENT]: { body: instruction },
               using: {
                 provider,
+                ...routed ? { grade, work, why } : {},
                 ...(model ? { model } : {}),
                 ...(effort ? { effort } : {}),
                 ...(account ? { account } : {}),

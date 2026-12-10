@@ -119,6 +119,7 @@ export let asked = async (
   g: Graph,
   session: string,
   through?: string,
+  selection?: Comp,
 ): Promise<Asked | null> => {
   let [owner] = await g.get([session])
   if (owner?.native) return null
@@ -126,8 +127,9 @@ export let asked = async (
   if (!newest) return null
   let [request] = await g.get([newest])
   if (!request) return null
-  let using = comp(request, 'using')
+  let using = selection ?? comp(request, 'using')
   if (!using?.provider) return null
+  let subscription = !!using.grade
   let active = proc(owner)?.request
   let first = await firstRequest(g, session)
   let prior = active
@@ -179,6 +181,7 @@ export let asked = async (
     provider: name,
     speaks: String(row?.api ?? name),
     ...row?.command ? { command: String(row.command) } : {},
+    ...subscription ? { subscription: true as const } : {},
     ...row?.recorded ? { recorded: true as const } : {},
     session,
     ...spelled ? { model: spelled } : {},

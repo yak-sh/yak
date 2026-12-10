@@ -7,7 +7,7 @@ import {
 } from '@std/assert'
 import { type Bundle, type Comp, type Graph, graph, mint } from '@yaks/graph'
 import { effectDoc, effects } from '@yaks/effects'
-import { accountEid } from '@yaks/model'
+import { accountEid, limitRows } from '@yaks/model'
 import { identityEid } from '@yaks/graph/identity'
 import { edgeKeywords, link } from '@yaks/edge'
 import { processes } from '@yaks/process'
@@ -201,6 +201,91 @@ test('a continued launch carries the current task and feedback from its previous
 
 // Before the five-hour reset in the stand-in's `hours` recording.
 const ACCOUNT_TIME = Date.parse('2026-11-24T19:00:00Z')
+
+test('a grade-only request launches on its selected subscription, and later refuses paid capacity', async () => {
+  let { g } = tracked()
+  let provider = identityEid('provider', ['codex'])
+  let model = identityEid('model', ['sol'])
+  let home = '/fixture/.codex'
+  let account = accountEid(home)
+  let at = new Date(ACCOUNT_TIME - 60_000).toISOString()
+  let resets = new Date(ACCOUNT_TIME + 48 * 3_600_000).toISOString()
+  let meter = (overage: boolean) =>
+    limitRows([{
+      provider: 'codex',
+      account,
+      window: 10080,
+      used: 20,
+      overage,
+      resets,
+    }], at)
+  let input = (session: string, eid: string): Bundle[] => [
+    { entity: { eid: session }, session: {} },
+    {
+      entity: { eid },
+      entry: { session },
+      content: { body: 'Do the work.' },
+      using: { grade: 'strong', work: 'code' },
+    },
+  ]
+  await g.apply([
+    {
+      entity: { eid: provider },
+      provider: { name: 'codex', transport: 'process' },
+    },
+    { entity: { eid: model }, model: { name: 'sol', grade: 'strong' } },
+    { ...link(provider, 'serves', model), serves: { name: 'sol' } },
+    { entity: { eid: account }, account: { home, provider, offered: true } },
+    ...meter(false),
+    ...input('S1', 'E1'),
+  ], { trusted: true })
+  let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })
+  let launched = launching()
+  let options = {
+    dir,
+    cwd: dir,
+    clock: clock(ACCOUNT_TIME),
+    launch: launched.launch,
+    env: { HOME: dir, OPENAI_API_KEY: 'comped-key' },
+    signal: AbortSignal.abort(),
+  }
+  try {
+    await start(g, 'S1', options)
+    let argv = launched.started[0]
+    assertEquals(argv[0], 'codex')
+    assertEquals(argv[argv.indexOf('-m') + 1], 'sol')
+    assert(argv.includes('forced_login_method="chatgpt"'))
+    assertEquals(launched.envs[0].CODEX_HOME, home)
+    assertEquals(launched.envs[0].OPENAI_API_KEY, undefined)
+    let [request] = await g.get(['E1'], ['using'])
+    let using = comp(request, 'using')
+    assertEquals([using.grade, using.model, using.account], [
+      'strong',
+      model,
+      account,
+    ])
+
+    let blocked = input('S2', 'E2')
+    blocked[1].using = {
+      ...comp(blocked[1], 'using'),
+      provider,
+      model,
+      account,
+    }
+    await g.apply([...blocked, ...meter(true)], { trusted: true })
+    assertEquals(await start(g, 'S2', options), null)
+    assertEquals(launched.started.length, 1)
+    let stopped = (await entries(g)).find((b) =>
+      comp(b, 'entry').session == 'S2' && b.stop
+    )
+    assertStringIncludes(
+      String(comp(stopped, 'content').body),
+      'No subscription has verified room under pace',
+    )
+  } finally {
+    Deno.removeSync(dir, { recursive: true })
+  }
+})
 
 // Two Claude accounts offered to runs, the personal one well over its weekly
 // pace: three days into the week, 90% of it used.
@@ -421,6 +506,7 @@ test('a session resumed on an account whose five hours are spent goes on in anot
       cwd: dir,
       adapters: { fake: claude },
       env: { HOME: dir },
+      usage: dir,
       clock: clock(ACCOUNT_TIME),
       launch: launched.launch,
       signal: AbortSignal.abort(),

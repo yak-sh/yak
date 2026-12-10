@@ -39,6 +39,8 @@ export type Job = {
   /** the session entity — the transcript this run writes, and the id the
    * provider is asked to give its own thread */
   session: string
+  /** sign in on the account's subscription for a routed run */
+  subscription?: true
   /** the model, by the name its provider knows it by; none leaves it to the
    * CLI's own default */
   model?: string
@@ -146,12 +148,32 @@ let connected = (j: Job): string[] =>
 // own files. A server its `deniedMcpServers` names is never connected, whether
 // the person's configuration, a plugin or their account lists it: none of its
 // tools is named to the model, and neither are its instructions.
-let lacking = (j: Job): string[] =>
-  j.without?.length
+let settings = (j: Job): string[] =>
+  j.without?.length || j.subscription
     ? [
       '--settings',
       JSON.stringify({
-        deniedMcpServers: j.without.map((serverName) => ({ serverName })),
+        ...j.subscription
+          ? {
+            forceLoginMethod: 'claudeai',
+            apiKeyHelper: '',
+            env: {
+              ANTHROPIC_API_KEY: '',
+              ANTHROPIC_AUTH_TOKEN: '',
+              ANTHROPIC_BASE_URL: 'https://api.anthropic.com',
+              ANTHROPIC_CUSTOM_HEADERS: '',
+              CLAUDE_CODE_OAUTH_TOKEN: '',
+              CLAUDE_CODE_USE_BEDROCK: '0',
+              CLAUDE_CODE_USE_FOUNDRY: '0',
+              CLAUDE_CODE_USE_VERTEX: '0',
+            },
+          }
+          : {},
+        ...j.without?.length
+          ? {
+            deniedMcpServers: j.without.map((serverName) => ({ serverName })),
+          }
+          : {},
       }),
     ]
     : []
@@ -173,8 +195,14 @@ let working = (j: Job): string[] =>
       '',
       '--disable-slash-commands',
       '--no-session-persistence',
+      ...j.subscription ? settings(j) : [],
     ]
-    : [...connected(j), ...lacking(j), '--permission-mode', 'bypassPermissions']
+    : [
+      ...connected(j),
+      ...settings(j),
+      '--permission-mode',
+      'bypassPermissions',
+    ]
 
 /** `claude -p --output-format stream-json`, carrying on its thread with
  * `--resume`. */
@@ -268,6 +296,14 @@ export let codex: Adapter = {
       'exec',
       ...(j.thread ? ['resume'] : []),
       '--json',
+      ...j.subscription
+        ? [
+          '-c',
+          'forced_login_method="chatgpt"',
+          '-c',
+          'model_provider="openai"',
+        ]
+        : [],
       // No approvals and no sandbox: a headless exec has nobody to approve, and
       // the run's worktree is its blast radius (the fleet's posture, 2026-07-17).
       '--dangerously-bypass-approvals-and-sandbox',

@@ -18,7 +18,7 @@ import * as io from '@yaks/file/io'
  *
  * @module
  */
-import type { Bundle, Eid, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { accountEid, type Limit, limitRows } from '@yaks/model'
 import { home } from './files.ts'
@@ -49,7 +49,7 @@ let iso = (s?: string) =>
  * })
  * ```
  */
-export let limits = (text: string, dir?: string): Bundle[] => {
+export let limits = (text: string, dir?: string, fable?: Eid): Bundle[] => {
   let v = Object.fromEntries(
     text.split('\n').map((l) => l.split('=')).filter((p) => p.length == 2),
   ) as Record<string, string>
@@ -57,17 +57,33 @@ export let limits = (text: string, dir?: string): Bundle[] => {
   let of = v.CLAUDE_CONFIG_DIR || dir
   let account = of ? accountEid(of) : undefined
   let at = iso(v.UPDATED_AT)
-  let reading = (window: number, used?: string, resets?: string): Limit[] =>
+  let overage = !v.CLAUDE_CONFIG_DIR
+    ? undefined
+    : v.OVERAGE_ENABLED === 'true'
+    ? true
+    : v.OVERAGE_ENABLED === 'false'
+    ? false
+    : undefined
+  let reading = (
+    window: number,
+    used?: string,
+    resets?: string,
+    about: Pick<Limit, 'model' | 'overage'> = {},
+  ): Limit[] =>
     used == null || used === '' ? [] : [{
       provider: 'claude',
       account,
       window,
       used: Number(used),
       resets: iso(resets),
+      ...about,
     }]
   let [plan, ...windows] = limitRows([
-    ...reading(10080, v.SEVEN_DAY_PCT, v.SEVEN_DAY_RESET),
+    ...reading(10080, v.SEVEN_DAY_PCT, v.SEVEN_DAY_RESET, { overage }),
     ...reading(300, v.FIVE_HOUR_PCT, v.FIVE_HOUR_RESET),
+    ...v.CLAUDE_CONFIG_DIR && fable
+      ? reading(10080, v.FABLE_PCT, v.FABLE_RESET, { model: fable })
+      : [],
   ], at)
   return plan
     ? [
@@ -106,25 +122,29 @@ let statusLines = (dir: string): string[] => {
 
 // claude-plan-usage names the default account's cache 'plan' and every other
 // account's cache by its directory name.
-let plans = (dir: string, accounts: Bundle[]): Bundle[] => {
+let plans = (dir: string, accounts: Bundle[], fable?: Eid): Bundle[] => {
   let standard = accountHome(
     'claude',
     (key) => key == 'HOME' ? env.get(key) : undefined,
   )
-  let names = new Map<string, string[]>()
+  let names = new Map<string, Set<string>>()
   for (let row of accounts) {
     let of = String((row.account as { home: string }).home)
     let name = of == standard
       ? 'plan'
       : `plan.${of.split('/').at(-1)?.replace(/^\./, '')}`
-    names.set(name, [...names.get(name) ?? [], of])
+    let homes = names.get(name) ?? new Set<string>()
+    homes.add(of)
+    names.set(name, homes)
   }
   return [...names].flatMap(([name, homes]) => {
     // Two homes with one basename share a cache filename; its owner is unknown.
-    if (homes.length != 1) return []
+    if (homes.size != 1) return []
     try {
-      return limits(io.readTextFileSync(`${dir}/${name}`), homes[0])
-        .filter((b) => b.rate_limit)
+      let [home] = homes
+      let account = accountEid(home)
+      return limits(io.readTextFileSync(`${dir}/${name}`), home, fable)
+        .filter((b) => meter(b).account == account)
     } catch (error) {
       if (error instanceof io.errors.NotFound) return []
       throw error
@@ -132,8 +152,23 @@ let plans = (dir: string, accounts: Bundle[]): Bundle[] => {
   })
 }
 
-let at = (b?: Bundle) =>
-  String((b?.rate_limit as { at?: string } | undefined)?.at ?? '')
+let meter = (b?: Bundle): Comp => b?.rate_limit as Comp | undefined ?? {}
+
+// Status lines measure usage without reading the overage setting. Keep each
+// observation on its own clock when either source publishes a newer reading.
+let patch = (before: Comp, next: Comp, ties = false): Comp => {
+  let { overage, overage_at, ...usage } = next
+  let newer = (key: string) => {
+    let order = String(next[key] ?? '').localeCompare(String(before[key] ?? ''))
+    return order > 0 || ties && order == 0
+  }
+  return {
+    ...newer('at') ? usage : {},
+    ...typeof overage == 'boolean' && newer('overage_at')
+      ? { overage, overage_at }
+      : {},
+  }
+}
 
 /** Read the newest local Claude meters, including both windows in each plan
  * cache. A plan cache wins a tie with a status line. */
@@ -143,17 +178,31 @@ export let cached = async (
 ): Promise<Bundle[]> => {
   if (!dir) return []
   let claude = identityEid('provider', ['claude'])
-  let accounts = await g.read(
-    line`.account.provider=${claude} .fields=account.home`,
-  )
+  let [accounts, [offer]] = await Promise.all([
+    g.read(line`.account.provider=${claude} .fields=account.home`),
+    g.vocab.comp('serves') && g.vocab.comp('edge') && g.vocab.comp('created')
+      ? g.read(
+        line`.serves .edge.from=${claude} .serves.name~=claude-fable-
+        .edge.to.model.offered!=false .fields=edge.to .order=-created.at .limit=1`,
+      )
+      : [],
+  ])
+  let fable = (offer?.edge as { to: Eid } | undefined)?.to
   let latest = new Map<string, Bundle>()
+  let status = statusLines(dir).flatMap((text) => limits(text, home('claude')))
   for (
     let b of [
-      ...statusLines(dir).flatMap((text) => limits(text, home('claude'))),
-      ...plans(dir, accounts),
+      ...status,
+      ...plans(dir, [...accounts, ...status.filter((b) => b.account)], fable),
     ]
   ) {
-    if (at(b) >= at(latest.get(b.entity.eid))) latest.set(b.entity.eid, b)
+    let before = meter(latest.get(b.entity.eid))
+    latest.set(
+      b.entity.eid,
+      b.rate_limit
+        ? { ...b, rate_limit: { ...before, ...patch(before, meter(b), true) } }
+        : b,
+    )
   }
   return [...latest.values()]
 }
@@ -171,7 +220,10 @@ export let read = async (
     (await g.get(readings.map((b) => b.entity.eid), ['rate_limit']))
       .filter((r) => r).map((r) => [r!.entity.eid, r!]),
   )
-  let newer = readings.filter((b) => at(b) > at(kept.get(b.entity.eid)))
+  let newer = readings.flatMap((b) => {
+    let rate_limit = patch(meter(kept.get(b.entity.eid)), meter(b))
+    return Object.keys(rate_limit).length ? [{ ...b, rate_limit }] : []
+  })
   if (newer.length) {
     await g.apply([...rows.filter((b) => !b.rate_limit), ...newer], {
       trusted: true,

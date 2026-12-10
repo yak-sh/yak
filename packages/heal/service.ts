@@ -26,6 +26,13 @@ import type { Host } from '@yaks/host'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
 import { docDoc } from '@yaks/doc'
+import { accountHome, type Runner } from '@yaks/model'
+import * as systemProcess from '@yaks/process/system'
+import {
+  NATIVE_SUBSCRIPTIONS,
+  subscriptionUsing,
+} from '@yaks/session/subscription'
+import { cached } from '@yaks/session/usage'
 import { trackerDoc } from '@yaks/tracker/vocab'
 import { changes, OUTAGE, poll, pollThread } from '@yaks/tracker/poll'
 import {
@@ -202,7 +209,18 @@ export let service = async (
   let every = options.every ?? 60_000
   let watches = new Map<string, Tracker>()
   let heard = new Set<string>()
-  let reconcile = follow(host.graph, options)
+  let reconcile = follow(host.graph, {
+    subscriptionAvailable: async (using, now) =>
+      !!(await subscriptionUsing(
+        host.graph,
+        using,
+        NATIVE_SUBSCRIPTIONS,
+        now,
+        cached,
+        (runner) => accountHome(runner as Runner, systemProcess.env.get),
+      )).using,
+    ...options,
+  })
   // A changed tracker answer only replays the rows that moved. Local task
   // and lifecycle changes, and time-based gates, are retried by the bounded
   // periodic pass. Replaying every open bug for each new hit made cap checks

@@ -472,7 +472,7 @@ export let find = (all: Row[], id: string) => {
 export let sessionFrames = (
   session: string,
   body: string,
-  using: { provider: string; model?: string; effort?: string },
+  using: Record<string, unknown>,
   opening: {
     operator: boolean
     task?: string

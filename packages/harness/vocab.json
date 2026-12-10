@@ -108,7 +108,17 @@
         },
         "model": {
           "type": "string",
-          "description": "the model to ask, by name (otherwise the default: the using{provider, model} on the @yaks/harness package's row)"
+          "description": "an explicit model override, by name"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["small", "mid", "strong", "frontier"],
+          "description": "the model tier to route on available subscription capacity"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["code", "design"],
+          "description": "the routing policy. Design includes planning, strategy, UI and prose for a person"
         },
         "provider": {
           "type": "string",

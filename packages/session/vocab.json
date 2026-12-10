@@ -943,7 +943,7 @@
           "$id": "urn:uuid:c742e9dc-b8ba-4d67-bb35-a2a7b113b245",
           "type": "string",
           "enum": ["small", "mid", "strong", "frontier"],
-          "description": "on native work, the requested model tier. Each ask selects a subscription with measured capacity under pace and records the grade with the selection"
+          "description": "on automatically routed work, the requested model tier. Dispatch selects a subscription with measured capacity under pace and records the grade with the selection"
         },
         "work": {
           "$id": "urn:uuid:0efe6548-e0fb-4137-80fd-6cf05db75f9a",

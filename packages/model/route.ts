@@ -352,8 +352,12 @@ let spends = (r: Reading, now: number) =>
 type SubscriptionOffer = Served & { plan: Eid; runner: 'claude' | 'codex' }
 type SubscriptionAccount = Account & { plan: Eid }
 
-/** Route scheduled work only on current, measured subscription capacity.
- * Unlike an interactive default, a pin or an unread plan cannot win. */
+const SUBSCRIPTIONS: Record<Work, readonly SubscriptionOffer['runner'][]> = {
+  code: ['claude', 'codex'],
+  design: ['claude'],
+}
+
+/** Route automatic work on current, measured subscription capacity. */
 export let subscriptionRoute = ({
   offers,
   accounts,
@@ -379,12 +383,13 @@ export let subscriptionRoute = ({
     return Date.parse(r.resets ?? '') > now &&
       fresh(Date.parse(r.at ?? ''), starts(r))
   }
+  let allowed = offers.filter((o) => SUBSCRIPTIONS[work].includes(o.runner))
   let frontier = new Set(
-    offers.filter((o) => o.runner == 'claude' && o.grade == 'frontier')
+    allowed.filter((o) => o.runner == 'claude' && o.grade == 'frontier')
       .map((o) => o.model),
   )
   let pick = (grade: string, capped = false) => {
-    let routes = newest(offers, grade)
+    let routes = newest(allowed, grade)
     return routes.flatMap((route) =>
       accounts.flatMap((a) => {
         if (a.plan != route.plan) return []

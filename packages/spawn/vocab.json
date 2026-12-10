@@ -26,7 +26,7 @@
         "provider": {
           "type": "string",
           "ref": "provider",
-          "description": "id or registered name of a command-line provider; omit to choose across local CLI accounts",
+          "description": "id or registered name of a command-line provider; omit to choose a measured local Claude or Codex subscription",
           "short": "p"
         },
         "model": {
@@ -57,7 +57,7 @@
             "design",
             "code"
           ],
-          "description": "what the work is: `design` (design, planning, strategy, UI and prose a person reads) goes to the providers that take it (`provider.work`, Claude) on a frontier model, and `code` (the default, every other change) to any on a strong one"
+          "description": "what the work is: `design` (design, planning, strategy, UI and prose a person reads) goes to the providers that take it (`provider.work`, Claude) on a frontier model, and `code` (the default, every other change) to the subscription furthest under its weekly pace on a strong model"
         },
         "persona": {
           "type": "string",
@@ -70,7 +70,7 @@
         },
         "account": {
           "type": "string",
-          "description": "the account the named provider's CLI signs in with, by id or directory. Automatic picks weigh weekly pace, five-hour use and assigned runs, leaving a person's account to them while another has room and is under pace. The session keeps its selection for later runs"
+          "description": "the account the named provider's CLI signs in with, by id or directory. A tier picks a subscription with verified capacity and keeps its selection while the account remains eligible"
         },
         "instruction": {
           "type": "string",

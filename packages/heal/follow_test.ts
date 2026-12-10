@@ -78,7 +78,7 @@ let vocab = loadVocab([
   pick(projectDoc, 'project', 'filed'),
   pick(personaDoc, 'person'),
   pick(sessionDoc, 'session', 'entry', 'claim', 'using', 'native', 'stop'),
-  pick(toolsDoc, 'content', 'output', 'exception'),
+  pick(toolsDoc, 'content', 'output', 'exception', 'refusal'),
   pick(modelDoc, 'provider', 'model', 'account', 'rate_limit'),
   pick(processDoc, 'process', 'exit'),
   pick(healDoc, 'fixer', 'nofix'),
@@ -1748,6 +1748,52 @@ test('a woken fixer goes on with the provider it ran on, not the default', async
   let last = (await rows(f.g, 'entry')).at(-1)!
   equal(comp(last, 'using').provider, claude)
   f.close()
+})
+
+let tierRoom = false
+let tierFixer = await fixture({
+  subscriptionAvailable: (using) =>
+    Promise.resolve(
+      tierRoom && using.grade == 'strong' && using.work == 'code',
+    ),
+})
+await put(tierFixer.g, [{
+  entity: { eid: HARNESS },
+  using: { grade: 'strong', work: 'code' },
+}])
+test('heal waits for tier capacity and retries a lost-capacity race', async () => {
+  let f = tierFixer
+  try {
+    await f.run()
+    equal(await count(f.g, 'fixer'), 0)
+    ok((await f.g.get([taskEid(bug)]))[0].task)
+
+    tierRoom = true
+    await f.run()
+    let [fixer] = await rows(f.g, 'fixer')
+    ok(fixer.native)
+    let [input] = await rows(f.g, 'entry')
+    equal(input.using, { grade: 'strong', work: 'code', effort: 'high' })
+
+    await put(f.g, [
+      { entity: input.entity, entry: { seq: 1 } },
+      {
+        entity: { eid: crypto.randomUUID() },
+        entry: { session: fixer.entity.eid, seq: 2 },
+        refusal: { code: 'subscription_capacity' },
+        content: { body: 'Capacity changed before the ask.' },
+      },
+    ])
+    await f.run()
+    equal(await count(f.g, 'fixer'), 1)
+    let retry = (await rows(f.g, 'entry')).find((row) =>
+      comp(row, 'entry').session == fixer.entity.eid &&
+      row.entity.eid != input.entity.eid && row.using
+    )
+    equal(retry?.using, input.using)
+  } finally {
+    f.close()
+  }
 })
 let resolvedSettled = await settledCase()
 await put(resolvedSettled.f.tracker, [{

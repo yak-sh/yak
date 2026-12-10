@@ -334,67 +334,29 @@ process supervisor's files unless `PROCESS_DIR` is set. Probes use their own
 provider directory and process state, while leaving `HOME` unchanged so Deno
 reuses its module cache.
 
-Name a model with `--model` and its provider with `--provider`. A model named
-alone is asked wherever it is served. What a session asks when neither is named
-is the default (`defaultUsing`): the `using{provider, model}` on this package's
-row, `package{name: "@yaks/harness"}`, whose eid is derived from that name. One
-write changes it:
+A native session can request a tier with `--tier small|mid|strong|frontier`. Use
+`--kind design` for design, planning, strategy, UI, or prose for a person.
+Design defaults to frontier, and code defaults to strong. With neither a tier
+nor a kind, the request uses the project's configuration or the
+`using{grade, work}` on `package{name: "@yaks/harness"}`.
 
-```sh
-yak graph apply --bundles '[{"entity": {"eid": "8b429c76-beb1-8dcf-82fc-c68f7f0e5c73"}, "using": {"provider": "openrouter", "model": "z-ai/glm-5.3"}}]'
-```
+The runner picks a model in that tier from the Claude and Codex subscriptions
+using their recent plan readings. Automatic requests require verified room under
+weekly pace and disabled overage. The request records its tier and each ask
+records the selected model and account. If no subscription qualifies, the turn
+reports `subscription_capacity`. Design uses Claude, with Opus available when
+the Fable allowance is spent and the account still qualifies.
 
-A host that keeps its default elsewhere lends `lend` its own reader as
-`defaultUsing`, which compaction reads before every ask where the agent is lent
-no `name`; yaks.app's Operator reads the model its directory's persona names
-(@yaks/platform/operator-model). `compact: false` writes no summary checkpoint
-at all, so a session keeps its context with its own `drop` and `summarize`
-(@yaks/session) or meets its window; the standing suite measures sessions run
-that way.
+An explicit `--model` can be paired with `--provider`. A model named alone is
+asked wherever it is served. Graph profiles that configure a named model or
+`routes` offerings can still use those settings, and those sessions retain their
+configured failover. Grok Build and Google Antigravity can be configured as
+named providers on a local effects host. See
+[@yaks/model-cli](../model-cli/README.md).
 
-The default may be routed instead. Each `routes` edge from that row to an
-offering (the `serves` edge of a provider and a model) is one model the default
-may run on, and the router (@yaks/model `route`) chooses among them by the
-plans' newest readings
-(`rate_limit{provider, window, account, model, used, resets,
-at}`): the offering
-whose plan has the most of its week left, or whose plan's limit on its model
-has, where that is less. A provider that spends another's plan says so
-(`provider{plan}`): `openai`, signed in with a ChatGPT grant, spends the plan
-`codex` reports. Every request a native session's provider answers renews the
-readings: Claude Code's stream and the Codex backend's headers say how much of
-the plan is used, and the step that records the reply keeps it. The session's
-first input records the choice and its reason, `using{provider, model, why}`,
-and keeps that model whatever the plans read later. The row's own `using`
-answers while no routed plan has a reading. This routes the default between
-GPT-6.2 Sol on the ChatGPT subscription and Opus 5.5 on Claude's:
-
-```sh
-yak graph apply --bundles '[
-  {"entity": {"eid": "c7d76166-84c6-8e59-b1f0-ceedeb443c37"}, "provider": {"plan": "codex"}},
-  {"edge": {"from": "8b429c76-beb1-8dcf-82fc-c68f7f0e5c73", "to": "d0577d0c-2ad8-8862-8b11-9aa5796cebd8"}, "routes": {}},
-  {"edge": {"from": "8b429c76-beb1-8dcf-82fc-c68f7f0e5c73", "to": "b032077b-4a75-83d0-8580-7a1782959d1a"}, "routes": {}}]'
-```
-
-A session whose plan runs out goes on with the next one. When a request fails
-because the plan it spends is used up (@yaks/model `spent`: the Codex backend's
-`usage_limit_reached`, a billing quota, or a window Claude Code read full), the
-runner asks the harness where to go (`Deps.onward`, ./default.ts `movedOn`): of
-the offerings the default routes, one on another plan whose readings leave room
-(@yaks/model `onward`). The session records the move as a passive line,
-`Moved on: <why>.` with `using{provider, model, why}`, and asks again at once
-with the same conversation; every later turn stays there until a person chooses
-another model. Where the default routes nothing else, or every other plan is
-spent too, the request waits for its plan to reset as before.
-
-Grok Build and Google Antigravity are subscription-backed providers on a local
-effects host. Configure `grok` and `antigravity` and add their offerings to this
-default as shown in [@yaks/model-cli](../model-cli/README.md). A host can move
-onto the provider implementations it has configured.
-
-Deleting a `routes` edge takes its model out, and with none left the row's
-`using` is the default again. A project routes its own work the same way, by
-`routes` edges from the project.
+Hosts can lend `lend` their own default model for compaction. Tier requests
+compact with the selected subscription. `compact: false` keeps the session's
+context with its own `drop` and `summarize` operations.
 
 `yak model pin <model>` pins the default to one of the models it routes,
 whatever the plans read, and `yak model pin --clear` resumes routing; alone,

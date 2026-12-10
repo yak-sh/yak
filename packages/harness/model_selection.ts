@@ -40,7 +40,7 @@ export const selectedUsing = async (
   const rows = await g.read(
     line`.entry.session=${session}&.using&!ask${
       sub(before == null ? line`` : line`&.entry.seq<=${before}`)
-    }&.order=-entry.seq&.limit=1&.fields=using.model,using.provider,using.effort`,
+    }&.order=-entry.seq&.limit=1&.fields=using`,
   )
   if (rows.length) return rows[0].using as Comp
   const [owner] = await g.get([session], ['using', 'fork'])
@@ -79,7 +79,7 @@ export const modelSelection = async (
   )
   const using = (session ? await selectedUsing(g, session) : undefined) ??
     fallback
-  const current = using.provider
+  const current = using.provider && using.model
     ? edgeEid(String(using.provider), 'serves', String(using.model))
     : choices.find((c) => (c.edge as Comp).to == using.model)?.entity.eid
   return { choices, current }

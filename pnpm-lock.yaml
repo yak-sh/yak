@@ -2854,6 +2854,12 @@ importers:
       '@yaks/kernel':
         specifier: 0.2.36
         version: link:../kernel
+      '@yaks/model':
+        specifier: 0.2.36
+        version: link:../model
+      '@yaks/process':
+        specifier: 0.2.36
+        version: link:../process
       '@yaks/provenance':
         specifier: 0.2.36
         version: link:../provenance
@@ -2894,18 +2900,12 @@ importers:
       '@yaks/mail':
         specifier: 0.2.36
         version: link:../mail
-      '@yaks/model':
-        specifier: 0.2.36
-        version: link:../model
       '@yaks/notify':
         specifier: 0.2.36
         version: link:../notify
       '@yaks/persona':
         specifier: 0.2.36
         version: link:../persona
-      '@yaks/process':
-        specifier: 0.2.36
-        version: link:../process
       '@yaks/project':
         specifier: 0.2.36
         version: link:../project
