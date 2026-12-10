@@ -15,8 +15,8 @@ The app lives in `jeff/voiced-video`.
 - `seed.json` writes the workflow and its seven steps, each a
   `step{match, write}` the workflow `contains`. Five steps write a `call` to a
   command of the app's worker; Recording and Finished file write a `take` or
-  `film` task the studio answers. A store is seeded once, so a change to a step
-  reaches an existing copy only as an edit of its row.
+  `film` task the studio answers. A changed step reaches an existing copy with
+  the next deploy, unless that copy's row was edited since.
 - `worker.js` answers the commands declared in `vocab.json`: the script and the
   storyboard from a model (`./api/ai/run`), auditions and voice lines from
   `./api/speech`. The worker tries the space's ElevenLabs account first, using

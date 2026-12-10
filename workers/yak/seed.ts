@@ -1,9 +1,11 @@
 // The data an app comes with (T-34327). A `seed.json` beside index.html, or a
 // `seed/` folder of `*.json` files, each holding a list of bundles in the wire
-// shape `graph_apply` takes. A release applies them to the app's store once —
-// on the first deploy that finds them, and again in the space an `app_install`
-// copies the app into — so a person opening a new app finds it furnished
-// instead of blank, and a redeploy never writes over what they changed since.
+// shape `graph_apply` takes. A release applies them to the app's store on the
+// first deploy that finds them, and again in the space an `app_install` copies
+// the app into, so a person opening a new app finds it furnished instead of
+// blank. A later release whose seed changed brings the seeded rows up to date
+// where nobody changed them since (@yaks/platform/reseed), so a redeploy never
+// writes over what a person changed.
 //
 // YAML or JSON, read through one door (@yaks/yaml, M-34605): every JSON file
 // is a YAML file, so a seed already written stays a seed and `.yml` is simply

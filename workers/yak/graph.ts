@@ -56,10 +56,11 @@ import {
   candidate,
   declarationSlot,
   heldDeclaration,
+  priorSeed,
   redeclared,
   selectDeclaration,
+  sowing,
   stageDeclaration,
-  unseeded,
 } from './app-declarations.ts'
 import { storageDoor } from './page-storage.ts'
 import {
@@ -3178,11 +3179,12 @@ export class Store extends Durable {
       deployed: () => this.#deployedOnce(),
       prepare: (next) => this.#prepared(next),
       bind: () => this.#build(),
-      seed: (bundles, actor, effects) => {
+      seed: (bundles, actor, effects, previous) => {
         this.#providing()
-        return this.#asIs(signed(this.#unseeded(bundles), actor), {
-          deferEffects: (run) => effects.push(run),
-        })
+        return this.#asIs(
+          signed(sowing(this.#graph, bundles, previous).bundles, actor),
+          { deferEffects: (run) => effects.push(run) },
+        )
       },
       atomic: (run, failed) => this.#releasing(() => this.#atomic(run, failed)),
       failed: (error, release) => {
@@ -8578,12 +8580,6 @@ export class Store extends Durable {
     if (rows.length) this.#asIs(rows)
   }
 
-  // A fixed seed identity may already live in a shared home. Keep what the
-  // person has written, including a deletion, when another app comes furnished.
-  #unseeded(bundles: Bundle[]): Bundle[] {
-    return unseeded(this.#graph, bundles)
-  }
-
   // Check a draft seed with its candidate vocabulary and hold it for the
   // release switch. The trial's schema and rows roll back together.
   async #seedDoor(request: Request): Promise<Response> {
@@ -8593,6 +8589,8 @@ export class Store extends Durable {
     }
     let params = new URL(request.url).searchParams
     let file = params.get('vocab')
+    let from = params.get('from')
+    let sown: ReturnType<typeof sowing> = { bundles: [], left: [] }
     try {
       let bundles = JSON.parse(await readBody(request)) as Bundle[]
       if (!Array.isArray(bundles)) {
@@ -8610,12 +8608,14 @@ export class Store extends Durable {
               file ? ` — missing from the draft's ${file}` : undefined,
             )
             this.#providing()
-            let result = this.#graph.apply(
-              signed(this.#unseeded(bundles), actor),
-              {
-                check: true,
-              },
+            sown = sowing(
+              this.#graph,
+              bundles,
+              priorSeed((key) => this.#get(key as Word), from).previous,
             )
+            let result = this.#graph.apply(signed(sown.bundles, actor), {
+              check: true,
+            })
             if (result instanceof Promise) {
               throw new Error('a staged seed must check synchronously')
             }
@@ -8630,12 +8630,17 @@ export class Store extends Durable {
       }
       if (this.#refused) return this.#stalled()
       if (params.get('check') != '1') {
-        let from = params.get('from')
         this.#releasing(() =>
           this.#put(`seed:${release}`, JSON.stringify({ bundles, actor, from }))
         )
       }
-      return Response.json({ ok: true })
+      // What the release will write and leave, as the store holds it now: the
+      // release answer names both (tools.ts).
+      return Response.json({
+        ok: true,
+        planted: sown.bundles.map((b) => b.entity?.eid),
+        left: sown.left,
+      })
     } catch (e) {
       return refuse(e, request)
     }

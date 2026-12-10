@@ -54,7 +54,7 @@ test('candidate declarations and seed trials leave the serving graph alone until
   equal((await request('/vocab', '2', next, '1')).status, 200)
   equal(
     (await request('/seed', '2', [{
-      entity: { eid: '$bad' },
+      entity: { eid: crypto.randomUUID() },
       note: { text: 'refused' },
       created: { at: '2000-01-01T00:00:00Z' },
     }], '1')).ok,

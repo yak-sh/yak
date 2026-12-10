@@ -786,12 +786,21 @@ belongs in a data folder that `store_load` writes.
 
 How seeding behaves:
 
-- It runs once per store, after the app's own `vocab.json` is installed (so a
-  seed may write the app's own components), and it is then marked as done.
-  Deploying again seeds nothing, so changes the person has made since are kept.
-  A store that was never seeded runs the first seed it is given, even one added
-  to an app whose store already holds rows: give a live app a seed of rows it
-  already has, and the deploy writes a second copy of each beside them.
+- The first seed runs once per store, after the app's own `vocab.json` is
+  installed (so a seed may write the app's own components), and it is then
+  marked as done. A store that was never seeded runs the first seed it is given,
+  even one added to an app whose store already holds rows: give a live app a
+  seed of rows it already has, and the deploy writes a second copy of each
+  beside them.
+- A later deploy whose seed changed brings the store's seeded rows up to date.
+  For each row with a fixed eid, a value the seed changed moves where the store
+  still holds what the previous seed said; a value the person changed since
+  stays, and the deploy answer names it
+  (`seed left seed.json[3] (…) as a
+  person changed it: builder.query`). A row
+  the seed adds is written; a row the person deleted, or the seed dropped, stays
+  as it is. A row named by a `$alias` is written only by the first seed, so give
+  a row the seed will change a fixed eid.
 - `app_install` gives the copy its own store, so the seed runs again there. That
   is how a published app installed in somebody else's space starts with its seed
   data.

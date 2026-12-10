@@ -18,10 +18,11 @@ import {
   candidate,
   declarationSlot,
   heldDeclaration,
+  priorSeed,
   redeclared,
   selectDeclaration,
+  sowing,
   stageDeclaration,
-  unseeded,
 } from './app-declarations.ts'
 import { appWire, beside, wireVocab } from './app-store-probe.ts'
 import {
@@ -368,10 +369,10 @@ export let lifecycleStores = (
           deployed: () => deployed,
           prepare,
           bind,
-          seed: (bundles, actor, effects) =>
+          seed: (bundles, actor, effects, previous) =>
             wire.write(
               request,
-              unseeded(wire.graph, bundles),
+              sowing(wire.graph, bundles, previous).bundles,
               actor,
               // Its ordinary guard checked the seed before staging it. Selection
               // is the host's committed delivery of that accepted write.
@@ -478,10 +479,13 @@ export let lifecycleStores = (
           let actor: Actor | null = await wire.authenticate(request)
           let next = read(`vocab:${release}`)
           if (!next) throw new Refused('candidate vocabulary is not staged')
+          let from = new URL(request.url).searchParams.get('from')
+          let sown: ReturnType<typeof sowing> = { bundles: [], left: [] }
           trial(appDoc(prepare(next)), (trial) => {
+            sown = sowing(trial.graph, bundles, priorSeed(read, from).previous)
             let out = trial.write(
               request,
-              unseeded(trial.graph, bundles),
+              sown.bundles,
               actor,
               { check: true },
             )
@@ -492,14 +496,14 @@ export let lifecycleStores = (
           if (new URL(request.url).searchParams.get('check') != '1') {
             write(
               `seed:${release}`,
-              JSON.stringify({
-                bundles,
-                actor,
-                from: new URL(request.url).searchParams.get('from'),
-              }),
+              JSON.stringify({ bundles, actor, from }),
             )
           }
-          return json({ ok: true })
+          return json({
+            ok: true,
+            planted: sown.bundles.map((b) => b.entity?.eid),
+            left: sown.left,
+          })
         }
         return await wire.fetch(request)
       } catch (error) {

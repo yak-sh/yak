@@ -155,7 +155,7 @@ import {
   whereIn,
 } from './files.ts'
 import { entryPages, NOTES_LIMIT, seedy } from '@yaks/platform/files'
-import { linkFor } from '@yaks/platform/preview'
+import { linkFor, seeding as seedsMoved } from '@yaks/platform/preview'
 import { glance, perusal, peruse } from './files_read.ts'
 import { drawn, ICON_SVG } from './raster.ts'
 import { type Unfound, unfound, unfoundSaid } from '@yaks/platform/asset-url'
@@ -371,7 +371,14 @@ import { fileAppMatches, SLUG } from '@yaks/platform/names'
 import { fileOperation } from '@yaks/platform/file-operation'
 import { globs, platformPath } from './router.ts'
 import { vocabAt } from './reach.ts'
-import { applying, seeding, seedPath } from './release-seed.ts'
+import {
+  applying,
+  type Heard,
+  resownSaid,
+  seeding,
+  seedPath,
+  sownSaid,
+} from './release-seed.ts'
 import { sampled, unsampled } from './sample.ts'
 import { acting, vouched, type Who } from './session.ts'
 import { type Clock, clock } from './timing.ts'
@@ -2114,8 +2121,10 @@ let published = async (
       }
     }
   }
-  let willSeed = !repair && deferred?.final !== false && !app.seeded &&
-    keys.some(seedy)
+  // A store seeded before takes a seed that moved since the newest release:
+  // what it changed, where nobody has changed that row since (T-6780).
+  let willSeed = !repair && deferred?.final !== false && keys.some(seedy) &&
+    (!app.seeded || seedsMoved(pinned, head.files ?? null).length > 0)
   // The manifest as a value, for its commands (below) and its views.
   let sent = source?.trim() ? read(source, vocabFile) : {}
   // A tool is checked against the names, so the names are all this reads: the
@@ -2291,14 +2300,19 @@ let published = async (
   // Check the seed against the candidate words. The store applies it when the
   // directory moves the release pointer; until then the serving rows stay put.
   let sowed: Sown[] = []
+  let resown: Required<Heard> = { planted: [], left: [] }
   let seedTook = c.since()
   if (willSeed) {
     let head = await byCaller(ctx, who)
-    let apply = applying(draft, head, seedPath(vocabFile))
+    let heard = (one: Heard) => {
+      resown.planted.push(...one.planted ?? [])
+      resown.left.push(...one.left ?? [])
+    }
+    let apply = applying(draft, head, seedPath(vocabFile), heard)
     if (Object.keys(uses).length) {
       await declare
       let named = { space, app: { ...app, declaration: pointer }, who }
-      apply = seeding(ctx.env, named, draft, staged, head, vocabFile)
+      apply = seeding(ctx.env, named, draft, staged, head, vocabFile, heard)
     }
     sowed = await sow(
       await texts(blobs, prefix, own(keys).filter(seedy)),
@@ -2573,13 +2587,9 @@ let published = async (
         // it is and where a person sees it, or only its name (D-162751). A word
         // another app homes is documented there, so only this app's own count.
         unwritten(split.mine, vocabFile).map((one) => `\n${one}`).join('') +
-        // The data the app came with, said once — the deploy after this one
-        // finds the mark and seeds nothing.
-        (sowed.length
-          ? `\nseeded ${sowed.length} ${
-            sowed.length == 1 ? 'entity' : 'entities'
-          } from ${[...new Set(sowed.map((s) => s.file))].join(', ')}`
-          : '') +
+        // The data the app came with, said once; a later release whose seed
+        // moved says what it brought up to date and what it left.
+        (app.seeded ? resownSaid(sowed, resown) : sownSaid(sowed)) +
         // A word another app in the space already homes: this app writes it,
         // and the answer says where its rows land (T-32728).
         livesIn(uses).map((one) => `\n${one}`).join('') +

@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import { mint } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { client, connector, kernel, signIn, txt, vocabFile } from './probe.ts'
 
@@ -68,5 +69,55 @@ test('a first deploy names the draft vocabulary when a seed word is unknown', as
     () => agent.tool('app_deploy', cards),
     Error,
     "seed.json[0] was refused: unknown component: card_photo — missing from the draft's vocab.json",
+  )
+})
+
+// A later release whose seed moved brings the rows it seeded up to date,
+// except where a person changed them since (T-6780).
+let shelf = { app: 'shelf' }
+let [kept, edited, added] = [mint(), mint(), mint()]
+let shelved = (rows: [string, string][]) => ({
+  path: 'seed.json',
+  content: JSON.stringify(
+    rows.map(([eid, title]) => ({ entity: { eid }, shelf_book: { title } })),
+  ),
+})
+await agent.tool('app_new', { slug: shelf.app, title: 'Shelf' })
+await agent.tool('app_files', {
+  ...shelf,
+  files: [
+    page,
+    { path: 'vocab.json', content: vocabFile({ shelf_book: word }) },
+    shelved([[kept, 'Old'], [edited, 'Old']]),
+  ],
+})
+await agent.tool('app_deploy', shelf)
+let shelfSpace = (await k.dir.own(owner.person))!
+let books = client(k, `${shelfSpace.slug}.${k.host}`, shelf.app, owner.cookie)
+await books.applied([{
+  entity: { eid: edited },
+  shelf_book: { title: 'Mine' },
+}])
+await agent.tool('app_files', {
+  ...shelf,
+  files: [shelved([[kept, 'New'], [edited, 'New'], [added, 'Added']])],
+})
+let reshelved = await agent.tool('app_deploy', shelf)
+
+test('a moved seed brings unchanged rows up to date and leaves a person’s edit', async () => {
+  let titles = Object.fromEntries(
+    (await books.get('.shelf_book')).map((row) => [
+      row.entity.eid,
+      (row.shelf_book as { title: string }).title,
+    ]),
+  )
+  assertEquals(titles, { [kept]: 'New', [edited]: 'Mine', [added]: 'Added' })
+  assertStringIncludes(
+    reshelved,
+    'seed brought seed.json[0], seed.json[2] up to date',
+  )
+  assertStringIncludes(
+    reshelved,
+    `seed left seed.json[1] (${edited}) as a person changed it: shelf_book.title`,
   )
 })

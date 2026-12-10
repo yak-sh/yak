@@ -5,6 +5,7 @@ import type { Actor, Bundle, Graph } from '@yaks/graph'
 import { json, readBody } from '@yaks/api'
 import { ACCEPTED } from './door.ts'
 import { appDoc, grew, unlent, unmixed, unsaid } from './vocab.ts'
+import { type Left, reseeded } from '@yaks/platform/reseed'
 
 type Word = 'vocab' | 'uses' | 'tools'
 type Read = (key: string) => string | null
@@ -60,22 +61,63 @@ export let redeclared = (
   return grew(was, next, rows)
 }
 
-/** A fixed seed row already present, including a tombstone, stays its owner's.
- * A bare spine holds nothing and is nobody's: it is what main keeps of an
- * entity a draft preview's branch made (@yaks/sqlite branches), and the seed
- * the preview wrote there is the same row the release now seeds live. */
-export let unseeded = (graph: Graph, bundles: Bundle[]): Bundle[] => {
+// The rows a store holds for these bundles' fixed eids, read synchronously:
+// a seed is staged and selected inside one transaction.
+let held = (graph: Graph, bundles: Bundle[]): Bundle[] => {
   let ids = bundles.map((b) => b.entity?.eid)
     .filter((id) => typeof id == 'string' && !id.startsWith('$'))
   let rows = graph.get(ids)
   if (rows instanceof Promise) {
     throw new Error('a staged seed must read synchronously')
   }
-  let held = new Set(
-    rows.filter((b) => Object.keys(b).some((c) => c != 'entity'))
+  return rows
+}
+
+/** A fixed seed row already present, including a tombstone, stays its owner's.
+ * A bare spine holds nothing and is nobody's: it is what main keeps of an
+ * entity a draft preview's branch made (@yaks/sqlite branches), and the seed
+ * the preview wrote there is the same row the release now seeds live. */
+let unseeded = (graph: Graph, bundles: Bundle[]): Bundle[] => {
+  let kept = new Set(
+    held(graph, bundles)
+      .filter((b) => Object.keys(b).some((c) => c != 'entity'))
       .map((b) => b.entity.eid),
   )
-  return bundles.filter((b) => !held.has(b.entity?.eid))
+  return bundles.filter((b) => !kept.has(b.entity?.eid))
+}
+
+/** What a seed writes: on a store's first seeding, every row it does not
+ * already hold; on a store seeded before (`previous`, the seed it last took),
+ * the rows the seed changed where the store still holds what the previous one
+ * said, and the rows left because a person changed them since (T-6780). */
+export let sowing = (
+  graph: Graph,
+  bundles: Bundle[],
+  previous?: Bundle[],
+): { bundles: Bundle[]; left: Left[] } =>
+  previous
+    ? reseeded(
+      previous,
+      bundles,
+      new Map(held(graph, bundles).map((b) => [b.entity.eid, b])),
+    )
+    : { bundles: unseeded(graph, bundles), left: [] }
+
+/** The seed a store last took from `from` (an app seeding into this store, or
+ * this store's own app where none is named), or undefined where it never took
+ * one. A store seeded before its seed was kept reads as an empty one. */
+export let priorSeed = (
+  read: Read,
+  from: string | null | undefined,
+): { mark: string; previous?: Bundle[] } => {
+  let mark = from ? `seeded:${from}` : 'seeded'
+  let release = read(mark) || (from == read('app') && read('seeded'))
+  if (!release) return { mark }
+  let seed = read(`seed:${release}`)
+  return {
+    mark,
+    previous: seed ? (JSON.parse(seed) as { bundles: Bundle[] }).bundles : [],
+  }
 }
 
 type Host = {
@@ -86,7 +128,12 @@ type Host = {
   deployed: () => boolean
   prepare: (next: string) => string
   bind: () => void
-  seed: (bundles: Bundle[], actor: Actor | null, effects: Deferred) => unknown
+  seed: (
+    bundles: Bundle[],
+    actor: Actor | null,
+    effects: Deferred,
+    previous?: Bundle[],
+  ) => unknown
   atomic: (run: () => void, failed: (error: unknown) => void) => void
   failed: (error: unknown, release: string) => void
 }
@@ -131,11 +178,11 @@ export let selectDeclaration = (request: Request, host: Host) => {
         from?: string
       }
       : null
-    let mark = planted?.from ? `seeded:${planted.from}` : 'seeded'
-    let seeded = read(mark) ||
-      (planted?.from == read('app') && read('seeded'))
-    if (planted && !seeded && !request.headers.has('x-yak-base-release')) {
-      let result = host.seed(planted.bundles, planted.actor, effects)
+    // A store seeded before takes what this seed changed (`sowing`), and the
+    // mark names the seed it now holds, the one the next release compares to.
+    if (planted && !request.headers.has('x-yak-base-release')) {
+      let { mark, previous } = priorSeed(read, planted.from)
+      let result = host.seed(planted.bundles, planted.actor, effects, previous)
       if (result instanceof Promise) {
         throw new Error('a staged seed must apply synchronously')
       }
