@@ -19,6 +19,7 @@ import {
   type Zone,
 } from '@yaks/cloudflare/hostnames'
 import type { Env } from './env.ts'
+import { apex, APEX_WAYS, ready } from '@yaks/domains/attach'
 import { apex as hostApex, type Host } from '@yaks/platform/host'
 import {
   type Directory,
@@ -59,11 +60,9 @@ import { within } from '@yaks/fp'
 import { plans } from './payments.ts'
 import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
-import { readMail, ready } from './domain-mail.ts'
+import { readMail } from './domain-mail.ts'
 import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
 import type { Pointing } from '@yaks/platform/blockers'
-import type { Bundle } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
 
 export let needsHostnames = (env: Host = {}) =>
   'the platform has no Cloudflare token to attach custom hostnames with ' +
@@ -78,38 +77,6 @@ export let NEEDS_HOSTNAMES = needsHostnames()
 export let NEEDS_ZONE =
   'the platform does not know which Cloudflare zone to attach a custom ' +
   'hostname to (CF_ZONE) — a domain cannot be provisioned until it is set'
-
-// A hostname's shape, and nothing about who owns it: labels of letters,
-// digits and dashes, at least two of them, 253 bytes at most.
-export let HOST =
-  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
-
-// A registry's own second level, for the apex hint below. Not a public
-// suffix list — a list is a thing to forget — just the handful that make
-// `herbusiness.co.uk` three labels and still an apex.
-let SECOND = /^(?:co|com|net|org|edu|gov|ac|or|ne|nom|sch|ltd|plc|firm|gen)$/
-
-// Whether this looks like a domain's apex — the bare name with nothing in
-// front — which is the one place DNS forbids a CNAME, and the step where a
-// person gives up. A hint, and said as one wherever it is printed: the agent
-// reading the answer already knows whether the person's domain has a label
-// in front of it, and this only saves it having to say so.
-/** What to do at an apex, which DNS lets hold no CNAME, best first: the
- * page says it as it is, and domain_attach adds where the guide walks
- * through each. */
-export let APEX_WAYS =
-  'This is the apex — the bare domain, with nothing in front of it — and ' +
-  'DNS does not allow a CNAME there. Three ways through, best first: move ' +
-  "the domain's DNS to Cloudflare (free, and its CNAME flattening makes the " +
-  "apex work), or use the registrar's own ALIAS/ANAME record type with the " +
-  'same value (Porkbun has one; GoDaddy, Namecheap, Squarespace and Hover ' +
-  'do not), or attach www.<domain> instead and redirect the apex to it.'
-
-export let apex = (host: string) => {
-  let l = host.split('.')
-  return l.length == 2 ||
-    (l.length == 3 && SECOND.test(l[1]) && l[2].length == 2)
-}
 
 // The DNS a person adds: the hostname aimed at the fallback origin (@yaks/platform/routes
 // origin), and this attachment's ownership TXT challenge at its separate name.
@@ -324,13 +291,6 @@ export let pointings = async (
     )),
   )
 }
-
-/** The need a domain attachment `hostname` of `space` files (@yaks/platform
- * /blockers): one per attachment, found again by every later attach. */
-export let domainNeed = (space: string, hostname: string): Bundle => ({
-  entity: { eid: derivedEid(`need|domain|${hostname}`) },
-  need: { space, of: 'domain', hostname },
-})
 
 // The ownership TXT challenge a hostname is held to: the one it was given,
 // kept even if a later Cloudflare answer omits it.

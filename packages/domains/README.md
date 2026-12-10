@@ -56,3 +56,23 @@ import { offerLine } from '@yaks/domains'
 offerLine({ name: 'ada.com', registrable: true, cents: 1117, renews: 1117 })
 // 'ada.com — $11.17 for the first year'
 ```
+
+## A domain the person already owns (`./attach`)
+
+- `domainTools(host)`: the connector's `domain_attach`, `domain_status`,
+  `domain_detach` and `domain_search`, each a row with its name, input and
+  `run`; the host gives each its title and description.
+  `host.open(ctx, args,
+  standing, app)` answers an `Opened` for one call: the
+  space (and app) the caller named at the standing the tool needs, its
+  `hostname` rows, the custom hostname at the provider (`custom`, `provision`,
+  `refresh`), its mail (`mail.place`, `mail.setUp`, `mail.read`), the registry's
+  `offers`, and the platform's words (`ours`, `gated`, `manage`). yaks.app fills
+  it in workers/yak `tools.ts`; @yaks/cloudflare/hostnames is its provider.
+- `hostname(typed)`: a hostname as a person pastes it, or a refusal; `HOST` is
+  its shape.
+- `apex(host)` says whether a name is a domain's apex, where DNS allows no
+  CNAME, and `APEX_WAYS` what to do there.
+- `domainNeed(space, hostname)`: the setup step an attachment files until it
+  serves.
+- `ready(mail)`: whether every record a mail domain asked for has arrived.

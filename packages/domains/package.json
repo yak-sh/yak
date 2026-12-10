@@ -5,13 +5,15 @@
   "exports": {
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
-    "./dns-hosts": "./dns-hosts.ts"
+    "./dns-hosts": "./dns-hosts.ts",
+    "./attach": "./attach.ts"
   },
   "license": "Apache-2.0",
   "description": "Domains a person buys through their space: a name searched and priced at a registry, an order its payment writes, the registration a registry works through, the place it is attached to with every DNS record written for them, and renewal that follows the space's plan.",
   "dependencies": {
     "@yaks/graph": "0.2.36",
     "@yaks/query": "0.2.36",
+    "@yaks/tools": "0.2.36",
     "@yaks/vocab": "0.2.36"
   },
   "devDependencies": {

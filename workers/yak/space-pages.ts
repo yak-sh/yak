@@ -51,7 +51,8 @@ import { dollars } from './numbers.ts'
 import { vouched, type Who } from './session.ts'
 import { personRows } from './side.ts'
 import { admin } from './tool.ts'
-import { hostname, TOOLS } from './tools.ts'
+import { TOOLS } from './tools.ts'
+import { hostname } from '@yaks/domains/attach'
 
 // The space `eid` and its owner `person`, when they own it or are the
 // platform's admin; none, and its lines are answered with nothing.

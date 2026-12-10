@@ -1,0 +1,173 @@
+import { test } from '@yaks/testing'
+import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
+import type { Bundle } from '@yaks/graph'
+import { CallError } from '@yaks/tools/errors'
+import {
+  apex,
+  type Attached,
+  domainTools,
+  hostname,
+  type Named,
+  type Opened,
+} from './attach.ts'
+
+test('the apex hint knows a bare name from one with a label', () => {
+  for (let host of ['herbusiness.com', 'herbusiness.co.uk', 'a.io']) {
+    assert(apex(host), host)
+  }
+  for (
+    let host of ['www.herbusiness.com', 'shop.herbusiness.co.uk', 'a.b.io']
+  ) {
+    assert(!apex(host), host)
+  }
+})
+
+test('a hostname is read as forgivingly as a person pastes it', () => {
+  for (
+    let typed of [
+      'herbusiness.com',
+      'HerBusiness.com.',
+      'https://herbusiness.com/menu?x=1',
+    ]
+  ) assertEquals(hostname(typed), 'herbusiness.com')
+  for (let typed of ['herbusiness', 'her business.com', '', 7]) {
+    assertThrows(() => hostname(typed), CallError)
+  }
+})
+
+// One space with one app, its domains in `rows`, over a provider that
+// provisions every name and reads each as live.
+let opened = (rows: Attached[], wrote: Bundle[][] = []) => {
+  let space = { eid: 'space', slug: 'ada' }
+  let app = { eid: 'app', slug: 'menu' }
+  let p: Opened<Named, Named, { id: string }> = {
+    space,
+    app: null,
+    hosts: () => Promise.resolve(rows),
+    apps: () => Promise.resolve([app]),
+    taken: (host) => Promise.resolve(rows.some((r) => r.name == host)),
+    apply: (b) => {
+      wrote.push(b)
+      for (
+        let { entity, hostname } of b as (Bundle & { hostname?: Attached })[]
+      ) {
+        if (hostname?.name) rows.push({ ...hostname, eid: entity.eid })
+      }
+      return Promise.resolve()
+    },
+    trash: (row) => Promise.resolve(`${row.name} trashed`),
+    purge: (row) => Promise.resolve(`${row.name} purge page`),
+    ours: (host) => host.endsWith('.yaks.app') ? 'yaks.app' : null,
+    spaceHost: 'ada.yaks.app',
+    manage: 'https://yaks.app/manage/ada/domains',
+    gated: () => null,
+    apexHelp: '',
+    reachable: () => {},
+    custom: () => Promise.resolve(null),
+    provision: () => Promise.resolve({ id: 'c' }),
+    challenge: () => ({}),
+    records: () => [],
+    refresh: (row) =>
+      Promise.resolve({
+        read: '… dns: waiting',
+        stage: 'pending',
+        records: [{ type: 'CNAME', name: row.name, value: 'origin' }],
+      }),
+    mail: {
+      place: (host) => Promise.resolve({ name: `mail.${host}`, via: 'resend' }),
+      setUp: () => Promise.resolve({ records: [] }),
+      read: () => Promise.resolve({ records: [] }),
+    },
+    offers: () => Promise.resolve([]),
+    caught: () => {},
+    renewal: '',
+  }
+  return { p, app }
+}
+
+let tools = (p: Opened<Named, Named, { id: string }>, app?: Named) =>
+  Object.fromEntries(
+    domainTools<null, Named, Named, { id: string }>({
+      space: {},
+      app: {},
+      open: (_ctx, args) =>
+        Promise.resolve({ ...p, app: args.app ? app ?? null : null }),
+    }).map((
+      t,
+    ) => [t.name, (args: Record<string, unknown>) => t.run(null, args)]),
+  )
+
+test('attaching writes the hostname row and its setup step, and says the records', async () => {
+  let wrote: Bundle[][] = []
+  let rows: Attached[] = []
+  let { p, app } = opened(rows, wrote)
+  let { text } = await tools(p, app).domain_attach({
+    hostname: 'menu.example.com',
+    app: 'menu',
+  })
+  assertEquals(rows[0].serves, 'app')
+  assertEquals(wrote[0][1].need, {
+    space: 'space',
+    of: 'domain',
+    hostname: rows[0].eid,
+  })
+  assert(text.includes('menu.example.com is attached to ada/menu'), text)
+  assert(text.includes('CNAME  menu.example.com  →  origin'), text)
+})
+
+test('a domain sends its visitors on only to a sibling that serves the place itself', async () => {
+  let at = { stage: 'active', mail: null, to: null }
+  let rows: Attached[] = [
+    { ...at, eid: 'w', name: 'www.example.com', serves: 'space' },
+    {
+      ...at,
+      eid: 'x',
+      name: 'old.example.com',
+      serves: 'space',
+      to: 'www.example.com',
+    },
+    { ...at, eid: 'o', name: 'other.example.com', serves: 'app' },
+  ]
+  let { domain_attach } = tools(opened(rows).p)
+  let refused = (to: string, said: string) =>
+    assertRejects(
+      () => domain_attach({ hostname: 'example.com', to }),
+      CallError,
+      said,
+    )
+  await refused('example.com', 'cannot send visitors to itself')
+  await refused('other.example.com', 'is not a domain of ada')
+  await refused('old.example.com', 'sends its own visitors to www.example.com')
+  await assertRejects(
+    () => domain_attach({ hostname: 'shop.yaks.app' }),
+    CallError,
+    'which is ours',
+  )
+})
+
+test('detach trashes first, and only a trashed domain asks to be purged', async () => {
+  let row = {
+    eid: 'w',
+    name: 'www.example.com',
+    serves: 'space',
+    stage: 'active',
+    mail: null,
+    to: null,
+  }
+  let { domain_detach } = tools(opened([row]).p)
+  await assertRejects(
+    () => domain_detach({ hostname: 'www.example.com', purge: true }),
+    CallError,
+    'trash first',
+  )
+  assertEquals(
+    (await domain_detach({ hostname: 'www.example.com' })).text,
+    'www.example.com trashed',
+  )
+  let trashed = tools(opened([{ ...row, trashed: {} }]).p)
+  assertEquals(
+    (await trashed.domain_detach({ hostname: 'www.example.com', purge: true }))
+      .text,
+    'www.example.com purge page',
+  )
+})

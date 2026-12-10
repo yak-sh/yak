@@ -1,10 +1,9 @@
 // A person's own domain on yaks.app (domains.ts, T-33038): the records they
-// add, the apex hint, the refusal without Cloudflare's credentials, and the
+// add, the refusal without Cloudflare's credentials, and the
 // ownership check against what DNS answers.
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertThrows } from '@std/assert'
+import { assertEquals, assertThrows } from '@std/assert'
 import {
-  apex,
   NEEDS_ZONE,
   needsHostnames,
   ownership,
@@ -32,21 +31,6 @@ test('the record a person adds is one CNAME, at the name itself', () => {
     ...VERIFY,
     type: 'TXT',
   })
-})
-
-test('the apex hint knows a bare name from one with a label', () => {
-  for (let host of ['herbusiness.com', 'herbusiness.co.uk', 'a.io']) {
-    assert(apex(host), host)
-  }
-  for (
-    let host of [
-      'www.herbusiness.com',
-      'shop.herbusiness.co.uk',
-      'a.b.io',
-    ]
-  ) {
-    assert(!apex(host), host)
-  }
 })
 
 test('with no token or no zone, every door refuses saying which is missing', () => {

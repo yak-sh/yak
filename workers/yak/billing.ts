@@ -98,8 +98,8 @@ import {
   remaining,
   sold as onSale,
 } from '@yaks/domains'
+import { HOST } from '@yaks/domains/attach'
 import {
-  HOST,
   included as domainsWith,
   registrationOf,
   registryOf,

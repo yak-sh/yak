@@ -1,29 +1,19 @@
 // A space's own domain's mail (D-415): where it goes, and setting it up,
 // reading it and removing it at the provider its hostname row names
 // (`mail_domain{name, via}`). The web half is domains.ts; the tools that say
-// both are in tools.ts. Whether the records have arrived is read from the
+// both are @yaks/domains/attach's. Whether the records have arrived is read from the
 // provider every time and never stored.
 //
 // Mail never stops a domain serving the web: a provider that cannot be
 // reached, or refuses, is said beside the web records, and attaching the
 // domain again finishes the setup.
-import type { DomainRecord } from '@yaks/host/senders'
+import type { Mail } from '@yaks/domains/attach'
 import { MailPending } from '@yaks/resend/box-queue'
 import { caught } from './defects.ts'
 import type { MailDomain } from './directory.ts'
 import { mailHost } from './domains.ts'
 import type { Env } from './env.ts'
 import { MAIL_VIA, mailDomains } from './mail-domains.ts'
-
-/** A mail domain as its provider has it: its records, or why there are none:
- * the provider is `waiting` (a key not set), `failed` (it refused), or does
- * not hold the domain (`absent`). */
-export type Mail = {
-  records: DomainRecord[]
-  waiting?: string
-  failed?: string
-  absent?: boolean
-}
 
 /** Where a newly attached hostname's mail goes, and the provider carrying
  * it. When DNS cannot say whether the domain takes mail, `mail.<host>`, which
@@ -78,9 +68,3 @@ export let unmail = async (env: Env, mail: MailDomain | null) => {
   if (provider.waiting?.()) return
   await provider.remove(mail.name)
 }
-
-/** Whether every record has arrived, so mail flows both ways: the provider
- * holds the domain, and none of what it asked for is missing. A domain the
- * deploy's own account carries asks for no records. */
-export let ready = (m: Mail) =>
-  !m.waiting && !m.failed && !m.absent && m.records.every((r) => r.arrived)

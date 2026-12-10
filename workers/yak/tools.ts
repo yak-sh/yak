@@ -172,11 +172,11 @@ import {
   folded,
   handle,
   homing,
+  type Host as Hostname,
   installOf,
   kept,
   type Listing,
   mailbox,
-  type MailDomain,
   META,
   META_STORE,
   MODES,
@@ -265,22 +265,18 @@ import {
   untrashSpace,
 } from './erase.ts'
 import {
-  apex,
-  APEX_WAYS,
   customOf,
-  domainNeed,
-  HOST,
   provision,
   reachable,
   records as domainRecords,
   refresh,
   registryOf,
 } from './domains.ts'
-import { find as findDomains, offerLine } from '@yaks/domains'
-import { reading } from '@yaks/cloudflare/hostnames'
-import { type Mail, placed, readMail, ready, setUp } from './domain-mail.ts'
+import { find as findDomains } from '@yaks/domains'
+import { APEX_WAYS, domainTools } from '@yaks/domains/attach'
+import { type Custom, reading } from '@yaks/cloudflare/hostnames'
+import { placed, readMail, setUp } from './domain-mail.ts'
 import { subdomainBox, subdomainMail } from './space-mail.ts'
-import type { DomainRecord } from '@yaks/host/senders'
 import { bound, type Env } from './env.ts'
 import { addressed as sourceAt, integrationEid } from '@yaks/connections'
 // The gallery is its own part (gallery.ts): the two stamps, the letter that
@@ -614,11 +610,6 @@ let whoami = async (ctx: Ctx) => {
     }` +
     `${who.until ? `, until ${new Date(who.until * 1000).toISOString()}` : ''}.`
 }
-
-let HOSTNAME = str(
-  'the full domain, as it will be typed into a browser: ' +
-    'herbusiness.com, or www.herbusiness.com. No scheme and no path',
-)
 
 // What to say when the hostname is a domain's apex, where DNS forbids a
 // CNAME. This is the step a non-technical person gives up at, so the answer
@@ -1143,104 +1134,6 @@ let operatorsOut = (spaces: Space[]) =>
       spaces.length > 1 ? 'work' : 'works'
     } there`
     : ''
-
-// A domain, as forgivingly as the rest of this file reads an argument: a
-// model that pastes `https://herbusiness.com/` means the hostname in it, and
-// refusing that would only teach it to guess again. A trailing dot is the
-// same name, and the store keeps one spelling.
-/** A hostname as a person typed it (a scheme, a path or a trailing dot
- * taken off), or a refusal saying what one looks like. */
-export let hostname = (v: unknown) => {
-  let s = text(v, 'hostname').trim().toLowerCase()
-    .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
-    .replace(/[/?#].*$/, '')
-    .replace(/\.$/, '')
-  if (!HOST.test(s)) {
-    throw refuse(
-      'arguments',
-      'hostname: a domain like herbusiness.com or www.herbusiness.com',
-    )
-  }
-  return s
-}
-
-// The place a domain points at, written the way every other answer here
-// writes an address: the space alone, or the one app in it (T-34596).
-let place = (space: Space, app: App | null) =>
-  app ? `${space.slug}/${app.slug}` : space.slug
-
-// And what that means at the domain, in a sentence, because the difference is
-// the whole feature: a space's domain is the space's own hostname under
-// another name, and an app's domain is that app and nothing else.
-let serving = (host: string, app: App | null, to: string | null = null) =>
-  to
-    ? `It sends every visitor to https://${to}/, path and all.`
-    : app
-    ? `The app answers at https://${host}/.`
-    : `Its front page answers at https://${host}/ and every app at ` +
-      `https://${host}/<app>/.`
-
-// One DNS record as a line a person copies from, and an MX record's priority,
-// which their registrar asks for beside it.
-let recordLine = (
-  r: { type: string; name: string; value: string; priority?: number },
-) =>
-  `  ${r.type}  ${r.name}  →  ${r.value}` +
-  (r.priority == null ? '' : `  (priority ${r.priority})`)
-
-// The mailboxes a place has at its mail domain, as post.ts `mailedTo` reads
-// them: at an app's domain every one is the app's; at a space's, an app's name
-// is that app and any other is the space's own mailbox.
-let mailboxes = (
-  mail: string,
-  space: Space,
-  app: App | null,
-  apps: App[],
-) => {
-  if (app) return `Every address at ${mail} reaches ${place(space, app)}.`
-  let named = apps.filter((a) => !a.trashed).map((a) => `${a.slug}@${mail}`)
-  return `An app's name at ${mail} reaches that app` +
-    (named.length ? ` (${named.join(', ')})` : '') + `, and any other name, ` +
-    `such as clerk@${mail}, reaches the space's home app inbox and its Operator.`
-}
-
-// What an attach that is not serving yet files for the space's owners.
-let STEPPED = (host: string) =>
-  `The space's owners also have adding ${host}'s records as a step in ` +
-  'Finish setting up on yaks.app, written for its DNS provider, which ' +
-  'checks itself off once the domain is live.'
-
-let dmarc = (mail: string) =>
-  `If the domain has no DMARC policy, add TXT _dmarc.${mail} → v=DMARC1; p=none.`
-
-// Why a mail domain has no records to show yet, and the verb that finishes it.
-let unready = (host: string, mail: string, m: Mail) =>
-  `Mail at ${mail} is not set up yet: ${
-    m.waiting ?? m.failed ?? 'its provider does not hold it'
-  }. domain_attach(hostname: '${host}') again sets it up and answers its ` +
-  'records.'
-
-// Where a domain's mail is, said once it is decided: beside any mail the
-// domain already takes, or below its CNAME, which leaves no room for an MX.
-let mailAt = (host: string, mail: string, via: string) =>
-  `Mail is at ${mail}, carried by ${via}` +
-  (mail == host
-    ? ''
-    : apex(host)
-    ? `, beside any mail ${host} already takes, which keeps working`
-    : `: ${host} is served by its CNAME, which DNS lets hold no MX`) +
-  '.'
-
-// A mail record's line in domain_status, marked as `reading` marks a step.
-let arrival = (r: DomainRecord) =>
-  `${r.arrived ? '✓' : '…'}${recordLine(r).slice(1)}`
-
-let TO = str(
-  'another domain of the same space or app, already attached, that this one ' +
-    'sends every visitor to, path and all: www.herbusiness.com, so ' +
-    'herbusiness.com opens it. Leave it out and this domain serves the place ' +
-    'itself. Attaching a domain that is already attached sets this again',
-)
 
 let slug = (v: unknown, what: string) => {
   let s = text(v, what)
@@ -4839,6 +4732,66 @@ let storeInspection = (administrative: boolean): Row => ({
   },
 })
 
+// A domain a person owns, on the space or one app of it (@yaks/domains/attach),
+// over the directory, the custom hostname at Cloudflare and the mail provider.
+let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
+  space: SPACE,
+  app: APP,
+  open: async (ctx, args, standing, named) => {
+    let { space, app, who } = named ? await ownsApp(ctx, args) : {
+      ...standing == 'owner'
+        ? await owns(ctx, args)
+        : await inSpace(ctx, args, standing == 'write'),
+      app: null,
+    }
+    let env = ctx.env
+    return {
+      space,
+      app,
+      hosts: () => ctx.dir.hosts(space),
+      apps: () => ctx.dir.apps(space),
+      taken: async (host) => !!await ctx.dir.hostname(host),
+      apply: async (entities) => {
+        await ctx.dir.apply({ entities }, vouched(who))
+      },
+      trash: (row) => binnedDomain(ctx.dir, row, who),
+      purge: (row) =>
+        requested(env, ctx.dir, space, ctx.person, trashedDomain, row.eid, row),
+      ours: (host) => foreign(host, env) ? null : platformHost(env),
+      spaceHost: spaceHost(env, space.slug),
+      manage: manageAt(space.slug, 'domains', env),
+      gated: () =>
+        !paying(space.tier) && ceilings(space.tier, space)
+          ? `Custom domains require ${
+            planName('plus')
+          }. Open your space's plan settings ` +
+            `to compare paid plans: ${
+              planSettings(space.slug, env)
+            }. Sign in if asked; you will ` +
+            `return to settings. No domain or DNS changes have been made.`
+          : null,
+      apexHelp: apexHelp(env),
+      reachable: () => reachable(env),
+      custom: (host) => customOf(env, host),
+      provision: (host) => provision(env, host),
+      challenge: (custom) => custom.ownership_verification ?? {},
+      records: (host, challenge) => domainRecords(host, env, challenge),
+      refresh: async (row, custom) => {
+        let { how, stage, records } = await refresh(env, row, custom)
+        return { read: how && reading(how), stage, records }
+      },
+      mail: {
+        place: (host) => placed(env, host),
+        setUp: (mail) => setUp(env, mail),
+        read: (mail) => readMail(env, mail),
+      },
+      offers: (query) => findDomains(registryOf(env), query),
+      caught,
+      renewal: DOMAIN_RENEWAL,
+    }
+  },
+})
+
 // The platform's own rows. The roster every door serves is these plus what
 // the plugins bring — `TOOLS`, at the foot of this file.
 let appRoleTarget = async (ctx: Ctx, args: Args) => {
@@ -8396,402 +8349,7 @@ let OURS: Row[] = [
         (args.args ?? {}) as Args,
       ),
   },
-  {
-    name: 'domain_attach',
-    destructive: false,
-    idempotent: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: { space: SPACE, app: APP, hostname: HOSTNAME, to: TO },
-      required: ['hostname'],
-    },
-    run: async (ctx, args) => {
-      let host = hostname(args.hostname)
-      let to = args.to == null || args.to === '' ? null : hostname(args.to)
-      // The app is the whole difference between the two forms, so it is the
-      // one argument that says which: named, the domain is that app's; left
-      // out, it is the space's (T-34596).
-      let { space, app, who } = args.app == null
-        ? { ...await owns(ctx, args), app: null }
-        : await ownsApp(ctx, args)
-      // A hostname on our own zone is not a domain anybody brought: every
-      // space already answers at one, and @yaks/platform/routes decides which without
-      // reading anything.
-      if (!foreign(host, ctx.env)) {
-        throw refuse(
-          'arguments',
-          `${host} is on ${
-            platformHost(ctx.env)
-          }, which is ours — a custom domain is one ` +
-            `the person owns somewhere else. ${space.slug} already answers ` +
-            `at https://${spaceHost(ctx.env, space.slug)}/`,
-        )
-      }
-      if (!paying(space.tier) && ceilings(space.tier, space)) {
-        const settings = planSettings(space.slug, ctx.env)
-        return {
-          text:
-            `Custom domains require ${
-              planName('plus')
-            }. Open your space's plan settings ` +
-            `to compare paid plans: ${settings}. Sign in if asked; you will ` +
-            `return to settings. No domain or DNS changes have been made.`,
-          space,
-        }
-      }
-      // Where it sends its visitors is a domain already serving this same
-      // place, and one that serves it rather than sending on: so no chain of
-      // moves can close into a loop.
-      let rows = await ctx.dir.hosts(space)
-      let aim = (app ?? space).eid
-      if (to) {
-        let sibling = rows.find((h) => h.name == to)
-        if (to == host) {
-          throw refuse('arguments', `${host} cannot send visitors to itself`)
-        }
-        if (!sibling || sibling.trashed || sibling.serves != aim) {
-          throw refuse(
-            'arguments',
-            `${to} is not a domain of ${place(space, app)} — domain_attach ` +
-              'it there first, then this one with to',
-          )
-        }
-        if (sibling.to) {
-          throw refuse(
-            'arguments',
-            `${to} sends its own visitors to ${sibling.to} — name that one`,
-          )
-        }
-      }
-      // One hostname is one place. Whose it is stays out of the refusal
-      // unless it is this space's: another space's app names are not this
-      // caller's to learn. Attached here already, to this place, attaching it
-      // again updates its destination and repairs a missing provider attachment.
-      let taken = await ctx.dir.hostname(host)
-      let mine = rows.find((h) =>
-        h.name == host && (!h.serves || h.serves == aim || h.trashed)
-      )
-      // A domain attached before it took mail is given mail now, and one
-      // whose mail could not be set up then is set up now.
-      if (mine) {
-        let custom = (mine.stage == 'error' || mine.trashed) &&
-            !await customOf(ctx.env, host)
-          ? await provision(ctx.env, host)
-          : null
-        let verification = custom?.ownership_verification ?? {}
-        // Not serving yet, its records are a step for the space's owners.
-        let stepped = !!custom || mine.stage != 'active'
-        let mail = mine.mail ?? await placed(ctx.env, host)
-        await ctx.dir.apply({
-          entities: [{
-            entity: { eid: mine.eid },
-            hostname: {
-              to,
-              serves: aim,
-              ...custom
-                ? {
-                  verification,
-                  stage: 'pending',
-                  at: new Date().toISOString(),
-                }
-                : {},
-            },
-            ...mine.trashed ? { trashed: null } : {},
-            ...mine.mail ? {} : { mail_domain: mail },
-          }, ...stepped ? [domainNeed(space.eid, mine.eid)] : []],
-        }, vouched(who))
-        let m = await setUp(ctx.env, mail)
-        let recs = [
-          ...custom ? domainRecords(host, ctx.env, verification) : [],
-          ...m.records,
-        ]
-        return {
-          text:
-            `${host} is attached to ${place(space, app)}. ${
-              serving(host, app, to)
-            }\n\n${mailAt(host, mail.name, mail.via)} ${
-              mailboxes(
-                mail.name,
-                space,
-                app,
-                await ctx.dir.apps(space),
-              )
-            }\n\n` +
-            (recs.length
-              ? `Its records, where ${host}'s DNS is managed:\n\n` +
-                recs.map(recordLine).join('\n') +
-                (m.records.length ? `\n\n${dmarc(mail.name)}` : '')
-              : unready(host, mail.name, m)) +
-            (stepped ? `\n\n${STEPPED(host)}` : ''),
-          space,
-        }
-      }
-      if (taken) {
-        throw refuse(
-          'conflict',
-          rows.some((h) => h.name == host)
-            ? `${host} already serves another address in this space — move it from Domains`
-            : `${host} is attached to another space on this platform. If it ` +
-              "is the person's domain, whoever attached it has to " +
-              'release it through domain_detach with purge: true and an owner’s confirmation page first',
-        )
-      }
-      reachable(ctx.env)
-      let mail = await placed(ctx.env, host)
-      // The row first, then Cloudflare. The unique index on the name is what
-      // decides who gets a hostname, so it decides before we spend a billable
-      // custom hostname on it; an attach that Cloudflare then refuses takes
-      // its own row back out.
-      let eid = crypto.randomUUID()
-      let at = new Date().toISOString()
-      await ctx.dir.apply({
-        entities: [{
-          entity: { eid },
-          hostname: {
-            name: host,
-            serves: aim,
-            stage: 'pending',
-            verification: {},
-            at,
-            to,
-          },
-          mail_domain: mail,
-        }, domainNeed(space.eid, eid)],
-      }, vouched(who))
-      let custom
-      try {
-        custom = await provision(ctx.env, host)
-      } catch (e) {
-        await ctx.dir.apply({
-          entities: [{ entity: { eid }, tombstone: {} }],
-        }, vouched(who)).catch((why) =>
-          caught(why, { tool: 'domain_attach', space: space.slug })
-        )
-        throw e
-      }
-      let row = (await ctx.dir.hosts(space)).find((h) => h.eid == eid)
-      if (!row) {
-        throw refuse('conflict', `${host} was detached while attaching`)
-      }
-      let { how, records: recs } = await refresh(ctx.env, row, custom)
-      if (!how) {
-        throw refuse('conflict', `${host} was detached while attaching`)
-      }
-      // Mail in the same list as the web, so the person adds them at once.
-      let m = await setUp(ctx.env, mail)
-      return {
-        text:
-          `${host} is attached to ${place(space, app)}. ${
-            serving(host, app, to)
-          }\n\n` +
-          `Add these records where ${host}'s DNS is managed:\n\n` +
-          [...recs, ...m.records].map(recordLine).join('\n') +
-          '\n\n' + (apex(host) ? apexHelp(ctx.env) : '') +
-          `${reading(how)}\n\n${mailAt(host, mail.name, mail.via)} ${
-            m.records.length
-              ? `The records from ${m.records[0].name} on are its own. `
-              : unready(host, mail.name, m) + ' '
-          }${mailboxes(mail.name, space, app, await ctx.dir.apps(space))}\n\n${
-            m.records.length ? dmarc(mail.name) + '\n\n' : ''
-          }DNS usually takes minutes and can take a day; ` +
-          'the certificate is issued within minutes of the record ' +
-          `resolving. domain_status(hostname: '${host}') says where it is.` +
-          `\n\n${STEPPED(host)}`,
-        space,
-      }
-    },
-  },
-  {
-    name: 'domain_status',
-    readOnly: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: { space: SPACE, hostname: HOSTNAME },
-    },
-    run: async (ctx, args) => {
-      let { space } = await inSpace(ctx, args)
-      let want = args.hostname == null ? null : hostname(args.hostname)
-      let rows = (await ctx.dir.hosts(space))
-        .filter((h) => !want || h.name == want)
-      if (want && !rows.length) {
-        throw refuse(
-          'missing',
-          `${space.slug} has no domain ${want} — domain_attach it, or ` +
-            'domain_status with no hostname for the ones it has',
-        )
-      }
-      if (!rows.length) {
-        return {
-          text: `${space.slug} has no custom domain. It answers at ` +
-            `https://${
-              spaceHost(ctx.env, space.slug)
-            }/; domain_attach puts the space, ` +
-            'or one of its apps, on a domain the person owns.',
-          space,
-        }
-      }
-      reachable(ctx.env)
-      let apps = await ctx.dir.apps(space)
-      // Each record's arrival read from the provider, as the web's is read
-      // from Cloudflare, and the addresses the place has there.
-      let mailStatus = async (
-        host: string,
-        mail: MailDomain | null,
-        app: App | null,
-      ) => {
-        if (!mail) {
-          return `… mail: none yet — domain_attach(hostname: '${host}') ` +
-            'again gives it mail'
-        }
-        let m = await readMail(ctx.env, mail)
-        let them = mailboxes(mail.name, space, app, apps)
-        if (ready(m)) {
-          return `✓ mail: ${
-            m.records.length
-              ? `every record at ${mail.name} has arrived`
-              : `${mail.name} sends through this platform's own account`
-          }. ${them}\n${dmarc(mail.name)}`
-        }
-        if (!m.records.length) {
-          return `${m.failed ? '✗' : '…'} mail: ${unready(host, mail.name, m)}`
-        }
-        let arrived = m.records.filter((r) => r.arrived).length
-        return `… mail: ${arrived} of ${m.records.length} records at ` +
-          `${mail.name} have arrived. ${them}\n` +
-          m.records.map(arrival).join('\n') + `\n${dmarc(mail.name)}`
-      }
-      let lines = []
-      for (let row of rows) {
-        if (row.trashed) {
-          lines.push(
-            `${row.name} — in the trash. Its hostname and mail domain stay held. ` +
-              'domain_attach with the same hostname restores it; domain_detach with purge: true asks an owner to release it for good.',
-          )
-          continue
-        }
-        if (
-          !row.serves || (row.space && row.serves != space.eid &&
-            !apps.some((a) => a.eid == row.serves))
-        ) {
-          lines.push(
-            `${row.name} — unattached. Assign it to an app in Domains at ${
-              manageAt(space.slug, 'domains', ctx.env)
-            }.`,
-          )
-          continue
-        }
-        // What this domain points at. `hosts` answered only the rows aimed
-        // into this space, so no app here is the space's own form and never a
-        // row we cannot read.
-        let app = apps.find((a) => a.eid == row.serves) ?? null
-        let where = place(space, app)
-        let custom = await customOf(ctx.env, row.name)
-        // A row whose hostname Cloudflare no longer has is the one state
-        // nothing else can explain, and it is not something a person can
-        // wait out: say the verb that fixes it.
-        let { how, stage, records: recs } = await refresh(ctx.env, row, custom)
-        lines.push(
-          `${row.name} → ${where}` +
-            (stage == 'active' ? ' — live.' : '.') +
-            ` ${serving(row.name, app, row.to)}` +
-            '\n' +
-            (how
-              ? reading(how)
-              : '✗ Cloudflare no longer has this hostname — domain_attach ' +
-                'with this hostname repairs its attachment') +
-            (stage == 'active' ? '' : '\n' + recs.map(recordLine).join('\n')) +
-            '\n' + await mailStatus(row.name, row.mail, app),
-        )
-      }
-      return { text: lines.join('\n\n'), space }
-    },
-  },
-  {
-    name: 'domain_detach',
-    role: 'owner',
-    destructive: true,
-    idempotent: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        hostname: HOSTNAME,
-        purge: {
-          type: 'boolean',
-          description:
-            'ask an owner to permanently release a domain already in the trash',
-        },
-      },
-      required: ['hostname'],
-    },
-    run: async (ctx, args) => {
-      let host = hostname(args.hostname)
-      let { space, who } = await inSpace(ctx, args, true)
-      let row = (await ctx.dir.hosts(space)).find((h) => h.name == host)
-      if (!row) {
-        throw refuse(
-          'missing',
-          `${space.slug} has no domain ${host} — domain_status says which ` +
-            'domains it has',
-        )
-      }
-      if (args.purge === true) {
-        if (!row.trashed) {
-          throw refuse('arguments', 'Move the domain to the trash first.')
-        }
-        return {
-          text: await requested(
-            ctx.env,
-            ctx.dir,
-            space,
-            ctx.person,
-            trashedDomain,
-            row.eid,
-            row,
-          ),
-          space,
-        }
-      }
-      return { text: await binnedDomain(ctx.dir, row, who), space }
-    },
-  },
-  {
-    name: 'domain_search',
-    readOnly: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        query: str(
-          'a name to look for, with or without its ending: herbusiness, or ' +
-            'herbusiness.com',
-        ),
-      },
-      required: ['query'],
-    },
-    run: async (ctx, args) => {
-      let query = text(args.query, 'query').trim()
-      let { space } = await owns(ctx, args)
-      let offers = await findDomains(registryOf(ctx.env), query)
-      let settings = manageAt(space.slug, 'domains', ctx.env)
-      return {
-        text:
-          (offers.length
-            ? offers.map(offerLine).join('\n')
-            : `No names found for ${query}.`) +
-          '\n\n' +
-          `Search and manage domains at ${settings}. ` +
-          'Domains come with the Plus plan. You pay the registrar’s price ' +
-          'for the first year, with no markup. ' + DOMAIN_RENEWAL +
-          ' The space owns the domain and can attach it to an app at any time.',
-        space,
-      }
-    },
-  },
+  ...domainRows,
   {
     name: 'app_publish',
     destructive: false,
