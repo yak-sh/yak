@@ -168,6 +168,28 @@ export let codeLetter = (
     'Your Operator at yaks.app',
 })
 
+/**
+ * The letter a code goes out in when it was asked for to use one shop from
+ * an assistant (identity.ts `shopNamed`): the shop's, naming it, the way the
+ * card did (signin-pages.ts `askEmail`). Its customer came to buy, so there
+ * is no Operator and no invitation to build, and a reply is no sign-up.
+ */
+export let shopLetter = (
+  to: string,
+  code: string,
+  link: string,
+  shop: string,
+): Letter => ({
+  to,
+  subject: `${code} is your ${shop} sign-in code`,
+  name: shop,
+  body: `Your code to sign in to ${shop} is ${code}.\n\n` +
+    `Or sign in with one click: ${link}\n\n` +
+    'The code and the link last ten minutes. If you did not ask for this, ' +
+    'nothing has happened and you can ignore it.\n\n' +
+    `${shop}, on yaks.app`,
+})
+
 // The property an address is kept under, on a `signin` and on a person.
 let key = (address: string) => texted(canon(address)) ? 'phone' : 'email'
 let hex = (b: ArrayBuffer) => new Uint8Array(b).toHex()

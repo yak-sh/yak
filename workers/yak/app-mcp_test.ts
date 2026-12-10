@@ -28,6 +28,7 @@ import {
   authorizing,
   bearerFor,
   kernel,
+  letter,
   seed,
   signIn,
   unique,
@@ -183,6 +184,20 @@ test('a token granted for an app’s door opens it and nothing else', async () =
     card,
     new RegExp(`An assistant [^<]*would like to use ${name}\\.`),
   )
+  // Its code comes in the shop's letter, not the Operator's.
+  let email = `${unique('buyer')}@${k.host}`
+  let asked = await k.at(k.host, '/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ address: email, q: ask.q }).toString(),
+  })
+  await asked.body?.cancel()
+  let sent = await letter(k, email, 'sign-in code')
+  assertEquals([sent.subject.slice(7), sent.name], [
+    `is your ${name} sign-in code`,
+    name,
+  ])
+  assertStringIncludes(sent.body, `sign in to ${name}`)
   let stranger = await signIn(k)
   let consent = await (await k.at(k.host, `/oauth/authorize?${ask.q}`, {
     headers: { cookie: stranger.cookie },

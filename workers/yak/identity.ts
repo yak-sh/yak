@@ -226,6 +226,7 @@ import {
   type Person,
   personLine,
   personOf,
+  shopLetter,
   spend,
   stamped,
   texted,
@@ -310,6 +311,15 @@ let doorOf = async (env: Env, resource: string | string[] | undefined) => {
   if (named.length != 1) return null
   let { appAt } = await import('./app-mcp.ts')
   return await appAt(env, dirOf(env), named[0])
+}
+
+// The name of the shop an authorization asks to use, where it names one
+// app's own door rather than yaks.app: what its card and its code's letter
+// say the customer is signing in to.
+let shopNamed = async (env: Env, resource: string | string[] | undefined) => {
+  if (forUs(resource, env)) return undefined
+  let shop = await doorOf(env, resource)
+  return shop ? shop.app.title || shop.app.slug : undefined
 }
 
 // Every credential the platform gave a person, taken back: their connectors'
@@ -924,9 +934,12 @@ let send = async (
         defect(e, { request: 'POST /login (met)' })
         return false
       }),
-    ]).then(([link, greeted]) =>
+      o.q ? shopNamed(env, new URLSearchParams(o.q).getAll('resource')) : null,
+    ]).then(([link, greeted, shop]) =>
       letterRows(
-        codeLetter(address, ask.code, link, greeted ? 'back' : 'new', env),
+        shop
+          ? shopLetter(address, ask.code, link, shop)
+          : codeLetter(address, ask.code, link, greeted ? 'back' : 'new', env),
         env,
       )
     )
@@ -2083,8 +2096,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     let person = await browser(env, req)
     let row = await addressed(env, person)
     step(env, 'connector_start', req, { who: addressIn(row ?? undefined) })
-    let shop = forUs(ask.resource, env) ? null : await doorOf(env, ask.resource)
-    let named = shop ? shop.app.title || shop.app.slug : undefined
+    let named = await shopNamed(env, ask.resource)
     if (!person || !row) {
       return signCard(env, { q, who: await clientName(env, ask), shop: named })
     }
