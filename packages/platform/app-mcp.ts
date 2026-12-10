@@ -49,7 +49,10 @@ export let offered = (tools: Tools, who: Caller) =>
     }))
 
 type Result = {
-  content: { type: 'text'; text: string }[]
+  content: (
+    | { type: 'text'; text: string }
+    | { type: 'image'; data: string; mimeType: string }
+  )[]
   structuredContent?: Record<string, unknown>
   isError?: true
 }
@@ -57,10 +60,45 @@ type Result = {
 let object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v == 'object' && !Array.isArray(v)
 
+// A picture a command answered as data, `{mime, base64}` (a page preview), is
+// shown as one: the assistant sees it and shows it to the person, where its
+// base64 as text would only fill the conversation.
+let picture = (v: unknown) =>
+  object(v) && typeof v.base64 == 'string' && typeof v.mime == 'string' &&
+    v.mime.startsWith('image/')
+    ? { data: v.base64, mime: v.mime }
+    : null
+
 /** A command's answer as a tool result: its words for a client that reads
- * text, and its value for one that reads structure. */
+ * text, and its value for one that reads structure.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * equal(resultOf({ text: 'ok', value: {}, json: { n: 1 } }), {
+ *   content: [{ type: 'text', text: 'ok' }],
+ *   structuredContent: { n: 1 },
+ * })
+ * equal(
+ *   resultOf({
+ *     text: 'page',
+ *     value: {},
+ *     json: { mime: 'image/png', base64: 'iVBOR' },
+ *   }),
+ *   {
+ *     content: [{ type: 'image', data: 'iVBOR', mimeType: 'image/png' }],
+ *     structuredContent: { mime: 'image/png' },
+ *   },
+ * )
+ * ``` */
 export let resultOf = (reply: Reply): Result => {
   let value = reply.json !== undefined ? reply.json : reply.value
+  let image = picture(value)
+  if (image) {
+    return {
+      content: [{ type: 'image', data: image.data, mimeType: image.mime }],
+      structuredContent: { mime: image.mime },
+    }
+  }
   return {
     content: [{ type: 'text', text: reply.text }],
     structuredContent: object(value) ? value : { value },
