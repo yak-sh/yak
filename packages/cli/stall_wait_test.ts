@@ -30,6 +30,42 @@ test('kernel observations name the wait and scheduler counters of the given thre
   )
 })
 
+test('timed sleep samples record only the clock, when the ABI is known', async () => {
+  let place = '12/task/13'
+  let observe = (arch: string, syscall?: string) =>
+    kernelWait(place, (path) => {
+      let files: Record<string, string> = {
+        [`/proc/${place}/stat`]: '13 (a command) S 12 0 0',
+        [`/proc/${place}/wchan`]: 'hrtimer_nanosleep\n',
+        [`/proc/${place}/schedstat`]: '150000000 25000000 3\n',
+        ...syscall ? { [`/proc/${place}/syscall`]: syscall } : {},
+      }
+      return files[path] == undefined
+        ? Promise.reject(new Error('permission denied'))
+        : Promise.resolve(files[path])
+    }, arch)
+  equal(await observe('x64', '230 0x0 0x0 0x1234 0x5678\n'), {
+    state: 'S/hrtimer_nanosleep (CLOCK_REALTIME)',
+    cpu: 150,
+    wait: 25,
+  })
+  equal(
+    (await observe('arm64', '115 0x1 0x0 0x1234')).state,
+    'S/hrtimer_nanosleep (CLOCK_MONOTONIC)',
+  )
+  for (
+    let [arch, call] of [
+      ['x64', undefined],
+      ['x64', 'running'],
+      ['x64', '0 0x1'],
+      ['x64', '230 0x2'],
+      ['riscv64', '115 0x1'],
+    ] as const
+  ) {
+    equal((await observe(arch, call)).state, 'S/hrtimer_nanosleep')
+  }
+})
+
 test('the shared wait history retains the newest observations within its bound', () => {
   let writer = waitLog(), reader = waitLog(writer.buffer)
   for (let at = 0; at < 1100; at++) writer.add(sample(at))

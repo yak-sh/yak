@@ -65,11 +65,24 @@ export let waitLog = (
   }
 }
 
+// /proc reports syscall numbers and register contents. On these Linux ABIs,
+// decode only the clock selector: keep pointers and the other arguments out
+// of reports. SQLite's busy handler (libc nanosleep) and Rust's thread sleep
+// can have the same wait channel but use different clocks on this box.
+let sleepClock = (call: string, arch: string): string | undefined => {
+  let [number, clock] = call.trim().split(/\s+/, 2)
+  let clockNanosleep = arch == 'x64' ? '230' : arch == 'arm64' ? '115' : ''
+  if (!clockNanosleep || number != clockNanosleep) return
+  if (clock == '0x0') return 'CLOCK_REALTIME'
+  if (clock == '0x1') return 'CLOCK_MONOTONIC'
+}
+
 /** One kernel observation. stat's command may contain spaces or parentheses;
  * its final closing parenthesis ends it. Linux reports scheduler times in ns. */
 export let kernelWait = async (
   place: string,
   read: (path: string) => Promise<string> = disk.readTextFile,
+  arch: string = system.build.arch,
 ): Promise<Omit<WaitSample, 'at'>> => {
   try {
     let [stat, wchan, sched] = await Promise.all(
@@ -82,8 +95,17 @@ export let kernelWait = async (
     if (!state || !Number.isFinite(cpu) || !Number.isFinite(wait)) {
       throw new Error('malformed /proc thread sample')
     }
+    let channel = wchan.trim() || 'unknown'
+    let clock: string | undefined
+    if (state == 'S' && channel == 'hrtimer_nanosleep') {
+      // These reads are not atomic: a thread can move between them. Keep
+      // the original wait channel when no supported clock is visible.
+      try {
+        clock = sleepClock(await read(`/proc/${place}/syscall`), arch)
+      } catch { /* the wait channel is still evidence */ }
+    }
     return {
-      state: `${state}/${wchan.trim() || 'unknown'}`,
+      state: `${state}/${channel}${clock ? ` (${clock})` : ''}`,
       cpu: cpu / 1e6,
       wait: wait / 1e6,
     }
