@@ -125,7 +125,7 @@ came out shorter, a few new spreads are quicker to add than you'd think; the
 ### How much does it cost to print a book made in ChatGPT?
 
 At PrintBound, a hardcover picture book is from $49.99 and a softcover laid out
-from text from $29.99; a longer book adds a little for each page. Shipping is
+from text from $23.99; a longer book adds a little for each page. Shipping is
 charged at the printer's cost, and tax is added where it applies. The quote
 shows the exact total and the delivery dates before you decide to buy.
 

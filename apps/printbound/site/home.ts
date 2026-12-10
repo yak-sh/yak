@@ -18,9 +18,10 @@ import {
 } from './parts.ts'
 
 // What a book sells for before shipping, as a quote prices the least of each
-// (pricing.ts, with the seller's margin and hardcover floor): a hardcover of
-// up to about 80 pages, and a 32-page softcover laid out from text.
-let HARDCOVER = '$49.99', SOFTCOVER = '$29.99'
+// (pricing.ts: Lulu's cost plus the seller's $20 margin, rounded up to .99,
+// and the hardcover floor): a hardcover of up to about 80 pages, and a
+// 32-page 6×9 softcover laid out from text, quoted live at $23.99.
+let HARDCOVER = '$49.99', SOFTCOVER = '$23.99'
 
 // Where a person's assistant reaches PrintBound, as the setup guide gives it.
 let MCP = 'https://printbound.net/mcp'
