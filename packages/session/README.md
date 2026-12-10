@@ -1166,8 +1166,8 @@ the task or wrote the comment.
 ## An operator's helper
 
 An operator's session carries its whole context, and waking it costs a read of
-all of it. A project wearing `helper{persona, provider, model, effort}` has what
-is addressed to its operator taken by a **helper** instead: a session of its own
+all of it. A project wearing `helper{persona, grade, effort}` has what is
+addressed to its operator taken by a **helper** instead: a session of its own
 wearing `persona`, whose context holds only what was waiting.
 
 **Routine** is what is addressed to the operator and is not the operator's own:
@@ -1190,9 +1190,9 @@ of the project is at work, it writes one session, `helping{project}` and
 `native{}`, wearing the helper's persona. Its first input says whose place it
 takes and how to hand up, then each waiting item whole, as a listener would say
 it. The same write marks each item `notified`, `via` the helper. That input
-carries `using{provider, model, effort}`, and the native harness answers it:
-outside words (a letter anyone could send) reach a helper, so it runs isolated,
-with reads and `session_handup` in place of the box's shell and keys
+carries `using{grade, work, effort}`, and the native harness chooses a model
+from the eligible subscriptions. Outside words reach a helper, so it runs
+isolated, with reads and `session_handup` in place of the box's shell and keys
 ([@yaks/harness](../harness/README.md#sessions-outside-words-start)), never
 under an outside CLI. It carries no `spawned` link, so its ending is told by
 this rule and not delivered to the operator as a child's. How each kind of item

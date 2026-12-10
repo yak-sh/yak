@@ -30,6 +30,45 @@ let lent = (over: Partial<Lent> = {}): Lent => ({
   ...over,
 })
 
+test('subscription transport uses the selected Codex login even with API credentials configured', async () => {
+  let access = token('seat')
+  let requests: Request[] = []
+  let authMode = 'chatgpt'
+  let route = providers(
+    lent({
+      env: () => 'api-key',
+      key: () => Promise.reject(new Error('Unexpected fallback sign-in')),
+      refresh: () => Promise.reject(new Error('Unexpected fallback refresh')),
+      accountFile: (dir, file) => {
+        assertEquals([dir, file], ['/home/codex', 'auth.json'])
+        return Promise.resolve(JSON.stringify({
+          auth_mode: authMode,
+          tokens: { access_token: access, account_id: 'seat' },
+        }))
+      },
+      fetch: (input, init) => {
+        requests.push(new Request(input, init))
+        return Promise.resolve(Response.json({}, { status: 401 }))
+      },
+    }),
+    { key: 'configured-key', images: false },
+  ).openai.subscription!.model
+  let ask = () =>
+    route({
+      account: '/home/codex',
+      model: 'sol',
+      items: [],
+      tools: [],
+    })
+  await assertRejects(ask, ModelError)
+  assertEquals(requests.map((r) => [r.url, r.headers.get('authorization')]), [
+    [`${CODEX}/responses`, `Bearer ${access}`],
+  ])
+  authMode = 'apikey'
+  await assertRejects(ask, ModelError, 'selected Codex login')
+  assertEquals(requests.length, 1)
+})
+
 test('text model metadata comes from the credential catalogue and published model limits', async () => {
   let asked: Request[] = []
   let model = providers(

@@ -36,6 +36,8 @@ import { offer } from './offer.ts'
 
 /** Host override, chiefly for deterministic CLI contract tests. */
 export type Options = {
+  /** Use only the selected account's Claude login in a clean environment. */
+  subscriptionOnly?: boolean
   command?: string
   args?: string[]
   /** the account the CLI signs in with (@yaks/model `accountEid`), whose
@@ -448,8 +450,15 @@ let start = async (opts: Options, req: Request) => {
     stdin: 'piped',
     stdout: 'piped',
     stderr: 'piped',
+    clearEnv: opts.subscriptionOnly,
     env: {
-      ...signedIn(opts, req.account),
+      ...opts.subscriptionOnly
+        ? {
+          HOME: opts.env?.('HOME') ?? '',
+          PATH: opts.env?.('PATH') ?? '/usr/bin:/bin',
+          CLAUDE_CONFIG_DIR: req.account!,
+        }
+        : signedIn(opts, req.account),
       ...CACHE_ENV,
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
@@ -530,6 +539,12 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
     return await start(opts, req)
   }
   return Object.assign(async (req: Request): Promise<Reply> => {
+    if (opts.subscriptionOnly && !req.account) {
+      throw new ModelError(
+        'no_credential',
+        'Choose a Claude subscription account',
+      )
+    }
     if (!req.account && opts.signIn) {
       let account = await opts.signIn('claude')
       if (account) req = { ...req, account }

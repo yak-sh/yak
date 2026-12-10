@@ -460,7 +460,7 @@ export let runs = (
       }
       let effort = str(args.effort)
       let work = (str(args.work) || 'code') as Work
-      let grade = (str(args.grade) || WORK[work]) as Grade
+      let grade = (str(args.tier) || str(args.grade) || WORK[work]) as Grade
       let cli = str(served?.api ?? served?.name)
       let account = args.account == null
         ? undefined

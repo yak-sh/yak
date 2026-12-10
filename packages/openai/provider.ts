@@ -14,6 +14,7 @@ import {
   deferredModel,
   type Lent,
   type Model,
+  ModelError,
   type Native,
   type Spending,
 } from '@yaks/model'
@@ -167,6 +168,46 @@ let configuredOnly = {
 let authOf = (lent: Lent, options: Options) =>
   options.credentialFallback === false ? configuredOnly : lent
 
+// The metered account is also the account that signs the request. A grant
+// from another account, configured API keys, gateways and refresh fallbacks
+// are outside this transport.
+let subscription = (lent: Lent, options: Options): Model => async (req) => {
+  let raw = req.account && await lent.accountFile?.(req.account, 'auth.json')
+  let saved: {
+    auth_mode?: string
+    tokens?: {
+      access_token?: string
+      account_id?: string
+    }
+  } | undefined
+  try {
+    if (raw) saved = JSON.parse(raw)
+  } catch {
+    throw new ModelError(
+      'no_credential',
+      'The selected Codex login is unreadable',
+    )
+  }
+  let token = saved?.tokens?.access_token
+  let credential = saved?.auth_mode == 'chatgpt' && typeof token == 'string'
+    ? fromChatGPT(token)
+    : undefined
+  if (!credential || credential.account !== saved?.tokens?.account_id) {
+    throw new ModelError(
+      'no_credential',
+      'The selected Codex login is unavailable',
+    )
+  }
+  let { responses } = await import('./responses.ts')
+  return responses({
+    credential: () => credential,
+    account: accountEid(req.account!),
+    fetch: lent.fetch,
+    redact: true,
+    web: options.web ?? lent.env('HARNESS_WEB') != '0',
+  })({ ...req, serviceTier: undefined })
+}
+
 /** `openai`, served over what the host lends: a GPT Image model's name
  * answers with an image kept in the lent store (generations.ts), any other
  * with the Responses API. */
@@ -262,6 +303,12 @@ export let providers = (
         image(req.model) ? pictures(req) : text(req),
       text,
       {
+        ...lent.accountFile && {
+          subscription: {
+            plan: 'codex' as const,
+            model: subscription(lent, options),
+          },
+        },
         quote: (req: Parameters<Model>[0], remaining: number) =>
           image(req.model) ? imageQuote(req, remaining) : undefined,
         info: (name: string) =>

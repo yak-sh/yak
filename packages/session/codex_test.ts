@@ -4,6 +4,7 @@ import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { type Bundle, type Comp, type Graph, identityEid } from '@yaks/graph'
+import { accountEid, limitEid } from '@yaks/model'
 import { codexRollout } from './readers.ts'
 import { look, type Seen } from './service.ts'
 import { transcriptOf } from './tail.ts'
@@ -199,6 +200,60 @@ test('Codex rollout resumes partial consumption across importer restart without 
 
 test('Codex rollout of a managed thread leaves its stdout transcript alone', () => {
   assertEquals(managedRows.map(body), ['managed input'])
+})
+
+test('Codex account readings keep the newest explicit paid overage flag', async () => {
+  let dir = Deno.makeTempDirSync()
+  let day = `${dir}/sessions/2026/10/19`
+  let file = `${day}/rollout-2026-10-19T15-00-00-${id}.jsonl`
+  let graph = locked(store())
+  let heard = seen()
+  let eid = limitEid(provider, 10080, accountEid(dir))
+  let report = async (minute: number, credits?: Comp, limitId = 'codex') => {
+    let timestamp = `2026-10-19T15:0${minute}:00.000Z`
+    Deno.writeTextFileSync(
+      file,
+      encode({
+        timestamp,
+        type: 'event_msg',
+        payload: {
+          type: 'token_count',
+          rate_limits: {
+            limit_id: limitId,
+            primary: {
+              window_minutes: 10080,
+              used_percent: minute,
+              ...minute <= 2 ? { resets_at: 1792967691 } : {},
+            },
+            credits,
+          },
+        },
+      }),
+      { append: true },
+    )
+    await look(graph, [{ runner: 'codex', dir }], heard, {
+      budget: Infinity,
+      slice: Infinity,
+    })
+    return (await graph.get([eid], ['rate_limit']))[0]?.rate_limit as Comp
+  }
+  try {
+    Deno.mkdirSync(day, { recursive: true })
+    Deno.writeTextFileSync(file, encode(metadata(id)))
+    let paid = await report(1, { has_credits: true, unlimited: false })
+    assertEquals(paid.overage, true)
+    let included = await report(2, { has_credits: false, unlimited: false })
+    assertEquals(included.overage, false)
+    assertEquals(included.resets, '2026-10-25T22:34:51.000Z')
+    assertEquals(await report(3, undefined, 'codex_other'), included)
+    let unknown = await report(4)
+    assertEquals(unknown.used, 4)
+    assertEquals(unknown.overage, false)
+    assertEquals(unknown.overage_at, '2026-10-19T15:02:00.000Z')
+    assertEquals(unknown.resets ?? null, null)
+  } finally {
+    Deno.removeSync(dir, { recursive: true })
+  }
 })
 
 test('Codex tool inputs and outputs scrub credentials while custom tool text survives', () => {

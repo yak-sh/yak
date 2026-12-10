@@ -243,16 +243,21 @@ let brief = (g: G, home: Bundle, owed: Owed[]): string => {
 }
 
 /** Start the project's helper on everything waiting for it, unless one is at
- * work or nothing waits. A project that no longer wears `helper`, or whose
- * `helper` names no provider, gives what waits back to its operator. */
+ * work or nothing waits. A project whose helper has no model selection gives
+ * what waits back to its operator. */
 export let take = async (g: G, project: Eid, o: Opts = {}): Promise<void> => {
   // Read what waits before asking who is at work: two workers that both find
   // nobody at work then hold a knock in common, and its guard lets one write.
   let knocks = await waiting(g, project)
   if (!knocks.length) return
   let [home] = await g.get([project])
-  let { persona, provider, model, effort } = comp(home, HELPER)
-  if (!provider) {
+  let { persona, grade, provider, model, effort } = comp(home, HELPER)
+  let selection = grade
+    ? { grade, work: 'code' }
+    : provider
+    ? { provider, ...model ? { model } : {} }
+    : undefined
+  if (!selection) {
     await g.apply(
       knocks.map((b) => ({ entity: { eid: b.entity.eid }, [ROUTINE]: null })),
       { trusted: true },
@@ -287,8 +292,7 @@ export let take = async (g: G, project: Eid, o: Opts = {}): Promise<void> => {
         entry: { session },
         content: { body: brief(g, home, owed) },
         using: {
-          provider,
-          ...model ? { model } : {},
+          ...selection,
           ...effort ? { effort } : {},
         },
         $actor: by,

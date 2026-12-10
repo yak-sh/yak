@@ -239,6 +239,7 @@ test('work names a grade, and the plan with room runs its newest model of it', a
   }
   // Coding asks a strong model, of the plan with the most room.
   assertEquals(await spawn({}), [codex, model('sol')])
+  assertEquals(await spawn({ tier: 'frontier' }), [codex, model('astra')])
   // Design goes only where it is taken, on the frontier.
   assertEquals(await spawn({ work: 'design' }), [
     claude,
@@ -251,7 +252,7 @@ test('work names a grade, and the plan with room runs its newest model of it', a
   ])
   // A model named overrides the grade.
   assertEquals(
-    await spawn({ provider: claude, model: model('opus-5') }),
+    await spawn({ provider: claude, tier: 'frontier', model: model('opus-5') }),
     [claude, model('opus-5')],
   )
   await assertRejects(

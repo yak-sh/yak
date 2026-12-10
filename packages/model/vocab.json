@@ -457,6 +457,17 @@
           "type": "number",
           "description": "percent of the window's limit used, as the provider reported it"
         },
+        "overage": {
+          "$id": "urn:uuid:c60a0613-fb88-498c-9d30-01e8f1c94cdc",
+          "type": "boolean",
+          "description": "whether the account allows paid usage past its plan's limit, as of overage_at"
+        },
+        "overage_at": {
+          "$id": "urn:uuid:0802d92a-e2d8-4511-9c18-58d4fe55984a",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the provider last reported whether this account allows paid usage beyond its plan"
+        },
         "resets": {
           "$id": "urn:uuid:b1db17b5-4410-43be-bc76-e1e399491525",
           "type": "string",

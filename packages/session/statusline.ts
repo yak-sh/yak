@@ -220,7 +220,7 @@ let keep = async (
     let was = comp(kept.get(b.entity.eid), 'rate_limit')
     let r = comp(b, 'rate_limit')
     if (!r) return !kept.has(b.entity.eid)
-    return !was || was.used != r.used || was.resets != r.resets
+    return !was || was.used != r.used || (was.resets ?? null) !== r.resets
   })
   if (!moved.some((b) => b.rate_limit)) return
   await g.apply([

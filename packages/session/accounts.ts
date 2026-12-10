@@ -134,7 +134,8 @@ export let assigning = <T>(g: Graph, choose: () => Promise<T>): Promise<T> => {
 
 // The plan readings of these account rows: their `rate_limit` rows, and
 // Claude's usage cache where one of them is Claude's.
-let readingsOf = async (
+/** The latest graph and local cache readings for the given account rows. */
+export let readingsOf = async (
   g: Graph,
   rows: Bundle[],
   readUsage?: ReadUsage,

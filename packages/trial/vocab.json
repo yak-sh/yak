@@ -311,7 +311,7 @@
             "type": "object",
             "additionalProperties": true
           },
-          "description": "the rows adopting it writes where the fleet reads it, each an entity patch: a persona's text or the `contains` on an edge to one of its documents, the model a role reads (a project's `helper{provider, model, effort}`, a persona's or a step's `using{provider, model, effort}`), or a technique's switch. Empty sets nothing; absent, adopting it sets its skill's text"
+          "description": "the rows adopting it writes where the fleet reads it, each an entity patch: a persona's text or the `contains` on an edge to one of its documents, a model tier (a project's `helper{grade, effort}` or a scheduled step's `using{grade, work, effort}`), or a technique's switch. Empty sets nothing; absent, adopting it sets its skill's text"
         },
         "compacts": {
           "$id": "urn:uuid:828e96b8-0ad3-49cd-a214-f48f6c2987fc",

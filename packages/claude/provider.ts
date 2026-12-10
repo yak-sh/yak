@@ -27,22 +27,33 @@ export let providers = (
   let dir = accountHome('claude', lent.env)
   let account = dir ? accountEid(dir) : undefined
   let web = options.web ?? lent.env('HARNESS_WEB') != '0'
+  let metadata = { vocab: claudeDoc, info: true, mark } as const
   return {
-    claude: deferredModel(
-      () =>
-        import('./mod.ts').then(({ claude }) =>
-          claude({
-            account,
-            env: lent.env,
-            signIn: lent.signIn,
-            ...options,
-            web,
-          })
-        ),
+    claude: Object.assign(
+      deferredModel(
+        () =>
+          import('./mod.ts').then(({ claude }) =>
+            claude({
+              account,
+              env: lent.env,
+              signIn: lent.signIn,
+              ...options,
+              web,
+            })
+          ),
+        metadata,
+      ),
       {
-        vocab: claudeDoc,
-        info: true,
-        mark,
+        subscription: {
+          plan: 'claude' as const,
+          model: deferredModel(
+            () =>
+              import('./mod.ts').then(({ claude }) =>
+                claude({ env: lent.env, web, subscriptionOnly: true })
+              ),
+            { vocab: claudeDoc, mark },
+          ),
+        },
       },
     ),
   }

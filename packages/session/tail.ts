@@ -178,31 +178,42 @@ let settled = async (
   worth: (bundles: Bundle[], i: number) => boolean = () => true,
 ): Promise<{ lines: Bundle[][]; held: Set<Eid> }> => {
   let eids = new Set(run.flatMap((l) => l.bundles.map((b) => b.entity.eid)))
-  let read = new Map<Eid, string>()
+  let read = new Map<Eid, Comp>()
   let held = new Set<Eid>()
   for (let r of eids.size ? await g.get([...eids], ['rate_limit']) : []) {
     if (!r || r[TOMBSTONE] != null) continue
     held.add(r.entity.eid)
-    read.set(r.entity.eid, String(comp(r, 'rate_limit')?.at ?? ''))
+    let meter = comp(r, 'rate_limit')
+    if (meter) read.set(r.entity.eid, meter)
   }
   let there = new Set(held)
   let lines = run.map(({ bundles }, i) => {
-    let kept = bundles.filter((b) => {
+    let kept = bundles.flatMap((b) => {
       let eid = b.entity.eid
-      if (b.rate_limit) {
-        return String(comp(b, 'rate_limit')?.at ?? '') >= (read.get(eid) ?? '')
+      let meter = comp(b, 'rate_limit')
+      if (meter) {
+        let before = read.get(eid)
+        let { overage, overage_at, ...usage } = meter
+        let newer = (key: string) =>
+          String(meter[key] ?? '') >= String(before?.[key] ?? '')
+        let patch = {
+          ...newer('at') ? usage : {},
+          ...typeof overage == 'boolean' && newer('overage_at')
+            ? { overage, overage_at }
+            : {},
+        }
+        return Object.keys(patch).length ? [{ ...b, rate_limit: patch }] : []
       }
       if (b.entry ? b.ask : b.tool || b.provider || b.model) {
-        return !there.has(eid)
+        return there.has(eid) ? [] : [b]
       }
-      return b.entry || !b.execution || there.has(eid)
+      return b.entry || !b.execution || there.has(eid) ? [b] : []
     })
     if (!worth(kept, i)) return []
     for (let b of kept) {
       there.add(b.entity.eid)
-      if (b.rate_limit) {
-        read.set(b.entity.eid, String(comp(b, 'rate_limit')?.at ?? ''))
-      }
+      let meter = comp(b, 'rate_limit')
+      if (meter) read.set(b.entity.eid, { ...read.get(b.entity.eid), ...meter })
     }
     return kept
   })

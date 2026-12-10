@@ -8,6 +8,7 @@ import { artifactStore } from '@yaks/blob/identify'
 import type { SignIns } from '@yaks/connections'
 import type { Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
+import { isNotFound, readTextFile } from '@yaks/file/io'
 import type { Plug } from '@yaks/host'
 import {
   accountHome,
@@ -20,6 +21,7 @@ import {
 import { accountUsing } from '@yaks/session/accounts'
 import { cached } from '@yaks/session/usage'
 import type { Harness } from './store.ts'
+import { subscriptionUsing } from './subscription.ts'
 
 /** The account a step signs in with, where the graph keeps accounts
  * (@yaks/session/accounts): the offered one the picker spawned runs use
@@ -29,10 +31,13 @@ import type { Harness } from './store.ts'
 export let accounts = (
   h: Pick<Harness, 'g'>,
   env: (name: string) => string | undefined,
+  models: Readonly<Record<string, Model>> = {},
 ) => {
   let login = (runner: string) => accountHome(runner as Runner, env)
   let account = (using: Comp | undefined) =>
-    accountUsing(h.g, using, Date.now(), (g) => cached(g), login)
+    using?.grade
+      ? subscriptionUsing(h.g, using, models, Date.now(), cached, login)
+      : accountUsing(h.g, using, Date.now(), cached, login)
   let signIn = async (runner: string) => {
     let provider = identityEid('provider', [runner])
     let { home, spent } = await account({ provider })
@@ -61,6 +66,14 @@ export let lending = (
       h.person ? await signin.refresh(h.person, integration, stale) : undefined,
     store: artifactStore(h.artifacts),
     env,
+    accountFile: async (dir, name) => {
+      if (!dir.startsWith('/') || !/^[\w.-]+\.json$/.test(name)) return
+      try {
+        return await readTextFile(`${dir}/${name}`)
+      } catch (error) {
+        if (!isNotFound(error)) throw error
+      }
+    },
     ...signIn && { signIn },
   }
 }

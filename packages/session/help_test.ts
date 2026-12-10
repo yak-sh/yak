@@ -186,6 +186,28 @@ test('a knock at a helped project starts its helper, not its operator', async ()
   equal(await o.heard(), [])
 })
 
+test('a graded helper asks for subscription routing and hands up unread work on refusal', async () => {
+  let o = await office({ ...HELPER, grade: 'mid', effort: 'low' })
+  await o.knock('Read this report')
+  await o.knock('Read the next report')
+  let [h] = await o.helpers()
+  equal(h.using, { grade: 'mid', work: 'code', effort: 'low' })
+  await o.write([{
+    entity: { eid: 'no-capacity' },
+    entry: { session: h.eid },
+    refusal: { code: 'subscription_capacity' },
+    content: { body: 'No subscription is under pace.' },
+  }])
+  await help(o.g, h.eid)
+  equal((await o.helpers()).map((h) => h.told), [
+    ['Read this report'],
+    ['Read the next report'],
+  ])
+  equal((await o.heard()).map((line) => line.replace(/#\w+|[A-Z]-\d+/g, '#')), [
+    'helper # failed, with 1 taken and maybe not handled: #',
+  ])
+})
+
 test('a knock at the session a person opened for it is its helper’s too', async () => {
   let o = await office()
   await o.knock('S-9 exited 0', {}, 'operator')

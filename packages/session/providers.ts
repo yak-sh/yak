@@ -261,6 +261,7 @@ export let answers = (
 async (using: Comp | undefined, session?: Eid): Promise<boolean> => {
   let [owner] = session ? await g.get([session], owners(g)) : []
   if (owner?.process && !owner.native) return false
+  if (using?.grade) return !session || !!owner?.native
   let provider = using?.provider
   if (provider != null) {
     let [row] = await g.get([String(provider)])

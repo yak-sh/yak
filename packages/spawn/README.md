@@ -86,17 +86,17 @@ in fragments, which the importer joins into one entry (@yaks/session
 `Said.part`). Providers handled over HTTP have no command adapter and remain the
 responsibility of the in-process `@yaks/session` daemon.
 
-Work names a **grade** (`model.grade`: `small`, `mid`, `strong`, `frontier`),
-not a model: `yak session spawn T-1 --grade frontier`. Without one, the kind of
-work (`--work`) says it: `design` (design, planning, strategy, UI and prose a
-person reads) asks `frontier`, and `code`, the default, asks `strong`. The run
-gets the newest model of that grade its provider serves, the one whose `serves`
-edge is newest (@yaks/model/route `newest`), so a new model takes its grade by
-its row. A provider that grades none of its models runs its own `using{model}`.
-Omit the provider and the spawn is routed across the providers that take the
-work (`provider.work`; one naming none takes every kind) and serve a model of
-the grade, to the account with the most room. `--model` names one model and
-overrides the grade.
+Work can name a **tier** (`model.grade`: `small`, `mid`, `strong`, `frontier`)
+with `yak session spawn T-1 --tier frontier`. Without one, the kind of work
+(`--work`) says it: `design` (design, planning, strategy, UI and prose a person
+reads) asks `frontier`, and `code`, the default, asks `strong`. The run gets the
+newest model of that grade its provider serves, the one whose `serves` edge is
+newest (@yaks/model/route `newest`), so a new model takes its grade by its row.
+A provider that grades none of its models runs its own `using{model}`. Omit the
+provider and the spawn is routed across the providers that take the work
+(`provider.work`; one naming none takes every kind) and serve a model of the
+grade, to the account with the most room. `--model` names one model and
+overrides the tier. Older callers can still pass `--grade`.
 
 A CLI signs in with an **account**, an `account{home, provider}` row naming its
 config directory (`~/.claude`, `~/.claude-teams-bob`); a second account is one

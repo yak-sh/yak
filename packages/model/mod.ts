@@ -140,6 +140,7 @@ export {
   accountEid,
   accountHome,
   ACCOUNTS,
+  creditOverage,
   dry,
   limitEid,
   limitRows,
@@ -431,6 +432,9 @@ export type Mark = Record<string, Record<string, unknown>>
  * A plain function is a model that stores nothing.
  */
 export type Model = ((req: Request) => Promise<Reply>) & {
+  /** A separate transport that authenticates only to the named subscription
+   * plan, using the exact account directory on the request. */
+  subscription?: { plan: 'claude' | 'codex'; model: Model }
   /** Open an idle provider connection without asking for a generation. */
   warm?: (name: string) => Promise<void>
   /** Download/store a saved recording only; never calls generation. */

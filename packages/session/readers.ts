@@ -32,7 +32,7 @@
 // (T-2761).
 
 import { metered } from '@yaks/claude/limits'
-import type { Limit } from '@yaks/model'
+import { creditOverage, type Limit } from '@yaks/model'
 import { claudeStops } from './claude-control.ts'
 export type { Limit }
 import { type Fixed, instructionParts, toolPart } from './parts.ts'
@@ -862,17 +862,22 @@ export let codexRollout: Reader = (e) => {
 
 // Codex's plan limits, as a token count reports them: a primary window and
 // perhaps a secondary one, each a percentage used and when it resets.
-let limited = (r: Event): Limit[] =>
-  [obj(r.primary), obj(r.secondary)].flatMap((w) =>
+let limited = (r: Event): Limit[] => {
+  if (typeof r.limit_id == 'string' && r.limit_id != 'codex') return []
+  let credits = obj(r.credits)
+  let overage = creditOverage(credits.has_credits, credits.unlimited)
+  return [obj(r.primary), obj(r.secondary)].flatMap((w) =>
     w.window_minutes == null || count(w.used_percent) == null ? [] : [{
       provider: 'codex',
       window: Number(w.window_minutes),
       used: Number(w.used_percent),
+      ...overage == null ? {} : { overage },
       ...count(w.resets_at) == null
         ? {}
         : { resets: new Date(Number(w.resets_at) * 1000).toISOString() },
     }]
   )
+}
 
 // Readable text out of a row's content: a string, or blocks each carrying its
 // text, whatever the block's type is called.

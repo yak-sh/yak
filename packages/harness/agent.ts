@@ -626,6 +626,12 @@ export let lend = <H extends Host>(
     undefined,
     (error) => report(error, { phase: 'model-metadata' }),
   )
+  let subscriptions = Object.fromEntries(
+    Object.entries(implementations).flatMap(([name, model]) =>
+      model.subscription ? [[name, model.subscription.model]] : []
+    ),
+  )
+  let resolveSubscription = providerResolver(h.g, subscriptions)
   // Every system prompt composed here opens with `opens`. What a transcript
   // inherited is sent as it was: it opened with it already.
   let opened = (text?: string) =>
@@ -658,7 +664,8 @@ export let lend = <H extends Host>(
     childProperties,
     prepareChild,
     model,
-    resolveModel,
+    resolveModel: (using, row) =>
+      using?.grade ? resolveSubscription(using, row) : resolveModel(using, row),
     ...opts.account ? { account: opts.account } : {},
     onward: (using, _error, passed) =>
       movedOn(h.g, using, { available, passed }),
@@ -675,7 +682,7 @@ export let lend = <H extends Host>(
       const key = boundary ?? session
       const held = phase === 'call' && offered.get(key)
       if (held) return [...tools, ...held]
-      if (!name) {
+      if (!name && !(await usingOf(h.g, session))?.grade) {
         let using = await (opts.defaultUsing?.() ?? defaultUsing(h.g))
         let [row] = await h.g.get([String(using.model)])
         Object.assign(

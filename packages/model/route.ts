@@ -35,6 +35,10 @@ export type Reading = {
   used: number
   resets?: string
   at?: string
+  /** Whether this plan can spend beyond its included usage. */
+  overage?: boolean
+  /** Time of the last explicit overage observation. */
+  overage_at?: string
 }
 
 /** What a router is asked: the offerings, what is known of their plans, and
@@ -249,8 +253,8 @@ export type Served = {
  * equal(newest(served, 'small'), [])
  * ```
  */
-export let newest = (served: Served[], grade: string): Served[] => {
-  let best = new Map<Eid, Served>()
+export let newest = <T extends Served>(served: T[], grade: string): T[] => {
+  let best = new Map<Eid, T>()
   for (let s of served) {
     if (s.grade != grade) continue
     let held = best.get(s.provider)
@@ -280,6 +284,9 @@ export type Pace = {
   under: number
 }
 
+let elapsed = (window: number, resets: number, now: number): number =>
+  100 * Math.min(1, Math.max(0, 1 - (resets - now) / (window * 60_000)))
+
 /**
  * A window's usage against the share of it gone: `used` less the points
  * `back` a reset gives back (Fable's share of Claude's week), set against the
@@ -305,10 +312,7 @@ export let pace = (
   back = 0,
 ): Pace => {
   let ends = window.resets ? Date.parse(window.resets) : NaN
-  let left = (ends - now) / (window.window * 60000)
-  let gone = isNaN(left)
-    ? 100
-    : Math.round(100 * Math.min(1, Math.max(0, 1 - left)))
+  let gone = isNaN(ends) ? 100 : Math.round(elapsed(window.window, ends, now))
   let spent = Math.max(0, window.used - back)
   return { gone, spent, under: gone - spent }
 }
@@ -344,6 +348,102 @@ let newestOf = (
 let spends = (r: Reading, now: number) =>
   !(r.resets && Date.parse(r.resets) <= now) &&
   r.used >= (r.window == WEEK ? 100 : FULL)
+
+type SubscriptionOffer = Served & { plan: Eid; runner: 'claude' | 'codex' }
+type SubscriptionAccount = Account & { plan: Eid }
+
+/** Route scheduled work only on current, measured subscription capacity.
+ * Unlike an interactive default, a pin or an unread plan cannot win. */
+export let subscriptionRoute = ({
+  offers,
+  accounts,
+  readings,
+  grade,
+  work,
+  now,
+}: {
+  offers: SubscriptionOffer[]
+  accounts: SubscriptionAccount[]
+  readings: Reading[]
+  grade: string
+  work: Work
+  now: number
+}): (Routed & { account: Eid }) | undefined => {
+  let fresh = (at: number, start: number) =>
+    at >= start && at <= now && now - at < HOURS * 60_000
+  let starts = (r: Reading) => Date.parse(r.resets!) - r.window * 60_000
+  let current = (r: Reading | undefined): r is Reading => {
+    if (!r || !Number.isFinite(r.used) || r.used < 0 || r.used > 100) {
+      return false
+    }
+    return Date.parse(r.resets ?? '') > now &&
+      fresh(Date.parse(r.at ?? ''), starts(r))
+  }
+  let frontier = new Set(
+    offers.filter((o) => o.runner == 'claude' && o.grade == 'frontier')
+      .map((o) => o.model),
+  )
+  let pick = (grade: string, capped = false) => {
+    let routes = newest(offers, grade)
+    return routes.flatMap((route) =>
+      accounts.flatMap((a) => {
+        if (a.plan != route.plan) return []
+        let own = readings.filter((r) => r.provider == a.plan)
+        let week = newestOf(own, a.account, WEEK)
+        let hours = newestOf(own, a.account, HOURS)
+        if (!current(week) || spends(week, now)) return []
+        let overage = own.filter((r) =>
+          r.account == a.account && r.window == WEEK && !r.model &&
+          fresh(Date.parse(r.overage_at ?? ''), starts(week))
+        ).sort((a, b) =>
+          (b.overage_at ?? '').localeCompare(a.overage_at ?? '')
+        )[0]
+        if (overage?.overage !== false) return []
+        if (
+          hours && !(Date.parse(hours.resets ?? '') <= now) &&
+          (!current(hours) || spends(hours, now))
+        ) {
+          return []
+        }
+        let claude = route.runner == 'claude'
+        let cap = claude
+          ? newestOf(
+            own.filter((r) =>
+              r.model && frontier.has(r.model)
+            ),
+            a.account,
+            WEEK,
+            true,
+          )
+          : undefined
+        let fable = current(cap) ? cap.used : undefined
+        if (claude && grade == 'frontier' && !(fable != null && fable < 100)) {
+          return []
+        }
+        if (capped && !(claude && fable == 100)) {
+          return []
+        }
+        let used = Math.max(0, week.used - (fable ?? 0) * CAP)
+        let under = elapsed(week.window, Date.parse(week.resets!), now) - used
+        return under > 0 ? [{ route, a, under }] : []
+      })
+    ).sort((a, b) => b.under - a.under)
+  }
+  let chosen = pick(grade)[0] ??
+    (work == 'design' && grade == 'frontier'
+      ? pick('strong', true)[0]
+      : undefined)
+  if (!chosen) return
+  let { route, a, under } = chosen
+  return {
+    provider: route.provider,
+    model: route.model,
+    account: a.account,
+    why: `${route.name}: ${a.name} is ${
+      under.toFixed(1)
+    } points under its weekly pace`,
+  }
+}
 
 /**
  * When the first of these accounts has room for a run again, as

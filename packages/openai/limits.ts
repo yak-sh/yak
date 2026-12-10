@@ -3,7 +3,16 @@
 // and when it resets. The plan is the one Codex reports (`codex`), whoever
 // asked.
 
-import type { Limit } from '@yaks/model'
+import { creditOverage, type Limit } from '@yaks/model'
+
+let bool = (value?: string): boolean | undefined => {
+  let text = value?.toLowerCase()
+  return text == 'true' || text == '1'
+    ? true
+    : text == 'false' || text == '0'
+    ? false
+    : undefined
+}
 
 /**
  * The readings in a response's limit headers, of `account`'s plan where the
@@ -30,8 +39,12 @@ import type { Limit } from '@yaks/model'
 export let planLimits = (
   headers: Record<string, string>,
   account?: string,
-): Limit[] =>
-  ['primary', 'secondary'].flatMap((name) => {
+): Limit[] => {
+  let overage = creditOverage(
+    bool(headers['x-codex-credits-has-credits']),
+    bool(headers['x-codex-credits-unlimited']),
+  )
+  return ['primary', 'secondary'].flatMap((name) => {
     let at = (part: string) => headers[`x-codex-${name}-${part}`] ?? ''
     let window = Number(at('window-minutes')), used = Number(at('used-percent'))
     if (!(window > 0) || at('used-percent') == '' || !Number.isFinite(used)) {
@@ -43,6 +56,8 @@ export let planLimits = (
       ...account ? { account } : {},
       window,
       used,
+      ...overage == null ? {} : { overage },
       ...resets > 0 ? { resets: new Date(resets * 1000).toISOString() } : {},
     }]
   })
+}

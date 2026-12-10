@@ -38,6 +38,9 @@ export type Lent = {
    * `ModelError` coded `limit`) where no account the host offers to runs has
    * room. A host that lends none leaves every request on the CLI's login. */
   signIn?: (runner: string) => Promise<string | undefined>
+  /** Read a CLI's private sign-in from the account directory selected by the
+   * host. Never available on a host without local accounts. */
+  accountFile?: (dir: string, name: string) => Promise<string | undefined>
 }
 
 /** What a host holds a provider's own calls to ({@link Native}): each is

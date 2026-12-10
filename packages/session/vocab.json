@@ -866,19 +866,25 @@
           "death": "detach",
           "description": "the persona a helper wears: the operator's"
         },
+        "grade": {
+          "$id": "urn:uuid:0a14ab68-1a08-4bc9-b404-21c1ee5f963d",
+          "type": "string",
+          "enum": ["small", "mid", "strong", "frontier"],
+          "description": "the helper's model tier, routed to an eligible subscription when its first turn runs"
+        },
         "provider": {
           "$id": "urn:uuid:f9a2ce1f-4bba-4b3e-843b-734bc302f96c",
           "type": "string",
           "ref": "provider",
           "death": "detach",
-          "description": "the provider a helper runs on"
+          "description": "the provider an existing helper without a grade names"
         },
         "model": {
           "$id": "urn:uuid:e214ed0d-cc8d-40e8-861a-1d2e01792d9d",
           "type": "string",
           "ref": "model",
           "death": "detach",
-          "description": "the model a helper runs; the provider's own where absent"
+          "description": "the model an existing helper without a grade names; the provider's own where absent"
         },
         "effort": {
           "$id": "urn:uuid:70fcbfb9-a44e-4c77-b492-bf38a2e8502e",
@@ -933,6 +939,18 @@
       "type": "object",
       "description": "provider, model, effort and account: on an input it sets or switches them, on an ask it records what was served, and on a provider's row its model is what a request naming that provider alone runs",
       "properties": {
+        "grade": {
+          "$id": "urn:uuid:c742e9dc-b8ba-4d67-bb35-a2a7b113b245",
+          "type": "string",
+          "enum": ["small", "mid", "strong", "frontier"],
+          "description": "on native work, the requested model tier. Each ask selects a subscription with measured capacity under pace and records the grade with the selection"
+        },
+        "work": {
+          "$id": "urn:uuid:0efe6548-e0fb-4137-80fd-6cf05db75f9a",
+          "type": "string",
+          "enum": ["code", "design"],
+          "description": "the routing policy for work that names a grade. Design includes planning, strategy, UI, and prose for a person. Code is the default"
+        },
         "provider": {
           "$id": "urn:uuid:2bcaebd8-f529-46d6-af63-f85a773a1617",
           "type": "string",

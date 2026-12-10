@@ -40,6 +40,14 @@ let count = (v: unknown): number | undefined => {
  *   { provider: 'claude', window: 300, used: 90 },
  * ])
  * equal(metered({ status: 'allowed', rateLimitType: 'five_hour' }), [])
+ * // A request that used included capacity does not establish whether the
+ * // account can use overage later.
+ * equal(metered({ ...week, rateLimitType: 'seven_day', isUsingOverage: false })[0].overage, undefined)
+ * equal(metered({ ...week, rateLimitType: 'seven_day', overageEnabled: false })[0].overage, false)
+ * equal(metered({ ...week, rateLimitType: 'seven_day', isUsingOverage: true })[0].overage, true)
+ * let unavailable = { ...week, rateLimitType: 'seven_day', overageStatus: 'rejected' }
+ * equal(metered({ ...unavailable, overageDisabledReason: 'org_level_disabled' })[0].overage, false)
+ * equal(metered({ ...unavailable, overageDisabledReason: 'out_of_credits' })[0].overage, undefined)
  * // The model's own weekly cap is a second limit beside the week.
  * let cap = { utilization: 0.06, resetsAt: 1794913200 }
  * equal(metered({ unifiedWindows: { seven_day: week, seven_day_overage_included: cap } })[1], {
@@ -52,12 +60,20 @@ export let metered = (info: Info): Limit[] => {
   let windows = Object.keys(each).length
     ? each
     : { [String(info.rateLimitType ?? '')]: info }
+  let disabled = info.overageStatus == 'rejected' &&
+    info.overageDisabledReason == 'org_level_disabled'
+  let overage = info.isUsingOverage === true || info.overageEnabled === true
+    ? true
+    : info.overageEnabled === false || disabled
+    ? false
+    : undefined
   return Object.entries(WINDOWS).flatMap(([name, limit]) => {
     let w = obj(windows[name])
     return count(w.utilization) == null ? [] : [{
       provider: 'claude',
       ...limit,
       used: Math.round(Number(w.utilization) * 100),
+      ...overage == null ? {} : { overage },
       ...count(w.resetsAt) == null
         ? {}
         : { resets: new Date(Number(w.resetsAt) * 1000).toISOString() },

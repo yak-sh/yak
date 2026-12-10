@@ -494,12 +494,15 @@ test('a reply through the Codex backend carries the plan readings its headers ga
     'x-codex-primary-window-minutes': '10080',
     'x-codex-primary-used-percent': '21',
     'x-codex-primary-reset-at': '1792967691',
+    'x-codex-credits-has-credits': '0',
+    'x-codex-credits-unlimited': 'false',
   }
   let week = {
     provider: 'codex',
     account: 'acct',
     window: 10080,
     used: 21,
+    overage: false,
     resets: '2026-10-25T22:34:51.000Z',
   }
   let answering = (body: string, status = 200) =>

@@ -20,7 +20,7 @@ import * as io from '@yaks/file/io'
  */
 import type { Bundle, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
-import { accountEid, limitEid } from '@yaks/model'
+import { accountEid, type Limit, limitRows } from '@yaks/model'
 import { home } from './files.ts'
 import { accountHome } from '@yaks/model'
 import { line } from '@yaks/query'
@@ -57,29 +57,25 @@ export let limits = (text: string, dir?: string): Bundle[] => {
   let of = v.CLAUDE_CONFIG_DIR || dir
   let account = of ? accountEid(of) : undefined
   let at = iso(v.UPDATED_AT)
-  let row = (window: number, used?: string, resets?: string): Bundle[] =>
+  let reading = (window: number, used?: string, resets?: string): Limit[] =>
     used == null || used === '' ? [] : [{
-      entity: { eid: limitEid(provider, window, account) },
-      rate_limit: {
-        provider,
-        ...account ? { account } : {},
-        window,
-        used: Number(used),
-        ...iso(resets) ? { resets: iso(resets) } : {},
-        ...at ? { at } : {},
-      },
+      provider: 'claude',
+      account,
+      window,
+      used: Number(used),
+      resets: iso(resets),
     }]
-  let rows = [
-    ...row(10080, v.SEVEN_DAY_PCT, v.SEVEN_DAY_RESET),
-    ...row(300, v.FIVE_HOUR_PCT, v.FIVE_HOUR_RESET),
-  ]
-  return rows.length
+  let [plan, ...windows] = limitRows([
+    ...reading(10080, v.SEVEN_DAY_PCT, v.SEVEN_DAY_RESET),
+    ...reading(300, v.FIVE_HOUR_PCT, v.FIVE_HOUR_RESET),
+  ], at)
+  return plan
     ? [
-      { entity: { eid: provider }, provider: { name: 'claude' } },
+      plan,
       ...account
         ? [{ entity: { eid: account }, account: { home: of, provider } }]
         : [],
-      ...rows,
+      ...windows,
     ]
     : []
 }

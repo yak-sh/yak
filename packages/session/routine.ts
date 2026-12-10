@@ -1,7 +1,7 @@
 // The rule on a knock or an arriving letter: whose it is, settled in the
 // write that leaves it.
 //
-// A project wearing `helper{persona, provider, model, effort}` has its
+// A project wearing `helper{persona, grade, effort}` has its
 // operator's routine taken by a helper (./help.ts). An item is routine when
 // it is addressed to that operator and is not for the operator's own session.
 //

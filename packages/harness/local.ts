@@ -132,7 +132,6 @@ export let here = async (
   let env = opts.env ?? systemProcess.env.get
   let http = pooledHttp(opts.http)
   let auth = authorize(h)
-  let { account } = accounts(h, env)
   let providers = await configured(
     h.plugins,
     lending(h, auth.signin, http.fetch, env),
@@ -141,6 +140,8 @@ export let here = async (
     await auth.close()
     throw error
   })
+  providers = { ...providers, ...opts.providers }
+  let { account } = accounts(h, env, providers)
   let detach = h.report ? diagnostics().attach(h.report) : () => {}
   let report = (error: unknown, where: FailureContext) =>
     diagnostics().report(error, where)
@@ -169,7 +170,7 @@ export let here = async (
     ...opts,
     h,
     model: opts.model,
-    providers: { ...providers, ...opts.providers },
+    providers,
     // A session keeps the account its first step was given, and its
     // prompt cache with it.
     ...account && { account },

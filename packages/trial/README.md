@@ -315,11 +315,11 @@ runs:
   A model comparison is two variants with one body.
 - A variant's `sets` are the rows adopting it writes where the fleet reads it,
   each an entity patch by eid: a persona's `doc{body}` or the `contains` on an
-  edge to one of its documents, the model a role reads (a project's
-  `helper{provider, model, effort}`, a persona's or a step's
-  `using{provider, model, effort}`), or a technique's switch. `[]` sets nothing.
-  A variant with no `sets` is adopted as its skill's text, which no session
-  wears, so a behavior round's variant that should change what runs says where.
+  edge to one of its documents, the tier a role requests (a project's
+  `helper{grade, effort}`, a scheduled step's `using{grade, work, effort}`), or
+  a technique's switch. `[]` sets nothing. A variant with no `sets` is adopted
+  as its skill's text, which no session wears, so a behavior round's variant
+  that should change what runs says where.
 
   ```jsonc
   {
@@ -330,7 +330,7 @@ runs:
     "sets": [
       {
         "entity": { "eid": "<the project's eid>" },
-        "helper": { "model": "<the model's eid>" }
+        "helper": { "grade": "strong" }
       }
     ]
   }

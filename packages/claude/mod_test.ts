@@ -276,6 +276,37 @@ test("a step naming no account signs in with the host's choice, and starts nothi
   )
 })
 
+test('a subscription step starts Claude with only the selected login environment', async () => {
+  let started = false
+  let env: Record<string, string> = {
+    HOME: '/u',
+    PATH: '/usr/bin',
+    ANTHROPIC_API_KEY: 'unavailable to this step',
+  }
+  await using model = claude({
+    subscriptionOnly: true,
+    env: (name) => env[name],
+    spawn: (_program, opts) => {
+      started = true
+      assertEquals(opts.clearEnv, true)
+      assertEquals(opts.env?.CLAUDE_CONFIG_DIR, '/u/seat')
+      assertEquals(opts.env?.ANTHROPIC_API_KEY, undefined)
+      throw new Error('checked launch')
+    },
+  })
+  await assertRejects(
+    () => model(req),
+    ModelError,
+    'Choose a Claude subscription',
+  )
+  assertEquals(started, false)
+  await assertRejects(
+    () => model({ ...req, account: '/u/seat' }),
+    Error,
+    'checked launch',
+  )
+})
+
 test('a call ends the step with the call, never answered', async () => {
   await using cli = await faked()
   await using model = cli.model

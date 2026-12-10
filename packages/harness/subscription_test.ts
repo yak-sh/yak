@@ -1,0 +1,180 @@
+import { compose } from '@yaks/cli/host'
+import { link } from '@yaks/edge'
+import type { Comp } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
+import { accountEid, limitRows, type Model, ModelError } from '@yaks/model'
+import { line } from '@yaks/query'
+import { equal, test } from '@yaks/testing'
+import { tick } from '@yaks/wake'
+import { effects } from '@yaks/workflow/effects'
+import { seed } from './agent.ts'
+import { HARNESS } from './default.ts'
+import { local } from './local.ts'
+import { hosted } from './store.ts'
+import { at } from './testing.ts'
+
+let provider = (name: string) => identityEid('provider', [name])
+let model = (name: string) => identityEid('model', [name])
+
+test('a scheduled native turn selects a measured subscription and skips without one', async () => {
+  let config = at()
+  let host = await compose({
+    ...config,
+    plugins: [
+      ...config.plugins!,
+      '@yaks/journal',
+      '@yaks/wake',
+      '@yaks/workflow',
+    ],
+  }, ['graph'])
+  let g = host.graph
+  host.fx.handle(effects(host))
+  let asked: string[] = []
+  let shouldFail = false
+  let unexpected: Model = () => {
+    asked.push('paid')
+    throw new Error('Scheduled work reached the ordinary provider')
+  }
+  let plan = (name: 'claude' | 'codex'): Model =>
+    Object.assign(
+      () => unexpected({ model: '', items: [], tools: [] }),
+      {
+        subscription: {
+          plan: name,
+          model: (req: Parameters<Model>[0]) => {
+            asked.push(`${req.account}/${req.model}`)
+            if (shouldFail) throw new ModelError('limit', 'Plan limit reached')
+            return Promise.resolve({
+              id: crypto.randomUUID(),
+              model: req.model,
+              items: [{ kind: 'assistant' as const, text: 'probe ok' }],
+            })
+          },
+        },
+      },
+    )
+  let a = await local({
+    h: hosted(host, () => host.close()),
+    providers: { openai: plan('codex'), claude: plan('claude') },
+  })
+  let claudeHome = '/fixture/claude', codexHome = '/fixture/codex'
+  let now = Date.now()
+  let fromNow = (hours: number) =>
+    new Date(now + hours * 3_600_000).toISOString()
+  let metered = (
+    name: 'claude' | 'codex',
+    used: number,
+    overage: boolean | undefined,
+  ) =>
+    limitRows([{
+      provider: name,
+      account: accountEid(name == 'claude' ? claudeHome : codexHome),
+      window: 10080,
+      used,
+      overage,
+      resets: fromNow(96),
+    }], fromNow(-1))
+  let write = (bundles: Parameters<typeof g.apply>[0]) =>
+    g.apply(bundles, { trusted: true })
+  let fire = async (grade: string, work: string) => {
+    let eid = crypto.randomUUID()
+    await write([{
+      entity: { eid },
+      step: {
+        match: `$w&.entity.eid=${eid}`,
+        write: [
+          {
+            entity: { eid: '$probe' },
+            native: {},
+            session: { operator: false },
+            doc: { title: eid },
+          },
+          {
+            entity: { eid: '$input' },
+            entry: { session: '$probe', seq: 1 },
+            content: { body: 'Synthetic routing fixture' },
+            using: { grade, work },
+            sending: { tools: [] },
+          },
+        ],
+      },
+      wake: { at: fromNow(0) },
+    }])
+    await tick(g, now)
+    await host.fx.work(g)
+    let [session] = await g.read(line`.native .doc.title=${eid}`)
+    await a.idle(session.entity.eid)
+    return await g.read(line`.entry.session=${session.entity.eid} *`)
+  }
+  try {
+    await write([
+      ...seed({ provider: 'openai', model: 'sol' }),
+      ...seed({ provider: 'openai', model: 'astra' }),
+      ...seed({ provider: 'openai', model: 'api-only' }),
+      ...seed({ provider: 'codex', model: 'sol' }),
+      ...seed({ provider: 'codex', model: 'astra' }),
+      ...seed({ provider: 'claude', model: 'opus' }),
+      ...seed({ provider: 'claude', model: 'fable' }),
+      {
+        entity: { eid: provider('openai') },
+        provider: { plan: provider('codex') },
+      },
+      { entity: { eid: provider('codex') }, provider: { work: ['code'] } },
+      link(
+        HARNESS,
+        'routes',
+        link(provider('openai'), 'serves', model('sol')).entity.eid,
+      ),
+      ...['sol', 'api-only', 'opus', 'fable', 'astra'].map((name) => ({
+        entity: { eid: model(name) },
+        model: {
+          grade: ['fable', 'astra'].includes(name) ? 'frontier' : 'strong',
+        },
+      })),
+      ...[['claude', claudeHome], ['codex', codexHome]].map(([name, home]) => ({
+        entity: { eid: accountEid(home) },
+        account: { provider: provider(name), home, offered: true },
+      })),
+      ...metered('claude', 50, false),
+      ...metered('codex', 10, true),
+    ])
+    let refused = await fire('strong', 'code')
+    equal(refused.filter((e) => e.ask).length, 0)
+    equal(refused.find((e) => e.refusal)?.refusal, {
+      code: 'subscription_capacity',
+    })
+    equal(asked, [])
+
+    await write(metered('codex', 10, false))
+    let routed = (await fire('strong', 'code')).find((e) => e.ask)
+    equal((routed?.using as Comp)?.account, accountEid(codexHome))
+    equal(asked, [`${codexHome}/sol`])
+    equal((await fire('frontier', 'design')).filter((e) => e.ask).length, 0)
+    equal(asked.length, 1)
+
+    await write([
+      ...metered('claude', 30, false),
+      ...limitRows([{
+        provider: 'claude',
+        account: accountEid(claudeHome),
+        window: 10080,
+        used: 49,
+        model: model('fable'),
+        resets: fromNow(96),
+      }], fromNow(-1)),
+    ])
+    await fire('frontier', 'design')
+    equal(asked.at(-1), `${claudeHome}/fable`)
+
+    // A provider's quota failure never moves the transcript onto the
+    // ordinary model route, even while a different plan advertises room.
+    shouldFail = true
+    let exhausted = await fire('strong', 'code')
+    equal(exhausted.filter((e) => e.ask).length, 1)
+    equal(asked.at(-1), `${claudeHome}/opus`)
+    equal(exhausted.filter((e) => (e.notice as Comp)?.moved_from).length, 0)
+    equal(asked.length, 3)
+  } finally {
+    await a.close()
+  }
+})

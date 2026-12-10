@@ -22,8 +22,22 @@ export type Limit = {
   window: number
   /** percent of the window's limit used */
   used: number
+  /** whether the account allows paid usage past its plan's limit */
+  overage?: boolean
   resets?: string
 }
+
+/** Whether a Codex credit report allows usage beyond the subscription. Both
+ * fields must explicitly deny credit use to establish that it is unavailable. */
+export let creditOverage = (
+  hasCredits: unknown,
+  unlimited: unknown,
+): boolean | undefined =>
+  hasCredits === true || unlimited === true
+    ? true
+    : hasCredits === false && unlimited === false
+    ? false
+    : undefined
 
 /** The row holding the latest reading of one plan-limit window
  * (`rate_limit`), named by its provider entity, the window in minutes and,
@@ -193,13 +207,13 @@ export let signingIn = (
  *   { entity: { eid: codex }, provider: { name: 'codex' } },
  *   {
  *     entity: { eid: limitEid(codex, 10080) },
- *     rate_limit: { provider: codex, window: 10080, used: 9, at: '2026-11-11T00:00:00.000Z' },
+ *     rate_limit: { provider: codex, window: 10080, used: 9, resets: null, at: '2026-11-11T00:00:00.000Z' },
  *   },
  * ])
  * let [, cap] = limitRows([{ ...week, per: 'model', model: 'm' }])
  * equal(cap, {
  *   entity: { eid: limitEid(codex, 10080, undefined, 'm') },
- *   rate_limit: { provider: codex, window: 10080, model: 'm', used: 9 },
+ *   rate_limit: { provider: codex, window: 10080, model: 'm', used: 9, resets: null, at: null },
  * })
  * equal(limitRows([{ ...week, per: 'model' }]), [])
  * ```
@@ -222,8 +236,11 @@ export let limitRows = (read: Limit[], at?: string): Bundle[] => {
         ...l.account ? { account: l.account } : {},
         ...l.model ? { model: l.model } : {},
         used: l.used,
-        ...l.resets ? { resets: l.resets } : {},
-        ...at ? { at } : {},
+        ...l.overage == null
+          ? {}
+          : { overage: l.overage, overage_at: at ?? null },
+        resets: l.resets ?? null,
+        at: at ?? null,
       },
     })),
   ]

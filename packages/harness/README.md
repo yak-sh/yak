@@ -408,6 +408,21 @@ earliest routed), so Sol still answers for that plan unless Astra is pinned. A
 pin moves everything that asks the default, @yaks/heal's fixers among them. A
 session that names its model, or has already started, keeps its own.
 
+### Scheduled subscription routing
+
+A scheduled workflow asks for a tier on its native input with
+`using{grade, work, effort}`. The harness chooses the newest model in that tier
+from the subscription with the most room under its weekly pace. `provider{work}`
+limits which plans take each kind of work. Frontier design uses Fable and can
+use strong Claude when its Fable cap is exhausted.
+
+The harness checks every ask against recent readings for the selected account
+and requires known paid overage to be disabled. A turn with no eligible
+subscription ends with `refusal{code: "subscription_capacity"}` before model
+submission. The next scheduled occurrence makes its own selection. A provider
+quota refusal ends the turn. These turns use neither the interactive default nor
+a separate compaction model.
+
 A session started on a person's comment (@yaks/session
 [A comment starts a session](../session/README.md#a-comment-starts-a-session))
 asks what the task's project says its work runs on (`usingFor`): the offering

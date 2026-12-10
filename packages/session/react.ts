@@ -2232,6 +2232,17 @@ export let react = async (
 
   // Pending, or an error under the bound: ask the model. The anchor is the
   // newest ask the model can continue from; only what followed it travels.
+  let subscription = !!using?.grade
+  let signed = subscription ? await deps.account?.(using) : undefined
+  if (subscription) {
+    if (signed?.spent || !signed?.using?.model || !signed?.home) {
+      return append([line(
+        { [REFUSAL]: { code: 'subscription_capacity' } },
+        signed?.spent ?? 'No subscription transport is available.',
+      )])
+    }
+    using = signed.using
+  }
   let modelEid = using?.model == null ? undefined : String(using.model)
   if (modelEid) signer = { by: modelEid, via: session }
   let [modelEntity] = modelEid ? await g.get([modelEid]) : []
@@ -2243,7 +2254,7 @@ export let react = async (
     ])
   }
   // The account the step signs in with, kept on its ask for the steps after.
-  let signed = deps.account ? await deps.account(using) : undefined
+  if (!subscription) signed = await deps.account?.(using)
   if (signed) using = signed.using
   const resolved = original ??
     (deps.resolveModel
@@ -2402,7 +2413,9 @@ export let react = async (
   // The meter line (./meter.ts) always travels beside the transcript, never
   // in it: it changes every request, and the conversation stays cached.
   let gauge: Item
-  let summarizer = deps.compactWithCurrent?.(using)
+  let summarizer = subscription
+    ? undefined
+    : deps.compactWithCurrent?.(using)
     ? resolved
     : deps.compactModel
   // Where this turn's context reaches its limit (./compact.ts
@@ -3102,14 +3115,15 @@ export let react = async (
     // a line saying so: the attempt asked again reads it, and so does every
     // turn after, until a person chooses another.
     let from = resolved.provider ?? using?.provider
-    let moved = e instanceof ModelError && !overflow && !partial &&
+    let moved =
+      !subscription && e instanceof ModelError && !overflow && !partial &&
         !modalities?.includes('audio') && spent(e) && deps.onward
-      ? await deps.onward(
-        from ? { ...using, provider: from } : using,
-        e,
-        movedFrom(entries, session),
-      )
-      : undefined
+        ? await deps.onward(
+          from ? { ...using, provider: from } : using,
+          e,
+          movedFrom(entries, session),
+        )
+        : undefined
     // Asked again at once, on the plan it moved to.
     if (moved) {
       let was = e as ModelError

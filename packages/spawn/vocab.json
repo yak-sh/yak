@@ -32,10 +32,10 @@
         "model": {
           "type": "string",
           "ref": "model",
-          "description": "id or registered name of the model the run uses, an explicit override of its grade. The resolved choice is recorded on the session before launch and passed explicitly to the CLI",
+          "description": "id or registered name of the model the run uses, an explicit override of its tier. The resolved choice is recorded on the session before launch and passed explicitly to the CLI",
           "short": "m"
         },
-        "grade": {
+        "tier": {
           "type": "string",
           "enum": [
             "small",
@@ -43,7 +43,12 @@
             "strong",
             "frontier"
           ],
-          "description": "the tier of model the work needs (`model.grade`): small (Haiku, Luna), mid (Sonnet, Terra), strong (Opus, Sol) or frontier (Fable, Astra); by default the grade its work asks. The run gets the newest model of that grade its provider serves, on whichever subscription has room",
+          "description": "the tier of model the work needs (`model.grade`): small (Haiku, Luna), mid (Sonnet, Terra), strong (Opus, Sol) or frontier (Fable, Astra); by default the grade its work asks. The run gets the newest model of that grade its provider serves, on whichever subscription has room"
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["small", "mid", "strong", "frontier"],
+          "description": "compatibility spelling for tier",
           "short": "g"
         },
         "work": {
