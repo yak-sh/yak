@@ -44,6 +44,7 @@
 import { vacant } from './vacant.ts'
 import {
   type And,
+  asHeld,
   idFragments,
   map,
   type Pred,
@@ -725,8 +726,9 @@ export let compile = (
   opts: BindOpts = {},
 ): Compiled => {
   // Before the statement is kept by shape: an id fragment's ranges are
-  // another shape than a substring test's (@yaks/query `idFragments`).
-  ast = idFragments(ast)
+  // another shape than a substring test's (@yaks/query `idFragments`), and a
+  // word named by its identity is the same shape as named by its label.
+  ast = asHeld(idFragments(ast), vocab)
   let none = empty(ast, vocab, opts)
   if (none) return { ...render(none, vocab), answer: [] }
   if (!opts.unordered && !opts.storageOrder) {

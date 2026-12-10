@@ -64,6 +64,7 @@ import type {
 } from '@yaks/query/core'
 import {
   absent,
+  asHeld,
   BACKLINKS,
   bare,
   compares,
@@ -5191,7 +5192,9 @@ export let prepared = (
   heard: Heard = { archetypes: opts.archetypes, extend: opts.extend },
   fields?: Map<string, Field>,
 ): Prepared => {
-  ast = idFragments(ast)
+  // Every name as the vocabulary holds it: a component written by its
+  // identity is read from its table, never a table named for the identity.
+  ast = asHeld(idFragments(ast), vocab)
   d = storedIn(d, vocab)
   let census = filed(opts.census, opts.absent)
   let vacant = empty(ast, vocab, opts)

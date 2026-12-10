@@ -10,76 +10,11 @@
 // word with no `$id` yet) is kept as written.
 
 import type { Vocab } from '@yaks/vocab'
-import type { And, Clause, Value } from './ast.ts'
+import type { And, Clause } from './ast.ts'
+import { pathBy, type Turn, turned } from './held.ts'
 import { type MatchPart, parseMatch } from './multi.ts'
 import { parse } from './parse.ts'
 import { stringify } from './stringify.ts'
-
-// A path turned name by name, from the component whose property may come
-// first (a reverse test's child, past its association): the names, and the
-// component the path ends on.
-type Turn = {
-  path: (path: string[], from?: string) => [string[], string?]
-  kind: (name: string) => string
-}
-let kindValue = (value: Value, kind: Turn['kind']): Value => {
-  if (value.kind == 'scalar') return { ...value, raw: kind(value.raw) }
-  if (value.kind == 'list') {
-    return {
-      ...value,
-      items: value.items.map((v) =>
-        v.kind == 'scalar' ? { ...v, raw: kind(v.raw) } : v
-      ),
-    }
-  }
-  return value
-}
-
-// The clauses with every path turned. Unturned, a clause is itself.
-let turned = (c: Clause, turn: Turn, from?: string): Clause => {
-  let one = (path: string[]) => turn.path(path, from)[0]
-  switch (c.kind) {
-    case 'and':
-    case 'or':
-      return { ...c, clauses: c.clauses.map((x) => turned(x, turn, from)) }
-    case 'pred': {
-      let [path, at] = turn.path(c.path, from)
-      return {
-        ...c,
-        path,
-        ...c.path.length == 1 && c.path[0] == 'kind' && c.op == '=' && c.value
-          ? { value: kindValue(c.value, turn.kind) }
-          : {},
-        ...c.where ? { where: turned(c.where, turn, at) } : {},
-      }
-    }
-    case 'walk':
-    case 'distinct':
-    case 'tally':
-      return { ...c, path: one(c.path) }
-    case 'fields':
-      return {
-        ...c,
-        fields: c.fields.map((f) => ({ ...f, path: one(f.path) })),
-      }
-    case 'order': {
-      let down = c.value.startsWith('-') ? '-' : ''
-      let path = one(c.value.slice(down.length).split('.'))
-      return { ...c, value: down + path.join('.') }
-    }
-    case 'ensure':
-    case 'mutable': {
-      let [comp, prop] = one(c.prop ? [c.comp, c.prop] : [c.comp])
-      return { ...c, comp, ...prop ? { prop } : {} }
-    }
-    case 'gate':
-    case 'resource':
-    case 'gone':
-      return { ...c, comp: one([c.comp])[0] }
-    default:
-      return c
-  }
-}
 
 let rewritten = (q: string, turn: Turn): string => {
   let opts = { hashResources: true }
@@ -107,28 +42,6 @@ let rewritten = (q: string, turn: Turn): string => {
   }
   let out = parts.map(rewrite)
   return changed ? out.map(print).join('; ') : q
-}
-
-let pathBy = (v: Vocab, word: (name: string, id?: string) => string): Turn => {
-  let kindOf = (name: string) => {
-    let kind = v.kind(name)
-    return word(kind?.name ?? name, kind?.id)
-  }
-  let path: Turn['path'] = (path, from) => {
-    let at = from
-    let out = path.map((name) => {
-      let p = at ? v.prop(at, name) : undefined
-      let assoc = !p && v.assoc(name)
-      let comp = !p && !assoc ? v.held(name) : undefined
-      at = assoc ? assoc.comp : comp
-      if (p) return word(p.prop, p.id)
-      if (comp) return word(comp, v.comp(comp)?.id)
-      if (assoc) return name
-      return kindOf(name)
-    })
-    return [out, at]
-  }
-  return { path, kind: kindOf }
 }
 
 let translating = (from: Vocab, to: Vocab): Turn =>

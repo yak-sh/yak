@@ -97,6 +97,36 @@ for (let legacy of [false, true]) {
   })
 }
 
+// A word may be named by its identity wherever its label goes: the read is the
+// same, in either layout, through a writer's store and a reader's.
+for (let legacy of [false, true]) {
+  test(`a query naming words by identity reads a ${legacy ? 'label' : 'UUID'} store`, () => {
+    let d = open(':memory:')
+    using _close = { [Symbol.dispose]: () => d.close() }
+    let layout = legacy ? labelStored(v) : v
+    let s = storage(d, layout)
+    s.tx((tx) =>
+      tx.patch([
+        { entity: { eid: 'a' }, doc: { title: 'A', flag: 'kept' } },
+        { entity: { eid: 'b' }, doc: { title: 'B', flag: 'moved' } },
+      ])
+    )
+    let [comp, flag] = [doc.$defs!.doc, doc.$defs!.doc.properties!.flag]
+      .map((w) => String(w.$id).replace('urn:uuid:', ''))
+    for (let store of [s, reader(d, v)]) {
+      for (
+        let [labels, ids] of [
+          [
+            '.doc.flag=kept .fields=doc.title',
+            `.${comp}.${flag}=kept .fields=doc.title`,
+          ],
+          ['.doc&.tally=doc.flag', `.${comp}&.tally=${comp}.${flag}`],
+        ]
+      ) assertEquals(store.rows(ids), store.rows(labels))
+    }
+  })
+}
+
 test('a component and property rename reads and updates the same UUID rows', () => {
   let d = open(':memory:')
   using _close = { [Symbol.dispose]: () => d.close() }
