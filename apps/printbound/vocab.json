@@ -266,7 +266,7 @@
     },
     "quote": {
       "tool": true,
-      "description": "Price the exact prepared document for a quantity, a shipping address and a shipping level. Returns an immutable quote with its total in cents, its expiry and the dates the book arrives (`arrival{earliest, latest}`). If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
+      "description": "Price the exact prepared document for a quantity, a shipping address and a shipping level. Returns an immutable quote with its total in cents, its expiry and Lulu's estimate of when the book arrives (`arrival{earliest, latest, estimated_by}`). That estimate is Lulu's, not PrintBound's promise: when a book arrives is up to Lulu and the carrier, so tell the customer it is Lulu's estimate and never promise a delivery date, such as before a holiday. If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
       "revision": "1",
       "floor": "person",
       "input": {
@@ -324,7 +324,7 @@
         },
         "shipping": {
           "type": "string",
-          "description": "Shipping level, slowest and cheapest first: MAIL (Standard), PRIORITY_MAIL (Priority mail), EXPEDITED or EXPRESS (fastest). The quote answers its delivery dates; a level Lulu doesn't ship the book at is refused with the levels it does."
+          "description": "Shipping level, slowest and cheapest first: MAIL (Standard), PRIORITY_MAIL (Priority mail), EXPEDITED or EXPRESS (fastest). The quote answers Lulu's delivery estimate for it; a level Lulu doesn't ship the book at is refused with the levels it does."
         }
       },
       "required": [

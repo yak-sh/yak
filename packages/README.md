@@ -68,8 +68,8 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/print](./print)** — Printing a book through Lulu for any yaks app:
   `print_document`, `print_quote`, `print_order`, `print_receipt` and the
   seller's `print_review`, with products as data, preflight, layout to print
-  specs, cover wrap and spine, quotes with delivery dates, checkout as the app
-  and the steps that carry a paid order to the printer. CrayonBloom and
+  specs, cover wrap and spine, quotes with Lulu's delivery estimate, checkout as
+  the app and the steps that carry a paid order to the printer. CrayonBloom and
   PrintBound each sell through it with their own settings and Lulu connection.
 - **[@yaks/store](./store)** — What a yaks app's Worker uses to reach yaks.app:
   `store(env.APP)` reads, writes and guarded writes (false when another write

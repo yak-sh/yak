@@ -325,7 +325,7 @@ export let start = async (root: Element, page: Page) => {
         shipping,
         address,
       })
-      tell('Asking Lulu for the price and delivery dates…')
+      tell('Asking Lulu for the price and its delivery estimate…')
       await quoting(id)
     }),
     purchase: acted('purchase'),

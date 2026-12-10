@@ -403,13 +403,13 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
       line('Print, delivery and tax total', money(q), 'total'),
       line('Shipping', speed(q)),
       q.arrival && line(
-        'Arrives',
+        'Lulu’s delivery estimate',
         `${day(q.arrival.earliest)} to ${day(q.arrival.latest)}`,
       ),
       line('Valid until', new Date(q.expires).toLocaleString()),
     ),
     prose(
-      'Payment is made to PrintBound once. Your selected document stays attached to this quote.',
+      'Payment is made to PrintBound once. Your selected document stays attached to this quote. When it arrives is up to Lulu and the carrier, so we don’t promise a date.',
     ),
     h(
       Card.Actions,
@@ -491,7 +491,7 @@ export let Book: FunctionComponent<{ book: Row | null; on: Does }> = (
         Desk.Column,
         {},
         book.book_quoting && !quote &&
-          prose('Asking Lulu for the price and delivery dates…'),
+          prose('Asking Lulu for the price and its delivery estimate…'),
         quote && h(Quote, { quote, on }),
         receipt && h(Receipt, { receipt, on }),
       ),

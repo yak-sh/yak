@@ -30,17 +30,6 @@ let HEAD = 'PrintBound — Your book, printed as a full-color hardcover'
 let DESCRIPTION =
   `Made a picture book in ChatGPT, or finished one anywhere else? Upload its PDF and PrintBound prints it as a full-color hardcover and mails it to you. Hardcovers from ${HARDCOVER}, plus shipping.`
 
-// The last day a hardcover ordered with Express shipping is sure to arrive
-// before Christmas. Lulu's Express dates for a 9×7 hardcover ordered on
-// 10 December were 22–24 December to DC, Minnesota and California; each day
-// later moves them a day, so an order on the 11th could arrive on the 25th.
-let EXPRESS_FOR_CHRISTMAS = '12-10'
-
-/** Whether a hardcover ordered on `today` (YYYY-MM-DD) with Express shipping
- * still arrives before December 25. */
-export let forChristmas = (today: string) =>
-  today.slice(5) >= '11-01' && today.slice(5) <= EXPRESS_FOR_CHRISTMAS
-
 // What an engine reads of the page: no ratings or review counts until there
 // are some.
 let data = (home: string) => ({
@@ -56,7 +45,7 @@ let data = (home: string) => ({
     'lowPrice': SOFTCOVER.slice(1),
     'priceCurrency': 'USD',
     'description':
-      `Hardcover books from ${HARDCOVER}, softcovers from ${SOFTCOVER}, plus shipping at cost and tax where it applies. The quote shows the exact price and delivery dates before you pay.`,
+      `Hardcover books from ${HARDCOVER}, softcovers from ${SOFTCOVER}, plus shipping at cost and tax where it applies. The quote shows the exact price, with Lulu's estimate of when the book arrives, before you pay.`,
     'availableDeliveryMethod': 'https://schema.org/ParcelService',
     'eligibleRegion': { '@type': 'Country', 'name': 'US' },
   },
@@ -71,7 +60,7 @@ let data = (home: string) => ({
 let STRIP = [
   ['Full-color hardcover', '9×7, 8.5×11 or 8.5×8.5'],
   [`From ${HARDCOVER}`, 'plus shipping'],
-  ['Delivery dates up front', 'on your quote, before you pay'],
+  ['Lulu’s delivery estimate', 'on your quote, before you pay'],
   ['Checked by a person', 'every order, before it prints'],
 ]
 
@@ -139,7 +128,7 @@ let FAQ = [
   ],
   [
     'What does shipping cost, and when does it arrive?',
-    'Shipping is charged at what the printer charges us, from standard mail to Express, and the quote shows each speed’s price and the dates it is due before you pay. We ship to addresses in the lower 48 US states. Sales tax is added where it applies.',
+    'Shipping is charged at what the printer charges us, from standard mail to Express, and the quote shows each speed’s price before you pay, with Lulu’s estimate of when it arrives. When it arrives is up to Lulu and the carrier, so we don’t promise a date. We ship to addresses in the lower 48 US states. Sales tax is added where it applies.',
   ],
   [
     'Who prints it?',
@@ -167,9 +156,7 @@ let cards = (rows: string[][], mod: string) =>
   )
 
 /** The home page. */
-export let Home: FunctionComponent<{ base: string; today: string }> = (
-  { base, today },
-) => {
+export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
   let to = (path = '') => base + path
   let start = h(
     Button,
@@ -213,9 +200,7 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
             h(
               Hero.Aside,
               {},
-              forChristmas(today)
-                ? 'In time for Christmas: a hardcover ordered now with Express shipping arrives before December 25. Your quote shows the dates before you pay.'
-                : 'Your quote shows the price and the dates your book arrives before you pay.',
+              'Your quote shows the price before you pay, with Lulu’s estimate of when your book arrives.',
             ),
             h(
               Hero.Note,
@@ -296,11 +281,11 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
               Card,
               { as: 'li' },
               h(Numeral, {}, '2'),
-              h(Card.Title, { as: 'h3' }, 'See the price and the dates'),
+              h(Card.Title, { as: 'h3' }, 'See the price'),
               h(
                 'p',
                 {},
-                'Enter where it goes and pick a shipping speed. Your quote shows the book’s price, the shipping, any tax and the dates it is due, before you pay.',
+                'Enter where it goes and pick a shipping speed. Your quote shows the book’s price, the shipping and any tax, with Lulu’s estimate of when it arrives, before you pay.',
               ),
             ),
             h(
@@ -345,7 +330,7 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
           h(
             Band.Lede,
             {},
-            'Add PrintBound to ChatGPT or Claude once, then ask it to print the picture book you made together. It shows you the pages, quotes the price with the dates it arrives, and gives you a link to pay. Its address is ',
+            'Add PrintBound to ChatGPT or Claude once, then ask it to print the picture book you made together. It shows you the pages, quotes the price with Lulu’s estimate of when it arrives, and gives you a link to pay. Its address is ',
             h('code', {}, MCP),
             '.',
           ),
@@ -449,7 +434,7 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
                   Sparks.Item,
                   {},
                   h('strong', {}, 'Shipping'),
-                  ' · from standard mail to Express, each speed’s price and delivery dates shown at checkout',
+                  ' · from standard mail to Express, each speed’s price and Lulu’s delivery estimate shown at checkout',
                 ),
                 h(
                   Sparks.Item,
@@ -564,12 +549,12 @@ export let Home: FunctionComponent<{ base: string; today: string }> = (
           h(
             Band.Title,
             { id: 'start-title' },
-            'See your book’s price and delivery dates.',
+            'See your book’s price.',
           ),
           h(
             Band.Lede,
             {},
-            'Upload its PDF and your quote shows both before you pay. Still making it? The ',
+            'Upload its PDF and your quote shows it before you pay. Still making it? The ',
             h(
               'a',
               { href: to('make-a-picture-book-in-chatgpt') },

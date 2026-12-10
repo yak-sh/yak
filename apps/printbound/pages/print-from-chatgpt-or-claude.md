@@ -1,7 +1,7 @@
 ---
 title: Order your book from ChatGPT or Claude
 eyebrow: Setup guide
-meta: Connect PrintBound once, then ask for your book in the chat: it shows you the pages, the price and the delivery dates, and opens checkout.
+meta: Connect PrintBound once, then ask for your book in the chat: it shows you the pages, the price and Lulu's delivery estimate, and opens checkout.
 description: How to connect PrintBound to ChatGPT or Claude, what to say to print the picture book you made in the chat, and what happens after you ask.
 head: Order a Printed Book From ChatGPT or Claude — PrintBound
 ---
@@ -11,7 +11,7 @@ head: Order a Printed Book From ChatGPT or Claude — PrintBound
 Made a picture book in ChatGPT? You can order it as a hardcover without
 leaving the chat. Add PrintBound to ChatGPT or Claude once, and ask for your
 book: PrintBound lays out the pages, shows them to you, quotes the price with
-the dates it arrives, and gives you a link to pay. A person at PrintBound looks
+Lulu's estimate of when it arrives, and gives you a link to pay. A person at PrintBound looks
 over every order before it is printed.
 
 [Connect it to ChatGPT](#chatgpt) · [Connect it to Claude](#claude) ·
@@ -68,15 +68,16 @@ ChatGPT, PrintBound can lay out a story you wrote together as a 6×9 paperback.
 Say "Print our story as a paperback with PrintBound."
 
 **A finished PDF.** Upload it in our [book studio](studio#new) instead, and you
-see the pages, the price and the dates the same way.
+see the pages, the price and Lulu's delivery estimate the same way.
 
 <h2 id="next">What happens next.</h2>
 
 1. **You see the pages.** The assistant shows you how the pages will print.
    Ask it to change anything first.
 2. **You get a quote.** Tell it where the book goes and how fast you want it.
-   The quote shows the price of the book, the shipping, any tax and the dates
-   it is due.
+   The quote shows the price of the book, the shipping and any tax, with
+   Lulu's estimate of when it arrives. That's Lulu's estimate, not our
+   promise: when it arrives is up to Lulu and the carrier.
 3. **You pay on a checkout page.** The assistant gives you a link to a secure
    checkout page. Once you've paid, your receipt is at printbound.net.
 4. **A person checks it, then it's printed.** We look over every order before

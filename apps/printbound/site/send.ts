@@ -6,7 +6,6 @@
 import { type FunctionComponent, h } from 'preact'
 import { Body, Button, Field, type FieldProps, Form } from '@yaks/ui/parts'
 import { Cover, Reading } from './parts.ts'
-import { forChristmas } from './home.ts'
 import seed from '../seed.json' with { type: 'json' }
 
 type Question = {
@@ -60,20 +59,14 @@ let control = (eid: string, q: Question) => {
   )
 }
 
-let next = (today: string) => [
+let NEXT = [
   'We check your PDF page by page: its size, its bleed and the resolution of every picture. Anything that would print badly, we fix or ask you about.',
-  'We email you the price of the book, the shipping and the dates it would arrive, with a preview of the printed book and a payment link. Nothing is charged until you pay through that link.',
-  'Once you pay, your book goes to the press, and we email you when it ships.' +
-  (forChristmas(today)
-    ? ' Need it for Christmas? Say so in your note and we quote Express shipping.'
-    : ''),
+  'We email you the price of the book and the shipping, with Lulu’s estimate of when it would arrive, a preview of the printed book and a payment link. Nothing is charged until you pay through that link.',
+  'Once you pay, your book goes to the press, and we email you when it ships. When it arrives is up to Lulu and the carrier, so we don’t promise a date.',
 ]
 
-/** What the page says, between its bar and its foot, on `today`
- * (YYYY-MM-DD). */
-export let Send: FunctionComponent<{ base: string; today: string }> = (
-  { base, today },
-) =>
+/** What the page says, between its bar and its foot. */
+export let Send: FunctionComponent<{ base: string }> = ({ base }) =>
   h(
     'div',
     {},
@@ -95,7 +88,7 @@ export let Send: FunctionComponent<{ base: string; today: string }> = (
         Body,
         {},
         h('h2', {}, 'What happens next'),
-        h('ol', {}, next(today).map((step) => h('li', { key: step }, step))),
+        h('ol', {}, NEXT.map((step) => h('li', { key: step }, step))),
         h(
           'p',
           {},

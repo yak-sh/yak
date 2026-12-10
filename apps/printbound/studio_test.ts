@@ -363,7 +363,7 @@ studio(
     }])
     equal(d.sent('quoting'), [{ id: 'a' }])
     match(d.root.textContent, /\$42\.10/)
-    match(d.root.textContent, /Arrives.*Dec 18.*Dec 22/)
+    match(d.root.textContent, /Lulu’s delivery estimate.*Dec 18.*Dec 22/)
     await d.press('Continue to PrintBound checkout')
     equal([d.sent('purchase'), d.went], [[{ id: 'a' }], [
       'https://pay.test/a',

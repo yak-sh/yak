@@ -60,7 +60,7 @@
       "form": "7d135e60-a220-4ea4-96f0-ee0003e4755e",
       "label": "Anything we should know",
       "kind": "lines",
-      "hint": "Hardcover or softcover, how many copies, when you need it and where it ships. We ship within the US.",
+      "hint": "Hardcover or softcover, how many copies and where it ships. We ship within the US.",
       "order": 5
     }
   },

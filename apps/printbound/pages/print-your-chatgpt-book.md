@@ -100,7 +100,7 @@ a nicer edition; rarely the keeper copy itself.
 Hand us the finished PDF and we do the rest. Upload it in the
 [book studio](studio#new): PrintBound checks its size and every picture, shows
 you the pages as they will print, and quotes a full-color hardcover from $49.99
-plus shipping, with the dates it arrives. A person looks over every order before
+plus shipping, with Lulu's estimate of when it arrives. A person looks over every order before
 it goes to the press. If you'd rather someone check the file with you first,
 [send it to us](send-your-book) and we reply with a price, a preview and a
 payment link. Made the pages in ChatGPT? You can also
@@ -127,7 +127,8 @@ came out shorter, a few new spreads are quicker to add than you'd think; the
 At PrintBound, a hardcover picture book is from $49.99 and a softcover laid out
 from text from $23.99; a longer book adds a little for each page. Shipping is
 charged at the printer's cost, and tax is added where it applies. The quote
-shows the exact total and the delivery dates before you decide to buy.
+shows the exact total, with Lulu's estimate of when it arrives, before you
+decide to buy.
 
 ### My images are too small. Can upscaling fix them?
 

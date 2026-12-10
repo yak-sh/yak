@@ -66,10 +66,11 @@ may take a few business days for your bank or card issuer to post the refund.
 This policy is disclosed to you, and linked, **before you pay**, and it does not
 limit any rights you may have under applicable consumer-protection law.
 
-## Shipping window
+## Delivery estimate
 
-Your quote shows the selected shipping option and estimated delivery window for
-your destination. Your receipt shows progress confirmed by the print provider.
+Your quote shows the selected shipping option and Lulu's estimate of when it
+arrives at your destination. That estimate is Lulu's, not a promise from us:
+when a book arrives is up to Lulu and the carrier. Your receipt shows progress confirmed by the print provider.
 If we cannot fulfill your paid order, contact us to arrange a replacement or
 refund.
 

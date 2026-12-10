@@ -63,7 +63,6 @@ let ADDRESSED: Record<string, string> = {
 let SHELVES = /^(fonts|img|__packages)\/[\w@.-]+(\/[\w@.-]+)*$/
 
 let HTML = { 'content-type': 'text/html; charset=utf-8' }
-let today = () => new Date().toISOString().slice(0, 10)
 
 let page = (html: string) =>
   new Response('<!doctype html>\n' + html, { headers: HTML })
@@ -112,7 +111,7 @@ let answers: Record<
     request: Request,
   ) => Response | Promise<Response>
 > = {
-  '': (_files, base) => page(renderToString(h(Home, { base, today: today() }))),
+  '': (_files, base) => page(renderToString(h(Home, { base }))),
   studio: (files, base, request) =>
     framed(files, base, 'studio.html', {
       studio: true,
@@ -122,7 +121,7 @@ let answers: Record<
     }),
   [SEND]: (files, base) =>
     framed(files, base, 'send.html', {
-      main: renderToString(h(Send, { base, today: today() })),
+      main: renderToString(h(Send, { base })),
     }),
   ...Object.fromEntries(
     Object.entries(guides).map(([path, source]) => [

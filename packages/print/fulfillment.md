@@ -17,16 +17,17 @@ verified platform payment restarts its order even if the callback arrives after
 expiry.
 
 Every quote carries Lulu's `arrival{earliest, latest}` for its shipping level,
-read from `/shipping-options/`. A buyer holds no role on the space, so the
-platform will not let their request call out through the Lulu connection: every
-quote is asked for by recording `print_quoting`, once their document and
-destination check out, and the scheduled `print_quote_step` prices it as the
-app. `quote` does that and waits for the price, up to 4 seconds by the clock,
-inside the shortest time the platform gives an app's worker to answer a caller.
-An assistant gets the quote in one call when it is ready in time; otherwise the
-command answers `{id, pending: true}` while the scheduled pricing step
-continues. The studio asks with `quote_request` and polls. `quote_status` reads
-the quote, or the reason it could not be priced.
+read from `/shipping-options/`, and answers it with `estimated_by: 'Lulu'`: the
+dates are Lulu's estimate, never the seller's promise. A buyer holds no role on
+the space, so the platform will not let their request call out through the Lulu
+connection: every quote is asked for by recording `print_quoting`, once their
+document and destination check out, and the scheduled `print_quote_step` prices
+it as the app. `quote` does that and waits for the price, up to 4 seconds by the
+clock, inside the shortest time the platform gives an app's worker to answer a
+caller. An assistant gets the quote in one call when it is ready in time;
+otherwise the command answers `{id, pending: true}` while the scheduled pricing
+step continues. The studio asks with `quote_request` and polls. `quote_status`
+reads the quote, or the reason it could not be priced.
 
 A paid order waits for the seller before it reaches the printer. The first step
 after payment writes one decision, assigned to `print_service.reviewer` (or,

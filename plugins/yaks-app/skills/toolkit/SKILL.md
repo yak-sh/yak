@@ -195,8 +195,8 @@ part draws which control.
   to an entity store with subscriptions scoped to mounted components.
 - **@yaks/print**: Printing a book through Lulu for any yaks app: products as
   data, preflight and layout to print specs, cover wrap and spine, quotes with
-  delivery dates, checkout as the app, the seller's review before an order goes
-  to the printer, and its status.
+  Lulu's delivery estimate, checkout as the app, the seller's review before an
+  order goes to the printer, and its status.
 - **@yaks/process**: Starts, adopts and supervises operating-system processes,
   recording each one as a graph entity with its pid and exit code.
 - **@yaks/project**: A portfolio: the projects work is filed under, the boards

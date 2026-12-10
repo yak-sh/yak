@@ -2,7 +2,7 @@
   "name": "@yaks/print",
   "version": "0.2.36",
   "type": "module",
-  "description": "Printing a book through Lulu for any yaks app: products as data, preflight and layout to print specs, cover wrap and spine, quotes with delivery dates, checkout as the app, the seller's review before an order goes to the printer, and its status.",
+  "description": "Printing a book through Lulu for any yaks app: products as data, preflight and layout to print specs, cover wrap and spine, quotes with Lulu's delivery estimate, checkout as the app, the seller's review before an order goes to the printer, and its status.",
   "exports": {
     "./vocab": "./vocab.ts",
     "./products": "./layout.ts",

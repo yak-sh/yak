@@ -248,7 +248,13 @@ let priced = async (
     entity: { eid: quote.id },
     print_quote: { manifest, print, arrival },
   }])
-  return { ...quote, arrival, preview: ports.preview }
+  // When the book arrives is up to Lulu and the carrier, so the quote says
+  // whose estimate its dates are: never the seller's promise.
+  return {
+    ...quote,
+    arrival: { ...arrival, estimated_by: 'Lulu' },
+    preview: ports.preview,
+  }
 }
 
 type QuotingRow = {

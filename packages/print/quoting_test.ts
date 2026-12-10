@@ -203,6 +203,7 @@ test('a studio quote is priced by the scheduled step and read back with its deli
     {
       earliest: '2026-12-18',
       latest: '2026-12-22',
+      estimated_by: 'Lulu',
     },
   ])
   await assertRejects(
@@ -258,7 +259,7 @@ test('a quote prices the book as print cost plus the margin, at .99, above the h
   }
 })
 
-test('a buyer’s assistant gets the priced quote and its delivery dates in one call, priced as the app', async () => {
+test('a buyer’s assistant gets the priced quote and Lulu’s delivery estimate in one call, priced as the app', async () => {
   let { ask, document } = await fixture(() => Promise.resolve(3421))
   let quote = await ask('quote', order(document), who) as {
     id: string
@@ -268,7 +269,7 @@ test('a buyer’s assistant gets the priced quote and its delivery dates in one 
   }
   equal([quote.total, quote.arrival, quote.expires], [
     5499 + 569 + 150,
-    { earliest: '2026-12-18', latest: '2026-12-22' },
+    { earliest: '2026-12-18', latest: '2026-12-22', estimated_by: 'Lulu' },
     '2026-12-09T16:00:00.000Z',
   ])
 })
