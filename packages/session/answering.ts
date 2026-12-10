@@ -32,6 +32,7 @@ let BACK = 200
 let JUDGED = [
   ...new Set([
     'entry',
+    'created',
     'content',
     'output',
     'system',
@@ -53,9 +54,14 @@ export let spoken = (b: Bundle): boolean =>
  * tool calls. */
 let reply = (b: Bundle): boolean => said(b) && !!textOf(b).trim()
 
+/** Who wrote an entry: its `created.by`, as an import states it, or else the
+ * writer of the batch it arrives in, before the graph stamps it. */
+export let writer = (b: Bundle): string =>
+  String((b.created as Comp | undefined)?.by ?? b.$actor?.by ?? '')
+
 /**
- * The replies the words at `i` answer: those since the words given before
- * them, the newest {@link REPLIES}, oldest first. `entries` are one
+ * The replies the words at `i` answer: those since their writer's words
+ * before them, the newest {@link REPLIES}, oldest first. `entries` are one
  * transcript's, in order.
  *
  * ```ts
@@ -63,26 +69,31 @@ let reply = (b: Bundle): boolean => said(b) && !!textOf(b).trim()
  * import { answered } from './answering.ts'
  * let at = (eid: string, b: object) => ({ entity: { eid }, ...b })
  * let lines = [
- *   at('a', { content: { body: 'Any goals?' } }),
+ *   at('a', { content: { body: 'Any goals?' }, created: { by: 'jeff' } }),
  *   at('p', { content: { body: 'I propose four' }, output: {} }),
  *   at('n', { content: { body: 'T-1 ended' }, notice: {} }),
  *   at('s', { content: { body: 'T-1 is rerunning' }, output: {} }),
- *   at('y', { content: { body: 'those sound good' } }),
+ *   at('h', { content: { body: 'Carry on' }, created: { by: 'harness' } }),
+ *   at('y', { content: { body: 'those sound good' }, created: { by: 'jeff' } }),
  * ]
- * equal(answered(lines, 4).map((b) => b.entity.eid), ['p', 's'])
+ * equal(answered(lines, 5).map((b) => b.entity.eid), ['p', 's'])
  * equal(answered(lines, 0), [])
  * ```
  */
 export let answered = (entries: Bundle[], i: number): Bundle[] => {
-  let since = entries.slice(0, i).findLastIndex(spoken)
+  let by = writer(entries[i])
+  let since = entries.slice(0, i).findLastIndex((b) =>
+    spoken(b) && writer(b) == by
+  )
   return entries.slice(since + 1, i).filter(reply).slice(-REPLIES)
 }
 
 let entry = (b: Bundle) => b.entry as Comp | undefined
 
 /**
- * The precondition hook that links each new entry of a person's words to the
- * replies it answers ({@link answered}), read from the transcript before it
+ * The precondition hook that links each new entry of a person's words (its
+ * {@link writer} is a person) to the replies it answers ({@link answered}),
+ * read from the transcript before it
  * and the batch itself, which an import writes many lines at once in. Runs
  * after sequencing, so each entry has its place.
  */
@@ -94,13 +105,23 @@ export let answering: Hook = (bundles, tx, _err, ctx) => {
     !b.$delete && entry(b)?.session && seqOf(b) && spoken(b)
   )
   if (!words.length) return bundles
+  let writers = [...new Set(words.map(writer).filter(Boolean))]
+  if (!writers.length) return bundles
   return after(
-    tx.get(words.map((b) => b.entity.eid), ['entry']),
+    tx.get([...words.map((b) => b.entity.eid), ...writers], [
+      'entry',
+      'person',
+    ]),
     (stored) => {
       let had = new Set(
         stored.filter((b) => b.entry).map((b) => b.entity.eid),
       )
-      let fresh = words.filter((b) => !had.has(b.entity.eid))
+      let people = new Set(
+        stored.filter((b) => b.person).map((b) => b.entity.eid),
+      )
+      let fresh = words.filter((b) =>
+        !had.has(b.entity.eid) && people.has(writer(b))
+      )
       let links: Bundle[] = []
       let each = fresh.map((b) => () => {
         let session = String(entry(b)!.session), seq = seqOf(b)
