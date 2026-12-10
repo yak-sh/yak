@@ -48,8 +48,6 @@ type Settings = {
     /** The person who reads every paid order before it is printed; the
      * owner of the app's space when unset. */
     reviewer?: string
-    /** The seller's name at the bottom-right of a picture book's back. */
-    colophon?: string
   }
 }
 type Sale = {
@@ -447,7 +445,7 @@ export let runtime = async (
             backText: draft.back_text,
             frontBleed: draft.front_bleed,
             font: settings.font,
-            colophon: settings.colophon,
+            colophon: seller.name,
           } as Draft,
         ),
       )

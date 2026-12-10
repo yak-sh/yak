@@ -258,7 +258,7 @@
     },
     "print_service": {
       "$id": "urn:uuid:1a8d317d-a1d5-4d77-bd1a-0ec82b346960",
-      "description": "An app's print seller settings: its default product, the margin in cents added to each order's print cost and a hardcover's least price, whether that price is exact or rounded up to .99, the contact Lulu is given, the sandbox, who reviews each paid order, and the colophon on a picture book's back. Preview mode simulates the printer and checkout without external calls or payments.",
+      "description": "An app's print seller settings: its default product, the margin in cents added to each order's print cost and a hardcover's least price, whether that price is exact or rounded up to .99, the contact Lulu is given, the sandbox, and who reviews each paid order. Preview mode simulates the printer and checkout without external calls or payments.",
       "properties": {
         "preview": {
           "$id": "urn:uuid:45c3470f-2a21-4f0f-b92f-2fdd27cf4bcd",
@@ -296,11 +296,6 @@
           "$id": "urn:uuid:649cc88e-1741-427e-98cb-090589cb8a2b",
           "type": "boolean",
           "description": "The price is the print cost plus the margin, to the cent, never rounded up to .99."
-        },
-        "colophon": {
-          "$id": "urn:uuid:53f39cc7-768e-4d69-979d-cd0b22a4b6d5",
-          "type": "string",
-          "description": "The seller's name as printed at the bottom-right of a picture book's back cover, over its art; none when unset."
         }
       },
       "readers": "editor",

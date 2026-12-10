@@ -61,7 +61,7 @@ export type Draft = {
   frontBleed?: boolean
   back?: string
   backText?: string
-  /** The seller's name at the bottom-right of a lettered book's back art. */
+  /** The seller's name, set at the bottom-right of a lettered book's back art. */
   colophon?: string
   dedication?: string
   typography?: { size?: number; leading?: number }

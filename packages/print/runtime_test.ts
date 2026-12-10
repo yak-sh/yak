@@ -99,7 +99,7 @@ test('a seller with no contact reports incomplete settings', async () =>
 
 // The cover package locked on 2026-07-08 (M-12527): a picture book's cover
 // is drawn, its front with the title in the art and its back a wordless
-// motif, and the seller's colophon is set at the back's bottom-right.
+// motif, and the seller's name is set at the back's bottom-right.
 test('a picture book is begun only with a drawn front and a wordless back, 2026-07-08', async () => {
   let APP = {
     fetch: () =>
@@ -108,7 +108,6 @@ test('a picture book is begun only with a drawn front and a wordless back, 2026-
           ...live,
           product: 'hardcover',
           font: 'f',
-          colophon: 'PrintBound',
         },
       }])),
   }
