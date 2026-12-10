@@ -171,9 +171,9 @@ for (let [name, make] of Object.entries(stores)) {
         [at('x', { memo: { owner: 'bo' } })], // a public source made private
         [at('p6', { page: { source: 'n2' } })], // a page moved to another source
         [at('p3', { page: { source: 'x' } })], // a page given a source
-        [at('p1', { page: null, plain: {} })], // a page that stops inheriting
+        [at('p1', { page: null })], // a page that stops inheriting
         [{ entity: { eid: 'n2' }, $delete: true }], // a source deleted
-        [at('t1', { ticket: null, plain: {} })], // an entity that stops bearing
+        [at('t1', { ticket: null })], // an entity that stops bearing
         [at('o1', { [PRIVACY]: null })], // a privacy written by hand is put back
         [at('g1', { note: { by: 'ana' } })], // a guest's source adopted
       ] as Bundle[][]

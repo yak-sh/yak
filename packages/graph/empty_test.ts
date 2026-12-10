@@ -20,6 +20,8 @@ let vocab = loadVocab([{
     },
     item: { component: true, properties: { text: { type: 'string' } } },
     other: { component: true },
+    // What a plugin keeps about an entity, such as who may read it.
+    kept: { component: true, substantive: false },
     completed: {
       component: true,
       properties: { at: { type: 'string', stamped: true } },
@@ -85,19 +87,22 @@ for (let async of [false, true]) {
     { entity: { eid: 'empty' }, item: { text: 'one' } },
     { entity: { eid: 'kept' }, item: {}, other: {} },
     { entity: { eid: 'marked' }, item: {}, completed: {} },
+    { entity: { eid: 'noted' }, item: {}, kept: {} },
   ])
   test(`only provenance remains: delete, preserve marks, and return tombstones (${async})`, async () => {
     let out = await marked.apply(
-      ['empty', 'kept', 'marked'].map((eid) => ({
+      ['empty', 'kept', 'marked', 'noted'].map((eid) => ({
         entity: { eid },
         item: null,
       })),
     )
     ok(out.find((b) => b.entity.eid == 'empty')?.tombstone)
-    let rows = await marked.get(['empty', 'kept', 'marked'])
+    let rows = await marked.get(['empty', 'kept', 'marked', 'noted'])
     ok(rows[0].tombstone)
     ok(rows[1].other)
     ok(rows[2].completed)
+    // What is kept about an entity is no reason for it to exist.
+    ok(rows[3].tombstone)
   })
 
   let emptied = await seeded([{ entity: { eid: 'empty' }, item: {} }])

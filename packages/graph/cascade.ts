@@ -246,6 +246,23 @@ let loosen = (
   return out.length ? after(tx.patch(out), () => out) : out
 }
 
+// What a vocabulary keeps about an entity rather than in it, worked out once
+// per vocabulary: the provenance it declares, and every component it declares
+// not `substantive`.
+let keptBy = new WeakMap<Vocab, Set<string>>()
+let keptAbout = (vocab: Vocab): Set<string> => {
+  let kept = keptBy.get(vocab)
+  if (!kept) {
+    kept = new Set(
+      vocab.all.filter((c) =>
+        PROVENANCE.includes(c) || vocab.comp(c)?.substantive === false
+      ),
+    )
+    keptBy.set(vocab, kept)
+  }
+  return kept
+}
+
 /**
  * The cascade phase: work out everything that is deleted along with what this
  * batch deleted, clear the detach and release references, remove those
@@ -259,11 +276,14 @@ export let cascade = (
   st: State,
 ): Bundle[] | Promise<Bundle[]> => {
   // Provenance records writes, not a reason for an entity to exist: its stamps
-  // and the writers of its values (@yaks/provenance). Marks such as
-  // completed/archived do record an act and remain substantive.
-  let provenance = (c: string) => PROVENANCE.includes(c)
+  // and the writers of its values (@yaks/provenance). Neither is a component
+  // its vocabulary declares not `substantive`: what a plugin keeps about an
+  // entity, such as who may read it. Marks such as completed/archived do
+  // record an act and remain substantive.
+  let kept = keptAbout(vocab)
+  let provenance = (c: string) => kept.has(c)
   let empty = (changed: Bundle[]): Eid[] | Promise<Eid[]> => {
-    if (![...PROVENANCE].some((c) => vocab.comp(c))) return []
+    if (!kept.size) return []
     let eids = [
       ...new Set(
         changed.filter((b) =>

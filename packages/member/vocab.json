@@ -95,6 +95,7 @@
     "_privacy": {
       "$id": "urn:uuid:66962ebf-4fa2-424d-9720-ced973401362",
       "component": true,
+      "substantive": false,
       "journal": false,
       "type": "object",
       "wire": false,
@@ -152,6 +153,7 @@
     "_pace": {
       "$id": "urn:uuid:a8582232-6757-4bbf-8cf7-dcb83e115b41",
       "component": true,
+      "substantive": false,
       "journal": false,
       "type": "object",
       "wire": false,

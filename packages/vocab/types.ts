@@ -136,6 +136,10 @@ export type CompInfo = {
   /** true = an entity wearing it is a one-off record, not a resource: a
    * knock, a transcript entry (@yaks/embedding `neighbours`) */
   notice: boolean
+  /** false = it is bookkeeping kept about an entity, never a reason for the
+   * entity to exist: one holding only these and provenance is deleted
+   * (@yaks/graph cascade) */
+  substantive: boolean
   /** false = the journal records no write of it (@yaks/journal) */
   journal: boolean
   kind: boolean // this comp names a display kind
@@ -346,6 +350,7 @@ export type PropSchema = {
   embed?: boolean
   found?: boolean
   notice?: boolean
+  substantive?: boolean
   journal?: boolean
   // On a property a boolean (this property alone); on a component the composite
   // property lists. `Vocab.indexes` merges the two forms. Stored references are

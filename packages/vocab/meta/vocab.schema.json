@@ -290,6 +290,9 @@
         "notice": {
           "type": "boolean"
         },
+        "substantive": {
+          "type": "boolean"
+        },
         "journal": {
           "type": "boolean"
         },

@@ -455,11 +455,14 @@ entity, `detach` clears its property, `release` removes its component, and
 `keep` retains the reference. The applied batch includes these patches.
 
 A write that removes an entity's last component other than the provenance stamps
-`created` and `updated` deletes the entity in the same transaction. Removing a
-component through `release` follows this rule too, including the reference
-consequences of that deletion. Marks such as `completed` and `archived` record
-an act and are not provenance stamps. Bare identities with no provenance remain
-live, including identities reserved by references in an unstamped graph.
+`created` and `updated` deletes the entity in the same transaction. A component
+its vocabulary declares `"substantive": false`, bookkeeping a plugin keeps about
+an entity (such as @yaks/member's `_privacy`), counts as provenance here: it
+keeps no entity alive. Removing a component through `release` follows this rule
+too, including the reference consequences of that deletion. Marks such as
+`completed` and `archived` record an act and are not provenance stamps. Bare
+identities with no provenance remain live, including identities reserved by
+references in an unstamped graph.
 
 ```ts
 import { graph } from '@yaks/graph'

@@ -1435,6 +1435,7 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
       embed: d.embed !== false,
       found: d.found !== false,
       notice: d.notice === true,
+      substantive: d.substantive !== false,
       journal: d.journal !== false,
       kind: own(name),
       mark: mark(name),
