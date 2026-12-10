@@ -21,8 +21,8 @@ let side = (room: number) => {
   Object.defineProperty(view, 'clientHeight', { value: 800 })
   Object.defineProperties(list, {
     clientTop: { value: 0 },
-    clientHeight: { get: () => room },
-    getBoundingClientRect: { value: () => box(room) },
+    clientHeight: { get: () => room, configurable: true },
+    getBoundingClientRect: { value: () => box(room), configurable: true },
   })
   for (let row of [...rows, more]) {
     row.getBoundingClientRect = () => box(130 + shown().indexOf(row) * 32)
@@ -34,7 +34,7 @@ let side = (room: number) => {
     list,
     more,
     rows,
-    style: () => ({ paddingBottom: '10px' }),
+    style: () => ({ borderBottomWidth: '0px', paddingBottom: '10px' }),
     said: () => shown().map((row) => row.textContent),
     resize: (to: number) => room = to,
   }
@@ -158,4 +158,27 @@ test('a list fitted again as the last fit left it, in the same room, is not writ
   at.resize(230)
   fit()
   assertEquals(at.said(), ['App 1', 'App 2', 'More'])
+})
+
+test('repeated fits do not move the sidebar when all rows fit in a fractional box', () => {
+  let at = side(364)
+  // The last row ends at 354px. The actual content box ends at 354.25,
+  // but adding clientHeight (364) to the top and subtracting the padding
+  // gives 353.75. When More shows, the sidebar's flex rules grow the box.
+  Object.defineProperties(at.list, {
+    clientHeight: { get: () => at.more.hidden ? 364 : 674 },
+    getBoundingClientRect: {
+      value: () => ({ top: -.25, bottom: at.more.hidden ? 364.25 : 674.25 }),
+    },
+  })
+  let fit = new Function('document', 'window', fitScript())
+  let bottoms = Array.from({ length: 4 }, () => {
+    fit(
+      { currentScript: at.document.querySelector('script') },
+      { getComputedStyle: at.style },
+    )
+    return at.list.getBoundingClientRect().bottom
+  })
+  assertEquals(bottoms, [364.25, 364.25, 364.25, 364.25])
+  assertEquals(at.said(), at.rows.map((row) => row.textContent))
 })

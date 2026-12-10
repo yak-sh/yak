@@ -46,8 +46,13 @@ export let fitOnce = (
   // Read before any write, while the side is laid out as it stands: the
   // room is the same as with every row shown and More hidden, which is
   // what a fit measures.
-  let floor = list.getBoundingClientRect().top + list.clientTop +
-    list.clientHeight - parseFloat(win.getComputedStyle(list).paddingBottom)
+  // Compare row and list edges in the same fractional coordinates. A
+  // rounded clientHeight can make a list that fits look just too short.
+  // Showing More then grows the sidebar's list into the spare space;
+  // the next resize fit hides More and makes it look too short again.
+  let style = win.getComputedStyle(list)
+  let floor = list.getBoundingClientRect().bottom -
+    parseFloat(style.borderBottomWidth) - parseFloat(style.paddingBottom)
   let height = all[0].getBoundingClientRect().height
   let held = list as HTMLElement & { [fit: symbol]: Fit | undefined }
   let key = Symbol.for('@yaks/ux/fit-list')
