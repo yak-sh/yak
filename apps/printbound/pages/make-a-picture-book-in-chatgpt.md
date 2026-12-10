@@ -1,29 +1,27 @@
 ---
 title: How to make a picture book in ChatGPT
 eyebrow: Free guide
-meta: Everything you need is ChatGPT and an afternoon: no signup, no tool to install. This is the same playbook our own print system follows.
-description: A step-by-step guide to making a picture book in ChatGPT: a copy-paste starter prompt, the character-and-style-sheet trick that keeps your hero looking the same on every page, and the print specs (size, margins, lettering) that make pages worth printing.
+meta: A prompt to paste into ChatGPT, a way to keep your hero looking the same on every page, and the sizes that make each page sharp in print.
+description: A step-by-step guide to making a picture book starring your child in ChatGPT: a starter prompt to copy, a character sheet that keeps your hero looking the same on every page, and the sizes and margins a printed page needs.
 head: How to Make a Picture Book in ChatGPT (Free Prompt) — PrintBound
 ---
 
 <!-- deno-fmt-ignore-file -->
 
-ChatGPT can write a story starring your own kid and paint every page. The catch:
-ask it casually and you get a hero whose hair changes color on page 4, words
-that drift off the edge, and art too small to print. This guide fixes all three:
-a starter prompt to paste in, the consistency trick that does most of the work,
-and the specs that make each page sharp enough for paper, where a phone screen
-forgives and a printed page doesn't.
+ChatGPT can write a story starring your child and draw every page. Ask it
+casually, though, and you tend to get three problems: the hero looks different
+from page to page, words run off the edge, and the pictures are too small to
+print sharply. This guide fixes all three. Paste in the starter prompt, keep one
+character sheet, and ask for pages at the size a printed book needs.
 
-[The starter prompt](#prompt) · [The style sheet](#style-sheet) ·
-[Outline](#outline) · [Generating pages](#generate) · [Lettering](#lettering) ·
-[Proofreading](#proofread) · [The cover](#cover) ·
-[What makes a page print-ready](#print-ready)
+[The starter prompt](#prompt) · [Character sheet](#style-sheet) ·
+[Outline](#outline) · [Making the pages](#generate) · [The words](#lettering) ·
+[Checking each page](#proofread) · [The cover](#cover) ·
+[Sizes for printing](#print-ready) · [Printing it](#print)
 
-<h2 id="prompt">The starter prompt (copy and paste)</h2>
+<h2 id="prompt">The starter prompt.</h2>
 
-Paste this into ChatGPT and it walks you through the whole process in the right
-order. Every rule in it is explained in the steps below.
+Paste this into ChatGPT and it takes you through the steps below in order.
 
 ```prompt Starter prompt
 I want to make an illustrated picture book for my child, about 32 pages. Work with me step by step.
@@ -37,111 +35,103 @@ I want to make an illustrated picture book for my child, about 32 pages. Work wi
 4. Show me each page and wait for my OK before the next one. If I say a word is misspelled or something looks off, regenerate that page.
 ```
 
-One note before you start: if any character is drawn from a photo of a real
-person, your child included, make sure you have that person's OK (or, for a
-child, that you're their parent or guardian). It matters even for a book that
-never leaves your house.
+If a character is drawn from a photo of a real person, make sure you have that
+person's OK. For a child, that means you're their parent or guardian.
 
-<h2 id="style-sheet">Step 1: Write one character and style sheet</h2>
+<h2 id="style-sheet">Step 1: Write one character sheet.</h2>
 
-Inconsistent characters are the single most common way homemade AI picture books
-go wrong: the model has no memory of what your hero looked like two pages ago
-unless you tell it, every time. The fix is one paragraph, written once:
+ChatGPT doesn't remember what your hero looked like two pages ago unless you tell
+it every time. So write one paragraph that describes:
 
 - Name, age, hair, eyes, skin tone
-- One signature clothing detail: a yellow raincoat, red boots
-- The color palette: say, moonlit blues with warm gold accents
-- The art medium: for example, "soft warm watercolor, gentle outlines"
+- One clothing detail that never changes, such as a yellow raincoat
+- The colors, such as moonlit blues with warm gold
+- The art style, such as "soft warm watercolor, gentle outlines"
 
-Then the rule that does the work: **repeat that paragraph word for word at the
-top of every single image prompt.** Not paraphrased, not "same character as
-before" — verbatim. Paraphrase it once and page 9's Maya gets a different
-raincoat.
+Then paste that paragraph, word for word, at the top of every page's prompt. If
+you reword it, or write "same character as before", the hero starts to change.
 
-<h2 id="outline">Step 2: Outline the story, one beat per page</h2>
+<h2 id="outline">Step 2: Outline the story, one page at a time.</h2>
 
-Plan about **32 pages**, the classic picture-book length, the same count as most
-of the books already on your kid's shelf. One story beat per page, one or two
-short sentences of text. Short lines matter twice over: they read well aloud,
-and they're what the image model letters most reliably. If you're planning to
-print with us, 32 pages is also our minimum; don't stop short.
+Plan about **32 pages**, the length of most picture books. Give each page one
+moment of the story and one or two short sentences. Short lines read well aloud,
+and ChatGPT draws short lines of text more reliably than long ones. PrintBound
+prints at least 32 pages; a shorter book gets blank pages at the end.
 
-Get the outline finished and approved before generating a single image. Changing
-the story midway means regenerating pages, and each page takes a minute or two.
+Finish the outline before you make any pictures. Changing the story halfway
+means making pages again, and each one takes a minute or two.
 
-<h2 id="generate">Step 3: Generate pages one at a time, at high quality</h2>
+<h2 id="generate">Step 3: Make the pages one at a time.</h2>
 
-Two settings decide whether the pages survive printing:
+Two settings decide whether a page prints sharply:
 
-- **Highest image quality, every page.** Ask for it explicitly. Draft-quality
-  images garble lettering and smear fine detail.
-- **Landscape, about 2784 × 2176 pixels.** That's the size a 9×7-inch printed
-  page needs at 300 DPI. Smaller images look fine on screen and blurry on paper;
-  upscaling can sharpen a big image, not invent a small one.
+- **Highest image quality, every page.** Ask for it. Lower quality smudges the
+  words and the fine detail.
+- **Landscape, about 2784 × 2176 pixels.** That's what a 9×7-inch page needs to
+  print sharply. A smaller picture looks fine on a phone and blurry on paper.
 
-Generate one page at a time and look at each before moving on. Batch-generating
-ten pages feels faster right up until you notice page 3 drifted and everything
-after it inherited the drift.
+Look at each page before you ask for the next. If page 3 goes wrong, every page
+made after it can copy the mistake.
 
-<h2 id="lettering">Step 4: Put the words in the art</h2>
+<h2 id="lettering">Step 4: Put the words in the picture.</h2>
 
-The best-looking picture books have the story text painted into the
-illustration: hand-lettered across a night sky, tucked into a quiet corner of
-the meadow. Modern image models letter well at high quality, but they render
-exactly what you type, so direct them like a typographer:
+Picture books look best when the words are drawn into the art, across a night
+sky or in a quiet corner of a meadow. ChatGPT draws exactly the words you give
+it, so:
 
-- **Spell every word exactly** as it should appear. A typo in the prompt is a
-  typo in the book.
-- **Say where the words go and how they look**: "two short lines, hand-lettered
-  in the calm sky, off to the side, not over her face."
-- **Ask for large, clean, high-contrast lettering** on a quiet part of the art.
-  If the background is busy there, ask for a soft translucent panel behind the
-  words.
-- **Keep the whole text block at least 10% in from every edge** and biased
-  toward the center, never tucked in a corner. (Why: see the print-ready specs
-  below.)
+- **Spell every word exactly** as it should appear in the book.
+- **Say where the words go**, such as "two short lines in the sky, off to the
+  side, not over her face."
+- **Ask for large, clear lettering** on a plain part of the picture. If that part
+  is busy, ask for a soft, see-through panel behind the words.
+- **Keep the words at least 10% in from every edge**, toward the middle of the
+  page (the [sizes for printing](#print-ready) say why).
 
-<h2 id="proofread">Step 5: Proofread like a print shop</h2>
+<h2 id="proofread">Step 5: Check every page.</h2>
 
-Review every page against three questions: is every word spelled right and easy
-to read? Does the character match the style sheet: same hair, same raincoat,
-same medium? Did the palette hold? Any miss, regenerate that one page; tweak the
-wording or placement in the prompt and go again. Model-drawn text deserves a
-proofread; a regeneration takes a minute, and a misspelled page lasts as long as
-the book does.
+For each page, ask: is every word spelled right and easy to read? Does your hero
+match the character sheet? Are the colors the same as on the other pages? If
+not, change the prompt and make that one page again. It takes a minute, and a
+misspelled word stays in the book.
 
-<h2 id="cover">Step 6: Make the cover</h2>
+<h2 id="cover">Step 6: Make the covers.</h2>
 
-Generate one more landscape image: the front cover, with **the title lettered
-into the illustration, and nothing else**. No subtitle, no author credit; covers
-read best when the title stars the hero's name (_Maya & the Moon Garden_). Keep
-the lettering well inside the safe area and spelled exactly. Then make the back
-cover, the same size: a quiet wordless pattern that echoes the book's palette,
-with no scene, no characters and no words. The front's art wraps around the
-spine, the spine carries the title, and we set our name small in the back's
+Make one more landscape picture, the same size as a page, for the front cover:
+**the title drawn into the picture, and nothing else.** No author's name is
+needed, since a title like _Maya & the Moon Garden_ already names your hero.
+Then make the back cover, also the same size: a quiet pattern in the book's
+colors, with no characters and no words.
+
+When PrintBound prints it, the front picture wraps around the spine, the title
+is printed on the spine, and "PrintBound" is printed small in the back cover's
 bottom-right corner.
 
-<h2 id="print-ready">What makes a page print-ready</h2>
+<h2 id="print-ready">Sizes for printing.</h2>
 
-If the book only ever lives on a screen, you can relax all of this. If it might
-ever become a printed book, these four specs are the difference:
+If the book will only be read on a screen, you can skip this. For a printed
+book, every page needs:
 
-- **Resolution: about 2784 × 2176 pixels, landscape.** A 9×7-inch page printed
-  at 300 DPI needs every one of those pixels.
-- **Bleed: background art runs to every edge.** Print presses trim about an
-  eighth of an inch off each side, so art must overshoot the page; a white rim
-  where the art stopped short looks homemade.
-- **Safe area: faces and characters stay \~7–9% in from every edge.** Anything
-  closer risks the trim clipping it.
-- **Text stays 10% in from every edge**, a step further than the art, because a
-  clipped letter is far more noticeable than a clipped leaf.
+- **About 2784 × 2176 pixels, landscape.** That's a 9×7-inch page at 300 dots
+  per inch, with a little extra around the edges.
+- **Pictures that run to every edge.** The printer trims about an eighth of an
+  inch off each side, so the art has to go past where the page ends. Art that
+  stops short leaves a thin white line.
+- **Faces and characters about 7–9% in from every edge**, so the trim doesn't
+  cut them off.
+- **Words 10% in from every edge**, a little further, because a cut-off letter
+  is easier to notice than a cut-off leaf.
 
-Follow those while you generate and every page comes out ready for paper, with
-no rework later. When the book's done and you're weighing how to print it, from
-do-it-yourself print-on-demand to handing us the job, the companion page walks
-the whole landscape:
-[print your ChatGPT story as a real book](print-your-chatgpt-book). And if
-anyone at your house is wondering whether printing AI-generated art is allowed
-at all, the answer for your own family is yes;
-[the copyright guide](can-you-print-ai-images) has the plain-English answer with
-sources.
+PrintBound checks every picture at its printed size, and tells you about a page
+too small to print sharply before you can order it.
+
+<h2 id="print">Printing it.</h2>
+
+Once the pages and covers are done, you can order the hardcover without leaving
+ChatGPT: [connect PrintBound](print-from-chatgpt-or-claude) and ask it to print
+the book. It shows you the pages, the price and a link to pay. A hardcover is
+from $49.99, plus shipping.
+
+To compare PrintBound with other ways to print a book, read
+[how to print the book you made in ChatGPT](print-your-chatgpt-book). And if
+you're wondering whether you may print pictures ChatGPT drew, for your own
+family you may: [the copyright guide](can-you-print-ai-images) explains why.

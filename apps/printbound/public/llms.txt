@@ -1,13 +1,15 @@
 # PrintBound
 
-Prepare and review a book from saved text, PDF documents or ordered page artwork. PrintBound provides destination quotes, checkout, order progress and cancellation.
+PrintBound prints books people make with an AI and mails them to US addresses. When a person says "print this", their assistant sends PrintBound the book: picture pages for a full-color 9×7 hardcover (from $49.99), or text for a 6×9 paperback (from $23.99). PrintBound lays it out, returns page previews and a price with each shipping speed, and opens a checkout link for the person to pay. A person at PrintBound checks every order before it is printed.
 
-- Book studio: __APP_BASE__studio
-- Send a finished book's PDF, checked by hand: __APP_BASE__send-your-book
-- Order from ChatGPT or Claude (MCP server at __APP_BASE__mcp): __APP_BASE__print-from-chatgpt-or-claude
-- Printing guide: __APP_BASE__print-your-chatgpt-book
-- Picture-book guide: __APP_BASE__make-a-picture-book-in-chatgpt
-- Image copyright guide: __APP_BASE__can-you-print-ai-images
+An assistant reaches PrintBound through its MCP server at __APP_BASE__mcp. Its tools: prepare, document_status, document_file, quote, quote_status, purchase, order_status and cancel.
+
+- Print from ChatGPT or Claude: __APP_BASE__print-from-chatgpt-or-claude
+- Book studio, to upload a finished PDF or paste text: __APP_BASE__studio
+- Send a finished book's PDF to be checked by hand: __APP_BASE__send-your-book
+- How to make a picture book in ChatGPT: __APP_BASE__make-a-picture-book-in-chatgpt
+- How to print a book made in ChatGPT: __APP_BASE__print-your-chatgpt-book
+- Copyright and printing AI pictures: __APP_BASE__can-you-print-ai-images
 - Terms: __APP_BASE__terms
 - Privacy: __APP_BASE__privacy
 - Refunds: __APP_BASE__refund

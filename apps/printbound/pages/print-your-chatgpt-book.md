@@ -1,142 +1,134 @@
 ---
-title: Print your ChatGPT story as a real book
+title: How to print the book you made in ChatGPT
 eyebrow: Printing guide
-meta: You made the book: the story, the pages, maybe a cover. Here's what it takes to get it onto paper, every route included, and what each one costs.
-description: You made a book in ChatGPT. Here's what it takes to print it: the specs that make pages print-ready (300 DPI, bleed, a 32-page floor), every route from DIY print-on-demand to a local shop, and what each one costs.
-head: How to Print an AI-Generated Book: Turn Your ChatGPT Story Into a Real Book — PrintBound
+meta: What a book made in ChatGPT needs before it can be printed, the ways to get it printed, and what each costs you in money and time.
+description: How to print a book you made in ChatGPT: the sizes and margins a printed page needs, how to save the pages from the chat, and how printing it yourself, a photo-book site, a local print shop and PrintBound compare.
+head: How to Print a Book You Made in ChatGPT — PrintBound
 ---
 
 <!-- deno-fmt-ignore-file -->
 
-A book made in ChatGPT lives as a stack of images in a chat window. Turning that
-into a bound book on a shelf takes two things: pages that meet print specs, and
-a press to put them on paper. This page covers both: what "print-ready" means in
-numbers, and the full landscape of ways to get it printed, from do-it-yourself
-print-on-demand to handing us the whole job.
+A book made in ChatGPT starts as a row of pictures in a chat. To hold it as a
+book, the pages need to be big enough to print, and someone has to print and
+bind them. This page covers both: what a printed page needs, and the ways to get
+your book printed, from doing it yourself to having PrintBound do it.
 
-Haven't made the book yet? Start with our free guide,
-[how to make a picture book in ChatGPT](make-a-picture-book-in-chatgpt)
-(copy-paste starter prompt included), then come back here. And if a quieter
-question is holding you back (_is it even OK to print AI-generated art?_), the
-answer for your own family is yes:
-[the copyright guide](can-you-print-ai-images) covers why, with sources.
+Haven't made the book yet? Start with
+[how to make a picture book in ChatGPT](make-a-picture-book-in-chatgpt), which
+has a starter prompt to copy. Wondering whether you may print pictures ChatGPT
+drew? For your own family, you may:
+[the copyright guide](can-you-print-ai-images) explains why.
 
-[What print-ready means](#print-ready) ·
-[Getting pages out of the chat](#export) · [Your printing options](#options) ·
-[Where PrintBound fits](#printbound) · [Common questions](#faq)
+[What a printed page needs](#print-ready) ·
+[Saving the pages](#export) · [Ways to print it](#options) ·
+[Printing with PrintBound](#printbound) · [Questions](#faq)
 
-<h2 id="print-ready">What "print-ready" means</h2>
+<h2 id="print-ready">What a printed page needs.</h2>
 
-A phone screen forgives almost anything; a printed page forgives nothing.
-Whatever route you pick below, the press will hold your pages to the same four
-specs:
+A picture that looks sharp on a phone can look blurry on paper. Whoever prints
+your book, each page needs:
 
-- **Resolution: 300 DPI at the printed size.** For a 9×7-inch landscape page
-  that's about **2784 × 2176 pixels**. Chat-default image sizes fall well short:
-  they look crisp on screen and soft on paper, and upscaling can sharpen a
-  near-miss but can't invent detail that was never there.
-- **Bleed: art runs past every edge.** Presses print slightly oversized pages
-  and trim about an eighth of an inch (3&nbsp;mm) off each side. Backgrounds
-  must overshoot the trim line; art that stops at the edge leaves a thin white
-  rim where the blade landed.
-- **Safe area: faces and words stay in from the edges.** The same trim that
-  removes the bleed can clip anything near it. Keep characters roughly 7–9% in
-  from every edge and text a full 10% in; a clipped letter is far more
-  noticeable than a clipped leaf.
-- **Page count: about 32 interior pages.** Most binderies need roughly 24–32
-  pages before a proper bound spine works at all. 32 is the classic picture-book
-  length, and it's our minimum too.
+- **300 dots per inch at its printed size.** For a 9×7-inch landscape page,
+  that's about **2784 × 2176 pixels**. ChatGPT's usual size is smaller, so ask
+  for this size when you make each page. Enlarging a small picture afterwards
+  can't add the detail it's missing.
+- **Pictures that run past every edge.** Printers trim about an eighth of an
+  inch off each side of the page. If the art stops at the edge, the trim leaves
+  a thin white line.
+- **Faces and words kept in from the edges.** Keep characters about 7–9% in from
+  every edge and words 10% in, so the trim doesn't cut them off.
+- **Enough pages.** A bound book needs a minimum number of pages, often 24 to 32.
+  Most picture books have 32. PrintBound prints at least 32; a shorter book gets
+  blank pages at the end.
 
-One more decision before any printing: **trim size**, the finished page
-dimensions. Picture books are usually square (8.5×8.5&nbsp;in) or landscape (9×7
-or 10×8&nbsp;in). Pick the trim first, because your images' aspect ratio has to
-match it; a stack of landscape pages can't become a square book without cropping
-every scene.
+Choose the page size before you make the pictures, because the pictures have to
+match its shape. Landscape pages can't become a square book without cutting off
+part of every picture.
 
-<h2 id="export">Getting the pages out of the chat</h2>
+<h2 id="export">Saving the pages from the chat.</h2>
 
-Download each page image at full size: the download button on the image itself,
-not a screenshot. A screenshot captures the image at your screen's resolution,
-which throws away most of the pixels the press needs. Name the files in reading
-order (`page-01`, `page-02`, …) as you go; sorting 32 near-identical watercolors
-by memory is worse than it sounds.
+Download each picture with the download button on the image. Don't take a
+screenshot: a screenshot saves the picture at your screen's size and loses most
+of the detail a printer needs. Name the files in reading order as you go
+(`page-01`, `page-02` and so on), so you don't have to sort 32 similar pictures
+later.
 
-<h2 id="options">Your options for printing it</h2>
+If you print with PrintBound from the chat, you can skip this step: PrintBound
+takes the pictures straight from the conversation.
 
-There are several ways to print a book like this, and the right one depends on
-how much of the production work you want to do yourself. All of these work;
-here's what each one asks of you.
+<h2 id="options">Ways to print it.</h2>
 
-### Print-on-demand, do-it-yourself (Lulu, Blurb, and similar)
+Which way is best depends on how much of the layout work you want to do
+yourself.
 
-Print-on-demand services will bind a single copy of a full-color book, typically
-**a print cost plus shipping** for a 32-page softcover, depending on trim,
-paper, and cover. The catch is that they take finished files, not images: you
-assemble an interior PDF at the exact trim size plus bleed, and a separate
-wraparound cover PDF whose spine width you calculate from the page count and
-paper stock. Expect an evening in a layout tool and, if you're wise, one proof
-copy before the version you keep. If you enjoy that kind of production work,
-this is the cheapest path to a bookstore-grade object.
+### Print-on-demand sites (Lulu, Blurb and similar).
 
-### Photo-book builders (Shutterfly, Mixbook, and similar)
+These print and bind a single copy, and you pay their print price plus shipping.
+They need finished files, though, not pictures: a PDF of the inside pages at the
+exact page size plus the trimmed edge, and a separate cover PDF whose spine width
+you work out from the page count and paper. Expect an evening in a layout program,
+and order one copy to check before the one you keep. If you like that kind of
+work, it's the cheapest way to a bookstore-quality book.
 
-Drag-and-drop editors, no PDF required: the gentlest tooling of any route. If
-your story text is already painted into the art, full-bleed image pages carry
-the whole book cleanly. The result reads as a photo album rather than a picture
-book: thicker photo paper, album-style binding, often a logo page at the back.
-For some books that's fine; for a book meant to sit beside the ones on your
-kid's shelf, it shows.
+### Photo-book sites (Shutterfly, Mixbook and similar).
 
-### A local print shop
+You drag pictures into place, with no PDF needed. If your words are already in
+the pictures, full-page pictures make the whole book. The result looks like a
+photo album: thick photo paper, album binding, often the site's logo on the last
+page.
 
-The fastest way to hold a draft; many shops turn a job around in a day or two.
-Binding options usually run to spiral, staple, or perfect-bound on cardstock
-rather than a true casebound picture book, and they'll want a finished PDF just
-like the print-on-demand route. Good for proofing the book before committing to
-a nicer edition; rarely the keeper copy itself.
+### A local print shop.
 
-<h3 id="printbound">Where PrintBound fits</h3>
+The fastest way to hold a copy; many shops print in a day or two. They usually
+bind with a spiral, staples or a soft cover rather than a hardcover, and they
+need a finished PDF too. A good way to check your book before ordering a nicer
+copy.
 
-Hand us the finished PDF and we do the rest. Upload it in the
-[book studio](studio#new): PrintBound checks its size and every picture, shows
-you the pages as they will print, and quotes a full-color hardcover from $49.99
-plus shipping, with Lulu's estimate of when it arrives. A person looks over every order before
-it goes to the press. If you'd rather someone check the file with you first,
-[send it to us](send-your-book) and we reply with a price, a preview and a
-payment link. Made the pages in ChatGPT? You can also
-[order the book from the chat itself](print-from-chatgpt-or-claude), once
-PrintBound is connected.
+<h3 id="printbound">Printing with PrintBound.</h3>
 
-<h2 id="faq">Common questions</h2>
+PrintBound does the layout and the printing for you. There are three ways to
+order:
 
-### What resolution do AI-generated images need to print well?
+- **From the chat.** [Connect PrintBound to ChatGPT or Claude](print-from-chatgpt-or-claude)
+  and ask it to print the book you made. It lays out the pages and covers,
+  shows you the book and the price, and gives you a link to pay.
+- **From a finished PDF.** Upload it in the [book studio](studio#new). It
+  checks the size and every picture, shows you the pages as they will print,
+  and gives you the price.
+- **Sent to us.** If you'd like a person to look at your PDF first,
+  [send it to us](send-your-book). We reply by email with the price, a preview
+  and a link to pay.
 
-300 DPI at the final printed size. For a 9×7-inch landscape page with bleed,
-that's about 2784×2176 pixels. Ask for the size explicitly when generating; chat
-defaults fall short.
+A hardcover is from $49.99, plus shipping. A person at PrintBound looks over
+every order before it is printed.
+
+<h2 id="faq">Questions.</h2>
+
+### How big do pictures from ChatGPT need to be to print well?
+
+300 dots per inch at the printed size. For a 9×7-inch landscape page, that's
+about 2784 × 2176 pixels. Ask for that size when you make each page.
 
 ### How many pages does a printed book need?
 
-Most binderies need roughly 24–32 interior pages before a bound spine works.
-Plan for about 32, the classic picture-book length and our minimum. If your book
-came out shorter, a few new spreads are quicker to add than you'd think; the
+Most picture books have 32 pages, and PrintBound prints at least 32. If your
+book is shorter, PrintBound adds blank pages at the end, or you can add a few
+pages to the story; the
 [outline step of the guide](make-a-picture-book-in-chatgpt#outline) shows how.
 
 ### How much does it cost to print a book made in ChatGPT?
 
-At PrintBound, a hardcover picture book is from $49.99 and a softcover laid out
-from text from $23.99; a longer book adds a little for each page. Shipping is
-charged at the printer's cost, and tax is added where it applies. The quote
-shows the exact total, with Lulu's estimate of when it arrives, before you
-decide to buy.
+At PrintBound, a hardcover picture book is from $49.99. A book of only words,
+printed as a 6×9 paperback, costs less: from $23.99. A longer book costs a
+little more for each extra page. Shipping is what the printer charges us, and
+sales tax is added where it applies. You see the whole price before you pay.
 
-### My images are too small. Can upscaling fix them?
+### My pictures are too small. Can I enlarge them?
 
-Partly. Upscaling sharpens an image that's already close to print size, but it
-can't invent detail that was never there: a chat-default image blown up to
-full-page stays soft, and painted lettering suffers first. PrintBound checks
-every picture at its printed size and stops a page that would print soft before
-you order. The reliable fix is regenerating those pages at about
-2784×2176 pixels; the style-sheet method in
-[the guide](make-a-picture-book-in-chatgpt#style-sheet) keeps the regenerated
-pages matching the rest of the book.
+Not well. Enlarging a picture can't add detail that isn't there, so a small
+picture stretched to fill a page stays blurry, and the words in it blur first.
+PrintBound checks every picture at its printed size and tells you which pages
+are too small before you can order. The fix is to make those pages again at
+about 2784 × 2176 pixels; the
+[character sheet](make-a-picture-book-in-chatgpt#style-sheet) keeps them
+matching the rest of the book.

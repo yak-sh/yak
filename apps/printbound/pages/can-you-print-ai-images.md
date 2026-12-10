@@ -1,152 +1,130 @@
 ---
-title: Can you legally print the AI images you made?
+title: Can you print the pictures ChatGPT drew for you?
 eyebrow: Copyright guide
-meta: You and your kid made a picture book in a chat, and now you're wondering whether it's OK to put it on paper. Short answer: for your own family, yes. Here's the longer answer, with sources.
-description: The Copyright Office's position on AI image copyright, what OpenAI's and Anthropic's terms say about your outputs, and the three places caution is warranted: franchise characters, other people's faces, and selling. Plain answers for printing your own chat's book, with sources.
-head: Can You Legally Print AI-Generated Images? Copyright, Platform Terms, and Personal Use — PrintBound
+meta: For a book for your own family, yes. Here's why, with sources, and the three cases where you should be more careful.
+description: What the US Copyright Office says about pictures made by AI, what OpenAI's and Anthropic's terms let you do with them, and when to be careful: characters you don't own, other people's faces, and selling. With sources.
+head: Can You Print AI-Generated Pictures? Copyright and Personal Use — PrintBound
 ---
 
 <!-- deno-fmt-ignore-file -->
 
-> **One thing before we start:** this page is general information about how US
-> copyright currently treats AI-generated images; it is not legal advice. If
-> you're making a decision with money or a business on it, ask a lawyer.
+> This page explains how US copyright treats pictures made by AI today. It is
+> not legal advice. If you plan to sell a book or build a business on one, ask a
+> lawyer.
 
-The worry usually goes like this: _the AI drew the pictures — do I even have the
-right to print them?_ It's a fair question, and the answer is calmer than the
-headlines around AI and copyright suggest. Printing the images from your own
-chat, as a book for your own home, sits comfortably inside both the platform
-terms you agreed to and the shape of US copyright law. The details are worth ten
-minutes, because the same facts that make a family copy fine also mark where the
-caution lines sit: characters you don't own, faces that aren't your family's,
-and the moment you start selling.
+If you made a picture book with ChatGPT, you may wonder whether you're allowed
+to print it. For a book for your own family, you are. The terms you agreed to
+when you used ChatGPT or Claude let you use what it makes, and US copyright law
+doesn't stand in the way of printing a copy for your home. There are three cases
+where you should be more careful: characters someone else owns, faces of people
+outside your family, and selling the book.
 
-[Who owns an AI image](#who-owns) · [What the platform terms say](#terms) ·
-[Where caution is warranted](#cautions) · [Where PrintBound stands](#printbound)
-· [Common questions](#faq)
+[Who owns a picture AI made](#who-owns) · [What ChatGPT's and Claude's terms say](#terms) ·
+[When to be careful](#cautions) · [What PrintBound prints](#printbound) ·
+[Questions](#faq)
 
-<h2 id="who-owns">Who owns an AI-generated image? Often, nobody.</h2>
+<h2 id="who-owns">Who owns a picture AI made? Often, nobody.</h2>
 
-US copyright protects works with a **human author**. The US Copyright Office
-examined AI-generated material directly in its January 2025 report,
+US copyright protects work made by a person. In its January 2025 report,
 [Copyright and Artificial Intelligence, Part&nbsp;2:
 Copyrightability](https://www.copyright.gov/ai/Copyright-and-Artificial-Intelligence-Part-2-Copyrightability-Report.pdf),
-and its position is plain: an image generated entirely by AI is not
-copyrightable, and writing the prompt, even a long, careful one, doesn't by
-itself make you the author. What _can_ be protected are the human parts: story
-text you wrote yourself, edits you painted in by hand, and the way you selected
-and arranged the pages into a book.
+the US Copyright Office says that a picture made entirely by AI can't be
+copyrighted, and that writing the prompt, however careful, doesn't make you its
+author. What can be protected is what you made yourself: story text you wrote,
+changes you drew by hand, and how you chose and ordered the pages.
 
-Notice that this cuts both ways, and both edges matter for printing:
+That means two things for printing your book:
 
-- **You likely don't own exclusive rights to the art itself.** If your book's
-  illustrations are purely AI-generated, you probably can't stop someone else
-  from using similar images. For a keepsake on your own shelf, that costs you
-  nothing; it matters if you dream of licensing the artwork.
-- **There's also no author positioned to object.** A copyright claim needs a
-  rights-holder whose protected work was copied. An image with no human author
-  has no such owner, and printing one copy of your own chat's art for your own
-  living room is, in any case, about as far from what copyright enforcement
-  pursues as an act can be. Enforcement goes after commercial copying and
-  distribution, not a bedtime book.
+- **You probably don't own the pictures outright.** If the illustrations were
+  made entirely by AI, you likely can't stop someone else from using similar
+  pictures. For a book on your own shelf, that doesn't matter.
+- **Nobody else owns them either.** A copyright claim needs an owner whose work
+  was copied, and a picture with no human author has none.
 
-<h2 id="terms">What the platform terms say about your images</h2>
+<h2 id="terms">What ChatGPT's and Claude's terms say.</h2>
 
-Separate from copyright, the company whose model drew the pictures sets contract
-terms for what you may do with them. The two you're most likely using:
+The company whose AI drew the pictures also sets terms for how you may use them:
 
 - **OpenAI (ChatGPT).** OpenAI's
-  [Terms of Use](https://openai.com/policies/terms-of-use/) (reviewed July 2026
-  via secondary sources; read the live page for the current wording) assign you
-  OpenAI's right, title, and interest in the output of your chats, _if any_.
-  That careful "if any" is OpenAI being honest about the copyright picture
-  above: the terms hand you whatever rights exist, which may be none. Either
-  way, they permit you to use your output, personally and commercially, with you
-  responsible for how.
+  [Terms of Use](https://openai.com/policies/terms-of-use/) give you OpenAI's
+  rights in what your chats produce, "if any", and let you use it for personal
+  and commercial purposes. You're responsible for how you use it.
 - **Anthropic (Claude).** Anthropic's
   [Consumer Terms of Service](https://www.anthropic.com/legal/consumer-terms)
-  (effective October&nbsp;8, 2025, reviewed July 2026) take the same shape: _"we
-  assign to you all of our right, title, and interest — if any — in Outputs."_
+  (effective October&nbsp;8, 2025) say the same: _"we assign to you all of our
+  right, title, and interest — if any — in Outputs."_
 
-So printing your own chat's images is expressly within what you agreed to. Two
-footnotes: terms get revised, so if the stakes are high, read the current
-version rather than trusting this page's snapshot; and other image tools
-(Midjourney, and similar) publish their own terms, which differ, especially on
-free tiers.
+So printing pictures from your own chats is allowed by the terms you agreed to.
+We last read both in July 2026; terms change, so read the current pages if a
+lot depends on it. Other picture tools, such as Midjourney, have terms of their
+own.
 
-<h2 id="cautions">Where caution is warranted</h2>
+<h2 id="cautions">When to be careful.</h2>
 
-Everything above covers art your chat made from scratch. Three situations
-deserve a slower look, and all three are about what's _in_ the pictures rather
-than the printing.
+Everything above is about pictures your chat made from scratch. These three
+cases are about what's in the pictures.
 
-### Characters and brands you don't own
+### Characters you don't own.
 
-Elsa, Pikachu, Spider-Man, the mouse: franchise characters are protected
-regardless of who, or what, drew this particular picture of them. A model will
-happily generate them; that doesn't make them yours. One copy for your own shelf
-is not where studios spend their lawyers, but it isn't cleanly your book either,
-and **selling or distributing it would be a genuine problem**. The better move
-is also the better book: an original character, ideally your own kid as the
-hero. Our [picture-book guide](make-a-picture-book-in-chatgpt) builds the whole
-book that way from the first prompt.
+Elsa, Pikachu, Spider-Man and Mickey Mouse belong to the companies that made
+them, whoever drew the picture. ChatGPT may draw them, but that doesn't make
+them yours, and **selling or giving out copies of a book with them in it can
+infringe the owner's rights**. An original hero, such as your own child, avoids
+the problem and makes a better book. Our
+[picture-book guide](make-a-picture-book-in-chatgpt) builds the book that way
+from the first prompt.
 
-### Other people's faces
+### Other people's faces.
 
-A different body of law entirely: likeness and privacy, not copyright. Your own
-kid in your own book is your call as their parent. A classmate, a cousin, the
-neighbor's twins: ask their parents before a recognizable likeness goes into
-print, even a print run of one. It's the same courtesy you'd want, and in some
-states it's the law too.
+This is a matter of privacy and likeness law, not copyright. Putting your own
+child in your own book is up to you as their parent. For anyone else's child,
+such as a classmate or a cousin, ask their parents before a recognizable face
+goes into print, even in a single copy. In some states, the law requires it.
 
-### Selling is a different question
+### Selling the book.
 
-A keepsake for your home and a product for sale live under different rules. Once
-money enters, the character and likeness issues above bite hardest, and the fact
-that you likely hold no copyright in the art starts to matter: competitors could
-use similar images freely. Nothing here says don't; it says that's the point at
-which "general information" stops being enough and a lawyer earns their fee.
+Selling copies is different from printing one for your home. Once you sell, the
+character and face questions above matter most, and since you likely don't own
+the copyright in the pictures, others could use similar pictures freely. If you
+plan to sell, ask a lawyer first.
 
-<h2 id="printbound">Where PrintBound stands</h2>
+<h2 id="printbound">What PrintBound prints.</h2>
 
-PrintBound prints **your own book for your own home**: you make it in chat, we
-print it as a 9×7 landscape full-color book and ship it to you. Personal use is
-the whole product. Every order gets a human check before it prints, and a book
-built around someone else's characters or brands doesn't pass that check. If
-you're still in the weighing-options stage,
-[the printing guide](print-your-chatgpt-book) walks every route, ours included.
+PrintBound prints books for people to keep and give to family: picture books as
+full-color hardcovers, and books of words as paperbacks. A person looks over
+every order before it is printed, and we don't print a book built around
+characters or brands someone else owns. To compare the ways to print a book,
+read [the printing guide](print-your-chatgpt-book).
 
-<h2 id="faq">Common questions</h2>
+<h2 id="faq">Questions.</h2>
 
-### Is it legal to print images made in ChatGPT?
+### Is it legal to print pictures made in ChatGPT?
 
-For your own personal use, yes. OpenAI's terms assign you its rights in your
-chats' output and permit you to use it, and a book printed for your own family
-is squarely personal use. The questions worth pausing on are the ones above
-(franchise characters, other people's faces, plans to sell), not the printing
-itself. General information, not legal advice.
+For your own personal use, yes. OpenAI's terms give you its rights in what your
+chats make and let you use it, and a book for your own family is personal use.
+Be careful with characters someone else owns, other people's faces and selling
+the book. This is general information, not legal advice.
 
-### Who owns the copyright to an AI-generated image?
+### Who owns the copyright in a picture made by AI?
 
-Under the Copyright Office's current position, often nobody: copyright needs a
-human author, and prompting alone doesn't qualify. The human parts of your book
-(text you wrote, your arrangement of the pages) can still be yours.
+According to the US Copyright Office, often nobody: copyright needs a human
+author, and writing a prompt isn't enough. The parts of your book you made
+yourself, such as text you wrote and the order of the pages, can still be yours.
 
 ### Can I print a book with Elsa or Pokémon in it?
 
-Those characters are protected no matter who drew the image. A single family
-copy is not where enforcement happens, but it isn't cleanly yours, and selling
-it is where it becomes a problem. An original hero, your own kid, is safer and
-makes a better story.
+Those characters belong to the companies that made them, whoever drew the
+picture. PrintBound doesn't print books built around them, and selling such a
+book can infringe the owner's rights. A hero of your own, such as your child,
+avoids the problem.
 
-### Can I sell prints or books of AI images?
+### Can I sell books of pictures made by AI?
 
-The platform terms generally allow commercial use, but you likely hold no
-copyright in purely AI-generated art, and character and likeness issues get
-serious once money is involved. Selling is the moment to talk to a lawyer.
+The terms of ChatGPT and Claude generally allow it, but you likely don't own the
+copyright in the pictures, and characters and faces matter more once you sell.
+Talk to a lawyer before you do.
 
 ### Does PrintBound check what it prints?
 
-Yes: every order gets a human check before it prints. We print personal
-keepsakes, one household at a time, and a book built around someone else's IP
-doesn't pass that check.
+Yes. A person looks over every order before it is printed, and a book built
+around someone else's characters or brands isn't printed.
