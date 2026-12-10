@@ -1294,6 +1294,13 @@ host can answer it another way. yaks.app asks this for its admin's own Operator
 conversation (@yaks/platform/operator-machine `machineTurns`), and the machine
 opens the path to it as `callers.operator.routes`.
 
+To use one native Operator session for the machine owner's chat and phone, set
+`operator` to `{ "session": "S-…" }`. Start that session with its workspace and
+persona before pointing the route at it. The route accepts the owner's tunnel
+conversations, adds each new request to that transcript once, and returns the
+reply to those words even if other input or knocks arrive. The session's
+selected offering and native account and provider failover apply to every turn.
+
 Mouse clicks select session rows, **New session**, and browser controls.
 Clicking a row focuses the sidebar without changing the current mode or
 submitting the draft. In INSERT mode, typing continues in the composer. The

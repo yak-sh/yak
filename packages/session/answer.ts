@@ -9,8 +9,17 @@
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { dry } from '@yaks/model'
+import { line } from '@yaks/query'
 import { refusalText } from '@yaks/tools/errors'
-import { kindOf, LIMIT, ordered, textOf } from './state.ts'
+import {
+  attemptState,
+  kindOf,
+  LIMIT,
+  ordered,
+  seqOf,
+  sourceOf,
+  textOf,
+} from './state.ts'
 import { PASS } from './turn.ts'
 import { transcriptBack } from './window.ts'
 
@@ -421,4 +430,56 @@ export let answerOf = async (
   let turn = turnAt(entries, calls, whole, replied)
   let reply = replyOf(turnOf(entries.slice(0, turn?.through)), naming)
   return { ...reply, mark: turn?.mark, given: turn?.given ?? [] }
+}
+
+/** The first completed reply whose ask read `input`. An ask can finish while
+ * newer words wait, and a retry can arrive after later turns have answered.
+ * Intermediate prose beside a tool call belongs to the unfinished turn. */
+export let answerFor = async (
+  g: Graph,
+  session: Eid,
+  input: Eid,
+): Promise<(Reply & { failed?: true }) | undefined> => {
+  let [given] = await g.get([input], ['entry'])
+  if (!given || comp(given, 'entry')?.session != session) return
+  let seq = seqOf(given)
+  let rows = await g.read(
+    line`.entry.session=${session} .entry.seq>${seq} (.ask|.output|.call) !notice .order=entry.seq ?entry ?ask ?attempt ?interrupted ?output ?call ?reasoning ?exception ?refusal ?content`,
+  )
+  let asks = rows.filter((b) =>
+    b.ask && b.attempt && attemptState(b) == 'completed' &&
+    typeof comp(b, 'ask')?.through == 'string'
+  )
+  let sources = new Map<string, Bundle[]>()
+  let calls = new Set<string>()
+  for (let b of rows) {
+    let call = comp(b, 'call')?.source
+    if (typeof call == 'string') calls.add(call)
+    let source = sourceOf(b)
+    if (!source) continue
+    let outputs = sources.get(source) ?? []
+    outputs.push(b)
+    sources.set(source, outputs)
+  }
+  let through = new Map((await g.get(
+    [...new Set(asks.map((b) => String(comp(b, 'ask')?.through)))],
+    ['entry'],
+  )).map((b) => [b.entity.eid, b]))
+  for (let b of asks) {
+    if (calls.has(b.entity.eid)) continue
+    let last = through.get(String(comp(b, 'ask')?.through))
+    if (!last || comp(last, 'entry')?.session != session || seqOf(last) < seq) {
+      continue
+    }
+    let outputs = sources.get(b.entity.eid)?.filter((o) => !o.reasoning)
+    if (outputs?.length) {
+      return {
+        ...replyOf(outputs),
+        ...outputs.some((o) => o.refusal || o.exception)
+          ? { failed: true }
+          : {},
+      }
+    }
+    return { text: PASS }
+  }
 }

@@ -3,24 +3,33 @@
 import { type Item, type Model, ModelError, type Request } from '@yaks/model'
 import { equal, test } from '@yaks/testing'
 import { transcript } from '@yaks/session'
+import { standIn } from '@yaks/session/who'
+import { begin } from './agent.ts'
+import { defaultUsing } from './default.ts'
 import { harness } from './testing.ts'
 import { local } from './local.ts'
 import { carrying, turns } from './turns.ts'
 
 let asked: Request[] = []
+let answeringChat = Promise.withResolvers<void>()
+let finishChat = Promise.withResolvers<void>()
 // Says how many words it was given in all; a request saying "spent" meets a
 // spent allowance.
-let fake: Model = (req) => {
+let fake: Model = async (req) => {
   asked.push(req)
-  let said = req.items.filter((i) => i.kind == 'user').length
-  if (JSON.stringify(req.items).includes('spent')) {
-    return Promise.reject(new ModelError('limit', 'The plan is spent'))
+  let words = req.items.filter((i) => i.kind == 'user')
+  if (words.at(-1)?.text.includes('Chat during a knock')) {
+    answeringChat.resolve()
+    await finishChat.promise
   }
-  return Promise.resolve({
+  if (JSON.stringify(req.items).includes('spent')) {
+    throw new ModelError('limit', 'The plan is spent')
+  }
+  return {
     id: crypto.randomUUID(),
     model: req.model,
-    items: [{ kind: 'assistant', text: `heard ${said}` }],
-  })
+    items: [{ kind: 'assistant', text: `heard ${words.length}` }],
+  }
 }
 
 let h = await harness()
@@ -66,6 +75,7 @@ let texts = (reply: Awaited<ReturnType<Model>>) =>
 let first = await step('c1', 'ask-1', 'Hi', 'What is open?')
 let second = await step('c1', 'ask-2', 'And now?')
 let again = await step('c1', 'ask-2', 'And now?')
+let firstAgain = await step('c1', 'ask-1', 'Hi', 'What is open?')
 let [row] = await h.g.get([carrying('c1')], ['session', 'filed'])
 let session = row as Record<string, Record<string, unknown>>
 let spent = await step('c2', 'ask-3', 'spent').catch((e) => e.code)
@@ -86,6 +96,48 @@ let later = await carryOn(
 let lines = (await transcript(h.g, carrying('c3'))).flatMap((b) =>
   b.content ? [[(b.content as { body: string }).body, !!b.output]] : []
 )
+
+let owner = crypto.randomUUID()
+await h.g.apply([{ entity: { eid: owner }, person: {} }])
+let locus = await begin(h.g, 'Before opening chat', {
+  by: owner,
+  persona,
+  project,
+  using: await defaultUsing(h.g),
+})
+await a.idle(locus)
+let relay = await standIn(h.g, 'tunnel', crypto.randomUUID(), by, owner)
+let askLocus = turns(h.g, relay, { session: locus }, owner)
+let chat = (conversation: string, call: string, text: string) => ({
+  model: 'any',
+  conversation,
+  call,
+  items: said(text),
+  tools: [],
+})
+let chatReply = await askLocus(
+  chat('operator chat', 'chat request', 'From chat'),
+)
+let phone = chat('phone', 'phone request', 'From phone')
+let phoneReply = await askLocus(phone)
+let chatAgain = await askLocus(
+  chat('operator chat', 'chat request', 'From chat'),
+)
+let stranger = await standIn(h.g, 'tunnel', crypto.randomUUID(), by)
+let denied = await turns(h.g, stranger, { session: locus }, owner)(phone)
+  .catch((error) => error.code)
+let chatDuringKnock = chat(
+  'operator chat',
+  'third request',
+  'Chat during a knock',
+)
+let waiting = askLocus(chatDuringKnock)
+await answeringChat.promise
+await a.send(locus, 'New words while chat is being answered', owner)
+finishChat.resolve()
+let firstWithKnock = await waiting
+await a.idle(locus)
+let retriedWithKnock = await askLocus(chatDuringKnock)
 await a.close()
 
 test('a turn is answered by the session carrying its conversation', () => {
@@ -100,6 +152,7 @@ test('one session carries a conversation, wearing the persona in its project', (
 
 test('a step asked again is the same turn, answered once', () => {
   equal(texts(again), ['heard 2'])
+  equal(texts(firstAgain), ['heard 1'])
   equal(asked.filter((r) => r.conversation == carrying('c1')).length, 2)
 })
 
@@ -123,4 +176,17 @@ test('a conversation begins here with what was said in it before', () => {
 test('what was said before is read once, and the step is one turn', () => {
   equal(texts(later), ['heard 4'])
   equal(asked.filter((r) => r.conversation == carrying('c3')).length, 2)
+})
+
+test('the owner’s chat and phone reach the same native locus', () => {
+  equal(texts(chatReply), ['heard 2'])
+  equal(texts(phoneReply), ['heard 3'])
+  equal(texts(chatAgain), ['heard 2'])
+  equal(denied, 'arguments')
+})
+
+test('a chat request returns its own reply while newer words are answered', () => {
+  equal(texts(firstWithKnock), ['heard 4'])
+  equal(texts(retriedWithKnock), ['heard 4'])
+  equal(asked.filter((r) => r.conversation == locus).length, 5)
 })

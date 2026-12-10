@@ -80,7 +80,7 @@ let turning = (host: Host, operator?: Turns): Route[] =>
           )
         }
         return await answering(
-          turns(host.graph, actor, operator),
+          turns(host.graph, actor, operator, host.config.person),
           reporting(host, TURN),
         )(request)
       },

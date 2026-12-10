@@ -9,7 +9,7 @@
 // machine offers its runs (@yaks/session/accounts), never the serving
 // process's own login.
 //
-// Each conversation there is one native session here, its eid derived from
+// By default each conversation there is one native session here, its eid derived from
 // the conversation's, started on its first turn wearing the persona the
 // config names, filed in its project and asking its provider, and beginning
 // with what was said in the conversation before (@yaks/model/step
@@ -32,6 +32,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { type Item, type Model, ModelError } from '@yaks/model'
 import { turnWords } from '@yaks/model/step'
 import {
+  answerFor,
   answerOf,
   CONTENT,
   ENTRY,
@@ -43,18 +44,17 @@ import { changes } from '@yaks/session/wait'
 import { begin } from './agent.ts'
 import { usingNamed } from './runs.ts'
 
-/** Who answers a turn here: the persona the session wears and the project it
- * is filed in, each by eid, number or name, and the provider it asks, with
- * the model where that provider is not the default's. */
-export type Turns = {
+/** Use the owner's existing native Operator session, or start a session for
+ * each conversation with its own persona, project and model selection. */
+export type Turns = { session: string } | {
   persona: string
   project: string
-  provider: string
+  provider?: string
   model?: string
 }
 
 // A transcript still working on what it was given.
-let WORKING = ['pending', 'running']
+let WORKING = ['pending', 'running', 'queued']
 
 /** The native session here that carries on the conversation `conversation`
  * held on another host. */
@@ -83,7 +83,12 @@ export let saidBefore = (session: Eid, earlier: Item[]): Bundle[] =>
  * with the newest words (@yaks/model/step `turnWords`). A turn that ends at a spent allowance fails as `limit`, and one
  * that fails otherwise as `provider`, so the asking host may answer it
  * another way. */
-export let turns = (g: Graph, actor: Actor, options: Turns): Model => {
+export let turns = (
+  g: Graph,
+  actor: Actor,
+  options: Turns,
+  person?: string,
+): Model => {
   let address = async (said: string, kind: string) =>
     (await g.address([said], kind)).get(said) ?? said
   return async (req) => {
@@ -97,38 +102,58 @@ export let turns = (g: Graph, actor: Actor, options: Turns): Model => {
         'A turn is words, by somebody, in a named conversation',
       )
     }
-    let session = carrying(conversation)
-    // A new session's first words carry the model it asks, as every first
-    // input does; later words keep it.
-    let [held] = await g.get([session], ['session'])
-    let using = held?.session
-      ? undefined
-      : await usingNamed(g, options.provider, options.model)
-    if (using) {
-      await begin(g, undefined, {
-        eid: session,
-        by: actor.by,
-        via: actor.via,
-        persona: await address(options.persona, 'persona'),
-        project: await address(options.project, 'project'),
-        using,
-        title: body.split('\n', 1)[0].slice(0, 160),
-        lines: saidBefore(session, earlier),
-      })
+    let session: Eid
+    let using
+    if ('session' in options) {
+      if (!req.call) {
+        throw new ModelError('arguments', 'A turn must name its request')
+      }
+      session = await address(options.session, 'session')
+      await ownTurn(g, actor, session, person)
+    } else {
+      session = carrying(conversation)
+      // A new transcript starts with the selected model and the past words.
+      let [held] = await g.get([session], ['session'])
+      using = held?.session
+        ? undefined
+        : await usingNamed(g, options.provider, options.model)
+      if (using) {
+        await begin(g, undefined, {
+          eid: session,
+          by: actor.by,
+          via: actor.via,
+          persona: await address(options.persona, 'persona'),
+          project: await address(options.project, 'project'),
+          using,
+          title: body.split('\n', 1)[0].slice(0, 160),
+          lines: saidBefore(session, earlier),
+        })
+      }
     }
     let { input } = await take(g, {
       session,
       body,
       by: actor.by,
-      ...req.call ? { id: req.call } : {},
+      ...req.call
+        ? {
+          id: 'session' in options
+            ? JSON.stringify(['operator turn', session, conversation, req.call])
+            : req.call,
+        }
+        : {},
       ...using ? { using } : {},
     })
     for await (let done of changes(g, { signal: req.signal })) {
       req.signal?.throwIfAborted()
-      let status = await entryStatus(g, session)
-      if (!WORKING.includes(status)) {
-        let answer = await answerOf(g, session)
-        if (status == 'failed' || answer.broke) {
+      let exact = await answerFor(g, session, input)
+      let status = exact ? undefined : await entryStatus(g, session)
+      let ended = status && !WORKING.includes(status)
+        ? await answerOf(g, session)
+        : undefined
+      let answer = exact ??
+        (ended?.given.some((b) => b.entity.eid == input) ? ended : undefined)
+      if (answer) {
+        if (exact?.failed || status == 'failed' || answer.broke) {
           throw new ModelError(
             answer.fault ? 'provider' : 'limit',
             answer.fault ?? answer.text,
@@ -140,8 +165,32 @@ export let turns = (g: Graph, actor: Actor, options: Turns): Model => {
           items: [{ kind: 'assistant', text: answer.text }],
         }
       }
+      if (ended) break
       if (done) break
     }
     throw new ModelError('unreachable', 'the turn ended before its reply')
+  }
+}
+
+// The tunnel resolves the owner server-side and stamps its stand-in. The
+// relay remains the writer of the words it submits.
+let ownTurn = async (g: Graph, actor: Actor, session: Eid, person?: string) => {
+  let owner = person && ((await g.address([person])).get(person) ?? person)
+  let [relay] = actor.via ? await g.get([actor.via], ['session']) : []
+  let source = relay?.session as Comp | undefined
+  if (
+    !owner || source?.door != 'tunnel' || source.person != owner ||
+    source.persona != actor.by
+  ) {
+    throw new ModelError('arguments', 'This turn belongs to the machine owner')
+  }
+  let [target] = await g.get([session], ['session', 'native'])
+  if (
+    !target?.native || (target.session as Comp | undefined)?.operator != true
+  ) {
+    throw new ModelError(
+      'provider',
+      'The native Operator session is unavailable',
+    )
   }
 }
