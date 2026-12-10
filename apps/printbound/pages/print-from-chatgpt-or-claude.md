@@ -17,7 +17,9 @@ over every order before it is printed.
 [Connect it to ChatGPT](#chatgpt) · [Connect it to Claude](#claude) ·
 [What to say](#ask) · [What happens next](#next)
 
-Both assistants ask for PrintBound's address. Copy it from here:
+ChatGPT and Claude let you add services like PrintBound to the chat; their
+menus call one a "custom MCP server" or a "custom connector". Either way they
+ask for its address. Copy it from here:
 
 ```prompt PrintBound's address
 https://printbound.net/mcp
@@ -28,14 +30,15 @@ https://printbound.net/mcp
 1. In ChatGPT, open **Plugins** and press **+**.
 2. Choose **Add custom MCP server**.
 3. Name it **PrintBound** and paste the address above.
-4. Choose **OAuth** for authentication, accept the notice and press
-   **Create**.
+4. Choose **OAuth** for authentication (that means you sign in to PrintBound
+   with your email), accept the notice and press **Create**.
 5. A PrintBound sign-in page opens. Enter your email, type the code we email
    you and press **Continue**.
 
 No **Add custom MCP server** choice? Some ChatGPT plans and work accounts don't
-offer it yet. You can still
-[upload your book's PDF in the studio](studio#new) and order it there.
+offer it yet. You can still upload your book's PDF in our
+[book studio](studio#new), the page on this site where you order a book, and
+order it there.
 
 <h2 id="claude">Connect PrintBound to Claude.</h2>
 
@@ -60,12 +63,12 @@ to print, with the words painted into the art. Then, in the same chat:
 Print this as a picture book with PrintBound: use the pages we made, in order, with the cover we made as the front. Show me a preview, then a quote for one hardcover.
 ```
 
-**A story you wrote together, in words.** Claude doesn't draw pictures, so in
-Claude, and in ChatGPT too, PrintBound can lay out a story told in words as a
-6×9 paperback. Say "Print our story as a paperback with PrintBound."
+**A story told in words.** Claude doesn't draw pictures, but in Claude or
+ChatGPT, PrintBound can lay out a story you wrote together as a 6×9 paperback.
+Say "Print our story as a paperback with PrintBound."
 
-**A finished PDF.** [Upload it in the studio](studio#new) instead, and you see
-the pages, the price and the dates the same way.
+**A finished PDF.** Upload it in our [book studio](studio#new) instead, and you
+see the pages, the price and the dates the same way.
 
 <h2 id="next">What happens next.</h2>
 
