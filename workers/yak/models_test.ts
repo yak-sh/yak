@@ -361,7 +361,7 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
     assertEquals((await v.spent()).meter!.models, MONTH)
     let [cost] = await v.read(`.entry.session=${session}&.cost&*`)
     assertEquals(cost.cost, { dollars: 0.125, reported: true })
-    let [built] = await v.read(`.entity.eid=${build}&.build&*`)
+    let [built] = await v.read(`.entity.eid=${build} .fields=build.cost`)
     assertEquals((built.build as Comp).cost, 0.125)
     let blocked = crypto.randomUUID()
     await v.send('/apply', asking(blocked, SEED))
