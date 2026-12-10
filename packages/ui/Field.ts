@@ -207,7 +207,7 @@ export let native = (c: Colors): Native => ({
   'Field-bare': { color: c.text },
 })
 
-/** Empty, typed in, typed in with the caret shown, and bare. */
+/** Empty, typed in, typed in with the caret shown, bare, and a file. */
 export let specimens = (): Specimen[] => [
   [
     'Field, empty',
@@ -239,6 +239,10 @@ export let specimens = (): Specimen[] => [
       value: 'set',
       'aria-label': 'Note',
     }),
+  ],
+  [
+    'Field, file',
+    h(Field, { type: 'file', 'aria-label': 'A file' }),
   ],
   [
     'Invalid',
