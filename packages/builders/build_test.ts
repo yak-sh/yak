@@ -17,6 +17,7 @@ import { CallError, type Runner, runner, toolEid } from '@yaks/tools'
 import { marksDoc } from '@yaks/kernel/vocab'
 import { ids, noon, shop } from './testing.ts'
 import { buildFor, current, outputFor, selected } from './build.ts'
+import { sync } from './deps.ts'
 import { answer as answerWrites } from './answer.ts'
 import { BUILD_OF, buildOf, key, OUTPUT_OF, outputOf } from './key.ts'
 import { adapted, lengthened, modelTool, render, shortened } from './model.ts'
@@ -746,6 +747,33 @@ test('unrelated changes read a bounded number of rows with many builders', async
   assertEquals(failed, [])
   assert(count < 8, `${count} rows read for 32 unrelated builders`)
   console.log(`32 builders, unrelated graph batch: ${count} rows read`)
+})
+
+test('a builder whose stored query no longer reads fails only itself', async () => {
+  let reported: unknown[] = []
+  let { g } = await shop({ report: (err) => void reported.push(err) }, [], [
+    code(),
+  ])
+  // Stored before a release took project.revision away: it still listens.
+  await g.apply([{
+    entity: { eid: 'stale' },
+    builder: {
+      query: '.doc.title=Source&.project.revision=1',
+      to: toolEid('code'),
+      immediate: true,
+    },
+  }, builder()], { trusted: true })
+  await g.apply(
+    await g.storage.tx((tx) => sync(tx, 'stale', ['component:doc'])),
+    { trusted: true },
+  )
+  await g.apply([source('a')])
+  await g.apply([source('b')])
+  assertEquals((await one(g, 'b'))?.doc, { title: 'Source', body: 'first' })
+  assert(await runOf(g, ['a']), 'the other builder still built')
+  let told = reported.map(String).filter((r) => r.includes('builder stale'))
+  assertEquals(told.length, 1)
+  assertStringIncludes(told[0], 'project.revision')
 })
 
 test('an authored using value and its admitted form have one key', async () => {

@@ -7,9 +7,9 @@ import type { Bundle, Comp, Hook } from '@yaks/graph'
 import { comps, dead } from '@yaks/graph/bundle'
 import { guard } from '@yaks/graph/guard'
 import { resolve } from '@yaks/graph/identity'
-import { after, each } from '@yaks/fp'
+import { after, each, isPromise } from '@yaks/fp'
 import { and, eq, list } from '@yaks/query'
-import type { Vocab } from '@yaks/vocab'
+import { Unknown, type Vocab } from '@yaks/vocab'
 import { step, steps } from './steps.ts'
 import { type Options, reconcile } from './build.ts'
 
@@ -113,11 +113,7 @@ let apply = (
     if (!builders.length) return []
     let writes: Bundle[] = []
     for (let builder of builders) {
-      writes.push(
-        ...(yield* step(
-          reconcile(tx, builder, { ...here, vocab }, undefined, false),
-        )).writes,
-      )
+      writes.push(...(yield* step(reconciled(tx, builder, vocab, here))).writes)
     }
     if (!writes.length) return []
     let made = resolve(writes, vocab, {}, () => crypto.randomUUID())
@@ -127,3 +123,36 @@ let apply = (
     yield* step(tx.patch(made.filter((b) => !dead(b))))
     return made
   })
+
+// A builder whose stored query no longer reads (a release took away a word it
+// names, or the grammar moved on) fails only its own work. The write that
+// woke it commits, and the builder is reported by its eid, once per query in
+// this process, as @yaks/workflow reports a step that cannot run.
+let told = new Set<string>()
+let reconciled = (
+  tx: Parameters<Hook>[1],
+  builder: Bundle,
+  vocab: Vocab,
+  here: Here,
+) => {
+  let unread = (err: unknown) => {
+    if (!(err instanceof Unknown || err instanceof SyntaxError)) throw err
+    let said = `${builder.entity.eid} ${(builder.builder as Comp).query}`
+    if (!told.has(said)) {
+      told.add(said)
+      here.report?.(
+        new Error(
+          `builder ${builder.entity.eid} skipped: its query no longer reads: ${err.message}`,
+          { cause: err },
+        ),
+      )
+    }
+    return { plans: [], writes: [] }
+  }
+  try {
+    let out = reconcile(tx, builder, { ...here, vocab }, undefined, false)
+    return isPromise(out) ? out.catch(unread) : out
+  } catch (err) {
+    return unread(err)
+  }
+}

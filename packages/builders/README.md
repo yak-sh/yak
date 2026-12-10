@@ -229,7 +229,12 @@ immediate builder, `watches` and `effects` where a door or a wake does, and
 writes the build's `failed{reason}` under its attempt key, as a refused answer
 does, and `report` in the same options hears it, unless it was a refusal. A
 process without the tool writes the call as ever; `code()`'s `run` is the same
-answer, so a runner holding the tool makes the same outputs.
+answer, so a runner holding the tool makes the same outputs. Without a `report`
+in the options, the host's reporter hears it.
+
+An immediate builder whose stored query no longer reads (it names a word a
+release took away) fails only its own work: the write that woke it commits, and
+`report` hears the builder's eid and the refusal once per query in the process.
 
 Per output, a code tool answered by a runner writes about 11 entities in three
 transactions after the plan (the claim; the output, result and execution; the
