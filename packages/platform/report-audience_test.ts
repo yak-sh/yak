@@ -2,6 +2,7 @@ import { equal, test } from '@yaks/testing'
 import { door } from '@yaks/tracker/report'
 import { reportAudience } from './report-audience.ts'
 import { CHECK } from './bots.ts'
+import { GRANT } from './routes.ts'
 
 let chrome = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36'
@@ -71,4 +72,15 @@ test('the apex still accepts native shell reports without requiring a user agent
   await handle(post(shell, native))
   equal(counts, [{ bot: 1 }, { bot: 1 }, { verified: 1 }, { bot: 1 }])
   equal(filed, ['shell /app/', 'shell /app/'])
+})
+
+test("an app's own worker reporting through env.APP is filed, whatever its user agent", async () => {
+  let counts: object[] = [], filed: string[] = []
+  let worker = post(report)
+  worker.headers.set(GRANT, 'sealed')
+  await door({
+    ...reportAudience(worker, 'app', (count) => counts.push({ ...count })),
+    file: (b) => filed.push(b.message),
+  })(worker)
+  equal([counts, filed], [[], [report.message]])
 })
