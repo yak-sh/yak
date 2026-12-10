@@ -1,5 +1,6 @@
 // A lent executor keeps the original ask while a separately hosted generation
 // runs. Private requests and receipts cross durable steps by reference only.
+import { fromBase64, toBase64 } from '@yaks/fp'
 import {
   type Mark,
   type Model,
@@ -18,11 +19,13 @@ export type Executor = {
   resume: (call: string) => Promise<Reply | undefined>
 }
 
-// The items that carry bytes, frozen as arrays of numbers.
+// The items that carry bytes, frozen as base64. As arrays of numbers, the
+// form older requests keep, two 5 MB reference images took 117 MiB of heap to
+// freeze: more than the Store that freezes them has.
 type Media = 'image' | 'document'
 type FrozenItem = Exclude<Request['items'][number], { kind: Media }> | {
   kind: Media
-  bytes: number[]
+  bytes: string | number[]
   mediaType: string
   label: string
 }
@@ -50,10 +53,17 @@ export type FrozenModelRequest =
   & { items: FrozenItem[]; turnContext?: FrozenItem[] }
 
 let freeze = (item: Request['items'][number]): FrozenItem =>
-  'bytes' in item ? { ...item, bytes: [...item.bytes] } : item
+  'bytes' in item ? { ...item, bytes: toBase64(item.bytes) } : item
 
 let thaw = (item: FrozenItem): Request['items'][number] =>
-  'bytes' in item ? { ...item, bytes: Uint8Array.from(item.bytes) } : item
+  'bytes' in item
+    ? {
+      ...item,
+      bytes: typeof item.bytes == 'string'
+        ? fromBase64(item.bytes)
+        : Uint8Array.from(item.bytes),
+    }
+    : item
 
 export let frozenRequest = (req: Request): FrozenModelRequest => {
   let {

@@ -19,7 +19,8 @@ import {
   thawedRequest,
 } from '@yaks/model'
 
-export let RELEASE = 'yak-model-v1'
+// The release name wrangler.toml gives this Worker and its Workflow.
+export let RELEASE = 'yak-model-v2'
 
 /** Only references appear in Workflow parameters or results. */
 export type WorkflowBinding = {

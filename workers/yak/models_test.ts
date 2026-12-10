@@ -42,7 +42,7 @@ import { ctxOf } from './connections.ts'
 import { within } from './defects.ts'
 import { as as signedIn, visit } from './serving-probe.ts'
 import { cleanup, test, until } from '@yaks/testing'
-import { hosting } from './inference.ts'
+import { hosting, RELEASE } from './inference.ts'
 import { vale } from './models-probe.ts'
 import { COOKIE, seal } from './lib/token.ts'
 import { installPair, made } from '../../packages/workerd/testing.ts'
@@ -120,7 +120,7 @@ let hosted = async (dormancy = false) => {
     },
   }
   v.env.MODEL = {
-    version: () => Promise.resolve({ executor: 'yak-model-v1', id: 'live' }),
+    version: () => Promise.resolve({ executor: RELEASE, id: 'live' }),
     submit: (job) => submit(executorEnv, job),
   }
   let c = ctxOf(v.env, { person: ADA, role: 'owner' })
@@ -185,9 +185,9 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
   let session = crypto.randomUUID(), callId = crypto.randomUUID()
   let job = {
     call: callId,
-    executor: 'yak-model-v1',
-    request: `inference/yak-model-v1/${callId}/request`,
-    receipt: `inference/yak-model-v1/${callId}/receipt`,
+    executor: RELEASE,
+    request: `inference/${RELEASE}/${callId}/request`,
+    receipt: `inference/${RELEASE}/${callId}/receipt`,
   }
   let privateRequest = {
     call: callId,
@@ -415,9 +415,9 @@ for (let [dollars, claimed] of [[0.1, true], [0.2, false]] as const) {
     let ask = crypto.randomUUID()
     let job = {
       call: ask,
-      executor: 'yak-model-v1',
-      request: `inference/yak-model-v1/${ask}/request`,
-      receipt: `inference/yak-model-v1/${ask}/receipt`,
+      executor: RELEASE,
+      request: `inference/${RELEASE}/${ask}/request`,
+      receipt: `inference/${RELEASE}/${ask}/receipt`,
     }
     await v.env.MODEL_RECEIPTS!.put(
       job.request,

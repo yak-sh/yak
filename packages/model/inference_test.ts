@@ -2,10 +2,12 @@
 // failed delivery cannot purchase another answer for the same ask.
 import { equal, test, throws } from '@yaks/testing'
 import {
+  frozenRequest,
   infer,
   type InferenceHost,
   type InferenceReceipt,
   inferenceReply,
+  thawedRequest,
 } from './inference.ts'
 import {
   type Mark,
@@ -188,4 +190,22 @@ test('a budget refusal before paid submission keeps a final unsubmitted outcome'
     reason: 'Account budget spent',
   })
   await throws(() => inferenceReply(state.saved!), /Account budget spent/)
+})
+
+let dot = {
+  kind: 'image' as const,
+  bytes: new Uint8Array([0, 1, 254, 255]),
+  mediaType: 'image/png',
+  label: 'dot',
+}
+
+test('a frozen request keeps an image as compact text and thaws its bytes', () => {
+  let frozen = frozenRequest({ model: 'm', items: [dot], tools: [] })
+  equal(frozen.items, [{ ...dot, bytes: 'AAH+/w==' }])
+  equal(thawedRequest(frozen).items, [dot])
+})
+
+test('a request frozen with its bytes as numbers still thaws', () => {
+  let older = { model: 'm', items: [{ ...dot, bytes: [0, 1, 254, 255] }] }
+  equal(thawedRequest(older as never).items, [dot])
 })

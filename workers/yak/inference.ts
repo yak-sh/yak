@@ -25,7 +25,12 @@ import {
   submitCall,
 } from '@yaks/model'
 import { capture } from '@yaks/tracker/report'
-import { type FrozenRequest, type Kernel, serves } from '../model/worker.ts'
+import {
+  type FrozenRequest,
+  type Kernel,
+  RELEASE,
+  serves,
+} from '../model/worker.ts'
 import { plugins } from '../model/config.ts'
 import { blobPrefix } from './blob-key.ts'
 import { egressOf } from './outbound.ts'
@@ -41,7 +46,7 @@ import { frozen as freeze, granted } from './providers.ts'
 import { names } from './provider-names.ts'
 import { serving } from './config.ts'
 
-export let RELEASE = 'yak-model-v1'
+export { RELEASE }
 type PrivateRequest = FrozenRequest & {
   app: string
   price?: Price
@@ -200,7 +205,12 @@ export let lending = async (
     submit: async (call, req) => {
       let [ask] = await at.graph.get([call])
       let pinned = ask?.inference as Comp | undefined
-      let job = identity(call, String(pinned?.executor ?? RELEASE))
+      // An ask whose request was never frozen bought nothing, so it moves
+      // to this release; a frozen one stays with the release that froze it.
+      let job = identity(
+        call,
+        pinned?.request ? String(pinned.executor) : RELEASE,
+      )
       validate(job)
       if (!pinned?.request) {
         if (!enabled || !at.env.MODEL) throw new ModelError('unbound')
