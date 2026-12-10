@@ -19,11 +19,11 @@ deno add jsr:@yaks/project
   `filed.project` is a reference declared `death: detach`, so deleting a project
   removes that reference instead of deleting the tasks. A project filed under
   another project is its sub-project (below).
-- `board{query}` — a saved filter over the portfolio. A board is its query.
-  Membership is never stored — there is no row saying this task is on that board
-  — so a board is always current, and a task that starts matching is on it with
-  nothing to reconcile. The empty query selects nothing, which is what a board
-  nobody has written a filter for should show.
+- `board{query, view, columns}` — a saved filter over the portfolio, with
+  optional display preferences. `view` chooses the opening view and `columns`
+  chooses which components the Table shows. Only `query` determines membership:
+  a task appears as soon as it matches, with nothing to reconcile. The empty
+  query selects nothing.
 - `venture{phase, tagline, site}` — a business being built. It has a phase —
   `building`, `launching` or `live` — separate from a task's completion status.
   A venture put away for good wears [@yaks/kernel](../kernel)'s `archived`.

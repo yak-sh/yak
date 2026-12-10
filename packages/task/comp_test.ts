@@ -33,10 +33,10 @@ test('status is readable and routable, and nobody can write it', () => {
   assertEquals(team.aim('task.status'), [{ comp: 'task', prop: 'status' }])
 })
 
-test('a board is a query — there is no membership property anywhere', () => {
-  assertEquals(team.comp('board')!.writable, ['query'])
+test('a board has a writable query and no stored membership reference', () => {
+  assert(team.comp('board')!.writable.includes('query'))
   assertEquals(team.prop('board', 'query')!.scalar, 'query')
-  // nothing in the vocabulary points a task at a board, in either direction
+  // Nothing in the team vocabulary points a task at a board.
   for (let [comp, prop] of team.refProps()) {
     assert(
       team.prop(comp, prop)!.ref != 'board',

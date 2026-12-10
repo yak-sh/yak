@@ -2,9 +2,15 @@
 // door, and everything else lands.
 
 import { test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+  assertThrows,
+} from '@std/assert'
 import { type Bundle, Refused } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
+import { whole } from '@yaks/query'
 import { unroutable } from './guard.ts'
 import { team, teamGraph } from './testing.ts'
 
@@ -73,6 +79,31 @@ let empty = holding()
 test('the graph keeps a good board', () => {
   empty.apply(board('.task.status=open'))
   assertEquals((empty.read('.board&*') as unknown[]).length, 1)
+})
+
+test('changing board display preferences leaves its saved filter in use', () => {
+  let g = holding(board('.task.status=open'), [
+    { entity: { eid: 'todo' }, task: {} },
+    { entity: { eid: 'finished' }, task: {}, completed: {} },
+  ])
+  g.apply([{
+    entity: { eid: 'b1' },
+    board: { view: 'Table', columns: ['task'] },
+  }])
+  let [saved] = g.read('.board&*') as Bundle[]
+  assertEquals(saved.board, {
+    query: '.task.status=open',
+    view: 'Table',
+    columns: ['task'],
+  })
+  assert(
+    saved.board && typeof saved.board === 'object' &&
+      'query' in saved.board && typeof saved.board.query === 'string',
+  )
+  assertEquals(
+    (g.read(whole(saved.board.query)) as Bundle[]).map((b) => b.entity.eid),
+    ['todo'],
+  )
 })
 
 let good = holding(board('.task.status=open'))

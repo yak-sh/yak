@@ -904,17 +904,16 @@ equal(
 `toolDefinitionSchema` describes the metadata. `validateToolInput` clones
 arguments and supplies defaults before checking them. An argument sent as a
 string holding JSON (`"[…]"`, `"true"`, `"20"`) is read as the value it spells
-where the schema does not take a string and admits that value; where the schema
-also takes a string, only an array is read, since a list sent as one string is
-never one name while JSON text is a fair string. Models often send arguments
-that way, and this is the one place every tool reads them. A date or time
-argument is declared `"type": "string"` with `"format": "date"` (a day) or
-`"format": "date-time"` (an instant), and is written in the grammar a query's
-time literal is ([`timeSpan`](#time-phrases)): `2026-10-13`, `yesterday`,
-`3 days ago`, `in 5m`. It is read here once into one form, a `date` as the day
-the phrase falls on (`2026-10-13`) and a `date-time` as the UTC instant
-(`2026-10-13T04:00:00.000Z`), so no tool parses a date. Text that names no time
-is refused:
+when the schema admits that value but not a string. If the schema also admits a
+string, only a JSON array can be read as a value instead of text. If the schema
+admits an array but not a string, a bare value such as `"a"` is read as `["a"]`.
+A date or time argument is declared `"type": "string"` with `"format": "date"`
+(a day) or `"format": "date-time"` (an instant), and is written in the grammar a
+query's time literal is ([`timeSpan`](#time-phrases)): `2026-10-13`,
+`yesterday`, `3 days ago`, `in 5m`. It is read here once into one form, a `date`
+as the day the phrase falls on (`2026-10-13`) and a `date-time` as the UTC
+instant (`2026-10-13T04:00:00.000Z`), so no tool parses a date. Text that names
+no time is refused:
 `at: wants a day, like 2026-10-13, yesterday or 3 days ago, not
 "someday"`. Its
 optional third argument constructs the error for invalid arguments; tool callers
@@ -943,9 +942,10 @@ const tool = {
   },
 }
 equal(validateToolInput(tool, { ids: '["a", "b"]' }), { ids: ['a', 'b'] })
+equal(validateToolInput(tool, { ids: 'a' }), { ids: ['a'] })
 equal(
-  (await throws(() => validateToolInput(tool, { ids: 'a' }))).message,
-  'Invalid tool arguments: ids: wants an array, not a string',
+  (await throws(() => validateToolInput(tool, { ids: '[1]' }))).message,
+  'Invalid tool arguments: ids.0: wants a string, not a number',
 )
 ```
 
