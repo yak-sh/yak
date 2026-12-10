@@ -26,6 +26,11 @@ PrintBound both sell through it.
    reads as `env.LULU_KEY` and `env.LULU_SECRET`. The integration is data
    (packages/connections/lulu.json); the egress puts the key in.
 
+A seller missing the row, its contact, its font or its Lulu connection is its
+operator's to fix: the failure goes to the tracker, and the buyer is told only
+that printing is down. Preparing a document needs no Lulu connection; the first
+call to Lulu finds it missing.
+
 ## What its worker calls
 
 - `runtime(env, seller)` (`./runtime`): the service's ports for the app, from

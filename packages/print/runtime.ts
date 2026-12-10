@@ -6,7 +6,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { type Quote } from '@yaks/host/payments'
 import { type Order, type Review } from './fulfillment.ts'
 import { type Cost, lulu, type Printer, type Receipt } from './lulu.ts'
-import { type Binding, type Store, store } from '@yaks/store'
+import { type Binding, Refusal, type Store, store } from '@yaks/store'
 import { repository } from './orders.ts'
 import { documents } from './render.ts'
 import { products } from './layout.ts'
@@ -253,6 +253,58 @@ let review = async (
 // `printbound review`, `printbound refund`.
 let key = (seller: Seller) => seller.name.toLowerCase()
 
+/** A failure sent to the platform's tracker through the app's own door. */
+let reporter = (env: Environment) =>
+async (
+  error: unknown,
+  tags: Record<string, unknown>,
+) => {
+  let response = await env.APP.fetch('/report', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : '',
+      tags,
+      mechanism: 'catch',
+    }),
+  })
+  if (!response.ok) {
+    throw new Error('The platform could not record a print failure', {
+      cause: error,
+    })
+  }
+}
+
+/** A seller whose print setup is missing is its operator's to fix, never its
+ * buyer's: the tracker hears what is missing, and the buyer is told plainly
+ * that printing is down. */
+let unready = async (env: Environment, seller: Seller, missing: string) => {
+  await reporter(env)(new Error(`${seller.name} ${missing}`), {
+    location: 'print.setup',
+  })
+  return new Refusal(
+    `${seller.name} can't print books right now. We've been told and are fixing it.`,
+    503,
+  )
+}
+
+/** The printer of a seller with no Lulu connection yet: preparing a document
+ * needs no printer, so only a call to Lulu finds the setup missing. */
+let unconnected = (env: Environment, seller: Seller): Printer => {
+  let missing = async (): Promise<never> => {
+    throw await unready(env, seller, 'has no Lulu connection under LULU')
+  }
+  return {
+    quote: missing,
+    arrival: missing,
+    find: missing,
+    submit: missing,
+    status: missing,
+    cancel: missing,
+  }
+}
+
 /** The ports of the print service for the app `seller`, from its settings
  * row (`print_service`) and its Lulu connection. */
 export let runtime = async (
@@ -262,33 +314,28 @@ export let runtime = async (
 ): Promise<ServicePorts> => {
   let graph = store(env.APP)
   let [configured] = await graph.query<Settings>('.print_service&.limit=1')
-  if (!configured) {
-    throw new InputError(
-      'Set up this preview with its embedded font and print service configuration first',
-    )
-  }
-  let settings = configured.print_service, now = () => new Date().toISOString()
+  let settings = configured?.print_service
+  if (!settings) throw await unready(env, seller, 'has no print_service row')
   if (
     ![settings.margin, settings.hardcover ?? 0].every((cents) =>
       Number.isSafeInteger(cents) && cents >= 0
     ) || !settings.contact
   ) {
-    throw new Error(`${seller.name} has incomplete seller configuration`)
+    throw await unready(env, seller, 'has incomplete print_service settings')
   }
+  let now = () => new Date().toISOString()
   let preview = settings.preview === true
-  let printer = preview ? fixturePrinter(graph, now) : lulu({
-    key: env.LULU_KEY ?? '',
-    secret: env.LULU_SECRET ?? '',
-    base: settings.sandbox
-      ? 'https://api.sandbox.lulu.com'
-      : 'https://api.lulu.com',
-    fetch: call,
-  })
-  if (!preview && (!env.LULU_KEY || !env.LULU_SECRET)) {
-    throw new InputError(
-      'The print seller must connect its authorized Lulu account before taking orders',
-    )
-  }
+  let connected = !!env.LULU_KEY && !!env.LULU_SECRET
+  let printer = preview ? fixturePrinter(graph, now) : connected
+    ? lulu({
+      key: env.LULU_KEY!,
+      secret: env.LULU_SECRET!,
+      base: settings.sandbox
+        ? 'https://api.sandbox.lulu.com'
+        : 'https://api.lulu.com',
+      fetch: call,
+    })
+    : unconnected(env, seller)
   let ports: ServicePorts = {
     store: graph,
     orders: repository(graph),
@@ -344,8 +391,8 @@ export let runtime = async (
         : review(graph, order, settings.reviewer, seller),
     begin: (draft) => {
       if (!settings.font && !(draft.interior && draft.cover)) {
-        throw new InputError(
-          'Configure the licensed embedded font before preparation',
+        return unready(env, seller, 'has no font in print_service').then(
+          (no) => Promise.reject(no),
         )
       }
       let spec = products[String(draft.product ?? settings.product)]
@@ -499,24 +546,7 @@ export let runtime = async (
         ? { id: result.refund_sent.reference }
         : null
     },
-    report: async (error, tags) => {
-      let response = await env.APP.fetch('/report', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          message: error instanceof Error ? error.message : String(error),
-          stack: error instanceof Error ? error.stack : '',
-          tags,
-          mechanism: 'catch',
-        }),
-      })
-      if (!response.ok) {
-        throw new Error(
-          'The platform could not record a print provider failure',
-          { cause: error },
-        )
-      }
-    },
+    report: reporter(env),
   }
   return ports
 }

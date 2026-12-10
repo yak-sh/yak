@@ -306,5 +306,23 @@
       "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
       "immediate": true
     }
+  },
+  {
+    "entity": {
+      "eid": "3b8044b4-2044-4d30-b0ed-738da250690e"
+    },
+    "doc": {
+      "title": "CrayonBloom's print settings",
+      "body": "How @yaks/print sells CrayonBloom's prints: coloring books on 60# uncoated white, priced at Lulu's cost to the cent with no margin, printed through CrayonBloom's own Lulu connection, and each paid order read by its reviewer before it goes to the printer."
+    },
+    "print_service": {
+      "preview": false,
+      "font": "48e6c5d5ad1d01599d374ecb817e15890d1feb3b8a3a88e527d44c90389e1f06",
+      "product": "coloring",
+      "margin": 0,
+      "exact": true,
+      "contact": "hello@crayonbloom.com",
+      "reviewer": "50ec3cb5-8d01-4d94-8607-1b23d30cc3e2"
+    }
   }
 ]
