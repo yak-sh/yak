@@ -381,9 +381,9 @@ kept — recipes in grams, one photo each, nobody mailed on a Sunday. It is the
 place for that when they say it, and the about tool returns the notes of every
 app in reach. Call guide with page notes for the whole thing.
 
-When the person says how they want something built or handled — grams not
-cups, soft and not technical, always show them the link, never mail anybody on
-a Sunday — keep their words with store_memory_save, as they said them, with a
+When the person says what an app is for or how they want it built or handled
+— the business it serves and who pays for it, grams not cups, never mail
+anybody on a Sunday — keep their words with store_memory_save, as they said them, with a
 line of context where the words need it: a paraphrase loses what they said,
 and nobody afterwards can get it back. A memory is also yours to use: a note
 on how or why you built something is worth keeping the same way. Memories are
