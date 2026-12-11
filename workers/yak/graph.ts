@@ -113,7 +113,8 @@ import {
   prepareCredentialWrites,
 } from '@yaks/platform/credential-draft-move'
 import type { Context as Reported } from '@yaks/tracker/report'
-import { planting } from './provider-names.ts'
+import { installedProviders } from '@yaks/model/graph'
+import { planting, providerRows } from './provider-names.ts'
 import { APP_REWIND, bookmarks, RESTORING } from './bookmarks.ts'
 import { handoff } from '@yaks/durable-object/rewind'
 import { mint, minted as mintedEid } from '@yaks/graph/mint'
@@ -1922,6 +1923,9 @@ export class Store extends Durable {
     this.#schema(fitted, defect)
     if (blank && installed(drive) != null) this.#bornMoved()
     let app = this.#get('app')
+    let catalogue = app && !meta
+      ? [installedProviders(() => providerRows(this.#bind))]
+      : []
     // Each incarnation binds declared effects to its host capabilities.
     // An effect writes back through the kernel's own door — a new batch
     // through this graph's `apply()`, trusted — so what a letter came to is
@@ -2148,6 +2152,7 @@ export class Store extends Durable {
             ...options,
             plugins: [
               ...options.plugins ?? [],
+              ...catalogue,
               ...app
                 ? [sessionAccess(app, (actor) => this.#authority(actor))]
                 : [],
@@ -2462,6 +2467,7 @@ export class Store extends Durable {
               }]
               : []),
             ...options.plugins ?? [],
+            ...catalogue,
             // The Store lends the caller's standing.
             this.#vouching,
             ...(meta

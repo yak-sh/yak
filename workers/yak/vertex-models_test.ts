@@ -45,6 +45,9 @@ let app = await vale(() => ({}), {
     VAULT: d1() as unknown as D1Like,
     VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
     MODEL_FETCH: (input, init) => {
+      if (init?.redirect == 'error') {
+        throw new TypeError('Workers does not support the error redirect mode')
+      }
       let url = new URL(String(input))
       if (url.hostname == 'developers.cloudflare.com') {
         return Promise.resolve(
@@ -122,6 +125,14 @@ test('Vertex text and images use the app and Operator space budget', async () =>
   assertEquals(direct.said.response, 'Gemini answered.')
   assertAlmostEquals((await app.spent()).meter!.models, TEXT_COST, 1e-9)
 
+  // A store opened before Vertex was shipped has no provider row for it.
+  let removed = await app.kernel('/apply', [{
+    entity: provider.entity,
+    provider: null,
+    doc: { title: 'Provider fixture' },
+  }])
+  assertEquals(removed.status, 200, await removed.text())
+  assertEquals(await app.read(`.provider.name=${PROVIDER}`), [])
   let session = mint()
   let asked = await app.send('/apply', [
     { entity: { eid: session }, session: {} },
@@ -129,10 +140,10 @@ test('Vertex text and images use the app and Operator space budget', async () =>
       entity: { eid: '$line' },
       entry: { session },
       content: { body: 'Draw an empty cup' },
-      using: { provider: PROVIDER, model: NANO_BANANA },
+      using: { provider: provider.entity.eid, model: NANO_BANANA },
     },
   ])
-  assertEquals(asked.status, 200)
+  assertEquals(asked.status, 200, await asked.text())
   await app.settled()
   let [image] = await app.read(
     `.entry.session=${session} .attachment .output&*`,

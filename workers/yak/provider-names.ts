@@ -59,6 +59,20 @@ export let names = (env: object, config: Config): string[] =>
 export let advertised = (env: object, config: Config, name: string): boolean =>
   plugged(env, config).find((p) => p.names.includes(name))?.offered ?? true
 
+let catalogue = (env: object) =>
+  plugged(env, serving).flatMap(({ names, offered, facet }) =>
+    names.map((name) => ({
+      conditional: !!facet?.available,
+      row: {
+        entity: { eid: identityEid('provider', [name]) },
+        provider: { name, transport: 'http', offered },
+      },
+    }))
+  )
+
+export let providerRows = (env: object): Bundle[] =>
+  catalogue(env).map(({ row }) => row)
+
 // Only providers are installed. Model rows stay as history and are never retired
 // because a newer release or a code list stopped naming them. A store that
 // reads synchronously is answered synchronously, so a seed applied while a
@@ -71,21 +85,14 @@ export let planting = (
   return after(
     read('.provider&*'),
     (held) =>
-      plugged(at.env, serving).flatMap(({ names, offered, facet }) =>
-        names.flatMap((name): Bundle[] => {
-          let existing = held.find((b) => (b.provider as Comp).name == name)
-          if (!existing) {
-            return [{
-              entity: { eid: identityEid('provider', [name]) },
-              provider: { name, transport: 'http', offered },
-            }]
-          }
-          // A cold seed can see the provider before its platform key has loaded.
-          return facet?.available && offered &&
-              !(existing.provider as Comp).offered
-            ? [{ entity: existing.entity, provider: { offered } }]
-            : []
-        })
-      ),
+      catalogue(at.env).flatMap(({ conditional, row }): Bundle[] => {
+        let { name, offered } = row.provider
+        let existing = held.find((b) => (b.provider as Comp).name == name)
+        if (!existing) return [row]
+        // A cold seed can see the provider before its platform key has loaded.
+        return conditional && offered && !(existing.provider as Comp).offered
+          ? [{ entity: existing.entity, provider: { offered } }]
+          : []
+      }),
   )
 }
