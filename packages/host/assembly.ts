@@ -456,6 +456,13 @@ export let assemble = (
         ...lent,
         defer: (release) => void releases.push(release),
         config,
+        configuredPlugins: () =>
+          plugins.map(([use, options, words, facets]) => ({
+            use,
+            with: options,
+            words,
+            facets,
+          })),
         roles,
         get vocab() {
           return g?.vocab ?? vocab

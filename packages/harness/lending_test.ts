@@ -4,7 +4,10 @@
 import { equal, test } from '@yaks/testing'
 import { accountEid, ModelError } from '@yaks/model'
 import { identityEid } from '@yaks/graph/identity'
-import { lending } from './providers.ts'
+import { compose } from '@yaks/cli/host'
+import { secretEid } from '@yaks/secrets'
+import { configured, lending } from './providers.ts'
+import { hosted } from './store.ts'
 import { harness } from './testing.ts'
 
 let signin = {
@@ -43,4 +46,40 @@ let cases = await Promise.all([
 
 test('a lent step signs in with an offered account, not the withdrawn login', () => {
   equal(cases, ['/u/.claude-teams', 'limit'])
+})
+
+let secret = 'TEST_PROVIDER_KEY'
+let providerHost = await compose({
+  db: ':memory:',
+  plugins: ['@yaks/kernel', {
+    use: '@yaks/openai',
+    with: { key: { secret }, credentialFallback: false },
+  }],
+}, ['graph'])
+
+test('a harness provider signs each request with the current vault option', async () => {
+  try {
+    let h = hosted(providerHost)
+    let sent: (string | null)[] = []
+    let response = {
+      type: 'response.completed',
+      response: { id: 'reply', model: 'gpt-6-astra', status: 'completed' },
+    }
+    let http: typeof fetch = (_input, init) => {
+      sent.push(new Headers(init?.headers).get('authorization'))
+      return Promise.resolve(
+        new Response(`data: ${JSON.stringify(response)}\n\n`, {
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+      )
+    }
+    let { openai } = await configured(h.plugins, lending(h, signin, http, env))
+    for (let value of ['first-key', 'rotated-key']) {
+      await h.vault.seal(secretEid(secret), { handle: 'test-handle', value })
+      await openai({ model: 'gpt-6-astra', items: [], tools: [] })
+    }
+    equal(sent, ['Bearer first-key', 'Bearer rotated-key'])
+  } finally {
+    await providerHost.close()
+  }
 })

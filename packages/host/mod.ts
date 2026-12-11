@@ -28,7 +28,7 @@ import type { Effects } from '@yaks/effects'
 import type { Vault } from '@yaks/secrets'
 import type { Finding, Registry, Reply, Runner } from '@yaks/tools'
 import type { Context } from '@yaks/tracker/report'
-import type { Config, Options } from './config.ts'
+import type { Config, Options, Plug } from './config.ts'
 import type { Meaning } from './facets.ts'
 import type { Chatter, Sender, Texter } from './senders.ts'
 import type { Keeper } from './keepers.ts'
@@ -104,6 +104,9 @@ export interface Host {
   /** Already-loaded metadata only; never triggers an import or a factory. */
   observe?: AnatomyObserver
   config: Config
+  /** Plugins for lazy factories, with the same options as assembled facets.
+   * The raw configuration above keeps its references. */
+  configuredPlugins?: () => readonly Plug[]
   /** the roles this process serves over the graph (the roles selected by composition): the
    * facets it imported, and so what else is wired in below */
   roles: readonly Role[]

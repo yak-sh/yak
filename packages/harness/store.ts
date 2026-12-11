@@ -61,7 +61,7 @@ export let hosted = (
 ): Harness => {
   return {
     person: host.config.person,
-    plugins: host.config.plugins,
+    plugins: host.configuredPlugins?.() ?? host.config.plugins,
     store: host.storage,
     g: host.graph,
     fx: host.fx,
