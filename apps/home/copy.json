@@ -1006,6 +1006,10 @@
         "name": "AI use per month %{note}",
         "note": "Includes AI in your apps, the built-in assistant, voice calls and texts."
       },
+      "past": {
+        "name": "Past the AI budget %{note}",
+        "note": "AI use and photos and files keep going, billed on the plan's next invoice at this much over what they cost from the budget, and never past a monthly cap you set. The cap is $0 until you choose one."
+      },
       "compute": {
         "name": "Compute time per month %{note}",
         "note": "Time your sandbox runs commands, and compiling code at deploy."

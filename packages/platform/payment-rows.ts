@@ -55,8 +55,8 @@ export type PlanCard = {
   /** whether its subscription is made and waits on its first payment */
   awaiting?: boolean
   /** its use past the plan, where its plan spends past its budget or it
-   * has a cap: the hard monthly cap its owner set, what this month drew past
-   * the budget, what the month will likely come to, and whether its
+   * has a cap: the hard monthly cap its owner set, what this month's use
+   * past the budget is billed so far, what it will likely come to, and whether its
    * subscription can be billed for it now */
   overage?: { cap: number; drawn: number; likely: number; billable: boolean }
   /** where its plan holds photos and files past its allowance: the GB more

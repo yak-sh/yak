@@ -191,7 +191,9 @@ and the pricing page hold what each one carries:
 **Use past the plan** (T-7075; Jeff answered T-131904 "By use, up to a cap the
 owner sets"): past its monthly budget, a space on the Plus plan or the Pro plan
 keeps going by use, AI and photos and files alike, billed on the plan's next
-Stripe invoice as a metered line on its subscription. Its owner sets a hard
+Stripe invoice as a metered line on its subscription, at the meter's dollars
+plus 25% (plans.ts `PAST_RATE`, Jeff's call T-7082: 1.25 cents a unit, each
+unit a cent of the meter). Its owner sets a hard
 monthly cap on the plan card, $0 until they choose one, and nothing is ever
 billed past it: Jeff, "We still want to avoid the unknown bill problems CF and
 other clouds have." The card says what the month has cost so far and what it

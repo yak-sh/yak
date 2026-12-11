@@ -157,13 +157,13 @@ more past the allowance are refused, and every file already stored is kept.
 
 Past its monthly budget, a space on the Plus plan or the Pro plan can keep going
 by use: AI use and photos and files past the allowance alike, billed on the
-plan's next invoice. Its owner sets a hard monthly cap on it in the space's plan
-settings, $0 until they choose one, and nothing is ever billed past it. The
-settings show what the month has cost so far and what it will likely come to,
-and the owner is told at four fifths of the cap and again at the cap. At the
-cap, models, voices and texts stop and photos and files stop growing until the
-1st, and nothing is deleted. A plan whose payment is late spends nothing past
-its budget until it is paid.
+plan's next invoice at 25% over what the same use costs from the budget. Its
+owner sets a hard monthly cap on it in the space's plan settings, $0 until they
+choose one, and nothing is ever billed past it. The settings show what the month
+has cost so far and what it will likely come to, and the owner is told at four
+fifths of the cap and again at the cap. At the cap, models, voices and texts
+stop and photos and files stop growing until the 1st, and nothing is deleted. A
+plan whose payment is late spends nothing past its budget until it is paid.
 
 Every page an app serves at a yaks.app address wears a small "Made with
 yaks.app" badge in a corner. On a published app it opens the app's own page on

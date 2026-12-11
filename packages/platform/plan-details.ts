@@ -7,6 +7,7 @@ import {
   BUDGET,
   ceilings,
   LETTERS,
+  PAST_RATE,
   PRO_GRANT,
   SECONDS,
   STARTER,
@@ -15,6 +16,7 @@ import {
   type Tier,
 } from './plans.ts'
 import { amount, perUnit } from './price.ts'
+import { OVERAGE } from './meter.ts'
 import { count, FILE_PRICE_SAID } from './standing.ts'
 
 /** The limits as displayed in the plan comparison. */
@@ -32,6 +34,9 @@ export let planLimits = (tier: Tier) => {
     visits: count(limits.requests),
     emails: count(LETTERS[tier]),
     ai: tier == 'free' ? 'Included' : amount(BUDGET[tier] * 100),
+    past: OVERAGE.includes(tier)
+      ? `+${Math.round((PAST_RATE - 1) * 100)}%, up to your cap`
+      : 'No',
     compute: `${hours} ${hours == 1 ? 'hour' : 'hours'}`,
     sandboxes: count(AWAKE[tier]),
   }

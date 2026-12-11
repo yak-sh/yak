@@ -19,6 +19,7 @@ import {
   LIMITED,
   type Limited,
   paid,
+  PAST_RATE,
   planName,
   PRO,
   PRO_GRANT,
@@ -32,8 +33,8 @@ import {
 import { days, trialOf } from './trial.ts'
 import {
   budget,
+  capOf,
   type Capped,
-  drawnOf,
   left,
   likely,
   limitOf,
@@ -41,7 +42,7 @@ import {
   type Metered,
   over,
   OVERAGE,
-  overageOf,
+  owedOf,
   requestUnits,
   spent,
   used,
@@ -80,11 +81,12 @@ export let capLine = (
   env: Host = {},
   now: Date = new Date(),
 ): string => {
-  let cap = overageOf(space)
+  let cap = capOf(space)
   let at = planSettings(space.slug, env)
-  let drawn = drawnOf(space, now)
   if (standing == 'near') {
-    return `${space.slug} has spent ${dollars(drawn)} past its plan this ` +
+    return `${space.slug} has spent ${
+      dollars(owedOf(space, now))
+    } past its plan this ` +
       `month, of the ${dollars(cap)} monthly cap you set, and is likely to ` +
       `reach ${dollars(likely(space, now))}. It is billed on the plan's next ` +
       `invoice, and nothing is billed past the cap. Raise it in plan ` +
@@ -106,7 +108,7 @@ export let pastPlan = (space: Metered, env: Host = {}): string | null => {
     return `Use past the plan is billed on its subscription, and ` +
       `${space.slug} has none paid up: ${at}`
   }
-  let cap = overageOf(space)
+  let cap = capOf(space)
   return cap
     ? `It has reached the ${dollars(cap)} monthly cap you set on use past ` +
       `its plan; nothing is billed past it. Raise it in plan settings: ${at}`
@@ -270,7 +272,7 @@ export let billing = (
       Date.parse(space.comped) > now.getTime()
     ? space.comped
     : null
-  let cap = overageOf(space)
+  let cap = capOf(space)
   let trial = trialSaid(space, now.getTime())
   let billed = payer?.email && payer.name
     ? `${payer.name} <${payer.email}>`
@@ -282,7 +284,7 @@ export let billing = (
       !space.trialing && free && `given free through ${free.slice(0, 10)}`,
       space.plan?.ending && `ending ${space.plan.ending.slice(0, 10)}`,
       cap &&
-      `${dollars(drawnOf(space, now))} of its ${
+      `${dollars(owedOf(space, now))} of its ${
         dollars(cap)
       } monthly cap spent past the plan`,
       billed && `billed to ${billed}`,
@@ -763,6 +765,11 @@ export let atStored = (
 /** The price of photos and files past a plan's allowance, as a person
  * reads it. */
 export let FILE_PRICE_SAID: string = `$${FILE_PRICE} per GB per month`
+
+/** The rate use past a plan is billed at, as a person reads it. */
+export let PAST_RATE_SAID: string = `${
+  Math.round((PAST_RATE - 1) * 100)
+}% over what it costs from the budget`
 
 /**
  * The refusal of photos and files past a plan's allowance when the space's

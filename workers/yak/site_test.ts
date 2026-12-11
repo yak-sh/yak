@@ -551,6 +551,10 @@ test('the pricing page tabulates the limits the code holds a space to', () => {
     ['Visits per month', (t) => count(LIMITS[t].requests)],
     ['Emails per month', (t) => count(LETTERS[t])],
     ['AI use per month', (t) => t == 'free' ? 'Included' : `$${BUDGET[t]}`],
+    [
+      'Past the AI budget',
+      (t) => STORES_MORE.includes(t) ? '+25%, up to your cap' : 'No',
+    ],
     ['Compute time per month', (t) => hours(SECONDS[t])],
     ['Sandboxes at once', (t) => String(AWAKE[t])],
   ]

@@ -83,11 +83,11 @@ import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import {
-  drawnOf,
   likely,
   type Metered,
   OVERAGE,
   overages,
+  owedOf,
   unbilled,
 } from '@yaks/platform/meter'
 
@@ -364,7 +364,7 @@ export let planCard = (
       ? {
         overage: {
           cap: space.overage?.cap ?? 0,
-          drawn: drawnOf(space, now),
+          drawn: owedOf(space, now),
           likely: likely(space, now),
           billable: overages(space),
         },

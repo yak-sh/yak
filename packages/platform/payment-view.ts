@@ -60,6 +60,7 @@ import {
   count,
   dollars,
   FILE_PRICE_SAID,
+  PAST_RATE_SAID,
   share,
 } from './standing.ts'
 import { heading, labeled, said, status, withFeedback } from './page-parts.ts'
@@ -409,10 +410,10 @@ let overage = (o: NonNullable<PlanCard['overage']>, space: string) =>
       ),
       [
         o.cap
-          ? `Past its monthly budget, ${space}'s AI use and photos and files are billed by use on the plan's next invoice, never more than ${
+          ? `Past its monthly budget, ${space}'s AI use and photos and files are billed by use on the plan's next invoice, at ${PAST_RATE_SAID}, never more than ${
             perUnit(dollars(o.cap), 'month')
           }. At the cap they stop growing and nothing is deleted.`
-          : `With a cap, ${space}'s AI use and photos and files past its monthly budget are billed by use on the plan's next invoice, never more than the cap. It is $0 until you choose one, so nothing is billed past the plan.`,
+          : `With a cap, ${space}'s AI use and photos and files past its monthly budget are billed by use on the plan's next invoice, at ${PAST_RATE_SAID}, never more than the cap. It is $0 until you choose one, so nothing is billed past the plan.`,
         o.cap && o.billable
           ? `This month: ${dollars(o.drawn)} so far, likely ${
             dollars(o.likely)

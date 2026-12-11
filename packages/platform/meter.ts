@@ -13,6 +13,7 @@ import {
   type Limited,
   monthlyBudget,
   paid,
+  PAST_RATE,
   type Spend,
   STARTER,
   type Tier,
@@ -408,7 +409,9 @@ export let limitOf = (space: Metered, now: Date = new Date()): number =>
 // draw kept in the directory's own transaction with the spend that made it
 // (./meter-graph.ts `spend`). `overage.billed` is the cents of it the provider
 // was told of, so what is left to bill is a subtraction (`unbilled`), however
-// many hours or months the telling falls behind.
+// many hours or months the telling falls behind. The provider bills each cent
+// of the meter at `PAST_RATE` (./plans.ts), and the cap is in what it bills,
+// so the meter draws up to the cap less that rate (`overageOf`).
 
 /** The plans whose spaces may spend past their budget, by use. */
 export let OVERAGE: Tier[] = ['plus', 'pro']
@@ -422,17 +425,28 @@ export let overages = (space: Metered): boolean =>
 export let drawnOf = (space: Metered, now: Date = new Date()): number =>
   spent(space, now).overage ?? 0
 
-/** The dollars past its budget a space may spend this month: its cap, where
- * it may spend past its budget at all. */
-export let overageOf = (space: Metered): number =>
+/** The hard monthly cap on what is billed past the space's budget, where it
+ * may spend past it at all. */
+export let capOf = (space: Metered): number =>
   overages(space) ? Math.max(0, space.overage?.cap ?? 0) : 0
+
+/** What `dollars` of the meter past a budget are billed at (`PAST_RATE`). */
+export let charged = (dollars: number): number => dollars * PAST_RATE
+
+/** The meter's dollars past its budget a space may spend this month: its
+ * cap, less the rate it is billed at, so the bill never passes the cap. */
+export let overageOf = (space: Metered): number => capOf(space) / PAST_RATE
+
+/** What this month's use past the budget is billed so far. */
+export let owedOf = (space: Metered, now: Date = new Date()): number =>
+  charged(drawnOf(space, now))
 
 /** What is left of that this month. */
 export let overageLeft = (space: Metered, now: Date = new Date()): number =>
   Math.max(0, overageOf(space) - drawnOf(space, now))
 
 /**
- * What the month's use past the budget will likely come to: what it has
+ * What the month's use past the budget will likely be billed: what it has
  * drawn, at the pace it drew it, never past the cap. Zero before it has
  * drawn anything.
  *
@@ -446,7 +460,8 @@ export let overageLeft = (space: Metered, now: Date = new Date()): number =>
  *   meter: { month: '2026-11', overage: drawn },
  * }) as never
  * let mid = new Date('2026-11-16T00:00:00Z')
- * equal(likely(space(10), mid), 20)
+ * // $10 of the meter by mid-month is $20 by its end, billed at $25
+ * equal(likely(space(10), mid), 25)
  * equal(likely(space(80), mid), 100)
  * equal(likely(space(0), mid), 0)
  * ```
@@ -456,10 +471,10 @@ export let likely = (space: Metered, now: Date = new Date()): number => {
   if (!drawn) return 0
   let begun = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
   let gone = (now.getTime() - begun) / 3_600_000 / hoursIn(now)
-  return Math.min(
+  return charged(Math.min(
     Math.max(overageOf(space), drawn),
     drawn / Math.max(gone, 1 / hoursIn(now)),
-  )
+  ))
 }
 
 /**
@@ -496,12 +511,12 @@ export let unbilled = (space: Pick<Metered, 'overage'>): number =>
  *
  * let now = new Date('2026-11-07T12:00:00Z')
  * let base = { tier: 'pro', billable: true, budget: 60, starter: 0, meter: null }
- * let space = { ...base, overage: { cap: 20, spent: 0, billed: 0 } } as never
+ * let space = { ...base, overage: { cap: 25, spent: 0, billed: 0 } } as never
  * equal(overdrawn(space, { month: '2026-11', models: 65 }, now), {
- *   overage: { cap: 20, spent: 5, billed: 0 },
+ *   overage: { cap: 25, spent: 5, billed: 0 },
  *   drawn: 5,
  * })
- * // never past the cap
+ * // never past the cap: $25 billed is $20 of the meter
  * equal(overdrawn(space, { month: '2026-11', models: 90 }, now)?.drawn, 20)
  * equal(overdrawn({ ...base, overage: null } as never, { month: '2026-11', models: 90 }, now), null)
  * ```

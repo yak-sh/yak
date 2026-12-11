@@ -1,5 +1,6 @@
 // Use past the plan (T-7075) through the directory: a spend past the budget
-// is drawn up to the cap the owner set and no further, only on a paid-up
+// is drawn up to the cap the owner set, less the rate it is billed at, and no
+// further, only on a paid-up
 // subscription, and what was drawn is told to the provider once, in whole
 // cents, to bill on the plan's next invoice. api.stripe.com is stood in for.
 import { equal, ok, test } from '@yaks/testing'
@@ -74,14 +75,15 @@ test('use past the plan is drawn up to the cap, refused past it, and billed once
   })
   equal([overageOf(await space()), limitOf(await space())], [0, 1])
 
-  await stamp(env, { entities: [{ entity: { eid }, overage: { cap: 10 } }] })
+  // A $5 cap billed at 1.25 cents a meter cent is $4 of the meter.
+  await stamp(env, { entities: [{ entity: { eid }, overage: { cap: 5 } }] })
   // $3.5 past the $1 budget is drawn, in the spend's write.
   await spend(4.5)
   let s = await space()
   equal([s.overage!.spent, s.meter!.overage, overageLeft(s)], [
     3.5,
     3.5,
-    6.5,
+    0.5,
   ])
   // A held call that does not fit what is left is refused.
   let refused = await spend(8, true).then(() => false, () => true)
@@ -103,15 +105,15 @@ test('use past the plan is drawn up to the cap, refused past it, and billed once
   equal((await space()).overage!.billed, 350)
 
   // Drawn to the cap, and nothing past it.
-  await spend(6.5, true)
+  await spend(0.5, true)
   await spend(5)
   s = await space()
-  equal([s.overage!.spent, overageLeft(s), capped(s)], [10, 0, 'at'])
-  ok(capNotice(s, now)!.words.includes('reached the $10.00 monthly cap'))
+  equal([s.overage!.spent, overageLeft(s), capped(s)], [4, 0, 'at'])
+  ok(capNotice(s, now)!.words.includes('reached the $5.00 monthly cap'))
   {
     using stripe = told()
     await bill(env, [s], now)
-    equal(stripe.events.map((e) => e['payload[value]']), ['650'])
+    equal(stripe.events.map((e) => e['payload[value]']), ['50'])
   }
 })
 
@@ -129,7 +131,7 @@ test('a space whose subscription is not paid up spends nothing past its budget',
     }) as unknown as Space
   let june = new Date('2026-12-01T00:00:00Z')
   let paidUp = space({ subscription: 'sub', status: 'active' } as never)
-  equal(limitOf(paidUp, june), 58)
+  equal(limitOf(paidUp, june), 48)
   for (
     let plan of [
       { subscription: 'sub', status: 'past_due' },

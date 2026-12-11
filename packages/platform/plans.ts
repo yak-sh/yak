@@ -155,6 +155,12 @@ export let FILES: Record<Tier, number> = {
  * kept against loss adds $0.010. */
 export let FILE_PRICE: number = 0.04
 
+/** What a dollar of the meter past a plan's budget is billed at: the
+ * meter's dollars plus 25%, Jeff's call (T-7082). Its metered price is 1.25
+ * cents a unit, each unit a cent of the meter, and the cap its owner sets is
+ * in these billed dollars (./meter.ts `overageOf`). */
+export let PAST_RATE: number = 1.25
+
 /** The plans that may hold photos and files past their allowance. */
 export let STORES_MORE: Tier[] = ['plus', 'pro']
 

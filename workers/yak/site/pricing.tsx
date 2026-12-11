@@ -127,6 +127,7 @@ export let Pricing = () => (
                 visits: noted('visits'),
                 emails: noted('emails'),
                 ai: noted('ai'),
+                past: noted('past'),
                 compute: noted('compute'),
                 sandboxes: noted('sandboxes'),
               } satisfies Record<keyof ReturnType<typeof planLimits>, Slots>,
