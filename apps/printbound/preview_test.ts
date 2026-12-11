@@ -92,10 +92,11 @@ test('the studio owner can share, update and revoke only the prepared preview', 
   equal(page.headers.get('cache-control'), 'private, no-store')
   equal(
     page.headers.get('server-timing')?.replace(/dur=\d+/g, 'dur')
-      .match(/app\d;dur;desc="[^"]*"/g),
+      .match(/(app|files)\d;dur;desc="[^"]*"/g)?.sort(),
     [
-      'app1;dur;desc="/query .book_preview.key"',
-      'app2;dur;desc="/query .entity.eid"',
+      'app2;dur;desc="/query .book_preview.key"',
+      'app3;dur;desc="/query .entity.eid"',
+      'files1;dur;desc="/book.html"',
     ],
   )
   equal((await page.text()).includes('First edition'), true)

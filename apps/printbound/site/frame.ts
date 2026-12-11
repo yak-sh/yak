@@ -241,19 +241,24 @@ export type Framing = {
   main?: string
 }
 
-/** The page file `name` of the release (`files`), framed: a page is a file
- * so the platform compiles the script it loads. Null when there is none. */
-export let framed = async (
+/** The page file `name` of the release (`files`): a page is a file so the
+ * platform compiles the script it loads. Null when there is none. */
+export let pageFile = async (
   files: { fetch(path: string): Promise<Response> },
-  base: string,
   name: string,
-  { title = '', studio, signIn, main = '' }: Framing = {},
 ): Promise<string | null> => {
   let file = await files.fetch('/' + name)
-  if (!file.ok) {
-    await file.body?.cancel()
-    return null
-  }
+  if (file.ok) return await file.text()
+  await file.body?.cancel()
+  return null
+}
+
+/** A page file (`pageFile`), framed. */
+export let framed = (
+  file: string,
+  base: string,
+  { title = '', studio, signIn, main = '' }: Framing = {},
+): string => {
   let set = (mark: string, html: string) => (page: string) =>
     page.replace(mark, () => html)
   return [
@@ -265,5 +270,5 @@ export let framed = async (
     set('<!--mast-->', draw(base, h(Top, { base, studio, signIn }))),
     set('<!--main-->', main),
     set('<!--foot-->', draw(base, h(Bottom, { base }))),
-  ].reduce((page, fill) => fill(page), await file.text())
+  ].reduce((page, fill) => fill(page), file)
 }

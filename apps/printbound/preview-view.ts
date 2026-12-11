@@ -1,6 +1,6 @@
 import { LightboxShell } from '@yaks/ux/lightbox'
 import { type ComponentChildren, Fragment, h } from 'preact'
-import { draw, framed } from './site/frame.ts'
+import { draw, framed, pageFile } from './site/frame.ts'
 import { Proof } from './site/parts.ts'
 
 export let previewPath = (key: string) =>
@@ -87,17 +87,23 @@ export let Preview = (
 }
 
 /** A page that shows a book (book.html, whose script opens its pages full
- * size), titled `title`, holding `main`. */
-export let bookPage = async (
+ * size), titled `title`, holding `main`. Its file is asked for at once, so
+ * the reads a door makes before it draws the page run beside that one. */
+export let bookPage = (
   files: { fetch(path: string): Promise<Response> },
   base: string,
+): BookPage => {
+  let file = pageFile(files, 'book.html')
+  // A door that draws no page never waits on its file.
+  file.catch(() => {})
+  return async (title, main) => {
+    let page = await file
+    if (page === null) throw new Error('The release has no book.html')
+    return framed(page, base, { title, main: draw(base, main) })
+  }
+}
+
+export type BookPage = (
   title: string,
   main: ComponentChildren,
-): Promise<string> => {
-  let page = await framed(files, base, 'book.html', {
-    title,
-    main: draw(base, main),
-  })
-  if (page === null) throw new Error('The release has no book.html')
-  return page
-}
+) => Promise<string>

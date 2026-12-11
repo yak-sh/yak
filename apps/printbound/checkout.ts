@@ -27,7 +27,12 @@ import {
 } from '@yaks/ui/parts'
 import { h } from 'preact'
 import { createPreview, previewBook, readPreview } from './preview.ts'
-import { bookPage, Preview, previewPath } from './preview-view.ts'
+import {
+  type BookPage,
+  bookPage,
+  Preview,
+  previewPath,
+} from './preview-view.ts'
 import { seller } from './request.ts'
 import { note } from './site/note.ts'
 import { Desk, Slip } from './site/parts.ts'
@@ -424,7 +429,7 @@ let Buy = ({ book, at, returned, asked }: {
 }
 
 let page = (
-  files: Environment['FILES'],
+  frame: BookPage,
   base: string,
   book: SharedCheckout,
   preview: NonNullable<Awaited<ReturnType<typeof readPreview>>>,
@@ -440,9 +445,7 @@ let page = (
   // read leads the page, the book below it; else the book leads and its
   // price waits beside it.
   let open = book.status === 'available' && !returned
-  return bookPage(
-    files,
-    base,
+  return frame(
     `${book.manifest.title} · PrintBound`,
     h(
       Desk,
@@ -496,33 +499,37 @@ export let checkoutDoor = async (
     return new Response(null, { status: 403, headers })
   }
   if (!id || !uuid.test(id)) return unavailable(home.href, request)
-  // The seller's settings, the link and its orders are read at once, and
-  // the preview with the edition the link sells.
+  // The seller's settings, the link and its orders are read at once, beside
+  // the page's file (a POST answered with a redirect draws no page), and
+  // then the preview with the edition the link sells and the shipping asked.
+  let drawn = request.method === 'POST' ? null : bookPage(env.FILES, home.href)
   let graph = store(env.APP)
   let [ports, book] = await Promise.all([
     runtime(env, seller(request)),
     readCheckout({ store: graph, now: () => new Date().toISOString() }, id),
   ])
   if (!book) return unavailable(home.href, request)
-  let preview = await readPreview(graph, book.preview, book.document)
+  let asked = params.get('shipping')
+  let [preview, shipping] = await Promise.all([
+    readPreview(graph, book.preview, book.document),
+    asked && book.status === 'available'
+      ? readShipping(ports, id, asked).catch((error) => {
+        refusal(error)
+        return undefined
+      })
+      : undefined,
+  ])
   if (
     !preview || preview.document.id !== book.document ||
     preview.document.revision !== book.manifest.revision
   ) {
     return unavailable(home.href, request)
   }
-  let asked = params.get('shipping')
-  let shipping = asked && book.status === 'available'
-    ? await readShipping(ports, id, asked).catch((error) => {
-      refusal(error)
-      return undefined
-    })
-    : undefined
   let show = async (state: Asked, status = 200) =>
     html(
       request,
       await page(
-        env.FILES,
+        drawn ?? bookPage(env.FILES, home.href),
         home.href,
         book!,
         preview,

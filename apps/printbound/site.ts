@@ -6,7 +6,7 @@
 import { h } from 'preact'
 import { address, root, signIn } from '@yaks/store/request'
 import { stylesheets } from './look/links.ts'
-import { draw, framed, type Framing } from './site/frame.ts'
+import { draw, framed, type Framing, pageFile } from './site/frame.ts'
 import { Home } from './site/home.ts'
 import { Guide, read } from './site/doc.ts'
 import { SEND, Send } from './site/send.ts'
@@ -76,9 +76,9 @@ let filed = async (
   name: string,
   framing: Framing = {},
 ) => {
-  let html = await framed(files, base, name, framing)
-  if (html === null) return new Response('not found', { status: 404 })
-  return new Response(html, {
+  let file = await pageFile(files, name)
+  if (file === null) return new Response('not found', { status: 404 })
+  return new Response(framed(file, base, framing), {
     headers: framing.studio
       ? { ...HTML, 'cache-control': 'private, no-store' }
       : HTML,

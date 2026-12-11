@@ -137,8 +137,10 @@ export let previewDoor = async (request: Request, env: Environment) => {
   let params = new URL(request.url).searchParams
   let key = params.get('book') ?? '', index = params.get('page')
   let edition = params.get('edition')
-  let preview = await readPreview(store(env.APP), key, edition)
   let base = root(request).href, head = request.method === 'HEAD'
+  // The page's file is read beside the preview's rows.
+  let shown = index === null && !head ? bookPage(env.FILES, base) : null
+  let preview = await readPreview(store(env.APP), key, edition)
   if (!preview || edition !== null && edition !== preview.document.id) {
     return new Response(
       head || index !== null ? null : note(
@@ -165,9 +167,7 @@ export let previewDoor = async (request: Request, env: Environment) => {
   let at = new URL(previewPath(key), base)
   at.searchParams.set('edition', preview.document.id)
   return new Response(
-    head ? null : await bookPage(
-      env.FILES,
-      base,
+    shown && await shown(
       `${preview.title} · PrintBound`,
       h(
         Desk,
