@@ -188,6 +188,11 @@ SPEECH_FLOOR = "195"
 # $490 a year. Staging sells the sandbox's copies.
 STRIPE_PRICE_PRO = "price_1UXaBQITlUS6lUlgf2JQems1"
 STRIPE_PRICE_PRO_YEAR = "price_1UXaBRITlUS6lUlg1fWc2Bdv"
+# Use past a plan, billed on its invoices (@yaks/stripe plans.ts): the metered
+# price, by plans paid monthly and yearly, and the event name of the Billing
+# Meter it is metered by. Unset until they are made in Stripe (README.md), so
+# use past a plan is not billed here yet:
+# STRIPE_PRICE_PAST, STRIPE_PRICE_PAST_YEAR, STRIPE_METER
 
 # The per-deploy version id (stream.ts, T-33013): Cloudflare mints a fresh id on
 # every `wrangler deploy`, so it is the marker a resumed MCP stream compares to

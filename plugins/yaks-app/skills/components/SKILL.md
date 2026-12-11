@@ -887,24 +887,24 @@ The complete list of reserved names:
     commit comp compat completed connection connection_given connection_gone
     connection_hold_lapse connection_holds connection_owner_gone contains
     content conversation cost counted created credential_purge
-    credential_purged credit credit_block decided decision decision_ask
-    delegates delete_retired_files delete_upload deliver delivered demo
-    deploy desk_aside desk_sidebar directions directory_indexed
-    directory_order dismissed_suggestions dispatch doc document_extract
-    document_page document_text domain_choice domain_courtesy
-    domain_credit_used domain_order domain_refunded domain_refused
-    domain_registered domain_renewal domain_renewal_paid domain_renewals_due
-    domain_transfer domain_transfer_answer donation_loan done draft
-    draft_rows draft_writer drops durable_retirement edge effect email
-    entity entry error event exception execution exit face face_copy
-    face_embed_request face_embed_work face_embedded face_group face_import
-    face_index_batch face_index_expand face_index_request face_index_work
-    face_merged face_name_request face_name_suggestion face_note
-    face_recognition face_rejection face_review face_scan_request
-    face_scan_work faces_set_aside failed favorite featured fee feed
-    feedback fetch file file_retirement filed files_extra finding fired
-    forget_replays form form_guest form_held form_mail form_phone form_post
-    former forms free_ai_budget free_spaces friend_invite fund fund_receipt
+    credential_purged decided decision decision_ask delegates
+    delete_retired_files delete_upload deliver delivered demo deploy
+    desk_aside desk_sidebar directions directory_indexed directory_order
+    dismissed_suggestions dispatch doc document_extract document_page
+    document_text domain_choice domain_courtesy domain_credit_used
+    domain_order domain_refunded domain_refused domain_registered
+    domain_renewal domain_renewal_paid domain_renewals_due domain_transfer
+    domain_transfer_answer donation_loan done draft draft_rows draft_writer
+    drops durable_retirement edge effect email entity entry error event
+    exception execution exit face face_copy face_embed_request
+    face_embed_work face_embedded face_group face_import face_index_batch
+    face_index_expand face_index_request face_index_work face_merged
+    face_name_request face_name_suggestion face_note face_recognition
+    face_rejection face_review face_scan_request face_scan_work
+    faces_set_aside failed favorite featured fee feed feedback fetch file
+    file_retirement filed files_extra finding fired forget_replays form
+    form_guest form_held form_mail form_phone form_post former forms
+    free_ai_budget free_spaces friend_invite fund fund_receipt
     fundraiser_confirmed fundraiser_offer fundraiser_page
     fundraiser_published fundraiser_purchase fundraiser_released
     fundraiser_revision gallery geocode gift git_backfill gitobj
@@ -919,35 +919,36 @@ The complete list of reserved names:
     newcomer_builds notice notice_confirmed notice_letter notice_posted
     notice_subscription notified notify_deaths notify_trash oauth_grant
     occupancy occurrence offer openai opened openrouter operator
-    operator_alerts operator_credit operator_reach order output output_of
+    operator_alerts operator_funds operator_reach order output output_of
     outreach_batch outreach_letter outreach_read outreach_trial
-    outreach_write outreach_written own_number page_purge parent pending
-    pending_upload pending_upload_failed person person_name persona phone
-    phone_line phone_login phone_release phone_slow photo_copy photo_indexed
-    photo_scanned photo_signature plan play_invite portrait preview price
-    pro_grant process product project proposed provider provisional
-    public_file published purge_pages push_subscription quarantined question
-    questions rating read reads recalled recipient reconnecting ref
-    referenced refund_failed refund_request refund_retry refund_sale
-    refund_sent refusal refusal_report register_domain register_writes
-    registration relationship release_remake release_view renew_domain_order
-    renew_domains renew_transferred_domain replay replay_click report
-    report_refusals repository representation requires restored result
-    retired revision role_free_spaces rtc rtc_lapse runtime sale_access
-    sale_artifact satisfies screen screenshot secret seeded seller sender
-    sending serves service_checkout service_quote session session_access
-    session_input session_result session_resume session_run sessions_ended
-    sfu shared shell signed_in signin signin_miss skill sms_consent space
-    space_logo speech speech_hear spend staged standing_link started starter
-    step step_due step_fire step_run stop stream_item submitted subscribed
-    subscription supersedes supervises support support_contract
-    support_contract_billing support_contract_pending support_contract_time
-    sweep switched task test text text_post theme told tool tool_refusal
-    topic trashed tree_entry trend tunnel tunnel_trashed typed unchecked
-    untrashed updated upstream usage uses using verified visit visitor_build
-    visitor_calls visitor_share volume wait waitlisted wake wake_run wants
-    watch web whereabouts withdrawn work_review_send work_spend worked
-    workflow workflow_case workspace worktree write written yaks_account
+    outreach_write outreach_written overage own_number page_purge parent
+    pending pending_upload pending_upload_failed person person_name persona
+    phone phone_line phone_login phone_release phone_slow photo_copy
+    photo_indexed photo_scanned photo_signature plan play_invite portrait
+    preview price pro_grant process product project proposed provider
+    provisional public_file published purge_pages push_subscription
+    quarantined question questions rating read reads recalled recipient
+    reconnecting ref referenced refund_failed refund_request refund_retry
+    refund_sale refund_sent refusal refusal_report register_domain
+    register_writes registration relationship release_remake release_view
+    renew_domain_order renew_domains renew_transferred_domain replay
+    replay_click report report_refusals repository representation requires
+    restored result retired revision role_free_spaces rtc rtc_lapse runtime
+    sale_access sale_artifact satisfies screen screenshot secret seeded
+    seller sender sending serves service_checkout service_quote session
+    session_access session_input session_result session_resume session_run
+    sessions_ended sfu shared shell signed_in signin signin_miss skill
+    sms_consent space space_logo speech speech_hear spend staged
+    standing_link started starter step step_due step_fire step_run stop
+    stream_item submitted subscribed subscription supersedes supervises
+    support support_contract support_contract_billing
+    support_contract_pending support_contract_time sweep switched task test
+    text text_post theme told tool tool_refusal topic trashed tree_entry
+    trend tunnel tunnel_trashed typed unchecked untrashed updated upstream
+    usage uses using verified visit visitor_build visitor_calls
+    visitor_share volume wait waitlisted wake wake_run wants watch web
+    whereabouts withdrawn work_review_send work_spend worked workflow
+    workflow_case workspace worktree write written yaks_account
 
 A reserved name listed under Platform components above is in your store already,
 and the refusal names its properties: when it means what you meant, such as

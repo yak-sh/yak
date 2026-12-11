@@ -22,6 +22,15 @@
 // leaves its subscribers on what they signed up for, still buys that tier. A
 // paying price no tier lists buys the first tier the options name, so a
 // subscription made before a later tier existed reads as it did.
+//
+// Use past a plan is billed on the plan's own invoices, as a metered line on
+// the subscription (`past`) that a Billing Meter (`meter`) sums the cents
+// reported to it into (`usage`). A plan paid by the month carries the line
+// from its checkout. One paid by the year gets it from `meter`, after Checkout
+// made it: Checkout makes no subscription whose lines bill at different
+// intervals, and a yearly plan's use is billed by the month, so the
+// subscription is moved to flexible billing mode first, which mixed intervals
+// need (docs.stripe.com/billing/subscriptions/mixed-interval).
 import type {
   Bought,
   Changed,
@@ -30,6 +39,7 @@ import type {
   Standing,
   Subscription,
   Tags,
+  Usage,
 } from '@yaks/host/payments'
 import { ask, found, idOf, type Keyed, list, minimum } from './mod.ts'
 import { checkout } from './checkout.ts'
@@ -44,10 +54,15 @@ export type Options = Keyed & {
   invoiceKey?: string
   prices?: Record<string, Partial<Record<Per, string>>>
   kept?: Record<string, string[] | undefined>
+  /** the metered price use past a plan is billed at, by how often the plan
+   * is paid for */
+  past?: Partial<Record<Per, string>>
+  /** the event name of the Billing Meter that price is metered by */
+  meter?: string
 }
 
 /** What a subscription's tier is read with. */
-export type Pricing = Pick<Options, 'prices' | 'kept'>
+export type Pricing = Pick<Options, 'prices' | 'kept' | 'past'>
 
 // The slice of a Stripe invoice read here: whether it is paid, and whether
 // it was for anything, which a trial's opening invoice is not.
@@ -61,6 +76,7 @@ export type Sub = {
   customer?: string | { id?: string }
   status?: string
   collection_method?: string
+  billing_mode?: { type?: string }
   created?: number
   start_date?: number
   metadata?: Record<string, string>
@@ -202,8 +218,10 @@ let cadence = (sub: Sub, tier: string, pricing?: Pricing): Per | undefined => {
   let id = idOf(known?.price)
   if (id && id == prices?.year) return 'year'
   if (id && id == prices?.month) return 'month'
-  let [only] = items
-  let interval = items.length == 1 && typeof only.price == 'object'
+  let metered = Object.values(pricing?.past ?? {})
+  let plain = items.filter((it) => !metered.includes(idOf(it.price) ?? ''))
+  let [only] = plain
+  let interval = plain.length == 1 && typeof only.price == 'object'
     ? only.price?.recurring?.interval
     : undefined
   if (interval == 'month' || interval == 'year') return interval
@@ -339,10 +357,17 @@ export let plans = (options: Options): Plans => {
       // `customer.subscription.*` event is read by. `allow_promotion_codes`
       // puts the code box on Stripe's page, the only place one belongs, since
       // Stripe is the seller and owns the price it charges.
+      // A plan by the month carries its metered line from the start; one by
+      // the year is given it by `meter`, since a checkout makes no mixed
+      // intervals.
+      let past = asked.per == 'month' && options.past?.month
       return await checkout(options, asked, {
         mode: 'subscription',
         customer: asked.payer,
-        line_items: { 0: { price: bought, quantity: 1 } },
+        line_items: {
+          0: { price: bought, quantity: 1 },
+          ...past ? { 1: { price: past } } : {},
+        },
         success_url: asked.done,
         cancel_url: asked.cancel,
         client_reference_id: asked.reference,
@@ -385,6 +410,9 @@ export let plans = (options: Options): Plans => {
           ...(future ? { trial_end: start } : { backdate_start_date: start }),
         }
         : trialFor(asked.trial, now())
+      // Made here, not at Checkout, so it may carry its metered line from the
+      // start, at whatever interval: flexible billing mode lets it.
+      let past = options.past?.[asked.per]
       let made = await ask(
         options,
         '/v1/subscriptions',
@@ -393,7 +421,9 @@ export let plans = (options: Options): Plans => {
           items: [
             { price: bought, quantity: 1 },
             ...addOn ? [await addOnPrice(invoicing(), addOn)] : [],
+            ...past ? [{ price: past }] : [],
           ],
+          ...past ? { billing_mode: { type: 'flexible' } } : {},
           collection_method: 'send_invoice',
           days_until_due: asked.due,
           metadata: asked.tags,
@@ -530,8 +560,74 @@ export let plans = (options: Options): Plans => {
         proration_behavior: 'none',
       })
     },
+    metered: (per) => !!options.key && !!options.meter && !!options.past?.[per],
+    meter: async (id) => {
+      let sub = await found(options, expanded(id)) as Sub | null
+      if (!sub || standing(statusOf(sub)) == 'ended') {
+        return 'That plan has ended'
+      }
+      let per = cadence(sub, tierFor(sub, options), options)
+      let past = per && options.meter && options.past?.[per]
+      if (!past) {
+        return `Use past the plan can't be billed on a plan paid ${
+          per ? `by the ${per}` : 'that way'
+        } yet`
+      }
+      if ((sub.items?.data ?? []).some((it) => idOf(it.price) == past)) {
+        return null
+      }
+      if (per == 'year' && sub.billing_mode?.type != 'flexible') {
+        await ask(
+          options,
+          `${path(id)}/migrate`,
+          { billing_mode: { type: 'flexible' } },
+          undefined,
+          'POST',
+          `migrate|${id}`,
+        )
+      }
+      await ask(
+        options,
+        '/v1/subscription_items',
+        { subscription: id, price: past, proration_behavior: 'none' },
+        undefined,
+        'POST',
+        `meter|${id}|${past}`,
+      )
+      return null
+    },
+    usage: (asked) => usage(options, asked),
   }
 }
+
+/** Cents of use reported to the payer's metered line, as one meter event
+ * named by `key`: Stripe counts an identifier once (for at least a day), and
+ * takes one of at most 100 characters, so a longer key is hashed to fit. */
+export let usage = async (options: Options, asked: Usage): Promise<void> => {
+  if (!options.meter) throw new Error('stripe: no meter was lent')
+  if (!(asked.cents > 0)) return
+  let identifier = asked.key.length <= 100 ? asked.key : await hashed(asked.key)
+  await ask(
+    options,
+    '/v1/billing/meter_events',
+    {
+      event_name: options.meter,
+      payload: { stripe_customer_id: asked.payer, value: String(asked.cents) },
+      identifier,
+      timestamp: Math.floor(Date.parse(asked.at) / 1000),
+    },
+    undefined,
+    'POST',
+    identifier,
+  )
+}
+
+let hashed = async (text: string) =>
+  [
+    ...new Uint8Array(
+      await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)),
+    ),
+  ].map((n) => n.toString(16).padStart(2, '0')).join('')
 
 /** A verified event Stripe posted to the platform's own endpoint, read: a
  * `customer.subscription.*` event carries its subscription whole, save an

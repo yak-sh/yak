@@ -520,3 +520,159 @@ test('an event reads its tags, its subscription and whether it moved money', asy
   let none = heard({ type: 'checkout.session.completed', data: {} })
   ok((await none.subscription()) === undefined)
 })
+
+// ---- use past a plan, billed on its invoices --------------------------------
+
+let PAST = { month: 'price_past', year: 'price_past' }
+let METERED = { ...OPTIONS, past: PAST, meter: 'past_plan' }
+let metering = plans(METERED)
+// A subscription to `price` by the `per`, carrying the metered line or not.
+let held = (price: string, carries: boolean, over: Partial<Sub> = {}) =>
+  sub({
+    items: {
+      data: [
+        { current_period_end: PERIOD, price } as never,
+        ...carries ? [{ id: 'si_past', price: PAST.month } as never] : [],
+      ],
+    },
+    ...over,
+  })
+
+test('use past a plan is billed only where its price and meter are lent', () => {
+  equal(metering.metered('month'), true)
+  equal(plans({ ...METERED, past: { month: 'p' } }).metered('year'), false)
+  equal(plans({ ...METERED, meter: undefined }).metered('month'), false)
+  equal(plans({ ...METERED, key: undefined }).metered('month'), false)
+  equal(lent.metered('month'), false)
+})
+
+test('a monthly checkout carries the metered line from the start, a yearly one not', async () => {
+  using s = stripe((path) =>
+    Response.json(
+      path.includes('?')
+        ? { data: [], has_more: false }
+        : { url: 'https://checkout' },
+    )
+  )
+  let ask = (per: 'month' | 'year') =>
+    metering.checkout({
+      payer: 'cus_1',
+      tier: 'pro',
+      per,
+      done: 'https://yes',
+      cancel: 'https://no',
+      reference: 'space-eid',
+      tags: {},
+    })
+  await ask('month')
+  await ask('year')
+  let [month, year] = s.asked.filter((a) => a.method == 'POST')
+  equal(month.body.get('line_items[1][price]'), 'price_past')
+  equal(month.body.has('line_items[1][quantity]'), false)
+  equal(year.body.has('line_items[1][price]'), false)
+})
+
+test('an invoiced plan carries the metered line, in flexible billing mode', async () => {
+  using s = stripe((path) =>
+    Response.json(
+      path == '/v1/subscriptions' ? priced(PRO[1]) : { id: 'cus_1' },
+    )
+  )
+  await metering.invoice({
+    payer: 'cus_1',
+    tier: 'pro',
+    per: 'year',
+    to: { email: 'clerk@township.test', name: '' },
+    due: 60,
+    key: 'k',
+    tags: {},
+  })
+  let made = Object.fromEntries(s.asked[1].body)
+  equal(made['items[1][price]'], 'price_past')
+  equal(made['items[1][quantity]'], undefined)
+  equal(made['billing_mode[type]'], 'flexible')
+})
+
+test('a subscription is given the metered line once, a yearly one moved to flexible billing first', async () => {
+  let cases: [string, Sub | null, string | null, string[]][] = [
+    ['monthly, carrying it', held(PRO[0], true), null, []],
+    ['monthly', held(PRO[0], false), null, ['/v1/subscription_items']],
+    ['yearly', held(PRO[1], false), null, [
+      '/v1/subscriptions/sub_1/migrate',
+      '/v1/subscription_items',
+    ]],
+    [
+      'yearly, already flexible',
+      held(PRO[1], false, { billing_mode: { type: 'flexible' } }),
+      null,
+      ['/v1/subscription_items'],
+    ],
+    [
+      'ended',
+      held(PRO[0], false, { status: 'canceled' }),
+      'That plan has ended',
+      [],
+    ],
+    ['gone', null, 'That plan has ended', []],
+  ]
+  for (let [name, answer, said, posted] of cases) {
+    using s = stripe((path) =>
+      path.startsWith('/v1/subscriptions/sub_1?')
+        ? answer
+          ? Response.json(answer)
+          : Response.json({ error: { code: 'resource_missing' } }, {
+            status: 404,
+          })
+        : Response.json({ id: 'x' })
+    )
+    equal(await metering.meter('sub_1'), said, name)
+    let posts = s.asked.filter((a) => a.method == 'POST')
+    equal(posts.map((a) => a.path), posted, name)
+    let item = posts.find((a) => a.path == '/v1/subscription_items')
+    if (item) {
+      equal(Object.fromEntries(item.body), {
+        subscription: 'sub_1',
+        price: 'price_past',
+        proration_behavior: 'none',
+      }, name)
+    }
+  }
+})
+
+test('a plan paid so often with no metered price says it cannot be billed', async () => {
+  using _ = stripe(() => Response.json(held(PRO[1], false)))
+  let monthly = plans({ ...METERED, past: { month: 'price_past' } })
+  equal(
+    await monthly.meter('sub_1'),
+    "Use past the plan can't be billed on a plan paid by the year yet",
+  )
+})
+
+test('a kept price carrying the metered line still reads its own interval', () => {
+  let kept = {
+    prices: PRICES,
+    kept: { plus: ['old'] },
+    past: PAST,
+  }
+  let old = { id: 'old', recurring: { interval: 'month' } }
+  equal(read(held(old as never, true), kept).per, 'month')
+})
+
+test('use is reported as one meter event per key, a long key hashed to fit', async () => {
+  using s = stripe(() => Response.json({}))
+  let at = '2026-11-05T15:00:00.000Z'
+  await metering.usage({ payer: 'cus_1', cents: 236, key: 'past|a|0', at })
+  await metering.usage({ payer: 'cus_1', cents: 0, key: 'none', at })
+  await metering.usage({ payer: 'cus_1', cents: 1, key: 'x'.repeat(101), at })
+  equal(s.asked.length, 2)
+  equal(s.asked[0].path, '/v1/billing/meter_events')
+  equal(Object.fromEntries(s.asked[0].body), {
+    event_name: 'past_plan',
+    'payload[stripe_customer_id]': 'cus_1',
+    'payload[value]': '236',
+    identifier: 'past|a|0',
+    timestamp: String(Date.parse(at) / 1000),
+  })
+  equal(s.asked[0].key, 'past|a|0')
+  equal(s.asked[1].body.get('identifier')?.length, 64)
+})

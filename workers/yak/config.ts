@@ -404,7 +404,8 @@ export let phoneConfig: Config = {
  * connects an account they already have through, the clock its calls wait on,
  * each plan's prices as they are sold here, by the month and the year, the
  * prices a plan no longer sells but its subscribers before a raise are still
- * on, and the secret each of its webhook doors verifies with, which it serves at
+ * on, the metered price use past a plan is billed at and the meter it is
+ * reported to, and the secret each of its webhook doors verifies with, which it serves at
  * `/<via>/<door>` (payment-doors.ts). A `{"secret": "NAME"}` is read from the
  * Worker's environment at its use; the prices are `[vars]` (wrangler.toml),
  * and a plan whose price is unset is not on sale. The secrets are the
@@ -444,6 +445,11 @@ export let payments: Config & {
         },
       },
       kept: { plus: { secret: 'STRIPE_PRICE_KEPT' } },
+      past: {
+        month: { secret: 'STRIPE_PRICE_PAST' },
+        year: { secret: 'STRIPE_PRICE_PAST_YEAR' },
+      },
+      meter: { secret: 'STRIPE_METER' },
       doors: {
         webhook: { secret: 'STRIPE_WEBHOOK_SECRET' },
         connect: { secret: 'STRIPE_CONNECT_WEBHOOK_SECRET' },

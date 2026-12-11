@@ -255,7 +255,23 @@ export type Plans = {
   /** a subscription's next charge moved to `until`, prorating nothing,
    * unless it falls then or later: asked again, it moves nothing twice */
   postpone: (id: string, until: string) => Promise<void>
+  /** whether use past a plan can be billed here on a subscription paid so
+   * often: its own line on the subscription's invoices, reported by
+   * {@link usage} */
+  metered: (per: Per) => boolean
+  /** A subscription made able to bill use past its plan, carrying the line
+   * {@link usage} reports to. Asked again, it adds nothing twice. Null once
+   * it carries the line; else why it cannot, in a sentence a person reads. */
+  meter: (subscription: string) => Promise<string | null>
+  /** Use past a plan reported for a payer's metered line, billed on its next
+   * invoice. `key` names the report: told twice, it is counted once. */
+  usage: (asked: Usage) => Promise<void>
 }
+
+/** Use past a plan, as {@link Plans.usage} reports it: whose, how much in
+ * the currency's smallest unit, when it was used, and the name that makes a
+ * second telling the same report. */
+export type Usage = { payer: string; cents: number; key: string; at: string }
 
 /** A seller's account as its provider reads it: its id, whether it may take
  * payments now, whether its owner finished the provider's form, which
