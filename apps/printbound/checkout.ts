@@ -200,7 +200,7 @@ let page = (
       ),
       h(
         Button,
-        { href: '#buy', mod: 'go', className: 'Desk_Jump' },
+        { href: at + '#buy', mod: 'go', className: 'Desk_Jump' },
         'Price and checkout',
       ),
     ),

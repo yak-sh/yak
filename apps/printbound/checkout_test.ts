@@ -186,6 +186,11 @@ test('the checkout link gives a guest the selected edition and previews only', a
       'Lulu’s estimate for a book paid for today, not a promise',
     ),
   )
+  // The page's own address, since the platform gives every page a base.
+  equal(
+    dom.querySelector('.Desk_Jump')?.getAttribute('href'),
+    `${place}checkout?book=${share}#buy`,
+  )
   let images = [...dom.querySelectorAll<HTMLImageElement>('.Proof_Image')]
   equal(images.map((image) => image.alt), ['Cover', 'Page 1'])
   equal((await ask(images[0].src)).headers.get('content-type'), 'image/png')
