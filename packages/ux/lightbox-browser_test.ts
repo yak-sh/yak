@@ -170,3 +170,18 @@ test('a marked picture link opens its own address among its group', () => {
     next: true,
   })
 })
+
+test('a swipe across the picture steps to the next once the finger lifts', () => {
+  let { press, seen, q, dialog } = page()
+  press('p0')
+  let finger = (type: string, clientX: number) =>
+    q('.Lightbox_Stage').dispatchEvent(
+      Object.assign(
+        new (dialog.ownerDocument.defaultView!.Event)(type, { bubbles: true }),
+        { pointerId: 1, button: 0, clientX, clientY: 0 },
+      ),
+    )
+  finger('pointerdown', 300)
+  finger('pointerup', 100)
+  equal(seen().count, '2 of 2')
+})

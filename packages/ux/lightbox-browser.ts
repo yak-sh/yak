@@ -163,9 +163,11 @@ export let lightboxes = (doc: Document): void => {
       let [a, b] = [...down.values()]
       return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
     }
+    // Where the fingers still down begin from; none, when the last lifts.
     let begin = () => {
+      if (!down.size) return void (start = null)
       let m = mid()
-      start = down.size ? { view, spread: spread(), x: m.x, y: m.y } : null
+      start = { view, spread: spread(), x: m.x, y: m.y }
     }
     stage.addEventListener('pointerdown', (event) => {
       if (event.button != 0) return
