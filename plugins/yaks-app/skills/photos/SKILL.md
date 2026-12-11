@@ -1,9 +1,9 @@
 ---
 name: photos
-description: "Photo Import and Face Tagging (yaks.app). Add a resumable photo-folder drop zone and a live face tagger to an app. Install the photo import workflow with detection, portrait crops and optional indexing. Enable recognition in the space's Settings after agreeing to its terms. Confirm suggested people and fill portraits using the app's existing person records."
+description: "Photo Import, Face Tagging and Filters (yaks.app). Add a resumable photo-folder drop zone and a live face tagger to an app. Install the photo import workflow with detection, portrait crops and optional indexing. Enable recognition in the space's Settings after agreeing to its terms. Confirm suggested people and fill portraits using the app's existing person records. Show a live camera preview and stored photos through WebGL photo filters (Warm, Vintage, B&W, adjustable strength) with @yaks/photo-filter, keeping the original upload untouched at full size and the chosen filter as a setting on the photo's row, and make a filtered copy only for a download."
 ---
 
-# Photo Import and Face Tagging
+# Photo Import, Face Tagging and Filters
 
 Add a folder drop zone to a photo app with `bindFaceImport`. Photos upload with
 progress and resume if the page reconnects. Each finished upload starts a
@@ -114,6 +114,70 @@ apps can submit `face_name_request{group, photo, clues}`, or
 workflow reads the photo and the clue evidence, then saves
 `face_name_suggestion{name, clues}` on the request for review. It never tags a
 face.
+
+## Photo filters
+
+A **photo filter** shows a photo through a look, such as Warm, Vintage or B&W,
+without changing the photo. `@yaks/photo-filter` draws the filters with a WebGL
+shader on a live camera preview and on stored photos. The original upload stays
+untouched at full size. The chosen filter is a setting on the photo's row, and a
+filtered copy is made only when someone downloads or exports the photo. Never
+upload a canvas with a CSS `filter` drawn into it: that keeps only the filtered,
+resized copy and loses the guest's original.
+
+Name the package as a `"platform"` dependency in the app's `package.json`. The
+app's store then accepts the `photo_filter{name, steps, vignette, strength}`
+component on any row:
+
+```json
+{ "dependencies": { "@yaks/photo-filter": "platform" } }
+```
+
+```js ignore
+import { apply, upload } from './api/client.js'
+import { chosen, filters } from '@yaks/photo-filter'
+import { bake, decode, live, paint, snap } from '@yaks/photo-filter/draw'
+
+// The camera preview, filtered every frame. `pick` changes when a guest
+// taps one of `filters` (each has a `name` and a `title` to show).
+let pick = chosen('warm')
+let stop = live(previewCanvas, video, () => pick)
+
+// Taking the photo: upload the unfiltered frame, then the filter beside it.
+let { eid } = await upload(await snap(video), { name: 'photo.jpg' })
+await apply({ photo: { blob: eid }, photo_filter: pick })
+
+// Showing a stored photo, and again whenever its setting changes.
+let picture = await decode(`./api/blob/${eid}`)
+paint(canvas, picture, row.photo_filter)
+
+// Changing the filter later, at 60% strength: write the row again.
+await apply({ entity: row.entity, photo_filter: chosen('vintage', 0.6) })
+
+// A download: the filtered copy, made now, as a JPEG.
+let copy = await bake(`./api/blob/${eid}`, row.photo_filter)
+```
+
+- `filters` lists Original, Warm, Vintage, B&W (`mono`), Cool, Vibrant and Soft
+  glow (`soft`). `chosen(name, strength)` returns the `photo_filter` value.
+  `strength` runs from 0, the photo as it is, to 1, the whole filter.
+- A photo a guest picks or takes with the phone's own camera
+  (`<input type="file" accept="image/*">`) is uploaded as the file itself.
+  `snap(video)` is the unfiltered frame of a live preview at the camera's size.
+- `paint(canvas, picture, setting)` draws onto a canvas of its own at the
+  canvas's displayed width; `{side: 600}` sets the longest side, as for a
+  gallery's thumbnails. Every canvas on the page shares one WebGL context. Where
+  WebGL2 is missing or lost, the same arithmetic runs on the CPU.
+- The row keeps the filter's `steps`, CSS filter functions such as
+  `sepia(.2) saturate(1.25)`, so a later change to a named filter never changes
+  a photo already filtered. An app can offer its own filters as
+  `{name, title, steps, vignette}` and pass the list to `chosen`, `paint`,
+  `live` and `bake`. Steps take `grayscale`, `sepia`, `saturate`, `hue-rotate`,
+  `brightness`, `contrast` and `invert`; the store refuses any other function,
+  such as `blur()`.
+- `bake` draws at full size up to 16,777,216 pixels, the largest canvas iOS
+  Safari draws, and leaves out the original's embedded metadata, GPS included. A
+  download of the original is its `./api/blob/<eid>` URL.
 
 See [Files and Uploads](./files) for upload limits and resumable queues.
 

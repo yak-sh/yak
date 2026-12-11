@@ -156,14 +156,15 @@ Deeper: <https://yaks.app/docs/files.md> — releases, `yak-release`,
 `app_deploy`'s `reload`, the app's icon, uploads, pictures, and a gallery that
 never shows one twice.
 
-## Photo Import and Face Tagging
+## Photo Import, Face Tagging and Filters
 
 Add a folder drop zone, face rectangles, portrait crops, and a review queue.
 Spaces can turn on recognition and review suggestions against their confirmed
-tags.
+tags. Show a camera preview and stored photos through photo filters while the
+original upload stays untouched.
 
 Deeper: <https://yaks.app/docs/photos.md> — folder uploads, portrait crops,
-recognition with consent, and face review.
+recognition with consent, face review, and photo filters.
 
 ## Copy and On-Page Editing
 

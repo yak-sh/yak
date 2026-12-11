@@ -50,6 +50,12 @@ grouped approximately by function, **not** by dependency order.
   pixels for inference.
 - **[@yaks/face](./face)** detects faces in uploaded photos and saves portrait
   crops through app and workflow tools.
+- **[@yaks/photo-filter](./photo-filter)** — Photo filters as data: CSS filter
+  functions read as one color matrix and a vignette, drawn by a WebGL shader (or
+  the same arithmetic on the CPU) on a live camera preview and on stored photos.
+  The chosen filter is `photo_filter{name, steps, vignette, strength}` on the
+  photo's row, so the original upload stays untouched; `bake` makes a filtered
+  copy for a download.
 
 - **[@yaks/events](./events)** — Calendar event rows, pure occurrence expansion
   and iCalendar feeds.

@@ -4375,6 +4375,22 @@ importers:
         specifier: 0.2.36
         version: link:../testing
 
+  packages/photo-filter:
+    dependencies:
+      '@yaks/vocab':
+        specifier: 0.2.36
+        version: link:../vocab
+    devDependencies:
+      '@yaks/graph':
+        specifier: 0.2.36
+        version: link:../graph
+      '@yaks/ram':
+        specifier: 0.2.36
+        version: link:../ram
+      '@yaks/testing':
+        specifier: 0.2.36
+        version: link:../testing
+
   packages/pinnacle:
     dependencies:
       '@yaks/hook':

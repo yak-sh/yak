@@ -1,0 +1,46 @@
+{
+  "$id": "urn:uuid:22c58ffa-b560-4c98-ac4b-877badfb1b90",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "photo-filter",
+  "$defs": {
+    "photo_filter": {
+      "$id": "urn:uuid:f00458d7-5a6a-47af-84e3-8d7b120b4695",
+      "component": true,
+      "type": "object",
+      "description": "the filter a photo is shown with, on the photo's own row; the upload it shows stays untouched, and a filtered copy is made only when one is downloaded",
+      "properties": {
+        "name": {
+          "$id": "urn:uuid:3d8557bb-9beb-46f0-9262-95f14cee17f2",
+          "type": "string",
+          "description": "the filter chosen, as @yaks/photo-filter names it (warm, vintage, mono), for showing which one is selected"
+        },
+        "steps": {
+          "$id": "urn:uuid:b4b0356e-375e-4918-abf6-57f5ccce7b1a",
+          "type": "string",
+          "validate": true,
+          "pattern": "^\\s*(none\\s*|(((grayscale|sepia|saturate|brightness|contrast|invert)\\(\\s*-?(\\d+\\.?\\d*|\\.\\d+)([eE][-+]?\\d+)?\\s*%?|hue-rotate\\(\\s*-?(\\d+\\.?\\d*|\\.\\d+)([eE][-+]?\\d+)?\\s*(deg|rad|turn|grad)?)\\s*\\)\\s*)*)$",
+          "description": "the filter's CSS filter functions as they were when chosen, so retuning the named filter later leaves this photo as it was; absent reads the named filter's"
+        },
+        "vignette": {
+          "$id": "urn:uuid:ff4a219a-a8dd-463d-94ed-acf4a5379384",
+          "type": "number",
+          "validate": true,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "how much the corners darken, as chosen with the steps"
+        },
+        "strength": {
+          "$id": "urn:uuid:131efe39-4a58-42a5-b933-9f086129fd44",
+          "type": "number",
+          "validate": true,
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "how much of the filter applies: 0 shows the photo as it is, 1 the whole filter"
+        }
+      }
+    }
+  }
+}

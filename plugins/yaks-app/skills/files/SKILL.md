@@ -1310,6 +1310,11 @@ attachment row will have none. And resized bytes are new bytes: a downscale with
 a different `max` or `quality` next time produces a different hash and uploads
 again, so choose the values once and keep them.
 
+Keep a photo whose original matters, such as a wedding's or a family's, as it
+was taken: upload the file itself, show it smaller with `paint` from
+`@yaks/photo-filter/draw`, and add a filter as a setting on its row rather than
+drawn into its pixels ([Photo filters](photos.md#photo-filters)).
+
 A `413` with code `space_full` means the space is out of storage, with a message
 naming the space; changing the file will not fix it.
 

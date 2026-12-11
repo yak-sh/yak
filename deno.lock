@@ -5388,6 +5388,16 @@
           ]
         }
       },
+      "packages/photo-filter": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@yaks/graph@0.2.36",
+            "npm:@yaks/ram@0.2.36",
+            "npm:@yaks/testing@0.2.36",
+            "npm:@yaks/vocab@0.2.36"
+          ]
+        }
+      },
       "packages/pinnacle": {
         "packageJson": {
           "dependencies": [

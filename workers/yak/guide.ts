@@ -686,6 +686,7 @@ let COVERS: Record<string, string[]> = {
     'face_rejection',
     'face_name_request',
     'face_name_suggestion',
+    'photo_filter',
   ],
   components: ['doc', 'task', 'filed', 'project', 'comment', 'favorite', 'web'],
   wakes: ['wake', 'fired'],

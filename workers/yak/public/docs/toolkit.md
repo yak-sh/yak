@@ -200,6 +200,10 @@ part draws which control.
 - **@yaks/persona**: Who is acting and with what instructions — the people a
   graph knows, the personas an agent runs with, the skills it loads on demand,
   and a persona rendered as one markdown document.
+- **@yaks/photo-filter**: Photo filters as data: color matrices read from CSS
+  filter functions, drawn with WebGL on a live camera preview and on any stored
+  photo, and kept as a setting on the photo's row so the original upload stays
+  untouched.
 - **@yaks/platform**: What a hosting platform keeps about the apps it serves —
   spaces, apps, deploys, hostnames, plans and meters.
 - **@yaks/preact**: Renders registry-selected views with Preact and binds them
@@ -339,7 +343,8 @@ part draws which control.
 - [notes](https://yaks.app/docs/notes.md): NOTES.md, the notes an app keeps for
   the agents that work on it
 - [photos](https://yaks.app/docs/photos.md): folder uploads, face boxes,
-  portrait crops, optional face recognition, and confirmation
+  portrait crops, optional face recognition, confirmation, and photo filters on
+  a camera preview and stored photos
 - [querying](https://yaks.app/docs/querying.md): the query filter grammar, with
   examples
 - [sandbox](https://yaks.app/docs/sandbox.md): the sandbox, a private Linux
