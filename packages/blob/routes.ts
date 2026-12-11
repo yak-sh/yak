@@ -138,10 +138,6 @@ export type Options = Omit<Upload, 'store'> & {
     source: Served,
     read: (request: Request) => Promise<Response | null>,
   ) => Promise<Response | null>
-  /** Put the bytes at `sha` back from wherever the host keeps a copy, when
-   * its rows name them and they are missing: whether it did. A restored file
-   * is asked for again once, and answers as if never lost. */
-  restore?: (sha: string) => Promise<boolean>
   /** Let a host report and render a file whose rows exist but whose bytes do not. */
   missing?: (request: Request, error: MissingBlob, answer: Response) => Response
   /** Let a host render an unavailable read for its client. */
@@ -469,22 +465,16 @@ export let routes = (
       : missing()
   }
 
-  // A file in a zip opens as a file read alone does, put back from the
-  // host's copy where its bytes went missing.
-  let reopened = async (sha: string) =>
-    await opened(sha) ??
-      (await options.restore?.(sha) ? await opened(sha) : null)
-
   let zipped = naming.listing && archive({
     read,
     listing: naming.listing,
-    open: reopened,
+    open: opened,
     apply: async (rows) => void await host.graph.apply(rows, { trusted: true }),
     keep: options.keep,
     fail: (e) => fault(e, `GET ${at}zip`, options.tags),
   })
 
-  let get = async (request: Request, again = true): Promise<Response> => {
+  let get = async (request: Request): Promise<Response> => {
     let path = below(request).join('/')
     if (path == 'zip' && zipped) {
       return await zipped(request).catch((e) => unavailable(e, request))
@@ -531,15 +521,6 @@ export let routes = (
       return await options.variant?.(request, sha, meta, load) ??
         await load(request)
     } catch (e) {
-      if (e instanceof MissingBlob && again && options.restore) {
-        let back: boolean
-        try {
-          back = await options.restore(e.sha)
-        } catch (failed) {
-          return unavailable(failed, request)
-        }
-        if (back) return await get(request, false)
-      }
       if (e instanceof MissingBlob) {
         let answer = missing()
         if (options.missing) return options.missing(request, e, answer)
@@ -568,8 +549,8 @@ export let routes = (
   })
 
   return [
-    { method: 'GET', path: `${at}*`, handle: (r) => get(r) },
-    { method: 'HEAD', path: `${at}*`, handle: (r) => get(r) },
+    { method: 'GET', path: `${at}*`, handle: get },
+    { method: 'HEAD', path: `${at}*`, handle: get },
     { method: 'POST', path: at.slice(0, -1), handle: writing(whole) },
     { method: 'POST', path: `${at}*`, handle: post },
     { method: 'PUT', path: `${at}*`, handle: put },

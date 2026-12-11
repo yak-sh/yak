@@ -117,23 +117,6 @@ test('a download keeps the CRC-32s it worked out on the content rows', async () 
   equal(kept.length, 3)
 })
 
-// A bucket that lost the first cake, and the copy it is put back from.
-let lost = memoryBlobs(), restored: string[] = []
-for (let i of [1, 2, 3]) await lost.put(shas[i], files[i].bytes)
-let mended = routes({ blobs: lost, graph: rows }, {
-  restore: async (sha) => {
-    restored.push(sha)
-    await lost.put(sha, (await blobs.get(sha))!)
-    return true
-  },
-})
-
-test('a file the bucket lost is put back from its copy into the zip', async () => {
-  let out = await unzip(await ask(all, undefined, mended))
-  equal(out.find(([name]) => name == 'cake (2).jpg')?.[1], files[0].bytes)
-  equal(restored, [shas[0]])
-})
-
 test('a HEAD says how long the zip is', async () => {
   let head = await ask(all, { method: 'HEAD' })
   equal(head.headers.get('content-length'), String(wholeBytes.length))

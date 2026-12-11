@@ -46,8 +46,7 @@ import { storeAt } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import * as files from './files.ts'
-import { discard, r2Objects, r2RawObjects } from './lib/objects.ts'
-import { copied } from '@yaks/blob/copy'
+import { discard, r2Objects } from './lib/objects.ts'
 import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import type { Who } from './session.ts'
 import { fullFiles } from './usage.ts'
@@ -307,7 +306,6 @@ export let blobDoor = async (
   let { store: artifacts, ...taken } = keptAt(env, space, app)
   let prefix = blobPrefix(space, app)
   let objects = r2Objects(env.BLOBS)
-  let tags = { space: space.slug, app: app.slug, request: '/api/blob/*' }
   let door = routes({
     artifacts,
     graph: {
@@ -359,20 +357,8 @@ export let blobDoor = async (
       ),
     ),
     unavailable: busyImage,
-    // Bytes lost from the bucket come back from its copy (@yaks/blob/copy),
-    // and are still reported: something lost them.
-    restore: async (sha) => {
-      if (!env.BLOB_COPY) return false
-      let copy = r2RawObjects(env.BLOB_COPY)
-      let back = await copied(copy, r2RawObjects(env.BLOBS), prefix + sha)
-      if (back) {
-        reportFault(new Error(`restored blob ${sha} from its copy`), tags, {
-          fault: `blob:restored:${app.eid}:${sha}`,
-        })
-      }
-      return back
-    },
     missing: (request, error, answer) => {
+      let tags = { space: space.slug, app: app.slug, request: '/api/blob/*' }
       let filed = reportFault(error, tags, {
         fault: `blob:missing:${app.eid}:${error.sha}`,
       })

@@ -20,8 +20,6 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { within } from '@yaks/workerd/defects'
 import { faults } from '@yaks/api'
 import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
-import { blobPrefix } from './blob-key.ts'
-import { memoryBucket } from '../../packages/blob/testing.ts'
 
 test('private app blobs keep the cache behind authorization', async () => {
   await using scenario = platform()
@@ -446,51 +444,4 @@ test('a missing authorized image shows a placeholder and reports its blob', asyn
     ),
     Array(2).fill(`blob:missing:${app.eid}:${sha}`),
   )
-})
-
-test('an upload lost from the bucket comes back from its copy, reported', async () => {
-  let reports: Bundle[] = []
-  let copy = memoryBucket()
-  await using scenario = platform({
-    ERRORS: { send: (rows) => (reports.push(...rows), Promise.resolve()) },
-    BLOB_COPY: copy.bucket,
-  })
-  let { env } = scenario
-  let { space, app } = await seeded(env, 'private')
-  let cookie = await as(ADA)
-  let body = new TextEncoder().encode('the first dance')
-  let upload = await apps.fetch(
-    visit('/cookbook/api/blob', {
-      method: 'POST',
-      headers: { cookie, 'content-type': 'text/plain' },
-      body,
-    }),
-    env,
-  )
-  let file: { url: string } = await upload.json()
-  let sha = address('the first dance')
-  let key = blobPrefix(space, app) + sha
-  // What the queue's copier made of it, before the bucket lost it.
-  await copy.bucket.put(key, body)
-  await env.BLOBS.delete(key)
-  let get = () =>
-    within(
-      env,
-      {},
-      () => apps.fetch(visit(file.url, { headers: { cookie } }), env),
-      clock(),
-    )
-  let back = await get()
-  assertEquals([back.status, await back.text()], [200, 'the first dance'])
-  assertEquals(await env.BLOBS.head(key) != null, true)
-  let faulted = () =>
-    reports.filter((row) => row.exception).map((row) =>
-      (row.error as Comp).fault
-    )
-  assertEquals(faulted(), [`blob:restored:${app.eid}:${sha}`])
-  await copy.bucket.delete(key)
-  await env.BLOBS.delete(key)
-  let gone = await get()
-  assertEquals(gone.status, 404)
-  await gone.body?.cancel()
 })

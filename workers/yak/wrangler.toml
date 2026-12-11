@@ -123,26 +123,6 @@ queue = "yak-errors"
 [[queues.consumers]]
 queue = "yak-builds"
 
-# The copy of every app's uploads (config.ts `worker`, @yaks/blob/worker): R2
-# tells this queue of every object yak-blobs takes, and the Worker copies each
-# upload into yak-blobs-copy. A sweep (`{"sweep": {}}` sent to the queue) walks
-# the whole bucket and copies what the copy lacks. Account resources, made
-# once:
-#   wrangler r2 bucket create yak-blobs-copy --location wnam
-#   wrangler r2 bucket create yak-blobs-copy-staging --location wnam
-#   wrangler queues create yak-blob-copies
-#   wrangler r2 bucket notification create yak-blobs \
-#     --event-type object-create --queue yak-blob-copies
-# Production only: staging's uploads are not copied.
-[[queues.producers]]
-binding = "BLOB_COPIES"
-queue = "yak-blob-copies"
-
-[[queues.consumers]]
-queue = "yak-blob-copies"
-max_batch_size = 10
-max_retries = 100
-
 # The account whose analytics the meter reads, and whose dispatch namespace an
 # app's worker is uploaded into — the same tag as `account_id` above, which the
 # runtime is never handed. Not a secret: it is in this file.
@@ -545,13 +525,6 @@ simple = { limit = 10, period = 60 }
 [[r2_buckets]]
 binding = "BLOBS"
 bucket_name = "yak-blobs"
-
-# The copy of every app's uploads, in another region (env.ts `BLOB_COPY`):
-# written only by the queue above, and emptied only by a person's confirmed
-# erasure (erase.ts `swept`). No lifecycle rule or lock.
-[[r2_buckets]]
-binding = "BLOB_COPY"
-bucket_name = "yak-blobs-copy"
 
 # Private frozen hosted-model requests and executor receipts. This bucket is
 # shared with the independently deployed executor, never an app's files.
@@ -1032,11 +1005,6 @@ simple = { limit = 10, period = 60 }
 [[env.staging.r2_buckets]]
 binding = "BLOBS"
 bucket_name = "yak-blobs-staging"
-
-# Staging's uploads are copied by no queue, so its copy stays empty.
-[[env.staging.r2_buckets]]
-binding = "BLOB_COPY"
-bucket_name = "yak-blobs-copy-staging"
 
 [[env.staging.r2_buckets]]
 binding = "MODEL_RECEIPTS"

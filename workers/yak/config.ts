@@ -671,19 +671,6 @@ export let worker = {
       with: { name: 'kernel', version: { binding: 'CF_VERSION_METADATA' } },
     },
     'yak/kernel',
-    // Every app's uploads copied into a second bucket as `BLOBS` takes them
-    // (wrangler.toml `BLOB_COPY`): each key ending in its address beneath a
-    // `blobs/` prefix (blob-key.ts `blobPrefix`, @yaks/platform/visits).
-    {
-      use: '@yaks/blob',
-      with: {
-        queue: 'yak-blob-copies',
-        from: { binding: 'BLOBS' },
-        to: { binding: 'BLOB_COPY' },
-        send: { binding: 'BLOB_COPIES' },
-        keys: '(^|/)blobs/[0-9a-f]{64}$',
-      },
-    },
   ],
   stores: {
     app: appConfig,

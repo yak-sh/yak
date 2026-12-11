@@ -461,10 +461,9 @@ export let email: WorkerFacet['email'] =
   }
 
 // Workers Builds telling us a build of this Worker failed (builds.ts).
-export let queues: WorkerFacet['queues'] = (_options, env) => ({
-  'yak-builds': async (batch: Parameters<typeof builds>[0]) =>
-    (await import('../builds.ts')).builds(batch, env as Env),
-})
+export let queue: WorkerFacet['queue'] =
+  (_options, env) => async (batch: Parameters<typeof builds>[0]) =>
+    (await import('../builds.ts')).builds(batch, env as Env)
 
 export let entry: WorkerFacet['entry'] = async () =>
   (await import('../defects-runtime.ts')).entry

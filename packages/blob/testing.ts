@@ -127,22 +127,16 @@ export let memoryBucket = (): {
       return at.set(key, ++clock)
     },
     delete: (keys) => now([keys].flat().forEach((key) => held.delete(key))),
-    // A page of `limit` keys in order, after the last key of the page before.
-    list: ({ prefix, cursor = '', limit = Infinity }) => {
-      let keys = [...held.keys()].filter((key) =>
-        key.startsWith(prefix) && key > cursor
-      ).sort()
-      let page = keys.slice(0, limit)
-      return now({
-        truncated: keys.length > page.length,
-        cursor: page.at(-1),
-        objects: page.map((key) => ({
-          key,
-          size: held.get(key)!.length,
-          uploaded: new Date(at.get(key)!),
-        })),
-      })
-    },
+    list: ({ prefix }) =>
+      now({
+        truncated: false,
+        objects: [...held].filter(([key]) => key.startsWith(prefix))
+          .map(([key, bytes]) => ({
+            key,
+            size: bytes.length,
+            uploaded: new Date(at.get(key)!),
+          })),
+      }),
   }
   return { bucket, held }
 }

@@ -652,13 +652,6 @@ from that:
 - **Input is precious** (M-59093). The owner, verbatim: "everything they input
   into a computer is precious and should be preserved". A draft, an unsent
   message or a form gets no short lifetime.
-- **Every upload has a second copy** (T-7071), in `yak-blobs-copy`: R2 tells
-  the `yak-blob-copies` queue of each object `yak-blobs` takes, and
-  @yaks/blob/worker copies each key ending `blobs/<sha>`. The blob door puts
-  a missing one back from it and reports `blob:restored` (uploads.ts
-  `restore`); only a person's confirmed erasure empties it (erase.ts
-  `swept`). A new place uploads are kept keeps the `blobs/<sha>` shape, or
-  it has no copy.
 - **A letter to a person comes from their Operator.** Anything yaks.app mails a
   person that they might answer is from the Operator of the space it concerns:
   its name, the space's own address (`<space>@yaks.app`), its first person, and

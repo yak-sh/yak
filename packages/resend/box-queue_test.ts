@@ -124,8 +124,7 @@ test('a stalled job read does not delay healthy jobs or the next page', async ()
   await time.advance(10_000)
   assertEquals(calls, 1)
   let later = await pending.work(undefined, undefined, time)
-  // In the bucket's order, as R2 lists keys.
-  assertEquals(later.jobs.map(({ job }) => job), [ready, waiting])
+  assertEquals(later.jobs.map(({ job }) => job), [waiting, ready])
 })
 
 test('an exhausted job read does not fail the rest of the page', async () => {

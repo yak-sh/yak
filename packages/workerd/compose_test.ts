@@ -125,47 +125,21 @@ test('the version route answers the deploy first, a HEAD without its body', asyn
 test('letters and batches go to the one plugin that handles them, inside the entry', async () => {
   let { entered, facet } = entering()
   let heard: unknown[] = []
-  let hears = (who: string) => (batch: never) =>
-    Promise.resolve(void heard.push([who, batch]))
-  let yak = compose({
-    plugins: ['tracker', 'mail', { use: 'copy', with: { queue: 'copies' } }],
-  }, {
+  let yak = compose({ plugins: ['tracker', 'mail'] }, {
     tracker: facet,
     mail: {
       email: (_o, env) => (letter) =>
         Promise.resolve(void heard.push([letter, env])),
-      queues: () => ({ builds: hears('mail') }),
+      queue: () => (batch) => Promise.resolve(void heard.push(batch)),
     },
-    copy: { queues: (o) => ({ [o.queue as string]: hears('copy') }) },
   })
   let env = { at: 'env' }, ctx = { waitUntil: () => {} }
-  let builds = { queue: 'builds' }, copies = { queue: 'copies' }
   await yak.default.email!('letter', env, ctx)
-  await yak.default.queue!(builds, env, ctx)
-  await yak.default.queue!(copies, env, ctx)
-  await throws(
-    () => yak.default.queue!({ queue: 'other' }, env, ctx),
-    'no plugin answers the queue other',
-  )
+  await yak.default.queue!('batch', env, ctx)
   await yak.default.fetch(at('/x'), env)
-  equal(heard, [['letter', env], ['mail', builds], ['copy', copies]])
-  equal(entered, [
-    'gateway email',
-    ...Array(3).fill('gateway queue'),
-    'gateway fetch /x',
-  ])
+  equal(heard, [['letter', env], 'batch'])
+  equal(entered, ['gateway email', 'gateway queue', 'gateway fetch /x'])
   equal(Object.keys(compose({ plugins: [] }, {}).default), ['fetch'])
-})
-
-test('two plugins answering one queue are refused at its first batch', async () => {
-  let copies: WorkerFacet = {
-    queues: () => ({ copies: () => Promise.resolve() }),
-  }
-  let yak = compose({ plugins: ['a', 'b'] }, { a: copies, b: copies })
-  await throws(
-    () => yak.default.queue!({ queue: 'copies' }, {}, { waitUntil: () => {} }),
-    'a and b both answer copies',
-  )
 })
 
 test('a config whose plugins collide, or name one with no facet, is refused', () => {

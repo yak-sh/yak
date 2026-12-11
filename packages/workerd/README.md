@@ -64,11 +64,9 @@ each with options. Each plugin contributes a `./worker` facet (`WorkerFacet`):
 - `wrap(options, env)`: what stands around the plugin's own routes and every
   later plugin's. It is handed the request and `next`, which asks those routes,
   and may hand `next` another request or answer without asking.
-- `email(options, env)`: what handles a letter Email Routing hands the Worker.
-  At most one plugin gives it.
-- `queues(options, env)`: what handles a batch each queue delivers, by the
-  queue's name (`batch.queue`). At most one plugin answers a queue, and a batch
-  from a queue none names is refused, so it is delivered again.
+- `email(options, env)` and `queue(options, env)`: what handles a letter Email
+  Routing hands the Worker, and a batch a queue delivers. At most one plugin
+  gives each.
 - `classes`: the Durable Object and entrypoint classes it defines, by the name
   `wrangler.toml` binds. Each is made at once and loads its code on its first
   call, so a cold isolate evaluates only what woke it. A class marked `entered`
