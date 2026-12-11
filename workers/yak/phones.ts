@@ -52,14 +52,14 @@ let named = async (env: Env, via: string) => {
 }
 
 let selected = async (env: Env, chosen?: Transport) => {
-  let base = env.PHONE_SENDER
+  let { retiring: _, ...base } = env.PHONE_SENDER ?? { via: '' }
   let via = chosen?.via ?? base?.via
   let phone = via ? await named(env, via) : undefined
   if (!phone) return undefined
-  let { via: _, ...more } = { ...base?.via == via ? base : {}, ...chosen }
+  let { via: __, ...more } = { ...base.via == via ? base : {}, ...chosen }
   return {
     phone: phone.over(more),
-    platform: phone.over(base && base.via == via ? base : {}),
+    platform: phone.over(base.via == via ? base : {}),
   }
 }
 
@@ -101,7 +101,7 @@ let guarded = (env: Env, phone: Phone, platform: Phone): Phone => ({
       throw new Blocked('This phone number is in the trash.')
     }
     if (
-      number && !held && number != await platform.from() &&
+      number && !held && !await platformAt(env, number, platform) &&
       !await dir.textSpace(number) && !await dir.lined(number)
     ) {
       throw new Blocked('This phone number is no longer assigned.')
@@ -109,6 +109,17 @@ let guarded = (env: Env, phone: Phone, platform: Phone): Phone => ({
     return await phone.send(text)
   },
 })
+
+/** Whether `number` is the platform's own: the one it sends from, or one it
+ * is retiring (`PHONE_SENDER`'s `retiring`), which still answers what is
+ * texted to it. */
+export let platformAt = async (
+  env: Env,
+  number: string,
+  platform?: Phone,
+) =>
+  !!env.PHONE_SENDER?.retiring?.includes(number) ||
+  number == await (platform ?? await phoneOf(env)).from()
 
 /** {@link phoneAt}, which a text cannot go without. */
 export let phoneOf = async (env: Env, chosen?: Transport): Promise<Phone> => {

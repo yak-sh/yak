@@ -13,10 +13,12 @@ import { CODE_NOTE, codeText, VISITS } from './signin.ts'
 import { NOT_EMAIL } from './identity.ts'
 import type { Env } from './env.ts'
 import { channels } from './operator-channels.ts'
+import { arrived, REPLIES, texts as agreeing } from './operator-texts.ts'
 import { onceLink, type Pass } from './link.ts'
 import { cookieValue, opened, verify } from '@yaks/platform/token'
 
 let FREE = '+18885550100'
+let OLD = '+18885550101'
 let texts: {
   from: string
   to: string | string[]
@@ -39,7 +41,7 @@ let env!: Env
 let k = await fresh({
   TELNYX_API: telnyx.url,
   TELNYX_API_KEY: 'a-key',
-  PHONE_SENDER: { via: 'telnyx', number: FREE },
+  PHONE_SENDER: { via: 'telnyx', number: FREE, retiring: [OLD] },
 }, (e) => {
   env = e
 })
@@ -143,6 +145,46 @@ await channels(env).group(
 )
 let [grouped] = texts.splice(0)
 
+// Somebody who signed up by email and gave their number on the Operator
+// page, then signs in with the number.
+let ada = await k.account('ada@example.com')
+let ADA = '+12695550123'
+await k.dir.apply(
+  { entities: agreeing(ada.person, ADA, true) },
+  { 'x-yak-person': ada.person },
+)
+browser = ''
+await (await form('/login', { address: ADA }, '203.0.113.10')).body?.cancel()
+let [adaSent] = await until(() => texts.length ? texts.splice(0) : null)
+let adaIn = await form('/login/code', {
+  address: ADA,
+  code: /\b(\d{6})\b/.exec(adaSent.text)![1],
+})
+let adaSession = await verify(
+  cookieValue(adaIn.headers.get('set-cookie'))!,
+  env.SESSION_SECRET!,
+)
+
+// Texts to the number the platform is retiring, from a stranger: STOP, then
+// what a sign-up text says.
+let STRANGER = '+12695550177'
+let toOld = (text: string, id: string) =>
+  arrived(env, {
+    via: 'telnyx',
+    id,
+    from: STRANGER,
+    to: OLD,
+    text,
+    at: new Date().toISOString(),
+    rcs: false,
+    media: [],
+  })
+await toOld('STOP', 'in-1')
+let [stopped] = await until(() => texts.length ? texts.splice(0) : null)
+await toOld('Hi yaks.app, sign me up!', 'in-2')
+let stranger = await k.dir.phoned(STRANGER)
+texts.splice(0)
+
 test('until the platform texts strangers, the card asks for an email and a number is refused', () => {
   assert(offCard.querySelector('input[name="address"][type="email"]'))
   assertEquals(offCard.querySelector('#by-text'), null)
@@ -207,4 +249,18 @@ test('a group text is answered to everyone in it, its links signing nobody in', 
   assertEquals(grouped.path, '/messages/group_mms')
   assertEquals(grouped.to, [NUMBER, '+12695550199'])
   assert(grouped.text.startsWith(`Your page: ${PAGE}\n\n`))
+})
+
+test('a number an email account gave signs in to that same account', () => {
+  assertEquals(adaIn.status, 303)
+  assertEquals(adaSession?.person, ada.person)
+})
+
+test('a number the platform is retiring still answers STOP from itself, and signs nobody up', () => {
+  assertEquals([stopped.from, stopped.to, stopped.text], [
+    OLD,
+    STRANGER,
+    REPLIES.stop,
+  ])
+  assertEquals(stranger, null)
 })

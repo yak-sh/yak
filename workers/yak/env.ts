@@ -293,8 +293,10 @@ export type Env = {
   // Texts and calls (phones.ts): the phone provider the platform sends from,
   // by the name its plugin lends it under, and the number it sends from. Each
   // provider's credentials are the secrets its entry in config.ts
-  // `phoneConfig` names, read from this environment by name.
-  PHONE_SENDER?: { via: string; number?: string }
+  // `phoneConfig` names, read from this environment by name. `retiring` are
+  // numbers it sent from before, which still hear replies and STOP and answer
+  // them, and send nothing new.
+  PHONE_SENDER?: { via: string; number?: string; retiring?: string[] }
   // Speech (speech.ts, T-140123): each provider's key is yaks.app's own,
   // read by name, DEEPGRAM_API_KEY for Deepgram, OPENAI_VOICE_KEY for OpenAI
   // (its "yaks.app voice" project, held to $10 a month while it is a pilot,

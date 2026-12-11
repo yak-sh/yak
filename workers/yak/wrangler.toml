@@ -174,10 +174,12 @@ STRIPE_PRICE_KEPT = ["price_1UEDP0ITlUS6lUlggbJ9klVH"]
 TELNYX_PUBLIC_KEY = "RA8+wmOD4ivICcJNznDMWuA8DoM+StbPtYr0srTKaKI="
 
 # The platform's phone and number (phones.ts): every text yaks.app sends
-# goes from it, and only a text to it signs anyone up. +18557292688 takes over
-# once its toll-free verification is approved (T-138775); the yaks.app profile
-# holds both, so the number is named rather than picked.
-PHONE_SENDER = { via = "telnyx", number = "+18663141594" }
+# goes from it, and only a text to it signs anyone up. Its toll-free
+# verification covers sign-in and sign-up codes, sign-up by text and the
+# Operator. The yaks.app profile holds several numbers, so it is named rather
+# than picked. +18663141594, verified for Operator notices to owners who opted
+# in, is retiring: replies and STOP to it are still answered from it.
+PHONE_SENDER = { via = "telnyx", number = "+18557292688", retiring = ["+18663141594"] }
 
 # Speech's pilot (speech.ts, T-140123): Deepgram's credit below which every
 # request to hear or speak is refused. It started at $200 and the pilot may

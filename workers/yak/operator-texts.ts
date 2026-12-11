@@ -118,7 +118,7 @@ export let texts = (
 /** The directory row that stops texts to `person`, who keeps their number. */
 export let stopping = consentRemoved
 
-import { phoneNamed, phoneOf } from './phones.ts'
+import { phoneNamed, phoneOf, platformAt } from './phones.ts'
 
 /**
  * The Operator's words to the person wearing `number`, each link to our zone
@@ -272,8 +272,9 @@ export let arrived = async (
       personal: !!held && !many(held.line),
     })
   }
-  // An unassigned or returned number is not the platform's inbox.
-  if (!arrival.rcs && arrival.to != await (await phoneOf(env)).from()) return
+  // An unassigned or returned number is not the platform's inbox; one it is
+  // retiring still is.
+  if (!arrival.rcs && !await platformAt(env, arrival.to)) return
   let person: string | null = await dir.phoned(arrival.from)
   let word = keyword(arrival.text)
   let as = (person: string) => ({ 'x-yak-person': person })
