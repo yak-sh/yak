@@ -13,7 +13,7 @@
  *   credential: () => fromEnv(env.get)!,
  * })
  * let reply = await model({
- *   model: 'gpt-6.2-astra',
+ *   model: 'gpt-6.3-astra',
  *   items: [{ kind: 'user', text: 'hi' }],
  *   tools: [],
  * })

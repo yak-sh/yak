@@ -477,6 +477,13 @@
       "cache_write_12h": 5,
       "web_search": 0.01
     },
+    "gpt-6.3-astra": {
+      "input": 8,
+      "output": 40,
+      "cached": 0.4,
+      "cache_write": 10,
+      "web_search": 0.01
+    },
     "gpt-audio": {
       "input": 2.5,
       "output": 10
@@ -625,6 +632,7 @@
     "gpt-6.2-astra-pro": "GPT-6.2 Astra Pro",
     "gpt-6.2-sol": "GPT-6.2 Sol",
     "gpt-6.2-sol-pro": "GPT-6.2 Sol Pro",
+    "gpt-6.3-astra": "GPT-6.3 Astra",
     "gpt-audio": "GPT Audio",
     "gpt-audio-mini": "GPT Audio Mini",
     "gpt-chat-latest": "GPT Chat Latest",
