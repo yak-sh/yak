@@ -198,7 +198,10 @@ since its last run. A request written while a run is going starts the next run
 when that one ends. A run that ends cleanly while the task it holds waits on a
 dependency is **parked**: it keeps its claim, its checkout and its log, and the
 dependency finishing asks for its next run through `@yaks/session`'s
-`session_wake`; a dependency that finished while it ran is told as it ends.
+`session_wake`; a dependency that finished while it ran is told as it ends. A
+run parked on a dependency assigned to a person (a sign-in, a decision) knocks
+whoever started it at once, naming the ask, as its ending would, so the person
+hears of it in the conversation instead of finding it on their board later.
 `session_spawn` on a task such a run is parked on, or whose run a wake has asked
 for or started (even with its claim let go since), starts nothing: that run gets
 the instruction on its own provider, and the answer says so. A peek or wait at a

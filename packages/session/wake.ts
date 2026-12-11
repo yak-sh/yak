@@ -295,6 +295,43 @@ export let parkedLine = async (
     : undefined
 }
 
+/** A task a transcript is parked on, and the open dependencies of it that
+ * only a person can answer: those assigned to one. */
+export type Asked = { task: Bundle; asks: Bundle[] }
+
+/**
+ * The tasks a transcript is parked on that wait on a person: each with its
+ * open dependencies assigned to a person (`filed.assignee`), a sign-in or a
+ * decision only they can give. Nobody else will finish those, so whoever
+ * started the transcript is to hear of them at once.
+ *
+ * ```ts
+ * import { parkedAsks } from '@yaks/session'
+ *
+ * // for (let { task, asks } of await parkedAsks(graph, session)) tell its starter
+ * ```
+ */
+export let parkedAsks = async (g: Graph, session: Eid): Promise<Asked[]> => {
+  if (!g.vocab.prop('filed', 'assignee') || !g.vocab.comp('person')) return []
+  let asked: Asked[] = []
+  for (let task of await parkedOn(g, session)) {
+    let ids = await dependencies(g, task.entity.eid)
+    let open = (ids.length ? await g.get(ids) : [])
+      .filter((b) => !settled(taskStatus(g.vocab, b)))
+    let to = [...new Set(open.map((b) => comp(b, 'filed')?.assignee))]
+      .filter((v): v is string => typeof v == 'string')
+    let people = new Set(
+      (to.length ? await g.get(to, ['person']) : [])
+        .filter((b) => b.person).map((b) => b.entity.eid),
+    )
+    let asks = open.filter((b) =>
+      people.has(String(comp(b, 'filed')?.assignee))
+    )
+    if (asks.length) asked.push({ task, asks })
+  }
+  return asked
+}
+
 // Whether a transcript stands to carry on `task` without anyone starting a
 // run: nobody stopped it and it did not fail, and it is parked there, a request
 // waits for its next run or turn, or a wake for the task is what it is running.

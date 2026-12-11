@@ -22,6 +22,7 @@ import {
   cleanEnd,
   entryStatus,
   parked,
+  parkedAsks,
   planWaits,
   receiptOf,
   reported,
@@ -60,8 +61,68 @@ export let unfinished = async (
   return said.filter(({ status }) => status != 'settled')
 }
 
+/** Knock whoever started a parked run about each task it parked on that
+ * waits on a person (@yaks/session `parkedAsks`), once for that task and those
+ * asks. Nobody else will answer them, so its starter hears at once, as it
+ * would the run ending, and tells the person in the conversation rather than
+ * leaving the ask silent on their board. */
+let tellAsks = async (g: Graph, row: Bundle): Promise<void> => {
+  if (!g.vocab.comp('knock')) return
+  let session = row.entity.eid
+  let asked = await parkedAsks(g, session)
+  if (!asked.length) return
+  let { to } = await reported(g, session)
+  if (!to) return
+  let name = human(g.vocab)
+  let ids = [
+    ...new Set(
+      asked.flatMap(({ asks }) =>
+        asks.map((b) => str(comp(b, 'filed')?.assignee))
+      ),
+    ),
+  ]
+  let who = new Map(
+    (await g.get(ids, ['doc'])).map((b) => [
+      b.entity.eid,
+      str(comp(b, 'doc')?.title) || name(b),
+    ]),
+  )
+  let report = await reportOf(g, row)
+  let actor = await speaking(g, row)
+  for (let { task, asks } of asked) {
+    let eid = derivedEid(
+      `spawn parked ${session} ${task.entity.eid} ${
+        asks.map((b) => b.entity.eid).toSorted().join(' ')
+      }`,
+    )
+    if ((await g.get([eid], ['knock']))[0]?.knock) continue
+    let title = `${name(row)} — parked on ${name(task)}, waiting on a person`
+    let list = asks.map((b) =>
+      `- ${name(b)} ${str(comp(b, 'doc')?.title)} (for ${
+        who.get(str(comp(b, 'filed')?.assignee))
+      })`
+    ).join('\n')
+    let body = [title, list, report].filter(Boolean).join('\n\n')
+    try {
+      await g.apply(
+        signed([{
+          entity: { eid },
+          doc: { title, body },
+          knock: { target: to, about: task.entity.eid, outcome: 'open' },
+          $was: { doc: { body: null } },
+        }], actor),
+        { trusted: true },
+      )
+    } catch (error) {
+      if (!(error instanceof Stale)) throw error
+    }
+  }
+}
+
 /** Publish one completion per ended run. A parked run still owes work and
- * keeps its claim; its eventual final run publishes the receipt. */
+ * keeps its claim; its eventual final run publishes the receipt, and until
+ * then its starter hears only what it waits on that a person must answer
+ * ({@link tellAsks}). */
 export let complete = async (g: Graph, session: string): Promise<void> => {
   let [row] = await g.get([session], [
     'session',
@@ -73,7 +134,7 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
   if (!row || row.process && !row.exit) return
   if (!row.stop && await requested(g, session)) return
   if (comp(row, 'exit')?.reason == 'reboot' && !row.stop) return
-  if (cleanEnd(row) && await parked(g, session)) return
+  if (cleanEnd(row) && await parked(g, session)) return await tellAsks(g, row)
   let end = await receiptOf(g, session)
   if (!end) return
   let [ending] = await g.get([end.entity.eid], ['failed', 'content'])

@@ -94,6 +94,20 @@ let waiting = bare([
   { entity: { eid: 'dependency' }, task: {} },
   link('work', 'requires', 'dependency'),
 ])
+// The same run parked on a sign-in only a person can give.
+let asking = () =>
+  bare([
+    ...rows,
+    { entity: { eid: 'work' }, claim: { session: 'child' } },
+    {
+      entity: { eid: 'dependency' },
+      task: {},
+      doc: { title: 'Sign in to the console' },
+      filed: { assignee: 'jeff' },
+    },
+    { entity: { eid: 'jeff' }, person: {}, doc: { title: 'Jeff' } },
+    link('work', 'requires', 'dependency'),
+  ])
 let continuing = bare([
   ...rows,
   entry('continuation', 6, { using: {}, content: { body: 'Next step' } }),
@@ -304,6 +318,29 @@ for (
     equal((await g.read('.comment|.knock')).length, 0)
   })
 }
+
+test('a run parked on an ask for a person knocks its starter once', async () => {
+  let g = asking()
+  await complete(g, 'child')
+  await complete(g, 'child')
+  equal((await g.read('.comment')).length, 0)
+  let knocks = await g.read('.knock&*')
+  equal(knocks.map((b) => b.knock), [
+    { target: 'parent', about: 'work', outcome: 'open' },
+  ])
+  let id = human(g.vocab)
+  let [dep] = await g.get(['dependency'])
+  let [work] = await g.get(['work'])
+  equal(
+    (knocks[0].doc as { body: string }).body,
+    `${await name(g)} — parked on ${id(work)}, waiting on a person\n\n` +
+      `- ${id(dep)} Sign in to the console (for Jeff)\n\n` +
+      'Fixed it; checks pass.',
+  )
+  let lines: string[] = []
+  await hear(g, null, 'parent', (line) => lines.push(line))
+  equal(lines.length, 1)
+})
 
 test('a session brief takes precedence over imported spoken output', async () => {
   equal(
