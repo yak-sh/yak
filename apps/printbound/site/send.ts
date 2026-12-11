@@ -2,7 +2,8 @@
  * its PDF and cover are uploaded with. The form is the `form` and
  * `question` rows the app is seeded with (seed.json), drawn as plain
  * controls named by their questions and sent to the platform's form door at
- * `api/form/<alias>`; the page's script sends them (../sending.ts). */
+ * `api/form/<alias>`; the page's script sends them (../sending.ts). The
+ * home page carries the same form, brief (`SendForm`). */
 import { type FunctionComponent, h } from 'preact'
 import { Body, Button, Field, type FieldProps, Form } from '@yaks/ui/parts'
 import { Cover, Reading } from './parts.ts'
@@ -27,6 +28,11 @@ let rows = seed as Row[]
 let form = rows.find((row) => row.form)!
 let questions = rows.filter((row) => row.question)
   .sort((a, b) => a.question!.order - b.question!.order)
+// The home page asks only what is required, the book first.
+let asked = questions.filter((row) => row.question!.required)
+  .sort((a, b) =>
+    Number(b.question!.kind == 'file') - Number(a.question!.kind == 'file')
+  )
 
 /** Where the page is, and the address of the form it sends. */
 export let SEND = 'send-your-book'
@@ -65,6 +71,49 @@ let NEXT = [
   'Once you pay, your book goes to the printer, and we email you when it ships.',
 ]
 
+/** The form a finished book is sent with. `brief` is the home page's:
+ * the book's file first and then only what we need to reply, which shows
+ * once a book is chosen (look/site.css). */
+export let SendForm: FunctionComponent<{ base: string; brief?: boolean }> = (
+  { base, brief },
+) =>
+  h(
+    Form,
+    {
+      method: 'post',
+      action: base + DOOR,
+      mod: brief && 'brief',
+      'data-send': '',
+      'data-thanks': form.form!.thanks,
+    },
+    (brief ? asked : questions).map((row) =>
+      control(row.entity.eid, row.question!)
+    ),
+    // What a person never sees and a bot fills in; the door holds a
+    // sign-up that comes with it filled.
+    h(
+      Form.Trap,
+      { 'aria-hidden': 'true' },
+      h(
+        'label',
+        {},
+        'Leave this empty ',
+        h(Field, {
+          name: 'yak-trap',
+          placeholder: 'Leave blank',
+          tabindex: '-1',
+          autocomplete: 'off',
+        }),
+      ),
+    ),
+    h(
+      Form.Actions,
+      {},
+      h(Button, { type: 'submit', mod: 'go' }, 'Send my book'),
+    ),
+    h('p', { 'data-status': '', role: 'status', 'aria-live': 'polite' }),
+  )
+
 /** What the page says, between its bar and its foot. */
 export let Send: FunctionComponent<{ base: string }> = ({ base }) =>
   h(
@@ -95,38 +144,6 @@ export let Send: FunctionComponent<{ base: string }> = ({ base }) =>
           'Each file can be up to 1 GB. A large book can take a few minutes to upload, so keep this page open until it says we have it.',
         ),
       ),
-      h(
-        Form,
-        {
-          method: 'post',
-          action: base + DOOR,
-          'data-send': '',
-          'data-thanks': form.form!.thanks,
-        },
-        questions.map((row) => control(row.entity.eid, row.question!)),
-        // What a person never sees and a bot fills in; the door holds a
-        // sign-up that comes with it filled.
-        h(
-          Form.Trap,
-          { 'aria-hidden': 'true' },
-          h(
-            'label',
-            {},
-            'Leave this empty ',
-            h(Field, {
-              name: 'yak-trap',
-              placeholder: 'Leave blank',
-              tabindex: '-1',
-              autocomplete: 'off',
-            }),
-          ),
-        ),
-        h(
-          Form.Actions,
-          {},
-          h(Button, { type: 'submit', mod: 'go' }, 'Send my book'),
-        ),
-        h('p', { 'data-status': '', role: 'status', 'aria-live': 'polite' }),
-      ),
+      h(SendForm, { base }),
     ),
   )

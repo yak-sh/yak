@@ -351,6 +351,20 @@ a:hover {
   color: var(--gold-bright);
   font-weight: 600;
 }
+/* The home page's file drop, beside the prompt: the book first, and what
+   we need to reply once a book is chosen. */
+.Hero .Form {
+  max-width: 30rem;
+  margin: 0 0 1.6rem;
+  text-align: left;
+}
+.Hero_Aside-drop {
+  margin-bottom: .6rem;
+  color: var(--text);
+}
+.Form-brief:has(.Drop_File:required:invalid) > :not(:first-child) {
+  display: none;
+}
 @media (max-width: 860px) {
   .Hero_Inner {
     grid-template-columns: 1fr;
@@ -372,7 +386,7 @@ a:hover {
   .Hero_Sub {
     margin-bottom: 1.2rem;
   }
-  .Hero .Prompt-say {
+  .Hero :is(.Prompt-say, .Form) {
     margin-inline: auto;
   }
 }

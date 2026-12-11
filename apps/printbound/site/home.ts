@@ -3,6 +3,7 @@
 import { type FunctionComponent, h } from 'preact'
 import { Button, Card } from '@yaks/ui/parts'
 import { Page } from './frame.ts'
+import { SendForm } from './send.ts'
 import {
   Abreast,
   Band,
@@ -213,6 +214,12 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
               'First time? Add PrintBound to your AI once. ',
               setup,
             ),
+            h(
+              Hero.Aside,
+              { mod: 'drop' },
+              'Already have your book as a PDF? Drop it here.',
+            ),
+            h(SendForm, { base, brief: true }),
             h(
               Hero.Note,
               {},
@@ -549,6 +556,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
         ),
       ),
       h('script', { src: to('copy.js'), defer: true }),
+      h('script', { type: 'module', src: to('send.ts') }),
       h(
         Band,
         { 'aria-labelledby': 'faq-title' },

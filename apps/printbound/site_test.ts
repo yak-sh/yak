@@ -89,6 +89,32 @@ test('the home page links its studio, guides, look and pictures from the address
   }
 })
 
+test('the home page sends a book through the same door as send-your-book, the book first', async () => {
+  for (let place of PLACES) {
+    let [home, send] = await Promise.all(
+      ['', 'send-your-book'].map((at) => page(at, place)),
+    )
+    let [brief, whole] = [home, send].map((d) =>
+      d.querySelector('form[data-send]')!
+    )
+    equal(brief.getAttribute('action'), whole.getAttribute('action'))
+    let names = (f: Element) =>
+      [...f.querySelectorAll('[name]:not([name=yak-trap])')].map((c) =>
+        c.getAttribute('name')
+      )
+    let book = brief.querySelector('input[name]')!
+    equal(book.getAttribute('type'), 'file')
+    ok(book.hasAttribute('required'))
+    ok(book.closest('.Drop_Zone'))
+    ok(names(brief).every((name) => names(whole).includes(name)))
+    equal(
+      names(brief).length,
+      whole.querySelectorAll('[name][required]').length,
+    )
+    ok(home.querySelector(`script[src="${place[0]}send.ts"]`))
+  }
+})
+
 test('a link to the app stays in the tab on its pages and the studio’s bar', async () => {
   for (let place of PLACES) {
     for (let at of ['', 'terms', 'studio', 'send-your-book']) {
