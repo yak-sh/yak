@@ -15,7 +15,11 @@ let vocab = loadVocab({
     entry: {
       component: true,
       search: ['content.body'],
-      properties: { session: { type: 'string', ref: 'session', index: true } },
+      index: [{ props: ['session', 'seq'] }],
+      properties: {
+        session: { type: 'string', ref: 'session', index: true },
+        seq: { type: 'number' },
+      },
     },
     content: {
       component: true,
@@ -225,19 +229,25 @@ let scopedNeedles = (history: number) => {
       entity: { eid },
       session: {},
     })),
-    entry('first-hit', 'target', 'wrenmark and skylarknote'),
+    {
+      ...entry('first-hit', 'target', 'wrenmark and skylarknote'),
+      entry: { session: 'target', seq: 2 },
+    },
     entry('second-hit', 'other', 'skylarknote'),
     entry('foreign-hit', 'elsewhere', 'wrenmark'),
     ...Array.from(
       { length: history },
-      (_, i) => entry(`history-${i}`, 'target', `ordinary line ${i}`),
+      (_, i) => ({
+        ...entry(`history-${i}`, 'target', `ordinary line ${i}`),
+        entry: { session: 'target', seq: i + 3 },
+      }),
     ),
   ])
   adopt(db, fields)
-  return () => {
+  return (scope: string) => {
     let start = steps()
     let q = parse(
-      '(.entry.session=target|.entry.session=other) (.content.body~=wrenmark|.content.body~=skylarknote) .limit=12',
+      `(${scope}) (.content.body~=wrenmark|.content.body~=skylarknote|.content.body~=nightjarnote) .limit=12 .fields=entry.seq,content.body`,
     )
     let rows = db.query(compile(q, vocab, { extend: [search(fields, db)] }))
     return { eids: rows.map((r) => r.eid).sort(), cost: steps() - start }
@@ -246,7 +256,16 @@ let scopedNeedles = (history: number) => {
 
 let shortNeedles = scopedNeedles(20), longNeedles = scopedNeedles(2000)
 test('two literal needles in two sessions seek hits instead of reading their histories', () => {
-  let short = shortNeedles(), long = longNeedles()
+  let scope = '.entry.session=target|.entry.session=other'
+  let short = shortNeedles(scope), long = longNeedles(scope)
+  equal(short.eids, ['first-hit', 'second-hit'])
+  equal(long.eids, short.eids)
+  ok(long.cost < short.cost + 1000, `${short.cost} then ${long.cost} steps`)
+})
+
+test('literal hits bound a page of transcript ranges before their histories are read', () => {
+  let scope = '(.entry.session=target&.entry.seq>=2)|.entry.session=other'
+  let short = shortNeedles(scope), long = longNeedles(scope)
   equal(short.eids, ['first-hit', 'second-hit'])
   equal(long.eids, short.eids)
   ok(long.cost < short.cost + 1000, `${short.cost} then ${long.cost} steps`)

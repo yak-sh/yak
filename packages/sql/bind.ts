@@ -3532,10 +3532,26 @@ let conjuncts = (ctx: Ctx, clauses: Clause[]): Cond[] => {
         : undefined,
     }
   }
+  // When one disjunction has a short list of text hits, test sibling
+  // disjunctions on those rows. Building each as its own candidate set can
+  // read whole session histories before intersecting them with the hits.
+  let needles = !ctx.candidates && !ctx.owner && !ctx.row && !ctx.spine &&
+      !ctx.correlated && !ctx.bounded && !claims(ctx, 'pred') &&
+      rest.filter((c) => c.kind == 'or').length > 1
+    ? rest.find((c) =>
+      c.kind == 'or' && !shapes.has(c) &&
+      c.clauses.every((p) =>
+        p.kind == 'pred' && !p.not && !p.where && !!gram(ctx, p)
+      )
+    )
+    : undefined
+  let hits = needles && clause(ctx, needles)
+  let keyed = hits && ctx.candidates ? { ...ctx, row: true } : ctx
   // A disjunction can provide candidates even when no component is required.
-  let conditions = new Map(
-    rest.map((c) => [c, shapes.get(c) ?? clause(ctx, c)]),
-  )
+  let conditions = new Map(rest.map((c) => [
+    c,
+    c == needles && hits ? hits : shapes.get(c) ?? clause(keyed, c),
+  ]))
   // These reference tests read only a candidate's own key. Filter it before
   // the scoped spine checks visibility, retaining that outer intersection.
   if (
