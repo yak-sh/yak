@@ -104,10 +104,10 @@ let interrupted = (signal: AbortSignal) =>
     })
   })
 
-test('upload admission checks the whole batch against unused browser space', async () => {
+test('upload admission checks the whole batch against unused browser space, and asks to keep what it took', async () => {
   let files = [photo(1), photo(2)]
   let bytes = files.reduce((sum, file) => sum + file.size, 0)
-  let usage = 1
+  let usage = 1, kept = 0
   let queue = uploads({
     ...disk(),
     scope: 'photos',
@@ -115,16 +115,17 @@ test('upload admission checks the whole batch against unused browser space', asy
     ask: () => Promise.reject(new Error('Offline')),
     storage: {
       estimate: () => Promise.resolve({ quota: bytes, usage }),
+      persist: () => Promise.resolve(!!++kept),
     },
   })
   let watch = queue.watch()
   try {
     await throws(() => queue.add(files), 'won’t fit in browser storage')
-    equal(watch.value, [])
+    equal([watch.value, kept], [[], 0])
 
     usage = 0
     equal((await queue.add(files)).length, 2)
-    equal(watch.value.length, 2)
+    equal([watch.value.length, kept], [2, 1])
   } finally {
     watch.close()
     queue.close()

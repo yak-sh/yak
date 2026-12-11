@@ -75,7 +75,7 @@ export type UploadOptions = {
   events?: EventTarget
   online?: () => boolean
   locks?: Pick<LockManager, 'request'>
-  storage?: Partial<Pick<StorageManager, 'estimate'>>
+  storage?: Partial<Pick<StorageManager, 'estimate' | 'persist'>>
   report?: (error: unknown) => void
   /** Open the channel tabs share a queue's changes on; none keeps them apart.
    * A page opens a BroadcastChannel. */
@@ -503,6 +503,10 @@ export let uploadQueue = (
         if (error?.name == 'QuotaExceededError') throw noSpace()
         throw error
       })
+      // The browser may clear a site's storage it was never asked to keep
+      // (Safari after seven days unvisited), and with it a photo a guest
+      // queued and left before it was sent.
+      void storage?.persist?.().catch(report)
       let ids = batch.map(({ row }) => row.eid)
       let rows = batch.map(({ row }) => row)
       let unsaved = rows.filter((row) => !row.registered)
