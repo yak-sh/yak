@@ -71,6 +71,9 @@ let Buy = ({ book, at, returned, failed }: {
   returned: boolean
   failed: boolean
 }) => {
+  if (book.status === 'refunded') {
+    return h(Card, {}, cardHead('Payment refunded'))
+  }
   if (book.status === 'paid') {
     return h(
       Card,

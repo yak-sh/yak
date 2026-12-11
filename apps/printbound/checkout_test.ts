@@ -66,7 +66,10 @@ let setup = () => {
     [document, { print_document: { manifest } }],
     [quote, { service_quote: { snapshot: JSON.stringify(price) } }],
   ])
-  let status = { paid: false, revoked: false }
+  let status = {
+    payment: undefined as 'paid' | 'refunded' | undefined,
+    revoked: false,
+  }
   let calls: string[] = []
   let env = {
     FILES: released,
@@ -87,7 +90,11 @@ let setup = () => {
       }
       if (filter.startsWith('.order.quote=')) {
         return Response.json(
-          status.paid ? [{ order: { email: 'private@example.net' } }] : [],
+          status.payment
+            ? [{
+              order: { status: status.payment, email: 'private@example.net' },
+            }]
+            : [],
         )
       }
       if (filter === `.book_preview.key=${preview}&.book_source`) {
@@ -205,12 +212,32 @@ test('only a same-origin form opens Stripe, and a return alone never confirms a 
   let waiting = await (await ask(at + '&returned=1')).text()
   ok(waiting.includes('Checking your payment'))
   ok(!waiting.includes('Payment received'))
-  status.paid = true
+  status.payment = 'paid'
   let paid = await (await ask(at + '&returned=1')).text()
   ok(paid.includes('Payment received'))
   ok(paid.includes('review the book before it goes to print'))
   ok(!paid.includes('private@example.net'))
   ok(!paid.includes('Continue to payment'))
+})
+
+test('a refunded checkout shows the refund and cannot start another payment', async () => {
+  let { ask, share, status, calls } = setup(), at = `checkout?book=${share}`
+  status.payment = 'refunded'
+  let page = await ask(at + '&returned=1')
+  equal(page.status, 200)
+  let body = await page.text()
+  ok(body.includes('Payment refunded'))
+  ok(!body.includes('Payment received'))
+  ok(!body.includes('Continue to payment'))
+  ok(!body.includes('private@example.net'))
+  equal(
+    (await ask(at, {
+      method: 'POST',
+      headers: { origin: new URL(place).origin },
+    })).status,
+    200,
+  )
+  ok(!calls.includes('/pay/checkout'))
 })
 
 test('only an editor can share a prepared edition with its shipping quote', async () => {

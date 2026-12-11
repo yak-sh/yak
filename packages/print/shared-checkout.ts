@@ -27,7 +27,7 @@ export type SharedCheckout =
     | 'currency'
     | 'shippingOptions'
   >
-  & { id: string; status: 'available' | 'paid' | 'expired' }
+  & { id: string; status: 'available' | 'paid' | 'refunded' | 'expired' }
 
 type SharedQuote = Extract<Quote, { shippingOptions: ShippingRate[] }>
 
@@ -79,7 +79,9 @@ export let createCheckout = async (
     references.length > 50 ||
     references.some((id) => !uuid(id))
   ) {
-    throw new InputError('Choose a prepared book and its live shipping quotes.')
+    throw new InputError(
+      'Choose a prepared book and its live shipping quotes.',
+    )
   }
   let [row] = await ports.store.query<
     { print_document?: { manifest: Prepared } }
@@ -105,7 +107,9 @@ export let createCheckout = async (
       quote.destination.address.country !== 'US' ||
       Date.parse(quote.expires) < now - 24 * hour
     ) {
-      throw new InputError('Use recent US quotes for one copy of this edition.')
+      throw new InputError(
+        'Use recent US quotes for one copy of this edition.',
+      )
     }
     return quote
   }))
@@ -174,7 +178,9 @@ export let readCheckout = async (
     subtotal,
     currency,
     shippingOptions,
-    status: paid
+    status: paid?.order.status === 'refunded'
+      ? 'refunded'
+      : paid
       ? 'paid'
       : expires && Date.parse(expires) <= Date.parse(ports.now())
       ? 'expired'
