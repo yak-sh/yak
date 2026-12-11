@@ -253,3 +253,42 @@ test('a paid shared checkout is reviewed at its destination and cannot approve a
   status.choice = REJECT
   assertEquals((await ports.review(order)).verdict, 'rejected')
 })
+
+test('a shared book’s receipt says what it is, shows its cover and says what happens next', async () => {
+  let APP = {
+    fetch: () =>
+      Promise.resolve(Response.json([{
+        print_service: {
+          preview: true,
+          product: 'hardcover',
+          margin: 0,
+          contact: 'hello@printbound.net',
+        },
+      }])),
+  }
+  let ports = await runtime({ APP }, {
+    name: 'PrintBound',
+    base: new URL('https://printbound.net/'),
+    success: (order) => `receipt?order=${order}`,
+    cancel: 'studio',
+    picture: (preview, edition, page) => `${preview}/${edition}/${page}`,
+  })
+  let manifest = {
+    specification: { id: 'hardcover' },
+    pages: [{ role: 'interior' }, { role: 'cover' }],
+  } as unknown as Parameters<typeof ports.receipt>[0]
+  let next = 'PrintBound checks every page of your book by hand. ' +
+    'Then the printer prints and binds it, and ships it to you.'
+  assertEquals(ports.receipt(manifest, { preview: 'k', document: 'd' }), {
+    format: '9×7 premium hardcover',
+    image: 'k/d/1',
+    next,
+    contact: 'hello@printbound.net',
+  })
+  // A book bought in the studio has no shared preview to show.
+  assertEquals(ports.receipt(manifest), {
+    format: '9×7 premium hardcover',
+    next,
+    contact: 'hello@printbound.net',
+  })
+})

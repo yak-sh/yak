@@ -9,6 +9,7 @@ import {
   checkedQuote,
   checkoutQuote,
   issueQuote,
+  quotedLetter,
   quotedOrder,
   quotedSale,
   readQuote,
@@ -282,4 +283,49 @@ test('concurrent opens keep one immutable quote and one frozen provider request'
   ])
   equal(first, second)
   equal(first.key, saved.id)
+})
+
+test("a quoted sale's receipt reads as a receipt: the book, each amount, where it goes and what's next, with no ids", () => {
+  let told = {
+    ...options,
+    name: 'The Little Lighthouse',
+    quantity: 1,
+    receipt: {
+      format: '9×7 premium hardcover',
+      image: 'preview?book=k&page=0&width=480',
+      next: 'We check every page by hand. Then it is printed and shipped.',
+      contact: 'hello@printbound.net',
+    },
+  }
+  let air = { ...shipped, tags: quotedSale(told, hosted).tags }
+  let letter = (page?: string) =>
+    quotedLetter('PrintBound', told, {
+      ...quotedOrder(told, air),
+      total_cents: air.total,
+    }, { paid: '2026-12-11T22:00:00Z', page })
+  let page = 'https://printbound.net/checkout?link=x&returned=1'
+  equal(letter(page), {
+    title: 'Your order from PrintBound: The Little Lighthouse',
+    body: [
+      'Thank you for your order. Your payment went through, and this is your receipt.',
+      '![The Little Lighthouse](https://printbound.net/preview?book=k&page=0&width=480)',
+      '**The Little Lighthouse**\n9×7 premium hardcover',
+      '| The Little Lighthouse × 1 | $20.00 |\n' +
+      '| Shipping: Air | $12.50 |\n' +
+      '| Tax | $0.00 |\n' +
+      '| **Total paid** | **$32.50** |',
+      '**Ships to**\nAna\n1 Main St\nAustin, TX 78701',
+      '**What happens next**\n' +
+      'We check every page by hand. Then it is printed and shipped.\n' +
+      'Estimated delivery: Mon, Dec 14 to Wed, Dec 16. That’s an estimate, ' +
+      'not a promise.',
+      `[See your order](${page})`,
+      'Questions, or need to change something? Write to ' +
+      'hello@printbound.net, or reply to this email.',
+    ].join('\n\n'),
+  })
+  // Without the order's page, a relative picture has nowhere to be read from.
+  equal(letter().body.includes('!['), false)
+  throws(() => validQuote({ ...told, receipt: { contact: 'nobody' } }))
+  throws(() => validQuote({ ...told, receipt: { image: 'javascript:x' } }))
 })

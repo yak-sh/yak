@@ -393,6 +393,7 @@ export let priceCheckout = async (
       document: offer.document,
       manifest: offer.manifest,
       print: printFor(ports, offer, args.address),
+      receipt: ports.receipt(offer.manifest, offer),
       subtotal: () => offer.subtotal,
       expires: new Date(ends).toISOString(),
       checkout: id,

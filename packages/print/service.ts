@@ -7,7 +7,7 @@ import {
   prepareCommand,
   prepareStep,
 } from './preparation-service.ts'
-import type { Quote } from '@yaks/host/payments'
+import type { Quote, QuoteReceipt } from '@yaks/host/payments'
 import {
   fulfill,
   type Fulfillment,
@@ -27,7 +27,7 @@ import { priceCheckout, receiveCheckout } from './shared-checkout.ts'
 export type Prepared = Manifest & {
   title: string
   specification: { id: string; sku: string }
-  pages: { blob: string }[]
+  pages: { blob: string; role?: 'interior' | 'cover' }[]
 }
 export type Who = {
   person?: string
@@ -57,6 +57,12 @@ export type ServicePorts = Fulfillment & {
   preview: boolean
   pricing: Pricing
   contact: string
+  /** What the buyer's receipt says of a book, in the seller's words, with
+   * its cover when the edition `document` is shared at `preview`. */
+  receipt: (
+    manifest: Prepared,
+    shared?: { preview: string; document: string },
+  ) => QuoteReceipt
 }
 
 type DocumentRow = {
@@ -212,6 +218,7 @@ let priced = async (
     document,
     manifest,
     print,
+    receipt: ports.receipt(manifest),
     subtotal: (cost) =>
       price(ports.pricing, cost, manifest.specification.id, print.quantity),
     expires: new Date(Date.parse(ports.now()) + 60 * 60_000).toISOString(),

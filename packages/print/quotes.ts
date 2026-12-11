@@ -1,6 +1,6 @@
 // Pricing a print at the levels Lulu ships it at, and the request the app's
 // own scheduled step prices it by: a buyer's request may not call Lulu.
-import type { DeliveryEstimate, Quote } from '@yaks/host/payments'
+import type { DeliveryEstimate, Quote, QuoteReceipt } from '@yaks/host/payments'
 import { shipping } from './layout.ts'
 import type { Arrival, Level, Print } from './lulu.ts'
 import { InputError } from './refusal.ts'
@@ -42,6 +42,8 @@ export type Sold = {
   document: string
   manifest: Prepared
   print: Print
+  /** What the buyer's receipt says of it. */
+  receipt: QuoteReceipt
   /** What the copies sell for, from what Lulu charges to print them. */
   subtotal: (cost: number) => number
   expires: string
@@ -106,6 +108,7 @@ export let levelQuotes = async (
       tax: cost.tax,
       total: items + cost.shipping + cost.tax,
       expires: sold.expires,
+      receipt: sold.receipt,
     }
     await ports.issue(quote)
     await ports.store.apply([{

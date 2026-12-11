@@ -164,6 +164,11 @@ let fixture = async (
     preview: false,
     pricing,
     contact: 'printbound@yaks.app',
+    // The seller's words for a receipt, with the shared book's cover.
+    receipt: (_: unknown, shared?: { preview: string }) => ({
+      format: '9×7 premium hardcover',
+      ...shared && { image: `cover of ${shared.preview}` },
+    }),
     now: () => '2026-12-09T15:00:00Z',
     issue: async (quote: { id: string }) => {
       await g.apply([{
@@ -287,6 +292,11 @@ test('a shared link prices every level live at the buyer’s address and opens S
     await openCheckout(ports, id, { seller }, urls, express.id),
     { url: `https://pay.invalid/${express.id}` },
   )
+  let link = (await readCheckout(ports, id))!
+  equal(opened[0].receipt, {
+    format: '9×7 premium hardcover',
+    image: `cover of ${link.preview}`,
+  })
   equal(opened[0].destination, {
     name: 'Delivery Recipient',
     phone: '303-555-0101',

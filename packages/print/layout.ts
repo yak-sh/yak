@@ -78,6 +78,19 @@ export let products: Record<string, Product> = {
   }),
 }
 
+/// format(products.hardcover) -> '9×7 premium hardcover'
+/// format(products.text) -> '6×9 standard paperback'
+/** A product as a buyer reads it: its trim in inches, its print quality and
+ * its binding. */
+export let format = (p: Product): string =>
+  [
+    `${p.width / 72}×${p.height / 72}`,
+    /PRE/.test(p.sku) ? 'premium' : 'standard',
+    { casewrap: 'hardcover', perfect: 'paperback', saddle: 'booklet' }[
+      p.binding
+    ],
+  ].join(' ')
+
 /** Lulu's shipping levels in a buyer's words, slowest first. */
 export let shipping: Record<string, string> = {
   MAIL: 'Standard',

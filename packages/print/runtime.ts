@@ -15,7 +15,7 @@ import {
 import { type Binding, Refusal, type Store, store } from '@yaks/store'
 import { repository } from './orders.ts'
 import { documents } from './render.ts'
-import { products } from './layout.ts'
+import { format, products } from './layout.ts'
 import { advance, type Draft, type PageSource, start } from './document.ts'
 import { type ServicePorts } from './service.ts'
 import { InputError } from './refusal.ts'
@@ -40,6 +40,9 @@ export type Seller = {
    * it returns one who cancelled, both relative to the app's root. */
   success: (order: string) => string
   cancel: string
+  /** Where page `page` of the edition `edition` shared at `preview` is
+   * shown as a picture, relative to the app's root. */
+  picture?: (preview: string, edition: string, page: number) => string
 }
 type Settings = {
   print_service: {
@@ -497,6 +500,21 @@ export let runtime = async (
       exact: settings.exact,
     },
     contact: settings.contact,
+    receipt: (manifest, shared) => {
+      let spec = products[manifest.specification.id]
+      let cover = manifest.pages.findIndex((page) => page.role === 'cover')
+      return {
+        ...(spec ? { format: format(spec) } : {}),
+        ...(shared && seller.picture && cover >= 0
+          ? {
+            image: seller.picture(shared.preview, shared.document, cover),
+          }
+          : {}),
+        next: `${seller.name} checks every page of your book by hand. ` +
+          'Then the printer prints and binds it, and ships it to you.',
+        contact: settings.contact,
+      }
+    },
     authorize: async (order) => {
       if ((order.print_order.preview === true) !== preview) {
         throw new Error(

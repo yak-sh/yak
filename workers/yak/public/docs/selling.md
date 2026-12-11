@@ -341,6 +341,22 @@ The `receipt` URL accepts the order or quote identity and returns the verified
 buyer's receipt without provider account or payment identifiers. Payment uses
 the seller's merchant account and never moves a space's included usage budget.
 
+The buyer's confirmation email for a quote is a receipt: the quote's name and
+quantity, the subtotal, shipping, tax and total paid, the delivery address, the
+delivery estimate as dates, and a link to the checkout's `success` page. It
+never shows an id or hash. A quote's optional `receipt` adds what only the
+seller knows, in its own words:
+
+- `format`: what was made, such as `9×7 premium hardcover`.
+- `image`: a picture of it, at an https address or one relative to the `success`
+  page.
+- `next`: what happens once it is paid.
+- `contact`: the address the buyer writes to about the order. The email leaves
+  from it when it is an address of the app's (<https://yaks.app/docs/mail.md>),
+  and from the app's own address otherwise.
+
+The email is from the app by name.
+
 ## Merchant refunds
 
 The seller's worker posts to `/pay/refunds` through `env.APP`, and a page an

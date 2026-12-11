@@ -329,6 +329,19 @@ export type ShippingRate = {
   estimate?: DeliveryEstimate
 }
 
+/** What the buyer's receipt says that only the seller knows, in its words:
+ * what was made (`format`, "9×7 premium hardcover"), a picture of it
+ * (`image`, an https address, or one relative to the page the buyer follows
+ * the order at), what happens once it is paid (`next`), and the address the
+ * buyer writes to about it (`contact`), which the receipt leaves from where
+ * the app holds it. */
+export type QuoteReceipt = {
+  format?: string
+  image?: string
+  next?: string
+  contact?: string
+}
+
 /** An immutable seller quote. All amounts are in the currency's smallest unit;
  * subtotal covers the complete quantity. */
 export type Quote =
@@ -345,6 +358,7 @@ export type Quote =
     currency: string
     subtotal: number
     expires: string
+    receipt?: QuoteReceipt
   }
   & (
     | {

@@ -87,7 +87,7 @@ import {
 } from '@yaks/platform/giving'
 import { opened, seal } from '@yaks/platform/token'
 import { bound, type Env } from './env.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { type Door, MANAGE, manageAt } from '@yaks/platform/routes'
 import { telling } from '@yaks/platform/cookie'
 import { hold, take } from './attempts.ts'
@@ -100,6 +100,7 @@ import {
   checkedQuote,
   checkoutQuote,
   issueQuote,
+  quotedLetter,
   quotedOrder,
   readQuote,
 } from './service-quotes.ts'
@@ -1099,6 +1100,21 @@ let asApp = (env: Env, space: Space, app: App) => {
   return metaOf(store, who)
 }
 
+/** Where a quoted checkout sent its buyer once they paid, as its frozen
+ * request says (service-quotes.ts `checkoutQuote`): the app's page for the
+ * order, with the provider's placeholder for the checkout filled in as the
+ * provider filled it. */
+let returnedTo = async (store: Meta, quote: string, session: string) => {
+  let [row] = await store.query(line`.entity.eid=${quote}`)
+  let frozen = (row?.service_checkout as { snapshot?: string } | undefined)
+    ?.snapshot
+  let done = frozen && (JSON.parse(frozen) as Sale).done
+  return done?.replace(
+    /\{CHECKOUT_SESSION_ID\}|%7BCHECKOUT_SESSION_ID%7D/gi,
+    session,
+  )
+}
+
 /**
  * A completed checkout, as one batch into the app's store: the order, the buyer
  * as an entity, and the letter to them.
@@ -1153,10 +1169,8 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
   if (quote && quote.seller != app.eid) {
     throw new Error('quote names another seller')
   }
-  let order = {
-    ...orderOf(o, account),
-    ...(quote ? quotedOrder(quote, o) : {}),
-  }
+  let quoted = quote && quotedOrder(quote, o)
+  let order = { ...orderOf(o, account), ...quoted }
   if (!order.session) return 'a session with no id'
   let items = unpacked(order.items)
   // What the products are called, for the letter. Read from the app's own
@@ -1177,15 +1191,11 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
     await term()
     return 'unchanged'
   }
-  let letter = quote
-    ? {
-      title: `Your order from ${app.title || app.slug}`,
-      body: `${quote.name} × ${quote.quantity}\n\n` +
-        `Total ${
-          (order.total_cents / 100).toFixed(2)
-        } ${quote.currency.toUpperCase()}\n\n` +
-        `Document ${quote.revision}\nQuote ${quote.id}\nSource ${quote.source}`,
-    }
+  let letter = quote && quoted
+    ? quotedLetter(app.title || app.slug, quote, { ...quoted, ...order }, {
+      paid: new Date().toISOString(),
+      page: await returnedTo(store, quote.id, order.session),
+    })
     : receipt(
       app.title || app.slug,
       order,
@@ -1209,7 +1219,12 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
         {
           entity: { eid: derivedEid(`${eid}-letter`) },
           doc: letter,
-          mail: {},
+          // From the seller by name, at the address its receipt gives where
+          // the app holds it (graph.ts `#posting`), else its own.
+          mail: {
+            name: app.title || app.slug,
+            ...(quote?.receipt?.contact ? { from: quote.receipt.contact } : {}),
+          },
           deliver: { to: '$them' },
         },
       ]

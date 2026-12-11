@@ -4,6 +4,7 @@ import type {
   DeliveryEstimate,
   Paid,
   Quote,
+  QuoteReceipt,
   Sale,
   Shipping,
 } from '@yaks/host/payments'
@@ -81,6 +82,17 @@ let exactPrice = (q: Extract<Quote, { destination: Shipping }>) => {
   ) refuse('quote total must include its subtotal, shipping and tax')
 }
 
+// The seller's words for the receipt: short text, an address that is an
+// address, and a picture at https or relative to the order's page.
+let told = (r: QuoteReceipt | undefined) =>
+  r === undefined || !!r && typeof r == 'object' &&
+    Object.entries(r).every(([key, value]) =>
+      ['format', 'image', 'next', 'contact'].includes(key) && text(value) &&
+      value.length <= 2000
+    ) &&
+    (r.contact === undefined || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.contact)) &&
+    (r.image === undefined || /^(https:\/\/|[^:]*$)/i.test(r.image))
+
 /** Checks the seller's complete quote, never a price posted by the buyer. */
 export let validQuote = (q: Quote): Quote => {
   if (!q || ![q.id, q.buyer, q.source, q.seller, q.document].every(eid)) {
@@ -98,6 +110,7 @@ export let validQuote = (q: Quote): Quote => {
   if (!text(q.currency) || !/^[a-z]{3}$/.test(q.currency)) {
     refuse('invalid quote currency')
   }
+  if (!told(q.receipt)) refuse('invalid receipt words')
   if (q.shippingOptions !== undefined) fixedOptions(q)
   else exactPrice(q)
   if (!Number.isFinite(Date.parse(q.expires))) refuse('invalid quote expiry')
@@ -302,5 +315,102 @@ export let quotedOrder = (q: Quote, paid: Paid) => {
       shipping_cents: q.shipping.cents,
       tax_cents: q.tax,
     }),
+  }
+}
+
+let money = (cents: number, currency: string) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
+    cents / 100,
+  )
+
+/// estimated('2026-12-11T22:00:00Z', { minimum: 9, maximum: 13 }) -> 'Sun, Dec 20 to Thu, Dec 24'
+/// estimated('2026-12-11T22:00:00Z', { minimum: 3, maximum: 3 }) -> 'Mon, Dec 14'
+/** A delivery estimate in days after `paid`, as the dates a buyer reads. */
+export let estimated = (paid: string, e: DeliveryEstimate) => {
+  let day = (n: number) =>
+    new Date(Date.parse(paid.slice(0, 10)) + n * 86_400_000)
+      .toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      })
+  return e.minimum == e.maximum
+    ? day(e.minimum)
+    : `${day(e.minimum)} to ${day(e.maximum)}`
+}
+
+// A table cell's own pipes are written `\|` (@yaks/mail md.ts).
+let cell = (s: string) => s.replace(/\|/g, '\\|')
+
+/**
+ * The buyer's receipt for a quoted sale, in Markdown (mail.ts): what they
+ * bought and its picture, each amount and the total, where it goes, what
+ * happens next with the delivery estimate, where they follow the order
+ * (`page`), and who to write to. It never shows an id: those are the
+ * platform's, and a buyer has no use for one.
+ *
+ * `seller` is the app's name and `paid` when the money arrived, which the
+ * estimate counts its days from.
+ */
+export let quotedLetter = (
+  seller: string,
+  q: Quote,
+  order: {
+    total_cents: number
+    tax_cents: number
+    shipping_level?: string
+    destination?: Shipping
+  },
+  at: { paid: string; page?: string },
+) => {
+  let told = q.receipt ?? {}
+  let cost = (cents: number) => money(cents, q.currency)
+  let rate = q.shipping ??
+    q.shippingOptions?.find((r) => r.id == order.shipping_level)
+  let to = q.destination ?? order.destination
+  let picture = told.image && at.page
+    ? new URL(told.image, at.page).href
+    : told.image && /^https:\/\//i.test(told.image)
+    ? told.image
+    : undefined
+  let where = to && [
+    to.name,
+    to.address.line1,
+    to.address.line2,
+    `${to.address.city}${
+      to.address.state ? `, ${to.address.state}` : ''
+    } ${to.address.postal_code}`,
+    ...(to.address.country == 'US' ? [] : [to.address.country]),
+  ].filter(Boolean)
+  let when = rate?.estimate && estimated(at.paid, rate.estimate)
+  let block = (...lines: (string | false | undefined)[]) =>
+    lines.filter(Boolean).join('\n')
+  let next = [
+    told.next,
+    when && `Estimated delivery: ${when}. That’s an estimate, not a promise.`,
+  ].filter(Boolean)
+  return {
+    title: `Your order from ${seller}: ${q.name}`,
+    body: [
+      `Thank you for your order. Your payment went through, and this is ` +
+      `your receipt.`,
+      picture && `![${q.name}](${picture})`,
+      block(`**${q.name}**`, told.format),
+      block(
+        `| ${cell(q.name)} × ${q.quantity} | ${cost(q.subtotal)} |`,
+        rate && `| Shipping: ${cell(rate.name)} | ${cost(rate.cents)} |`,
+        `| Tax | ${cost(order.tax_cents)} |`,
+        `| **Total paid** | **${cost(order.total_cents)}** |`,
+      ),
+      where && block('**Ships to**', ...where),
+      next.length && block('**What happens next**', ...next),
+      at.page && `[See your order](${at.page})`,
+      told.contact
+        ? `Questions, or need to change something? Write to ` +
+          `${told.contact}, or reply to this email.`
+        : 'Questions, or need to change something? Reply to this email ' +
+          `and it reaches ${seller}.`,
+    ].filter(Boolean).join('\n\n'),
   }
 }

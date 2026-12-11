@@ -24,7 +24,8 @@ import * as sell from './sell.ts'
 import { callsDoor, platformCalls } from './speech.ts'
 import { BASE } from '@yaks/platform/operator-model'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
-import { packed } from '@yaks/host/payments'
+import { packed, type Quote } from '@yaks/host/payments'
+import { checkoutQuote, issueQuote } from './service-quotes.ts'
 import { aim } from '@yaks/platform/routes'
 import { call, type Ctx } from './tools.ts'
 import {
@@ -507,6 +508,116 @@ test('both checkout modes file orders and a sale can be refunded or disputed', a
     await heard('charge.dispute.closed', { charge: 'ch_shop', status: 'lost' }),
     'unchanged',
   )
+})
+
+// A seller's quote is sold at the checkout it froze, and the letter its buyer
+// gets is a receipt: what they bought, what it cost and what happens next,
+// from the seller by name, with none of the platform's ids (T-7184).
+test('a quoted sale sends its buyer a receipt they can read', async () => {
+  await using k = await shopping()
+  await k.deploy()
+  await stamp(k.env, {
+    entities: [{
+      entity: { eid: k.space.eid },
+      plan: { tier: 'plus' },
+      seller: { via: 'stripe', account: 'acct_shop', ready: true },
+    }],
+  })
+  let env = {
+    ...k.env,
+    APEX: 'yaks.fyi',
+    STRIPE_KEY: 'rk_test_probe',
+    STRIPE_CONNECT_WEBHOOK_SECRET: WHSEC,
+  }
+  let store = metaOf(appStore(env.STORE, k.space, k.app, env), {
+    ...KERNEL,
+    'x-yak-person': k.app.eid,
+    'x-yak-role': 'editor',
+  })
+  let quote: Quote = {
+    id: mint(),
+    buyer: mint(),
+    source: k.app.eid,
+    seller: k.app.eid,
+    document: mint(),
+    revision: 'a'.repeat(64),
+    specification: '0900X0700.FC.PRE.CW.080CW444.GXX',
+    name: 'The Little Lighthouse',
+    quantity: 1,
+    currency: 'usd',
+    destination: {
+      name: 'Ana Ruiz',
+      phone: '303-555-0101',
+      address: {
+        line1: '800 Lincoln St',
+        line2: 'Apt 5',
+        city: 'Denver',
+        state: 'CO',
+        postal_code: '80203',
+        country: 'US',
+      },
+    },
+    shipping: {
+      id: 'MAIL',
+      name: 'Standard',
+      cents: 569,
+      estimate: { minimum: 9, maximum: 13 },
+    },
+    subtotal: 1881,
+    tax: 150,
+    total: 2600,
+    expires: new Date(Date.now() + 3_600_000).toISOString(),
+    receipt: {
+      format: '9×7 premium hardcover',
+      image: 'preview?book=k&page=0&width=480',
+      next: 'We check every page of your book by hand. Then the printer ' +
+        'prints and binds it, and ships it to you.',
+      contact: 'hello@printbound.example',
+    },
+  }
+  await issueQuote(store, quote)
+  let sale = await checkoutQuote(store, quote, {
+    space: k.space.eid,
+    app: 'shop',
+    bps: 0,
+    done: 'https://ada.yaks.fyi/shop/order?link=x',
+    cancel: 'https://ada.yaks.fyi/shop/',
+  })
+  assertEquals(
+    await connected(env)('checkout.session.completed', {
+      id: 'cs_book',
+      payment_intent: 'pi_book',
+      payment_status: 'paid',
+      amount_total: quote.total,
+      currency: 'usd',
+      customer_details: { email: 'ana@example.com' },
+      metadata: sale.tags,
+    }, 'acct_shop'),
+    'shop: paid 2600',
+  )
+  let [letter] = await store.query(line`.mail&.deliver&?doc`) as unknown as {
+    doc: { title: string; body: string }
+    mail: { name: string }
+  }[]
+  assertEquals(
+    letter.doc.title,
+    'Your order from The Shop: The Little Lighthouse',
+  )
+  assertEquals(letter.mail.name, 'The Shop')
+  for (
+    let said of [
+      '![The Little Lighthouse](https://ada.yaks.fyi/shop/preview?book=k&page=0&width=480)',
+      '9×7 premium hardcover',
+      '| **Total paid** | **$26.00** |',
+      '800 Lincoln St\nApt 5\nDenver, CO 80203',
+      'Estimated delivery: ',
+      '[See your order](https://ada.yaks.fyi/shop/order?link=x)',
+      'Write to hello@printbound.example',
+    ]
+  ) assertStringIncludes(letter.doc.body, said)
+  for (let id of [quote.id, quote.buyer, quote.document, quote.revision]) {
+    assert(!letter.doc.body.includes(id), id)
+  }
 })
 
 // ---- the fee (T-34554) -----------------------------------------------------
