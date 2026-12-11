@@ -72,7 +72,8 @@ export type Wrap = (
 ) => Promise<Response>
 
 /** A handler of the Worker's default export other than `fetch`: one letter
- * Email Routing handed it, or one batch a queue delivered. */
+ * Email Routing handed it, or one batch a queue delivered (`batch.queue`
+ * names which). */
 export type Handling = (given: never, ctx: Context) => Promise<void>
 
 /** `<plugin>/worker` — what a plugin adds to a Worker. Every field is
@@ -88,8 +89,9 @@ export type WorkerFacet = {
   wrap?: (options: Options, env: Env) => Wrap
   /** the letters handed to the Worker; at most one plugin answers them */
   email?: (options: Options, env: Env) => Handling
-  /** the batches a queue delivers; at most one plugin answers them */
-  queue?: (options: Options, env: Env) => Handling
+  /** the batches each queue it names delivers, by the queue's name; at most
+   * one plugin answers a queue */
+  queues?: (options: Options, env: Env) => Record<string, Handling>
   /** the boundary every invocation enters; at most one plugin gives it */
   entry?: () => Promise<Entry>
 }
@@ -219,15 +221,39 @@ export let compose = (
   let fetch = (request: Request, env: Env) =>
     entry(env, 'gateway fetch', () => answer(env)(request), request)
 
-  let handling = (key: 'email' | 'queue') => {
-    let one = single(named, key)
-    if (!one) return undefined
-    let [plugin, make] = one
-    let made = per((env) => make(options(plugin, env), env))
-    return (given: unknown, env: Env, ctx: Context) =>
-      entry(env, `gateway ${key}`, () => made(env)(given as never, ctx))
-  }
-  let email = handling('email'), queue = handling('queue')
+  let one = single(named, 'email')
+  let letters = one && per((env) => one[1](options(one[0], env), env))
+  let email = letters &&
+    ((given: unknown, env: Env, ctx: Context) =>
+      entry(env, 'gateway email', () => letters(env)(given as never, ctx)))
+
+  // Each queue's batches, by its name, from the one plugin that names it.
+  let queuing = named.filter(([, f]) => f.queues)
+  let byQueue = per((env) => {
+    let held: Record<string, [string, Handling]> = {}
+    for (let [plugin, f] of queuing) {
+      for (
+        let [name, handle] of Object.entries(
+          f.queues!(options(plugin, env), env),
+        )
+      ) {
+        if (held[name]) {
+          throw new Error(`${held[name][0]} and ${plugin} both answer ${name}`)
+        }
+        held[name] = [plugin, handle]
+      }
+    }
+    return held
+  })
+  let queue = queuing.length
+    ? (given: unknown, env: Env, ctx: Context) =>
+      entry(env, 'gateway queue', () => {
+        let name = (given as { queue?: string }).queue ?? ''
+        let answer = byQueue(env)[name]
+        if (!answer) throw new Error(`no plugin answers the queue ${name}`)
+        return answer[1](given as never, ctx)
+      })
+    : undefined
 
   return {
     default: { fetch, ...email && { email }, ...queue && { queue } },
