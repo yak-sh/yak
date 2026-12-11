@@ -8,6 +8,7 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parse } from 'smol-toml'
 import { next } from '@yaks/wake'
 import { r2Objects, r2RawObjects } from './lib/objects.ts'
+import { memoryBucket } from '../../packages/blob/testing.ts'
 import { staged } from './release.ts'
 import { addressed } from '@yaks/platform/versions'
 import { mint } from '@yaks/graph'
@@ -566,7 +567,8 @@ test('a deleted space takes its conversation and its workbench', async () => {
 })
 
 test('a space enters trash before a separate permanent purge', async () => {
-  await using p = platform('trash first')
+  let copied = memoryBucket()
+  await using p = platform('trash first', { BLOB_COPY: copied.bucket })
   let { dir, space } = await owned(p.env)
   await dir.apply({
     entities: [{
@@ -584,6 +586,12 @@ test('a space enters trash before a separate permanent purge', async () => {
   for (let key of ['ada/precious', own, adopted, legacy]) {
     await bytes.put(key, new TextEncoder().encode('saved work'))
   }
+  // The copy of its uploads, beside another space's.
+  let photo = blobPrefix(space, source) + 'a'.repeat(64)
+  let theirs = `bo/cake/blobs/${'b'.repeat(64)}`
+  for (let key of [photo, theirs]) {
+    await copied.bucket.put(key, new TextEncoder().encode('a wedding'))
+  }
   let out = await erase(p.env, dir, await census(dir, space), {
     person: ADA,
     role: 'owner',
@@ -591,6 +599,7 @@ test('a space enters trash before a separate permanent purge', async () => {
   assert(out.trashed)
   assert((await dir.space('ada'))?.trashed)
   assert(await bytes.has('ada/precious'))
+  assertEquals([...copied.held.keys()], [photo, theirs])
   let retained = (await dir.space('ada'))!
   await erase(p.env, dir, await census(dir, retained), {
     person: ADA,
@@ -601,6 +610,7 @@ test('a space enters trash before a separate permanent purge', async () => {
   assertEquals(await bytes.has(own), false)
   assertEquals(await bytes.has(adopted), true)
   assertEquals(await bytes.has(legacy), true)
+  assertEquals([...copied.held.keys()], [theirs])
 })
 
 // The daily sweep (the `yak-trash` wake row, fired by the directory's alarm):

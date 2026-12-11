@@ -137,6 +137,11 @@ export type Env = {
   CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string }
   ASSETS: Fetcher
   BLOBS: Bucket & Multipart
+  // The copy of every app's uploads (wrangler.toml `BLOB_COPY`,
+  // @yaks/blob/worker): what a missing upload is restored from (uploads.ts
+  // `restore`), emptied only by a person's confirmed erasure (erase.ts
+  // `swept`). Unbound, as on staging, nothing is copied or restored.
+  BLOB_COPY?: Bucket & Partial<Multipart>
   // The session-signing secret; unset, no session verifies (token.ts). It
   // also keys the sign-in code digests (signin.ts).
   SESSION_SECRET?: string

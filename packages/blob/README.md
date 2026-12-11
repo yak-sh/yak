@@ -110,6 +110,8 @@ host records that, and refuses the store to a config without @yaks/blob
 | `@yaks/blob/serve`      | the HTTP responses above, `matches` among them, without the rest of the package                                                                                                |
 | `@yaks/blob/attachment` | `attachmentRows`, `attachmentOf`, `artifactsOf`, `attachmentsSeen`: a file's artifact and its use beside each message, and a reader shown only the attachments a clause admits |
 | `@yaks/blob/upload`     | `filed`, `described`, `admit`, `Untaken`, `useOf`, `servable`, `Naming`: an upload's write half and the words its rows speak                                                   |
+| `@yaks/blob/copy`       | `copied`, `copies`: a second bucket's copy of chosen keys, copied as a queue tells of them and restored from                                                                   |
+| `@yaks/blob/worker`     | `queues`: the Worker facet answering that queue                                                                                                                                |
 
 ## Addresses
 
@@ -397,6 +399,31 @@ throws `Wrong`. `Gone` says the upload is not under way, so it is begun again.
 of its own. A verified whole removes its active receipts and recovery copies of
 the same valid parts. Other accepted attempts remain private until a person
 chooses permanent purge.
+
+## A second bucket's copy
+
+`@yaks/blob/copy` keeps a copy of chosen keys of one bucket in another, for
+bytes nobody can make again. Only keys that name their bytes (a content address)
+belong in it, so a copy once made never goes stale, and nothing in it deletes:
+what the copy holds goes only where its host deletes it on purpose.
+
+- `copied(from, to, key)` streams the object at `key` from one store into the
+  other unless the other holds it already, and answers whether it does now. A
+  copy is made one way and a restore the other.
+- `copies({from, to, keys, send})` handles a queue's batch: R2's event
+  notification that `from` took an object (`{object: {key}}`) copies its key
+  when `keys` matches it, and a **sweep** (`{sweep: {prefix?, cursor?}}`) lists
+  a page of `from`, sends a notice for each key it matches and sends itself on
+  for the next page. A sweep copies what the bucket held before its notices
+  began, and what a notice the queue gave up on missed. A failed message is
+  delivered again later, and the first failure is thrown for the Worker to
+  report.
+- `@yaks/blob/worker` is the Worker facet that answers that queue (@yaks/workerd
+  `queues`), with options `queue`, `from`, `to`, `send` and `keys` (a regular
+  expression's source).
+- `routes`' `restore(sha)` option puts back bytes whose rows name them but which
+  are missing, from wherever the host keeps its copy; the door then asks for the
+  file once more.
 
 The complete three-part bucket example runs in
 [`multipart_example_test.ts`](./multipart_example_test.ts): a third part lands,

@@ -18,7 +18,9 @@
     "./upload": "./upload.ts",
     "./serve": "./serve.ts",
     "./png": "./png.ts",
-    "./browser": "./browser.ts"
+    "./browser": "./browser.ts",
+    "./copy": "./copy.ts",
+    "./worker": "./worker.ts"
   },
   "runs": {
     "./object": [

@@ -321,8 +321,10 @@ export let letter = (
   }
 }
 
-// Ordinary cleanup retains bytes. Only a person's confirmed purge removes them.
-let swept = (
+// Ordinary cleanup retains bytes. Only a person's confirmed purge removes
+// them, and the copy of the uploads beneath the prefix with them (env.ts
+// `BLOB_COPY`).
+let swept = async (
   env: Env,
   prefix: string,
   owner: string,
@@ -335,9 +337,14 @@ let swept = (
     apply: (entities: Bundle[]) => meta(env).apply(entities, KERNEL),
   }
   let blobs = r2RawObjects(env.BLOBS)
-  return purge
-    ? purgedPrefix(ledger, blobs, prefix, except)
-    : retiringPrefix(ledger, blobs, prefix, owner)
+  if (!purge) {
+    await retiringPrefix(ledger, blobs, prefix, owner)
+    return
+  }
+  await purgedPrefix(ledger, blobs, prefix, except)
+  if (env.BLOB_COPY) {
+    await purgedPrefix(ledger, r2RawObjects(env.BLOB_COPY), prefix, except)
+  }
 }
 
 // App-owned bytes stay beneath the space's handle across address changes.

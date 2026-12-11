@@ -133,6 +133,10 @@ export type Options = Omit<Upload, 'store'> & {
     source: Served,
     read: (request: Request) => Promise<Response | null>,
   ) => Promise<Response | null>
+  /** Put the bytes at `sha` back from wherever the host keeps a copy, when
+   * its rows name them and they are missing: whether it did. A restored file
+   * is asked for again once, and answers as if never lost. */
+  restore?: (sha: string) => Promise<boolean>
   /** Let a host report and render a file whose rows exist but whose bytes do not. */
   missing?: (request: Request, error: MissingBlob, answer: Response) => Response
   /** Let a host render an unavailable read for its client. */
@@ -518,7 +522,7 @@ export let routes = (
       : missing()
   }
 
-  let get = async (request: Request) => {
+  let get = async (request: Request, again = true): Promise<Response> => {
     let address = addressed(below(request).join('/'))
     if (!address) return missing()
     let { sha, eid } = address
@@ -561,6 +565,15 @@ export let routes = (
       return await options.variant?.(request, sha, meta, load) ??
         await load(request)
     } catch (e) {
+      if (e instanceof MissingBlob && again && options.restore) {
+        let back: boolean
+        try {
+          back = await options.restore(e.sha)
+        } catch (failed) {
+          return unavailable(failed, request)
+        }
+        if (back) return await get(request, false)
+      }
       if (e instanceof MissingBlob) {
         let answer = missing()
         if (options.missing) return options.missing(request, e, answer)
@@ -589,8 +602,8 @@ export let routes = (
   })
 
   return [
-    { method: 'GET', path: `${at}*`, handle: get },
-    { method: 'HEAD', path: `${at}*`, handle: get },
+    { method: 'GET', path: `${at}*`, handle: (r) => get(r) },
+    { method: 'HEAD', path: `${at}*`, handle: (r) => get(r) },
     { method: 'POST', path: at.slice(0, -1), handle: writing(whole) },
     { method: 'POST', path: `${at}*`, handle: post },
     { method: 'PUT', path: `${at}*`, handle: put },
