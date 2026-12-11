@@ -97,11 +97,13 @@ let hour = 60 * 60_000
 // The platform's hosted checkout opens only on a quote with this long left.
 let OPENS = 30 * 60_000
 
+// What reading a link takes: the seller's store and the time.
+type Reader = Pick<ServicePorts, 'store' | 'now'>
+
 let offerAt = async (
-  ports: ServicePorts,
+  ports: Reader,
   id: string,
 ): Promise<Offer | undefined> => {
-  if (!uuid(id)) return undefined
   let [row] = await ports.store.query<{ print_checkout?: Offer }>(
     `.entity.eid=${id}`,
   )
@@ -110,7 +112,7 @@ let offerAt = async (
 
 // Every quote sold through a link names the link as its buyer, so the
 // platform's orders for them are found by it.
-let sales = (ports: ServicePorts, id: string) =>
+let sales = (ports: Reader, id: string) =>
   ports.store.query<CollectedSale & { created?: { at?: string } }>(
     `.order.buyer=${id}`,
   )
@@ -118,7 +120,7 @@ let sales = (ports: ServicePorts, id: string) =>
 // The receipt of a link's order that stands: its shipping read from the
 // quote it was paid on.
 let receipt = async (
-  ports: ServicePorts,
+  ports: Reader,
   sale: Awaited<ReturnType<typeof sales>>[number],
 ): Promise<Paid> => {
   let { order } = sale, quote = order.quote
@@ -151,8 +153,14 @@ let quotesOf = async (ports: ServicePorts, id: string) =>
     document: (JSON.parse(row.service_quote.snapshot) as Quote).document,
   }))
 
-let standing = async (ports: ServicePorts, id: string, offer: Offer) => {
-  let orders = await sales(ports, id)
+// A link's offer and how it stands, its orders read beside it.
+let standing = async (ports: Reader, id: string) => {
+  if (!uuid(id)) return undefined
+  let [offer, orders] = await Promise.all([
+    offerAt(ports, id),
+    sales(ports, id),
+  ])
+  if (!offer) return undefined
   let kept = orders.find((o) => o.order.status !== 'refunded')
   let status: SharedCheckout['status'] = kept
     ? 'paid'
@@ -161,11 +169,8 @@ let standing = async (ports: ServicePorts, id: string, offer: Offer) => {
     : offer.expires && Date.parse(offer.expires) <= Date.parse(ports.now())
     ? 'expired'
     : 'available'
-  return { status, kept }
+  return { offer, status, kept }
 }
-
-let state = async (ports: ServicePorts, id: string, offer: Offer) =>
-  (await standing(ports, id, offer)).status
 
 /** An editor fixes the book's price from server-issued live quotes for this
  * edition: the highest of their subtotals. Shipping is quoted live for the
@@ -259,13 +264,13 @@ export let createCheckout = async (
 }
 
 export let readCheckout = async (
-  ports: ServicePorts,
+  ports: Reader,
   id: string,
 ): Promise<SharedCheckout | null> => {
-  let offer = await offerAt(ports, id)
-  if (!offer) return null
+  let link = await standing(ports, id)
+  if (!link) return null
+  let { offer, status, kept } = link
   let { document, preview, manifest, subtotal, currency } = offer
-  let { status, kept } = await standing(ports, id, offer)
   return {
     id,
     document,
@@ -279,11 +284,11 @@ export let readCheckout = async (
 }
 
 let available = async (ports: ServicePorts, id: string) => {
-  let offer = await offerAt(ports, id)
-  if (!offer || ports.preview) {
+  let link = await standing(ports, id)
+  if (!link || ports.preview) {
     throw new InputError('This checkout link is unavailable.')
   }
-  let status = await state(ports, id, offer)
+  let { offer, status } = link
   if (status === 'expired') {
     throw new InputError(
       'This checkout expired. Ask PrintBound for a new link.',

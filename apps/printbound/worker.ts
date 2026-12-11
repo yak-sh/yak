@@ -5,6 +5,7 @@ import { DocumentInputError } from '@yaks/print/document'
 import { site } from './site.ts'
 import { seller } from './request.ts'
 import { relative } from '@yaks/store/request'
+import { saying, timed } from './timing.ts'
 
 /** The worker's bindings: its graph and Lulu connection (@yaks/print), the
  * draft desk and its released files. */
@@ -15,58 +16,66 @@ export type Environment = Printing & {
 
 export default {
   async fetch(request: Request, env: Environment) {
-    try {
-      request = relative(request)
-      let path = new URL(request.url).pathname
-      if (path === '/preview') {
-        let { previewDoor } = await import('./preview.ts')
-        return await previewDoor(request, env)
-      }
-      if (path === '/checkout' || path === '/service/share_checkout') {
-        let { checkoutDoor, shareDoor } = await import('./checkout.ts')
-        return await (path === '/checkout' ? checkoutDoor : shareDoor)(
-          request,
-          env,
-        )
-      }
-      if (SERVICE.test(path)) {
-        let [{ printService }, { runtime }] = await Promise.all([
+    let spans: string[] = [], at = performance.now()
+    let response = await answer(request, timed(env, BINDINGS, spans))
+    return response && saying(response, spans, performance.now() - at)
+  },
+}
+
+let BINDINGS = ['APP', 'FILES', 'STORE']
+
+let answer = async (request: Request, env: Environment) => {
+  try {
+    request = relative(request)
+    let path = new URL(request.url).pathname
+    if (path === '/preview') {
+      let { previewDoor } = await import('./preview.ts')
+      return await previewDoor(request, env)
+    }
+    if (path === '/checkout' || path === '/service/share_checkout') {
+      let { checkoutDoor, shareDoor } = await import('./checkout.ts')
+      return await (path === '/checkout' ? checkoutDoor : shareDoor)(
+        request,
+        env,
+      )
+    }
+    if (SERVICE.test(path)) {
+      let [{ printService }, { runtime }] = await Promise.all([
+        import('@yaks/print/service'),
+        import('@yaks/print/runtime'),
+      ])
+      return await printService(request, await runtime(env, seller(request)))
+    }
+    if (path == '/receipt') {
+      let { receiptPage } = await import('./receipt.ts')
+      return await receiptPage(request, env)
+    }
+    let page = await site(request, env)
+    if (page) return page
+    let [{ legacyPage }, { store }, { storefront }] = await Promise.all([
+      import('./legacy.ts'),
+      import('@yaks/store'),
+      import('./storefront.ts'),
+    ])
+    return await legacyPage(request, store(env.APP)) ??
+      await storefront(request, env, async (name, args) => {
+        let [{ caller, commands }, { runtime }] = await Promise.all([
           import('@yaks/print/service'),
           import('@yaks/print/runtime'),
         ])
-        return await printService(request, await runtime(env, seller(request)))
-      }
-      if (path == '/receipt') {
-        let { receiptPage } = await import('./receipt.ts')
-        return await receiptPage(request, env)
-      }
-      let page = await site(request, env)
-      if (page) return page
-      let [{ legacyPage }, { store }, { storefront }] = await Promise.all([
-        import('./legacy.ts'),
-        import('@yaks/store'),
-        import('./storefront.ts'),
-      ])
-      return await legacyPage(request, store(env.APP)) ??
-        await storefront(request, env, async (name, args) => {
-          let [{ caller, commands }, { runtime }] = await Promise.all([
-            import('@yaks/print/service'),
-            import('@yaks/print/runtime'),
-          ])
-          return commands(await runtime(env, seller(request)))(
-            name,
-            args,
-            caller(request),
-          )
-        }) ??
-        new Response('not found', { status: 404 })
-    } catch (error) {
-      if (error instanceof InputError || error instanceof DocumentInputError) {
-        return Response.json({ error: { message: error.message } }, {
-          status: 400,
-        })
-      }
-      throw error
+        return commands(await runtime(env, seller(request)))(
+          name,
+          args,
+          caller(request),
+        )
+      }) ??
+      new Response('not found', { status: 404 })
+  } catch (error) {
+    if (error instanceof InputError || error instanceof DocumentInputError) {
+      return Response.json({ error: { message: error.message } }, {
+        status: 400,
+      })
     }
-  },
+    throw error
+  }
 }

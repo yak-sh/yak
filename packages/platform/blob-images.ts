@@ -1,5 +1,7 @@
 import type { Options } from '@yaks/blob/routes'
 import type { Opened } from '@yaks/blob'
+import type { Objects } from '@yaks/blob/object'
+import { holding } from '@yaks/blob/stream'
 import { decode } from 'fast-png'
 import { json } from './refused.ts'
 import { matches } from '@yaks/blob/serve'
@@ -170,6 +172,47 @@ export let photoThumbnail = async (
 let invalidImage = (error: unknown) =>
   [9413, 9520, 9523].includes(Number((error as { code?: number } | null)?.code))
 
+/** Where derived pictures are kept: beside the uploads they come from. */
+export type ImageStore = Pick<Objects, 'open' | 'put'>
+
+let image = async (answer: Response, mime: string) => {
+  let type = answer.headers.get('content-type')?.split(';')[0]
+  if (!answer.ok || !answer.body || type != mime) {
+    await answer.body?.cancel()
+    throw new Error(
+      `Expected a ${mime} image, received ${answer.status} ${type ?? ''}`,
+    )
+  }
+  return answer.body
+}
+
+/** The picture kept at `key`, made by `make` and kept there the first time
+ * it is asked for. */
+export let kept = async (
+  store: ImageStore,
+  key: string,
+  mime: string,
+  make: () => Promise<Response>,
+) => {
+  let old = await store.open(key)
+  if (old) return old
+  let stream = await image(await make(), mime)
+  let bytes = await holding({ stream }, IMAGE_INPUT_LIMIT)
+  if (!(bytes instanceof Uint8Array)) {
+    await bytes.stream.cancel()
+    throw new Error('A derived image exceeded the image input limit')
+  }
+  await store.put(key, bytes)
+  let saved = await store.open(key)
+  if (!saved) throw new Error(`Missing stored image ${key}`)
+  return saved
+}
+
+/** Where a picture's size is kept, under the uploads' `prefix` so erasing
+ * them erases it too. */
+export let sizeKey = (prefix: string, sha: string, width: number) =>
+  `${prefix}.sizes/v1/${sha}/${width}-q${quality}.webp`
+
 export let resizeImage = async (
   source: Response,
   width: number,
@@ -289,6 +332,9 @@ export let imageSource = async (
   return new Response(result.body, { status: result.status, headers })
 }
 
+/** A picture's sizes, asked for at `?width=`: each made once and kept in
+ * `sizes` (its uploads' store and prefix) where one is given, so it is served
+ * from there after; else made on every request. */
 export let imageVariant = (
   app: string,
   at: string,
@@ -296,6 +342,7 @@ export let imageVariant = (
   secret: string | undefined,
   send?: ImageFetch,
   poster?: Poster,
+  sizes?: { store: ImageStore; prefix: string },
 ): NonNullable<Options['variant']> =>
 async (request, sha, meta, read) => {
   if (meta.download) return null
@@ -311,7 +358,7 @@ async (request, sha, meta, read) => {
   if (!mime || !isRaster(mime)) {
     return json(415, 'image_type', 'This file has no image sizes.')
   }
-  return await imageReply(request, width, meta.etag, async () => {
+  let make = async () => {
     let source = await read(new Request(request.url))
     if (!source) throw new Error(`Missing image ${sha}`)
     return await resizeImage(source, width, images, async () => {
@@ -319,5 +366,26 @@ async (request, sha, meta, read) => {
       let url = new URL(at + sha, request.url)
       return await remoteBlobImage(url, app, sha, mime, secret, width, send)
     })
-  })
+  }
+  return await imageReply(
+    request,
+    width,
+    meta.etag,
+    sizes
+      ? async () => {
+        let size = await kept(
+          sizes.store,
+          sizeKey(sizes.prefix, sha, width),
+          format,
+          make,
+        )
+        return new Response(await size.read(), {
+          headers: {
+            'content-type': format,
+            'content-length': String(size.size),
+          },
+        })
+      }
+      : make,
+  )
 }

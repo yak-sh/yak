@@ -65,18 +65,30 @@ export let revokePreview = async (db: Store, book: Book) => {
   }
 }
 
-/** The key can read the shared page images for exactly one saved book. */
-export let readPreview = async (db: Store, key: string) => {
+/** The key can read the shared page images for exactly one saved book.
+ * Given the `edition` the asker expects, its pages are read beside the key
+ * rather than after it, and kept only if the key shares that edition. */
+export let readPreview = async (
+  db: Store,
+  key: string,
+  edition?: string | null,
+) => {
   if (!uuid.test(key)) return null
+  let pages = (id: string) =>
+    db.query<{ print_document?: { manifest: Manifest } }>(
+      `.entity.eid=${id}&.print_document`,
+    ).then(([row]) => row?.print_document?.manifest)
+  let expected = edition && uuid.test(edition) ? pages(edition) : undefined
   let [book] = await db.query<Pick<Book, 'book_preview'>>(
     `.book_preview.key=${key}&.book_source`,
   )
   let id = book?.book_preview?.document
-  if (!id || !uuid.test(id)) return null
-  let [row] = await db.query<{ print_document?: { manifest: Manifest } }>(
-    `.entity.eid=${id}&.print_document`,
-  )
-  let manifest = row?.print_document?.manifest
+  if (!id || !uuid.test(id)) {
+    await expected?.catch(() => undefined)
+    return null
+  }
+  if (expected && id !== edition) await expected.catch(() => undefined)
+  let manifest = await (id === edition ? expected! : pages(id))
   return manifest
     ? { id: key, title: manifest.title, document: { ...manifest, id } }
     : null
@@ -125,7 +137,7 @@ export let previewDoor = async (request: Request, env: Environment) => {
   let params = new URL(request.url).searchParams
   let key = params.get('book') ?? '', index = params.get('page')
   let edition = params.get('edition')
-  let preview = await readPreview(store(env.APP), key)
+  let preview = await readPreview(store(env.APP), key, edition)
   let base = root(request).href, head = request.method === 'HEAD'
   if (!preview || edition !== null && edition !== preview.document.id) {
     return new Response(

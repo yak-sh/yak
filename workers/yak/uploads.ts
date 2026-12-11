@@ -355,6 +355,7 @@ export let blobDoor = async (
         env.IMAGES,
         queuePoster(env.POSTERS),
       ),
+      { store: objects, prefix },
     ),
     unavailable: busyImage,
     missing: (request, error, answer) => {

@@ -90,6 +90,14 @@ test('the studio owner can share, update and revoke only the prepared preview', 
   equal((await preview(bookId)).status, 410)
   let page = await preview(key)
   equal(page.headers.get('cache-control'), 'private, no-store')
+  equal(
+    page.headers.get('server-timing')?.replace(/dur=\d+/g, 'dur')
+      .match(/app\d;dur;desc="[^"]*"/g),
+    [
+      'app1;dur;desc="/query .book_preview.key"',
+      'app2;dur;desc="/query .entity.eid"',
+    ],
+  )
   equal((await page.text()).includes('First edition'), true)
   equal((await preview(key, '&page=0')).status, 200)
   equal(artifacts, [first.page])

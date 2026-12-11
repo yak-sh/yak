@@ -1,10 +1,10 @@
-import type { Objects, Opened } from '@yaks/blob/object'
-import { holding } from '@yaks/blob/stream'
+import type { Opened } from '@yaks/blob/object'
 import { sha256 } from '@yaks/graph/sha256'
 import {
-  IMAGE_INPUT_LIMIT,
   imageReply,
   type Images,
+  type ImageStore,
+  kept,
   transformImage,
 } from './blob-images.ts'
 import type { PosterInput } from './stream-posters.ts'
@@ -30,40 +30,9 @@ export class PosterTooLarge extends Error {
   }
 }
 
-export type PosterStore = Pick<Objects, 'open' | 'put'>
+export type PosterStore = ImageStore
 type Source = () => Promise<Pick<Opened, 'size' | 'read'> | null>
 type Frame = () => Promise<Response>
-
-let image = async (answer: Response, mime: string) => {
-  let type = answer.headers.get('content-type')?.split(';')[0]
-  if (!answer.ok || !answer.body || type != mime) {
-    await answer.body?.cancel()
-    throw new Error(
-      `Expected a ${mime} poster, received ${answer.status} ${type ?? ''}`,
-    )
-  }
-  return answer.body
-}
-
-let kept = async (
-  store: PosterStore,
-  key: string,
-  mime: string,
-  make: Frame,
-) => {
-  let old = await store.open(key)
-  if (old) return old
-  let stream = await image(await make(), mime)
-  let bytes = await holding({ stream }, IMAGE_INPUT_LIMIT)
-  if (!(bytes instanceof Uint8Array)) {
-    await bytes.stream.cancel()
-    throw new Error('Poster exceeded the image input limit')
-  }
-  await store.put(key, bytes)
-  let saved = await store.open(key)
-  if (!saved) throw new Error(`Missing stored poster ${key}`)
-  return saved
-}
 
 // Under the upload's own prefix, so permanent erasure removes its derivatives too.
 export let posterKey = (prefix: string, sha: string) =>

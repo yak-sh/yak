@@ -13,6 +13,7 @@ import type { App } from '@yaks/platform/directory-types'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { blobPrefix } from './blob-key.ts'
 import { blobBytes } from './files.ts'
+import { r2Objects } from './lib/objects.ts'
 import { imageVariant } from '@yaks/platform/blob-images'
 import { uploaded } from './uploads.ts'
 import { Untaken, useOf } from '@yaks/blob/upload'
@@ -393,6 +394,9 @@ let artifacts = async (at: Asked, sha: string, link: boolean) => {
     new URL(req.url).pathname.slice(0, -at.path.length) + '/blob/',
     env.IMAGES,
     env.SESSION_SECRET,
+    undefined,
+    undefined,
+    { store: r2Objects(env.BLOBS), prefix: blobPrefix(space, app) },
   )(req, sha, { mime, etag: sha }, async () => {
     let source = await read()
     if (source.ok) return source

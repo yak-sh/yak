@@ -496,10 +496,15 @@ export let checkoutDoor = async (
     return new Response(null, { status: 403, headers })
   }
   if (!id || !uuid.test(id)) return unavailable(home.href, request)
-  let ports = await runtime(env, seller(request))
-  let book = await readCheckout(ports, id)
+  // The seller's settings, the link and its orders are read at once, and
+  // the preview with the edition the link sells.
+  let graph = store(env.APP)
+  let [ports, book] = await Promise.all([
+    runtime(env, seller(request)),
+    readCheckout({ store: graph, now: () => new Date().toISOString() }, id),
+  ])
   if (!book) return unavailable(home.href, request)
-  let preview = await readPreview(ports.store, book.preview)
+  let preview = await readPreview(graph, book.preview, book.document)
   if (
     !preview || preview.document.id !== book.document ||
     preview.document.revision !== book.manifest.revision

@@ -25,6 +25,24 @@ let webp = () =>
     headers: { 'content-type': 'image/webp', 'set-cookie': 'internal=secret' },
   })
 let meta = { mime: 'image/jpeg', etag: '"original"' }
+let encode = (text: string) => new TextEncoder().encode(text)
+// An object store over `files`, as R2 keeps uploads and what is made of them.
+let shelf = (files: Map<string, Uint8Array<ArrayBuffer>>): PosterStore => ({
+  open: (key) => {
+    let bytes = files.get(key)
+    return Promise.resolve(
+      bytes
+        ? {
+          size: bytes.length,
+          version: sha256(bytes),
+          read: () => Promise.resolve(new Blob([bytes]).stream()),
+        }
+        : null,
+    )
+  },
+  put: (key, bytes) =>
+    Promise.resolve(void files.set(key, bytes as Uint8Array<ArrayBuffer>)),
+})
 
 test('small images stream through the binding and can be revalidated', async () => {
   let calls = 0
@@ -55,6 +73,45 @@ test('small images stream through the binding and can be revalidated', async () 
   })
   let validated = await variant(conditional, sha, meta, read)
   equal([validated?.status, calls], [304, 1])
+})
+
+test('a size is made once and kept beside the uploads', async () => {
+  let made = 0
+  let files = new Map<string, Uint8Array<ArrayBuffer>>()
+  let variant = imageVariant(
+    app,
+    at,
+    {
+      input: (stream) => ({
+        transform: ({ width }) => ({
+          output: async () => {
+            made++
+            let text = await new Response(stream).text()
+            return {
+              response: () =>
+                new Response(`${text} at ${width}`, {
+                  headers: { 'content-type': 'image/webp' },
+                }),
+            }
+          },
+        }),
+      }),
+    },
+    secret,
+    undefined,
+    undefined,
+    { store: shelf(files), prefix: 'album/blobs/' },
+  )
+  let read = () => Promise.resolve(photo('original', 8))
+  for (let width of [480, 480, 960]) {
+    let result = (await variant(request(`?width=${width}`), sha, meta, read))!
+    equal(await result.text(), `original at ${width}`)
+  }
+  equal(made, 2)
+  equal([...files.keys()], [
+    `album/blobs/.sizes/v1/${sha}/480-q82.webp`,
+    `album/blobs/.sizes/v1/${sha}/960-q82.webp`,
+  ])
 })
 
 test('an oversized image uses a signed, app-scoped Cloudflare source', async () => {
@@ -109,27 +166,8 @@ test('an oversized image uses a signed, app-scoped Cloudflare source', async () 
 
 test('video widths reuse a stored frame and keep playback and downloads untouched', async () => {
   let prefix = 'album/blobs/'
-  let encode = (text: string) => new TextEncoder().encode(text)
   let files = new Map([[prefix + sha, encode('video')]])
-  let objects: PosterStore = {
-    open: (key) => {
-      let bytes = files.get(key)
-      return Promise.resolve(
-        bytes
-          ? {
-            size: bytes.length,
-            version: sha256(bytes),
-            read: () => Promise.resolve(new Blob([bytes]).stream()),
-          }
-          : null,
-      )
-    },
-    put: (key, bytes) => {
-      return Promise.resolve(
-        void files.set(key, bytes as Uint8Array<ArrayBuffer>),
-      )
-    },
-  }
+  let objects = shelf(files)
   let frames = 0
   let sizes = 0
   let poster = videoPoster(
