@@ -104,6 +104,7 @@ import {
   accountOf,
   CHAT_LINKS,
   INVITE_PAGE,
+  PASSKEYS,
   SHARED_APPS,
   SIGNED_IN,
 } from '@yaks/platform/account-rows'
@@ -1465,7 +1466,7 @@ let paymentDrawn = async (
 // The lines of the page graph each page of the person's own is drawn from
 // (@yaks/platform/account-rows, side-rows).
 let DRAWN: Partial<Record<AccountView, string[]>> = {
-  profile: [ACCOUNT, SIDE_SPACES, SIGNED_IN, CHAT_LINKS],
+  profile: [ACCOUNT, SIDE_SPACES, SIGNED_IN, CHAT_LINKS, PASSKEYS],
   friends: [ACCOUNT],
   invite: [INVITE_PAGE, SIDE_SPACES],
   shared: [SHARED_APPS],

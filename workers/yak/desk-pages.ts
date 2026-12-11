@@ -49,6 +49,7 @@ import {
   accountOf,
   chatLinksOf,
   inviteOf,
+  ownPasskeysOf,
   sharedOf,
   signedInOf,
 } from '@yaks/platform/account-rows'
@@ -236,6 +237,7 @@ let profile = (at: DeskPage, env: Host) => {
       pickedOf(rows),
       signedInOf(rows),
       chatLinksOf(rows),
+      ownPasskeysOf(rows),
     ),
   )
 }

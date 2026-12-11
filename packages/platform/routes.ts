@@ -764,6 +764,15 @@ export let adminPage = (href: unknown, env: Host = {}): boolean => {
 /** Where signing out is posted (identity.ts). */
 export let LOGOUT = '/logout'
 
+// Passkeys (./passkeys.ts): where one signs somebody in, where a sign-in's
+// options are asked for, where a new one is handed back and its options
+// asked for, and where one is removed.
+export let PASSKEY = '/login/passkey'
+export let PASSKEY_OPTIONS = '/login/passkey/options'
+export let PASSKEY_ADD = '/login/passkey/add'
+export let PASSKEY_ADD_OPTIONS = '/login/passkey/add/options'
+export let PASSKEY_REMOVE = '/login/passkey/remove'
+
 // What the plans cost, as a page (site/pricing.tsx, D-32751). It lives here
 // — beside the platform's own name, in the module with no dependencies —
 // because both halves of the paid tier need it and they must not import each

@@ -14,6 +14,8 @@ import {
   CHAT_LINKS,
   type ChatLink,
   chatLinkRows,
+  ownPasskeyRows,
+  PASSKEYS,
   SIGNED_IN,
   signedInRows,
 } from './account-rows.ts'
@@ -70,6 +72,7 @@ let held = (
   g.set(SIDE_SPACES, spaceRows(ADA, spaces))
   g.set(SIGNED_IN, signedInRows(browsers))
   g.set(CHAT_LINKS, chatLinkRows(ADA, [discord()]))
+  g.set(PASSKEYS, ownPasskeyRows([{ eid: 'key-1', agent: 'Safari' }]))
   return g
 }
 
@@ -82,6 +85,9 @@ let shown = (root: HTMLElement) => ({
   ),
   browsers: [...root.querySelectorAll('[data-sign-out]')].map((f) =>
     f.getAttribute('data-sign-out')
+  ),
+  passkeys: [...root.querySelectorAll('input[name=passkey]')].map((i) =>
+    i.getAttribute('value')
   ),
   links: [...root.querySelectorAll('form[method=get]')].map((f) =>
     f.closest('.Card')!.querySelector('p')!.textContent
@@ -108,7 +114,7 @@ let submit = (
 
 let flush = () => new Promise((r) => setTimeout(r, 0))
 
-test('the Profile page draws again as its rows move: a name from another tab, a space, a browser gone, an account linked', () => {
+test('the Profile page draws again as its rows move: a name from another tab, a space, a browser gone, a passkey removed, an account linked', () => {
   let { root } = page()
   let g = held()
   bindProfile(root, g)
@@ -116,6 +122,7 @@ test('the Profile page draws again as its rows move: a name from another tab, a 
     name: 'Ada',
     first: ['home*', 'shop'],
     browsers: ['here', 'phone', 'all'],
+    passkeys: ['key-1'],
     links: [
       'Link your Discord account so your Operator can recognize messages from that account.',
     ],
@@ -124,10 +131,12 @@ test('the Profile page draws again as its rows move: a name from another tab, a 
   g.set(SIDE_SPACES, spaceRows(ADA, [space('home'), space('shop', true)]))
   g.set(SIGNED_IN, signedInRows([browser('here')]))
   g.set(CHAT_LINKS, chatLinkRows(ADA, [discord('ada#1', 'ada#2')]))
+  g.set(PASSKEYS, [])
   equal(shown(root), {
     name: 'Ada L',
     first: ['home', 'shop*'],
     browsers: ['here', 'all'],
+    passkeys: [],
     links: [
       'Linked as ada#1, ada#2. Your Operator can recognize messages from the linked account.',
     ],

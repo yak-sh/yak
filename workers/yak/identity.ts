@@ -198,7 +198,13 @@ import {
   managePath,
   OAUTH,
   onZone,
+  PASSKEY,
+  PASSKEY_ADD,
+  PASSKEY_ADD_OPTIONS,
+  PASSKEY_OPTIONS,
+  PASSKEY_REMOVE,
 } from '@yaks/platform/routes'
+import * as passkeys from '@yaks/platform/passkeys'
 import { woken } from './build-door.ts'
 import { INVITE, LINK, SLUG } from '@yaks/platform/names'
 import {
@@ -231,6 +237,7 @@ import {
   spend,
   stamped,
   texted,
+  type Via,
   visitor,
 } from './signin.ts'
 import { system } from '@yaks/fp'
@@ -1420,14 +1427,15 @@ let typedIn = async (env: Env, address: string, typed: string) => {
   return person ? await vouched(env, person, true) : null
 }
 
-// A person a link proved without a code (a standing link, an invitation's),
-// read and stamped as signed in by link, the stamp after the answer, which
-// says nothing that depends on it (T-34158); or null for a person who is
-// gone, whom no link signs in, whatever its ledger says.
+// A person a link or a passkey proved without a code (a standing link, an
+// invitation's), read and stamped as signed in `via` it, the stamp after the
+// answer, which says nothing that depends on it (T-34158); or null for a
+// person who is gone, whom no link signs in, whatever its ledger says.
 let vouched = async (
   env: Env,
   person: string,
   address = false,
+  via: Via = 'link',
 ): Promise<Landing | null> => {
   let store = meta(env)
   let [row] = await store.query(
@@ -1438,7 +1446,7 @@ let vouched = async (
   background(
     store.apply([{
       entity: { eid: person },
-      signed_in: stamped(before, new Date().toISOString(), 'link'),
+      signed_in: stamped(before, new Date().toISOString(), via),
     }], KERNEL).then(() => {}, (e) => defect(e, { request: 'signed_in' })),
   )
   return {
@@ -1470,6 +1478,85 @@ let signCard = async (env: Env, at: Parameters<typeof askEmail>[0] = {}) => {
     { ...at, texts, preview, copy: preview?.copy, providers },
     env,
   )
+}
+
+// The directory as passkeys read and write it, writing as the platform.
+let keyStore = (env: Env): passkeys.Store => ({
+  query: (q) => meta(env).query(q),
+  apply: (bundles) => meta(env).apply(bundles, KERNEL),
+})
+
+// The passkey doors at `path`, or null for a path that is none of them.
+let passkeyDoor = async (
+  req: Request,
+  env: Env,
+  path: string,
+  field: (name: string) => string,
+): Promise<Response | null> => {
+  if (path == PASSKEY_OPTIONS) {
+    return passkeys.signInOptions(env, secret(env))
+  }
+  if (path == PASSKEY) {
+    let q = field('q'), back = field('return')
+    let said = await passkeys.signedIn(
+      env,
+      secret(env),
+      keyStore(env),
+      req,
+      field('passkey'),
+    )
+    let arrived = 'person' in said
+      ? await vouched(env, said.person, true, 'passkey')
+      : null
+    let answer = arrived
+      ? quiet(await landed(req, env, arrived, q, back))
+      : await signCard(env, {
+        q,
+        back,
+        why: 'why' in said ? said.why : passkeys.UNKNOWN,
+        status: 400,
+      })
+    answer.headers.append('set-cookie', passkeys.spent)
+    return answer
+  }
+  let person = await browser(env, req)
+  if (!person) {
+    return new Response('Sign in to add a passkey.', { status: 401 })
+  }
+  if (path == PASSKEY_ADD_OPTIONS) {
+    let dir = dirOf(env)
+    let [email, name] = await Promise.all([
+      dir.emailAt(person),
+      dir.nameAt(person),
+    ])
+    let called = email ?? await phoneAt(env, person) ?? name ?? 'yaks.app'
+    return passkeys.addOptions(env, secret(env), keyStore(env), person, {
+      name: called,
+      displayName: name || called,
+    })
+  }
+  if (path == PASSKEY_ADD) {
+    let why = await passkeys.added(
+      env,
+      secret(env),
+      keyStore(env),
+      req,
+      person,
+      field('passkey'),
+      req.headers.get('user-agent') ?? '',
+    )
+    return why
+      ? new Response(why, {
+        status: 400,
+        headers: { 'set-cookie': passkeys.spent },
+      })
+      : redirect(hostUrl(env, managePath('profile')), passkeys.spent, 303)
+  }
+  if (path == PASSKEY_REMOVE) {
+    await passkeys.removed(keyStore(env), person, field('passkey'))
+    return redirect(hostUrl(env, managePath('profile')), undefined, 303)
+  }
+  return null
 }
 
 // Revoke a newcomer's old external credentials before their verified address
@@ -1970,6 +2057,15 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
         c,
       )
     })
+  }
+
+  // A passkey (@yaks/platform/passkeys): the sign-in card's button and its
+  // address field's autofill sign in whoever holds one, landing them as a
+  // letter's link would, and a person signed in adds or removes their own
+  // from their Profile.
+  if (req.method == 'POST' && path.startsWith(PASSKEY)) {
+    let answer = await passkeyDoor(req, env, path, field)
+    if (answer) return answer
   }
 
   // "Continue with Google" or Apple: another provider vouches for an address

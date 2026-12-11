@@ -1,0 +1,64 @@
+{
+  "$id": "urn:uuid:61aba691-5e3f-413c-bd9f-2109d58f5443",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "passkey",
+  "$defs": {
+    "passkey": {
+      "$id": "urn:uuid:01f751a0-0edd-47ec-a669-d7b863a0481b",
+      "component": true,
+      "type": "object",
+      "description": "a passkey a person signs in with: the credential an authenticator made for them, and the public key its signatures are checked with",
+      "required": ["person", "credential", "key", "alg"],
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:5031caf1-7e99-4c97-b7e1-907071943bb9",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "whose passkey it is"
+        },
+        "credential": {
+          "$id": "urn:uuid:56b57b58-7429-4e10-b5d2-c40d07aee68a",
+          "type": "string",
+          "identity": true,
+          "description": "the credential id the authenticator made, base64url; the row's eid is derived from it"
+        },
+        "key": {
+          "$id": "urn:uuid:cb1065a8-bd0c-4178-9a0d-dba4be3195a7",
+          "type": "string",
+          "description": "the public key, as SPKI in base64url"
+        },
+        "alg": {
+          "$id": "urn:uuid:54cf81e9-1458-45a3-b3b2-0020195f5e27",
+          "type": "integer",
+          "description": "the COSE algorithm the key signs with: -7 ES256, -8 Ed25519, -257 RS256"
+        },
+        "signs": {
+          "$id": "urn:uuid:ce33bac2-0305-446b-9c86-4796d11a7cce",
+          "type": "integer",
+          "default": 0,
+          "description": "the signature counter the authenticator last gave; many always give 0"
+        },
+        "transports": {
+          "$id": "urn:uuid:197ebecf-2dcd-4c90-8fcd-a8cb2ecc64c7",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "how the browser reached the authenticator (internal, hybrid, usb), as it said when the passkey was made"
+        },
+        "agent": {
+          "$id": "urn:uuid:3f335a77-cf72-4621-ac64-35b3594496f9",
+          "type": "string",
+          "description": "the user-agent of the browser it was made in, to name it by"
+        },
+        "used": {
+          "$id": "urn:uuid:a784b9dd-f120-4d82-bc17-9e4ae2a249f3",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it last signed somebody in"
+        }
+      }
+    }
+  }
+}

@@ -126,7 +126,9 @@ let arrival = (
         let handed = newcomerIs(row as Row | undefined)
         let taken = !who && handed
         // A provider that vouched for the address (oidc.ts) may say a name.
-        let vouched = via == 'code' || via == 'link' ? null : via
+        let vouched = via == 'code' || via == 'link' || via == 'passkey'
+          ? null
+          : via
         let said = vouched && suppliedName(name)
         let person = {
           ...arriving(

@@ -119,6 +119,8 @@ export let directoryConfig: Config = {
     { use: '@yaks/maps', facets: ['vocab'], words: ['geocode'] },
     // The browsers a person allowed notifications on (operator-alerts.ts).
     { use: '@yaks/push', facets: ['vocab'], words: ['push_subscription'] },
+    // The passkeys a person signs in with (@yaks/platform/passkeys).
+    { use: '@yaks/passkey', facets: ['vocab'], words: ['passkey'] },
     // Where each person is available now, channel by channel (whereabouts.ts):
     // read by their own Operator, and by friends as their presence. A message
     // between friends is a knock aimed at the person it is for (friends.ts).

@@ -54,12 +54,15 @@ import {
   INVITE_PAGE,
   inviteRow,
   messageRows,
+  ownPasskeyRows,
+  PASSKEYS,
   SHARED_APPS,
   sharedRows,
   SIGNED_IN,
   signedInRows,
 } from '@yaks/platform/account-rows'
 import { invitation } from './referral.ts'
+import { passkeysOf } from '@yaks/platform/passkeys'
 import { friendList, friendsOf, messagesOf } from './friends.ts'
 import {
   admittedRows,
@@ -175,7 +178,7 @@ export let sideApps = (apps: App[]) =>
   }))
 
 /** The rows `line` asks of the person: their account, browsers, linked chat
- * accounts (whose platforms `env`'s vault says), friends, messages with them,
+ * accounts (whose platforms `env`'s vault says), passkeys, friends, messages with them,
  * what others shared with them, their invite (which says the number `env`
  * texts from), what the directory holds for them in a space, or the side's;
  * none for a space they hold no seat in that lets them change it. */
@@ -199,6 +202,11 @@ export let personRows = async (
   }
   if (line == SIGNED_IN) {
     return signedInRows(await dir.browserSessions(person))
+  }
+  if (line == PASSKEYS) {
+    return ownPasskeyRows(
+      await passkeysOf({ query: (q) => dir.read(q) }, person),
+    )
   }
   if (line == CHAT_LINKS) {
     let [{ ownLinks }, rows] = await Promise.all([

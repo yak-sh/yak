@@ -924,8 +924,8 @@ The complete list of reserved names:
     operator_alerts operator_funds operator_reach order output output_of
     outreach_batch outreach_letter outreach_read outreach_trial
     outreach_write outreach_written overage own_number page_purge parent
-    pending pending_upload pending_upload_failed person person_name persona
-    phone phone_line phone_login phone_release phone_slow photo_copy
+    passkey pending pending_upload pending_upload_failed person person_name
+    persona phone phone_line phone_login phone_release phone_slow photo_copy
     photo_indexed photo_scanned photo_signature plan play_invite portrait
     preview price pro_grant process product project proposed provider
     provisional public_file published purge_pages push_subscription

@@ -495,6 +495,11 @@ grouped approximately by function, **not** by dependency order.
   described as data (begin, complete, token, refresh), and its building blocks:
   a private-store interface, PKCE (Proof Key for Code Exchange) and expiring
   attempts. Secrets remain outside graph data.
+- **[@yaks/passkey](./passkey)** — Passkeys (WebAuthn) for a relying party: the
+  options a browser makes or uses one with, the checks on its answers with Web
+  Crypto, the forms that run each ceremony in the browser (with the address
+  field's autofill), and `passkey{person, credential, key, alg, signs}` kept in
+  the graph. yaks.app's sign-in uses it (@yaks/platform/passkeys).
 - **[@yaks/anthropic](./anthropic)** — Implement the model interface over
   Anthropic's Messages API over fetch, with no SDK: streamed text, tool use,
   automatic prompt caching and Stop. The application supplies the key.

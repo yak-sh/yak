@@ -3,8 +3,10 @@ import { Select } from '@yaks/ui/parts'
  * The Profile page (Your account), drawn from the person's rows
  * (./account-rows.ts, ./side-rows.ts): their name, their email, "Show when
  * I'm online" and the space `/manage` opens first, saved through the page's
- * Save bar; the chat platforms they linked their own account on; and the
- * browsers signed in as them, each signed out on its own or all at once. The
+ * Save bar; the passkeys they sign in with, each removed on its own, and a
+ * button that adds one (./passkeys.ts); the chat platforms they linked their
+ * own account on; and the browsers signed in as them, each signed out on its
+ * own or all at once. The
  * server draws it for the first paint, and the browser draws it again as the
  * rows move (./profile-browser.ts).
  *
@@ -16,7 +18,7 @@ import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Rows } from '@yaks/ui/Rows'
 import { Time } from '@yaks/ui/Time'
-import type { Account, ChatLink, SignedIn } from './account-rows.ts'
+import type { Account, ChatLink, OwnPasskey, SignedIn } from './account-rows.ts'
 import { showing } from './friends-view.ts'
 import {
   fieldsOf,
@@ -27,7 +29,13 @@ import {
   saving,
   send,
 } from './page-parts.ts'
-import { MANAGE, managePath } from './routes.ts'
+import {
+  MANAGE,
+  managePath,
+  PASSKEY_ADD,
+  PASSKEY_ADD_OPTIONS,
+  PASSKEY_REMOVE,
+} from './routes.ts'
 import type { Picked } from './side-rows.ts'
 import { browserName } from './signed-in.ts'
 
@@ -44,14 +52,19 @@ export type Browser = SignedIn & { eid: string }
 
 let named = (s: Pick<Picked, 'slug' | 'title'>) => s.title || s.slug
 
-/** The Profile page: `account`, the person's `spaces`, their `browsers` and
- * the chat platforms they `link` their own account on. */
+/** A passkey the person signs in with, by the eid it is kept under. */
+export type Key = OwnPasskey & { eid: string }
+
+/** The Profile page: `account`, the person's `spaces`, their `browsers`,
+ * the chat platforms they `link` their own account on, and their
+ * `passkeys`. */
 export let profileView = (
   view: ProfileView,
   account: Account,
   spaces: Picked[],
   browsers: Browser[],
   links: ChatLink[],
+  passkeys: Key[] = [],
 ): Kids[] => {
   let mine = spaces.filter((s) => s.owner)
   let first = mine.find((s) => s.own)?.slug ?? ''
@@ -98,6 +111,7 @@ export let profileView = (
         ),
       ),
     ),
+    passkeyCard(passkeys),
     ...links.map(linkCard),
     h(
       Card,
@@ -160,6 +174,60 @@ let linkCard = (l: ChatLink) =>
       send(
         l.accounts.length ? 'Link another account' : `Connect ${l.platform}`,
       ),
+    ),
+  )
+
+// The passkeys the person signs in with, each removed by a post, and the
+// button that adds one, shown where the browser can make one
+// (@yaks/passkey/browser `reveal`).
+let passkeyCard = (passkeys: Key[]) =>
+  h(
+    Card,
+    null,
+    heading('Passkeys'),
+    h(
+      'p',
+      null,
+      'Sign in with your fingerprint, face or screen lock instead of a code.',
+    ),
+    passkeys.length ? h(Rows, null, passkeys.map(passkeyRow)) : null,
+    h(
+      Form,
+      {
+        method: 'post',
+        action: PASSKEY_ADD,
+        hidden: true,
+        'data-passkey': 'add',
+        'data-passkey-options': PASSKEY_ADD_OPTIONS,
+      },
+      send('Add a passkey'),
+      h(Form.Hint, { role: 'alert', 'data-passkey-said': '' }),
+    ),
+  )
+
+let passkeyRow = (k: Key) =>
+  h(
+    Rows.Item,
+    { key: k.eid, 'data-key': k.eid },
+    h(
+      Rows.Main,
+      null,
+      h(
+        Rows.Name,
+        { title: k.agent },
+        k.agent ? browserName(k.agent) : 'A passkey',
+      ),
+      h(
+        Rows.Meta,
+        null,
+        k.used ? ['last used ', h(Time, { at: k.used })] : 'not used yet',
+      ),
+    ),
+    h(
+      Rows.Form,
+      { method: 'post', action: PASSKEY_REMOVE },
+      h(Form.Hidden, { name: 'passkey', value: k.eid }),
+      send('Remove'),
     ),
   )
 

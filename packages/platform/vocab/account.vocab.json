@@ -46,6 +46,25 @@
         "agent"
       ]
     },
+    "ownPasskey": {
+      "$id": "urn:uuid:889451ce-5343-4d0f-82b5-f0ed6142cc90",
+      "component": true,
+      "type": "object",
+      "description": "a passkey the person signs in with, by the browser it was made in and when it last signed them in",
+      "properties": {
+        "agent": {
+          "$id": "urn:uuid:7f9e8280-0478-4727-8c29-d94895fd68fa",
+          "type": "string"
+        },
+        "used": {
+          "$id": "urn:uuid:8290c252-108f-4d06-9e8b-3c35e98c5ba8",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent"
+      ]
+    },
     "signOut": {
       "$id": "urn:uuid:87796504-6e1a-47b8-93c4-3b3590d56348",
       "component": true,

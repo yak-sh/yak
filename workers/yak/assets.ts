@@ -239,6 +239,13 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
+  // The sign-in card's passkeys (@yaks/platform/passkey-browser).
+  {
+    name: '_passkey.js',
+    bundle: of('@yaks/platform/passkey-browser'),
+    ...paged,
+    named: true,
+  },
   // The Invite page kept current (@yaks/platform/invite-browser).
   {
     name: '_invite.js',

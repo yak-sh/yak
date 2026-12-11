@@ -5309,6 +5309,15 @@
           ]
         }
       },
+      "packages/passkey": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@jsr/std__assert@1",
+            "npm:@yaks/testing@0.2.36",
+            "npm:@yaks/vocab@0.2.36"
+          ]
+        }
+      },
       "packages/people": {
         "packageJson": {
           "dependencies": [
@@ -5459,6 +5468,7 @@
             "npm:@yaks/model@0.2.36",
             "npm:@yaks/names@0.2.36",
             "npm:@yaks/notify@0.2.36",
+            "npm:@yaks/passkey@0.2.36",
             "npm:@yaks/persona@0.2.36",
             "npm:@yaks/phone@0.2.36",
             "npm:@yaks/provenance@0.2.36",
@@ -6683,6 +6693,7 @@
             "npm:@yaks/openai@0.2.36",
             "npm:@yaks/openrouter@0.2.36",
             "npm:@yaks/page@0.2.36",
+            "npm:@yaks/passkey@0.2.36",
             "npm:@yaks/people@0.2.33",
             "npm:@yaks/persona@0.2.36",
             "npm:@yaks/phone@0.2.36",

@@ -259,6 +259,10 @@ ${
       ? `<script type="module" src="${module('_profile.js')}"></script>`
       : ''
   }${
+    main.includes('data-passkey="sign-in"')
+      ? `<script type="module" src="${module('_passkey.js')}"></script>`
+      : ''
+  }${
     main.includes('data-invite-view=')
       ? `<script type="module" src="${module('_invite.js')}"></script>`
       : ''

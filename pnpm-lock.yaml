@@ -4180,6 +4180,19 @@ importers:
         specifier: 0.2.36
         version: link:../testing
 
+  packages/passkey:
+    dependencies:
+      '@yaks/vocab':
+        specifier: 0.2.36
+        version: link:../vocab
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@yaks/testing':
+        specifier: 0.2.36
+        version: link:../testing
+
   packages/people:
     dependencies:
       '@yaks/forms':
@@ -4550,6 +4563,9 @@ importers:
       '@yaks/notify':
         specifier: 0.2.36
         version: link:../notify
+      '@yaks/passkey':
+        specifier: 0.2.36
+        version: link:../passkey
       '@yaks/persona':
         specifier: 0.2.36
         version: link:../persona
@@ -7445,6 +7461,9 @@ importers:
       '@yaks/page':
         specifier: 0.2.36
         version: link:../../packages/page
+      '@yaks/passkey':
+        specifier: 0.2.36
+        version: link:../../packages/passkey
       '@yaks/people':
         specifier: 0.2.33
         version: link:../../packages/people

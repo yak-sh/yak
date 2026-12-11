@@ -13,7 +13,12 @@ import { Idle } from '@yaks/platform/mascot'
 import { shown } from '@yaks/phone'
 import { CODE_NOTE, texted } from './signin.ts'
 import { beginPath, type Offered } from './oidc.ts'
-import { MANAGE, managePath } from '@yaks/platform/routes'
+import {
+  MANAGE,
+  managePath,
+  PASSKEY,
+  PASSKEY_OPTIONS,
+} from '@yaks/platform/routes'
 import { destination, type Preview } from './link-preview.ts'
 import type { Copy } from './preview-route.ts'
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
@@ -256,7 +261,9 @@ export let askEmail = (at: {
             name: 'address',
             required: true,
             autofocus: true,
-            autocomplete: 'email',
+            // The passkeys this browser holds for yaks.app are offered in
+            // the field's autofill (@yaks/passkey/browser).
+            autocomplete: 'username webauthn',
             ...at.texts
               ? {
                 type: 'text',
@@ -317,6 +324,7 @@ export let askEmail = (at: {
         ),
       )
       : null,
+    passkeyForm(at.q ?? null, at.back, !at.providers?.length),
     invite
       ? h(
         'p',
@@ -328,6 +336,25 @@ export let askEmail = (at: {
       : home(env),
   )
 }
+
+// Signing in with a passkey instead of a code (@yaks/platform/passkeys):
+// shown where the browser can use one, saying "Or" itself when no provider's
+// button said it first.
+let passkeyForm = (q: string | null, back?: string | null, or = true) =>
+  h(
+    Form,
+    {
+      method: 'post',
+      action: PASSKEY,
+      hidden: true,
+      'data-passkey': 'sign-in',
+      'data-passkey-options': PASSKEY_OPTIONS,
+    },
+    or ? h('p', { className: 'Note' }, 'Or') : null,
+    carried(q, back),
+    h(Button, { type: 'submit' }, 'Sign in with a passkey'),
+    h(Form.Hint, { role: 'alert', 'data-passkey-said': '' }),
+  )
 
 // What a press of "Send me a code" draws at once (@yaks/ux/sending `SENT`):
 // the card asking for the code is a trip to the server and back, longer than

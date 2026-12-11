@@ -569,7 +569,7 @@ export type Arrival = {
   from?: string
 }
 
-export type Via = 'code' | 'link' | Named
+export type Via = 'code' | 'link' | 'passkey' | Named
 
 /** Who a code signed in, whether it is the first time they ever got in,
  * which is the funnel's sign-up (funnel.ts), and the space marked their own,

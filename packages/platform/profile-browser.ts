@@ -6,6 +6,7 @@
  * once. Its Save bar writes the person's `account` row through the graph
  * (./account-browser.ts), and signing a browser out is a `signOut{session}`
  * row written through it; signing every one out leaves for the sign-in page.
+ * Adding a passkey is its own ceremony (@yaks/passkey/browser).
  *
  * The view is `[data-view="profile"]`, saying what it draws for in
  * `data-profile-view` (`ProfileView`).
@@ -18,12 +19,15 @@ import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
+import { bind, reveal } from '@yaks/passkey/browser'
 import {
   ACCOUNT,
   accountOf,
   accountWords,
   CHAT_LINKS,
   chatLinksOf,
+  ownPasskeysOf,
+  PASSKEYS,
   SIGNED_IN,
   signedInOf,
 } from './account-rows.ts'
@@ -48,6 +52,7 @@ export let drawProfile = (
     spaces: Bundle[]
     browsers: Bundle[]
     links: Bundle[]
+    passkeys?: Bundle[]
   },
 ): void => {
   let account = accountOf(rows.account)
@@ -62,10 +67,12 @@ export let drawProfile = (
         pickedOf(rows.spaces),
         signedInOf(rows.browsers),
         chatLinksOf(rows.links),
+        ownPasskeysOf(rows.passkeys ?? []),
       ),
     ),
   )
   morph(root, next, KEPT)
+  reveal(root)
 }
 
 /** Keep the Profile view `root` drawn from `graph`, and write through it;
@@ -81,16 +88,19 @@ export let bindProfile = (
   let spaces = graph.watch(SIDE_SPACES)
   let browsers = graph.watch(SIGNED_IN)
   let links = graph.watch(CHAT_LINKS)
+  let passkeys = graph.watch(PASSKEYS)
   let draw = () => {
     drawProfile(root, view, {
       account: account.value,
       spaces: spaces.value,
       browsers: browsers.value,
       links: links.value,
+      passkeys: passkeys.value,
     })
     savesAccount(root, graph, view.person, () => account.value)
   }
-  let off = [account, spaces, browsers, links].map((w) => w.subscribe(draw))
+  let watched = [account, spaces, browsers, links, passkeys]
+  let off = watched.map((w) => w.subscribe(draw))
   let submit = async (e: Event) => {
     let form = e.target as HTMLFormElement
     let session = form.dataset.signOut
@@ -110,11 +120,13 @@ export let bindProfile = (
     }
   }
   root.addEventListener('submit', submit)
+  let unbind = bind(root)
   draw()
   return () => {
     root.removeEventListener('submit', submit)
+    unbind()
     for (let stop of off) stop()
-    for (let w of [account, spaces, browsers, links]) w.close()
+    for (let w of watched) w.close()
   }
 }
 

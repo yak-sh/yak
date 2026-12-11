@@ -89,12 +89,15 @@ test('pages: staging sign-in and error pages link to their own apex', async () =
   }
 })
 
-// What a sign-in card reads, start to end, and the picture it shows.
+// What a sign-in card reads, start to end, and the picture it shows; what
+// it hides until a script shows it (a passkey's button) is not read.
 let reads = async (response: Response) => {
   let { document } = parseHTML(await response.text())
   let main = document.querySelector('main')!
   return {
-    says: [...main.querySelectorAll('h1, p')].map((p) => p.textContent),
+    says: [...main.querySelectorAll('h1, p')]
+      .filter((p) => !p.closest('[hidden]'))
+      .map((p) => p.textContent),
     picture: main.querySelector('img.Pictured_Image')?.getAttribute('src'),
   }
 }

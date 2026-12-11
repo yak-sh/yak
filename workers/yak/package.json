@@ -86,6 +86,7 @@
     "@yaks/openai": "0.2.36",
     "@yaks/openrouter": "0.2.36",
     "@yaks/page": "0.2.36",
+    "@yaks/passkey": "0.2.36",
     "@yaks/persona": "0.2.36",
     "@yaks/phone": "0.2.36",
     "@yaks/push": "0.2.36",

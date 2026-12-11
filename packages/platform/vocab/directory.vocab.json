@@ -2326,6 +2326,7 @@
           "enum": [
             "code",
             "link",
+            "passkey",
             "google",
             "apple"
           ],

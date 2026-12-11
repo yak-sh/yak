@@ -197,6 +197,10 @@ part draws which control.
 - **@yaks/page**: Records a web page as it was seen: its canonical address
   becomes its entity id, and its bytes are stored as one self-contained
   document.
+- **@yaks/passkey**: Passkeys (WebAuthn): the options a browser makes or uses
+  one with, the checks on its answers with Web Crypto, the forms that run each
+  ceremony in the browser, and passkey{person, credential, key, alg, signs} kept
+  in the graph.
 - **@yaks/persona**: Who is acting and with what instructions — the people a
   graph knows, the personas an agent runs with, the skills it loads on demand,
   and a persona rendered as one markdown document.
