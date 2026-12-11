@@ -1,4 +1,4 @@
-import { products } from '@yaks/print/products'
+import { bound, products } from '@yaks/print/products'
 import { AccessError, InputError } from '@yaks/print/refusal'
 import { runtime } from '@yaks/print/runtime'
 import { caller } from '@yaks/print/service'
@@ -86,9 +86,9 @@ let day = (iso: string) =>
 
 let edition = (manifest: SharedCheckout['manifest']) => {
   let product = products[manifest.specification.id]
-  let binding = product?.binding === 'casewrap' ? 'hardcover' : 'softcover'
   let size = product ? `${product.width / 72} × ${product.height / 72} in` : ''
-  return [size, binding, `${manifest.interior.pages} pages`].filter(Boolean)
+  return [size, product && bound(product), `${manifest.interior.pages} pages`]
+    .filter(Boolean)
     .join(' · ')
 }
 
