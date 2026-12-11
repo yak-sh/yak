@@ -80,6 +80,8 @@ export type ProviderFacet = {
     lent: Lent,
     options: Record<string, unknown>,
   ) => Record<string, Model>
+  /** Whether an optional provider is ready to be offered with these options. */
+  available?: (options: Record<string, unknown>) => boolean
   /** the hosts those models call with these options: where a host may send a
    * credential it puts in their calls, and nowhere else */
   hosts?: (options: Record<string, unknown>) => string[]

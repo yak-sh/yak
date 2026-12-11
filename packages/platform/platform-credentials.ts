@@ -23,6 +23,7 @@ let imports: Record<string, { integration: string; hosts: string[] }> = {
   OPENAI_OPERATOR_API_KEY: openai,
   OPENAI_VOICE_KEY: openai,
   ANTHROPIC_API_KEY: { integration: 'anthropic', hosts: ['api.anthropic.com'] },
+  GOOGLE_VERTEX_SERVICE_ACCOUNT: { integration: 'google-vertex-ai', hosts: [] },
   DEEPGRAM_API_KEY: { integration: 'deepgram', hosts: [] },
   ELEVENLABS_API_KEY: {
     integration: 'elevenlabs',

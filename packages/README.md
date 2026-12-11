@@ -495,6 +495,9 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/openrouter](./openrouter)** — Implement the model interface over
   OpenRouter's Responses API, with response metadata schemas and optional PKCE
   authorization. The application supplies credentials or a private store.
+- **[@yaks/vertex-ai](./vertex-ai)** — Serve Gemini text and image models
+  through Vertex AI, with a scoped Google Cloud service account and host
+  artifact storage.
 - **[@yaks/workers-ai](./workers-ai)** — Implement the model interface over
   Cloudflare Workers AI through the `AI` binding a Worker is given, with no key:
   chat messages out, either of the catalog's answer shapes back. As a plugin it

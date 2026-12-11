@@ -5,6 +5,8 @@ import {
   cacheExpiry,
   type MediaReceipt,
   type MediaReceipts,
+  mediaRoom,
+  type MediaStore,
   ModelError,
   receivedMedia,
   type Reply,
@@ -13,7 +15,6 @@ import {
 } from '@yaks/model'
 import { jsonFrames } from '@yaks/model/sse'
 import { Stalled, stallMs, watched } from '@yaks/model/stall'
-import { mediaRoom, type MediaStore } from '@yaks/openai'
 import { chatTools, messages } from './prompt.ts'
 import { deliver, type Output } from './media.ts'
 

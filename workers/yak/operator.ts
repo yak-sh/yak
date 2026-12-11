@@ -110,6 +110,7 @@ import {
 import { activitySource } from '@yaks/platform/operator-activity'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
+import { advertised } from './provider-names.ts'
 import { artifactsOf } from '@yaks/blob/attachment'
 import {
   attached,
@@ -2118,6 +2119,9 @@ export let operating = (
     [MACHINE_ONLY]: machine(true),
     ...options.providers,
   }
+  let available = (from: string) =>
+    !!options.providers?.[from] ||
+    advertised(env, operatorSocketProviders, from)
   // Whether a machine serves this person in this space.
   let servedTo = (held: Asker, space: Space) => async (from: string) =>
     !!await (from == MACHINE_ONLY ? localMachine : reachMachine)(
@@ -2228,7 +2232,9 @@ export let operating = (
       common,
     ]
     return [
-      ...all.filter((c): c is Choice => !!c && !!implementations[c.provider]),
+      ...all.filter((c): c is Choice =>
+        !!c && !!implementations[c.provider] && available(c.provider)
+      ),
       fallback,
     ]
   }
@@ -2244,6 +2250,7 @@ export let operating = (
   // `chooser`).
   let { chosen, unknown } = chooser({
     models: implementations,
+    available,
     catalogued,
     listed,
     mine: mine.name,

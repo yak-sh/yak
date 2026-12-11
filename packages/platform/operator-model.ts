@@ -177,6 +177,7 @@ export let choosing = (row: Bundle, provider: string): Bundle[] => {
  * with where their words name none. */
 export type Choosing = {
   models: Record<string, Model>
+  available?: (provider: string) => boolean
   catalogued: (model: string) => Promise<unknown>
   listed: (model: string, from: string) => Promise<Listed | undefined>
   mine: string
@@ -191,7 +192,9 @@ export type Choosing = {
  * Words that name neither are answered on the person's own machine where they
  * chose it and it serves them (`first`), and only they may name it (`served`).
  */
-export let chooser = ({ models, catalogued, listed, mine }: Choosing) => {
+export let chooser = (
+  { models, available, catalogued, listed, mine }: Choosing,
+) => {
   let catalogue = async <T>(
     from: string,
     read: () => T | Promise<T>,
@@ -243,7 +246,7 @@ export let chooser = ({ models, catalogued, listed, mine }: Choosing) => {
         return { provider: from, model: model ?? mine }
       }
     }
-    if (!models[from]) {
+    if (!models[from] || available?.(from) === false) {
       throw new CallError(
         'arguments',
         `The Operator has no available ${from} provider.`,

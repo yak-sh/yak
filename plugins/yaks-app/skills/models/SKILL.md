@@ -1,6 +1,6 @@
 ---
 name: models
-description: "AI Models (yaks.app). Calling AI models (LLMs) from an app with no API key: a page writes a transcript entry naming a model, the app's store calls the model, and the reply is written as rows in the same transcript for any subscribed page to receive. Instructions, typed questions answered as rows (a choice, a yes-or-no, a score), image generation with OpenAI's GPT Image models, audio from a connected model, builders over stored rows, a single synchronous call through ./api/ai/run or a worker's AI binding, speech spoken and heard through ./api/speech (a recording posted or kept at ./api/blob and heard whole, or a microphone heard live over a WebSocket, each with its speakers' turns), image input from an uploaded image, document extraction workflows, the commands a model may call, who may call a model, and model prices and how platform and connected models are paid for."
+description: "AI Models (yaks.app). Calling AI models (LLMs) from an app with no API key: a page writes a transcript entry naming a model, the app's store calls the model, and the reply is written as rows in the same transcript for any subscribed page to receive. Instructions, typed questions answered as rows (a choice, a yes-or-no, a score), image generation with GPT Image and Nano Banana 3, audio from a connected model, builders over stored rows, a single synchronous call through ./api/ai/run or a worker's AI binding, speech spoken and heard through ./api/speech (a recording posted or kept at ./api/blob and heard whole, or a microphone heard live over a WebSocket, each with its speakers' turns), image input from an uploaded image, document extraction workflows, the commands a model may call, who may call a model, and model prices and how platform and connected models are paid for."
 ---
 
 # AI Models
@@ -29,7 +29,7 @@ page, or a worker.
 | Search by meaning                    | Use [`.near`](https://yaks.app/docs/querying#similarity-search-near) with an entity's embedding to find similar rows, or [document search](https://yaks.app/docs/files#searching-documents) with query text. For raw embedding vectors, use a [synchronous call](#synchronous-calls-with-apiairun). |
 | Transcribe a recording or microphone | [ElevenLabs or Deepgram](#speech-with-apispeech) through `./api/speech/hear` for recordings or `./api/speech/listen` for microphones, using the space budget, or a connected [OpenRouter](#openrouter-transcription-provideropenrouter) account for recordings.                                     |
 | Generate spoken audio                | [ElevenLabs](#elevenlabs-voices-provider-elevenlabs) through `./api/speech/speak` or the Operator’s `speech_new`. Uses the space budget or the connected account when selected.                                                                                                                     |
-| Generate an image                    | [GPT Image](#image-generation) writes an attachment the app can display.                                                                                                                                                                                                                            |
+| Generate an image                    | [GPT Image or Nano Banana 3](#image-generation) writes an attachment the app can display.                                                                                                                                                                                                           |
 | Upload a file                        | [`upload` or `POST ./api/blob`](https://yaks.app/docs/files#http-endpoints-for-uploads-apiblob). An agent with a local file can use a [space grant](https://yaks.app/docs/steps#the-two-tools).                                                                                                     |
 | Use an outside service               | [Connections and egress](https://yaks.app/docs/code#api-keys-and-connections) let pages, workers and agent scripts call a connected service.                                                                                                                                                        |
 | Run a workflow                       | [Workflow rules and recorded calls](https://yaks.app/docs/code#workflow-rules-and-calls) run in the store. The person's own agent can also [answer a builder step](https://yaks.app/docs/steps) using its own tools and subscription.                                                               |
@@ -58,11 +58,13 @@ on the same entry sets what the model is sent:
 
 `using` selects the model and holds only `provider`, `model` and `effort`.
 `using.model` is any model name its selected provider serves. Name the provider
-explicitly: `workers-ai` for platform models, `openrouter` for the app's
-connected OpenRouter account, or `openai` for OpenAI. Without `using.provider`,
-the store uses the model's sole known provider; an untried `@cf/` model or
-`typesafe/jev` resolves to `workers-ai`. An unknown or ambiguous selection
-receives a `refusal` entry and the transcript becomes `failed`.
+explicitly: `workers-ai` for Workers AI, `openrouter` for the app's connected
+OpenRouter account, `openai` for OpenAI, or `vertex-ai` for Google Cloud Vertex
+AI. Vertex AI serves `gemini-3.8-flash` and `gemini-3.5-flash-lite` for text.
+Without `using.provider`, the store uses the model's sole known provider; an
+untried `@cf/` model or `typesafe/jev` resolves to `workers-ai`. An unknown or
+ambiguous selection receives a `refusal` entry and the transcript becomes
+`failed`.
 
 `sending` holds what the model is sent, and `sending.instructions` is what a
 conversational model is told before the transcript. The store refuses
@@ -178,6 +180,11 @@ The reply is an `entry` with `attachment.artifact` pointing to an `artifact`
 row, as with audio, and the page shows it from `./api/blob/<artifact-id>`. A
 prompt OpenAI declines receives a `refusal` entry.
 
+To generate with Google Cloud Vertex AI, set
+`using: { provider: 'vertex-ai', model: 'gemini-nano-banana-3' }` on the entry.
+Nano Banana 3 writes the same attachment and uses the same space budget. Omit
+`sending.input` to use its default size.
+
 For reference-based generation or editing, use the same
 [image attachments](#image-input-vision-models) as a vision transcript. GPT
 Image accepts up to 16 PNG, JPEG or WebP references, at most 14 MiB each and 20
@@ -292,9 +299,11 @@ Their answer is OpenAI's chat completion, with the text also in `response` and
 any tool calls also in a flat `tool_calls`, so code that reads either keeps
 working. `max_tokens` is the most the answer may use, and the model does no
 reasoning first unless `reasoning_effort` asks for some; `temperature` and the
-other sampling settings are not used. Every other model, the embedding models
-among them, is Workers AI's. Nothing is stored; use a transcript to keep what
-was said. An app's worker calls a model the same way through a binding:
+other sampling settings are not used. Google Cloud Vertex AI answers
+`gemini-3.8-flash` and `gemini-3.5-flash-lite`. Send `input: { prompt }` or
+`input: { messages }` and read the text from `response` in the result. Workers
+AI answers its own models, including embeddings. Use a transcript to keep what a
+model said. An app's worker calls a model the same way through a binding:
 `"ai": { "binding": "AI" }` in its `wrangler.jsonc` gives it
 `env.AI.run(model, input)` (see [Backend Code](/docs/code)), which calls the
 model as the app itself.

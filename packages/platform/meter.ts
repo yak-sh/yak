@@ -585,6 +585,7 @@ export let SOURCES: Record<string, string> = {
   anthropic: 'Anthropic',
   openai: 'OpenAI',
   'workers-ai': 'Workers AI',
+  'vertex-ai': 'Google Cloud Vertex AI',
   openrouter: 'OpenRouter',
   voice: 'Voice',
   texts: 'Texts',

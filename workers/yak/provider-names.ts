@@ -46,6 +46,7 @@ export let plugged = (env: object, config: Config) =>
       options,
       facet,
       names: Object.keys(facet?.providers?.(idle, options) ?? {}),
+      offered: facet?.available?.(options) ?? true,
     }
   })
 
@@ -53,6 +54,10 @@ export let plugged = (env: object, config: Config) =>
  * the one a model no row names a provider for is asked of. */
 export let names = (env: object, config: Config): string[] =>
   plugged(env, config).flatMap((p) => p.names)
+
+/** Whether a provider's own options allow it to appear in choices. */
+export let advertised = (env: object, config: Config, name: string): boolean =>
+  plugged(env, config).find((p) => p.names.includes(name))?.offered ?? true
 
 // Only providers are installed. Model rows stay as history and are never retired
 // because a newer release or a code list stopped naming them. A store that
@@ -66,11 +71,21 @@ export let planting = (
   return after(
     read('.provider&*'),
     (held) =>
-      names(at.env, serving).flatMap((name): Bundle[] =>
-        held.some((b) => (b.provider as Comp).name == name) ? [] : [{
-          entity: { eid: identityEid('provider', [name]) },
-          provider: { name, transport: 'http', offered: true },
-        }]
+      plugged(at.env, serving).flatMap(({ names, offered, facet }) =>
+        names.flatMap((name): Bundle[] => {
+          let existing = held.find((b) => (b.provider as Comp).name == name)
+          if (!existing) {
+            return [{
+              entity: { eid: identityEid('provider', [name]) },
+              provider: { name, transport: 'http', offered },
+            }]
+          }
+          // A cold seed can see the provider before its platform key has loaded.
+          return facet?.available && offered &&
+              !(existing.provider as Comp).offered
+            ? [{ entity: existing.entity, provider: { offered } }]
+            : []
+        })
       ),
   )
 }

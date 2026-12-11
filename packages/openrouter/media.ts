@@ -1,11 +1,11 @@
 // Private normalized output survives artifact delivery and metadata failures.
 import {
+  generatedMedia,
   type MediaReceipt,
   type MediaReceipts,
   ModelError,
   type Reply,
 } from '@yaks/model'
-import { generatedMedia } from '@yaks/openai'
 import type { MediaOptions } from './chat.ts'
 import { generationCost } from './cost.ts'
 

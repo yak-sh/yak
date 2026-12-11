@@ -6388,6 +6388,16 @@
           ]
         }
       },
+      "packages/vertex-ai": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@yaks/blob@0.2.36",
+            "npm:@yaks/fp@0.2.36",
+            "npm:@yaks/model@0.2.36",
+            "npm:@yaks/testing@0.2.36"
+          ]
+        }
+      },
       "packages/visualize": {
         "packageJson": {
           "dependencies": [
@@ -6523,7 +6533,6 @@
             "npm:@yaks/fp@0.2.36",
             "npm:@yaks/graph@0.2.36",
             "npm:@yaks/model@0.2.36",
-            "npm:@yaks/openai@0.2.36",
             "npm:@yaks/ram@0.2.36",
             "npm:@yaks/secrets@0.2.36",
             "npm:@yaks/testing@0.2.36",
@@ -6707,6 +6716,7 @@
             "npm:@yaks/tunnel@0.2.36",
             "npm:@yaks/ui@0.2.36",
             "npm:@yaks/ux@0.2.36",
+            "npm:@yaks/vertex-ai@0.2.36",
             "npm:@yaks/visualize@0.2.36",
             "npm:@yaks/vocab@0.2.36",
             "npm:@yaks/voipms@0.2.36",

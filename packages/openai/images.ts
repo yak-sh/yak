@@ -1,7 +1,7 @@
 /** Native Responses image-generation output. Binary persistence is injected. */
 import { ModelError, type Reply } from '@yaks/model'
 import type { ArtifactStore } from '@yaks/blob'
-import { generatedMedia } from './media.ts'
+import { generatedMedia } from '@yaks/model'
 
 export type ImageGeneration = {
   type?: 'image_generation'

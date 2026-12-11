@@ -5,13 +5,14 @@ import {
   acknowledged,
   type MediaReceipt,
   type MediaReceipts,
+  mediaRoom,
+  type MediaStore,
   ModelError,
   receivedMedia,
   type Reply,
   type Request,
   submitted,
 } from '@yaks/model'
-import { mediaRoom, type MediaStore } from '@yaks/openai'
 import { deliver, type Output } from './media.ts'
 import { encoded } from './bytes.ts'
 

@@ -375,7 +375,7 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     resolveModel: async (using, model) => {
       // A turn may precede the app's first deploy. Provider identities are
       // needed to dispatch it; only a successful answer creates an offering.
-      let rows = await planting(at.graph.read, at)
+      let rows = await planting(at.graph.read, { app, meta: at.meta, env })
       if (rows.length) await at.graph.apply(rows, { trusted: true })
       // A model no row says the provider of is asked of the first.
       if (

@@ -18,8 +18,7 @@
     "@yaks/blob": "0.2.36",
     "@yaks/embedding": "0.2.36",
     "@yaks/fp": "0.2.36",
-    "@yaks/model": "0.2.36",
-    "@yaks/openai": "0.2.36"
+    "@yaks/model": "0.2.36"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

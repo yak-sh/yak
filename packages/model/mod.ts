@@ -90,10 +90,14 @@ export {
   thawedRequest,
 } from './inference.ts'
 export {
+  generatedBytes,
+  generatedMedia,
   type MediaReceipt,
   type MediaReceipts,
   mediaReceipts,
   type MediaRecord,
+  mediaRoom,
+  type MediaStore,
   receivedMedia,
   recoveredMedia,
 } from './media.ts'

@@ -18,6 +18,7 @@ import {
 import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/platform/operator-machine'
 import { memoryDoc } from '@yaks/memory/vocab'
+import { NANO_BANANA, PROVIDER as VERTEX } from '@yaks/vertex-ai'
 
 export let directoryConfig: Config = {
   numbers: true,
@@ -486,6 +487,11 @@ let workersAi: Plug = {
   },
 }
 
+let vertex: Plug = {
+  use: '@yaks/vertex-ai',
+  with: { key: { secret: 'GOOGLE_VERTEX_SERVICE_ACCOUNT' } },
+}
+
 // OpenAI, on a key of the platform's: by default the "yaks.app images"
 // project's, which may use only the GPT Image models. Apps use the models
 // project for text and vision turns. The Operator's key searches the web
@@ -528,6 +534,7 @@ let supplied = (
     workersAi,
     { use: '@yaks/anthropic', with: { key: { secret: 'ANTHROPIC_API_KEY' } } },
     openai(key, web, undefined, socket),
+    vertex,
   ],
 })
 
@@ -570,18 +577,20 @@ export let agents: {
   design: { model: 'fable', context: 1_000_000 },
 }
 
-/** What the Operator makes pictures with (operator-images.ts): a provider
- * `providing` names, and the models of it the Operator may choose, the first
- * the one it uses unless asked for another. */
-export let images = {
-  provider: 'openai',
-  models: [
-    'gpt-image-2.6-flare',
-    'gpt-image-2.6-sunburst',
-    'gpt-image-2.5-flare',
-    'gpt-image-2.5-sunburst',
-  ],
-}
+/** The Operator's image models in default selection order, grouped by the
+ * provider `providing` names. */
+export let images = [
+  {
+    provider: 'openai',
+    models: [
+      'gpt-image-2.6-flare',
+      'gpt-image-2.6-sunburst',
+      'gpt-image-2.5-flare',
+      'gpt-image-2.5-sunburst',
+    ],
+  },
+  { provider: VERTEX, models: [NANO_BANANA] },
+]
 
 /** The model providers an app's store is lent (models.ts), the same way: by
  * the provider name each serves under, the first serving a model no row says
@@ -598,6 +607,7 @@ export let serving: Config = {
     workersAi,
     '@yaks/openrouter',
     openai('OPENAI_API_KEY', false, 'OPENAI_MODELS_KEY'),
+    vertex,
   ],
 }
 
@@ -625,6 +635,7 @@ export let answering: Config = {
       use: '@yaks/openai',
       with: { key: { secret: 'OPENAI_MODELS_KEY' }, aliases },
     },
+    vertex,
     workersAi,
   ],
 }

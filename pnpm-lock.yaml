@@ -6744,6 +6744,22 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
 
+  packages/vertex-ai:
+    dependencies:
+      '@yaks/blob':
+        specifier: 0.2.36
+        version: link:../blob
+      '@yaks/fp':
+        specifier: 0.2.36
+        version: link:../fp
+      '@yaks/model':
+        specifier: 0.2.36
+        version: link:../model
+    devDependencies:
+      '@yaks/testing':
+        specifier: 0.2.36
+        version: link:../testing
+
   packages/visualize:
     dependencies:
       '@preact/signals-core':
@@ -7035,9 +7051,6 @@ importers:
       '@yaks/model':
         specifier: 0.2.36
         version: link:../model
-      '@yaks/openai':
-        specifier: 0.2.36
-        version: link:../openai
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -7542,6 +7555,9 @@ importers:
       '@yaks/ux':
         specifier: 0.2.36
         version: link:../../packages/ux
+      '@yaks/vertex-ai':
+        specifier: 0.2.36
+        version: link:../../packages/vertex-ai
       '@yaks/visualize':
         specifier: 0.2.36
         version: link:../../packages/visualize

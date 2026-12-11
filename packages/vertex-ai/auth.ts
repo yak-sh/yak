@@ -1,0 +1,159 @@
+import { fromBase64, toBase64url } from '@yaks/fp'
+import { ModelError } from '@yaks/model'
+
+export const TOKEN_HOST = 'oauth2.googleapis.com'
+const AUDIENCE = `https://${TOKEN_HOST}/token`
+const SCOPE = 'https://www.googleapis.com/auth/cloud-platform'
+const SIGNING = 'RSASSA-PKCS1-v1_5'
+const ASSERTION = 'urn:ietf:params:oauth:grant-type:jwt-bearer'
+
+type Account = {
+  project_id: string
+  client_email: string
+  private_key: string
+  private_key_id?: string
+}
+
+type Token = { project: string; bearer: string; expires: number }
+
+let unavailable = () =>
+  new ModelError(
+    'no_credential',
+    'Vertex AI needs a scoped service account key',
+  )
+
+let accountOf = (secret: string): Account => {
+  try {
+    let account = JSON.parse(secret)
+    if (
+      account.type == 'service_account' &&
+      typeof account.project_id == 'string' &&
+      /^[a-z0-9-]+$/.test(account.project_id) &&
+      typeof account.client_email == 'string' && account.client_email &&
+      typeof account.private_key == 'string' && account.private_key
+    ) return account
+  } catch {
+    // Parser errors can include pieces of the secret.
+  }
+  throw unavailable()
+}
+
+let segment = (value: object) =>
+  toBase64url(new TextEncoder().encode(JSON.stringify(value)))
+
+let assertion = async (account: Account, now: number) => {
+  try {
+    let key = await crypto.subtle.importKey(
+      'pkcs8',
+      fromBase64(account.private_key
+        .replace(
+          /-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,
+          '',
+        )),
+      { name: SIGNING, hash: 'SHA-256' },
+      false,
+      ['sign'],
+    )
+    let issued = Math.floor(now / 1000)
+    let header = segment({
+      alg: 'RS256',
+      typ: 'JWT',
+      kid: account.private_key_id,
+    })
+    let claims = segment({
+      iss: account.client_email,
+      scope: SCOPE,
+      aud: AUDIENCE,
+      iat: issued,
+      exp: issued + 3600,
+    })
+    let unsigned = `${header}.${claims}`
+    let signed = await crypto.subtle.sign(
+      SIGNING,
+      key,
+      new TextEncoder().encode(unsigned),
+    )
+    return `${unsigned}.${toBase64url(new Uint8Array(signed))}`
+  } catch {
+    throw unavailable()
+  }
+}
+
+let exchange = async (
+  fetch: typeof globalThis.fetch,
+  raw: string,
+  now: number,
+): Promise<Token> => {
+  let account = accountOf(raw)
+  let jwt = await assertion(account, now)
+  let res: Response
+  try {
+    res = await fetch(AUDIENCE, {
+      method: 'POST',
+      body: new URLSearchParams({ grant_type: ASSERTION, assertion: jwt }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(30_000),
+    })
+  } catch {
+    throw new ModelError('transport', 'Google OAuth token exchange failed', {
+      after: 0,
+    })
+  }
+  if (!res.ok) {
+    await res.body?.cancel()
+    if (res.status == 429 || res.status >= 500) {
+      throw new ModelError(
+        'http_' + res.status,
+        'Google OAuth token exchange failed',
+        { after: 0 },
+      )
+    }
+    throw unavailable()
+  }
+  let answer = await res.json().catch(() => undefined) as
+    | { access_token?: unknown; expires_in?: unknown }
+    | undefined
+  if (
+    typeof answer?.access_token != 'string' || !answer.access_token ||
+    typeof answer.expires_in != 'number' ||
+    !Number.isSafeInteger(answer.expires_in) || answer.expires_in <= 0
+  ) throw new ModelError('transport', 'Google OAuth returned an invalid token')
+  return {
+    project: account.project_id,
+    bearer: answer.access_token,
+    expires: now + answer.expires_in * 1000,
+  }
+}
+
+/** Exchange a service account assertion and reuse its short-lived token until
+ * expiry. Reading the option on each call picks up vault rotations. */
+export let authorizing = (
+  fetch: typeof globalThis.fetch,
+  key: () => string | undefined,
+  now: () => number,
+): () => Promise<Token> => {
+  let held: { digest: string; token: Promise<Token>; until: number } | undefined
+  return async () => {
+    let raw = key()
+    if (!raw) {
+      held = undefined
+      return Promise.reject(unavailable())
+    }
+    let hash = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(raw),
+    )
+    let digest = toBase64url(new Uint8Array(hash))
+    let at = now()
+    if (held?.digest == digest && held.until > at) return held.token
+    let current = { digest, until: Infinity, token: exchange(fetch, raw, at) }
+    held = current
+    current.token.then(
+      ({ expires }) => current.until = expires - 60_000,
+      () => {
+        if (held == current) held = undefined
+      },
+    )
+    return current.token
+  }
+}

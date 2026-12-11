@@ -1,0 +1,19 @@
+{
+  "name": "@yaks/vertex-ai",
+  "version": "0.2.36",
+  "type": "module",
+  "exports": {
+    ".": "./mod.ts",
+    "./provider": "./provider.ts"
+  },
+  "license": "Apache-2.0",
+  "description": "Serves Gemini text and image models through Google Cloud Vertex AI.",
+  "dependencies": {
+    "@yaks/blob": "0.2.36",
+    "@yaks/fp": "0.2.36",
+    "@yaks/model": "0.2.36"
+  },
+  "devDependencies": {
+    "@yaks/testing": "0.2.36"
+  }
+}

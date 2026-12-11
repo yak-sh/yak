@@ -3,9 +3,12 @@
 import {
   acknowledged,
   type Affordable,
+  generatedMedia,
   type Listed,
   type MediaReceipt,
   type MediaReceipts,
+  mediaRoom,
+  type MediaStore,
   ModelError,
   receivedMedia,
   recoveredMedia,
@@ -15,7 +18,7 @@ import {
 } from '@yaks/model'
 import { mediaTypeOf, sizeOf } from '@yaks/blob'
 import { CODEX, type Credential } from './credential.ts'
-import { dataUrl, generatedMedia, mediaRoom, type MediaStore } from './media.ts'
+import { dataUrl } from './media.ts'
 
 // Each family's output tokens per quality at a square of 2,000,000 pixels'
 // weight, and GPT Image 2.6's own scale on them: OpenAI's cost calculator

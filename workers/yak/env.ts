@@ -333,6 +333,7 @@ export type Env = {
     toMarkdown?: import('./documents.ts').Markdown
   }
   AI_GATEWAY?: string
+  GOOGLE_VERTEX_SERVICE_ACCOUNT?: string
   OPENAI_API_KEY?: string
   // The key scoped to OpenAI text models, for Operator conversations
   // (config.ts `operatorProviders`): with it the Operator may run on OpenAI.

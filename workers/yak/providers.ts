@@ -73,7 +73,7 @@ let lending = (env: Env, send: typeof fetch): Lent => {
  * plugin serving `provider` in `config` names. */
 export let ready = (env: object, provider: string, config: Config): boolean => {
   let found = plugged(env, config).find((p) => p.names.includes(provider))
-  return !!found &&
+  return !!found?.offered &&
     named(found.plug, 'secret').every((name) => setting(env, name))
 }
 
