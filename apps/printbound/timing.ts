@@ -1,6 +1,9 @@
 /** How long the worker waited on each call to its bindings, said in the
- * answer's Server-Timing header beside the platform's own: a slow page names
- * the hop it waited on. */
+ * answer's `x-app-timing` header in Server-Timing's form, beside the
+ * platform's own Server-Timing (which takes the place of an app's): a slow
+ * page names the hop it waited on. */
+
+export let TIMING = 'x-app-timing'
 
 type Binding = {
   fetch: (path: string, init?: RequestInit) => Promise<Response>
@@ -36,11 +39,11 @@ export let timed = <E>(env: E, names: string[], spans: string[]): E => {
   return bound as E
 }
 
-/** `response` saying `spans` and the whole worker's time in Server-Timing. */
+/** `response` saying `spans` and the whole worker's time. */
 export let saying = (response: Response, spans: string[], took: number) => {
   let said = new Response(response.body, response)
   for (let span of [...spans, `app;dur=${Math.round(took)}`]) {
-    said.headers.append('server-timing', span)
+    said.headers.append(TIMING, span)
   }
   return said
 }

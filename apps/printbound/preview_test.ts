@@ -5,6 +5,7 @@ import { memory, released } from './storefront_fixture.ts'
 import { type Book, revision } from './source.ts'
 import vocab from './vocab.json' with { type: 'json' }
 import worker from './worker.ts'
+import { TIMING } from './timing.ts'
 
 let { db, binding } = memory(vocab)
 let person = crypto.randomUUID(), bookId = crypto.randomUUID()
@@ -91,7 +92,7 @@ test('the studio owner can share, update and revoke only the prepared preview', 
   let page = await preview(key)
   equal(page.headers.get('cache-control'), 'private, no-store')
   equal(
-    page.headers.get('server-timing')?.replace(/dur=\d+/g, 'dur')
+    page.headers.get(TIMING)?.replace(/dur=\d+/g, 'dur')
       .match(/(app|files)\d;dur;desc="[^"]*"/g)?.sort(),
     [
       'app2;dur;desc="/query .book_preview.key"',
