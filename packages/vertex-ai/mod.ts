@@ -111,7 +111,7 @@ export let vertex = (options: Options): Model => {
         },
         body: JSON.stringify(body),
         signal: req.signal,
-        redirect: 'error',
+        redirect: 'manual',
       },
     )
     if (!res.ok) {

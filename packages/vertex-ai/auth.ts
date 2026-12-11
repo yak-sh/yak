@@ -91,7 +91,8 @@ let exchange = async (
     res = await fetch(AUDIENCE, {
       method: 'POST',
       body: new URLSearchParams({ grant_type: ASSERTION, assertion: jwt }),
-      redirect: 'error',
+      // Workers supports manual redirect responses, which are refused below.
+      redirect: 'manual',
       signal: AbortSignal.timeout(30_000),
     })
   } catch {
