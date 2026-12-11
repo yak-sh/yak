@@ -326,6 +326,8 @@ test('the buyer’s address is priced live, and Stripe opens at the level chosen
   equal(priced.status, 303)
   let here = new URL(priced.headers.get('location')!)
   ok(here.searchParams.get('shipping'))
+  // The buyer lands at the shipping just priced, not the top of the book.
+  equal(here.hash, '#buy')
   let dom = parseHTML(await (await ask(here.href)).text()).document
   let text = dom.body.textContent ?? ''
   ok(text.includes('Shipping to Neal Reader, 800 Lincoln St, Denver, CO 80203'))

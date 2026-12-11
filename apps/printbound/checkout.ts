@@ -254,7 +254,7 @@ let Shipping = ({ at, asked, cost }: {
         { role: 'status' },
         'Getting shipping prices for this address.',
       ),
-      h(Button, { href: `${at}&shipping=${shipping.id}` }, 'Check again'),
+      h(Button, { href: `${at}&shipping=${shipping.id}#buy` }, 'Check again'),
     ]
   }
   return [
@@ -304,7 +304,7 @@ let Bar = ({ book, at, asked }: {
         total('Plus shipping', cost(book.subtotal)),
         h(
           Button,
-          { mod: 'go', href: `${at}&shipping=${shipping.id}` },
+          { mod: 'go', href: `${at}&shipping=${shipping.id}#buy` },
           'Check again',
         ),
       ]
@@ -551,7 +551,7 @@ export let checkoutDoor = async (
       return go(url)
     }
     let priced = await quoteCheckout(ports, id, form)
-    return go(new URL(`${path(id)}&shipping=${priced.id}`, home).href)
+    return go(new URL(`${path(id)}&shipping=${priced.id}#buy`, home).href)
   } catch (error) {
     let said = refusal(error)
     book = await readCheckout(ports, id)

@@ -93,8 +93,9 @@
   .Desk_Aside {
     position: static;
   }
-  .Desk-book:has(.Desk_Bar) {
-    padding-bottom: 7rem;
+  /* The page, footer and all, ends clear of the bar over it. */
+  body:has(.Desk_Bar) {
+    padding-bottom: 5rem;
   }
   .Desk_Bar {
     position: fixed;
