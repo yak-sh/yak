@@ -2,6 +2,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { type Book, revision } from './source.ts'
 import worker, { type Environment } from './worker.ts'
+import { released } from './storefront_fixture.ts'
 
 let place = 'https://printbound.net/'
 let stripe = 'https://checkout.stripe.com/c/pay/fixture'
@@ -68,6 +69,7 @@ let setup = () => {
   let status = { paid: false, revoked: false }
   let calls: string[] = []
   let env = {
+    FILES: released,
     APP: {
       fetch: (path: string, init?: RequestInit): Promise<Response> =>
         Promise.resolve(answer(path, init)),

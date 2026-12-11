@@ -4,10 +4,9 @@
 // sent from (site/send.ts), are files the frame is set into.
 // The app is private, so a visitor has only what this door hands over.
 import { h } from 'preact'
-import { renderToString } from 'preact-render-to-string'
 import { address, root, signIn } from '@yaks/store/request'
-import { styleLinks, stylesheets } from './look/links.ts'
-import { Bottom, draw, Top } from './site/frame.ts'
+import { stylesheets } from './look/links.ts'
+import { draw, framed, type Framing } from './site/frame.ts'
 import { Home } from './site/home.ts'
 import { Guide, read } from './site/doc.ts'
 import { SEND, Send } from './site/send.ts'
@@ -50,6 +49,7 @@ let KEPT: Record<string, string> = {
   'copy.js': 'copy.js',
   'studio.ts': 'studio.ts',
   'send.ts': 'send.ts',
+  'book.ts': 'book.ts',
   'recovery.js': 'recovery.js',
   'spellbound.md': 'public/spellbound.md',
 }
@@ -67,40 +67,22 @@ let HTML = { 'content-type': 'text/html; charset=utf-8' }
 let page = (html: string) =>
   new Response('<!doctype html>\n' + html, { headers: HTML })
 
-// A page that is a file, so the platform compiles its script: the
-// stylesheet links, bar, foot and what it says are set where it marks them.
-let framed = async (
+// A page that is a file (site/frame.ts `framed`), as a browser is sent it.
+// The studio's bar says whether its visitor is signed in, so no cache keeps
+// it for another.
+let filed = async (
   files: Files,
   base: string,
   name: string,
-  { studio, signIn, main = '' }: {
-    studio?: boolean
-    signIn?: string
-    main?: string
-  } = {},
+  framing: Framing = {},
 ) => {
-  let file = await files.fetch('/' + name)
-  if (!file.ok) return file
-  return new Response(
-    (await file.text())
-      .replace(
-        '<!--stylesheets-->',
-        renderToString(styleLinks((path) => new URL(path, base).href)),
-      )
-      .replace(
-        '<!--mast-->',
-        draw(base, h(Top, { base, studio, signIn })),
-      )
-      .replace('<!--main-->', main)
-      .replace('<!--foot-->', draw(base, h(Bottom, { base }))),
-    // The studio's bar says whether its visitor is signed in, so no cache
-    // keeps it for another.
-    {
-      headers: studio
-        ? { ...HTML, 'cache-control': 'private, no-store' }
-        : HTML,
-    },
-  )
+  let html = await framed(files, base, name, framing)
+  if (html === null) return new Response('not found', { status: 404 })
+  return new Response(html, {
+    headers: framing.studio
+      ? { ...HTML, 'cache-control': 'private, no-store' }
+      : HTML,
+  })
 }
 
 let answers: Record<
@@ -113,14 +95,14 @@ let answers: Record<
 > = {
   '': (_files, base) => page(draw(base, h(Home, { base }))),
   studio: (files, base, request) =>
-    framed(files, base, 'studio.html', {
+    filed(files, base, 'studio.html', {
       studio: true,
       signIn: request.headers.has('x-yak-person')
         ? undefined
         : signIn(address(request)),
     }),
   [SEND]: (files, base) =>
-    framed(files, base, 'send.html', {
+    filed(files, base, 'send.html', {
       main: draw(base, h(Send, { base })),
     }),
   ...Object.fromEntries(

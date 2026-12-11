@@ -1,12 +1,15 @@
 /**
  * Pressing a picture a page shows among its attachments (@yaks/ui
- * `Attachments.Picture` with an `href`) opens it over the page in the frame
- * the page drew once (`LightboxShell` from `@yaks/ux/lightbox`), never
- * following the link to the file. The picture fits the screen; a wheel, a
- * pinch or a double press zooms it about the point under the pointer, and a
- * zoomed picture pans by dragging. The pictures it came with (its
- * `Attachments`) are stepped between by a sideways swipe, the arrow keys
- * and the buttons at the sides. Escape, the close button, a press beside the
+ * `Attachments.Picture` with an `href`), or any link around a picture marked
+ * `data-lightbox`, opens it over the page in the frame the page drew once
+ * (`LightboxShell` from `@yaks/ux/lightbox`), never following the link to
+ * the file. An attachment shows the picture as drawn; a marked link shows
+ * the picture its `href` names, so a page can draw a small picture and open
+ * a large one. The picture fits the screen; a wheel, a pinch or a double
+ * press zooms it about the point under the pointer, and a zoomed picture
+ * pans by dragging. The pictures it came with (its `Attachments`, or the
+ * marked links in its nearest `data-lightbox-group`) are stepped between by
+ * a sideways swipe, the arrow keys and the buttons at the sides. Escape, the close button, a press beside the
  * picture and the browser's back close it.
  *
  * A page without the frame, or a press with a modifier key, follows the
@@ -18,14 +21,17 @@ import { layer } from './keys.ts'
 import { bounded, FIT, stepped, SWIPE, type View, zoomAt } from './lightbox.ts'
 
 let STATE = 'lightbox'
-let PICTURE = 'a.Attachments_Picture[href]'
+let PICTURE = 'a.Attachments_Picture[href], a[data-lightbox][href]'
+let GROUP = '.Attachments, [data-lightbox-group]'
 
-// What a picture link shows: its image's address as drawn (a panel swaps in
-// a blob for it), else the link's.
+// What a picture link shows: a marked link's own address; else its image's
+// address as drawn (a panel swaps in a blob for it), else the link's.
 let shown = (link: HTMLAnchorElement) => {
   let image = link.querySelector('img')
   return {
-    src: image?.currentSrc || image?.getAttribute('src') || link.href,
+    src: link.hasAttribute('data-lightbox')
+      ? link.href
+      : image?.currentSrc || image?.getAttribute('src') || link.href,
     alt: image?.alt || '',
   }
 }
@@ -174,7 +180,11 @@ export let lightboxes = (doc: Document): void => {
       let m = mid()
       let dx = m.x - start.x, dy = m.y - start.y
       if (Math.hypot(dx, dy) > 4) moved = true
-      let panned = { ...start.view, x: start.view.x + dx, y: start.view.y + dy }
+      let panned = {
+        ...start.view,
+        x: start.view.x + dx,
+        y: start.view.y + dy,
+      }
       if (down.size > 1 && start.spread) {
         let [px, py] = from(m.x, m.y)
         settle(zoomAt(panned, spread() / start.spread, px, py), true)
@@ -198,7 +208,7 @@ export let lightboxes = (doc: Document): void => {
     dialog = doc.querySelector<HTMLDialogElement>('dialog#lightbox')
     if (!dialog?.showModal) return false
     let links = [
-      ...(link.closest('.Attachments') ?? link.parentElement ?? doc)
+      ...(link.closest(GROUP) ?? link.parentElement ?? doc)
         .querySelectorAll<HTMLAnchorElement>(PICTURE),
     ].filter((a) => a.querySelector('img'))
     if (!links.includes(link)) links = [link]

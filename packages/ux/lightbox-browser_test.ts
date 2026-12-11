@@ -30,6 +30,22 @@ let page = () => {
             picture('2'),
           ),
           h(Attachments, null, picture('9')),
+          h(
+            'section',
+            { 'data-lightbox-group': '' },
+            h('h2', null, 'Book'),
+            ...['cover', '1'].map((n) =>
+              h(
+                'p',
+                { key: n },
+                h(
+                  'a',
+                  { href: `?page=${n}&width=2048`, 'data-lightbox': '', id: n },
+                  h('img', { src: `?page=${n}&width=480`, alt: n }),
+                ),
+              )
+            ),
+          ),
           h(LightboxShell),
         ),
       )
@@ -141,4 +157,16 @@ test('a file, or a picture pressed with a modifier, follows its link', () => {
   let { press, seen } = page()
   equal([press('pdf'), press('p0', { metaKey: true })], [false, false])
   equal(seen().open, false)
+})
+
+test('a marked picture link opens its own address among its group', () => {
+  let { press, seen } = page()
+  equal(press('1'), true)
+  equal(seen(), {
+    open: true,
+    src: '?page=1&width=2048',
+    count: '2 of 2',
+    prev: false,
+    next: true,
+  })
 })

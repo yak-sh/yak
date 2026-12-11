@@ -143,7 +143,11 @@ a:hover {
   color: var(--gold);
 }
 
-/* The bar across the top: it stays as the page scrolls under it. */
+/* The bar across the top: it stays as the page scrolls under it, `--mast`
+   tall, so what else stays in view stands below it. */
+:root {
+  --mast: 66px;
+}
 .Mast {
   position: sticky;
   top: 0;
@@ -157,7 +161,7 @@ a:hover {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  min-height: 66px;
+  min-height: var(--mast);
 }
 .Mast_Nav {
   display: flex;

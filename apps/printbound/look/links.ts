@@ -15,6 +15,9 @@ import kitCard from '@yaks/ui/Card.css' with { type: 'text' }
 import kitCards from '@yaks/ui/Cards.css' with { type: 'text' }
 import kitEmpty from '@yaks/ui/Empty.css' with { type: 'text' }
 import kitBody from '@yaks/ui/Body.css' with { type: 'text' }
+import kitIcon from '@yaks/ui/Icon.css' with { type: 'text' }
+import kitIconButton from '@yaks/ui/IconButton.css' with { type: 'text' }
+import kitLightbox from '@yaks/ui/Lightbox.css' with { type: 'text' }
 import skin from './skin.css' with { type: 'text' }
 import site from './site.css' with { type: 'text' }
 import studio from './studio.css' with { type: 'text' }
@@ -41,6 +44,9 @@ let parts = {
   [ui + 'Cards.css']: kitCards,
   [ui + 'Empty.css']: kitEmpty,
   [ui + 'Body.css']: kitBody,
+  [ui + 'Icon.css']: kitIcon,
+  [ui + 'IconButton.css']: kitIconButton,
+  [ui + 'Lightbox.css']: kitLightbox,
   'look/skin.css': skin,
   'look/site.css': site,
   'look/studio.css': studio,

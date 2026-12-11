@@ -13,6 +13,7 @@ import type { App } from '@yaks/platform/directory-types'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { blobPrefix } from './blob-key.ts'
 import { blobBytes } from './files.ts'
+import { imageVariant } from '@yaks/platform/blob-images'
 import { uploaded } from './uploads.ts'
 import { Untaken, useOf } from '@yaks/blob/upload'
 import { bodyOf, type Put } from '@yaks/blob'
@@ -382,17 +383,27 @@ let artifacts = async (at: Asked, sha: string, link: boolean) => {
   }
   let [file] = await storeOf(at).query(line`.entity.eid=${await useOf(sha)}`)
   if (!file?.attachment) return missing()
-  let body = await blobBytes(
-    env,
-    app,
-    blobPrefix(space, app),
-    sha,
-    req.headers.get('range'),
-    req.method,
-  )
+  let mime = String((file.attachment as Comp).mime)
+  let read = (range?: string | null, method?: string) =>
+    blobBytes(env, app, blobPrefix(space, app), sha, range, method)
+  // A picture asked for at a `width` is resized as the app's files are
+  // (./api/blob), once its reader is known to be entitled to it.
+  let sized = await imageVariant(
+    app.eid,
+    new URL(req.url).pathname.slice(0, -at.path.length) + '/blob/',
+    env.IMAGES,
+    env.SESSION_SECRET,
+  )(req, sha, { mime, etag: sha }, async () => {
+    let source = await read()
+    if (source.ok) return source
+    await source.body?.cancel()
+    return null
+  })
+  if (sized) return sized
+  let body = await read(req.headers.get('range'), req.method)
   if (!body.ok) return body
   let headers = new Headers(body.headers)
-  headers.set('content-type', String((file.attachment as Comp).mime))
+  headers.set('content-type', mime)
   headers.set('cache-control', 'private, no-store')
   headers.set('x-content-type-options', 'nosniff')
   return new Response(body.body, { status: body.status, headers })

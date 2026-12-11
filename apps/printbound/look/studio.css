@@ -43,9 +43,40 @@
   gap: var(--gap);
   min-width: 0;
 }
+/* A book for sale: the book takes the page, what it costs and the way to
+   pay for it in a narrow aside on the right that stays in view down every
+   page of it. On a phone the book comes first and the aside after it, with
+   a way down to it kept at the foot of the window. */
+.Desk-book {
+  max-width: 88rem;
+}
+.Desk_Spread-book {
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
+}
+.Desk_Aside {
+  position: sticky;
+  top: calc(var(--mast) + var(--gap));
+  scroll-margin-top: calc(var(--mast) + var(--gap));
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+}
+.Desk_Jump {
+  display: none;
+}
 @media (max-width: 760px) {
   .Desk_Spread {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .Desk_Aside {
+    position: static;
+  }
+  .Desk_Jump {
+    display: block;
+    position: sticky;
+    bottom: var(--half-gap);
+    z-index: 1;
+    justify-self: center;
   }
 }
 /* A book's words are pasted in whole: the field is tall before any are. */
@@ -109,10 +140,42 @@
   gap: var(--half-gap);
 }
 
-.Proof_More {
-  color: var(--link);
-  cursor: pointer;
-  padding-block: var(--half-gap);
+/* A whole book as it opens: the cover across, then each left page beside
+   its right one, page 1 alone on the right; one page under another on a
+   phone. A page opens full size when pressed. */
+.Proof-book .Proof_Pages {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 2px;
+  max-height: none;
+  overflow: visible;
+}
+.Proof-book .Proof_Image {
+  max-height: none;
+}
+.Proof_Page-cover {
+  grid-column: 1 / -1;
+}
+.Proof_Page-verso {
+  grid-column: 1;
+}
+.Proof_Page-recto {
+  grid-column: 2;
+}
+.Proof_Open {
+  display: block;
+  cursor: zoom-in;
+}
+.Proof_Image[width] {
+  height: auto;
+}
+@media (max-width: 760px) {
+  .Proof-book .Proof_Pages {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--half-gap);
+  }
+  .Proof-book .Proof_Page {
+    grid-column: auto;
+  }
 }
 
 /* What a quote or an order comes to: each line its name, small and muted,

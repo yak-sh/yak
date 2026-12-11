@@ -183,9 +183,11 @@ export let Foot:
 
 /** The studio's desk: under its `Head` (the way `Back` to the shelf over the
  * page's `Title`), its sheets side by side in a `Spread`, one over the other
- * on a phone, a `Column` holding several in one side of it. `Words` is the
- * field a book's words are pasted into, tall before any are. `Said` is where
- * the line the desk says back stays in sight. */
+ * on a phone, a `Column` holding several in one side of it. A book for sale
+ * (`mod: 'book'`, its `Spread` too) fills the page beside a narrow `Aside`
+ * that stays in view, which a phone reaches by a `Desk_Jump` button. `Words`
+ * is the field a book's words are pasted into, tall before any are. `Said` is
+ * where the line the desk says back stays in sight. */
 export let Desk = Object.assign(
   block('main', 'Desk', {
     Head: 'header',
@@ -193,26 +195,32 @@ export let Desk = Object.assign(
     Title: 'h1',
     Spread: 'div',
     Column: 'div',
+    Aside: 'aside',
     Said: 'div',
   }),
   { Words: el(Field, 'Desk_Words') },
 )
 
 /** A printer's proof: the composed `Pages` one under another, each `Page`
- * its `Image` over its `Caption`, then the `Files` they were cut from. */
+ * its `Image` over its `Caption`, then the `Files` they were cut from. A
+ * `Page` that opens full size holds its `Image` in an `Open` link. As a whole
+ * book (`mod: 'book'`), its pages lie as the book opens: the `cover` across,
+ * then each `verso` beside its `recto`. */
 export let Proof:
   & Part
-  & Record<'Pages' | 'Page' | 'Image' | 'Caption' | 'Files', Part> = block(
-    'div',
-    'Proof',
-    {
-      Pages: 'div',
-      Page: 'figure',
-      Image: 'img',
-      Caption: 'figcaption',
-      Files: 'div',
-    },
-  )
+  & Record<'Pages' | 'Page' | 'Open' | 'Image' | 'Caption' | 'Files', Part> =
+    block(
+      'div',
+      'Proof',
+      {
+        Pages: 'div',
+        Page: 'figure',
+        Open: 'a',
+        Image: 'img',
+        Caption: 'figcaption',
+        Files: 'div',
+      },
+    )
 
 /** What a quote or an order comes to: each `Line` a `Name` beside its
  * `Value`, the `total` said large. */

@@ -3,7 +3,8 @@ import type { Manifest } from '@yaks/print/document'
 import { identifier, Refusal, type Store, store, was } from '@yaks/store'
 import { root } from '@yaks/store/request'
 import { h } from 'preact'
-import { Preview, previewPath } from './preview-view.ts'
+import { bookPage, Preview, previewPath } from './preview-view.ts'
+import { Desk } from './site/parts.ts'
 import { note } from './site/note.ts'
 import { type Book, revision } from './source.ts'
 import type { Environment } from './worker.ts'
@@ -81,16 +82,24 @@ export let readPreview = async (db: Store, key: string) => {
     : null
 }
 
+// A page's picture, at `width` when one is asked for: resized by the
+// platform, so a phone loads what it shows. Asked for within an edition, it
+// never changes, so the browser keeps it.
 let picture = async (
   request: Request,
   env: Environment,
   document: Manifest,
   index: string,
+  width: string | null,
+  kept: boolean,
 ) => {
   let page = /^\d+$/.test(index) ? document.pages[Number(index)] : undefined
-  if (!page) return new Response(null, { status: 404, headers })
+  if (!page || width !== null && !/^\d+$/.test(width)) {
+    return new Response(null, { status: 404, headers })
+  }
   let file = await env.APP.fetch(
-    `/pay/artifacts/${encodeURIComponent(page.blob)}`,
+    `/pay/artifacts/${encodeURIComponent(page.blob)}` +
+      (width === null ? '' : `?width=${width}`),
   )
   let type = file.headers.get('content-type')?.split(';')[0]
   if (!file.ok || !type || !/^image\/(?:png|jpeg|webp)$/.test(type)) {
@@ -102,6 +111,7 @@ let picture = async (
   return new Response(head ? null : file.body, {
     headers: {
       ...headers,
+      ...kept && { 'cache-control': 'private, max-age=31536000, immutable' },
       'content-type': type,
       'x-content-type-options': 'nosniff',
     },
@@ -130,14 +140,29 @@ export let previewDoor = async (request: Request, env: Environment) => {
       },
     )
   }
-  if (index !== null) return picture(request, env, preview.document, index)
+  if (index !== null) {
+    return picture(
+      request,
+      env,
+      preview.document,
+      index,
+      params.get('width'),
+      edition !== null,
+    )
+  }
   let at = new URL(previewPath(key), base)
   at.searchParams.set('edition', preview.document.id)
   return new Response(
-    head ? null : note(
+    head ? null : await bookPage(
+      env.FILES,
       base,
-      preview.title,
-      h(Preview, { at: at.href, document: preview.document }),
+      `${preview.title} · PrintBound`,
+      h(
+        Desk,
+        { id: 'main', mod: 'book' },
+        h(Desk.Head, {}, h(Desk.Title, {}, preview.title)),
+        h(Preview, { at: at.href, document: preview.document }),
+      ),
     ),
     { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } },
   )

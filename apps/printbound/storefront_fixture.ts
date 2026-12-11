@@ -143,3 +143,16 @@ export let memory = (manifest: VocabDoc) => {
   }
   return { g, binding, db: store(binding) }
 }
+
+/** The app's files as its FILES binding hands them over. */
+export let released = {
+  fetch: async (path: string) => {
+    try {
+      return new Response(
+        await Deno.readTextFile(new URL('.' + path, import.meta.url)),
+      )
+    } catch {
+      return new Response('not found', { status: 404 })
+    }
+  },
+}

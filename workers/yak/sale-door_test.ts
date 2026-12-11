@@ -183,6 +183,58 @@ test('private artifact rows and ordinary blob paths disclose no bytes to catalog
   }
 })
 
+let PNG = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  ),
+  (c) => c.charCodeAt(0),
+)
+
+test('an entitled reader gets a private picture artifact resized to a width', async () => {
+  let widths: number[] = []
+  files.env.IMAGES = {
+    input: (body) => ({
+      transform({ width }) {
+        widths.push(width)
+        return this
+      },
+      async output({ format }) {
+        for await (let _ of body) continue
+        return {
+          response: () =>
+            new Response('small', { headers: { 'content-type': format } }),
+        }
+      },
+    }),
+  }
+  let picture = await files.ask(`pay/artifacts?buyer=${ANA}`, ADA, {
+    method: 'POST',
+    headers: { 'content-type': 'image/png', 'x-yak-name': 'page.png' },
+    body: PNG,
+  })
+  let { eid } = await picture.json() as { eid: string }
+  let sized = await files.ask(`pay/artifacts/${eid}?width=480`, ANA)
+  assertEquals(sized.status, 200, await sized.clone().text())
+  assertEquals(sized.headers.get('content-type'), 'image/webp')
+  assertEquals(await sized.text(), 'small')
+  assertEquals(widths, [480])
+  assertEquals(
+    (await files.ask(`pay/artifacts/${eid}?width=7`, ANA)).status,
+    400,
+  )
+  assertEquals(
+    (await files.ask(`pay/artifacts/${eid}?width=480`, BO)).status,
+    404,
+  )
+  assertEquals(
+    (await files.ask(`pay/artifacts/${first.eid}?width=480`, ANA)).status,
+    415,
+  )
+  let whole = await files.ask(`pay/artifacts/${eid}`, ANA)
+  assertEquals(new Uint8Array(await whole.arrayBuffer()), PNG)
+  delete files.env.IMAGES
+})
+
 test('seller renews scoped provider artifact links while strangers cannot mint them', async () => {
   assertEquals(
     (await files.ask(`pay/artifacts/${first.eid}/link`, undefined, {

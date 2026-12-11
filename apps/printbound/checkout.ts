@@ -13,9 +13,8 @@ import { root } from '@yaks/store/request'
 import { Button, Card, ErrorNotice, Form, Notice } from '@yaks/ui/parts'
 import { h } from 'preact'
 import { createPreview, previewBook, readPreview } from './preview.ts'
-import { Preview, previewPath } from './preview-view.ts'
+import { bookPage, Preview, previewPath } from './preview-view.ts'
 import { seller } from './request.ts'
-import { draw, Page } from './site/frame.ts'
 import { note } from './site/note.ts'
 import { Desk, Slip } from './site/parts.ts'
 import type { Environment } from './worker.ts'
@@ -146,6 +145,7 @@ let Buy = ({ book, at, returned, failed }: {
 }
 
 let page = (
+  files: Environment['FILES'],
   base: string,
   book: SharedCheckout,
   preview: NonNullable<Awaited<ReturnType<typeof readPreview>>>,
@@ -155,34 +155,33 @@ let page = (
   let at = new URL(path(book.id), base).href
   let images = new URL(previewPath(book.preview), base)
   images.searchParams.set('edition', book.document)
-  return '<!doctype html>\n' + draw(
+  return bookPage(
+    files,
     base,
+    `${book.manifest.title} · PrintBound`,
     h(
-      Page,
-      {
-        base,
-        head: `${book.manifest.title} · PrintBound`,
-        description: '',
-        path: 'checkout',
-      },
+      Desk,
+      { id: 'main', mod: 'book' },
       h(
-        Desk,
-        { id: 'main' },
+        Desk.Head,
+        {},
+        h(Desk.Title, {}, book.manifest.title),
+        h(Notice, {}, edition(book.manifest)),
+      ),
+      h(
+        Desk.Spread,
+        { mod: 'book' },
+        h(Preview, { document: preview.document, at: images.href }),
         h(
-          Desk.Head,
-          {},
-          h(Desk.Title, {}, book.manifest.title),
-          h(Notice, {}, edition(book.manifest)),
-        ),
-        h(
-          Desk.Spread,
-          {},
-          h(Preview, {
-            document: preview.document,
-            at: images.href,
-          }),
+          Desk.Aside,
+          { id: 'buy', 'aria-label': 'Price and checkout' },
           h(Buy, { book, at, returned, failed }),
         ),
+      ),
+      h(
+        Button,
+        { href: '#buy', mod: 'go', className: 'Desk_Jump' },
+        'Price and checkout',
       ),
     ),
   )
@@ -217,7 +216,13 @@ export let checkoutDoor = async (
   if (request.method !== 'POST' || book.status !== 'available') {
     return html(
       request,
-      page(home.href, book, preview, params.get('returned') === '1'),
+      await page(
+        env.FILES,
+        home.href,
+        book,
+        preview,
+        params.get('returned') === '1',
+      ),
     )
   }
   try {
@@ -236,7 +241,11 @@ export let checkoutDoor = async (
     }
     book = await readCheckout(ports, id)
     return book
-      ? html(request, page(home.href, book, preview, false, true), 409)
+      ? html(
+        request,
+        await page(env.FILES, home.href, book, preview, false, true),
+        409,
+      )
       : unavailable(home.href, request)
   }
 }

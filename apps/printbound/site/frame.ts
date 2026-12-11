@@ -6,7 +6,12 @@
  * slash), so a page reads the same at printbound.net and under a space's
  * mount. A page is drawn to HTML by `draw`, which tells the kit's parts that
  * `base`'s host is the page's own site, so a link to it stays in the tab. */
-import { type ComponentChildren, type FunctionComponent, h } from 'preact'
+import {
+  type ComponentChildren,
+  Fragment,
+  type FunctionComponent,
+  h,
+} from 'preact'
 import { renderToString } from 'preact-render-to-string'
 import { Site } from '@yaks/markdown/site'
 import { Button, Skip } from '@yaks/ui/parts'
@@ -224,4 +229,41 @@ export let Page: FunctionComponent<
       h(Bottom, { base }),
     ),
   )
+}
+
+/** What a page that is a file has set into it where it marks: its
+ * `<!--title-->`, the bar (`<!--mast-->`, the studio's saying whether its
+ * visitor must sign in), `<!--main-->` and the foot. */
+export type Framing = {
+  title?: string
+  studio?: boolean
+  signIn?: string
+  main?: string
+}
+
+/** The page file `name` of the release (`files`), framed: a page is a file
+ * so the platform compiles the script it loads. Null when there is none. */
+export let framed = async (
+  files: { fetch(path: string): Promise<Response> },
+  base: string,
+  name: string,
+  { title = '', studio, signIn, main = '' }: Framing = {},
+): Promise<string | null> => {
+  let file = await files.fetch('/' + name)
+  if (!file.ok) {
+    await file.body?.cancel()
+    return null
+  }
+  let set = (mark: string, html: string) => (page: string) =>
+    page.replace(mark, () => html)
+  return [
+    set('<!--title-->', renderToString(h(Fragment, {}, title))),
+    set(
+      '<!--stylesheets-->',
+      renderToString(styleLinks((path) => new URL(path, base).href)),
+    ),
+    set('<!--mast-->', draw(base, h(Top, { base, studio, signIn }))),
+    set('<!--main-->', main),
+    set('<!--foot-->', draw(base, h(Bottom, { base }))),
+  ].reduce((page, fill) => fill(page), await file.text())
 }

@@ -1,5 +1,6 @@
-import { Card } from '@yaks/ui/parts'
-import { h } from 'preact'
+import { LightboxShell } from '@yaks/ux/lightbox'
+import { type ComponentChildren, Fragment, h } from 'preact'
+import { draw, framed } from './site/frame.ts'
 import { Proof } from './site/parts.ts'
 
 export let previewPath = (key: string) =>
@@ -8,46 +9,95 @@ export let previewPath = (key: string) =>
 export let seen = (page: { role: string; number: number }) =>
   page.role === 'cover' ? 'Cover' : `Page ${page.number}`
 
-type Leaf = Parameters<typeof seen>[0]
+type Leaf = Parameters<typeof seen>[0] & { width?: number; height?: number }
 
-let picture = (at: string, page: Leaf, index: number, first = false) =>
+// The sizes the platform resizes a picture to (@yaks/platform/blob-images);
+// the largest is what a page opens at, to be zoomed.
+let WIDTHS = [360, 480, 640, 960, 1280, 1600, 2048]
+let FULL = WIDTHS.at(-1)!
+
+/** Where page `index` of the book at `at` is drawn `width` pixels wide. */
+export let pageImage = (at: string, index: number, width: number) =>
+  `${at}&page=${index}&width=${width}`
+
+// A cover is the whole wrap, across the book; a page is one of a spread
+// beside the phone's single column.
+let sizes = (page: Leaf) =>
+  page.role === 'cover'
+    ? '(max-width: 760px) 100vw, 52rem'
+    : '(max-width: 760px) 100vw, 26rem'
+
+let picture = (at: string, page: Leaf, index: number) =>
   h(
     Proof.Page,
-    {},
-    h(Proof.Image, {
-      src: `${at}&page=${index}`,
-      alt: seen(page),
-      loading: first ? 'eager' : 'lazy',
-      decoding: 'async',
-    }),
+    {
+      mod: page.role === 'cover'
+        ? 'cover'
+        : page.number % 2
+        ? 'recto'
+        : 'verso',
+    },
+    h(
+      Proof.Open,
+      {
+        href: pageImage(at, index, FULL),
+        'data-lightbox': '',
+        'aria-label': `Open ${seen(page)} full size`,
+      },
+      h(Proof.Image, {
+        src: pageImage(at, index, 960),
+        srcset: WIDTHS.map((w) => `${pageImage(at, index, w)} ${w}w`).join(
+          ', ',
+        ),
+        sizes: sizes(page),
+        width: page.width,
+        height: page.height,
+        alt: seen(page),
+        loading: page.role === 'cover' ? 'eager' : 'lazy',
+        decoding: 'async',
+      }),
+    ),
     h(Proof.Caption, {}, seen(page)),
   )
 
+/** Every page of the book in print order, the cover first; pressing one
+ * opens it full size over the page, to zoom and step through the rest. */
 export let Preview = (
   { document, at }: { document: { pages: Leaf[] }; at: string },
 ) => {
-  let leaves = document.pages
-  let first = Math.max(0, leaves.findIndex((page) => page.role === 'cover'))
+  let leaves = document.pages.map((page, index) => ({ page, index }))
+  let covers = leaves.filter(({ page }) => page.role === 'cover')
+  let inside = leaves.filter(({ page }) => page.role !== 'cover')
   return h(
-    Card,
+    Fragment,
     {},
-    h(Card.Head, {}, h(Card.Title, {}, 'Book preview')),
     h(
       Proof,
-      {},
-      leaves[first] && picture(at, leaves[first], first, true),
-      leaves.length > 1 && h(
-        'details',
-        {},
-        h('summary', { class: 'Proof_More' }, 'View every page'),
-        h(
-          Proof.Pages,
-          { tabIndex: 0, role: 'region', 'aria-label': 'Book pages' },
-          leaves.map((page, index) =>
-            index !== first && picture(at, page, index)
-          ),
+      { mod: 'book', 'data-lightbox-group': '' },
+      h(
+        Proof.Pages,
+        { role: 'region', 'aria-label': 'Book pages' },
+        [...covers, ...inside].map(({ page, index }) =>
+          picture(at, page, index)
         ),
       ),
     ),
+    h(LightboxShell, {}),
   )
+}
+
+/** A page that shows a book (book.html, whose script opens its pages full
+ * size), titled `title`, holding `main`. */
+export let bookPage = async (
+  files: { fetch(path: string): Promise<Response> },
+  base: string,
+  title: string,
+  main: ComponentChildren,
+): Promise<string> => {
+  let page = await framed(files, base, 'book.html', {
+    title,
+    main: draw(base, main),
+  })
+  if (page === null) throw new Error('The release has no book.html')
+  return page
 }
