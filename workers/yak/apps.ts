@@ -1323,8 +1323,17 @@ let fileRead = (req: Request, path: string) =>
     ? !!addressed(path.slice('/api/blob/'.length))
     : fixed(path) || !!splashAsked(path.slice('/api'.length)))
 
+/** Whether a request is one part of an upload in parts (`PUT
+ * /api/blob/<sha>/<n>`, @yaks/blob/routes). A part goes to the bucket and
+ * never to the store, and only after the upload's begin, which is counted,
+ * said how many bytes it is. */
+let partSent = (req: Request, path: string) =>
+  req.method == 'PUT' && /^\/api\/blob\/[0-9a-f]{64}\/[1-9]\d*$/.test(path)
+
 /** Whether the API door admits a request before any store traffic. Addressed
- * files are static reads, even when this stranger has exhausted API_RATE. */
+ * files are static reads, even when this stranger has exhausted API_RATE, and
+ * an upload's parts are not counted: guests on one venue's Wi-Fi share one
+ * address, and each photo is counted once, at its begin. */
 export let apiAllowed = (
   req: Request,
   path: string,
@@ -1332,7 +1341,7 @@ export let apiAllowed = (
   itself: boolean,
   limit: Limiter | undefined,
 ): Promise<boolean> =>
-  itself || person || fileRead(req, path)
+  itself || person || fileRead(req, path) || partSent(req, path)
     ? Promise.resolve(true)
     : within(limit, source(req), failing('rate limit'))
 

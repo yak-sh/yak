@@ -1972,16 +1972,18 @@ let rateRequest = (path: string, method = 'GET') => ({
     headers: { 'cf-connecting-ip': '203.0.113.9' },
   }),
 })
-let rateFiles = ratePaths.flatMap((
-  p,
-) => [rateRequest(p), rateRequest(p, 'HEAD')])
+let rateFiles = [
+  ...ratePaths.flatMap((p) => [rateRequest(p), rateRequest(p, 'HEAD')]),
+  rateRequest(`/api/blob/${rateAddress}/3`, 'PUT'),
+]
 let rateData = [
   rateRequest('/api/query?.doc'),
   rateRequest('/api/blob/not-an-address'),
   rateRequest(`/api/blob/${rateAddress}`, 'POST'),
+  rateRequest(`/api/blob/${rateAddress}/0`, 'PUT'),
 ]
 
-test("a stranger past the rate still gets the app's files and images", async () => {
+test("a stranger past the rate still gets the app's files and images, and sends a photo's parts", async () => {
   // The serving door checks this before asking a store. Blob byte responses,
   // redirects and release assets are exercised above; this is the rate's
   // decision for those same addressed reads, not another platform boot.
@@ -2009,7 +2011,7 @@ test("a stranger past the rate still gets the app's files and images", async () 
     ),
     rateData.map(() => false),
   )
-  assertEquals(asked, Array(3).fill('203.0.113.9'))
+  assertEquals(asked, Array(4).fill('203.0.113.9'))
 })
 
 test('rung 1: a platform path never reaches an app', async () => {
