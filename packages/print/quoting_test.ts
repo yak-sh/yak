@@ -234,6 +234,24 @@ test('a shared quote reuses its checkout, then materializes only the verified St
     (await readCheckout(ports, id))?.shippingOptions.map((rate) => rate.cents),
     [719, 1049, 2149, 3724],
   )
+  // Lulu's dates fix how many days each takes, so a later reader of the link
+  // is shown dates as many days after it reads them.
+  let shown = await readCheckout(ports, id)
+  equal(shown?.shippingOptions.map((rate) => rate.estimate), [
+    { minimum: 9, maximum: 13 },
+    { minimum: 7, maximum: 10 },
+    { minimum: 5, maximum: 7 },
+    { minimum: 3, maximum: 5 },
+  ])
+  equal(
+    shown?.shippingOptions.map((rate) => rate.arrival),
+    Object.values(LEVELS).map(([, earliest, latest]) => ({ earliest, latest })),
+  )
+  equal(
+    (await readCheckout({ ...ports, now: () => '2026-12-11T09:00:00Z' }, id))
+      ?.shippingOptions[3].arrival,
+    { earliest: '2026-12-14', latest: '2026-12-16' },
+  )
   let opens = 0, quote = ''
   ports.checkout = (q) => {
     opens++

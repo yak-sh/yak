@@ -44,6 +44,7 @@
 import type {
   Billed,
   Costs,
+  DeliveryEstimate as Estimate,
   Paid,
   Sale,
   Seller,
@@ -385,14 +386,24 @@ export let cut = (sale: Pick<Sale, 'lines' | 'shipping' | 'bps'>): number => {
   )
 }
 
+// A rate's delivery estimate is in calendar days, which Checkout shows beside
+// it as its own estimate.
 let shippingRate = (
   currency: string,
-  rate: { id?: string; name: string; cents: number },
+  rate: { id?: string; name: string; cents: number; estimate?: Estimate },
 ) => ({
   shipping_rate_data: {
     type: 'fixed_amount',
     display_name: rate.name,
     fixed_amount: { amount: rate.cents, currency },
+    ...(rate.estimate
+      ? {
+        delivery_estimate: {
+          minimum: { unit: 'day', value: rate.estimate.minimum },
+          maximum: { unit: 'day', value: rate.estimate.maximum },
+        },
+      }
+      : {}),
     ...(rate.id ? { metadata: { level: rate.id } } : {}),
   },
 })

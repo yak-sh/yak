@@ -31,7 +31,11 @@ let setup = () => {
     manifest,
     subtotal: 4999,
     currency: 'usd',
-    shippingOptions: [{ ...shipping, cents: 650 }],
+    shippingOptions: [{
+      ...shipping,
+      cents: 650,
+      estimate: { minimum: 12, maximum: 17 },
+    }],
   }
   let price = {
     document,
@@ -174,6 +178,14 @@ test('the checkout link gives a guest the selected edition and previews only', a
   equal(dom.querySelector('h1')?.textContent, manifest.title)
   ok(dom.body.textContent?.includes('$49.99'))
   ok(dom.body.textContent?.includes('Standard$6.50'))
+  ok(/Estimated arrival [A-Z][a-z]{2} \d+ – /.test(
+    dom.querySelector('.Slip_Note')?.textContent ?? '',
+  ))
+  ok(
+    dom.body.textContent?.includes(
+      'Lulu’s estimate for a book paid for today, not a promise',
+    ),
+  )
   let images = [...dom.querySelectorAll<HTMLImageElement>('.Proof_Image')]
   equal(images.map((image) => image.alt), ['Cover', 'Page 1'])
   equal((await ask(images[0].src)).headers.get('content-type'), 'image/png')

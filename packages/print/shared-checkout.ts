@@ -1,7 +1,12 @@
 import { derivedEid } from '@yaks/graph/identity'
-import type { Quote, Shipping, ShippingRate } from '@yaks/host/payments'
+import type {
+  DeliveryEstimate,
+  Quote,
+  Shipping,
+  ShippingRate,
+} from '@yaks/host/payments'
 import type { Order } from './fulfillment.ts'
-import type { Print } from './lulu.ts'
+import type { Arrival, Print } from './lulu.ts'
 import { InputError } from './refusal.ts'
 import type { Prepared, ServicePorts, Who } from './service.ts'
 
@@ -17,6 +22,8 @@ type Offer = {
   url?: string
 }
 
+/** A shared checkout as its page shows it: each shipping option with the
+ * dates the printer estimates it arrives, if paid for today. */
 export type SharedCheckout =
   & Pick<
     Offer,
@@ -25,9 +32,12 @@ export type SharedCheckout =
     | 'manifest'
     | 'subtotal'
     | 'currency'
-    | 'shippingOptions'
   >
-  & { id: string; status: 'available' | 'paid' | 'refunded' | 'expired' }
+  & {
+    id: string
+    status: 'available' | 'paid' | 'refunded' | 'expired'
+    shippingOptions: (ShippingRate & { arrival?: Arrival })[]
+  }
 
 type SharedQuote = Extract<Quote, { shippingOptions: ShippingRate[] }>
 
@@ -52,6 +62,56 @@ let uuid = (value: string) =>
   /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value)
 let quoteId = (id: string) => derivedEid(JSON.stringify(['print checkout', id]))
 let hour = 60 * 60_000
+let day = 24 * hour
+
+/** Lulu's arrival dates for a quote that `expires` an hour after it was made,
+ * as days after that day: how long after payment the printer expects the
+ * book to arrive.
+ *
+ * ```ts
+ * import { estimate } from '@yaks/print/shared-checkout'
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   estimate('2026-12-11T22:30:00Z', { earliest: '2026-12-23', latest: '2026-12-28' }),
+ *   { minimum: 12, maximum: 17 },
+ * )
+ * ```
+ */
+export let estimate = (
+  expires: string,
+  arrival: Arrival,
+): DeliveryEstimate | undefined => {
+  let made = Date.parse(
+    new Date(Date.parse(expires) - hour).toISOString().slice(0, 10),
+  )
+  let [minimum, maximum] = [arrival.earliest, arrival.latest].map((date) =>
+    Math.round((Date.parse(date) - made) / day)
+  )
+  return minimum >= 0 && minimum <= maximum && maximum <= 365
+    ? { minimum, maximum }
+    : undefined
+}
+
+// The dates a book paid for at `now` is estimated to arrive.
+let arriving = (now: string, { minimum, maximum }: DeliveryEstimate) => {
+  let today = Date.parse(now.slice(0, 10))
+  let [earliest, latest] = [minimum, maximum].map((days) =>
+    new Date(today + days * day).toISOString().slice(0, 10)
+  )
+  return { earliest, latest }
+}
+
+// A rate's estimate spans every reference address's: the earliest any expects
+// to the latest, or none where one of them has none.
+let widest = (estimates: (DeliveryEstimate | undefined)[]) =>
+  estimates.every((e) => e)
+    ? {
+      estimate: {
+        minimum: Math.min(...estimates.map((e) => e!.minimum)),
+        maximum: Math.max(...estimates.map((e) => e!.maximum)),
+      },
+    }
+    : {}
 
 let offerAt = async (
   ports: ServicePorts,
@@ -95,8 +155,11 @@ export let createCheckout = async (
   let now = Date.parse(ports.now())
   let quotes = await Promise.all([...new Set(references)].map(async (id) => {
     let [row] = await ports.store.query<
-      { service_quote?: { snapshot: string } }
-    >(`.entity.eid=${id}`)
+      {
+        service_quote?: { snapshot: string }
+        print_quote?: { arrival?: Arrival }
+      }
+    >(`.entity.eid=${id}&.service_quote&?print_quote`)
     let quote: Quote | undefined = row?.service_quote &&
       JSON.parse(row.service_quote.snapshot)
     if (
@@ -111,26 +174,37 @@ export let createCheckout = async (
         'Use recent US quotes for one copy of this edition.',
       )
     }
-    return quote
+    return { ...quote, arrival: row.print_quote?.arrival }
   }))
   let addresses = new Set(
     quotes.map((q) => JSON.stringify(q.destination.address)),
   )
   let rates = new Map<
     string,
-    { name: string; maximum: number; addresses: Set<string> }
+    {
+      name: string
+      maximum: number
+      addresses: Set<string>
+      estimates: (DeliveryEstimate | undefined)[]
+    }
   >()
   for (let q of quotes) {
     let { id, name, cents } = q.shipping
     let rate = rates.get(id) ??
-      { name, maximum: 0, addresses: new Set<string>() }
+      { name, maximum: 0, addresses: new Set<string>(), estimates: [] }
     rate.maximum = Math.max(rate.maximum, cents + q.tax)
     rate.addresses.add(JSON.stringify(q.destination.address))
+    rate.estimates.push(q.arrival && estimate(q.expires, q.arrival))
     rates.set(id, rate)
   }
   let shippingOptions = [...rates].flatMap(([id, rate]) =>
     rate.addresses.size === addresses.size
-      ? [{ id, name: rate.name, cents: rate.maximum }]
+      ? [{
+        id,
+        name: rate.name,
+        cents: rate.maximum,
+        ...widest(rate.estimates),
+      }]
       : []
   )
   if (!shippingOptions.length || shippingOptions.length > 5) {
@@ -177,7 +251,10 @@ export let readCheckout = async (
     manifest,
     subtotal,
     currency,
-    shippingOptions,
+    shippingOptions: shippingOptions.map((rate) => ({
+      ...rate,
+      ...rate.estimate && { arrival: arriving(ports.now(), rate.estimate) },
+    })),
     status: paid?.order.status === 'refunded'
       ? 'refunded'
       : paid

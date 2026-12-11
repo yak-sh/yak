@@ -1,6 +1,12 @@
 // A seller's immutable document quote, persisted before any payment is asked.
 import { line } from '@yaks/query'
-import type { Paid, Quote, Sale, Shipping } from '@yaks/host/payments'
+import type {
+  DeliveryEstimate,
+  Paid,
+  Quote,
+  Sale,
+  Shipping,
+} from '@yaks/host/payments'
 import { Stale } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Meta } from '@yaks/platform/meta'
@@ -37,6 +43,12 @@ let completeAddress = (destination: Shipping): boolean => {
     text(a?.postal_code) && text(a?.country) && /^[A-Z]{2}$/.test(a.country)
 }
 
+// A delivery estimate in whole days after payment, the earliest first.
+let days = (e: DeliveryEstimate) =>
+  [e?.minimum, e?.maximum].every((n) =>
+    Number.isSafeInteger(n) && n >= 0 && n <= 365
+  ) && e.minimum <= e.maximum
+
 let fixedOptions = (q: Quote) => {
   let options = q.shippingOptions
   if (
@@ -47,7 +59,8 @@ let fixedOptions = (q: Quote) => {
     !options.every((option) =>
       option && text(option.id) && option.id.length <= 500 &&
       text(option.name) && cents(option.cents) &&
-      cents(q.subtotal + option.cents)
+      cents(q.subtotal + option.cents) &&
+      (option.estimate === undefined || days(option.estimate))
     ) || new Set(options.map((option) => option.id)).size !== options.length
   ) {
     refuse(

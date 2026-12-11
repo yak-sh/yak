@@ -618,7 +618,12 @@ test('a hosted book checkout lets Stripe collect a US address, phone and choice 
   using s = stripe(() => ({ url: 'https://checkout.stripe.com/book' }))
   let rates = [
     { id: 'MAIL', name: 'Standard', cents: 600 },
-    { id: 'EXPRESS', name: 'Express', cents: 3600 },
+    {
+      id: 'EXPRESS',
+      name: 'Express',
+      cents: 3600,
+      estimate: { minimum: 3, maximum: 5 },
+    },
   ]
   await lent.checkout('', {
     ...sale,
@@ -638,6 +643,24 @@ test('a hosted book checkout lets Stripe collect a US address, phone and choice 
     equal(body[`${key}[fixed_amount][amount]`], String(rate.cents))
     equal(body[`${key}[metadata][level]`], rate.id)
   }
+  let estimate = 'shipping_options[1][shipping_rate_data][delivery_estimate]'
+  equal(
+    [
+      `${estimate}[minimum][unit]`,
+      `${estimate}[minimum][value]`,
+      `${estimate}[maximum][value]`,
+    ]
+      .map((key) => body[key]),
+    ['day', '3', '5'],
+  )
+  equal(
+    Object.keys(body).some((key) =>
+      key.startsWith(
+        'shipping_options[0][shipping_rate_data][delivery_estimate]',
+      )
+    ),
+    false,
+  )
 })
 
 test('a merchant refund keeps its retry key and reverses its application fee proportionally', async () => {

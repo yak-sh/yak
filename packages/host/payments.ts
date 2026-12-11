@@ -316,8 +316,18 @@ export type Shipping = {
   }
 }
 
-/** A delivery option fixed by the seller before hosted Checkout opens. */
-export type ShippingRate = { id: string; name: string; cents: number }
+/** How many days after payment a delivery is estimated to arrive, earliest
+ * and latest: whoever ships it estimates it, never a promise. */
+export type DeliveryEstimate = { minimum: number; maximum: number }
+
+/** A delivery option fixed by the seller before hosted Checkout opens, with
+ * its delivery estimate where the seller has one. */
+export type ShippingRate = {
+  id: string
+  name: string
+  cents: number
+  estimate?: DeliveryEstimate
+}
 
 /** An immutable seller quote. All amounts are in the currency's smallest unit;
  * subtotal covers the complete quantity. */

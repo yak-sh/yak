@@ -57,6 +57,14 @@ let money = (cents: number, currency: string) =>
     cents / 100,
   )
 
+// An estimate's dates as a person reads them: "Dec 23 – 28".
+let dates = ({ earliest, latest }: { earliest: string; latest: string }) =>
+  new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).formatRange(new Date(earliest), new Date(latest))
+
 let edition = (manifest: SharedCheckout['manifest']) => {
   let product = products[manifest.specification.id]
   let binding = product?.binding === 'casewrap' ? 'hardcover' : 'softcover'
@@ -122,13 +130,22 @@ let Buy = ({ book, at, returned, failed }: {
       {},
       line('One copy', cost(book.subtotal), 'total'),
       book.shippingOptions.map((option) =>
-        line(option.name, cost(option.cents))
+        h(
+          Slip.Line,
+          {},
+          h(Slip.Name, {}, option.name),
+          h(Slip.Value, {}, cost(option.cents)),
+          option.arrival &&
+            h(Slip.Note, {}, `Estimated arrival ${dates(option.arrival)}`),
+        )
       ),
     ),
     h(
       Notice,
       {},
       'Shipping rates include estimated tax. Choose a shipping option for the lower 48 U.S. states and enter your address on Stripe.',
+      book.shippingOptions.some((option) => option.arrival) &&
+        ' Arrival dates are Lulu’s estimate for a book paid for today, not a promise.',
     ),
     failed && h(
       ErrorNotice,

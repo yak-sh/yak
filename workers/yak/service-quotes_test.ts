@@ -156,7 +156,12 @@ let options: Extract<Quote, { shippingOptions: unknown }> = {
   total: undefined,
   shippingOptions: [
     { id: 'ground', name: 'Ground', cents: 500 },
-    { id: 'air', name: 'Air', cents: 1250 },
+    {
+      id: 'air',
+      name: 'Air',
+      cents: 1250,
+      estimate: { minimum: 3, maximum: 5 },
+    },
   ],
 }
 let hosted = {
@@ -209,6 +214,16 @@ test('a hosted collected quote charges for the selected rate and records the ver
       shippingOptions: [options.shippingOptions[0], options.shippingOptions[0]],
     })
   )
+  for (
+    let estimate of [{ minimum: 5, maximum: 3 }, { minimum: -1, maximum: 3 }]
+  ) {
+    throws(() =>
+      validQuote({
+        ...options,
+        shippingOptions: [{ ...options.shippingOptions[0], estimate }],
+      })
+    )
+  }
 })
 
 // Both readers see the empty slot before either gets to write it.
