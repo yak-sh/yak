@@ -4083,9 +4083,15 @@ let served = async (
     (!mayRead || path != `/${MANIFEST}` || !url.search) &&
     ['GET', 'HEAD'].includes(req.method) && (app.worker !== '' || !mayRead)
   ) {
-    let asset = releaseAsset(await releaseAssets(env, app.source), path)
+    let assets = await releaseAssets(env, app.source)
+    let asset = releaseAsset(assets, path)
     if (asset?.public) {
-      let page = reporting(assetRedirect(req, at, path, asset), req, at, app)
+      let page = reporting(
+        assetRedirect(req, at, path, asset, assets),
+        req,
+        at,
+        app,
+      )
       return edge ? marked(keep(page, space, app, [307])) : wall(page)
     }
   }

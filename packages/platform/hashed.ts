@@ -21,6 +21,7 @@ import type { Toolkit } from '@yaks/esbuild/compile'
 import {
   addressOf,
   APP_MODULES,
+  type AppModule,
   appModules,
   bareMap,
   type Compile,
@@ -33,6 +34,7 @@ import {
   type KeptPackage,
   keptPackage,
   looseImports,
+  moduleQuery,
   MODULES,
   MODULES_AT,
   packageKey,
@@ -701,6 +703,49 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
     ...batches && Object.keys(batches).length ? { batches } : {},
   }
   return assets
+}
+
+/** What each script's own address (`/main.ts`, with no `?v=`) loads in a
+ * release of modules, by its path from the app's root: its module at `?v=`,
+ * whose imports the page's map resolves, or for a module worker, which no
+ * map reaches, its linked module. A host keeps each in its compiled page
+ * script's place (@yaks/platform/versions `BUILT`), so no address serves a
+ * script's source, or a bundle an older release compiled, as it runs.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let [a, b, c] = ['a', 'b', 'c'].map((x) => x.repeat(64))
+ * assertEquals(
+ *   ownAddresses({
+ *     modules: { 'main.ts': a, 'w/grow.ts': b },
+ *     batches: { [a]: c },
+ *     linking: { workers: { 'w/grow.ts': c }, starts: {}, specs: {}, linked: {} },
+ *     imports: {}, subpaths: [], basis: '', graph: {},
+ *   }),
+ *   {
+ *     'main.ts': `export * from "./main.ts?v=${a}&in=${c}"\n`,
+ *     'w/grow.ts': `import "./grow.ts?v=${c}"\n`,
+ *   },
+ * )
+ * ```
+ */
+export let ownAddresses = (hashed: Hashed): Record<string, string> => {
+  let at = (path: string, module: AppModule) =>
+    JSON.stringify(`./${path.split('/').pop()}${moduleQuery(module)}`)
+  return {
+    ...Object.fromEntries(
+      Object.entries(hashed.modules).map(([path, name]) => [
+        path,
+        `export * from ${at(path, heldIn(hashed.batches, name))}\n`,
+      ]),
+    ),
+    ...Object.fromEntries(
+      Object.entries(hashed.linking?.workers ?? {}).map(([path, name]) => [
+        path,
+        `import ${at(path, { name })}\n`,
+      ]),
+    ),
+  }
 }
 
 /** A stage of work as a host's clock times it: its name, the work, and

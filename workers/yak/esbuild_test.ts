@@ -2149,3 +2149,31 @@ test('a compiler job cut off or answered otherwise than sealed is asked again, a
   await assertRejects(() => job(broke.env, '{}'), Error, 'boom')
   assertEquals(broke.asked.length, 1)
 })
+
+test("a hashed release serves each script's module at its own address, never an older bundle's", async () => {
+  await using s = await scenario(compiles)
+  await s.write({ 'index.html': PAGE, 'main.ts': 'let n: number = 1' })
+  await s.tool('app_deploy')
+  assertEquals((await s.served('main.ts')).body, '/* main.ts */')
+  s.env.HASHED_MODULES_SPACES = 'ada'
+  await s.write({
+    'index.html': PAGE + '<script type="module" src="book.ts"></script>',
+    'main.ts': 'let n: number = 2',
+    'book.ts': 'let b: number = 3',
+  })
+  await s.tool('app_deploy')
+  for (
+    let [path, code] of [['main.ts', 'let n = 2'], ['book.ts', 'let b = 3']]
+  ) {
+    let entry = await s.served(path)
+    assertEquals(entry.type, 'text/javascript; charset=utf-8')
+    let at = /^export \* from "\.\/(.+)"\n$/.exec(entry.body)
+    assert(at, entry.body)
+    assertEquals(await (await s.response(at[1])).text(), code)
+    // A browser loading it there moves to the module, as a page's map does.
+    let loaded = await s.response(path, {
+      headers: { 'sec-fetch-dest': 'script' },
+    })
+    assertEquals(loaded.headers.get('location'), `/cookbook/${at[1]}`)
+  }
+})

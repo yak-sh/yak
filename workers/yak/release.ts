@@ -19,8 +19,8 @@ import {
   PACKAGES,
   plainAssets,
 } from '@yaks/platform/fingerprint'
-import type { Hashed } from '@yaks/platform/hashed'
-import { rootOf, type Serving, serving } from '@yaks/platform/files'
+import { type Hashed, ownAddresses } from '@yaks/platform/hashed'
+import { rootOf, script, type Serving, serving } from '@yaks/platform/files'
 import { RECORD as PREVIEW_RECORD } from '@yaks/platform/preview'
 import { elapsed } from '@yaks/workerd/hops'
 import { addressed, BUILT, type Files, own, SHA } from '@yaks/platform/versions'
@@ -298,6 +298,13 @@ let sourceText = async (raw: Objects, sha: string) => {
   return textOf(await gathered({ size: file.size, stream: await file.read() }))
 }
 
+// A page script a compile kept, served at its source's own address
+// (@yaks/platform/release-file): not the compile's own records, nor a
+// package's files.
+let builtScript = (path: string) =>
+  path.startsWith(BUILT) && script.test(path) &&
+  !/^(?:\.|__packages\/)/.test(path.slice(BUILT.length))
+
 let withAssets = async (
   raw: Objects,
   files: Files,
@@ -306,7 +313,11 @@ let withAssets = async (
   hashed?: Hashed,
 ) => {
   let prior = previous ? assetsOf(previous) : {}
-  let pinned = new Set(Object.values(prior).map(({ sha }) => sha))
+  // Every file the release before named is stored, as is what it served.
+  let pinned = new Set([
+    ...Object.values(previous ?? {}).map(({ sha }) => sha),
+    ...Object.values(prior).map(({ sha }) => sha),
+  ])
   let scans = new Map<string, Promise<number | null>>()
   let read = async (sha: string) => {
     let text = await sourceText(raw, sha)
@@ -319,16 +330,20 @@ let withAssets = async (
     if (!pinned.has(sha)) await raw.put(addressed(sha), bytes)
     return sha
   }
-  // A module worker is started at its entry's own address, which no map
-  // reaches: that address loads the worker as linked (@yaks/esbuild/link),
-  // served in the source's place as a compiled script is.
-  await Promise.all(
-    Object.entries(hashed?.linking?.workers ?? {}).map(async ([path, name]) => {
-      files[BUILT + path] = await write(
-        `import ${JSON.stringify(`./${path.split('/').pop()}?v=${name}`)}\n`,
-      )
-    }),
-  )
+  // A release of modules serves each script's own address as what it runs
+  // (@yaks/platform/hashed `ownAddresses`), in the compiled page script's
+  // place: never its source, nor a bundle an older release compiled, which
+  // its files carry on until replaced.
+  if (hashed) {
+    for (let path of Object.keys(files)) {
+      if (builtScript(path)) delete files[path]
+    }
+    await Promise.all(
+      Object.entries(ownAddresses(hashed)).map(async ([path, text]) => {
+        files[BUILT + path] = await write(text)
+      }),
+    )
+  }
   let assets = await fingerprints(
     files,
     config,

@@ -1,4 +1,5 @@
-import type { Asset, Assets } from './fingerprint.ts'
+import { heldIn, moduleQuery } from '@yaks/esbuild/file'
+import { type Asset, type Assets, IMPORTS } from './fingerprint.ts'
 import { otherThanAsset } from './asset-response.ts'
 import { type appFile, fileTiming, media } from './app-file.ts'
 import { assetUrl, cssUrls } from './asset-url.ts'
@@ -17,18 +18,25 @@ export let releaseAsset = (assets: Assets, path: string) => {
   return name && Object.hasOwn(assets, name) ? assets[name] : null
 }
 
+/** Where a release keeps the file at `path` in `assets` for good: a script
+ * at its own path with `?v=` naming its compiled module (@yaks/esbuild/file
+ * `moduleQuery`), whose imports a page's map resolves as every page's
+ * reference to it does, and any other file under its bytes' address. */
 export let assetRedirect = (
   req: Request,
   mount: string,
   path: string,
   asset: Asset,
+  assets: Assets,
 ) =>
   new Response(null, {
     status: 307,
     headers: {
-      location: `${mount}api/assets/${asset.sha}${path}${
-        new URL(req.url).search
-      }`,
+      location: asset.module
+        ? `${mount}${path.slice(1)}${
+          moduleQuery(heldIn(assets[IMPORTS]?.batches, asset.module))
+        }`
+        : `${mount}api/assets/${asset.sha}${path}${new URL(req.url).search}`,
     },
   })
 
@@ -47,7 +55,8 @@ export let releasedAlias = async (
     page.headers.get('content-type')?.startsWith('text/html') ||
     path == '/icon.png' || new URL(req.url).search
   ) return page
-  let asset = releaseAsset(await assets(), path)
+  let all = await assets()
+  let asset = releaseAsset(all, path)
   if (!asset) return page
   let other = await otherThanAsset(
     page,
@@ -55,7 +64,7 @@ export let releasedAlias = async (
     () => open(asset.original),
   )
   if (other) return other
-  let moved = assetRedirect(req, mount, path, asset)
+  let moved = assetRedirect(req, mount, path, asset, all)
   moved.headers.set('cache-control', staticCaching(false))
   return moved
 }
