@@ -129,7 +129,8 @@ export let brief = (t: Toolkit, features: Feature[]): string =>
 - Packages, each a "platform" dependency: ${
     t.packages.map((p) => p.name).join(', ')
   }.
-- The platform, a guide page each: ${features.map((f) => f.slug).join(', ')}.`
+- The platform, a guide page each, read before designing any of it:
+${features.map((f) => `  ${f.slug}: ${f.brief}`).join('\n')}`
 
 // The parts nearly every app draws, named where a sentence has room for a few.
 let COMMON = [

@@ -3,7 +3,7 @@ doc:
   title: Email
 guide:
   slug: mail
-  brief: sending and receiving email at an app's own address
+  brief: sending and receiving email at an app's own address, from its page, its worker or a wake
   description: >-
     Sending and receiving email from an app: the app's email address
     (<space>.<app>@yaks.app, and <app>@<space>.yaks.app at its subdomain),

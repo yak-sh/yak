@@ -80,7 +80,8 @@ export let NO_ARGS = { type: 'object' as const, properties: {} }
 // What yaks.app is, for an agent that has just met it: what gets made here
 // and where it lives. Every caller of `about` is told this, signed in or not.
 export let what = (env: Host = {}) =>
-  `yaks.app is a place to make small web apps by asking for one. A yaks app
+  `yaks.app is a place to build, host and share web apps by asking for one.
+Its name is yaks.app, lowercase with the .app, never "Yak". A yaks app
 is an index.html and whatever files sit beside it — no build step needed,
 though a site any tool builds serves as built too — served live at its own
 address,
@@ -91,11 +92,15 @@ of its own, and it is a link the person can send to somebody.
 
 ${hosted(APP_CULTURE, env)}
 
-What people make here is what they would otherwise keep in a note or a
-spreadsheet: a recipe box, a reading list, a signup sheet, a vote, a tracker,
-a page for a trip. An app can be private, readable by anyone with the link,
-or open for anyone to write to. It can carry tools of its own, which an agent
-calls the way it calls these, and code of its own that runs on the server.
+People make what they would otherwise keep in a note or a spreadsheet (a
+recipe box, a signup sheet, a tracker), and businesses sell through their apps.
+The platform already has what a business needs, so design on it rather than
+beside it: payments through Stripe (guide page selling), sign-in for its
+customers (store), code that runs on the server (code), email from the app's own
+address (mail), its own domain (domains), scheduled work such as reminders
+(wakes), uploads and photos (files), and storage by plan. Read the guide before
+designing any of these. An app is private until made readable by anyone with
+the link or open for anyone to write to, and it can carry tools of its own.
 
 Every app also has an address of its own, <space>.<app>@${
     apex(env)

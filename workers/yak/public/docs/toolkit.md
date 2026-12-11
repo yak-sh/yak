@@ -299,8 +299,8 @@ part draws which control.
 
 - [clipping](https://yaks.app/docs/clipping.md): web clipping, saving a page
   from another site
-- [code](https://yaks.app/docs/code.md): backend code in worker.js, env
-  bindings, API keys; TypeScript, npm
+- [code](https://yaks.app/docs/code.md): backend code in worker.js, who is
+  signed in, env bindings, API keys; TypeScript, npm
 - [components](https://yaks.app/docs/components.md): the platform's built-in
   components, and declaring your own in vocab.json
 - [copy](https://yaks.app/docs/copy.md): copy.json, translations, and on-page
@@ -329,7 +329,7 @@ part draws which control.
 - [library](https://yaks.app/docs/library.md): a public app that answers
   questions from a library of documents
 - [mail](https://yaks.app/docs/mail.md): sending and receiving email at an app's
-  own address
+  own address, from its page, its worker or a wake
 - [maps](https://yaks.app/docs/maps.md): a map of a place or of an app's rows
   from @yaks/maps, in the app's own colours, and place_find for where a place is
 - [memory](https://yaks.app/docs/memory.md): store_memory_save and
@@ -357,7 +357,7 @@ part draws which control.
 - [storage](https://yaks.app/docs/storage.md): sync, durable, pace and save for
   multiplayer state
 - [store](https://yaks.app/docs/store.md): live data and collaboration with the
-  app's store client
+  app's store client, and signing people in
 - [tools](https://yaks.app/docs/tools.md): commands an app declares for an agent
   to call
 - [voice](https://yaks.app/docs/voice.md): voice calls between the people in an

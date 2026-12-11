@@ -3,7 +3,7 @@ doc:
   title: Frontend Data
 guide:
   slug: store
-  brief: live data and collaboration with the app's store client
+  brief: live data and collaboration with the app's store client, and signing people in
   description: >-
     The @yaks/client frontend data API at ./api/client.js. Live reads with
     useAnswered and Answer, watch and subscribe, shared writes with apply, snapshots with

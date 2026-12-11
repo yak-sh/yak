@@ -3,7 +3,7 @@ doc:
   title: Backend Code
 guide:
   slug: code
-  brief: backend code in worker.js, env bindings, API keys; TypeScript, npm
+  brief: backend code in worker.js, who is signed in, env bindings, API keys; TypeScript, npm
   description: >-
     Backend code for an app: worker.js, the server module that answers an
     app's requests before its static files. Which routes it receives (a 404
@@ -473,10 +473,12 @@ role, on the app's own store. It reads and writes the store whatever the app's
 `created.by` is the app's own entity and not a guest.
 
 It exists for one kind of app: **one where the worker enforces the
-permissions.** `access` is one setting for the whole store, so it cannot express
-"each household edits its own row and nobody else's". That rule has to be code,
-and the code needs access to the store that `access` does not already refuse.
-`env.APP` provides that access.
+permissions.** `access` is one setting for the whole store. When each person
+signs in, a `personal` component keeps their rows to themselves with no code
+(<https://yaks.app/docs/components.md>). A rule for people who never sign in,
+such as "the household holding this invitation code edits its own row", has to
+be code, and the code needs access to the store that `access` does not already
+refuse. `env.APP` provides that access.
 
 **A private app's worker still runs.** `private` sends a stranger to the sign-in
 page, but only after your worker has received the request, and not for the calls

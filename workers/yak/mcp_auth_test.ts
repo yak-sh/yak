@@ -147,7 +147,7 @@ test('the door before anyone signs in', async () => {
       let word of [
         // It opens with the name, so a stranger's first sentence about this
         // place says what the place is called (T-34302).
-        'yaks.app is a place to make small web apps',
+        'yaks.app is a place to build, host and share web apps',
         'yourname.yaks.app/<app>/',
         'index.html',
         'https://yaks.app',
@@ -413,7 +413,10 @@ test('the door before anyone signs in', async () => {
     // tool.
     let { text: ours, value } = await agent.answer('about')
     assertStringIncludes(ours, 'You are signed in as ')
-    assertStringIncludes(ours, 'yaks.app is a place to make small web apps')
+    assertStringIncludes(
+      ours,
+      'yaks.app is a place to build, host and share web apps',
+    )
     assertEquals(ours.includes('/login'), false, ours)
     assertMatch(ours, /The tools here right now, roster [0-9a-f]{8}:/)
     for (let name of full) assertStringIncludes(ours, name)
