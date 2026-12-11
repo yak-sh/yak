@@ -185,9 +185,11 @@ export let Foot:
  * page's `Title`), its sheets side by side in a `Spread`, one over the other
  * on a phone, a `Column` holding several in one side of it. A book for sale
  * (`mod: 'book'`, its `Spread` too) fills the page beside a narrow `Aside`
- * that stays in view, which a phone reaches by a `Desk_Jump` button. `Words`
- * is the field a book's words are pasted into, tall before any are. `Said` is
- * where the line the desk says back stays in sight. */
+ * that stays in view; on a phone a `Bar` at the foot of the window shows its
+ * `Total` beside the one thing to press, which the aside's own `Act` gives
+ * way to. Once paid, its `Steps` say what happens next. `Words` is the field
+ * a book's words are pasted into, tall before any are. `Said` is where the
+ * line the desk says back stays in sight. */
 export let Desk = Object.assign(
   block('main', 'Desk', {
     Head: 'header',
@@ -196,6 +198,10 @@ export let Desk = Object.assign(
     Spread: 'div',
     Column: 'div',
     Aside: 'aside',
+    Bar: 'div',
+    Total: 'p',
+    Act: 'div',
+    Steps: 'ol',
     Said: 'div',
   }),
   { Words: el(Field, 'Desk_Words') },

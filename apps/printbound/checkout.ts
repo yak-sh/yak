@@ -6,6 +6,7 @@ import {
   type CheckoutShipping,
   createCheckout,
   openCheckout,
+  type Paid,
   quoteCheckout,
   readCheckout,
   readShipping,
@@ -125,10 +126,16 @@ let fields: [keyof Address, string, Record<string, string>][] = [
   }],
 ]
 
-let Where = ({ at, address }: { at: string; address?: Address }) =>
+// The address form; the page's own (`id`) gives its button to the phone's
+// bar, and one opened to ship somewhere else keeps its own.
+let Where = ({ at, address, id }: {
+  at: string
+  address?: Address
+  id?: string
+}) =>
   h(
     Form,
-    { method: 'post', action: at },
+    { method: 'post', action: at, id },
     fields.map(([name, title, props]) =>
       h(
         Form.Field,
@@ -151,8 +158,8 @@ let Where = ({ at, address }: { at: string; address?: Address }) =>
       )
     ),
     h(
-      Form.Actions,
-      {},
+      id ? Desk.Act : Form.Actions,
+      { className: 'Form_Actions' },
       h(Button, { mod: 'go', type: 'submit' }, 'Get shipping prices'),
     ),
   )
@@ -173,7 +180,7 @@ let Levels = ({ at, levels, cost }: {
 }) =>
   h(
     Form,
-    { method: 'post', action: at },
+    { method: 'post', action: at, id: 'levels' },
     h(
       Form.Field,
       { as: 'fieldset' },
@@ -187,6 +194,7 @@ let Levels = ({ at, levels, cost }: {
             name: 'quote',
             value: l.id,
             checked: n === 0,
+            'data-total': cost(l.total),
           }),
           h(
             'span',
@@ -211,8 +219,8 @@ let Levels = ({ at, levels, cost }: {
       'You pay on the next page, which already has your address. Delivery dates are the printer’s estimates, not a promise.',
     ),
     h(
-      Form.Actions,
-      {},
+      Desk.Act,
+      { className: 'Form_Actions' },
       h(Button, { mod: 'go', type: 'submit' }, 'Continue to payment'),
     ),
   )
@@ -257,8 +265,116 @@ let Shipping = ({ at, asked, cost }: {
     ),
     refused,
     shipping?.failed && h(ErrorNotice, {}, shipping.failed),
-    h(Where, { at, address: typed ?? shipping?.address }),
+    h(Where, { at, address: typed ?? shipping?.address, id: 'where' }),
   ]
+}
+
+/** The phone's one way on: the price so far beside what to press next,
+ * which sends the form on the page (or, its fields not filled, takes the
+ * buyer to them). */
+let Bar = ({ book, at, asked }: {
+  book: SharedCheckout
+  at: string
+  asked: Asked
+}) => {
+  let cost = (cents: number) => money(cents, book.currency)
+  let shipping = asked.shipping
+  let [first] = shipping?.levels ?? []
+  let total = (note: string, value: string) =>
+    h(
+      Desk.Total,
+      {},
+      h('small', {}, note),
+      h('span', { 'data-bar-total': '' }, value),
+    )
+  return h(
+    Desk.Bar,
+    { role: 'region', 'aria-label': 'Price and checkout' },
+    first
+      ? [
+        total('Total with shipping', cost(first.total)),
+        h(
+          Button,
+          { mod: 'go', type: 'submit', form: 'levels' },
+          'Continue to payment',
+        ),
+      ]
+      : shipping?.pending
+      ? [
+        total('Plus shipping', cost(book.subtotal)),
+        h(
+          Button,
+          { mod: 'go', href: `${at}&shipping=${shipping.id}` },
+          'Check again',
+        ),
+      ]
+      : [
+        total('Plus shipping', cost(book.subtotal)),
+        h(
+          Button,
+          { mod: 'go', type: 'submit', form: 'where' },
+          'Get shipping prices',
+        ),
+      ],
+  )
+}
+
+// A day `days` after `at`, as the buyer reads one.
+let after = (at: string, days: number) =>
+  day(new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10))
+
+// When the printer estimates a paid book arrives: dates once the day it was
+// paid is known, else days from it. Always an estimate.
+let arrives = ({ estimate: e, at }: Paid) =>
+  !e
+    ? undefined
+    : at
+    ? `${after(at, e.minimum)} to ${after(at, e.maximum)}`
+    : `${e.minimum} to ${e.maximum} days after payment`
+
+let where = (to: NonNullable<Paid['destination']>) =>
+  [
+    to.name,
+    to.address.line1,
+    to.address.line2,
+    `${to.address.city}, ${to.address.state ?? ''} ${to.address.postal_code}`,
+  ].filter(Boolean).join(', ')
+
+/** A paid link's page leads with this: that the payment went through, what
+ * happens to the book next, and the receipt. */
+let Received = ({ paid }: { paid?: Paid }) => {
+  let when = paid && arrives(paid)
+  return h(
+    Card,
+    { role: 'status' },
+    cardHead('Payment received'),
+    h(Notice, {}, 'Thank you. Your book is paid for.'),
+    h(
+      Desk.Steps,
+      {},
+      h('li', {}, 'PrintBound checks every page of the book by hand.'),
+      h('li', {}, 'The printer prints and binds it, then ships it to you.'),
+      h(
+        'li',
+        {},
+        when
+          ? `Estimated delivery: ${when}. It’s the printer’s estimate, not a promise.`
+          : 'We email you when it ships.',
+      ),
+    ),
+    paid && h(
+      Slip,
+      {},
+      line('Paid', money(paid.total, paid.currency), 'total'),
+      paid.shipping && line('Shipping', paid.shipping),
+      paid.destination && line('Ships to', where(paid.destination)),
+    ),
+    h(
+      Notice,
+      {},
+      'Questions about your order? Write to hello@printbound.net.',
+    ),
+  )
 }
 
 let Buy = ({ book, at, returned, asked }: {
@@ -270,18 +386,7 @@ let Buy = ({ book, at, returned, asked }: {
   if (book.status === 'refunded') {
     return h(Card, {}, cardHead('Payment refunded'))
   }
-  if (book.status === 'paid') {
-    return h(
-      Card,
-      {},
-      cardHead('Payment received'),
-      h(
-        Notice,
-        { role: 'status' },
-        'Thank you. PrintBound will review the book before it goes to print.',
-      ),
-    )
-  }
+  if (book.status === 'paid') return h(Received, { paid: book.paid })
   if (book.status === 'expired') {
     return h(
       Card,
@@ -329,6 +434,12 @@ let page = (
   let at = new URL(path(book.id), base).href
   let images = new URL(previewPath(book.preview), base)
   images.searchParams.set('edition', book.document)
+  let pages = h(Preview, { document: preview.document, at: images.href })
+  let buy = h(Buy, { book, at, returned, asked })
+  // Paid, refunded, expired or being confirmed, what the buyer came back to
+  // read leads the page, the book below it; else the book leads and its
+  // price waits beside it.
+  let open = book.status === 'available' && !returned
   return bookPage(
     files,
     base,
@@ -336,27 +447,26 @@ let page = (
     h(
       Desk,
       { id: 'main', mod: 'book' },
+      !open && buy,
       h(
         Desk.Head,
         {},
         h(Desk.Title, {}, book.manifest.title),
         h(Notice, {}, edition(book.manifest)),
       ),
-      h(
-        Desk.Spread,
-        { mod: 'book' },
-        h(Preview, { document: preview.document, at: images.href }),
-        h(
-          Desk.Aside,
-          { id: 'buy', 'aria-label': 'Price and checkout' },
-          h(Buy, { book, at, returned, asked }),
-        ),
-      ),
-      h(
-        Button,
-        { href: at + '#buy', mod: 'go', className: 'Desk_Jump' },
-        'Price and checkout',
-      ),
+      open
+        ? h(
+          Desk.Spread,
+          { mod: 'book' },
+          pages,
+          h(
+            Desk.Aside,
+            { id: 'buy', 'aria-label': 'Price and checkout' },
+            buy,
+          ),
+        )
+        : pages,
+      open && h(Bar, { book, at, asked }),
     ),
   )
 }

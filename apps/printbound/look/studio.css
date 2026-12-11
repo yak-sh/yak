@@ -45,8 +45,9 @@
 }
 /* A book for sale: the book takes the page, what it costs and the way to
    pay for it in a narrow aside on the right that stays in view down every
-   page of it. On a phone the book comes first and the aside after it, with
-   a way down to it kept at the foot of the window. */
+   page of it. On a phone the book comes first and the aside after it, and a
+   bar fixed at the foot of the window holds the price and the one thing to
+   press, in place of the aside's own. */
 .Desk-book {
   max-width: 88rem;
 }
@@ -61,8 +62,29 @@
   gap: var(--gap);
   min-width: 0;
 }
-.Desk_Jump {
+.Desk_Bar {
   display: none;
+}
+.Desk_Total {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.Desk_Total small {
+  display: block;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: var(--small);
+  font-weight: 400;
+}
+/* What happens after paying, one step to a line. */
+.Desk_Steps {
+  display: grid;
+  gap: var(--half-gap);
+  margin: 0;
+  padding-inline-start: 1.25rem;
 }
 @media (max-width: 760px) {
   .Desk_Spread {
@@ -71,12 +93,25 @@
   .Desk_Aside {
     position: static;
   }
-  .Desk_Jump {
-    display: block;
-    position: sticky;
-    bottom: var(--half-gap);
-    z-index: 1;
-    justify-self: center;
+  .Desk-book:has(.Desk_Bar) {
+    padding-bottom: 7rem;
+  }
+  .Desk_Bar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap);
+    padding: var(--half-gap) var(--gap);
+    border-top: 1px solid var(--border2);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: saturate(1.3) blur(10px);
+  }
+  .Desk_Act {
+    display: none;
   }
 }
 /* A book's words are pasted in whole: the field is tall before any are. */

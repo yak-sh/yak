@@ -1,4 +1,9 @@
-import type { Quote, Shipping, ShippingRate } from '@yaks/host/payments'
+import type {
+  DeliveryEstimate,
+  Quote,
+  Shipping,
+  ShippingRate,
+} from '@yaks/host/payments'
 import type { Order } from './fulfillment.ts'
 import { type Address, type Arrival, type Print, validPrint } from './lulu.ts'
 import {
@@ -26,7 +31,24 @@ type Offer = {
 
 export type SharedCheckout =
   & Pick<Offer, 'document' | 'preview' | 'manifest' | 'subtotal' | 'currency'>
-  & { id: string; status: 'available' | 'paid' | 'refunded' | 'expired' }
+  & {
+    id: string
+    status: 'available' | 'paid' | 'refunded' | 'expired'
+    /** What a paid link's buyer paid for, as their receipt shows it. */
+    paid?: Paid
+  }
+
+/** A paid order as its buyer reads it: the total, the shipping they chose
+ * and its delivery estimate in days from `at`, when they paid, and where the
+ * book goes. */
+export type Paid = {
+  total: number
+  currency: string
+  shipping?: string
+  estimate?: DeliveryEstimate
+  at?: string
+  destination?: Shipping
+}
 
 /** A level a book ships to the buyer's address at, bought by its quote id. */
 export type ShippingLevel = {
@@ -64,6 +86,7 @@ export type CollectedSale = {
     shipping_cents: number
     shipping_level: string
     destination: Shipping
+    quote?: string
   }
 }
 
@@ -88,7 +111,36 @@ let offerAt = async (
 // Every quote sold through a link names the link as its buyer, so the
 // platform's orders for them are found by it.
 let sales = (ports: ServicePorts, id: string) =>
-  ports.store.query<CollectedSale>(`.order.buyer=${id}`)
+  ports.store.query<CollectedSale & { created?: { at?: string } }>(
+    `.order.buyer=${id}`,
+  )
+
+// The receipt of a link's order that stands: its shipping read from the
+// quote it was paid on.
+let receipt = async (
+  ports: ServicePorts,
+  sale: Awaited<ReturnType<typeof sales>>[number],
+): Promise<Paid> => {
+  let { order } = sale, quote = order.quote
+  let [row] = quote && uuid(quote)
+    ? await ports.store.query<{ service_quote?: { snapshot: string } }>(
+      `.entity.eid=${quote}&.service_quote`,
+    )
+    : []
+  let snapshot = row?.service_quote
+    ? JSON.parse(row.service_quote.snapshot) as Quote
+    : undefined
+  let rate = snapshot?.shipping ??
+    snapshot?.shippingOptions?.find((r) => r.id === order.shipping_level)
+  return {
+    total: order.total_cents,
+    currency: order.currency,
+    shipping: rate?.name,
+    estimate: rate?.estimate,
+    at: sale.created?.at,
+    destination: order.destination,
+  }
+}
 
 // The quotes a link's checkouts were opened on, for every edition it sold.
 let quotesOf = async (ports: ServicePorts, id: string) =>
@@ -99,21 +151,21 @@ let quotesOf = async (ports: ServicePorts, id: string) =>
     document: (JSON.parse(row.service_quote.snapshot) as Quote).document,
   }))
 
-let state = async (
-  ports: ServicePorts,
-  id: string,
-  offer: Offer,
-): Promise<SharedCheckout['status']> => {
+let standing = async (ports: ServicePorts, id: string, offer: Offer) => {
   let orders = await sales(ports, id)
-  let kept = orders.filter((o) => o.order.status !== 'refunded')
-  return kept.length
+  let kept = orders.find((o) => o.order.status !== 'refunded')
+  let status: SharedCheckout['status'] = kept
     ? 'paid'
     : orders.length
     ? 'refunded'
     : offer.expires && Date.parse(offer.expires) <= Date.parse(ports.now())
     ? 'expired'
     : 'available'
+  return { status, kept }
 }
+
+let state = async (ports: ServicePorts, id: string, offer: Offer) =>
+  (await standing(ports, id, offer)).status
 
 /** An editor fixes the book's price from server-issued live quotes for this
  * edition: the highest of their subtotals. Shipping is quoted live for the
@@ -213,6 +265,7 @@ export let readCheckout = async (
   let offer = await offerAt(ports, id)
   if (!offer) return null
   let { document, preview, manifest, subtotal, currency } = offer
+  let { status, kept } = await standing(ports, id, offer)
   return {
     id,
     document,
@@ -220,7 +273,8 @@ export let readCheckout = async (
     manifest,
     subtotal,
     currency,
-    status: await state(ports, id, offer),
+    status,
+    ...kept && { paid: await receipt(ports, kept) },
   }
 }
 

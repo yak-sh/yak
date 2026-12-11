@@ -19,10 +19,11 @@ let manifest = {
 }
 
 let setup = () => {
-  let [app, book, document, owner, share, quote, preview] = Array.from(
-    { length: 7 },
-    () => crypto.randomUUID(),
-  )
+  let [app, book, document, owner, share, quote, preview, paidQuote] = Array
+    .from(
+      { length: 8 },
+      () => crypto.randomUUID(),
+    )
   let shipping = { id: 'MAIL', name: 'Standard', cents: 500 }
   let offer = {
     document,
@@ -78,6 +79,15 @@ let setup = () => {
     [document, { print_document: { manifest } }],
     [quote, { service_quote: { snapshot: JSON.stringify(price) } }],
     ['print_quote_step', { entity: { eid: crypto.randomUUID() } }],
+    // The quote a paid order was paid on, Standard estimated 5 to 9 days.
+    [paidQuote, {
+      service_quote: {
+        snapshot: JSON.stringify({
+          ...price,
+          shipping: { ...shipping, estimate: { minimum: 5, maximum: 9 } },
+        }),
+      },
+    }],
     ...levels.map((l): [string, Record<string, unknown>] => [l.id, {
       service_quote: {
         snapshot: JSON.stringify({
@@ -141,7 +151,25 @@ let setup = () => {
         return Response.json(
           status.payment
             ? [{
-              order: { status: status.payment, email: 'private@example.net' },
+              order: {
+                status: status.payment,
+                email: 'private@example.net',
+                quote: paidQuote,
+                total_cents: 5718,
+                currency: 'usd',
+                shipping_level: 'MAIL',
+                destination: {
+                  name: 'Maya Chen',
+                  address: {
+                    line1: '123 Oak Street',
+                    city: 'Kalamazoo',
+                    state: 'MI',
+                    postal_code: '49007',
+                    country: 'US',
+                  },
+                },
+              },
+              created: { at: '2026-12-11T15:00:00.000Z' },
             }]
             : [],
         )
@@ -242,11 +270,14 @@ test('the checkout link gives a guest the selected edition and previews only', a
       'phone_number',
     ],
   )
-  // The page's own address, since the platform gives every page a base.
+  // On a phone the bar's one button sends the address form, whose own
+  // button gives way to it.
   equal(
-    dom.querySelector('.Desk_Jump')?.getAttribute('href'),
-    `${place}checkout?book=${share}#buy`,
+    dom.querySelector('.Desk_Bar button')?.getAttribute('form'),
+    'where',
   )
+  ok(dom.querySelector('form#where .Desk_Act button[type=submit]'))
+  equal(dom.querySelector('[data-bar-total]')?.textContent, '$49.99')
   let images = [...dom.querySelectorAll<HTMLImageElement>('.Proof_Image')]
   equal(images.map((image) => image.alt), ['Cover', 'Page 1'])
   equal((await ask(images[0].src)).headers.get('content-type'), 'image/png')
@@ -308,6 +339,15 @@ test('the buyer’s address is priced live, and Stripe opens at the level chosen
     ) => i.value),
     levels.map((l) => l.id),
   )
+  // The phone's bar shows the chosen total and sends this form.
+  equal(
+    [
+      dom.querySelector('[data-bar-total]')?.textContent,
+      dom.querySelector('.Desk_Bar button')?.getAttribute('form'),
+      dom.querySelector('form#levels')?.querySelectorAll('.Desk_Act').length,
+    ],
+    ['$57.18', 'levels', 1],
+  )
   let paying = await ask(here.href, posted({ quote: levels[1].id }))
   equal(paying.status, 303)
   equal(paying.headers.get('location'), stripe)
@@ -334,12 +374,25 @@ test('a return from Stripe alone never confirms a payment', async () => {
   ok(waiting.includes('Checking your payment'))
   ok(!waiting.includes('Payment received'))
   status.payment = 'paid'
-  let paid = await (await ask(at + '&returned=1')).text()
-  ok(paid.includes('Payment received'))
-  ok(paid.includes('review the book before it goes to print'))
-  ok(!paid.includes('private@example.net'))
-  ok(!paid.includes('Continue to payment'))
-  ok(!paid.includes('Get shipping prices'))
+  let paid = parseHTML(await (await ask(at + '&returned=1')).text()).document
+  let main = paid.querySelector('main')!
+  // The confirmation leads the page, the book below it.
+  equal(
+    main.firstElementChild?.querySelector('.Card_Title')?.textContent,
+    'Payment received',
+  )
+  let said = main.firstElementChild!.textContent!
+  ok(said.includes('checks every page'))
+  ok(said.includes('Estimated delivery: Wed, Dec 16 to Sun, Dec 20'))
+  ok(said.includes('not a promise'))
+  ok(said.includes('$57.18'))
+  ok(said.includes('Standard'))
+  ok(said.includes('Maya Chen, 123 Oak Street, Kalamazoo, MI 49007'))
+  ok(!paid.querySelector('.Desk_Bar'))
+  let text = paid.documentElement.outerHTML
+  ok(!text.includes('private@example.net'))
+  ok(!text.includes('Continue to payment'))
+  ok(!text.includes('Get shipping prices'))
 })
 
 test('a refunded checkout shows the refund and cannot start another payment', async () => {
