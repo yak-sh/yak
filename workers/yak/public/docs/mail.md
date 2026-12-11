@@ -221,10 +221,31 @@ allow a visitor to request consent without choosing an outgoing subject or body.
 
 An app's own `worker.js` does not bypass this: `env.STORE` reads and writes as
 the person viewing the page, so a route called by a visitor makes a visitor's
-write there too (<https://yaks.app/docs/code.md>). When an open app wants a
-visitor's action to result in an email, have the visitor write the _row_ (the
-sign-up, the order, the question), and have a member's own action, or an agent
-with `graph_apply`, turn it into an email.
+write there too (<https://yaks.app/docs/code.md>). When an app wants a visitor's
+action to result in an email, it has two ways:
+
+- **The worker sends it through `env.APP`.** `env.APP` writes as the app itself
+  with the `editor` role, so it may write `deliver`. This is how an app emails
+  its own customers: a sign-in code, a receipt, a reminder from a wake, a link
+  to their album. The worker decides who gets a letter and what it says, after
+  its own check has passed, so a visitor never chooses the recipient or the
+  body:
+
+      await env.APP.fetch('/apply', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ entities: [
+          { entity: { eid: '$host' }, email: { address: host } },
+          { entity: { eid: '$note' },
+            doc: { title: 'Your album is ready', body: 'Open it at ' + link },
+            mail: {},
+            deliver: { to: '$host' } },
+        ] }),
+      })
+
+- **A member or an agent sends it.** The visitor writes the _row_ (the sign-up,
+  the order, the question), and a member's own action, or an agent with
+  `graph_apply`, turns it into an email.
 
 ## Who can read an email
 

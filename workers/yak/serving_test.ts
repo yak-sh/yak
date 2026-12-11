@@ -2657,6 +2657,60 @@ test('env.APP: a private app is written by its own worker, and by nobody else', 
   assertEquals((await (await asAda('/api/query?.person')).json()).length, 0)
 })
 
+// An app emails its own customers (mail.md, "Who may send email"): `deliver`
+// is an editor's, so a visitor of an open app may write the letter but never
+// send it, and the worker sends it as the app.
+test("env.APP: a stranger's request has the worker send a letter, which the stranger could not", async () => {
+  let env: Env
+  let letter = (grant: string) =>
+    apps.fetch(
+      new Request(visit('/api/apply'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-yak-grant': grant },
+        body: JSON.stringify({
+          entities: [
+            {
+              entity: { eid: '$host' },
+              email: { address: 'host@example.com' },
+            },
+            {
+              entity: { eid: '$note' },
+              doc: { title: 'Your album is ready', body: 'Open it.' },
+              mail: {},
+              deliver: { to: '$host' },
+            },
+          ],
+        }),
+      }),
+      env,
+    )
+  await using k = await router(async (req) => {
+    let as = new URL(req.url).pathname == '/as-app'
+      ? 'x-yak-app-grant'
+      : 'x-yak-grant'
+    let wrote = await letter(req.headers.get(as) ?? '')
+    return new Response(await wrote.text(), { status: wrote.status })
+  })
+  env = k.env
+  await k.dir.apply({
+    entities: [{ entity: { eid: k.app.eid }, app: { access: 'open' } }],
+  }, ADA_OWNS)
+  stores(env, undefined, {
+    app: { eid: k.app.eid, mode: 'open', manifest: {} },
+  })
+
+  assertEquals((await k.at('/as-visitor')).status, 403)
+  let sent = await k.at('/as-app')
+  assertEquals(sent.status, 200, await sent.clone().text())
+  let rows = await (await apps.fetch(
+    visit('/api/query?.deliver&?doc', { headers: { cookie: await as(ADA) } }),
+    env,
+  )).json()
+  assertEquals(rows.map((r: { doc: { title: string } }) => r.doc.title), [
+    'Your album is ready',
+  ])
+})
+
 // A private app's worker serving its page to everyone: the page names its
 // files at their release's addresses, and those are the worker's to give a
 // stranger at the files' own paths, or to pass and leave refused.
