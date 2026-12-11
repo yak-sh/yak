@@ -134,8 +134,10 @@ fetches them all in parallel with the page:
 and the image's `image` row keeps ([Files and Uploads](./files.md)), so the
 layout does not shift as each image arrives. Add `loading="lazy"` to images
 below the first screen. Every `./api/blob/<eid>` is a redirect to the bytes; the
-browser keeps both, so a repeat load of an image costs no request. Downscale a
-photo before it is uploaded: a phone's photos are several megabytes.
+browser keeps both, so a repeat load of an image costs no request. Draw a photo
+at the size the page shows it, `./api/blob/<eid>?width=640`: a phone's photos
+are several megabytes, and the server makes the smaller copy from the original
+([Files and Uploads](./files.md)).
 
 **Work done on every change.** A subscription passes its whole result set to its
 callback on every change, from any tab, phone or agent, so the callback runs

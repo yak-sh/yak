@@ -16,8 +16,8 @@ guide:
     from; MCP uploads from ChatGPT or local files, inbound email fallback,
     attachment and image rows, embedded file metadata, resumable multipart
     uploads, who may upload, deleting an upload, the vocab.json
-    size and type limits, downscaling images before upload, a photo gallery
-    without duplicate rows, and publish() for a public file at a path
+    size and type limits, image sizes served with ?width= from the kept
+    original and ?download, a photo gallery without duplicate rows, and publish() for a public file at a path
     of the app's URL, before the app's worker and regardless of its access.
 ---
 
@@ -1023,6 +1023,32 @@ With `width` and `height` set, the browser reserves the right rectangle, so the
 layout does not shift as the images load; `aspect-ratio: ${box.w} / ${box.h}`
 does the same for a fluid layout.
 
+## Image sizes: `?width=`
+
+Upload the original, and ask for the size the page draws. Adding `?width=` to an
+upload's address answers a smaller copy of the image, made on the server from
+the stored original, which is never changed:
+
+    <img src="./api/blob/9f2a…?width=640"
+         srcset="./api/blob/9f2a…?width=640 640w,
+                 ./api/blob/9f2a…?width=1280 1280w"
+         sizes="(max-width: 700px) 100vw, 640px" loading="lazy" />
+
+- The widths are 240, 360, 480, 640, 960, 1280, 1600 and 2048. Any other width
+  is `400 image_width`.
+- The copy fits inside a square of that many pixels, keeps its proportions and
+  is never larger than the original. It is a WebP.
+- It works for png, jpeg, gif, webp and avif. Any other file is
+  `415 image_type`. For a video, it is a frame of the video at that width.
+- It is read with the upload's own permissions, and the browser keeps it for a
+  year.
+- `?download` answers the original's bytes as a download, under the name it was
+  uploaded with: `<a href="./api/blob/9f2a…?download">`.
+
+So a gallery shows a 640-pixel copy of a 12-megapixel photo, a slideshow the
+1600 or 2048 one, and the original stays whole for whoever downloads or prints
+it.
+
 ## Embedded file metadata
 
 `./api/blob` keeps the bytes it receives, including embedded metadata. The
@@ -1274,8 +1300,11 @@ parts, the size is checked when it begins and the type once it is complete. A
 letter's attachments are checked against the same keywords, and one the app does
 not accept is left off the letter. An empty body is a 400, code `no_bytes`.
 
-A phone photo is several megabytes, so a page that shows images should downscale
-them before uploading, which makes them faster to send and to show:
+Keep the original when the photo matters: a wedding, a family album, anything
+someone may print or download. The page shows it at the size it needs with
+`?width=` (Image sizes, above), so it does not need a smaller file. Downscale in
+the page before uploading only when nobody will want the original (an avatar, a
+photo for a model to read), since a downscaled upload is all the app ever has:
 
     // A picture, at most 1600px on its long side, as a jpeg.
     let smaller = async (file, max = 1600) => {
@@ -1300,8 +1329,7 @@ a different `max` or `quality` next time produces a different hash and uploads
 again, so choose the values once and keep them.
 
 A `413` with code `space_full` means the space is out of storage, with a message
-naming the space; changing the file will not fix it. There is no server-side
-resizing, so downscaling happens only in the page.
+naming the space; changing the file will not fix it.
 
 ## Drag-and-drop and multiple files
 
@@ -1323,8 +1351,9 @@ twenty photos from making twenty requests at once.
 
 ## Example: a complete photo gallery
 
-The whole page: pick files, downscale them, upload, check for an existing row
-before writing one, then render the gallery with each image's space reserved.
+The whole page: pick files, upload the originals, check for an existing row
+before writing one, then render the gallery at the size it draws, with each
+image's space reserved.
 
     <!doctype html>
     <meta charset="utf-8" />
@@ -1339,12 +1368,10 @@ before writing one, then render the gallery with each image's space reserved.
       let pick = document.getElementById('pick')
       let wall = document.getElementById('wall')
       let say = (words) => document.getElementById('say').textContent = words
-      // smaller() is the downscale from the section above.
-
       let add = async (file) => {
         try {
           say(`sending ${file.name}…`)
-          let sent = await upload(await smaller(file), { name: file.name })
+          let sent = await upload(file)
           // Identical bytes are stored once; our photo rows are not.
           // Check before writing one, or the photo is shown twice.
           let [seen] = await query(`.photo.blob=${sent.eid}`)
@@ -1370,7 +1397,7 @@ before writing one, then render the gallery with each image's space reserved.
           .map((r) => [r.entity.eid, r.image]))
         wall.replaceChildren(...rows.filter((r) => r.photo).map((p) => {
           let img = document.createElement('img')
-          img.src = `./api/blob/${p.photo.blob}`
+          img.src = `./api/blob/${p.photo.blob}?width=640`
           img.alt = p.photo.caption || ''
           img.loading = 'lazy'
           let box = size.get(p.photo.blob)
@@ -1441,8 +1468,9 @@ The HTTP endpoints, under the app's own `/api/`:
 
 ## Limitations
 
-- **No server-side resizing and no thumbnails.** What you upload is what is
-  served, at one size. Downscale in the page.
+- **Image sizes come in fixed widths.** `?width=` answers 240 to 2048 pixels
+  (Image sizes, above), as WebP, for png, jpeg, gif, webp and avif. There is no
+  crop and no other format.
 - **No listing of the bucket.** `.attachment` is the listing of uploads, and
   bytes that no row names are not served at any address. Deleting an upload's
   content row puts it in recoverable trash (Deleting an upload, above).
