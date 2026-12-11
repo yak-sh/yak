@@ -15,6 +15,7 @@ export let plugins = (): Plugin[] => [models()]
 export let installedProviders = (catalogue: () => Bundle[]): Plugin => ({
   name: '@yaks/model/providers',
   namespace: null,
+  admission: (bundles) => bundles.every((b) => !('using' in b)),
   hooks: {
     prepare: hook(['using'], (bundles, tx) => {
       let wanted = new Set(bundles.map((b) => (b.using as Comp)?.provider))
