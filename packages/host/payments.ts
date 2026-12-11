@@ -371,7 +371,7 @@ export type Sale = {
   key?: string
   /** A fixed physical quote; the provider does not offer address edits. */
   destination?: Shipping
-  shipping?: { name: string; cents: number }
+  shipping?: { name: string; cents: number; estimate?: DeliveryEstimate }
   shippingOptions?: ShippingRate[]
   expires?: string
   lines: Line[]

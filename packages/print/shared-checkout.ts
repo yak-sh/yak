@@ -1,15 +1,19 @@
-import { derivedEid } from '@yaks/graph/identity'
-import type {
-  DeliveryEstimate,
-  Quote,
-  Shipping,
-  ShippingRate,
-} from '@yaks/host/payments'
+import type { Quote, Shipping, ShippingRate } from '@yaks/host/payments'
 import type { Order } from './fulfillment.ts'
-import type { Arrival, Print } from './lulu.ts'
+import { type Address, type Arrival, type Print, validPrint } from './lulu.ts'
+import {
+  leveled,
+  levelQuotes,
+  type Levels,
+  queue,
+  type Quoting,
+  settle,
+} from './quotes.ts'
 import { InputError } from './refusal.ts'
 import type { Prepared, ServicePorts, Who } from './service.ts'
 
+// A link's offer. An offer shared before the buyer's address was asked on
+// our page also holds the shipping options and Stripe session it sold by.
 type Offer = {
   document: string
   preview: string
@@ -17,27 +21,32 @@ type Offer = {
   manifest: Prepared
   subtotal: number
   currency: string
-  shippingOptions: ShippingRate[]
   expires?: string
-  url?: string
 }
 
-/** A shared checkout as its page shows it: each shipping option with the
- * dates the printer estimates it arrives, if paid for today. */
 export type SharedCheckout =
-  & Pick<
-    Offer,
-    | 'document'
-    | 'preview'
-    | 'manifest'
-    | 'subtotal'
-    | 'currency'
-  >
-  & {
-    id: string
-    status: 'available' | 'paid' | 'refunded' | 'expired'
-    shippingOptions: (ShippingRate & { arrival?: Arrival })[]
-  }
+  & Pick<Offer, 'document' | 'preview' | 'manifest' | 'subtotal' | 'currency'>
+  & { id: string; status: 'available' | 'paid' | 'refunded' | 'expired' }
+
+/** A level a book ships to the buyer's address at, bought by its quote id. */
+export type ShippingLevel = {
+  id: string
+  shipping: ShippingRate
+  tax: number
+  total: number
+  arrival: Arrival
+}
+
+/** Shipping priced for one address on a link: pending until the app's step
+ * prices it, then its levels or why there are none. */
+export type CheckoutShipping = {
+  id: string
+  address: Address
+  pending?: true
+  failed?: string
+  levels?: ShippingLevel[]
+  expires?: string
+}
 
 type SharedQuote = Extract<Quote, { shippingOptions: ShippingRate[] }>
 
@@ -58,60 +67,12 @@ export type CollectedSale = {
   }
 }
 
-let uuid = (value: string) =>
+let uuid = (value: unknown): value is string =>
+  typeof value === 'string' &&
   /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value)
-let quoteId = (id: string) => derivedEid(JSON.stringify(['print checkout', id]))
 let hour = 60 * 60_000
-let day = 24 * hour
-
-/** Lulu's arrival dates for a quote that `expires` an hour after it was made,
- * as days after that day: how long after payment the printer expects the
- * book to arrive.
- *
- * ```ts
- * import { estimate } from '@yaks/print/shared-checkout'
- * import { assertEquals } from '@std/assert'
- * assertEquals(
- *   estimate('2026-12-11T22:30:00Z', { earliest: '2026-12-23', latest: '2026-12-28' }),
- *   { minimum: 12, maximum: 17 },
- * )
- * ```
- */
-export let estimate = (
-  expires: string,
-  arrival: Arrival,
-): DeliveryEstimate | undefined => {
-  let made = Date.parse(
-    new Date(Date.parse(expires) - hour).toISOString().slice(0, 10),
-  )
-  let [minimum, maximum] = [arrival.earliest, arrival.latest].map((date) =>
-    Math.round((Date.parse(date) - made) / day)
-  )
-  return minimum >= 0 && minimum <= maximum && maximum <= 365
-    ? { minimum, maximum }
-    : undefined
-}
-
-// The dates a book paid for at `now` is estimated to arrive.
-let arriving = (now: string, { minimum, maximum }: DeliveryEstimate) => {
-  let today = Date.parse(now.slice(0, 10))
-  let [earliest, latest] = [minimum, maximum].map((days) =>
-    new Date(today + days * day).toISOString().slice(0, 10)
-  )
-  return { earliest, latest }
-}
-
-// A rate's estimate spans every reference address's: the earliest any expects
-// to the latest, or none where one of them has none.
-let widest = (estimates: (DeliveryEstimate | undefined)[]) =>
-  estimates.every((e) => e)
-    ? {
-      estimate: {
-        minimum: Math.min(...estimates.map((e) => e!.minimum)),
-        maximum: Math.max(...estimates.map((e) => e!.maximum)),
-      },
-    }
-    : {}
+// The platform's hosted checkout opens only on a quote with this long left.
+let OPENS = 30 * 60_000
 
 let offerAt = async (
   ports: ServicePorts,
@@ -124,9 +85,31 @@ let offerAt = async (
   return row?.print_checkout
 }
 
-/** An editor fixes rates from server-issued live quotes for this edition. Use
- * the highest observed delivery cost (including the printer's tax) for each
- * level offered at all reference addresses. */
+// Every quote sold through a link names the link as its buyer, so the
+// platform's orders for them are found by it.
+let sales = (ports: ServicePorts, id: string) =>
+  ports.store.query<CollectedSale>(`.order.buyer=${id}`)
+
+let state = async (
+  ports: ServicePorts,
+  id: string,
+  offer: Offer,
+): Promise<SharedCheckout['status']> => {
+  let orders = await sales(ports, id)
+  let kept = orders.filter((o) => o.order.status !== 'refunded')
+  return kept.length
+    ? 'paid'
+    : orders.length
+    ? 'refunded'
+    : offer.expires && Date.parse(offer.expires) <= Date.parse(ports.now())
+    ? 'expired'
+    : 'available'
+}
+
+/** An editor fixes the book's price from server-issued live quotes for this
+ * edition: the highest of their subtotals. Shipping is quoted live for the
+ * buyer's own address. Every unpaid link to the same book's preview moves to
+ * this edition, so a buyer's link always sells the newest one. */
 export let createCheckout = async (
   ports: ServicePorts,
   document: string,
@@ -155,11 +138,8 @@ export let createCheckout = async (
   let now = Date.parse(ports.now())
   let quotes = await Promise.all([...new Set(references)].map(async (id) => {
     let [row] = await ports.store.query<
-      {
-        service_quote?: { snapshot: string }
-        print_quote?: { arrival?: Arrival }
-      }
-    >(`.entity.eid=${id}&.service_quote&?print_quote`)
+      { service_quote?: { snapshot: string } }
+    >(`.entity.eid=${id}`)
     let quote: Quote | undefined = row?.service_quote &&
       JSON.parse(row.service_quote.snapshot)
     if (
@@ -174,45 +154,8 @@ export let createCheckout = async (
         'Use recent US quotes for one copy of this edition.',
       )
     }
-    return { ...quote, arrival: row.print_quote?.arrival }
+    return quote
   }))
-  let addresses = new Set(
-    quotes.map((q) => JSON.stringify(q.destination.address)),
-  )
-  let rates = new Map<
-    string,
-    {
-      name: string
-      maximum: number
-      addresses: Set<string>
-      estimates: (DeliveryEstimate | undefined)[]
-    }
-  >()
-  for (let q of quotes) {
-    let { id, name, cents } = q.shipping
-    let rate = rates.get(id) ??
-      { name, maximum: 0, addresses: new Set<string>(), estimates: [] }
-    rate.maximum = Math.max(rate.maximum, cents + q.tax)
-    rate.addresses.add(JSON.stringify(q.destination.address))
-    rate.estimates.push(q.arrival && estimate(q.expires, q.arrival))
-    rates.set(id, rate)
-  }
-  let shippingOptions = [...rates].flatMap(([id, rate]) =>
-    rate.addresses.size === addresses.size
-      ? [{
-        id,
-        name: rate.name,
-        cents: rate.maximum,
-        ...widest(rate.estimates),
-      }]
-      : []
-  )
-  if (!shippingOptions.length || shippingOptions.length > 5) {
-    throw new InputError(
-      'Choose up to five shipping options available at every reference address.',
-    )
-  }
-  let id = crypto.randomUUID()
   let offer: Offer = {
     document,
     preview,
@@ -220,9 +163,27 @@ export let createCheckout = async (
     manifest,
     subtotal: Math.max(...quotes.map((q) => q.subtotal)),
     currency: 'usd',
-    shippingOptions,
   }
-  await ports.store.apply([{ entity: { eid: id }, print_checkout: offer }])
+  let links = await ports.store.query<{ entity: { eid: string } }>(
+    `.print_checkout.preview=${preview}`,
+  )
+  let unpaid = (await Promise.all(
+    links.map(async ({ entity }) =>
+      (await sales(ports, entity.eid)).length ? [] : [entity.eid]
+    ),
+  )).flat()
+  let id = unpaid[0] ?? crypto.randomUUID()
+  // A moved link's payment clock starts again, and what it sold by before
+  // its buyer's address was asked here goes.
+  await ports.store.apply([id, ...unpaid.slice(1)].map((eid) => ({
+    entity: { eid },
+    print_checkout: {
+      ...offer,
+      expires: null,
+      shippingOptions: null,
+      url: null,
+    },
+  })))
   return { id }
 }
 
@@ -232,18 +193,7 @@ export let readCheckout = async (
 ): Promise<SharedCheckout | null> => {
   let offer = await offerAt(ports, id)
   if (!offer) return null
-  let [paid] = await ports.store.query<CollectedSale>(
-    `.order.quote=${quoteId(id)}`,
-  )
-  let {
-    document,
-    preview,
-    manifest,
-    subtotal,
-    currency,
-    shippingOptions,
-    expires,
-  } = offer
+  let { document, preview, manifest, subtotal, currency } = offer
   return {
     id,
     document,
@@ -251,79 +201,170 @@ export let readCheckout = async (
     manifest,
     subtotal,
     currency,
-    shippingOptions: shippingOptions.map((rate) => ({
-      ...rate,
-      ...rate.estimate && { arrival: arriving(ports.now(), rate.estimate) },
-    })),
-    status: paid?.order.status === 'refunded'
-      ? 'refunded'
-      : paid
-      ? 'paid'
-      : expires && Date.parse(expires) <= Date.parse(ports.now())
-      ? 'expired'
-      : 'available',
+    status: await state(ports, id, offer),
   }
 }
 
-/** One payable session per link. Page reads leave the payment clock alone. */
+let available = async (ports: ServicePorts, id: string) => {
+  let offer = await offerAt(ports, id)
+  if (!offer || ports.preview) {
+    throw new InputError('This checkout link is unavailable.')
+  }
+  let status = await state(ports, id, offer)
+  if (status === 'expired') {
+    throw new InputError(
+      'This checkout expired. Ask PrintBound for a new link.',
+    )
+  }
+  if (status !== 'available') {
+    throw new InputError('This book has already been paid for.')
+  }
+  return offer
+}
+
+let text = (value: unknown) => typeof value === 'string' ? value.trim() : ''
+
+/** One copy of the offered edition, sent to a US address the buyer gave. */
+let printFor = (ports: ServicePorts, offer: Offer, given: unknown): Print => {
+  let a = (given && typeof given === 'object' ? given : {}) as Record<
+    string,
+    unknown
+  >
+  let street2 = text(a.street2)
+  let address: Address = {
+    name: text(a.name),
+    street1: text(a.street1),
+    ...(street2 ? { street2 } : {}),
+    city: text(a.city),
+    state_code: text(a.state_code).toUpperCase(),
+    postcode: text(a.postcode),
+    country_code: 'US',
+    phone_number: text(a.phone_number),
+  }
+  if (!address.state_code) {
+    throw new InputError('Enter the full shipping address and a phone number.')
+  }
+  return validPrint({
+    title: offer.manifest.title,
+    contact: ports.contact,
+    pages: offer.manifest.interior.pages,
+    package: offer.manifest.specification.sku,
+    quantity: 1,
+    address,
+    shipping: '',
+    currency: 'USD',
+  })
+}
+
+/** Price shipping to the buyer's address: checked now, priced by the app's
+ * next step, and read back if it is priced within the wait. */
+export let quoteCheckout = async (
+  ports: ServicePorts,
+  id: string,
+  address: unknown,
+): Promise<CheckoutShipping> => {
+  let offer = await available(ports, id)
+  let print = printFor(ports, offer, address)
+  let request = await queue(ports, { checkout: id, address: print.address }, {
+    person: id,
+    seller: offer.seller,
+  })
+  return settle(ports, () => readShipping(ports, id, request))
+}
+
+/** A link's shipping request, as far as it has got. */
+export let readShipping = async (
+  ports: ServicePorts,
+  id: string,
+  request: string,
+): Promise<CheckoutShipping> => {
+  let [row] = uuid(request)
+    ? await ports.store.query<Quoting>(`.entity.eid=${request}`)
+    : []
+  let asked = row?.print_quoting
+  if (!asked || asked.args.checkout !== id) {
+    throw new InputError('Enter the shipping address again.')
+  }
+  let address = asked.args.address as Address
+  if (row.print_quoting_failed) {
+    return { id: request, address, failed: row.print_quoting_failed.reason }
+  }
+  let quote = row.print_quoted?.quote as Levels | undefined
+  return quote
+    ? { id: request, address, levels: quote.levels, expires: quote.expires }
+    : { id: request, address, pending: true }
+}
+
+/** The app's step pricing a link's request: every level Lulu ships one copy
+ * at to the address, for the link's price, until the link expires. */
+export let priceCheckout = async (
+  ports: ServicePorts,
+  args: Record<string, unknown>,
+): Promise<Levels> => {
+  let id = String(args.checkout)
+  let offer = await available(ports, id)
+  let now = Date.parse(ports.now())
+  let ends = Math.min(
+    now + hour,
+    offer.expires ? Date.parse(offer.expires) : Infinity,
+  )
+  return leveled(
+    await levelQuotes(ports, {
+      buyer: id,
+      seller: offer.seller,
+      document: offer.document,
+      manifest: offer.manifest,
+      print: printFor(ports, offer, args.address),
+      subtotal: () => offer.subtotal,
+      expires: new Date(ends).toISOString(),
+      checkout: id,
+    }),
+  )
+}
+
+/** Stripe's page for the level the buyer chose, with their address already
+ * on it. The link's payment clock starts at the first one opened. */
 export let openCheckout = async (
   ports: ServicePorts,
   id: string,
   who: Who,
   urls: { success: string; cancel: string },
+  quote: string,
 ): Promise<{ url: string }> => {
-  let offer = await offerAt(ports, id)
-  if (!offer || ports.preview || offer.seller !== who.seller) {
+  let offer = await available(ports, id)
+  if (offer.seller !== who.seller) {
     throw new InputError('This checkout link is unavailable.')
   }
-  let eid = quoteId(id)
-  let [paid] = await ports.store.query<CollectedSale>(`.order.quote=${eid}`)
-  if (paid) throw new InputError('This book has already been paid for.')
+  let [row] = uuid(quote)
+    ? await ports.store.query<
+      { service_quote?: { snapshot: string }; print_quote?: Offered }
+    >(`.entity.eid=${quote}`)
+    : []
+  if (!row?.service_quote || row.print_quote?.checkout !== id) {
+    throw new InputError('Choose how to ship the book.')
+  }
+  let q: Quote = JSON.parse(row.service_quote.snapshot)
+  if (
+    q.document !== offer.document || q.revision !== offer.manifest.revision ||
+    q.subtotal !== offer.subtotal ||
+    Date.parse(q.expires) - Date.parse(ports.now()) < OPENS
+  ) {
+    throw new InputError(
+      'These shipping prices are out of date. Get them again for your address.',
+    )
+  }
   if (!offer.expires) {
-    // A retry and a second buyer opening the same link use the same expiry,
-    // quote and Stripe idempotency key, even before the redirect is recorded.
     let expires = new Date(Date.parse(ports.now()) + 23 * hour).toISOString()
     await ports.store.guarded([{
       entity: { eid: id },
       print_checkout: { expires },
       $was: { print_checkout: { expires: null } },
     }])
-    offer = (await offerAt(ports, id))!
   }
-  let expires = offer.expires!
-  if (Date.parse(expires) <= Date.parse(ports.now())) {
-    throw new InputError(
-      'This checkout expired. Ask PrintBound for a new link.',
-    )
-  }
-  if (offer.url) return { url: offer.url }
-  let q: SharedQuote = {
-    id: eid,
-    buyer: id,
-    source: offer.seller,
-    seller: offer.seller,
-    document: offer.document,
-    revision: offer.manifest.revision,
-    specification: offer.manifest.specification.sku,
-    name: offer.manifest.title,
-    quantity: 1,
-    currency: offer.currency,
-    subtotal: offer.subtotal,
-    shippingOptions: offer.shippingOptions,
-    expires,
-  }
-  await ports.issue(q)
-  await ports.store.apply([{
-    entity: { eid },
-    print_quote: { manifest: offer.manifest, checkout: id },
-  }])
-  let checkout = await ports.checkout(q, who, urls)
-  await ports.store.apply([{
-    entity: { eid: id },
-    print_checkout: { url: checkout.url },
-  }])
-  return checkout
+  return ports.checkout(q, who, urls)
 }
+
+type Offered = { checkout?: string; manifest: Prepared; print?: Print }
 
 type RateOrder =
   & Omit<
@@ -380,8 +421,10 @@ let delivery = (
   }
 }
 
-/** Settlement creates the very same print order the regular studio does.
- * Until payment there is no recipient or print order to approve. */
+/** Settlement creates the very same print order the regular studio does,
+ * to the address the buyer gave on our page, or, on a link opened before we
+ * asked for it, the one Stripe collected. Until payment there is no print
+ * order to approve. */
 export let receiveCheckout = async (
   ports: ServicePorts,
   id: string,
@@ -390,7 +433,7 @@ export let receiveCheckout = async (
     Partial<Order> & {
       wake?: object
       service_quote?: { snapshot: string }
-      print_quote?: { checkout?: string; manifest: Prepared }
+      print_quote?: Offered
     }
   >(`.entity.eid=${id}`)
   if (!row?.print_quote?.checkout || !row.service_quote) return false
@@ -399,10 +442,19 @@ export let receiveCheckout = async (
   if (!sale || ports.preview) {
     throw new Error('Missing verified shared checkout payment')
   }
-  let q: SharedQuote = JSON.parse(row.service_quote.snapshot)
+  let q: Quote = JSON.parse(row.service_quote.snapshot)
   let manifest = row.print_quote.manifest
-  let print = delivery(q, sale, manifest, ports.contact)
   let paid = sale.order
+  // A fixed quote's payment is read and checked by the fulfillment step.
+  let collected = q.shippingOptions && {
+    print: delivery(q as SharedQuote, sale, manifest, ports.contact),
+    print_paid: {
+      checkout: paid.session,
+      payment: paid.intent,
+      total: paid.total_cents,
+      currency: paid.currency,
+    },
+  }
   await ports.store.guarded([{
     entity: { eid: id },
     print_order: {
@@ -410,15 +462,10 @@ export let receiveCheckout = async (
       person: q.buyer,
       document: q.document,
       manifest,
-      print,
+      print: collected ? collected.print : row.print_quote.print,
       preview: false,
     },
-    print_paid: {
-      checkout: paid.session,
-      payment: paid.intent,
-      total: paid.total_cents,
-      currency: paid.currency,
-    },
+    ...(collected ? { print_paid: collected.print_paid } : {}),
     $was: { print_order: { quote: null } },
   }])
   return true

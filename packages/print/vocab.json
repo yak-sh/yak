@@ -3,7 +3,7 @@
   "$defs": {
     "print_checkout": {
       "$id": "urn:uuid:12ab44d7-d249-4716-96e7-36b8ccf0b3ff",
-      "description": "A private checkout link for one prepared edition, with fixed shipping options and its hosted session.",
+      "description": "A private checkout link for the newest shared edition of a book, at a fixed book price; shipping is quoted live for the buyer's address. shippingOptions and url are what a link sold by before it asked the address.",
       "properties": {
         "document": {
           "$id": "urn:uuid:e32f9be5-c03a-446a-b971-37adc3f7c8df",
@@ -539,7 +539,7 @@
     },
     "print_quoting": {
       "$id": "urn:uuid:35e23e07-8566-4c19-a897-ea060688e96a",
-      "description": "A buyer's quote request from the studio, checked when asked and priced by the app's next scheduled step; call is that step.",
+      "description": "A buyer's quote request from the studio or a shared checkout link (args.checkout, and the link as person), checked when asked and priced by the app's next scheduled step; call is that step.",
       "properties": {
         "args": {
           "$id": "urn:uuid:393c6818-5054-430b-ae76-31d798f0b392",

@@ -601,10 +601,24 @@ test('a physical checkout fixes its shipping address and charge, with retry iden
         country: 'US',
       },
     },
-    shipping: { name: 'Ground', cents: 500 },
+    shipping: {
+      name: 'Ground',
+      cents: 500,
+      estimate: { minimum: 3, maximum: 5 },
+    },
   })
   let body = s.asked[0].body
   equal(s.asked[0].key, 'quote_1')
+  let rate = 'shipping_options[0][shipping_rate_data][delivery_estimate]'
+  equal(
+    [
+      body[`${rate}[minimum][unit]`],
+      body[`${rate}[minimum][value]`],
+      body[`${rate}[maximum][value]`],
+    ],
+    ['day', '3', '5'],
+  )
+  equal('payment_method_types[0]' in body, false)
   equal(body['payment_intent_data[shipping][address][line1]'], '1 Main St')
   equal(
     body['shipping_options[0][shipping_rate_data][fixed_amount][amount]'],

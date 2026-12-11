@@ -31,12 +31,20 @@ let setup = () => {
     manifest,
     subtotal: 4999,
     currency: 'usd',
-    shippingOptions: [{
-      ...shipping,
-      cents: 650,
-      estimate: { minimum: 12, maximum: 17 },
-    }],
   }
+  // What the app's step prices a request on this link at: Standard and
+  // Express to the buyer's address.
+  let expires = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+  let levels = [
+    ['MAIL', 'Standard', 569, '2026-12-18', '2026-12-22'],
+    ['EXPRESS', 'Express (fastest)', 3574, '2026-12-12', '2026-12-14'],
+  ].map(([level, name, cents, earliest, latest]) => ({
+    id: crypto.randomUUID(),
+    shipping: { id: level, name, cents },
+    tax: 150,
+    total: 4999 + Number(cents) + 150,
+    arrival: { earliest, latest },
+  }))
   let price = {
     document,
     seller: app,
@@ -69,12 +77,28 @@ let setup = () => {
     [share, { print_checkout: offer }],
     [document, { print_document: { manifest } }],
     [quote, { service_quote: { snapshot: JSON.stringify(price) } }],
+    ['print_quote_step', { entity: { eid: crypto.randomUUID() } }],
+    ...levels.map((l): [string, Record<string, unknown>] => [l.id, {
+      service_quote: {
+        snapshot: JSON.stringify({
+          ...price,
+          id: l.id,
+          buyer: share,
+          source: app,
+          shipping: l.shipping,
+          tax: l.tax,
+          total: l.total,
+          expires,
+        }),
+      },
+      print_quote: { checkout: share, manifest },
+    }]),
   ])
   let status = {
     payment: undefined as 'paid' | 'refunded' | undefined,
     revoked: false,
   }
-  let calls: string[] = []
+  let calls: string[] = [], opened: string[] = []
   let env = {
     FILES: released,
     APP: {
@@ -92,7 +116,17 @@ let setup = () => {
           print_service: { contact: 'hello@printbound.net', margin: 2000 },
         }])
       }
-      if (filter.startsWith('.order.quote=')) {
+      if (filter.startsWith('.print_checkout.preview=')) {
+        let key = filter.split('=')[1]
+        return Response.json(
+          [...rows].flatMap(([eid, row]) =>
+            (row.print_checkout as { preview?: string })?.preview === key
+              ? [{ entity: { eid }, ...row }]
+              : []
+          ),
+        )
+      }
+      if (filter.startsWith('.order.buyer=')) {
         return Response.json(
           status.payment
             ? [{
@@ -111,9 +145,11 @@ let setup = () => {
       for (let patch of JSON.parse(String(init!.body)).entities) {
         let id = patch.entity.eid
         let previous = rows.get(id)
+        let asked = patch.print_quoting?.args.address
         rows.set(id, {
           ...previous,
           ...patch,
+          ...(asked ? { print_quoted: { quote: { levels, expires } } } : {}),
           ...(patch.print_checkout
             ? {
               print_checkout: {
@@ -131,8 +167,9 @@ let setup = () => {
     }
     if (url.pathname === '/pay/checkout') {
       let body = JSON.parse(String(init!.body))
-      equal(body.cancel, `checkout?book=${share}`)
+      ok(body.cancel.startsWith(`checkout?book=${share}&shipping=`))
       equal(body.success, `checkout?book=${share}&returned=1`)
+      opened.push(body.quote)
       return Response.json({ url: stripe })
     }
     return url.pathname === '/pay/artifacts/cover-preview'
@@ -157,6 +194,9 @@ let setup = () => {
   return {
     ask,
     share,
+    levels,
+    opened,
+    rows,
     status,
     book,
     document,
@@ -177,14 +217,19 @@ test('the checkout link gives a guest the selected edition and previews only', a
   let dom = parseHTML(await res.text()).document
   equal(dom.querySelector('h1')?.textContent, manifest.title)
   ok(dom.body.textContent?.includes('$49.99'))
-  ok(dom.body.textContent?.includes('Standard$6.50'))
-  ok(/Estimated arrival [A-Z][a-z]{2} \d+ – /.test(
-    dom.querySelector('.Slip_Note')?.textContent ?? '',
-  ))
-  ok(
-    dom.body.textContent?.includes(
-      'Lulu’s estimate for a book paid for today, not a promise',
+  equal(
+    [...dom.querySelectorAll<HTMLInputElement>('form input')].map((i) =>
+      i.name
     ),
+    [
+      'name',
+      'street1',
+      'street2',
+      'city',
+      'state_code',
+      'postcode',
+      'phone_number',
+    ],
   )
   // The page's own address, since the platform gives every page a base.
   equal(
@@ -210,22 +255,70 @@ test('the checkout link gives a guest the selected edition and previews only', a
   ])
 })
 
-test('only a same-origin form opens Stripe, and a return alone never confirms a payment', async () => {
-  let { ask, share, status, calls } = setup(), at = `checkout?book=${share}`
+let origin = { origin: new URL(place).origin }
+let address = {
+  name: 'Neal Reader',
+  street1: '800 Lincoln St',
+  city: 'Denver',
+  state_code: 'CO',
+  postcode: '80203',
+  phone_number: '303-555-0101',
+}
+let posted = (fields: Record<string, string>): RequestInit => ({
+  method: 'POST',
+  headers: origin,
+  body: new URLSearchParams(fields),
+})
+
+test('the buyer’s address is priced live, and Stripe opens at the level chosen with it', async () => {
+  let { ask, share, levels, opened, calls } = setup()
+  let at = `checkout?book=${share}`
   equal(
     (await ask(at, {
-      method: 'POST',
+      ...posted(address),
       headers: { origin: 'https://elsewhere.example' },
     })).status,
     403,
   )
-  let pay = () =>
-    ask(at, { method: 'POST', headers: { origin: new URL(place).origin } })
-  let redirected = await pay()
-  equal(redirected.status, 303)
-  equal(redirected.headers.get('location'), stripe)
-  equal((await pay()).headers.get('location'), stripe)
+  let priced = await ask(at, posted(address))
+  equal(priced.status, 303)
+  let here = new URL(priced.headers.get('location')!)
+  ok(here.searchParams.get('shipping'))
+  let dom = parseHTML(await (await ask(here.href)).text()).document
+  let text = dom.body.textContent ?? ''
+  ok(text.includes('Shipping to Neal Reader, 800 Lincoln St, Denver, CO 80203'))
+  ok(text.includes('Standard · $57.18'))
+  ok(text.includes('Estimated delivery Fri, Dec 18 to Tue, Dec 22'))
+  ok(text.includes('Express (fastest) · $87.23'))
+  ok(text.includes('not a promise'))
+  equal(
+    [...dom.querySelectorAll<HTMLInputElement>('input[name=quote]')].map((
+      i,
+    ) => i.value),
+    levels.map((l) => l.id),
+  )
+  let paying = await ask(here.href, posted({ quote: levels[1].id }))
+  equal(paying.status, 303)
+  equal(paying.headers.get('location'), stripe)
+  equal(opened, [levels[1].id])
   equal(calls.filter((path) => path === '/pay/checkout').length, 1)
+})
+
+test('an incomplete address is refused on the page with what was typed kept', async () => {
+  let { ask, share, calls } = setup(), at = `checkout?book=${share}`
+  let res = await ask(at, posted({ ...address, phone_number: '' }))
+  equal(res.status, 409)
+  let dom = parseHTML(await res.text()).document
+  ok(dom.body.textContent?.includes('Enter the full shipping address'))
+  equal(
+    dom.querySelector<HTMLInputElement>('input[name=street1]')?.value,
+    address.street1,
+  )
+  ok(!calls.includes('/pay/checkout'))
+})
+
+test('a return from Stripe alone never confirms a payment', async () => {
+  let { ask, share, status } = setup(), at = `checkout?book=${share}`
   let waiting = await (await ask(at + '&returned=1')).text()
   ok(waiting.includes('Checking your payment'))
   ok(!waiting.includes('Payment received'))
@@ -235,6 +328,7 @@ test('only a same-origin form opens Stripe, and a return alone never confirms a 
   ok(paid.includes('review the book before it goes to print'))
   ok(!paid.includes('private@example.net'))
   ok(!paid.includes('Continue to payment'))
+  ok(!paid.includes('Get shipping prices'))
 })
 
 test('a refunded checkout shows the refund and cannot start another payment', async () => {
@@ -245,20 +339,14 @@ test('a refunded checkout shows the refund and cannot start another payment', as
   let body = await page.text()
   ok(body.includes('Payment refunded'))
   ok(!body.includes('Payment received'))
-  ok(!body.includes('Continue to payment'))
+  ok(!body.includes('Get shipping prices'))
   ok(!body.includes('private@example.net'))
-  equal(
-    (await ask(at, {
-      method: 'POST',
-      headers: { origin: new URL(place).origin },
-    })).status,
-    200,
-  )
+  equal((await ask(at, posted(address))).status, 200)
   ok(!calls.includes('/pay/checkout'))
 })
 
-test('only an editor can share a prepared edition with its shipping quote', async () => {
-  let { ask, book, document, quote, owner } = setup()
+test('only an editor shares a prepared edition, on the link the book already has', async () => {
+  let { ask, book, document, quote, owner, share } = setup()
   let create = (role: string) =>
     ask('service/share_checkout', {
       method: 'POST',
@@ -269,7 +357,7 @@ test('only an editor can share a prepared edition with its shipping quote', asyn
   let res = await create('editor')
   equal(res.status, 200)
   let { url } = await res.json()
-  ok(url.startsWith(place + 'checkout?book='))
+  equal(url, place + `checkout?book=${share}`)
   equal((await ask(url)).status, 200)
 })
 
@@ -280,17 +368,11 @@ test('revoking the studio preview closes its checkout link and preview image', a
   status.revoked = true
   equal((await ask(at)).status, 410)
   equal((await ask(image)).status, 404)
-  equal(
-    (await ask(at, {
-      method: 'POST',
-      headers: { origin: new URL(place).origin },
-    })).status,
-    410,
-  )
+  equal((await ask(at, posted(address))).status, 410)
   ok(!calls.includes('/pay/checkout'))
 })
 
-test('sharing an updated studio edition does not change what an older checkout can sell', async () => {
+test('a link closes when its book moves to an edition not yet shared', async () => {
   let { ask, share, shareNewEdition } = setup(), at = `checkout?book=${share}`
   let dom = parseHTML(await (await ask(at)).text()).document
   let image = dom.querySelector<HTMLImageElement>('.Proof_Image')!.src

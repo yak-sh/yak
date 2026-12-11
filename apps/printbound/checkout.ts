@@ -3,14 +3,27 @@ import { AccessError, InputError } from '@yaks/print/refusal'
 import { runtime } from '@yaks/print/runtime'
 import { caller } from '@yaks/print/service'
 import {
+  type CheckoutShipping,
   createCheckout,
   openCheckout,
+  quoteCheckout,
   readCheckout,
+  readShipping,
   type SharedCheckout,
+  type ShippingLevel,
 } from '@yaks/print/shared-checkout'
+import type { Address } from '@yaks/print/lulu'
 import { store } from '@yaks/store'
 import { root } from '@yaks/store/request'
-import { Button, Card, ErrorNotice, Form, Notice } from '@yaks/ui/parts'
+import {
+  Button,
+  Card,
+  Check,
+  ErrorNotice,
+  Field,
+  Form,
+  Notice,
+} from '@yaks/ui/parts'
 import { h } from 'preact'
 import { createPreview, previewBook, readPreview } from './preview.ts'
 import { bookPage, Preview, previewPath } from './preview-view.ts'
@@ -56,14 +69,14 @@ let money = (cents: number, currency: string) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
     cents / 100,
   )
-
-// An estimate's dates as a person reads them: "Dec 23 – 28".
-let dates = ({ earliest, latest }: { earliest: string; latest: string }) =>
-  new Intl.DateTimeFormat('en-US', {
+// A date the printer gave, as the buyer reads one: "Tue, Dec 22".
+let day = (iso: string) =>
+  new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', {
+    weekday: 'short',
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
-  }).formatRange(new Date(earliest), new Date(latest))
+  })
 
 let edition = (manifest: SharedCheckout['manifest']) => {
   let product = products[manifest.specification.id]
@@ -73,11 +86,186 @@ let edition = (manifest: SharedCheckout['manifest']) => {
     .join(' · ')
 }
 
-let Buy = ({ book, at, returned, failed }: {
+/** What the buy card shows: where the buyer's shipping stands, what they
+ * typed when it was refused, and why. */
+type Asked = { shipping?: CheckoutShipping; typed?: Address; error?: string }
+
+// The address fields, named as Lulu takes them, each with an example, and
+// filled as a browser fills a shipping address.
+let fields: [keyof Address, string, Record<string, string>][] = [
+  ['name', 'Recipient’s name', {
+    placeholder: 'e.g. Maya Chen',
+    autocomplete: 'shipping name',
+  }],
+  ['street1', 'Street address', {
+    placeholder: 'e.g. 123 Oak Street',
+    autocomplete: 'shipping address-line1',
+  }],
+  ['street2', 'Apartment or unit', {
+    placeholder: 'e.g. Apt 2B',
+    autocomplete: 'shipping address-line2',
+  }],
+  ['city', 'City', {
+    placeholder: 'e.g. Kalamazoo',
+    autocomplete: 'shipping address-level2',
+  }],
+  ['state_code', 'State', {
+    placeholder: 'e.g. MI',
+    autocomplete: 'shipping address-level1',
+  }],
+  ['postcode', 'ZIP code', {
+    placeholder: 'e.g. 49007',
+    autocomplete: 'shipping postal-code',
+    inputmode: 'numeric',
+  }],
+  ['phone_number', 'Phone, for the carrier', {
+    placeholder: 'e.g. 269-555-0142',
+    autocomplete: 'shipping tel',
+    type: 'tel',
+  }],
+]
+
+let Where = ({ at, address }: { at: string; address?: Address }) =>
+  h(
+    Form,
+    { method: 'post', action: at },
+    fields.map(([name, title, props]) =>
+      h(
+        Form.Field,
+        { key: name },
+        h(
+          Form.Label,
+          { for: `to-${name}` },
+          name === 'street2'
+            ? [title + ' ', h(Form.Optional, {}, '(optional)')]
+            : title,
+        ),
+        h(Field, {
+          id: `to-${name}`,
+          name,
+          value: address?.[name] ?? '',
+          required: name !== 'street2',
+          placeholder: props.placeholder,
+          ...props,
+        }),
+      )
+    ),
+    h(
+      Form.Actions,
+      {},
+      h(Button, { mod: 'go', type: 'submit' }, 'Get shipping prices'),
+    ),
+  )
+
+let To = ({ address: a }: { address: Address }) =>
+  h(
+    Notice,
+    {},
+    `Shipping to ${a.name}, ${a.street1}${
+      a.street2 ? ', ' + a.street2 : ''
+    }, ${a.city}, ${a.state_code} ${a.postcode}`,
+  )
+
+let Levels = ({ at, levels, cost }: {
+  at: string
+  levels: ShippingLevel[]
+  cost: (cents: number) => string
+}) =>
+  h(
+    Form,
+    { method: 'post', action: at },
+    h(
+      Form.Field,
+      { as: 'fieldset' },
+      h(Form.Label, { as: 'legend' }, 'Shipping, with estimated delivery'),
+      levels.map((l, n) =>
+        h(
+          Check,
+          { key: l.id },
+          h(Check.Input, {
+            type: 'radio',
+            name: 'quote',
+            value: l.id,
+            checked: n === 0,
+          }),
+          h(
+            'span',
+            null,
+            h('b', null, `${l.shipping.name} · ${cost(l.total)}`),
+            ' ',
+            h(
+              Check.Note,
+              null,
+              `Estimated delivery ${day(l.arrival.earliest)} to ${
+                day(l.arrival.latest)
+              }`,
+            ),
+          ),
+        )
+      ),
+      h(Form.Hint, {}, 'Each price is the total: the book, shipping and tax.'),
+    ),
+    h(
+      Notice,
+      {},
+      'You pay on the next page, which already has your address. Delivery dates are the printer’s estimates, not a promise.',
+    ),
+    h(
+      Form.Actions,
+      {},
+      h(Button, { mod: 'go', type: 'submit' }, 'Continue to payment'),
+    ),
+  )
+
+let Shipping = ({ at, asked, cost }: {
+  at: string
+  asked: Asked
+  cost: (cents: number) => string
+}) => {
+  let { shipping, typed, error } = asked
+  let refused = error && h(ErrorNotice, {}, error)
+  if (shipping?.levels) {
+    let here = `${at}&shipping=${shipping.id}`
+    return [
+      h(To, { address: shipping.address }),
+      refused,
+      h(Levels, { at: here, levels: shipping.levels, cost }),
+      h(
+        'details',
+        {},
+        h('summary', {}, 'Ship somewhere else'),
+        h(Where, { at, address: typed ?? shipping.address }),
+      ),
+    ]
+  }
+  if (shipping?.pending) {
+    return [
+      h(To, { address: shipping.address }),
+      h(
+        Notice,
+        { role: 'status' },
+        'Getting shipping prices for this address.',
+      ),
+      h(Button, { href: `${at}&shipping=${shipping.id}` }, 'Check again'),
+    ]
+  }
+  return [
+    h(
+      Notice,
+      {},
+      'Enter the address the book goes to, in the U.S., for its shipping prices and delivery dates.',
+    ),
+    refused,
+    shipping?.failed && h(ErrorNotice, {}, shipping.failed),
+    h(Where, { at, address: typed ?? shipping?.address }),
+  ]
+}
+
+let Buy = ({ book, at, returned, asked }: {
   book: SharedCheckout
   at: string
   returned: boolean
-  failed: boolean
+  asked: Asked
 }) => {
   if (book.status === 'refunded') {
     return h(Card, {}, cardHead('Payment refunded'))
@@ -125,42 +313,8 @@ let Buy = ({ book, at, returned, failed }: {
     Card,
     {},
     cardHead('Price and shipping'),
-    h(
-      Slip,
-      {},
-      line('One copy', cost(book.subtotal), 'total'),
-      book.shippingOptions.map((option) =>
-        h(
-          Slip.Line,
-          {},
-          h(Slip.Name, {}, option.name),
-          h(Slip.Value, {}, cost(option.cents)),
-          option.arrival &&
-            h(Slip.Note, {}, `Estimated arrival ${dates(option.arrival)}`),
-        )
-      ),
-    ),
-    h(
-      Notice,
-      {},
-      'Shipping rates include estimated tax. Choose a shipping option for the lower 48 U.S. states and enter your address on Stripe.',
-      book.shippingOptions.some((option) => option.arrival) &&
-        ' Arrival dates are Lulu’s estimate for a book paid for today, not a promise.',
-    ),
-    failed && h(
-      ErrorNotice,
-      {},
-      'We couldn’t open checkout. Try again or contact PrintBound.',
-    ),
-    h(
-      Form,
-      { method: 'post', action: at },
-      h(
-        Form.Actions,
-        {},
-        h(Button, { mod: 'go', type: 'submit' }, 'Continue to payment'),
-      ),
-    ),
+    h(Slip, {}, line('One copy', cost(book.subtotal), 'total')),
+    h(Shipping, { at, asked, cost }),
   )
 }
 
@@ -170,7 +324,7 @@ let page = (
   book: SharedCheckout,
   preview: NonNullable<Awaited<ReturnType<typeof readPreview>>>,
   returned: boolean,
-  failed = false,
+  asked: Asked = {},
 ) => {
   let at = new URL(path(book.id), base).href
   let images = new URL(previewPath(book.preview), base)
@@ -195,7 +349,7 @@ let page = (
         h(
           Desk.Aside,
           { id: 'buy', 'aria-label': 'Price and checkout' },
-          h(Buy, { book, at, returned, failed }),
+          h(Buy, { book, at, returned, asked }),
         ),
       ),
       h(
@@ -207,7 +361,16 @@ let page = (
   )
 }
 
-/** A bearer link to the selected edition's studio preview and checkout. */
+let refusal = (error: unknown) => {
+  if (error instanceof AccessError || error instanceof InputError) {
+    return error.message
+  }
+  throw error
+}
+
+/** A bearer link to the newest shared edition's preview and checkout: the
+ * buyer's address is asked here, shipping is priced live for it, and Stripe
+ * opens at the level chosen with that address already on it. */
 export let checkoutDoor = async (
   request: Request,
   env: Environment,
@@ -233,40 +396,53 @@ export let checkoutDoor = async (
   ) {
     return unavailable(home.href, request)
   }
-  if (request.method !== 'POST' || book.status !== 'available') {
-    return html(
+  let asked = params.get('shipping')
+  let shipping = asked && book.status === 'available'
+    ? await readShipping(ports, id, asked).catch((error) => {
+      refusal(error)
+      return undefined
+    })
+    : undefined
+  let show = async (state: Asked, status = 200) =>
+    html(
       request,
       await page(
         env.FILES,
         home.href,
-        book,
+        book!,
         preview,
         params.get('returned') === '1',
+        state,
       ),
+      status,
     )
+  let go = (location: string) =>
+    new Response(null, { status: 303, headers: { ...headers, location } })
+  if (request.method !== 'POST' || book.status !== 'available') {
+    return show({ shipping })
   }
+  let form = Object.fromEntries(
+    [...await request.formData()].flatMap(([key, value]) =>
+      typeof value === 'string' ? [[key, value]] : []
+    ),
+  )
   try {
-    let cancel = path(id)
-    let { url } = await openCheckout(ports, id, caller(request), {
-      success: cancel + '&returned=1',
-      cancel,
-    })
-    return new Response(null, {
-      status: 303,
-      headers: { ...headers, location: url },
-    })
-  } catch (error) {
-    if (!(error instanceof AccessError || error instanceof InputError)) {
-      throw error
+    if (form.quote) {
+      let here = path(id) + (shipping ? `&shipping=${shipping.id}` : '')
+      let { url } = await openCheckout(ports, id, caller(request), {
+        success: path(id) + '&returned=1',
+        cancel: here,
+      }, form.quote)
+      return go(url)
     }
+    let priced = await quoteCheckout(ports, id, form)
+    return go(new URL(`${path(id)}&shipping=${priced.id}`, home).href)
+  } catch (error) {
+    let said = refusal(error)
     book = await readCheckout(ports, id)
-    return book
-      ? html(
-        request,
-        await page(env.FILES, home.href, book, preview, false, true),
-        409,
-      )
-      : unavailable(home.href, request)
+    if (!book) return unavailable(home.href, request)
+    let typed = form.quote ? undefined : form as unknown as Address
+    return show({ shipping, typed, error: said }, 409)
   }
 }
 

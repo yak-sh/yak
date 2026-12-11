@@ -16,9 +16,12 @@ import { commands, quoteStep, type ServicePorts } from './service.ts'
 import {
   createCheckout,
   openCheckout,
+  quoteCheckout,
   readCheckout,
+  readShipping,
   receiveCheckout,
 } from './shared-checkout.ts'
+import type { Quote } from '@yaks/host/payments'
 import { AccessError, InputError } from './refusal.ts'
 import { type Print, ProviderError } from './lulu.ts'
 import type { Pricing } from './pricing.ts'
@@ -58,6 +61,7 @@ let vocab = loadVocab([toolsDoc, kernelDoc, provenanceDoc, idDoc, wakeDoc, {
         intent: { type: 'string' },
         currency: { type: 'string' },
         total_cents: { type: 'integer' },
+        status: { type: 'string' },
         shipping_cents: { type: 'integer' },
         shipping_level: { type: 'string' },
         destination: { type: 'object' },
@@ -217,55 +221,67 @@ let order = (document: string, extra = {}) => ({
   ...extra,
 })
 
-test('a shared quote reuses its checkout, then materializes only the verified Stripe delivery', async () => {
-  let { ask, ports, document, g } = await fixture(() => Promise.resolve(1860))
+// A link to the fixture's book, priced from a studio quote at every level.
+let share = async (
+  { ask, ports, document }: Awaited<ReturnType<typeof fixture>>,
+  preview = crypto.randomUUID(),
+) => {
   let quoted = await ask('quote', order(document, { shipping: '' }), who) as {
     levels: { id: string }[]
   }
-  let preview = crypto.randomUUID()
-  let { id } = await createCheckout(
-    ports,
-    document,
-    quoted.levels.map((level) => level.id),
-    who,
-    preview,
+  let references = quoted.levels.map((level) => level.id)
+  return (await createCheckout(ports, document, references, who, preview)).id
+}
+
+let urls = { success: 'checkout?returned=1', cancel: 'checkout' }
+let denver = {
+  name: 'Delivery Recipient',
+  street1: '800 Lincoln St',
+  street2: 'Apt 5',
+  city: 'Denver',
+  state_code: 'co',
+  postcode: '80203',
+  phone_number: '303-555-0101',
+}
+
+test('a shared link prices every level live at the buyer’s address and opens Stripe at the one chosen, with that address', async () => {
+  let built = await fixture(() => Promise.resolve(1860))
+  let { ports, g } = built, id = await share(built)
+  equal((await readCheckout(ports, id))?.subtotal, 4999)
+  await assertRejects(
+    () => quoteCheckout(ports, id, { ...denver, phone_number: '' }),
+    InputError,
   )
+  let shipping = await quoteCheckout(ports, id, denver)
+  equal(shipping.address.state_code, 'CO')
+  equal(shipping.address.country_code, 'US')
   equal(
-    (await readCheckout(ports, id))?.shippingOptions.map((rate) => rate.cents),
-    [719, 1049, 2149, 3724],
+    shipping.levels?.map((
+      l,
+    ) => [l.shipping.name, l.total, l.shipping.estimate]),
+    [
+      ['Standard', 4999 + 569 + 150, { minimum: 9, maximum: 13 }],
+      ['Priority mail', 4999 + 899 + 150, { minimum: 7, maximum: 10 }],
+      ['Expedited', 4999 + 1999 + 150, { minimum: 5, maximum: 7 }],
+      ['Express (fastest)', 4999 + 3574 + 150, { minimum: 3, maximum: 5 }],
+    ],
   )
-  // Lulu's dates fix how many days each takes, so a later reader of the link
-  // is shown dates as many days after it reads them.
-  let shown = await readCheckout(ports, id)
-  equal(shown?.shippingOptions.map((rate) => rate.estimate), [
-    { minimum: 9, maximum: 13 },
-    { minimum: 7, maximum: 10 },
-    { minimum: 5, maximum: 7 },
-    { minimum: 3, maximum: 5 },
-  ])
-  equal(
-    shown?.shippingOptions.map((rate) => rate.arrival),
-    Object.values(LEVELS).map(([, earliest, latest]) => ({ earliest, latest })),
+  equal(await readShipping(ports, id, shipping.id), shipping)
+  await assertRejects(
+    () => readShipping(ports, crypto.randomUUID(), shipping.id),
+    InputError,
   )
-  equal(
-    (await readCheckout({ ...ports, now: () => '2026-12-11T09:00:00Z' }, id))
-      ?.shippingOptions[3].arrival,
-    { earliest: '2026-12-14', latest: '2026-12-16' },
-  )
-  let opens = 0, quote = ''
+  let express = shipping.levels!.at(-1)!
+  let opened: Quote[] = []
   ports.checkout = (q) => {
-    opens++
-    quote = q.id
-    return Promise.resolve({ url: 'https://pay.invalid/session' })
+    opened.push(q)
+    return Promise.resolve({ url: `https://pay.invalid/${q.id}` })
   }
-  let urls = { success: 'checkout?returned=1', cancel: 'checkout' }
   equal(
-    await openCheckout(ports, id, { seller }, urls),
-    await openCheckout(ports, id, { seller }, urls),
+    await openCheckout(ports, id, { seller }, urls, express.id),
+    { url: `https://pay.invalid/${express.id}` },
   )
-  equal(opens, 1)
-  equal(await g.read(whole('.print_order')), [])
-  let destination = {
+  equal(opened[0].destination, {
     name: 'Delivery Recipient',
     phone: '303-555-0101',
     address: {
@@ -276,8 +292,95 @@ test('a shared quote reuses its checkout, then materializes only the verified St
       postal_code: '80203',
       country: 'US',
     },
-  }
+  })
+  equal(opened[0].total, 4999 + 3574 + 150)
+  await assertRejects(
+    () =>
+      openCheckout(ports, crypto.randomUUID(), { seller }, urls, express.id),
+    InputError,
+  )
+  equal(await g.read(whole('.print_order')), [])
   await g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    order: {
+      quote: express.id,
+      buyer: id,
+      source: seller,
+      document: opened[0].document,
+      revision: 'r',
+      session: 'paid-session',
+      intent: 'paid-intent',
+      currency: 'usd',
+      status: 'paid',
+      total_cents: express.total,
+      shipping_cents: 3574,
+    },
+  }])
+  await receiveCheckout(ports, express.id)
+  let paid = await ports.orders.read(express.id)
+  equal(paid.print_order.print.shipping, 'EXPRESS')
+  equal(paid.print_order.print.address, shipping.address)
+  equal((await readCheckout(ports, id))?.status, 'paid')
+  await assertRejects(() => quoteCheckout(ports, id, denver), InputError)
+  await assertRejects(
+    () => openCheckout(ports, id, { seller }, urls, express.id),
+    InputError,
+  )
+})
+
+test('shipping prices too close to expiry, or for an earlier edition, are priced again', async () => {
+  let built = await fixture(() => Promise.resolve(1860))
+  let { ports, g } = built, preview = crypto.randomUUID()
+  let id = await share(built, preview)
+  let [first] = (await quoteCheckout(ports, id, denver)).levels!
+  let now = ports.now
+  ports.now = () => '2026-12-09T15:40:00Z'
+  await assertRejects(
+    () => openCheckout(ports, id, { seller }, urls, first.id),
+    InputError,
+  )
+  ports.now = now
+  let { manifest } = (await readCheckout(ports, id))!
+  let next = crypto.randomUUID()
+  await g.apply([{
+    entity: { eid: next },
+    print_preparation: { person: who.person },
+    print_document: { manifest: { ...manifest, revision: 's' } },
+  }])
+  equal(await share({ ...built, document: next }, preview), id)
+  equal((await readCheckout(ports, id))?.document, next)
+  await assertRejects(
+    () => openCheckout(ports, id, { seller }, urls, first.id),
+    InputError,
+  )
+})
+
+test('a link Stripe collected the address for still becomes the print order Stripe delivered', async () => {
+  let built = await fixture(() => Promise.resolve(1860))
+  let { ports, g, document } = built, id = await share(built)
+  let quote = crypto.randomUUID()
+  let manifest = (await readCheckout(ports, id))!.manifest
+  await g.apply([{
+    entity: { eid: quote },
+    service_quote: {
+      snapshot: JSON.stringify({
+        id: quote,
+        buyer: id,
+        source: seller,
+        seller,
+        document,
+        revision: 'r',
+        specification: 'hardcover-sku',
+        name: manifest.title,
+        quantity: 1,
+        currency: 'usd',
+        subtotal: 4999,
+        shippingOptions: [{ id: 'EXPRESS', name: 'Express', cents: 3724 }],
+        expires: '2026-12-10T14:00:00Z',
+      }),
+    },
+    print_quote: { manifest, checkout: id },
+  }, {
     entity: { eid: crypto.randomUUID() },
     order: {
       quote,
@@ -288,32 +391,36 @@ test('a shared quote reuses its checkout, then materializes only the verified St
       session: 'paid-session',
       intent: 'paid-intent',
       currency: 'usd',
+      status: 'paid',
       total_cents: 4999 + 3724,
       shipping_cents: 3724,
       shipping_level: 'EXPRESS',
-      destination,
+      destination: {
+        name: 'Delivery Recipient',
+        phone: '303-555-0101',
+        address: {
+          line1: '800 Lincoln St',
+          city: 'Denver',
+          state: 'CO',
+          postal_code: '80203',
+          country: 'US',
+        },
+      },
     },
   }])
   await receiveCheckout(ports, quote)
   let paid = await ports.orders.read(quote)
-  equal(paid.print_order.print.shipping, 'EXPRESS')
   equal(paid.print_order.print.address, {
-    name: destination.name,
-    street1: destination.address.line1,
-    street2: destination.address.line2,
+    name: 'Delivery Recipient',
+    street1: '800 Lincoln St',
     city: 'Denver',
     state_code: 'CO',
     postcode: '80203',
     country_code: 'US',
-    phone_number: destination.phone,
+    phone_number: '303-555-0101',
   })
   equal(paid.print_paid?.total, 8723)
   equal(paid.print_approved, undefined)
-  equal((await readCheckout(ports, id))?.status, 'paid')
-  await assertRejects(
-    () => openCheckout(ports, id, { seller }, urls),
-    InputError,
-  )
 })
 
 test('a studio quote is priced by the scheduled step and read back with its delivery dates', async () => {

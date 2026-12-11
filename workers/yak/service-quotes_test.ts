@@ -70,6 +70,22 @@ test('a physical quote binds the buyer, caller, document, destination and quanti
   ) throws(() => checkedQuote(quote, who, changed, now))
   throws(() => checkedQuote(quote, who, {}, now + 3600_000))
   throws(() => checkedQuote({ ...quote, total: 2600 }, who, {}, now))
+  for (
+    let estimate of [
+      { minimum: 3, maximum: 2 },
+      { minimum: 1.5, maximum: 2 },
+      { minimum: 1, maximum: 400 },
+    ]
+  ) {
+    throws(() =>
+      checkedQuote(
+        { ...quote, shipping: { ...quote.shipping, estimate } },
+        who,
+        {},
+        now,
+      )
+    )
+  }
 })
 
 test('a persisted quote retries unchanged and refuses a new price under its identity', async () => {
@@ -111,6 +127,17 @@ test('quoted checkout charges shipping and tax once, and its receipt points to t
   equal(sale.bps, 250)
   equal(sale.destination, quote.destination)
   equal(sale.key, quote.id)
+  let estimate = { minimum: 3, maximum: 5 }
+  equal(
+    quotedSale({ ...quote, shipping: { ...quote.shipping, estimate } }, {
+      space: 's',
+      app: 'a',
+      bps: 0,
+      done: 'd',
+      cancel: 'c',
+    }).shipping,
+    { name: 'Ground', cents: 500, estimate },
+  )
   let order = quotedOrder(quote, paid)
   equal([order.source, order.quote, order.document, order.revision], [
     quote.source,

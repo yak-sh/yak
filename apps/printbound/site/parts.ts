@@ -223,11 +223,9 @@ export let Proof:
     )
 
 /** What a quote or an order comes to: each `Line` a `Name` beside its
- * `Value`, the `total` said large, and a `Note` under the two where it has
- * more to say. */
-export let Slip: Part & Record<'Line' | 'Name' | 'Value' | 'Note', Part> =
-  block(
-    'dl',
-    'Slip',
-    { Line: 'div', Name: 'dt', Value: 'dd', Note: 'dd' },
-  )
+ * `Value`, the `total` said large. */
+export let Slip: Part & Record<'Line' | 'Name' | 'Value', Part> = block(
+  'dl',
+  'Slip',
+  { Line: 'div', Name: 'dt', Value: 'dd' },
+)

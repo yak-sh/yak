@@ -16,19 +16,13 @@ import {
   progress,
   retryAbsent,
 } from './fulfillment.ts'
-import {
-  type Address,
-  type Level,
-  type Print,
-  ProviderError,
-  validPrint,
-} from './lulu.ts'
-import { shipping } from './layout.ts'
+import { type Address, type Print, ProviderError, validPrint } from './lulu.ts'
 import { token } from '@yaks/graph/sha256'
 import type { Store } from '@yaks/store'
 import { allowed } from '@yaks/store/caller'
 import { price, type Pricing } from './pricing.ts'
-import { receiveCheckout } from './shared-checkout.ts'
+import { leveled, levelQuotes, queue, type Quoting, settle } from './quotes.ts'
+import { priceCheckout, receiveCheckout } from './shared-checkout.ts'
 
 export type Prepared = Manifest & {
   title: string
@@ -199,20 +193,6 @@ let ordering = async (
   return { person, document, manifest, print }
 }
 
-let words = (level: string) => shipping[level] ?? level
-let either = (all: string[]) =>
-  all.length < 2
-    ? all.join('')
-    : `${all.slice(0, -1).join(', ')} or ${all.at(-1)}`
-
-/** Why a book can't go at the chosen level, and the levels it can go at. */
-let unshipped = (level: string, offered: Level[]) =>
-  offered.length
-    ? `Lulu doesn't ship this book to this address by ${words(level)}. Choose ${
-      either(offered.map((o) => words(o.level)))
-    }.`
-    : "Lulu doesn't ship this book to this address."
-
 /** The quote itself, priced at the printer: only the app's own scheduled
  * step calls it, since a buyer's request may not call out to Lulu. One
  * level asked answers its quote; none asked answers a quote for each level
@@ -223,93 +203,19 @@ let priced = async (
   who: Who,
 ) => {
   let { person, document, manifest, print } = await ordering(ports, args, who)
-  let offered = await ports.printer.levels(print)
-  let chosen = print.shipping
-    ? offered.filter((o) => o.level === print.shipping)
-    : offered
-  if (!chosen.length) throw new InputError(unshipped(print.shipping, offered))
-  let prints = chosen.map((o) => ({ ...print, shipping: o.level }))
-  let costs = await Promise.all(prints.map((p) => ports.printer.quote(p)))
-  let expires = new Date(Date.parse(ports.now()) + 60 * 60_000).toISOString()
-  let quotes = await Promise.all(chosen.map(async ({ level, arrival }, n) => {
-    let cost = costs[n], print = prints[n]
-    let items = price(
-      ports.pricing,
-      cost.subtotal - cost.shipping,
-      manifest.specification.id,
-      print.quantity,
-    )
-    let quote: Quote = {
-      id: crypto.randomUUID(),
-      buyer: person,
-      source: who.seller,
-      seller: who.seller,
-      name: manifest.title,
-      document,
-      revision: manifest.revision,
-      specification: manifest.specification.sku,
-      quantity: print.quantity,
-      currency: cost.currency.toLowerCase(),
-      destination: {
-        name: print.address.name,
-        phone: print.address.phone_number,
-        address: {
-          line1: print.address.street1,
-          ...(print.address.street2 ? { line2: print.address.street2 } : {}),
-          city: print.address.city,
-          state: print.address.state_code,
-          postal_code: print.address.postcode,
-          country: print.address.country_code,
-        },
-      },
-      shipping: { id: level, name: words(level), cents: cost.shipping },
-      subtotal: items,
-      tax: cost.tax,
-      total: items + cost.shipping + cost.tax,
-      expires,
-    }
-    await ports.issue(quote)
-    await ports.store.apply([{
-      entity: { eid: quote.id },
-      print_quote: { manifest, print, arrival },
-    }])
-    // When the book arrives is up to Lulu and the carrier, so the quote says
-    // whose estimate its dates are: never the seller's promise.
-    return { ...quote, arrival: { ...arrival, estimated_by: 'the printer' } }
-  }))
-  if (print.shipping) return { ...quotes[0], preview: ports.preview }
-  let [first] = quotes
-  return {
+  let quotes = await levelQuotes(ports, {
+    buyer: person,
+    seller: who.seller,
     document,
-    revision: first.revision,
-    name: first.name,
-    quantity: first.quantity,
-    currency: first.currency,
-    destination: first.destination,
-    subtotal: first.subtotal,
-    expires,
-    preview: ports.preview,
-    levels: quotes.map(({ id, shipping, tax, total, arrival }) => ({
-      id,
-      shipping,
-      tax,
-      total,
-      arrival,
-    })),
-  }
-}
-
-type QuotingRow = {
-  entity: { eid: string }
-  print_quoting: {
-    args: Record<string, unknown>
-    call: string
-    person: string
-    via?: string
-    seller: string
-  }
-  print_quoted?: { quote: Record<string, unknown> }
-  print_quoting_failed?: { reason: string }
+    manifest,
+    print,
+    subtotal: (cost) =>
+      price(ports.pricing, cost, manifest.specification.id, print.quantity),
+    expires: new Date(Date.parse(ports.now()) + 60 * 60_000).toISOString(),
+  })
+  return print.shipping
+    ? { ...quotes[0], preview: ports.preview }
+    : { ...leveled(quotes), preview: ports.preview }
 }
 
 /** A quote the app prices as itself, for a buyer on its own pages: their
@@ -321,29 +227,18 @@ let quoteLater = async (
   who: Who,
 ) => {
   let { person } = await ordering(ports, args, who)
-  let [tool] = await ports.store.query<{ entity: { eid: string } }>(
-    '.tool.name=print_quote_step',
-  )
-  if (!tool) throw new Error('The print quote command is not installed')
-  let eid = crypto.randomUUID(), call = crypto.randomUUID()
-  await ports.store.apply([{
-    entity: { eid },
-    print_quoting: {
-      args,
-      call,
-      person,
-      via: who.via,
-      seller: who.seller,
-    },
-  }, {
-    entity: { eid: call },
-    call: { to: tool.entity.eid, source: eid, args: { request: eid } },
-  }])
-  return { id: eid, pending: true }
+  // Only what `ordering` reads: a shared checkout's request is its own kind.
+  let { document, quantity, address, shipping } = args
+  let id = await queue(ports, { document, quantity, address, shipping }, {
+    person,
+    via: who.via,
+    seller: who.seller,
+  })
+  return { id, pending: true }
 }
 
 let quoting = async (ports: ServicePorts, value: unknown) => {
-  let [row] = await ports.store.query<QuotingRow>(`.entity.eid=${id(value)}`)
+  let [row] = await ports.store.query<Quoting>(`.entity.eid=${id(value)}`)
   if (!row?.print_quoting) throw new InputError('Request a print quote first')
   return row
 }
@@ -363,13 +258,6 @@ let quoteStatus = async (
   return row.print_quoted?.quote ?? { id: row.entity.eid, pending: true }
 }
 
-// How long `quote` waits for the app to price its request before answering
-// it pending, for `quote_status` to read once it is priced: by the clock,
-// and inside the shortest time the platform gives an app's worker to answer
-// a caller (@yaks/platform/app-worker `workerWaits.service`), past which the
-// caller is told the worker did not answer at all.
-let QUOTE_WAIT = 4_000, QUOTE_POLL = 500
-
 /** A quote in one call: the request is priced by the app's own step, as a
  * studio quote is, and read back once it is. Every caller asks this way, an
  * assistant through the connector and the app's own pages alike. */
@@ -379,12 +267,7 @@ let quoted = async (
   who: Who,
 ) => {
   let { id } = await quoteLater(ports, args, who)
-  let until = Date.parse(ports.now()) + QUOTE_WAIT
-  for (;;) {
-    let quote = await quoteStatus(ports, { request: id }, who)
-    if (!quote.pending || Date.parse(ports.now()) >= until) return quote
-    await ports.sleep(QUOTE_POLL)
-  }
+  return settle(ports, () => quoteStatus(ports, { request: id }, who))
 }
 
 export let quoteStep = async (
@@ -395,7 +278,9 @@ export let quoteStep = async (
   if (row.print_quoted || row.print_quoting_failed) return { done: true }
   let { args, person, via, seller } = row.print_quoting
   try {
-    let quote = await priced(ports, args, { person, via, seller })
+    let quote = args.checkout
+      ? await priceCheckout(ports, args)
+      : await priced(ports, args, { person, via, seller })
     await ports.store.apply([{ entity: row.entity, print_quoted: { quote } }])
   } catch (error) {
     if (
@@ -416,7 +301,7 @@ let purchased = async (
   who: Who,
 ) => {
   let person = requirePerson(who), quoteId = id(args.quote)
-  let [row] = await ports.store.query<QuoteRow & Partial<QuotingRow>>(
+  let [row] = await ports.store.query<QuoteRow & Partial<Quoting>>(
     `.entity.eid=${quoteId}`,
   )
   // A quote answered pending is named by its request until it is priced:

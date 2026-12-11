@@ -206,12 +206,6 @@
   color: var(--text);
   text-align: right;
 }
-.Slip_Note {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--small);
-}
 .Slip_Value-total {
   font-family: var(--display);
   font-size: var(--h2);

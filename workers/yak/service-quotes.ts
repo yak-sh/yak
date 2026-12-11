@@ -75,6 +75,7 @@ let exactPrice = (q: Extract<Quote, { destination: Shipping }>) => {
   }
   if (
     !q.shipping?.id || !q.shipping.name ||
+    (q.shipping.estimate !== undefined && !days(q.shipping.estimate)) ||
     ![q.subtotal, q.shipping.cents, q.tax, q.total].every(cents) ||
     q.total <= 0 || q.total != q.subtotal + q.shipping.cents + q.tax
   ) refuse('quote total must include its subtotal, shipping and tax')
@@ -196,7 +197,11 @@ export let quotedSale = (
     ? { shippingOptions: q.shippingOptions, cardOnly: true }
     : {
       destination: q.destination,
-      shipping: { name: q.shipping.name, cents: q.shipping.cents },
+      shipping: {
+        name: q.shipping.name,
+        cents: q.shipping.cents,
+        ...(q.shipping.estimate ? { estimate: q.shipping.estimate } : {}),
+      },
     }),
   expires: q.expires,
   done: at.done,
