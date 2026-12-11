@@ -15,9 +15,9 @@ guide:
     picker; upload() for one file and the ./api/blob URL its bytes are served
     from; MCP uploads from ChatGPT or local files, inbound email fallback,
     attachment and image rows, embedded file metadata, resumable multipart
-    uploads, who may upload, deleting an upload, the vocab.json
-    size and type limits, image sizes served with ?width= from the kept
-    original and ?download, a photo gallery without duplicate rows, and publish() for a public file at a path
+    uploads, who may upload, deleting an upload, vocab.json
+    size and type limits, ?width= image sizes, ?download of the original,
+    a photo gallery without duplicate rows, and publish() for a public file at a path
     of the app's URL, before the app's worker and regardless of its access.
 ---
 
