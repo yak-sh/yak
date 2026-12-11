@@ -24,10 +24,11 @@ on that record.
   entry, comment or letter it answers. A notification carrying it tells its
   reader the answer to what they wrote, and is shown as its own words.
 - `subscription{actor, target, mode}` records whether an actor watches (`watch`)
-  or mutes (`mute`) a target. The actor is the entity identifying the recipient.
-  An absent mode neither watches nor mutes. Personal `opened{at, by, via}` and
-  `archived{at, by, via}` marks from [@yaks/kernel](../kernel) sit on this row,
-  not on the target; clearing the mode preserves attention.
+  or mutes (`mute`) a target, or named it in its own words (`mention`). The
+  actor is the entity identifying the recipient. An absent mode neither watches
+  nor mutes. Personal `opened{at, by, via}` and `archived{at, by, via}` marks
+  from [@yaks/kernel](../kernel) sit on this row, not on the target; clearing
+  the mode preserves attention.
 - `chat{actor, target}` records an open conversation with a target.
 - `whereabouts{person, channel, place, state, at}` records where a person is
   available on one channel, as it last changed: the Operator's page of the space

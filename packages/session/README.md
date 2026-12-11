@@ -1115,10 +1115,9 @@ execution belongs to `@yaks/process`; command-line agent execution belongs to
 A task's watchers hear it change. They are the session that filed it, the
 session holding its claim (a run spawned on it takes one), the people who
 commented on it, and each actor a `subscription` (@yaks/notify) has watching it,
-which is how a session asks to watch; an actor muting it hears nothing.
-Mentioning a task's id, or being told it, watches nothing. When the task is
-completed, cancelled or answered, or someone comments on it, `session_watch`
-knocks each watcher once:
+which is how a session asks to watch; an actor muting it hears nothing. When the
+task is completed, cancelled, answered or reopened, or someone comments on it,
+`session_watch` knocks each watcher once:
 
 ```text
 knock K-9 at S-4: T-8 completed by Jeff: Give the Worker a token
@@ -1126,6 +1125,16 @@ knock K-9 at S-4: T-8 completed by Jeff: Give the Worker a token
 
 A knock about a comment carries the comment's words whole, so its reader needs
 no second command to read it.
+
+A session whose own words name a task watches it by mention: an id in its
+output, in a comment written through it, or in a brief it hands another agent
+(`session_mention` writes a `subscription` in mode `mention`, once, and never
+over one the session already holds). Reading a task, or being told its id,
+watches nothing. A session watching by mention hears the task's state, not its
+traffic: the task completed, cancelled, answered or reopened, and a person's own
+comment on it, while the session can hear. So an ask an operator lists for a
+person reaches it the moment the person does it, and an agent's comment on a
+task named in passing wakes nobody.
 
 A watcher's session is knocked while it can hear. Once it is over, the knock
 goes to its project's operator (the live session a person opened for that

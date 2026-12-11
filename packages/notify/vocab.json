@@ -157,9 +157,10 @@
           "type": "string",
           "enum": [
             "watch",
-            "mute"
+            "mute",
+            "mention"
           ],
-          "description": "watch: notify this actor. mute: do not"
+          "description": "watch: notify this actor. mute: do not. mention: the actor named it in its own words, and hears its state changes and people's own comments, not agents' traffic"
         }
       },
       "description": "one actor’s attention to one entity; mode watches or mutes it, and archived/opened marks on this row record putting away or reading its thread"

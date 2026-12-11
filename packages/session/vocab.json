@@ -1421,8 +1421,22 @@
       "changed": [
         "filed.assignee"
       ],
+      "removed": [
+        "completed",
+        "cancelled"
+      ],
       "target": ".task|.comment",
-      "description": "knock the sessions watching a task when it is completed, cancelled or answered, or commented on: the session that filed it, those that mention its id, the people who commented on it and the actors subscribed to watch it. A person hears through the session standing for their conversation with their assistant in another store, and that session hears only news: the task finishing, the task newly assigned to that person (which knocks that session alone), or a comment answering one of the person's own; no other comment knocks it. A session that is over is told through its project's operator. One knock per target and change, none for the writer's own or its subagents', none for what a managed run's receipt tells the session it knocks: the receipt comment itself, and the run completing or cancelling its task, none to the operator a helper writes for, and none for a mark naming nobody who made it, which records another store's act"
+      "description": "knock the sessions watching a task when it is completed, cancelled, answered or reopened, or commented on: the session that filed it, the session holding it, the people who commented on it and the actors subscribed to watch it. A session whose own words named it (session_mention) hears it completed, cancelled, answered or reopened, and a person's own comment on it, while that session can hear. A person hears through the session standing for their conversation with their assistant in another store, and that session hears only news: the task finishing, the task newly assigned to that person (which knocks that session alone), or a comment answering one of the person's own; no other comment knocks it. A session that is over is told through its project's operator. One knock per target and change, none for the writer's own or its subagents', none for what a managed run's receipt tells the session it knocks: the receipt comment itself, and the run completing or cancelling its task, none to the operator a helper writes for, and none for a mark naming nobody who made it, which records another store's act"
+    },
+    "session_mention": {
+      "effect": true,
+      "created": [
+        "output",
+        "comment",
+        "call"
+      ],
+      "target": ".output .entry.session|.comment .created.via.session|.call.name=Agent,Task,SendMessage,session_spawn,session_new,session_send,conversation_send,mcp__tasks__session_spawn,mcp__tasks__session_new,mcp__tasks__session_send,mcp__tasks__conversation_send",
+      "description": "the session whose own words these are (its output, a comment written through it, a brief it hands another agent) watches each task they name by mention: a subscription in mode mention, once per session and task, never over one it already holds"
     },
     "session_start": {
       "effect": true,

@@ -298,9 +298,10 @@ let roots = async (
   return out
 }
 
-/** The `runs` edges `clause` picks, each with its ends. */
+/** The `runs` edges `clause` picks, each with its ends: none in a store
+ * without edges. */
 let ran = async (g: Routing, clause: Clause): Promise<Bundle[]> =>
-  g.vocab.comp('runs')
+  g.vocab.comp('runs') && g.vocab.comp('edge')
     ? await g.read(and(present('runs'), clause, fields('edge.from', 'edge.to')))
     : []
 

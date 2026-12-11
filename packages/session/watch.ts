@@ -1,12 +1,18 @@
 // Who hears a task change. A task's watchers are the session that filed it,
 // the session holding it (its claim, which a run spawned on it takes), and
 // each actor whose @yaks/notify `subscription` watches it, which is how a
-// session asks to watch; an actor muting it hears nothing. Mentioning a task,
-// or being told its id, watches nothing: that would wake every helper and
-// lander that ever read it on each later comment.
+// session asks to watch; an actor muting it hears nothing.
 // A person who commented on it watches it too: they spoke to that work.
-// When the task is completed, cancelled or answered, or someone comments on
-// it, `session_watch` knocks each of them once (./listen.ts says the knock).
+// When the task is completed, cancelled, answered or reopened, or someone
+// comments on it, `session_watch` knocks each of them once (./listen.ts says
+// the knock).
+//
+// A session whose own words named the task watches it by mention
+// (./mention.ts), and hears its state, not its traffic: the task completed,
+// cancelled, answered or reopened, and a person's own comment on it. An
+// agent's comment knocks it nowhere, since a task named in passing would
+// otherwise wake its namer on each later comment, and once it is over it is
+// told nothing, through its operator or otherwise.
 //
 // A knock goes to the watcher's session while it can hear, and once that
 // session is over, to its project's operator: the session a person opened for
@@ -134,11 +140,12 @@ export let standingFor = async (
     ))[0]?.entity.eid
     : undefined
 
-/** Everyone watching `task`, as sessions or actors, and those muting it. */
+/** Everyone watching `task`, as sessions or actors, those muting it, and
+ * the sessions watching it by mention (./mention.ts). */
 export let watchers = async (
   g: G,
   task: Bundle,
-): Promise<{ watching: Eid[]; muting: Set<Eid> }> => {
+): Promise<{ watching: Eid[]; muting: Set<Eid>; mentioning: Eid[] }> => {
   let made = comp(task, 'created')
   return {
     watching: [
@@ -150,6 +157,7 @@ export let watchers = async (
       ].filter(Boolean)),
     ],
     muting: new Set(await subscribed(g, task.entity.eid, 'mute')),
+    mentioning: await subscribed(g, task.entity.eid, 'mention'),
   }
 }
 
@@ -411,6 +419,23 @@ let marked = (g: G, task: Bundle): Change | undefined => {
   }
 }
 
+// A task a mark was taken off, open again, by whoever took it off. Like a
+// mark, one taken off by nobody named is another store's act, and its own.
+let reopened = (g: G, task: Bundle, moved: Moved): Change | undefined => {
+  if (task.completed || task.cancelled) return
+  let touched = comp(task, 'updated')
+  let by = moved.actor?.by ?? str(touched.by)
+  let via = moved.actor?.via ?? str(touched.via)
+  if (!by && !via) return
+  return {
+    key: `${task.entity.eid} reopened ${moved.at ?? str(touched.at)}`,
+    what: `${human(g.vocab)(task)} reopened`,
+    text: str(comp(task, 'doc').title),
+    by,
+    via,
+  }
+}
+
 // An open task's assignment to a person, as it stands: to whom, and by its
 // last writer. `at` is when the commit that assigned it owed its run, so each
 // assignment is a change of its own and a run tried again is the same one.
@@ -440,15 +465,23 @@ let assigned = async (
 }
 
 /** The change a run of `session_watch` is for: the component that moved
- * (`filed` for an assignment) and when its commit owed the run. */
-export type Moved = { name?: string; at?: string }
+ * (`filed` for an assignment), how (`removed` for a mark taken off), when its
+ * commit owed the run, and who wrote that commit. */
+export type Moved = {
+  name?: string
+  kind?: string
+  at?: string
+  actor?: { by?: Eid; via?: Eid }
+}
+
+let MARKS = ['completed', 'cancelled']
 
 /**
- * The knocks a change to a task owes its watchers: the task itself (a mark)
- * or a comment on it. None where `eid` is neither, the change is not one a
- * watcher hears, or every watcher wrote it or was told already. Where what
- * `moved` is the task's `filed`, the change is its assignment, owed to the
- * person it names alone.
+ * The knocks a change to a task owes its watchers: the task itself (a mark,
+ * or a mark taken off) or a comment on it. None where `eid` is neither, the
+ * change is not one a watcher hears, or every watcher wrote it or was told
+ * already. Where what `moved` is the task's `filed`, the change is its
+ * assignment, owed to the person it names alone.
  *
  * ```ts
  * import { knocks } from '@yaks/session'
@@ -480,25 +513,42 @@ export let knocks = async (
       by: str(made.by),
       via: str(made.via),
     }
+    : moved.kind == 'removed' && MARKS.includes(moved.name ?? '')
+    ? reopened(g, task, moved)
     : marked(g, task)
   if (!change) return []
-  let { watching, muting } = await watchers(g, task)
+  let { watching, muting, mentioning } = await watchers(g, task)
   if (given) watching = [given.to]
   let replied = row.comment ? await answered(g, row) : ''
+  let [writer] = change.via ? await g.get([change.via], [SESSION]) : []
+  let [author] = row.comment && !writer?.[SESSION] && change.by &&
+      g.vocab.comp('person')
+    ? await g.get([change.by], ['person'])
+    : []
+  // Who watches by mention alone hears the task's state and a person's own
+  // words, never an assignment or an agent's comment.
+  let heard = given || (row.comment && !author?.person)
+    ? []
+    : mentioning.filter((w) => !watching.includes(w))
   // A person's comment reaches the session that filed the task, and the one
   // holding it, through ./listen.ts already.
-  let [writer] = change.via ? await g.get([change.via], [SESSION]) : []
   if (row.comment && !writer?.[SESSION]) {
     let told = [str(comp(task, 'created').via), str(comp(task, CLAIM).session)]
     watching = watching.filter((w) => !told.includes(w))
+    heard = heard.filter((w) => !told.includes(w))
   }
   let own = change.via ? await writers(g, change.via) : new Set<Eid>()
   let knows = await told(g, row, task.entity.eid, change.via)
   watching = watching.filter((w) => !own.has(w))
+  heard = heard.filter((w) => !own.has(w))
   let worked = !!row.comment && (await taken(g, [eid])).has(eid)
   let stands = await standing(g, change.via)
-  let to = (await targets(g, watching, muting, !worked, change.by))
-    .filter((t) => !own.has(t) && !stands(t))
+  let to = [
+    ...new Set([
+      ...await targets(g, watching, muting, !worked, change.by),
+      ...heard.length ? await targets(g, heard, muting, false, change.by) : [],
+    ]),
+  ].filter((t) => !own.has(t) && !stands(t))
   // The person each target stands for, if it stands for one.
   let stood = new Map(
     (to.length ? await g.get(to, [SESSION]) : []).map((b) => [

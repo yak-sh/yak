@@ -60,12 +60,12 @@ let office = async (filer = 'worker', more: Bundle[] = []) => {
     vocab,
     plugins: [ids(vocab), fx],
   })
-  let { session_watch } = running(g, {
+  let { session_watch, session_mention } = running(g, {
     holder: 'w',
     model: () => Promise.reject(new Error('no turn is taken here')),
     tools: [],
   })
-  fx.handle({ session_watch })
+  fx.handle({ session_watch, session_mention })
   await g.apply([
     { entity: { eid: 'p' }, project: {} },
     {
@@ -152,7 +152,15 @@ test("a mark naming nobody who made it, another store's act at its time, knocks 
   equal(await o.g.read('.knock'), [])
 })
 
-test('the session holding the task hears it; one told or mentioning its id does not', async () => {
+// What `session` said: an output in its log naming the task.
+let says = (session: string, body: string, seq = 1): Bundle => ({
+  entity: { eid: `${session}-${seq}` },
+  entry: { session, seq },
+  output: {},
+  content: { body },
+})
+
+test('the session holding the task hears it, and one that named it; one told its id does not', async () => {
   let o = await office()
   await o.g.apply([
     agent('holder'),
@@ -160,21 +168,83 @@ test('the session holding the task hears it; one told or mentioning its id does 
     agent('helper'),
     { entity: { eid: 't' }, claim: { session: 'holder', at: 'now' } },
     {
-      entity: { eid: 'said' },
-      entry: { session: 'talker', seq: 1 },
-      output: {},
-      content: { body: `${o.id} still waits on Jeff` },
-    },
-    {
       entity: { eid: 'told' },
       entry: { session: 'helper', seq: 1 },
       content: { body: `land ${o.id}` },
     },
   ], { trusted: true })
+  await o.write([says('talker', `${o.id} still waits on Jeff`)])
+  await o.write([says('talker', `Still waiting on ${o.id}`, 2)])
   await o.write(done)
   equal((await o.heard('holder')).length, 1)
-  equal(await o.heard('talker'), [])
+  equal(await o.heard('talker'), [`${o.id} completed by Jeff: ${TITLE}`])
   equal(await o.heard('helper'), [])
+})
+
+test("a session that named a task hears a person's comment and its reopening, not an agent's comment or its own act", async () => {
+  let o = await office()
+  await o.g.apply([agent('talker')], { trusted: true })
+  await o.write([says('talker', `Waiting on ${o.id} for you`)])
+  await o.write(comment('c1', 'landed 1234abc'), {
+    by: 'taskmaster',
+    via: 'worker',
+  })
+  equal(await o.heard('talker'), [])
+  await o.write(comment('c2', 'the vault one'))
+  let [c2] = await o.g.get(['c2'])
+  equal(await o.heard('talker'), [
+    `${human(vocab)(c2)} on ${o.id} by Jeff: the vault one`,
+  ])
+  await o.write(done, { by: 'taskmaster', via: 'talker' })
+  equal(await o.heard('talker'), [])
+  await o.heard('worker')
+  await o.write([{ entity: { eid: 't' }, completed: null }])
+  equal(await o.heard('talker'), [`${o.id} reopened by Jeff: ${TITLE}`])
+  equal(await o.heard('worker'), [`${o.id} reopened by Jeff: ${TITLE}`])
+})
+
+test('a session over hears nothing of a task it named, nor does its operator', async () => {
+  let o = await office()
+  await o.write([says('gone', `Waiting on ${o.id}`)])
+  await o.write(done)
+  equal(await o.heard('gone'), [])
+  equal(await o.heard('operator'), [])
+})
+
+test("a session's comment and brief watch what they name by mention; a mute stands", async () => {
+  let o = await office()
+  await o.g.apply([
+    agent('talker'),
+    { entity: { eid: 'u' }, task: {}, doc: { title: 'Another' } },
+    { entity: { eid: 'v' }, task: {}, doc: { title: 'Muted' } },
+    {
+      entity: { eid: 'm' },
+      subscription: { actor: 'talker', target: 'v', mode: 'mute' },
+    },
+  ], { trusted: true })
+  let [u, v] = await o.g.get(['u', 'v'])
+  await o.write([{
+    entity: { eid: 'c1' },
+    comment: { target: 'u' },
+    doc: { body: `see ${o.id}` },
+  }], { by: 'taskmaster', via: 'talker' })
+  await o.write([{
+    entity: { eid: 'brief' },
+    entry: { session: 'talker', seq: 1 },
+    call: {
+      name: 'Agent',
+      args: { prompt: `Work ${human(vocab)(u)}, then ${human(vocab)(v)}` },
+    },
+  }])
+  equal(
+    (await o.g.read('.subscription.actor=talker&.order=subscription.target'))
+      .map((b) => b.subscription),
+    [
+      { actor: 'talker', target: 't', mode: 'mention' },
+      { actor: 'talker', target: 'u', mode: 'mention' },
+      { actor: 'talker', target: 'v', mode: 'mute' },
+    ],
+  )
 })
 
 for (
