@@ -23,9 +23,19 @@ export let isImageSource = (mime: string) => sourceTypes.has(mime)
 let label = 'blob-image-source'
 let hour = 60 * 60 * 1000
 
+/** Pixels cut from a picture before it is resized, as Cloudflare's `trim`. */
+export type Trim = { left: number; top: number; width: number; height: number }
+
 export type Images = {
   input(stream: ReadableStream<Uint8Array>): {
-    transform(options: { width: number; height: number; fit: 'scale-down' }): {
+    transform(
+      options: {
+        width: number
+        height: number
+        fit: 'scale-down'
+        trim?: Trim
+      },
+    ): {
       output(
         options: { format: string; quality: number; anim: boolean },
       ): Promise<{
@@ -33,6 +43,9 @@ export type Images = {
       }>
     }
   }
+  info?(stream: ReadableStream<Uint8Array>): Promise<
+    { width: number; height: number } | { format: 'image/svg+xml' }
+  >
 }
 
 type Source = { app: string; sha: string; mime: string; until: number }
@@ -72,6 +85,57 @@ export let imageWidth = (request: Request): number | false | null => {
   let width = Number(value)
   return widths.has(width) && String(width) == value ? width : false
 }
+
+/** A region of a picture, as fractions of its width and height. */
+export type Crop = Trim
+
+/// imageCrop(new Request('https://a.b/?crop=0.5,0,0.50,1')) -> { left: 0.5, top: 0, width: 0.5, height: 1 }
+/// imageCrop(new Request('https://a.b/?crop=0.6,0,0.5,1')) -> false
+/// imageCrop(new Request('https://a.b/?crop=0,0,0,1')) -> false
+/// imageCrop(new Request('https://a.b/')) -> null
+/** The region `?crop=left,top,width,height` asks for, within the picture. */
+export let imageCrop = (request: Request): Crop | false | null => {
+  let value = new URL(request.url).searchParams.get('crop')
+  if (value == null) return null
+  let parts = value.split(',')
+  if (parts.length != 4 || !parts.every((part) => /^[\d.]+$/.test(part))) {
+    return false
+  }
+  let [left, top, width, height] = parts.map(Number)
+  return width > 0 && height > 0 && left + width <= 1 && top + height <= 1
+    ? { left, top, width, height }
+    : false
+}
+
+/// trim({ left: 0.5, top: 0.1, width: 0.5, height: 0.8 }, { width: 101, height: 50 }) -> { left: 51, top: 5, width: 50, height: 40 }
+/** The pixels `crop` covers in a picture of `size`. */
+export let trim = (
+  crop: Crop,
+  size: { width: number; height: number },
+): Trim => {
+  let left = Math.round(crop.left * size.width)
+  let top = Math.round(crop.top * size.height)
+  return {
+    left,
+    top,
+    width: Math.max(
+      1,
+      Math.round((crop.left + crop.width) * size.width) - left,
+    ),
+    height: Math.max(
+      1,
+      Math.round((crop.top + crop.height) * size.height) - top,
+    ),
+  }
+}
+
+// How a crop is named in a size's key and tag.
+let cropped = (crop?: Crop | null) =>
+  crop ? `-c${[crop.left, crop.top, crop.width, crop.height].join(',')}` : ''
+
+/** A crop asked of a picture the image binding cannot measure: none is
+ * bound, or the picture is past its input limit. */
+export class Uncroppable extends Error {}
 
 export let isRaster = (mime: string) => raster.has(mime)
 
@@ -120,11 +184,13 @@ export let transformImage = async (
   width: number,
   images: Images,
   output = format,
+  trim?: Trim,
 ): Promise<Response> =>
   (await images.input(source).transform({
     width,
     height: width,
     fit: 'scale-down',
+    ...trim && { trim },
   }).output({ format: output, quality, anim: false })).response()
 
 /** Read an oriented, bounded raster through the platform's image decoder. */
@@ -210,22 +276,44 @@ export let kept = async (
 
 /** Where a picture's size is kept, under the uploads' `prefix` so erasing
  * them erases it too. */
-export let sizeKey = (prefix: string, sha: string, width: number) =>
-  `${prefix}.sizes/v1/${sha}/${width}-q${quality}.webp`
+export let sizeKey = (
+  prefix: string,
+  sha: string,
+  width: number,
+  crop?: Crop | null,
+) => `${prefix}.sizes/v1/${sha}/${width}${cropped(crop)}-q${quality}.webp`
 
+/** `source` at `width`, cropped first to `crop`: by the binding when it can
+ * take the picture, else by Cloudflare's resizer at `remote`, which cannot
+ * measure a picture to crop it. */
 export let resizeImage = async (
   source: Response,
   width: number,
   images: Images | undefined,
   remote: () => Promise<Response>,
+  crop?: Crop | null,
 ): Promise<Response> => {
   if (!source.body) return source
   let size = Number(source.headers.get('content-length'))
-  if (!images || !size || size > IMAGE_INPUT_LIMIT) {
+  if (!images || !size || size > IMAGE_INPUT_LIMIT || crop && !images.info) {
     await source.body.cancel()
+    if (crop) {
+      throw new Uncroppable(
+        images?.info
+          ? 'This picture is too large to crop.'
+          : 'Pictures cannot be cropped here.',
+      )
+    }
     return await remote()
   }
-  return await transformImage(source.body, width, images)
+  if (!crop) return await transformImage(source.body, width, images)
+  let [probe, body] = source.body.tee()
+  let measured = await images.info!(probe)
+  if (!('width' in measured)) {
+    await body.cancel()
+    throw new Uncroppable('A vector picture has no pixels to crop.')
+  }
+  return await transformImage(body, width, images, format, trim(crop, measured))
 }
 
 type ImageFetch = (
@@ -282,9 +370,10 @@ export let imageReply = async (
   tag: string | null | undefined,
   transform: () => Promise<Response>,
   cache = 'private, max-age=31536000, immutable',
+  crop?: Crop | null,
 ): Promise<Response> => {
   let etag = tag
-    ? `W/"${tag.replaceAll('"', '')}-webp-${width}-${quality}"`
+    ? `W/"${tag.replaceAll('"', '')}-webp-${width}${cropped(crop)}-${quality}"`
     : null
   let headers = new Headers({
     'cache-control': cache,
@@ -332,7 +421,8 @@ export let imageSource = async (
   return new Response(result.body, { status: result.status, headers })
 }
 
-/** A picture's sizes, asked for at `?width=`: each made once and kept in
+/** A picture's sizes, asked for at `?width=` and cropped first to any
+ * `?crop=` (`imageCrop`): each made once and kept in
  * `sizes` (its uploads' store and prefix) where one is given, so it is served
  * from there after; else made on every request. */
 export let imageVariant = (
@@ -351,8 +441,16 @@ async (request, sha, meta, read) => {
   if (width === false) {
     return json(400, 'image_width', 'Choose a supported image width.')
   }
+  let crop = imageCrop(request)
+  if (crop === false) {
+    return json(
+      400,
+      'image_crop',
+      'Give a crop as left,top,width,height fractions of the image.',
+    )
+  }
   let mime = meta.mime
-  if (poster && mime?.startsWith('video/')) {
+  if (poster && !crop && mime?.startsWith('video/')) {
     return await poster(request, sha, width, mime)
   }
   if (!mime || !isRaster(mime)) {
@@ -365,27 +463,36 @@ async (request, sha, meta, read) => {
       if (!secret) throw new Error('No signing key for image transformations')
       let url = new URL(at + sha, request.url)
       return await remoteBlobImage(url, app, sha, mime, secret, width, send)
-    })
+    }, crop)
   }
-  return await imageReply(
-    request,
-    width,
-    meta.etag,
-    sizes
-      ? async () => {
-        let size = await kept(
-          sizes.store,
-          sizeKey(sizes.prefix, sha, width),
-          format,
-          make,
-        )
-        return new Response(await size.read(), {
-          headers: {
-            'content-type': format,
-            'content-length': String(size.size),
-          },
-        })
-      }
-      : make,
-  )
+  try {
+    return await imageReply(
+      request,
+      width,
+      meta.etag,
+      sizes
+        ? async () => {
+          let size = await kept(
+            sizes.store,
+            sizeKey(sizes.prefix, sha, width, crop),
+            format,
+            make,
+          )
+          return new Response(await size.read(), {
+            headers: {
+              'content-type': format,
+              'content-length': String(size.size),
+            },
+          })
+        }
+        : make,
+      undefined,
+      crop,
+    )
+  } catch (error) {
+    if (error instanceof Uncroppable) {
+      return json(413, 'image_crop', error.message)
+    }
+    throw error
+  }
 }

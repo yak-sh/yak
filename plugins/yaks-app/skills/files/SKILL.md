@@ -1029,6 +1029,11 @@ the stored original, which is never changed:
   is never larger than the original. It is a WebP.
 - It works for png, jpeg, gif, webp and avif. Any other file is
   `415 image_type`. For a video, it is a frame of the video at that width.
+- `&crop=left,top,width,height` cuts a region out of the image before it is
+  sized: each number a fraction of the image's width or height, so
+  `?width=480&crop=0.5,0,0.5,1` is its right half, 480 pixels wide. A crop
+  outside the image is `400 image_crop`. Images over 20 MB, and videos, have no
+  crops.
 - It is read with the upload's own permissions, and the browser keeps it for a
   year.
 - `?download` answers the original's bytes as a download, under the name it was
@@ -1515,8 +1520,8 @@ The HTTP endpoints, under the app's own `/api/`:
 ## Limitations
 
 - **Image sizes come in fixed widths.** `?width=` answers 240 to 2048 pixels
-  (Image sizes, above), as WebP, for png, jpeg, gif, webp and avif. There is no
-  crop and no other format.
+  (Image sizes, above), as WebP, for png, jpeg, gif, webp and avif, cropped to a
+  region by `&crop=`. There is no other format.
 - **No listing of the bucket.** `.attachment` is the listing of uploads, and
   bytes that no row names are not served at any address. Deleting an upload's
   content row puts it in recoverable trash (Deleting an upload, above).

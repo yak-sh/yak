@@ -4,6 +4,7 @@ import { test } from '@yaks/testing'
 import type { Quote } from '@yaks/host/payments'
 import { APPROVE, REJECT, runtime } from './runtime.ts'
 import type { Order } from './fulfillment.ts'
+import { front, products } from './layout.ts'
 
 // A live seller whose platform refuses the checkout: the refusal's own
 // sentence reaches the error the app reports, not a bare status.
@@ -271,17 +272,18 @@ test('a shared book’s receipt says what it is, shows its cover and says what h
     base: new URL('https://printbound.net/'),
     success: (order) => `receipt?order=${order}`,
     cancel: 'studio',
-    picture: (preview, edition, page) => `${preview}/${edition}/${page}`,
+    picture: (preview, edition, page, region) =>
+      `${preview}/${edition}/${page}/${Object.values(region!)}`,
   })
   let manifest = {
     specification: { id: 'hardcover' },
-    pages: [{ role: 'interior' }, { role: 'cover' }],
+    pages: [...Array(32).fill({ role: 'interior' }), { role: 'cover' }],
   } as unknown as Parameters<typeof ports.receipt>[0]
   let next = 'PrintBound checks every page of your book by hand. ' +
     'Then the printer prints and binds it, and ships it to you.'
   assertEquals(ports.receipt(manifest, { preview: 'k', document: 'd' }), {
     format: '9×7 premium hardcover',
-    image: 'k/d/1',
+    image: `k/d/32/${Object.values(front(products.hardcover, 32))}`,
     next,
     contact: 'hello@printbound.net',
   })

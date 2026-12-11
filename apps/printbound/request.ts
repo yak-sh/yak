@@ -9,10 +9,11 @@ export let seller = (request: Request): Seller => ({
   base: root(request),
   success: (order) => `receipt?order=${encodeURIComponent(order)}`,
   cancel: 'studio',
-  picture: (preview, edition, page) =>
+  picture: (preview, edition, page, region) =>
     pageImage(
       `${previewPath(preview)}&edition=${encodeURIComponent(edition)}`,
       page,
       480,
+      region,
     ),
 })

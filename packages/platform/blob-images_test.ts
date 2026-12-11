@@ -114,6 +114,53 @@ test('a size is made once and kept beside the uploads', async () => {
   ])
 })
 
+test('a crop is measured, cut before the resize and kept apart from the whole', async () => {
+  let files = new Map<string, Uint8Array<ArrayBuffer>>()
+  let variant = imageVariant(
+    app,
+    at,
+    {
+      info: async (stream) => {
+        equal(await new Response(stream).text(), 'original')
+        return { width: 200, height: 100 }
+      },
+      input: (stream) => ({
+        transform: ({ width, trim }) => ({
+          output: async () => {
+            await stream.cancel()
+            return {
+              response: () =>
+                new Response(`${JSON.stringify(trim)} at ${width}`, {
+                  headers: { 'content-type': 'image/webp' },
+                }),
+            }
+          },
+        }),
+      }),
+    },
+    secret,
+    undefined,
+    undefined,
+    { store: shelf(files), prefix: 'album/blobs/' },
+  )
+  let ask = async (query: string, size = 8) => {
+    let answer = (await variant(
+      request(query),
+      sha,
+      meta,
+      () => Promise.resolve(photo('original', size)),
+    ))!
+    return [answer.status, await answer.text()]
+  }
+  let half = '?width=480&crop=0.5,0.1,0.5,0.8'
+  let cut = '{"left":100,"top":10,"width":100,"height":80} at 480'
+  equal(await ask(half), [200, cut])
+  equal(await ask('?width=480'), [200, 'undefined at 480'])
+  equal(files.size, 2)
+  equal((await ask('?width=480&crop=0.5,0,0.6,1'))[0], 400)
+  equal((await ask('?width=480&crop=0,0,0.5,1', 21_000_000))[0], 413)
+})
+
 test('an oversized image uses a signed, app-scoped Cloudflare source', async () => {
   let read = (asked: string) => {
     equal(asked, sha)

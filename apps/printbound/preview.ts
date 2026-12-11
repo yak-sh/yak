@@ -94,24 +94,32 @@ export let readPreview = async (
     : null
 }
 
-// A page's picture, at `width` when one is asked for: resized by the
-// platform, so a phone loads what it shows. Asked for within an edition, it
-// never changes, so the browser keeps it.
+// A page's picture, at `width` and cut to `crop` when they are asked for:
+// resized and cropped by the platform, so a phone or a receipt loads what it
+// shows. Asked for within an edition, it never changes, so the browser keeps
+// it.
 let picture = async (
   request: Request,
   env: Environment,
   document: Manifest,
   index: string,
-  width: string | null,
+  sized: URLSearchParams,
   kept: boolean,
 ) => {
   let page = /^\d+$/.test(index) ? document.pages[Number(index)] : undefined
-  if (!page || width !== null && !/^\d+$/.test(width)) {
+  let width = sized.get('width'), crop = sized.get('crop')
+  if (
+    !page || width !== null && !/^\d+$/.test(width) ||
+    crop !== null && (width === null || !/^[\d.,]+$/.test(crop))
+  ) {
     return new Response(null, { status: 404, headers })
   }
+  let asked = new URLSearchParams()
+  if (width !== null) asked.set('width', width)
+  if (crop !== null) asked.set('crop', crop)
   let file = await env.APP.fetch(
     `/pay/artifacts/${encodeURIComponent(page.blob)}` +
-      (width === null ? '' : `?width=${width}`),
+      (asked.size ? `?${asked}` : ''),
   )
   let type = file.headers.get('content-type')?.split(';')[0]
   if (!file.ok || !type || !/^image\/(?:png|jpeg|webp)$/.test(type)) {
@@ -160,7 +168,7 @@ export let previewDoor = async (request: Request, env: Environment) => {
       env,
       preview.document,
       index,
-      params.get('width'),
+      params,
       edition !== null,
     )
   }

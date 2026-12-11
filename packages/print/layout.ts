@@ -182,6 +182,21 @@ export let geometry = (spec: Product, pages: number): Geometry => {
   }
 }
 
+/// front(products.text, 120) -> { x: 0.5131, y: 0.0135, width: 0.4769, height: 0.973 }
+/** Where the front cover sits, to its trim, on the wrap of `spec` around
+ * `pages` interior pages, as fractions of the wrap's width and height. */
+export let front = (spec: Product, pages: number): Box => {
+  let wrap = geometry(spec, pages)
+  let share = (part: number, whole: number) =>
+    Math.round(part / whole * 1e4) / 1e4
+  return {
+    x: share(wrap.front, wrap.width),
+    y: share(wrap.edge, wrap.height),
+    width: share(spec.width, wrap.width),
+    height: share(spec.height, wrap.height),
+  }
+}
+
 export let fit = (
   width: number,
   height: number,

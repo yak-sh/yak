@@ -123,6 +123,10 @@ test('the studio owner can share, update and revoke only the prepared preview', 
     'private, max-age=31536000, immutable',
   )
   equal(artifacts.splice(1), [`${first.page}?width=480`])
+  let front = `&edition=${first.id}&page=0&width=480&crop=0.5,0,0.5,1`
+  equal((await preview(key, front)).status, 200)
+  equal(artifacts.splice(1), [`${first.page}?width=480&crop=0.5%2C0%2C0.5%2C1`])
+  equal((await preview(key, '&page=0&crop=0.5,0,0.5,1')).status, 404)
   equal((await preview(key, '&page=0&width=big')).status, 404)
   equal((await preview(key, '&page=4')).status, 404)
   equal(

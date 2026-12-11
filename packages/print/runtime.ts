@@ -15,7 +15,7 @@ import {
 import { type Binding, Refusal, type Store, store } from '@yaks/store'
 import { repository } from './orders.ts'
 import { documents } from './render.ts'
-import { format, products } from './layout.ts'
+import { type Box, format, front, products } from './layout.ts'
 import { advance, type Draft, type PageSource, start } from './document.ts'
 import { type ServicePorts } from './service.ts'
 import { InputError } from './refusal.ts'
@@ -41,8 +41,14 @@ export type Seller = {
   success: (order: string) => string
   cancel: string
   /** Where page `page` of the edition `edition` shared at `preview` is
-   * shown as a picture, relative to the app's root. */
-  picture?: (preview: string, edition: string, page: number) => string
+   * shown as a picture, relative to the app's root; only its `region`, in
+   * fractions of the page, when one is given. */
+  picture?: (
+    preview: string,
+    edition: string,
+    page: number,
+    region?: Box,
+  ) => string
 }
 type Settings = {
   print_service: {
@@ -503,11 +509,19 @@ export let runtime = async (
     receipt: (manifest, shared) => {
       let spec = products[manifest.specification.id]
       let cover = manifest.pages.findIndex((page) => page.role === 'cover')
+      let pages = manifest.pages.filter((page) => page.role === 'interior')
       return {
         ...(spec ? { format: format(spec) } : {}),
-        ...(shared && seller.picture && cover >= 0
+        // The book's front, as it lies on the shelf; the wrap's back comes
+        // first and shrinks to a strip.
+        ...(shared && seller.picture && spec && cover >= 0
           ? {
-            image: seller.picture(shared.preview, shared.document, cover),
+            image: seller.picture(
+              shared.preview,
+              shared.document,
+              cover,
+              front(spec, pages.length),
+            ),
           }
           : {}),
         next: `${seller.name} checks every page of your book by hand. ` +

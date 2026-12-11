@@ -16,9 +16,18 @@ type Leaf = Parameters<typeof seen>[0] & { width?: number; height?: number }
 let WIDTHS = [360, 480, 640, 960, 1280, 1600, 2048]
 let FULL = WIDTHS.at(-1)!
 
-/** Where page `index` of the book at `at` is drawn `width` pixels wide. */
-export let pageImage = (at: string, index: number, width: number) =>
-  `${at}&page=${index}&width=${width}`
+type Region = { x: number; y: number; width: number; height: number }
+
+/** Where page `index` of the book at `at` is drawn `width` pixels wide,
+ * only its `region` (in fractions of the page) when one is given. */
+export let pageImage = (
+  at: string,
+  index: number,
+  width: number,
+  region?: Region,
+) =>
+  `${at}&page=${index}&width=${width}` +
+  (region ? `&crop=${[region.x, region.y, region.width, region.height]}` : '')
 
 // A cover is the whole wrap, across the book; a page is one of a spread
 // beside the phone's single column.

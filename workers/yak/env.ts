@@ -50,7 +50,8 @@ export type Inbound = {
   setReject(reason: string): void | Promise<void>
 }
 
-// The slice of Cloudflare's Images binding we use: bytes in, one format out.
+// The slice of Cloudflare's Images binding we use: bytes in, one format out,
+// and a picture's size.
 // It refuses a format it can't read with an ImagesError whose code is 9520.
 export type ImageInput = {
   transform(o: {
@@ -58,6 +59,8 @@ export type ImageInput = {
     height: number
     fit: 'contain' | 'pad' | 'scale-down'
     background?: string
+    // Pixels cut from the picture before it is resized.
+    trim?: { left: number; top: number; width: number; height: number }
   }): ImageInput
   output(o: { format: string; quality?: number; anim?: boolean }): Promise<{
     response(): Response
