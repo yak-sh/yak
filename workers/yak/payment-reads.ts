@@ -26,6 +26,7 @@ import {
   planCard,
   portal,
   setCap,
+  setFilesExtra,
 } from './billing.ts'
 import { caught, defect } from '@yaks/workerd/defects'
 import type { Directory } from './directory.ts'
@@ -133,6 +134,14 @@ export let paymentApply = async (
         ...space,
         credit: { ...space.credit!, cap },
       }, 'planCard'),
+    ]
+  }
+  if (act.filesExtra) {
+    let { gb } = act.filesExtra
+    refusing(await setFilesExtra(env, req, space, gb))
+    return [
+      act,
+      ...await paymentRead(env, dir, { ...space, extraFiles: gb }, 'planCard'),
     ]
   }
   if (act.invoiceAsk) {

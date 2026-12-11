@@ -181,6 +181,26 @@
         "cap"
       ]
     },
+    "filesExtra": {
+      "$id": "urn:uuid:1965f952-37cb-4aad-96e2-12fb13bcd47c",
+      "component": true,
+      "type": "object",
+      "description": "An owner choosing, on the plan card, the GB of photos and files a space may hold past its plan's allowance.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:0fbf8a64-a886-4060-acb5-a88d30387fb1",
+          "type": "string"
+        },
+        "gb": {
+          "$id": "urn:uuid:9b5b620d-3831-4670-a61f-fdbd0a4a90e8",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "space",
+        "gb"
+      ]
+    },
     "invoiceAsk": {
       "$id": "urn:uuid:26daac67-06d5-4e7f-b5ea-4aae5984e140",
       "component": true,

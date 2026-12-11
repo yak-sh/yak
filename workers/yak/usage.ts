@@ -50,17 +50,19 @@ import type { Space } from '@yaks/platform/directory-types'
 import {
   capped,
   type Counts,
+  left,
   type Meter,
   monthOf,
   none,
   requestUnits,
   spent,
+  storedDollars,
   thisMonth,
 } from '@yaks/platform/meter'
 import { bound, type Env } from './env.ts'
 import { holders, holding, outside } from './held.ts'
-import { atStored, capLine, level } from '@yaks/platform/standing'
-import { ceilings, FILES, WARN } from '@yaks/platform/plans'
+import { atStored, capLine, level, unpaidFiles } from '@yaks/platform/standing'
+import { ceilings, FILES, filesCeiling, WARN } from '@yaks/platform/plans'
 import { INTERNAL, letterRows } from './mail.ts'
 import type { Host } from '@yaks/platform/host'
 import { KERNEL } from '@yaks/platform/meta'
@@ -360,6 +362,7 @@ export let measured = async (
   let at = now.toISOString()
   let entities: Bundle[] = []
   let turned: Bundle[] = []
+  let charged: Bundle[] = []
   let refused: unknown[] = []
   for (let { space, apps } of spaces) {
     let alive = apps.filter((a) => !a.trashed).length
@@ -373,6 +376,14 @@ export let measured = async (
       })
     let held = holding(space, apps, sizes)
     let filesOf = (app: MeteredApp) => held.apps.get(app.eid)!.files
+    // An hour of what it holds past its plan's allowance, from its budget.
+    let stored = storedDollars(space, held.files, 1, now)
+    if (stored) {
+      charged.push({
+        entity: { eid: space.eid },
+        spend: { month, stored, source: 'files' },
+      })
+    }
     // A space that has just crossed a line — or fallen back under one — has
     // something new to hear, so the mark that it was told goes (unseen.ts
     // `ceiling` writes it back). A level that has not moved keeps its mark,
@@ -447,7 +458,7 @@ export let measured = async (
       ...(space.tier ? {} : { plan: { tier: 'free' } }),
     })
   }
-  return { entities, turned, refused }
+  return { entities, turned, charged, refused }
 }
 
 type Dir = ReturnType<typeof directory>
@@ -538,7 +549,7 @@ export let sweep = async (env: Env, now = new Date()) => {
         return null
       })
     : null
-  let { entities, turned, refused } = await measured(spaces, {
+  let { entities, turned, charged, refused } = await measured(spaces, {
     sizesOf: (space, apps) =>
       fileSizes(
         env,
@@ -567,11 +578,15 @@ export let sweep = async (env: Env, now = new Date()) => {
   // directory answers others between pages; a month's turn goes first.
   await stampInPages(env, turned, { stamp: false })
   await stampInPages(env, entities, { stamp: false })
+  // Each hour of photos and files past an allowance is a spend, added to
+  // the month in the directory's own transaction like every other (meter.ts
+  // `spend`), after the month has turned.
+  await stampInPages(env, charged)
   await capsTold(env, dir, spaces.map((s) => s.space), now)
   let account = answer && accountOf(answer, at, accountSince)
   if (answer && account) await accountAlert(env, account, hourOf(answer, now))
   if (refused.length) throw refused[0]
-  return entities.length + (account ? 1 : 0)
+  return entities.length + charged.length + (account ? 1 : 0)
 }
 
 // What the sweep reports on the log: one line, whatever happened.
@@ -653,9 +668,15 @@ export let fullFiles = async (
   writes: { key: string; bytes: number }[],
   now = new Date(),
 ) => {
-  let ceiling = FILES[space.tier ?? 'free']
+  let allowed = FILES[space.tier ?? 'free']
+  let ceiling = filesCeiling(space.tier, space.extraFiles)
   let arriving = writes.reduce((sum, w) => sum + w.bytes, 0)
-  if ((spent(space, now).files ?? 0) + arriving < ceiling * WARN) return ''
+  let near = (line: number) =>
+    (spent(space, now).files ?? 0) + arriving >= line * WARN
+  // Past the allowance with budget to pay for it, only the owner's ceiling
+  // is near enough to list: a space holding terabytes is not listed for
+  // every photo.
+  if (!near(ceiling) && (!near(allowed) || left(space, now) > 0)) return ''
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
   let [apps, departed] = await Promise.all([
     dir.apps(space),
@@ -675,8 +696,14 @@ export let fullFiles = async (
   for (let [key, bytes] of incoming) {
     delta += bytes - (sizes.get(key) ?? 0)
   }
-  return delta > 0 && held.files + delta > ceiling
+  return delta <= 0
+    ? ''
+    : held.files + delta > ceiling
     ? atStored(space, 'files', held, env)
+    // Past the plan's allowance, what is held is paid from the budget, so
+    // nothing more is taken once the month's budget is spent.
+    : held.files + delta > allowed && !left(space, now)
+    ? unpaidFiles(space, env)
     : ''
 }
 

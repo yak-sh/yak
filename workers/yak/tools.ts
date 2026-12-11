@@ -406,6 +406,8 @@ import {
   billing,
   buildPaused,
   count,
+  extraSaid,
+  FILE_PRICE_SAID,
   gauged,
   type Held,
   heldAloud,
@@ -5065,6 +5067,15 @@ let OURS: Row[] = [
             'on a paid plan, whether apps at yaks.app addresses show the ' +
             '"Made with yaks.app" badge. On by default',
         },
+        files_extra: {
+          type: 'integer',
+          minimum: 0,
+          description:
+            'on a paid plan, the GB of photos and files the space may hold ' +
+            "past its plan's allowance, charged by the hour from its budget " +
+            `at ${FILE_PRICE_SAID}; 0 holds none past it. Tell the owner ` +
+            'the price before setting it',
+        },
       },
     },
     run: async (ctx, args) => {
@@ -5078,14 +5089,18 @@ let OURS: Row[] = [
       let welcoming = share != null || calls != null
       let byline = args.byline == null ? null : !!args.byline
       let badge = args.badge == null ? null : !!args.badge
+      let extra = args.files_extra == null ? null : Number(args.files_extra)
+      if (extra != null && !(Number.isInteger(extra) && extra >= 0)) {
+        throw refuse('arguments', 'files_extra is a whole number of GB')
+      }
       if (
         to == null && title == null && drop == null && !welcoming &&
-        logo === undefined && byline == null && badge == null
+        logo === undefined && byline == null && badge == null && extra == null
       ) {
         throw refuse(
           'arguments',
           'nothing to change: pass slug, title, forget, visitors, ' +
-            'visitor_calls, logo, byline, or badge',
+            'visitor_calls, logo, byline, badge, or files_extra',
         )
       }
       let moving = to != null && to != space.slug
@@ -5122,6 +5137,9 @@ let OURS: Row[] = [
       }
       if (badge != null && paying(now.tier) && !badge != !!now.badgeHidden) {
         now = await ctx.dir.hideBadge(now, !badge, vouched(who))
+      }
+      if (extra != null && extra != (now.extraFiles ?? 0)) {
+        now = await ctx.dir.storesMore(now, extra, vouched(who))
       }
       if (welcoming) {
         now = await ctx.dir.welcome(
@@ -5171,6 +5189,13 @@ let OURS: Row[] = [
             : badge
             ? ' — the badge is on for apps at yaks.app addresses'
             : ' — the badge is off') +
+          (extra == null ? '' : ` — ${
+            extraSaid(now) ??
+              (extra && !paying(now.tier)
+                ? `it may hold ${extra} GB more of photos and files once ` +
+                  'it is on a paid plan'
+                : 'it holds no photos and files past its plan')
+          }`) +
           (welcoming
             ? ` — its apps' visitors may spend ` +
               `${now.visitors ?? VISITORS}% of its model and voice budget ` +

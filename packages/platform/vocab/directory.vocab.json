@@ -1908,6 +1908,19 @@
       },
       "$comment": "meter.ts `visiting`, `visitorCalls`; the defaults are meter.ts `VISITORS` and `VISITOR_CALLS`."
     },
+    "files_extra": {
+      "$id": "urn:uuid:b5072f7e-ae78-43e5-8540-bad3ff5a620c",
+      "component": true,
+      "type": "object",
+      "description": "The GB of photos and files a space on a paid plan may hold past its plan's allowance, where its owner chose some with space_set. What it holds past the allowance is charged by the hour from the space's budget. Its owner writes it.",
+      "properties": {
+        "gb": {
+          "$id": "urn:uuid:5085c877-0949-429a-b374-383620133a58",
+          "type": "number"
+        }
+      },
+      "$comment": "plans.ts `filesCeiling`, `FILE_PRICE`; meter.ts `storedDollars`."
+    },
     "started": {
       "$id": "urn:uuid:fdb4da55-8711-4743-8555-fb34020e4ff1",
       "component": true,
@@ -2211,7 +2224,7 @@
       "wire": false,
       "fence": "hold",
       "type": "object",
-      "description": "What a space just spent on its month: a letter, a model call, a voice's lease, an app's text, container seconds. It is added to the space's `meter` in the write's own transaction, so two spends at once both count, and is never kept. A `held` spend is a model call or a voice's lease holding its most before it starts, refused when it does not fit what is left of the month's budget. A `refunded` one is the platform owner's correction, `why` it was refunded. A `bought` one is a block of credit paid for, added to the space's `credit`. Only the platform writes it.",
+      "description": "What a space just spent on its month: a letter, a model call, a voice's lease, an app's text, an hour of photos and files past its allowance, container seconds. It is added to the space's `meter` in the write's own transaction, so two spends at once both count, and is never kept. A `held` spend is a model call or a voice's lease holding its most before it starts, refused when it does not fit what is left of the month's budget. A `refunded` one is the platform owner's correction, `why` it was refunded. A `bought` one is a block of credit paid for, added to the space's `credit`. Only the platform writes it.",
       "properties": {
         "month": {
           "$id": "urn:uuid:762bd949-94e5-4f2a-84de-595c741f237b",
@@ -2236,6 +2249,11 @@
         "texts": {
           "$id": "urn:uuid:4730ad9a-18fa-4bce-a746-be734818cf32",
           "type": "number"
+        },
+        "stored": {
+          "$id": "urn:uuid:0d8a414f-3eda-4298-ba8a-d84fb5d4c5a7",
+          "type": "number",
+          "description": "Dollars of photos and files held past the plan's allowance, an hour's worth."
         },
         "seconds": {
           "$id": "urn:uuid:372a1c5f-7190-4d91-83d3-95b630fed2c4",

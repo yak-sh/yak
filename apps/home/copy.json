@@ -990,6 +990,10 @@
         "name": "Photos and files %{note}",
         "note": "Pictures and documents your apps keep."
       },
+      "more": {
+        "name": "More photos and files %{note}",
+        "note": "Past the plan's allowance, as much as you choose. It is paid from the space's AI use, and never more than you chose."
+      },
       "visits": {
         "name": "Visits per month %{note}",
         "note": "Counted in request units: each request for a page or its data is one, and 20 live updates are one. Past it, visitors are still served and the owner is told."

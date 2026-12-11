@@ -146,6 +146,16 @@ passes 50,000 on Free, 1,000,000 on the Plus plan or 5,000,000 on the Pro plan.
 Operations that exceed a limit are refused, but existing apps and data are not
 deleted. Your assistant receives a notice when usage reaches 80% of a limit.
 
+A space on the Plus plan or the Pro plan can hold more photos and files than its
+plan includes. Its owner chooses how many GB more in the space's settings
+(`space_set` with `files_extra`), which shows the price and the most it can cost
+per month before anything is charged. What the space holds past its plan's
+allowance is charged by the hour from the space's budget, at the price per GB
+per month the pricing page lists, and past that budget from AI credit bought for
+it. Nothing past the number of GB chosen is ever stored or charged. While the
+budget and credit for the month are spent, uploads that would add more past the
+allowance are refused, and every file already stored is kept.
+
 Every page an app serves at a yaks.app address wears a small "Made with
 yaks.app" badge in a corner. On a published app it opens the app's own page on
 yaks.app, where a visitor can open the app and make their own copy; on any other

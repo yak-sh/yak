@@ -36,6 +36,7 @@ import type { Donations } from './donation-loans.ts'
 import { type Host, spaceHost, url } from './host.ts'
 import { kept, rate } from './fee.ts'
 import { BLOCK } from './meter.ts'
+import { extraPrice } from './plans.ts'
 import { buildingCredit, planFacts } from './plan-details.ts'
 import {
   DOMAIN_RENEWAL,
@@ -55,7 +56,13 @@ import {
   planAmount,
   planPrice,
 } from './price.ts'
-import { type Ceiling, count, dollars, share } from './standing.ts'
+import {
+  type Ceiling,
+  count,
+  dollars,
+  FILE_PRICE_SAID,
+  share,
+} from './standing.ts'
 import { heading, labeled, said, status, withFeedback } from './page-parts.ts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import type {
@@ -316,6 +323,7 @@ let planCard = (
       ? withFeedback(portal())
       : null,
     plan.credit ? credit(plan.credit, space) : null,
+    plan.files ? files(plan.files, space) : null,
   )
 }
 
@@ -409,6 +417,42 @@ let credit = (c: NonNullable<PlanCard['credit']>, space: string) =>
           dollars(c.drawn)
         } spent. Credit not spent carries to next month.`
         : `Past its monthly AI budget, ${space} can spend credit you buy in $${BLOCK} blocks, up to the monthly cap you set. Charges never exceed the cap.`,
+    ),
+  )
+
+// The plan card's photos and files past the plan's allowance (T-7060): the
+// GB more its owner types here, 0 until they choose, with the price and the
+// most it costs a month said before anything is charged. It joins the page's
+// Save bar.
+let files = (f: NonNullable<PlanCard['files']>, space: string) =>
+  h(
+    Form,
+    { method: 'post', 'data-save': 'files-extra' },
+    labeled(
+      'files-extra',
+      'More photos and files, in GB',
+      h(Field, {
+        id: 'files-extra',
+        placeholder: 'e.g. 100',
+        name: 'gb',
+        type: 'number',
+        min: 0,
+        step: 1,
+        inputmode: 'numeric',
+        value: f.extra,
+        required: true,
+      }),
+      f.extra
+        ? `${space} may hold ${f.extra} GB past its plan's ${
+          size(f.allowance)
+        } of photos and files, at ${FILE_PRICE_SAID} for what it holds past it: at most ${
+          perUnit(dollars(extraPrice(f.extra)), 'month')
+        }, paid from its AI use. Nothing past that is stored.`
+        : `${space} holds up to ${
+          size(f.allowance)
+        } of photos and files. Choose how many GB more it may hold, at ${FILE_PRICE_SAID}, paid from its AI use only for what it holds past ${
+          size(f.allowance)
+        }.`,
     ),
   )
 

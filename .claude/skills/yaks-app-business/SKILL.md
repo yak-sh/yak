@@ -192,6 +192,16 @@ and the pricing page hold what each one carries:
   cap they set on the plan card: $0 until they choose one, and nothing is ever
   charged past it (@yaks/platform/meter `creditOf`, billing.ts `buy`).
 
+**More photos and files** (T-7060): a space on the Plus plan or the Pro plan
+may hold photos and files past its plan's allowance once its owner chooses how
+many GB more, on the plan card or with `space_set files_extra`, which say the
+price and the most it costs a month first. What it holds past the allowance is
+charged by the hour from the space's one budget (M-42105), and past that from
+its AI credit, never past the GB chosen; with the month's budget spent, more
+past the allowance is refused and every file is kept. The price per GB per
+month is plans.ts `FILE_PRICE`, Jeff's call (T-7061); the pricing page, the
+plan card and the refusals read it from there.
+
 **The trial** (D-476) replaces the Free plan once it is switched on: every
 space starts with 30 days of the Plus plan, free and with no card, whose
 clock stops while its owners are away for a week and starts again when they
@@ -285,7 +295,7 @@ Jeff's: a reading writes nothing in Meta.
 ## Where it lives
 
 - **The numbers.** packages/platform/plans.ts (`FREE`, `PLUS`, `PRO`, `LETTERS`,
-  `BUDGET`, `PRICE`, `YEARLY`, `SPACES`), and site_test.ts holds the pages to
+  `BUDGET`, `PRICE`, `YEARLY`, `SPACES`, `FILE_PRICE`), and site_test.ts holds the pages to
   them; packages/platform/meter.ts spends a space's month against them and
   standing.ts says its refusals. The plan is
   `plan{tier, customer, subscription, status, until, ending, at}` on the space

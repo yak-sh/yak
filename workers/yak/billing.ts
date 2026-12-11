@@ -68,7 +68,14 @@ import type { Payer, PlanCard, Want } from '@yaks/platform/payment-rows'
 import * as dirPart from './directory.ts'
 import { directory, stamp } from './directory.ts'
 import type { Plan, Space } from '@yaks/platform/directory-types'
-import { CURRENCY, paid, planName, type Tier } from '@yaks/platform/plans'
+import {
+  CURRENCY,
+  FILES,
+  paid,
+  planName,
+  STORES_MORE,
+  type Tier,
+} from '@yaks/platform/plans'
 import { freeUntil } from '@yaks/platform/trial'
 import { bound, type Env } from './env.ts'
 import { apex, type Host } from '@yaks/platform/host'
@@ -363,6 +370,14 @@ export let planCard = (
         },
       }
       : {},
+    ...STORES_MORE.includes(space.tier ?? 'free')
+      ? {
+        files: {
+          extra: space.extraFiles ?? 0,
+          allowance: FILES[space.tier ?? 'free'],
+        },
+      }
+      : {},
   }
 }
 
@@ -588,6 +603,38 @@ export let setCap = async (
   if (bad) return bad
   await stamp(env, {
     entities: [{ entity: { eid: space.eid }, credit: { cap: dollars } }],
+  })
+  return null
+}
+
+// The most GB past a plan's allowance an owner may choose at once: a typo's
+// guard, far past what any space holds today.
+let MOST_EXTRA = 100_000
+
+/** The GB of photos and files past its plan's allowance its owner lets a
+ * space hold, written; an error a person reads where it is refused. Lowering
+ * it below what the space holds keeps every file and refuses more. */
+export let setFilesExtra = async (
+  env: Env,
+  req: Request,
+  space: Space,
+  gb: number,
+) => {
+  let person = await buyer(env, req)
+  if (!person) return 'Sign in first'
+  if (await dirOf(env).role(space, person) != 'owner') {
+    return `Only an owner of ${space.slug} may choose its storage`
+  }
+  if (!STORES_MORE.includes(space.tier ?? 'free')) {
+    return `More photos and files come with ${planName('plus')} or ${
+      planName('pro')
+    }`
+  }
+  if (!(Number.isInteger(gb) && gb >= 0 && gb <= MOST_EXTRA)) {
+    return `Choose whole GB, from 0 to ${MOST_EXTRA.toLocaleString('en-US')}`
+  }
+  await stamp(env, {
+    entities: [{ entity: { eid: space.eid }, files_extra: { gb } }],
   })
   return null
 }

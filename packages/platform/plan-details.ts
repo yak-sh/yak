@@ -10,11 +10,12 @@ import {
   PRO_GRANT,
   SECONDS,
   STARTER,
+  STORES_MORE,
   SUBSCRIBED,
   type Tier,
 } from './plans.ts'
 import { amount, perUnit } from './price.ts'
-import { count } from './standing.ts'
+import { count, FILE_PRICE_SAID } from './standing.ts'
 
 /** The limits as displayed in the plan comparison. */
 export let planLimits = (tier: Tier) => {
@@ -27,6 +28,7 @@ export let planLimits = (tier: Tier) => {
       : count(limits.connections),
     data: size(limits.bytes),
     files: size(limits.files),
+    more: STORES_MORE.includes(tier) ? FILE_PRICE_SAID : 'No',
     visits: count(limits.requests),
     emails: count(LETTERS[tier]),
     ai: tier == 'free' ? 'Included' : amount(BUDGET[tier] * 100),

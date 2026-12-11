@@ -2944,6 +2944,7 @@ let SPACE_METER = joined(
     'budget',
     'starter',
     'visitor_share',
+    'files_extra',
     'meter',
     'operator',
     'trashed',
@@ -3677,6 +3678,19 @@ export let directoryRows = (rows: {
             ...calls == null ? {} : { calls },
           },
         }],
+      }, headers)
+      return (await self.at(space.eid))!
+    },
+    // The space that may hold `gb` of photos and files past its plan's
+    // allowance, charged by the hour from its budget (@yaks/platform/plans
+    // `filesCeiling`, @yaks/platform/meter `storedDollars`); 0 holds none.
+    storesMore: async (
+      space: Space,
+      gb: number,
+      headers: Record<string, string>,
+    ): Promise<Space> => {
+      await self.apply({
+        entities: [{ entity: { eid: space.eid }, files_extra: { gb } }],
       }, headers)
       return (await self.at(space.eid))!
     },

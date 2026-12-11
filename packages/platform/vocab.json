@@ -668,6 +668,11 @@
           "type": "number",
           "description": "dollars spent on its apps' text messages this month"
         },
+        "stored": {
+          "$id": "urn:uuid:5eb7da62-444b-46c1-810b-9ca441df9b1c",
+          "type": "number",
+          "description": "dollars this month's photos and files past the plan's allowance cost, charged by the hour"
+        },
         "visitors": {
           "$id": "urn:uuid:614b066f-3b65-4b12-adb5-47e6d23a1590",
           "type": "number",

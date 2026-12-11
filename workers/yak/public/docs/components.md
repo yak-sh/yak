@@ -913,9 +913,9 @@ The complete list of reserved names:
     face_merged face_name_request face_name_suggestion face_note
     face_recognition face_rejection face_review face_scan_request
     face_scan_work faces_set_aside failed favorite featured fee feed
-    feedback fetch file file_retirement filed finding fired forget_replays
-    form form_guest form_held form_mail form_phone form_post former forms
-    free_ai_budget free_spaces friend_invite fund fund_receipt
+    feedback fetch file file_retirement filed files_extra finding fired
+    forget_replays form form_guest form_held form_mail form_phone form_post
+    former forms free_ai_budget free_spaces friend_invite fund fund_receipt
     fundraiser_confirmed fundraiser_offer fundraiser_page
     fundraiser_published fundraiser_purchase fundraiser_released
     fundraiser_revision gallery geocode gift git_backfill gitobj

@@ -141,6 +141,46 @@ export let FILES: Record<Tier, number> = {
   pro: PRO.files,
 }
 
+// ---- photos and files past the allowance (T-7060) ---------------------------
+//
+// A space on a paid plan may hold photos and files past its plan's allowance
+// once its owner chooses how many GB more (`files_extra.gb`, set with
+// space_set and shown with its price on the plan card before anything is
+// charged). What it holds past the allowance is charged by the hour from the
+// space's one budget (M-42105, ./meter.ts `storedDollars`), and past that
+// budget from its AI credit.
+
+/** Dollars per GB per month for photos and files past a plan's allowance:
+ * Jeff's call (T-7061). R2 keeps a GB for $0.015 per month, and a second copy
+ * kept against loss adds $0.010. */
+export let FILE_PRICE: number = 0.04
+
+/** The plans that may hold photos and files past their allowance. */
+export let STORES_MORE: Tier[] = ['plus', 'pro']
+
+/** The photos and files a space may hold: its plan's allowance, and on a
+ * paid plan the GB more its owner chose.
+ *
+ * ```ts
+ * import { filesCeiling, PLUS } from '@yaks/platform/plans'
+ * import { equal } from '@yaks/testing'
+ *
+ * let GB = 1024 ** 3
+ * equal(filesCeiling('plus', 100), PLUS.files + 100 * GB)
+ * equal(filesCeiling('plus', null), PLUS.files)
+ * equal(filesCeiling('free', 100), GB)
+ * ```
+ */
+export let filesCeiling = (
+  tier: Tier | null,
+  extra: number | null | undefined,
+): number =>
+  FILES[tier ?? 'free'] +
+  (STORES_MORE.includes(tier ?? 'free') ? Math.max(0, extra ?? 0) * GB : 0)
+
+/** What `gb` more of photos and files costs a month, held whole. */
+export let extraPrice = (gb: number): number => gb * FILE_PRICE
+
 // Where the warning line sits, as a fraction of a ceiling.
 export let WARN: number = 0.8
 
@@ -287,17 +327,19 @@ export let freeSpaces = (
   return first ? first.count ?? Infinity : SPACES
 }
 
-/** The monthly usage counters. Models, realtime and texts spend the same
- * space budget; their separate counters still say what each source cost. */
+/** The monthly usage counters. Models, realtime, texts and the photos and
+ * files held past the plan's allowance (`stored`) spend the same space
+ * budget; their separate counters still say what each source cost. */
 export type Spend =
   | 'emails'
   | 'models'
   | 'realtime'
   | 'texts'
+  | 'stored'
   | 'seconds'
 /** The spends counted in dollars against the space's one budget. */
-export type Dollars = 'models' | 'realtime' | 'texts'
-export let DOLLARS: Spend[] = ['models', 'realtime', 'texts']
+export type Dollars = 'models' | 'realtime' | 'texts' | 'stored'
+export let DOLLARS: Spend[] = ['models', 'realtime', 'texts', 'stored']
 export let budgeted = (what: Spend): what is Dollars => DOLLARS.includes(what)
 /** The spends each plan allows a number of. */
 export type Limited = Exclude<Spend, Dollars>

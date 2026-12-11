@@ -1,5 +1,6 @@
 import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+import { assertAlmostEquals, assertEquals } from '@std/assert'
+import { FILE_PRICE } from '@yaks/platform/plans'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Meter } from '@yaks/platform/meter'
 import { measured } from './usage.ts'
@@ -49,4 +50,34 @@ test('a space after a failed file listing is still measured', async () => {
     [['$jeff', 20]],
   )
   assertEquals(refused, [refusedList])
+})
+
+// Photos and files past the plan's allowance cost an hour of their monthly
+// price at each reading, only up to what the owner chose to hold.
+test('each reading charges an hour of what is held past the allowance', async () => {
+  let GB = 1024 ** 3
+  let charged = async (tier: Space['tier'], extraFiles: number | null) =>
+    (await measured([{
+      space: {
+        eid: '$ada',
+        slug: 'ada',
+        tier,
+        extraFiles,
+        meter: null,
+      } as Space,
+      apps: [],
+    }], {
+      ...reading,
+      sizesOf: () => Promise.resolve(new Map([['ada/a/photos', 150 * GB]])),
+    })).charged.map((b) => b.spend)
+  let hour = 100 * FILE_PRICE / (30 * 24)
+  let [spend] = await charged('plus', 500) as { stored: number }[]
+  assertAlmostEquals(spend.stored, hour)
+  assertEquals({ ...spend, stored: 0 }, {
+    month: '2026-09',
+    stored: 0,
+    source: 'files',
+  })
+  assertEquals(await charged('plus', null), [])
+  assertEquals(await charged('free', 500), [])
 })

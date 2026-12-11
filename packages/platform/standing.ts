@@ -11,7 +11,10 @@ import {
   BUDGET,
   budgeted,
   ceilings,
+  extraPrice,
+  FILE_PRICE,
   FILES,
+  filesCeiling,
   letters,
   LIMITED,
   type Limited,
@@ -21,6 +24,7 @@ import {
   PRO_GRANT,
   SPACES,
   type Spend,
+  STORES_MORE,
   SUBSCRIBED,
   type Tier,
   WARN,
@@ -294,7 +298,10 @@ export let gauges = (
         bytes: { used: held.bytes, limit: free.bytes },
       }
       : {}),
-    files: { used: held.files, limit: FILES[space.tier ?? 'free'] },
+    files: {
+      used: held.files,
+      limit: filesCeiling(space.tier, space.extraFiles),
+    },
     ...Object.fromEntries(LIMITED.map((what) => [what, {
       used: used(m, what),
       limit: allowance(what, space.tier),
@@ -500,6 +507,10 @@ export let atCeiling = (
     texts: () =>
       `${space.slug}'s model and voice budget for this month is spent, and ` +
       `texts spend it too — texts go again on the 1st`,
+    stored: () =>
+      `${space.slug}'s budget for this month is spent, and photos and ` +
+      `files past its plan's allowance are paid from it — nothing more is ` +
+      `stored past it until the 1st, and every file it holds is kept`,
     seconds: () =>
       `${space.slug} has reached its limit of ${
         count(allowance('seconds', space.tier))
@@ -708,16 +719,78 @@ export let atStored = (
   let tier = space.tier ?? 'free'
   let limit = what == 'files' ? FILES[tier] : ceilings(space.tier)!.bytes
   let each = shares(held, what)
+  let more = what == 'files' && STORES_MORE.includes(tier)
+  let extra = more && space.extraFiles ? space.extraFiles : 0
   return `${space.slug} is on ${planName(space.tier)}, which is ${
     size(limit)
-  } of ${NAME[what]}, and holds ${size(held[what])}${
-    each ? ` (${each})` : ''
-  } — ${
-    what == 'files'
-      ? 'delete files it no longer needs to upload more'
-      : 'delete what it no longer needs to save more'
-  }. ${plans(space, env)}`
+  } of ${NAME[what]}${
+    extra ? `, its owner allowed ${extra} GB more,` : ''
+  } and holds ${size(held[what])}${each ? ` (${each})` : ''} — ${
+    what != 'files'
+      ? 'delete what it no longer needs to save more'
+      : more
+      ? `delete files it no longer needs, or let it hold more past its ` +
+        `plan at ${FILE_PRICE_SAID} from its budget (space_set files_extra)`
+      : 'delete files it no longer needs to upload more'
+  }. ${
+    more ? `Plan settings: ${planSettings(space.slug, env)}` : plans(space, env)
+  }`
 }
+
+/** The price of photos and files past a plan's allowance, as a person
+ * reads it. */
+export let FILE_PRICE_SAID: string = `$${FILE_PRICE} per GB per month`
+
+/**
+ * The refusal of photos and files past a plan's allowance when the space's
+ * budget for the month is spent: they are paid from it, so nothing more is
+ * stored past the allowance until it has room.
+ *
+ * ```ts
+ * import { unpaidFiles } from '@yaks/platform/standing'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(
+ *   unpaidFiles({ slug: 'ada', tier: 'plus', budget: null, meter: null }).split(' — ')[0],
+ *   "ada's budget for this month is spent, and photos and files past the Plus plan's 50 GB are paid from it",
+ * )
+ * ```
+ */
+export let unpaidFiles = (space: Metered, env: Host = {}): string =>
+  `${space.slug}'s budget for this month is spent, and photos and files ` +
+  `past ${planName(space.tier)}'s ${
+    size(FILES[space.tier ?? 'free'])
+  } are paid from it — delete files it no longer needs, or wait for next ` +
+  `month. Plan settings: ${planSettings(space.slug, env)}`
+
+/**
+ * What a space may hold past its plan's allowance, said before anything is
+ * charged: the GB its owner chose, the price and the most it costs a month.
+ * None for a space that chose none, or whose plan holds none past it.
+ *
+ * ```ts
+ * import { extraSaid } from '@yaks/platform/standing'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(
+ *   extraSaid({ slug: 'ada', tier: 'pro', extraFiles: 100 }),
+ *   'ada may hold 100 GB of photos and files past the Pro plan\'s 250 GB, ' +
+ *     'at $0.04 per GB per month from its budget: at most $4.00 per month.',
+ * )
+ * equal(extraSaid({ slug: 'ada', tier: null, extraFiles: 100 }), null)
+ * ```
+ */
+export let extraSaid = (
+  space: Pick<Metered, 'slug' | 'tier' | 'extraFiles'>,
+): string | null =>
+  space.extraFiles && STORES_MORE.includes(space.tier ?? 'free')
+    ? `${space.slug} may hold ${space.extraFiles} GB of photos and files ` +
+      `past ${planName(space.tier)}'s ${
+        size(FILES[space.tier ?? 'free'])
+      }, at ${FILE_PRICE_SAID} from its budget: at most ${
+        dollars(extraPrice(space.extraFiles))
+      } per month.`
+    : null
 
 /** The refusal at a person's allowance (`allowed`, {@link SPACES} unless
  * theirs was raised): the free spaces they own, and what makes room. Sharing

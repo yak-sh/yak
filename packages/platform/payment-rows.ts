@@ -12,7 +12,8 @@
  * - `allowances{space, limits, budget, read}`: the space's month against its
  *   allowances, which the directory answers from the space's row as a read of
  *   the person, live (./person-lines.ts).
- * - `creditCap{space, cap}`, `invoiceAsk{space, email, name}`,
+ * - `creditCap{space, cap}`, `filesExtra{space, gb}`,
+ *   `invoiceAsk{space, email, name}`,
  *   `sellStop{space}` and `leave{space, door, tier, per}`: acts the door
  *   does as the space's owner. `leave` is answered with the provider's page
  *   to go to, as `leave{url}`.
@@ -57,6 +58,9 @@ export type PlanCard = {
    * what is left to spend this month, what this month drew, and whether a
    * block may be bought now */
   credit?: { cap: number; left: number; drawn: number; buy: boolean }
+  /** where its plan holds photos and files past its allowance: the GB more
+   * its owner chose, and the plan's allowance in bytes */
+  files?: { extra: number; allowance: number }
   /** the payment provider that bills it, as the card names it */
   provider?: string
 }
@@ -182,6 +186,7 @@ export let allowancesOf = (rows: Bundle[]): Allowances | undefined =>
 /** One act on a space's payments, as a write of it is. */
 export type PaymentAct = Bundle & {
   creditCap?: { space: string; cap: number }
+  filesExtra?: { space: string; gb: number }
   invoiceAsk?: { space: string; email: string; name: string }
   sellStop?: { space: string }
   donationLoan?: {
@@ -193,7 +198,14 @@ export type PaymentAct = Bundle & {
   leave?: { space: string; door: Door; tier?: string; per?: string }
 }
 
-let ACTS = ['creditCap', 'invoiceAsk', 'sellStop', 'donationLoan', 'leave']
+let ACTS = [
+  'creditCap',
+  'filesExtra',
+  'invoiceAsk',
+  'sellStop',
+  'donationLoan',
+  'leave',
+]
 
 /** Where the provider's page a button leaves for is, as `space`'s owner
  * writes its `leave` through `graph`: the button says its `door`, and the

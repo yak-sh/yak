@@ -7,6 +7,9 @@ import {
   allowance,
   budgeted,
   DOLLARS,
+  FILE_PRICE,
+  FILES,
+  filesCeiling,
   type Limited,
   monthlyBudget,
   paid,
@@ -47,12 +50,15 @@ export type Meter = {
   realtime: number
   // Dollars an app's texts cost this month (app-texts.ts), the same budget.
   texts?: number
+  // Dollars this month's photos and files past the plan's allowance cost,
+  // charged by the hour (`storedDollars`), the same budget.
+  stored?: number
   // The seconds the workbench spent awake (sandbox.ts, T-34264).
   // Its own property beside `models` because a model call and a
   // container-second are billed separately, and one number made of both is a
   // number nobody can add up.
   seconds: number
-  // Every dollar models, voice and texts have spent here, all months
+  // Every dollar models, voice, texts and stored files have spent here, all months
   // together: what the starter is drawn against (`starterOf`).
   drawn?: number
   // The dollars of models, voice and texts this month that were spent for
@@ -91,6 +97,9 @@ export type Metered = {
   // Its AI credit, where its owner ever set a cap or bought any; null on
   // every other space, which spends nothing past its budget.
   credit?: Credit | null
+  // The GB of photos and files its owner lets it hold past its plan's
+  // allowance (plans.ts `filesCeiling`), where they chose any.
+  extraFiles?: number | null
   // The space's monthly dollar budget for models and voice where the
   // platform's owner set one (workers/yak budget.ts), in place of its plan's
   // (`BUDGET`). Null on every space nobody has given one, which is almost all.
@@ -143,6 +152,7 @@ export type MeteredRow = {
   budget?: { dollars?: number | null; newcomer?: boolean | null }
   starter?: { dollars?: number | null }
   visitor_share?: { percent?: number | null; calls?: number | null }
+  files_extra?: { gb?: number | null }
   meter?: Partial<Meter>
 }
 
@@ -164,6 +174,7 @@ export let meterOf = (r: MeteredRow): Meter | null =>
       models: r.meter.models ?? 0,
       realtime: r.meter.realtime ?? 0,
       texts: r.meter.texts ?? 0,
+      stored: r.meter.stored ?? 0,
       seconds: r.meter.seconds ?? 0,
       drawn: r.meter.drawn ?? 0,
       visitors: r.meter.visitors ?? 0,
@@ -213,6 +224,7 @@ let metered = (r: MeteredRow) => ({
   starter: r.starter?.dollars ?? null,
   visitors: r.visitor_share?.percent ?? null,
   visitorCalls: r.visitor_share?.calls ?? null,
+  extraFiles: r.files_extra?.gb ?? null,
   meter: meterOf(r),
 })
 
@@ -264,6 +276,7 @@ let SPENDS: Spend[] = [
   'models',
   'realtime',
   'texts',
+  'stored',
   'seconds',
 ]
 // What a spend adds to: each source, the visitors' share of the dollars,
@@ -274,12 +287,14 @@ let COUNTERS = [...SPENDS, 'visitors', 'refunded']
  * them. */
 export type Budget = { spent: number; limit: number }
 
-/** What a reading has spent: model, voice and text dollars together, less
- * what the platform's owner refunded this month (workers/yak budget.ts). */
+/** What a reading has spent: model, voice, text and stored-file dollars
+ * together, less what the platform's owner refunded this month (workers/yak
+ * budget.ts). */
 export let used = (m: Meter, what: Spend): number =>
   budgeted(what)
-    ? m.models + m.realtime + (m.texts ?? 0) - (m.refunded ?? 0)
-    : m[what]
+    ? m.models + m.realtime + (m.texts ?? 0) + (m.stored ?? 0) -
+      (m.refunded ?? 0)
+    : m[what] ?? 0
 
 /** A space on the free tier: not on a paid plan, and not comped
  * (`tierOf` reads a comp as the Plus plan). */
@@ -472,6 +487,51 @@ export let budget = (space: Metered, now: Date = new Date()): Budget => ({
   limit: limitOf(space, now),
 })
 
+// ---- photos and files past the allowance (T-7060) ---------------------------
+//
+// What a space holds past its plan's allowance is charged by the hour as the
+// sweep reads it (workers/yak usage.ts `measured`): the GB past it, at
+// plans.ts `FILE_PRICE` a month, for one hour of the month's hours. Only what
+// its owner chose to hold past it is charged (plans.ts `filesCeiling`): a
+// space that holds more without choosing to, one that moved to a smaller
+// plan, is charged nothing and refused more. A month held whole costs the
+// price; an hour the sweep misses is not charged.
+
+/** The dollars `hours` of holding `files` bytes cost a space: none within
+ * its plan's allowance, nor past what its owner chose to hold.
+ *
+ * ```ts
+ * import { storedDollars } from '@yaks/platform/meter'
+ * import { FILE_PRICE, FILES } from '@yaks/platform/plans'
+ * import { equal } from '@yaks/testing'
+ *
+ * let GB = 1024 ** 3
+ * let june = new Date('2026-06-15T00:00:00Z')
+ * let over = (gb: number, extraFiles: number | null = 100) =>
+ *   storedDollars({ tier: 'plus', extraFiles }, FILES.plus + gb * GB, 720, june)
+ * equal(over(0), 0)
+ * equal(over(100), 100 * FILE_PRICE)
+ * equal(over(500), 100 * FILE_PRICE)
+ * equal(over(100, null), 0)
+ * equal(storedDollars({ tier: 'free', extraFiles: 100 }, 5 * GB, 720, june), 0)
+ * ```
+ */
+export let storedDollars = (
+  space: Pick<Metered, 'tier' | 'extraFiles'>,
+  files: number,
+  hours: number,
+  now: Date = new Date(),
+): number => {
+  let held = Math.min(files, filesCeiling(space.tier, space.extraFiles))
+  let past = Math.max(0, held - FILES[space.tier ?? 'free']) / 1024 ** 3
+  return past * FILE_PRICE * hours / hoursIn(now)
+}
+
+// The hours in the UTC month holding `now`.
+let hoursIn = (now: Date) =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0))
+    .getUTCDate() * 24
+
 // ---- the visitors (T-144737) ------------------------------------------------
 //
 // Anyone who may write an app whose manifest opens its models or voices to
@@ -524,6 +584,7 @@ let empty = (month: string): Omit<Meter, 'bytes'> => ({
   models: 0,
   realtime: 0,
   texts: 0,
+  stored: 0,
   seconds: 0,
   visitors: 0,
   refunded: 0,
@@ -593,6 +654,7 @@ export let SOURCES: Record<string, string> = {
   scripts: 'Scripts',
   onnx: 'ONNX inference',
   storage: 'App data',
+  files: 'Photos and files',
   models: 'Other models',
 }
 
@@ -626,6 +688,8 @@ export let sourceOf = (spend: Record<string, unknown>): string =>
     ? 'voice'
     : Number(spend.texts ?? 0)
     ? 'texts'
+    : Number(spend.stored ?? 0)
+    ? 'files'
     : 'models'
 
 /**
