@@ -253,9 +253,11 @@ let folded = (e, name) => name == 'open' && e.localName == 'details'
 
 // Whether what failed was the way there, not the answer: no connection (a
 // phone asleep, a train in a tunnel), or a platform that is busy or down.
-// Anything else is a refusal.
+// Anything else is a refusal, as is a door saying it does not do what was
+// asked (501).
 let busy = (e) =>
-  e.status == null || e.status >= 500 || [408, 425, 429].includes(e.status)
+  e.status == null || e.status >= 500 && e.status != 501 ||
+  [408, 425, 429].includes(e.status)
 
 // Whether the request never had an answer: the connection, not the platform.
 let unanswered = (e) => e.status == null
@@ -320,7 +322,8 @@ let retrying =
  *   connect?: (url: URL) => import('@yaks/sync').Socket,
  *   fetch?: (input: URL, init?: RequestInit) => Promise<Response>,
  *   events?: EventTarget,
- *   loadUploads?: (url: URL) => Promise<Pick<typeof import('@yaks/client/uploads'), 'uploads'>>,
+ *   loadUploads?: (url: URL) => Promise<Pick<typeof import('@yaks/client/uploads'), 'uploads' | 'unsent'>>,
+ *   indexedDB?: IDBFactory,
  * }} [options]
  */
 export let store = (base, {
@@ -329,6 +332,7 @@ export let store = (base, {
   fetch = (input, init) => globalThis.fetch(input, init),
   events = /** @type {EventTarget} */ (globalThis),
   loadUploads = () => import(new URL(UPLOAD_CLIENT, import.meta.url).href),
+  indexedDB = globalThis.indexedDB,
 } = {}) => {
   base = based(base)
   let once = door(base, fetch)
@@ -568,19 +572,40 @@ export let store = (base, {
   let subscribe = client.subscribe
   let upload =
     /** @type {ReturnType<typeof import('@yaks/blob/browser').uploading>} */ (
+      // In parts whatever its size: a connection that fails a file sent whole
+      // every time passes it a part at a time (@yaks/forms/file).
       async (file, options) =>
-        (await blobs()).uploading(ask, again)(file, options)
+        (await blobs()).uploading(ask, again)(file, {
+          parts: true,
+          clock,
+          ...options,
+        })
     )
+
+  // A queue of this app's in this browser, by its scope (`uploads` below):
+  // whose it is and its group.
+  /** @type {(scope: string) => { owner: string, group: string } | null} */
+  let ours = (scope) => {
+    try {
+      let [at, owner, group = ''] = JSON.parse(scope)
+      return at == base.href ? { owner, group } : null
+    } catch {
+      return null
+    }
+  }
+  let loadQueues = () => loadUploads(new URL(CLIENT_MODULES.blobs, base))
 
   /** @type {Map<string, Promise<import('@yaks/client/uploads').UploadQueue>>} */
   let queues = new Map()
   let uploads = (group = '') => {
     let held = queues.get(group)
     if (held) return held
-    let queue = loadUploads(new URL(CLIENT_MODULES.blobs, base)).then(
-      ({ uploads }) => {
+    let queue = loadQueues().then(
+      ({ uploads, unsent }) => {
         if (closed) throw new Error('client is closed')
         let owner = ''
+        let scoped = () =>
+          JSON.stringify(group ? [base.href, owner, group] : [base.href, owner])
         return uploads({
           scope: async (signal) => {
             for (let n = 0;; n++) {
@@ -588,11 +613,22 @@ export let store = (base, {
               try {
                 let who = await ask('who', { signal })
                 owner = who?.person ?? who?.by ?? 'anonymous'
-                return JSON.stringify(
-                  group ? [base.href, owner, group] : [base.href, owner],
-                )
+                return scoped()
               } catch (error) {
                 if (!busy(error)) throw error
+                // With no connection, the queue is the one this person left
+                // files in here before, so photos chosen offline are kept.
+                let left = new Set(
+                  (await unsent(
+                    (scope) => ours(scope)?.group == group,
+                    indexedDB,
+                  ))
+                    .map((scope) => ours(scope)?.owner),
+                )
+                if (left.size == 1) {
+                  owner = /** @type {string} */ ([...left][0])
+                  return scoped()
+                }
                 await sleep(Math.min(15_000, 1000 * 2 ** n), signal, clock)
               }
             }
@@ -613,6 +649,7 @@ export let store = (base, {
           },
           clock,
           events,
+          indexedDB,
         })
       },
     ).catch((error) => {
@@ -622,6 +659,22 @@ export let store = (base, {
     queues.set(group, queue)
     return queue
   }
+
+  // Files left unsent when a tab closed or a phone died go on as soon as any
+  // page of the app opens, whether or not that page shows its uploads.
+  let resume = async () => {
+    let held = await indexedDB?.databases?.() ?? []
+    let named = 'yaks:uploads:' + JSON.stringify([base.href]).slice(0, -1)
+    if (!held.some(({ name }) => name?.startsWith(named))) return
+    let left = await (await loadQueues()).unsent(
+      (scope) => !!ours(scope),
+      indexedDB,
+    )
+    for (let group of new Set(left.map((scope) => ours(scope)?.group ?? ''))) {
+      void uploads(group).catch(() => {})
+    }
+  }
+  void resume().catch(() => {})
 
   return {
     apply,

@@ -32,13 +32,40 @@ let clearFinished = (rows: IDBObjectStore, files: IDBObjectStore) => {
   }
 }
 
+let PREFIX = 'yaks:uploads:'
+
+/** The scopes of every queue in this browser still holding a file to send,
+ * among those `named` passes: what a page may resume though it never asked
+ * for that queue. */
+export let unsent = async (
+  named: (scope: string) => boolean = () => true,
+  factory: IDBFactory | undefined = globalThis.indexedDB,
+): Promise<string[]> => {
+  let all = await factory?.databases?.() ?? []
+  let scopes = all.flatMap(({ name }) =>
+    name?.startsWith(PREFIX) && named(name.slice(PREFIX.length))
+      ? [name.slice(PREFIX.length)]
+      : []
+  )
+  let held = await Promise.all(scopes.map(async (scope) => {
+    let db = await ask(factory!.open(PREFIX + scope))
+    try {
+      if (!db.objectStoreNames.contains(FILES)) return false
+      return await ask(db.transaction(FILES).objectStore(FILES).count()) > 0
+    } finally {
+      db.close()
+    }
+  }))
+  return scopes.filter((_, i) => held[i])
+}
+
 export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
   let held: Promise<IDBDatabase> | undefined
   let db = () =>
     held ??= new Promise<IDBDatabase>((ok, no) => {
       let idb = factory ?? globalThis.indexedDB
       if (!idb) throw new Error('This browser cannot keep uploads for later')
-      let req = idb.open('yaks:uploads:' + scope, 1)
+      let req = idb.open(PREFIX + scope, 1)
       req.onupgradeneeded = () => {
         req.result.createObjectStore(ROWS, { keyPath: 'eid' })
         req.result.createObjectStore(FILES)

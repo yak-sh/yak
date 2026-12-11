@@ -28,7 +28,7 @@ export type UploadBundle =
       status: 'queued' | 'sending' | 'waiting' | 'done' | 'failed'
     }
     upload_sending?: Record<string, never>
-    upload_waiting?: Record<string, never>
+    upload_waiting?: { reason?: string }
   }
 
 let string = { type: 'string' }
@@ -65,7 +65,7 @@ export let uploadWords: VocabDoc = {
       sent: { type: 'array', items: integer },
     }),
     upload_sending: comp({}),
-    upload_waiting: comp({}),
+    upload_waiting: comp({ reason: string }),
     upload_failed: comp({ reason: string, missing: { type: 'boolean' } }),
     upload_result: comp({
       blob: string,
@@ -89,9 +89,13 @@ export let missingUpload = (row: UploadRow): UploadRow => ({
   upload_failed: missingFile(row.upload.path),
 })
 
+/** Why a file waits to be sent again, when it is not the connection. */
+export type Wait = { reason?: string }
+
 export let showUpload = (
   { eid, ...row }: UploadRow,
   phase?: 'sending' | 'waiting',
+  wait: Wait = {},
 ): Bundle => ({
   entity: { eid },
   upload: row.upload,
@@ -99,7 +103,7 @@ export let showUpload = (
   upload_result: row.upload_result ?? null,
   upload_failed: row.upload_failed ?? null,
   upload_sending: phase == 'sending' ? {} : null,
-  upload_waiting: phase == 'waiting' ? {} : null,
+  upload_waiting: phase == 'waiting' ? wait : null,
 })
 
 /** A file's accepted byte count, as far as the blob door has acknowledged. */

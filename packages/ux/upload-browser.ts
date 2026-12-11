@@ -21,11 +21,11 @@ export type UploadZone = {
 
 let display = (row: UploadBundle, online: boolean): string => {
   if (row.upload_result) return 'Uploaded'
-  if (row.upload_failed) return 'Failed'
-  if (!online) return 'Offline'
-  if (row.upload_waiting) return 'Retrying'
+  if (row.upload_failed) return 'Not uploaded'
+  if (!online) return 'Waiting for a connection'
+  if (row.upload_waiting) return 'Trying again soon'
   if (row.upload_sending) return 'Uploading'
-  return 'Queued'
+  return 'Waiting its turn'
 }
 
 let item = (
@@ -56,17 +56,32 @@ let item = (
       onClick: () => cancel(row.entity.eid),
     }, failure?.missing ? 'Remove' : 'Cancel'),
     failure && h(Drop.Note, {}, failure.reason),
+    row.upload_waiting?.reason &&
+      h(Drop.Note, {}, row.upload_waiting.reason),
   )
 }
+
+// What is still going is kept on the device the person chose it on.
+let stillGoing = (n: number) =>
+  n == 1
+    ? '1 still going, kept on this device until it’s in. If you close this page, it continues when you open it again.'
+    : `${n} still going, kept on this device until they’re in. If you close this page, they continue when you open it again.`
 
 let progress = (rows: UploadBundle[]): JSX.Element | null => {
   if (!rows.length) return null
   let done = rows.filter((row) => row.upload_result).length
+  let going = rows.filter((row) => !row.upload_result && !row.upload_failed)
+    .length
   let max = rows.reduce((sum, row) => sum + row.upload.bytes, 0)
   return h(
     'div',
     {},
-    h(Drop.Said, { role: 'status' }, `${done} of ${rows.length} uploaded`),
+    h(
+      Drop.Said,
+      { role: 'status' },
+      `${done} of ${rows.length} uploaded.`,
+      going ? ` ${stillGoing(going)}` : '',
+    ),
     h(Drop.Progress, {
       'aria-label': 'Total upload progress',
       max: max || rows.length,

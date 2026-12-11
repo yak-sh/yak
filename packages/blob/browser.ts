@@ -1,3 +1,4 @@
+import { type Clock, system } from '@yaks/fp'
 import { hasher } from './sha256.ts'
 
 // A file is read a MiB at a time, a multiple of 64, so only the last read
@@ -52,7 +53,37 @@ export type Sending = {
   lanes?: number
   /** Send it in parts whatever its size; else only from 32 MiB. */
   parts?: boolean
+  /** How many times longer than at first a request may go unanswered before
+   * it counts as dropped: a caller trying a file again after drops passes
+   * more (default 1). */
+  patience?: number
+  clock?: Clock
 }
+
+/** A request the connection stopped answering: it is dropped, as a failed
+ * fetch is, and so a `TypeError`. */
+export class Stalled extends TypeError {
+  constructor() {
+    super('The connection stopped answering')
+  }
+}
+
+// A phone whose connection died mid-request (it changed networks, slept, or
+// walked out of range) can hold the request open with no answer, for far
+// longer than any person waits. Each request is given its bytes at a slow
+// phone's pace (64 KB a second) and 30 seconds more, then dropped; each drop
+// doubles what the next is given, so a connection slower than that still
+// gets its bytes through.
+let FLOOR = 30_000
+let PACE = 64
+
+let giveUp = (signal: AbortSignal) =>
+  new Promise<never>((_, reject) => {
+    if (signal.aborted) return reject(signal.reason)
+    signal.addEventListener('abort', () => reject(signal.reason), {
+      once: true,
+    })
+  })
 
 let SPLIT = 32 * MIB
 
@@ -105,17 +136,42 @@ async (
     prepared,
     lanes = 4,
     parts = false,
+    patience = 1,
+    clock = system,
   } = {},
 ) => {
   let name = named ?? (file as File).name ?? ''
   let mime = file.type || 'application/octet-stream'
-  let send = (path: string, init: RequestInit) =>
-    again(() => {
-      signal?.throwIfAborted()
-      return ask(path, { ...init, signal })
-    })
-  if (file.size < (parts ? 1 : SPLIT)) {
-    return receipt(
+  let drops = 0
+  let once = async (path: string, init: RequestInit) => {
+    signal?.throwIfAborted()
+    let held = new AbortController()
+    let stop = () => held.abort(signal!.reason)
+    signal?.addEventListener('abort', stop, { once: true })
+    let bytes = init.body instanceof Blob ? init.body.size : 0
+    let cancel = clock.after(
+      (FLOOR + bytes / PACE) * patience * 2 ** Math.min(drops, 4),
+      () => held.abort(new Stalled()),
+    )
+    try {
+      return await Promise.race([
+        ask(path, { ...init, signal: held.signal }),
+        giveUp(held.signal),
+      ])
+    } catch (error) {
+      if (held.signal.reason instanceof Stalled && !signal?.aborted) {
+        drops++
+        throw held.signal.reason
+      }
+      throw error
+    } finally {
+      cancel()
+      signal?.removeEventListener('abort', stop)
+    }
+  }
+  let send = (path: string, init: RequestInit) => again(() => once(path, init))
+  let whole = async () =>
+    receipt(
       await send('blob', {
         method: 'POST',
         headers: {
@@ -126,7 +182,7 @@ async (
       }),
       file.size,
     )
-  }
+  if (file.size < (parts ? 1 : SPLIT)) return await whole()
   let found = hash ?? await hashed(file, signal)
   if (!hash) await prepared?.(found)
   let { sha, states } = found
@@ -142,9 +198,20 @@ async (
       }),
     }) as Promise<Uploaded | { part: number; need: number[] }>
 
-  // The bucket may have expired the upload since the last POST.
+  // The bucket may have expired the upload since the last POST, or found it
+  // could not be put together (409): it is begun again.
+  let status = (error: unknown) => (error as { status?: number })?.status
+  let gone = (error: unknown) => status(error) == 409
   for (let round = 0; round < 4; round++) {
-    let held = await stand()
+    let held
+    try {
+      held = await stand()
+    } catch (error) {
+      if (gone(error)) continue
+      // A door that takes no uploads in parts takes the file whole.
+      if (status(error) == 501) return await whole()
+      throw error
+    }
     if (!held || typeof held != 'object' || !('need' in held)) {
       return receipt(held, file.size)
     }
@@ -175,7 +242,7 @@ async (
         await checked()
       })
     } catch (error) {
-      if ((error as { status?: number })?.status != 409) throw error
+      if (!gone(error)) throw error
     }
   }
   throw new Error(`The upload of ${name || 'a file'} did not finish`)

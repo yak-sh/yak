@@ -11,11 +11,13 @@ import {
   type UploadBundle,
   type UploadRow,
   uploadWords,
+  type Wait,
 } from './upload-rows.ts'
 import { type UploadStore, uploadStore } from './upload-store.ts'
 import type { Watch } from './watch.ts'
 
 export { type UploadBundle, uploadedBytes, uploadWords } from './upload-rows.ts'
+export { unsent } from './upload-idb.ts'
 export type { Uploaded } from '@yaks/blob/browser'
 
 /** A graph watch with the upload components already typed. */
@@ -51,6 +53,27 @@ let transient = (error: unknown) => {
       ((status >= 500 && status != 501) || [408, 425, 429].includes(status))
 }
 
+let stopping = (signal: AbortSignal) =>
+  new Promise<never>((_, reject) => {
+    if (signal.aborted) return reject(signal.reason)
+    signal.addEventListener('abort', () => reject(signal.reason), {
+      once: true,
+    })
+  })
+
+// A space out of room takes the file once its owner makes room: it is kept
+// and asked again every five minutes, saying why it waits.
+let full = (error: unknown) =>
+  (error as NetworkError | null)?.code == 'space_full'
+let FULL = 5 * 60_000
+
+// Only the door refusing a file fails it. Anything else that went wrong (a
+// receipt that did not add up, parts the bucket kept losing, this browser's
+// storage) is tried again, so a photo is never left behind by a fault that
+// may pass.
+let refused = (error: unknown) =>
+  (error as NetworkError | null)?.status != null && !transient(error)
+
 let message = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)) ||
   'The file could not be uploaded'
@@ -80,6 +103,8 @@ export type UploadOptions = {
   /** Open the channel tabs share a queue's changes on; none keeps them apart.
    * A page opens a BroadcastChannel. */
   broadcast?: (name: string) => BroadcastChannel | undefined
+  /** Whether the page is in front of the person (a page's document). */
+  visible?: () => boolean
 }
 
 /** The graph for a queue, with the upload vocabulary available to its watches. */
@@ -122,6 +147,8 @@ export let uploadQueue = (
   let time = opts.clock ?? system
   let events = opts.events ?? globalThis
   let online = opts.online ?? (() => globalThis.navigator?.onLine !== false)
+  let visible = opts.visible ??
+    (() => globalThis.document?.visibilityState != 'hidden')
   let locks = opts.locks ?? globalThis.navigator?.locks
   let report = opts.report ?? ((error: unknown) => console.error(error))
   let storage = opts.storage ?? globalThis.navigator?.storage
@@ -160,8 +187,11 @@ export let uploadQueue = (
   }
   let off = source.subscribe(notify)
 
-  let publish = (rows: UploadRow[], phase?: 'sending' | 'waiting') =>
-    box.graph.apply(rows.map((row) => showUpload(row, phase)))
+  let publish = (
+    rows: UploadRow[],
+    phase?: 'sending' | 'waiting',
+    wait?: Wait,
+  ) => box.graph.apply(rows.map((row) => showUpload(row, phase, wait)))
 
   let resetRetry = (eid: Eid) => {
     retries.get(eid)?.()
@@ -206,14 +236,28 @@ export let uploadQueue = (
     }])
   }
 
-  let register = async (rows: UploadRow[]) => {
-    if (!saved) return
-    await saved.add(rows)
-    await Promise.all(
-      rows.map(({ eid }) =>
-        disk.change(eid, (row) => ({ ...row, registered: true }))
-      ),
-    )
+  // A file's row in this person's pending list, written before its bytes
+  // go: a batch chosen together is written at once, and a file waits for its
+  // batch's write rather than writing its own.
+  let registering = new Map<Eid, Promise<void>>()
+  let register = (rows: UploadRow[]) => {
+    if (!saved) return Promise.resolve()
+    let batch = (async () => {
+      await saved.add(rows)
+      await Promise.all(
+        rows.map(({ eid }) =>
+          disk.change(eid, (row) => ({ ...row, registered: true }))
+        ),
+      )
+    })()
+    for (let { eid } of rows) registering.set(eid, batch)
+    let done = () => {
+      for (let { eid } of rows) {
+        if (registering.get(eid) == batch) registering.delete(eid)
+      }
+    }
+    batch.then(done, done)
+    return batch
   }
 
   let transfer = async (eid: Eid, signal: AbortSignal) => {
@@ -229,7 +273,14 @@ export let uploadQueue = (
       await changed(eid, missingUpload)
       return
     }
-    if (!row.registered) await register([row])
+    // The write may wait on the connection as long as it takes; this file's
+    // turn (and its lock) ends when it is stopped.
+    if (!row.registered) {
+      await Promise.race([
+        registering.get(eid) ?? register([row]),
+        stopping(signal),
+      ])
+    }
     signal.throwIfAborted()
     await publish([row], 'sending')
     let send = uploading((path, init) =>
@@ -239,6 +290,9 @@ export let uploadQueue = (
       name: row.upload.name,
       signal,
       lanes: 1,
+      parts: true,
+      patience: 2 ** Math.min(4, attempts.get(eid) ?? 0),
+      clock: time,
       hash: row.hash,
       prepared: async (hash) => {
         await disk.change(eid, (row) => ({ ...row, hash }))
@@ -257,7 +311,9 @@ export let uploadQueue = (
     let count = (attempts.get(eid) ?? 0) + 1
     attempts.set(eid, count)
     let delay = (error as NetworkError | null)?.retry?.after ??
-      Math.min(30_000, 1000 * 2 ** Math.min(5, count - 1))
+      (full(error)
+        ? FULL
+        : Math.min(30_000, 1000 * 2 ** Math.min(5, count - 1)))
     retries.set(
       eid,
       time.after(delay, () => {
@@ -269,27 +325,37 @@ export let uploadQueue = (
 
   let waiting = async (eid: Eid, error: unknown, signal: AbortSignal) => {
     if (stopped.aborted) return
+    // Its pending row is gone: cancelled on another page or device, which
+    // takes the file off this one too. A file whose row was never written
+    // is not taken off; its row is written when it is next sent.
+    let gone = (error as NetworkError | null)?.code == 'pending_upload_gone'
     if (
-      !signal.aborted && saved &&
-      (error as NetworkError | null)?.code == 'pending_upload_gone'
+      !signal.aborted && saved && gone && (await disk.read(eid))?.registered
     ) {
       await disk.remove(eid)
       await remove(eid)
       channel?.postMessage({ cancelled: eid })
       return
     }
-    if (!online() || signal.aborted || transient(error)) {
+    if (
+      !online() || signal.aborted || gone || full(error) || !refused(error)
+    ) {
+      if (
+        !signal.aborted && !transient(error) &&
+        !(error as NetworkError)?.code &&
+        !attempts.get(eid)
+      ) report(error)
       if (online() && !signal.aborted) retryIn(eid, error)
       let row = await disk.read(eid)
       if (row && !stopped.aborted) {
         await publish(
           [row],
           online() && !signal.aborted ? 'waiting' : undefined,
+          full(error) ? { reason: message(error) } : {},
         )
       }
       return
     }
-    if ((error as NetworkError | null)?.status == null) report(error)
     await changed(
       eid,
       (row) => ({ ...row, upload_failed: { reason: message(error) } }),
@@ -319,7 +385,7 @@ export let uploadQueue = (
       let eid = row.entity.eid
       if (
         row.upload_result || row.upload_failed || active.has(eid) ||
-        retries.has(eid) || cancelling.has(eid)
+        retries.has(eid) || cancelling.has(eid) || unsure.has(eid)
       ) continue
       let controller = new AbortController()
       active.set(eid, controller)
@@ -343,8 +409,21 @@ export let uploadQueue = (
     notify()
     pump()
   }
+  // A phone that was locked, or a tab put away, comes back with its requests
+  // likely dead and its retries waiting out their backoff: every upload
+  // starts again at once, from the parts the door already holds.
+  let hidden: number | undefined
+  let seen = () => {
+    if (!visible()) return void (hidden ??= time.now())
+    let away = hidden != null && time.now() - hidden >= 10_000
+    hidden = undefined
+    if (away) pause()
+    resume()
+  }
   events.addEventListener?.('offline', pause)
   events.addEventListener?.('online', resume)
+  events.addEventListener?.('visibilitychange', seen)
+  events.addEventListener?.('pageshow', seen)
 
   let start = async () => {
     let identify = opts.scope
@@ -354,41 +433,6 @@ export let uploadQueue = (
     let store = opts.store?.()
     saved = store && uploadStore(store)
     let rows = await disk.list()
-    if (saved) {
-      let remote = new Map(
-        (await saved.list(scope)).map((row) => [row.eid, row]),
-      )
-      let completed = await saved.completed(
-        rows.filter((row) =>
-          row.registered && !row.upload_result && !remote.has(row.eid)
-        ),
-      )
-      let local: UploadRow[] = []
-      for (let row of rows) {
-        let record = remote.get(row.eid)
-        let result = completed.get(row.eid)
-        remote.delete(row.eid)
-        if (record && !row.upload_result) {
-          let patch = (cached: UploadRow): UploadRow => ({
-            ...cached,
-            registered: true,
-            upload_failed: record.upload_failed,
-          })
-          await disk.change(row.eid, patch)
-          local.push(row.upload_failed?.missing ? row : patch(row))
-        } else if (result) {
-          local.push(
-            await disk.change(row.eid, (cached) => finish(cached, result)) ??
-              finish(row, result),
-          )
-        } else if (row.registered && !row.upload_result) {
-          await disk.remove(row.eid)
-        } else {
-          local.push(row)
-        }
-      }
-      rows = [...local, ...Array.from(remote.values(), missingUpload)]
-    }
     stopped.throwIfAborted()
     // Browser tabs may look at the same queue. Only metadata crosses tabs.
     channel = broadcast('yaks:upload-queue:' + scope)
@@ -411,8 +455,79 @@ export let uploadQueue = (
     }
     await publish(rows)
     initialized = true
+    if (saved) {
+      for (let row of rows) {
+        if (row.registered && !row.upload_result) unsure.add(row.eid)
+      }
+      void reconcile(saved, rows)
+    }
     pump()
   }
+
+  // A file the store's pending list already has waits for that list to be
+  // read, since another page may have finished it: a file chosen with no
+  // connection goes at once.
+  let unsure = new Set<Eid>()
+  let settled = () => {
+    unsure.clear()
+    pump()
+  }
+
+  // What this person's pending list in the store says of the files this
+  // browser held when the queue opened: a file finished or failed on another
+  // page, one cancelled elsewhere, one chosen on another device. Read after
+  // the queue opens, so a page with no connection still takes photos, and
+  // read again while it cannot be.
+  let reconcile = async (
+    saved: ReturnType<typeof uploadStore>,
+    rows: UploadRow[],
+  ) => {
+    try {
+      let remote = new Map(
+        (await saved.list(scope)).map((row) => [row.eid, row]),
+      )
+      let completed = await saved.completed(
+        rows.filter((row) =>
+          row.registered && !row.upload_result && !remote.has(row.eid)
+        ),
+      )
+      let shown: UploadRow[] = []
+      for (let row of rows) {
+        let record = remote.get(row.eid)
+        let result = completed.get(row.eid)
+        remote.delete(row.eid)
+        if (record && !row.upload_result) {
+          let next = await disk.change(row.eid, (cached) => ({
+            ...cached,
+            registered: true,
+            upload_failed: cached.upload_failed?.missing
+              ? cached.upload_failed
+              : record.upload_failed,
+          }))
+          if (next && !active.has(row.eid)) shown.push(next)
+        } else if (result) {
+          shown.push(
+            await disk.change(row.eid, (cached) => finish(cached, result)) ??
+              finish(row, result),
+          )
+        } else if (row.registered && !row.upload_result) {
+          await disk.remove(row.eid)
+          await remove(row.eid)
+        }
+      }
+      if (stopped.aborted) return
+      await publish([...shown, ...Array.from(remote.values(), missingUpload)])
+      settled()
+    } catch (error) {
+      if (stopped.aborted) return
+      if (!transient(error)) {
+        report(error)
+        return settled()
+      }
+      later = time.after(30_000, () => void reconcile(saved, rows))
+    }
+  }
+  let later: (() => void) | undefined
   let starting: Promise<void> | undefined
   let ready = () =>
     starting ??= start().catch((error) => {
@@ -509,18 +624,11 @@ export let uploadQueue = (
       void storage?.persist?.().catch(report)
       let ids = batch.map(({ row }) => row.eid)
       let rows = batch.map(({ row }) => row)
+      // The pending rows are written as the files wait to go: a page with
+      // no connection still takes its photos, and a refusal is said on each
+      // file as it is sent (`waiting`).
       let unsaved = rows.filter((row) => !row.registered)
-      if (saved && online() && unsaved.length) {
-        try {
-          await register(unsaved)
-        } catch (error) {
-          if (!transient(error) && (error as NetworkError)?.status != null) {
-            await Promise.all(unsaved.map(({ eid }) => disk.remove(eid)))
-            throw error
-          }
-          report(error)
-        }
-      }
+      if (saved && unsaved.length) void register(unsaved).catch(() => {})
       if (!stopped.aborted) {
         await publish(rows)
         channel?.postMessage(ids)
@@ -564,6 +672,7 @@ export let uploadQueue = (
     },
     close: () => {
       life.abort()
+      later?.()
       pause()
       for (let cancel of retries.values()) cancel()
       retries.clear()
@@ -575,6 +684,8 @@ export let uploadQueue = (
       disk?.close()
       events.removeEventListener?.('offline', pause)
       events.removeEventListener?.('online', resume)
+      events.removeEventListener?.('visibilitychange', seen)
+      events.removeEventListener?.('pageshow', seen)
     },
   }
 }

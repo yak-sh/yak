@@ -686,6 +686,7 @@ test('the store loads its uploads on demand and binds them to the app and owner'
     loadUploads: (url) => {
       opened.push(url.href)
       return Promise.resolve({
+        unsent: () => Promise.resolve([]),
         uploads: (options) => {
           void (async () => {
             let scope = typeof options.scope == 'function'

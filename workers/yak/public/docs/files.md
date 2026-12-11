@@ -733,12 +733,19 @@ await wear({ kits, theme: themes.linen })
 bindUploads(document.querySelector<HTMLElement>('#uploads')!, await uploads())
 ```
 
-Call `uploads()` when the page opens so that it resumes work from an earlier
-visit. The queue caches files in IndexedDB in this browser, scoped to the app
-and account. Cached files can resume after a refresh, a closed tab, or a
-connection interruption. Reopen the app to resume uploads. Large files continue
-with the parts the server still needs. Keep the page open until it has saved the
-selected files to the queue.
+Call `uploads()` when the page opens. The queue keeps each chosen file in
+IndexedDB in this browser, scoped to the app and account, until the server
+confirms it. Every file goes up in parts, and a file continues with the parts
+the server still needs. The queue keeps trying on its own: after a dropped
+connection, a request the connection stopped answering, a locked phone, or a
+closed tab. Files left unsent go on as soon as any page of the app opens again,
+whether or not that page shows its uploads. A file chosen with no connection is
+kept and goes when the connection returns. When the space is out of room, files
+wait and are tried again every five minutes, saying why. Only a refusal (a file
+the app does not take, or a person who may not upload) stops a file, and the
+file is kept with a Retry button. The drop zone says how many files are in and
+how many are still going. Keep the page open until it has saved the selected
+files to the queue.
 
 When you are signed in, the app store keeps your pending filenames and sizes. If
 the browser clears its cache, or you open the app on another device, the drop

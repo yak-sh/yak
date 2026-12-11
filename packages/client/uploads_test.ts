@@ -3,7 +3,12 @@ import { ram } from '@yaks/ram'
 import { clock, equal, ok, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { routes } from '@yaks/blob/routes'
-import { memoryBlobs } from '@yaks/blob/store'
+import {
+  type Bucket,
+  bucketObjects,
+  memoryMultipart,
+  objectBlobs,
+} from '@yaks/blob'
 import { artifactDoc } from '@yaks/blob/vocab'
 import { IDBFactory } from 'fake-indexeddb'
 import { ask as request, done } from './idb-requests.ts'
@@ -75,18 +80,76 @@ let disk = () => ({
   },
 })
 
+// A bucket in memory, taking uploads in parts as R2 does.
+let bucket = (): Bucket => {
+  let held = new Map<string, Uint8Array>()
+  let now = <T>(v: T) => Promise.resolve(v)
+  let body = (bytes: Uint8Array) => new Response(bytes.slice()).body!
+  return {
+    head: (key) =>
+      now(held.has(key) ? { size: held.get(key)!.length, etag: 'v' } : null),
+    get: (key) => {
+      let bytes = held.get(key)
+      return now(
+        bytes
+          ? {
+            size: bytes.length,
+            etag: 'v',
+            body: body(bytes),
+            arrayBuffer: () => now(bytes.slice().buffer),
+          }
+          : null,
+      )
+    },
+    put: async (key, value) =>
+      void held.set(
+        key,
+        new Uint8Array(await new Response(value as BodyInit).arrayBuffer()),
+      ),
+    delete: (keys) => now([keys].flat().forEach((key) => held.delete(key))),
+    list: ({ prefix }) =>
+      now({
+        truncated: false,
+        objects: [...held].filter(([key]) => key.startsWith(prefix))
+          .map(([key, bytes]) => ({
+            key,
+            size: bytes.length,
+            uploaded: new Date(0),
+          })),
+      }),
+  }
+}
+
+// The blob door in this process, every route of it: whole, and in parts.
 let fixtures = () => {
   let vocab = loadVocab(artifactDoc)
   let server = graph({ vocab, storage: ram(vocab) })
-  let blobs = memoryBlobs()
-  let door = routes({ graph: server, blobs }, { at: '/api/blob/' })
-    .find((route) => route.path == '/api/blob')!
+  let held = bucket()
+  let table = routes({ graph: server, blobs: objectBlobs(held, 'app/') }, {
+    at: '/api/blob/',
+    parts: {
+      objects: bucketObjects(held),
+      bucket: memoryMultipart(held.put),
+      prefix: 'app/',
+      ledger: 'ledger/',
+    },
+  })
   return {
     server,
     ask: async (path: string, init: RequestInit) => {
-      equal(path, 'blob')
-      let answer = await door.handle(
-        new Request('https://photos.test/api/blob', init),
+      let url = '/api/' + path
+      let route = table.find((r) =>
+        r.method == (init.method ?? 'GET') &&
+        (r.path == url ||
+          r.path.endsWith('*') && url.startsWith(r.path.slice(0, -1)))
+      )!
+      // A browser says how long a file's body is; a Request made here doesn't.
+      let headers = new Headers(init.headers)
+      if (init.body instanceof Blob) {
+        headers.set('content-length', String(init.body.size))
+      }
+      let answer = await route.handle(
+        new Request('https://photos.test' + url, { ...init, headers }),
       )
       let body = await answer.json()
       if (!answer.ok) {
@@ -136,7 +199,9 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
   let { server, ask } = fixtures()
   let opts = disk()
   let cache = uploadDisk('photos', opts.indexedDB)
-  let online = true, limit = 4, started = 0, inFlight = 0, most = 0
+  // Only `limit` photos are begun; the connection hangs on any other.
+  let online = true, limit = 4, inFlight = 0, most = 0
+  let begun = new Set<string>()
   let names: string[] = []
   let page = client(loadVocab({}), [], { vault: false })
   let open = () =>
@@ -145,12 +210,18 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
       scope: 'photos',
       online: () => online,
       ask: async (path, init) => {
-        if (++started > limit) return await interrupted(init.signal!)
+        let sha = path.split('/')[1]
+        if (!begun.has(sha)) {
+          if (begun.size >= limit) return await interrupted(init.signal!)
+          begun.add(sha)
+        }
         inFlight++
         most = Math.max(most, inFlight)
         try {
           let result = await ask(path, init)
-          names.push(new Headers(init.headers).get('x-yak-name')!)
+          if (result.attachment) {
+            names.push(decodeURIComponent(JSON.parse(init.body as string).name))
+          }
           return result
         } finally {
           inFlight--
@@ -174,7 +245,7 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
     // A refresh makes a new graph and keeps the files in the same IndexedDB.
     page.close()
     page = client(loadVocab({}), [], { vault: false })
-    limit = started + 2
+    limit = begun.size + 2
     let second = open()
     try {
       await second.ready
@@ -184,9 +255,9 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
       opts.events.dispatchEvent(new Event('offline'))
       equal(threeQuarters.length, 8)
       equal((await server.read('.attachment')).length, 6)
-      let before = started
+      let before = begun.size
       await second.add([])
-      equal(started, before)
+      equal(begun.size, before)
 
       limit = Infinity
       online = true
@@ -306,12 +377,97 @@ test('a failed upload keeps its file for retry, from the same queue only', async
       await reopened.retry(eid)
       let [row] = await until(reopened, ([row]) => !!row?.upload_result)
       ok(row.upload_result)
-      equal(attempt, 3)
+      // Two refused asks, then where it stands, its one part, and its receipt.
+      equal(attempt, 5)
     } finally {
       other.close()
       reopened.close()
     }
   } finally {
+    first.close()
+  }
+})
+
+test('a reception on a dropping connection: every photo arrives, through hangs, lost answers, a locked phone and a closed tab', async () => {
+  let { server, ask } = fixtures()
+  let opts = disk()
+  let time = clock()
+  let online = true, shown = true, asked = 0
+  // A slow phone's connection, 24 KB a second: slower than the pace a
+  // request is first given, so a large part is dropped before it gets
+  // through, then given longer. One request in ten is dropped on its way, one
+  // hangs until given up, and one reaches the door but its answer is lost.
+  let seed = 7
+  let roll = () => (seed = seed * 48271 % 2147483647) / 2147483647
+  let flaky = async (path: string, init: RequestInit) => {
+    asked++
+    if (!online) throw new TypeError('Offline')
+    let r = roll()
+    if (r < 0.1) throw new TypeError('Dropped')
+    if (r < 0.2) return await interrupted(init.signal!)
+    let bytes = init.body instanceof Blob ? init.body.size : 0
+    await Promise.race([
+      new Promise((on) => time.after(bytes / 24, () => on(null))),
+      interrupted(init.signal!),
+    ])
+    let answer = await ask(path, init)
+    if (r < 0.3) throw new TypeError('Answer lost')
+    return answer
+  }
+  let open = () =>
+    uploads({
+      ...opts,
+      scope: 'reception',
+      clock: time,
+      online: () => online,
+      visible: () => shown,
+      ask: flaky,
+    })
+  let say = (type: string) => opts.events.dispatchEvent(new Event(type))
+  let done = (queue: UploadQueue) => {
+    let watch = queue.watch()
+    let n = complete(watch.value)
+    watch.close()
+    return n
+  }
+  // A camera's large photo goes in two parts; the rest in one.
+  let big = new File([photo(99), new Uint8Array(9 * 1024 * 1024)], 'big.jpg', {
+    type: 'image/jpeg',
+  })
+  let photos = [big, ...Array.from({ length: 11 }, (_, n) => photo(n))]
+  let first = open()
+  let second: UploadQueue | undefined
+  try {
+    let ids = await first.add(photos)
+    await time.advance(3000)
+    first.close() // the tab is closed partway
+
+    second = open()
+    await second.ready
+    shown = false // the phone is locked for a minute
+    say('visibilitychange')
+    await time.advance(60_000)
+    shown = true
+    say('visibilitychange')
+    await time.advance(5000)
+    online = false // and walks out of range
+    say('offline')
+    await time.advance(30_000)
+    online = true
+    say('online')
+    for (let s = 0; s < 7200 && done(second) < photos.length; s++) {
+      await time.advance(1000)
+    }
+    let watch = second.watch()
+    let rows = watch.value
+    watch.close()
+    equal(complete(rows), photos.length)
+    equal(rows.map((row) => row.entity.eid).sort(), ids.sort())
+    equal(rows.filter((row) => row.upload_failed), [])
+    equal((await server.read('.attachment')).length, photos.length)
+    ok(asked > photos.length * 3)
+  } finally {
+    second?.close()
     first.close()
   }
 })

@@ -11,7 +11,7 @@ import { assert, assertEquals, assertMatch } from '@std/assert'
 import { browser, connector, kernel, seed, unique } from './probe.ts'
 import { START } from '@yaks/blob'
 import * as mod from '@yaks/platform/client'
-import { uploads } from '@yaks/client/uploads'
+import { unsent, uploads } from '@yaks/client/uploads'
 import { IDBFactory } from 'fake-indexeddb'
 
 // A tiny PNG and a tiny JPEG: header bytes a picture would really open with,
@@ -291,6 +291,7 @@ test('a browser without its upload cache recovers the app’s pending list', asy
       },
       loadUploads: () =>
         Promise.resolve({
+          unsent: () => Promise.resolve([]),
           uploads: (opts) =>
             uploads({
               ...opts,
@@ -323,9 +324,16 @@ test('a browser without its upload cache recovers the app’s pending list', asy
     first.close()
     held.resolve()
 
+    // The store's pending list is read once the queue is open.
     let recovered = await fresh.uploads()
     await recovered.ready
     let missing = recovered.watch()
+    await new Promise<void>((shown) => {
+      let off = missing.subscribe((rows) => {
+        if (rows.length == 3) shown(off())
+      })
+      if (missing.value.length == 3) shown(off())
+    })
     assertEquals(
       missing.value.map((b) => [
         b.upload.path,
@@ -379,6 +387,60 @@ test('a browser without its upload cache recovers the app’s pending list', asy
   }
 })
 
+test('a page sends what an earlier visit left, unasked, and keeps a photo chosen offline', async () => {
+  let k = await kernel()
+  let slug = unique('leftunsent')
+  let them = await seed(k, [{ slug, apps: ['photos'] }])
+  let host = `${slug}.yaks.app`
+  let indexedDB = new IDBFactory()
+  // `reach` is what of the app the connection gets to.
+  let open = (reach: (path: string) => boolean) =>
+    mod.store(`https://${host}/photos/api/`, {
+      indexedDB,
+      fetch: (url, init) => {
+        if (!reach(url.pathname)) {
+          return Promise.reject(new TypeError('Failed to fetch'))
+        }
+        let headers = new Headers(init?.headers)
+        headers.set('cookie', them.cookie)
+        return k.at(host, url.pathname + url.search, {
+          ...init,
+          headers: Object.fromEntries(headers),
+        })
+      },
+      loadUploads: () => Promise.resolve({ unsent, uploads }),
+    })
+  let photo = (name: string, bytes: Uint8Array<ArrayBuffer>) =>
+    new File([bytes], name, { type: 'image/png' })
+
+  // The connection drops after the page opens: the photo waits in the queue.
+  let first = open((path) => !path.includes('/api/blob'))
+  let second, third
+  try {
+    await (await first.uploads()).add([photo('cake.png', png)])
+    first.close()
+
+    // A visit with no connection at all still takes a photo.
+    second = open(() => false)
+    let offline = await second.uploads()
+    await offline.add([photo('cake2.png', jpg)])
+    second.close()
+
+    // Back online, a page that never opens its uploads sends both.
+    third = open(() => true)
+    let sent: unknown[] = []
+    for (let n = 0; n < 200 && sent.length < 2; n++) {
+      await new Promise((on) => setTimeout(on, 25))
+      sent = await third.query('.attachment')
+    }
+    assertEquals(sent.length, 2)
+  } finally {
+    first.close()
+    second?.close()
+    third?.close()
+  }
+})
+
 test('a named upload committed during a reload reopens as completed', async () => {
   let k = await kernel()
   let slug = unique('uploadreceipt')
@@ -397,18 +459,24 @@ test('a named upload committed during a reload reopens as completed', async () =
           ...init,
           headers: Object.fromEntries(headers),
         })
-        if (url.pathname.endsWith('/api/blob') && init?.method == 'POST') {
+        // The receipt: where a file in parts stands, once it is whole.
+        let receipt = /\/api\/blob\/[0-9a-f]{64}$/.test(url.pathname) &&
+          init?.method == 'POST' && !!(await answer.clone().json()).attachment
+        if (receipt) {
           posts++
           if (interrupt) {
             sent.resolve(answer.clone())
             await reply.promise
-            init.signal?.throwIfAborted()
+            init?.signal?.throwIfAborted()
           }
         }
         return answer
       },
       loadUploads: () =>
-        Promise.resolve({ uploads: (opts) => uploads({ ...opts, indexedDB }) }),
+        Promise.resolve({
+          unsent: () => Promise.resolve([]),
+          uploads: (opts) => uploads({ ...opts, indexedDB }),
+        }),
     })
   let first = open(true), next = open()
   try {
@@ -426,7 +494,12 @@ test('a named upload committed during a reload reopens as completed', async () =
 
     let reopened = await next.uploads('crop-photos')
     await reopened.ready
-    let [row] = reopened.watch().value
+    let watch = reopened.watch()
+    await new Promise<void>((done) => {
+      let off = watch.subscribe(([row]) => row?.upload_result && done(off()))
+      if (watch.value[0]?.upload_result) done(off())
+    })
+    let [row] = watch.value
     assertEquals(row.entity.eid, eid)
     assertEquals(row.upload_result, {
       blob,
@@ -587,8 +660,11 @@ test('the file door: a page uploads bytes and gets an address', async () => {
     // the upload calls it.
     store = mod.store(`${mine.origin}/pictures/api/`)
     let said = (f: Blob) => store.upload(f).catch((e: Error) => e.message)
+    // (Not `page`'s bytes, which the door keeps once whole: they are sent in
+    // parts by hand below.)
+    let notPicture = new TextEncoder().encode('<p>not a picture</p>')
     assertEquals(
-      await said(new File([page], 'cake.png', { type: 'image/png' })),
+      await said(new File([notPicture], 'cake.png', { type: 'image/png' })),
       'this app takes image/*, and this file is application/octet-stream',
     )
     assertEquals(

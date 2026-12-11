@@ -83,9 +83,24 @@ export let driven = (
   host,
   cloudflare,
   at: (at: string, path: string, init: RequestInit = {}) => {
+    // A body of bytes says its length on the wire; a Request made here
+    // doesn't.
+    let body = init.body
+    let length = body instanceof Blob
+      ? body.size
+      : body instanceof ArrayBuffer || ArrayBuffer.isView(body)
+      ? body.byteLength
+      : null
+    let sized: Record<string, string> = length == null
+      ? {}
+      : { 'content-length': String(length) }
     let req = new Request(`https://${at}${path}`, {
       ...init,
-      headers: { ...somewhere(), ...(init.headers as Record<string, string>) },
+      headers: {
+        ...somewhere(),
+        ...sized,
+        ...(init.headers as Record<string, string>),
+      },
     })
     return transport.at(base, req)
   },

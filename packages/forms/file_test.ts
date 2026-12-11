@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { blobAt, upload } from './file.ts'
 
 test('file uploads resolve alongside the form, including other apps and origins', () => {
@@ -82,11 +82,55 @@ test('a refusal is said in the door’s words and sent once', async () => {
   equal(sent.length, 1)
 })
 
-test('a server failure is tried three times, then said plainly', async () => {
-  let { sent, request } = door(() => new Response('', { status: 502 }))
-  equal(
-    await upload(FORM, 'resume', file, { request }),
-    'That file did not upload. Check the connection and try again.',
+// An upload on a test clock, its waits passed as they come, and when each
+// request was sent.
+let waited = async (request: typeof fetch) => {
+  let time = clock()
+  let times: number[] = []
+  let done = false
+  let result = upload(FORM, 'resume', file, {
+    request: (at, init) => (times.push(time.now()), request(at, init)),
+    clock: time,
+  }).finally(() => done = true)
+  while (!done) await time.advance(1000)
+  return { result: await result, times }
+}
+
+test('a server failure is tried eight times, waiting longer each time, then said plainly', async () => {
+  let { request } = door(() => new Response('', { status: 502 }))
+  let { result, times } = await waited(request)
+  equal(result, 'That file did not upload. Check the connection and try again.')
+  equal(times.slice(1).map((t, i) => t - times[i]), [
+    1000,
+    2000,
+    4000,
+    8000,
+    15000,
+    15000,
+    15000,
+  ])
+})
+
+test('a busy door is asked again when it says, and the file goes up', async () => {
+  let { request } = door((sent) =>
+    sent.length == 1
+      ? new Response('', { status: 429, headers: { 'retry-after': '60' } })
+      : parts(sent.slice(1))
   )
-  equal(sent.length, 3)
+  let { result, times } = await waited(request)
+  equal(result, { eid: SHA })
+  equal(times, [0, 60_000, 60_000, 60_000])
+})
+
+test('a request the connection stops answering is dropped and sent again', async () => {
+  let { sent, request } = door(parts)
+  let hung = false
+  let stalls: typeof fetch = (at, init) => {
+    if (hung) return request(at, init)
+    hung = true
+    return new Promise(() => {})
+  }
+  let { result } = await waited(stalls)
+  equal(result, { eid: SHA })
+  equal(sent.map((r) => r.method), ['POST', 'PUT', 'POST'])
 })

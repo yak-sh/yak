@@ -1,4 +1,5 @@
 import { uploading } from '@yaks/blob/browser'
+import { type Clock, system } from '@yaks/fp'
 
 /** Sends a file to its question's app; resolves to its blob reference or refusal. */
 export type Upload = (
@@ -12,6 +13,10 @@ export type Upload = (
 export type Sending = {
   request?: typeof fetch
   progress?: (share: number) => void
+  clock?: Clock
+  /** Where the page says it is `online` again (the window). */
+  events?: EventTarget
+  online?: () => boolean
 }
 
 /** The blob door alongside the form, including another app's absolute door. */
@@ -35,6 +40,14 @@ class Refused extends Error {
     super(message)
   }
 }
+
+/** An answer that may change if asked again: a server failure, or a door
+ * busy for now, which may say how long to wait. */
+class Busy extends Error {
+  constructor(message: string, public after?: number) {
+    super(message)
+  }
+}
 let refusal = (text: string) => {
   try {
     let said = JSON.parse(text)
@@ -44,16 +57,35 @@ let refusal = (text: string) => {
   }
 }
 
-// A part cut off by the connection is sent again, twice; a refusal is not.
-let again = async <T>(call: () => Promise<T>): Promise<T> => {
+// A part cut off by the connection is sent again, up to eight times, once
+// the page is back online, each wait doubling to fifteen seconds unless the
+// door said how long; a refusal is not.
+let patient = (
+  clock: Clock,
+  events: EventTarget | undefined,
+  online: () => boolean,
+) =>
+async <T>(call: () => Promise<T>): Promise<T> => {
   for (let tries = 1;; tries++) {
     try {
       return await call()
     } catch (error) {
-      if (error instanceof Refused || tries == 3) throw error
+      if (error instanceof Refused || tries == 8) throw error
+      if (!online() && events) {
+        await new Promise((on) =>
+          events.addEventListener('online', on, { once: true })
+        )
+      }
+      let wait = error instanceof Busy && error.after != null
+        ? error.after
+        : Math.min(15_000, 1000 * 2 ** (tries - 1))
+      await new Promise((on) => clock.after(wait, () => on(null)))
     }
   }
 }
+
+// A door busy for now, or a request that took too long: asked again.
+let BUSY = [408, 425, 429]
 
 /** The default upload: the chosen file's bytes to the form app's blob door,
  * in parts whatever its size (@yaks/blob/browser), each part tried again on
@@ -63,7 +95,13 @@ export let upload = async (
   at: string,
   question: string,
   file: File,
-  { request = fetch, progress }: Sending = {},
+  {
+    request = fetch,
+    progress,
+    clock = system,
+    events = 'addEventListener' in globalThis ? globalThis : undefined,
+    online = () => globalThis.navigator?.onLine !== false,
+  }: Sending = {},
 ): Promise<{ eid: string } | string> => {
   let door = new URL(blobAt(at, question))
   let ask = async (path: string, init: RequestInit) => {
@@ -72,13 +110,17 @@ export let upload = async (
     let r = await request(url.href, init)
     if (r.ok) return r.json()
     let text = (await r.text()).trim()
-    // A server failure may pass; it is tried again.
-    if (r.status >= 500) throw new Error(refusal(text))
+    // A server failure may pass, and a busy door; each is tried again.
+    if (r.status >= 500 && r.status != 501 || BUSY.includes(r.status)) {
+      let after = Number(r.headers.get('retry-after'))
+      throw new Busy(refusal(text), after > 0 ? after * 1000 : undefined)
+    }
     throw new Refused(refusal(text), r.status)
   }
   try {
-    let sent = await uploading(ask, again)(file, {
+    let sent = await uploading(ask, patient(clock, events, online))(file, {
       parts: true,
+      clock,
       progress: (part, parts) =>
         progress?.(Math.min(1, parts.length * part / file.size)),
     })

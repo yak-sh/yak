@@ -106,7 +106,10 @@ test('the kit drop zone shows a storage refusal and can retry the same folder', 
       'Holiday/lake.jpg',
     )
     equal(root.querySelector('.Drop_Item progress')?.getAttribute('value'), '2')
-    equal(root.querySelector('[role=status]')?.textContent, '0 of 1 uploaded')
+    equal(
+      root.querySelector('[role=status]')?.textContent,
+      '0 of 1 uploaded. 1 still going, kept on this device until it’s in. If you close this page, it continues when you open it again.',
+    )
 
     let reason =
       'Choose Holiday/lake.jpg again. The browser no longer has this file.'

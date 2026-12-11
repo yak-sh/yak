@@ -76,11 +76,19 @@ store before sending the file. The blob door converts the same entity into its
 attachment. Open the queue on another device to see which files need to be
 picked again. Call `queue.watch()` to observe
 `upload{path, name, bytes, mime, status}`, `upload_parts{size, sent}`, and
-`upload_result{blob, attachment, url, mime, bytes, w, h}`. Transient failures
-retry, and confirmed uploads release their local bytes. Use `queue.cancel(eid)`
-to remove a pending upload and its cached file. IndexedDB is best-effort
-storage. Call `queue.close()` when closing the page client. The next queue for
-the same scope resumes the pending files the browser still holds.
+`upload_result{blob, attachment, url, mime, bytes, w, h}`. Every file goes in
+parts. Anything but the door's refusal is tried again, backing off to 30
+seconds: a dropped request, one the connection stopped answering (given its
+bytes at 64 KB a second and 30 seconds more, doubling after each), a page coming
+back after ten seconds hidden, a space out of room (`upload_waiting{reason}`,
+every five minutes). The queue opens from what this browser holds, so a page
+with no connection still takes files; the store's pending list is read
+afterwards, and a file it already has waits for that read. Confirmed uploads
+release their local bytes. Use `queue.cancel(eid)` to remove a pending upload
+and its cached file. IndexedDB is best-effort storage. Call `queue.close()` when
+closing the page client. The next queue for the same scope resumes the pending
+files the browser still holds, and `unsent()` names the scopes that hold some,
+for a page to resume them unasked.
 
 ## Exports
 
