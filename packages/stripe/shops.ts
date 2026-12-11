@@ -53,7 +53,7 @@ import type {
   Shops,
   Tags,
 } from '@yaks/host/payments'
-import { ask, found, idOf, type Keyed, minimum } from './mod.ts'
+import { ask, found, idOf, type Keyed, list, minimum } from './mod.ts'
 import { refund, refundedOf } from './refunds.ts'
 import { shopPortal } from './shop-portal.ts'
 import { cancelTerm, termAt } from './shop-term.ts'
@@ -647,6 +647,36 @@ type Event = {
 
 /** Stripe's shops, every call made with `options` as they read at the
  * time. */
+// A checkout lives a day at most (`expires_at`), so one that can still be
+// paid was made within the last day.
+let closeQuote = async (options: Options, on: string, quote: string) => {
+  let since = (options.clock?.now() ?? Date.now()) - 25 * 60 * 60_000
+  let closed = 0, paid = false
+  for await (
+    let session of list<Session & { id: string }>(
+      options,
+      '/v1/checkout/sessions',
+      {
+        'created[gte]': String(Math.floor(since / 1000)),
+      },
+      on || undefined,
+    )
+  ) {
+    if (session.metadata?.quote != quote) continue
+    if (session.payment_status == 'paid') paid = true
+    else if (session.status == 'open') {
+      await ask(
+        options,
+        `/v1/checkout/sessions/${encodeURIComponent(session.id)}/expire`,
+        {},
+        on || undefined,
+      )
+      closed++
+    }
+  }
+  return { closed, paid }
+}
+
 export let shops = (options: Options): Shops => {
   let mode = () =>
     /^(?:sk|rk)_test_/.test(options.key ?? '')
@@ -806,6 +836,7 @@ export let shops = (options: Options): Shops => {
       },
     },
     paid: (on, checkout) => paidSession(options, on, checkout),
+    close: (on, quote) => closeQuote(options, on, quote),
     term: (on, id) => termAt(options, on, id),
     // `cancel_at_period_end` and not a delete: the buyer keeps what they paid
     // for, and Stripe ends it when the period does. Setting it twice is one

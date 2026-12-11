@@ -90,6 +90,15 @@ let offerAt = async (
 let sales = (ports: ServicePorts, id: string) =>
   ports.store.query<CollectedSale>(`.order.buyer=${id}`)
 
+// The quotes a link's checkouts were opened on, for every edition it sold.
+let quotesOf = async (ports: ServicePorts, id: string) =>
+  (await ports.store.query<
+    { entity: { eid: string }; service_quote: { snapshot: string } }
+  >(`.print_quote.checkout=${id}&.service_quote`)).map((row) => ({
+    id: row.entity.eid,
+    document: (JSON.parse(row.service_quote.snapshot) as Quote).document,
+  }))
+
 let state = async (
   ports: ServicePorts,
   id: string,
@@ -172,6 +181,16 @@ export let createCheckout = async (
       (await sales(ports, entity.eid)).length ? [] : [entity.eid]
     ),
   )).flat()
+  // A checkout the buyer may still have open for another edition is closed,
+  // so the older book can no longer be paid for at the link.
+  for (let link of unpaid) {
+    for (let quote of await quotesOf(ports, link)) {
+      if (quote.document === document) continue
+      if ((await ports.close(quote.id)).paid) {
+        throw new InputError('This book has already been paid for.')
+      }
+    }
+  }
   let id = unpaid[0] ?? crypto.randomUUID()
   // A moved link's payment clock starts again, and what it sold by before
   // its buyer's address was asked here goes.

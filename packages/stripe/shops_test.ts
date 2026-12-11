@@ -400,6 +400,34 @@ test('a checkout is read back by its id, with the subscription it started', asyn
   equal(await lent.paid('acct_1', 'cs_gone'), null)
 })
 
+test('a quote’s open checkouts are closed on the seller’s account, a paid one reported', async () => {
+  let sessions = [
+    { id: 'cs_open', status: 'open', metadata: { quote: 'q1' } },
+    { id: 'cs_other', status: 'open', metadata: { quote: 'q2' } },
+    { id: 'cs_gone', status: 'expired', metadata: { quote: 'q1' } },
+  ]
+  using s = stripe((path) =>
+    path == '/v1/checkout/sessions'
+      ? { data: sessions, has_more: false }
+      : { id: 'cs_open', status: 'expired' }
+  )
+  equal(await lent.close('acct_1', 'q1'), { closed: 1, paid: false })
+  equal(s.asked.map(({ path, on }) => [path, on]), [
+    ['/v1/checkout/sessions', 'acct_1'],
+    ['/v1/checkout/sessions/cs_open/expire', 'acct_1'],
+  ])
+  sessions.push(
+    {
+      id: 'cs_paid',
+      status: 'complete',
+      payment_status: 'paid',
+      metadata: { quote: 'q2' },
+    } as typeof sessions[number],
+  )
+  equal((await lent.close('', 'q2')).paid, true)
+  equal(s.asked.at(-1)?.on, null)
+})
+
 // Stripe substitutes the session id for that exact literal, and the host hands
 // over an address `URL` wrote, braces percent-encoded: a string Stripe does
 // not recognise, which would land the buyer on a page that never learns which

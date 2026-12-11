@@ -78,6 +78,7 @@ export let list = async function* <T extends { id: string }>(
   at: Keyed,
   path: string,
   fields: Record<string, string>,
+  on?: string,
 ): AsyncGenerator<T> {
   let next: string | undefined
   do {
@@ -86,7 +87,7 @@ export let list = async function* <T extends { id: string }>(
       limit: '100',
       ...next ? { starting_after: next } : {},
     })
-    let page = await ask(at, `${path}?${query}`) as {
+    let page = await ask(at, `${path}?${query}`, undefined, on) as {
       data: T[]
       has_more: boolean
     }

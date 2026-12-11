@@ -663,6 +663,13 @@ export type Shops = {
   /** a checkout on a seller's account as it stands, read back by its id,
    * completed or not; null where the provider holds none by that id */
   paid: (account: string, checkout: string) => Promise<Paid | null>
+  /** Every checkout for one quote (its `quote` tag) on a seller's account
+   * that can still be paid, closed so it cannot be: how many it closed, and
+   * whether one was paid already. */
+  close: (
+    account: string,
+    quote: string,
+  ) => Promise<{ closed: number; paid: boolean }>
   /** a subscription on a seller's account as it stands; null where the
    * provider holds none by that id */
   term: (account: string, subscription: string) => Promise<Term | null>

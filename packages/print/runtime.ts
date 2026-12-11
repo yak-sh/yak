@@ -596,6 +596,13 @@ export let runtime = async (
     issue: async (quote) =>
       (await json<{ quote: Quote }>(seller.name, env.APP, '/pay/quotes', quote))
         .quote,
+    close: (id) =>
+      preview ? Promise.resolve({ closed: 0, paid: false }) : json(
+        seller.name,
+        env.APP,
+        `/pay/quotes/${encodeURIComponent(id)}/close`,
+        {},
+      ),
     checkout: async (quote, _who, urls) => {
       if (preview) {
         await graph.apply([{

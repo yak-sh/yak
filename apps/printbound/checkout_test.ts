@@ -126,6 +126,17 @@ let setup = () => {
           ),
         )
       }
+      if (filter.startsWith('.print_quote.checkout=')) {
+        let link = filter.split('=')[1].split('&')[0]
+        return Response.json(
+          [...rows].flatMap(([eid, row]) =>
+            (row.print_quote as { checkout?: string })?.checkout === link &&
+              row.service_quote
+              ? [{ entity: { eid }, ...row }]
+              : []
+          ),
+        )
+      }
       if (filter.startsWith('.order.buyer=')) {
         return Response.json(
           status.payment

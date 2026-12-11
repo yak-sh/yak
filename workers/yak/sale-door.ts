@@ -575,10 +575,18 @@ export let saleDoor: Answer = async (at) => {
   let portal = /^\/pay\/subscriptions\/([0-9a-f-]{36})\/portal$/.exec(at.path)
   if (portal) return subscriptionPortal(at, portal[1])
   if (at.path == '/pay/artifacts/links') return artifactLinks(at)
-  let quote = /^\/pay\/quotes(?:\/([0-9a-f-]{36,64}))?$/.exec(at.path)
+  let quote = /^\/pay\/quotes(?:\/([0-9a-f-]{36,64})(\/close)?)?$/.exec(
+    at.path,
+  )
   if (quote) {
     return editor(at)
-      ? quoteDoor(at.req, at.env, { space: at.space, app: at.app }, quote[1])
+      ? quoteDoor(
+        at.req,
+        at.env,
+        { space: at.space, app: at.app },
+        quote[1],
+        !!quote[2],
+      )
       : at.json(403, 'not_an_editor')
   }
   let refund = /^\/pay\/refunds(?:\/([0-9a-f-]{36}))?$/.exec(at.path)

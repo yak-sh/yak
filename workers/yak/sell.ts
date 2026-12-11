@@ -715,11 +715,24 @@ export let quoteDoor = async (
   env: Env,
   at: { space: Space; app: App },
   id?: string,
+  close = false,
 ): Promise<Response> => {
   let store = asApp(env, at.space, at.app)
   try {
-    if (req.method == 'GET' && id) {
+    if (req.method == 'GET' && id && !close) {
       return Response.json({ quote: await readQuote(store, id) })
+    }
+    // Every checkout of this app's quote that a buyer could still pay is
+    // closed, so a newer offer can take its place; one paid already stays.
+    if (req.method == 'POST' && id && close) {
+      let quote = await readQuote(store, id)
+      if (quote.seller != at.app.eid) {
+        throw refuse('quote', 'quote seller must be this app')
+      }
+      let { shops } = await payments(env)
+      return Response.json(
+        await shops.close(at.space.seller?.account ?? '', quote.id),
+      )
     }
     if (req.method != 'POST' || id) {
       return Response.json({ error: 'method_not_allowed' }, { status: 405 })

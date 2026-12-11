@@ -40,6 +40,9 @@ export type ServicePorts = Fulfillment & {
   begin: (draft: Record<string, unknown>, who: Who) => Promise<Preparation>
   advance: (state: Preparation, who: Who) => Promise<Preparation | Prepared>
   issue: (quote: Quote) => Promise<Quote>
+  /** Close every checkout a buyer could still pay for quote `id`: how many
+   * it closed, and whether one was paid already. */
+  close: (id: string) => Promise<{ closed: number; paid: boolean }>
   checkout: (
     quote: Quote,
     who: Who,

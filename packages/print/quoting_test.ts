@@ -209,8 +209,14 @@ let fixture = async (
         ),
     },
   } as unknown as ServicePorts
+  // The checkouts the app asked the platform to close, by quote.
+  let closed: string[] = []
+  ports.close = (id) => {
+    closed.push(id)
+    return Promise.resolve({ closed: 1, paid: false })
+  }
   let ask = commands(ports)
-  return { ask, ports, document, g, step }
+  return { ask, ports, document, g, step, closed }
 }
 
 let order = (document: string, extra = {}) => ({
@@ -332,7 +338,8 @@ test('shipping prices too close to expiry, or for an earlier edition, are priced
   let built = await fixture(() => Promise.resolve(1860))
   let { ports, g } = built, preview = crypto.randomUUID()
   let id = await share(built, preview)
-  let [first] = (await quoteCheckout(ports, id, denver)).levels!
+  let quoted = (await quoteCheckout(ports, id, denver)).levels!
+  let [first] = quoted
   let now = ports.now
   ports.now = () => '2026-12-09T15:40:00Z'
   await assertRejects(
@@ -349,10 +356,18 @@ test('shipping prices too close to expiry, or for an earlier edition, are priced
   }])
   equal(await share({ ...built, document: next }, preview), id)
   equal((await readCheckout(ports, id))?.document, next)
+  // Whatever Stripe page the buyer still has open for the earlier edition
+  // can no longer be paid.
+  equal(built.closed.toSorted(), quoted.map((l) => l.id).toSorted())
   await assertRejects(
     () => openCheckout(ports, id, { seller }, urls, first.id),
     InputError,
   )
+  // A page paid in that moment keeps the link as it was paid for.
+  ports.close = () => Promise.resolve({ closed: 0, paid: true })
+  await quoteCheckout(ports, id, denver)
+  await assertRejects(() => share(built, preview), InputError)
+  equal((await readCheckout(ports, id))?.document, next)
 })
 
 test('a link Stripe collected the address for still becomes the print order Stripe delivered', async () => {
