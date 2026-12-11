@@ -148,7 +148,7 @@ export let FILES: Record<Tier, number> = {
 // space_set and shown with its price on the plan card before anything is
 // charged). What it holds past the allowance is charged by the hour from the
 // space's one budget (M-42105, ./meter.ts `storedDollars`), and past that
-// budget from its AI credit.
+// budget by use, up to the cap its owner set (./meter.ts `overageOf`).
 
 /** Dollars per GB per month for photos and files past a plan's allowance:
  * Jeff's call (T-7061). R2 keeps a GB for $0.015 per month, and a second copy

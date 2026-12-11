@@ -212,10 +212,10 @@ export let personChanges = (bundles: Bundle[]) => {
     )
   let homed = bundles.filter((b) => 'home' in b).map((b) => b.entity.eid)
   // Model reservations and settlements move the paying space's month.
-  // Its payment views read the meter and credit. Other directory views do
+  // Its payment views read the meter and overage. Other directory views do
   // not need to reread their seats on every model call.
   let spending = new Set(
-    bundles.filter((b) => 'meter' in b || 'credit' in b)
+    bundles.filter((b) => 'meter' in b || 'overage' in b)
       .map((b) => b.entity.eid),
   )
   let loans = bundles.some((b) => 'donation_loan' in b)

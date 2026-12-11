@@ -463,7 +463,7 @@ export let measured = async (
 
 type Dir = ReturnType<typeof directory>
 
-/** The words a space's owners hear about its cap on AI credit now, and the
+/** The words a space's owners hear about its cap on use past its plan now, and the
  * name of the one notification they make for each owner: one line at four
  * fifths of the cap and one when no more may be drawn (@yaks/platform/meter
  * `capped`), each named by the space, the month and the standing, so the hourly
@@ -474,7 +474,7 @@ export let capNotice = (space: MeteredSpace, now: Date, env: Host = {}) => {
   return standing && {
     words: capLine(space, standing, env, now),
     id: (owner: string) =>
-      `credit-cap|${space.eid}|${monthOf(now)}|${standing}|${owner}`,
+      `overage-cap|${space.eid}|${monthOf(now)}|${standing}|${owner}`,
   }
 }
 
@@ -583,6 +583,11 @@ export let sweep = async (env: Env, now = new Date()) => {
   // `spend`), after the month has turned.
   await stampInPages(env, charged)
   await capsTold(env, dir, spaces.map((s) => s.space), now)
+  // What each space drew past its plan, told to the provider to bill on its
+  // next invoice (billing.ts `bill`), as the month read before this hour's
+  // spends: those are told the next hour.
+  let { bill } = await import('./billing.ts')
+  await bill(env, spaces.map((s) => s.space), now)
   let account = answer && accountOf(answer, at, accountSince)
   if (answer && account) await accountAlert(env, account, hourOf(answer, now))
   if (refused.length) throw refused[0]

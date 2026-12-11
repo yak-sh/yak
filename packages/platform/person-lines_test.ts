@@ -102,7 +102,7 @@ test("model spending refreshes only the paying space's payment views", () => {
     {
       entity: { eid: 'one' },
       meter: { models: 2 },
-      credit: { spent: 1 },
+      overage: { spent: 1 },
       trend: {},
     },
   ])

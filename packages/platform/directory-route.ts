@@ -43,7 +43,7 @@ export let SPACE_PARTS: string[] = [
   'plan',
   'domain_choice',
   'domain_credit_used',
-  'credit',
+  'overage',
   'meter',
   'notified',
   'trashed',

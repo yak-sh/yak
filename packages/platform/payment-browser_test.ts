@@ -119,15 +119,15 @@ test('the cap joins the Save bar, and the invoice is asked for in its form', asy
       ends: '',
       known: false,
       sold: { plus: [], pro: ['year'] },
-      credit: { cap: 0, left: 0, drawn: 0, buy: false },
+      overage: { cap: 0, drawn: 0, likely: 0, billable: true },
     },
   })
   let { root, g } = bound({ rows })
-  let cap = root.querySelector<SavingForm>('form[data-save="credit-cap"]')!
+  let cap = root.querySelector<SavingForm>('form[data-save="overage-cap"]')!
   let body = new FormData()
   body.set('cap', '25')
   await cap[SAVE_THROUGH]!(body)
-  equal(acts(g), [[{ creditCap: { space: SPACE, cap: 25 } }]])
+  equal(acts(g), [[{ overageCap: { space: SPACE, cap: 25 } }]])
   let free = bound({
     rows: paymentRows({
       plan: { tier: 'free', ends: '', known: false, sold: SOLD, invoice: 60 },

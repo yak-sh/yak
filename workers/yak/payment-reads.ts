@@ -6,7 +6,7 @@
 // directory says the space's row moved (side.ts `paymentRows`).
 //
 // And what those pages write there, done as the space's owner: the cap on
-// its AI credit, an invoice asked for, its seller's account disconnected, and
+// its use past the plan, an invoice asked for, its seller's account disconnected, and
 // a button that leaves for the provider's page, answered with where to go.
 import type { Bundle } from '@yaks/graph'
 import {
@@ -20,7 +20,6 @@ import { CallError } from '@yaks/tools/errors'
 import { type Donations, donationsOf } from '@yaks/platform/donation-loans'
 import {
   billedTo,
-  buy,
   checkout,
   invoice,
   planCard,
@@ -125,14 +124,14 @@ export let paymentApply = async (
   space: Space,
   person: string,
 ): Promise<Bundle[]> => {
-  if (act.creditCap) {
-    let { cap } = act.creditCap
+  if (act.overageCap) {
+    let { cap } = act.overageCap
     refusing(await setCap(env, req, space, cap))
     return [
       act,
       ...await paymentRead(env, dir, {
         ...space,
-        credit: { ...space.credit!, cap },
+        overage: { spent: 0, billed: 0, ...space.overage, cap },
       }, 'planCard'),
     ]
   }
@@ -178,8 +177,6 @@ export let paymentApply = async (
     )
     : door == 'portal'
     ? await followed(await portal(env, req, space))
-    : door == 'credit'
-    ? await followed(await buy(env, req, space))
     : door == 'link'
     ? await linking(env, space, person)
     : await started(env, dir, space, person)

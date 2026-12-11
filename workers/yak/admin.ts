@@ -214,7 +214,7 @@ let COUNTED: CensusFields = {
     'comped',
     'comp',
     'plan_trial',
-    'credit',
+    'overage',
     'budget',
     'starter',
     'visitor_share',

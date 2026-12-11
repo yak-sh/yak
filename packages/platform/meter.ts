@@ -68,16 +68,15 @@ export type Meter = {
   // owner refunded (budget.ts): off what the month spent and off `drawn`,
   // while each source's own still says what it cost.
   refunded?: number
-  // The dollars of models, voice and texts this month past the space's
-  // budget, drawn from its credit (`credited`).
-  credit?: number
+  // The dollars of models, voice, texts and stored files this month past the
+  // space's budget, billed by use (`overdrawn`).
+  overage?: number
   at: string
 }
 
-/** A space's AI credit (D-134567, `creditOf`): the cap its owner
- * set on a month past its budget, and every dollar of it bought and spent,
- * so what was not spent carries to the next month. */
-export type Credit = { cap: number; bought: number; spent: number }
+/** A space's use past its plan (`overageOf`): the hard cap its owner set
+ * on a month of it, every dollar of it drawn, and the cents of that billed. */
+export type Overage = { cap: number; spent: number; billed: number }
 
 /** A space as its plan and its meter read it: what its month is spent
  * against. The directory's whole space (workers/yak directory.ts `Space`)
@@ -94,9 +93,12 @@ export type Metered = {
   // Whether that trial is all that gives it the Plus plan now: while it
   // does, the trial's AI use is the starter alone (`budgetOf`).
   trialing?: boolean
-  // Its AI credit, where its owner ever set a cap or bought any; null on
-  // every other space, which spends nothing past its budget.
-  credit?: Credit | null
+  // Its use past its plan, where its owner ever set a cap; null on every
+  // other space, which spends nothing past its budget.
+  overage?: Overage | null
+  // Whether its subscription can be billed for use past its plan now: there
+  // is one, and it is paid up (`billable`). A comp or a trial is not.
+  billable?: boolean
   // The GB of photos and files its owner lets it hold past its plan's
   // allowance (plans.ts `filesCeiling`), where they chose any.
   extraFiles?: number | null
@@ -144,10 +146,10 @@ export type MeteredRow = {
     reason: string
     by: string | { eid: string }
   }
-  credit?: {
+  overage?: {
     cap?: number | null
-    bought?: number | null
     spent?: number | null
+    billed?: number | null
   }
   budget?: { dollars?: number | null; newcomer?: boolean | null }
   starter?: { dollars?: number | null }
@@ -179,7 +181,7 @@ export let meterOf = (r: MeteredRow): Meter | null =>
       drawn: r.meter.drawn ?? 0,
       visitors: r.meter.visitors ?? 0,
       refunded: r.meter.refunded ?? 0,
-      credit: r.meter.credit ?? 0,
+      overage: r.meter.overage ?? 0,
       at: r.meter.at ?? '',
     }
     : null
@@ -211,14 +213,32 @@ export let meteredOf = (r: MeteredRow, now: number = Date.now()): Metered => {
   }
 }
 
+/** Whether a plan's subscription can be billed for use past the plan now:
+ * there is one, and the provider last said it is paid up (`active`, or
+ * `trialing` while given time free), never `past_due` or worse.
+ *
+ * ```ts
+ * import { billable } from '@yaks/platform/meter'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(billable({ subscription: 'sub_1', status: 'active' }), true)
+ * equal(billable({ subscription: 'sub_1', status: 'past_due' }), false)
+ * equal(billable({ status: 'active' }), false)
+ * ```
+ */
+export let billable = (plan: MeteredRow['plan']): boolean =>
+  !!plan?.subscription &&
+  (plan.status == 'active' || plan.status == 'trialing')
+
 let metered = (r: MeteredRow) => ({
-  credit: r.credit
+  overage: r.overage
     ? {
-      cap: r.credit.cap ?? 0,
-      bought: r.credit.bought ?? 0,
-      spent: r.credit.spent ?? 0,
+      cap: r.overage.cap ?? 0,
+      spent: r.overage.spent ?? 0,
+      billed: r.overage.billed ?? 0,
     }
     : null,
+  billable: billable(r.plan),
   budget: r.budget?.dollars ?? null,
   newcomer: !!r.budget?.newcomer,
   starter: r.starter?.dollars ?? null,
@@ -353,7 +373,7 @@ export let topUp = (
   Math.max(space.starter ?? STARTER, drawnBefore(space, now)) + dollars
 
 /** The dollars a space's models and voice may spend this month before its
- * credit: the month the platform's owner set on it (budget.ts), else its
+ * use past the plan: the month the platform's owner set on it (budget.ts), else its
  * plan's, none while a trial gives it its plan (the trial's AI use is the
  * starter, D-476), and what is left of its starter. */
 export let budgetOf = (space: Metered, now: Date = new Date()): number =>
@@ -364,118 +384,150 @@ export let budgetOf = (space: Metered, now: Date = new Date()): number =>
   starterOf(space, now)
 
 /** The dollars a space's models and voice may spend this month: its budget,
- * and past it what its credit allows. */
+ * and past it its cap on use past the plan. A month that drew past a cap
+ * since lowered keeps what it drew. */
 export let limitOf = (space: Metered, now: Date = new Date()): number =>
-  budgetOf(space, now) + creditOf(space, now)
+  budgetOf(space, now) + Math.max(overageOf(space), drawnOf(space, now))
 
-// ---- credit (D-134567) ------------------------------------------------------
+// ---- use past the plan (T-7075) ----------------------------------------------
 //
-// Past its monthly budget, a space on the Pro plan spends credit its
-// owner bought in blocks, before it is spent, up to a monthly cap they set:
-// $0 until they choose one, so a space with no credit spends what it always
-// has. The cap bounds both what the space spends past its budget in a month
-// and what credit it may hold for one month, so nothing is ever bought past
-// it. What a month leaves unspent carries to the next, inside that month's
-// cap. `credit.spent` counts every dollar drawn, and the month's meter what
-// this month drew (`meter.credit`), so what the space held as the month
-// began is a subtraction, and the draw is kept in the directory's own
-// transaction with the spend that made it (./meter-graph.ts `spend`).
+// Past its monthly budget, a space on the Plus plan or the Pro plan spends by
+// use, billed on its plan's next invoice (T-131904), up to a hard monthly cap
+// its owner sets: $0 until they choose one, so a space nobody chose a cap for
+// spends what it always has. Nothing is bought ahead and nothing is ever
+// billed past the cap: what the month draws past its budget stops at it, and
+// at it the space's models, voices and texts stop and its photos and files
+// stop growing, every one kept.
 //
-// Only the Pro plan buys it (D-134567 answers T-131904 for that
-// plan); credit already bought is spent on whatever plan the space is on.
-// There is no top-up that buys a block when the budget runs out: that is a
-// charge with nobody at the page, and Managed Payments, which sells every
-// plan here, authorizes no charge of its own outside its subscriptions.
+// Only a space whose subscription is paid up spends past its budget: a comp,
+// a trial, or a plan whose invoice is late has no room past it, so what is
+// owed for use already served is never more than one month's cap.
+//
+// `overage.spent` counts every dollar drawn past a budget, all months
+// together, and the month's meter what this month drew (`meter.overage`), the
+// draw kept in the directory's own transaction with the spend that made it
+// (./meter-graph.ts `spend`). `overage.billed` is the cents of it the provider
+// was told of, so what is left to bill is a subtraction (`unbilled`), however
+// many hours or months the telling falls behind.
 
-/** Dollars of credit one checkout buys. */
-export let BLOCK: number = 10
+/** The plans whose spaces may spend past their budget, by use. */
+export let OVERAGE: Tier[] = ['plus', 'pro']
 
-/** The plans that may buy credit. */
-export let CREDITED: Tier[] = ['pro']
+/** Whether a space may spend past its budget now: its plan is one that may,
+ * and its subscription is paid up. */
+export let overages = (space: Metered): boolean =>
+  OVERAGE.includes(space.tier ?? 'free') && !!space.billable
 
-/** What this month has drawn from the space's credit. */
+/** What this month has drawn past the space's budget. */
 export let drawnOf = (space: Metered, now: Date = new Date()): number =>
-  spent(space, now).credit ?? 0
+  spent(space, now).overage ?? 0
 
-/** The credit a space holds for this month: what it held as the month
- * began and has bought since, drawn or not. */
-export let heldOf = (space: Metered, now: Date = new Date()): number =>
-  space.credit
-    ? space.credit.bought - (space.credit.spent - drawnOf(space, now))
-    : 0
-
-/** The dollars past its budget a space may spend this month: the credit it
- * holds for it, up to its cap. */
-export let creditOf = (space: Metered, now: Date = new Date()): number =>
-  Math.max(0, Math.min(space.credit?.cap ?? 0, heldOf(space, now)))
+/** The dollars past its budget a space may spend this month: its cap, where
+ * it may spend past its budget at all. */
+export let overageOf = (space: Metered): number =>
+  overages(space) ? Math.max(0, space.overage?.cap ?? 0) : 0
 
 /** What is left of that this month. */
-export let creditLeft = (space: Metered, now: Date = new Date()): number =>
-  Math.max(0, creditOf(space, now) - drawnOf(space, now))
-
-/** Whether a space may buy a block now: its plan buys credit, and one more
- * leaves what it holds for the month within its cap. */
-export let buyable = (space: Metered, now: Date = new Date()): boolean =>
-  CREDITED.includes(space.tier ?? 'free') &&
-  heldOf(space, now) + BLOCK <= (space.credit?.cap ?? 0) + 1e-9
+export let overageLeft = (space: Metered, now: Date = new Date()): number =>
+  Math.max(0, overageOf(space) - drawnOf(space, now))
 
 /**
- * The patch a spend makes to a space's credit and month: the draw, the
- * month's spending past the budget, up to what its credit allows, and a
- * block bought added to it. Null where the space has no credit and buys
- * none, which is every space that never chose a cap. `meter` is the month's
- * reading once the spend is added.
+ * What the month's use past the budget will likely come to: what it has
+ * drawn, at the pace it drew it, never past the cap. Zero before it has
+ * drawn anything.
  *
  * ```ts
- * import { credited } from '@yaks/platform/meter'
+ * import { likely } from '@yaks/platform/meter'
+ * import { equal } from '@yaks/testing'
+ *
+ * let space = (drawn: number) => ({
+ *   tier: 'plus', billable: true, budget: 8, starter: 0,
+ *   overage: { cap: 100, spent: drawn, billed: 0 },
+ *   meter: { month: '2026-11', overage: drawn },
+ * }) as never
+ * let mid = new Date('2026-11-16T00:00:00Z')
+ * equal(likely(space(10), mid), 20)
+ * equal(likely(space(80), mid), 100)
+ * equal(likely(space(0), mid), 0)
+ * ```
+ */
+export let likely = (space: Metered, now: Date = new Date()): number => {
+  let drawn = drawnOf(space, now)
+  if (!drawn) return 0
+  let begun = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+  let gone = (now.getTime() - begun) / 3_600_000 / hoursIn(now)
+  return Math.min(
+    Math.max(overageOf(space), drawn),
+    drawn / Math.max(gone, 1 / hoursIn(now)),
+  )
+}
+
+/**
+ * The cents of use past the plan drawn and not yet billed: what the provider
+ * is told of next (workers/yak billing.ts `bill`). A fraction of a cent waits
+ * for the next.
+ *
+ * ```ts
+ * import { unbilled } from '@yaks/platform/meter'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(unbilled({ overage: { cap: 50, spent: 12.349, billed: 1000 } } as never), 234)
+ * equal(unbilled({ overage: null } as never), 0)
+ * ```
+ */
+export let unbilled = (space: Pick<Metered, 'overage'>): number =>
+  space.overage
+    ? Math.max(
+      0,
+      Math.floor(Math.round(space.overage.spent * 1e6) / 1e4) -
+        space.overage.billed,
+    )
+    : 0
+
+/**
+ * The patch a spend makes to a space's use past its plan and its month: the
+ * draw, what the month now spends past its budget, up to the cap. Null where
+ * the space has no `overage`, which is every space that never chose a cap.
+ * `meter` is the month's reading once the spend is added.
+ *
+ * ```ts
+ * import { overdrawn } from '@yaks/platform/meter'
  * import { equal } from '@yaks/testing'
  *
  * let now = new Date('2026-11-07T12:00:00Z')
- * let base = { tier: 'pro', budget: 60, starter: 0, meter: null }
- * let space = { ...base, credit: { cap: 20, bought: 10, spent: 0 } } as never
- * equal(credited(space, { month: '2026-11', models: 65 }, 0, now), {
- *   credit: { cap: 20, bought: 10, spent: 5 },
+ * let base = { tier: 'pro', billable: true, budget: 60, starter: 0, meter: null }
+ * let space = { ...base, overage: { cap: 20, spent: 0, billed: 0 } } as never
+ * equal(overdrawn(space, { month: '2026-11', models: 65 }, now), {
+ *   overage: { cap: 20, spent: 5, billed: 0 },
  *   drawn: 5,
  * })
- * // never past what it bought
- * equal(credited(space, { month: '2026-11', models: 90 }, 0, now)?.drawn, 10)
- * equal(credited({ ...base, credit: null } as never, { month: '2026-11', models: 90 }, 0, now), null)
+ * // never past the cap
+ * equal(overdrawn(space, { month: '2026-11', models: 90 }, now)?.drawn, 20)
+ * equal(overdrawn({ ...base, overage: null } as never, { month: '2026-11', models: 90 }, now), null)
  * ```
  */
-export let credited = (
+export let overdrawn = (
   space: Metered,
   meter: Partial<Meter>,
-  bought: number,
   now: Date = new Date(),
-): { credit: Credit; drawn: number } | null => {
-  let was = space.credit
-  if (!was && !bought) return null
-  let credit = {
-    cap: was?.cap ?? 0,
-    bought: (was?.bought ?? 0) + bought,
-    spent: was?.spent ?? 0,
-  }
+): { overage: Overage; drawn: number } | null => {
+  if (!space.overage) return null
+  let overage = { ...space.overage }
   let before = drawnOf(space, now)
-  let room = Math.max(
-    0,
-    Math.min(credit.cap, credit.bought - (credit.spent - before)),
-  )
   let past = used({ ...spent(space, now), ...meter } as Meter, 'models') -
     budgetOf(space, now)
-  let drawn = Math.max(0, Math.min(past, room))
-  credit.spent += drawn - before
-  return { credit, drawn }
+  let drawn = Math.max(0, Math.min(past, Math.max(before, overageOf(space))))
+  overage.spent += drawn - before
+  return { overage, drawn }
 }
 
 /** Where a space stands against its cap this month: four fifths of it
- * drawn, or no more to draw, the cap or its credit reached; null otherwise
- * and for a space with no cap. */
+ * drawn, or all of it; null otherwise and for a space with no cap. */
 export let capped = (space: Metered, now: Date = new Date()): Capped | null => {
-  let cap = space.credit?.cap ?? 0
+  let cap = overageOf(space)
   if (!cap) return null
   let drawn = drawnOf(space, now)
-  let room = creditOf(space, now)
-  if (room && drawn >= room - 1e-9) return 'at'
+  if (drawn >= cap - 1e-9) return 'at'
   return drawn >= cap * WARN ? 'near' : null
 }
 

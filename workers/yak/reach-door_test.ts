@@ -576,10 +576,10 @@ test('a tab reads its space’s plan and month, and only its owner acts on them'
   equal((await act(ada, { sellStop: { space: own.eid } })).status, 200)
   equal((await k.dir.space(own.slug))?.seller, null)
   // What the free plan cannot do is refused in words the page says.
-  let capped = await act(ada, { creditCap: { space: own.eid, cap: 25 } })
+  let capped = await act(ada, { overageCap: { space: own.eid, cap: 25 } })
   equal(
     [capped.status, capped.body.message],
-    [400, 'AI credit comes with the Pro plan.'],
+    [400, 'Use past the plan comes with the Plus plan or the Pro plan.'],
   )
   let left = await act(ada, {
     leave: { space: own.eid, door: 'portal' },

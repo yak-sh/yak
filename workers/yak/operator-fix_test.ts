@@ -9,8 +9,7 @@ import { connector, fresh, meta, seed, signIn, unique } from './probe.ts'
 import { ai, type Turn } from './testing.ts'
 import type { Env } from './env.ts'
 import { managePath } from '@yaks/platform/routes'
-import { BLOCK, budgetOf } from '@yaks/platform/meter'
-import { block } from './billing.ts'
+import { budgetOf } from '@yaks/platform/meter'
 
 let vocab = (defs: Record<string, unknown>) => JSON.stringify({ $defs: defs })
 let recipe = { recipe: { properties: { serves: { type: 'number' } } } }
@@ -38,7 +37,7 @@ test('a break starts one Operator run that fixes the app', async () => {
     },
     { text: 'Declared asm_share in vocab.json and deployed.' },
     { text: 'Investigated the unknown property.' },
-    { text: 'I investigated after the credit arrived.' },
+    { text: 'I investigated once the cap was raised.' },
   ]
   let model = ai(script)
   // A builder that, while `away`, cannot take a request: a break that
@@ -196,7 +195,6 @@ test('a break starts one Operator run that fixes the app', async () => {
           month: now.toISOString().slice(0, 7),
           models: budgetOf(space, now),
         },
-        credit: { cap: BLOCK },
       }],
     })
     let asked = model.asked.length
@@ -214,12 +212,22 @@ test('a break starts one Operator run that fixes the app', async () => {
     )
     assertEquals(model.asked.length, asked)
 
+    // Its owner lets it spend past its plan, billed on its subscription.
     await k.dir.stamp({
-      entities: block(eids[slug], unique('credit'), BLOCK, now),
+      entities: [{
+        entity: { eid: eids[slug] },
+        plan: {
+          tier: 'plus',
+          customer: 'cus_fix',
+          subscription: 'sub_fix',
+          status: 'active',
+        },
+        overage: { cap: 10 },
+      }],
     })
     assertStringIncludes(
       await answered('unknown prop: .spent'),
-      'The Operator: I investigated after the credit arrived.',
+      'The Operator: I investigated once the cap was raised.',
       JSON.stringify(k.reported.filter((r) => r.exception).slice(-5)),
     )
     assertEquals(model.asked.length, asked + 1)

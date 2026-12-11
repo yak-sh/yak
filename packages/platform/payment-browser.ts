@@ -4,7 +4,7 @@
  * from the tab's page graph as they move: a plan bought or a seller's account
  * readied by the provider, a cap set in another tab, an app made, the month's
  * use read again. Its buttons write through the graph (./payment-rows.ts):
- * the cap joins the page's Save bar as `creditCap` and the storage past the
+ * the cap joins the page's Save bar as `overageCap` and the storage past the
  * plan as `filesExtra`, the invoice form writes
  * `invoiceAsk`, Disconnect writes `sellStop`, and a button that leaves for
  * the provider's page writes `leave`, whose answer says where to go.
@@ -110,7 +110,7 @@ export let bindPayment = (
     try {
       await graph.mutate([{
         entity: { eid: mint() },
-        creditCap: { space, cap: Number(body.get('cap')) },
+        overageCap: { space, cap: Number(body.get('cap')) },
       }])
     } catch (error) {
       throw new CallError(
@@ -151,7 +151,7 @@ export let bindPayment = (
         } could not refresh. Reload the page to try again.`
         : '',
     )
-    let cap = root.querySelector<SavingForm>('form[data-save="credit-cap"]')
+    let cap = root.querySelector<SavingForm>('form[data-save="overage-cap"]')
     if (cap) cap[SAVE_THROUGH] = capped
     let more = root.querySelector<SavingForm>('form[data-save="files-extra"]')
     if (more) more[SAVE_THROUGH] = extended

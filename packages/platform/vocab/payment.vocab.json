@@ -46,8 +46,8 @@
           "$id": "urn:uuid:c8aead79-639c-479a-b348-69fa4907a1cb",
           "type": "boolean"
         },
-        "credit": {
-          "$id": "urn:uuid:1867578f-d280-4d5a-a1e4-97778e14878c",
+        "overage": {
+          "$id": "urn:uuid:10c484ca-80b5-4fea-b721-fe105e85ced7",
           "type": "object"
         },
         "provider": {
@@ -162,17 +162,17 @@
         "space"
       ]
     },
-    "creditCap": {
-      "$id": "urn:uuid:0f44d33b-6dcc-45c2-9437-69e575f88e0e",
+    "overageCap": {
+      "$id": "urn:uuid:e948c726-8d68-4162-bb33-16430fb6ea1c",
       "component": true,
       "type": "object",
       "properties": {
         "space": {
-          "$id": "urn:uuid:80b69cbe-c058-4fd6-8bbf-f1d9d004e69a",
+          "$id": "urn:uuid:cd5df6f0-f6c8-4ce3-818b-e1ec13db2a09",
           "type": "string"
         },
         "cap": {
-          "$id": "urn:uuid:d8da129b-32df-421b-aca6-fe05562cf6e3",
+          "$id": "urn:uuid:386ec5a8-bbba-4eea-bd78-955f10c07977",
           "type": "integer"
         }
       },

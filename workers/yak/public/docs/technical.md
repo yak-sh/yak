@@ -151,10 +151,19 @@ plan includes. Its owner chooses how many GB more in the space's settings
 (`space_set` with `files_extra`), which shows the price and the most it can cost
 per month before anything is charged. What the space holds past its plan's
 allowance is charged by the hour from the space's budget, at the price per GB
-per month the pricing page lists, and past that budget from AI credit bought for
-it. Nothing past the number of GB chosen is ever stored or charged. While the
-budget and credit for the month are spent, uploads that would add more past the
-allowance are refused, and every file already stored is kept.
+per month the pricing page lists. Nothing past the number of GB chosen is ever
+stored or charged. While the month's budget is spent, uploads that would add
+more past the allowance are refused, and every file already stored is kept.
+
+Past its monthly budget, a space on the Plus plan or the Pro plan can keep going
+by use: AI use and photos and files past the allowance alike, billed on the
+plan's next invoice. Its owner sets a hard monthly cap on it in the space's plan
+settings, $0 until they choose one, and nothing is ever billed past it. The
+settings show what the month has cost so far and what it will likely come to,
+and the owner is told at four fifths of the cap and again at the cap. At the
+cap, models, voices and texts stop and photos and files stop growing until the
+1st, and nothing is deleted. A plan whose payment is late spends nothing past
+its budget until it is paid.
 
 Every page an app serves at a yaks.app address wears a small "Made with
 yaks.app" badge in a corner. On a published app it opens the app's own page on

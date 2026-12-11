@@ -1094,10 +1094,10 @@ billing.ts is the platform's own plan: Stripe sells to us, and tells us at
 through config.ts `payments`, which names this secret beside the key and price
 ids above, and served by payment-doors.ts): it verifies each event and reads six
 v1 events and nothing else, and passes the house's sales, refunds and disputes
-to sell.ts (below). A block of AI credit (billing.ts `buy`) is a Checkout in
-payment mode: `checkout.session.completed` credits it when its money is there,
-and `checkout.session.async_payment_succeeded` when it arrives later. The
-dashboard steps are the Connect ones below with these differences:
+to sell.ts (below). Use past a plan is a metered line on the plan's own
+subscription (billing.ts `setCap`), told to Stripe hourly as Billing Meter
+events (billing.ts `bill`), so it needs no event of its own. The dashboard steps
+are the Connect ones below with these differences:
 
 | step | where                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

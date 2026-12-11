@@ -33,13 +33,15 @@ import { days, trialOf } from './trial.ts'
 import {
   budget,
   type Capped,
-  creditOf,
   drawnOf,
   left,
+  likely,
   limitOf,
   type Meter,
   type Metered,
   over,
+  OVERAGE,
+  overageOf,
   requestUnits,
   spent,
   used,
@@ -71,27 +73,45 @@ export type SpaceStanding = {
 export type Level = 'ok' | 'near' | 'over'
 
 /** The line a space's owner hears at a {@link capped} standing: what it
- * is, for which space, and where the cap is raised or credit bought. */
+ * has spent past its plan, against which cap, and where the cap is raised. */
 export let capLine = (
   space: Metered,
   standing: Capped,
   env: Host = {},
   now: Date = new Date(),
 ): string => {
-  let cap = space.credit?.cap ?? 0
+  let cap = overageOf(space)
   let at = planSettings(space.slug, env)
+  let drawn = drawnOf(space, now)
   if (standing == 'near') {
-    return `${space.slug} has spent ${dollars(drawnOf(space, now))} of its ` +
-      `${dollars(cap)} monthly cap on AI credit past its budget. Raise the ` +
-      `cap or buy credit in plan settings: ${at}`
+    return `${space.slug} has spent ${dollars(drawn)} past its plan this ` +
+      `month, of the ${dollars(cap)} monthly cap you set, and is likely to ` +
+      `reach ${dollars(likely(space, now))}. It is billed on the plan's next ` +
+      `invoice, and nothing is billed past the cap. Raise it in plan ` +
+      `settings: ${at}`
   }
-  return creditOf(space, now) >= cap - 1e-9
-    ? `${space.slug} has reached its ${dollars(cap)} monthly cap on AI ` +
-      `credit, so its models, voices and texts stop until the 1st. Nothing ` +
-      `is charged past the cap. Raise it in plan settings: ${at}`
-    : `${space.slug} has spent the AI credit it bought, so its models, ` +
-      `voices and texts stop until the 1st or until more is bought, up to ` +
-      `its ${dollars(cap)} monthly cap. Buy credit in plan settings: ${at}`
+  return `${space.slug} has reached the ${dollars(cap)} monthly cap you set ` +
+    `on use past its plan, so its models, voices and texts stop and its ` +
+    `photos and files stop growing until the 1st, every one kept. Nothing ` +
+    `is billed past the cap. Raise it in plan settings: ${at}`
+}
+
+/** What lifts a paid space's spent budget, or null for a space whose plan
+ * spends nothing past its budget: the cap it reached, or the cap its owner
+ * has not set. */
+export let pastPlan = (space: Metered, env: Host = {}): string | null => {
+  if (!OVERAGE.includes(space.tier ?? 'free')) return null
+  let at = planSettings(space.slug, env)
+  if (!space.billable) {
+    return `Use past the plan is billed on its subscription, and ` +
+      `${space.slug} has none paid up: ${at}`
+  }
+  let cap = overageOf(space)
+  return cap
+    ? `It has reached the ${dollars(cap)} monthly cap you set on use past ` +
+      `its plan; nothing is billed past it. Raise it in plan settings: ${at}`
+    : `Set a monthly cap in plan settings and it spends past its plan by ` +
+      `use, billed on its next invoice, never past the cap: ${at}`
 }
 
 /** What tells a visitor who has asked for `calls` model calls today that the
@@ -214,8 +234,9 @@ export let planned = (
 }
 
 /** A space's plan as its Billing page shows it, in a line: the plan, the day
- * one given free runs through or a cancelled one ends, the AI credit left this
- * month where it holds any, and whom it is billed to where that was read.
+ * one given free runs through or a cancelled one ends, what it spent past the
+ * plan this month against its cap where it has one, and whom it is billed to
+ * where that was read.
  *
  * ```ts
  * import { billing } from '@yaks/platform/standing'
@@ -249,7 +270,7 @@ export let billing = (
       Date.parse(space.comped) > now.getTime()
     ? space.comped
     : null
-  let credit = space.credit ? creditOf(space, now) : 0
+  let cap = overageOf(space)
   let trial = trialSaid(space, now.getTime())
   let billed = payer?.email && payer.name
     ? `${payer.name} <${payer.email}>`
@@ -260,10 +281,10 @@ export let billing = (
       trial,
       !space.trialing && free && `given free through ${free.slice(0, 10)}`,
       space.plan?.ending && `ending ${space.plan.ending.slice(0, 10)}`,
-      credit &&
-      `${dollars(Math.max(0, credit - drawnOf(space, now)))} of ${
-        dollars(credit)
-      } AI credit left this month`,
+      cap &&
+      `${dollars(drawnOf(space, now))} of its ${
+        dollars(cap)
+      } monthly cap spent past the plan`,
       billed && `billed to ${billed}`,
     ].filter(Boolean).join(', ')
   }.`
@@ -525,7 +546,9 @@ export let atCeiling = (
     return `${said}. ${comp}${computePlans(space, env)}. ` +
       'The allowance covers sandbox time and compilation. It resets on the 1st.'
   }
-  return `${said}. ${plans(space, env)}`
+  let past = what != 'apps' && what != 'connections' && budgeted(what) &&
+    pastPlan(space, env)
+  return past ? `${said}. ${past}` : `${said}. ${plans(space, env)}`
 }
 
 let computePlans = (space: Pick<Metered, 'slug' | 'tier'>, env: Host) => {

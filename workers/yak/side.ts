@@ -569,12 +569,12 @@ let paymentRows = async (
 }
 
 /** What a space's payments are read of its directory row: its plan,
- * seller, credit and month. */
+ * seller, use past the plan and month. */
 export let accountOf = (space: Space) => ({
   tier: space.tier,
   plan: space.plan,
   seller: space.seller ?? null,
-  credit: space.credit ?? null,
+  overage: space.overage ?? null,
   comped: space.comped ?? null,
   budget: space.budget,
   starter: space.starter ?? null,

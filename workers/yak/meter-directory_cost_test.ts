@@ -29,7 +29,7 @@ let fixture = async () => {
           meter: { files: i, bytes: i * 3 },
           budget: { dollars: 10 },
           starter: { dollars: 1 },
-          credit: { cap: 5, bought: 4, spent: 0 },
+          overage: { cap: 5, spent: 4, billed: 0 },
           ...(i % 10 === 0
             ? { trashed: { at: '2026-12-01T00:00:00.000Z' } }
             : {}),

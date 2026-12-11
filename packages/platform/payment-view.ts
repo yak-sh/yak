@@ -35,7 +35,6 @@ import { possessive } from '@yaks/text'
 import type { Donations } from './donation-loans.ts'
 import { type Host, spaceHost, url } from './host.ts'
 import { kept, rate } from './fee.ts'
-import { BLOCK } from './meter.ts'
 import { extraPrice } from './plans.ts'
 import { buildingCredit, planFacts } from './plan-details.ts'
 import {
@@ -322,7 +321,7 @@ let planCard = (
     plan.known && plan.free && canBuy(plan) && plan.sold.plus.includes(per)
       ? withFeedback(portal())
       : null,
-    plan.credit ? credit(plan.credit, space) : null,
+    plan.overage ? overage(plan.overage, space) : null,
     plan.files ? files(plan.files, space) : null,
   )
 }
@@ -381,42 +380,48 @@ let byInvoice = (due: number, hidden: boolean) =>
     ),
   )
 
-// The plan card's AI credit (D-134567): past its monthly budget a space
-// spends credit bought in blocks, up to the cap its owner types here, which
-// is $0 until they choose one. The cap joins the page's Save bar; the block
-// leaves for the provider's checkout.
-let credit = (c: NonNullable<PlanCard['credit']>, space: string) =>
+// The plan card's use past the plan (T-7075): past its monthly budget a
+// space spends by use, AI and stored files alike, billed on its plan's next
+// invoice up to the hard cap its owner types here, which is $0 until they
+// choose one. The card says what the month has cost so far and what it will
+// likely come to. The cap joins the page's Save bar.
+let overage = (o: NonNullable<PlanCard['overage']>, space: string) =>
   h(
     Form,
-    { method: 'post', 'data-save': 'credit-cap' },
+    { method: 'post', 'data-save': 'overage-cap' },
     labeled(
-      'credit-cap',
-      'Monthly cap on AI credit',
+      'overage-cap',
+      'Monthly cap on use past the plan',
       h(
         Form.Line,
         null,
         h(Field, {
-          id: 'credit-cap',
+          id: 'overage-cap',
           placeholder: 'e.g. 25',
           name: 'cap',
           type: 'number',
           min: 0,
           step: 1,
           inputmode: 'numeric',
-          value: c.cap,
+          value: o.cap,
           required: true,
         }),
-        c.buy
-          ? withFeedback(leaving('credit', `Buy $${BLOCK} of credit`), true)
-          : null,
       ),
-      c.cap
-        ? `Past its monthly AI budget, ${space} spends credit you buy in $${BLOCK} blocks, never more than ${
-          perUnit(dollars(c.cap), 'month')
-        }. ${dollars(c.left)} is left to spend this month, and ${
-          dollars(c.drawn)
-        } spent. Credit not spent carries to next month.`
-        : `Past its monthly AI budget, ${space} can spend credit you buy in $${BLOCK} blocks, up to the monthly cap you set. Charges never exceed the cap.`,
+      [
+        o.cap
+          ? `Past its monthly budget, ${space}'s AI use and photos and files are billed by use on the plan's next invoice, never more than ${
+            perUnit(dollars(o.cap), 'month')
+          }. At the cap they stop growing and nothing is deleted.`
+          : `With a cap, ${space}'s AI use and photos and files past its monthly budget are billed by use on the plan's next invoice, never more than the cap. It is $0 until you choose one, so nothing is billed past the plan.`,
+        o.cap && o.billable
+          ? `This month: ${dollars(o.drawn)} so far, likely ${
+            dollars(o.likely)
+          } by the end of it.`
+          : null,
+        o.cap && !o.billable
+          ? `Nothing is spent past the plan while its payment is not up to date.`
+          : null,
+      ].filter(Boolean).join(' '),
     ),
   )
 

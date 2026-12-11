@@ -43,11 +43,11 @@
 // first row is written from the subscription made, awaiting, so the space
 // knows its payer and no second ask makes a second subscription.
 //
-// A block of AI credit (D-134567) is the one thing sold here once rather than
-// by subscription: a checkout in payment mode, paid before it is spent, and
-// credited by the event that says its money arrived (`credited`). The
-// checkout names the block, so a payment told twice is one block: its row is
-// written only where none is, in the same write that adds it to the space.
+// Use past the plan (T-7075) rides the subscription: once its owner sets a
+// cap, the subscription carries the provider's metered item (`setCap`), and
+// the hourly sweep tells the provider the cents drawn past the budget since
+// it last told it (`bill`), so they are billed on the plan's next invoice.
+// Nothing is bought ahead, and nothing is billed past the cap.
 //
 // The kernel writes `plan` and no client ever can: every property is stamped in
 // the vocabulary, so `admitted()` drops them off any write that does not carry
@@ -81,16 +81,15 @@ import { bound, type Env } from './env.ts'
 import { apex, type Host } from '@yaks/platform/host'
 import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
 import {
-  BLOCK,
-  buyable,
-  CREDITED,
-  creditLeft,
   drawnOf,
-  heldOf,
-  monthOf,
+  likely,
+  type Metered,
+  OVERAGE,
+  overages,
+  unbilled,
 } from '@yaks/platform/meter'
-import { dollars } from '@yaks/platform/standing'
 
 import { step } from './funnel.ts'
 import { sessionAt } from './session.ts'
@@ -348,7 +347,8 @@ export let planCard = (
   now = new Date(),
 ): PlanCard => {
   let free = freeThrough(space)
-  let credits = CREDITED.includes(space.tier ?? 'free') || !!space.credit
+  let overs = OVERAGE.includes(space.tier ?? 'free') &&
+      lent.metered(space.plan?.per ?? 'month') || !!space.overage
   return {
     tier: space.tier ?? 'free',
     ends: space.plan?.ending ?? '',
@@ -360,13 +360,13 @@ export let planCard = (
     sold: { plus: sold(lent, 'plus'), pro: sold(lent, 'pro') },
     ...lent.offers(INVOICED.tier, INVOICED.per) ? { invoice: DUE } : {},
     ...awaiting(lent, space) ? { awaiting: true } : {},
-    ...credits
+    ...overs
       ? {
-        credit: {
-          cap: space.credit?.cap ?? 0,
-          left: creditLeft(space, now),
+        overage: {
+          cap: space.overage?.cap ?? 0,
           drawn: drawnOf(space, now),
-          buy: lent.on() && buyable(space, now),
+          likely: likely(space, now),
+          billable: overages(space),
         },
       }
       : {},
@@ -569,7 +569,7 @@ export let invoicePlan = async (
   return made.subscription
 }
 
-// ---- AI credit -----------------------------------------------------------
+// ---- use past the plan ----------------------------------------------------
 
 /** The most a cap may be, in dollars a month: a typo of a zero too many is
  * not a budget anybody meant. */
@@ -582,9 +582,11 @@ export let badCap = (dollars: number) =>
     ? null
     : `A cap is whole dollars, from $0 to $${CAP.toLocaleString('en-US')}`
 
-/** The cap its owner set on a space's AI credit, written; an error a person
- * reads where it is refused. Lowering it below what the space holds for the
- * month stops spending at the cap, and keeps the credit for later months. */
+/** The hard monthly cap its owner set on a space's use past its plan,
+ * written; an error a person reads where it is refused. A cap above $0 first
+ * has the space's subscription carry the provider's metered item, so what is
+ * drawn past the budget is billed on its next invoice. Lowering the cap below
+ * what the month drew stops spending at once; what was drawn stays billed. */
 export let setCap = async (
   env: Env,
   req: Request,
@@ -596,15 +598,82 @@ export let setCap = async (
   if (await dirOf(env).role(space, person) != 'owner') {
     return `Only an owner of ${space.slug} may set its cap`
   }
-  if (!CREDITED.includes(space.tier ?? 'free')) {
-    return `AI credit comes with ${planName('pro')}`
+  if (!OVERAGE.includes(space.tier ?? 'free')) {
+    return `Use past the plan comes with ${planName('plus')} or ${
+      planName('pro')
+    }`
   }
   let bad = badCap(dollars)
   if (bad) return bad
+  if (dollars > 0) {
+    let lent = await plans(env)
+    let sub = space.plan?.subscription
+    if (!lent.on() || !lent.metered(space.plan?.per ?? 'month')) {
+      return `Use past the plan is not billed here yet`
+    }
+    if (!sub) {
+      return `${space.slug}'s plan has no subscription to bill use past ` +
+        `it on: subscribe to ${planName(space.tier)} first`
+    }
+    try {
+      let no = await lent.meter(sub)
+      if (no) return no
+    } catch (e) {
+      defect(e, { request: 'set a cap on use past the plan' })
+      return "We couldn't set that cap. It's been logged; try again in a minute"
+    }
+  }
   await stamp(env, {
-    entities: [{ entity: { eid: space.eid }, credit: { cap: dollars } }],
+    entities: [{ entity: { eid: space.eid }, overage: { cap: dollars } }],
   })
   return null
+}
+
+/**
+ * Tell the provider what each space drew past its plan since it last told
+ * it, to bill on the plan's next invoice: whole cents, each telling named by
+ * the space and the cents billed before it, so one told twice is billed once
+ * however the write after it fares. A space whose telling fails is reported
+ * and told again the next hour; the rest go on.
+ */
+export let bill = async (
+  env: Env,
+  spaces: (Metered & { eid: string })[],
+  now: Date,
+) => {
+  let owed = spaces.filter((space) => unbilled(space) > 0)
+  if (!owed.length) return 0
+  let lent = await plans(env)
+  if (!lent.on()) return 0
+  let dir = dirOf(env)
+  let told = 0
+  for (let space of owed) {
+    let cents = unbilled(space)
+    let billed = space.overage!.billed
+    try {
+      let payer = (await dir.at(space.eid))?.plan?.customer
+      if (!payer) {
+        throw new Error(`${space.slug} owes use past its plan and has no payer`)
+      }
+      await lent.usage({
+        payer,
+        cents,
+        key: `overage|${space.eid}|${billed}`,
+        at: now.toISOString(),
+      })
+      await stamp(env, {
+        entities: [{
+          entity: { eid: space.eid },
+          $was: { overage: { billed: token(billed || null) } },
+          overage: { billed: billed + cents },
+        }],
+      })
+      told++
+    } catch (e) {
+      defect(e, { request: 'bill use past the plan', space: space.slug })
+    }
+  }
+  return told
 }
 
 // The most GB past a plan's allowance an owner may choose at once: a typo's
@@ -637,118 +706,6 @@ export let setFilesExtra = async (
     entities: [{ entity: { eid: space.eid }, files_extra: { gb } }],
   })
   return null
-}
-
-// Buy a block of credit: the provider's checkout for something paid once,
-// opened only where one more block stays within the cap. Answers the URL, as
-// `checkout` does, from a signed-in page only.
-export let buy = async (env: Env, req: Request, at?: Space) => {
-  let person = await buyer(env, req)
-  if (!person) return json(401, 'unauthorized', 'sign in first')
-  let lent = await plans(env)
-  if (!lent.on()) {
-    return json(503, 'no_billing', 'credit is not on sale here')
-  }
-  let dir = dirOf(env)
-  let space = at ?? await dir.own(person)
-  if (await dir.role(space, person) != 'owner') {
-    return json(
-      403,
-      'not_the_owner',
-      `only an owner of ${space.slug} may buy its credit`,
-    )
-  }
-  if (!CREDITED.includes(space.tier ?? 'free')) {
-    return json(
-      409,
-      'not_credited',
-      `AI credit comes with ${planName('pro')}`,
-    )
-  }
-  if (!buyable(space)) {
-    let cap = space.credit?.cap ?? 0
-    return json(
-      409,
-      'over_cap',
-      cap
-        ? `${space.slug} holds ${dollars(heldOf(space))} of credit this ` +
-          `month, and another $${BLOCK} would pass its ${dollars(cap)} cap; ` +
-          `raise the cap first`
-        : `Set a monthly cap for ${space.slug} first: it is $0 until you choose one`,
-    )
-  }
-  let email = await dir.emailAt(person) ?? ''
-  try {
-    let back = planSettings(space.slug, env)
-    let url = await lent.once({
-      payer: await payerFor(env, lent, space, email),
-      name: `$${BLOCK} of AI credit for ${space.slug}`,
-      cents: BLOCK * 100,
-      currency: CURRENCY,
-      done: `${back}?paid=1`,
-      cancel: `${back}?paid=0`,
-      reference: space.eid,
-      tags: { ...tagsOf(env, space), person, credit: String(BLOCK) },
-    })
-    return Response.json({ url })
-  } catch (e) {
-    defect(e, { request: 'POST /api/billing/credit' })
-    return json(
-      502,
-      'checkout_failed',
-      "we couldn't start that — it's been logged, try again in a minute",
-    )
-  }
-}
-
-/** The block a paid checkout buys, as its row and the spend that adds it,
- * written together once: the row only where none is (`$was`), so a second
- * telling of the same payment is refused as stale and credits nothing. */
-export let block = (
-  space: string,
-  checkout: string,
-  bought: number,
-  at: Date,
-) => [{
-  entity: { eid: derivedEid('credit-block|' + checkout) },
-  $was: { credit_block: { checkout: null } },
-  credit_block: { space, dollars: bought, checkout },
-}, {
-  // `credit` is named so the space holds one for the spend to add to
-  // (@yaks/platform/meter-graph `spend-credit`), whatever it held before.
-  entity: { eid: space },
-  credit: {},
-  spend: { month: monthOf(at), bought },
-}]
-
-// A one-off checkout heard: a block of credit, credited once its money is
-// there. A checkout completed with its payment still on its way says so and
-// is credited by the later event that it arrived.
-export let credited = async (env: Env, heard: Bought) => {
-  let here = apex(env)
-  if (elsewhere(heard.tags, here)) return 'elsewhere'
-  let bought = Number(heard.tags.credit)
-  if (!bought) return 'nothing to do'
-  if (!heard.paid) return 'not paid yet'
-  let dir = dirOf(env)
-  let space = await whose(dir, { space: heard.tags.space || heard.reference })
-  if (!space) {
-    if (!heard.live && heard.tags.apex != here) return 'elsewhere'
-    defect(new Error(`no space owns the credit bought at ${heard.checkout}`), {
-      request: 'a purchase heard',
-    })
-    return 'unattributed'
-  }
-  let eid = derivedEid('credit-block|' + heard.checkout)
-  try {
-    await stamp(env, {
-      entities: block(space.eid, heard.checkout, bought, new Date(heard.at)),
-    })
-  } catch (e) {
-    if (e instanceof Stale && e.eid == eid) return 'already credited'
-    throw e
-  }
-  return `${space.slug} bought $${bought} of credit`
 }
 
 // ---- a domain ------------------------------------------------------------
@@ -789,7 +746,7 @@ export let domainCheckout = async (
 // Buy a domain for a space: the provider's checkout at the
 // registry's price, opened only for the owner of a space whose plan includes
 // domains, for a name the registry will register now. Answers the URL, as
-// `buy` does, from a signed-in page only: a tool never opens a checkout
+// `checkout` does, from a signed-in page only: a tool never opens a checkout
 // (C-33033), it sends the person to Domains.
 export let buyDomain = async (
   env: Env,
@@ -1267,6 +1224,5 @@ export let fetch = (req: Request, env: Env): Promise<Response> => {
     )
   }
   if (path == '/api/billing/portal') return portal(env, req)
-  if (path == '/api/billing/credit') return buy(env, req)
   return Promise.resolve(json(404, 'not_found', 'no door here'))
 }

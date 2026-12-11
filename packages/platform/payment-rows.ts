@@ -12,7 +12,7 @@
  * - `allowances{space, limits, budget, read}`: the space's month against its
  *   allowances, which the directory answers from the space's row as a read of
  *   the person, live (./person-lines.ts).
- * - `creditCap{space, cap}`, `filesExtra{space, gb}`,
+ * - `overageCap{space, cap}`, `filesExtra{space, gb}`,
  *   `invoiceAsk{space, email, name}`,
  *   `sellStop{space}` and `leave{space, door, tier, per}`: acts the door
  *   does as the space's owner. `leave` is answered with the provider's page
@@ -54,10 +54,11 @@ export type PlanCard = {
   invoice?: number
   /** whether its subscription is made and waits on its first payment */
   awaiting?: boolean
-  /** its AI credit, where its plan buys credit or it holds some: the cap,
-   * what is left to spend this month, what this month drew, and whether a
-   * block may be bought now */
-  credit?: { cap: number; left: number; drawn: number; buy: boolean }
+  /** its use past the plan, where its plan spends past its budget or it
+   * has a cap: the hard monthly cap its owner set, what this month drew past
+   * the budget, what the month will likely come to, and whether its
+   * subscription can be billed for it now */
+  overage?: { cap: number; drawn: number; likely: number; billable: boolean }
   /** where its plan holds photos and files past its allowance: the GB more
    * its owner chose, and the plan's allowance in bytes */
   files?: { extra: number; allowance: number }
@@ -95,8 +96,8 @@ export type Allowances = {
 }
 
 /** A button that leaves for the provider's page: a plan bought, its billing
- * managed, credit bought, or a seller's account opened or connected. */
-export type Door = 'checkout' | 'portal' | 'credit' | 'start' | 'link'
+ * managed, or a seller's account opened or connected. */
+export type Door = 'checkout' | 'portal' | 'start' | 'link'
 
 /** What a page of a space's payments draws from each line. */
 export type Part = 'planCard' | 'selling' | 'billedTo' | 'allowances'
@@ -185,7 +186,7 @@ export let allowancesOf = (rows: Bundle[]): Allowances | undefined =>
 
 /** One act on a space's payments, as a write of it is. */
 export type PaymentAct = Bundle & {
-  creditCap?: { space: string; cap: number }
+  overageCap?: { space: string; cap: number }
   filesExtra?: { space: string; gb: number }
   invoiceAsk?: { space: string; email: string; name: string }
   sellStop?: { space: string }
@@ -199,7 +200,7 @@ export type PaymentAct = Bundle & {
 }
 
 let ACTS = [
-  'creditCap',
+  'overageCap',
   'filesExtra',
   'invoiceAsk',
   'sellStop',

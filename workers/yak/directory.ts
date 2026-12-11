@@ -2940,7 +2940,7 @@ let SPACE_METER = joined(
     'comped',
     'comp',
     'plan_trial',
-    'credit',
+    'overage',
     'budget',
     'starter',
     'visitor_share',

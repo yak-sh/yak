@@ -2224,7 +2224,7 @@
       "wire": false,
       "fence": "hold",
       "type": "object",
-      "description": "What a space just spent on its month: a letter, a model call, a voice's lease, an app's text, an hour of photos and files past its allowance, container seconds. It is added to the space's `meter` in the write's own transaction, so two spends at once both count, and is never kept. A `held` spend is a model call or a voice's lease holding its most before it starts, refused when it does not fit what is left of the month's budget. A `refunded` one is the platform owner's correction, `why` it was refunded. A `bought` one is a block of credit paid for, added to the space's `credit`. Only the platform writes it.",
+      "description": "What a space just spent on its month: a letter, a model call, a voice's lease, an app's text, an hour of photos and files past its allowance, container seconds. It is added to the space's `meter` in the write's own transaction, so two spends at once both count, and is never kept. A `held` spend is a model call or a voice's lease holding its most before it starts, refused when it does not fit what is left of the month's budget. A `refunded` one is the platform owner's correction, `why` it was refunded. Only the platform writes it.",
       "properties": {
         "month": {
           "$id": "urn:uuid:762bd949-94e5-4f2a-84de-595c741f237b",
@@ -2285,11 +2285,6 @@
           "type": "string",
           "stamped": true
         },
-        "bought": {
-          "$id": "urn:uuid:44785c89-76b7-4ddb-bc9e-f335fc00c4c9",
-          "type": "number",
-          "stamped": true
-        },
         "person": {
           "$id": "urn:uuid:0660afc8-2929-4730-85d8-886380fcfa33",
           "type": "string",
@@ -2297,41 +2292,19 @@
           "$comment": "For the admin's watching of each person's use; billing stays the space's."
         }
       },
-      "$comment": "meter.ts `spend`, model-spend.ts `reserved`, budget.ts, billing.ts `credited`. A refund is journaled with who wrote it, since the meter is not. Stamped for the reason the budget is."
+      "$comment": "meter.ts `spend`, model-spend.ts `reserved`, budget.ts, meter.ts `overdrawn`. A refund is journaled with who wrote it, since the meter is not. Stamped for the reason the budget is."
     },
-    "operator_credit": {
+    "operator_funds": {
       "effect": true,
       "created": [
-        "credit_block"
+        "overage"
       ],
+      "changed": [
+        "overage.cap"
+      ],
+      "target": ".overage.cap>0",
       "tries": 5,
-      "description": "Resume Operator work waiting for a space's budget after a credit arrives."
-    },
-    "credit_block": {
-      "$id": "urn:uuid:df04d861-ae03-4a6e-b71e-1022c32bdf5d",
-      "component": true,
-      "type": "object",
-      "description": "One block of credit paid for, named by the checkout that sold it, so a payment told twice is credited once. Only the platform writes it.",
-      "properties": {
-        "space": {
-          "$id": "urn:uuid:4935146d-3e5e-4673-945c-d6c4adcd138c",
-          "type": "string",
-          "ref": "entity",
-          "death": "keep",
-          "stamped": true
-        },
-        "dollars": {
-          "$id": "urn:uuid:6bc9814d-4aa3-43b9-a516-042a5f6ee3cd",
-          "type": "number",
-          "stamped": true
-        },
-        "checkout": {
-          "$id": "urn:uuid:5389e27c-d004-40ec-9598-60b9a3b22b5c",
-          "type": "string",
-          "stamped": true
-        }
-      },
-      "$comment": "billing.ts `credited`: the row is written only where none is, in the write whose `spend{bought}` adds the block to the space's `credit`. Stamped for the reason the budget is."
+      "description": "Resume Operator work waiting for a space's budget once its owner lets it spend past its plan."
     },
     "signed_in": {
       "$id": "urn:uuid:a9aa8bcd-5283-4153-a17f-2f0f32c64109",

@@ -124,12 +124,10 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       })
       await pollMailbox(env, dir(), connections, row, write)
     },
-    operator_credit: async ({ entity }) => {
-      let [row] = await at.graph.get([entity.eid], ['credit_block'])
-      let space = (row?.credit_block as { space?: string } | undefined)?.space
-      if (!space || !at.env.BUILDER) return
+    operator_funds: async ({ entity }) => {
+      if (!at.env.BUILDER) return
       let { operatorReady } = await import('../build-door.ts')
-      await operatorReady(at.env as Env, space, 'funds')
+      await operatorReady(at.env as Env, entity.eid, 'funds')
     },
     ...drawingIcons(at, dir()),
     ...drawingSplashes(at, dir()),

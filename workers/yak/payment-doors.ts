@@ -14,7 +14,6 @@
 import type { Heard } from '@yaks/host/payments'
 import {
   apply as subscribed,
-  credited,
   domainBought,
   namedPayer,
   renewalBought,
@@ -62,7 +61,7 @@ export let applied = async (env: Env, heard: Heard): Promise<string> => {
       ? renewalBought(env, heard)
       : heard.tags.domain
       ? domainBought(env, heard)
-      : credited(env, heard)
+      : 'nothing to do'
     : shopped(env, heard)
 }
 

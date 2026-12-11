@@ -179,25 +179,37 @@ and the pricing page hold what each one carries:
   50 GB of photos and files, 2,500 emails per month, $8 of AI use per month,
   a custom domain, payments with Stripe and no badge. A space that subscribed at $9 keeps paying $9 until
   Jeff says otherwise: Stripe keeps its price, and @yaks/stripe reads it as the
-  Plus plan (`kept`). Whether a Plus plan space can pay for model use past its
-  budget is T-131904.
+  Plus plan (`kept`).
 - **The Pro plan** is $49 per month or $490 per year, since an organization budgets
   by the year (D-412, T-135234). It holds about five times the Plus plan's
   allowances (50 GB of app data, 250 GB of photos and files, 10,000 emails,
   5,000,000 request units and 50 compute hours per month, three
   sandboxes at once) and $35 of AI use per month. It adds the Operator built
   in, so staff ask by email or chat and
-  yaks.app makes the change, and support. Past that budget it spends AI
-  credit its owner buys in $10 blocks, paid before it is spent, up to a monthly
-  cap they set on the plan card: $0 until they choose one, and nothing is ever
-  charged past it (@yaks/platform/meter `creditOf`, billing.ts `buy`).
+  yaks.app makes the change, and support.
+
+**Use past the plan** (T-7075; Jeff answered T-131904 "By use, up to a cap the
+owner sets"): past its monthly budget, a space on the Plus plan or the Pro plan
+keeps going by use, AI and photos and files alike, billed on the plan's next
+Stripe invoice as a metered line on its subscription. Its owner sets a hard
+monthly cap on the plan card, $0 until they choose one, and nothing is ever
+billed past it: Jeff, "We still want to avoid the unknown bill problems CF and
+other clouds have." The card says what the month has cost so far and what it
+will likely come to, the owner is told at four fifths of the cap and at it, and
+at the cap things stop growing and nothing is deleted. There is no uncapped
+mode, and nothing is bought ahead: auto-reloaded credit would charge a saved
+card with nobody at the page, which Managed Payments does not allow. Only a
+subscription that is paid up spends past its budget, so a comp, a trial or a
+late invoice has no room past it, and what is owed for use already served is
+never more than one month's cap (@yaks/platform/meter `overageOf`, billing.ts
+`setCap` and `bill`).
 
 **More photos and files** (T-7060): a space on the Plus plan or the Pro plan
 may hold photos and files past its plan's allowance once its owner chooses how
 many GB more, on the plan card or with `space_set files_extra`, which say the
 price and the most it costs a month first. What it holds past the allowance is
-charged by the hour from the space's one budget (M-42105), and past that from
-its AI credit, never past the GB chosen; with the month's budget spent, more
+charged by the hour from the space's one budget (M-42105), and past that by
+use up to the owner's cap, never past the GB chosen; with the month's budget spent, more
 past the allowance is refused and every file is kept. The price per GB per
 month is plans.ts `FILE_PRICE`, Jeff's call (T-7061); the pricing page, the
 plan card and the refusals read it from there.
@@ -226,7 +238,8 @@ a seat in a space earns nothing.
 
 Jeff expects the organizations to have "plenty of work for us aside from the
 platform at $490/yr". That work has no price yet and nothing bills it: a space
-pays for its plan and its AI credit, and that is all billing.ts charges. How it
+pays for its plan and its use past the plan, and that is all billing.ts
+charges. How it
 is charged is his to decide (T-157491, with the choices compared in D-448).
 
 Copy is written for a stranger. "Each space is free or on a paid plan" passes;
@@ -299,9 +312,8 @@ Jeff's: a reading writes nothing in Meta.
   them; packages/platform/meter.ts spends a space's month against them and
   standing.ts says its refusals. The plan is
   `plan{tier, customer, subscription, status, until, ending, at}` on the space
-  (packages/platform/vocab.json), and its AI credit is
-  `credit{cap, bought,
-  spent}` beside it. Checkout, the billing portal and
+  (packages/platform/vocab.json), and its use past the plan is
+  `overage{cap, spent, billed}` beside it. Checkout, the billing portal and
   what a subscription changing does to the plan are in workers/yak/billing.ts;
   the provider's webhook doors are @yaks/stripe's, served by
   workers/yak/payment-doors.ts. Both are older code moving to @yaks/platform
