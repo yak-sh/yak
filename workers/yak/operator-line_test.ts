@@ -13,6 +13,7 @@ import type { Binding } from '@yaks/cloudflare-mail'
 import { d1 } from '../../packages/d1/testing.ts'
 import { platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
+import { declared } from './directory-fixture.ts'
 import { connecting, ctxOf, ended } from './connections.ts'
 import { credential, known } from '@yaks/connections'
 import { reveal } from '@yaks/secrets'
@@ -73,9 +74,17 @@ await dir.apply({
       entity: { eid: crypto.randomUUID() },
       member: { person, space: eid, role: 'owner' },
     },
+    {
+      entity: { eid: '$kids' },
+      app: { slug: 'kids', space: eid, store: 'jeff/kids', version: 1 },
+      // Its store holds a form (@yaks/forms `form_held`): a stranger's text
+      // to an inbound line is a sign-up.
+      forms: {},
+    },
   ],
 }, owner)
 let space = (await dir.at(eid))!
+await declared(env, space, (await dir.app(space, 'kids'))!)
 let held = { person, role: 'owner' as const, space: eid }
 let letters: Parameters<Binding['send']>[0][] = []
 env.MAIL = {

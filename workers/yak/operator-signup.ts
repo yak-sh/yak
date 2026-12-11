@@ -66,6 +66,13 @@ let linked = (value: unknown, root: string): unknown => {
     : value
 }
 
+/** The space's apps whose store holds a form (@yaks/forms `form_held`):
+ * the only ones a sign-up can reach. */
+export let formApps = async (env: Env, space: Space) =>
+  (await directoryOf(env.STORE).apps(space)).filter((a) =>
+    a.forms && !a.trashed && a.version != null
+  )
+
 /** Form operations, bound to the vouched person's identity. */
 export let signupTools = (
   env: Env,
@@ -73,14 +80,11 @@ export let signupTools = (
   person: string,
   phone: string,
 ): Tool[] => {
-  let apps = () => directoryOf(env.STORE).apps(space)
   let ask = async (op: string, args: Record<string, unknown>) => {
     let target = { app: args.app, space: space.slug }
     apart(target)
     // Only an app whose store holds a form can answer; any other is not woken.
-    let all = (await apps()).filter((a) =>
-      a.forms && !a.trashed && a.version != null
-    )
+    let all = await formApps(env, space)
     let selected = target.app
       ? all.filter((a) => a.eid == target.app || a.slug == target.app)
       : all
@@ -235,7 +239,8 @@ export let controlText = async (
  * from a number that said STOP reaches a model; someone with a seat in the
  * space, viewer or writer, writes in their own conversation with its
  * Operator, which has their reach (a viewer's with the sign-up tools beside
- * it, operator.ts `roster`); anyone else signs up, with only the form tools.
+ * it, operator.ts `roster`); anyone else signs up, with only the form tools,
+ * where the space holds a form (`spaceArrived`).
  */
 export let textRoute = (
   word: string | null,
@@ -245,10 +250,12 @@ export let textRoute = (
   word ? 'control' : stopped ? 'quiet' : role ? 'own' : 'signup'
 
 /** A text to a space's own number or inbound line, sent where `textRoute`
- * says. On a `personal` number, one approved only for texts to people who
- * know it (@yaks/platform/numbers `many`), a text from someone without a
- * seat is told to the space's owners (`personalArrived`) instead of signing
- * them up. */
+ * says. A text from someone without a seat is told to the space's owners
+ * (`personalArrived`) instead of signing them up on a `personal` number, one
+ * approved only for texts to people who know it (@yaks/platform/numbers
+ * `many`), and in a space that holds no form, where there is nothing to sign
+ * up for: it is someone's message to the space, often an answer to a text
+ * sent from the number by whoever else uses it. */
 export let spaceArrived = async (
   env: Env,
   space: Space,
@@ -275,6 +282,9 @@ export let spaceArrived = async (
   if (route == 'own' || route == 'signup' && arrival.group?.length) {
     return await textedOperator(env, space, person, arrival)
   }
+  if (route == 'signup' && !(await formApps(env, space)).length) {
+    return await personalArrived(env, space, arrival)
+  }
   if (route == 'signup') {
     if (await signupArrived(env, space, arrival, person)) {
       let { countedTexts } = await import('./meter.ts')
@@ -287,7 +297,8 @@ export let spaceArrived = async (
 }
 
 /**
- * A text to a space's personal number from someone without a seat there:
+ * A text from someone without a seat to a space's personal number, or to a
+ * space that holds no form:
  * kept with the line's texts (`controlText`), and told to each of the
  * space's owners in their Updates and the way they chose to be alerted
  * (operator-alerts.ts `alert`), once however often its provider brings it.

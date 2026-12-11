@@ -38,9 +38,26 @@ await dir.apply({
       entity: { eid: crypto.randomUUID() },
       member: { person: member, space: spaceId, role: 'owner' },
     },
+    {
+      entity: { eid: '$notices' },
+      app: {
+        slug: 'notices',
+        space: spaceId,
+        store: 'church/notices',
+        version: 1,
+        access: 'private',
+      },
+      // Its store holds a form (@yaks/forms `form_held`).
+      forms: {},
+    },
   ],
 }, { 'x-yak-person': member, 'x-yak-role': 'owner' })
 let space = (await dir.at(spaceId))!
+let app = (await dir.app(space, 'notices'))!
+await declared(env, space, app)
+let at = stores(env, appVocab(), {
+  app: { eid: app.eid, mode: 'private', manifest: {} },
+})
 let store = operatorMemory()
 let seen: ModelRequest[] = [], replies: string[] = [], texts: string[] = []
 let script: Item[][] | undefined
@@ -243,25 +260,8 @@ await dir.apply({
         role: 'editor',
       },
     },
-    {
-      entity: { eid: '$notices' },
-      app: {
-        slug: 'notices',
-        space: spaceId,
-        store: 'church/notices',
-        version: 1,
-        access: 'private',
-      },
-      // Its store holds a form (@yaks/forms `form_held`).
-      forms: {},
-    },
   ],
 }, { 'x-yak-person': member, 'x-yak-role': 'owner' })
-let app = (await dir.app(space, 'notices'))!
-await declared(env, space, app)
-let at = stores(env, appVocab(), {
-  app: { eid: app.eid, mode: 'private', manifest: {} },
-})
 // The owner's notice: a row filed with no writer would be a stranger's
 // (T-1879), and its reading would leave the turn no tools.
 await at('church/notices').graph.apply(
@@ -329,4 +329,44 @@ test("a viewer's text reads only their reach and offers sign-up without writer t
     texts.at(-1),
     '+12695550144: Sunday service is at ten. You can sign up for Sunday school.',
   )
+})
+
+// A space that holds no form, such as a person's own whose number someone
+// else also texts from: a stranger's text there is a message to its owners.
+let bare = platform('signup-formless')
+let bareSpace = crypto.randomUUID(), bareOwner = crypto.randomUUID()
+await bare.dir.apply({
+  entities: [
+    { entity: { eid: bareOwner }, person: {} },
+    { entity: { eid: bareSpace }, space: { slug: 'jeff', store: 'jeff' } },
+    {
+      entity: { eid: crypto.randomUUID() },
+      member: { person: bareOwner, space: bareSpace, role: 'owner' },
+    },
+  ],
+}, { 'x-yak-person': bareOwner, 'x-yak-role': 'owner' })
+let bareAsked: [string, Record<string, unknown>][] = []
+bare.env.BUILDER = {
+  idFromName: (name) => name,
+  get: () => ({
+    fetch: async (req: Request) => {
+      let path = new URL(req.url).pathname
+      bareAsked.push([path, await req.json()])
+      return Response.json({ stopped: false })
+    },
+  }),
+} as Env['BUILDER']
+await spaceArrived(
+  bare.env,
+  (await bare.dir.at(bareSpace))!,
+  { ...arrival('+12695478045', 'Looks good'), to: '+12692347774' },
+)
+
+test("a stranger's text to a space with no form is told to its owners, never a sign-up", () => {
+  equal(bareAsked.map(([path]) => path), [
+    '/operator/control',
+    '/operator/tell',
+  ])
+  equal(bareAsked[1][1].to, bareOwner)
+  equal(bareAsked[1][1].words, 'Looks good')
 })
