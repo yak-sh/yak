@@ -194,7 +194,17 @@ sender can send.
 
 A message's `to` accepts an address or a list, and `replyAddress` chooses where
 replies arrive. `replyTo` remains the RFC Message-ID being answered. A sender
-preserves those fields and `cc`.
+preserves those fields, `cc` and `bcc`.
+
+### The owner's copy
+
+`"bcc": ["owner@example.com"]` beside `sender` Bcc's every letter the graph
+sends to somebody else to those addresses, so the owner holds each conversation
+its agents start. A letter already to or copied to one of them goes out as
+written, never doubled. A letter that arrives answering a Bcc'd one is copied to
+the first address by `mail_copy`: sent from the address it arrived at, threaded
+on the letter it answers, and beginning with who wrote it. A reply from a `bcc`
+address itself is not copied.
 
 A provider whose send response carries no RFC Message-ID, as Resend's does not,
 returns an empty receipt rather than an API id as `mail.message_id`. Its plugin

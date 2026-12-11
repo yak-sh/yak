@@ -51,6 +51,9 @@ export type Post = {
    * id goes (`https://tasks.yak.sh/{id}`). Each eid a body holds then reads as
    * the entity's id, linked there; with none, as the id alone. */
   mentions?: string
+  /** whom every letter it sends is Bcc'd to, unless the letter is already
+   * theirs: one to or copied to that address goes out as written */
+  bcc?: string[]
 }
 
 let clock = () => new Date().toISOString()
@@ -152,6 +155,26 @@ export let message = (
   }
 }
 
+/** The Bcc a message leaves with: each address in `bcc`, unless the message
+ * already goes to it. A letter to one of them goes to nobody else blind, so
+ * a letter to Jeff is not doubled and he is not copied on his own mail.
+ *
+ * ```ts
+ * import { blind } from '@yaks/mail'
+ * import { equal } from '@yaks/testing'
+ *
+ * let m = { from: 'a@x', to: 'b@y', subject: '', text: '', html: '' }
+ * equal(blind(m, ['jeff@yak.sh']).bcc, ['jeff@yak.sh'])
+ * equal(blind({ ...m, to: 'Jeff@yak.sh' }, ['jeff@yak.sh']).bcc, undefined)
+ * equal(blind({ ...m, cc: 'jeff@yak.sh' }, ['jeff@yak.sh']).bcc, undefined)
+ * ```
+ */
+export let blind = (m: Message, bcc: string[] = []): Message => {
+  let named = [m.to, m.cc ?? []].flat().map((a) => a.toLowerCase())
+  if (bcc.some((a) => named.includes(a.toLowerCase()))) return m
+  return bcc.length ? { ...m, bcc } : m
+}
+
 /**
  * The `created(mail)` handler: hand an outbound letter to the sender, and
  * write back what became of it.
@@ -197,7 +220,7 @@ export let message = (
  * graph is only the record.
  */
 export let sending =
-  ({ sender, now = clock, local, mentions }: Post): Handler =>
+  ({ sender, now = clock, local, mentions, bcc }: Post): Handler =>
   (event, tx, write) =>
     after(letterOf(tx, event.entity), (letter) => {
       // Not a letter, not a request to send one, or one already handed over.
@@ -286,7 +309,10 @@ export let sending =
               (claimed) =>
                 claimed
                   ? sender.send({
-                    ...message(letter!, to, replyTo || undefined, names),
+                    ...blind(
+                      message(letter!, to, replyTo || undefined, names),
+                      bcc,
+                    ),
                     id: letter!.entity.eid,
                   })
                   : undefined,

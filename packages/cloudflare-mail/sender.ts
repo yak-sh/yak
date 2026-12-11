@@ -30,6 +30,8 @@ export type Payload = {
   to: string[]
   /** the addresses copied */
   cc?: string[]
+  /** the addresses sent a copy no other reader sees */
+  bcc?: string[]
   /** where a reply should go — the sender, unless you say otherwise */
   reply_to: string
   /** the subject line */
@@ -50,6 +52,7 @@ export let payload = (m: Message): Payload => ({
   from: { address: m.from, name: m.name ?? m.from.split('@')[0] },
   to: [m.to].flat(),
   ...(m.cc ? { cc: [m.cc] } : {}),
+  ...(m.bcc?.length ? { bcc: m.bcc } : {}),
   reply_to: m.replyAddress ?? m.from,
   subject: m.subject,
   text: m.text,

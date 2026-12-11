@@ -43,6 +43,10 @@ export type Options = {
    * id goes (`https://tasks.yak.sh/{id}`). Each entity a body names then reads
    * as its id linked there; with none, as its id alone. */
   mentions?: string
+  /** whom every letter sent to somebody else is Bcc'd to, and sent a copy of
+   * each reply to one (./copy.ts): the owner, who then holds every
+   * conversation the graph's agents have by mail */
+  bcc?: string[]
   /** the transport outbound letters go through; with none, none are sent */
   sender?: Transport
   /** where letters arrive, and who may post one to this graph */

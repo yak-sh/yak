@@ -361,6 +361,13 @@
       "option": "local",
       "description": "File a letter that arrived for a project, or for an address filed under one, as a task in that project, linked to the letter by an about edge, so it waits on the board until it is answered."
     },
+    "mail_copy": {
+      "effect": true,
+      "created": ["mail"],
+      "target": ".mail !deliver",
+      "option": "bcc",
+      "description": "Send the first bcc address a copy of a letter that arrived answering one this graph sent somebody else, threaded on the letter it answers, so the owner Bcc'd on what goes out also holds what comes back."
+    },
     "mail_answered": {
       "effect": true,
       "created": [

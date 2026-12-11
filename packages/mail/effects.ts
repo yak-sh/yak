@@ -2,7 +2,9 @@
 // the code behind `mail_post` (./vocab.json), which hands an outbound letter to
 // a sender and writes `delivered` or `bounced` back onto it, and behind
 // `mail_task` and `mail_answered` (./work.ts), which file a letter that reached
-// a project as a task and complete it once it is answered.
+// a project as a task and complete it once it is answered, and behind
+// `mail_copy` (./copy.ts), which copies a reply to the owner the letter it
+// answers was Bcc'd to.
 //
 // The sender is why this entry point takes OPTIONS. Handing a letter over
 // needs a transport — an account, a token, an endpoint — and none of that is a
@@ -28,6 +30,7 @@ import { stash } from './stash.ts'
 import { post } from './transport.ts'
 export { post } from './transport.ts'
 import { work } from './work.ts'
+import { copying } from './copy.ts'
 
 /** Keep the request owed while its sender is unavailable. */
 export let waiting = (reason: string): Handler => (event, tx, write, attempt) =>
@@ -81,10 +84,11 @@ export let effects = (
         sender,
         ...(options.local && options.domain ? { local: options.domain } : {}),
         ...(options.mentions ? { mentions: options.mentions } : {}),
+        ...(options.bcc?.length ? { bcc: options.bcc } : {}),
       })
       : waiting(reason!)
     return run(event, tx, write, attempt)
   }
   mail_post.waiting = () => transport().waiting
-  return { ...work(host?.vocab), mail_post }
+  return { ...work(host?.vocab), ...copying(options), mail_post }
 }

@@ -20,6 +20,7 @@ let payload = (m: Message, tags: Record<string, string>) => ({
   from: m.name ? `${m.name} <${m.from}>` : m.from,
   to: [m.to].flat(),
   ...(m.cc ? { cc: [m.cc] } : {}),
+  ...(m.bcc?.length ? { bcc: m.bcc } : {}),
   reply_to: m.replyAddress ?? m.from,
   subject: m.subject,
   text: m.text,
@@ -35,10 +36,10 @@ let payload = (m: Message, tags: Record<string, string>) => ({
 })
 
 // Whether Resend's message is about the letter's readers: it names the `to`
-// or `cc` field, or one of their addresses.
+// `cc` or `bcc` field, or one of their addresses.
 let naming = (message: string, m: Message) =>
-  /`(to|cc)`/.test(message) ||
-  [m.to, m.cc ?? []].flat().some((a) =>
+  /`(to|cc|bcc)`/.test(message) ||
+  [m.to, m.cc ?? [], m.bcc ?? []].flat().some((a) =>
     !!a && message.toLowerCase().includes(a.toLowerCase())
   )
 

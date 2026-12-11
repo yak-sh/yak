@@ -74,10 +74,12 @@ let clean = (fix: (a: string) => string) => (b: Bundle): Bundle => {
  * which is all a graph that only receives mail needs.
  */
 export let mailbox = (
-  { domain, effects, sender, now, local, mentions }: Mailbox = {},
+  { domain, effects, sender, now, local, mentions, bcc }: Mailbox = {},
 ): Plugin => {
   if (effects && sender) {
-    effects.handle({ mail_post: sending({ sender, now, local, mentions }) })
+    effects.handle({
+      mail_post: sending({ sender, now, local, mentions, bcc }),
+    })
   }
   let fix = domain ? clean(canon(domain)) : null
   return {

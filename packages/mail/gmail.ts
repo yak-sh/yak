@@ -30,6 +30,7 @@ export let gmailLetter = (m: Message, id?: string): string => {
     `From: ${who}`,
     `To: ${[m.to].flat().map(line).join(', ')}`,
     ...(m.cc ? [`Cc: ${line(m.cc)}`] : []),
+    ...(m.bcc?.length ? [`Bcc: ${m.bcc.map(line).join(', ')}`] : []),
     `Subject: ${word(line(m.subject))}`,
     ...(id ? [`Message-ID: <${id}>`] : []),
     ...(m.replyAddress ? [`Reply-To: ${line(m.replyAddress)}`] : []),

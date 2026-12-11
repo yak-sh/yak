@@ -915,9 +915,9 @@ The complete list of reserved names:
     identified image inference install installed integration
     integration_install interrupted invite inviting key keyword_replies
     knock last_deploy lease lent lines located made mail mail_answered
-    mail_dismissed mail_domain mail_post mail_task mcp_list mcp_server
-    member memory mentions metadata metadata_extract meter miss model
-    model_estimate model_reservation model_result need newcomer
+    mail_copy mail_dismissed mail_domain mail_post mail_task mcp_list
+    mcp_server member memory mentions metadata metadata_extract meter miss
+    model model_estimate model_reservation model_result need newcomer
     newcomer_builds notice notice_confirmed notice_letter notice_posted
     notice_subscription notified notify_deaths notify_trash oauth_grant
     occupancy occurrence offer openai opened openrouter operator

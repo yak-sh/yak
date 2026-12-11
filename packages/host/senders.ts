@@ -15,6 +15,8 @@ export type Message = {
   to: string | string[]
   /** the address copied on it, who sees it and its replies */
   cc?: string
+  /** the addresses sent a copy no other reader sees */
+  bcc?: string[]
   /** the subject line */
   subject: string
   /** the body as plain text */

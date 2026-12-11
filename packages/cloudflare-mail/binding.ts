@@ -13,6 +13,7 @@ export type Binding = {
     from: Address
     to: string | string[]
     cc?: string
+    bcc?: string | string[]
     replyTo?: string
     subject: string
     text?: string
@@ -33,6 +34,7 @@ export let bound = (mail?: Binding): Sender => ({
       from: m.name ? { name: m.name, email: m.from } : m.from,
       to: m.to,
       ...(m.cc ? { cc: m.cc } : {}),
+      ...(m.bcc?.length ? { bcc: m.bcc } : {}),
       ...(m.replyAddress ? { replyTo: m.replyAddress } : {}),
       subject: m.subject,
       text: m.text,
