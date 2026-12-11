@@ -29,20 +29,41 @@ async (
     secret: args.secret as string | undefined,
     bot: args.bot as string | undefined,
     signing: args.signing as string | undefined,
+    key: args.key as string | undefined,
+    kid: args.kid as string | undefined,
+    issuer: args.issuer as string | undefined,
   }
   for (let [arg, ref] of Object.entries(refs)) {
     if (ref != null && !isOpRef(ref)) {
       throw new CallError(arg, 'an op:// reference, never the value itself')
     }
   }
+  let signs = [refs.key, refs.kid, refs.issuer].filter(Boolean).length
+  if (signs && signs < 3) {
+    throw new CallError('key', '--key, --kid and --issuer go together')
+  }
   try {
     let at = await account(host)(args.as as string | undefined ?? context.as)
     let signal = AbortSignal.timeout(10_000)
+    let got = (ref?: string) => ref ? read(ref, signal) : undefined
+    let [id, secret, bot, signing, pem, kid, issuer] = await Promise.all(
+      [
+        refs.id,
+        refs.secret,
+        refs.bot,
+        refs.signing,
+        refs.key,
+        refs.kid,
+        refs.issuer,
+      ]
+        .map(got),
+    )
     await keepClient(at.bearer, name, {
-      id: await read(refs.id, signal),
-      ...refs.secret ? { secret: await read(refs.secret, signal) } : {},
-      ...refs.bot ? { bot: await read(refs.bot, signal) } : {},
-      ...refs.signing ? { signing: await read(refs.signing, signal) } : {},
+      id: id!,
+      ...secret ? { secret } : {},
+      ...bot ? { bot } : {},
+      ...signing ? { signing } : {},
+      ...pem ? { key: { id: kid!, issuer: issuer!, pem } } : {},
     })
     context.out(`kept the ${name} OAuth client on ${zone()}`)
     return 0

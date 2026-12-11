@@ -125,14 +125,16 @@ let arrival = (
         let who = found as Person | undefined
         let handed = newcomerIs(row as Row | undefined)
         let taken = !who && handed
-        let said = via == 'google' ? suppliedName(name) : null
+        // A provider that vouched for the address (oidc.ts) may say a name.
+        let vouched = via == 'code' || via == 'link' ? null : via
+        let said = vouched && suppliedName(name)
         let person = {
           ...arriving(
             address,
-            said ?? undefined,
+            said || undefined,
             who,
             taken ? row.entity.eid : eid,
-            said ? 'google' : 'fallback',
+            vouched && said ? vouched : 'fallback',
           ),
           signed_in: stamped(who?.signed_in, at, via),
           ...arrived && !newcomer && !who?.signed_in && !who?.arrived

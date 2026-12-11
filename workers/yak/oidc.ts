@@ -1,11 +1,17 @@
-// Signing in with an account somewhere else, "Continue with Google": the
-// OpenID Connect authorization-code flow (@yaks/oauth `client`, `identity`)
-// over each provider given as data in PROVIDERS. Nothing here knows Google
-// but its row.
+// Signing in with an account somewhere else, "Continue with Google" or with
+// Apple: the OpenID Connect authorization-code flow (@yaks/oauth `client`,
+// `identity`) over each provider given as data in PROVIDERS. Nothing here
+// knows Google or Apple but their rows.
 //
 // A sign-in begins at `POST /login/<name>`, which sends the browser to the
 // provider holding the attempt in a sealed cookie, and returns at
 // `/login/<name>/callback`, where the code is exchanged and the id_token read.
+// A provider that posts its return as a form (`response_mode: 'form_post'`,
+// which Apple requires once an address is asked for) returns by a cross-site
+// POST, which no SameSite=Lax cookie rides: neither the attempt's nor the
+// browser's own. That POST is answered by sending the browser on to the same
+// callback with the posted fields as its query (`reposted`), a top-level GET
+// that carries them, so every return is read the one way.
 // What comes back is an address the provider verified and any profile name
 // it supplied. identity.ts signs in whoever wears the address the way a code that opened would
 // (signin.ts `arrive`), so a verified address that already has a person is
@@ -17,13 +23,15 @@
 // either leaves the other working. A deploy holding no client for a provider
 // offers no button for it.
 //
-// Only `openid email profile` is asked for, which no provider makes a client
-// verify before strangers may use it.
+// Only who they are and their address is asked for (Google's `openid email
+// profile`, Apple's `name email`), which no provider makes a client verify
+// before strangers may use it.
 import {
   type Attempt,
   client,
   identity,
   OAuthError,
+  type Provider,
   type Tokens,
 } from '@yaks/oauth'
 import { type Registered, registered } from '@yaks/connections'
@@ -34,20 +42,28 @@ import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 
 /** A provider a person signs in with, as data. */
-export type Oidc = {
-  /** What the button calls it: "Continue with <title>". */
-  title: string
-  /** The mark its button wears, as the provider's brand asks: an SVG. */
-  logo: string
-  authorize: string
-  token: string
-  /** Each spelling of its issuer an id_token may carry. */
-  issuers: string[]
-  scopes: string[]
-  params?: Record<string, string>
-  /** The OAuth client it signs in as, by the name the vault keeps it under. */
-  client: string
-}
+export type Oidc =
+  & Pick<Provider, 'authorize' | 'token' | 'pkce' | 'auth' | 'audience'>
+  & {
+    /** What the button calls it: "Continue with <title>". */
+    title: string
+    /** The mark its button wears, as the provider's brand asks: an SVG. */
+    logo: string
+    /** Each spelling of its issuer an id_token may carry. */
+    issuers: string[]
+    scopes: string[]
+    params?: Record<string, string>
+    /** The OAuth client it signs in as, by the name the vault keeps it
+     * under. */
+    client: string
+    /** The error a return carries when the person pressed Cancel, beside
+     * OAuth's own `access_denied`. */
+    cancelled?: string
+    /** The return's field that carries the person's name as JSON,
+     * `{"name":{"firstName","lastName"}}`, for a provider whose id_token
+     * names nobody (Apple's `user`, sent the first time only). */
+    named?: string
+  }
 
 export let PROVIDERS = {
   google: {
@@ -63,10 +79,34 @@ export let PROVIDERS = {
     params: { prompt: 'select_account' },
     client: 'google-signin',
   },
+  apple: {
+    title: 'Apple',
+    // The Apple mark in the button's own text color, as Apple's buttons
+    // wear it.
+    logo:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>',
+    authorize: 'https://appleid.apple.com/auth/authorize',
+    token: 'https://appleid.apple.com/auth/token',
+    issuers: ['https://appleid.apple.com'],
+    scopes: ['name', 'email'],
+    // Apple posts the return as a form once a name or address is asked for.
+    params: { response_mode: 'form_post' },
+    // Its token endpoint documents no PKCE, and takes the client's secret in
+    // the body, as a JWT the client signs with its key (@yaks/oauth
+    // `signedSecret`).
+    pkce: false,
+    auth: 'post',
+    audience: 'https://appleid.apple.com',
+    cancelled: 'user_cancelled_authorize',
+    named: 'user',
+    client: 'apple-signin',
+  },
 } satisfies Record<string, Oidc>
 
 /** A provider's name, which is also how a person who used it got in
- * (signin.ts `Via`). */
+ * (signin.ts `Via`) and where their name came from: a new provider's name
+ * joins `signed_in.via` and `person_name.source` in the directory's
+ * vocabulary (@yaks/platform vocab/directory.vocab.json). */
 export type Named = keyof typeof PROVIDERS
 
 /** Where a sign-in at `name` begins. */
@@ -183,6 +223,19 @@ export let begin = async (
   })
 }
 
+/** A return posted as a form, sent on to the same callback as a GET whose
+ * query is the form, where the browser's cookies ride with it. */
+export let reposted = (req: Request, form: FormData) => {
+  let to = new URL(req.url)
+  for (let [k, v] of form) {
+    if (typeof v == 'string') to.searchParams.set(k, v)
+  }
+  return new Response(null, {
+    status: 303,
+    headers: { location: to.href, 'referrer-policy': 'no-referrer' },
+  })
+}
+
 /** The cookie that forgets an attempt once it has come back. */
 export let spent = (name: Named) =>
   `${ATTEMPT}=; Path=${callbackPath(name)}; Max-Age=0; Secure; HttpOnly`
@@ -200,6 +253,19 @@ export let UNVERIFIED = (title: string) =>
   `${title} hasn't confirmed an email address for that account. ` +
   'Sign in with a code by email instead.'
 
+// The name a return's `named` field says, `{"name":{"firstName","lastName"}}`,
+// or none for a field that is missing or says something else.
+let nameIn = (field: string | null) => {
+  try {
+    let { firstName, lastName } = JSON.parse(field ?? '')?.name ?? {}
+    let said = [firstName, lastName].filter((p) => typeof p == 'string')
+      .join(' ').trim()
+    return said || undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Read a return from `name`: the attempt this browser holds, the code
  * exchanged for its tokens, and the address the id_token vouches for. */
 export let complete = async (
@@ -207,7 +273,7 @@ export let complete = async (
   name: Named,
   req: Request,
 ): Promise<Returned> => {
-  let { title } = PROVIDERS[name]
+  let { title, issuers, cancelled, named } = PROVIDERS[name] as Oidc
   let sealed = cookieValue(req.headers.get('cookie'), ATTEMPT)
   let held = sealed && env.SESSION_SECRET
     ? await opened<Held>('oidc', sealed, env.SESSION_SECRET)
@@ -220,17 +286,17 @@ export let complete = async (
   let kept: Tokens = {}
   try {
     await flow(env, name, registered, kept).complete(held.attempt, req.url)
-    let who = identity(kept, {
-      issuers: PROVIDERS[name].issuers,
-      audience: registered.id,
-    })
+    let who = identity(kept, { issuers, audience: registered.id })
     if (!who.email || !who.verified) {
       return { ...carried, why: UNVERIFIED(title) }
     }
-    return { ...carried, address: who.email, name: who.name }
+    let said = who.name ??
+      (named ? nameIn(new URL(req.url).searchParams.get(named)) : undefined)
+    return { ...carried, address: who.email, name: said }
   } catch (e) {
     // Somebody pressing Cancel at the provider is no failure of ours.
-    if (!(e instanceof OAuthError && e.code == 'access_denied')) {
+    let code = e instanceof OAuthError ? e.code : ''
+    if (code != 'access_denied' && code != cancelled) {
       caught(e, { request: `GET ${callbackPath(name)}` })
     }
     return { ...carried, why: NOT_FINISHED(title) }

@@ -3,8 +3,10 @@
 
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
+import { fromBase64, toBase64 } from '@yaks/fp'
 import {
   type AuthorizationStore,
+  claims,
   client,
   OAuthError,
   pkce,
@@ -366,4 +368,44 @@ test('client credentials: in the body for post, the id alone for a public client
       ...sent,
     })
   }
+})
+
+test('a client keeping a key signs its own secret for the audience, verifiable by its public half', async () => {
+  let pair = await crypto.subtle.generateKey(
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    true,
+    ['sign', 'verify'],
+  ) as CryptoKeyPair
+  let pem = toBase64(
+    new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey)),
+  )
+  let { c, seen } = setup(
+    { access_token: 'A1', refresh_token: 'R1' },
+    [[200, { access_token: 'A2' }]],
+    {
+      ...PROVIDER,
+      auth: 'post',
+      audience: 'https://id.example',
+      client: { id: 'app id', key: { id: 'K1', issuer: 'TEAM', pem } },
+    },
+  )
+  await c.refresh('A1')
+  let jwt = seen[0].body.get('client_secret')!
+  assertEquals(claims(jwt), {
+    iss: 'TEAM',
+    sub: 'app id',
+    aud: 'https://id.example',
+    iat: 1000,
+    exp: 1300,
+  })
+  let [head, body, sig] = jwt.split('.')
+  assertEquals(claims(`.${head}.`).kid, 'K1')
+  assert(
+    await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      pair.publicKey,
+      fromBase64(sig.replaceAll('-', '+').replaceAll('_', '/')),
+      new TextEncoder().encode(`${head}.${body}`),
+    ),
+  )
 })

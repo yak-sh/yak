@@ -52,7 +52,9 @@ await host.graph.apply([
 let context = (out: (line: string) => void) =>
   ({ out, as: 'admin' }) as Parameters<CliCommand['run']>[2]
 
-test('the terminal copies OAuth client values without printing them or recording a call', async () => {
+// Keep a client from the op:// references `args` names, each read as
+// `kept-<field>`: what was read, what was kept, and what was printed.
+let keep = async (args: Record<string, string>) => {
   let refs: string[] = [], output: string[] = [], sent: unknown
   let run = client((ref) => {
     refs.push(ref)
@@ -71,35 +73,62 @@ test('the terminal copies OAuth client values without printing them or recording
   }) as typeof fetch
   try {
     equal(
-      await run(
-        {
-          name: 'slack',
-          id: 'op://v/client/id',
-          secret: 'op://v/client/secret',
-          signing: 'op://v/client/signing',
-        },
-        host,
-        context((line) => output.push(line)),
-      ),
+      await run(args, host, context((line) => output.push(line))),
       0,
     )
-    equal(refs, [
-      'op://v/client/id',
-      'op://v/client/secret',
-      'op://v/client/signing',
-    ])
-    let bundles = sent as { secret: { value: string } }[]
-    equal(JSON.parse(bundles[0].secret.value), {
-      id: 'kept-id',
-      secret: 'kept-secret',
-      signing: 'kept-signing',
-    })
-    equal(output.length, 1)
-    equal(output[0].includes('kept-'), false)
-    equal(await host.graph.read('.call'), [])
   } finally {
     globalThis.fetch = fetch
   }
+  let bundles = sent as { secret: { value: string } }[]
+  return { refs, kept: JSON.parse(bundles[0].secret.value), output }
+}
+
+test('the terminal copies OAuth client values without printing them or recording a call', async () => {
+  let { refs, kept, output } = await keep({
+    name: 'slack',
+    id: 'op://v/client/id',
+    secret: 'op://v/client/secret',
+    signing: 'op://v/client/signing',
+  })
+  equal(refs, [
+    'op://v/client/id',
+    'op://v/client/secret',
+    'op://v/client/signing',
+  ])
+  equal(kept, {
+    id: 'kept-id',
+    secret: 'kept-secret',
+    signing: 'kept-signing',
+  })
+  equal(output.length, 1)
+  equal(output[0].includes('kept-'), false)
+  equal(await host.graph.read('.call'), [])
+})
+
+test('a client that signs its own secret keeps its key, key id and issuer together', async () => {
+  let { kept } = await keep({
+    name: 'apple-signin',
+    id: 'op://v/apple/id',
+    key: 'op://v/apple/pem',
+    kid: 'op://v/apple/kid',
+    issuer: 'op://v/apple/team',
+  })
+  equal(kept, {
+    id: 'kept-id',
+    key: { id: 'kept-kid', issuer: 'kept-team', pem: 'kept-pem' },
+  })
+  await assertRejects(
+    () =>
+      Promise.resolve(
+        client(() => Promise.resolve('x'))(
+          { name: 'apple-signin', id: 'op://v/a/id', key: 'op://v/a/pem' },
+          {} as Host,
+          context(() => {}),
+        ),
+      ),
+    CallError,
+    'together',
+  )
 })
 
 test('a client value typed as an argument is refused before accounts or 1Password are read', async () => {

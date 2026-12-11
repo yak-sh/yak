@@ -1972,10 +1972,14 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     })
   }
 
-  // "Continue with Google": another provider vouches for an address
+  // "Continue with Google" or Apple: another provider vouches for an address
   // (oidc.ts), and whoever wears it lands just as a code that opened would
-  // land them: the person it already is, or somebody new with a space.
+  // land them: the person it already is, or somebody new with a space. A
+  // return posted as a form comes back here as a GET (`reposted`).
   let provider = oidc.routed(path)
+  if (provider?.at == 'callback' && req.method == 'POST') {
+    return oidc.reposted(req, form)
+  }
   if (provider?.at == 'begin' && req.method == 'POST') {
     let q = field('q') || null
     let back = field('return') || null

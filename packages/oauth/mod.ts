@@ -38,3 +38,4 @@ export {
   type Tokens,
 } from './client.ts'
 export { claims, type Expect, type Identity, identity } from './identity.ts'
+export { type Key, signedSecret } from './signed.ts'

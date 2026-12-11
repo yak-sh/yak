@@ -373,6 +373,7 @@
             "invite",
             "email",
             "google",
+            "apple",
             "stripe",
             "calendar",
             "said"
@@ -2325,7 +2326,8 @@
           "enum": [
             "code",
             "link",
-            "google"
+            "google",
+            "apple"
           ],
           "stamped": true
         },

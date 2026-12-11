@@ -19,6 +19,11 @@ Import paths:
 - `identity(tokens, expect)` and `claims(jwt)` from `@yaks/oauth`: who an OpenID
   Connect provider says signed in, read from the id_token its token endpoint
   answered (see Signing in below).
+- `signedSecret(client, key, audience, now?)` and `Key` from `@yaks/oauth`: a
+  client secret the client signs itself, a five-minute ES256 JWT, for a provider
+  that takes no other (Apple's). A provider names the JWT's `audience`, and its
+  client keeps `key` (key id, issuer, PKCS #8 private key) instead of `secret`;
+  the client mints one for each exchange.
 - `pkce()` from `@yaks/oauth`: a random verifier and its S256 challenge for
   Proof Key for Code Exchange (PKCE). S256 means the challenge is the URL-safe
   Base64 encoding of the verifier's SHA-256 hash.

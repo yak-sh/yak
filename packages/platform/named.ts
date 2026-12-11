@@ -11,6 +11,7 @@ export let NAME_SOURCES = [
   'invite',
   'email',
   'google',
+  'apple',
   'stripe',
   'calendar',
   'said',

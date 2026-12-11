@@ -9,6 +9,7 @@
 // environment.
 
 import type { Bundle } from '@yaks/graph'
+import type { Key } from '@yaks/oauth'
 import { reveal, sealed, type Vault } from '@yaks/secrets'
 import { installed, type Integration, type Read } from './integrations.ts'
 
@@ -21,7 +22,18 @@ export type Registered = {
   bot?: string
   /** The signing secret for events sent by the application's chat provider. */
   signing?: string
+  /** The key a client signs its own secret with, kept instead of a secret
+   * where the provider takes only a signed one (Apple's; @yaks/oauth
+   * `signedSecret`). */
+  key?: Key
 }
+
+let optional = (v: unknown) => v == null || typeof v == 'string'
+let keyed = (k: unknown) =>
+  k == null || (typeof k == 'object' &&
+    ['id', 'issuer', 'pem'].every((f) =>
+      typeof (k as Record<string, unknown>)[f] == 'string'
+    ))
 
 // The name a client is kept under among the graph's secrets.
 export let clientSecret = (name: string) => `oauth_client ${name}`
@@ -40,10 +52,8 @@ export let registered = async (
   if (!text) return undefined
   let c = JSON.parse(text)
   if (
-    typeof c?.id != 'string' ||
-    (c.secret != null && typeof c.secret != 'string') ||
-    (c.bot != null && typeof c.bot != 'string') ||
-    (c.signing != null && typeof c.signing != 'string')
+    typeof c?.id != 'string' || !optional(c.secret) || !optional(c.bot) ||
+    !optional(c.signing) || !keyed(c.key)
   ) throw new Error(`${name} is not an OAuth client`)
   return c
 }

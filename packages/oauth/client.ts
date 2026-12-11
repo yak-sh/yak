@@ -12,6 +12,7 @@
 // client runs under Deno and in a Worker.
 
 import { type Attempt, attempt, type AuthorizationStore, pkce } from './mod.ts'
+import { type Key, signedSecret } from './signed.ts'
 
 /** An OAuth provider as data: where a person authorizes, where codes and
  * refresh tokens are exchanged, and the client registered with it. */
@@ -27,8 +28,12 @@ export type Provider = {
    * `access_type: 'offline'` for a refresh token. They never replace the
    * flow's own (state, challenge, redirect). */
   params?: Record<string, string>
-  /** The client registered with it; one that answers a key has none. */
-  client?: { id: string; secret?: string }
+  /** The client registered with it; one that answers a key has none. A
+   * client that signs its own secret keeps its `key` instead (./signed.ts). */
+  client?: { id: string; secret?: string; key?: Key }
+  /** The audience a client's signed secret names, for a provider that takes
+   * only a signed one (Apple's `https://appleid.apple.com`). */
+  audience?: string
   /** How a confidential client authenticates at the token endpoint: HTTP
    * Basic, which every server must accept (RFC 6749 §2.3.1), or in the form
    * body. A client with no secret sends its id in the body either way. */
@@ -169,7 +174,10 @@ export let client = (provider: Provider, o: Options): Client => {
     encoding: 'form' | 'json' = 'form',
   ): Promise<Tokens> => {
     let id = provider.client?.id
-    let secret = provider.client?.secret
+    let { secret, key: signing } = provider.client ?? {}
+    if (secret == null && id != null && signing && provider.audience) {
+      secret = await signedSecret(id, signing, provider.audience, now())
+    }
     let pair = id != null && secret != null &&
         (provider.auth ?? 'basic') == 'basic'
       ? `${enc(id)}:${enc(secret)}`
@@ -266,7 +274,10 @@ export let client = (provider: Provider, o: Options): Client => {
 
   return {
     redeem: async (code) => {
-      if (key || provider.pkce !== false || !provider.client?.secret) {
+      if (
+        key || provider.pkce !== false ||
+        !(provider.client?.secret || provider.client?.key)
+      ) {
         throw new OAuthError(
           'callback',
           'this client needs a local authorization attempt',

@@ -40,7 +40,7 @@ export let commands: CliCommand[] = [{
   verb: 'client',
   title: 'Keep an OAuth client',
   description:
-    "Keep an OAuth client yaks.app signs in to a service as, sealed in the platform's vault under its name; every integration naming that client signs in as it. The id and the secret are op:// references read only by this terminal command and never printed. An application that also speaks as a bot on a chat platform (Discord's) keeps its bot token with it (--bot), which every chat connection through that client speaks with. A provider sending signed events keeps its signing secret with --signing.\n\n  yak admin client google 'op://Yak Shaving LLC/googleapis oauth/client id' 'op://Yak Shaving LLC/googleapis oauth/client secret' --as admin@bot.yak.sh\n  yak admin client discord 'op://Yak Shaving LLC/Discord yaks.app application/application id' 'op://Yak Shaving LLC/Discord yaks.app application/client secret' --bot 'op://Yak Shaving LLC/Discord yaks.app application/bot token' --as admin@bot.yak.sh",
+    "Keep an OAuth client yaks.app signs in to a service as, sealed in the platform's vault under its name; every integration naming that client signs in as it. The id and the secret are op:// references read only by this terminal command and never printed. An application that also speaks as a bot on a chat platform (Discord's) keeps its bot token with it (--bot), which every chat connection through that client speaks with. A provider sending signed events keeps its signing secret with --signing. A client that signs its own secret (Apple's) keeps its private key, key id and issuer with --key, --kid and --issuer instead of a secret.\n\n  yak admin client apple-signin 'op://Yak Shaving LLC/yaks.app Apple sign-in/services id' --key 'op://Yak Shaving LLC/yaks.app Apple sign-in/private key' --kid 'op://Yak Shaving LLC/yaks.app Apple sign-in/key id' --issuer 'op://Yak Shaving LLC/yaks.app Apple sign-in/team id' --as admin@bot.yak.sh\n  yak admin client google 'op://Yak Shaving LLC/googleapis oauth/client id' 'op://Yak Shaving LLC/googleapis oauth/client secret' --as admin@bot.yak.sh\n  yak admin client discord 'op://Yak Shaving LLC/Discord yaks.app application/application id' 'op://Yak Shaving LLC/Discord yaks.app application/client secret' --bot 'op://Yak Shaving LLC/Discord yaks.app application/bot token' --as admin@bot.yak.sh",
   positional: ['name', 'id', 'secret'],
   name: 'admin_client',
   globals: ['as'],
@@ -68,6 +68,21 @@ export let commands: CliCommand[] = [{
       signing: {
         type: 'string',
         description: 'an op:// reference to the signing secret for chat events',
+      },
+      key: {
+        type: 'string',
+        description:
+          'an op:// reference to the private key a client signs its own secret with (PKCS #8, an Apple .p8), kept instead of a secret',
+      },
+      kid: {
+        type: 'string',
+        description:
+          "an op:// reference to the provider's id for that key (Apple's Key ID)",
+      },
+      issuer: {
+        type: 'string',
+        description:
+          "an op:// reference to the issuer the signed secret names (Apple's Team ID)",
       },
       as: {
         type: 'string',
