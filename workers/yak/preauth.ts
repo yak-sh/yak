@@ -98,7 +98,7 @@ The platform already has what a business needs, so design on it rather than
 beside it: payments through Stripe (guide page selling), sign-in for its
 customers (store), code that runs on the server (code), email from the app's own
 address (mail), its own domain (domains), scheduled work such as reminders
-(wakes), uploads and photos (files), and storage by plan. Read the guide before
+(wakes), and uploads and photos (files). Read the guide before
 designing any of these. An app is private until made readable by anyone with
 the link or open for anyone to write to, and it can carry tools of its own.
 
