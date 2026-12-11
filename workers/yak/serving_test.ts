@@ -1007,8 +1007,8 @@ test("/api/stats answers the app's own people, and nobody else", async () => {
     assertEquals(said.daily.length, 30)
     assertEquals(said.pages, [{ name: '/cookbook/dinner', views: 4 }])
     assertEquals(said.from, [{ name: 'news.example.com', views: 3 }])
-    // Four queries, all of them scoped to this app and all of them sampled.
-    assertEquals(api.asked.length, 4)
+    // Five queries, all of them scoped to this app and all of them sampled.
+    assertEquals(api.asked.length, 5)
     for (let q of api.asked) assertStringIncludes(q, 'sum(_sample_interval)')
 
     // A public app's pages are the world's; its visitor counts are not.

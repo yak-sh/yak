@@ -3,7 +3,8 @@
 import { APP, inApp, inSpace, SPACE as SPACE_ARG } from './tool.ts'
 import { type Row, worded } from './tool-words.ts'
 import { url as appUrl } from './directory.ts'
-import { ago, NOT_ON, statsFor, statsOf } from './views.ts'
+import { ago, KEPT_DAYS, NOT_ON, statsFor, statsOf, trail } from './views.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { installedBy, ratedAs } from './gallery-row.ts'
 import { says } from '@yaks/platform/visits-view'
 
@@ -26,6 +27,14 @@ let STATS: Row[] = [
             'how far back, in days (default 30). Cloudflare keeps three ' +
             'months, so anything past 90 is the same answer as 90.',
         },
+        visitor: {
+          type: 'string',
+          description:
+            "one browser's pages of the app instead, oldest first, with " +
+            'where it first came from: the browser an order or a ' +
+            'registration names as its writer (`created.via`), or an ' +
+            "`arrived{}` row's",
+        },
         bots: {
           type: 'boolean',
           description:
@@ -38,6 +47,9 @@ let STATS: Row[] = [
       let bots = args.bots === true
       if (args.app == null) return await everyApp(ctx, args, days, bots)
       let { space, app } = await inApp(ctx, args)
+      if (args.visitor != null) {
+        return { text: await trailed(ctx, app, String(args.visitor)), space }
+      }
       // No token, no numbers — one sentence rather than an error, because
       // there is nothing the agent or the person can do about it (views.ts).
       // A published app's installs and rating are credited to its space
@@ -71,6 +83,7 @@ let STATS: Row[] = [
             : [],
           ...list('Pages', seen.pages),
           ...list('Came from', seen.from),
+          ...list('First came by', seen.arrived ?? []),
           ...list('Countries', seen.countries),
         ].join('\n')
         : `${space.slug}/${app.slug} — nobody has opened it in ${seen.days} ` +
@@ -112,6 +125,35 @@ let everyApp = async (
     space,
   }
 }
+
+// One browser's pages of the app, in lines (views.ts `trail`).
+let trailed = async (
+  ctx: Parameters<Row['run']>[0],
+  app: { eid: string; slug: string },
+  visitor: string,
+) => {
+  if (!UUID.test(visitor)) {
+    throw refuse('visitor', 'a browser is named by its eid, a created.via')
+  }
+  let steps = await trail(ctx.env, app.eid, visitor.toLowerCase())
+  if (!steps) return NOT_ON
+  if (!steps.length) {
+    return `No page of ${app.slug} ran in that browser in the last ` +
+      `${KEPT_DAYS} days.`
+  }
+  let first = steps.find((s) => s.source)
+  return [
+    `${steps.length} ${steps.length == 1 ? 'page' : 'pages'} of ${app.slug} ` +
+    `ran in that browser${first ? `; it first came by ${first.source}` : ''}:`,
+    ...steps.map((s) =>
+      `- ${s.at} ${s.path}${s.site ? ` from ${s.site}` : ''}${
+        s.country ? ` (${s.country})` : ''
+      }${s.source ? ` — first visit, by ${s.source}` : ''}`
+    ),
+  ].join('\n')
+}
+
+let UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 /** The connector row for reading an app's visitor counts. */
 export let viewsTools = STATS.map(worded)

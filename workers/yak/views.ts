@@ -9,10 +9,14 @@
 // the path, the visitor's country, the site that linked them here, and one
 // word for what kind of client asked (@yaks/platform/visitor): a request's,
 // as the page is answered, and `person` once more where the page ran in a
-// browser (`pageRan`). Never the IP, never a visitor id
-// or a cookie, never the user-agent string itself — a UA is a fingerprint and
-// a class is a word. Nothing here identifies a person, and nothing here can be
-// joined back to one.
+// browser (`pageRan`). A page that ran also names the browser it ran in, the
+// anonymous instrument the app's own cookie already gives every browser
+// (session.ts `browsing`), and, on that browser's first page, where it first
+// came from (@yaks/platform/arrival), so one visitor's pages join up across
+// visits and to what that browser later wrote, an order or a sign-up, which
+// carries the same instrument (T-7201). Never the IP, never the user-agent
+// string itself — a UA is a fingerprint and a class is a word — and never a
+// name or an address: a browser is a number, known to the app it visited.
 //
 // Cloudflare keeps a data point for three months and no longer
 // (developers.cloudflare.com/analytics/analytics-engine/limits/), which is the
@@ -44,6 +48,7 @@ import {
   as,
   col,
   desc,
+  eq,
   type Expr,
   fn,
   ge,
@@ -74,6 +79,10 @@ import { countRows, dayRows, NOT_ON } from '@yaks/platform/visit-counts'
 import type { Bundle } from '@yaks/graph'
 import { storeName } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
+import { arrivalOf, heard, told } from '@yaks/platform/arrival'
+import { ADDRESS } from '@yaks/platform/routes'
+import { SEEN } from '@yaks/platform/ladder'
+import { browserOf } from './session.ts'
 export { classed } from '@yaks/platform/visitor'
 export { point, referred, type View } from './view-point.ts'
 
@@ -90,6 +99,8 @@ export let CLIENT = 'blob6'
 export let CAMPAIGN = 'blob7'
 export let BUTTON = 'blob8'
 export let VARIANT = 'blob9'
+export let VISITOR = 'blob10'
+export let SOURCE = 'blob11'
 
 /** One page view's identity: which app it was a page of, and the address it
  * was served under. The eid is the data point's one index, so every query
@@ -130,24 +141,51 @@ export let viewed = (
 
 /**
  * A page of an app saying it ran (public/seen.js): one person's visit, counted
- * beside the request `viewed` counted, where a browser posted it. Whatever
- * else posts is answered alike and counts nothing.
+ * beside the request `viewed` counted, where a browser posted it, with the
+ * browser it ran in. A browser saying so for the first time is told its
+ * arrival (@yaks/platform/arrival), from what the page said: the cookie keeps
+ * it for the app, and its point says where it came from. Whatever else posts
+ * is answered alike and counts nothing.
  */
 export let pageRan = async (
   env: Env,
   req: Request,
   at: { app: string; space: string; slug: string },
+  now = new Date(),
 ): Promise<Response> => {
   let said = await req.text().then((t) => JSON.parse(t.slice(0, 4096)))
     .catch(() => null)
-  if (env.VIEWS && said && typeof said == 'object' && isPerson(req)) {
-    try {
-      env.VIEWS.writeDataPoint(ranOf(req as Visited, said, at))
-    } catch (e) {
-      caught(e, { request: 'views ran', space: at.space, app: at.slug })
-    }
+  let res = new Response(null, { status: 204 })
+  if (!said || typeof said != 'object' || !isPerson(req)) return res
+  // The page's own address, where a custom domain's request was carried to
+  // its space's (@yaks/platform/routes `ADDRESS`).
+  let page = new URL(req.headers.get(ADDRESS) ?? req.url)
+  let had = heard(req.headers.get('cookie'), at.app)
+  let first = had ? null : arrivalOf(
+    {
+      path: typeof said.path == 'string' ? said.path : '',
+      from: typeof said.from == 'string' ? said.from : null,
+      search: typeof said.search == 'string' ? said.search : null,
+    },
+    page.host,
+    now.toISOString(),
+  )
+  if (first) {
+    res.headers.append(
+      'set-cookie',
+      told(first, page.pathname.slice(0, -SEEN.length) || '/', at.app),
+    )
   }
-  return new Response(null, { status: 204 })
+  if (!env.VIEWS) return res
+  let browser = await browserOf(req, env.SESSION_SECRET, env)
+  try {
+    env.VIEWS.writeDataPoint(
+      ranOf(req as Visited, said, at, { visitor: browser?.via, first }),
+    )
+  } catch (e) {
+    caught(e, { request: 'views ran', space: at.space, app: at.slug })
+  }
+  return res
 }
 
 // ---- reading it back (T-34497) ---------------------------------------------
@@ -318,6 +356,74 @@ export let topFrom = top(FROM, 'site', true)
 /** Where the visitors were. An unknown country is left out. */
 export let topCountries = top(COUNTRY, 'country', true)
 
+/** Where the browsers first came from, each counted once, on the first page
+ * it ran (`pageRan`). A page that is not a browser's first says none. */
+export let topArrived = top(SOURCE, 'source', true)
+
+/**
+ * One browser's pages of one app that ran, oldest first: when, which, the
+ * site that linked each and, on its first, where it first came from. The
+ * browser is its instrument, as an order or a registration it wrote names it
+ * (`created.via`).
+ */
+export let trailOf = (
+  app: string,
+  visitor: string,
+  days = KEPT_DAYS,
+  dataset = DATASET,
+) =>
+  select({
+    cols: [
+      as(TIMESTAMP, 'at'),
+      as(col(PATH), 'path'),
+      as(col(FROM), 'site'),
+      as(col(SOURCE), 'source'),
+      as(col(COUNTRY), 'country'),
+    ],
+    ...over(
+      [app],
+      days,
+      dataset,
+      people(CLIENT_COL),
+      eq(col(VISITOR), lit(visitor)),
+    ),
+    order: [TIMESTAMP],
+    limit: lit(TRAIL),
+  })
+
+/** How many of one browser's pages a trail lists. */
+export let TRAIL = 200
+
+/** One page of a browser's trail. */
+export type Step = {
+  at: string
+  path: string
+  site: string
+  source: string
+  country: string
+}
+
+/** One browser's pages of `app` over the counts' whole life ({@link
+ * trailOf}), or null where the platform cannot count. */
+export let trail = async (
+  env: Env,
+  app: string,
+  visitor: string,
+): Promise<Step[] | null> => {
+  if (!statsOn(env)) return null
+  let rows = await ran(
+    env,
+    trailOf(eid(app), eid(visitor), KEPT_DAYS, env.VIEWS_DATASET ?? DATASET),
+  )
+  return rows.map((r) => ({
+    at: word(r.at),
+    path: word(r.path),
+    site: word(r.site),
+    source: word(r.source),
+    country: word(r.country),
+  }))
+}
+
 // ---- every app at once (T-4011) --------------------------------------------
 
 // Every app's views, the platform's own funnel steps left out
@@ -447,6 +553,7 @@ export type Stats = {
   daily: Day[]
   pages: Line[]
   from: Line[]
+  arrived: Line[]
   countries: Line[]
 }
 
@@ -808,7 +915,7 @@ export let ago = (stats: Pick<Stats, 'at'>, now = Date.now()) => {
   } ago)`
 }
 
-// Four questions, four queries a batch of APPS apps: one round trip's worth
+// Five questions, five queries a batch of APPS apps: one round trip's worth
 // of waiting, and a second only for an app a list cut short.
 let asked = (
   env: Env,
@@ -836,10 +943,12 @@ let askedOf = async (
   let dataset = env.VIEWS_DATASET ?? DATASET
   let list = (query: ReturnType<typeof top>, col: string) =>
     listed(env, query, col, apps, days, dataset, bots)
-  let [day, pages, from, countries] = await Promise.all([
+  let [day, pages, from, arrived, countries] = await Promise.all([
     ran(env, perDay(apps, days, dataset)).then((rows) => byApp(rows, apps)),
     list(topPages, 'path'),
     list(topFrom, 'site'),
+    // A browser's first page is a person's alone, bots or not.
+    listed(env, topArrived, 'source', apps, days, dataset, false),
     list(topCountries, 'country'),
   ])
   return new Map(apps.map((app) => {
@@ -853,6 +962,7 @@ let askedOf = async (
       daily: series,
       pages: pages.get(app)!,
       from: from.get(app)!,
+      arrived: arrived.get(app)!,
       countries: countries.get(app)!,
     }]
   }))

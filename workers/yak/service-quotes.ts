@@ -197,6 +197,7 @@ export let quotedSale = (
     done: string
     cancel: string
     email?: string
+    arrived?: string
   },
 ): Sale => ({
   key: q.id,
@@ -229,6 +230,7 @@ export let quotedSale = (
     buyer: q.buyer,
     source: q.source,
     ...(q.shippingOptions ? { collect_shipping: 'true' } : {}),
+    ...(at.arrived ? { arrived: at.arrived } : {}),
   },
 })
 

@@ -4,13 +4,23 @@ import { type Bundle, graph } from '@yaks/graph'
 import { formsDoc } from '@yaks/forms/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { docDoc } from '@yaks/doc'
-import { loadVocab } from '@yaks/vocab'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
 import { equal, test } from '@yaks/testing'
 import { formRules } from './rules.ts'
 import { routes } from './routes.ts'
 
-let vocab = loadVocab([kernelDoc, formsDoc, docDoc])
+// What a host keeps of how a sender first came, as its own word.
+let arrivedDoc = {
+  $defs: {
+    arrived: {
+      component: true,
+      type: 'object',
+      properties: { source: { type: 'string' } },
+    },
+  },
+}
+let vocab = loadVocab([kernelDoc, formsDoc, docDoc, arrivedDoc as VocabDoc])
 let fixture = async (form: Bundle['form'] = {}) => {
   let g = graph({ vocab, storage: ram(vocab), plugins: [formRules(() => 0)] })
   // The person a request is from and the row of the app's people they are.
@@ -35,6 +45,10 @@ let fixture = async (form: Bundle['form'] = {}) => {
     },
   }, {
     now: () => 0,
+    arrived: (req) => {
+      let source = req.headers.get('x-came')
+      return source ? { source } : null
+    },
     known: (person) =>
       Promise.resolve(
         person == 'ann'
@@ -95,6 +109,19 @@ test('a sign-up is filed once per key, as whoever sent it', async () => {
     true,
     undefined,
   ]])
+})
+
+test('a sign-up keeps how its sender first came, where the host knows', async () => {
+  let { send, g } = await fixture()
+  await send({ answers: { name: 'Sam' } }, { 'x-came': 'news' })
+  await send({ answers: { name: 'Kai' } })
+  let came = Object.fromEntries(
+    (await g.read('.registration&?arrived')).map((r) => [
+      ((r.registration as Bundle).answers as Bundle).name,
+      r.arrived ?? null,
+    ]),
+  )
+  equal(came, { Sam: { source: 'news' }, Kai: null })
 })
 
 test('what the door refuses it says in a sentence', async () => {

@@ -15,6 +15,7 @@ import { APP_ROLES } from '@yaks/platform/app-authority'
 // graph.ts replaced: living beside that class dragged src/db.ts into the
 // object's graph and failed that check. That class is gone (T-33807).
 import { FRIEND_READER } from '@yaks/platform/app-authority'
+import { ARRIVED_HEADER } from '@yaks/platform/arrival'
 import type { Caller } from '@yaks/egress'
 import type { Clock } from '@yaks/fp'
 import { answerBy } from '@yaks/workerd/fetch'
@@ -208,6 +209,7 @@ let VOUCH = [
   'x-yak-observe',
   'x-via',
   'x-yak-via',
+  ARRIVED_HEADER,
 ]
 
 /** Which app this door serves, as the directory has it: the entity the

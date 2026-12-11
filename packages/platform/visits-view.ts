@@ -154,6 +154,7 @@ export let appVisits = (app: MarkedApp, c: Counted, site: string) =>
           null,
           column('Pages', c.pages),
           column('Came from', c.from),
+          column('First came by', c.arrived ?? []),
           column('Countries', c.countries),
         ),
       ]

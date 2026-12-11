@@ -1,12 +1,14 @@
 // What an app's store gives @yaks/forms: its clock, the app it writes a
 // sign-up and its letters as, where the app's pages are, the address an app's
-// own people keep (@yaks/people), and which of them a signed-in person is
-// (recognized.ts).
+// own people keep (@yaks/people), which of them a signed-in person is
+// (recognized.ts), and how the sender first came to the app, which the edge
+// hands on (@yaks/platform/arrival).
 import { type Bundle, signed } from '@yaks/graph'
 import type { Options } from '@yaks/forms/graph'
 import { emailOf } from '@yaks/people/row'
 import type { Stored } from './graph.ts'
 import { stamp } from './directory.ts'
+import { arrived, ARRIVED_HEADER, unpacked } from '@yaks/platform/arrival'
 
 /** Where an app's pages are served, from the address its letters leave under:
  * `<space>.<app>@<apex>`, or `<space>@<apex>` for the app that is the
@@ -31,6 +33,10 @@ export let formsOptions = (
     at.app ? at.graph.apply(signed(rows, { by: at.app })) : [],
   site: () => siteOf(at.mail()),
   addressOf: emailOf,
+  arrived: (req) => {
+    let came = unpacked(req.headers.get(ARRIVED_HEADER))
+    return came && arrived(came)
+  },
   // Matching a number needs the phone metadata, loaded only by a form that
   // asks who a signed-in person is.
   known: async (person) =>

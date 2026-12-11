@@ -18,6 +18,7 @@ import {
 import type { Env } from './env.ts'
 import { fetch as siteFetch } from './site.ts'
 import { SINCE } from '@yaks/platform/visitor'
+import { seal } from '@yaks/platform/token'
 import {
   ago,
   APPS,
@@ -44,6 +45,7 @@ import {
   topCountries,
   topFrom,
   topPages,
+  trail,
   viewed,
   visited,
 } from './views.ts'
@@ -291,9 +293,9 @@ test('staging analytics reads and cached counts stay in their dataset', async ()
         ?.total,
       2,
     )
-    assertEquals(api.asked.length, 8)
+    assertEquals(api.asked.length, 10)
     assert(
-      api.asked.slice(4).every((q) => q.includes('FROM yak_views_staging ')),
+      api.asked.slice(5).every((q) => q.includes('FROM yak_views_staging ')),
     )
     assertThrows(() =>
       analytics(perDay(ONE, 7, 'yak_views; DROP TABLE yak_views'))
@@ -342,9 +344,9 @@ test('with no token there is nothing to ask, and one sentence to say', () => {
 // The apps a query names, and the list it asks for.
 let named = (q: string) =>
   q.match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g)!
-let asks = (q: string) => q.match(/ AS (day|path|site|country),/)![1]
+let asks = (q: string) => q.match(/ AS (day|path|site|source|country),/)![1]
 
-test('every app of a page is asked about in the same four queries', async () => {
+test('every app of a page is asked about in the same five queries', async () => {
   // Their own apps, so a module that ran this file before holds no answer.
   let [app, box] = [crypto.randomUUID(), crypto.randomUUID()]
   let api = sql((q) => ({
@@ -370,7 +372,7 @@ test('every app of a page is asked about in the same four queries', async () => 
       3,
       Date.parse('2026-09-06T12:00:00Z'),
     )
-    assertEquals(api.asked.length, 4)
+    assertEquals(api.asked.length, 5)
     assert(
       api.asked.every((q) => named(q).length == 2),
       'one query per question',
@@ -388,7 +390,7 @@ test('every app of a page is asked about in the same four queries', async () => 
     assertEquals(all?.get(box)?.pages, [{ name: '/box/', views: 5 }])
     // Held for a few minutes: asked again, nothing is asked.
     await statsOf(env(), box, 3, Date.parse('2026-09-06T12:01:00Z'))
-    assertEquals(api.asked.length, 4)
+    assertEquals(api.asked.length, 5)
   } finally {
     api.done()
   }
@@ -413,8 +415,11 @@ test("with bots shown, an app's lists count every visit, held apart", async () =
     assertEquals([people.bots, people.total], [false, 2])
     assertEquals([all.bots, all.total], [true, 9])
     assertEquals(all.split, { people: 2, bots: 7, verified: 0, unknown: 0 })
-    assertEquals(api.asked.length, 8)
-    let lists = api.asked.slice(4).filter((q) => asks(q) != 'day')
+    assertEquals(api.asked.length, 10)
+    // Where browsers first came from is a person's first page, bots or not.
+    let lists = api.asked.slice(5).filter((q) =>
+      !['day', 'source'].includes(asks(q))
+    )
     assert(lists.every((q) => q.includes("blob6 != 'person'")), lists[0])
   } finally {
     api.done()
@@ -441,7 +446,7 @@ test('a platform of apps is asked about in queries the SQL API takes', async () 
     assertEquals(api.asked.length, 3)
     assertEquals(apps.filter((app) => views.get(app) == 1).length, apps.length)
     let all = await statsFor(env(), apps, 3, Date.parse('2026-09-06T12:00:00Z'))
-    assertEquals(api.asked.length, 3 + 3 * 4)
+    assertEquals(api.asked.length, 3 + 3 * 5)
     assertEquals(
       apps.filter((app) => all?.get(app)?.total == 1).length,
       apps.length,
@@ -559,42 +564,102 @@ test('the counter records HTML pages and skips files and redirects', () => {
 
 test("a page that ran is a person's visit, where a browser said so", async () => {
   let wrote: { blobs: string[] }[] = []
+  let SECRET = 'a-secret'
   let env = {
     VIEWS: { writeDataPoint: (p: { blobs: string[] }) => void wrote.push(p) },
+    SESSION_SECRET: SECRET,
   } as unknown as Env
   let at = { app: 'e', space: 'one', slug: 'app' }
-  let ran = (ua: string, body: string) =>
+  let via = crypto.randomUUID()
+  let browser = `yak_session=${await seal('browser', {
+    via,
+    exp: Date.now() / 1000 + 600,
+  }, SECRET)}`
+  let ran = (ua: string, body: string, cookie = browser) =>
     pageRan(
       env,
       Object.assign(
         new Request('https://one.yaks.app/app/_web/seen', {
           method: 'POST',
-          headers: { 'user-agent': ua },
+          headers: { 'user-agent': ua, cookie },
           body,
         }),
         { cf: { country: 'NZ' } },
       ),
       at,
+      new Date('2026-12-09T14:42:14.000Z'),
     )
-  let said = JSON.stringify({
-    path: '/app/cakes',
-    from: 'https://news.example.com/story?q=cake',
-  })
-  assertEquals((await ran(CHROME, said)).status, 204)
-  assertEquals(wrote.map((p) => p.blobs), [[
-    'one',
-    'app',
-    '/app/cakes',
-    'NZ',
-    'news.example.com',
-    'person',
-  ]])
-  // A script posting the same counts nothing, nor does a post that says
-  // nothing, and each is answered alike.
-  for (let [ua, body] of [['curl/8.7.1', said], [CHROME, 'not json']]) {
-    assertEquals((await ran(ua, body)).status, 204)
+  let said = (path: string) =>
+    JSON.stringify({
+      path,
+      search: '?utm_source=news&utm_campaign=winter&q=cake',
+      from: 'https://news.example.com/story?q=cake',
+    })
+  // A browser's first page: counted with the browser and where it first came
+  // from, which its app's own cookie keeps from now on.
+  let first = await ran(CHROME, said('/app/cakes'))
+  assertEquals(first.status, 204)
+  let kept = first.headers.get('set-cookie')!
+  assert(kept.startsWith('yak_arrived_e='), kept)
+  assertEquals(
+    kept.split('; ').slice(1),
+    ['Path=/app', 'Max-Age=34560000', 'Secure', 'HttpOnly', 'SameSite=Lax'],
+  )
+  // Its next page says only the browser.
+  let again = await ran(CHROME, said('/app/pies'), `${browser}; ${kept}`)
+  assertEquals(again.headers.get('set-cookie'), null)
+  let row = ['one', 'app', '', 'NZ', 'news.example.com', 'person']
+  assertEquals(wrote.map((p) => p.blobs), [
+    [...row.with(2, '/app/cakes'), 'news//winter', '', '', via, 'news'],
+    [...row.with(2, '/app/pies'), '', '', '', via, ''],
+  ])
+  // A script posting the same counts nothing and keeps nothing, nor does a
+  // post that says nothing, and each is answered alike.
+  for (let [ua, body] of [['curl/8.7.1', said('/x')], [CHROME, 'not json']]) {
+    let res = await ran(ua, body)
+    assertEquals([res.status, res.headers.get('set-cookie')], [204, null])
   }
-  assertEquals(wrote.length, 1)
+  assertEquals(wrote.length, 2)
+})
+
+test("one browser's trail is its pages that ran, oldest first", async () => {
+  let [app, visitor] = [crypto.randomUUID(), crypto.randomUUID()]
+  let api = sql(() => ({
+    body: JSON.stringify({
+      data: [
+        {
+          at: '2026-12-09 14:42:14',
+          path: '/book',
+          site: 'www.google.com',
+          source: 'google.com',
+          country: 'US',
+        },
+        {
+          at: '2026-12-09 14:44:58',
+          path: '/contact',
+          site: '',
+          source: '',
+          country: 'US',
+        },
+      ],
+    }),
+  }))
+  try {
+    let steps = await trail(env(), app, visitor)
+    assertEquals(steps?.map((s) => [s.path, s.source]), [
+      ['/book', 'google.com'],
+      ['/contact', ''],
+    ])
+    let [q] = api.asked
+    assert(q.includes(`blob10 = '${visitor}'`), q)
+    assert(q.includes("blob6 = 'person'"), q)
+    assertEquals(
+      await trail(env({ CF_ANALYTICS_TOKEN: undefined }), app, visitor),
+      null,
+    )
+  } finally {
+    api.done()
+  }
 })
 
 test('the last day’s visits are one query over a day, held for a few minutes', async () => {
@@ -674,11 +739,11 @@ test("one app's counts are kept at Site, so an isolate's first ask waits on none
     let site = edge((req) => siteFetch(req, on))
     let on = env({ SITE: site as unknown as Env['SITE'] })
     assertEquals((await statsOf(on, app, 7))?.total, 4)
-    assertEquals(api.asked.length, 4)
+    assertEquals(api.asked.length, 5)
     // Asked again past the few minutes an isolate holds it, Site answers.
     let later = Date.now() + 2 * FRESH
     assertEquals((await statsOf(on, app, 7, later))?.total, 4)
-    assertEquals(api.asked.length, 4)
+    assertEquals(api.asked.length, 5)
     let held = [...site.held.values()][0]
     assertEquals(held.headers.get('cache-control'), KEEP)
     assertEquals(held.headers.get('cache-tag'), `app:${app}`)

@@ -349,7 +349,8 @@ part draws which control.
 - [speed](https://yaks.app/docs/speed.md): loading a page in one round trip, and
   measuring a slow page
 - [stats](https://yaks.app/docs/stats.md): page view counts for an app, by page,
-  referrer and country, people apart from bots
+  referrer, first arrival and country, people apart from bots, and how a
+  customer first came
 - [steps](https://yaks.app/docs/steps.md): workflow steps your own agent does,
   such as Claude Code on your own subscription
 - [storage](https://yaks.app/docs/storage.md): sync, durable, pace and save for

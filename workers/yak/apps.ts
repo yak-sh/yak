@@ -1,6 +1,7 @@
 import type { Given, Handed } from '@yaks/platform/app-command'
 import { appRoleStanding } from './directory.ts'
 import { releasesPrefix } from '@yaks/platform/file-root'
+import { carried, fitted, unpacked } from '@yaks/platform/arrival'
 import { browsersOf } from './attribution.ts'
 import {
   poured,
@@ -1837,6 +1838,9 @@ let appDoor = async (
     if (req.method != 'POST') return json(405, 'method_not_allowed')
     if (!mayUse) return refuse('not_a_reader')
     let body = await req.json().catch(() => null)
+    // How the buyer's browser first came: as the app's worker was handed it,
+    // else as its cookie says, where the page asked itself.
+    let came = unpacked(who.arrived) ?? carried(req, app.eid)
     return (await import('./sell.ts')).buying(
       env,
       {
@@ -1848,6 +1852,7 @@ let appDoor = async (
         via: who.via,
         source: who.service?.app ?? app.eid,
         merchant: who.person == app.eid,
+        ...came ? { arrived: fitted(came) } : {},
       },
       body,
     )

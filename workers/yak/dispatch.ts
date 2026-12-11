@@ -72,6 +72,7 @@ import type { Env } from './env.ts'
 import { accountUrl, answered, resent } from '@yaks/cloudflare/api'
 import { oops } from './pages.ts'
 import { ADDRESS, aim, bearing, GRANT, MOUNT } from '@yaks/platform/routes'
+import { ARRIVED_HEADER, heard, packed } from '@yaks/platform/arrival'
 import type { Who } from './session.ts'
 import { browsersOf } from './attribution.ts'
 import type { Dispatch } from '@yaks/platform/door'
@@ -110,8 +111,9 @@ export { GRANT }
 export let SELF = 'x-yak-app-grant'
 
 // The app the request is for, so the shim can spell its own doors, and who
-// is looking, so the app's code can greet them. A client cannot send these
-// either.
+// is looking, so the app's code can greet them, and how their browser first
+// came to the app (@yaks/platform/arrival), so what they do can keep it. A
+// client cannot send these either.
 let VOUCH = [
   'x-yak-app',
   'x-yak-app-eid',
@@ -122,6 +124,7 @@ let VOUCH = [
   'x-yak-via',
   'x-via',
   'x-yak-mount',
+  ARRIVED_HEADER,
 ]
 export let COMMAND_CALL = 'x-yak-command-call'
 export let COMMAND_AT = 'x-yak-command-at'
@@ -146,8 +149,9 @@ type Grant = {
 }
 
 /** The visitor a worker's grant was minted while answering: their browser
- * (`via`) and the person signed in on it. */
-export type Visitor = { via: string; person: string | null }
+ * (`via`), the person signed in on it, and how that browser first came to
+ * the app (@yaks/platform/arrival `packed`). */
+export type Visitor = { via: string; person: string | null; arrived?: string }
 
 // The script's name in the namespace: the app's handle (directory.ts
 // `storeName` — written at birth, which no rename moves), with every character
@@ -385,14 +389,20 @@ export let owning = (
   secret: string,
   store: string,
   app: App,
-  visitor?: Pick<Who, 'person' | 'via'>,
+  visitor?: Pick<Who, 'person' | 'via' | 'arrived'>,
 ) =>
   granting(
     secret,
     store,
     { person: app.eid, role: 'editor', via: app.eid },
     app.policy,
-    visitor?.via ? { via: visitor.via, person: visitor.person } : undefined,
+    visitor?.via
+      ? {
+        via: visitor.via,
+        person: visitor.person,
+        ...visitor.arrived ? { arrived: visitor.arrived } : {},
+      }
+      : undefined,
   )
 
 /** Whether this caller is the app acting as itself rather than as its visitor
@@ -476,6 +486,7 @@ export let granted = async (
     via: instrumentEid(
       typeof via == 'string' && via ? via : `visit:${sha256(sealed)}`,
     ),
+    ...g.visitor?.arrived ? { arrived: g.visitor.arrived } : {},
   }
 }
 
@@ -546,11 +557,14 @@ let handed = async (
   if (who.role) headers.set('x-yak-role', who.role)
   if (who.roles) headers.set(APP_ROLES, who.roles.join(','))
   if (who.via) headers.set('x-yak-via', who.via)
+  let came = heard(headers.get('cookie'), app.eid)
+  let arrived = came ? packed(came) : undefined
+  if (arrived) headers.set(ARRIVED_HEADER, arrived)
   if (call) headers.set(COMMAND_CALL, call)
   if (at) headers.set(COMMAND_AT, at)
   if (source) headers.set(COMMAND_SOURCE, source)
   headers.set(GRANT, await granting(secret, store, who, app.policy))
-  headers.set(SELF, await owning(secret, store, app, who))
+  headers.set(SELF, await owning(secret, store, app, { ...who, arrived }))
   let forwarded: RequestInit = new Request(req, { headers })
   return new Request(url, forwarded)
 }

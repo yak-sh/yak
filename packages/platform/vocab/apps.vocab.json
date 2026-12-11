@@ -37,7 +37,10 @@
         "interval": {
           "$id": "urn:uuid:bd8d906e-9d7d-4779-8046-802fb74ee375",
           "type": "string",
-          "enum": ["month", "year"],
+          "enum": [
+            "month",
+            "year"
+          ],
           "description": "How often this product is charged. Omit for a one-time payment."
         },
         "sizes": {
@@ -338,6 +341,42 @@
         "hash": {
           "$id": "urn:uuid:9070bb33-79c7-44e7-8e57-91f4e53291b0",
           "type": "string",
+          "stamped": true
+        }
+      }
+    },
+    "arrived": {
+      "$id": "urn:uuid:d6e3e046-351f-4f9d-ac5b-cf2d50284ad7",
+      "component": true,
+      "type": "object",
+      "description": "How the person behind a row first came to the app: when their browser first opened it, the page it landed on, the site that linked it (a host, empty for none), where that was in a word (`source`: the link's utm_source, else the ad network its click id names, else the site, else `direct`), and the campaign tags and ad click ids the link carried (`said`). Kept by the platform from the app's own first-party cookie on what that browser later does: an order, a registration through a form.",
+      "readers": "editor",
+      "$comment": "@yaks/platform/arrival, T-7201. The browser itself is the row's `created.via` (an order's writer), the same instrument a page that ran is counted with (views.ts `pageRan`), so the visits it made join up with it while the counts are kept.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:3a85b07a-0881-43e6-a33d-ae57b8ad68aa",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        },
+        "landing": {
+          "$id": "urn:uuid:e807fca7-9edd-443f-9f6f-3a24496e5b52",
+          "type": "string",
+          "stamped": true
+        },
+        "from": {
+          "$id": "urn:uuid:3a59add8-32ea-41f7-a3e8-c2e786cf73ed",
+          "type": "string",
+          "stamped": true
+        },
+        "source": {
+          "$id": "urn:uuid:34f6db31-94a0-4d3b-98db-7966be1c929d",
+          "type": "string",
+          "stamped": true
+        },
+        "said": {
+          "$id": "urn:uuid:eb24122f-80a9-4a53-8f3b-d2e8d22fe00d",
+          "type": "object",
           "stamped": true
         }
       }

@@ -220,6 +220,7 @@ export let door = (host: Host, options: Options = {}): Handler => {
       return reply('Answer every required question.', 400)
     }
     let me = await known(person)
+    let came = options.arrived?.(req)
     try {
       await post([{
         entity: { eid: filed },
@@ -230,6 +231,7 @@ export let door = (host: Host, options: Options = {}): Handler => {
           ...person ? { submitter: person } : {},
           ...me ? { person: me.entity.eid } : {},
         },
+        ...came ? { arrived: came } : {},
         ...why ? { held: { why } } : { completed: {} },
       }])
     } catch (error) {

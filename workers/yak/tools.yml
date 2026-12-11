@@ -1968,17 +1968,21 @@ app_stats:
   description: >-
     Return page-view counts for an app: the total over the last 30 days by
     default, how many were people's, likely bots' and verified bots' (and
-    unknown, for older visits nothing tells apart), and counts by page, referring site and country. Leave app out for every app
-    in the space, a total each, busiest first, as its Visits page shows them.
-    These count page loads, not distinct people: by default only the pages
-    that ran in a browser, or every page load with bots true. Pass days for a
-    different window, up to 90 days; if analytics is not configured, returns
-    that fact instead. For
-    a published app, it also says how many other spaces installed a copy.
-    Aggregate counts and nothing else: no visitor is identified, no address
-    and no session is kept, so this can never say who someone was or what
-    one person did. Only the app's own members may ask. Documentation:
-    https://yaks.app/docs/stats.
+    unknown, for older visits nothing tells apart), and counts by page,
+    referring site, where browsers first came from (a campaign's
+    utm_source, an ad network, a referring site or direct) and country.
+    Leave app out for every app in the space, a total each, busiest first,
+    as its Visits page shows them. These count page loads, not distinct
+    people: by default only the pages that ran in a browser, or every page
+    load with bots true. Pass days for a different window, up to 90 days; if
+    analytics is not configured, returns that fact instead. For a published
+    app, it also says how many other spaces installed a copy. Pass visitor,
+    the browser an order or a registration names as its writer
+    (created.via), for that browser's pages of the app, oldest first, and
+    how it first came: an order and a registration also keep that as
+    arrived{at, landing, from, source, said}. A browser is an anonymous
+    number: no name, address or IP is kept with a page. Only the app's own
+    members may ask. Documentation: https://yaks.app/docs/stats.
 # The names the Claude connector directory listed that no tool above carries
 # any more, answered until the next listing (published.ts).
 sandbox_exec:

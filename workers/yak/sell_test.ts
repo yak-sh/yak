@@ -15,6 +15,7 @@ import { moved } from './billing.ts'
 import {
   backAt,
   backTo,
+  cameBy,
   cart,
   feeOf,
   orderEid,
@@ -282,6 +283,23 @@ test('a sale carries the cart, the fee and the rate it was charged at', () => {
   assertEquals('email' in sale(asked), false)
   let charged = sale({ ...asked, bps: 250 })
   assertEquals([charged.bps, charged.tags.fee], [250, '250'])
+})
+
+test('a sale carries how its buyer first came, and its order keeps it', () => {
+  let came =
+    'at=2026-12-09T14%3A42%3A14.000Z&landing=%2Fbook&from=www.google.com'
+  let made = sale({ ...asked, arrived: came })
+  assertEquals(made.tags.arrived, came)
+  assertEquals(cameBy(made), {
+    arrived: {
+      at: '2026-12-09T14:42:14.000Z',
+      landing: '/book',
+      from: 'www.google.com',
+      said: {},
+      source: 'google.com',
+    },
+  })
+  assertEquals(cameBy(sale(asked)), {})
 })
 
 // A completed checkout, as the provider reads one.

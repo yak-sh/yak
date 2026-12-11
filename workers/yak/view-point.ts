@@ -1,14 +1,17 @@
 // One page view as Analytics Engine keeps it: what views.ts counts and reads
 // back, and what yak-front (front/) writes for a page it answers from the edge.
-// Nothing here imports past arrival.ts, @yaks/platform/visitor and
+// Nothing here imports past arrival.ts, @yaks/platform/arrival,
+// @yaks/platform/visitor and
 // variant.ts, which import at most @yaks/platform/cookie, isbot and
 // @yaks/sql/core, and @yaks/ui/ahead, so the front Worker can hold it.
 import { arrival, cameFrom, campaign } from './arrival.ts'
+import { type Arrival, referred, sourceOf } from '@yaks/platform/arrival'
 import { classed, isPerson, type Visited } from '@yaks/platform/visitor'
 import { PATHS } from './variant.ts'
 import { lookingAhead } from '@yaks/ui/ahead'
 
 export type { Visited }
+export { referred }
 
 /** A hedged kernel read returns the view's identity to the front. */
 export let FRONT_VIEW = 'x-yak-front-view'
@@ -18,25 +21,6 @@ export let FRONT_VIEW = 'x-yak-front-view'
 let CAP = 512
 
 let clipped = (s: string) => (s.length > CAP ? s.slice(0, CAP) : s)
-
-/**
- * The site that linked the visitor here, as a host and nothing more — no path,
- * no query, so a referrer that carried somebody's search terms carries none by
- * the time it is written down. A referral from this same hostname is not a
- * referring site at all, and is recorded as none.
- */
-export let referred = (referer: string | null, host: string): string => {
-  let from = referer ? tried(referer) : ''
-  return from == host ? '' : from
-}
-
-let tried = (href: string) => {
-  try {
-    return new URL(href).host
-  } catch {
-    return ''
-  }
-}
 
 /** One page view, in the order Analytics Engine columns are read back in. */
 export type View = {
@@ -87,14 +71,20 @@ export let pointOf = (
  * The data point a page that ran is written as (views.ts `ran`): a person's
  * visit, at the path the page says it is and from the site it says linked
  * here, with the country its post came from. Its request was counted as the
- * page was answered (`pointOf`); this says the page ran in a browser.
+ * page was answered (`pointOf`); this says the page ran in a browser. After
+ * the view's own blobs, where yaks.app's funnel keeps its step's, it says the
+ * campaign its browser first arrived by (`CAMPAIGN`), on that browser's first
+ * page alone; then the browser it ran in (`VISITOR`, its instrument), so one
+ * visitor's pages are joined across visits, and, on its first page, where
+ * it first came from (`SOURCE`, @yaks/platform/arrival `sourceOf`).
  */
 export let ranOf = (
   req: Visited,
   said: { path?: unknown; from?: unknown },
   at: { app: string; space: string; slug: string },
-) =>
-  point({
+  { visitor = '', first }: { visitor?: string; first?: Arrival | null } = {},
+) => {
+  let p = point({
     ...at,
     path: typeof said.path == 'string' ? said.path : '',
     country: req.cf?.country ?? '',
@@ -105,6 +95,17 @@ export let ranOf = (
     client: 'person',
     status: 200,
   })
+  let tags = first?.said ?? {}
+  let named = [tags.utm_source, tags.utm_medium, tags.utm_campaign]
+  p.blobs.push(
+    clipped(named.some(Boolean) ? named.map((n) => n ?? '').join('/') : ''),
+    '',
+    '',
+    visitor,
+    first ? clipped(sourceOf(first)) : '',
+  )
+  return p
+}
 
 // ---- yaks.app's own funnel (funnel.ts, D-123514) ---------------------------
 

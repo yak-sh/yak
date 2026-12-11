@@ -28,7 +28,7 @@ import { type Bundle, Refused, signed } from '@yaks/graph'
 import { mcp } from '@yaks/mcp'
 import { durable } from './testing.ts'
 import { seal } from '@yaks/platform/token'
-import { GRANT, granted, granting } from './dispatch.ts'
+import { GRANT, granted, granting, owning } from './dispatch.ts'
 import { grantEid, Store, vouchOf } from './graph.ts'
 import type { Who } from './session.ts'
 import { vouched } from './session.ts'
@@ -290,6 +290,34 @@ test('a sealed grant is admitted at the level it names', async () => {
   let read = await get(store, '/query?q=.doc.title=x', vouch(who!, 'private'))
   assertEquals(read.status, 200)
   assertEquals((await read.json()).length, 1)
+})
+
+test("the app's own grant names its visitor's browser and how it first came", async () => {
+  let app = { eid: APP, slug: 'cookbook' } as Parameters<typeof owning>[2]
+  let via = crypto.randomUUID()
+  let arrived = 'at=2026-12-09T14%3A42%3A14.000Z&landing=%2F'
+  let back = async (sealed: string) =>
+    await granted(
+      new Request('http://app/api/pay/checkout', {
+        headers: { [GRANT]: sealed },
+      }),
+      SECRET,
+      STORE,
+    )
+  let who = await back(
+    await owning(SECRET, STORE, app, { person: null, via, arrived }),
+  )
+  assertEquals([who?.person, who?.via, who?.arrived], [APP, via, arrived])
+  // A visitor whose browser said nothing yet is handed on without one.
+  assertEquals(
+    'arrived' in (await back(
+      await owning(SECRET, STORE, app, {
+        person: null,
+        via,
+      }),
+    ) ?? {}),
+    false,
+  )
 })
 
 test('an expired grant is nobody, and nobody reads a private app', async () => {

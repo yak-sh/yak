@@ -5,7 +5,7 @@
  * store holds. The page graph's door answers `visitCounts(space)` with a read
  * of them (yaks.app's views.ts `statsFor`), read again whenever the space's
  * apps move, as `visitCount{space, app, bots, days, total, split, daily,
- * pages, from, countries}` an app, or one `visitCount{space, bots, off}` where
+ * pages, from, arrived, countries}` an app, or one `visitCount{space, bots, off}` where
  * the platform cannot say. People's visits alone, or every visit with bots'
  * too (`bots`), as the line asks; the split of people, likely bots,
  * verified bots and visits from before any were told apart either way
@@ -37,6 +37,10 @@ export type Counted = {
   daily: Day[]
   pages: Line[]
   from: Line[]
+  /** where the browsers that first came in the window came from, a source
+   * a line (@yaks/platform/arrival `sourceOf`); none from a reader older
+   * than first arrivals */
+  arrived?: Line[]
   countries: Line[]
 }
 
@@ -97,6 +101,7 @@ export let countRows = (
         daily: c.daily,
         pages: c.pages,
         from: c.from,
+        ...c.arrived ? { arrived: c.arrived } : {},
         countries: c.countries,
       },
     }))

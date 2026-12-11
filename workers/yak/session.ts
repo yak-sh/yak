@@ -59,6 +59,9 @@ export type Who = {
   roles?: string[]
   /** The instrument the kernel verified, independent of the person's level. */
   via?: string
+  /** How that instrument first came to the app, as its cookie said when the
+   * app's worker was handed the visit (@yaks/platform/arrival `packed`). */
+  arrived?: string
   /** The role above is held by a grant on the one app this request is for,
    * not by a seat on the space's roster (T-37615). A guest of one app reads
    * and writes that app's data and sees its page exactly as a member does, and

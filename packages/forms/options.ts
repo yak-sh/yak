@@ -25,6 +25,9 @@ export type Options = {
    * fills their form in from and names on their sign-up; nobody by default,
    * as a host that proves no one's number or address knows nobody */
   known?: (person: string) => Promise<Bundle | undefined>
+  /** how the person sending a form first came to the app, kept on their
+   * registration as `arrived`; nothing by default */
+  arrived?: (req: Request) => Record<string, unknown> | null | undefined
   /** told once a form is made here (`form_held`), so a host that asks its
    * stores for forms and sign-ups can ask only those that hold one */
   held?: () => unknown

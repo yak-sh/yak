@@ -875,6 +875,29 @@ test('a client cannot send its own grant, or say who it is', async () => {
   )
 })
 
+test('a worker is told how its visitor first came, as the app cookie says, and nothing a client claims', async () => {
+  let m = mirror()
+  let came = 'at=2026-12-09T14%3A42%3A14.000Z&landing=%2Fbook&utm_source=news'
+  await ran(
+    envOf(m.get),
+    space,
+    app,
+    visit('/hello', { 'x-yak-arrived': 'at=2020-01-01&landing=%2Fforged' }),
+    nobody,
+  )
+  assertEquals(m.seen().headers.get('x-yak-arrived'), null)
+  await ran(
+    envOf(m.get),
+    space,
+    app,
+    visit('/hello', {
+      cookie: `yak_arrived_${app.eid}=${encodeURIComponent(came)}`,
+    }),
+    nobody,
+  )
+  assertEquals(m.seen().headers.get('x-yak-arrived'), came)
+})
+
 // ── env.APP (T-34303): the second grant, naming the APP as the actor, so a
 // worker can be the gatekeeper on a store its visitors may not touch.
 

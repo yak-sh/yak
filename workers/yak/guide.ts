@@ -596,10 +596,11 @@ any moment in the last 30 days. Deleted apps and spaces stay in trash until
 restored or an owner confirms a purge.
 
 When they ask whether anyone is reading the thing, app_stats answers: visits a
-day for the last month, the pages opened, the sites that linked there, the
-countries. Counts and nothing else — there is no address, no visitor id and no
-browser string in it, so it can never say who, and saying so plainly is the
-right answer to that question. Crawlers are in the number, so a handful of
+day for the last month, the pages opened, the sites that linked there, where
+browsers first came from, the countries. A browser is an anonymous number, so it
+never says who; asked how a customer found them, an order or a form's
+registration keeps arrived{}, and app_stats with visitor (its created.via)
+lists that browser's pages. Crawlers are in the number, so a handful of
 visits on a page nobody was sent is usually robots. Call guide with page stats
 for the whole thing (${url(env, '/docs/stats.md')}).
 

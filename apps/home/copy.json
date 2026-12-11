@@ -1298,7 +1298,7 @@
       },
       "session": {
         "lead": "A session cookie.",
-        "item": "%{lead} We set this cookie for everyone. It ties anything written without signing in (guest entries) to the browser that wrote it, and keeps you signed in. Signing in puts your name on that browser's guest entries across apps. Visitor counts never use this cookie. The %{cookies} has the details.",
+        "item": "%{lead} We set this cookie for everyone. It ties anything written without signing in (guest entries) to the browser that wrote it, and keeps you signed in. Signing in puts your name on that browser's guest entries across apps. An app's page counts use the number this cookie gives your browser, never your name or address, so an app's owner can see which pages one browser opened. The %{cookies} has the details.",
         "cookies": "cookies page"
       },
       "campaign": {
@@ -1333,7 +1333,7 @@
       },
       "counts": {
         "lead": "Page counts for your app.",
-        "item": "%{lead} So you can see whether anyone is reading your app, we count each page it serves: which page, which country the request came from, which site linked to it, and whether the visitor was a person's browser, a search crawler or an AI assistant. We keep only the counts. They contain no address, name, cookie or user agent string, so they can't identify or track a visitor. We keep them for about three months, and only the app's own members can see them."
+        "item": "%{lead} So you can see whether anyone is reading your app, we count each page it serves: which page, which country the request came from, which site linked to it, and whether the visitor was a person's browser, a search crawler or an AI assistant. A page that runs in a browser is also counted with the anonymous number the session cookie gives that browser, so the app's owner can tell how one visitor came and which pages they opened. The first time a browser opens an app, the app keeps how it came (the site that linked it, the page it opened, and any campaign tags or ad click id in the link) in a cookie of the app's own, and an order or a form you later send through that app keeps it too, so its owner knows how a customer found them. None of it holds an address, a name or a user agent string, and nothing is shared with another app or another company. We keep the counts for about three months, and only the app's own members can see them or what an order keeps."
       },
       "recordings": {
         "lead": "Recordings of our own pages.",
@@ -1452,7 +1452,7 @@
     },
     "apps": {
       "title": "Apps on yaks.app",
-      "text": "Apps in a yaks.app space use the session cookie, and we set no other cookie for them."
+      "text": "Apps in a yaks.app space use the session cookie, and one more each, yak_arrived_ followed by the app's id, which keeps how that browser first came to the app: when, the page it opened, the site that linked it and any campaign tags or ad click id the link carried. Only that app reads it, and it lasts 400 days."
     },
     "contact": {
       "title": "Contact",

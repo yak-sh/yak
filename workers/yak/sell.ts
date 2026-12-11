@@ -40,6 +40,7 @@
 import { line } from '@yaks/query'
 import { sha256 } from '@yaks/graph/sha256'
 import { derivedEid } from '@yaks/graph/identity'
+import { arrived, unpacked as arrival } from '@yaks/platform/arrival'
 import { moved } from './billing.ts'
 import {
   donationAccount,
@@ -495,6 +496,7 @@ export let sale = (at: {
   buyer?: string | null
   via?: string | null
   source?: string
+  arrived?: string
 }): Sale => ({
   lines: at.lines,
   currency: 'usd',
@@ -511,6 +513,7 @@ export let sale = (at: {
     ...(at.buyer ? { buyer: at.buyer } : {}),
     ...(at.via ? { via: at.via } : {}),
     ...(at.source ? { source: at.source } : {}),
+    ...(at.arrived ? { arrived: at.arrived } : {}),
     fee: String(at.bps),
   },
 })
@@ -565,6 +568,9 @@ export let buying = async (
     via?: string | null
     source?: string
     merchant?: boolean
+    /** how the buyer's browser first came to the app
+     * (@yaks/platform/arrival `fitted`), for the order to keep */
+    arrived?: string
   },
   body: unknown,
 ) => {
@@ -658,6 +664,7 @@ export let buying = async (
         done: success,
         cancel,
         ...(email ? { email } : {}),
+        ...(at.arrived ? { arrived: at.arrived } : {}),
       })
       : sale({
         space: at.space.eid,
@@ -672,6 +679,7 @@ export let buying = async (
         buyer: at.buyer,
         via: at.via,
         source: at.source,
+        arrived: at.arrived,
       })
     let checkout = await openCheckout(
       lent,
@@ -839,6 +847,13 @@ export let orderEid = (session: string): string => {
  * A checkout made before that tag existed carries no rate and reads 0, which
  * is the fee those sales were charged.
  */
+/** How the buyer's browser first came to the app, as its checkout's tags
+ * carried it (@yaks/platform/arrival): the order's `arrived`, or nothing. */
+export let cameBy = (o: Pick<Paid, 'tags'>) => {
+  let came = arrival(String(o.tags.arrived ?? ''))
+  return came ? { arrived: arrived(came) } : {}
+}
+
 export let orderOf = (o: Paid, account: string) => ({
   session: o.checkout,
   intent: o.payment,
@@ -1207,6 +1222,7 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
       entity: { eid },
       doc: { title: letter.title },
       order,
+      ...cameBy(o),
       $was: { order: { session: null } },
     },
     // The buyer as a row of their own, and the letter hanging off it — the

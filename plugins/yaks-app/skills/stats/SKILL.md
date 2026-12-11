@@ -1,6 +1,6 @@
 ---
 name: stats
-description: "Visitor Analytics (yaks.app). Visitor analytics for an app: what counts as a visit (a page view), the six fields each one records (app, space and slug, path, country, referrer hostname, client label) and what is never recorded (no IP address, no visitor id or cookie, no user-agent string), how people are told from likely bots and verified bots (the page's own script says it ran), the app_stats tool and its days and bots options, the Visits page in the app manager and its People and With bots tabs, the ./api/stats endpoint a page reads its own counts from, and sampling."
+description: "Visitor Analytics (yaks.app). Visitor analytics for an app: what counts as a visit (a page view), the six fields each one records (app, space and slug, path, country, referrer hostname, client label), the anonymous browser number and first arrival a page that ran adds, and what is never recorded (no IP address, no name or address, no user-agent string), how people are told from likely bots and verified bots (the page's own script says it ran), how an order or a form's registration keeps how its person first came (arrived{}), the app_stats tool and its days, bots and visitor options, the Visits page in the app manager and its People and With bots tabs, the ./api/stats endpoint a page reads its own counts from, and sampling."
 ---
 
 # Visitor Analytics
@@ -42,21 +42,55 @@ Each visit records these six fields and nothing else:
   reviewing an ad's landing page, is a `bot`
 
 When the page then runs in a browser, the platform's script woven into it
-records the visit once more with the label `person`, from the same six fields. A
-program that fetches the page without running it never sends that.
+records the visit once more with the label `person`, from the same six fields,
+and two more:
+
+- the **browser**: the anonymous number the platform's session cookie already
+  gives every browser, the same one its writes are stamped with (`created.via`).
+  It is a number and nothing else: no name, no address
+- on that browser's first page of the app, **where it first came from**: the
+  link's `utm_source`, else the ad network its click id names (`gclid`,
+  `fbclid`), else the referring site, else `direct`
+
+A program that fetches the page without running it never sends that.
+
+## How a customer first came
+
+The first time a page of the app runs in a browser, the platform keeps how that
+browser came in a cookie of the app's own, `yak_arrived_<app id>`, on the app's
+address and nowhere else, for 400 days: when, the page it landed on, the
+referring site and any `utm_*` tags or ad click id in the link. Nothing else
+reads it: no other app and no other company.
+
+What that browser later does through the platform keeps it as
+`arrived{at, landing, from, source, said}`:
+
+- an **order**: a checkout the browser opened, whether its page called
+  `./api/pay/checkout` or the app's `worker.js` did while answering it
+- a **registration** sent through one of the app's forms
+
+An app's `worker.js` is handed the same arrival as the `x-yak-arrived` header
+(`at=…&landing=…&from=…&utm_source=…`), so a row it writes itself can keep it
+too.
+
+So "how did this customer find us?" is answered from the order: its `arrived`
+says how their browser first came, and its writer (`created.via`) is the
+browser, whose pages `app_stats` lists with `visitor`. A person who first came
+on one device and paid on another is two browsers: the order says how the paying
+one came.
 
 ## What is never recorded
 
 - **no IP address**, in any form
-- **no visitor id**, no cookie, no session, no fingerprint
+- **no name, email address or account** with a page: a browser is an anonymous
+  number
 - **no user-agent string** and no network: both are a fingerprint, so only the
   client label above is derived from them and kept
-- nothing that could be joined back to a person, on yaks.app or anywhere else
+- nothing shared with another app or another company
 
-This is a design choice, not a setting: the data holds no visitor identity, so
-no query can produce one. If the person asks "who opened it?" or "did Dana see
-it?", tell them that visitor analytics cannot answer that, by design, rather
-than looking for another way to find out.
+A browser's pages join up with what that browser wrote in the app, an order or a
+registration, and with nothing else. If the person asks "did Dana see it?", the
+counts cannot say unless Dana's browser wrote something in the app.
 
 Counts are kept for about three months and then deleted.
 
@@ -81,6 +115,7 @@ count every request for a page instead, unknown ones included.
     app_stats(app: 'recipes')
     app_stats(app: 'recipes', days: 7)
     app_stats(app: 'recipes', bots: true)
+    app_stats(app: 'recipes', visitor: '<an order's created.via>')
 
 It returns, for the window of days:
 
@@ -89,7 +124,13 @@ It returns, for the window of days:
 - **daily**: one entry per day, oldest first, including days with no visits
 - **pages**: the most-opened paths
 - **from**: the sites that linked to the app, most visits first
+- **first came by**: where the browsers that first came in the window came from,
+  each browser once
 - **countries**: the visitors' countries
+
+With `visitor`, it lists that browser's pages of the app instead, oldest first,
+over the three months counts are kept, marking the first one with where it came
+from.
 
 For a published app it also says how many other spaces installed a copy
 (**Installed by 2 other spaces**). A space counts once, however many copies it
@@ -102,8 +143,8 @@ pages does not include permission to read its visit counts.
 ## The Visits page and the `./api/stats` endpoint
 
 The **Visits** page in the person's app manager shows each app's total, the
-split of people and bots, a daily chart, and the same three lists. Its
-**People** and **With bots** tabs choose what is counted.
+split of people and bots, a daily chart, and the same four lists. Its **People**
+and **With bots** tabs choose what is counted.
 
 An app's own page can also read its counts from `./api/stats` when the person
 viewing it is a member:

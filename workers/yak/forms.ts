@@ -1,8 +1,9 @@
 // An app's form door at yaks.app's edge (@yaks/forms/routes): the form is
 // answered in the app's store, which holds its rows, and the browser here,
-// where its address is. The edge says who is asking, which only it knows,
-// and sends a submission as its bytes, never its stream, so the store's door
-// can send it again when a deploy's restart cuts it off (door.ts `storeOf`).
+// where its address is. The edge says who is asking and how they first came,
+// which only it knows, and sends a submission as its bytes, never its stream,
+// so the store's door can send it again when a deploy's restart cuts it off
+// (door.ts `storeOf`).
 import { FORM, native, noFile } from '@yaks/forms/routes'
 import type { Door as Shown } from '@yaks/forms/fill'
 import type { Answer, Asked } from './apps.ts'
@@ -11,6 +12,14 @@ import { appStore } from './directory.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { ADDRESS } from '@yaks/platform/routes'
 import { resend } from '@yaks/platform/page-wire'
+import { ARRIVED_HEADER, heard, packed } from '@yaks/platform/arrival'
+
+// How the sender first came to the app, off its own cookie, for the store to
+// keep on their registration (@yaks/platform/arrival).
+let arrivedOf = (req: Request, app: string): Record<string, string> => {
+  let came = heard(req.headers.get('cookie'), app)
+  return came ? { [ARRIVED_HEADER]: packed(came) } : {}
+}
 
 export let forms = (
   { req, env, path, space, app, who }: Pick<
@@ -33,6 +42,7 @@ export let forms = (
           ...KERNEL,
           ...resend(req),
           ...who.person ? { 'x-yak-person': who.person } : {},
+          ...arrivedOf(req, app.eid),
         },
       ),
     (req) => req.headers.get(ADDRESS) ?? req.url,

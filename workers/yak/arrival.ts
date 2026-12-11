@@ -20,7 +20,8 @@
 // directory's `arrived`), so where somebody came from outlives the cookie.
 // The funnel counts its steps by the campaign and the home page (funnel.ts),
 // and an ad network is told of a visit its click brought (conversions.ts).
-// Nothing here imports past @yaks/platform/bots, @yaks/platform/cookie,
+// Nothing here imports past @yaks/platform/arrival, @yaks/platform/bots,
+// @yaks/platform/cookie,
 // @yaks/platform/names, @yaks/platform/visitor, @yaks/ui/ahead and
 // variant.ts, so yak-front (front/) holds it.
 import { isPerson } from '@yaks/platform/visitor'
@@ -29,6 +30,7 @@ import { CHECK } from '@yaks/platform/bots'
 import { shown, VARIANTS } from './variant.ts'
 import { cookieValue } from '@yaks/platform/cookie'
 import { INVITED } from '@yaks/platform/names'
+import { attributionTag } from '@yaks/platform/arrival'
 
 /** The cookie an arrival is kept in, apart from the session's. */
 export let COOKIE = 'yak_came'
@@ -36,12 +38,7 @@ export let COOKIE = 'yak_came'
 /** How long an arrival is kept: an ad network's own window for a click. */
 export let DAYS = 90
 
-let TAG = /^utm_(source|medium|campaign|content|term)$/
-let CLICK = /^[a-z]{1,8}clid$/
-
-/** A query parameter that records where a link came from, not what it opens. */
-export let attributionTag = (name: string): boolean =>
-  TAG.test(name) || CLICK.test(name)
+export { attributionTag }
 
 // A value is whatever the link said, so it is capped rather than trusted.
 let CAP = 200
@@ -384,7 +381,9 @@ export let checked = (came: Came | null) => came?.said.utm_source == CHECK
 
 /** Whether an arrival carries any ad network's click id. */
 export let clicked = (came: Came | null) =>
-  Object.keys(came?.said ?? {}).some((k) => CLICK.test(k))
+  Object.keys(came?.said ?? {}).some((k) =>
+    !k.startsWith('utm_') && attributionTag(k)
+  )
 
 /** What a step of a visit tells an ad network (conversions.ts): a page seen,
  * or a person signing up. */

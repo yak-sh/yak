@@ -89,6 +89,21 @@
             }
           }
         },
+        "arrived": {
+          "$id": "urn:uuid:6c94672f-b08d-41ac-8e8a-0d2bd9c7c2ff",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "views": {
+                "type": "integer"
+              }
+            }
+          }
+        },
         "countries": {
           "$id": "urn:uuid:08220990-33fe-439d-ac05-eb0926d5eeec",
           "type": "array",
