@@ -54,7 +54,6 @@ import { UnknownSession } from './unknown.ts'
 import { said } from './answer.ts'
 import { cleanEnd, requested, rouse, unlinked, waits, wake } from './wake.ts'
 import { watch } from './watch.ts'
-import { mention } from './mention.ts'
 import { text } from './texted.ts'
 import { knock } from './woken.ts'
 import { help } from './help.ts'
@@ -982,9 +981,6 @@ export let running = (
       : {},
     ...declared(g, 'session_watch')
       ? { session_watch: (e: Event) => watch(g, e.entity.eid, e) }
-      : {},
-    ...declared(g, 'session_mention')
-      ? { session_mention: (e: Event) => mention(g, e.entity.eid) }
       : {},
     ...declared(g, 'session_texted')
       ? { session_texted: (e: Event) => text(g, e.entity.eid) }

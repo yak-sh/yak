@@ -1128,13 +1128,13 @@ no second command to read it.
 
 A session whose own words name a task watches it by mention: an id in its
 output, in a comment written through it, or in a brief it hands another agent
-(`session_mention` writes a `subscription` in mode `mention`, once, and never
-over one the session already holds). Reading a task, or being told its id,
-watches nothing. A session watching by mention hears the task's state, not its
-traffic: the task completed, cancelled, answered or reopened, and a person's own
-comment on it, while the session can hear. So an ask an operator lists for a
-person reaches it the moment the person does it, and an agent's comment on a
-task named in passing wakes nobody.
+(the session plugin writes a `subscription` in mode `mention` in the batch that
+carries the words, once, and never over one the session already holds). Reading
+a task, or being told its id, watches nothing. A session watching by mention
+hears the task's state, not its traffic: the task completed, cancelled, answered
+or reopened, and a person's own comment on it, while the session can hear. So an
+ask an operator lists for a person reaches it the moment the person does it, and
+an agent's comment on a task named in passing wakes nobody.
 
 A watcher's session is knocked while it can hear. Once it is over, the knock
 goes to its project's operator (the live session a person opened for that

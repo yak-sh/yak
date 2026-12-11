@@ -1,25 +1,43 @@
 // What a session names, it hears about. Each task a session's own words name
 // (its output, a comment written through it, a brief it hands another agent)
 // becomes one it watches by mention: a @yaks/notify `subscription` in mode
-// `mention`, written once per session and task by `session_mention`. Reading
-// a task, or being told its id, watches nothing; only what the session wrote.
+// `mention`, once per session and task, written in the batch that carries the
+// words. Reading a task, or being told its id, watches nothing; only what the
+// session wrote.
+//
+// It is a write hook, as @yaks/topic links a `[[Name]]`, not an effect: most
+// words name no id, and finding that out is a pattern over the text, where an
+// effect would owe a durable run for every line a session says.
 //
 // A session watching by mention hears the task's state, not its traffic
 // (./watch.ts): it completing, being cancelled, answered or reopened, and a
 // person's own comment on it. It hears nothing once it is over, and a
 // subscription it already holds (a watch, or a mute) is left as it is.
 
+import { after } from '@yaks/fp'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import type { Hook } from '@yaks/graph/plugin'
 import { eids, typed } from '@yaks/markdown/structural'
 import { line } from '@yaks/query'
+import type { Vocab } from '@yaks/vocab'
 import { SESSION } from './comp.ts'
-
-type G = Pick<Graph, 'vocab' | 'read' | 'get' | 'apply' | 'named'>
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
 let str = (v: unknown): string => typeof v == 'string' ? v : ''
+
+/** The tools whose arguments are a brief for another agent, by the name a
+ * harness gives them (an MCP server's prefix, `mcp__tasks__`, left off). */
+export let BRIEFS = new Set([
+  'Agent',
+  'Task',
+  'SendMessage',
+  'session_spawn',
+  'session_new',
+  'session_send',
+  'conversation_send',
+])
 
 // Every string a value holds, however deep: a brief's words are its call's
 // arguments, whatever each is named.
@@ -32,52 +50,92 @@ let strings = (v: unknown): string[] =>
     ? Object.values(v).flatMap(strings)
     : []
 
-/** The session whose own words `row` holds, and those words: an output in its
- * log, a comment written through it, or the arguments of a call it made. */
-let said = async (g: G, row: Bundle): Promise<[Eid, string] | undefined> => {
-  if (row.comment) {
-    let via = str(comp(row, 'created').via)
-    let [s] = via ? await g.get([via], [SESSION]) : []
-    return s?.[SESSION] ? [via, str(comp(row, 'doc').body)] : undefined
+/** Whose own words `b` holds and what they are: an output in a session's
+ * log, a brief it calls a tool with, or a comment written through `via`,
+ * which is a session's only if it is one (asked after). */
+let words = (b: Bundle): { by: Eid; text: string; comment?: true } | void => {
+  if (b.$delete) return
+  if (b.comment) {
+    let via = str(comp(b, 'created').via) || str(b.$actor?.via)
+    return via
+      ? { by: via, text: str(comp(b, 'doc').body), comment: true }
+      : undefined
   }
-  let session = str(comp(row, 'entry').session)
+  let session = str(comp(b, 'entry').session)
   if (!session) return
-  if (row.output) return [session, str(comp(row, 'content').body)]
-  if (row.call) return [session, strings(comp(row, 'call').args).join('\n')]
+  if (b.output) return { by: session, text: str(comp(b, 'content').body) }
+  let name = str(comp(b, 'call').name).split('__').at(-1) ?? ''
+  if (b.call && BRIEFS.has(name)) {
+    return { by: session, text: strings(comp(b, 'call').args).join('\n') }
+  }
 }
 
-/** The tasks `text` names: by an id typed in it (`T-12`, `#a3f19c024b`) or
- * by the eid a stored text keeps for one. */
-export let named = async (g: G, text: string): Promise<Eid[]> => {
-  let ids = typed(text)
-  let at = ids.length ? await g.named(ids) : new Map<string, Eid>()
-  let all = [...new Set([...at.values(), ...eids(text)])]
-  return all.length
-    ? (await g.get(all, ['task'])).filter((b) => b?.task).map((b) =>
-      b.entity.eid
-    )
-    : []
-}
+/** Each id in `text` that may name an entity: one typed (`T-12`,
+ * `#a3f19c024b`) or an eid stored prose keeps. */
+let ids = (text: string): { typed: string[]; eids: string[] } => ({
+  typed: typed(text),
+  eids: eids(text),
+})
 
-/** The code behind `session_mention`: the session whose words `eid` is
- * watches, by mention, each task they name that it holds no subscription to
- * yet. */
-export let mention = async (g: G, eid: Eid): Promise<void> => {
-  if (!g.vocab.prop('subscription', 'mode')) return
-  let [row] = await g.get([eid])
-  let words = row && await said(g, row)
-  if (!words) return
-  let [session, text] = words
-  let tasks = await named(g, text)
-  if (!tasks.length) return
-  let held = new Set(
-    (await g.read(
-      line`.subscription.actor=${session}&.subscription.target=${tasks}&.fields=subscription.target`,
-    )).map((b) => str(comp(b, 'subscription').target)),
-  )
-  let owed = tasks.filter((t) => !held.has(t)).map((target) => ({
-    entity: { eid: derivedEid(`session mention ${session} ${target}`) },
-    subscription: { actor: session, target, mode: 'mention' },
-  }))
-  if (owed.length) await g.apply(owed, { trusted: true })
+/**
+ * The normalize hook that has each session watch, by mention, the tasks its
+ * own words in the batch name and it holds no subscription to yet.
+ */
+export let mentioning: Hook = (bundles, tx, _err, ctx) => {
+  let g = ctx?.graph as Partial<Pick<Graph, 'named'>> & { vocab?: Vocab }
+  if (!g?.vocab?.prop('subscription', 'mode') || !g.named) return bundles
+  let said = bundles.flatMap((b) => {
+    let w = words(b)
+    if (!w) return []
+    let found = ids(w.text)
+    return found.typed.length || found.eids.length ? [{ ...w, ...found }] : []
+  })
+  if (!said.length) return bundles
+  let typedIds = [...new Set(said.flatMap((s) => s.typed))]
+  let vias = [...new Set(said.filter((s) => s.comment).map((s) => s.by))]
+  return after(typedIds.length ? g.named!(typedIds) : new Map(), (at) => {
+    let named = (s: (typeof said)[number]) => [
+      ...s.typed.flatMap((id) => at.get(id) ?? []),
+      ...s.eids,
+    ]
+    let all = [...new Set(said.flatMap(named))]
+    return after(tx.get([...all, ...vias], ['task', SESSION]), (rows) => {
+      let tasks = new Set(rows.filter((b) => b?.task).map((b) => b.entity.eid))
+      let sessions = new Set(
+        rows.filter((b) => b?.[SESSION]).map((b) => b.entity.eid),
+      )
+      let pairs = new Map<Eid, [Eid, Eid]>()
+      for (let s of said) {
+        if (s.comment && !sessions.has(s.by)) continue
+        for (let t of named(s)) {
+          if (!tasks.has(t)) continue
+          let eid = derivedEid(`session mention ${s.by} ${t}`)
+          pairs.set(eid, [s.by, t])
+        }
+      }
+      if (!pairs.size) return bundles
+      let actors = [...new Set([...pairs.values()].map(([a]) => a))]
+      let targets = [...new Set([...pairs.values()].map(([, t]) => t))]
+      return after(
+        tx.read(
+          line`.subscription.actor=${actors}&.subscription.target=${targets}&.fields=subscription.actor,subscription.target`,
+        ),
+        (held) => {
+          let had = new Set(
+            held.map((b) =>
+              `${str(comp(b, 'subscription').actor)} ${
+                str(comp(b, 'subscription').target)
+              }`
+            ),
+          )
+          let owed = [...pairs].filter(([, [a, t]]) => !had.has(`${a} ${t}`))
+            .map(([eid, [actor, target]]) => ({
+              entity: { eid },
+              subscription: { actor, target, mode: 'mention' },
+            }))
+          return owed.length ? [...bundles, ...owed] : bundles
+        },
+      )
+    })
+  })
 }

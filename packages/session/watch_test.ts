@@ -25,6 +25,14 @@ import { statusComputed } from './state.ts'
 import { running } from './run.ts'
 import { hear } from './listen.ts'
 import { watch } from './watch.ts'
+import { mentioning } from './mention.ts'
+
+// The session plugin's mention hook alone: the rest of it is not what these
+// cases watch.
+let naming = () => ({
+  name: '@yaks/session',
+  hooks: { normalize: mentioning },
+})
 import { mentions } from '@yaks/id'
 
 let vocab = loadVocab([
@@ -58,14 +66,14 @@ let office = async (filer = 'worker', more: Bundle[] = []) => {
   let g = graph({
     storage: ram(vocab, { computed: statusComputed, number: true }),
     vocab,
-    plugins: [ids(vocab), fx],
+    plugins: [ids(vocab), naming(), fx],
   })
-  let { session_watch, session_mention } = running(g, {
+  let { session_watch } = running(g, {
     holder: 'w',
     model: () => Promise.reject(new Error('no turn is taken here')),
     tools: [],
   })
-  fx.handle({ session_watch, session_mention })
+  fx.handle({ session_watch })
   await g.apply([
     { entity: { eid: 'p' }, project: {} },
     {

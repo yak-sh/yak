@@ -20,6 +20,7 @@ import { SESSION, sessionDoc } from './comp.ts'
 import { auditing, type AuditOpts } from './audit.ts'
 import { leasing } from './lease.ts'
 import { naming } from './naming.ts'
+import { mentioning } from './mention.ts'
 import { reopening } from './reopen.ts'
 import { routing } from './routine.ts'
 import { attributing, runners, sessionEid } from './who.ts'
@@ -35,6 +36,8 @@ export type SessionOpts = AuditOpts
  * at its model's price where the provider reported none ({@link weighing}),
  * marks a knock that is a helper's to take (./routine.ts), and links a
  * person's new words to the replies they answer (./answering.ts);
+ * a `normalize` hook that has a session watch, by mention, each task its own
+ * words name (./mention.ts);
  * an `authorize` hook that holds a write through a door's session to its own
  * writer ({@link attributing});
  * and an `audit` hook that records a collision after the rollback.
@@ -88,7 +91,7 @@ export let sessions = (opts: SessionOpts = {}): Plugin => {
     vocab: [sessionDoc],
     // A write through a session standing at a door is by who the door said.
     authorize: attributing,
-    hooks: { precondition, audit: auditing(opts) },
+    hooks: { normalize: mentioning, precondition, audit: auditing(opts) },
     // A session written under an alias with the harness's own id for it is
     // the entity that id names (./who.ts `sessionEid`); one with no id is
     // given a fresh eid.
