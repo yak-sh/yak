@@ -12,6 +12,7 @@
 //   PUT  <at><sha>/<n>             part n, `x-yak-state` the SHA-256 state the
 //                                  bytes before it leave (./parts.ts)
 //   GET  <at><sha>[/<eid>]         the bytes
+//   GET  <at>zip?q=<query>         many files as one zip (./archive.ts)
 //
 // Every upload answers `{eid, attachment, url, mime, bytes}`, and `w` and `h`
 // for a picture: the address to point a row at, the use naming it
@@ -47,10 +48,10 @@ import {
 import { Pending } from '@yaks/api/log'
 import type { Bundle, Taken } from '@yaks/graph'
 import { Stale, status } from '@yaks/graph/errors'
-import { mediaType } from './content_type.ts'
 import { contentType } from './identify.ts'
-import { mimeOf } from './mime.ts'
-import { type Objects, sliceOf } from './object.ts'
+import { archive } from './archive.ts'
+import { found, MissingBlob, type Slice } from './found.ts'
+import type { Objects } from './object.ts'
 import { Gone, type Multipart, parts as inParts, Wrong } from './parts.ts'
 import {
   addressed,
@@ -60,7 +61,7 @@ import {
 } from './representation.ts'
 import { type Served, served, servedOpen, servedVia } from './serve.ts'
 import type { Blobs } from './store.ts'
-import { bodyOf, HEAD } from './stream.ts'
+import { bodyOf } from './stream.ts'
 import {
   admit,
   admitted,
@@ -70,12 +71,16 @@ import {
   type Read,
   roomFor,
   SCOPE,
+  sentName,
+  sentType,
   servable,
   settled,
   Untaken,
   type Upload,
   useOf,
 } from './upload.ts'
+
+export { MissingBlob, type Slice }
 
 /** The path the doors answer under where a configuration names none. */
 export let PREFIX = '/blob/'
@@ -149,13 +154,6 @@ export type Options = Omit<Upload, 'store'> & {
   keep?: (work: Promise<void>) => void
 }
 
-export type Slice = {
-  object: string
-  offset: number
-  size: number
-  mime: string
-}
-
 // A refusal in the JSON shape every other endpoint here uses (@yaks/api),
 // with the door's word for it.
 let no = (
@@ -167,34 +165,6 @@ let no = (
 
 let missing = () =>
   no('NotFound', 'no object at that address', 404, 'no_such_file')
-
-export class MissingBlob extends Error {
-  constructor(public sha: string, public mime: string | null | undefined) {
-    super(`missing blob ${sha}`)
-  }
-}
-
-let UNKNOWN = 'application/octet-stream'
-
-// What an upload calls its bytes, percent-encoded since a header is ASCII and
-// a file's name is not (@yaks/platform/client.js encodes it).
-let nameOf = (sent: unknown): string => {
-  let name = typeof sent == 'string' ? sent : ''
-  try {
-    return decodeURIComponent(name).slice(0, 200)
-  } catch {
-    return name.slice(0, 200)
-  }
-}
-
-// What an upload says its bytes are, as a media type and nothing else, or
-// what its name says. The parameters are dropped and the shape is validated
-// because this string is written into a response header every time the
-// object is read back.
-let typeOf = (declared: unknown, name: string): string => {
-  let mime = mediaType(typeof declared == 'string' ? declared : '')
-  return mime == UNKNOWN ? mediaType(mimeOf(name)) : mime
-}
 
 /** The doors, answering under `options.at` (default {@link PREFIX}), over
  * the host's artifact store, else its blob store. Building a store a
@@ -278,13 +248,13 @@ export let routes = (
           'refused',
         )
       }
-      let name = nameOf(request.headers.get('x-yak-name'))
+      let name = sentName(request.headers.get('x-yak-name'))
       let as = await writer(request)
       let file = await settled(
         read,
         upload,
         staged,
-        typeOf(request.headers.get('content-type'), name),
+        sentType(request.headers.get('content-type'), name),
         name,
         as.check,
         (file) => finish(request, file),
@@ -327,7 +297,7 @@ export let routes = (
     if (!going) return unparted()
     let { part, need, whole } = await going.up.post(bytes)
     if (!whole) return json({ part, need })
-    let name = nameOf(said.name)
+    let name = sentName(said.name)
     let file = await finish(
       request,
       await described(
@@ -335,7 +305,7 @@ export let routes = (
         upload,
         sha,
         whole.head,
-        typeOf(said.mime, name),
+        sentType(said.mime, name),
         name,
         whole.bytes,
       ),
@@ -378,30 +348,7 @@ export let routes = (
       }
     }
 
-  // The first bytes at `sha`, all a type is read off: only those are read
-  // from a store that streams.
-  let packed = async (sha: string) => {
-    let slice = await options.slice?.(read, sha)
-    if (!slice) return null
-    let { object, offset, size, mime } = slice
-    let part = sliceOf(await store.open?.(object), offset, size, sha)
-    if (!part) throw new MissingBlob(sha, mime)
-    return { part, mime }
-  }
-
-  let headOf = async (sha: string) => {
-    let object = await store.open?.(sha) ?? (await packed(sha))?.part
-    if (store.open && !object) return null
-    if (!object) {
-      let bytes = await store.get(sha)
-      return bytes ? { bytes: bytes.subarray(0, HEAD), whole: true } : null
-    }
-    let to = Math.min(HEAD, object.size) - 1
-    let bytes = to < 0 ? new Uint8Array() : new Uint8Array(
-      await new Response(await object.read({ from: 0, to })).arrayBuffer(),
-    )
-    return { bytes, whole: object.size <= HEAD }
-  }
+  let { packed, opened, headOf } = found(store, read, options.slice)
 
   // The representation the rows at `sha` say now, fixed once and kept.
   let current = async (sha: string, eid?: string | null) => {
@@ -522,8 +469,27 @@ export let routes = (
       : missing()
   }
 
+  // A file in a zip opens as a file read alone does, put back from the
+  // host's copy where its bytes went missing.
+  let reopened = async (sha: string) =>
+    await opened(sha) ??
+      (await options.restore?.(sha) ? await opened(sha) : null)
+
+  let zipped = naming.listing && archive({
+    read,
+    listing: naming.listing,
+    open: reopened,
+    apply: async (rows) => void await host.graph.apply(rows, { trusted: true }),
+    keep: options.keep,
+    fail: (e) => fault(e, `GET ${at}zip`, options.tags),
+  })
+
   let get = async (request: Request, again = true): Promise<Response> => {
-    let address = addressed(below(request).join('/'))
+    let path = below(request).join('/')
+    if (path == 'zip' && zipped) {
+      return await zipped(request).catch((e) => unavailable(e, request))
+    }
+    let address = addressed(path)
     if (!address) return missing()
     let { sha, eid } = address
     try {

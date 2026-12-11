@@ -22,8 +22,11 @@ import type { Bundle, Comp, Reads } from '@yaks/graph'
 import { digest, token } from '@yaks/graph/sha256'
 import { size as said } from '@yaks/fp'
 import { type Accepts, fits, taken, takes } from './accepts.ts'
+import type { Listing } from './archive.ts'
+import { mediaType } from './content_type.ts'
 import { contentType } from './identify.ts'
 import { type Size, sizeOf } from './image.ts'
+import { mimeOf } from './mime.ts'
 import {
   type Representation,
   representation,
@@ -41,6 +44,34 @@ import {
 } from './stream.ts'
 
 let UNKNOWN = 'application/octet-stream'
+
+/** What an upload calls its bytes, percent-encoded since a header is ASCII
+ * and a file's name is not (@yaks/platform/client.js encodes it).
+ *
+ * ```ts
+ * import { sentName } from '@yaks/blob/upload'
+ * import { equal } from '@yaks/testing'
+ * equal(sentName('caf%C3%A9.jpg'), 'café.jpg')
+ * equal([sentName('100%'), sentName(7)], ['100%', ''])
+ * ```
+ */
+export let sentName = (sent: unknown): string => {
+  let name = typeof sent == 'string' ? sent : ''
+  try {
+    return decodeURIComponent(name).slice(0, 200)
+  } catch {
+    return name.slice(0, 200)
+  }
+}
+
+/** What an upload says its bytes are, as a media type and nothing else, or
+ * what its name says. The parameters are dropped and the shape is validated
+ * because this string is written into a response header every time the
+ * object is read back. */
+export let sentType = (declared: unknown, name: string): string => {
+  let mime = mediaType(typeof declared == 'string' ? declared : '')
+  return mime == UNKNOWN ? mediaType(mimeOf(name)) : mime
+}
 
 /** The scope of a representation where a store names none. */
 export let SCOPE = 'blob'
@@ -82,12 +113,21 @@ export type Naming = {
   /** The query for the rows still naming the bytes at `sha`. While one
    * answers, the bytes are served. */
   names: (sha: string) => Built
+  /** How rows list many files, for a download of them all (./archive.ts). */
+  listing?: Listing
 }
 
 let comp = (rows: Bundle[], eid: string, name: string) =>
   rows.find((r) => r.entity.eid == eid)?.[name] as Comp | undefined
 
 let text = (v: unknown) => typeof v == 'string' ? v : ''
+
+/** When a content row's bytes arrived, where it says (`?created`), as a
+ * download's listing carries it (./archive.ts `Measured`). */
+export let arrived = (row: Bundle): { at?: string } => {
+  let when = (row.created as Comp | undefined)?.at
+  return typeof when == 'string' ? { at: when } : {}
+}
 
 /** This package's words: an `artifact` at the address, and an `attachment`
  * naming it. */
@@ -120,6 +160,37 @@ export let artifacts: Naming = {
   },
   names: (sha) =>
     line`.entity.eid=${sha} .artifact|.attachment.artifact=${sha}`,
+  listing: {
+    named: (row) => {
+      let file = row.attachment as Comp | undefined
+      return typeof file?.artifact == 'string'
+        ? {
+          sha: file.artifact,
+          name: text(file.name),
+          mime: text(file.media_type),
+        }
+        : null
+    },
+    chosen: (eids) =>
+      line`.entity.eid=${eids} .attachment|.attachment.artifact=${eids}`,
+    content: (shas) => line`.entity.eid=${shas} .artifact ?created`,
+    measured: (row) => {
+      let artifact = row.artifact as Comp | undefined
+      let bytes = artifact?.size, crc = artifact?.crc32
+      return typeof bytes == 'number'
+        ? {
+          bytes,
+          ...typeof crc == 'number' ? { crc } : {},
+          ...arrived(row),
+          kept: (crc) => [{
+            entity: { eid: row.entity.eid },
+            artifact: { crc32: crc },
+            $was: { artifact: { size: token(bytes) } },
+          }],
+        }
+        : null
+    },
+  },
 }
 
 /** Where bytes are kept and what is taken there. */

@@ -71,3 +71,15 @@ export let mimeOf = (name: string): string => {
   let ext = dot < 0 ? '' : base.slice(dot + 1).toLowerCase()
   return MIME[ext] ?? 'application/octet-stream'
 }
+
+/// extensionOf('image/jpeg') -> 'jpg'
+/// extensionOf('video/quicktime') -> 'mov'
+/// extensionOf('image/heic') -> 'heic'
+/// extensionOf('application/x-thing') -> ''
+/** The extension a file of this media type is named with: the first this
+ * table gives it, else a picture's, video's or sound's own subtype. */
+export let extensionOf = (mime: string): string => {
+  let type = mime.split(';')[0].trim().toLowerCase()
+  return Object.keys(MIME).find((ext) => MIME[ext].split(';')[0] == type) ??
+    /^(?:image|video|audio)\/([a-z0-9]{2,5})$/.exec(type)?.[1] ?? ''
+}

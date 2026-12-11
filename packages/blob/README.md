@@ -786,6 +786,13 @@ equal(await forwarded.text(), 'ell')
   filename headers, cached by the browser for a year, while a row still names
   the bytes. Invalid addresses, missing objects and bytes no row names return
   404. The route itself performs no authentication check.
+- `GET /blob/zip?q=<query>` or `?eid=<eid>,<eid>` answers every file the rows
+  read as the caller name as one zip, `?name=` naming it, where the host's
+  `naming` has a `listing`. Each file is streamed from the store in turn, stored
+  without compression, in the zip64 form past 4 GB, under the name its row gives
+  it. The archive's length and layout follow from the files' names and sizes, so
+  a `Range` resumes it, and each file's CRC-32 is kept on its content row once a
+  download has read it.
 
 Each upload answers `{eid, attachment, url, mime, bytes}`, with `w` and `h` for
 a picture, and the versioned `url` again in `Location`. `eid` is the address and

@@ -4,6 +4,11 @@
     "strict": true
   },
   "entries": ["index.ts"],
-  "nodeModules": ["node:async_hooks", "node:process", "node:timers"],
+  "nodeModules": [
+    "node:async_hooks",
+    "node:process",
+    "node:timers",
+    "node:zlib"
+  ],
   "hostOnly": ["../../../packages/mcp/skills-host.ts"]
 }

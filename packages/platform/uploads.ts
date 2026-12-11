@@ -11,6 +11,7 @@ import { line, sub } from '@yaks/query'
 import type { Representation } from '@yaks/blob'
 import { type Clock, resolvers, system, within } from '@yaks/fp'
 import {
+  arrived,
   type File,
   type Naming,
   type Read,
@@ -157,6 +158,37 @@ export let uploads: Naming = {
     return use ? uploads.said(rows, { sha, use }) : null
   },
   names,
+  // An upload's content is `blob{bytes}`; a model's media an attachment
+  // names is `artifact{size}`.
+  listing: {
+    named: (row) => {
+      let file = row.attachment as Comp | undefined
+      let sha = text(file?.blob) || text(file?.artifact)
+      return sha
+        ? { sha, name: text(file!.name), mime: text(file!.mime) }
+        : null
+    },
+    chosen: (eids) =>
+      line`.entity.eid=${eids} .attachment|.attachment.blob=${eids}|.attachment.artifact=${eids}`,
+    content: (shas) => line`.entity.eid=${shas} ?blob ?artifact ?created`,
+    measured: (row) => {
+      let [name, size] = row.blob ? ['blob', 'bytes'] : ['artifact', 'size']
+      let content = row[name] as Comp | undefined
+      let bytes = content?.[size], crc = content?.crc32
+      return typeof bytes == 'number'
+        ? {
+          bytes,
+          ...typeof crc == 'number' ? { crc } : {},
+          ...arrived(row),
+          kept: (crc) => [{
+            entity: { eid: row.entity.eid },
+            [name]: { crc32: crc },
+            $was: { [name]: { [size]: token(bytes) } },
+          }],
+        }
+        : null
+    },
+  },
 }
 
 /** An internal store read for the immutable representations of uploads. */

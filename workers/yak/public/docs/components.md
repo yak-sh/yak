@@ -223,8 +223,10 @@ copied from. It also has a server-set `frozen_at`.
     await apply({ entity: { eid: '$b' }, doc: { title: 'The recipe' },
       web: { url: 'https://example.com/chana' } })
 
-**`blob`** — `bytes` (number). A byte count, not the bytes themselves. It is on
-the content-addressed entity that holds the bytes, so it gives a file's size.
+**`blob`** — `bytes` (number), `crc32` (number). A byte count, not the bytes
+themselves. It is on the content-addressed entity that holds the bytes, so it
+gives a file's size. `crc32` is their checksum, kept once a
+[zip download](/docs/files) has read them.
 
 **`attachment`** — `blob` (eid), `mime` (text), `name` (text), `artifact` (eid),
 `audience` (text), `call` (text), `revised_prompt` (text), `source` (text),

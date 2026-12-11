@@ -23,6 +23,11 @@
         "media_type": {
           "$id": "urn:uuid:b7e5faa4-d3e8-45ef-9e3b-76a5b89397a0",
           "type": "string"
+        },
+        "crc32": {
+          "$id": "urn:uuid:27766882-38e5-4be1-afb6-2d0d5a2bf206",
+          "type": "number",
+          "description": "The bytes' CRC-32, kept once a download of many files has read them."
         }
       }
     },

@@ -17,7 +17,7 @@ export type Served = {
   mime?: string | null
   name?: string | null
   etag?: string | null
-  cache?: 'immutable' | 'browser'
+  cache?: 'immutable' | 'browser' | 'private'
   download?: boolean
 }
 
@@ -162,6 +162,8 @@ let headersOf = (meta: Served): HeadersInit => ({
     ? 'public, max-age=31536000, immutable'
     : meta.cache == 'browser'
     ? 'private, max-age=31536000, immutable'
+    : meta.cache == 'private'
+    ? 'private, no-cache'
     : 'public, no-cache',
   // A sandbox makes Chrome's native media viewer an opaque origin. Its
   // crossorigin fetch of this same URL then fails. Inert media keeps its

@@ -3778,6 +3778,7 @@
             "npm:@yaks/testing@0.2.36",
             "npm:@yaks/tools@0.2.36",
             "npm:@yaks/vocab@0.2.36",
+            "npm:fflate@0.8.3",
             "npm:file-type@21.3.4"
           ]
         }

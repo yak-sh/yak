@@ -43,6 +43,11 @@
         "bytes": {
           "$id": "urn:uuid:da5b2120-b8e8-4584-90a9-86b188271870",
           "type": "number"
+        },
+        "crc32": {
+          "$id": "urn:uuid:4814ae9d-6c54-4027-8408-51328f934320",
+          "type": "number",
+          "description": "The bytes' CRC-32, kept once a download of many files has read them."
         }
       },
       "$comment": "The two rows a page's upload makes (./uploads.ts) stay apart because they are two things, and because a component may not point at its own entity."

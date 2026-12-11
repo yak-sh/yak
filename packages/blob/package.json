@@ -51,6 +51,7 @@
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/fts": "0.2.36",
     "@yaks/sqlite": "0.2.36",
-    "@yaks/testing": "0.2.36"
+    "@yaks/testing": "0.2.36",
+    "fflate": "0.8.3"
   }
 }
