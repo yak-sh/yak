@@ -17,11 +17,19 @@ let moves = loadVocab([
   },
   {
     $defs: {
+      // $ids as `deno task vocab` mints them, one inside another.
       move: {
+        $id: 'urn:uuid:4e1c7a2d-9b3f-4f6e-8a5d-0c2b9e7f1a36',
         component: true,
         extends: true,
         properties: {
-          reach: { type: 'number', minimum: 0, maximum: 3, validate: true },
+          reach: {
+            $id: 'urn:uuid:8f0d2b6e-3c1a-4b8e-9d1f-2a7c5e4b3f10',
+            type: 'number',
+            minimum: 0,
+            maximum: 3,
+            validate: true,
+          },
         },
       },
     },

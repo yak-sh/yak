@@ -17,6 +17,21 @@ type Check = ReturnType<typeof toolCheck>
 // same schema validators; only the transaction's proposed rows differ.
 let compiled = new WeakMap<Vocab, Map<string, Map<string, Check>>>()
 
+// A schema without its $ids. A vocabulary's $id names a word across renames,
+// and a $ref here is a pointer into the document, never a $id; the validator
+// registers a $id nested in another $id'd schema twice and refuses it as a
+// "Duplicate schema URI", as every minted package vocabulary nests them.
+let anonymous = (s: unknown): unknown =>
+  Array.isArray(s)
+    ? s.map(anonymous)
+    : s && typeof s == 'object'
+    ? Object.fromEntries(
+      Object.entries(s).filter(([k]) => k != '$id').map((
+        [k, v],
+      ) => [k, anonymous(v)]),
+    )
+    : s
+
 // A property's nested $ref resolves in the document that declared it. An
 // extension's property belongs to the extension document, not the base one.
 let checks = (vocab: Vocab): Map<string, Map<string, Check>> => {
@@ -24,15 +39,16 @@ let checks = (vocab: Vocab): Map<string, Map<string, Check>> => {
   if (held) return held
   let out = new Map<string, Map<string, Check>>()
   for (let doc of vocab.docs) {
+    let defs: unknown
     for (let [comp, def] of Object.entries(doc.$defs ?? {})) {
       if (def.component !== true && def.extends !== true) continue
       for (let [prop, schema] of Object.entries(def.properties ?? {})) {
         if (schema.validate !== true) continue
         let root: Record<string, unknown> = {
-          ...schema,
+          ...anonymous(schema) as object,
           $schema: doc.$schema ??
             'https://json-schema.org/draft/2020-12/schema',
-          $defs: doc.$defs,
+          $defs: defs ??= anonymous(doc.$defs),
         }
         let props = out.get(comp) ?? new Map<string, Check>()
         props.set(prop, toolCheck(root))
