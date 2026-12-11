@@ -577,6 +577,7 @@ export let buying = async (
   let priceless: ReturnType<typeof priced> | undefined
   let success: string
   let cancel: string
+  let embedded = (body as { embedded?: unknown })?.embedded === true
   try {
     let requested = body as {
       quote?: unknown
@@ -588,6 +589,10 @@ export let buying = async (
     store = asApp(env, at.space, app)
     if (requested?.quote != null) {
       let issued = await readQuote(store, String(requested.quote))
+      if (
+        issued.shippingOptions &&
+        (!at.merchant || !at.space.seller?.house || embedded)
+      ) throw refuse('quote', 'this quote needs the seller’s hosted checkout')
       quote = checkedQuote(
         issued,
         {
@@ -673,7 +678,7 @@ export let buying = async (
       // the house's is the platform's own, ''.
       at.space.seller!.account,
       { ...made, descriptor: at.space.title || at.space.slug },
-      (body as { embedded?: unknown })?.embedded === true,
+      embedded,
       at.paymentDomain ?? new URL(at.root).hostname,
     )
     return Response.json({
@@ -1164,7 +1169,7 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
       title: `Your order from ${app.title || app.slug}`,
       body: `${quote.name} × ${quote.quantity}\n\n` +
         `Total ${
-          (quote.total / 100).toFixed(2)
+          (order.total_cents / 100).toFixed(2)
         } ${quote.currency.toUpperCase()}\n\n` +
         `Document ${quote.revision}\nQuote ${quote.id}\nSource ${quote.source}`,
     }

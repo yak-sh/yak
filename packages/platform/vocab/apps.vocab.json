@@ -450,6 +450,18 @@
           "type": "number",
           "stamped": true
         },
+        "destination": {
+          "$id": "urn:uuid:6645cd33-bfc0-467d-a30e-be18524e59b3",
+          "type": "object",
+          "description": "The recipient, address and phone collected by the payment provider for a physical order.",
+          "stamped": true
+        },
+        "shipping_level": {
+          "$id": "urn:uuid:88a9e1c8-3640-4b08-9d92-6bc0ed8c04da",
+          "type": "string",
+          "description": "The shipping level the buyer selected in hosted Checkout.",
+          "stamped": true
+        },
         "tax_cents": {
           "$id": "urn:uuid:ed05ec25-1ead-4d05-946b-8d8ddcc2466e",
           "type": "number",

@@ -1,7 +1,9 @@
 import { type Binding, identifier, Refusal, store } from '@yaks/store'
 import { principal, who } from '@yaks/store/caller'
+import { root } from '@yaks/store/request'
 import { type Attached, type Service, studio } from './source.ts'
 import { stored } from '@yaks/print/render'
+import { createPreview, revokePreview } from './preview.ts'
 
 // What each upload may be, by its first bytes.
 let kinds: Record<Attached, Record<string, string>> = {
@@ -40,7 +42,7 @@ export let storefront = async (
 ): Promise<Response | null> => {
   let url = new URL(request.url), route = url.pathname.split('/studio/')[1]
   if (!route) return null
-  let caller = who(request), desk = studio(store(env.APP), service)
+  let caller = who(request), db = store(env.APP), desk = studio(db, service)
   try {
     if (route === 'drafts') {
       return await env.STORE.fetch('/drafts', {
@@ -59,6 +61,7 @@ export let storefront = async (
     if (route === 'book' && request.method === 'GET') {
       return Response.json(
         await desk.owned(url.searchParams.get('id'), caller),
+        { headers: { 'cache-control': 'private, no-store' } },
       )
     }
     if (route === 'file' && request.method === 'GET') {
@@ -113,6 +116,21 @@ export let storefront = async (
       throw new Refusal('Send the form again.')
     }
     let result
+    if (route === 'share-preview' || route === 'revoke-preview') {
+      if (request.headers.get('origin') !== root(request).origin) {
+        throw new Refusal('Open the studio to change a preview link.', 403)
+      }
+      let book = await desk.owned(value.id, caller)
+      if (route === 'share-preview') {
+        result = { key: await createPreview(db, book) }
+      } else {
+        await revokePreview(db, book)
+        result = { key: null }
+      }
+      return Response.json(result, {
+        headers: { 'cache-control': 'private, no-store' },
+      })
+    }
     if (route === 'save') result = await desk.save(value, caller)
     else if (route === 'prepare') result = await desk.prepare(value.id, caller)
     else if (route === 'preparation') {

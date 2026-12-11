@@ -103,6 +103,18 @@ export let authorizeAt = (client: string, state: string, back: string) =>
     redirect_uri: back,
   })}`
 
+type ShippingDetails = {
+  name?: string | null
+  address?: {
+    line1?: string | null
+    line2?: string | null
+    city?: string | null
+    state?: string | null
+    postal_code?: string | null
+    country?: string | null
+  } | null
+}
+
 /** The slice of a completed Checkout Session read here. */
 export type Session = {
   id?: string
@@ -113,7 +125,17 @@ export type Session = {
   currency?: string
   customer?: string | { id?: string } | null
   customer_email?: string | null
-  customer_details?: { email?: string | null; name?: string | null }
+  customer_details?: {
+    email?: string | null
+    name?: string | null
+    phone?: string | null
+  } | null
+  collected_information?: { shipping_details?: ShippingDetails | null } | null
+  shipping_details?: ShippingDetails | null
+  shipping_cost?: {
+    amount_total?: number
+    shipping_rate?: string | { metadata?: Tags } | null
+  } | null
   metadata?: Record<string, string>
   /** the one it started, in subscription mode */
   subscription?: string | { id?: string } | null
@@ -363,6 +385,31 @@ export let cut = (sale: Pick<Sale, 'lines' | 'shipping' | 'bps'>): number => {
   )
 }
 
+let shippingRate = (
+  currency: string,
+  rate: { id?: string; name: string; cents: number },
+) => ({
+  shipping_rate_data: {
+    type: 'fixed_amount',
+    display_name: rate.name,
+    fixed_amount: { amount: rate.cents, currency },
+    ...(rate.id ? { metadata: { level: rate.id } } : {}),
+  },
+})
+
+let shippingTerms = (sale: Sale) =>
+  sale.shippingOptions?.length
+    ? {
+      shipping_address_collection: { allowed_countries: ['US'] },
+      phone_number_collection: { enabled: true },
+      shipping_options: sale.shippingOptions.map((rate) =>
+        shippingRate(sale.currency, rate)
+      ),
+    }
+    : sale.shipping
+    ? { shipping_options: [shippingRate(sale.currency, sale.shipping)] }
+    : {}
+
 // The payment a sale paid once makes. `application_fee_amount` is the
 // platform's cut, and this is the only place Stripe takes one for a payment
 // Checkout Session: there is no top-level parameter. It is left out entirely
@@ -380,20 +427,7 @@ let once = (sale: Sale, house: boolean) => {
   )
   return {
     ...(house ? { managed_payments: { enabled: false } } : {}),
-    ...(sale.shipping
-      ? {
-        shipping_options: [{
-          shipping_rate_data: {
-            type: 'fixed_amount',
-            display_name: sale.shipping.name,
-            fixed_amount: {
-              amount: sale.shipping.cents,
-              currency: sale.currency,
-            },
-          },
-        }],
-      }
-      : {}),
+    ...shippingTerms(sale),
     payment_intent_data: {
       ...(fee > 0 ? { application_fee_amount: fee } : {}),
       ...(suffix ? { statement_descriptor_suffix: suffix } : {}),
@@ -463,7 +497,7 @@ export let session = (
       },
       adaptive_pricing: { enabled: false },
     }
-    : sale.cardOnly
+    : sale.cardOnly || sale.shippingOptions?.length
     ? { payment_method_types: ['card'], adaptive_pricing: { enabled: false } }
     : {}),
   ...(sale.expires
@@ -499,6 +533,38 @@ export let session = (
   ...(sale.per ? renewing(sale) : once(sale, house)),
 })
 
+let collectsShipping = (tags: Tags | undefined) =>
+  tags?.collect_shipping === 'true'
+
+let deliveryOf = (o: Session): Paid['delivery'] => {
+  if (o.payment_status !== 'paid' || !collectsShipping(o.metadata)) return
+  let details = o.collected_information?.shipping_details ?? o.shipping_details
+  let rate = o.shipping_cost?.shipping_rate
+  let level = typeof rate == 'object' ? rate?.metadata?.level : undefined
+  let cents = o.shipping_cost?.amount_total
+  let name = details?.name, a = details?.address
+  if (
+    !name || !a?.line1 || !a.city || !a.postal_code || !a.country || !level ||
+    cents == null || !Number.isSafeInteger(cents) || cents < 0
+  ) return
+  return {
+    level,
+    cents,
+    destination: {
+      name,
+      ...(o.customer_details?.phone ? { phone: o.customer_details.phone } : {}),
+      address: {
+        line1: a.line1,
+        ...(a.line2 ? { line2: a.line2 } : {}),
+        city: a.city,
+        ...(a.state ? { state: a.state } : {}),
+        postal_code: a.postal_code,
+        country: a.country,
+      },
+    },
+  }
+}
+
 /** A completed session as the sale it made. The buyer's address is
  * `customer_details.email` and only falls back to `customer_email`: the
  * second is the prefill the checkout started with, and the person may have
@@ -506,30 +572,45 @@ export let session = (
  * `status` is not: a session can be `complete` with a payment still
  * processing (a bank debit, say), and `paid` is the word Stripe documents as
  * "the funds are available". */
-export let paidOf = (o: Session): Paid => ({
-  ...(o.currency ? { currency: o.currency } : {}),
-  paid: o.payment_status == 'paid',
-  ...(o.status == 'expired' ? { expired: true } : {}),
-  ...(o.status == 'complete' && o.payment_status == 'unpaid'
-    ? (typeof o.payment_intent == 'object' &&
-        ['requires_payment_method', 'canceled'].includes(
-          o.payment_intent?.status ?? '',
-        ))
-      ? { failed: true }
-      : { processing: true }
-    : {}),
-  status: String(o.payment_status ?? ''),
-  checkout: String(o.id ?? ''),
-  payment: idOf(o.payment_intent),
-  ...(idOf(o.subscription) ? { subscription: idOf(o.subscription) } : {}),
-  ...(idOf(o.subscription) && idOf(o.customer)
-    ? { payer: idOf(o.customer) }
-    : {}),
-  total: Math.max(0, Math.floor(Number(o.amount_total ?? 0))),
-  email: String(o.customer_details?.email || o.customer_email || ''),
-  ...(o.customer_details?.name ? { name: o.customer_details.name } : {}),
-  tags: { ...o.metadata },
-})
+export let paidOf = (o: Session): Paid => {
+  let delivery = deliveryOf(o)
+  return {
+    ...(o.currency ? { currency: o.currency } : {}),
+    paid: o.payment_status == 'paid',
+    ...(o.status == 'expired' ? { expired: true } : {}),
+    ...(o.status == 'complete' && o.payment_status == 'unpaid'
+      ? (typeof o.payment_intent == 'object' &&
+          ['requires_payment_method', 'canceled'].includes(
+            o.payment_intent?.status ?? '',
+          ))
+        ? { failed: true }
+        : { processing: true }
+      : {}),
+    status: String(o.payment_status ?? ''),
+    checkout: String(o.id ?? ''),
+    payment: idOf(o.payment_intent),
+    ...(idOf(o.subscription) ? { subscription: idOf(o.subscription) } : {}),
+    ...(idOf(o.subscription) && idOf(o.customer)
+      ? { payer: idOf(o.customer) }
+      : {}),
+    total: Math.max(0, Math.floor(Number(o.amount_total ?? 0))),
+    email: String(o.customer_details?.email || o.customer_email || ''),
+    ...(o.customer_details?.name ? { name: o.customer_details.name } : {}),
+    ...(delivery ? { delivery } : {}),
+    tags: { ...o.metadata },
+  }
+}
+
+let paidSession = async (
+  at: Keyed,
+  account: string,
+  checkout: string,
+): Promise<Paid | null> => {
+  let expand = '?expand[]=payment_intent&expand[]=shipping_cost.shipping_rate'
+  let path = '/v1/checkout/sessions/' + encodeURIComponent(checkout)
+  let row = await found(at, path + expand, account)
+  return row && paidOf(row as Session)
+}
 
 // Where an event moves a payment. A refund is whole only once the whole charge
 // is (Stripe's `refunded`). A dispute is open until it closes: `lost` means
@@ -713,16 +794,7 @@ export let shops = (options: Options): Shops => {
         return registered
       },
     },
-    paid: async (on, checkout) => {
-      let o = await found(
-        options,
-        `/v1/checkout/sessions/${
-          encodeURIComponent(checkout)
-        }?expand[]=payment_intent`,
-        on,
-      )
-      return o && paidOf(o as Session)
-    },
+    paid: (on, checkout) => paidSession(options, on, checkout),
     term: (on, id) => termAt(options, on, id),
     // `cancel_at_period_end` and not a delete: the buyer keeps what they paid
     // for, and Stripe ends it when the period does. Setting it twice is one
@@ -835,10 +907,31 @@ export let billedOf = (o: Invoice, subscription: string): Billed => ({
 export let housed = (event: unknown): boolean => {
   let e = (event ?? {}) as Event
   let type = e.type ?? ''
-  return type == 'checkout.session.completed'
-    ? (e.data?.object?.metadata as Tags | undefined)?.[HOUSE] == 'true'
+  let tags = e.data?.object?.metadata as Tags | undefined
+  return type == 'checkout.session.completed' ||
+      type == 'checkout.session.async_payment_succeeded' &&
+        collectsShipping(tags)
+    ? tags?.[HOUSE] == 'true'
     : type == 'charge.refunded' || type.startsWith('charge.dispute.') ||
       type.startsWith('refund.')
+}
+
+/** Stripe posts shipping rate ids. Fetch the chosen rate's metadata only
+ * after the webhook is verified and the marked sale is paid. */
+export let withDelivery = async (
+  options: Keyed,
+  heard: Shopped,
+): Promise<Shopped> => {
+  if (heard.about !== 'sale') return heard
+  let { account, sale } = heard
+  if (!sale.paid || sale.delivery || !collectsShipping(sale.tags)) return heard
+  let expanded = await paidSession(options, account, sale.checkout)
+  if (!expanded?.paid || !expanded.delivery) {
+    throw new Error(
+      'Stripe did not return the paid checkout’s delivery details',
+    )
+  }
+  return { ...heard, sale: { ...sale, delivery: expanded.delivery } }
 }
 
 /** A verified event Stripe posted to the Connect endpoint, read, with the

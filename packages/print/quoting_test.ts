@@ -13,6 +13,12 @@ import { toolsDoc } from '@yaks/tools/vocab'
 import { wakeDoc } from '@yaks/wake/vocab'
 import { executionComputed } from '@yaks/tools/state'
 import { commands, quoteStep, type ServicePorts } from './service.ts'
+import {
+  createCheckout,
+  openCheckout,
+  readCheckout,
+  receiveCheckout,
+} from './shared-checkout.ts'
 import { AccessError, InputError } from './refusal.ts'
 import { type Print, ProviderError } from './lulu.ts'
 import type { Pricing } from './pricing.ts'
@@ -42,7 +48,20 @@ let vocab = loadVocab([toolsDoc, kernelDoc, provenanceDoc, idDoc, wakeDoc, {
   $defs: {
     order: {
       component: true,
-      properties: { quote: { type: 'string', ref: 'entity' } },
+      properties: {
+        quote: { type: 'string', ref: 'entity' },
+        buyer: { type: 'string' },
+        source: { type: 'string' },
+        document: { type: 'string' },
+        revision: { type: 'string' },
+        session: { type: 'string' },
+        intent: { type: 'string' },
+        currency: { type: 'string' },
+        total_cents: { type: 'integer' },
+        shipping_cents: { type: 'integer' },
+        shipping_level: { type: 'string' },
+        destination: { type: 'object' },
+      },
     },
     service_quote: {
       component: true,
@@ -196,6 +215,87 @@ let order = (document: string, extra = {}) => ({
   shipping: 'MAIL',
   address,
   ...extra,
+})
+
+test('a shared quote reuses its checkout, then materializes only the verified Stripe delivery', async () => {
+  let { ask, ports, document, g } = await fixture(() => Promise.resolve(1860))
+  let quoted = await ask('quote', order(document, { shipping: '' }), who) as {
+    levels: { id: string }[]
+  }
+  let preview = crypto.randomUUID()
+  let { id } = await createCheckout(
+    ports,
+    document,
+    quoted.levels.map((level) => level.id),
+    who,
+    preview,
+  )
+  equal(
+    (await readCheckout(ports, id))?.shippingOptions.map((rate) => rate.cents),
+    [719, 1049, 2149, 3724],
+  )
+  let opens = 0, quote = ''
+  ports.checkout = (q) => {
+    opens++
+    quote = q.id
+    return Promise.resolve({ url: 'https://pay.invalid/session' })
+  }
+  let urls = { success: 'checkout?returned=1', cancel: 'checkout' }
+  equal(
+    await openCheckout(ports, id, { seller }, urls),
+    await openCheckout(ports, id, { seller }, urls),
+  )
+  equal(opens, 1)
+  equal(await g.read(whole('.print_order')), [])
+  let destination = {
+    name: 'Delivery Recipient',
+    phone: '303-555-0101',
+    address: {
+      line1: '800 Lincoln St',
+      line2: 'Apt 5',
+      city: 'Denver',
+      state: 'CO',
+      postal_code: '80203',
+      country: 'US',
+    },
+  }
+  await g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    order: {
+      quote,
+      buyer: id,
+      source: seller,
+      document,
+      revision: 'r',
+      session: 'paid-session',
+      intent: 'paid-intent',
+      currency: 'usd',
+      total_cents: 4999 + 3724,
+      shipping_cents: 3724,
+      shipping_level: 'EXPRESS',
+      destination,
+    },
+  }])
+  await receiveCheckout(ports, quote)
+  let paid = await ports.orders.read(quote)
+  equal(paid.print_order.print.shipping, 'EXPRESS')
+  equal(paid.print_order.print.address, {
+    name: destination.name,
+    street1: destination.address.line1,
+    street2: destination.address.line2,
+    city: 'Denver',
+    state_code: 'CO',
+    postcode: '80203',
+    country_code: 'US',
+    phone_number: destination.phone,
+  })
+  equal(paid.print_paid?.total, 8723)
+  equal(paid.print_approved, undefined)
+  equal((await readCheckout(ports, id))?.status, 'paid')
+  await assertRejects(
+    () => openCheckout(ports, id, { seller }, urls),
+    InputError,
+  )
 })
 
 test('a studio quote is priced by the scheduled step and read back with its delivery dates', async () => {

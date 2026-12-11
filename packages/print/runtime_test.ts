@@ -2,7 +2,8 @@ import { assertEquals, assertRejects, assertThrows } from '@std/assert'
 import type { Refusal } from '@yaks/store'
 import { test } from '@yaks/testing'
 import type { Quote } from '@yaks/host/payments'
-import { runtime } from './runtime.ts'
+import { APPROVE, REJECT, runtime } from './runtime.ts'
+import type { Order } from './fulfillment.ts'
 
 // A live seller whose platform refuses the checkout: the refusal's own
 // sentence reaches the error the app reports, not a bare status.
@@ -138,3 +139,117 @@ test('a seller with no Lulu connection finds out at its first Lulu call', async 
     await unready(live, false, (ports) => ports.printer.status('job')),
     ['CrayonBloom has no Lulu connection under LULU'],
   ))
+
+test('a paid shared checkout is reviewed at its destination and cannot approve a large shortfall', async () => {
+  let orderId = crypto.randomUUID(), reviewer = crypto.randomUUID()
+  let choices: { label: string }[] = [], received: string[] = []
+  let status: { choice?: string } = {}
+  let total = 5768
+  let APP = {
+    fetch: (path: string, init?: RequestInit) => {
+      if (path === '/apply') {
+        let [row] = JSON.parse(String(init?.body)).entities
+        assertEquals(row.filed.assignee, reviewer)
+        choices = row.decision.choices
+        return Promise.resolve(Response.json({}))
+      }
+      let query = new URL(path, 'https://store.invalid').searchParams.get('q')!
+      if (query.startsWith('.print_service')) {
+        return Promise.resolve(Response.json([{
+          print_service: {
+            ...live,
+            reviewer,
+            product: 'hardcover',
+            hardcover: 4999,
+            margin: 2000,
+          },
+        }]))
+      }
+      if (query.includes('?decided')) {
+        return Promise.resolve(Response.json(
+          choices.length ? [{ decision: { choices }, decided: status }] : [],
+        ))
+      }
+      return Promise.resolve(Response.json([{
+        service_quote: {
+          snapshot: JSON.stringify({ currency: 'usd', shippingOptions: [{}] }),
+        },
+        print_quote: { manifest: { specification: { id: 'hardcover' } } },
+      }]))
+    },
+  }
+  let provider: typeof fetch = (input, init) => {
+    let path = new URL(String(input)).pathname
+    if (path.endsWith('/token')) {
+      return Promise.resolve(Response.json({ access_token: 'wire' }))
+    }
+    let { shipping_address } = JSON.parse(String(init?.body))
+    received.push(shipping_address.postcode)
+    if (path === '/shipping-options/') {
+      return Promise.resolve(Response.json([{
+        level: 'MAIL',
+        min_delivery_date: '2026-12-18',
+        max_delivery_date: '2026-12-22',
+      }]))
+    }
+    assertEquals(path, '/print-job-cost-calculations/')
+    return Promise.resolve(Response.json({
+      currency: 'USD',
+      total_cost_excl_tax: '31.20',
+      total_tax: '2.00',
+      total_cost_incl_tax: '33.20',
+      shipping_cost: { total_cost_excl_tax: '12.60' },
+    }))
+  }
+  let ports = await runtime({ APP, LULU_KEY: 'k', LULU_SECRET: 's' }, {
+    name: 'PrintBound',
+    base: new URL('https://printbound.example/'),
+    success: () => '',
+    cancel: '',
+  }, provider)
+  let manifest = {
+    revision: 'r',
+    interior: { blob: 'i', hash: 'i', pages: 32 },
+    cover: { blob: 'c', hash: 'c', pages: 1 },
+  }
+  let order: Order = {
+    entity: { eid: orderId },
+    print_order: {
+      quote: orderId,
+      person: crypto.randomUUID(),
+      document: crypto.randomUUID(),
+      manifest,
+      print: {
+        title: 'A prepared story',
+        pages: 32,
+        package: 'hardcover',
+        quantity: 1,
+        shipping: 'MAIL',
+        currency: 'USD',
+        contact: 'support@example.com',
+        address: {
+          name: 'Buyer',
+          street1: '1 Elm St',
+          city: 'Denver',
+          state_code: 'CO',
+          postcode: '80203',
+          country_code: 'US',
+          phone_number: '303-555-0101',
+        },
+      },
+    },
+    print_paid: {
+      checkout: 'stripe-checkout',
+      payment: 'stripe-payment',
+      total,
+      currency: 'usd',
+    },
+  }
+  assertEquals((await ports.review(order)).verdict, 'pending')
+  assertEquals(received, ['80203', '80203'])
+  assertEquals(choices.map((choice) => choice.label), ['Keep on hold', REJECT])
+  status.choice = APPROVE
+  assertEquals((await ports.review(order)).verdict, 'pending')
+  status.choice = REJECT
+  assertEquals((await ports.review(order)).verdict, 'rejected')
+})

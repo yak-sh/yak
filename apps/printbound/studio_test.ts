@@ -341,6 +341,34 @@ let quote = {
   expires: 0,
 }
 let quoted = row('a', prepared)
+let previewKey = crypto.randomUUID(), previewDocument = crypto.randomUUID()
+let previewed = row('a', {
+  book_prepared: {
+    document: { ...prepared.book_prepared.document, id: previewDocument },
+  },
+})
+studio(
+  'can open and revoke the preview link it creates',
+  await desk('/book/a', {
+    book: () => previewed,
+    'share-preview': () => (previewed = {
+      ...previewed,
+      book_preview: { key: previewKey, document: previewDocument },
+    }),
+    'revoke-preview': () => (previewed = { ...previewed, book_preview: null }),
+  }),
+  async (d) => {
+    await d.press('Create preview link')
+    equal(d.sent('share-preview'), [{ id: 'a' }])
+    equal(
+      d.pressable('Open shared preview').getAttribute('href'),
+      'preview?book=' + previewKey,
+    )
+    await d.press('Revoke preview link')
+    equal(d.sent('revoke-preview'), [{ id: 'a' }])
+    equal(d.pressable('Open shared preview'), undefined)
+  },
+)
 studio(
   'quotes a prepared book for its destination and follows its checkout',
   await desk('/book/a', {

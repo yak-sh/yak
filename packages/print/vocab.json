@@ -1,6 +1,53 @@
 {
   "$id": "urn:uuid:68fcc93e-f9e5-48b9-b1af-417a8a1a4955",
   "$defs": {
+    "print_checkout": {
+      "$id": "urn:uuid:12ab44d7-d249-4716-96e7-36b8ccf0b3ff",
+      "description": "A private checkout link for one prepared edition, with fixed shipping options and its hosted session.",
+      "properties": {
+        "document": {
+          "$id": "urn:uuid:e32f9be5-c03a-446a-b971-37adc3f7c8df",
+          "type": "string"
+        },
+        "preview": {
+          "$id": "urn:uuid:1146d763-f2cb-4361-b5b3-2aaeaf5f9dde",
+          "type": "string"
+        },
+        "seller": {
+          "$id": "urn:uuid:74404640-6960-43b4-87d7-3682746b20b7",
+          "type": "string"
+        },
+        "manifest": {
+          "$id": "urn:uuid:fcfa5602-1348-49e2-ab74-ba9a2990bab2",
+          "type": "object"
+        },
+        "subtotal": {
+          "$id": "urn:uuid:427f9533-200f-495d-8d79-efc41a61d729",
+          "type": "integer"
+        },
+        "currency": {
+          "$id": "urn:uuid:85db4bf1-3add-43f6-8b13-034938fccf07",
+          "type": "string"
+        },
+        "shippingOptions": {
+          "$id": "urn:uuid:9cbdbcd0-6c7f-4a4f-9f3d-238318cef6e1",
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "expires": {
+          "$id": "urn:uuid:b0285065-b1f4-4323-b111-c9966fe1f6af",
+          "type": "string"
+        },
+        "url": {
+          "$id": "urn:uuid:642cf10e-4874-4ff1-918a-670f46427650",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
     "print_order": {
       "$id": "urn:uuid:cdbf25b8-a7b5-449c-a477-e0ed13f166cb",
       "description": "A print purchase: its immutable quote and buyer, exact document manifest and provider print specification.",
@@ -188,6 +235,10 @@
       "$id": "urn:uuid:20ec12f1-f07e-4c75-a782-8e43e14858a5",
       "description": "The print specification and immutable artifact manifest priced by one server-owned service quote.",
       "properties": {
+        "checkout": {
+          "$id": "urn:uuid:376158d1-b589-4188-9997-ef30f5376c43",
+          "type": "string"
+        },
         "print": {
           "$id": "urn:uuid:8e851d3e-fec2-4e10-a20d-89590fa09dd2",
           "type": "object"

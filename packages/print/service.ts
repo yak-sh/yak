@@ -28,6 +28,7 @@ import { token } from '@yaks/graph/sha256'
 import type { Store } from '@yaks/store'
 import { allowed } from '@yaks/store/caller'
 import { price, type Pricing } from './pricing.ts'
+import { receiveCheckout } from './shared-checkout.ts'
 
 export type Prepared = Manifest & {
   title: string
@@ -45,7 +46,11 @@ export type ServicePorts = Fulfillment & {
   begin: (draft: Record<string, unknown>, who: Who) => Promise<Preparation>
   advance: (state: Preparation, who: Who) => Promise<Preparation | Prepared>
   issue: (quote: Quote) => Promise<Quote>
-  checkout: (quote: Quote, who: Who) => Promise<{ url: string }>
+  checkout: (
+    quote: Quote,
+    who: Who,
+    urls?: { success: string; cancel: string },
+  ) => Promise<{ url: string }>
   payment: (order: Order) => Promise<Order['print_paid']>
   file: (blob: string) => Promise<{ base64: string; mime: string }>
   /** A signed address the file is read at for a while, where its bytes are
@@ -431,6 +436,9 @@ let purchased = async (
     throw new InputError('Request a print quote first')
   }
   let quote: Quote = JSON.parse(row.service_quote.snapshot)
+  if (quote.shippingOptions) {
+    throw new InputError('Open the shared checkout to buy this book')
+  }
   if (
     quote.buyer !== person || quote.seller !== who.seller ||
     (args.document != null && args.document !== quote.document &&
@@ -495,6 +503,7 @@ export let step = async (
   ports: ServicePorts,
   orderId: string,
 ): Promise<Summary> => {
+  if (await receiveCheckout(ports, orderId)) await schedule(ports, orderId)
   let order = await ports.orders.read(orderId)
   if (!order.print_paid) {
     let paid = await ports.payment(order)

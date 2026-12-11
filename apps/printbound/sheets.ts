@@ -21,6 +21,7 @@ import {
 } from '@yaks/ui/parts'
 import { Desk, Proof, Slip } from './site/parts.ts'
 import { said, settled } from './status.ts'
+import { previewPath, seen } from './preview-view.ts'
 
 type File = { blob: string }
 type Leaf = File & {
@@ -61,12 +62,14 @@ export type Row = {
   }
   book_prepared?: {
     document?: {
+      id: string
       pages: Leaf[]
       interior: File
       cover: File
       specification?: Trim
     }
   }
+  book_preview?: { key: string; document: string }
   book_quote?: { quote?: Quoted }
   book_quoting?: { request: string }
   book_receipt?: { receipt?: Ordered }
@@ -79,6 +82,9 @@ export type Does = Record<
   | 'typed'
   | 'keep'
   | 'prepare'
+  | 'sharePreview'
+  | 'copyPreview'
+  | 'revokePreview'
   | 'upload'
   | 'quote'
   | 'purchase'
@@ -280,15 +286,43 @@ let Checks = (
   )
 }
 
-// What a page is called under its picture.
-let seen = (page: { role: string; number: number }) =>
-  page.role == 'cover' ? 'Cover' : `Page ${page.number}`
-
 let pdf = (href: string, words: string) =>
   h(Button, { href, target: '_blank', rel: 'noopener' }, words)
 
+let SharePreview = ({ book, on }: { book: Row | null; on: Does }) => {
+  let shared = book?.book_preview, document = book?.book_prepared?.document
+  if (!shared && !document) return null
+  return h(
+    Proof.Files,
+    {},
+    shared?.key && [
+      h(Button, {
+        href: previewPath(shared.key),
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      }, 'Open shared preview'),
+      h(
+        Button,
+        { type: 'button', onClick: on.copyPreview },
+        'Copy preview link',
+      ),
+      h(
+        Button,
+        { type: 'button', onClick: on.revokePreview },
+        'Revoke preview link',
+      ),
+    ],
+    document && shared?.document !== document.id &&
+      h(
+        Button,
+        { type: 'button', onClick: on.sharePreview },
+        shared?.key ? 'Update preview link' : 'Create preview link',
+      ),
+  )
+}
+
 // The composed pages to check, once the book is prepared.
-let Review = ({ book }: { book: Row | null }) => {
+let Review = ({ book, on }: { book: Row | null; on: Does }) => {
   let doc = book?.book_prepared?.document, id = book?.entity.eid ?? ''
   if (!doc) {
     return h(
@@ -298,6 +332,7 @@ let Review = ({ book }: { book: Row | null }) => {
       prose(
         'Press Preview my book to see every page as it will print. You check them before you get a price.',
       ),
+      h(SharePreview, { book, on }),
     )
   }
   return h(
@@ -332,6 +367,7 @@ let Review = ({ book }: { book: Row | null }) => {
         pdf(file(id, doc.interior.blob), 'Open the pages (PDF)'),
         pdf(file(id, doc.cover.blob), 'Open the cover (PDF)'),
       ),
+      h(SharePreview, { book, on }),
     ),
   )
 }
@@ -502,7 +538,7 @@ export let Book: FunctionComponent<{ book: Row | null; on: Does }> = (
       h(Desk.Back, { href: 'studio', 'data-route': '' }, '← Your books'),
       h(Desk.Title, {}, book ? book.doc.title : 'Make a book'),
     ),
-    h(Desk.Spread, {}, h(Source, { book, on }), h(Review, { book })),
+    h(Desk.Spread, {}, h(Source, { book, on }), h(Review, { book, on })),
     book?.book_prepared?.document && h(
       Desk.Spread,
       {},

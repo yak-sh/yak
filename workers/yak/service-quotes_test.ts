@@ -1,7 +1,8 @@
 import type { Line } from '@yaks/query'
-import { equal, test, throws } from '@yaks/testing'
+import { equal, match, test, throws } from '@yaks/testing'
 import type { Paid, Quote } from '@yaks/host/payments'
 import { graph } from '@yaks/graph'
+import { mint } from '@yaks/graph/identity'
 import { ram } from '@yaks/ram'
 import { appVocab } from './vocab.ts'
 import {
@@ -11,6 +12,7 @@ import {
   quotedOrder,
   quotedSale,
   readQuote,
+  validQuote,
 } from './service-quotes.ts'
 import type { Meta } from '@yaks/platform/meta'
 
@@ -143,4 +145,99 @@ test('a checkout retry keeps the original fee and provider parameters', async ()
   })
   equal(next, first)
   equal(next.bps, 250)
+})
+
+let options: Extract<Quote, { shippingOptions: unknown }> = {
+  ...quote,
+  id: mint(),
+  destination: undefined,
+  shipping: undefined,
+  tax: undefined,
+  total: undefined,
+  shippingOptions: [
+    { id: 'ground', name: 'Ground', cents: 500 },
+    { id: 'air', name: 'Air', cents: 1250 },
+  ],
+}
+let hosted = {
+  space: id(6),
+  app: 'printbound',
+  bps: 0,
+  done: 'https://seller/ok',
+  cancel: 'https://seller/back',
+}
+let collected = quotedSale(options, hosted)
+let destination = {
+  ...quote.destination,
+  address: { ...quote.destination.address, state: 'TX' },
+  phone: '+15125550100',
+}
+let shipped: Paid = {
+  ...paid,
+  total: 3250,
+  tags: collected.tags,
+  delivery: { destination, level: 'air', cents: 1250 },
+}
+
+test('a hosted collected quote charges for the selected rate and records the verified delivery', () => {
+  equal(collected.lines, [{ name: 'My book × 2', cents: 2000, qty: 1 }])
+  equal(collected.destination, undefined)
+  equal(collected.shippingOptions, options.shippingOptions)
+  match(quotedOrder(options, shipped), {
+    shipping_level: 'air',
+    shipping_cents: 1250,
+    tax_cents: 0,
+    destination,
+  })
+  for (
+    let changed of [
+      { total: 2500 },
+      { delivery: undefined },
+      { delivery: { ...shipped.delivery!, cents: 500 } },
+      { delivery: { ...shipped.delivery!, level: 'unquoted' } },
+      {
+        delivery: {
+          ...shipped.delivery!,
+          destination: { ...destination, phone: undefined },
+        },
+      },
+    ]
+  ) throws(() => quotedOrder(options, { ...shipped, ...changed }))
+  throws(() =>
+    validQuote({
+      ...options,
+      shippingOptions: [options.shippingOptions[0], options.shippingOptions[0]],
+    })
+  )
+})
+
+// Both readers see the empty slot before either gets to write it.
+let together = (store: Meta): Meta => {
+  let access = Promise.withResolvers<void>(), readers = 0
+  return {
+    ...store,
+    query: async (q, opts) => {
+      let read = await store.query(q, opts)
+      readers += 1
+      if (readers === 2) access.resolve()
+      await access.promise
+      return read
+    },
+  }
+}
+
+test('concurrent opens keep one immutable quote and one frozen provider request', async () => {
+  let saved = { ...options, id: mint() }
+  let issuing = together(store)
+  equal(
+    await Promise.all([issueQuote(issuing, saved), issueQuote(issuing, saved)]),
+    [saved, saved],
+  )
+  let opening = together(store)
+  let [first, second] = await Promise.all([
+    checkoutQuote(opening, saved, hosted),
+    checkoutQuote(opening, saved, { ...hosted, email: 'changed@example.com' }),
+  ])
+  equal(first, second)
+  equal(first.key, saved.id)
 })

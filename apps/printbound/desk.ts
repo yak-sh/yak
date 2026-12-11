@@ -14,6 +14,7 @@
 import { type ComponentChild, Fragment, h, render } from 'preact'
 import { Book, type Does, type Row, Said, Shelf } from './sheets.ts'
 import type { router } from '@yaks/client/router'
+import { previewPath } from './preview-view.ts'
 
 type Typed = Record<string, unknown>
 type Asked = <T = unknown>(name: string, value?: object) => Promise<T>
@@ -249,11 +250,16 @@ export let start = async (root: Element, page: Page) => {
       }
     }
   // A pressed button waits for what it asked before it can be pressed again.
-  let pressed = (act: () => Promise<unknown>) => async (event: Event) => {
+  let pressed = (act: () => Promise<unknown>, saveDraft = false) =>
+  async (
+    event: Event,
+  ) => {
     let button = event.currentTarget as HTMLButtonElement
     button.disabled = true
+    let typed = paced !== null
     drop()
     try {
+      if (saveDraft && typed) await save()
       await act()
     } catch (error) {
       fail(error as Error)
@@ -266,6 +272,14 @@ export let start = async (root: Element, page: Page) => {
       await request(name, { id: book!.entity.eid })
       await open()
     })
+  let previewLink = (name: string, message: string) =>
+    pressed(async () => {
+      let id = book!.entity.eid
+      await request(name, { id })
+      if (pageId !== id) return
+      await open()
+      tell(message)
+    }, true)
 
   // A chosen file is kept as the book's: the book is saved first, under the
   // file's name when it has no title yet.
@@ -319,6 +333,21 @@ export let start = async (root: Element, page: Page) => {
       tell('Laying out your pages…')
       await preparation(id)
     }),
+    sharePreview: previewLink('share-preview', 'Preview link ready to share.'),
+    revokePreview: previewLink('revoke-preview', 'Preview link revoked.'),
+    copyPreview: () => {
+      let key = book?.book_preview?.key
+      if (!key) return
+      let clipboard = root.ownerDocument.defaultView?.navigator.clipboard
+      let failCopy = () =>
+        tell('Open the shared preview to copy its address.', true)
+      if (!clipboard) return failCopy()
+      let at = new URL(previewPath(key), root.ownerDocument.baseURI)
+      void clipboard.writeText(at.href).then(
+        () => tell('Preview link copied.'),
+        failCopy,
+      )
+    },
     quote: sent(async (form) => {
       let { quantity, ...address } = read(form)
       let id = book!.entity.eid

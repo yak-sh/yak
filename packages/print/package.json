@@ -8,6 +8,7 @@
     "./products": "./layout.ts",
     "./lulu": "./lulu.ts",
     "./service": "./service.ts",
+    "./shared-checkout": "./shared-checkout.ts",
     "./runtime": "./runtime.ts",
     "./document": "./document.ts",
     "./render": "./render.ts",
@@ -28,6 +29,9 @@
       "browser"
     ],
     "./service": [
+      "browser"
+    ],
+    "./shared-checkout": [
       "browser"
     ],
     "./runtime": [

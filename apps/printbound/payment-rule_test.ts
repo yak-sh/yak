@@ -13,6 +13,10 @@ let vocab = loadVocab({
       properties: { quote: { type: 'string', ref: 'entity' } },
     },
     print_order: { component: true, properties: {} },
+    print_quote: {
+      component: true,
+      properties: { checkout: { type: 'string' } },
+    },
     print_expired: { component: true, properties: {} },
     print_payment_seen: { component: true, properties: {} },
     tool: { component: true, properties: { name: { type: 'string' } } },
@@ -26,19 +30,22 @@ let vocab = loadVocab({
   },
 })
 
-test('late verified payment queues its expired print order once despite duplicate callbacks', async () => {
+let paymentStore = () => {
   let g = graph({
     vocab,
     storage: ram(vocab),
     plugins: [{
       name: 'payment',
-      declared: [{
-        name: 'print_payment_ready',
-        match: manifest.$defs.print_payment_ready.match,
-      }],
+      declared: (['print_payment_ready', 'print_checkout_paid'] as const)
+        .map((name) => ({ name, match: manifest.$defs[name].match })),
     }],
   })
   g.install()
+  return g
+}
+
+test('late verified payment queues its expired print order once despite duplicate callbacks', async () => {
+  let g = paymentStore()
   let order = crypto.randomUUID(),
     payment = crypto.randomUUID(),
     step = crypto.randomUUID()
@@ -59,4 +66,26 @@ test('late verified payment queues its expired print order once despite duplicat
   equal((await g.read('.print_payment_seen')).map((row) => row.entity.eid), [
     payment,
   ])
+})
+
+test('a shared checkout queues fulfillment only once its platform payment arrives', async () => {
+  let g = paymentStore()
+  let [checkout, quote, step, payment] = Array.from(
+    { length: 4 },
+    () => crypto.randomUUID(),
+  )
+  await g.apply([
+    { entity: { eid: quote }, print_quote: { checkout } },
+    { entity: { eid: step }, tool: { name: 'print_step' } },
+  ])
+  equal(await g.read('.call'), [])
+  equal(await g.read('.print_order'), [])
+  let callback = [{ entity: { eid: payment }, order: { quote } }]
+  await g.apply(callback)
+  await g.apply(callback)
+  await g.apply([{ entity: { eid: quote }, print_order: {} }])
+  equal((await g.read('.call')).map((row) => row.call), [{
+    to: step,
+    source: quote,
+  }])
 })

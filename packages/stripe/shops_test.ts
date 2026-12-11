@@ -614,6 +614,32 @@ test('a physical checkout fixes its shipping address and charge, with retry iden
   equal('shipping_address_collection[allowed_countries][0]' in body, false)
 })
 
+test('a hosted book checkout lets Stripe collect a US address, phone and choice of shipping', async () => {
+  using s = stripe(() => ({ url: 'https://checkout.stripe.com/book' }))
+  let rates = [
+    { id: 'MAIL', name: 'Standard', cents: 600 },
+    { id: 'EXPRESS', name: 'Express', cents: 3600 },
+  ]
+  await lent.checkout('', {
+    ...sale,
+    shippingOptions: rates,
+    tags: { ...sale.tags, collect_shipping: 'true' },
+  })
+  let body = s.asked[0].body
+  equal(body['payment_method_types[0]'], 'card')
+  equal(body['adaptive_pricing[enabled]'], 'false')
+  equal(body['shipping_address_collection[allowed_countries][0]'], 'US')
+  equal(body['phone_number_collection[enabled]'], 'true')
+  equal(body['metadata[collect_shipping]'], 'true')
+  equal('payment_intent_data[shipping][address][line1]' in body, false)
+  for (let [index, rate] of rates.entries()) {
+    let key = `shipping_options[${index}][shipping_rate_data]`
+    equal(body[`${key}[display_name]`], rate.name)
+    equal(body[`${key}[fixed_amount][amount]`], String(rate.cents))
+    equal(body[`${key}[metadata][level]`], rate.id)
+  }
+})
+
 test('a merchant refund keeps its retry key and reverses its application fee proportionally', async () => {
   let calls = 0
   using s = stripe(() =>

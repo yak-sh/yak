@@ -54,6 +54,7 @@ export type Book = Bundle & {
   book_source: Source
   book_preparation?: { source: string; document: string }
   book_prepared?: { source: string; document: Document }
+  book_preview?: { key: string; document: string }
   book_quote?: { quote: Quote }
   book_quoting?: { request: string; document: string }
   book_receipt?: { receipt: Receipt }
@@ -100,7 +101,7 @@ export let studio = (db: Store, service: Service) => {
     let [row] = await db.query(
       `.entity.eid=${
         identifier(id)
-      }&.book_source&?doc&?book_prepared&?book_quote&?book_quoting&?book_receipt&?book_preparation`,
+      }&.book_source&?doc&?book_prepared&?book_quote&?book_quoting&?book_receipt&?book_preparation&?book_preview`,
     ) as Book[]
     if (!row || !allowed(row.book_source, caller)) {
       throw new Refusal('That saved book is not available.', 403)

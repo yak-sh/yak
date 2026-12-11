@@ -109,6 +109,12 @@
   gap: var(--half-gap);
 }
 
+.Proof_More {
+  color: var(--link);
+  cursor: pointer;
+  padding-block: var(--half-gap);
+}
+
 /* What a quote or an order comes to: each line its name, small and muted,
    across from its value, ruled off from the next; the total in the heading's
    face. */

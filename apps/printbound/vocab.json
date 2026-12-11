@@ -52,6 +52,17 @@
       "component": true,
       "type": "object"
     },
+    "book_preview": {
+      "description": "A private bearer key to the last prepared edition shared from this studio book.",
+      "properties": {
+        "key": { "type": "string", "index": true },
+        "document": { "type": "string", "ref": "entity", "death": "detach" }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
     "book_quote": {
       "description": "The exact destination quote selected for this reviewed document.",
       "properties": {
@@ -160,6 +171,11 @@
       "rule": true,
       "description": "A verified paid platform order restarts its print fulfillment, including late payment callbacks after quote expiry.",
       "match": "$payment .order.quote=$quote, +!print_payment_seen; $quote .print_order; $step .tool.name=print_step; +call.to=$step, +call.source=$quote"
+    },
+    "print_checkout_paid": {
+      "rule": true,
+      "description": "A verified payment for a shared checkout starts print fulfillment from the delivery details Stripe collected.",
+      "match": "$payment .order.quote=$quote, +!print_payment_seen; $quote .print_quote.checkout, !print_order; $step .tool.name=print_step; +call.to=$step, +call.source=$quote"
     },
     "prepare": {
       "tool": true,
@@ -504,6 +520,26 @@
         }
       },
       "worker": "/service/quote_step"
+    },
+    "share_checkout": {
+      "tool": true,
+      "floor": "editor",
+      "description": "Create a private checkout link for one prepared book. The link shows its preview and price, and Stripe takes payment and collects delivery details. Pass the issued reference quote ID for each shipping option, using multiple destinations to cover price differences.",
+      "input": {
+        "book": {
+          "type": "string",
+          "description": "The saved studio book's ID."
+        },
+        "document": {
+          "type": "string"
+        },
+        "references": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["book", "document", "references"],
+      "worker": "/service/share_checkout"
     },
     "print_quoting_exception": {
       "rule": true,

@@ -5,7 +5,13 @@
 import { derivedEid } from '@yaks/graph/identity'
 import { type Quote } from '@yaks/host/payments'
 import { type Order, type Review } from './fulfillment.ts'
-import { type Cost, lulu, type Printer, type Receipt } from './lulu.ts'
+import {
+  type Cost,
+  lulu,
+  type Printer,
+  ProviderError,
+  type Receipt,
+} from './lulu.ts'
 import { type Binding, Refusal, type Store, store } from '@yaks/store'
 import { repository } from './orders.ts'
 import { documents } from './render.ts'
@@ -13,6 +19,8 @@ import { products } from './layout.ts'
 import { advance, type Draft, type PageSource, start } from './document.ts'
 import { type ServicePorts } from './service.ts'
 import { InputError } from './refusal.ts'
+import { price, type Pricing } from './pricing.ts'
+import { checkoutRate } from './shared-checkout.ts'
 
 /** What the app's worker is handed: its graph and its Lulu connection's
  * sentinels, used under the binding `LULU`. */
@@ -63,6 +71,8 @@ type Sale = {
     total_cents: number
     currency: string
     status: string
+    shipping_cents?: number
+    shipping_level?: string
   }
 }
 let json = async <T>(
@@ -186,6 +196,66 @@ export let fixturePrinter = (store: Store, now: () => string): Printer => {
 export let APPROVE = 'Send it to Lulu'
 export let REJECT = 'Cancel and refund'
 
+let contiguous = new Set(
+  'AL AZ AR CA CO CT DE DC FL GA ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'
+    .split(' '),
+)
+
+let dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`
+
+let checkDelivery = async (
+  printer: Printer,
+  print: Order['print_order']['print'],
+  paid: number,
+  pricing: Pricing,
+  product: string,
+) => {
+  let unsupported =
+    'This shipping option is unavailable for the address from Stripe.'
+  if (
+    print.address.country_code !== 'US' ||
+    !contiguous.has(print.address.state_code ?? '')
+  ) {
+    return {
+      blocked: true,
+      note: 'The delivery address is outside the contiguous US.',
+    }
+  }
+  try {
+    let level = (await printer.levels(print)).find((level) =>
+      level.level === print.shipping
+    )
+    if (!level) return { blocked: true, note: unsupported }
+    let cost = await printer.quote(print)
+    let expected =
+      price(pricing, cost.subtotal - cost.shipping, product, print.quantity) +
+      cost.shipping + cost.tax
+    let shortfall = expected - paid
+    let blocked = shortfall > 300 || cost.total > paid
+    return {
+      blocked,
+      arrival: level.arrival,
+      note:
+        `Lulu's delivered cost is ${
+          dollars(cost.total)
+        }. The live PrintBound price for this address would be ${
+          dollars(expected)
+        }.` +
+        (shortfall > 0
+          ? ` The fixed rate collected ${dollars(shortfall)} less.`
+          : ''),
+    }
+  } catch (error) {
+    if (
+      error instanceof InputError ||
+      error instanceof ProviderError && [400, 422].includes(error.status ?? 0)
+    ) {
+      return { blocked: true, note: unsupported }
+    }
+    throw error
+  }
+}
+
 /** The seller's review of one paid order: a decision in the reviewer's
  * Updates (the space owner's when the seller names none), asked once,
  * whose answer the next fulfillment step reads. */
@@ -194,17 +264,24 @@ let review = async (
   order: Order,
   reviewer: string | undefined,
   seller: Seller,
+  printer: Printer,
+  pricing: Pricing,
 ): Promise<Review> => {
   let decision = derivedEid(
     JSON.stringify([`${key(seller)} review`, order.entity.eid]),
   )
-  let [asked] = await store.query<{ decided?: { choice?: string } }>(
-    `.entity.eid=${decision}&?decided`,
+  let [asked] = await store.query<{
+    decided?: { choice?: string }
+    decision?: { choices: { label: string }[] }
+  }>(
+    `.entity.eid=${decision}&?decision&?decided`,
   )
   if (asked) {
     let choice = asked.decided?.choice
     return {
-      verdict: choice === APPROVE
+      verdict: choice === APPROVE && asked.decision?.choices.some((c) =>
+          c.label === APPROVE
+        )
         ? 'approved'
         : choice === REJECT
         ? 'rejected'
@@ -213,13 +290,29 @@ let review = async (
     }
   }
   let [row] = await store.query<
-    { service_quote: { snapshot: string }; print_quote?: { arrival?: object } }
+    {
+      service_quote: { snapshot: string }
+      print_quote?: {
+        arrival?: object
+        manifest: { specification: { id: string } }
+      }
+    }
   >(`.entity.eid=${order.print_order.quote}`)
   let quote: Quote = JSON.parse(row.service_quote.snapshot)
   let { print, manifest } = order.print_order, a = print.address
+  let paid = order.print_paid!.total
+  let delivery = quote.shippingOptions
+    ? await checkDelivery(
+      printer,
+      print,
+      paid,
+      pricing,
+      row.print_quote!.manifest.specification.id,
+    )
+    : undefined
   let file = (blob: string) =>
     new URL(`api/pay/artifacts/${encodeURIComponent(blob)}`, seller.base).href
-  let arrival = row.print_quote?.arrival as
+  let arrival = (delivery?.arrival ?? row.print_quote?.arrival) as
     | { earliest: string; latest: string }
     | undefined
   await store.apply([{
@@ -238,24 +331,29 @@ let review = async (
           arrival
             ? ` (Lulu expects ${arrival.earliest} to ${arrival.latest})`
             : ''
-        }. Paid ${
-          (quote.total / 100).toFixed(2)
-        } ${quote.currency.toUpperCase()}.`,
+        }. Paid ${(paid / 100).toFixed(2)} ${quote.currency.toUpperCase()}.`,
+        ...(delivery ? [delivery.note] : []),
         `Interior: ${file(manifest.interior.blob)}`,
         `Cover: ${file(manifest.cover.blob)}`,
       ].join('\n\n'),
       choices: [
-        {
-          label: APPROVE,
-          description:
-            `These files print as they are; Lulu charges the ${seller.name} account.`,
-        },
+        ...delivery?.blocked
+          ? [{
+            label: 'Keep on hold',
+            description:
+              'Leave the order open while you check the delivery details.',
+          }]
+          : [{
+            label: APPROVE,
+            description:
+              `These files print as they are; Lulu charges the ${seller.name} account.`,
+          }],
         {
           label: REJECT,
           description: 'Nothing is printed and the buyer is refunded in full.',
         },
       ],
-      recommended: APPROVE,
+      recommended: delivery?.blocked ? REJECT : APPROVE,
     },
     print_review: { order: order.entity.eid },
   }])
@@ -409,8 +507,14 @@ export let runtime = async (
         `.entity.eid=${order.print_order.quote}`,
       )
       let quote: Quote = JSON.parse(row.service_quote.snapshot)
+      let expected = quote.shippingOptions
+        ? quote.subtotal +
+          (quote.shippingOptions.find((rate) =>
+            rate.id === order.print_order.print.shipping
+          )?.cents ?? NaN)
+        : quote.total
       if (
-        !order.print_paid?.payment || order.print_paid.total !== quote.total ||
+        !order.print_paid?.payment || order.print_paid.total !== expected ||
         order.print_paid.currency !== quote.currency ||
         order.print_order.person !== quote.buyer ||
         order.print_order.manifest.revision !== quote.revision
@@ -422,6 +526,7 @@ export let runtime = async (
         if (!current) {
           throw new Error('Print fulfillment lost its platform sale')
         }
+        if (quote.shippingOptions) checkoutRate(quote, current.order)
         if (!['paid', 'restored'].includes(current.order.status)) {
           await ports.orders.patch(order.entity.eid, {
             print_payment_blocked: { at: now(), reason: current.order.status },
@@ -439,7 +544,14 @@ export let runtime = async (
     review: (order) =>
       preview
         ? Promise.resolve({ verdict: 'approved', decision: 'preview' })
-        : review(graph, order, settings.reviewer, seller),
+        : review(
+          graph,
+          order,
+          settings.reviewer,
+          seller,
+          printer,
+          ports.pricing,
+        ),
     begin: (draft) => {
       if (!settings.font && !(draft.interior && draft.cover)) {
         return unready(env, seller, 'has no font in print_service').then(
@@ -484,7 +596,7 @@ export let runtime = async (
     issue: async (quote) =>
       (await json<{ quote: Quote }>(seller.name, env.APP, '/pay/quotes', quote))
         .quote,
-    checkout: async (quote) => {
+    checkout: async (quote, _who, urls) => {
       if (preview) {
         await graph.apply([{
           entity: { eid: quote.id },
@@ -497,8 +609,8 @@ export let runtime = async (
       return json(seller.name, env.APP, '/pay/checkout', {
         quote: quote.id,
         // The payment endpoint resolves these against the app's public root.
-        success: seller.success(quote.id),
-        cancel: seller.cancel,
+        success: urls?.success ?? seller.success(quote.id),
+        cancel: urls?.cancel ?? seller.cancel,
       })
     },
     payment: async (order) => {
@@ -506,6 +618,11 @@ export let runtime = async (
         { service_quote: { snapshot: string }; print_preview_paid?: object }
       >(`.entity.eid=${order.print_order.quote}`)
       let quote: Quote = JSON.parse(quoted.service_quote.snapshot)
+      if (quote.shippingOptions) {
+        throw new Error(
+          'Shared checkout payment must be received with its delivery details',
+        )
+      }
       if (preview) {
         return quoted.print_preview_paid
           ? {

@@ -316,26 +316,42 @@ export type Shipping = {
   }
 }
 
+/** A delivery option fixed by the seller before hosted Checkout opens. */
+export type ShippingRate = { id: string; name: string; cents: number }
+
 /** An immutable seller quote. All amounts are in the currency's smallest unit;
- * subtotal covers the complete quantity, and total includes shipping and tax. */
-export type Quote = {
-  id: string
-  buyer: string
-  source: string
-  seller: string
-  document: string
-  revision: string
-  specification: string
-  name: string
-  quantity: number
-  currency: string
-  destination: Shipping
-  shipping: { id: string; name: string; cents: number }
-  subtotal: number
-  tax: number
-  total: number
-  expires: string
-}
+ * subtotal covers the complete quantity. */
+export type Quote =
+  & {
+    id: string
+    buyer: string
+    source: string
+    seller: string
+    document: string
+    revision: string
+    specification: string
+    name: string
+    quantity: number
+    currency: string
+    subtotal: number
+    expires: string
+  }
+  & (
+    | {
+      destination: Shipping
+      shipping: ShippingRate
+      tax: number
+      total: number
+      shippingOptions?: never
+    }
+    | {
+      shippingOptions: ShippingRate[]
+      destination?: never
+      shipping?: never
+      tax?: never
+      total?: never
+    }
+  )
 
 /** A hosted checkout on a seller's account: paid once, or, where it says
  * how often, a subscription that charges its lines again each period until
@@ -346,6 +362,7 @@ export type Sale = {
   /** A fixed physical quote; the provider does not offer address edits. */
   destination?: Shipping
   shipping?: { name: string; cents: number }
+  shippingOptions?: ShippingRate[]
   expires?: string
   lines: Line[]
   currency: string
@@ -415,6 +432,8 @@ export type Paid = {
   email: string
   /** the name the buyer gave, where the checkout asked for one */
   name?: string
+  /** The recipient and fixed shipping rate selected in hosted Checkout. */
+  delivery?: { destination: Shipping; level: string; cents: number }
   /** Time and mode of the provider event that confirmed a gift. */
   gift?: { at: string; live: boolean }
   /** what the checkout carried ({@link Sale.tags}) */

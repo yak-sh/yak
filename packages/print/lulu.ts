@@ -80,7 +80,11 @@ type Wire = {
   shipping_cost?: { total_cost_excl_tax?: string }
   name?: string
 }
-export class ProviderError extends Error {}
+export class ProviderError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+  }
+}
 
 /** What a failed answer said, short: Lulu's error, or the egress's refusal,
  * neither of which holds a credential. */
@@ -94,7 +98,10 @@ let failure = async (response: Response, what: string) => {
   return response.status == 403 &&
       text.startsWith('yaks.app refused this call:')
     ? new AccessError(`The printer cannot be reached for you: ${text}`)
-    : new ProviderError(`${what} failed (${response.status}): ${text}`)
+    : new ProviderError(
+      `${what} failed (${response.status}): ${text}`,
+      response.status,
+    )
 }
 
 export let cents = (value: unknown): number => {

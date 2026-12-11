@@ -9,6 +9,7 @@ import kitSelect from '@yaks/ui/Select.css' with { type: 'text' }
 import kitForm from '@yaks/ui/Form.css' with { type: 'text' }
 import kitDrop from '@yaks/ui/Drop.css' with { type: 'text' }
 import kitNotice from '@yaks/ui/Notice.css' with { type: 'text' }
+import kitErrorNotice from '@yaks/ui/ErrorNotice.css' with { type: 'text' }
 import kitRows from '@yaks/ui/Rows.css' with { type: 'text' }
 import kitCard from '@yaks/ui/Card.css' with { type: 'text' }
 import kitCards from '@yaks/ui/Cards.css' with { type: 'text' }
@@ -34,6 +35,7 @@ let parts = {
   [ui + 'Form.css']: kitForm,
   [ui + 'Drop.css']: kitDrop,
   [ui + 'Notice.css']: kitNotice,
+  [ui + 'ErrorNotice.css']: kitErrorNotice,
   [ui + 'Rows.css']: kitRows,
   [ui + 'Card.css']: kitCard,
   [ui + 'Cards.css']: kitCards,

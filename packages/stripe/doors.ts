@@ -13,7 +13,12 @@
 import type { Door, Heard } from '@yaks/host/payments'
 import { ours, refusal } from '@yaks/hook'
 import { changed, type Options as Priced } from './plans.ts'
-import { housed, type Options as Shopping, shopped } from './shops.ts'
+import {
+  housed,
+  type Options as Shopping,
+  shopped,
+  withDelivery,
+} from './shops.ts'
 
 /** What a config gives the provider: the plans' key, clock and prices, the
  * shops' Connect client, and each door's signing secret by its name. A door
@@ -24,7 +29,7 @@ export type Options = Priced & Shopping & {
 
 let door = (
   secret: () => string | undefined,
-  read: (event: unknown) => Heard,
+  read: (event: unknown) => Heard | Promise<Heard>,
   options: Options,
 ): Door =>
 async (request) => {
@@ -40,13 +45,14 @@ async (request) => {
   )
   return why
     ? { refused: why, ours: ours(why) }
-    : { heard: read(JSON.parse(raw)) }
+    : { heard: await read(JSON.parse(raw)) }
 }
 
 /** Stripe's doors, each secret read from `options` as a request arrives. */
 export let doors = (options: Options): Record<string, Door> => {
   let plan = changed(options)
-  let shop = shopped(options)
+  let sale = shopped(options)
+  let shop = (event: unknown) => withDelivery(options, sale(event))
   return {
     webhook: door(
       () => options.doors?.webhook,

@@ -5,6 +5,11 @@
       "description": "A verified paid platform order restarts its print fulfillment, including late payment callbacks after quote expiry.",
       "match": "$payment .order.quote=$quote, +!print_payment_seen; $quote .print_order; $step .tool.name=print_step; +call.to=$step, +call.source=$quote"
     },
+    "print_checkout_paid": {
+      "rule": true,
+      "description": "Verified payment materializes a shared print checkout with the delivery details collected at payment.",
+      "match": "$payment .order.quote=$quote, +!print_payment_seen; $quote .print_quote.checkout, !print_order; $step .tool.name=print_step; +call.to=$step, +call.source=$quote"
+    },
     "print_step": {
       "tool": true,
       "discoverable": false,

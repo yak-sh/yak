@@ -18,6 +18,17 @@ export default {
     try {
       request = relative(request)
       let path = new URL(request.url).pathname
+      if (path === '/preview') {
+        let { previewDoor } = await import('./preview.ts')
+        return await previewDoor(request, env)
+      }
+      if (path === '/checkout' || path === '/service/share_checkout') {
+        let { checkoutDoor, shareDoor } = await import('./checkout.ts')
+        return await (path === '/checkout' ? checkoutDoor : shareDoor)(
+          request,
+          env,
+        )
+      }
       if (SERVICE.test(path)) {
         let [{ printService }, { runtime }] = await Promise.all([
           import('@yaks/print/service'),

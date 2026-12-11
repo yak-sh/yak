@@ -1,6 +1,7 @@
 // A seller's immutable document quote, persisted before any payment is asked.
 import { line } from '@yaks/query'
-import type { Paid, Quote, Sale } from '@yaks/host/payments'
+import type { Paid, Quote, Sale, Shipping } from '@yaks/host/payments'
+import { Stale } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Meta } from '@yaks/platform/meta'
 import { refuse as refusal } from '@yaks/tools/arguments'
@@ -25,32 +26,66 @@ let sorted = (value: unknown): unknown =>
 export let snapshot = (quote: Quote): string => JSON.stringify(sorted(quote))
 export let quoteHash = (quote: Quote): string => sha256(snapshot(quote))
 let cents = (n: number) => Number.isSafeInteger(n) && n >= 0
-let eid = (s: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(s)
+let eid = (s: unknown) =>
+  typeof s == 'string' &&
+  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(s)
+let text = (s: unknown): s is string => typeof s == 'string' && !!s.trim()
+
+let completeAddress = (destination: Shipping): boolean => {
+  let a = destination?.address
+  return text(destination?.name) && text(a?.line1) && text(a?.city) &&
+    text(a?.postal_code) && text(a?.country) && /^[A-Z]{2}$/.test(a.country)
+}
+
+let fixedOptions = (q: Quote) => {
+  let options = q.shippingOptions
+  if (
+    q.currency !== 'usd' || q.destination !== undefined ||
+    q.shipping !== undefined || q.tax !== undefined || q.total !== undefined ||
+    !cents(q.subtotal) || q.subtotal === 0 || !Array.isArray(options) ||
+    options.length < 1 || options.length > 5 ||
+    !options.every((option) =>
+      option && text(option.id) && option.id.length <= 500 &&
+      text(option.name) && cents(option.cents) &&
+      cents(q.subtotal + option.cents)
+    ) || new Set(options.map((option) => option.id)).size !== options.length
+  ) {
+    refuse(
+      'a collected quote requires a USD subtotal and distinct shipping rates',
+    )
+  }
+}
+
+let exactPrice = (q: Extract<Quote, { destination: Shipping }>) => {
+  if (!completeAddress(q.destination)) {
+    refuse('a verified delivery address is required')
+  }
+  if (
+    !q.shipping?.id || !q.shipping.name ||
+    ![q.subtotal, q.shipping.cents, q.tax, q.total].every(cents) ||
+    q.total <= 0 || q.total != q.subtotal + q.shipping.cents + q.tax
+  ) refuse('quote total must include its subtotal, shipping and tax')
+}
 
 /** Checks the seller's complete quote, never a price posted by the buyer. */
 export let validQuote = (q: Quote): Quote => {
   if (!q || ![q.id, q.buyer, q.source, q.seller, q.document].every(eid)) {
     refuse('a quote must identify its buyer, source, seller and document')
   }
-  if (!q.name || !q.specification || !/^[0-9a-f]{64}$/i.test(q.revision)) {
+  if (
+    !text(q.name) || !text(q.specification) || !text(q.revision) ||
+    !/^[0-9a-f]{64}$/i.test(q.revision)
+  ) {
     refuse('a quote must name the document revision and print specification')
   }
   if (!Number.isSafeInteger(q.quantity) || q.quantity < 1) {
     refuse('invalid quantity')
   }
-  if (!/^[a-z]{3}$/.test(q.currency)) refuse('invalid quote currency')
-  let a = q.destination?.address
-  if (
-    !q.destination?.name || !a?.line1 || !a.city || !a.postal_code ||
-    !/^[A-Z]{2}$/.test(a.country)
-  ) refuse('a verified delivery address is required')
-  if (
-    !q.shipping?.id || !q.shipping.name ||
-    ![q.subtotal, q.shipping.cents, q.tax, q.total].every(cents) ||
-    q.total <= 0 || q.total != q.subtotal + q.shipping.cents + q.tax
-  ) {
-    refuse('quote total must include its subtotal, shipping and tax')
+  if (!text(q.currency) || !/^[a-z]{3}$/.test(q.currency)) {
+    refuse('invalid quote currency')
   }
+  if (q.shippingOptions !== undefined) fixedOptions(q)
+  else exactPrice(q)
   if (!Number.isFinite(Date.parse(q.expires))) refuse('invalid quote expiry')
   return q
 }
@@ -60,19 +95,25 @@ export let validQuote = (q: Quote): Quote => {
 export let issueQuote = async (store: Meta, quote: Quote): Promise<Quote> => {
   validQuote(quote)
   let hash = quoteHash(quote)
-  let [old] = await store.query(line`.entity.eid=${quote.id}`) as Quoted[]
-  if (old) {
-    if (old.service_quote?.hash != hash) {
+  let saved = async () => {
+    let [row] = await store.query(line`.entity.eid=${quote.id}`) as Quoted[]
+    if (!row?.service_quote) return false
+    if (row.service_quote.hash != hash) {
       refuse('a quote cannot be changed; issue a new quote')
     }
-    return quote
+    return true
   }
-  await store.apply([{
-    entity: { eid: quote.id },
-    service_quote: { snapshot: snapshot(quote), hash },
-    sale_access: { buyer: quote.buyer },
-    $was: { service_quote: { hash: null } },
-  }])
+  if (await saved()) return quote
+  try {
+    await store.apply([{
+      entity: { eid: quote.id },
+      service_quote: { snapshot: snapshot(quote), hash },
+      sale_access: { buyer: quote.buyer },
+      $was: { service_quote: { hash: null } },
+    }])
+  } catch (error) {
+    if (!(error instanceof Stale) || !await saved()) throw error
+  }
   return quote
 }
 
@@ -138,8 +179,12 @@ export let quotedSale = (
   ],
   currency: q.currency,
   bps: at.bps,
-  destination: q.destination,
-  shipping: { name: q.shipping.name, cents: q.shipping.cents },
+  ...(q.shippingOptions
+    ? { shippingOptions: q.shippingOptions, cardOnly: true }
+    : {
+      destination: q.destination,
+      shipping: { name: q.shipping.name, cents: q.shipping.cents },
+    }),
   expires: q.expires,
   done: at.done,
   cancel: at.cancel,
@@ -152,6 +197,7 @@ export let quotedSale = (
     quote_hash: quoteHash(q),
     buyer: q.buyer,
     source: q.source,
+    ...(q.shippingOptions ? { collect_shipping: 'true' } : {}),
   },
 })
 
@@ -162,22 +208,56 @@ export let checkoutQuote = async (
   quote: Quote,
   at: Parameters<typeof quotedSale>[1],
 ): Promise<Sale> => {
-  let [row] = await store.query(line`.entity.eid=${quote.id}`)
-  let saved = row?.service_checkout as { snapshot?: string } | undefined
-  if (saved?.snapshot) {
-    let sale = JSON.parse(saved.snapshot) as Sale
+  let saved = async () => {
+    let [row] = await store.query(line`.entity.eid=${quote.id}`)
+    let stored = row?.service_checkout as { snapshot?: string } | undefined
+    if (!stored?.snapshot) return
+    let sale = JSON.parse(stored.snapshot) as Sale
     if (sale.key != quote.id || sale.tags.quote_hash != quoteHash(quote)) {
       throw new Error('stored checkout does not match its quote')
     }
     return sale
   }
+  let previous = await saved()
+  if (previous) return previous
   let sale = quotedSale(quote, at)
-  await store.apply([{
-    entity: { eid: quote.id },
-    service_checkout: { snapshot: JSON.stringify(sale) },
-    $was: { service_checkout: { snapshot: null } },
-  }])
+  try {
+    await store.apply([{
+      entity: { eid: quote.id },
+      service_checkout: { snapshot: JSON.stringify(sale) },
+      $was: { service_checkout: { snapshot: null } },
+    }])
+  } catch (error) {
+    if (!(error instanceof Stale)) throw error
+    let winner = await saved()
+    if (!winner) throw error
+    return winner
+  }
   return sale
+}
+
+let collectedOrder = (
+  q: Extract<Quote, { shippingOptions: unknown }>,
+  paid: Paid,
+) => {
+  let delivered = paid.delivery
+  if (!delivered) {
+    throw new Error('paid checkout is missing its delivery details')
+  }
+  let { destination, level, cents } = delivered
+  let rate = q.shippingOptions.find((option) => option.id === level)
+  if (
+    !destination || !completeAddress(destination) ||
+    destination.address.country !== 'US' || !text(destination.address.state) ||
+    !text(destination.phone) || !rate || cents !== rate.cents ||
+    paid.total !== q.subtotal + rate.cents
+  ) throw new Error('paid checkout does not match its quoted shipping options')
+  return {
+    destination,
+    shipping_level: rate.id,
+    shipping_cents: rate.cents,
+    tax_cents: 0,
+  }
 }
 
 /** Paid events may be delivered after expiry: the provider already enforced
@@ -185,7 +265,7 @@ export let checkoutQuote = async (
 export let quotedOrder = (q: Quote, paid: Paid) => {
   if (
     paid.tags.quote != q.id || paid.tags.quote_hash != quoteHash(q) ||
-    paid.total != q.total || paid.currency != q.currency
+    (!q.shippingOptions && paid.total != q.total) || paid.currency != q.currency
   ) {
     throw new Error(
       'paid checkout does not match its quoted document and total',
@@ -200,7 +280,9 @@ export let quotedOrder = (q: Quote, paid: Paid) => {
     source: q.source,
     quantity: q.quantity,
     currency: q.currency,
-    shipping_cents: q.shipping.cents,
-    tax_cents: q.tax,
+    ...(q.shippingOptions ? collectedOrder(q, paid) : {
+      shipping_cents: q.shipping.cents,
+      tax_cents: q.tax,
+    }),
   }
 }
