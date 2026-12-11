@@ -318,6 +318,12 @@ test('a browser without its upload cache recovers the app’s pending list', asy
       new File([jpg], 'cancel.jpg', { type: 'image/jpeg' }),
       pickedAgain,
     ])
+    // The pending list is written as the files wait, not before `add`
+    // answers: the page stays open until the store holds it.
+    for (let n = 0; (await first.query('.pending_upload')).length < 3; n++) {
+      assert(n < 400, 'the pending list never reached the store')
+      await new Promise((on) => setTimeout(on, 25))
+    }
     let guest = await k.at(host, '/dropbox/api/query?.pending_upload')
     assertEquals(guest.status, 200)
     assertEquals(await guest.json(), [])
