@@ -16,7 +16,8 @@
     "./pricing": "./pricing.ts",
     "./refusal": "./refusal.ts",
     "./composition": "./composition.ts",
-    "./inspection": "./inspection.ts"
+    "./inspection": "./inspection.ts",
+    "./illustration": "./illustration.ts"
   },
   "runs": {
     "./vocab": [
@@ -53,6 +54,9 @@
       "browser"
     ],
     "./composition": [
+      "browser"
+    ],
+    "./illustration": [
       "browser"
     ],
     "./inspection": [
