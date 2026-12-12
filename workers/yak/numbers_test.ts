@@ -190,6 +190,12 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
         'sign-up card; approved for calls, texts to people who know it',
     )
 
+    // Only yaks.app's own space puts a number in the shared pool.
+    await assertRejects(
+      () => tool('number_assign', { number: FREE, pool: true }),
+      Error,
+      "Only yaks.app's own space",
+    )
     await tool('number_assign', { number: FREE })
     assertEquals((await k.dir.textSpace(FREE))?.sender, {
       via: 'telnyx',
@@ -223,7 +229,7 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     let trash = managePath('trash', slug)
     let readTrash = async () =>
       await (await k.at('yaks.app', trash, { headers: { cookie } })).text()
-    let cached = appTexter(env, () => FREE, () => space.eid)
+    let cached = appTexter(env, () => FREE, () => space.eid, () => null)
 
     assertStringIncludes(
       await tool('number_release', { number: FREE }),

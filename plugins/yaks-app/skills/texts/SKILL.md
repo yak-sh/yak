@@ -1,6 +1,6 @@
 ---
 name: texts
-description: "Texts (yaks.app). Sending text messages from an app to the people who gave it their phone number: the app's own number and what carriers need before it texts many people, the rows that send a text, the consent each person gives first, who may send one (an editor, or the app's worker through env.APP, never a visitor), a sign-in code or a reminder from a schedule, the delivered and bounced outcomes, STOP and HELP, what a text costs the space's budget, and who can read the numbers."
+description: "Texts (yaks.app). Sending text messages from an app to the people who gave it their phone number: yaks.app's shared numbers on a paid plan and how a reply finds its app, the app's own number and what carriers need before it texts many people, the rows that send a text, the consent each person gives first, who may send one (an editor, or the app's worker through env.APP, never a visitor), a sign-in code or a reminder from a schedule, the delivered and bounced outcomes, STOP and HELP, what a text costs the space's budget, and who can read the numbers."
 ---
 
 # Texts
@@ -13,18 +13,34 @@ API to call and no provider key to set.
 
 Back to the map: <https://yaks.app/docs.md>
 
-## The app's own number
+## The number a text leaves from
 
-An app texts from a number of its own. The space buys one and gives it to the
-app:
+On a paid plan (Plus or Pro), an app texts with no setup: its texts leave from
+yaks.app's shared numbers, which every paid space's apps use. A space that wants
+a number of its own, one its customers save and recognize, buys one and gives it
+to the app:
 
 1. `number_find` lists numbers on offer and their prices.
 2. `number_buy` buys the one the person chooses, from the space's budget.
 3. `number_assign(number, app)` puts it on the app.
 
-Until the app has a number, its texts reach only people who agreed to yaks.app's
-own texts, and every other text is bounced with that reason. So buy and assign
-the number before building anything that depends on texts.
+An app with a number of its own always texts from it.
+
+How replies find the app on a shared number: each shared number texts one person
+for one app. The first app to text someone from a number keeps that number for
+them, and another app texting the same person gets the next one. So a reply the
+person sends to that number reaches the app that texted them from it, and no
+other app sees it. The same app always texts the same person from the same
+number. If every shared number already texts that person for another app, the
+text is bounced and the reason says to give the app a number of its own.
+
+Since a shared number texts for many apps, start each text with the app's name
+("GatherSnap: your album closes tomorrow"), so the person knows who it is from.
+
+On the free plan, an app without a number of its own texts only people who
+agreed to yaks.app's own texts, and every other text is bounced with that
+reason. So on the free plan, buy and assign a number before building anything
+that depends on texts, or move to the Plus plan.
 
 US carriers block texts to many people from a number that is not approved for
 business texting. A local number needs a 10DLC campaign, which `number_assign`
@@ -194,5 +210,5 @@ commands
 - **Pictures.** A text is words only. To send somebody a photo, upload it and
   put the link in the text ([Files](./files.md)).
 - **Choosing the number a text leaves from.** It leaves from the app's own
-  number.
+  number, or else from the shared number paired with that person.
 - **Sending by visitors**, from a page or through `env.STORE`.

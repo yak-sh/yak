@@ -2200,6 +2200,7 @@ export class Store extends Durable {
           env as Env,
           () => this.#get('phone'),
           () => this.#get('space'),
+          () => this.#get('app'),
         ),
         ...meta
           ? {

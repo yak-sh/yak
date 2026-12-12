@@ -25,6 +25,7 @@ import { type Numbers, type Offer, shown, type TollFree } from '@yaks/phone'
 import { perUnit } from '@yaks/platform/price'
 import { numberPrice, uses } from '@yaks/platform/numbers'
 import { manageAt } from '@yaks/platform/routes'
+import { platformSpace } from '@yaks/platform/names'
 import { ModelError } from '@yaks/model'
 import { Unsent } from '@yaks/host/senders'
 import { next } from '@yaks/wake'
@@ -192,12 +193,14 @@ let unworn = async (env: Env, dir: Directory, number: string) => {
   if (on) await stamp(env, { entities: [unwear(on)] })
 }
 
-let where = (space: Space, apps: App[], number: string) => {
-  let app = apps.find((a) => a.phone == number)
+let where = (space: Space, apps: App[], line: PhoneLine) => {
+  let app = apps.find((a) => a.phone == line.number)
   return app
     ? `texts for ${space.slug}/${app.slug}`
-    : space.sender?.number == number
+    : space.sender?.number == line.number
     ? `texts for ${space.slug}`
+    : line.pool
+    ? "in yaks.app's shared pool"
     : 'not assigned yet'
 }
 
@@ -557,19 +560,44 @@ export let numberTools: Row[] = [
         campaign: str(
           'the 10DLC campaign id its texts to many people are registered under, once the campaign is approved',
         ),
+        pool: {
+          type: 'boolean',
+          description:
+            "true to put it in yaks.app's shared pool, which texts for every paid space's apps that have no number of their own; only in yaks.app's own space",
+        },
       },
       required: ['number'],
     },
     run: async (ctx, args) => {
       let { space } = await inSpace(ctx, args, true)
       let line = await heldBy(ctx, space, args)
-      if (args.campaign != null) {
+      let pool = args.pool === true
+      if (pool && (!platformSpace(space) || args.app != null)) {
+        throw refuse(
+          'arguments',
+          "Only yaks.app's own space puts a number in the shared pool, and a pool number is on no app.",
+        )
+      }
+      if (args.campaign != null || pool != line.pool) {
         await stamp(ctx.env, {
           entities: [{
             entity: { eid: line.eid },
-            phone_line: { campaign: text(args.campaign, 'campaign') },
+            phone_line: {
+              ...args.campaign != null
+                ? { campaign: text(args.campaign, 'campaign') }
+                : {},
+              pool,
+            },
           }],
         })
+      }
+      if (pool) {
+        await unworn(ctx.env, ctx.dir, line.number)
+        return {
+          text: `${shown(line.number)} is in yaks.app's shared pool: ` +
+            'the apps of every paid space that have no number of their own text from it.',
+          space,
+        }
       }
       let app = null
       if (args.app != null) {
@@ -803,7 +831,7 @@ export let numberTools: Row[] = [
             (v.reason ? `: ${v.reason}` : '')
         }
         said.push(
-          `${shown(line.number)} — ${where(space, apps, line.number)}; ` +
+          `${shown(line.number)} — ${where(space, apps, line)}; ` +
             `${priced(line)}; ` +
             (free(line.number) ? state : 'a local number') +
             `; approved for ${uses(line, verified).join(', ')}`,

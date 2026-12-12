@@ -1731,9 +1731,45 @@
           "type": "string",
           "format": "date-time",
           "stamped": true
+        },
+        "pool": {
+          "$id": "urn:uuid:7c27972f-5b2b-42d4-8084-9c59888f07e6",
+          "type": "boolean",
+          "stamped": true,
+          "description": "in the platform's shared pool: held by the platform's own space and worn by no row, it texts for the apps of every paid space that have no number of their own, one app for each person it texts (pool_pair)"
         }
       },
       "$comment": "numbers.ts `uses`, workers/yak/number-upkeep.ts, meter-graph.ts `lines`. Stamped, all of it, for the reason `seller` is: it is money the platform spends."
+    },
+    "pool_pair": {
+      "$id": "urn:uuid:c3414765-aad6-47a2-b003-5b95d53157a5",
+      "component": true,
+      "type": "object",
+      "description": "Which app a number in the platform's shared pool (phone_line.pool) texts one person for: the pool's `number`, the person's number `to`, and the `app`. One app for each pool number and person, so what that person texts to the number reaches that app. Read and written only by the platform.",
+      "identity": [
+        "number",
+        "to"
+      ],
+      "properties": {
+        "number": {
+          "$id": "urn:uuid:83b50023-dc77-444d-90d8-a30cdc9cd17f",
+          "type": "string",
+          "stamped": true
+        },
+        "to": {
+          "$id": "urn:uuid:a8b488e1-4145-433d-b2a9-dffa4e47dfcc",
+          "type": "string",
+          "stamped": true
+        },
+        "app": {
+          "$id": "urn:uuid:99770a9f-7ed2-48e1-820c-70a09f7fdcbc",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "stamped": true
+        }
+      },
+      "$comment": "workers/yak/text-pool.ts."
     },
     "phone_login": {
       "$id": "urn:uuid:82f7fa04-6d1a-40b3-9d33-b15fda960e02",

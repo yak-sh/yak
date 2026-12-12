@@ -109,7 +109,8 @@ An app texts from the number assigned to it, the way it emails: a text is a row
 it writes, and a text to the number is a row in its store. The rows, the consent
 each person gives first, replies, STOP and HELP, and who may send and read texts
 are on [Texts](https://yaks.app/docs/texts.md). An app without a number of its
-own texts only people who already agreed to yaks.app's own texts.
+own texts from yaks.app's shared numbers on a paid plan, and on the free plan
+texts only people who already agreed to yaks.app's own texts.
 
 ## Releasing a number
 

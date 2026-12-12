@@ -339,6 +339,8 @@ export type PhoneLine = {
   voice: boolean
   /** the 10DLC campaign its texts to many are registered under */
   campaign: string | null
+  /** in the platform's shared pool (text-pool.ts) */
+  pool: boolean
   legacySeat?: string | null
   ordering?: string | null
   returned?: string | null
@@ -782,7 +784,9 @@ export type Row = MeteredRow & {
     ordering?: string | null
     order_reported?: string | null
     returned?: string | null
+    pool?: boolean | null
   }
+  pool_pair?: { number: string; to: string; app: Id }
   sms_consent?: { person: Id; consent: string; at: string; space?: Id }
   operator_alerts?: { channel?: Alerting | null; declined?: string | null }
   desk_sidebar?: { collapsed?: boolean | null }
@@ -1381,6 +1385,7 @@ export let lineOf = (r: Row): PhoneLine => {
     sms: l.sms ?? true,
     voice: l.voice ?? true,
     campaign: l.campaign ?? null,
+    pool: !!l.pool,
     legacySeat: l.legacy_seat,
     ordering: l.ordering,
     returned: l.returned,
@@ -5188,6 +5193,21 @@ export let directoryRows = (rows: {
       let space = await self.at(held.space)
       return space ? { space, line: held } : null
     },
+    // The numbers in the platform's shared pool (text-pool.ts), held and in
+    // no trash, in the order a pool number is chosen.
+    pool: async (): Promise<PhoneLine[]> =>
+      (await query(
+        line`.phone_line.pool=true !phone_line.returned ?trashed`,
+      ))
+        .map(lineOf)
+        .filter((l) => !l.trashed)
+        .sort((a, b) => a.number.localeCompare(b.number)),
+    // Which app each pool number texts the person at `to` for.
+    pairs: async (to: string): Promise<{ number: string; app: string }[]> =>
+      (await query(line`.pool_pair.to=${to}`)).map((r) => ({
+        number: r.pool_pair!.number,
+        app: idOf(r.pool_pair!.app),
+      })),
     // The app whose own number this is (an app row's `phone{number}`), with
     // its space: where a text that arrived at it is kept (app-texts.ts).
     lined: async (number: string) => {

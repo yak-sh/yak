@@ -1438,7 +1438,9 @@ number_assign:
     from anyone without a seat is told to the space's owners in their Updates
     and the way they chose to be alerted, and nobody answers it. With a
     campaign or toll-free verification, such a text signs them up with the
-    Operator instead. Only an owner may assign.
+    Operator instead. In yaks.app's own space, pool puts the number in the
+    shared pool instead: the apps of every paid space that have no number of
+    their own text from it. Only an owner may assign.
 number_release:
   title: Release a phone number
   step:

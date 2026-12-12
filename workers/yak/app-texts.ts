@@ -6,11 +6,11 @@
 //
 // The app's number is its directory row's `phone{number}`, which an owner
 // writes by putting a number the space bought on the app (numbers.ts
-// `number_assign`). Until then the app is in its pilot:
-// its texts leave from the platform's toll-free number (operator-texts.ts
-// `texter`), and only to someone who agreed to the platform's own texts. So
-// nothing reaches the people an app keeps before it has a number of its own,
-// and nothing needs a flag to say so.
+// `number_assign`). Until then an app in a paid space texts from the
+// platform's shared pool of numbers (text-pool.ts), and one in a free space
+// is in its pilot: its texts leave from the platform's toll-free number
+// (operator-texts.ts `texter`), and only to someone who agreed to the
+// platform's own texts.
 //
 // A local number with no 10DLC campaign has its texts to many people
 // blocked by US carriers. The app's page asks `./api/line` (`lineAnswer`)
@@ -41,34 +41,44 @@ import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { countedTexts } from './meter.ts'
 import { charged, costOf, unpaid } from './text-spend.ts'
 import { Undeliverable } from '@yaks/host/senders'
+import { paid as paidFor } from '@yaks/platform/plans'
+import { pooled } from './text-pool.ts'
 
-/** Why a text from an app without a number of its own did not go. */
+/** Why a text from an app of a free space without a number of its own did
+ * not go. */
 export let PILOT =
-  'This app has no number of its own yet, so it texts only people who agreed to texts from yaks.app. It texts everyone else once its number is registered.'
+  "This app has no number of its own yet, so it texts only people who agreed to texts from yaks.app. On a paid plan it texts everyone from yaks.app's shared numbers, or from a number of its own once one is registered."
 
 /**
  * The texter an app's store sends through: from the app's own number, as
- * the store last heard it from the directory (`number`, empty for none), or
- * in its pilot from the platform's; counted against the space it stands in
- * (`space`, its eid).
+ * the store last heard it from the directory (`number`, empty for none);
+ * else, in a paid space, from a number in the platform's shared pool
+ * (text-pool.ts); else in its pilot from the platform's. Counted against the
+ * space it stands in (`space`, its eid). `app` is the app's eid.
  */
 export let appTexter = (
   env: Env,
   number: () => string | null,
   space: () => string | null,
+  app: () => string | null,
 ): Sender => ({
   send: async (text) => {
     let dir = directoryOf(env.STORE)
     let at = await dir.at(space() ?? '')
     if (!at) throw new Error('this store cannot name its space')
     let from = number() || null
-    if (!from) {
+    let via: string | undefined
+    if (!from && paidFor(at.tier)) {
+      let line = await pooled(env, app() ?? '', text.to)
+      from = line.number
+      via = line.via
+    } else if (!from) {
       let person = await dir.phoned(text.to)
       let agreed = person ? await dir.texting(person) : null
       if (agreed?.number != text.to) throw new Blocked(PILOT)
     }
     let { lineFor } = await import('./operator-line.ts')
-    let { phone, paid } = await lineFor(env, at, from ?? '')
+    let { phone, paid } = await lineFor(env, at, from ?? '', via)
     let receipt = await (paid ? charged(env, at, phone) : phone).send({
       to: text.to,
       text: text.text,

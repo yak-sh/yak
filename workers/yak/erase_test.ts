@@ -136,6 +136,7 @@ let line = {
   sms: true,
   voice: true,
   campaign: null,
+  pool: false,
 }
 
 let ticketSecret = 'shhh'
