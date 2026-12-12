@@ -137,7 +137,9 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
   // A whole address, for an answer read away from the page.
   let link = (path: string) => new URL(place.at(path), address).href
   if (['GET', 'HEAD'].includes(request.method)) {
-    if (place.path == '/') return home(place)
+    if (place.path == '/') {
+      return home(place, await referenceReady(env.APP).catch(() => false))
+    }
     if (
       place.path == '/studio' ||
       /^\/studio\/(new(?:\/[a-f0-9-]{36})?|book\/[a-f0-9-]{36})\/?$/i

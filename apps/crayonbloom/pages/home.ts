@@ -198,7 +198,7 @@ const easel = (place: Place) =>
     ),
     h('div', { class: 'spoken', role: 'status' }, samples[0].title),
   )
-const top = (place: Place) =>
+const top = (place: Place, photos: boolean) =>
   h(
     'section',
     { class: 'meadow', 'aria-labelledby': 'dream' },
@@ -254,23 +254,29 @@ const top = (place: Place) =>
         h(
           'p',
           { class: 'promise' },
-          'Print a page at home for free, or order a coloring book with a story starring your kid’s character.',
+          photos
+            ? 'Add a photo of your kid, pet or grandparent. We’ll draw them as the star of a printed coloring book.'
+            : 'Make your kid, pet or grandparent the star of a printed coloring book. Or print a page at home for free.',
         ),
         h(
           'form',
           {
             id: 'start',
             class: 'sketchpad',
-            action: place.at('/studio'),
+            action: place.at(photos ? '/studio/new' : '/studio'),
             method: 'get',
           },
-          h('label', { for: 'wish' }, 'What should we draw?'),
+          h(
+            'label',
+            { for: 'wish' },
+            photos ? 'Story idea (optional)' : 'What should we draw?',
+          ),
           h('textarea', {
             id: 'wish',
             name: 'prompt',
-            required: true,
+            required: !photos,
             maxlength: 200,
-            placeholder: 'A capybara delivering birthday cards by the river…',
+            placeholder: 'Grandpa and our dog open an ice cream shop…',
           }),
           h(
             'div',
@@ -284,7 +290,7 @@ const top = (place: Place) =>
             h(
               'button',
               { class: 'sticker', type: 'submit' },
-              'Start my book',
+              photos ? 'Add photos' : 'Start my book',
               glyph('next'),
             ),
           ),
@@ -404,7 +410,7 @@ const wall = (place: Place) =>
     ),
   )
 
-const book = (place: Place) =>
+const book = (place: Place, photos: boolean) =>
   h(
     'section',
     { class: 'keepsake', id: 'keepsake' },
@@ -435,8 +441,10 @@ const book = (place: Place) =>
           h(
             'li',
             {},
-            h('strong', {}, 'Dream up a character.'),
-            ' A rabbit who makes lanterns? An otter with a guitar? Start with one sentence.',
+            h('strong', {}, 'Choose your characters.'),
+            photos
+              ? ' Add photos in the studio and ask for changes until the drawings look right.'
+              : ' Tell us what they look like and what they love to do.',
           ),
           h(
             'li',
@@ -465,19 +473,19 @@ const book = (place: Place) =>
       ),
     ),
   )
-export const home = (place: Place): Response =>
+export const home = (place: Place, photos = false): Response =>
   answered({
     place,
     title: 'CrayonBloom | Custom coloring pages and storybooks for kids',
     description:
-      'Turn your kid’s idea into printable coloring pages or a storybook of their own. Try six free coloring pages, then start with one sentence.',
+      'Make your kid, pet or grandparent the star of a printed coloring book. Try six free coloring pages or create a story of your own.',
     pageStyle: bloom,
     children: h(
       'main',
       { id: 'main', class: 'bloom' },
-      top(place),
+      top(place, photos),
       wall(place),
-      book(place),
+      book(place, photos),
       h('script', { type: 'module', src: place.at('/bloom.js') }),
     ),
   })

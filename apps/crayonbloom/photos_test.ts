@@ -3,6 +3,7 @@ import { uploading } from '@yaks/blob/browser'
 import { referenceProbe } from '@yaks/platform/reference-probe'
 import { readPhoto } from '@yaks/print/photos'
 import { encode } from 'fast-png'
+import { parseHTML } from 'linkedom'
 import { memory } from '../printbound/storefront_fixture.ts'
 import { APPROVE } from './approve.ts'
 import manifest from './vocab.json' with { type: 'json' }
@@ -47,6 +48,17 @@ let fixture = (ready = true) => {
     )
   return { db, app, request, post, draft }
 }
+
+test('a photo can start a coloring book from home without typing an idea', async () => {
+  for (let ready of [true, false]) {
+    let { request } = fixture(ready)
+    let { document } = parseHTML(await (await request('')).text())
+    let form = document.querySelector('#start')!
+    equal(form.getAttribute('action'), ready ? '/studio/new' : '/studio')
+    equal(form.querySelector('textarea')!.hasAttribute('required'), !ready)
+    equal(/photo/i.test(form.textContent!), ready)
+  }
+})
 
 test('without a private image connection the studio offers no photo uploads', async () => {
   let { request, draft } = fixture(false)
