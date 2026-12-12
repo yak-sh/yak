@@ -683,7 +683,7 @@ export let lettering = (
     runs.push({
       text: title,
       size,
-      x: box.edge + spec.width + box.spine / 2 - size * .35,
+      x: box.back + spec.width + box.spine / 2 - size * .35,
       y: box.height / 2 + font.widthOfTextAtSize(title, size) / 2,
       rotate: -90,
     })
@@ -774,14 +774,21 @@ export let cover = async (
     return pdf.save()
   }
   let font = await face(pdf, draft, read)
-  let panel = (x: number) => ({
+  let panel = (x: number, width: number) => ({
     x,
     y: 0,
-    width: spec.width + box.edge,
+    width,
     height: box.height,
   })
   if (draft.back) {
-    await picture(page, spec, await read(draft.back), panel(0), true, false)
+    await picture(
+      page,
+      spec,
+      await read(draft.back),
+      panel(0, box.back + spec.width),
+      true,
+      false,
+    )
   }
   if (draft.front) {
     let bleed = draft.frontBleed !== false
@@ -806,10 +813,10 @@ export let cover = async (
       spec,
       await read(draft.front),
       bleed
-        ? {
-          ...panel(box.front - box.spine - 18),
-          width: spec.width + box.edge + box.spine + 18,
-        }
+        ? panel(
+          box.front - box.spine - 18,
+          box.width - box.front + box.spine + 18,
+        )
         : inset,
       bleed,
       false,
@@ -845,7 +852,7 @@ export let cover = async (
       page,
       font,
       draft.backText,
-      box.edge + safe,
+      box.back + safe,
       titleY,
       11,
       spec.width - 2 * safe,
@@ -863,7 +870,7 @@ export let cover = async (
       font,
       size,
       color: grayscale(0),
-      x: box.edge + spec.width + box.spine / 2 - size / 3,
+      x: box.back + spec.width + box.spine / 2 - size / 3,
       y: box.height / 2 - font.widthOfTextAtSize(run, size) / 2,
       rotate: degrees(90),
     })

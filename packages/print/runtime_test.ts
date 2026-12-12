@@ -288,14 +288,14 @@ test('a shared book’s receipt says what it is, shows its cover and says what h
   let next = 'PrintBound checks every page of your book by hand. ' +
     'Then the printer prints and binds it, and ships it to you.'
   assertEquals(ports.receipt(manifest, { preview: 'k', document: 'd' }), {
-    format: '9×7 premium hardcover',
+    format: '9×7 premium hardcover, full color, gloss cover',
     image: `k/d/32/${Object.values(front(products.hardcover, 32))}`,
     next,
     contact: 'hello@printbound.net',
   })
   // A book bought in the studio has no shared preview to show.
   assertEquals(ports.receipt(manifest), {
-    format: '9×7 premium hardcover',
+    format: '9×7 premium hardcover, full color, gloss cover',
     next,
     contact: 'hello@printbound.net',
   })

@@ -206,6 +206,30 @@ test('Lulu submits the selected immutable files and complete shipping phone', as
   )
 })
 
+test("a linen hardcover's spine is stamped with its title, and only a linen one's", async () => {
+  let stamped: unknown[] = []
+  let printer = adapter((_, init) => {
+    stamped.push(
+      JSON.parse(String(init?.body)).line_items[0].printable_normalization
+        .foil_stamp_title_text,
+    )
+    return json(job(1, 'order'), 201)
+  })
+  let files = { interior: 'https://f/i', cover: 'https://f/c' }
+  for (let pkg of ['0600X0900.BW.STD.LW.060UC444.MNG', 'sku']) {
+    await printer.submit('order', { ...print, package: pkg }, files)
+  }
+  equal(stamped, ['Book', undefined])
+  await failed(() =>
+    printer.submit('order', {
+      ...print,
+      title: 'Пожар',
+      package: '0600X0900.BW.STD.LW.060UC444.MNG',
+    }, files)
+  )
+  equal(stamped.length, 2)
+})
+
 test('Lulu cancellation uses the documented status update and requires confirmation', async () => {
   let printer = adapter((url, init) => {
     equal(url.pathname, '/print-jobs/123/status/')

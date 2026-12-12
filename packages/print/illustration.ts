@@ -62,7 +62,11 @@ export let wrapPrompt = (
     } inches. The outer ${box.edge} pt on all sides is bleed${
       spec.binding == 'casewrap' ? ' and turn-in' : ''
     }. Keep a further ${box.safe} pt clear of characters, faces and lettering inside the trim and away from both folds.`,
-    `From the left edge the back is on the left, the ${box.spine} pt spine runs from x=${left} to ${box.front} pt (${
+    `${
+      box.flap
+        ? `This is a dust jacket: the ${box.flap} pt beyond each board, after the bleed, folds inside the book as a flap. Carry quiet background across both flaps. `
+        : ''
+    }From the left edge the back is on the left, the ${box.spine} pt spine runs from x=${left} to ${box.front} pt (${
       percent(left)
     } to ${
       percent(box.front)

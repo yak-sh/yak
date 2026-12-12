@@ -3,12 +3,13 @@ import { appServer, exchange } from '@yaks/platform/app-mcp'
 import { commandReply, workerReply } from '@yaks/platform/app-command'
 import { parseTools } from '@yaks/tools/declared'
 import { guide, wrapPrompt, wrapSize } from '@yaks/print/illustration'
-import { products } from '@yaks/print/products'
+import { catalogued, products } from '@yaks/print/products'
 import { sparkGuide } from '@yaks/print/spark'
 import type { Binding } from '@yaks/store'
 import printbound from './vocab.json' with { type: 'json' }
 import { memory } from './storefront_fixture.ts'
 import { story } from './storybook.ts'
+import { pricing } from './offer.ts'
 import worker from './worker.ts'
 
 let who = { person: crypto.randomUUID(), role: null, reads: false }
@@ -120,4 +121,50 @@ test('an invalid page count gets a refusal before the guide sizes a cover', asyn
     env,
   )
   equal(res?.status, 400)
+})
+
+let options = async (args: object) =>
+  await call('tools/call', { name: 'print_options', arguments: args })
+
+test('a customer’s AI reads the usual book of a kind, its price and what else it can be', async () => {
+  let novel = (await options({ kind: 'novel', pages: 239 })).structuredContent
+  ok(novel.format.startsWith('6×9 standard paperback'))
+  equal(novel.pages, 240)
+  ok(novel.extra < novel.price && novel.price >= pricing.paperback)
+  let linen = novel.choices.binding.find((b: { value: string }) =>
+    b.value == 'linen'
+  )
+  equal(catalogued(linen.product)?.binding, 'linen')
+  ok(linen.price >= pricing.hardcover)
+  ok(!novel.choices.binding.some((b: { value: string }) => b.value == 'saddle'))
+  equal(
+    (await options({ kind: 'picture' })).structuredContent.product,
+    'hardcover',
+  )
+})
+
+let door = (path: string, args: object) =>
+  worker.fetch(
+    new Request(`https://printbound.net/service/${path}`, {
+      method: 'POST',
+      body: JSON.stringify(args),
+    }),
+    env,
+  )
+
+test('a book the printer cannot print is refused in words that say why', async () => {
+  let res = await door('print_options', { binding: 'saddle', pages: 60 })
+  equal(res?.status, 400)
+  ok((await res!.text()).includes('at most 48 pages'))
+})
+
+test('the guide plans a picture book in whatever full-color trim was chosen', async () => {
+  let product = (await options({ kind: 'photo' })).structuredContent.product
+  let { content } = await call('tools/call', {
+    name,
+    arguments: { product, pages: 40 },
+  })
+  ok(content[0].text.includes('an 11×8.5-inch landscape picture book'))
+  let text = (await options({ kind: 'novel' })).structuredContent.product
+  equal((await door(name, { product: text }))?.status, 400)
 })

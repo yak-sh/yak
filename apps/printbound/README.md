@@ -11,6 +11,14 @@ losing an earlier receipt. The email receipt uses the issued quote's book
 subtotal and the amount paid. Whole-dollar book subtotals appear without
 trailing cents.
 
+A book prints in anything the printer prints (`@yaks/print/catalog`): any of its
+trims, bindings, inks, qualities, papers and covers. `print_options`
+(`options.ts`) answers the usual book of a kind (picture book, novel, cookbook,
+comic, journal, photo book) for a page count, and every other value of each
+part, each with the `product` prepare takes and its price. Prices come from the
+printer's cost through the financial model (`economics.ts`); the quote prices
+the book exactly for its address.
+
 The platform owns identity, private artifact grants, selling, refunds and
 resumable calls; @yaks/print owns document composition and print-provider
 reconciliation; PrintBound owns its pages, studio, storefront and prices.

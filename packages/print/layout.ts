@@ -1,10 +1,25 @@
+import {
+  type Binding,
+  bindings,
+  book,
+  dotted,
+  finishes,
+  foils,
+  inks,
+  linens,
+  multiple,
+  papers,
+  qualities,
+  trims,
+} from './catalog.ts'
+
 export type Product = {
   id: string
   sku: string
   width: number
   height: number
   bleed: number
-  binding: 'perfect' | 'saddle' | 'casewrap'
+  binding: Binding
   minimum: number
   multiple: number
   maximum: number
@@ -19,81 +34,139 @@ export type Product = {
   round?: boolean
 }
 
+// What GPT Image draws: a 16px grid, up to 3840px a side and 8,294,400px.
+let SIDE = 3840, AREA = 8294400
+
+/** The pixels to draw one page of `spec` at, bleed included, for the image
+ * model: its print resolution, or as near as the model draws. */
+/// art(products.hardcover) -> { width: 2784, height: 2176 }
+/// art(products['hardcover-portrait']) -> { width: 2528, height: 3264 }
+export let art = (spec: Product): { width: number; height: number } => {
+  let w = (spec.width + 2 * spec.bleed) / 72
+  let h = (spec.height + 2 * spec.bleed) / 72
+  let dpi = Math.min(spec.dpi, SIDE / Math.max(w, h), Math.sqrt(AREA / (w * h)))
+  let round = dpi < spec.dpi ? Math.floor : Math.ceil
+  let side = (pt: number) => round((pt + 2 * spec.bleed) / 72 * dpi / 16) * 16
+  return { width: side(spec.width), height: side(spec.height) }
+}
+
+/** The product a package id the printer prints is: its trim in pt, its
+ * binding, the page counts it takes and its paper's bulk. A trim too large
+ * for the image model to draw at 300 dpi accepts what it draws. */
+let printed = (sku: string): Product | undefined => {
+  let b = book(sku)
+  if (!b) return
+  let trim = trims.find((t) => t.code === b.trim)!
+  let p: Product = {
+    id: sku,
+    sku,
+    width: trim.width * 72,
+    height: trim.height * 72,
+    bleed: 9,
+    binding: b.binding,
+    minimum: b.minimum,
+    multiple: multiple(b.binding),
+    maximum: b.maximum,
+    ppi: Number(b.paper.slice(-3)),
+    dpi: 300,
+    coloring: false,
+  }
+  let drawn = art(p)
+  let least = Math.floor(
+    72 * Math.min(
+      drawn.width / (p.width + 2 * p.bleed),
+      drawn.height / (p.height + 2 * p.bleed),
+    ),
+  )
+  return least < p.dpi ? { ...p, floor: least } : p
+}
+
 let product = (
   id: string,
   sku: string,
-  width: number,
-  height: number,
   extra: Partial<Product> = {},
-): Product => ({
-  id,
-  sku,
-  width: width * 72,
-  height: height * 72,
-  bleed: 9,
-  binding: 'perfect',
-  minimum: 32,
-  multiple: 2,
-  maximum: 800,
-  ppi: 444,
-  dpi: 300,
-  coloring: false,
-  ...extra,
-})
+): Product => {
+  let { floor, ...base } = printed(sku)!
+  // A coloring book is drawn on a canvas of its own, at its own resolution.
+  let p = { ...base, ...(!extra.coloring && floor && { floor }), id, ...extra }
+  // The most pages it takes, in whole groups of its multiple.
+  return { ...p, maximum: p.maximum - p.maximum % p.multiple }
+}
 
+/** The products an app names, each a package id with what it needs beyond
+ * the printer's: picture books and booklets in fours, and coloring books on
+ * a canvas of their own. */
 export let products: Record<string, Product> = {
-  text: product('text', '0600X0900.BW.STD.PB.060UC444.MXX', 6, 9),
-  picture: product('picture', '0900X0700.FC.PRE.PB.080CW444.GXX', 9, 7, {
+  text: product('text', '0600X0900.BW.STD.PB.060UW444.MXX'),
+  picture: product('picture', '0900X0700.FC.PRE.PB.080CW444.GXX', {
     multiple: 4,
   }),
-  hardcover: product('hardcover', '0900X0700.FC.PRE.CW.080CW444.GXX', 9, 7, {
+  hardcover: product('hardcover', '0900X0700.FC.PRE.CW.080CW444.GXX', {
+    minimum: 32,
     multiple: 4,
-    binding: 'casewrap',
   }),
   'hardcover-portrait': product(
     'hardcover-portrait',
     '0850X1100.FC.PRE.CW.080CW444.GXX',
-    8.5,
-    11,
-    { multiple: 4, binding: 'casewrap' },
+    { minimum: 32, multiple: 4 },
   ),
   'hardcover-square': product(
     'hardcover-square',
     '0850X0850.FC.PRE.CW.080CW444.GXX',
-    8.5,
-    8.5,
-    { multiple: 4, binding: 'casewrap' },
+    { minimum: 32, multiple: 4 },
   ),
-  coloring: product('coloring', '0850X1100BWSTDPB060UW444MXX', 8.5, 11, {
+  coloring: product('coloring', '0850X1100.BW.STD.PB.060UW444.MXX', {
     coloring: true,
     round: true,
   }),
-  booklet: product('booklet', '0850X1100BWSTDSS060UW444MXX', 8.5, 11, {
+  booklet: product('booklet', '0850X1100.BW.STD.SS.060UW444.MXX', {
     coloring: true,
     round: true,
-    binding: 'saddle',
     minimum: 8,
-    multiple: 4,
-    maximum: 48,
   }),
 }
 
-/// format(products.hardcover) -> '9×7 premium hardcover'
-/// format(products.text) -> '6×9 standard paperback'
+let named = new Map(Object.values(products).map((p) => [p.sku, p]))
+
+/** The product `id` names: one of `products`, or any package id the
+ * printer prints, as its named product when it is one. */
+/// catalogued('hardcover')?.sku -> '0900X0700.FC.PRE.CW.080CW444.GXX'
+/// catalogued('0900X0700.FC.PRE.CW.080CW444.GXX')?.id -> 'hardcover'
+/// catalogued('0600X0900.BW.STD.LW.060UC444.MNG')?.binding -> 'linen'
+/// catalogued('0600X0900.BW.STD.LW.060UC444.MXX') -> undefined
+/// catalogued('0850X1100BWSTDPB060UW444MXX')?.id -> 'coloring'
+export let catalogued = (id: string): Product | undefined =>
+  Object.hasOwn(products, id)
+    ? products[id]
+    : named.get(dotted(id)) ?? printed(dotted(id))
+
+/// bound(products.hardcover) -> 'hardcover'
+/// bound(products.booklet) -> 'stapled booklet'
 /** A product's binding in a buyer's words. */
 export let bound = (p: Product): string =>
-  ({ casewrap: 'hardcover', perfect: 'paperback', saddle: 'booklet' })[
-    p.binding
-  ]
+  bindings.find((row) => row[1] === p.binding)![2]
 
-/** A product as a buyer reads it: its trim in inches, its print quality and
- * its binding. */
-export let format = (p: Product): string =>
-  [
-    `${p.width / 72}×${p.height / 72}`,
-    /PRE/.test(p.sku) ? 'premium' : 'standard',
-    bound(p),
-  ].join(' ')
+let part = (rows: [string, string, string][], code: string) =>
+  rows.find((row) => row[0] === code)?.[2]
+
+/// format(products.hardcover) -> '9×7 premium hardcover, full color, gloss cover'
+/// format(products.text) -> '6×9 standard paperback, black and white, matte cover'
+/// format(catalogued('0600X0900.BW.STD.LW.060UC444.MNG')!) -> '6×9 standard linen hardcover with a dust jacket, black and white, 60# cream, matte cover, navy linen, gold foil'
+/** A product as a buyer reads it: its trim in inches, its print quality,
+ * its binding, its ink, any paper but white, and its cover. */
+export let format = (p: Product): string => {
+  let [, ink, quality, , paper, [finish, linen, foil]] = p.sku.split('.')
+  return [
+    `${+(p.width / 72).toFixed(3)}×${+(p.height / 72).toFixed(3)} ${
+      part(qualities, quality)
+    } ${bound(p)}`,
+    part(inks, ink),
+    /^060UW|^080CW/.test(paper) ? '' : part(papers, paper),
+    part(finishes, finish),
+    p.binding === 'linen' ? part(linens, linen) : '',
+    p.binding === 'linen' ? part(foils, foil) : '',
+  ].filter(Boolean).join(', ')
+}
 
 /** Lulu's shipping levels in a buyer's words, slowest first. */
 export let shipping: Record<string, string> = {
@@ -145,38 +218,54 @@ let bands = [
   [800, 2.125],
 ]
 
-/** A cover's wraparound sheet: its size, spine and panel offsets, in pt. */
+/** A cover's wraparound sheet: its size, spine and panel offsets, in pt.
+ * A linen hardcover's is its dust jacket, whose `flap` folds inside each
+ * board; every other cover's flap is 0. */
 export type Geometry = {
   width: number
   height: number
   spine: number
   edge: number
+  flap: number
   back: number
   front: number
   text: boolean
   safe: number
 }
 
+/// Math.round(geometry(products.text, 100).width) -> 903
+/// geometry(catalogued('0600X0900.BW.STD.LW.060UW444.MNG')!, 100) -> { width: 1458, height: 702, spine: 36, edge: 27, flap: 252, back: 279, front: 747, text: true, safe: 36 }
+/// geometry(catalogued('0900X0700.FC.PRE.CO.080CW444.GXX')!, 32).width -> 1314
 export let geometry = (spec: Product, pages: number): Geometry => {
   if (count(spec, pages) != pages) {
     throw new Error('Unpadded interior page count')
   }
-  let edge = spec.binding == 'casewrap' ? 63 : spec.bleed
-  let raw = spec.binding == 'saddle'
+  // Lulu's cover-dimensions for each binding (2026-12-12): a casewrap
+  // board turns in 63 pt, a dust jacket overhangs its board by 27 pt and
+  // folds a 252 pt flap inside it, and a coil or stapled book has no spine.
+  let boards = spec.binding == 'casewrap' || spec.binding == 'linen'
+  let edge = spec.binding == 'casewrap'
+    ? 63
+    : spec.binding == 'linen'
+    ? 27
+    : spec.bleed
+  let flap = spec.binding == 'linen' ? 252 : 0
+  let raw = spec.binding == 'saddle' || spec.binding == 'coil'
     ? 0
-    : spec.binding == 'casewrap'
+    : boards
     ? (bands.find(([last]) => pages <= last)?.[1] ?? NaN) * 72
     : (pages / spec.ppi + .06) * 72
-  let width = 2 * (spec.width + edge) + raw
+  let width = 2 * (spec.width + edge + flap) + raw
   if (spec.round) width = Math.round(width)
-  let spine = width - 2 * (spec.width + edge)
+  let spine = width - 2 * (spec.width + edge + flap)
   return {
     width,
     height: spec.height + 2 * edge,
     spine,
     edge,
-    back: edge,
-    front: edge + spec.width + spine,
+    flap,
+    back: edge + flap,
+    front: edge + flap + spec.width + spine,
     text: spine >= 18,
     safe: spec.binding == 'casewrap' ? 54 : 36,
   }

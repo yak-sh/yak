@@ -3,7 +3,7 @@
 import { sha256, token } from '@yaks/graph/sha256'
 import type { Quote } from '@yaks/host/payments'
 import { identifier } from '@yaks/store'
-import { products } from './layout.ts'
+import { catalogued } from './layout.ts'
 import type { Print } from './lulu.ts'
 import { scheduled } from './orders.ts'
 import { InputError } from './refusal.ts'
@@ -27,7 +27,7 @@ export let createCommission = async (
   ...related: unknown[]
 ): Promise<{ id: string }> => {
   let { title, product, pages, subtotal } = spec
-  let binding = products[product]
+  let binding = catalogued(product)
   if (
     ports.preview || !binding || !Number.isSafeInteger(subtotal) ||
     subtotal < 1 ||

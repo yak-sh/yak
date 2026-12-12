@@ -1,8 +1,8 @@
 // What a book sells for, from what Lulu charges to print it.
-import { products } from './layout.ts'
+import { catalogued } from './layout.ts'
 
 /** The seller's terms, in cents. `margin` is added to an order's print
- * cost, and the `hardcover` floor (a casewrap book) or the `paperback` one
+ * cost, and the `hardcover` floor (a casewrap or linen book) or the `paperback` one
  * (any other) is its first copy's least price. `extra` prices each further copy of the same book: at least
  * its binding's floor, and never below Lulu's cost for that copy plus
  * `extra.margin` after Stripe's fee. Without `extra` the floors are per
@@ -21,11 +21,13 @@ export type Pricing = {
 /** The least price ending in .99 that is at least `cents`. */
 let ninetyNine = (cents: number) => Math.ceil((cents - 99) / 100) * 100 + 99
 
+let hardcovers = new Set(['casewrap', 'linen'])
+
 let floor = (
   terms: { hardcover?: number; paperback?: number },
   product: string,
 ) =>
-  (products[product]?.binding === 'casewrap'
+  (hardcovers.has(catalogued(product)?.binding ?? '')
     ? terms.hardcover
     : terms.paperback) ?? 0
 
@@ -57,6 +59,10 @@ export let unit = (cost: number, fee: number, quantity: number): number =>
  * Lulu's cost for it and the order's `fee` plus the margin above the floor,
  * and each further copy at `each`. `cost` is Lulu's charge for all
  * `quantity` copies, the fee included. */
+/// let terms = { margin: 0, hardcover: 4900, paperback: 2300, wholeDollars: true }
+/// price(terms, 1000, '0600X0900.BW.STD.LW.060UC444.MNG', 1) -> 4900
+/// price(terms, 1000, '0850X1100.FC.STD.CO.080CW444.GXX', 1) -> 2300
+/// price(terms, 6150, '0850X1100.FC.STD.CO.080CW444.GXX', 1) -> 6100
 export let price = (
   terms: Pricing,
   cost: number,

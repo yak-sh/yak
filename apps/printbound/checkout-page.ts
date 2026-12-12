@@ -1,4 +1,4 @@
-import { bound, products } from '@yaks/print/products'
+import { catalogued, format } from '@yaks/print/products'
 import {
   type CheckoutShipping,
   COPIES,
@@ -37,9 +37,8 @@ let day = (iso: string) =>
   })
 
 let edition = (manifest: SharedCheckout['manifest']) => {
-  let product = products[manifest.specification.id]
-  let size = product ? `${product.width / 72} × ${product.height / 72} in` : ''
-  return [size, product && bound(product), `${manifest.interior.pages} pages`]
+  let product = catalogued(manifest.specification.id)
+  return [product && format(product), `${manifest.interior.pages} pages`]
     .filter(Boolean)
     .join(' · ')
 }

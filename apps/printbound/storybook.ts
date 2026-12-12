@@ -1,10 +1,14 @@
 import { guide, wrapPrompt } from '@yaks/print/illustration'
-import { products } from '@yaks/print/products'
+import { art, catalogued } from '@yaks/print/products'
 import { InputError } from '@yaks/print/refusal'
 import { sparkGuide } from '@yaks/print/spark'
 import { custom, extra, money } from './offer.ts'
 
 type Book = { product?: string; pages?: number; title?: string }
+
+let inches = (pt: number) => +(pt / 72).toFixed(3)
+let shape = (p: { width: number; height: number }) =>
+  p.width > p.height ? 'landscape' : p.width < p.height ? 'portrait' : 'square'
 
 /** What an assistant needs before it writes or draws, whether the customer pasted
  * the prompt, pointed it at llms.txt or connected PrintBound. */
@@ -13,16 +17,17 @@ export let story = ({
   pages = custom.pages,
   title,
 }: Book = {}) => {
-  if (product !== 'hardcover' && product !== 'picture') {
+  let spec = catalogued(product)
+  if (!spec || spec.coloring || !spec.sku.includes('.FC.')) {
     throw new InputError(
-      'Use hardcover for a hardcover or picture for a softcover.',
+      'Use hardcover for a hardcover, picture for a softcover, or a full-color product print_options answers.',
     )
   }
-  let spec = products[product]
   if (!Number.isInteger(pages) || pages < 1 || pages > spec.maximum) {
     throw new InputError(`Give the number of pages from 1 to ${spec.maximum}.`)
   }
   let name = typeof title === 'string' && title.trim()
+  let size = art(spec)
   return `Use OpenAI’s best \`gpt-image\` model at the highest quality to draw the book. If you can call yaks.app models, use the \`astra\` family to write the story.
 
 If the person brings a story, keep their words unless they ask for changes. If they bring an idea, ask for one or two details the child would recognize, like a phrase they say or a game they play. Use what they’ve already shared. If they’d rather you take it from here, go ahead.
@@ -31,11 +36,15 @@ ${sparkGuide}
 
 Write one story that’s a pleasure to read aloud. What does the main character want? What gets in the way? Let what they try change what happens next. Give the reader a reason to turn the page and an ending that answers the beginning. A detail from home might be just what the character needs.
 
-Plan ${pages} interior pages for a 9×7-inch landscape picture book. Agree on the script before drawing. Before using someone’s likeness, check permission, including a parent or guardian’s for a child.
+Plan ${pages} interior pages for ${
+    /^(8|11|18)/.test(String(inches(spec.width))) ? 'an' : 'a'
+  } ${inches(spec.width)}×${inches(spec.height)}-inch ${
+    shape(spec)
+  } picture book. Agree on the script before drawing. Before using someone’s likeness, check permission, including a parent or guardian’s for a child.
 
 ${guide}
 
-Make one page at a time at the highest image quality, about 2784 × 2176 pixels. Give the image model the scene description as drawing directions and only the exact words to read aloud for lettering. Ask for large, clear lettering wherever it fits the illustration best. In every interior page prompt, ask for the background to fill the page to every edge. Leave the outer margin clear of faces, characters and words for trimming. Keep them at least 10% in from each edge.
+Make one page at a time at the highest image quality, about ${size.width} × ${size.height} pixels. Give the image model the scene description as drawing directions and only the exact words to read aloud for lettering. Ask for large, clear lettering wherever it fits the illustration best. In every interior page prompt, ask for the background to fill the page to every edge. Leave the outer margin clear of faces, characters and words for trimming. Keep them at least 10% in from each edge.
 
 Show each page for approval before moving on. Check the spelling and compare neighboring pages for both continuity and variety. If you can't draw with references here, supply the full prompts and attachment order for an image tool and ask for the finished pictures back.
 
@@ -47,7 +56,7 @@ ${wrapPrompt(spec, pages, name || '[title]')}`
 }
 
 export let storybook = ({ product = custom.product, ...book }: Book = {}) =>
-  `If the kind of book is unclear, ask first. For a book of words, help write the text. Use the \`astra\` family if you can call yaks.app models. Send the approved Markdown to prepare with product text when asked to print. For a picture book, follow this guide.
+  `If the kind of book is unclear, ask first. For a book of words, help write the text. Use the \`astra\` family if you can call yaks.app models. Send the approved Markdown to prepare with product text when asked to print. PrintBound prints any book in any of 16 trims, as a paperback, hardcover, linen hardcover with a dust jacket, coil-bound book or stapled booklet, in black and white or color, on white, cream or coated paper: call print_options with the kind of book and its page count for the usual choice and its price, and for the alternatives when the customer wants something else. For a picture book, follow this guide.
 
 ${story({ product, ...book })}
 

@@ -5,7 +5,7 @@ import {
   prepare,
 } from './document.ts'
 import { DocumentInputError } from './document-errors.ts'
-import { products } from './layout.ts'
+import { catalogued } from './layout.ts'
 
 export type Door = {
   fetch(input: string, init?: RequestInit): Promise<Response>
@@ -105,7 +105,7 @@ export let preparation = (
   font?: string,
   call: typeof fetch = fetch,
 ): Promise<Manifest> => {
-  let spec = products[product]
+  let spec = catalogued(product)
   if (!spec) throw new DocumentInputError('Unknown print product: ' + product)
   return prepare(
     spec,

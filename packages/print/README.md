@@ -74,9 +74,18 @@ names, photos, quotations and private details out of the summaries.
 
 ## Inside
 
-- `./products` (layout.ts): Lulu's print packages as data (trim, bleed, binding,
-  page counts, paper), the cover's `geometry` and spine width. Coloring books
-  are on 60# uncoated white, picture books on 80# coated.
+- `./catalog`: every book Lulu prints (catalog.json, written from Lulu's product
+  specification sheet by `bin/print-catalog.ts`): 16 trims, five bindings
+  (paperback, hardcover, linen hardcover with a dust jacket, coil-bound, stapled
+  booklet), black and white or full color, standard or premium, four papers, a
+  gloss or matte cover, and each book's page-count limits and cost. `choose`
+  names the package id for a buyer's choice, the rest from the usual book of its
+  kind (picture book, novel, cookbook, comic, journal, photo book);
+  `alternatives` lists what each part could be instead.
+- `./products` (layout.ts): the products an app names (`hardcover`, `text`,
+  `coloring`…), `catalogued(id)` for any of them or any package id, the cover's
+  `geometry` (a linen hardcover's is its dust jacket, with flaps) and spine
+  width. Coloring books are on 60# uncoated white, picture books on 80# coated.
 - `./inspection`, `./composition`, `./document`, `./render`: preflight (trim,
   bleed, resolution), the interior and cover-wrap PDFs, and preparation in
   bounded, resumable stages (documents.md).

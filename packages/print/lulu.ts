@@ -1,5 +1,6 @@
 // Lulu's wire adapter. HTTP and credential sentinels are supplied by the app;
 // quoting never submits a job. https://api.lulu.com/api-docs/openapi-specs/openapi_public.yml
+import { book } from './catalog.ts'
 import { shipping } from './layout.ts'
 import { AccessError, InputError } from './refusal.ts'
 
@@ -176,6 +177,33 @@ let fit = (address: Address): Address => {
   return a
 }
 
+// The letters Lulu foil-stamps on a linen spine, as its API docs list them.
+let foil =
+  /^[A-Za-z0-9 \[\];',./!`^&*()~+=:?"\]ˇ˘°´¨¸¯\-ØŁÀÁÃĀÄĂĆČÇĎÈÉËĒĔĚĞÌÍĨÏĪĬĽĹÑŃŇÒÓÕÖŌŎŔŘŚŞŠŢŤÙÚŨŪÜŬÝŸŹŽàáãäāăćčçďèéëēĕěğìíĩïīĭľĺñńňòóõöōŏŕřśşšţťùúũūüŭýÿźž]*$/
+
+/** The title Lulu foil-stamps on a linen hardcover's spine: the book's
+ * title, if it fits there, with typographic quotes made plain. */
+/// stamp('Maya’s “Big” Day') -> 'Maya\'s "Big" Day'
+/// stamp('A title far, far too long for a spine of linen') throws '42'
+export let stamp = (title: string): string => {
+  let text = title.trim().replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+    .replace(/[–—]/g, '-')
+  if ([...text].length > 42) {
+    throw new InputError(
+      `A linen hardcover's spine is stamped with its title, which can be at most 42 characters; "${text}" is ${
+        [...text].length
+      }. Shorten the title or choose another binding.`,
+    )
+  }
+  if (!foil.test(text)) {
+    throw new InputError(
+      "A linen hardcover's spine is stamped in Latin letters, digits and common punctuation only. Change the title or choose another binding.",
+    )
+  }
+  return text
+}
+let linen = (input: Print) => book(input.package)?.binding === 'linen'
+
 /** The print as Lulu takes it, its address fitted to Lulu's fields, or a
  * refusal to say to the customer. */
 export let validPrint = (input: Print): Print => {
@@ -184,6 +212,7 @@ export let validPrint = (input: Print): Print => {
     !Number.isSafeInteger(input.pages) || input.pages < 1 || !input.package ||
     !input.currency || !input.title || !input.contact
   ) throw new InputError('Incomplete print specification')
+  if (linen(input)) stamp(input.title)
   let a = input.address
   if (
     ![a.name, a.street1, a.city, a.country_code, a.postcode].every((s) =>
@@ -372,6 +401,8 @@ export let lulu = (config: {
             page_count: input.pages,
             interior: { source_url: files.interior },
             cover: { source_url: files.cover },
+            ...(linen(input) &&
+              { foil_stamp_title_text: stamp(input.title) }),
           },
         }],
         ...destination(input),

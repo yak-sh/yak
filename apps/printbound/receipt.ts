@@ -10,11 +10,7 @@ import type { Environment } from './worker.ts'
 import { note } from './site/note.ts'
 import { Slip } from './site/parts.ts'
 import { extra, money } from './offer.ts'
-import { products } from '@yaks/print/products'
-
-// The product a print's Lulu package is.
-let product = (sku: string) =>
-  Object.keys(products).find((id) => products[id].sku === sku)
+import { catalogued } from '@yaks/print/products'
 
 let denied = () =>
   new Response('This receipt is not available.', {
@@ -93,7 +89,9 @@ export let receiptPage = async (
         Notice,
         {},
         `More copies of this book are ${
-          money(extra(product(order.print_order.print.package)))
+          money(
+            extra(catalogued(order.print_order.print.package)?.id),
+          )
         } each — give them to grandparents. Ask the assistant that ordered it for more.`,
       ),
       order.print_cancel_denied &&

@@ -152,6 +152,10 @@
         },
         "cover_name": {
           "type": "string"
+        },
+        "format": {
+          "type": "object",
+          "description": "The parts of the book its author chose in the studio (binding, trim, color, paper, finish); the usual book for what was sent while unset."
         }
       },
       "component": true,
@@ -317,11 +321,45 @@
         },
         "product": {
           "type": "string",
-          "enum": ["hardcover", "picture"],
-          "description": "Use hardcover (default) or picture for a softcover."
+          "description": "Use hardcover (default), picture for a softcover, or a full-color product print_options answers."
         }
       },
       "worker": "/service/storybook_guide"
+    },
+    "print_options": {
+      "tool": true,
+      "description": "Say what a book can be printed as, and its price. Call with the kind of book and its page count for the usual choice: a picture book is a 9×7 landscape hardcover, a novel a 6×9 paperback on cream paper, a cookbook an 8.5×11 coil-bound book that lies flat, a comic 6.625×10.25, a journal an A5 coil-bound book, a photo book an 11×8.5 hardcover. Add any part the customer wants, and the rest stays as close to the usual as the printer allows: trim (such as 6x9, 8.5x11, A5 or Pocketbook), binding (perfect for a paperback, casewrap for a hardcover, linen for a cloth hardcover with a printed dust jacket and the title stamped in foil on its spine, coil, or saddle for a stapled booklet of up to 48 pages), color (bw or color), quality (standard or premium), paper (white, cream, coated or coated70), finish (gloss or matte cover), and for linen its linen and foil colors. Returns `product`, which prepare takes; `format`, the book in words; `pages` with any blank pages binding adds; `price` and `extra`, the first copy and each further copy in cents before shipping, which the quote confirms for the address; and `choices`: every other value of each part, with its product and price. Offer the usual choice first and show other options only when the customer wants something different.",
+      "floor": "person",
+      "readOnly": true,
+      "input": {
+        "kind": {
+          "type": "string",
+          "enum": ["picture", "novel", "cookbook", "comic", "journal", "photo"]
+        },
+        "pages": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of interior pages. Defaults to 32."
+        },
+        "trim": { "type": "string" },
+        "binding": {
+          "type": "string",
+          "enum": ["perfect", "casewrap", "linen", "coil", "saddle"]
+        },
+        "color": { "type": "string", "enum": ["bw", "color"] },
+        "quality": { "type": "string", "enum": ["standard", "premium"] },
+        "paper": {
+          "type": "string",
+          "enum": ["white", "cream", "coated", "coated70"]
+        },
+        "finish": { "type": "string", "enum": ["gloss", "matte"] },
+        "linen": {
+          "type": "string",
+          "enum": ["navy", "gray", "red", "black", "tan", "forest"]
+        },
+        "foil": { "type": "string", "enum": ["gold", "black", "white"] }
+      },
+      "worker": "/service/print_options"
     },
     "spark": {
       "tool": true,
@@ -345,7 +383,7 @@
     },
     "prepare": {
       "tool": true,
-      "description": "For a new picture book call storybook_guide before writing or drawing. To print a 9×7 landscape picture book, choose product `hardcover` or `picture` (softcover). Give `title`, `images` in reading order and `wrap`, one continuous cover image. Supply PNG or JPEG files. Each page needs about 2784×2176 pixels with its words drawn into the art and the edges clear of faces and words. Get the wrap size from storybook_guide for this page count and binding. If you already have separate `front` and `back` images, send both in place of `wrap`. In ChatGPT hand over the pictures from the conversation. Elsewhere give each as {download_url: <https address>}. For a finished book give its PDF as `pdf`. For a book of words (product `text`, 6×9 paperback), give `title` and the story as `markdown`. Answers {id, pending: true} at once. Call document_status with that id until pending is false.",
+      "description": "For a new picture book call storybook_guide before writing or drawing. To print a 9×7 landscape picture book, choose product `hardcover` or `picture` (softcover). Give `title`, `images` in reading order and `wrap`, one continuous cover image. Supply PNG or JPEG files. Each page needs about 2784×2176 pixels with its words drawn into the art and the edges clear of faces and words. Get the wrap size from storybook_guide for this page count and binding. If you already have separate `front` and `back` images, send both in place of `wrap`. In ChatGPT hand over the pictures from the conversation. Elsewhere give each as {download_url: <https address>}. For a finished book give its PDF as `pdf`. For a book of words (product `text`, 6×9 paperback), give `title` and the story as `markdown`. For any other trim, binding, color, paper or cover, give the `product` print_options answers. Answers {id, pending: true} at once. Call document_status with that id until pending is false.",
       "revision": "2",
       "floor": "person",
       "input": {
@@ -368,13 +406,7 @@
         },
         "product": {
           "type": "string",
-          "enum": [
-            "text",
-            "picture",
-            "hardcover",
-            "coloring",
-            "booklet"
-          ]
+          "description": "hardcover, picture (softcover), text (6×9 paperback), coloring, booklet, or a product print_options answers."
         },
         "images": {
           "type": "array",

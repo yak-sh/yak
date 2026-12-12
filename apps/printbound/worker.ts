@@ -38,6 +38,14 @@ let answer = async (request: Request, env: Environment) => {
       }
       return new Response(storybook(book))
     }
+    if (path === '/service/print_options') {
+      let choice = request.body ? await request.json().catch(() => null) : {}
+      if (!choice || typeof choice !== 'object' || Array.isArray(choice)) {
+        throw new InputError('Give the choices as an object.')
+      }
+      let { options } = await import('./options.ts')
+      return Response.json(options(choice))
+    }
     if (path === '/author' || path.startsWith('/photos/')) {
       let { authorDoor } = await import('./author.ts')
       return await authorDoor(request, env)

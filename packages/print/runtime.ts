@@ -15,7 +15,7 @@ import {
 import { type Binding, Refusal, type Store, store } from '@yaks/store'
 import { repository } from './orders.ts'
 import { documents } from './render.ts'
-import { type Box, format, front, products } from './layout.ts'
+import { type Box, catalogued, format, front } from './layout.ts'
 import { advance, type Draft, type PageSource, start } from './document.ts'
 import { type ServicePorts } from './service.ts'
 import { InputError } from './refusal.ts'
@@ -521,10 +521,10 @@ export let runtime = async (
     registrations: registered(settings.sales_tax_from),
     contact: settings.contact,
     receipt: (manifest, shared): QuoteReceipt => {
-      let spec = products[manifest.specification.id]
+      let spec = catalogued(manifest.specification.id)
       if ('commission' in manifest) {
         return {
-          format: format(spec),
+          ...(spec && { format: format(spec) }),
           next:
             `${seller.name} will make your book and send a preview. You can ask for one round of small fixes. A person checks your book before printing.`,
           contact: settings.contact,
@@ -614,7 +614,7 @@ export let runtime = async (
           (no) => Promise.reject(no),
         )
       }
-      let spec = products[String(draft.product ?? settings.product)]
+      let spec = catalogued(String(draft.product ?? settings.product))
       if (!spec) throw new InputError('Choose a supported print product')
       if (draft.images != null && draft.pages != null) {
         throw new InputError('Give the pages as images or as pages, not both')

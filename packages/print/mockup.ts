@@ -100,6 +100,10 @@ let bindings = {
   casewrap: { over: 9, board: 7, hinge: 24, gloss: .5, fold: false },
   perfect: { over: 0, board: 1, hinge: 0, gloss: .32, fold: false },
   saddle: { over: 0, board: .6, hinge: 0, gloss: .25, fold: true },
+  // A dust jacket hides the hinge; a coil book's covers stand apart, drawn
+  // here as a stapled booklet's until the coil is modelled.
+  linen: { over: 9, board: 7, hinge: 0, gloss: .4, fold: false },
+  coil: { over: 0, board: 1, hinge: 0, gloss: .32, fold: true },
 }
 
 /** A hinge groove pressed into a hardcover's board `hinge` pt from the spine:
