@@ -408,6 +408,20 @@
       },
       "description": "where a hostname's or a space's own mail is, and the provider that carries it; letters there reach the place the hostname serves, or the space. A space's is its subdomain, set up the first time it uses mail on the Plus plan. Whether its DNS records have arrived is read from the provider, never stored"
     },
+    "bcc": {
+      "$id": "urn:uuid:ab1ca007-9f5a-4974-9ac4-de44a06ab979",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "address": {
+          "$id": "urn:uuid:86d2c3d0-769f-4c00-be1a-a35a8f993d92",
+          "type": "string",
+          "format": "email",
+          "description": "the address each copy goes to: the app's owner's own"
+        }
+      },
+      "description": "an app's owner's copy of its mail, which the owner turns on for that app: every letter the app sends somebody else leaves Bcc'd to the address, and each reply to one is copied there. The copy holds whatever the app mails its people, sign-in links included, so an app with none copies nobody"
+    },
     "installed": {
       "$id": "urn:uuid:94bb1bed-6d54-4ad6-b633-5af88f9d4412",
       "component": true,

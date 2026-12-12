@@ -208,6 +208,9 @@ export type AppInfo = {
   // registered to text; null for every app without one, which texts only in
   // its pilot.
   phone?: string | null
+  // Where the owner's copy of its mail goes (`bcc`), null unless they turned
+  // it on.
+  bcc?: string | null
   // Every address this app has answered at within its space — the slug it was
   // born at first, then each one a rename left behind, oldest first. They
   // resolve like ids ({@link slugsOf}), which is how an old link still finds

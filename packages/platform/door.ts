@@ -192,6 +192,7 @@ let VOUCH = [
   'x-yak-mail',
   'x-yak-at',
   'x-yak-phone',
+  'x-yak-bcc',
   'x-yak-release',
   'x-yak-speaks',
   'x-yak-base-release',
@@ -235,6 +236,9 @@ export type Served = {
   at?: string
   /** the app's own number, empty when it has none (app-texts.ts) */
   phone?: string
+  /** where the owner's copy of its mail goes, empty unless they turned it
+   * on (graph.ts lends it @yaks/mail as `bcc`) */
+  bcc?: string
   release?: string
   base?: string
   /** the store's branch a page reads and writes on, a draft's (preview.ts):
@@ -265,6 +269,7 @@ let vouched = (req: Request, name: string, app?: Served) => {
   if (app.at) req.headers.set('x-yak-at', app.at)
   // Said even when empty, so a number taken away is heard.
   if (app.phone != null) req.headers.set('x-yak-phone', app.phone)
+  if (app.bcc != null) req.headers.set('x-yak-bcc', app.bcc)
   if (app.release != null) req.headers.set('x-yak-release', app.release)
   if (app.base != null) req.headers.set('x-yak-base-release', app.base)
   if (app.branch != null) req.headers.set(BRANCH, String(app.branch))

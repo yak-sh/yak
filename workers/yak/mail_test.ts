@@ -253,6 +253,7 @@ type Vouch = {
   access?: string
   kernel?: boolean
   policy?: number
+  bcc?: string
 }
 
 let headers = (v: Vouch = {}): Record<string, string> => ({
@@ -264,6 +265,7 @@ let headers = (v: Vouch = {}): Record<string, string> => ({
   ...(v.role ? { 'x-yak-role': v.role } : {}),
   ...(v.kernel ? { 'x-yak-kernel': '1' } : {}),
   ...(v.policy != null ? { 'x-yak-policy': String(v.policy) } : {}),
+  ...(v.bcc != null ? { 'x-yak-bcc': v.bcc } : {}),
 })
 
 let owner: Vouch = { person: ADA, role: 'owner' }
@@ -658,6 +660,42 @@ test('the same letter written twice is sent once', async () => {
   assertEquals((await post(store, '/apply', letter(), owner)).status, 200)
   await settled(store)
   assertEquals(mail.sent.length, 1)
+})
+
+// The owner's copy is the directory's word on the app (`bcc`), said on every
+// request: each letter to somebody else leaves Bcc'd to it, a reply to one is
+// copied there, and once it is taken away nobody is copied.
+test("an app's letters copy the owner the directory names", async () => {
+  let { store, mail } = await cookbook()
+  let copied = { ...owner, bcc: 'jeff@yak.sh' }
+  assertEquals((await post(store, '/apply', letter(), copied)).status, 200)
+  await settled(store)
+  assertEquals(mail.sent[0].bcc, ['jeff@yak.sh'])
+  let reply = crypto.randomUUID()
+  let answer = [{
+    entity: { eid: reply },
+    doc: { title: 'Re: Potluck Friday', body: 'I will bring soup.' },
+    mail: {
+      from: 'ana@example.com',
+      to: 'ada.cookbook@yaks.app',
+      reply_to: NOTE,
+    },
+  }]
+  assertEquals((await post(store, '/apply', answer, copied)).status, 200)
+  await until(() => mail.sent.length == 2)
+  assertEquals(mail.sent[1].to, 'jeff@yak.sh')
+  assert(String(mail.sent[1].text).includes('I will bring soup.'))
+  let later = crypto.randomUUID()
+  let again = [{
+    entity: { eid: later },
+    doc: { title: 'Dessert', body: 'Pie.' },
+    mail: {},
+    deliver: { to: ANA },
+  }]
+  let off = { ...owner, bcc: '' }
+  assertEquals((await post(store, '/apply', again, off)).status, 200)
+  await settled(store, later)
+  assertEquals(mail.sent[2].bcc, undefined)
 })
 
 test('a letter with no ask to send is kept, not sent', async () => {

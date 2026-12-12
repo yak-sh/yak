@@ -879,7 +879,7 @@ The complete list of reserved names:
     app_draft app_friend app_friends app_icon app_icon_draw app_permission
     app_role app_splash app_splash_draw app_transfer app_transfer_answer
     approving archetype archived arrived artifact ask asks attachment
-    attempt attribute_writes authorship badge_hidden belief binding blob
+    attempt attribute_writes authorship badge_hidden bcc belief binding blob
     bounced browser browser_clock browser_login browser_run browser_session
     budget build build_of build_slot builder builder_answer builder_dep
     builder_edit builder_model_answer builder_open builder_ring built byline

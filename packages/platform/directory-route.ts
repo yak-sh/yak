@@ -32,6 +32,7 @@ export let APP_PARTS: string[] = [
   'rooted',
   'publishing',
   'phone',
+  'bcc',
   'join',
   'forms',
 ]

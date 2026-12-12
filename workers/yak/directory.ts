@@ -608,6 +608,7 @@ export type Row = MeteredRow & {
   }
   code_review?: { version?: number | null; verdict?: string | null }
   featured?: { at?: string | null }
+  bcc?: { address?: string | null }
   screenshot?: { blob?: string | null }
   app_icon?: { drawn?: string | null; requested?: string | null }
   app_splash?: { key?: string | null; dark?: boolean | null }
@@ -1678,6 +1679,7 @@ export let appAbout = (r: Row): AppInfo => ({
   title: r.doc?.title || r.app!.slug || r.former?.slug || '',
   store: r.app!.store ?? null,
   phone: r.phone?.number ?? null,
+  bcc: r.bcc?.address ?? null,
   forms: r.forms != null,
   slugs: slugsOf(r.former),
   home: r.home != null,
@@ -1990,6 +1992,7 @@ let served = (space: Space, app: App, env: HostEnv) => ({
   mail: mailbox(space, app, env),
   at: `${space.slug}/${app.slug}`,
   phone: app.phone ?? '',
+  bcc: app.bcc ?? '',
   ...app.branch != null ? { branch: app.branch } : {},
 })
 

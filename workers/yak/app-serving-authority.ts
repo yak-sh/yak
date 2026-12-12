@@ -20,7 +20,20 @@ import { STATIC_QUERY } from '@yaks/platform/door'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/platform/visits'
 import { inFlight } from './lib/shared.ts'
 
-type Word = 'name' | 'app' | 'space' | 'access' | 'mail' | 'phone' | 'policy'
+type Word =
+  | 'name'
+  | 'app'
+  | 'space'
+  | 'access'
+  | 'mail'
+  | 'phone'
+  | 'bcc'
+  | 'policy'
+
+// The words whose empty value is news too: a number or a copy taken away.
+let EMPTIED: Word[] = ['phone', 'bcc']
+// The words that change what the store composes.
+let REBUILT: Word[] = ['name', 'app', 'bcc']
 type Host = {
   read(key: Word): string | null
   write(key: Word, value: string): void
@@ -115,6 +128,7 @@ export let servingAuthority = (host: Host) => {
               'x-yak-space',
               'x-yak-mail',
               'x-yak-phone',
+              'x-yak-bcc',
               'x-yak-at',
             ]
           ) req.headers.delete(header)
@@ -297,10 +311,15 @@ export let servingAuthority = (host: Host) => {
         // send time (app-texts.ts). Empty is a word too, the number taken
         // away, which sends the app's texts back to its pilot.
         ['phone', req.headers.get('x-yak-phone')],
+        // Where the owner's copy of its mail goes, the same way, empty when
+        // they turned it off. It decides whether the store copies replies
+        // (@yaks/mail `mail_copy`), so it is a rebuild.
+        ['bcc', req.headers.get('x-yak-bcc')],
       )
     }
     return said.filter((s): s is [Word, string] =>
-      s[1] != null && (!!s[1] || s[0] == 'phone') && s[1] != host.read(s[0])
+      s[1] != null && (!!s[1] || EMPTIED.includes(s[0])) &&
+      s[1] != host.read(s[0])
     )
   }
 
@@ -330,9 +349,9 @@ export let servingAuthority = (host: Host) => {
     // The name is what says whether this object is the directory, so learning
     // it for the first time can change which vocabulary it speaks — and the
     // object was constructed before any request could tell it. The app it
-    // holds is what its guard asks about. Either is one rebuild, however many
-    // of them a request said.
-    if (news.has('name') || news.has('app')) host.bind()
+    // holds is what its guard asks about. The owner's copy is which effects
+    // the store runs. Any is one rebuild, however many of them a request said.
+    if (REBUILT.some((w) => news.has(w))) host.bind()
     told(news, host)
   }
   // A fitted listing can advance the same floor as learn(), provided the

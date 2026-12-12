@@ -177,8 +177,10 @@ export let diverted = (
   send: (m) =>
     sender.send({
       ...m,
-      ...sink(env, m.to, m.subject, m.cc),
-      ...(sunk(env, [m.to, m.cc ?? []].flat()) ? { cc: undefined } : {}),
+      ...sink(env, m.to, m.subject, [m.cc ?? [], m.bcc ?? []].flat()),
+      ...(sunk(env, [m.to, m.cc ?? [], m.bcc ?? []].flat())
+        ? { cc: undefined, bcc: undefined }
+        : {}),
     }),
 })
 

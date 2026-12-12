@@ -946,6 +946,8 @@ type Word =
   | 'mail'
   // The app's own number (app-texts.ts), empty when it has none.
   | 'phone'
+  // Where the owner's copy of its mail goes, empty unless they turned it on.
+  | 'bcc'
   | 'schema'
   // The Worker version, words and stamp of the last schema pass that left
   // nothing undone (`#schema`).
@@ -2074,6 +2076,9 @@ export class Store extends Durable {
             ...options,
             domain: apex(this.#bind),
             from: () => this.#get('mail'),
+            // The owner's copy (directory `bcc`), which also turns on
+            // `mail_copy`: a change rebuilds (app-serving-authority.ts).
+            bcc: [this.#get('bcc')].filter((a): a is string => !!a),
           }
         }
         if (plugin == '@yaks/forms') return { ...options, ...formsOptions(at) }
