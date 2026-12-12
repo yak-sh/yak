@@ -90,13 +90,24 @@ export let expireReferences = async (
   let objects = bucketObjects(bucket)
   let stored = await objects.uploaded(ROOT)
   let old = Object.keys(stored).filter((key) => stored[key] <= now - LIFE)
-  for (let dir of folders(old)) {
-    let stamps = Object.values(await objects.uploaded(dir))
-    if (stamps.every((at) => at <= now - LIFE)) {
-      await remove(bucket, objects, dir)
+  let groups = new Set(
+    old.map((key) => key.split('/').slice(0, 3).join('/') + '/'),
+  )
+  for (let group of groups) {
+    // A draft submitted near its deadline starts the order's own lifetime.
+    let files = await objects.uploaded(group)
+    let claim = group + 'claim'
+    if (files[claim] > now - LIFE) continue
+    let keys = Object.keys(files)
+    for (let dir of folders(keys)) {
+      if (
+        keys.every((key) => !key.startsWith(dir) || files[key] <= now - LIFE)
+      ) {
+        await remove(bucket, objects, dir)
+      }
     }
+    if (files[claim] != null) await objects.delete(claim)
   }
-  await objects.delete(old.filter((key) => key.endsWith('/claim')))
 }
 
 let headers = { 'cache-control': 'private, no-store' }

@@ -134,3 +134,18 @@ test('expiry erases completed and incomplete photos, including recovery parts', 
   await expireReferences(abandoned.bucket, 31 * 86_400_000)
   equal(await objects.list(''), [])
 })
+
+let late = binding()
+let submitted = await late.upload(a)
+let stamped = async () =>
+  Math.max(...Object.values(await bucketObjects(late.bucket).uploaded('')))
+let uploaded = await stamped()
+await late.claim(mint(), [submitted.attachment])
+let claimed = await stamped()
+test('submitting an older draft gives its order a full lifetime for production', async () => {
+  let life = 30 * 86_400_000
+  await expireReferences(late.bucket, uploaded + life)
+  equal((await late.image(submitted.attachment)).status, 200)
+  await expireReferences(late.bucket, claimed + life)
+  equal((await late.image(submitted.attachment)).status, 404)
+})
