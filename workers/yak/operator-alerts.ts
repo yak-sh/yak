@@ -52,7 +52,7 @@ import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Direct } from './chat.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
-import { rootAt } from '@yaks/platform/operator-root'
+import { rootAt, spaceOf } from '@yaks/platform/operator-root'
 
 type Store = OperatorStore
 
@@ -68,11 +68,17 @@ let part = (row: Bundle, name: string) => row[name] as Comp | undefined
 let checkAt = (env: Env, space: Space) =>
   url(env, `${managePath('operator', space.slug)}?handled=1`)
 
+// Decisions belong to the Updates store that asks them. App workflows and
+// draft merges can ask through that store without writing as its Operator.
+let spaceFor = async (store: Store, row: Bundle) =>
+  (row.decision ? await spaceOf(store) : undefined) ??
+    String(part(row, 'created')?.by ?? '')
+
 /**
  * The `operator_alert` effect: notification or decision `eid` (`toldOf`),
- * told to the person it is for the way they chose, when the space's
- * Operator wrote it (its `by` is the space) to someone other than the whole
- * space. A decision, an approval among them, opens at itself in their
+ * told to the person it is for the way they chose. A notice comes from the
+ * space's Operator (its `by` is the space) and addresses one person.
+ * A decision, an approval among them, comes from its store and opens at itself in their
  * Updates, where it is answered in place. Told by a browser or a
  * text, it is stamped `delivered`, or `bounced` with why: a carrier's block
  * or a spent budget. Told by email, it is carried by a letter of its own
@@ -98,7 +104,7 @@ export let alert = async (
   let told = toldOf(row)
   if (!told) return
   let { to, words, asks } = told
-  let by = String(part(row, 'created')?.by ?? '')
+  let by = await spaceFor(store, row)
   let dir = directoryOf(env.STORE)
   let space = by ? await dir.at(by) : null
   if (!space || space.trashed || !to || to == space.eid || !words) return
@@ -321,7 +327,7 @@ export let unalert = async (
   let to = person ?? told?.to
   if (!to || (told && told.to != to)) return
   let dir = directoryOf(env.STORE)
-  let by = String(part(row, 'created')?.by ?? '')
+  let by = await spaceFor(store, row)
   let [space, browsers] = await Promise.all([
     by ? dir.at(by) : null,
     dir.pushes(to),

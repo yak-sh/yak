@@ -5,7 +5,7 @@
 // tool runner writes each answer as a request of its own (@yaks/tools
 // runner.ts), at generation zero, so each step starts the count again. Steps
 // that require none of each other run at once.
-import { test, until } from '@yaks/testing'
+import { cleanup, test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { toolEid } from '@yaks/tools'
 import { valueIn } from '@yaks/tools/value'
@@ -19,6 +19,10 @@ import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { SPACE } from './build-door.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import type { Update } from '@yaks/platform/operator-updates'
+import { alertsRow, pushRow } from '@yaks/notify/alerts'
+import { vapidKey } from '@yaks/push'
+import { browser } from '@yaks/push/testing'
+import { endpoints } from './endpoints.ts'
 
 let NUMBER = '+12695550100'
 let words = {
@@ -162,6 +166,8 @@ let workflow = async (
     questions: () => operator<Bundle[]>('/api/query?q=.app_decision%26*'),
     dir,
     space,
+    env,
+    settled: p.settled,
     [Symbol.asyncDispose]: () => p[Symbol.asyncDispose](),
   }
 }
@@ -289,6 +295,41 @@ test('a workflow decision given another person is asked of them', async () => {
     let [copy] = await w.questions()
     return (copy?.filed as Comp | undefined)?.assignee == bo || null
   }, { label: 'the question asked of Bo' })
+})
+
+test('an app decision alerts its assignee and clears the push after they answer', async () => {
+  await using w = await workflow([], () => '')
+  let received: Request[] = []
+  let push = endpoints(globalThis).open((request) => {
+    received.push(request)
+    return new Response(null, { status: 201 })
+  })
+  cleanup(push.stop)
+  let phone = await browser(push.url)
+  w.env.PUSH_VAPID_KEY = JSON.stringify(await vapidKey())
+  await w.dir.apply({
+    entities: [alertsRow(ADA, 'push'), pushRow(ADA, phone.subscription)],
+  }, ADA_OWNS)
+
+  let question = 'A paid order waits. Print it?'
+  await w.apply([{
+    entity: { eid: crypto.randomUUID() },
+    task: {},
+    doc: { title: question },
+    decision: { question, choices: [{ label: 'Print' }] },
+    filed: { assignee: ADA },
+  }])
+  await w.settled()
+  let [copy] = await w.questions()
+  assertEquals(received.length, 1)
+  let notice = JSON.parse((await phone.opened(received[0])).payload)
+  assertEquals(notice.body, question)
+  assertEquals(new URL(notice.url).hash, `#u-${copy.entity.eid}`)
+
+  await w.updating({ choose: copy.entity.eid, choice: 'Print' })
+  await w.settled()
+  let closed = JSON.parse((await phone.opened(received[1])).payload)
+  assertEquals(closed.close, [copy.entity.eid])
 })
 
 test("a decision the app's own code writes, naming nobody, is asked of the space's owner, not the fleet's", async () => {
