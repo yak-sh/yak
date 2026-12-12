@@ -16,8 +16,10 @@ import { SHORT } from '@yaks/id'
 // before a letter, so `.requires->x` ends its name before the arrow.
 export let SEG = '[A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z_][A-Za-z0-9_]*)*'
 
-// A namespace's label: a package (`@yaks/model`) or an app (`yourname/trip`).
-let NS = '@?[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*'
+// A package may have a scope (`@yaks/model`) or stand alone (`media`).
+// An app names its space first (`yourname/trip`).
+let PART = '[a-z0-9][a-z0-9-]*'
+let NS = `(?:@?${PART}/)?${PART}`
 
 // A canonical UUID, read only where it ends the name: one running on into
 // more of a word (`…950ex`, `…950e-x`) is not an identity, and a hyphen after

@@ -713,6 +713,8 @@ for (
     ['.yourname/trip:cost.euros>10', and(gt('yourname/trip:cost.euros', '10'))],
     ['.@yaks/model:cost', and(present('@yaks/model:cost'))],
     ['!@yaks/model:cost', and(absent('@yaks/model:cost'))],
+    ['!media:failed', and(absent('media:failed'))],
+    ['.media:failed.at=today', and(eq('media:failed.at', 'today'))],
     ['?@yaks/model:cost', and(want('@yaks/model:cost'))],
     ['+yourname/trip:cost', and(ensure('yourname/trip:cost'))],
     ['-yourname/trip:cost', and(gone('yourname/trip:cost'))],

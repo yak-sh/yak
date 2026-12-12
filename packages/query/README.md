@@ -56,7 +56,7 @@ A read can use a short handle such as `#3b5bc70420` or prefix a full UUID with
 strict rule match, the same spellings bind singleton resources.
 
 A **name** in a path is a bare label (`cost`), a full label, which is a
-namespace's label, a colon and the word (`yourname/trip:cost`,
+namespace's label, a colon and the word (`yourname/trip:cost`, `media:failed`,
 `@yaks/model:cost`), or an identity, a canonical UUID. Any of them may head a
 clause under every prefix and in a directive's path:
 `.yourname/trip:cost.euros>10`, `!@yaks/model:cost`,

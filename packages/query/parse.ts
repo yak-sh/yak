@@ -463,7 +463,16 @@ export let cursor = (val: string): number | undefined => parseId(val)?.num
 // apart.
 let sigil = (token: string, opts: ParseOpts): Clause[] | null => {
   let plain = token.match(PLAIN)
-  if (plain) return [PRESENCE[plain[1]] ?? pres(plain[1])]
+  if (plain) {
+    let word = plain[1]
+    // Keep the existing directive corrections where a colon also fits a
+    // package label: `.fields:doc.title` and `.created.at:desc`.
+    if (word.startsWith('fields:')) {
+      throw spelled(token, token.replace(':', '='))
+    }
+    if (word.includes('.') && word.includes(':')) orderSpelling(token, token)
+    return [PRESENCE[word] ?? pres(word)]
+  }
   if (token.startsWith('.')) return null
   let dot = token.match(DOTTED)
   if (dot) throw spelled(token, dot[1] + dot[2])
