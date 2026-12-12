@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" width="512" height="512" role="img" aria-label="PrintBound">
+  <rect width="88" height="88" rx="19" fill="#071331"/>
+  <g transform="translate(8 11)">
+  <path fill="#ffd681" d="M38 3a15.6 15.6 0 1 0 15 20C39 29 29 13 38 3Z"/>
+  <path class="North" fill="#fff3c4" d="M46 2q1 9 8 10-7 1-8 10-1-9-8-10 7-1 8-10Z"/>
+  <path class="Dust" fill="#ffd681" d="M14 12q.5 6 5 7-4.5.5-5 7-.5-6.5-5-7 4.5-1 5-7ZM60 16q.5 5 4.5 5.5-4 .5-4.5 5.5-.5-5-4.5-5.5 4-.5 4.5-5.5Z"/>
+  <path class="Leaves" fill="#fff1c7" d="M10 30q15 2 24 13v10Q26 43 10 42ZM62 30q-15 2-24 13v10q8-10 24-11Z"/>
+  <path fill="#efb65f" d="M4 38l3 1v6q13-.3 23 7Q18 48 4 49ZM68 38l-3 1v6q-13-.3-23 7 12-4 26-3Z"/>
+  <path fill="#ffda89" d="M1 53q20-3 35 5 15-8 35-5v4q-20-3-35 6-15-9-35-6Z"/>
+  </g>
+</svg>
