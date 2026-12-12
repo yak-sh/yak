@@ -148,9 +148,18 @@ let RUNNER = new URL(import.meta.resolve('@yaks/testing/main')).pathname
  * sharing their cache would have each replace code the other cannot use. The
  * directory is named for the flags, so a checkout running other flags keeps
  * its cache apart.
+ *
+ * The cache is keyed by each module's file URL, so a checkout's entries serve
+ * only that checkout. It lives in the checkout and goes when the checkout
+ * does, so no entry outlives the files it was compiled from.
  */
-export let runtimeDir = (shared: string = denoDir()) => {
-  let dir = `${shared.replace(/\/+$/, '')}-test-no-lazy-source-positions-gc`
+export let runtimeDir = (
+  shared: string = denoDir(),
+  checkout: string = new URL('../', import.meta.url).pathname,
+) => {
+  let dir = `${
+    checkout.replace(/\/+$/, '')
+  }/.cache/deno-test-no-lazy-source-positions-gc`
   Deno.mkdirSync(dir, { recursive: true })
   for (let { name } of Deno.readDirSync(shared)) {
     if (name.startsWith('v8_code_cache')) continue
