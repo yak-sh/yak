@@ -1,4 +1,5 @@
 import { line, line as ql } from '@yaks/query'
+import { markOf } from '@yaks/mail/sent'
 import { afterAll, ok, test } from '@yaks/testing'
 import { identityEid } from '@yaks/graph'
 import {
@@ -301,12 +302,18 @@ await dir.apply({
 }, owner)
 let answered = await texted('77', '2695550142', 'Tuesday at 3 works for us.')
 await service.drain()
-let send = () =>
-  phoneSend(env, ctx, space, store).run({
+// A text as the Operator sends it: shown what Dr Alvarez was sent, then
+// sent with the seen mark (@yaks/platform/operator-sent).
+let send = async () => {
+  let tool = phoneSend(env, ctx, space, store)
+  let args = {
     to: '2695550142',
     name: 'Dr Alvarez',
     text: 'Checking our appointment.',
-  })
+  }
+  let seen = markOf(await tool.run(args))
+  return seen ? await tool.run({ ...args, seen }) : await tool.run(args)
+}
 await store.g.apply(textControl({
   id: 'other-line-stop',
   at: new Date().toISOString(),

@@ -1,4 +1,5 @@
 import { line as q } from '@yaks/query'
+import { markOf } from '@yaks/mail/sent'
 import { derivedEid } from '@yaks/graph/identity'
 import { test } from '@yaks/testing'
 import type { Binding } from '@yaks/cloudflare-mail'
@@ -100,12 +101,29 @@ let call = (name: string, args: unknown): Item[] => [{
   name,
   args: JSON.stringify(args),
 }]
-// The last words given, and the calls made since them.
+// The last words given, and the calls made since them, besides a send that
+// only showed what its recipient was sent.
 let turn = (r: Request) => {
   let at = r.items.findLastIndex((i) => i.kind == 'user')
   let words = String((r.items[at] as { text?: string })?.text ?? '')
-  let since = r.items.slice(at + 1).filter((i) => i.kind == 'call')
-  return { words, since: since.length }
+  let after = r.items.slice(at + 1) as { kind: string; output?: string }[]
+  let since = after.filter((i) => i.kind == 'call').length -
+    after.filter((i) => i.kind == 'result' && markOf(i.output)).length
+  return { words, since }
+}
+// A writer shown what its recipient was sent sends again with the seen mark
+// (@yaks/platform/operator-sent).
+let resent = (r: Request) => {
+  let [made, result] = r.items.slice(-2) as {
+    kind: string
+    name?: string
+    args?: string
+    output?: string
+  }[]
+  let seen = result?.kind == 'result' ? markOf(result.output) : undefined
+  return seen && made?.kind == 'call'
+    ? call(made.name!, { ...JSON.parse(made.args!), seen })
+    : undefined
 }
 let named = (words: string, re: RegExp) => words.match(re)?.[1] ?? ''
 let service = operatorService(
@@ -117,7 +135,7 @@ let service = operatorService(
     let forked = /fork of (?:the|this) conversation/.test(
       JSON.stringify(req.items),
     )
-    let items = /They tapped Approve/.test(words)
+    let chosen = /They tapped Approve/.test(words)
       ? reply('I sent Dr Alvarez the email and will tell you what she says.')
       : forked
       ? since ? reply('Asked Dr Alvarez about Tuesday.') : call('mail_send', {
@@ -158,6 +176,7 @@ let service = operatorService(
       : since
       ? reply('On it: writing to Dr Alvarez.')
       : call('fork', { title: 'Email Dr Alvarez about a checkup time' })
+    let items = resent(req) ?? chosen
     return Promise.resolve({
       id: crypto.randomUUID(),
       model: req.model,

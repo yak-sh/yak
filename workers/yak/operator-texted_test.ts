@@ -66,21 +66,25 @@ let operator = operating(
   operatorModel((req: Ask) => {
     let said = req.items.findLast((i) => i.kind == 'user')
     let words = said?.kind == 'user' ? said.text : ''
-    let channel = words.match(/by (\w+)$/m)?.[1] ?? ''
+    // The turn's own words come last: before them, a turn by text or email
+    // reads what its writer was sent and said (@yaks/platform/operator-sent).
+    let last = (re: RegExp, text = words) => [...text.matchAll(re)].at(-1)
+    let channel = last(/by (\w+)$/gm)?.[1] ?? ''
     let users = req.items.flatMap((i) => i.kind == 'user' ? [i.text] : [])
     let again = words.match(/Call (\w+) as texted/)?.[1]
-    let [, name, args] = (again
+    let named = again
       ? users.findLast((u) => u.includes(`Call ${again} {`))
-      : words)?.match(/Call (\w+) (\{.*\})/) ??
-      [, 'tool_load', '{"names":["mail_send"]}']
+      : words
+    let [, name, args] = ((named && last(/Call (\w+) (\{.*\})/g, named)) ??
+      [, 'tool_load', '{"names":["mail_send"]}']) as string[]
     read.set(channel, users)
-    let last = req.items.at(-1)
-    if (last?.kind == 'result') answered.set(channel, last.output)
+    let item = req.items.at(-1)
+    if (item?.kind == 'result') answered.set(channel, item.output)
     else held.set(channel, callable(req))
     return Promise.resolve({
       id: crypto.randomUUID(),
       model: req.model,
-      items: last?.kind == 'result'
+      items: item?.kind == 'result'
         ? [{ kind: 'assistant', text: 'Done.' }]
         : [{ kind: 'call', id: crypto.randomUUID(), name, args }],
       cost: 0.001,

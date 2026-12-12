@@ -1,6 +1,7 @@
 // The inbox's list and archive tools over letters: what is addressed to you,
 // what archiving hides, and how @yaks/mail's marks on a letter read here.
 
+import { markOf } from '@yaks/mail/sent'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { type Actor, type Bundle, type Comp, graph, mint } from '@yaks/graph'
@@ -18,7 +19,7 @@ import { notifyDoc } from '@yaks/notify'
 let call = mint()
 let tools = { ...mail(undefined, { domain: 'books.example' }), ...inbox() }
 
-let ask = (
+let once = (
   g: ReturnType<typeof graph>,
   tool: string,
   args: Record<string, unknown> = {},
@@ -29,6 +30,22 @@ let ask = (
     call: { args },
     ...(actor ? { created: actor } : {}),
   }, g)) as Promise<Bundle[]>
+
+// A call as a writer makes it: a send shown what its recipient was sent
+// calls again with the seen mark (@yaks/mail/sent).
+let ask = async (
+  g: ReturnType<typeof graph>,
+  tool: string,
+  args: Record<string, unknown> = {},
+  actor: Actor | null = null,
+): Promise<Bundle[]> => {
+  let answer = await once(g, tool, args, actor)
+  let seen = markOf(
+    answer.map((b) => (b.content as { body?: string } | undefined)?.body)
+      .join(''),
+  )
+  return seen ? await once(g, tool, { ...args, seen }, actor) : answer
+}
 
 let did = async (
   g: ReturnType<typeof graph>,
