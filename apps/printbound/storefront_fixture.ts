@@ -85,7 +85,10 @@ export let memory = (manifest: VocabDoc) => {
     sending: {
       component: true,
       type: 'object',
-      properties: { instructions: { type: 'string' } },
+      properties: {
+        instructions: { type: 'string' },
+        tools: { type: 'array', items: { type: 'string' } },
+      },
     },
     failed: {
       component: true,

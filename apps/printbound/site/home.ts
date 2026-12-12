@@ -512,13 +512,14 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
           h(
             'details',
             {},
-            h('summary', {}, 'Get a writing prompt for this book'),
+            h('summary', {}, 'Get a writing prompt for a new book'),
             h(Copy, {
               label: 'Start a new chat',
-              text:
-                `${MAKE} A picture book for Maya called “Maya and the Moon Garden” about Maya exploring a moonlit garden with a firefly. Before writing or drawing, read PrintBound’s storybook_guide or ${
-                  to('llms.txt')
-                } and follow it from the first questions through the wraparound cover.`,
+              text: `${MAKE} A picture book for ${
+                gifts[0][1]
+              }. Ask what makes this child one of a kind and build the story around that. Before writing or drawing, read PrintBound’s storybook_guide or ${
+                to('llms.txt')
+              } and follow it from the first questions through the wraparound cover.`,
             }),
             arc(to(guide), 'Read the picture book guide'),
           ),

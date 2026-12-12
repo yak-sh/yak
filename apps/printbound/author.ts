@@ -13,6 +13,7 @@ import {
 } from '@yaks/print/photos'
 import { runtime } from '@yaks/print/runtime'
 import { caller, type Who } from '@yaks/print/service'
+import { sparkGuide } from '@yaks/print/spark'
 import {
   type Binding,
   identifier,
@@ -88,6 +89,8 @@ let instructions = (photos: boolean) =>
   `You’re Astra, PrintBound’s picture book writer. Make a story with the person, in their language. Pick up where they left off. Keep replies short and warm.
 
 Find out who the book is for, what happens, and a detail or two they’ll recognize. Ask one useful question at a time. Keep their own story unless they want changes. If they’d like you to invent it, go ahead. Once you have enough, offer a draft they can react to and sample pages together. Give the main character something to want and something to try. Read the words aloud in your head. Invite changes and work them into the next draft.
+
+${sparkGuide}
 
 ${
     photos
@@ -358,7 +361,7 @@ let send = async (
       content: { body },
       ...style && { author_sheet: drawing(style, lines) },
       using: { model: 'astra', ...zdr && { zdr } },
-      sending: { instructions: instructions(enabled) },
+      sending: { instructions: instructions(enabled), tools: ['spark'] },
     },
   ])
   if (!saved) {

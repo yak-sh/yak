@@ -5,7 +5,7 @@ import seed from './seed.json' with { type: 'json' }
 import { drawingFixture, png, upload } from './photos_fixture.ts'
 import { digest } from '@yaks/blob/browser'
 import { referenceProbe } from '@yaks/platform/reference-probe'
-import { equal, ok, test } from '@yaks/testing'
+import { equal, match, ok, test } from '@yaks/testing'
 import { sequencing } from '../../packages/session/append.ts'
 import type { Author } from './author.ts'
 import { memory } from './storefront_fixture.ts'
@@ -108,10 +108,11 @@ test('Astra keeps a guest’s words, photos and revisions in the book they order
   )
   equal(await ask(), first)
   let [reference, prompt] = await db.query(
-    `.entry.session=${book}&?using&?attachment&.order=entry.seq`,
+    `.entry.session=${book}&?using&?sending&?attachment&.order=entry.seq`,
   )
   equal(reference.attachment, { artifact: photo, audience: 'model' })
   equal(prompt.using, { model: 'astra', zdr: true })
+  match(prompt.sending, { tools: ['spark'] })
   await ask({ book, message: 'Again' }, {}, 409)
   await answer(first, 'Who’s under the bridge?')
   let changed = await ask({ book, message: 'Make it Pops.' })

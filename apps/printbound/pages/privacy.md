@@ -16,6 +16,11 @@ We save your conversation with our AI assistant so you can return to your
 draft and keep working on it. If you use a shared browser, others using it
 may also be able to open that conversation.
 
+To help each book tell a different story, our `spark` tool compares new ideas
+with earlier plots. We ask assistants to leave out names, locations and private
+details. We keep a one-sentence summary of the chosen idea and a set of numbers
+that lets us spot a similar plot even when the wording changes.
+
 Keep your custom book's review link private. Anyone with that link can see
 your order, request fixes and approve the book.
 
@@ -23,6 +28,7 @@ your order, request fixes and approve the book.
 
 - **OpenAI** processes your story details and photos when you ask us to write
   and illustrate a custom book.
+- **Cloudflare** turns short plot summaries into numbers for those comparisons.
 - **Stripe** takes your payment. We never see or keep your full card number.
 - **Our printer**, which prints and ships your book, gets its files and the
   address it ships to.

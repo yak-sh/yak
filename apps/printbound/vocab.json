@@ -323,6 +323,26 @@
       },
       "worker": "/service/storybook_guide"
     },
+    "spark": {
+      "tool": true,
+      "model": true,
+      "description": "Call with no arguments for fresh story ideas from the world. Send premises to choose and remember the most distinct one. If asked to retry, brainstorm new ones. Use chosen instead for a story the author already picked. Leave out names, places and private details.",
+      "floor": "person",
+      "input": {
+        "premises": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 8,
+          "items": { "type": "string" },
+          "description": "Different stories that fit this person, one anonymous sentence each."
+        },
+        "chosen": {
+          "type": "string",
+          "description": "The author’s own premise in one anonymous sentence."
+        }
+      },
+      "worker": "/service/spark"
+    },
     "prepare": {
       "tool": true,
       "description": "For a new picture book call storybook_guide before writing or drawing. To print a 9×7 landscape picture book, choose product `hardcover` or `picture` (softcover). Give `title`, `images` in reading order and `wrap`, one continuous cover image. Supply PNG or JPEG files. Each page needs about 2784×2176 pixels with its words drawn into the art and the edges clear of faces and words. Get the wrap size from storybook_guide for this page count and binding. If you already have separate `front` and `back` images, send both in place of `wrap`. In ChatGPT hand over the pictures from the conversation. Elsewhere give each as {download_url: <https address>}. For a finished book give its PDF as `pdf`. For a book of words (product `text`, 6×9 paperback), give `title` and the story as `markdown`. Answers {id, pending: true} at once. Call document_status with that id until pending is false.",

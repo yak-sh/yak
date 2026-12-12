@@ -32,6 +32,13 @@ the editor’s `custom_books` list and notifies hello@printbound.net.
 [Making a picture book](../../.claude/skills/printbound-redraw/SKILL.md) covers
 writing, illustration, corrections and publishing a prepared edition.
 
+When inventing a plot, Astra and assistants following `storybook_guide` call
+`spark` for the day’s observations. They build alternatives around details the
+family shared. The tool compares anonymous summaries with earlier plots in this
+app and remembers the selection. An author’s own plot takes precedence. The
+[starter prompt](pages/make-a-picture-book-in-chatgpt.md) and `llms.txt` include
+the same writing guidance.
+
 Photo orders use the platform’s customer OpenAI project with data sharing off.
 An editor enables photo checkout with `.custom_photos.ready=true` in the app
 store. The printer sandbox skips the editor setting. Both environments check

@@ -209,6 +209,8 @@ test('the gift prompt leads an assistant without a connector to the shared guide
   for (let place of PLACES) {
     let home = await page('', place)
     let prompt = home.querySelector('.Inspiration pre')!.textContent!
+    ok(prompt.includes(home.querySelector('.Cloth strong')!.textContent!))
+    ok(!prompt.includes(home.querySelector('.Cloth em')!.textContent!))
     let guide = home.querySelector('link[rel=help]')!.getAttribute('href')!
     ok(prompt.includes(guide))
     let response = await ask(guide.slice(place[0].length), place)

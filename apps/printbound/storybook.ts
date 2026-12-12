@@ -1,6 +1,7 @@
 import { guide, wrapPrompt } from '@yaks/print/illustration'
 import { products } from '@yaks/print/products'
 import { InputError } from '@yaks/print/refusal'
+import { sparkGuide } from '@yaks/print/spark'
 import { custom } from './offer.ts'
 
 type Book = { product?: string; pages?: number; title?: string }
@@ -25,6 +26,8 @@ export let story = ({
   return `Use OpenAI’s best \`gpt-image\` model at the highest quality to draw the book. If you can call yaks.app models, use the \`astra\` family to write the story.
 
 If the person brings a story, keep their words unless they ask for changes. If they bring an idea, ask for one or two details the child would recognize, like a phrase they say or a game they play. Use what they’ve already shared. If they’d rather you take it from here, go ahead.
+
+${sparkGuide}
 
 Write one story that’s a pleasure to read aloud. What does the main character want? What gets in the way? Let what they try change what happens next. Give the reader a reason to turn the page and an ending that answers the beginning. A detail from home might be just what the character needs.
 
