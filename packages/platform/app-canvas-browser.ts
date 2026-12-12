@@ -45,6 +45,7 @@ import {
 } from './app-canvas-view.ts'
 import type { SideView } from './side-parts.ts'
 import { refusal } from './account-browser.ts'
+import { LIVE_TAB } from './space-switch.ts'
 
 // The rows the page carried for its first paint stay as they are.
 let KEPT = { leave: (n: Node) => (n as Element).localName == 'script' }
@@ -321,6 +322,11 @@ export let chooseCanvas = (
     let view = JSON.parse(old.dataset.canvasView!) as CanvasRoot
     old.dataset.canvasView = JSON.stringify({ ...view, tab })
     check(old, 'made', canvasTab(tab)) ?? check(old, 'made', 'preview')
+    if (tab == LIVE_TAB) {
+      check(old, 'preview', 'live')?.dispatchEvent(
+        new (doc.defaultView ?? globalThis).Event('change', { bubbles: true }),
+      )
+    }
   } else if (!old && !app) return
   let { here, ...scope } = JSON.parse(slot.dataset.canvasSlot!) as CanvasSlot
   let frame = slot.parentElement!

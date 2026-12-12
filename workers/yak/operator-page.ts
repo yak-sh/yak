@@ -1334,7 +1334,7 @@ let following = (newcomer: boolean): Follows => newcomer ? 'worked' : 'started'
 
 // The Operator page installs to a home screen as a web app (D-136811): each
 // space's own manifest (`installing`), named for its Operator and opening its
-// chat, and the tags a phone reads beside it. The icon is the Operator's own
+// Dashboard, and the tags a phone reads beside it. The icon is the Operator's own
 // tile, the connector's, which is opaque, so iOS paints no black behind it.
 // Its scope is the whole origin, so signing in stays in the window.
 let whoseOf = (space: Space) =>
@@ -1364,11 +1364,11 @@ let installable = (space: Space) =>
  * space's brand a white-labelled shell wears (native/brand.ts): its name, its
  * Operator's, and its logo as the icon where it has one. */
 export let installing = (space: Space) => {
-  let at = chatPath(space.slug)
+  let at = dashboardPath(space.slug)
   return Response.json({
     // What it was installed as before the chat moved under `/operator`, so
     // a home screen's app stays the same one.
-    id: rooted(space.slug) ? dashboardPath(space.slug) : at,
+    id: rooted(space.slug) ? at : chatPath(space.slug),
     name: whoseOf(space),
     short_name: space.operator,
     start_url: at,

@@ -113,10 +113,19 @@ let news = updateRows(ADA, SPACE, [
 
 // The Dashboard bound to a page graph holding the space's rows, and what it
 // draws.
-let bound = () => {
+let bound = (standalone = false) => {
   let { document } = parseHTML(
     `<div data-view="dashboard" ${VIEW_ATTR}='${JSON.stringify(view)}'></div>`,
   )
+  if (standalone) {
+    let win = document.defaultView!
+    Object.defineProperty(win, 'matchMedia', {
+      value: (query: string) => ({
+        matches: query == '(display-mode: standalone)',
+      }),
+      configurable: true,
+    })
+  }
   let root = document.querySelector<HTMLElement>('[data-view]')!
   let g = graph((b: Bundle[]) => Promise.resolve(b))
   g.set(spaceApps(SPACE), apps)
@@ -125,12 +134,23 @@ let bound = () => {
   g.set(suggestions(SPACE), offered)
   g.set(updateCards(SPACE), news)
   bindDashboard(root, g)
+  if (standalone) Reflect.deleteProperty(document.defaultView!, 'matchMedia')
   let texts = (sel: string) =>
     [...root.querySelectorAll(sel)].map((e) =>
       e.textContent!.replace(/\s+/g, ' ').trim()
     )
   return { root, g, texts }
 }
+
+test('installed Dashboard app cards open the live app inside the platform window', () => {
+  let { root } = bound(true)
+  equal(
+    [...root.querySelectorAll('.Dash_App')].map((a) => a.getAttribute('href')),
+    ['strides', 'packing', 'roster', 'notes'].map((slug) =>
+      `/ada/operator?app=${slug}&tab=live#app`
+    ),
+  )
+})
 
 test('the Dashboard draws its apps most opened first, what its agents did, its suggestions and its Updates', () => {
   let { root, texts } = bound()

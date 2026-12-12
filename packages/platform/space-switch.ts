@@ -3,6 +3,9 @@ import { chatPath, managed, managePath, spaced, talkPath } from './routes.ts'
 
 export let SWITCH_FROM = 'switch-from'
 
+/** A canvas link can open directly to the released app. */
+export let LIVE_TAB = 'live'
+
 /** The app beside the conversation at `open`. */
 export let aboutPath = (
   space: string,
@@ -12,6 +15,10 @@ export let aboutPath = (
 ) =>
   `${chatPath(space, open)}?app=${encodeURIComponent(app)}` +
   (tab ? `&tab=${encodeURIComponent(tab)}` : '')
+
+/** An installed dashboard opens the released app in its own window. */
+export let liveAppPath = (space: string, app: string): string =>
+  `${aboutPath(space, app, 'new', LIVE_TAB)}#app`
 
 type App = {
   slug: string

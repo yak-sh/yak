@@ -319,7 +319,7 @@ test("the space's address opens the person's one conversation, and a new chat un
 })
 
 let manifest = await installing(space).json()
-test("the chat app installs to a home screen as its Operator's web app", () => {
+test('the space installs to a home screen and opens its Dashboard', () => {
   let { document } = fresh
   let attr = (selector: string, name: string) =>
     document.querySelector(selector)?.getAttribute(name)
@@ -360,7 +360,7 @@ test("the chat app installs to a home screen as its Operator's web app", () => {
     id: dashboardPath('clerk'),
     name: `${space.operator}, Township’s Operator`,
     short_name: space.operator,
-    start_url: chatPath('clerk'),
+    start_url: dashboardPath('clerk'),
     scope: '/',
     display: 'standalone',
     background_color: '#fdf7ee',

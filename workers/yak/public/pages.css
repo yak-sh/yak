@@ -1012,7 +1012,7 @@
     color: var(--text);
     text-align: center;
   }
-  .Dash_App::after {
+  .Dash_App:not(.Dash_App-local)::after {
     content: '';
     position: absolute;
     top: .45rem;
@@ -1588,6 +1588,8 @@
       z-index: 3;
       display: none;
       height: auto;
+      padding-block: env(safe-area-inset-top, 0px)
+        env(safe-area-inset-bottom, 0px);
     }
     .Talk_App:target {
       display: grid;

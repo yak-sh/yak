@@ -18,9 +18,10 @@ import { appRows, sideApps } from './side-rows.ts'
 import type { MarkedApp } from './routes.ts'
 import { settingsRow, spaceSettings } from './space-pages.ts'
 import { settings } from './space-pages_fixture_test.ts'
+import { LIVE_TAB } from './space-switch.ts'
 
-let bound = (app: MarkedApp = RECIPES, making?: Making) => {
-  let root = page(view(app))
+let bound = (app: MarkedApp = RECIPES, making?: Making, tab?: string) => {
+  let root = page({ ...view(app), tab })
   let g = graph((rows) =>
     Promise.resolve(rows.map(({ entity }) => ({
       entity,
@@ -63,6 +64,20 @@ let bound = (app: MarkedApp = RECIPES, making?: Making) => {
       ]),
   }
 }
+
+test('opening the released app shows it before and after a draft arrives', () => {
+  let canvas = bound(released(), undefined, LIVE_TAB)
+  let live = canvas.root.querySelector('[data-frame=live]')
+  equal(live?.getAttribute('src'), 'https://plum.yaks.app/recipes/')
+  canvas.making(made([], 'https://plum.yaks.app/recipes/~abcdefabcdef/'))
+  settled(canvas.root)
+  equal(canvas.root.querySelector('[data-frame=live]') === live, true)
+  equal(canvas.on('preview'), 'live')
+  equal(
+    canvas.root.querySelector('[data-open]')?.getAttribute('href'),
+    'https://plum.yaks.app/recipes/',
+  )
+})
 
 test('the Operator app view has no front-page control for the space owner', () => {
   let c = bound()

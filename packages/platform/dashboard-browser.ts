@@ -53,6 +53,26 @@ export let VIEW = '[data-view="dashboard"]'
 // The rows the page carried for its first paint stay as they are.
 let KEPT = { leave: (n: Node) => (n as Element).localName == 'script' }
 
+let installed = (root: HTMLElement): boolean => {
+  let win = root.ownerDocument.defaultView
+  let navigator = win?.navigator as { standalone?: boolean } | undefined
+  return !!(navigator?.standalone ||
+    win?.matchMedia?.('(display-mode: standalone)').matches)
+}
+
+// Standalone's top-level navigation stays inside the installed app's scope.
+// The canvas loads the live app in its own origin inside that window.
+let installedLink = (link: HTMLAnchorElement) => {
+  link.setAttribute('href', link.dataset.installedHref!)
+  link.classList.add('Dash_App-local')
+}
+let installedLinks = (root: HTMLElement) => {
+  if (installed(root)) {
+    root.querySelectorAll<HTMLAnchorElement>('[data-installed-href]')
+      .forEach(installedLink)
+  }
+}
+
 let paint = (
   root: HTMLElement,
   view: DashboardView,
@@ -71,6 +91,7 @@ let paint = (
       ),
     ),
   )
+  installedLinks(next)
   morph(root, next, KEPT)
   root.dispatchEvent(
     new (root.ownerDocument.defaultView ?? globalThis).Event(REDRAWN, {
@@ -104,6 +125,7 @@ export let bindDashboard = (
   graph: Pick<Client, 'watch' | 'mutate'>,
 ): () => void => {
   let view = JSON.parse(root.getAttribute(VIEW_ATTR)!) as DashboardView
+  installedLinks(root)
   let { eid } = view.space
   let remote = dashboardLines(eid).map((line) => graph.watch(line))
   let dismissals = graph.watch(`.dismissSuggestion.space=${eid}`, {
@@ -143,6 +165,8 @@ export let bindDashboard = (
   }
   let click = (e: Event) => {
     let pressed = e.target as Element
+    let app = pressed.closest<HTMLAnchorElement>('[data-installed-href]')
+    if (app && installed(root)) installedLink(app)
     let ask = pressed.closest<HTMLElement>('a[data-ask]')
     let box = root.querySelector<HTMLTextAreaElement>('.Dash_AskBox')
     if (ask && box) {
