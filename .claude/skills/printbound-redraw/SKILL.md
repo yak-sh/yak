@@ -150,15 +150,10 @@ or leave it at `hardcover`.
 ```
 
 The command only prints the requests. Inspect the references, draw the swatch
-<<<<<<< HEAD
-once and save it at the given path. Draw each page and the wrap at the
-requested `size` with GPT Image 2.6 Sunburst at max quality. Keep the first
-drawing in `originals/<id>.png`. Check the pages side by side and
-=======
 once and save it at the given path. Draw the `world` request as `world.png`.
-Draw each page with its request and keep
-the first drawing in `originals/<id>.png`. Check the pages side by side and
->>>>>>> 0aec04ad9 (T-7345 Share scene planning, place and prop references, and visual review between book illustrators)
+Draw each page and the wrap at the requested `size` with GPT Image 2.6
+Sunburst at max quality. Keep the first drawing in `originals/<id>.png`.
+Check the pages side by side and
 read every word against the source. Look for expressions that repeat, features
 that change owners and objects that came along from the swatch.
 

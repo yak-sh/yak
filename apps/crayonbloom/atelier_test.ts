@@ -69,17 +69,45 @@ let fixture = async (preview = false) => {
       : {},
   }
   // Resolve the templates and bindings the image model would see.
-  let requests = async () =>
-    (await Promise.all(builders.map(async (builder) => {
+  let requests = async (selectedBuilders = builders) =>
+    (await Promise.all(selectedBuilders.map(async (builder) => {
       let matches = await g.storage.tx((tx) => selected(tx, builder, g.vocab))
       return matches.map(({ binding }) => ({
         target: binding.entities[0]!,
         prompt: render((builder.content as { body: string }).body, binding),
         attempt: binding.vars.attempt,
-        settings: (builder.sending as { input: Record<string, string> }).input,
+        settings:
+          (builder.sending as { input: Record<string, string> } | undefined)
+            ?.input ?? {},
         private: !!(builder.using as { zdr?: boolean }).zdr,
       }))
     }))).flat()
+  let stage = (query: string) =>
+    requests(
+      (seed as Bundle[]).filter((row) =>
+        (row.builder as { query: string } | undefined)?.query.includes(query)
+      ),
+    )
+  let reviews = () => stage('scene_review.prompt')
+  let boards = () => stage('scene_board.prompt')
+  let board = async (failed = false) => {
+    let [request] = await boards()
+    assert(request)
+    let build = crypto.randomUUID(),
+      artifact = sha256('board ' + request.target)
+    await db.apply([
+      {
+        entity: { eid: build },
+        build: { for: request.target, variant: 'main' },
+        ...failed ? { failed: { reason: 'timeout' } } : {},
+      },
+      ...failed ? [] : [{
+        entity: { eid: crypto.randomUUID() },
+        built: { build, artifact, current: true },
+      }],
+    ])
+    return { ...request, artifact }
+  }
   let asked = async () => (await requests()).map((r) => r.target)
   let sample = async (failed = false) => {
     let build = crypto.randomUUID(), artifact = sha256('style image')
@@ -120,6 +148,23 @@ let fixture = async (preview = false) => {
     assert(call, 'the take was not asked to be kept')
     return await keep(db, app, take)
   }
+  let checked = async (target: string, fix = '', stale = false) => {
+    let build = crypto.randomUUID(), take = crypto.randomUUID()
+    await db.apply([
+      {
+        entity: { eid: build },
+        build: { for: target, inputs: 'check', stale },
+      },
+      {
+        entity: { eid: take },
+        built: { build, inputs: 'check' },
+        scene_verdict: { fix },
+      },
+    ])
+    let [call] = await db.query(`.call.source=${take}&?call`)
+    assert(call)
+    return await keep(db, app, take)
+  }
   let failed = async (target: string, reason: string) =>
     await db.apply([{
       entity: { eid: crypto.randomUUID() },
@@ -134,6 +179,10 @@ let fixture = async (preview = false) => {
     requests,
     sample,
     drawn,
+    board,
+    boards,
+    reviews,
+    checked,
     failed,
     desk: atelier(db, io),
   }
@@ -235,7 +284,7 @@ test('the personal shelf restores unopened guest books from vouched prior browse
   )
 })
 
-test('every scene draws independently with the same style and card, including on retry', async () => {
+test('every scene draws independently from the style, card and recurring places and objects, including on retry', async () => {
   let f = await fixture(), book = await f.desk.save(input, alice)
   let pages = await f.desk.outline(book.entity.eid, alice)
   let { book: asked } = await f.desk.draw(book.entity.eid, alice)
@@ -249,14 +298,26 @@ test('every scene draws independently with the same style and card, including on
     (await f.requests()).filter((r) =>
       pages.some((page) => page.entity.eid == r.target)
     )
+  assertEquals(await scenes(), [])
+  let board = await f.board()
+  assertEquals(board.prompt.match(/[a-f0-9]{64}/g), [reference, card])
+  for (let page of pages) {
+    assert(board.prompt.includes(page.coloring_page.prompt))
+  }
   let drawn = await scenes()
   assertEquals(drawn.length, pages.length)
   for (let page of pages) {
-    let prompt = drawn.find((r) => r.target == page.entity.eid)!.prompt
-    assertEquals(prompt.match(/[a-f0-9]{64}/g), [reference, card])
+    let { prompt, settings } = drawn.find((r) => r.target == page.entity.eid)!
+    assertEquals(settings.quality, 'max')
+    assertEquals(prompt.match(/[a-f0-9]{64}/g), [
+      reference,
+      card,
+      board.artifact,
+    ])
     assert(prompt.includes(input.character))
     assert(prompt.includes(page.coloring_page.prompt))
-    await f.drawn(page.entity.eid)
+    assertEquals(await f.drawn(page.entity.eid), { reviewing: true })
+    assertEquals(await f.checked(page.entity.eid), { kept: true })
   }
   let done = await f.desk.draw(book.entity.eid, alice)
   assertEquals(done.complete, true)
@@ -267,6 +328,24 @@ test('every scene draws independently with the same style and card, including on
   await f.desk.retry(book.entity.eid, pages[0].entity.eid, alice)
   await f.desk.draw(book.entity.eid, alice)
   assertEquals(await scenes(), drawn)
+  let editing = pages[0].entity.eid
+  await f.drawn(editing)
+  let [review] = await f.reviews()
+  assertEquals(review.prompt.match(/[a-f0-9]{64}/g), [
+    reference,
+    card,
+    board.artifact,
+    sha256(editing + 'now'),
+  ])
+  let edit = 'Ada sees the same bridge after dusk.'
+  await f.desk.edit(book.entity.eid, editing, { prompt: edit }, alice)
+  assertEquals(await f.checked(editing), { superseded: true })
+  await f.desk.draw(book.entity.eid, alice)
+  assertEquals((await f.boards())[0].prompt, board.prompt)
+  assert(
+    (await scenes()).find((r) => r.target === editing)?.prompt.includes(edit),
+  )
+  assertEquals(await f.reviews(), [])
 })
 
 test('two books share a style example containing no customer details', async () => {
@@ -324,6 +403,7 @@ test('an older story keeps active drawings and can recover when its first page f
   await f.desk.retry(book.entity.eid, first.entity.eid, alice)
   await f.desk.draw(book.entity.eid, alice)
   await f.sample()
+  await f.board()
   assertEquals((await f.asked()).sort(), [style, ...ids(pages)].sort())
 })
 
@@ -430,11 +510,23 @@ test('each photo scene and redraw uses the same ordered originals after the styl
   let sample = await f.sample()
   await f.drawn(id)
   let card = (await f.desk.owned(id, alice)).character_art!.blob
+  let board = await f.board()
+  assert(board.private)
+  assertEquals(board.prompt.match(/[a-f0-9]{64}/g), [sample, card, ...photos])
+  let references = [sample, card, board.artifact, ...photos]
   for (let p of ids(pages)) {
-    assertEquals(await refs(p), [[sample, card, ...photos]])
+    assertEquals(await refs(p), [references])
     await f.drawn(p)
+    let [review] = await f.reviews()
+    assert(review.private)
+    assertEquals(review.prompt.match(/[a-f0-9]{64}/g), [
+      ...references,
+      sha256(p + 'now'),
+    ])
+    await f.checked(p)
   }
-  let [done] = await f.desk.pages(book)
+  pages = await f.desk.pages(book)
+  let [done] = pages
   assertEquals(done.artwork?.private, true)
   let current = await f.desk.owned(id, alice)
   await f.desk.cover(current, pages, false)
@@ -442,8 +534,15 @@ test('each photo scene and redraw uses the same ordered originals after the styl
     ![id, style, ...ids(pages)].includes(r.target)
   )
   assert(wrap.private)
-  assertEquals(await refs(wrap.target), [[sample, card, ...photos]])
-  await f.drawn(wrap.target)
+  assertEquals(await refs(wrap.target), [references])
+  assertEquals(await f.drawn(wrap.target), { reviewing: true })
+  let [review] = await f.reviews()
+  assert(review.private)
+  assertEquals(review.prompt.match(/[a-f0-9]{64}/g), [
+    ...references,
+    sha256(wrap.target + 'now'),
+  ])
+  await f.checked(wrap.target)
   let blob = await f.desk.cover(current, pages, true)
   assert(blob)
   let approved = {
@@ -456,7 +555,60 @@ test('each photo scene and redraw uses the same ordered originals after the styl
   assertEquals((await f.desk.pages(copy))[0].artwork?.private, true)
   await f.desk.retry(id, done.entity.eid, alice)
   await f.desk.draw(id, alice)
-  assertEquals(await refs(done.entity.eid), [[sample, card, ...photos]])
+  assertEquals(await refs(done.entity.eid), [references])
+})
+
+test('a drifting scene redraws once from the originals and is checked again before it can print', async () => {
+  let f = await fixture(),
+    book = await f.desk.save(input, alice),
+    id = book.entity.eid
+  let [first, second] = await f.desk.outline(id, alice)
+  await f.desk.draw(id, alice)
+  await f.drawn(id)
+  await f.sample()
+  await f.board()
+  let page = first.entity.eid
+  let scene = async () => (await f.requests()).find((r) => r.target === page)!
+  let before = await scene()
+  await f.drawn(page)
+  let [waiting] = await f.desk.pages(book)
+  assert(waiting.page_drawing && !waiting.artwork)
+  let fix = 'Restore the forked bridge rail in daylight.'
+  assertEquals(await f.checked(page, fix, true), { superseded: true })
+  assertEquals(await scene(), before)
+  assertEquals(await f.checked(page, fix), { redrawing: true })
+  let after = await scene()
+  assert(after.prompt.includes(fix))
+  let refs = (prompt: string) => prompt.match(/[a-f0-9]{64}/g)
+  assertEquals(refs(after.prompt), refs(before.prompt))
+  assertEquals(await f.reviews(), [])
+  await f.drawn(page)
+  assertEquals(await f.checked(page, fix), { rejected: true })
+  let [rejected, other] = await f.desk.pages(book)
+  assert(rejected.page_failed && !rejected.artwork && !rejected.page_drawing)
+  assert(other.page_drawing && other.entity.eid === second.entity.eid)
+  await f.desk.retry(id, page, alice)
+  await f.desk.draw(id, alice)
+  await f.drawn(page)
+  await f.checked(page)
+  assert((await f.desk.pages(book))[0].artwork)
+})
+
+test('a failed scenery sheet can be retried without drawing the cast again', async () => {
+  let f = await fixture(),
+    book = await f.desk.save(input, alice),
+    id = book.entity.eid
+  await f.desk.outline(id, alice)
+  await f.desk.draw(id, alice)
+  await f.drawn(id)
+  await f.sample()
+  await f.board(true)
+  let [waiting] = await f.desk.pages(book)
+  assert(waiting.page_failed)
+  await f.desk.retry(id, waiting.entity.eid, alice)
+  await f.desk.draw(id, alice)
+  assertEquals((await f.board()).attempt, 1)
+  assertEquals((await f.requests()).find((r) => r.target === id)?.attempt, 0)
 })
 
 test('a puzzle book gets references at print time, then one cover, reused until its title changes', async () => {

@@ -1,5 +1,5 @@
 import { type Bundle, derivedEid, sha256, token } from '@yaks/graph'
-import { photoScene } from '@yaks/print/illustration'
+import { anchored, anchoredPhotos, photoScene } from '@yaks/print/illustration'
 import { products } from '@yaks/print/products'
 import { identifier, Refusal, type Store, was } from '@yaks/store'
 import { allowed, principal, type Who } from '@yaks/store/caller'
@@ -18,9 +18,11 @@ import {
   type Style,
 } from './model.ts'
 import {
+  boardPrompt,
   characterPrompt,
   coverPrompt,
   pagePrompt,
+  plan,
   singlePrompt,
   swatchPrompt,
 } from './prompts.ts'
@@ -70,6 +72,9 @@ let failedBuild = async (db: Store, id: string, builder?: string) => {
 let swatchFailed = (db: Store, style: string) =>
   failedBuild(db, style, 'e4248740-3fc6-43b1-a402-d40dbbbb5279')
 
+let boardId = (book: Book) =>
+  derivedEid('CrayonBloom scenery ' + book.entity.eid)
+
 let originals = (book: Book) => {
   if (book.book_photos && !book.book_photos.photos?.length) {
     throw new Refusal(
@@ -77,6 +82,37 @@ let originals = (book: Book) => {
     )
   }
   return book.book_photos?.photos
+}
+
+let scenery = async (db: Store, book: Book, pages: Page[], story: string) => {
+  let eid = boardId(book), input = fingerprint(book)
+  let [saved] = await db.query<{
+    scene_board?: { input: string; attempt: number; prompt: string }
+  }>(`.entity.eid=${eid}&?scene_board`)
+  let prior = saved?.scene_board
+  // Keep the same designs as any surviving pages when editing the story.
+  let reuse = prior?.input === input &&
+    pages.some((p) =>
+      p.drawing_sheet?.board === eid && (current(book, p) || p.page_drawing)
+    )
+  let prompt = reuse && prior ? prior.prompt : boardPrompt(book, story)
+  let attempt = prior?.attempt ?? 0
+  if (prior?.input === input && prior.prompt === prompt) {
+    if (!await failedBuild(db, eid)) return
+    attempt++
+  }
+  let photos = originals(book)
+  return {
+    entity: { eid },
+    scene_board: {
+      book: book.entity.eid,
+      style: book.coloring_book.style,
+      input,
+      prompt,
+      attempt,
+    },
+    photo_drawing: photos ? { photos } : null,
+  }
 }
 
 export let atelier = (db: Store, io: AtelierIO) => {
@@ -120,7 +156,12 @@ export let atelier = (db: Store, io: AtelierIO) => {
         (b.build as { for: string; stale?: unknown }).for === row.entity.eid &&
         !(b.build as { stale?: unknown }).stale && b.failed
       )
-      if (failed) {
+      if (row.drawing?.rejected) {
+        row.page_failed = {
+          message:
+            'This drawing still differs from the story. Redraw it to try again.',
+        }
+      } else if (failed) {
         row.page_failed = {
           message:
             'This drawing did not finish. Redraw it; your other pages are kept.',
@@ -138,6 +179,8 @@ export let atelier = (db: Store, io: AtelierIO) => {
     let waiting = all.filter((p) => p.page_drawing)
     let missing = waiting.some((p) => p.drawing_anchor?.style) &&
       await swatchFailed(db, book.coloring_book.style)
+    let boardMissing = waiting.some((p) => p.drawing_sheet?.board) &&
+      await failedBuild(db, boardId(book))
     // A page waiting on art that could not be drawn says so.
     for (let page of waiting) {
       let anchor = all.find((p) => p.entity.eid === page.drawing_anchor?.page)
@@ -154,6 +197,8 @@ export let atelier = (db: Store, io: AtelierIO) => {
         ? `Page ${anchor.coloring_page.position} could not be drawn; redraw it first.`
         : page.drawing_anchor?.style && missing
         ? 'The style sample could not be drawn. Redraw this page to try again.'
+        : page.drawing_sheet?.board && boardMissing
+        ? 'The places and objects could not be drawn. Redraw this page to try again.'
         : page.drawing_sheet && book.page_failed
         ? 'The character sheet could not be drawn; retry it first.'
         : ''
@@ -206,7 +251,10 @@ export let atelier = (db: Store, io: AtelierIO) => {
             prompt,
             input,
             attempt: (row.drawing?.attempt ?? 0) + (row.page_failed ? 1 : 0),
+            corrected: null,
+            rejected: null,
           },
+          scene_review: null,
           photo_drawing: photos ? { photos } : null,
           ...extra,
         },
@@ -238,8 +286,8 @@ export let atelier = (db: Store, io: AtelierIO) => {
     }
     return changes
   }
-  let scene = (book: Book) => ({
-    drawing_sheet: { input: fingerprint(book) },
+  let scene = (book: Book, board?: string) => ({
+    drawing_sheet: { input: fingerprint(book), board: board ?? null },
     drawing_anchor: {
       style: book.coloring_book.style,
       page: null,
@@ -271,7 +319,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
       if (io.preview) return (await io.preview(input, true)).blob
       let attempt = cover?.drawing?.attempt ?? 0
       if (cover?.drawing?.input === input) {
-        let failed = await failedBuild(db, eid)
+        let failed = cover.drawing.rejected || await failedBuild(db, eid)
         if (resume) {
           if (
             failed || book.page_failed ||
@@ -290,15 +338,23 @@ export let atelier = (db: Store, io: AtelierIO) => {
         ? await io.photos(book)
         : undefined
       if (book.book_photos && !photos?.length && !sheet) {
-        throw new Refusal('Add the photos again to draw a new character sheet.')
+        throw new Refusal(
+          'Add the photos again to draw a new character sheet.',
+        )
       }
-      if (photos?.length) prompt += '\n\n' + photoScene
+      let board = pages.find((page) => page.drawing_sheet?.board)?.drawing_sheet
+        ?.board
+      if (board) prompt += '\n\n' + anchored
+      if (photos?.length) {
+        prompt += '\n\n' + (board ? anchoredPhotos : photoScene)
+      }
       await db.apply([...await references(book, await style(book)), {
         entity: { eid },
         coloring_cover: { book: id },
-        drawing: { prompt, input, attempt },
+        drawing: { prompt, input, attempt, corrected: null, rejected: null },
+        scene_review: null,
         photo_drawing: photos ? { photos } : null,
-        ...scene(book),
+        ...scene(book, board),
         $was: cover ? was(cover, ['drawing']) : { entity: { eid: null } },
       }])
     },
@@ -496,7 +552,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
     },
     /** Ask for every page not yet drawn for what it says now: puzzles are
      * laid out here, and each drawing is saved where the app's drawing
-     * builders (seed.json) draw it. Story pages wait for their two references. */
+     * builders (seed.json) draw it. Story pages wait for all three references. */
     async draw(id: unknown, caller: Who) {
       let book = await owned(id, caller), all = await pages(book)
       if (complete(book, all)) return { book, pages: all, complete: true }
@@ -505,6 +561,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
         story = !!book.book_photos || book.coloring_book.mode !== 'free',
         pending = all.filter((p) => !current(book, p) && !p.page_drawing),
         scenes = pending.filter((p) => !p.coloring_page.activity),
+        narrative = plan(all),
         changes: Bundle[] = []
       for (let page of pending) {
         if (page.coloring_page.activity) {
@@ -531,14 +588,18 @@ export let atelier = (db: Store, io: AtelierIO) => {
             await request(
               book,
               page,
-              pagePrompt(book, page, look),
-              scene(book),
+              pagePrompt(book, page, look, narrative),
+              scene(book, boardId(book)),
             ),
           )
         }
       }
       if (story && scenes.length) {
         changes.push(...await references(book, material))
+        if (!io.preview) {
+          let reference = await scenery(db, book, all, narrative)
+          if (reference) changes.push(reference)
+        }
       }
       if (changes.length) await db.apply(changes)
       book = await owned(id, caller)

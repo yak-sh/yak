@@ -61,7 +61,7 @@ let coverPlan = ({ front, back, wrap }: Record<string, Page>) => {
   }
 }
 
-let book = z.object({
+let book = artwork.extend({
   examples: z.array(text).nonempty(),
   study: text,
 })

@@ -1,7 +1,11 @@
 import {
-  photoScene,
+  anchored,
+  anchoredPhotos,
+  continuity,
   photoSheet,
   references,
+  scenery,
+  sceneryPhotos,
   wrapPrompt,
 } from '@yaks/print/illustration'
 import { products } from '@yaks/print/products'
@@ -40,7 +44,21 @@ let emphasis = [
   'Show how the whole body moves, from the tilt of the head to the feet.',
 ]
 
-export let pagePrompt = (book: Book, page: Page, style: Style) => {
+export let plan = (pages: Page[]) =>
+  pages.filter((p) => !p.coloring_page.activity).map(({ coloring_page: p }) =>
+    [p.prompt, p.caption !== p.prompt && p.caption].filter(Boolean).join(' ')
+  ).join('\n')
+
+export let boardPrompt = (book: Book, story: string) =>
+  [text.STYLE, book.book_photos && sceneryPhotos, scenery(story)]
+    .filter(Boolean).join('\n\n')
+
+export let pagePrompt = (
+  book: Book,
+  page: Page,
+  style: Style,
+  story: string,
+) => {
   let { character, prompt, personalization } = book.coloring_book
   let { position, prompt: scene } = page.coloring_page
   return [
@@ -52,7 +70,11 @@ export let pagePrompt = (book: Book, page: Page, style: Style) => {
     ].filter(Boolean).join(' '),
     age[book.coloring_book.age] ?? age['4-8'],
     references,
-    book.book_photos && photoScene,
+    anchored,
+    book.book_photos && anchoredPhotos,
+    continuity,
+    'Use the story only to follow changes of place, time and objects. Show time through outlined details such as a low sun, never shading.\n' +
+    story,
     text.CHARACTER_SHEET_ANCHOR,
     `For the characters present, keep these details. ${character || prompt}`,
     personalization && `The story’s star is named ${personalization}.`,
@@ -84,10 +106,7 @@ export let swatchPrompt = (style: Style) =>
 export let coverPrompt = (book: Book, pages: Page[]) => {
   let { character, prompt, personalization } = book.coloring_book
   let scenes = pages.filter((p) => !p.coloring_page.activity)
-  let moments = scenes.map((p) => p.coloring_page.caption).filter(Boolean)
-  let scene = moments.length
-    ? moments.slice(0, 6).join(' ')
-    : scenes[0]?.coloring_page.prompt
+  let scene = plan(scenes.slice(0, 6))
   let traits = character?.split(/\n\s*\n/).filter((paragraph) =>
     !/^(character sheet layout|illustration style):/i.test(paragraph.trim())
   ).join('\n\n')

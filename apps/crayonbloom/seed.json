@@ -337,7 +337,7 @@
       }
     },
     "builder": {
-      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !photo_drawing, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !photo_drawing, !drawing_sheet.board, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
       "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
       "immediate": true
     }
@@ -395,7 +395,158 @@
       }
     },
     "builder": {
-      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, photo_drawing.photos=$photos, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, photo_drawing.photos=$photos, !drawing_sheet.board, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "214af17d-6bb9-47b4-91bb-df7e4c2b5138"
+    },
+    "doc": {
+      "title": "Draw the recurring places and objects"
+    },
+    "content": {
+      "body": "Style ($swatch), character sheet ($sheet).\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst"
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "max",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$t .scene_board.prompt=$prompt, scene_board.attempt=$attempt, scene_board.input=$si, scene_board.style=$style, scene_board.book=$book, !photo_drawing; $book .character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "e3713075-7f4d-4526-abe4-1e8cbe77d8da"
+    },
+    "doc": {
+      "title": "Draw a scene from its original references"
+    },
+    "content": {
+      "body": "Style ($swatch), character sheet ($sheet), places and objects ($places).\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst"
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "max",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !photo_drawing, drawing_sheet.board=$board, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch; $source .build.for=$board; $design .built.build=$source, built.current=true, built.artifact=$places",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "0ae3cc70-05bb-421b-a1e7-83c27995bbec"
+    },
+    "doc": {
+      "title": "Check a scene against its original references"
+    },
+    "content": {
+      "body": "Style ($swatch), character sheet ($sheet), places and objects ($places). Finished page ($image).\n\n$prompt\n\nAnswer one output, slot \"check\", citing $t, whose components are {\"scene_verdict\":{\"fix\":\"\"}}. Leave fix empty for a match. For a clear visible error, put a concise concrete direction for a fresh drawing in fix."
+    },
+    "using": {
+      "provider": "openai",
+      "model": "astra"
+    },
+    "builder": {
+      "query": "$t .scene_review.prompt=$prompt, scene_review.image=$image, drawing.input=$input, drawing.attempt=$attempt, !photo_drawing, drawing_sheet.board=$board, drawing_sheet.input=$si, drawing_anchor.style=$style, scene_review.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch; $source .build.for=$board; $design .built.build=$source, built.current=true, built.artifact=$places",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "ffdedc7b-8155-42ac-a619-cf9dae703af2"
+    },
+    "doc": {
+      "title": "Draw the recurring places and objects with private photos"
+    },
+    "content": {
+      "body": "Style ($swatch), character sheet ($sheet), original photos ($photos).\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst",
+      "zdr": true
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "max",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$t .scene_board.prompt=$prompt, scene_board.attempt=$attempt, scene_board.input=$si, scene_board.style=$style, scene_board.book=$book, photo_drawing.photos=$photos; $book .character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "35a30cd2-ba3b-49ff-a3de-87e5c65a5f01"
+    },
+    "doc": {
+      "title": "Draw a scene from its original references with private photos"
+    },
+    "content": {
+      "body": "Style ($swatch), character sheet ($sheet), places and objects ($places), original photos ($photos).\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst",
+      "zdr": true
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "max",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, photo_drawing.photos=$photos, drawing_sheet.board=$board, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch; $source .build.for=$board; $design .built.build=$source, built.current=true, built.artifact=$places",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "61b35c4d-800d-4a22-8304-481ff75f2dd3"
+    },
+    "doc": {
+      "title": "Check a scene against its original references with private photos"
+    },
+    "content": {
+      "body": "Style ($swatch), character sheet ($sheet), places and objects ($places), original photos ($photos). Finished page ($image).\n\n$prompt\n\nAnswer one output, slot \"check\", citing $t, whose components are {\"scene_verdict\":{\"fix\":\"\"}}. Leave fix empty for a match. For a clear visible error, put a concise concrete direction for a fresh drawing in fix."
+    },
+    "using": {
+      "provider": "openai",
+      "model": "astra",
+      "zdr": true
+    },
+    "builder": {
+      "query": "$t .scene_review.prompt=$prompt, scene_review.image=$image, drawing.input=$input, drawing.attempt=$attempt, photo_drawing.photos=$photos, drawing_sheet.board=$board, drawing_sheet.input=$si, drawing_anchor.style=$style, scene_review.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch; $source .build.for=$board; $design .built.build=$source, built.current=true, built.artifact=$places",
       "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
       "immediate": true
     }
@@ -422,7 +573,7 @@
       }
     },
     "builder": {
-      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !photo_drawing, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_cover.book=$book; $book .character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.variant=main, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !photo_drawing, drawing_sheet.input=$si, !drawing_sheet.board, drawing_anchor.style=$style, coloring_cover.book=$book; $book .character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.variant=main, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
       "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
       "immediate": true
     }
@@ -450,7 +601,62 @@
       }
     },
     "builder": {
-      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, photo_drawing.photos=$photos, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_cover.book=$book; $book .character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.variant=main, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, photo_drawing.photos=$photos, drawing_sheet.input=$si, !drawing_sheet.board, drawing_anchor.style=$style, coloring_cover.book=$book; $book .character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.variant=main, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "736aebd1-1883-465e-8dba-01a1199e02e8"
+    },
+    "doc": {
+      "title": "Draw a continuous story cover from its original designs"
+    },
+    "content": {
+      "body": "Image 1 ($swatch) shows the linework. Image 2 ($sheet) is the character sheet. Image 3 ($places) shows the places and objects.\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst"
+    },
+    "sending": {
+      "input": {
+        "size": "3552x2304",
+        "quality": "max",
+        "output_format": "jpeg"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !photo_drawing, drawing_sheet.input=$si, drawing_sheet.board=$board, drawing_anchor.style=$style, coloring_cover.book=$book; $book .character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.variant=main, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch; $source .build.for=$board; $design .built.build=$source, built.current=true, built.artifact=$places",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "130cedf0-5157-46df-8ce9-c250d5b30af7"
+    },
+    "doc": {
+      "title": "Draw a continuous story cover from its original designs from private photo references"
+    },
+    "content": {
+      "body": "Image 1 ($swatch) shows the linework. Image 2 ($sheet) is the character sheet. Image 3 ($places) shows the places and objects.\n\n$photos\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst",
+      "zdr": true
+    },
+    "sending": {
+      "input": {
+        "size": "3552x2304",
+        "quality": "max",
+        "output_format": "jpeg"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, photo_drawing.photos=$photos, drawing_sheet.input=$si, drawing_sheet.board=$board, drawing_anchor.style=$style, coloring_cover.book=$book; $book .character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.variant=main, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch; $source .build.for=$board; $design .built.build=$source, built.current=true, built.artifact=$places",
       "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
       "immediate": true
     }

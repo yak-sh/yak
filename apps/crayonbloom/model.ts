@@ -22,6 +22,8 @@ export type Drawing = {
   prompt: string
   input: string
   attempt: number
+  corrected?: boolean
+  rejected?: boolean
 }
 /** How a drawing stands, read off its build rather than stored: drawing, or
  * failed with the reason. */
@@ -59,6 +61,8 @@ export type Book = Bundle & Drawn & {
   book_print_receipt?: { receipt: Record<string, unknown> }
 }
 export type Page = Bundle & Drawn & {
+  scene_review?: { image: string; prompt: string }
+  drawing_sheet?: { input: string; board?: string }
   drawing_anchor?: { style?: string; page?: string; input?: string }
   coloring_page: {
     book: string

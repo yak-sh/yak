@@ -4,9 +4,17 @@
 import { encode } from 'fast-png'
 import { canvas, geometry, products } from '@yaks/print/products'
 import { sha256 } from '@yaks/graph'
+import { correction, inspectScene } from '@yaks/print/illustration'
 import { type Binding, identifier, json, type Store, was } from '@yaks/store'
 import { type Who } from '@yaks/store/caller'
-import { type Art, coverKey, type Drawing } from './model.ts'
+import {
+  type Art,
+  type Book,
+  coverKey,
+  type Drawing,
+  fingerprint,
+  type Page,
+} from './model.ts'
 import { puzzlePdf } from './puzzle-pdf.ts'
 
 export type Runtime = { preview: boolean; font: string }
@@ -77,46 +85,118 @@ export let preview =
       'image/png',
     )
 
+// A failed first check changes only this page's prompt. The second leaves
+// it available for an explicit retry, keeping the last accepted art intact.
+let inspect = (
+  drawing: Drawing,
+  book: string,
+  pending?: string,
+  image?: string,
+  fix?: string,
+) => {
+  if (image) {
+    return {
+      result: { reviewing: true },
+      change: {
+        scene_review: {
+          book,
+          image,
+          prompt: inspectScene + '\n\n' + drawing.prompt,
+        },
+      },
+    }
+  }
+  if (!pending) return { result: { superseded: true } }
+  if (typeof fix === 'string') {
+    if (!fix.trim()) return { accepted: pending }
+    if (!drawing.corrected) {
+      return {
+        result: { redrawing: true },
+        change: {
+          drawing: {
+            prompt: drawing.prompt + '\n\n' + correction(fix),
+            corrected: true,
+            attempt: drawing.attempt + 1,
+          },
+          scene_review: null,
+        },
+      }
+    }
+  }
+  return {
+    result: { rejected: true },
+    change: { drawing: { rejected: true }, scene_review: null },
+  }
+}
+
 /** Keep a drawing builder's take as page or cover artwork or its book's
  * character sheet, for the book's customer. A take answering what its page
  * said before an edit or a redraw stays the build's history only. */
 export let keep = async (db: Store, app: Binding, take: string) => {
-  let [row] = await db.query(`.entity.eid=${identifier(take)}&?built`)
-  let built = row?.built as
-    | { build: string; artifact?: string; inputs?: string }
-    | undefined
-  let [build] = built?.artifact
-    ? await db.query(`.entity.eid=${built.build}&?build`)
-    : []
-  let made = build?.build as
-    | { for: string; inputs?: string; stale?: boolean }
-    | undefined
-  if (!built?.artifact || !made || made.stale || made.inputs !== built.inputs) {
+  let [row] = await db.query<
+    {
+      built?: {
+        build: string
+        artifact?: string
+        inputs?: string
+        current?: boolean
+      }
+      scene_verdict?: { fix?: string }
+    }
+  >(
+    `.entity.eid=${identifier(take)}&?built&?scene_verdict`,
+  )
+  let built = row?.built
+  if (!built || built.current === false) return { superseded: true }
+  let [build] = await db.query<
+    { build?: { for: string; inputs?: string; stale?: boolean } }
+  >(`.entity.eid=${built.build}&?build`)
+  let made = build?.build
+  if (!made || made.stale || made.inputs !== built.inputs) {
     return { superseded: true }
   }
   let [target] = await db.query(
-    `.entity.eid=${made.for}&?drawing&?photo_drawing&?coloring_page&?coloring_cover&?coloring_book`,
+    `.entity.eid=${made.for}&?drawing&?photo_drawing&?drawing_sheet&?artwork&?scene_review&?coloring_page&?coloring_cover&?coloring_book`,
   )
-  let page = (target?.coloring_page ?? target?.coloring_cover) as {
-    book: string
-  } | undefined
-  let [book] = page
-    ? await db.query(
-      `.entity.eid=${page.book}&?coloring_book${
-        target.coloring_cover ? '&?character_art' : ''
-      }`,
+  let page = target?.coloring_page ? target as Page : undefined
+  let cover = target?.coloring_cover as { book: string } | undefined
+  let id = page?.coloring_page.book ?? cover?.book
+  let [book] = id
+    ? await db.query<Book>(
+      `.entity.eid=${id}&?coloring_book&?book_photos&?character_art`,
     )
-    : [target]
-  let owner = book?.coloring_book as { owner?: string; via?: string }
+    : [target as Book]
+  let owner = book?.coloring_book
   let drawing = target?.drawing as Drawing | undefined
   if (!drawing || !owner) return { superseded: true }
   let input = drawing.input
-  if (target.coloring_cover) {
-    let sheet = book.character_art as Art | undefined
-    if (!sheet) return { superseded: true }
-    input = coverKey(input, sheet.blob)
+  if (cover) {
+    if (!book.character_art) return { superseded: true }
+    input = coverKey(input, book.character_art.blob)
   }
-  let bytes = await app.fetch('/blob/' + built.artifact)
+  let image = built.artifact
+  let guard = was(target, ['drawing', 'scene_review', 'coloring_page'])
+  let scene = target as Page
+  if (id && scene.drawing_sheet?.board) {
+    if (
+      (page && drawing.input !== fingerprint(book, page)) ||
+      drawing.rejected || scene.artwork?.input === input
+    ) return { superseded: true }
+    let check = inspect(
+      drawing,
+      id,
+      scene.scene_review?.image,
+      image,
+      row.scene_verdict?.fix,
+    )
+    if (check.change) {
+      await db.apply([{ entity: target.entity, ...check.change, $was: guard }])
+    }
+    if (check.result) return check.result
+    image = check.accepted
+  }
+  if (!image) return { superseded: true }
+  let bytes = await app.fetch('/blob/' + image)
   if (!bytes.ok || !bytes.body) {
     throw new Error('Drawn artwork could not be read: ' + bytes.status)
   }
@@ -126,12 +206,13 @@ export let keep = async (db: Store, app: Binding, take: string) => {
     bytes.body,
     bytes.headers.get('content-type') ?? 'image/png',
   )
-  if (page && target.photo_drawing) art.private = true
+  if (id && target.photo_drawing) art.private = true
   await db.apply([{
     entity: target.entity,
-    [page ? 'artwork' : 'character_art']: { ...art, input },
+    [id ? 'artwork' : 'character_art']: { ...art, input },
     ...target.coloring_cover ? { drawing: null, photo_drawing: null } : {},
-    $was: was(target, ['drawing']),
+    scene_review: null,
+    $was: guard,
   }])
   return { kept: true }
 }

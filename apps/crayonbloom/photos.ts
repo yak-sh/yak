@@ -18,11 +18,21 @@ export let stopDrawings = async (db: Store, book: Book) => {
   let covers = await db.query(
     `.coloring_cover.book=${book.entity.eid}&.drawing`,
   )
-  return [...pages, ...covers].map(({ entity }) => ({
-    entity,
-    drawing: null,
-    photo_drawing: null,
-  }))
+  let boards = await db.query(`.scene_board.book=${book.entity.eid}`)
+  return [
+    ...[...pages, ...covers].map(({ entity }) => ({
+      entity,
+      drawing: null,
+      photo_drawing: null,
+      scene_review: null,
+      drawing_sheet: null,
+    })),
+    ...boards.map(({ entity }) => ({
+      entity,
+      scene_board: null,
+      photo_drawing: null,
+    })),
+  ]
 }
 
 // A single upload group from the editor or one per message in a conversation.

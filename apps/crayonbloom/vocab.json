@@ -149,6 +149,12 @@
         },
         "attempt": {
           "type": "number"
+        },
+        "corrected": {
+          "type": "boolean"
+        },
+        "rejected": {
+          "type": "boolean"
         }
       }
     },
@@ -172,6 +178,11 @@
       "properties": {
         "input": {
           "type": "string"
+        },
+        "board": {
+          "type": "string",
+          "ref": "scene_board",
+          "death": "detach"
         }
       }
     },
@@ -837,7 +848,7 @@
     },
     "drawing_drawn": {
       "rule": true,
-      "description": "Each image a drawing builder answers is kept as page artwork, cover artwork or a character sheet.",
+      "description": "Send a scene or cover to be checked, or keep a standalone page or character sheet.",
       "match": "$take .built.artifact=$art, built.build=$build, +!drawing_taken; $build .build.for=$target; $target .drawing; $keep .tool.name=coloring_keep; +call.to=$keep, +call.source=$take"
     },
     "book_photos": {
@@ -913,6 +924,63 @@
           "type": "array"
         }
       }
+    },
+    "scene_board": {
+      "component": true,
+      "type": "object",
+      "description": "The recurring places and objects for one story, drawn once from the style, cast and any original photos.",
+      "properties": {
+        "book": {
+          "type": "string",
+          "ref": "coloring_book",
+          "death": "cascade"
+        },
+        "style": {
+          "type": "string",
+          "ref": "coloring_style",
+          "death": "detach"
+        },
+        "input": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "attempt": {
+          "type": "number"
+        }
+      }
+    },
+    "scene_review": {
+      "component": true,
+      "type": "object",
+      "description": "An illustration awaiting a continuity check against its brief and original references.",
+      "properties": {
+        "book": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        }
+      }
+    },
+    "scene_verdict": {
+      "component": true,
+      "type": "object",
+      "description": "A correction for a fresh drawing, or an empty string when the scene matches.",
+      "properties": {
+        "fix": {
+          "type": "string"
+        }
+      }
+    },
+    "scene_checked": {
+      "rule": true,
+      "description": "Keep a checked illustration or request its correction.",
+      "match": "$take .scene_verdict, built.build=$build, +!drawing_taken; $build .build.for=$target; $target .scene_review; $keep .tool.name=coloring_keep; +call.to=$keep, +call.source=$take"
     }
   }
 }

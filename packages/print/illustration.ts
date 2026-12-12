@@ -82,9 +82,12 @@ export const photoSheet: string =
 export const anchored: string =
   'Image 3 shows the places and objects. Match their designs and relative sizes. Show only what belongs in this moment, in the state and light the scene describes.'
 
-export const anchoredPhotos: string =
-  'Images after the first three are the original photos. Keep the sheet’s designs recognizable from these photos. Draw only the subjects called for in this scene. ' +
+let originalPhotos = (after: string) =>
+  `Images after the first ${after} are the original photos. Keep the sheet’s designs recognizable from these photos. Draw only the subjects called for in this scene. ` +
   photos
+
+export const photoScene: string = originalPhotos('two')
+export const anchoredPhotos: string = originalPhotos('three')
 
 export const sceneryPhotos: string =
   'Images after the first two are the original photos. Use them for the places and objects in this plan. ' +
