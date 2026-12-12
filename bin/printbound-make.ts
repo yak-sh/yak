@@ -171,7 +171,6 @@ export let draw = async (
   refs: [Picture, Picture, Picture, ...Picture[]],
   artist: Artist,
   check: BookModel,
-  glance = (picture: Picture) => Promise.resolve(picture),
 ) => {
   for (let { id, page, size } of book.series) {
     let panel = await artist(id)
@@ -190,8 +189,7 @@ export let draw = async (
           size,
         )
       }
-      let seen = await Promise.all([...refs, await panel.read(n)].map(glance))
-      fix = await inspect(check, seen, prompt)
+      fix = await inspect(check, [...refs, await panel.read(n)], prompt)
       if (!fix) {
         await panel.accept(n)
         break
@@ -491,14 +489,7 @@ let illustrate = async (
   if (photos.length !== draft.photos || !!selected !== !!draft.chosen) {
     throw Error('The book’s references changed.')
   }
-  await artwork(
-    job,
-    book,
-    { selected, photos },
-    folder,
-    await model,
-    reviewCopy,
-  )
+  await artwork(job, book, { selected, photos }, folder, await model)
 }
 
 export let artwork = async (
@@ -507,7 +498,6 @@ export let artwork = async (
   { selected, photos }: { selected?: [Picture, Picture]; photos: Picture[] },
   folder: string,
   model?: (output?: string) => BookModel,
-  glance?: (picture: Picture) => Promise<Picture>,
 ) => {
   let render = (output: string) => {
     console.log('Drawing', output)
@@ -530,26 +520,7 @@ export let artwork = async (
     [swatch, character, places, ...photos],
     files(folder, render),
     model ? model() : local(writer()),
-    glance,
   )
-}
-
-// The reviewer reads each picture at no more than 2048 pixels a side. A
-// review of full-size sheets and pages overruns what one platform model
-// call can hold, so it sees copies at that size.
-let reviewCopy = async (image: Picture): Promise<Picture> => {
-  if (image.kind !== 'image') return image
-  let child = new Deno.Command('magick', {
-    args: ['-', '-resize', '2048x2048>', '-quality', '90', 'jpg:-'],
-    stdin: 'piped',
-    stdout: 'piped',
-  }).spawn()
-  let input = child.stdin.getWriter()
-  await input.write(image.bytes)
-  await input.close()
-  let { success, stdout } = await child.output()
-  if (!success) throw Error(`Check ${image.label}`)
-  return picture(stdout, image.label)
 }
 
 let prepare = async (folder: string, book: Series, as: string) => {
