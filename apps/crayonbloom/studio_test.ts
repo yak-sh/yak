@@ -3,10 +3,10 @@ import { parseHTML } from 'linkedom'
 import { lightboxes } from '@yaks/ux/lightbox-browser'
 import { h } from 'preact'
 import { renderToString } from 'preact-render-to-string'
+import { APPROVE } from './approve.ts'
 import { placed } from './pages/chrome.ts'
 import { run, type World } from './studio/run.ts'
 import type { Book, Leaf } from './studio/rows.ts'
-import { APPROVE } from './approve.ts'
 import { Page, type Studio } from './studio/views.ts'
 
 let ONE = '00000000-0000-4000-8000-000000000001'
@@ -645,3 +645,70 @@ test('an answer in Updates reaches the studio when the parent returns', () =>
     equal(f.$('[data-act=approve]'), null)
     ok(f.$('main').textContent?.includes('prepare the book again'))
   }))
+let preparingBook = {
+  book_print_preparation: { document: 'print', source: 'edition' },
+}
+let reviewedBook = {
+  book_print_review: {
+    document: {
+      pages: [{ blob: 'page', role: 'interior', number: 1 }],
+      interior: { blob: 'inside' },
+      cover: { blob: 'outside' },
+    },
+  },
+  approval: { decision: 'ask' },
+}
+
+test('reopening a book follows its saved print job to review without submitting it again', async () => {
+  let f = await studio(undefined, {}, true)
+  await f.amid(async () => {
+    await f.opened('a', preparingBook)
+    equal(f.$('[data-act=prepare]'), null)
+    ok(f.$('[role=status]').textContent!.includes('review'))
+    f.replace('a', reviewedBook)
+    await f.time.advance(3000)
+    equal(f.posts, [{ name: 'preparation', value: { id: 'a' } }])
+    ok(f.$('[data-act=approve]'))
+    equal(f.$('[role=status]').textContent, '')
+  })
+})
+
+test('reopening a book follows an existing price request without resubmitting the address', async () => {
+  let f = await studio(undefined, {}, true)
+  let approved = {
+    ...reviewedBook,
+    approval: { decision: 'ask', choice: APPROVE },
+  }
+  let price = {
+    id: crypto.randomUUID(),
+    currency: 'USD',
+    total: 1220,
+    shipping: { name: 'Ground Select' },
+    expires: new Date(Date.now() + 60 * 60_000).toISOString(),
+  }
+  await f.amid(async () => {
+    await f.opened('a', {
+      ...approved,
+      book_print_quote: { quote: { ...price, pending: true } },
+    })
+    equal(f.$('main').textContent!.includes('Ground Select'), false)
+    f.replace('a', { ...approved, book_print_quote: { quote: price } })
+    await f.time.advance(3000)
+    equal(f.posts, [{ name: 'quoting', value: { id: 'a' } }])
+    ok(f.$('main').textContent!.includes('Ground Select'))
+  })
+})
+
+test('leaving a waiting book stops checking it, and a failed preparation offers a retry', async () => {
+  let f = await studio(undefined, { preparation: 'Resume the saved document.' })
+  await f.amid(async () => {
+    await f.opened('a', preparingBook)
+    await f.opened('b')
+    await f.time.advance(3000)
+    equal(f.$('[role=status]').textContent, '')
+    await f.opened('a', preparingBook)
+    await f.time.advance(3000)
+    equal(f.$('[role=status]').textContent, 'Resume the saved document.')
+    ok(f.$('[data-act=prepare]'))
+  })
+})

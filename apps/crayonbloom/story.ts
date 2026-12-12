@@ -127,6 +127,7 @@ export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
           : { character: result.character }),
       },
       story_request: null,
+      book_print_preparation: null,
       book_print_review: null,
       book_print_quote: null,
       $was: was(book, ['doc', 'coloring_book', 'story_request']),

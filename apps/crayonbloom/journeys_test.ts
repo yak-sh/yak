@@ -35,7 +35,7 @@ let fixture = async () => {
   await db.apply([book])
   let read = async () =>
     (await db.query(
-      `.entity.eid=${book.entity.eid}&?doc&?coloring_book&?story_request`,
+      `.entity.eid=${book.entity.eid}&?doc&?coloring_book&?story_request&?book_print_preparation`,
     ))[0] as Book
   // The story builder's answer for the book: a take, or a failure.
   let answered = async (answer: Record<string, unknown>) => {
@@ -78,8 +78,17 @@ test('a suggested story lays out as pages the parent edits, keeping their idea',
 
 test('a preview store lays out its fixture story at once', async () => {
   let f = await fixture()
+  await f.db.apply([{
+    entity: f.book.entity,
+    book_print_preparation: {
+      document: crypto.randomUUID(),
+      source: 'earlier',
+    },
+  }])
   assertEquals((await story(f.db, runtime)(f.book)).pending, false)
-  assertEquals((await f.read()).doc.body.split('\n\n').length, 4)
+  let saved = await f.read()
+  assertEquals(saved.doc.body.split('\n\n').length, 4)
+  assertEquals(saved.book_print_preparation, undefined)
 })
 
 test('an edit made while a story is pending is never replaced by that suggestion', async () => {

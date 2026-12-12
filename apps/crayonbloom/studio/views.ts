@@ -51,6 +51,7 @@ export type Studio = {
   idea: string
   /** the finished pages offered for gathering, once asked for */
   gather: Offered[] | null
+  preparing?: boolean
   notice: { text: string; negative?: boolean }
 }
 
@@ -287,7 +288,7 @@ let Gather = ({ gather }: { gather: Offered[] }) =>
 
 /** The story, a paragraph a scene, and what a saved book does with it:
  * become pages, take a puzzle, gather pages, go to print. */
-let Story = ({ book, gather, pages }: Studio) => {
+let Story = ({ book, gather, pages, preparing }: Studio) => {
   let s = book?.coloring_book
   return h(
     Card,
@@ -358,7 +359,9 @@ let Story = ({ book, gather, pages }: Studio) => {
         Tray,
         { mod: 'ruled' },
         h(Tray.Title, {}, 'Prepare for print'),
-        h(Desk.Row, {}, press('prepare', 'Prepare print document')),
+        preparing
+          ? h(State, { mod: 'info' }, 'Preparing your preview…')
+          : h(Desk.Row, {}, press('prepare', 'Prepare print document')),
         h(
           Tray.Note,
           {},

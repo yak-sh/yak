@@ -98,7 +98,9 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
     },
   }, () => (name, args) => {
     requests.push([name, args])
-    if (name === 'prepare') return Promise.resolve({ id: job, pending: true })
+    if (name === 'prepare') {
+      return Promise.resolve(ready ? composed : { id: job, pending: true })
+    }
     if (name === 'document_status') {
       return Promise.resolve(
         failed
@@ -147,6 +149,7 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
   ready = true
   await press.preparation(pending, [f.page])
   let reviewed = await f.read()
+  assertEquals(reviewed.book_print_preparation, undefined)
   assertEquals(
     reviewed.book_print_review?.document.source,
     edition(f.book, [f.page]),
@@ -176,6 +179,12 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
   let quote = await press.quoting(await f.read())
   assertEquals(quote?.document, job)
   assertEquals((await f.read()).book_print_quote?.quote, quote)
+  // A retry can also get the finished document straight from prepare.
+  ready = false
+  await press.prepare(await f.read(), [f.page])
+  ready = true
+  await press.prepare(await f.read(), [f.page])
+  assertEquals((await f.read()).book_print_preparation, undefined)
 })
 
 test('a refusal from the print service reaches the parent on the card in its own words', async () => {

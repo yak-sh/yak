@@ -155,6 +155,7 @@ export let printing = (
     reviewable(document)
     await db.apply([{
       entity: book.entity,
+      book_print_preparation: null,
       book_print_review: {
         document: { ...document, source: edition(book, pages) },
         revision: String(document.id),

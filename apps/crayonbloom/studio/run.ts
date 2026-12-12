@@ -51,6 +51,7 @@ export let run = async (world: World): Promise<void> => {
     saving: (() => void) | null = null,
     pageId: string | null = null,
     opening = 0,
+    printing: (() => void) | undefined,
     watching: (() => void) | undefined,
     drafts: Promise<Recovering>,
     recovering: Recovering
@@ -172,6 +173,11 @@ export let run = async (world: World): Promise<void> => {
   }
   let open = async (idea = '') => {
     let turn = ++opening
+    if (printing) {
+      printing()
+      printing = undefined
+      state = { ...state, preparing: false, notice: { text: '' } }
+    }
     if (saving != null && $('[data-source]')) {
       unsaved()
       carry()
@@ -206,6 +212,8 @@ export let run = async (world: World): Promise<void> => {
       pages = value.pages
       draw()
       if (!book.approval) awaitDecision(turn)
+      if (book.book_print_preparation) follow(id, 'preparation')
+      else if (book.book_print_quote?.quote?.pending) follow(id, 'quoting')
       if (book.page_drawing || pages.some((p) => p.page_drawing)) watch(id)
       return
     }
@@ -291,21 +299,36 @@ export let run = async (world: World): Promise<void> => {
       await open()
     }
   }
-  let pricing = async (id: string) => {
-    let result = await request('quoting', { id })
-    if (result?.pending) {
-      after(1000, () => pricing(id).catch(fail))
-      return
+  // A reopened book and a newly submitted job follow the same saved request.
+  let follow = (id: string, job: 'preparation' | 'quoting') => {
+    if (pageId !== id) return
+    printing?.()
+    let preparing = job === 'preparation'
+    show({
+      preparing,
+      notice: {
+        text: preparing
+          ? 'Getting your book ready to review…'
+          : 'Working out your price…',
+      },
+    })
+    let check = async () => {
+      let current = printing
+      try {
+        let result = await request(job, { id })
+        if (printing !== current) return
+        if (!result.pending) return open().catch(fail)
+        printing = after(1000, check)
+      } catch (error) {
+        if (printing !== current) return
+        printing = undefined
+        show({
+          preparing: false,
+          notice: { text: said(error), negative: true },
+        })
+      }
     }
-    if (pageId === id) await open()
-  }
-  let preparation = async (id: string) => {
-    let result = await request('preparation', { id })
-    if (result.pending) {
-      after(1000, () => preparation(id).catch(fail))
-      return
-    }
-    if (pageId === id) await open()
+    printing = after(1000, check)
   }
   /** Make a book of a free page: a new coloring book holding its artwork. */
   let freebook = async () => {
@@ -363,8 +386,7 @@ export let run = async (world: World): Promise<void> => {
         return pollStory(id)
       }
       if (act === 'prepare' && result.pending) {
-        tell('Preparing composed pages…')
-        return preparation(id)
+        return follow(id, 'preparation')
       }
     }
     await open()
@@ -425,15 +447,13 @@ export let run = async (world: World): Promise<void> => {
         if (receipt.checkout) return location.assign(receipt.checkout)
       } else if (form.matches('[data-destination]')) {
         let { quantity, ...address } = filled(form)
+        let id = book!.entity.eid
         let quote = await request('quote', {
-          id: book!.entity.eid,
+          id,
           quantity: Number(quantity),
           address,
         })
-        if (quote.pending) {
-          tell('Working out your price…')
-          return pricing(book!.entity.eid)
-        }
+        if (quote.pending) return follow(id, 'quoting')
       }
       await open()
     } catch (e) {

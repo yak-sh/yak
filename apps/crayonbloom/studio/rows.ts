@@ -35,6 +35,7 @@ export type Book = Row & {
   page_drawing?: unknown
   page_failed?: { message: string }
   book_print_review?: { document?: Edition; revision?: string }
+  book_print_preparation?: { document: string; source: string }
   /** The owner's approval asked of the reviewed document, and their answer. */
   approval?: { decision: string; choice?: string } | null
   book_print_quote?: { quote?: Quote }
