@@ -198,6 +198,19 @@ async (name: string, args: object) => {
   return JSON.parse(value.answer)
 }
 
+export let editorImage = async (
+  send: (path: string, init: RequestInit) => Promise<Response>,
+  artifact: string,
+) => {
+  let response = await send('api/blob/' + encodeURIComponent(artifact), {
+    redirect: 'follow',
+  })
+  if (!response.ok || !response.body) {
+    throw Error(`The artwork is unavailable (${response.status}).`)
+  }
+  return bounded(response.body, 45)
+}
+
 let app = async (as: string) => {
   let { compose } = await import('@yaks/cli/host')
   let { configPath, read } = await import('@yaks/cli/config')
@@ -214,7 +227,7 @@ let app = async (as: string) => {
   let send = (path: string, init?: RequestInit) => {
     let headers = new Headers(init?.headers)
     headers.set('authorization', 'Bearer ' + login.bearer)
-    return fetch(new URL(path, root), { ...init, headers, redirect: 'error' })
+    return fetch(new URL(path, root), { redirect: 'error', ...init, headers })
   }
   let request = async (path: string, body?: object) => {
     let response = await send(path, {
@@ -251,9 +264,7 @@ let app = async (as: string) => {
         keep,
         output
           ? async (artifact) => {
-            let response = await request('api/blob/' + artifact)
-            if (!response.body) throw Error('The artist returned no image.')
-            await Deno.writeFile(output, await bounded(response.body, 45), {
+            await Deno.writeFile(output, await editorImage(send, artifact), {
               createNew: true,
             })
           }

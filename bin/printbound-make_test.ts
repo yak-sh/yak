@@ -6,6 +6,7 @@ import {
   draw,
   edition,
   editorCommand,
+  editorImage,
   local,
   manuscript,
   panels,
@@ -86,6 +87,21 @@ test('the paid editor sends the app command arguments and reads the worker’s a
     }))
   })
   equal(await command('custom_books', { id }), brief)
+})
+
+test('the editor follows the blob alias to the generated artwork', async () => {
+  let artifact = 'a'.repeat(64)
+  let bytes = Uint8Array.of(8, 9)
+  let send = (path: string, { redirect }: RequestInit) => {
+    equal(path, 'api/blob/' + artifact)
+    return Promise.resolve(
+      redirect === 'follow' ? new Response(bytes) : new Response(null, {
+        status: 302,
+        headers: { location: path + '?version=1' },
+      }),
+    )
+  }
+  equal(await editorImage(send, artifact), bytes)
 })
 
 test('the editor cannot substitute a missing private original or chosen sheet', () => {
