@@ -79,7 +79,7 @@ function gild() {
   const cloth = one('.Cloth')
   for (const panel of [cover, cloth]) {
     const face = panel === cover ? one('.Bookshot_Book') : cloth
-    function tilt(e) {
+    const tilt = (e) => {
       if (paused() || !e.isPrimary) return
       const b = panel.getBoundingClientRect()
       const x = limit((e.clientX - b.x) / b.width, 0, 1)
@@ -204,7 +204,6 @@ gild()
 function reader() {
   const dialog = one('.Reader')
   if (!dialog.showModal) return
-  const desk = one('.BookDesk')
   const stack = one('.Leaves')
   const prev = one('.Previous'),
     next = one('.Next'),
