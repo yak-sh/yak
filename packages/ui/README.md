@@ -89,7 +89,7 @@ equal(
 | `@yaks/ui/chart`           | A chart's marks through any `h`: `sparkline`, `columns`, and the days a row keeps (`kept`, `series`, `summed`)                                                                          |
 | `@yaks/ui/contents`        | Browser: `start`, `fill`, `watch` a page's `Contents`, lighting the section in view; pure `current`, `anchor`, `headings`                                                               |
 | `@yaks/ui/contents-markup` | Server: `filled(html)` draws each `Contents` made `from` a selector filled from the headings in the markup, with their anchors, as the browser's `fill` would                           |
-| `@yaks/ui/wear`            | Browser: `wear(composition)` links its sheets (`addresses`) ahead of the page's own and settles once they load                                                                          |
+| `@yaks/ui/wear`            | Browser: `wear(composition)` links its sheets (`addresses`) ahead of the page's own and settles once they load; shipped code's `wear(theme, ...kits)` still works                       |
 | `@yaks/ui/stock`           | Browser: `wearStock()` links the stock kit (every part in Linen) as one sheet ahead of the page's own, loading no part modules: how a yaks app's page asks for the kit                  |
 | `@yaks/ui/ahead`           | Asking ahead of a press: `AHEAD` and `lookingAhead` mark and read a look ahead, `warmAhead` warms a page's `data-warm` links as they near the screen or a pointer comes to them         |
 | `@yaks/ui/navigate`        | Browser: `start` follows a server-drawn site's links in place, `swap`/`morph` lay a fetched page over the one shown keeping shared nodes; `arrived`, `leaving` for scripts across swaps |

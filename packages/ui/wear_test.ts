@@ -4,7 +4,7 @@ import { parseHTML } from 'linkedom'
 import { addresses, kits, linenAsset, themes } from './kit.ts'
 import { beside, type Kit, type Piece } from './theme.ts'
 import { wearAssets } from './wear-build.ts'
-import { wearIn } from './wear.ts'
+import { composed, wearIn } from './wear.ts'
 import { wearStock } from './stock.ts'
 
 let at = beside('https://app.test/ui/')
@@ -128,4 +128,21 @@ test("a page asking for the stock kit links its one sheet ahead of the page's ow
   await done
   await wearStock(document, browserModule)
   assertEquals(document.querySelectorAll('link').length, 2)
+})
+
+test("shipped code's wear(theme, ...kits) dresses the page as the composition it names", () => {
+  assertEquals(composed([themes.linen, kits.base]), linen)
+  assertEquals(composed([kits.base]), linen)
+  assertEquals(composed([kit, theme]), { kits: { kit0: kit }, theme })
+})
+
+test('a page dressed the shipped way loads the stock sheet as the composition does', async () => {
+  let { document } = parseHTML('<html><head></head></html>')
+  let done = wearIn(document, [themes.linen, kits.base], browserModule)
+  let links = [...document.querySelectorAll<HTMLLinkElement>('link')]
+  assertEquals(links.map((link) => link.href), [
+    new URL('wear-linen.css', browserModule).href,
+  ])
+  links[0].onload!(new Event('load'))
+  await done
 })
