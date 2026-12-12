@@ -1,0 +1,200 @@
+// What a person has been sent: before anyone writes to somebody, they read
+// what that person already got, on every channel, from people, agents and the
+// platform alike, with the person's answers between. Jeff, after one person
+// got three letters and eight texts in an afternoon: "if you ever send a
+// message to a person, you must first bring into context everything sent to
+// him in the last week, personal or automated. As well as the last N
+// messages. The greater of those two."
+//
+// One read, specialized by data: a channel is the component a message wears
+// (`mail`, `text`) and the property on a person that it reaches them at
+// (`email.address`, `phone.number`). A message is to the person when its
+// `deliver.to` names any row wearing one of their addresses or numbers, or
+// its `to` is one of them; from the person when its `from` is. Every send
+// path asks this before it sends (./tools.ts, @yaks/phone/tools, yaks.app's
+// Operator channels), so the writer sees it at the moment of writing.
+
+import type { Bundle, Comp, Eid, ReadTx } from '@yaks/graph'
+import { and, eq, every, list, or } from '@yaks/query'
+import type { Clause } from '@yaks/query'
+import type { Vocab } from '@yaks/vocab'
+import { DELIVER } from './comp.ts'
+
+/** A way to reach a person: the component a message wears, and where on the
+ * person its address lives. */
+export type Channel = {
+  /** what this channel's messages are called, in a history line */
+  noun: string
+  /** the component a message on it wears, holding its `from`, `to` and `at` */
+  message: string
+  /** the component on a person that holds their address */
+  on: string
+  /** that component's address property */
+  prop: string
+}
+
+/** Letters and texts: every channel a graph here can send on. */
+export let CHANNELS: Channel[] = [
+  { noun: 'letter', message: 'mail', on: 'email', prop: 'address' },
+  { noun: 'text', message: 'text', on: 'phone', prop: 'number' },
+]
+
+/** How far back a history reaches: everything in the last `days`, or the
+ * last `last` messages sent to the person if those reach further. */
+export type Span = { now?: string; days?: number; last?: number }
+
+let str = (v: unknown): string => v == null ? '' : String(v)
+let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
+  b?.[name] as Comp | undefined
+let uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))]
+
+// The channels whose words this graph declares: a graph without @yaks/phone
+// has no `text` to read.
+let declared = (vocab: Vocab | undefined): Channel[] =>
+  vocab
+    ? CHANNELS.filter((c) => vocab.comp(c.message) && vocab.comp(c.on))
+    : CHANNELS
+
+/** When a message was sent or arrived: its own `at`, else when it was
+ * delivered, else when it was written. */
+export let when = (b: Bundle): string =>
+  CHANNELS.map((c) => str(comp(b, c.message)?.at)).find(Boolean) ||
+  str(comp(b, 'delivered')?.at) || str(comp(b, 'created')?.at)
+
+/** Who a person is to a history: every row that wears one of their
+ * addresses or numbers, and those addresses and numbers by channel. */
+export type Reach = { eids: Eid[]; at: Map<Channel, string[]> }
+
+/** What a person was sent and said back, oldest first, and who they are. */
+export type History = { rows: Bundle[]; reach: Reach }
+
+/** Who `handles` name: eids, addresses (with an `@`) or numbers (starting
+ * `+`), in any mix, widened to every row wearing the same address or
+ * number. */
+export let reachOf = async (
+  graph: Pick<ReadTx, 'read' | 'get'> & { vocab?: Vocab },
+  handles: string[],
+): Promise<Reach> => {
+  let channels = declared(graph.vocab)
+  let given = uniq(handles.map(str))
+  let typed = (c: Channel) =>
+    given.filter((h) =>
+      c.prop == 'address' ? h.includes('@') : h.startsWith('+')
+    )
+  let ids = given.filter((h) => !h.includes('@') && !h.startsWith('+'))
+  let rows = ids.length ? await graph.get(ids) : []
+  let at = new Map(channels.map((c) => [
+    c,
+    uniq([...typed(c), ...rows.map((b) => str(comp(b, c.on)?.[c.prop]))]),
+  ]))
+  let worn = channels.filter((c) => at.get(c)!.length)
+  let wearers = worn.length
+    ? await graph.read(and(
+      or(...worn.map((c) => eq(`${c.on}.${c.prop}`, list(...at.get(c)!)))),
+      every(),
+    ))
+    : []
+  return {
+    eids: uniq([...rows, ...wearers].map((b) => b.entity.eid)),
+    at,
+  }
+}
+
+/** Whether the person wrote this message, rather than were sent it. */
+export let fromThem = (b: Bundle, reach: Reach): boolean =>
+  [...reach.at].some(([c, addrs]) =>
+    addrs.includes(str(comp(b, c.message)?.from))
+  )
+
+/**
+ * Everything a person was sent, and what they said back, oldest first: the
+ * last week of it, or back to the tenth-last message sent to them if that is
+ * further. `handles` name the person (see {@link reachOf}).
+ */
+export let sentTo = async (
+  graph: Pick<ReadTx, 'read' | 'get'> & { vocab?: Vocab },
+  handles: string[],
+  { now = new Date().toISOString(), days = 7, last = 10 }: Span = {},
+): Promise<History> => {
+  let reach = await reachOf(graph, handles)
+  let clauses: Clause[] = []
+  if (reach.eids.length) clauses.push(eq(`${DELIVER}.to`, list(...reach.eids)))
+  for (let [c, addrs] of reach.at) {
+    if (!addrs.length) continue
+    clauses.push(
+      eq(`${c.message}.to`, list(...addrs)),
+      eq(`${c.message}.from`, list(...addrs)),
+    )
+  }
+  if (!clauses.length) return { rows: [], reach }
+  let channels = declared(graph.vocab)
+  let found = (await graph.read(and(or(...clauses), every())))
+    .filter((b) => channels.some((c) => comp(b, c.message)))
+    .sort((a, b) => when(a).localeCompare(when(b)))
+  let week = new Date(Date.parse(now) - days * 864e5).toISOString()
+  let sent = found.filter((b) => !fromThem(b, reach))
+  let from = sent.length <= last
+    ? ''
+    : [when(sent[sent.length - last]), week].sort()[0]
+  return { rows: found.filter((b) => when(b) >= from), reach }
+}
+
+// FNV-1a, as eight hex digits: enough to tell one history from the next.
+let fnv = (s: string): string => {
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return (h >>> 0).toString(16).padStart(8, '0')
+}
+
+/** A history's mark: what a writer hands back as `seen` once they read it,
+ * so a message arriving meanwhile shows them the history again. */
+export let seal = ({ rows }: History): string =>
+  fnv(rows.map((b) => b.entity.eid).join(' '))
+
+/** One history as a writer reads it: each message's time, direction,
+ * channel, id, sender, subject and words, oldest first. */
+export let told = (
+  { rows, reach }: History,
+  id: (b: Bundle) => string = (b) => b.entity.eid,
+): string =>
+  rows.map((b) => {
+    let c = CHANNELS.find((c) => comp(b, c.message))!
+    let from = str(comp(b, c.message)?.from)
+    let doc = comp(b, 'doc')
+    let head = [
+      when(b).slice(0, 16).replace('T', ' '),
+      fromThem(b, reach) ? 'from them' : 'to them',
+      `${c.noun} ${id(b)}`,
+      from && `from ${from}`,
+      str(doc?.title),
+    ].filter(Boolean).join(' · ')
+    return `${head}\n${str(doc?.body).trim()}`
+  }).join('\n\n')
+
+/** Whether a writer has read this history: there is nothing in it, or they
+ * handed back its {@link seal}. */
+export let seen = (history: History, said: unknown): boolean =>
+  !history.rows.length || str(said) == seal(history)
+
+/** What a send path answers instead of sending until the writer has read the
+ * person's history: the history, the draft, and how to send it. */
+export let review = (
+  history: History,
+  draft: string,
+  id?: (b: Bundle) => string,
+): string =>
+  [
+    'Not sent yet. Here is everything this person was sent in the last ' +
+    'week (or their last 10 messages), with their replies, oldest first. ' +
+    'Read it: if your message repeats something, crowds them, or answers ' +
+    'what was already answered, change or drop it. To send, call again ' +
+    `with seen="${seal(history)}".`,
+    '',
+    told(history, id),
+    '',
+    '## Your draft',
+    draft,
+  ].join('\n')

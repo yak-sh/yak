@@ -2,12 +2,16 @@
 // implementation behind `text_send` in ./vocab.json. It writes a text that
 // asks to be sent (`deliver{to}`), and ./effects.ts hands it to the texter
 // the config's `sender.via` names, so this file never talks to a provider.
+// Before it goes, the writer reads what the person was sent (@yaks/mail/sent).
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { argsOf, referenced } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
+import { human } from '@yaks/id'
+import { review, seen, sentTo } from '@yaks/mail/sent'
+import { said } from '@yaks/tools/result'
 import { consented } from './text.ts'
 import { mobile } from './mobile.ts'
 
@@ -44,6 +48,12 @@ export let runs = (): Runs => ({
         'to',
         `${to} has not agreed to texts: only someone with an sms_consent is texted`,
       )
+    }
+    let history = await sentTo(graph, [person!])
+    if (!seen(history, args.seen)) {
+      return [
+        said(call, review(history, `to ${to}\n\n${body}`, human(graph.vocab))),
+      ]
     }
     return [{
       entity: { eid: '$text' },

@@ -10,6 +10,7 @@
     "./public": "./public.ts",
     "./graph": "./graph.ts",
     "./tools": "./tools.ts",
+    "./sent": "./sent.ts",
     "./effects": "./effects.ts",
     "./routes": "./routes.ts",
     "./service": "./service.ts",

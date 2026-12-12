@@ -214,11 +214,52 @@ test('a door is served only where the options name one', () => {
   assertEquals(routes('acme', acme())({ graph: rig() }, {}), [])
 })
 
-// A call of `text_send`, its bundles applied.
-let send = async (g: ReturnType<typeof rig>, args: Record<string, unknown>) =>
-  await g.apply(
-    await runs().text_send({ entity: { eid: 'c' }, call: { args } }, g),
+// A call of `text_send` as a writer makes it: shown what the person was sent
+// (@yaks/mail/sent), it calls again with the mark, and its bundles land.
+let once = (g: ReturnType<typeof rig>, args: Record<string, unknown>) =>
+  Promise.resolve(
+    runs().text_send({ entity: { eid: 'c' }, call: { args } }, g),
+  ) as Promise<Bundle[]>
+let shown = (b: Bundle[]) =>
+  b.map((r) => (r.content as { body?: string } | undefined)?.body ?? '').join(
+    '',
   )
+let send = async (g: ReturnType<typeof rig>, args: Record<string, unknown>) => {
+  let seen = shown(await once(g, args)).match(/seen="(\w+)"/)?.[1]
+  return await g.apply(await once(g, seen ? { ...args, seen } : args))
+}
+
+test('text_send first shows everything the person was sent, letters and texts, with their replies', async () => {
+  let texts = stash()
+  let g = rig(texts)
+  await g.apply([
+    ...person,
+    { entity: { eid: ana }, email: { address: 'ana@x.example' } },
+    {
+      entity: { eid: '0b1c2d3e-0000-4000-8000-0000000000e1' },
+      doc: { title: 'Your space', body: 'It is live.' },
+      mail: { from: 'hello@yaks.example', at: '2026-12-12T17:00:00Z' },
+      deliver: { to: ana },
+    },
+    {
+      entity: { eid: '0b1c2d3e-0000-4000-8000-0000000000e2' },
+      doc: { body: 'Thanks!' },
+      text: { from: ANA, to: OURS, at: '2026-12-12T17:05:00Z' },
+    },
+  ], { trusted: true })
+  let first = await once(g, { to: ana, body: 'Deployed.' })
+  assertEquals(first.some((b) => b.text), false)
+  let said = shown(first)
+  assertEquals(
+    [
+      said.indexOf('It is live.') < said.indexOf('Thanks!'),
+      said.endsWith('Deployed.'),
+    ],
+    [true, true],
+  )
+  await send(g, { to: ana, body: 'Deployed.' })
+  assertEquals(texts.sent.map((t) => t.text), ['Deployed.'])
+})
 
 test('text_send texts someone who agreed, by id, number or name, and refuses anyone else', async () => {
   let texts = stash()

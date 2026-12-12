@@ -38,6 +38,7 @@ import { checked } from '@yaks/tools/check'
 import { said } from '@yaks/tools/result'
 import type { Runs } from '@yaks/graph/tools'
 import { recipientOf } from './recipient.ts'
+import { review, seen, sentTo } from './sent.ts'
 import { post } from './effects.ts'
 import { DELIVER, EMAIL, MAIL } from './comp.ts'
 import type { Options } from './options.ts'
@@ -75,6 +76,25 @@ let letterIn = async (graph: Graph, said: unknown): Promise<Bundle> => {
  * so a long thread does not grow a subject line. */
 export let reSubject = (said: string): string =>
   `Re: ${said.replace(/^(\s*(re|fwd?):\s*)+/i, '').trim()}`
+
+// Before a letter goes, its writer reads what its recipient was sent
+// (./sent.ts): the first call answers with that history and the draft and
+// sends nothing; the call that hands back the history's mark sends. A
+// recipient made by this very call has no history.
+let unseen = async (
+  graph: Graph,
+  call: Bundle,
+  handles: string[],
+  draft: string,
+): Promise<Bundle[] | undefined> => {
+  let history = await sentTo(graph, handles.filter((h) => !h.startsWith('$')))
+  return seen(history, argsOf(call).seen)
+    ? undefined
+    : [said(call, review(history, draft, human(graph.vocab)))]
+}
+
+let drafted = (to: string, subject: string, body: string) =>
+  `to ${to} · ${subject}\n\n${body}`
 
 /** A letter's two sides as a reply to it sees them. An arrival — a letter
  * with a Message-ID that never asked to be sent; one of ours carries
@@ -291,6 +311,14 @@ export let runs = (
         'cannot reply: that letter names nobody to answer — send a fresh mail',
       )
     }
+    let title = reSubject(prop(comp(letter, DOC), TITLE))
+    let held = await unseen(
+      graph,
+      call,
+      [far.to, answered],
+      drafted(answered, title, str(args.body)),
+    )
+    if (held) return held
     let attention = arrived
       ? await attentionOf(graph, call, await threadOf(graph, letter), letter)
       : undefined
@@ -299,7 +327,7 @@ export let runs = (
       {
         entity: { eid: '$reply' },
         [DOC]: {
-          [TITLE]: reSubject(prop(comp(letter, DOC), TITLE)),
+          [TITLE]: title,
           [BODY]: str(args.body),
         },
         // No `target`: on an arrival that property holds whom the letter was
@@ -346,6 +374,13 @@ export let runs = (
           'something with an `email.address`, or give whoever is asking one',
       )
     }
+    let held = await unseen(
+      graph,
+      call,
+      [far.to, str(args.to)],
+      drafted(str(args.to), str(args.subject), str(args.body)),
+    )
+    if (held) return held
     return [
       ...far.made,
       {

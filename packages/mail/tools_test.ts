@@ -17,7 +17,7 @@ import type { Host } from '@yaks/host'
 
 let call = mint()
 
-let ask = (
+let once = (
   g: Graph,
   tool: string,
   args: Record<string, unknown> = {},
@@ -35,6 +35,19 @@ let ask = (
       g,
     ),
   ) as Promise<Bundle[]>
+
+// A call as a writer makes it: shown what the recipient was sent, it reads
+// it and calls again with the mark (./sent.ts).
+let ask = async (
+  g: Graph,
+  tool: string,
+  args: Record<string, unknown> = {},
+  ...rest: [(Actor | null)?, Options?, Pick<Host, 'senders'>?]
+): Promise<Bundle[]> => {
+  let answer = await once(g, tool, args, ...rest)
+  let seen = prose(answer).match(/seen="(\w+)"/)?.[1]
+  return seen ? await once(g, tool, { ...args, seen }, ...rest) : answer
+}
 
 // A tool asked, and its answer landed — what the runner does for a writing
 // tool, said once so a test reads the graph afterwards.
@@ -273,6 +286,27 @@ test('sending mints the address it is for, and goes', async () => {
   // domain is canonicalized (./addr.ts).
   assertEquals(post.last()?.to, 'Nina@Elsewhere.Example')
   assertEquals(post.last()?.subject, 'Thursday')
+})
+
+test('a second letter shows what they were sent first, and goes once that is seen', async () => {
+  let { g, post } = await club()
+  let letter = (body: string, seen?: string) => ({
+    to: 'nina@elsewhere.example',
+    subject: 'Thursday',
+    body,
+    from: 'hello@books.example',
+    ...(seen ? { seen } : {}),
+  })
+  await did(g, 'mail_send', letter('We meet at seven.'))
+  let shown = await once(g, 'mail_send', letter('Bring a dish.'))
+  assertEquals(shown.some((b) => b.mail), false)
+  assert(prose(shown).includes('We meet at seven.'))
+  assert(prose(shown).endsWith('Bring a dish.'))
+  let stale = await once(g, 'mail_send', letter('Bring a dish.', 'nope'))
+  assertEquals(stale.some((b) => b.mail), false)
+  let seen = prose(shown).match(/seen="(\w+)"/)![1]
+  await g.apply(await once(g, 'mail_send', letter('Bring a dish.', seen)))
+  assertEquals(post.last()?.text, 'Bring a dish.')
 })
 
 test('who is asking supplies the from address, and its absence is loud', async () => {

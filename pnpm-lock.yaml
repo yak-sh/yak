@@ -4380,6 +4380,12 @@ importers:
       '@yaks/host':
         specifier: 0.2.41
         version: link:../host
+      '@yaks/id':
+        specifier: 0.2.41
+        version: link:../id
+      '@yaks/mail':
+        specifier: 0.2.41
+        version: link:../mail
       '@yaks/query':
         specifier: 0.2.41
         version: link:../query
@@ -4399,9 +4405,6 @@ importers:
       '@yaks/doc':
         specifier: 0.2.41
         version: link:../doc
-      '@yaks/mail':
-        specifier: 0.2.41
-        version: link:../mail
       '@yaks/ram':
         specifier: 0.2.41
         version: link:../ram
