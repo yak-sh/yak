@@ -1,14 +1,19 @@
 // What a book sells for, from what Lulu charges to print it.
 import { products } from './layout.ts'
 
-/** The seller's terms, in cents: `margin` is added to every order's print
- * cost. Hardcover and paperback floors are per copy. The sum is rounded
- * up to .99 by default, truncated to dollars with `wholeDollars`, or kept
- * to the cent with `exact`. */
+/** The seller's terms, in cents. `margin` is added to an order's print
+ * cost, and the `hardcover` floor (a casewrap book) or the `paperback` one
+ * (any other) is its first copy's least price. `extra` prices each further copy of the same book: at least
+ * its binding's floor, and never below Lulu's cost for that copy plus
+ * `extra.margin` after Stripe's fee. Without `extra` the floors are per
+ * copy. The sum is rounded up to .99 by default, truncated to dollars with
+ * `wholeDollars`, or kept to the cent with `exact`; an extra copy's price
+ * is rounded up, never down. */
 export type Pricing = {
   margin: number
   hardcover?: number
   paperback?: number
+  extra?: { margin: number; hardcover?: number; paperback?: number }
   wholeDollars?: boolean
   exact?: boolean
 }
@@ -16,24 +21,51 @@ export type Pricing = {
 /** The least price ending in .99 that is at least `cents`. */
 let ninetyNine = (cents: number) => Math.ceil((cents - 99) / 100) * 100 + 99
 
-/** An order's price before shipping and tax, with the seller's rounding
- * and floor applied to Lulu's print cost plus the margin. */
+let floor = (
+  terms: { hardcover?: number; paperback?: number },
+  product: string,
+) =>
+  (products[product]?.binding === 'casewrap'
+    ? terms.hardcover
+    : terms.paperback) ?? 0
+
+/** One more copy of a book that costs `unit` to print: the least whole
+ * price, in the seller's rounding, that leaves `extra.margin` once Lulu and
+ * Stripe are paid, and at least its binding's floor. */
+export let each = (terms: Pricing, unit: number, product: string): number => {
+  let extra = terms.extra
+  if (!extra) return price(terms, unit, product, 1)
+  // Stripe keeps 2.9% and 30¢ of what the copy is charged.
+  let least = Math.ceil((unit + extra.margin + 30) / (1 - 0.029))
+  let rounded = terms.exact
+    ? least
+    : terms.wholeDollars
+    ? Math.ceil(least / 100) * 100
+    : ninetyNine(least)
+  return Math.max(rounded, floor(extra, product))
+}
+
+/** An order's price before shipping and tax: its first copy, at `first`
+ * when the seller fixed it (a shared link, a custom book) or else from
+ * Lulu's cost plus the margin above the floor, and each further copy at
+ * `each`. `cost` is Lulu's charge for all `quantity` copies. */
 export let price = (
   terms: Pricing,
   cost: number,
   product: string,
   quantity: number,
+  first?: number,
 ): number => {
-  let floor = products[product]?.binding === 'casewrap'
-    ? terms.hardcover
-    : product === 'text'
-    ? terms.paperback
-    : undefined
-  let sum = cost + terms.margin
-  let rounded = terms.exact
-    ? sum
-    : terms.wholeDollars
-    ? Math.floor(sum / 100) * 100
-    : ninetyNine(sum)
-  return Math.max(rounded, (floor ?? 0) * quantity)
+  if (!terms.extra && first === undefined) {
+    let sum = cost + terms.margin
+    let rounded = terms.exact
+      ? sum
+      : terms.wholeDollars
+      ? Math.floor(sum / 100) * 100
+      : ninetyNine(sum)
+    return Math.max(rounded, floor(terms, product) * quantity)
+  }
+  let unit = Math.ceil(cost / quantity)
+  return (first ?? price({ ...terms, extra: undefined }, unit, product, 1)) +
+    (quantity - 1) * each(terms, unit, product)
 }
