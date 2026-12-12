@@ -12,31 +12,8 @@ let file = new File(['a photo'], 'cat.png', { type: 'image/png' })
 let blob = sha256('a photo')
 let attachment = sha256('private receipt')
 
-test('a photo form keeps the receipt on reload, asks for consent and forgets it after checkout', async () => {
+let form = (binding: Parameters<typeof photoDoor>[1]) => {
   let draft: string | null = null
-  let methods: string[] = []
-  let binding = {
-    fetch: (path: string, init?: RequestInit) => {
-      ok(
-        path.endsWith('/blob/' + blob) || path.endsWith('/blob/' + blob + '/1'),
-      )
-      let method = init!.method!
-      methods.push(method)
-      return Promise.resolve(
-        Response.json(
-          method == 'PUT' ? {} : methods.includes('PUT')
-            ? {
-              eid: blob,
-              attachment,
-              url: '',
-              mime: file.type,
-              bytes: file.size,
-            }
-            : { part: 5242880, need: [1] },
-        ),
-      )
-    },
-  }
   let browser = {
     localStorage: {
       getItem: () => draft,
@@ -69,20 +46,55 @@ test('a photo form keeps the receipt on reload, asks for consent and forgets it 
     Object.defineProperty(input, 'files', { value: [file], configurable: true })
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
+  let paste = (photo: File) => {
+    let event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.assign(event, { clipboardData: { files: [photo] } })
+    root.querySelector('.Drop_Zone')!.dispatchEvent(event)
+    ok(event.defaultPrevented)
+  }
+  return { open, check, choose, paste, root, draft: () => draft }
+}
+
+test('a photo form keeps the receipt on reload, asks for consent and forgets it after checkout', async () => {
+  let methods: string[] = []
+  let binding = {
+    fetch: (path: string, init?: RequestInit) => {
+      ok(
+        path.endsWith('/blob/' + blob) || path.endsWith('/blob/' + blob + '/1'),
+      )
+      let method = init!.method!
+      methods.push(method)
+      return Promise.resolve(
+        Response.json(
+          method == 'PUT' ? {} : methods.includes('PUT')
+            ? {
+              eid: blob,
+              attachment,
+              url: '',
+              mime: file.type,
+              bytes: file.size,
+            }
+            : { part: 5242880, need: [1] },
+        ),
+      )
+    },
+  }
+  let { open, check, choose, root, draft } = form(binding)
   let page = open()
   try {
-    equal(root.querySelector('input[type=file]'), null)
-    check(true)
+    ok(root.querySelector('input[type=file]'))
     equal(await page.value(), undefined)
     choose(new File(['skip'], 'bad.gif', { type: 'image/gif' }))
     await assertRejects(() => page.value(), Error, 'JPEG')
-    check(false)
+    root.querySelector<HTMLButtonElement>('[data-error-dismiss]')!.click()
     equal(await page.value(), undefined)
-    check(true)
     choose(file)
+    await assertRejects(() => page.value(), Error, 'permission')
+    equal(methods, [])
+    check(true)
     let input = await page.value()
     equal(input, {
-      draft: browser.localStorage.getItem()!,
+      draft: draft()!,
       photos: [attachment],
       consent: true,
     })
@@ -91,9 +103,11 @@ test('a photo form keeps the receipt on reload, asks for consent and forgets it 
     await assertRejects(() => page.value(), Error, 'permission')
     check(true)
     equal(await page.value(), input)
+    check(false)
+    await assertRejects(() => page.value(), Error, 'permission')
     await page.reset()
     equal(await page.value(), undefined)
-    equal(draft, null)
+    equal(draft(), null)
     equal(methods, ['POST', 'PUT', 'POST'])
     page.add([file])
     await assertRejects(() => page.value(), Error, 'permission')
@@ -106,6 +120,60 @@ test('a photo form keeps the receipt on reload, asks for consent and forgets it 
     check(true)
     equal((await page.value())?.photos, [attachment])
     equal(methods, ['POST', 'PUT', 'POST', 'POST'])
+  } finally {
+    page.close()
+  }
+})
+
+test('a pasted photo resumes at its missing part after the book closes during upload', async () => {
+  let part = 1024 * 1024
+  let image = new File([new Uint8Array(part + 10)], 'pet.png', {
+    type: 'image/png',
+  })
+  let next = Promise.withResolvers<void>()
+  let delayed = Promise.withResolvers<Response>()
+  let puts: number[] = [], need = [1, 2]
+  let { open, check, paste, root } = form({
+    fetch: async (path, init) => {
+      if (init?.method == 'PUT') {
+        let n = Number(path.split('/').at(-1))
+        puts.push(n)
+        if (puts.length == 2) {
+          next.resolve()
+          return await delayed.promise
+        }
+        need = need.filter((i) => i != n)
+        return Response.json({})
+      }
+      return Response.json(
+        need.length ? { part, need } : {
+          eid: path.split('/').at(-1),
+          attachment,
+          url: '',
+          mime: image.type,
+          bytes: image.size,
+        },
+      )
+    },
+  })
+  let page = open()
+  try {
+    paste(image)
+    await assertRejects(() => page.value(), Error, 'permission')
+    equal(puts, [])
+    check(true)
+    let sending = page.value()
+    await next.promise
+    page.close()
+    await assertRejects(() => sending, Error, 'closed')
+    delayed.resolve(Response.json({}))
+    page = open()
+    await assertRejects(() => page.value(), Error, 'permission')
+    ok(root.querySelector('img[alt="pet.png"]'))
+    equal(puts, [1, 2])
+    check(true)
+    equal((await page.value())?.photos, [attachment])
+    equal(puts, [1, 2, 2])
   } finally {
     page.close()
   }

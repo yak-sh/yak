@@ -238,7 +238,7 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
     equal(halfway.length, 8)
     equal(page.read('.upload.status=done').length, 4)
     for (let row of halfway) {
-      equal(!!await cache.file(row.entity.eid), !row.upload_result)
+      equal(!!await first.file(row.entity.eid), !row.upload_result)
     }
     first.close()
 

@@ -34,6 +34,8 @@ export type UploadQueue = {
   readonly ready: Promise<void>
   readonly online: boolean
   watch: () => UploadWatch
+  /** Local bytes of a pending upload. A receipt replaces them on success. */
+  file: (eid: Eid) => Promise<Blob | undefined>
   add: (files: Iterable<UploadInput> | ArrayLike<UploadInput>) => Promise<Eid[]>
   retry: (eid: Eid) => Promise<void>
   cancel: (eid: Eid) => Promise<void>
@@ -550,6 +552,11 @@ export let uploadQueue = (
     },
     get online() {
       return online()
+    },
+    file: async (eid) => {
+      await ready()
+      stopped.throwIfAborted()
+      return disk.file(eid)
     },
     watch: () => {
       let hearing = new Set<(rows: UploadBundle[]) => void>()

@@ -1,7 +1,7 @@
 import { type UploadBundle, uploadedBytes, uploads } from '@yaks/client/uploads'
 import { mint } from '@yaks/graph'
 import { surface } from '@yaks/react/draw'
-import { Attachments, Button, Check, Field, Form } from '@yaks/ui/parts'
+import { Button, Check, Drop, ErrorNotice, Field, Form } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
 import { COUNT, PHOTO, type PhotoInput } from './photos.ts'
 
@@ -63,7 +63,7 @@ export let photoPicker = (
     previews.delete(id)
   }
   let name = 'book-photos:' + base + ':' + key
-  let agreed = false, ready = false, error = ''
+  let agreed = false, error = ''
   let life = new AbortController()
   let { signal } = life
   let pending: Promise<void> | undefined
@@ -72,6 +72,7 @@ export let photoPicker = (
     let url = base + 'photos/' + draft + '/'
     let group: string
     let send = (path: string, init: RequestInit) => {
+      if (!agreed && init.method != 'DELETE') throw new Error(permission)
       let headers = new Headers(init.headers)
       headers.set('x-photo-group', group)
       headers.set('x-photo-consent', 'yes')
@@ -99,18 +100,19 @@ export let photoPicker = (
       : 'Please try the photo upload again.'
     draw()
   }
-  let start = (draft: string) => {
-    let { queue } = state ??= open(draft)
-    void queue.ready.then(() => {
-      ready = true
-      draw()
-    }, failed)
+  let restore = async (draft: string) => {
+    state = open(draft)
+    let { queue, watch } = state
+    await queue.ready
+    for (let { entity: { eid }, upload_result } of watch.value) {
+      if (upload_result) continue
+      let file = await queue.file(eid)
+      if (file && !signal.aborted) previews.set(eid, URL.createObjectURL(file))
+    }
   }
   let choose = async (files: File[]) => {
-    if (!files.length) return
     let { queue, watch, draft } = state ??= open(mint())
     await queue.ready
-    ready = true
     let bytes = watch.value.reduce((sum, row) => sum + row.upload.bytes, 0)
     if (
       files.length + watch.value.length > count ||
@@ -127,11 +129,10 @@ export let photoPicker = (
       ids.forEach((id, i) => previews.set(id, URL.createObjectURL(files[i])))
     }
   }
-  let add = (files: File[]) => {
-    error = ''
-    let work = (pending ?? Promise.resolve()).then(() => choose(files)).catch(
-      failed,
-    )
+  let wait = (save: () => Promise<void>) => {
+    let work = (pending ?? Promise.resolve()).then(() => {
+      if (!signal.aborted) return save()
+    }).catch(failed)
     pending = work
     void work.then(() => {
       if (pending === work) pending = undefined
@@ -140,6 +141,33 @@ export let photoPicker = (
     draw()
   }
 
+  let add = (files: File[]) => {
+    if (!files.length) return
+    error = ''
+    wait(() => choose(files))
+  }
+  let paste = (event: ClipboardEvent) => {
+    let files = Array.from(event.clipboardData?.files ?? [])
+    if (!files.length) return
+    event.preventDefault()
+    add(files)
+  }
+  let chooseFiles = (event: Event) => {
+    let input = event.currentTarget as HTMLInputElement
+    add(Array.from(input.files ?? []))
+    input.value = ''
+  }
+  let consent = (event: Event) => {
+    agreed = (event.currentTarget as HTMLInputElement).checked
+    if (agreed && state) {
+      for (let row of state.watch.value) {
+        if (!row.upload_result && !row.upload_failed) {
+          void state.queue.retry(row.entity.eid).catch(failed)
+        }
+      }
+    }
+    draw()
+  }
   let remove = async (row: UploadBundle) => {
     if (!state) return
     let { queue, watch, send } = state
@@ -147,15 +175,43 @@ export let photoPicker = (
     if (
       blob &&
       !watch.value.some((other) =>
-        other !== row && other.upload_result?.blob == blob
+        other.entity.eid !== row.entity.eid && other.upload_result?.blob == blob
       )
     ) {
       await send('blob/' + blob, { method: 'DELETE' })
     }
     await queue.cancel(row.entity.eid)
     forget(row.entity.eid)
+    if (!watch.value.length) agreed = false
     error = ''
     draw()
+  }
+  let item = (row: UploadBundle) => {
+    let { entity: { eid }, upload: { name }, upload_failed: failure } = row
+    return h(
+      Drop.Item,
+      { key: eid, mod: 'unread' },
+      previews.has(eid) &&
+        h(Drop.Picture, { src: previews.get(eid), alt: name }),
+      h(Drop.Name, { title: name }, name),
+      failure && !failure.missing && h(Button, {
+        type: 'button',
+        'aria-label': 'Retry ' + name,
+        onClick: () => state?.queue.retry(eid).catch(failed),
+      }, 'Retry'),
+      h(Button, {
+        type: 'button',
+        'aria-label': 'Remove ' + name,
+        onClick: () => remove(row).catch(failed),
+      }, 'Remove'),
+      h(
+        Drop.Note,
+        { role: 'status' },
+        !agreed && !row.upload_result && !failure
+          ? 'Saved on this device. Confirm permission to upload.'
+          : status(row),
+      ),
+    )
   }
   let draw = () => {
     if (signal.aborted) return
@@ -163,94 +219,51 @@ export let photoPicker = (
     face.draw(
       h(
         Form.Field,
-        { 'data-replay-block': '' },
-        h(
-          Form.Label,
-          {},
-          'Photos to draw from ',
-          h(Form.Optional, {}, '(optional)'),
-        ),
+        { 'data-replay-block': '', onPaste: paste },
+        h(Form.Label, { as: 'span' }, 'Add photos of who’s in the book'),
+        rows.length < count && h(Field, {
+          type: 'file',
+          accept: 'image/jpeg,image/png',
+          multiple: count - rows.length > 1,
+          'aria-label': 'Choose reference photos',
+          hint,
+          disabled: !!pending,
+          onChange: chooseFiles,
+        }),
+        rows.length > 0 &&
+          h(
+            Drop.Chosen,
+            { 'aria-label': 'Photos for your book' },
+            rows.map(item),
+          ),
         h(
           Form.Hint,
           {},
-          'Add a person, pet, place or favorite thing. We use photos only to make this book, then delete them.',
+          'We use photos only to make your book, then delete them.',
         ),
-        h(
+        rows.length > 0 && h(
           Check,
           {},
           h(Check.Input, {
             type: 'checkbox',
             checked: agreed,
-            onInput: (event: Event) => {
-              agreed = (event.currentTarget as HTMLInputElement).checked
-              error = ''
-              if (agreed && !ready) start(state?.draft ?? mint())
-              if (agreed && state) {
-                for (let row of rows) {
-                  if (!row.upload_result && !row.upload_failed) {
-                    void state.queue.retry(row.entity.eid).catch(failed)
-                  }
-                }
-              }
-              draw()
-            },
+            onInput: consent,
           }),
           permission,
         ),
-        agreed && rows.length < count &&
-          h(Field, {
-            type: 'file',
-            accept: 'image/jpeg,image/png',
-            multiple: true,
-            'aria-label': 'Choose reference photos',
-            hint,
-            disabled: !ready || !!pending,
-            onChange: (event: Event) => {
-              let input = event.currentTarget as HTMLInputElement
-              let files = Array.from(input.files ?? [])
-              input.value = ''
-              add(files)
-            },
-          }),
-        ...rows.map((row) =>
-          h(
-            Form.Line,
-            { key: row.entity.eid },
-            previews.has(row.entity.eid) &&
-              h(
-                Attachments.Picture,
-                {},
-                h(Attachments.Image, {
-                  src: previews.get(row.entity.eid),
-                  alt: row.upload.name,
-                }),
-              ),
-            h(
-              'span',
-              { 'role': 'status' },
-              row.upload.name + ' · ' + (!agreed && !row.upload_result
-                ? 'Waiting for permission'
-                : status(row)),
-            ),
-            row.upload_failed &&
-              h(Button, {
-                type: 'button',
-                onClick: () => state?.queue.retry(row.entity.eid).catch(failed),
-              }, 'Retry'),
-            h(Button, {
-              type: 'button',
-              onClick: () => remove(row).catch(failed),
-            }, 'Remove'),
-          )
-        ),
-        error && h('span', { role: 'alert' }, error),
+        error && h(ErrorNotice, {
+          onDismiss: () => {
+            error = ''
+            draw()
+          },
+        }, error),
       ),
     )
   }
 
   try {
     let saved = browser.localStorage.getItem(name)
-    if (saved) start(saved)
+    if (saved) wait(() => restore(saved))
   } catch {
     error = 'Allow browser storage to add photos.'
   }
@@ -259,7 +272,7 @@ export let photoPicker = (
     add,
     value: async () => {
       await pending
-      if (error && agreed) throw new Error(error)
+      if (error) throw new Error(error)
       signal.throwIfAborted()
       if (!state) return
       let { queue, watch, draft } = state
@@ -304,7 +317,6 @@ export let photoPicker = (
         )
         queue.close()
         state = undefined
-        ready = false
       }
       previews.forEach((_, id) => forget(id))
       agreed = false

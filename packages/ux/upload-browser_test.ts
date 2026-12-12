@@ -22,6 +22,7 @@ test('the kit drop zone shows a storage refusal and can retry the same folder', 
   let queue: UploadQueue = {
     ready: Promise.resolve(),
     online: true,
+    file: () => Promise.resolve(undefined),
     watch: () => ({
       get value() {
         return rows
@@ -130,6 +131,7 @@ test('an icon can be pasted onto its preview and queues only one file', async ()
   let queue: UploadQueue = {
     ready: Promise.resolve(),
     online: true,
+    file: () => Promise.resolve(undefined),
     watch: () => ({ value: [], subscribe: () => () => {}, close: () => {} }),
     add: (files) => {
       picked.resolve(Array.from(files))
