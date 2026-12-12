@@ -17,12 +17,15 @@ import {
   Field,
   type FieldProps,
   Form,
+  More,
   Notice,
+  Select,
 } from '@yaks/ui/parts'
 import { Desk, Proof, Slip } from './site/parts.ts'
 import { said, settled } from '@yaks/print/fulfillment'
 import { previewPath, seen } from './preview-links.ts'
 import { extra, money } from './offer.ts'
+import { menus } from './menus.ts'
 
 type File = { blob: string }
 type Leaf = File & {
@@ -60,6 +63,14 @@ export type Row = {
     dedication?: string
     pdf_name?: string
     cover_name?: string
+    format?: Record<string, string> | null
+  }
+  /** What it prints as and about what it costs (./edition.ts). */
+  book_priced?: {
+    format: string
+    price: number
+    extra: number
+    from: boolean
   }
   book_prepared?: {
     document?: {
@@ -82,6 +93,7 @@ type Heard = (event: Event) => void
 export type Does = Record<
   | 'typed'
   | 'keep'
+  | 'formatted'
   | 'prepare'
   | 'sharePreview'
   | 'copyPreview'
@@ -210,6 +222,62 @@ let Upload = ({ book, on }: { book: Row | null; on: Does }) => {
   )
 }
 
+// What the book prints as and about what it costs: the usual book first,
+// and every part its author may choose instead folded under one line.
+let Format = ({ book, on }: { book: Row | null; on: Does }) => {
+  let p = book?.book_priced
+  let chosen = book?.book_source?.format ?? {}
+  return h(
+    Form.Field,
+    { as: 'fieldset' },
+    h(Form.Label, { as: 'legend' }, 'Your book'),
+    h(
+      Form.Hint,
+      {},
+      p
+        ? `${p.format[0].toUpperCase()}${p.format.slice(1)}: ${
+          p.from ? 'from ' : 'about '
+        }${money(p.price)}, and ${money(p.extra)} each extra copy. ${
+          p.from ? 'The price follows your page count; y' : 'Y'
+        }ou see the exact price with shipping before you pay.`
+        : 'Words print as a 6 × 9 paperback, and a finished PDF as a hardcover, unless you choose otherwise.',
+    ),
+    h(
+      More,
+      { open: Object.keys(chosen).length > 0 },
+      h(More.Summary, {}, 'More options: binding, size, ink, paper, cover'),
+      h(
+        More.Body,
+        {},
+        menus.map(({ part, name, values }) =>
+          h(
+            Form.Field,
+            { key: part },
+            h(Form.Label, { for: `book-${part}` }, name),
+            h(
+              Select,
+              { id: `book-${part}`, name: part, onChange: on.formatted },
+              h('option', { value: '', selected: !chosen[part] }, 'Usual'),
+              values.map(([value, words]) =>
+                h(
+                  'option',
+                  { key: value, value, selected: chosen[part] === value },
+                  words,
+                )
+              ),
+            ),
+          )
+        ),
+        h(
+          Form.Hint,
+          {},
+          'Leave a part on Usual and it stays as close to the usual book as the others allow.',
+        ),
+      ),
+    ),
+  )
+}
+
 // The book's words, saved as they are typed.
 let Source = ({ book, on }: { book: Row | null; on: Does }) => {
   let s = book?.book_source ?? {}, words = !s.pdf_name
@@ -242,6 +310,7 @@ let Source = ({ book, on }: { book: Row | null; on: Does }) => {
         {},
         'Your draft saves as you type. Headings, lists, bold and italics keep their look in the book.',
       ),
+      h(Format, { book, on }),
       h(
         Form.Actions,
         {},

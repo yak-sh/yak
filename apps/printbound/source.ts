@@ -1,6 +1,7 @@
 import { type Bundle, sha256, token } from '@yaks/graph'
 import { identifier, Refusal, type Store, was } from '@yaks/store'
 import { allowed, principal, type Who } from '@yaks/store/caller'
+import { chosen, edition, type Format } from './edition.ts'
 
 export type Source = {
   owner?: string
@@ -14,6 +15,9 @@ export type Source = {
   /** Its front cover, or a complete wraparound; else the PDF's first page. */
   cover?: string
   cover_name?: string
+  /** The parts of the book its author chose (./edition.ts); the usual
+   * book for what was sent while unset. */
+  format?: Format | null
 }
 /** What a customer may upload to a book: its finished PDF, and its cover. */
 export type Attached = 'pdf' | 'cover'
@@ -91,6 +95,7 @@ export let revision = (book: Book) => {
       s.markdown,
       s.dedication,
       ...s.pdf || s.cover ? [s.pdf ?? null, s.cover ?? null] : [],
+      ...s.format ? [s.format] : [],
     ]),
   )
 }
@@ -178,6 +183,13 @@ export let studio = (db: Store, service: Service) => {
         ? await owned(value.id ?? draft, caller)
         : null
       let entity = row?.entity ?? { eid: draft }
+      let format: Format | null
+      try {
+        format = chosen(value, !!row?.book_source.pdf) ?? null
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error
+        throw new Refusal(error.message)
+      }
       let content = {
         entity,
         doc: { title: input.title },
@@ -186,6 +198,7 @@ export let studio = (db: Store, service: Service) => {
           markdown: input.markdown,
           dedication: input.dedication,
           ...uploads(row?.book_source),
+          format,
         },
       } as Book
       let changed = !row || revision(row) !== revision(content)
@@ -199,6 +212,7 @@ export let studio = (db: Store, service: Service) => {
           markdown: input.markdown,
           dedication: input.dedication,
           ...uploads(row?.book_source),
+          format,
         },
         ...(changed
           ? {
@@ -247,17 +261,19 @@ export let studio = (db: Store, service: Service) => {
           'missing_source',
         )
       }
-      // A finished PDF is a hardcover: its own cover, or its first page, on
-      // the front, and its title on the spine.
+      // A finished PDF is a hardcover unless its author chose otherwise:
+      // its own cover, or its first page, on the front, and its title on
+      // the spine.
+      let { format: _, ...words } = s
       let content = s.pdf
         ? {
           pdf: s.pdf,
           front: s.cover ?? s.pdf,
           frontPage: 1,
           lettered: true,
-          product: 'hardcover',
+          product: edition(s),
         }
-        : s
+        : { ...words, product: edition(s) }
       let document = await service('prepare', {
         ...(book.book_preparation?.source === revision(book)
           ? { document: book.book_preparation.document }

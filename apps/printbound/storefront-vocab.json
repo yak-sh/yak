@@ -31,6 +31,10 @@
         },
         "cover_name": {
           "type": "string"
+        },
+        "format": {
+          "type": "object",
+          "description": "The parts of the book its author chose in the studio (binding, trim, color, paper, finish); the usual book for what was sent while unset."
         }
       },
       "component": true,

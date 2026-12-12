@@ -3,12 +3,22 @@ import { principal, who } from '@yaks/store/caller'
 import { root } from '@yaks/store/request'
 import {
   type Attached,
+  type Book,
   PreparationRefusal,
   type Service,
   studio,
 } from './source.ts'
 import { stored } from '@yaks/print/render'
 import { createPreview, revokePreview } from './preview.ts'
+import { priced } from './edition.ts'
+
+/** A saved book as the studio shows it: with what it prints as and about
+ * what it costs, for its prepared pages once there are some. */
+let shown = (book: Book) => {
+  let pages = book.book_prepared?.document.pages
+    .filter((page) => page.role === 'interior').length
+  return { ...book, book_priced: priced(book.book_source, pages || undefined) }
+}
 
 // What each upload may be, by its first bytes.
 let kinds: Record<Attached, Record<string, string>> = {
@@ -105,7 +115,7 @@ export let storefront = async (
     }
     if (route === 'book' && request.method === 'GET') {
       return Response.json(
-        await desk.owned(url.searchParams.get('id'), caller),
+        shown(await desk.owned(url.searchParams.get('id'), caller)),
         { headers: { 'cache-control': 'private, no-store' } },
       )
     }
@@ -176,7 +186,7 @@ export let storefront = async (
         headers: { 'cache-control': 'private, no-store' },
       })
     }
-    if (route === 'save') result = await desk.save(value, caller)
+    if (route === 'save') result = shown(await desk.save(value, caller))
     else if (route === 'prepare') result = await desk.prepare(value.id, caller)
     else if (route === 'preparation') {
       result = await desk.preparation(value.id, caller)

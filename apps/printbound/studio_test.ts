@@ -27,6 +27,8 @@ let row = (id: string, more: Json = {}): Json => ({
   book_source: { markdown: 'Words from ' + id },
   ...more,
 })
+// The parts of the book left to the usual, as the form sends them.
+let usual = { binding: '', trim: '', color: '', paper: '', finish: '' }
 let prepared = {
   book_prepared: {
     document: {
@@ -140,6 +142,13 @@ let desk = async (view = '/new/' + NEW, answers: Answers = {}) => {
         let radio of root.querySelectorAll<HTMLInputElement>(`[name=${name}]`)
       ) radio.checked = radio.value == value
     },
+    choose: (name: string, value: string) => {
+      for (let option of field(name).querySelectorAll('option')) {
+        option.toggleAttribute('selected', option.value == value)
+      }
+      field(name).dispatchEvent(new Dom('change', { bubbles: true }))
+      return tick()
+    },
     type: (name: string, text: string) => {
       field(name).value = text
       field(name).dispatchEvent(new Dom('input', { bubbles: true }))
@@ -251,11 +260,36 @@ studio(
       author: '',
       markdown: '# One',
       dedication: '',
+      ...usual,
     }
     equal(d.sent('save'), [{ ...words, draft: NEW }])
     equal([d.said(), d.location.pathname], ['Saved.', '/studio/book/' + NEW])
     await d.press('Save draft')
     equal(d.sent('save')[1], { ...words, id: NEW })
+  },
+)
+
+studio(
+  'saves a chosen part at once and shows what the book now prints as',
+  await desk('/book/a', {
+    book: ({ id }) =>
+      row(String(id), {
+        book_priced: {
+          format: '6×9 standard hardcover, black and white',
+          price: 4900,
+          extra: 2500,
+          from: true,
+        },
+      }),
+  }),
+  async (d) => {
+    await d.choose('binding', 'casewrap')
+    equal(d.sent('save').map((s) => s.binding), ['casewrap'])
+    equal(d.posts.length, 1)
+    match(
+      d.root.textContent!,
+      /6×9 standard hardcover, black and white: from \$49, and \$25 each extra copy/,
+    )
   },
 )
 
@@ -286,6 +320,7 @@ studio(
       author: '',
       markdown: 'Words from a',
       dedication: '',
+      ...usual,
       id: 'a',
     }])
   },

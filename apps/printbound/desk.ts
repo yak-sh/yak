@@ -329,6 +329,17 @@ export let start = async (root: Element, page: Page) => {
   let on: Does = {
     typed,
     keep: sent(save),
+    // A chosen part changes what the book prints as and costs: it is saved
+    // at once and the book drawn again with its price.
+    formatted: async () => {
+      drop()
+      try {
+        await save()
+        await open()
+      } catch (error) {
+        fail(error as Error)
+      }
+    },
     upload,
     prepare: pressed(async () => {
       let id = (await save()).entity.eid

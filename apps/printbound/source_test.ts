@@ -283,3 +283,29 @@ test('an uploaded PDF survives later saves and prepares as a hardcover from its 
     })),
   )
 })
+
+test('a book prints as the parts its author chose, the rest as usual, until they choose the usual again', async () => {
+  let { desk, calls } = fixture()
+  let row = await desk.save({ ...text, binding: 'casewrap' }, alice)
+  assertEquals(row.book_source.format, { binding: 'casewrap' })
+  await desk.prepare(row.entity.eid, alice)
+  await assertRejects(
+    () =>
+      desk.save(
+        { ...text, id: row.entity.eid, binding: 'casewrap', trim: 'comic' },
+        alice,
+      ),
+    Error,
+    'together',
+  )
+  let usual = await desk.save({ ...text, id: row.entity.eid }, alice)
+  assertEquals(usual.book_source.format ?? null, null)
+  assertEquals(usual.book_prepared, undefined)
+  await desk.prepare(row.entity.eid, alice)
+  assertEquals(
+    calls.filter(([name]) => name === 'prepare').map(([, args]) =>
+      args.product
+    ),
+    ['0600X0900.BW.STD.CW.060UC444.MXX', 'text'],
+  )
+})
