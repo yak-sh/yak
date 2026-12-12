@@ -52,7 +52,7 @@ let drawn = (more: Partial<Studio>) =>
     notice: { text: '' },
     ...more,
   }))).document
-let texts = (within: Element, selector: string) =>
+let texts = (within: ParentNode, selector: string) =>
   [...within.querySelectorAll(selector)].map((el) => el.textContent)
 
 let shelf = drawn({
@@ -82,16 +82,17 @@ test('the shelf lists each book with how it stands, and an empty one says how to
       card.querySelector('.State')!.textContent,
     ]),
     [
-      ['/preview/studio/book/a', 'Title of a', 'Saved idea and pages'],
-      ['/preview/studio/book/b', 'Title of b', 'Ready for document review'],
+      ['/preview/studio/book/a', 'Title of a', 'Saved on your shelf'],
+      ['/preview/studio/book/b', 'Title of b', 'Print preview ready'],
       ['/preview/studio/book/c', 'Title of c', 'Print receipt saved'],
     ],
   )
+  equal(texts(shelf, '.Card_Sub'), ['Idea of a', 'Idea of b', 'Idea of c'])
   equal(empty.querySelectorAll('a[href*="/studio/book/"]').length, 0)
-  ok(empty.querySelector('.Empty')!.textContent!.includes('Start an idea'))
+  ok(empty.querySelector('.Empty')!.textContent!.includes('Start a new book'))
   equal(
     empty.querySelector('a[href$="/studio/new"]')!.textContent,
-    'Start an idea',
+    'Start a new book',
   )
 })
 
@@ -116,6 +117,8 @@ test('the editor draws a saved idea into the fields a save reads by name', () =>
       'Mira',
     ],
   )
+  ok(saved.querySelector('details[open] [name=character]'))
+  equal(fresh.querySelector('details[open] [name=character]'), null)
   equal(fresh.querySelector('[name=prompt]')!.textContent, 'A fox who bakes')
   equal(fresh.querySelector('[data-act=prepare]'), null)
 })

@@ -17,6 +17,7 @@ import {
   Empty,
   Field,
   Form,
+  More,
   Notice,
   State,
 } from '@yaks/ui/parts'
@@ -64,8 +65,8 @@ let stands = (book: OnShelf): [string | undefined, string] =>
   book.book_print_receipt
     ? ['positive', 'Print receipt saved']
     : book.book_print_review
-    ? ['info', 'Ready for document review']
-    : [undefined, 'Saved idea and pages']
+    ? ['info', 'Print preview ready']
+    : [undefined, 'Saved on your shelf']
 
 /** A person's books, and where a new one starts. */
 export let Shelf = ({ place, settings, shelf, notice }: Studio) =>
@@ -75,17 +76,17 @@ export let Shelf = ({ place, settings, shelf, notice }: Studio) =>
     h(
       Desk.Head,
       {},
-      h(Kicker, {}, 'Your shelf'),
-      h(Desk.Title, {}, 'Your personal shelf'),
+      h(Kicker, { mod: 'dot' }, 'Coloring studio'),
+      h(Desk.Title, {}, 'Your bookshelf'),
       h(
         Lead.Lede,
         {},
-        'Start with your child’s idea. Save a page, build a story, or gather completed pages into a book.',
+        'Pick up where you left off or start with your kid’s next idea.',
       ),
       settings?.preview && h(
         Notice,
         { mod: 'fine' },
-        'Fixture preview · no paid generation, payment or print fulfillment.',
+        'Practice shelf. No charges or print orders.',
       ),
     ),
     h(Said, notice),
@@ -96,7 +97,7 @@ export let Shelf = ({ place, settings, shelf, notice }: Studio) =>
         mod: 'go',
         href: place.at('/studio/new'),
         'data-route': '',
-      }, 'Start an idea'),
+      }, 'Start a new book'),
       h(
         Button,
         { href: place.at('/free_pages/resume') },
@@ -112,11 +113,18 @@ export let Shelf = ({ place, settings, shelf, notice }: Studio) =>
           return h(
             Card,
             {
-              mod: 'button',
+              mod: ['button', 'book'],
               href: place.at('/studio/book/' + book.entity.eid),
               'data-route': '',
             },
+            h(
+              Desk.Kind,
+              {},
+              MODES.find(([mode]) => mode == book.coloring_book.mode)?.[1] ??
+                'Coloring book',
+            ),
             h(Card.Title, {}, book.doc.title),
+            h(Card.Sub, {}, book.coloring_book.prompt),
             h(State, { mod: tone }, said),
           )
         }),
@@ -124,11 +132,11 @@ export let Shelf = ({ place, settings, shelf, notice }: Studio) =>
       : h(
         Empty,
         {},
-        h(Empty.Title, {}, 'No saved ideas yet'),
+        h(Empty.Title, {}, 'What would your kid like to color?'),
         h(
           'p',
           {},
-          'Start an idea and it is kept here, with every page drawn from it.',
+          'Start a new book with a sentence, like “A mouse takes a rocket to the moon.” We’ll save your idea here.',
         ),
       ),
   )
@@ -147,15 +155,30 @@ let AGES: [string, string][] = [
 
 /** The idea a book is made from. Its hidden `body` carries the story, which
  * is written in the card beside it, into the same save. */
-let Idea = ({ settings, book, idea }: Studio) => {
-  let s = book?.coloring_book, styles = settings?.styles ?? []
+let Idea = ({ settings, book, idea, pages }: Studio) => {
+  let s = book?.coloring_book,
+    styles = settings?.styles ?? [],
+    replacing = book?.doc.body || pages.length
   return h(
     Card,
     {},
-    h(Card.Head, {}, h(Card.Title, {}, 'Your idea')),
+    h(
+      Card.Head,
+      {},
+      h(Desk.Step, {}, '1'),
+      h(Card.Title, {}, 'Your kid’s idea'),
+    ),
     h(
       Form,
       { 'data-source': true },
+      h(Labeled, {
+        id: 'idea-prompt',
+        title: 'What happens in the picture?',
+        name: 'prompt',
+        placeholder: 'Mira and a mouse take a rocket to the moon for a picnic.',
+        lines: true,
+        defaultValue: s?.prompt ?? idea,
+      }),
       h(Labeled, {
         id: 'idea-title',
         title: 'Book title',
@@ -163,23 +186,24 @@ let Idea = ({ settings, book, idea }: Studio) => {
         placeholder: 'e.g. A Picnic on the Moon',
         defaultValue: book?.doc.title,
       }),
-      h(Labeled, {
-        id: 'idea-prompt',
-        title: 'Your idea',
-        name: 'prompt',
-        placeholder: 'Describe the book you want to make…',
-        lines: true,
-        defaultValue: s?.prompt ?? idea,
-      }),
       h(
-        Labeled,
-        { id: 'idea-mode', title: 'Make a', name: 'mode', choose: true },
-        options(MODES, s?.mode ?? 'story'),
-      ),
-      h(
-        Labeled,
-        { id: 'idea-age', title: 'Age range', name: 'age', choose: true },
-        options(AGES, s?.age ?? '4-8'),
+        Form.Line,
+        {},
+        h(
+          Labeled,
+          {
+            id: 'idea-mode',
+            title: 'What are you making?',
+            name: 'mode',
+            choose: true,
+          },
+          options(MODES, s?.mode ?? 'story'),
+        ),
+        h(
+          Labeled,
+          { id: 'idea-age', title: 'Age range', name: 'age', choose: true },
+          options(AGES, s?.age ?? '4-8'),
+        ),
       ),
       h(
         Labeled,
@@ -189,42 +213,51 @@ let Idea = ({ settings, book, idea }: Studio) => {
           s?.style ?? styles[0]?.entity.eid,
         ),
       ),
-      h(Labeled, {
-        id: 'idea-character',
-        title: 'Character appearance',
-        name: 'character',
-        placeholder: 'e.g. Curly hair and round glasses',
-        optional: true,
-        defaultValue: s?.character,
-      }),
-      h(Labeled, {
-        id: 'idea-personalization',
-        title: 'First name on the book',
-        name: 'personalization',
-        placeholder: 'e.g. Maya',
-        optional: true,
-        defaultValue: s?.personalization,
-      }),
-      h(Labeled, {
-        id: 'idea-dedication',
-        title: 'Dedication',
-        name: 'dedication',
-        placeholder: 'e.g. For Maya, who loves adventures',
-        optional: true,
-        defaultValue: s?.dedication,
-      }),
-      h(Form.Hidden, { name: 'body' }),
       h(
-        Form.Hint,
-        {},
-        'Your idea and edits are saved. Finished artwork stays on your shelf if drawing is interrupted.',
+        More,
+        { open: !!(s?.character || s?.personalization || s?.dedication) },
+        h(More.Summary, {}, 'Character details and dedication'),
+        h(
+          More.Body,
+          {},
+          h(Labeled, {
+            id: 'idea-character',
+            title: 'What does the character look like?',
+            name: 'character',
+            placeholder: 'e.g. Curly hair and round glasses',
+            optional: true,
+            defaultValue: s?.character,
+          }),
+          h(Labeled, {
+            id: 'idea-personalization',
+            title: 'Character’s first name',
+            name: 'personalization',
+            placeholder: 'e.g. Mira',
+            optional: true,
+            defaultValue: s?.personalization,
+          }),
+          h(Labeled, {
+            id: 'idea-dedication',
+            title: 'Dedication',
+            name: 'dedication',
+            placeholder: 'For Mira, my favorite astronaut',
+            optional: true,
+            defaultValue: s?.dedication,
+          }),
+        ),
       ),
+      h(Form.Hidden, { name: 'body' }),
       h(
         Form.Actions,
         {},
-        h(Button, { type: 'submit', mod: 'go' }, 'Save idea'),
-        press('story', 'Suggest a story'),
+        press(
+          'story',
+          replacing ? 'Replace story and pages' : 'Suggest a story',
+          { mod: replacing ? undefined : 'go' },
+        ),
+        h(Button, { type: 'submit', mod: 'quiet' }, 'Save idea'),
       ),
+      h(Form.Hint, {}, 'Your idea and story save as you type.'),
     ),
   )
 }
@@ -253,34 +286,49 @@ let Gather = ({ gather }: { gather: Offered[] }) =>
 
 /** The story, a paragraph a scene, and what a saved book does with it:
  * become pages, take a puzzle, gather pages, go to print. */
-let Story = ({ book, gather }: Studio) => {
+let Story = ({ book, gather, pages }: Studio) => {
   let s = book?.coloring_book
   return h(
     Card,
     {},
-    h(Card.Head, {}, h(Card.Title, {}, 'Your editable story')),
+    h(
+      Card.Head,
+      {},
+      h(Desk.Step, { mod: 'story' }, '2'),
+      h(Card.Title, {}, 'Your story'),
+    ),
     h(
       Card.Sub,
       {},
-      'Edit the story a paragraph at a time. Each paragraph becomes one scene when you choose Use story as pages.',
+      'For a book, leave a blank line between scenes. Each scene gets its own page.',
     ),
     h(Field, {
       lines: true,
       name: 'body',
-      placeholder: 'Write or paste your story…',
+      placeholder: 'Write or paste your story here…',
+      rows: 6,
       'data-story-text': true,
-      'aria-label': 'Your editable story',
+      'aria-label': 'Your story',
       defaultValue: book?.doc.body ?? '',
     }),
     h(
       Desk.Row,
       {},
-      press('outline', 'Use story as pages'),
-      press('draw', 'Draw or resume saved pages'),
+      press(
+        'outline',
+        pages.length ? 'Replace pages from story' : 'Make pages from story',
+      ),
+      press('draw', pages.length ? 'Draw saved pages' : 'Draw pages', {
+        mod: pages.length || book?.doc.body ? 'go' : undefined,
+      }),
     ),
     book?.page_failed && [
       h(Notice, { mod: 'negative' }, book.page_failed.message),
-      h(Desk.Row, {}, press('retry_character', 'Retry character sheet')),
+      h(
+        Desk.Row,
+        {},
+        press('retry_character', 'Try drawing the character again'),
+      ),
     ],
     s?.mode == 'free' &&
       h(Desk.Row, {}, press('freebook', 'Build a book from this page')),
@@ -301,7 +349,7 @@ let Story = ({ book, gather }: Studio) => {
       h(
         Tray,
         { mod: 'ruled' },
-        h(Tray.Title, {}, 'Gather saved pages'),
+        h(Tray.Title, {}, 'Add saved pages'),
         h(Desk.Row, {}, press('choose', 'Choose pages from your shelf')),
         gather && h(Gather, { gather }),
       ),
@@ -313,7 +361,7 @@ let Story = ({ book, gather }: Studio) => {
         h(
           Tray.Note,
           {},
-          'You review the complete document before requesting a destination quote.',
+          'Review every page and the cover before you check the price with shipping.',
         ),
       ),
     ],
@@ -332,12 +380,12 @@ let Consent = ({ book }: { book: Book }) =>
         'data-gallery': true,
         defaultChecked: !!book.gallery_consent,
       }),
-      'I consent to this book’s artwork being considered for the public gallery.',
+      'I give CrayonBloom permission to share artwork from this book in the public gallery.',
     ),
     h(
       Card.Sub,
       {},
-      'Sharing is optional and requires review. This does not subscribe you to marketing mail.',
+      'Sharing is optional. We review each page first. This choice won’t sign you up for emails.',
     ),
   )
 
@@ -355,11 +403,11 @@ export let Editor = (s: Studio) =>
         href: s.place.at('/studio'),
         'data-route': '',
       }, '← Your shelf'),
-      h(Desk.Title, {}, s.book?.doc.title ?? 'Make something they can color'),
+      h(Desk.Title, {}, s.book?.doc.title ?? 'Start a coloring book'),
       s.settings?.preview && h(
         Notice,
         { mod: 'fine' },
-        'Fixture preview · artwork and story suggestions are demonstrations. No model calls, payments or print orders run.',
+        'Practice book. You’ll see sample drawings and stories. No charges or print orders.',
       ),
     ),
     h(Said, s.notice),

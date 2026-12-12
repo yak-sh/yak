@@ -5,8 +5,17 @@
  * column, for a page that is read. */
 import { block, type Part } from '@yaks/ui/parts'
 
-export let Desk: Part & Record<'Head' | 'Title' | 'Pair' | 'Row', Part> = block(
-  'main',
-  'Desk',
-  { Head: 'header', Title: 'h1', Pair: 'div', Row: 'div' },
-)
+export let Desk:
+  & Part
+  & Record<'Head' | 'Title' | 'Kind' | 'Step' | 'Pair' | 'Row', Part> = block(
+    'main',
+    'Desk',
+    {
+      Head: 'header',
+      Title: 'h1',
+      Kind: 'span',
+      Step: 'span',
+      Pair: 'div',
+      Row: 'div',
+    },
+  )

@@ -24,7 +24,8 @@
   margin: 0;
 }
 .Desk_Title {
-  max-width: 22ch;
+  max-width: min(100%, 35ch);
+  overflow-wrap: anywhere;
   font-size: clamp(2.2rem, 5vw, 3.4rem);
   line-height: 1.06;
 }
@@ -39,6 +40,52 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+}
+.Desk_Kind {
+  font-size: var(--small);
+  font-weight: 700;
+  color: var(--muted);
+}
+.Desk .Card-book {
+  --spine: var(--caution);
+  align-content: stretch;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 0.65rem;
+  padding-inline-start: 2.25rem;
+  background-image: linear-gradient(to right, var(--spine) 0.95rem, var(--text)
+    0.95rem 1.1rem, transparent 1.1rem);
+}
+.Desk .Card-book:nth-child(3n + 2) {
+  --spine: var(--grass);
+}
+.Desk .Card-book:nth-child(3n) {
+  --spine: var(--accent);
+}
+.Desk .Card-book > .Card_Sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.Desk_Step {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  border: 2px solid var(--text);
+  background: var(--caution);
+  font: 600 1.3rem var(--display);
+}
+.Desk_Step-story {
+  background: var(--mint);
+}
+.Desk .Form_Line > .Form_Field {
+  flex: 1 1 11rem;
+}
+.Desk .More_Summary {
+  color: var(--link);
 }
 @media (max-width: 860px) {
   .Desk_Pair {
