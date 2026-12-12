@@ -2,7 +2,7 @@ import { runtime } from '@yaks/print/runtime'
 import { caller } from '@yaks/print/service'
 import { store } from '@yaks/store'
 import { root } from '@yaks/store/request'
-import { commissions, paid } from './custom.ts'
+import { commissions, discard, paid, photo } from './custom.ts'
 import { seller } from './request.ts'
 import type { Environment } from './worker.ts'
 
@@ -15,18 +15,27 @@ let denied = () => new Response(null, { status: 403, headers })
 export let commissionDoor = async (request: Request, env: Environment) => {
   let url = new URL(request.url), h = request.headers
   let command = h.has('x-yak-command-call')
-  if (url.pathname === '/service/custom_paid') {
+  if (
+    url.pathname === '/service/custom_paid' ||
+    url.pathname === '/service/custom_discard'
+  ) {
     let id = h.get('x-yak-command-source')
     if (!command || !id || request.method !== 'POST') return denied()
-    await paid(store(env.APP), id)
+    if (url.pathname === '/service/custom_paid') await paid(store(env.APP), id)
+    else await discard(env.APP, id)
     return Response.json({ id }, { headers })
   }
   if (
     !caller(request).person || h.has('x-yak-visit') ||
     !['owner', 'editor'].includes(h.get('x-yak-role') ?? '')
   ) return denied()
-  let ports = await runtime(env, seller(request))
   let id = url.searchParams.get('book') ?? undefined
+  let index = url.searchParams.get('photo')
+  if (index !== null) {
+    if (request.method !== 'GET' || !id) return denied()
+    return await photo(env.APP, id, index) ?? denied()
+  }
+  let ports = await runtime(env, seller(request))
   if (request.method === 'GET') {
     return Response.json(await commissions(ports, id), { headers })
   }

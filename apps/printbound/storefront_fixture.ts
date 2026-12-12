@@ -1,5 +1,6 @@
 import { whole } from '@yaks/query'
 import { type Bundle, graph } from '@yaks/graph'
+import { Stale, STATUS } from '@yaks/graph/errors'
 import { ram } from '@yaks/ram'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { printDoc } from '@yaks/print/vocab'
@@ -75,7 +76,11 @@ export let memory = (manifest: VocabDoc) => {
     using: {
       component: true,
       type: 'object',
-      properties: { provider: { type: 'string' }, model: { type: 'string' } },
+      properties: {
+        provider: { type: 'string' },
+        model: { type: 'string' },
+        zdr: { type: 'boolean' },
+      },
     },
     sending: {
       component: true,
@@ -120,7 +125,10 @@ export let memory = (manifest: VocabDoc) => {
     order: {
       component: true,
       type: 'object',
-      properties: { quote: { type: 'string', ref: 'entity' } },
+      properties: {
+        quote: { type: 'string', ref: 'entity' },
+        status: { type: 'string' },
+      },
     },
   }
   let vocab = loadVocab([printDoc, manifest, {
@@ -139,7 +147,12 @@ export let memory = (manifest: VocabDoc) => {
         )
       }
       let body = JSON.parse(String(init!.body)) as { entities: Bundle[] }
-      return Response.json({ bundles: await g.apply(body.entities) })
+      try {
+        return Response.json({ bundles: await g.apply(body.entities) })
+      } catch (error) {
+        if (!(error instanceof Stale)) throw error
+        return Response.json({ error: 'Stale' }, { status: STATUS.Stale })
+      }
     },
   }
   return { g, binding, db: store(binding) }

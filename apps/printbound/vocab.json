@@ -12,6 +12,7 @@
       "properties": {
         "owner": { "type": "string", "index": true },
         "via": { "type": "string", "index": true },
+        "sources": { "type": "object" },
         "at": { "type": "string" }
       }
     },
@@ -33,12 +34,48 @@
       "writers": "editor",
       "properties": {
         "brief": { "type": "object" },
+        "source": { "type": "string" },
         "fixes": { "type": "string" },
         "revised": {
           "type": "boolean",
           "description": "The published edition includes the customer’s requested fixes."
         }
       }
+    },
+    "custom_photos": {
+      "component": true,
+      "type": "object",
+      "description": "The editor has a private OpenAI project with Zero Data Retention for reference photos.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": { "ready": { "type": "boolean" } }
+    },
+    "custom_closed": {
+      "component": true,
+      "type": "object",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {}
+    },
+    "custom_approved": {
+      "rule": true,
+      "match": "$book .custom_book.source, .print_commission.document, +!custom_closed; $step .tool.name=custom_discard; +call.to=$step, +call.source=$book"
+    },
+    "custom_refunded": {
+      "rule": true,
+      "match": "$book .custom_book.source, .print_commission.paid=$quote, +!custom_closed; $sale .order.quote=$quote, .order.status=refunded; $step .tool.name=custom_discard; +call.to=$step, +call.source=$book"
+    },
+    "custom_lost": {
+      "rule": true,
+      "match": "$book .custom_book.source, .print_commission.paid=$quote, +!custom_closed; $sale .order.quote=$quote, .order.status=lost; $step .tool.name=custom_discard; +call.to=$step, +call.source=$book"
+    },
+    "custom_discard": {
+      "tool": true,
+      "floor": "editor",
+      "discoverable": false,
+      "description": "Delete source photos after the customer approves the book or gets a refund.",
+      "input": {},
+      "worker": "/service/custom_discard"
     },
     "custom_started": {
       "description": "The paid book has queued its notification to the editor.",

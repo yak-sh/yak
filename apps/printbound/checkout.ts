@@ -14,7 +14,7 @@ import { root } from '@yaks/store/request'
 import { Button } from '@yaks/ui/parts'
 import { h } from 'preact'
 import { type Asked, page } from './checkout-page.ts'
-import { progress, respond } from './custom.ts'
+import { available, progress, respond } from './custom.ts'
 import { createPreview, previewBook, readPreview } from './preview.ts'
 import { bookPage } from './preview-view.ts'
 import { seller } from './request.ts'
@@ -154,6 +154,11 @@ export let checkoutDoor = async (
         form.action === 'fixes' ? form.fixes : undefined,
       )
       return go(new URL(path(id), home).href)
+    }
+    if (book.commission && !await available(env.APP, id)) {
+      throw new InputError(
+        'Your photos are unavailable. Please start a new book or contact us. You haven’t been charged.',
+      )
     }
     if (form.quote) {
       let here = path(id) + (shipping ? `&shipping=${shipping.id}` : '')

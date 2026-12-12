@@ -30,7 +30,7 @@ let answer = async (request: Request, env: Environment) => {
     request = relative(request)
     let path = new URL(request.url).pathname
     if (path === '/service/storybook_guide') return new Response(storybook)
-    if (path === '/author') {
+    if (path === '/author' || path.startsWith('/photos/')) {
       let { authorDoor } = await import('./author.ts')
       return await authorDoor(request, env)
     }
@@ -39,7 +39,12 @@ let answer = async (request: Request, env: Environment) => {
       return await intakeDoor(request, env)
     }
     if (
-      ['/commissions', '/service/custom_books', '/service/custom_paid']
+      [
+        '/commissions',
+        '/service/custom_books',
+        '/service/custom_paid',
+        '/service/custom_discard',
+      ]
         .includes(path)
     ) {
       let { commissionDoor } = await import('./commission-door.ts')

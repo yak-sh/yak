@@ -1,4 +1,10 @@
 import { derivedEid, token } from '@yaks/graph'
+import {
+  clearPhotos,
+  photosAvailable,
+  readPhoto,
+  referenceReady,
+} from '@yaks/print/photos'
 import { InputError } from '@yaks/print/refusal'
 import type { ServicePorts, Who } from '@yaks/print/service'
 import {
@@ -6,7 +12,7 @@ import {
   completeCommission,
   createCommission,
 } from '@yaks/print/shared-checkout'
-import { identifier, type Store } from '@yaks/store'
+import { type Binding, identifier, type Store, store } from '@yaks/store'
 import { custom } from './offer.ts'
 
 export { custom }
@@ -23,15 +29,77 @@ type Brief =
 
 type Order = {
   entity: { eid: string }
-  custom_book: { brief: Brief; fixes?: string; revised?: boolean }
+  custom_book: {
+    brief: Brief
+    source?: string
+    fixes?: string
+    revised?: boolean
+  }
   book_preview?: { key: string; document: string }
   print_commission?: { paid?: string; document?: string }
 }
 
-export let begin = async (ports: ServicePorts, who: Who, brief: Brief) => {
-  let id = crypto.randomUUID()
-  await createCommission(ports, who, custom, id)
-  await ports.store.apply([{ entity: { eid: id }, custom_book: { brief } }])
+export type Sources = Record<string, string>
+
+let originals = async (db: Store, source: string): Promise<Sources> => {
+  let [row] = await db.query<{ author_book: { sources?: Sources } }>(
+    `.entity.eid=${identifier(source)}&.author_book`,
+  )
+  return row?.author_book.sources ?? {}
+}
+
+export let photosReady = async (app: Binding) => {
+  let db = store(app)
+  let [settings] = await db.query<{ print_service: { sandbox?: boolean } }>(
+    '.print_service&.limit=1',
+  )
+  let enabled = !!settings?.print_service.sandbox ||
+    !!(await db.query('.custom_photos.ready=true&.limit=1')).length
+  return enabled && await referenceReady(app)
+}
+
+// An author can revise the same brief until they open the payment page.
+// A photo conversation can supply only one order, even on a lost reply.
+let order = (source: string) =>
+  derivedEid(JSON.stringify(['photo book', source]))
+export let locked = async (db: Store, source: string) => {
+  let id = order(source)
+  let [row] = await db.query<
+    {
+      print_checkout: { expires?: string }
+      print_commission?: { paid?: string }
+    }
+  >(`.entity.eid=${id}&.print_checkout&?print_commission`)
+  if (row?.print_checkout.expires || row?.print_commission?.paid) return id
+}
+
+export let begin = async (
+  ports: ServicePorts,
+  who: Who,
+  brief: Brief,
+  source?: string,
+) => {
+  let id = source ? order(source) : crypto.randomUUID()
+  let snapshot = {
+    entity: { eid: id },
+    custom_book: { brief, ...source && { source } },
+  }
+  try {
+    await createCommission(ports, who, custom, id, snapshot)
+  } catch (error) {
+    if (!(error instanceof InputError) || error.status !== 409 || !source) {
+      throw error
+    }
+    let saved = await ports.store.guarded([{
+      ...snapshot,
+      $was: {
+        custom_book: { source: token(source) },
+        print_checkout: { expires: null },
+        print_commission: { paid: null },
+      },
+    }])
+    if (!saved) throw error
+  }
   return id
 }
 
@@ -39,6 +107,66 @@ let book = async (db: Store, id: string) => {
   let [row] = await db.query<Order>(`.entity.eid=${identifier(id)}`)
   if (!row?.custom_book) throw new InputError('This order is unavailable.')
   return row
+}
+
+export let available = async (app: Binding, id: string) => {
+  let db = store(app)
+  let { custom_book: { source, brief } } = await book(db, id)
+  if (!brief.photos.length) return true
+  if (!source || !await photosReady(app)) return false
+  let files = await originals(db, source)
+  return (await Promise.all(
+    brief.photos.map((id) =>
+      files[id] && photosAvailable(app, files[id], [id])
+    ),
+  )).every(Boolean)
+}
+
+let sale = async (db: Store, row: Order) => {
+  let quote = row.print_commission?.paid
+  if (!quote) return
+  let [payment] = await db.query<{ order: { status: string } }>(
+    `.order.quote=${identifier(quote)}`,
+  )
+  return payment?.order.status
+}
+
+export let photo = async (app: Binding, id: string, index: string) => {
+  let db = store(app), row = await book(db, id)
+  let { source, brief } = row.custom_book
+  let file = /^\d+$/.test(index) && brief.photos[Number(index)]
+  if (
+    !source || !file || row.print_commission?.document ||
+    !['paid', 'restored'].includes(await sale(db, row) ?? '')
+  ) return
+  let group = (await originals(db, source))[file]
+  if (group) return readPhoto(app, group, file)
+}
+
+export let discard = async (app: Binding, id: string) => {
+  let db = store(app), row = await book(db, id)
+  let { source, brief } = row.custom_book
+  if (!source) return
+  if (
+    !row.print_commission?.document &&
+    !['refunded', 'lost'].includes(await sale(db, row) ?? '')
+  ) {
+    throw new InputError('The book is still in progress.')
+  }
+  let files = await originals(db, source)
+  let groups = new Set(Object.values(files))
+  await Promise.all([...groups].map((group) => clearPhotos(app, group)))
+  let entries = await db.query(
+    `.entry.session=${identifier(source)}&.attachment`,
+  )
+  await db.apply([
+    {
+      entity: row.entity,
+      custom_book: { source: null, brief: { ...brief, photos: [] } },
+    },
+    { entity: { eid: source }, author_book: { sources: null } },
+    ...entries.map(({ entity }) => ({ entity, attachment: null })),
+  ])
 }
 
 let stage = (
@@ -200,8 +328,8 @@ export let commissions = async (
   return {
     ...brief,
     ...stage(row),
-    photos: await Promise.all(
-      brief.photos.map(async (blob) => (await ports.link(blob)).url),
-    ),
+    photos: row.print_commission.document
+      ? []
+      : brief.photos.map((_, index) => `commissions?book=${id}&photo=${index}`),
   }
 }

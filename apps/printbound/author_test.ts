@@ -1,3 +1,5 @@
+import { png, upload } from './photos_fixture.ts'
+import { referenceProbe } from '@yaks/platform/reference-probe'
 import { equal, ok, test } from '@yaks/testing'
 import { sequencing } from '../../packages/session/append.ts'
 import type { Author } from './author.ts'
@@ -6,16 +8,10 @@ import manifest from './vocab.json' with { type: 'json' }
 import worker from './worker.ts'
 
 let base = 'https://checks.yaks.app/book/'
-let png = Uint8Array.from(
-  atob(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  ),
-  (c) => c.charCodeAt(0),
-)
 let photo = 'c'.repeat(64)
 let page = 'Page 2\nNell called, “Pops!”\nPicture: Nell peeks under the bridge.'
 
-let visit = async () => {
+let visit = async (ready = true) => {
   let { g, db, binding } = memory(manifest)
   g.use({ name: 'entry allocation', hooks: { precondition: sequencing } })
   let via = crypto.randomUUID()
@@ -34,14 +30,22 @@ let visit = async () => {
       contact: 'hello@printbound.net',
     },
   }])
+  let files = referenceProbe('book', ready)
   let APP = {
-    fetch: (path: string, init?: RequestInit) => {
-      if (!path.startsWith('/pay/artifacts?')) return binding.fetch(path, init)
-      equal(new URL(path, base).searchParams.get('via'), via)
-      equal(new Headers(init?.headers).get('content-type'), 'image/png')
-      return Promise.resolve(Response.json({ eid: photo }))
-    },
+    fetch: (path: string, init?: RequestInit) =>
+      path.startsWith('/pay/references/')
+        ? files.fetch(path, init)
+        : binding.fetch(path, init),
   }
+  let read = async (path: string, init?: RequestInit) =>
+    ok(
+      await worker.fetch(new Request(new URL(path, base), init), {
+        APP,
+        STORE: binding,
+        FILES: released,
+      }),
+    )
+  let add = () => upload((path, init) => read(path.slice(1), init), headers)
   let ask = async (
     input: string | Record<string, string | File> = '',
     extra: Record<string, string> = {},
@@ -77,30 +81,38 @@ let visit = async () => {
       content: { body },
     }])
   }
-  return { ask, answer, db, via }
+  return { ask, answer, db, via, add, read, headers, files }
 }
 
 test('Astra keeps a guest’s words, photos and revisions in the book they order', async () => {
-  let { ask, answer, db } = await visit()
+  let { ask, answer, db, add, read, headers } = await visit()
   equal((await ask()).book, '')
   let message = 'Nell likes bridges.'
-  let first = await ask({
-    message,
-    consent: 'yes',
-    photos: new File([png], 'bridge.png'),
-  })
+  let { references, attachment: photo } = await add()
+  let first = await ask({ message, references })
   let book = first.book
   equal(first.pending, true)
-  equal(first.lines[0].photos, [base + 'api/pay/artifacts/' + photo])
+  let [link] = first.lines[0].photos
+  equal(await (await read(link, { headers })).bytes(), png)
+  equal(
+    (await read(link, {
+      headers: { ...headers, 'x-yak-via': crypto.randomUUID() },
+    })).status,
+    404,
+  )
   equal(await ask(), first)
   let [reference, prompt] = await db.query(
     `.entry.session=${book}&?using&?attachment&.order=entry.seq`,
   )
   equal(reference.attachment, { artifact: photo, audience: 'model' })
-  equal(prompt.using, { model: 'astra' })
+  equal(prompt.using, { model: 'astra', zdr: true })
   await ask({ book, message: 'Again' }, {}, 409)
   await answer(first, 'Who’s under the bridge?')
   let changed = await ask({ book, message: 'Make it Pops.' })
+  equal(
+    (await db.query(`.entity.eid=${changed.lines.at(-1)!.id}&.using`))[0].using,
+    { model: 'astra', zdr: true },
+  )
   await answer(changed, page)
   let saved = await ask(book)
   equal(saved.ready, true)
@@ -121,6 +133,7 @@ test('Astra keeps a guest’s words, photos and revisions in the book they order
   let [order] = await db.query(`.custom_book&.print_checkout`)
   equal(ordered.checkout, base + 'checkout?book=' + order.entity.eid)
   equal(order.custom_book, {
+    source: book,
     brief: {
       email,
       photos: [photo],
@@ -170,4 +183,74 @@ test('a failed turn keeps the message and can continue without exposing provider
   equal(retry.lines.length, 1)
   ok(retry.error)
   equal((await ask({ book, message: 'Try that again.' })).pending, true)
+})
+
+test('returning after one photo expired keeps the story and the other original', async () => {
+  let { ask, answer, add, files, db } = await visit()
+  let a = await add(), b = await add()
+  let first = await ask({ references: a.references, message: 'Here is Nell.' })
+  let { book } = first
+  await answer(first, 'What does she like?')
+  let second = await ask({
+    book,
+    references: b.references,
+    message: 'Her red scarf.',
+  })
+  await answer(second, page)
+  let other = await ask({ message: 'A second book' })
+  await answer(other, 'About whom?')
+  await ask({ book: other.book, references: b.references }, {}, 409)
+  await files.fetch('/pay/references/' + a.group, { method: 'DELETE' })
+  let saved = await ask(book)
+  ok(saved.error?.includes('expired'))
+  equal(saved.lines[0].body, first.lines[0].body)
+  equal(saved.lines[0].photos, [])
+  equal(saved.lines[2], second.lines[2])
+  equal((await db.query('.attachment')).length, 1)
+  let replacement = await ask({ book, references: (await add()).references })
+  equal(replacement.lines.flatMap((line) => line.photos).length, 2)
+})
+
+test('revisions before payment update the same order, which freezes when payment opens', async () => {
+  let { ask, answer, add, db } = await visit()
+  let first = await ask({ references: (await add()).references })
+  let { book } = first
+  await answer(first, 'A red scarf?')
+  let order = () =>
+    ask({ book, action: 'checkout', email: 'reader@example.test' })
+  let { checkout } = await order()
+  let change = await ask({ book, message: 'A blue scarf.' })
+  await answer(change, 'Blue it is.')
+  equal((await order()).checkout, checkout)
+  let rows = await db.query<
+    {
+      entity: { eid: string }
+      custom_book: { brief: { conversation: { body: string }[] } }
+    }
+  >('.custom_book')
+  equal(rows.length, 1)
+  equal(rows[0].custom_book.brief.conversation.at(-1)?.body, 'Blue it is.')
+  await db.apply([{
+    entity: rows[0].entity,
+    print_checkout: { expires: new Date(Date.now() + 3600000).toISOString() },
+  }])
+  equal((await ask(book)).locked, true)
+  equal((await order()).checkout, checkout)
+  await ask({ book, message: 'Another scarf.' }, {}, 409)
+})
+
+test('when the private provider is unavailable, words still work but uploads stay closed', async () => {
+  let { ask, headers, read, db } = await visit(false)
+  equal((await ask()).photosReady, false)
+  let draft = crypto.randomUUID()
+  equal((await read('photos/' + draft + '/scope', { headers })).status, 503)
+  await ask(
+    { references: JSON.stringify({ draft, photos: [photo], consent: true }) },
+    {},
+    503,
+  )
+  let first = await ask({ message: 'A story about owls.' })
+  equal((await db.query(`.entity.eid=${first.lines[0].id}&.using`))[0].using, {
+    model: 'astra',
+  })
 })

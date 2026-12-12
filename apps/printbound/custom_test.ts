@@ -4,7 +4,9 @@ import { products } from '@yaks/print/products'
 import { runtime } from '@yaks/print/runtime'
 import { receiveCheckout } from '@yaks/print/shared-checkout'
 import { appsDoc } from '@yaks/platform/app-vocab'
-import { begin } from './custom.ts'
+import { png, upload } from './photos_fixture.ts'
+import { sequencing } from '../../packages/session/append.ts'
+import { referenceProbe } from '@yaks/platform/reference-probe'
 import { seller } from './request.ts'
 import { memory, released } from './storefront_fixture.ts'
 import vocab from './vocab.json' with { type: 'json' }
@@ -14,12 +16,8 @@ let origin = 'https://printbound.net'
 let ask = (path: string, init?: RequestInit) => new Request(origin + path, init)
 let brief = {
   email: 'reader@example.com',
-  conversation: [
-    { role: 'user' as const, body: 'Pip collects red string.' },
-    { role: 'assistant' as const, body: 'Could Pip make a kite?' },
-    { role: 'user' as const, body: 'Yes, a kite that wants to come home.' },
-  ],
-  photos: ['a'.repeat(64)],
+  idea: 'Pip collects red string.',
+  answer: 'Could Pip make a kite?',
 }
 
 let setup = async () => {
@@ -31,10 +29,12 @@ let setup = async () => {
       service_quote: appsDoc.$defs!.service_quote,
     },
   })
+  g.use({ name: 'entry allocation', hooks: { precondition: sequencing } })
+  let files = referenceProbe()
   let APP = {
     fetch: (path: string, init?: RequestInit) =>
-      path === '/pay/artifacts/' + brief.photos[0] + '/link'
-        ? Promise.resolve(Response.json({ url: 'temporary-photo-url' }))
+      path.startsWith('/pay/references/')
+        ? files.fetch(path, init)
         : binding.fetch(path, init),
   }
   let env = { APP, FILES: released, STORE: binding }
@@ -47,11 +47,69 @@ let setup = async () => {
   }, {
     entity: { eid: crypto.randomUUID() },
     tool: { name: 'print_step' },
+    custom_photos: { ready: true },
   }])
   let ports = await runtime(env, seller(ask('/')))
   let app = crypto.randomUUID()
-  let id = await begin(ports, { seller: app }, brief)
-  let quote = crypto.randomUUID()
+  let visitor = {
+    origin,
+    'x-yak-app-eid': app,
+    'x-yak-via': crypto.randomUUID(),
+  }
+  let { attachment, group, draft, references } = await upload(
+    visit,
+    visitor,
+    png,
+  )
+  let post = (fields: Record<string, string>, via = visitor['x-yak-via']) => {
+    let body = new FormData()
+    for (let [key, value] of Object.entries(fields)) body.set(key, value)
+    return visit('/author', {
+      method: 'POST',
+      headers: { ...visitor, 'x-yak-via': via },
+      body,
+    })
+  }
+  let send = { message: brief.idea, references }
+  equal(
+    (await post({
+      ...send,
+      references: JSON.stringify({ draft, photos: [attachment] }),
+    })).status,
+    422,
+  )
+  ok(!(await post(send, crypto.randomUUID())).ok)
+  let first = await post(send)
+  if (!first.ok) throw Error(await first.text())
+  let { book, lines } = await first.json()
+  equal((await (await post(send)).json()).book, book)
+  await db.apply([{
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: book },
+    output: { source: lines[0].id },
+    content: { body: brief.answer },
+  }])
+  let order = () => post({ book, action: 'checkout', email: brief.email })
+  let reply = await order()
+  if (!reply.ok) throw Error(await reply.text())
+  let { checkout: location } = await reply.json()
+  let id = new URL(location).searchParams.get('book')!
+  let retrieve = () =>
+    files.fetch('/pay/references/' + group + '/image/' + attachment)
+  let discard = () =>
+    visit('/service/custom_discard', {
+      method: 'POST',
+      headers: {
+        'x-yak-command-call': crypto.randomUUID(),
+        'x-yak-command-source': id,
+      },
+    })
+
+  let quote = crypto.randomUUID(), payment = crypto.randomUUID()
+  let refund = () =>
+    g.apply([{ entity: { eid: payment }, order: { status: 'refunded' } }], {
+      trusted: true,
+    })
   let [offer] = await db.query<
     {
       print_checkout: { manifest: { revision: string; specification: object } }
@@ -80,7 +138,7 @@ let setup = async () => {
       print_quote: { checkout: id, manifest, print: { title: 'Custom book' } },
       service_quote: { snapshot: JSON.stringify(snapshot) },
     }, {
-      entity: { eid: crypto.randomUUID() },
+      entity: { eid: payment },
       order: { ...sale, quote, status: 'paid', total_cents: snapshot.total },
     }], { trusted: true })
     await receiveCheckout(ports, quote)
@@ -125,12 +183,38 @@ let setup = async () => {
         fixes: fixes ?? '',
       }),
     })
-  return { db, visit, editor, id, pay, at, edition, publish, respond }
+  return {
+    db,
+    visit,
+    editor,
+    id,
+    pay,
+    at,
+    edition,
+    publish,
+    respond,
+    retrieve,
+    discard,
+    order,
+    location,
+    refund,
+  }
 }
 
 test('paid briefs are private and only the corrected edition goes to human review', async () => {
-  let { db, visit, editor, id, pay, at, edition, publish, respond } =
-    await setup()
+  let {
+    db,
+    visit,
+    editor,
+    id,
+    pay,
+    at,
+    edition,
+    publish,
+    respond,
+    retrieve,
+    discard,
+  } = await setup()
   let first = await edition('Kite')
   equal((await publish(first)).status, 400)
   equal((await pay()).status, 200)
@@ -146,8 +230,17 @@ test('paid briefs are private and only the corrected edition goes to human revie
       body: JSON.stringify({ id }),
     }).then((r) => r.json())
   let work = await read()
-  equal(work.photos, ['temporary-photo-url'])
-  equal(work.conversation, brief.conversation)
+  equal(work.conversation, [{ role: 'user', body: brief.idea }, {
+    role: 'assistant',
+    body: brief.answer,
+  }])
+  let photos = work.photos
+  equal(photos, [at.slice(1) + '&photo=0'])
+  let source = '/' + photos[0]
+  equal((await visit(source)).status, 403)
+  equal((await visit(at + '&photo=1', { headers: editor })).status, 403)
+  equal(await (await visit(source, { headers: editor })).bytes(), png)
+  equal((await discard()).status, 400)
   equal((await publish(first)).status, 200)
   equal(
     (await db.query<{ print_order: { document: string } }>('.print_order'))
@@ -168,6 +261,10 @@ test('paid briefs are private and only the corrected edition goes to human revie
   equal((await respond(first)).status, 409)
   equal((await respond(final)).status, 303)
   equal(await list(), [])
+  equal((await visit(source, { headers: editor })).status, 403)
+  equal((await discard()).status, 200)
+  equal((await retrieve()).status, 404)
+  equal((await read()).photos, [])
   let [order] = await db.query<{ print_order: { document: string } }>(
     '.print_order',
   )
@@ -176,8 +273,34 @@ test('paid briefs are private and only the corrected edition goes to human revie
   let letters = await db.query<{ doc: { body: string } }>('.mail&.deliver&.doc')
   equal(letters.length, 4)
   ok(letters.every((l) => !l.doc.body.includes('Pip')))
+  equal(await db.query('.attachment'), [])
   equal(
     letters.filter((l) => l.doc.body.includes('checkout?book=' + id)).length,
     2,
   )
+})
+
+test('a lost checkout reply is safe to retry, and a refund retires its photos', async () => {
+  let {
+    order,
+    location,
+    db,
+    pay,
+    refund,
+    retrieve,
+    discard,
+    visit,
+    at,
+    editor,
+  } = await setup()
+  equal((await (await order()).json()).checkout, location)
+  equal((await db.query('.print_checkout')).length, 1)
+  let read = () => visit(at + '&photo=0', { headers: editor })
+  equal((await read()).status, 403)
+  await pay()
+  equal((await read()).status, 200)
+  await refund()
+  equal((await read()).status, 403)
+  equal((await discard()).status, 200)
+  equal((await retrieve()).status, 404)
 })

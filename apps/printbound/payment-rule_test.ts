@@ -10,13 +10,20 @@ let vocab = loadVocab({
   $defs: {
     order: {
       component: true,
-      properties: { quote: { type: 'string', ref: 'entity' } },
+      properties: {
+        quote: { type: 'string', ref: 'entity' },
+        status: { type: 'string' },
+      },
     },
     custom_book: manifest.$defs.custom_book,
     custom_started: manifest.$defs.custom_started,
+    custom_closed: manifest.$defs.custom_closed,
     print_commission: {
       component: true,
-      properties: { paid: { type: 'string' } },
+      properties: {
+        paid: { type: 'string', ref: 'entity' },
+        document: { type: 'string' },
+      },
     },
     print_order: { component: true, properties: {} },
     print_quote: {
@@ -46,6 +53,9 @@ let paymentStore = () => {
         'print_payment_ready',
         'print_checkout_paid',
         'start_custom_book',
+        'custom_approved',
+        'custom_refunded',
+        'custom_lost',
       ] as const)
         .map((name) => ({ name, match: manifest.$defs[name].match })),
     }],
@@ -115,4 +125,36 @@ test('only confirmed payment calls the maker, once even on replay', async () => 
   await g.apply(paid)
   await g.apply(paid)
   equal((await g.read('.call')).map((r) => r.call), [{ to: step, source: id }])
+})
+
+test('approval or a refund queues cleanup once for the right photo order', async () => {
+  for (let reason of ['refunded', 'lost', 'approved']) {
+    let g = paymentStore()
+    let [book, sale, quote, tool] = Array.from(
+      { length: 4 },
+      () => crypto.randomUUID(),
+    )
+    await g.apply([
+      {
+        entity: { eid: book },
+        custom_book: { source: crypto.randomUUID() },
+        print_commission: { paid: quote },
+      },
+      { entity: { eid: sale }, order: { quote, status: 'paid' } },
+      { entity: { eid: tool }, tool: { name: 'custom_discard' } },
+    ])
+    equal(await g.read('.call'), [])
+    let changed = reason !== 'approved'
+      ? { entity: { eid: sale }, order: { status: reason } }
+      : {
+        entity: { eid: book },
+        print_commission: { document: crypto.randomUUID() },
+      }
+    await g.apply([changed])
+    await g.apply([changed])
+    equal((await g.read('.call')).map((r) => r.call), [{
+      to: tool,
+      source: book,
+    }])
+  }
 })

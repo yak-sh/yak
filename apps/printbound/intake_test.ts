@@ -35,15 +35,6 @@ let visit = async () => {
       contact: 'hello@printbound.net',
     },
   }])
-  let saved: string[] = [], blob = 'b'.repeat(64)
-  let APP = {
-    fetch: (path: string, init?: RequestInit) => {
-      if (!path.startsWith('/pay/artifacts?')) return binding.fetch(path, init)
-      equal(new URL(path, base).searchParams.get('via'), via)
-      saved.push(new Headers(init?.headers).get('content-type')!)
-      return Promise.resolve(Response.json({ eid: blob }))
-    },
-  }
   let ask = async (body?: FormData, origin = new URL(base).origin) =>
     ok(
       await worker.fetch(
@@ -57,14 +48,14 @@ let visit = async () => {
           },
           body,
         }),
-        { APP, STORE: binding, FILES: released },
+        { APP: binding, STORE: binding, FILES: released },
       ),
     )
-  return { ask, db, saved, blob }
+  return { ask, db }
 }
 
 test('a guest can order a custom book from words at the advertised price', async () => {
-  let { ask, db, saved } = await visit()
+  let { ask, db } = await visit()
   let doc = parseHTML(await (await ask()).text()).document
   let sheet = doc.querySelector('form')!
   equal(sheet.getAttribute('action'), base + 'make-your-book')
@@ -90,37 +81,16 @@ test('a guest can order a custom book from words at the advertised price', async
       '$' + order.print_checkout.subtotal / 100,
     ),
   )
-  equal(saved, [])
-})
-
-test('a photo can supply the idea, kept for the visitor as a private artifact', async () => {
-  let { ask, db, saved, blob } = await visit()
-  let data = form({ idea: '' })
-  let png = Uint8Array.from(
-    atob(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-    ),
-    (c) => c.charCodeAt(0),
-  )
-  data.append('photos', new File([png], 'photo.jpg', { type: 'image/jpeg' }))
-  equal((await ask(data)).status, 422)
-  equal(saved, [])
-  data.set('consent', 'yes')
-  let sent = await ask(data)
-  equal(sent.status, 303)
-  equal(saved, ['image/png'])
-  let [order] = await db.query<Placed>('.custom_book&.print_checkout')
-  equal(order.custom_book.brief.photos, [blob])
 })
 
 test('a refused form keeps the words, saves no photos and opens no checkout', async () => {
-  let { ask, db, saved, blob } = await visit()
+  let { ask, db } = await visit()
   equal((await ask(form(), 'https://other.example')).status, 403)
   for (
     let input of [
       form({ details: '' }),
       form({ idea: '' }),
-      form({ photos: blob }),
+      form({ photos: 'c'.repeat(64) }),
       form({ email: 'no email' }),
     ]
   ) {
@@ -136,6 +106,5 @@ test('a refused form keeps the words, saves no photos and opens no checkout', as
     page.querySelector<HTMLTextAreaElement>('[name=idea]')!.value,
     brief.idea,
   )
-  equal(saved, [])
   equal(await db.query('.print_checkout'), [])
 })

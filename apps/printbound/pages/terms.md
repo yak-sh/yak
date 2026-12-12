@@ -21,6 +21,10 @@ sample pages before you order. After payment, we illustrate the book and send
 you a full preview. You can ask for one round of small fixes. A person
 checks the book you approve before it goes to the printer.
 
+**Reference photos.** You confirm you have permission to use each photo.
+We use it only for this order and delete it afterward. We never use these
+photos for training, face recognition or face embeddings.
+
 [Who can order](#eligibility) · [Your content](#yourcontent) ·
 [What we won't print](#prohibited) · [Refusing or canceling](#refuse) ·
 [Indemnification](#indemnification) · [Copyright complaints](#dmca) ·

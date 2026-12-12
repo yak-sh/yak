@@ -32,7 +32,12 @@ We never sell your data.
 
 ## Keeping and deleting your book.
 
-We keep your book so you can come back to it and order it again. To see what
+We delete your original reference photos when you approve the book or we
+refund the order, and in any case within 30 days of sending each photo
+in your conversation. Unused uploads expire after 30 days. We never use the photos for
+training or to identify faces.
+
+We keep the finished book so you can come back to it and order it again. To see what
 we have, correct it or have it deleted, email
 [hello@printbound.net](mailto:hello@printbound.net). We may have to keep a
 record of a payment for tax and accounting.

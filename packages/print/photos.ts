@@ -73,14 +73,7 @@ export let photoDoor = async (
   return new Response(result.body, { status: result.status, headers: out })
 }
 
-/** Check the complete set on the storage side, including when a browser
- * retries after the order was saved but its answer was lost. */
-export let claimPhotos = async (
-  app: Binding,
-  caller: Who,
-  input: unknown,
-  book: string,
-): Promise<Photos | undefined> => {
+export let photoInput = (input: unknown): PhotoInput | undefined => {
   if (input == null) return
   let { draft, photos, consent: agreed } = input as Partial<PhotoInput>
   if (agreed !== true) throw new Refusal(consent)
@@ -90,6 +83,20 @@ export let claimPhotos = async (
     new Set(photos).size !== photos.length ||
     photos.some((id) => typeof id != 'string' || !/^[a-f0-9]{64}$/.test(id))
   ) throw new Refusal(missing)
+  return { draft: identifier(draft), photos, consent: true }
+}
+
+/** Check the complete set on the storage side, including when a browser
+ * retries after the order was saved but its answer was lost. */
+export let claimPhotos = async (
+  app: Binding,
+  caller: Who,
+  input: unknown,
+  book: string,
+): Promise<Photos | undefined> => {
+  let selection = photoInput(input)
+  if (!selection) return
+  let { draft, photos } = selection
   let group = photoGroup(caller, draft)
   let answer = await app.fetch(folder(group) + '/claim', {
     method: 'POST',
@@ -110,14 +117,21 @@ export let readPhoto = (
   id: string,
 ): Promise<Response> => app.fetch(image(group, id))
 
+export let photoSize = async (app: Binding, group: string, id: string) => {
+  let response = await app.fetch(image(group, id), { method: 'HEAD' })
+  if (response.status === 404) return
+  await answered(response)
+  return Number(response.headers.get('content-length'))
+}
+
 export let photosAvailable = async (
   app: Binding,
   group: string,
   photos: string[],
 ): Promise<boolean> =>
   (await Promise.all(
-    photos.map((id) => app.fetch(image(group, id), { method: 'HEAD' })),
-  )).every((r) => r.ok)
+    photos.map((id) => photoSize(app, group, id)),
+  )).every((size) => !!size)
 
 /** An accepted edition can go to the printer without its reference files. */
 export let clearPhotos = async (app: Binding, group: string): Promise<void> => {

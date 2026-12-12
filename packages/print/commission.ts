@@ -24,6 +24,7 @@ export let createCommission = async (
   who: Who,
   spec: { title: string; product: string; pages: number; subtotal: number },
   id: string,
+  ...related: unknown[]
 ): Promise<{ id: string }> => {
   let { title, product, pages, subtotal } = spec
   let binding = products[product]
@@ -50,8 +51,8 @@ export let createCommission = async (
       currency: 'usd',
     },
     $was: { print_checkout: { document: null } },
-  }])
-  if (!created) throw new InputError('That book already has a checkout.')
+  }, ...related])
+  if (!created) throw new InputError('That book already has a checkout.', 409)
   return { id }
 }
 
