@@ -27,12 +27,8 @@ import {
 } from '@yaks/ui/parts'
 import { h } from 'preact'
 import { createPreview, previewBook, readPreview } from './preview.ts'
-import {
-  type BookPage,
-  bookPage,
-  Preview,
-  previewPath,
-} from './preview-view.ts'
+import { previewPath } from './preview-links.ts'
+import { type BookPage, bookPage, Preview } from './preview-view.ts'
 import { seller } from './request.ts'
 import { note } from './site/note.ts'
 import { Desk, Slip } from './site/parts.ts'

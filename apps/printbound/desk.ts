@@ -14,7 +14,7 @@
 import { type ComponentChild, Fragment, h, render } from 'preact'
 import { Book, type Does, type Row, Said, Shelf } from './sheets.ts'
 import type { router } from '@yaks/client/router'
-import { previewPath } from './preview-view.ts'
+import { previewPath } from './preview-links.ts'
 
 type Typed = Record<string, unknown>
 type Asked = <T = unknown>(name: string, value?: object) => Promise<T>

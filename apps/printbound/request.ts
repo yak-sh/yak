@@ -1,6 +1,6 @@
 import type { Seller } from '@yaks/print/runtime'
 import { root } from '@yaks/store/request'
-import { pageImage, previewPath } from './preview-view.ts'
+import { pageImage, previewPath } from './preview-links.ts'
 
 /** PrintBound as the seller of a print (@yaks/print/runtime): its buyer
  * returns to their receipt once paid, and to the studio if they cancel. */

@@ -1,13 +1,8 @@
 import { LightboxShell } from '@yaks/ux/lightbox'
 import { type ComponentChildren, Fragment, h } from 'preact'
+import { pageImage, seen } from './preview-links.ts'
 import { draw, framed, pageFile } from './site/frame.ts'
 import { Proof } from './site/parts.ts'
-
-export let previewPath = (key: string) =>
-  'preview?book=' + encodeURIComponent(key)
-
-export let seen = (page: { role: string; number: number }) =>
-  page.role === 'cover' ? 'Cover' : `Page ${page.number}`
 
 type Leaf = Parameters<typeof seen>[0] & { width?: number; height?: number }
 
@@ -15,19 +10,6 @@ type Leaf = Parameters<typeof seen>[0] & { width?: number; height?: number }
 // the largest is what a page opens at, to be zoomed.
 let WIDTHS = [360, 480, 640, 960, 1280, 1600, 2048]
 let FULL = WIDTHS.at(-1)!
-
-type Region = { x: number; y: number; width: number; height: number }
-
-/** Where page `index` of the book at `at` is drawn `width` pixels wide,
- * only its `region` (in fractions of the page) when one is given. */
-export let pageImage = (
-  at: string,
-  index: number,
-  width: number,
-  region?: Region,
-) =>
-  `${at}&page=${index}&width=${width}` +
-  (region ? `&crop=${[region.x, region.y, region.width, region.height]}` : '')
 
 // A cover is the whole wrap, across the book; a page is one of a spread
 // beside the phone's single column.
