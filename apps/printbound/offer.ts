@@ -2,12 +2,14 @@ import { each } from '@yaks/print/pricing'
 
 // The first copy of a book carries its making; each further copy, in the
 // same order or a later one, sells near what Lulu charges to print it. A
-// custom book's making is our own work, priced apart from its copies.
+// custom book's making is our own work, priced apart from its copies. The
+// extra-copy margin is what keeps a 32-page hardcover's extra copy at the
+// advertised floor where Lulu charges its tax, which is our printing cost.
 export let pricing = {
   margin: 2000,
   hardcover: 4900,
   paperback: 2300,
-  extra: { margin: 500, hardcover: 2500, paperback: 900 },
+  extra: { margin: 450, hardcover: 2500, paperback: 900 },
   wholeDollars: true,
 }
 
