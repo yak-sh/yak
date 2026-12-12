@@ -2,9 +2,11 @@
  * (`stash` keeps texts in memory), and where the owner's copies go. */
 export type Options = {
   sender?: { via: string }
-  /** where the owner's copy of every text goes (./copy.ts): the address
-   * `to`, in a letter from the address `from` */
-  copy?: { to: string; from: string }
+  /** the owner's addresses: the first is sent a copy of every text
+   * (./copy.ts), as @yaks/mail's `bcc` is sent every letter */
+  copy?: string[]
+  /** the address the copies are letters from */
+  copyFrom?: string
 }
 
 /** Provider selection and credentials, passed to that provider's factory. */

@@ -116,19 +116,21 @@ and @yaks/session's `session_texted` knocks the session that texted them.
 
 ## The owner's copy
 
-With `copy{to, from}` in its options, every text sent and every text that
-arrived is copied to the address `to` as a letter from the address `from`, by
-the `text_copy` effect, unless the other party is the person wearing `to` as
-their `email{address}`. It is the texting half of @yaks/mail's `bcc`: the owner
-holds every conversation their agents have, letter or text, in one inbox. The
-copies of one conversation are one thread, each answering the copy before it.
+With `copy`, the owner's addresses, in its options, every text sent and every
+text that arrived is copied to the first of them as a letter from the address
+`copyFrom`, by the `text_copy` effect, unless the other party is the person
+wearing that address as their `email{address}`. It is the texting half of
+@yaks/mail's `bcc`: the owner holds every conversation their agents have, letter
+or text, in one inbox. The copies of one conversation are one thread, each
+answering the copy before it.
 
 ```json
 {
   "use": "@yaks/phone",
   "with": {
     "sender": { "via": "voipms" },
-    "copy": { "to": "owner@example.com", "from": "texts@bot.example.com" }
+    "copy": ["owner@example.com"],
+    "copyFrom": "texts@bot.example.com"
   }
 }
 ```

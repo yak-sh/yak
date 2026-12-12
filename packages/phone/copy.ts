@@ -2,7 +2,7 @@
 // to the owner and replies copied to them (@yaks/mail's `bcc`); texts are
 // copied the same way, as letters, so everything their agents say to people and
 // hear back reaches one inbox. Every text sent and every text that arrived is
-// copied to `copy.to` from `copy.from`, unless the other party is the owner
+// copied to the first `copy` address from `copyFrom`, unless the other party is the owner
 // themself: a person wearing their `email{address}`.
 //
 // The copies of one conversation are one thread: each answers the copy of the
@@ -55,10 +55,11 @@ export let copyOf = (
   }
 }
 
-/** `text_copy`: a text sent or arrived is copied to `copy.to` as a letter. */
+/** `text_copy`: a text sent or arrived is copied to the owner as a letter. */
 export let copying = (options: Options = {}): Handlers => ({
   text_copy: async (event, tx, write) => {
-    let { to: owner, from } = options.copy ?? {}
+    let [owner] = options.copy ?? []
+    let from = options.copyFrom
     if (!owner || !from) return
     let text = await one(tx, event.entity.eid)
     let said = comp(text, 'text')

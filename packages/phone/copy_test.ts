@@ -17,7 +17,8 @@ let vocab = loadVocab([docDoc, mailDoc, phoneDoc])
 let fx = registry(vocab, { write: (b) => g.apply(b, { trusted: true }) })
 fx.handle(effects(null, {
   sender: { via: 'stash' },
-  copy: { to: 'jeff@yak.sh', from: 'texts@bot.example' },
+  copy: ['jeff@yak.sh'],
+  copyFrom: 'texts@bot.example',
 }))
 let g = graph({ storage: ram(vocab), vocab, plugins: [fx, docs()] })
 let get = async (eid: string) => (await g.get([eid]))[0] as Bundle | undefined

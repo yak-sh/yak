@@ -216,7 +216,7 @@
       ],
       "target": ".text",
       "option": "copy",
-      "description": "Copy a text sent or arrived to the owner as a letter to copy.to from copy.from, threaded on the copy of the conversation's text before it, unless the other party is the owner, so they hold every text conversation their agents have."
+      "description": "Copy a text sent or arrived to the owner as a letter to the first copy address from copyFrom, threaded on the copy of the conversation's text before it, unless the other party is the owner, so they hold every text conversation their agents have."
     },
     "sender": {
       "$id": "urn:uuid:7dce26e3-24e2-4108-9581-a2ab08b943c3",
