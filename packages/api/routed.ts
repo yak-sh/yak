@@ -14,6 +14,8 @@ export type Handler = (request: Request) => Response | Promise<Response>
 export type Route = {
   method: string
   path: string
+  /** For a parameterized path, the URLPattern compiled when mounting it. */
+  pattern?: URLPattern
   /** record the route pattern instead of a path carrying credentials */
   sensitive?: boolean
   handle: Handler
@@ -28,7 +30,9 @@ export type Route = {
 export let routed = (route: Route, method: string, path: string): boolean =>
   (route.method == '*' || route.method == method ||
     route.method == 'GET' && method == 'HEAD') &&
-  (route.path.endsWith('*')
+  (route.pattern
+    ? route.pattern.test({ pathname: path })
+    : route.path.endsWith('*')
     ? path.startsWith(route.path.slice(0, -1))
     : route.path == path)
 

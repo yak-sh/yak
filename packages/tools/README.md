@@ -146,7 +146,7 @@ is assigned a fresh eid first.
 | `@yaks/tools/access`    | `mayCall`, `Floor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `@yaks/tools/app-view`  | `VIEW_MIME`, `uiMeta`, `Csp`: how an MCP Apps view is served                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `@yaks/tools/declared`  | `parseTools`, `filled`, `invoke`, `commands`, `schemaOf`, `viewsOf`, `mayCall`, `TOOLS_EXAMPLE`; `Arg`, `ToolDef`, `Tools`, `Context`                                                                                                                                                                                                                                                                                                                                              |
-| `@yaks/tools/routes`    | `routes`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `@yaks/tools/routes`    | `routes`, `toolRoutes`, `runTool`, `valuedRuns`, `Actions`, `Binding`, `ToolHost`                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `@yaks/tools/vocab`     | `toolsDoc`, `callDoc`, `toolDoc`, `docs`, `description`, `derived`                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `@yaks/tools/value`     | `valueIn`                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `@yaks/tools/readable`  | `readable`, `drawing`, `Ids`                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -750,6 +750,35 @@ equal(mayCall('person', null, null), false)
 ```
 
 ## HTTP route and views
+
+Use `toolRoutes` in a plugin's routes facet to serve a declared tool at a named
+HTTP path. The host authenticates the caller and restricts access to the tools
+it offers. The same runner serves HTTP, MCP and CLI. A plugin can implement its
+tools as value-returning functions with `valuedRuns(actions)`. Use
+`satisfies Actions<typeof definitions>` on the actions to infer each function's
+arguments from the corresponding tool definition.
+
+```ts
+import { toolRoutes } from '@yaks/tools/routes'
+
+export const routes = toolRoutes([
+  {
+    method: 'POST',
+    path: '/books',
+    body: 'json',
+    tool: 'book_add',
+    status: 201,
+  },
+  { method: 'GET', path: '/books/:id', tool: 'book_show' },
+])
+```
+
+`body: 'json'` requires a JSON object. The decoded path parameters override any
+arguments of the same name in the body. The combined arguments must match the
+tool's input schema before any CLI or MCP conversions. Success returns the
+tool's structured answer with status 200 unless specified. Refusals return
+`{error: message}` by default. Set `error: 'detail'` for
+`{error: {code, message}}`.
 
 `routes(host)` contributes `POST /command` if `host.command` exists. It accepts
 `{name,args}`, returns the host's answer with `ok: true`, and converts expected

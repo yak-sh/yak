@@ -209,3 +209,31 @@ test('a read answers the door and page that asked it', async () => {
     restore()
   }
 })
+
+let namedRoutes = (() => {
+  let route = (path: string) => ({
+    method: 'GET',
+    path,
+    pattern: path.includes('/:')
+      ? new URLPattern({ pathname: path })
+      : undefined,
+    handle: () => new Response(path),
+  })
+  return handler({
+    graph: shopGraph(),
+    who: () => null,
+    routes: ['/*', '/books/*', '/books/:id', '/books/new', '/:id'].map(route),
+  })
+})()
+
+test('a named path outranks a prefix and leaves literal paths and graph endpoints alone', async () => {
+  for (
+    let [path, expected] of [
+      ['/books/new', '/books/new'],
+      ['/books/read%20it', '/books/:id'],
+      ['/books/a/page', '/books/*'],
+      ['/books/', '/books/*'],
+    ]
+  ) assertEquals(await (await namedRoutes(req(path))).text(), expected)
+  assertEquals((await namedRoutes(req('/query?q=.book'))).status, 200)
+})

@@ -1,7 +1,7 @@
 // Expected invocation failures, shared by argument parsers and callers without
 // loading the graph or the tool runner.
 import type { Eid } from '@yaks/graph/bundle'
-import { type Stale, status, unheard } from '@yaks/graph/errors'
+import { type Stale, STATUS, status, unheard } from '@yaks/graph/errors'
 
 /** The refusal code on a tool result's transport metadata. */
 export let REFUSAL_CODE: string = 'yak.sh/refusalCode'
@@ -106,12 +106,15 @@ let codes: Record<string, number> = {
  * ```
  */
 export let statusOf = (e: unknown): number =>
-  e instanceof CallError ? codes[e.code] ?? 400 : status(e)
+  e instanceof CallError ? codes[e.code] ?? STATUS[e.code] ?? 400 : status(e)
 
 /** A thrown invocation refusal as its JSON HTTP answer, and a service that
  * did not answer for now (@yaks/graph `unheard`) as `unavailable`. Defects
  * are thrown through so the host's failure boundary can report them. */
-export let refused = (e: unknown): Response => {
+export let refused = (
+  e: unknown,
+  shape: 'detail' | 'message' = 'detail',
+): Response => {
   let code = e instanceof CallError
     ? e.code
     : unheard(e)
@@ -121,7 +124,8 @@ export let refused = (e: unknown): Response => {
     : 'refused'
   let statusCode = statusOf(e)
   if (statusCode >= 500 && !(e instanceof CallError) && !unheard(e)) throw e
+  let message = e instanceof Error ? e.message : String(e)
   return Response.json({
-    error: { code, message: e instanceof Error ? e.message : String(e) },
+    error: shape == 'message' ? message : { code, message },
   }, { status: statusCode })
 }

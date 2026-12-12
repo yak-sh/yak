@@ -819,9 +819,12 @@ header through a supplied callback, returning the response unchanged.
 ## Plugin routes and serving
 
 `@yaks/api/routes` exports `handler(host)`, which composes plugin routes and
-filters with the four endpoints. Exact paths beat prefixes; longer prefixes beat
-shorter ones; plugin order breaks ties. A plugin's exact route can override an
-endpoint. A catch-all route only answers paths no endpoint claims. Host commits
+filters with the four endpoints. Exact paths take precedence over routes with a
+compiled `pattern` (a `URLPattern`), followed by prefixes ending in `*`.
+Patterns with more literal text and longer prefixes win within their groups.
+Plugin order breaks ties. Only an exact route can override an endpoint.
+[`toolRoutes`](../tools/README.md#http-route-and-views) compiles named tool
+paths such as `/books/:id` and passes their parameters to the tool. Host commits
 from `host.feed` reach the subscription registry as well as local graph commits.
 When the host has no commit feed and `host.storage.revision` is available, the
 handler checks it every second and resets query answers after a store change,

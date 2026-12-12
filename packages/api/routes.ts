@@ -66,10 +66,16 @@ export type Hosting = {
   ) => void | Promise<void>
 }
 
-// How closely a route names a path: an exact path over any prefix, and a
-// longer prefix over a shorter one.
-let exact = (r: Route) => !r.path.endsWith('*')
-let reach = (r: Route) => exact(r) ? Infinity : r.path.length
+// Literal paths beat parameters, which beat prefixes. Parameter names
+// have no weight. Preserve plugin order between equal matches.
+let exact = (r: Route) => !r.pattern && !r.path.endsWith('*')
+let literal = (r: Route) => r.path.replace(/:\w+/g, '').length
+let closer = (a: Route, b: Route) => {
+  if (exact(a) || exact(b)) return exact(a)
+  if (a.pattern && b.pattern) return literal(a) >= literal(b)
+  if (a.pattern || b.pattern) return !!a.pattern
+  return a.path.length >= b.path.length
+}
 
 /**
  * The host's one request handler: each plugin's route, and this package's
@@ -81,8 +87,8 @@ let reach = (r: Route) => exact(r) ? Infinity : r.path.length
  * `served`).
  *
  * The route that names the path most closely wins, whichever plugin listed it:
- * an exact path over a prefix, a longer prefix over a shorter, and plugin order
- * between equals. `/apply`, `/query` and `/ws` are exact paths, so a plugin's
+ * literals, then patterns, then prefixes, with longer prefixes first and
+ * plugin order between equals. `/apply`, `/query` and `/ws` are exact paths, so a plugin's
  * catch-all (`/*`) answers only what nothing else claims. A request no route
  * claimed goes to the doors, which refuse anything they do not serve.
  */
@@ -158,7 +164,7 @@ export let handler = (host: Hosting, options: {
     let path = new URL(request.url).pathname
     let route = routes.filter((r) => routed(r, request.method, path))
       .reduce<Route | undefined>(
-        (best, r) => best && reach(best) >= reach(r) ? best : r,
+        (best, r) => best && closer(best, r) ? best : r,
         undefined,
       )
     return route && (exact(route) || !DOORS.includes(pathOf(request, under)))
