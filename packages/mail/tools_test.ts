@@ -13,6 +13,7 @@ import {
 import { clubhouse } from './testing.ts'
 import type { Options } from './options.ts'
 import { reSubject, runs, sides } from './tools.ts'
+import { markOf } from './sent.ts'
 import type { Host } from '@yaks/host'
 
 let call = mint()
@@ -45,7 +46,7 @@ let ask = async (
   ...rest: [(Actor | null)?, Options?, Pick<Host, 'senders'>?]
 ): Promise<Bundle[]> => {
   let answer = await once(g, tool, args, ...rest)
-  let seen = prose(answer).match(/seen="(\w+)"/)?.[1]
+  let seen = markOf(prose(answer))
   return seen ? await once(g, tool, { ...args, seen }, ...rest) : answer
 }
 
@@ -304,7 +305,7 @@ test('a second letter shows what they were sent first, and goes once that is see
   assert(prose(shown).endsWith('Bring a dish.'))
   let stale = await once(g, 'mail_send', letter('Bring a dish.', 'nope'))
   assertEquals(stale.some((b) => b.mail), false)
-  let seen = prose(shown).match(/seen="(\w+)"/)![1]
+  let seen = markOf(prose(shown))
   await g.apply(await once(g, 'mail_send', letter('Bring a dish.', seen)))
   assertEquals(post.last()?.text, 'Bring a dish.')
 })

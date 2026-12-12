@@ -1,4 +1,5 @@
 import { line as ql } from '@yaks/query'
+import { markOf } from '@yaks/mail/sent'
 import { base64 } from './bytes.ts'
 import { test } from '@yaks/testing'
 import {
@@ -530,13 +531,21 @@ test("an answer from an app's number goes from it through the platform's phone, 
   assertAlmostEquals(appSpent, PER_SEGMENT)
 })
 
+// The Operator's text_send as it is used: a first call that shows what the
+// person was sent, then the call that hands back its seen mark.
+let textOnce = (args: Record<string, unknown>) =>
+  Promise.resolve(textSend(f.env, f.ctx, f.space, f.served).run(args))
+let sendText = async (text: string) => {
+  let shown = String(await textOnce({ text }))
+  let seen = markOf(shown)
+  return seen ? await textOnce({ text, seen }) : shown
+}
+
 // The Operator texts first, from the toll-free number, signed with its name.
-let unagreed = await Promise.resolve(
-  textSend(f.env, f.ctx, f.space).run({ text: 'Hi' }),
-).catch((e: Error) => e.message)
+let unagreed = await sendText('Hi').catch((e: Error) => e.message)
 await choose({ number: ANA, agreed: 'yes' })
 texted.splice(0)
-await textSend(f.env, f.ctx, f.space).run({ text: 'Your agenda is up.' })
+await sendText('Your agenda is up.')
 let first = texted.splice(0)
 test('the Operator texts the person it works for only at the number they agreed to, signed with its name', () => {
   assertStringIncludes(String(unagreed), 'not agreed to texts')
@@ -547,6 +556,28 @@ test('the Operator texts the person it works for only at the number they agreed 
   }])
 })
 
+// What Ana said and was sent is kept as texts, her words and the Operator's
+// answers and its own text alike, and the next text to her shows them first.
+let keptTexts = await f.served.g.read('.text&*')
+let unsentYet = String(await textOnce({ text: 'One more thing.' }))
+let sentMeanwhile = texted.splice(0)
+test('every text to and from the person is kept, and shown before the Operator texts them again', () => {
+  let said = (b: Bundle) => [
+    (b.text as { from?: string }).from == ANA ? 'from' : 'to',
+    String((b.doc as { body?: string } | undefined)?.body ?? ''),
+  ]
+  let kept = keptTexts.map(said)
+  assertEquals(kept.filter(([way]) => way == 'from').length >= 1, true)
+  assertEquals(
+    kept.some(([way, body]) => way == 'to' && body == 'Your agenda is up.'),
+    true,
+  )
+  assertEquals(sentMeanwhile, [])
+  assertStringIncludes(unsentYet, 'Post the agenda')
+  assertStringIncludes(unsentYet, 'Your agenda is up.')
+  assertStringIncludes(unsentYet, 'One more thing.')
+})
+
 // A carrier refusing the answer bounces it in plain words.
 blocked.add(ANA)
 await texting('t4', 'Post the minutes')
@@ -554,6 +585,19 @@ blocked.clear()
 let refusedAnswer = (await byText()).find((r) =>
   (r.doc as { body: string }).body == 'Post the minutes'
 )
+// A turn answering a text reads first what its writer was sent and said.
+let framedTurns = (await f.served.g.read('.entry&*')).map((b) =>
+  JSON.stringify(b)
+).filter((t) => t.includes('Post the minutes'))
+test('a turn answering a text opens with what its writer was sent and said back', () => {
+  assertEquals(
+    framedTurns.some((t) =>
+      t.includes('Before you answer') && t.includes('Your agenda is up.')
+    ),
+    true,
+  )
+})
+
 test('an answer a carrier will not carry yet is bounced with the reason', () => {
   assertStringIncludes(
     String((refusedAnswer?.bounced as { reason: string }).reason),
@@ -579,9 +623,7 @@ let toldSpent = texted.splice(0)
 let unpaidAnswer = (await byText()).find((r) =>
   (r.doc as { body: string }).body == 'Post the budget'
 )
-let unpaidSend = await Promise.resolve(
-  textSend(f.env, f.ctx, f.space).run({ text: 'Hi' }),
-).catch((e: Error) => e.message)
+let unpaidSend = await sendText('Hi').catch((e: Error) => e.message)
 let unpaidSent = texted.splice(0)
 await budgetOf(null)
 await telnyxApi.stop()

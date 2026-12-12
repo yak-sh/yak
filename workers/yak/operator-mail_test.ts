@@ -14,6 +14,7 @@ import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator.ts'
 import { mailSend, owedRows, receive } from './operator-channels.ts'
+import { markOf } from '@yaks/mail/sent'
 import { signedFor } from '@yaks/platform/letters'
 import { rootOf } from '@yaks/platform/operator-root'
 import { conversationOf, operatorReply } from './operator-host.ts'
@@ -170,13 +171,17 @@ let answeredBack = letters.find((l) =>
 
 // Writing back in the same thread.
 let ctx = await operatorContext(env, held, space)
-await mailSend(env, ctx, space, store).run({
+let backAgain = {
   to: 'alvarez@clinic.example',
   name: 'Dr Alvarez',
   text: 'Thank you; Tuesday at 3 it is.',
   // As its framing names it: `(letter #abc123)`.
   answering: short(request),
-})
+}
+// The first call shows what Dr Alvarez was sent; the second sends.
+let seenBack = markOf(await mailSend(env, ctx, space, store).run(backAgain))
+assertEquals(typeof seenBack, 'string')
+await mailSend(env, ctx, space, store).run({ ...backAgain, seen: seenBack })
 await service.drain()
 let followed = letters.at(-1)!
 

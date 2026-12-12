@@ -13,6 +13,7 @@ import { effects } from './effects.ts'
 import { sending } from './send.ts'
 import { lent, routes } from './plugin.ts'
 import { runs } from './tools.ts'
+import { markOf } from '@yaks/mail/sent'
 import type { Heard, Provider } from './provider.ts'
 
 let ana = '0b1c2d3e-0000-4000-8000-000000000001'
@@ -225,7 +226,7 @@ let shown = (b: Bundle[]) =>
     '',
   )
 let send = async (g: ReturnType<typeof rig>, args: Record<string, unknown>) => {
-  let seen = shown(await once(g, args)).match(/seen="(\w+)"/)?.[1]
+  let seen = markOf(shown(await once(g, args)))
   return await g.apply(await once(g, seen ? { ...args, seen } : args))
 }
 

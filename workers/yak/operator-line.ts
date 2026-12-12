@@ -69,6 +69,7 @@ import { isTestNumber } from '@yaks/platform/bots'
 import { opened, seal } from '@yaks/platform/token'
 import { meta } from './speaks.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
+import { SEEN, unread } from '@yaks/platform/operator-sent'
 import type { Routed } from './operator-route.ts'
 
 export { ownPhones as owned } from './phones.ts'
@@ -490,6 +491,7 @@ export let phoneSend = (
         type: 'string',
         description: 'What to say, in plain words. It is signed for you.',
       },
+      seen: SEEN,
       from: {
         type: 'string',
         description:
@@ -534,6 +536,8 @@ export let phoneSend = (
     if (await textStopped(store.g, { from: to, to: from })) {
       throw refuse('blocked', 'This person replied STOP.')
     }
+    let shown = await unread(store, [to], args.seen, `to ${to}\n\n${text}`)
+    if (shown) return shown
     // A number the space holds is the platform's phone, paid from the space's
     // budget (text-spend.ts); one the person connected is theirs to pay.
     let account = space.sender

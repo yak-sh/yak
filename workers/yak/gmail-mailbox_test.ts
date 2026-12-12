@@ -28,6 +28,7 @@ import {
 import type { Binding } from '@yaks/cloudflare-mail'
 import { CallError } from '@yaks/tools/errors'
 import { mailSend } from './operator-channels.ts'
+import { markOf } from '@yaks/mail/sent'
 import { operatorContext } from './operator.ts'
 import { metering, operatorPost } from './metered.ts'
 import { written } from './reach.ts'
@@ -239,13 +240,18 @@ let connected = async () => {
       call: { args: { space: slug, app: 'office', ...args } },
     }, operator.g)
   }
-  let write = async (who: string, args: Record<string, unknown>) =>
-    await mailSend(
+  // A letter as the Operator writes it: shown what its recipient was sent,
+  // then sent with the seen mark.
+  let write = async (who: string, args: Record<string, unknown>) => {
+    let tool = mailSend(
       env,
       await operatorContext(env, { person: who }, space),
       space,
       operator,
-    ).run(args)
+    )
+    let seen = markOf(await tool.run(args))
+    return seen ? await tool.run({ ...args, seen }) : await tool.run(args)
+  }
   let join = async (role: 'editor' | 'viewer', address: string) => {
     let who = crypto.randomUUID()
     await meta(env).apply([
@@ -321,13 +327,23 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
   assertEquals((letters[0].mail as { to: string }).to, alias)
   assertEquals((letters[0].doc as { title: string }).title, 'Mailbox test')
   let editor = await m.join('editor', 'editor@example.net')
-  let posted = await appMail('store_mail_send', {
+  let response = {
     app: 'office',
     from: alias,
     to: 'tester@example.net',
     subject: 'Mailbox response',
     body: 'A reply from the test space.',
-  }, editor)
+  }
+  // The tester wrote first, so the first call shows that letter and sends
+  // nothing (@yaks/mail/sent); the second hands back its seen mark.
+  let shown = await appMail('store_mail_send', response, editor)
+  assertEquals(shown.some((b) => b.mail), false)
+  let seen = markOf(
+    shown.map((b) => (b.content as { body?: string } | undefined)?.body).join(
+      '',
+    ),
+  )
+  let posted = await appMail('store_mail_send', { ...response, seen }, editor)
   let sent = posted.find((b) => b.mail)!.mail as {
     from: string
     connection: string

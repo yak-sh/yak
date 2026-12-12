@@ -3162,7 +3162,7 @@ export let operating = (
         : [],
       ...!heard && (channel == 'chat' || channel == 'voice') ? [goTo] : [],
       platformBug(ctx, space),
-      textSend(env, ctx, space),
+      textSend(env, ctx, space, store),
       whereaboutsShow(env, ctx.person!, space.eid, dir),
       updatesList({ store, space: space.eid, person: ctx.person!, dir: dir() }),
       activitySource(
@@ -3236,7 +3236,7 @@ export let operating = (
                 ? { room: { ...room, connection: room.connection } }
                 : {},
             },
-            (to, words) => textPerson(env, space, to, words, ctx.person),
+            (to, words) => textPerson(env, space, to, words, ctx.person, store),
             {
               seats: () => ctx.dir.roles(space),
               names: async (people) =>

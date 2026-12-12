@@ -223,7 +223,7 @@ let senders = (
   },
   text: async (to, words) => {
     let { textPerson } = await import('./operator-texts.ts')
-    await textPerson(env, space, to, words, person)
+    await textPerson(env, space, to, words, person, store)
   },
   email: async (to, { id, row, words, subject, answer, updates, asks }) => {
     let { letterFor, letterRows } = await import('./operator-channels.ts')

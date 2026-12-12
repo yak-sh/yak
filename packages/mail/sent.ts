@@ -56,12 +56,11 @@ let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
 let uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))]
 let some = (lines: Built[]) => lines.length ? joined(lines, '|') : undefined
 
-// The channels whose words a store declares: one without @yaks/phone has no
+// The channels whose messages a store keeps (`by: 'message'`), or whose
+// addresses it keeps on people (`by: 'on'`): one without @yaks/phone has no
 // `text` to read.
-let declared = ({ vocab }: Kept): Channel[] =>
-  vocab
-    ? CHANNELS.filter((c) => vocab.comp(c.message) && vocab.comp(c.on))
-    : CHANNELS
+let declared = ({ vocab }: Kept, by: 'message' | 'on' = 'message'): Channel[] =>
+  vocab ? CHANNELS.filter((c) => vocab.comp(c[by])) : CHANNELS
 
 /** When a message was sent or arrived: its own `at`, else when it was
  * delivered, else when it was written. */
@@ -100,7 +99,7 @@ export let reachOf = async (
   ]))
   let wearers = await Promise.all(stores.map((k) => {
     let q = some(
-      declared(k).filter((c) => at.get(c)!.length).map((c) =>
+      declared(k, 'on').filter((c) => at.get(c)!.length).map((c) =>
         line`.${sub(`${c.on}.${c.prop}` as Built)}=${at.get(c)!}`
       ),
     )
@@ -222,3 +221,9 @@ export let review = (
     '## Your draft',
     draft,
   ].join('\n')
+
+/** The seen mark a {@link review} asks to be handed back, read from its
+ * words; none when the words are not a review. A writer that has read the
+ * history sends with it. */
+export let markOf = (said: unknown): string | undefined =>
+  String(said ?? '').match(/seen="(\w+)"/)?.[1]

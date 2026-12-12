@@ -38,6 +38,7 @@ import {
   type ToolContext,
 } from '@yaks/session'
 import { sendable, Unsent } from '@yaks/mail'
+import { heardFirst, SEEN, unread } from '@yaks/platform/operator-sent'
 import { Blocked, Denied } from '@yaks/phone'
 import { appStore } from './directory.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
@@ -391,6 +392,18 @@ export let receive = async (
           body: text,
         },
         ...(options.mail ? { mail: options.mail } : {}),
+        // A text that arrived is a `text` too, so what a person said back is
+        // in what they were sent (@yaks/mail/sent).
+        ...TEXTED.has(request.channel) && request.address
+          ? {
+            text: {
+              from: request.address,
+              ...request.reply_to ? { to: request.reply_to } : {},
+              at: new Date().toISOString(),
+              ...request.via ? { via: request.via } : {},
+            },
+          }
+          : {},
         ...options.heard ? { heard: {} } : {},
         ...options.first
           ? { $was: { operator_request: { channel: null } } }
@@ -1520,6 +1533,7 @@ export let mailSend = (
         type: 'string',
         description: 'The letter, in plain words. It is signed for you.',
       },
+      seen: SEEN,
       answering: {
         type: 'string',
         description:
@@ -1573,6 +1587,13 @@ export let mailSend = (
         'Only a space owner can choose its sender address.',
       )
     }
+    let held = await unread(
+      store,
+      [to],
+      args.seen,
+      `to ${to} · ${subject}\n\n${text}`,
+    )
+    if (held) return held
     let letter = crypto.randomUUID()
     let [recipient, written] = await letterRows(env, space, {
       eid: letter,
@@ -2054,10 +2075,16 @@ export let handleChannels = (
           framed(request),
         ])
         request = marked
-        let framing = fromWhom(
-          speaker,
-          BY[request.channel]?.(request, row.entity.eid, subject) ?? '',
-        )
+        let framing = (TEXTED.has(request.channel) ||
+            LETTERED.has(request.channel)
+          ? await heardFirst(operator.store, [
+            request.address ?? '',
+          ])
+          : '') +
+          fromWhom(
+            speaker,
+            BY[request.channel]?.(request, row.entity.eid, subject) ?? '',
+          )
         let body = String(part<Comp>(row, 'doc')?.body ?? '')
         // The session these words go back to, where it is not the person's
         // conversation: the one that asked a decision, the one a note wakes,
@@ -2368,11 +2395,34 @@ export let handleChannels = (
         }], { trusted: true })
         return
       }
-      await g.apply([{
-        entity: row.entity,
-        delivered: { at: new Date().toISOString() },
-        ...(receipt.id ? { operator_answer: { message_id: receipt.id } } : {}),
-      }], { trusted: true })
+      let at = new Date().toISOString()
+      await g.apply([
+        {
+          entity: row.entity,
+          delivered: { at },
+          ...(receipt.id
+            ? { operator_answer: { message_id: receipt.id } }
+            : {}),
+        },
+        // A text answer is kept as the text the person was sent, so it is in
+        // what the next writer reads first (@yaks/mail/sent).
+        ...TEXTED.has(request.channel) && request.address
+          ? [{
+            entity: {
+              eid: derivedEid(`operator-answer-text|${row.entity.eid}`),
+            },
+            doc: { body: answer.text },
+            delivered: { at },
+            text: {
+              to: request.address,
+              ...request.reply_to ? { from: request.reply_to } : {},
+              at,
+              ...request.via ? { via: request.via } : {},
+              ...receipt.id ? { message_id: receipt.id } : {},
+            },
+          }]
+          : [],
+      ], { trusted: true })
     },
   }))
 }

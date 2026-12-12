@@ -24,6 +24,8 @@ import type { Tool } from '@yaks/session'
 import type { Env } from './env.ts'
 import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
+import type { OperatorStore } from '@yaks/platform/operator-store'
+import { SEEN, unread } from '@yaks/platform/operator-sent'
 import { caught, defect } from '@yaks/workerd/defects'
 import { mint } from './signin.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -448,7 +450,12 @@ export let textDoor = async (
  * number they agreed to on the Operator page, signed with its name. Their
  * reply comes back to the Operator of the space they agreed on.
  */
-export let textSend = (env: Env, ctx: Ctx, space: Space): Tool => ({
+export let textSend = (
+  env: Env,
+  ctx: Ctx,
+  space: Space,
+  store: OperatorStore,
+): Tool => ({
   name: 'text_send',
   title: 'Send a text',
   step: { doing: 'Texting %{person}…', done: 'Texted %{person}', icon: 'send' },
@@ -456,7 +463,10 @@ export let textSend = (env: Env, ctx: Ctx, space: Space): Tool => ({
     'Send a text message to the person you are working for, at the mobile number they agreed to be texted at. Use it when they asked to be texted; to tell them something away from the page, use notification_send, which reaches them the way they chose. Keep it short; it is signed with your name. Their reply reaches you as a new request. If they give a new mobile number, use contact_add first to show the inline consent form. Refused until they agree.',
   parameters: {
     type: 'object',
-    properties: { text: { type: 'string', description: 'What to say.' } },
+    properties: {
+      text: { type: 'string', description: 'What to say.' },
+      seen: SEEN,
+    },
     required: ['text'],
   },
   run: async (args) => {
@@ -469,6 +479,14 @@ export let textSend = (env: Env, ctx: Ctx, space: Space): Tool => ({
         'This person has not agreed to texts. Use contact_add with the mobile number they gave to show the inline consent form.',
       )
     }
+    let me = await ctx.dir.known(ctx.person)
+    let held = await unread(
+      store,
+      [texting.number, me?.email ?? ''],
+      args.seen,
+      `to ${texting.number}\n\n${text}`,
+    )
+    if (held) return held
     try {
       let { id } = await textPerson(
         env,
@@ -476,6 +494,7 @@ export let textSend = (env: Env, ctx: Ctx, space: Space): Tool => ({
         texting.number,
         text,
         ctx.person,
+        store,
       )
       return JSON.stringify({ texted: texting.number, id: id ?? null })
     } catch (error) {
@@ -486,19 +505,35 @@ export let textSend = (env: Env, ctx: Ctx, space: Space): Tool => ({
 })
 
 /** A text from `space`'s Operator to `person` at `number`, a number they
- * agreed to: signed with its name, its links signing them in, and paid from
- * the space's budget. */
+ * agreed to: signed with its name, its links signing them in, paid from the
+ * space's budget, and kept in its store as a `text`, so the next message to
+ * them is written knowing it (@yaks/mail/sent). */
 export let textPerson = async (
   env: Env,
   space: Space,
   number: string,
   text: string,
-  person?: string,
+  person: string | undefined,
+  store: OperatorStore,
 ) => {
   let { textSigned } = await import('./operator-channels.ts')
   let phone = charged(env, space, await phoneOf(env, space.sender), person)
-  return phone.send({
+  let receipt = await phone.send({
     to: number,
     text: `${await signingIn(env, number, text)}\n\n${textSigned(space)}`,
   })
+  let at = new Date().toISOString()
+  await store.g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    doc: { body: text },
+    delivered: { at },
+    text: {
+      to: number,
+      at,
+      ...receipt.from ? { from: receipt.from } : {},
+      ...receipt.via ? { via: receipt.via } : {},
+      ...receipt.id ? { message_id: receipt.id } : {},
+    },
+  }], { trusted: true })
+  return receipt
 }

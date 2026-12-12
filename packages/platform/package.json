@@ -426,6 +426,7 @@
     "./operator-files": "./operator-files.ts",
     "./attachment-key": "./attachment-key.ts",
     "./operator-file-marks": "./operator-file-marks.ts",
+    "./operator-sent": "./operator-sent.ts",
     "./operator-store": "./operator-store.ts",
     "./phone-move": "./phone-move.ts",
     "./operator-updates": "./operator-updates.ts"
