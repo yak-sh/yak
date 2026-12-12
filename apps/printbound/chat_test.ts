@@ -35,6 +35,11 @@ let draft: Author = {
   ],
 }
 
+let drawn = (take: number): Author => ({
+  ...draft,
+  lines: [draft.lines[0], { ...draft.lines[1], sheet: base + 'sheet/' + take }],
+})
+
 let visit = async (initial: Author = empty, picker?: typeof photoPicker) => {
   let page = await site(
     relative(new Request(address, { headers: { 'x-yak-app': 'printbound' } })),
@@ -76,7 +81,9 @@ let visit = async (initial: Author = empty, picker?: typeof photoPicker) => {
             Response.json({ ...saved, checkout }),
           )
         }
-        saved = draft
+        saved = body.has('references') || body.get('action') === 'revise'
+          ? drawn(posts.length)
+          : draft
         return Promise.resolve(Response.json(saved))
       },
     })
@@ -184,6 +191,45 @@ test('a photo can start the story after consent and the receipt stays until Astr
     references: JSON.stringify(references),
   })
   equal(p.root.querySelector('img')!.getAttribute('src'), base + 'photo')
+  ok(p.root.querySelector(`a[href="${base}sheet/2"] img[src="${base}sheet/2"]`))
+})
+
+test('a saved request changes the character sheet once, then the conversation continues', async () => {
+  using p = await visit(drawn(0))
+  let revise = p.field('revise')
+  revise.checked = true
+  await p.fire(revise, 'change')
+  let messageText = 'Give Nell red mittens.'
+  await p.type(messageText)
+  await p.reload()
+  await p.send()
+  equal(Object.fromEntries(p.posts[0]), {
+    book,
+    action: 'revise',
+    message: messageText,
+  })
+  ok(p.root.querySelector(`a[href="${base}sheet/1"] img[src="${base}sheet/1"]`))
+  await p.type('Can the mouse save the day?')
+  await p.send()
+  equal(p.posts[1].has('action'), false)
+})
+
+test('drawing or retrying the sheet holds checkout and leaves the next message alone', async () => {
+  {
+    using p = await visit({ ...draft, pending: true, drawing: true })
+    ok(p.root.textContent!.includes('drawing your character sheet'))
+    equal(p.field('email'), null)
+  }
+  using p = await visit({ ...draft, sheetFailed: true })
+  equal(p.field('email'), null)
+  await p.type('A dragon has the other mitten.')
+  let retry = [...p.root.querySelectorAll('button')].find((node) =>
+    node.textContent!.includes('Try drawing')
+  )!
+  await p.fire(retry, 'click')
+  equal(Object.fromEntries(p.posts[0]), { book, action: 'revise' })
+  equal(p.field('message').value, 'A dragon has the other mitten.')
+  ok(p.root.querySelector(`img[src="${base}sheet/1"]`))
 })
 
 test('a new upload must be sent to Astra before checkout, and a paid book reopens at the order', async () => {

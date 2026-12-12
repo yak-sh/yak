@@ -5,13 +5,14 @@ import {
   Attachments,
   block,
   Button,
+  Check,
   ErrorNotice,
   Field,
   Form,
   type Part,
   Transcript,
 } from '@yaks/ui/parts'
-import { Conversation, conversationAt, type Drafts } from '@yaks/ux'
+import { Conversation, conversationAt, type Drafts, useDraft } from '@yaks/ux'
 import type { Author } from './author.ts'
 import { COUNT } from '@yaks/print/photos'
 import { type PhotoPicker, photoPicker } from '@yaks/print/photo-client'
@@ -20,15 +21,18 @@ import { example, samplePages } from './samples.ts'
 
 let Chat:
   & Part
-  & Record<'History' | 'Samples' | 'Page' | 'Words' | 'Idea' | 'Next', Part> =
-    block('div', 'Chat', {
-      History: 'div',
-      Samples: 'div',
-      Page: 'article',
-      Words: 'p',
-      Idea: 'p',
-      Next: 'div',
-    })
+  & Record<
+    'History' | 'Sheet' | 'Samples' | 'Page' | 'Words' | 'Idea' | 'Next',
+    Part
+  > = block('div', 'Chat', {
+    History: 'div',
+    Sheet: 'img',
+    Samples: 'div',
+    Page: 'article',
+    Words: 'p',
+    Idea: 'p',
+    Next: 'div',
+  })
 
 let reply = (body: string, base: string) => {
   let pieces = samplePages(body)
@@ -52,7 +56,7 @@ let reply = (body: string, base: string) => {
       h(
         Form.Hint,
         {},
-        'We’ll draw the illustrations after you order. ',
+        'We’ll illustrate the story pages after you order. ',
         h(
           'a',
           { href: base + example, target: '_blank', rel: 'noopener' },
@@ -63,7 +67,7 @@ let reply = (body: string, base: string) => {
 }
 
 let entry = (
-  { id, role, body, photos }: Author['lines'][number],
+  { id, role, body, photos, sheet }: Author['lines'][number],
   base: string,
 ) => {
   let mine = role === 'user'
@@ -78,6 +82,15 @@ let entry = (
         mine ? 'You' : 'Astra · PrintBound AI',
       ),
       body && (mine ? h(Transcript.Bubble, {}, body) : reply(body, base)),
+      sheet &&
+        h(
+          'a',
+          { href: sheet, target: '_blank', rel: 'noopener' },
+          h(Chat.Sheet, {
+            src: sheet,
+            alt: 'Open your character sheet at full size',
+          }),
+        ),
       !!photos.length &&
         h(
           Attachments,
@@ -116,6 +129,9 @@ export let Write = (
     entity: { eid: conversationAt(MAKE, book.book) },
   })
   let place = 'story:' + (book.book || 'new')
+  let sheet = book.lines.findLast((line) => line.sheet)?.sheet
+  let revision = place + ':revision'
+  let redraw = useDraft(revision, drafts)
   let busy = posting || book.pending
   let remaining = COUNT -
     book.lines.reduce((n, line) => n + line.photos.length, 0)
@@ -146,29 +162,40 @@ export let Write = (
     return () => clearTimeout(timeout)
   }, [book])
 
-  let submit = async (body: FormData, text?: string) => {
+  let submit = async (
+    turn: { message: string } | { email: string } | { retry: true },
+  ) => {
     if (busy) return
+    let body = new FormData()
     if (book.book) body.set('book', book.book)
     tell('')
     post(true)
     try {
       let picker = photos.current
-      let references = await picker?.value()
-      if (text === undefined) {
+      let references = 'retry' in turn ? undefined : await picker?.value()
+      if ('retry' in turn) {
+        body.set('action', 'revise')
+      } else if ('email' in turn) {
         if (drafts.text(place).trim() || references) {
           return tell('Send or clear your last message before you order.')
         }
+        body.set('action', 'checkout')
+        body.set('email', turn.email)
       } else {
-        if (!text.trim() && !references) {
+        if (!turn.message.trim() && !references) {
           return tell(
             available ? 'Write a message or add a photo.' : 'Write a message.',
           )
         }
+        body.set('message', turn.message)
+        if (redraw && sheet) body.set('action', 'revise')
         if (references) body.set('references', JSON.stringify(references))
       }
       let updated = await ask(body)
-      if (text === undefined && updated.checkout) return go(updated.checkout)
-      if (text !== undefined) {
+      if ('email' in turn && updated.checkout) return go(updated.checkout)
+      if ('message' in turn) {
+        let text = turn.message
+        if (redraw) drafts.spend(revision)
         // A visitor can start typing the next message while this one goes.
         let pending = drafts.text(place)
         let next = 'story:' + updated.book
@@ -178,6 +205,7 @@ export let Write = (
         }
         if (references) await picker?.reset()
       }
+      if (updated.error) tell(updated.error)
       remember(updated.book)
       set(updated)
     } catch (reason) {
@@ -188,19 +216,13 @@ export let Write = (
   }
   let send = (message: Bundle) => {
     let { body: text } = message.content as { body: string }
-    let body = new FormData()
-    body.set('message', text)
-    void submit(body, text)
+    void submit({ message: text })
   }
   let checkout = (ev: Event) => {
     ev.preventDefault()
-    let body = new FormData()
-    body.set('action', 'checkout')
-    body.set(
-      'email',
-      (ev.currentTarget as HTMLFormElement).querySelector('input')!.value,
-    )
-    void submit(body)
+    let email =
+      (ev.currentTarget as HTMLFormElement).querySelector('input')!.value
+    void submit({ email })
   }
 
   return h(
@@ -220,14 +242,15 @@ export let Write = (
             entry({
               id: 'hello',
               role: 'assistant',
-              body:
-                'Let’s make a picture book together. Who’s it for? Tell me one or two things you’d love to see in the story' +
-                (available ? ', or start with a photo.' : '.') +
-                ' We can try out ideas and change the draft as we go.',
+              body: available
+                ? 'Show me who’s in your book. Send a photo of your child, a grandparent or a pet. I’ll draw a character sheet we can change together as we write the story.'
+                : 'Let’s make a picture book together. Who’s it for? Tell me one or two things you’d love to see in the story. We can try out ideas and change the draft as we go.',
               photos: [],
             }, base),
           ],
-        now: book.pending
+        now: book.drawing
+          ? 'Astra is drawing your character sheet…'
+          : book.pending
           ? 'Astra is writing…'
           : posting
           ? 'Sending…'
@@ -240,12 +263,54 @@ export let Write = (
       error && h(ErrorNotice, { onDismiss: () => tell('') }, error),
       book.locked && book.checkout &&
         h('a', { href: book.checkout }, 'Return to your order'),
+      available &&
+        h('div', { ref: container, 'data-photos': '', inert: posting }),
+      !book.locked && book.sheetFailed && !book.pending &&
+        h(
+          Button,
+          {
+            type: 'button',
+            onClick: () => submit({ retry: true }),
+            disabled: posting,
+          },
+          'Try drawing the character sheet again',
+        ),
+      !book.locked && sheet &&
+        h(
+          Chat.Next,
+          {},
+          h(
+            Check,
+            {},
+            h(Check.Input, {
+              name: 'revise',
+              type: 'checkbox',
+              checked: !!redraw,
+              disabled: posting,
+              onChange: (ev: Event) =>
+                drafts.type(
+                  revision,
+                  (ev.currentTarget as HTMLInputElement).checked ? 'yes' : '',
+                ),
+            }),
+            'Redraw the character sheet with my changes',
+          ),
+          h(
+            'a',
+            { href: sheet, target: '_blank', rel: 'noopener' },
+            'View latest sheet',
+          ),
+        ),
       !book.locked && h(Conversation.Box, {
         mod: 'inline',
         place,
         drafts,
         name: 'message',
-        placeholder: 'Message Astra…',
+        placeholder: redraw && sheet
+          ? 'What should I change in the drawing?'
+          : available && !book.lines.length
+          ? 'Who’s in the photos? What’s their story?'
+          : 'Message Astra…',
         words: (body) => ({
           entity: { eid: crypto.randomUUID() },
           content: { body },
@@ -257,15 +322,13 @@ export let Write = (
           ? (files) => photos.current?.add(files)
           : undefined,
       }),
-      available &&
-        h('div', { ref: container, 'data-photos': '', inert: posting }),
       !book.locked && !book.photosReady &&
         h(
           Form.Hint,
           {},
           'Photo uploads are unavailable right now. You can still make a book from words alone.',
         ),
-      !book.locked && book.ready && !book.pending &&
+      !book.locked && book.ready && !book.pending && !book.sheetFailed &&
         h(
           Form,
           { onSubmit: checkout },

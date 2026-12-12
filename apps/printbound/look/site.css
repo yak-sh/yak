@@ -1037,6 +1037,13 @@ a:hover {
 .Chat .Composer_Status {
   display: none;
 }
+.Chat_Sheet {
+  display: block;
+  width: 100%;
+  height: min(24rem, calc(var(--viewport-height, 100dvh) * .36));
+  object-fit: contain;
+  cursor: zoom-in;
+}
 .Chat_Samples {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
