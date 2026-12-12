@@ -194,6 +194,17 @@
               "type": "array",
               "items": { "type": "string" },
               "description": "read operations using a method other than GET, such as POST /query"
+            },
+            "token": {
+              "$id": "urn:uuid:8d327db9-2747-444f-9b6c-02c802fb3321",
+              "type": "object",
+              "required": ["url", "field", "expires_in"],
+              "properties": {
+                "url": { "type": "string", "format": "uri" },
+                "field": { "type": "string" },
+                "expires_in": { "type": "integer", "minimum": 1 }
+              },
+              "description": "an endpoint called with the OAuth bearer to mint an API credential, the JSON field holding it, and its lifetime in seconds"
             }
           },
           "description": "its API, for an agent calling it as a connection: where its paths are and where they are documented. None is reached at its first host"

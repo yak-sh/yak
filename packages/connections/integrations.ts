@@ -21,6 +21,7 @@ import { after, cmp } from '@yaks/fp'
 import type { Bundle, Eid, Reads } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import type { Scheme } from '@yaks/hook'
+import type { ApiToken } from '@yaks/oauth'
 import { CallError } from '@yaks/tools/errors'
 import { INTEGRATION, integrationEid } from './identity.ts'
 import { type Field, fieldsOf, KEY, loginFields } from './field.ts'
@@ -41,6 +42,7 @@ import googleDrive from './google-drive.json' with { type: 'json' }
 import googleSearchConsole from './google-search-console.json' with {
   type: 'json',
 }
+import inaturalist from './inaturalist.json' with { type: 'json' }
 import lulu from './lulu.json' with { type: 'json' }
 import openrouter from './openrouter.json' with { type: 'json' }
 import openai from './openai.json' with { type: 'json' }
@@ -141,7 +143,7 @@ export type Integration = {
   /** its API: the address its paths are under, its reference, and the calls
    * that only read though their method is not GET (`POST /freeBusy`, `*` for
    * one segment); none is reached at its first host */
-  api?: { base: string; docs?: string; reads?: string[] }
+  api?: { base: string; docs?: string; reads?: string[]; token?: ApiToken }
   /** the only API methods a connection through it may ask for, where the
    * service names one in each request (voip.ms's `method`); none limits
    * nothing */
@@ -195,6 +197,7 @@ let SEEDS: Integration[] = [
   googleCalendar,
   googleDrive,
   googleSearchConsole,
+  { ...inaturalist, auth: 'post' as const, connects: 'signin' as const },
   lulu,
   { ...openai, refresh_encoding: 'json' as const },
   openaiApi,

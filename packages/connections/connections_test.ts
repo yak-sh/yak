@@ -952,6 +952,67 @@ test(
   },
 )
 
+test('iNaturalist connects a person and sends an API token on their observation calls', async () => {
+  let { c, g } = await setup()
+  await g.apply([registration('inaturalist', { id: 'yaks', secret: 's' })])
+  let requests: Request[] = []
+  let replies = [
+    Response.json({ access_token: 'grant', scope: 'write login' }),
+    Response.json({ id: 42, login: 'birder' }),
+    Response.json({ api_token: 'jwt-one' }),
+    Response.json({ results: [] }),
+    Response.json({ api_token: 'jwt-two' }),
+    Response.json({ id: 1 }, { status: 201 }),
+  ]
+  let now = NOW
+  c.now = () => now
+  c.fetch = (input, init) => {
+    requests.push(new Request(input, init))
+    return Promise.resolve(replies.shift()!)
+  }
+  let signIn = { owner: 'ann', integration: 'inaturalist' }
+  let { url, attempt } = await begin(c, signIn)
+  assertEquals(new URL(url).searchParams.get('scope'), 'write login')
+  let [row] = await connect(c, signIn, {
+    attempt: attempt!,
+    callback: `${REDIRECT}?code=C&state=${attempt!.state}`,
+  })
+  let eid = row.entity.eid
+  assertEquals(of(await at(g, eid), 'connection').account, '42')
+  assertEquals(
+    await Promise.all([credential(c, eid), credential(c, eid)]),
+    ['jwt-one', 'jwt-one'],
+  )
+  let observations = 'https://api.inaturalist.org/v1/observations'
+  let read = await call(c, eid, new Request(`${observations}?user_id=42`))
+  assertEquals(read.status, 200)
+  now += 86_400_000
+  let added = await call(
+    c,
+    eid,
+    new Request(observations, {
+      method: 'POST',
+      body: JSON.stringify({ observation: { species_guess: 'Mallard' } }),
+    }),
+  )
+  assertEquals(added.status, 201)
+  assertEquals(
+    requests.map((r) => [r.method, r.url, r.headers.get('authorization')]),
+    [
+      ['POST', 'https://www.inaturalist.org/oauth/token', null],
+      ['GET', 'https://www.inaturalist.org/users/edit.json', 'Bearer grant'],
+      ['GET', 'https://www.inaturalist.org/users/api_token', 'Bearer grant'],
+      ['GET', `${observations}?user_id=42`, 'Bearer jwt-one'],
+      ['GET', 'https://www.inaturalist.org/users/api_token', 'Bearer grant'],
+      ['POST', observations, 'Bearer jwt-two'],
+    ],
+  )
+  assertEquals((await requests[0].formData()).get('client_id'), 'yaks')
+  assertEquals(await requests.at(-1)!.json(), {
+    observation: { species_guess: 'Mallard' },
+  })
+})
+
 test(
   'an OAuth client is kept once, and a custom integration never signs in as a built one’s',
   async () => {

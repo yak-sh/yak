@@ -1,0 +1,36 @@
+{
+  "name": "inaturalist",
+  "title": "iNaturalist",
+  "tagline": "Wildlife observations, species, places, and community projects.",
+  "description": "iNaturalist is a community where people record and identify wild plants, animals, fungi, and other organisms.",
+  "details": "Public reads need no key or connection. Fetch https://api.inaturalist.org/v1 directly from a yaks app. Use GET /observations with lat, lng, radius (km), d1 and d2 (observed dates), GET /taxa?q= for species, GET /places/autocomplete?q= for places, and GET /projects?q= for projects. For a signed-in account, use GET /users/me to find its ID, GET /observations?user_id= to read its observations, and POST /observations to add one. iNaturalist throttles at 100 requests per minute and asks apps to stay at 60 per minute or less and under 10,000 per day. Back off on HTTP 429.",
+  "site": "https://www.inaturalist.org",
+  "docs": "https://www.inaturalist.org/pages/api%2Brecommended%2Bpractices",
+  "connects": "signin",
+  "visitors": "never",
+  "categories": ["biodiversity", "citizen-science"],
+  "client": "inaturalist",
+  "personal": true,
+  "authorize": "https://www.inaturalist.org/oauth/authorize",
+  "token": "https://www.inaturalist.org/oauth/token",
+  "pkce": false,
+  "auth": "post",
+  "scopes": ["write", "login"],
+  "scope_labels": {
+    "write": "Add and manage your iNaturalist observations",
+    "login": "Identify your iNaturalist account"
+  },
+  "userinfo": "https://www.inaturalist.org/users/edit.json",
+  "account": "id",
+  "account_title": "login",
+  "hosts": ["api.inaturalist.org"],
+  "api": {
+    "base": "https://api.inaturalist.org/v1",
+    "docs": "https://api.inaturalist.org/v1/docs/",
+    "token": {
+      "url": "https://www.inaturalist.org/users/api_token",
+      "field": "api_token",
+      "expires_in": 86400
+    }
+  }
+}

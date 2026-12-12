@@ -34,9 +34,8 @@ export let INTEGRATIONS = {
   path: '/integrations',
   title: 'Integrations: services your yaks apps can call',
   description:
-    'Outside services a yaks app can call, each with how to get its key. ' +
-    'Add one to your space; yaks.app keeps the key and sends it only to the ' +
-    "service's own address.",
+    'Outside services a yaks app can call, with how to access each one. ' +
+    'yaks.app keeps connection credentials and sends them only to the service.',
 }
 
 /** An entry with what yaks.app says of it (gallery-row.ts): how many other
@@ -88,6 +87,11 @@ let site = (i: Listed) =>
 let small = (...said: ReactNode[]) =>
   h('p', { className: 'Note Note-small' }, ...said)
 
+let documentation = (i: Listed, title: string, href?: string) =>
+  href && /^https:\/\/\S+$/.test(href)
+    ? small(h('a', { href, rel: i.built ? undefined : 'nofollow ugc' }, title))
+    : null
+
 // Its hosts, each as code, a comma between.
 let hostsOf = (i: Listed) =>
   i.hosts.flatMap((at, n) => [n ? ', ' : null, h('code', null, at)])
@@ -115,6 +119,21 @@ let card = async (i: Rated, env: Host) => {
     ),
     i.tagline ? h(Card.Sub, null, i.tagline) : null,
     reputationOf(i.reputation, [behind(i)]),
+    i.description ? small(i.description) : null,
+    i.details || i.docs || i.api?.docs
+      ? h(
+        More,
+        null,
+        h(More.Summary, null, 'Access and documentation'),
+        h(
+          More.Body,
+          null,
+          i.details ? small(i.details) : null,
+          documentation(i, 'Service documentation', i.docs),
+          documentation(i, 'API reference', i.api?.docs),
+        ),
+      )
+      : null,
     small(
       where,
       where && i.hosts.length ? ' · ' : null,
@@ -212,6 +231,7 @@ export let said = (all: Rated[], words: string, env: Host = {}) =>
         i.details ? `  integration: ${i.details}` : '',
         i.site ? `  site: ${i.site}` : '',
         i.docs ? `  docs: ${i.docs}` : '',
+        i.api?.docs ? `  API reference: ${i.api.docs}` : '',
         i.categories?.length ? `  categories: ${i.categories.join(', ')}` : '',
         i.connects ? `  connects: ${i.connects}` : '',
         i.broker ? `  through: ${i.broker.name}` : '',

@@ -19,6 +19,8 @@ import { type Key, signedSecret } from './signed.ts'
 export type Provider = {
   authorize: string
   token: string
+  /** An API that trades the OAuth bearer for a short-lived API credential. */
+  apiToken?: ApiToken
   scopes?: string[]
   /** Delimiter used by this provider for requested and granted scopes. */
   scopeSeparator?: ' ' | ','
@@ -61,6 +63,9 @@ export type Provider = {
   account_title?: string
 }
 
+/** Where to mint the API credential, its JSON field, and lifetime in seconds. */
+export type ApiToken = { url: string; field: string; expires_in: number }
+
 /** One grant, as the store keeps it. `expires_at` is epoch milliseconds. */
 export type Tokens = {
   access_token?: string
@@ -69,6 +74,7 @@ export type Tokens = {
   id_token?: string
   refresh_token?: string
   expires_at?: number
+  api_token?: { value: string; expires_at: number }
   scope?: string
   /** What the provider's `account` field said, retained across refresh. */
   account?: string
@@ -146,6 +152,7 @@ let NONE: Tokens = {
   id_token: undefined,
   refresh_token: undefined,
   expires_at: undefined,
+  api_token: undefined,
   scope: undefined,
 }
 
@@ -239,23 +246,65 @@ export let client = (provider: Provider, o: Options): Client => {
     }
   }
 
-  let renew = (stale?: string) =>
-    o.store.update(o.key, async (record) => {
-      // Another caller may have refreshed while this one waited its turn.
-      if (record.access_token != stale && fresh(record)) {
-        return record.access_token
-      }
-      if (!record.refresh_token) {
-        if (!record.access_token) return undefined
-        throw new OAuthError('expired', 'the grant expired; connect again')
-      }
-      let got = await exchange(
-        { grant_type: 'refresh_token', refresh_token: record.refresh_token },
-        record,
-        provider.refreshEncoding,
-      )
-      Object.assign(record, NONE, got)
+  let grant = async (record: Tokens, stale?: string) => {
+    // Another caller may have refreshed while this one waited its turn.
+    if (record.access_token != stale && fresh(record)) {
       return record.access_token
+    }
+    if (!record.refresh_token) {
+      if (!record.access_token) return undefined
+      throw new OAuthError('expired', 'the grant expired; connect again')
+    }
+    let got = await exchange(
+      { grant_type: 'refresh_token', refresh_token: record.refresh_token },
+      record,
+      provider.refreshEncoding,
+    )
+    Object.assign(record, NONE, got)
+    return record.access_token
+  }
+
+  let apiToken = provider.apiToken
+  let cachedApiToken = (record?: Tokens) => {
+    let kept = record?.api_token
+    return kept && kept.expires_at - SKEW > now() ? kept.value : undefined
+  }
+  let apiGrant = (api: ApiToken, stale?: string) =>
+    o.store.update(o.key, async (record) => {
+      let cached = cachedApiToken(record)
+      if (cached && cached != stale) return cached
+      let bearer = await grant(record)
+      if (!bearer) return undefined
+      let mint = (bearer: string) =>
+        (o.fetch ?? fetch)(api.url, {
+          headers: {
+            authorization: `Bearer ${bearer}`,
+            accept: 'application/json',
+          },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(30_000),
+        })
+      let issuedAt = now()
+      let res = await mint(bearer)
+      if (res.status == 401 && record.refresh_token) {
+        await res.body?.cancel()
+        bearer = (await grant(record, bearer))!
+        issuedAt = now()
+        res = await mint(bearer)
+      }
+      if (!res.ok) {
+        await res.body?.cancel()
+        let code = res.status == 401 ? 'invalid_grant' : `http_${res.status}`
+        throw new OAuthError(
+          code,
+          `the API token endpoint refused: ${res.status}`,
+        )
+      }
+      let body = await res.json() as Record<string, unknown> | null
+      let value = str(body?.[api.field])
+      if (!value) throw new Error('the API token endpoint returned no token')
+      record.api_token = { value, expires_at: issuedAt + api.expires_in * 1000 }
+      return value
     })
 
   let exchangeCode = (code: string, verifier?: string, redirect?: string) =>
@@ -345,9 +394,13 @@ export let client = (provider: Provider, o: Options): Client => {
     token: async () => {
       let t = await o.store.read(o.key)
       if (!t?.access_token) return undefined
-      return fresh(t) ? t.access_token : renew(t.access_token)
+      if (apiToken) return cachedApiToken(t) ?? apiGrant(apiToken)
+      return fresh(t) ? t.access_token : o.store.update(o.key, (r) => grant(r))
     },
 
-    refresh: (stale) => renew(stale),
+    refresh: (stale) =>
+      apiToken
+        ? apiGrant(apiToken, stale)
+        : o.store.update(o.key, (r) => grant(r, stale)),
   }
 }

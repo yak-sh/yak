@@ -1502,6 +1502,7 @@ let oauth = async (
   return client({
     authorize: i.authorize,
     token: i.token,
+    apiToken: i.api?.token,
     scopes: scopes.length
       ? [
         ...new Set([

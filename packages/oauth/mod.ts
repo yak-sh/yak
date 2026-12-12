@@ -30,6 +30,7 @@ export const pkce = async (): Promise<
   return { verifier, challenge: await challenge(verifier) }
 }
 export {
+  type ApiToken,
   type Client,
   client,
   OAuthError,
