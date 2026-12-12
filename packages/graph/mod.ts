@@ -96,6 +96,7 @@ export * from './prose.ts'
 export * from './status.ts'
 
 export * from './edit.ts'
+export * from './reconcile.ts'
 
 export * from './preflight.ts'
 

@@ -244,6 +244,10 @@ export type ApplyOpts = {
   check?: boolean
   /** Hold observers until an enclosing transaction commits. */
   deferEffects?: (run: () => void | Promise<void>) => void
+  /** Additional patches decided from the transaction's starting rows, before
+   * authorization and preconditions. Like a rule's output, these use final
+   * eids and need no normalization, minting or external preparation. */
+  expand?: (tx: ReadTx) => Bundle[] | Promise<Bundle[]>
   /** What the caller writes about the batch as applied, in its transaction:
    * the batch as {@link Graph.apply} would return it so far (every alias
    * resolved, stamps on), in; patches to write beside it, out. They are
@@ -263,6 +267,7 @@ let applyKeys = {
   now: true,
   check: true,
   deferEffects: true,
+  expand: true,
   receipt: true,
 } satisfies Record<keyof ApplyOpts, true>
 
@@ -274,8 +279,8 @@ export let applyOptions = (opts: ApplyOpts = {}, admission = false): void =>
   ])
 
 /** Data options for a write, also usable across a thread boundary.
- * Deferred effects and receipts belong to a local graph. */
-export type WriteOpts = Omit<ApplyOpts, 'deferEffects' | 'receipt'>
+ * Callbacks belong to a local graph. */
+export type WriteOpts = Omit<ApplyOpts, 'deferEffects' | 'expand' | 'receipt'>
 
 /**
  * How a dry run leaves a transaction that has done all its work. The phases
@@ -1271,11 +1276,28 @@ export let graph = (opts: Options): Graph => {
       let place = (row: Bundle) => at.get(row.entity.eid) ?? asked.length
       return composed([...idle, ...b]).sort((x, y) => place(x) - place(y))
     }
+    let expand = (
+      tx: Tx,
+      batch: Bundle[],
+      more: NonNullable<ApplyOpts['expand']>,
+    ) => {
+      let reader = writeReading(o) ?? vocab
+      return after(more(transactionIn(tx, vocab, reader)), (patches) => {
+        if (!patches.length) return batch
+        let extra = namesBetween(reader, vocab).write(formed(patches))
+        let rows = admit(requested(extra, []), vocab, o.trusted)
+        return after(
+          referring(identified(rows, vocab), tx, batch),
+          (made) => owned([...batch, ...made]),
+        )
+      })
+    }
     let inside = (bundles: Bundle[]): Bundle[] | Promise<Bundle[]> => {
-      asked = bundles
-      checking = admission && !fallback && !bundles.some((b) => b.$prune) &&
+      checking = admission && !fallback && !o.expand &&
+        !bundles.some((b) => b.$prune) &&
         certified(bundles)
-      let transacting = (tx: Tx) => {
+      let transacting = (tx: Tx, bundles: Bundle[]) => {
+        asked = bundles
         run.transaction = {}
         tx = traced(tx)
         // Rules, hooks and stamps all write through this transaction. Their
@@ -1540,7 +1562,11 @@ export let graph = (opts: Options): Graph => {
               (begun) =>
                 storage.tx((tx) => {
                   begun()
-                  return transacting(tx)
+                  if (!o.expand) return transacting(tx, bundles)
+                  return after(
+                    expand(tx, bundles, o.expand),
+                    (all) => transacting(tx, all),
+                  )
                 }, { admission: checking, wait: false }),
               (ms) => sleep(ms, undefined, clock),
             ),

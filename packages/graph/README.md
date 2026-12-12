@@ -395,6 +395,42 @@ await g.apply([{ entity: { eid: 'b1' }, book: { title: 'Returned' } }])
 equal((await g.get(['b1']))[0].book, { title: 'Returned' })
 ```
 
+### Replacing a set of entities
+
+`reconcile(g, { scope, wanted, retire })` reads a query on the owning graph and
+replaces its membership by eid in one transaction. Supply one patch per wanted
+eid, including any changes that restore a retired member. `retire(held)`
+supplies the patch for each current member omitted from `wanted`. The result
+gives `added` patches in input order and the previous `removed` bundles in query
+order. An edit to a retained member appears in neither list.
+
+Use `check(next, held)` to compare each wanted patch with its existing bundle,
+even when that eid falls outside the query. Throwing aborts the entire write.
+`also` accepts companion patches, such as the owner of a new collection.
+
+```ts
+import { graph, reconcile } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+const vocab = loadVocab({
+  $defs: {
+    book: { component: true, properties: { shelved: { type: 'boolean' } } },
+  },
+})
+const g = graph({ storage: ram(vocab), vocab })
+const put = (eid: string) => ({ entity: { eid }, book: { shelved: true } })
+await g.apply([put('a'), put('b')])
+const { added, removed } = await reconcile(g, {
+  scope: '.book.shelved=1',
+  wanted: [put('b'), put('c')],
+  retire: ({ entity }) => ({ entity, book: { shelved: false } }),
+})
+equal(added, [put('c')])
+equal(removed.map((b) => b.entity.eid), ['a'])
+```
+
 ### Guarded writes
 
 `token(value)` produces the hash for `$was`, with `null` for an absent value. A
