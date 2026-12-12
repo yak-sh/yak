@@ -1,14 +1,13 @@
 // Declared rules, the script every storage adapter runs (not part of the
 // published package — see deno.json): a query in, patches in the batch out,
-// over a store. What the rule says is all there is — no code runs for any of
-// these. This adapter is the reference, and an adapter that evaluates a match
+// over a store. This adapter is the reference, and an adapter that evaluates a match
 // (`Tx.bindings`) proves it by passing the same script: `rules(store)` from its
 // own `*_test.ts`, with a factory for an empty store over the shop vocabulary.
 
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import { effects } from '@yaks/effects'
-import { graph } from '@yaks/graph'
+import { type Declared, derivedEid, graph, mint } from '@yaks/graph'
 import { invoked, match, reads } from '@yaks/graph/declared'
 import type { Binding, Bundle, Storage } from '@yaks/graph'
 import { shop } from './testing.ts'
@@ -20,7 +19,7 @@ let at = (out: Bundle[], eid: string, name: string) =>
 
 /** Register the declared-rule scenarios against a fresh store from `store`. */
 export let rules = (store: () => Storage): void => {
-  let g = (declared: { name: string; match: string; before?: string[] }[]) =>
+  let g = (declared: Declared[]) =>
     graph({
       storage: store(),
       vocab: shop,
@@ -45,6 +44,35 @@ export let rules = (store: () => Storage): void => {
       return (found as Binding[][])[0]
     }
   }
+
+  let maker = mint(), first = mint(), second = mint(), review = mint()
+  let catalog = g([{
+    name: 'index',
+    match:
+      '$p .product.maker=$m; $m .doc.title=$author; [$r .review.product=$p]',
+    emit: ({ vars, collections }) => [
+      {
+        entity: { eid: derivedEid(String(vars.author)) },
+        shelf: { aisle: vars.author },
+      },
+      ...collections![0].members.map(({ vars }) => ({
+        entity: { eid: derivedEid(String(vars.r)) },
+        bookmark: { of: vars.r },
+      })),
+    ],
+  }, { name: 'file', match: '.bookmark +!doc +doc.title=Filed' }])
+  catalog.apply([{ entity: { eid: maker }, doc: { title: 'Herbert' } }])
+
+  test('a joined rule emits shared and per-member patches for other rules in this transaction', () => {
+    let rows = catalog.apply([
+      { entity: { eid: first }, product: { maker } },
+      { entity: { eid: second }, product: { maker } },
+      { entity: { eid: review }, review: { product: first } },
+    ]) as Bundle[]
+    assertEquals(at(rows, derivedEid('Herbert'), 'shelf'), { aisle: 'Herbert' })
+    assertEquals(at(rows, derivedEid(review), 'bookmark'), { of: review })
+    assertEquals(at(rows, derivedEid(review), 'doc'), { title: 'Filed' })
+  })
 
   test('a gated rule fires once and writes what it said', () => {
     // Every product that is not on a shelf goes in aisle Z. The gate is what

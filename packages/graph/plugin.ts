@@ -428,7 +428,7 @@ export type Plugin = {
    * plus what the rule produces (see {@link Rule}). The phase runs every rule
    * registered on it, in plugin order, before its hooks. */
   rules?: Rule[]
-  /** the rules it declares as data — a query and nothing else (see
+  /** joined queries with write clauses or a pure mapper (see
    * {@link Declared}). They run in the `rules` phase, over storage's overlay
    * of the pending batch, until they reach a fixpoint, and what they produce
    * joins the batch. A declared rule needs no code at all: an app ships one

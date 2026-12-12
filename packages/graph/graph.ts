@@ -166,7 +166,7 @@ import {
   sees,
   stands,
 } from './rules.ts'
-import { own, type Ready, ready, settle } from './declared.ts'
+import { type Declared, own, type Ready, ready, settle } from './declared.ts'
 import { state } from './state.ts'
 import {
   branchOn,
@@ -669,6 +669,16 @@ export let graph = (opts: Options): Graph => {
   }
   let scopingHooks = () => scoped((p, h: Hook) => hookIn(g, p, h))
   let scopingRules = () => scoped((p, r: Rule) => ruleIn(vocab, p, r))
+  type Emit = NonNullable<Declared['emit']>
+  let scopingEmits = () =>
+    scoped((p, emit: Emit): Emit => {
+      let local = vocab.in(namespaceOfPlugin(p))
+      if (local === vocab) return emit
+      let inward = namesBetween(local, vocab)
+      return (row) => inward.write(emit(row))
+    })
+  let scopedEmit = scopingEmits()
+  let emitters: Declared['emit'][] = []
   let scopedHook = scopingHooks(), scopedRule = scopingRules()
   let declarations: Ready[] = []
   let defaultDeclarations: Ready[] = []
@@ -796,17 +806,23 @@ export let graph = (opts: Options): Graph => {
     // Nothing mutable to inspect until a plugin is installed through use().
     if (!plugins.length && declarationKey !== undefined) return declarations
     let vocabRules = declaredIn(vocab)
-    let theirs = plugins.flatMap((p) => [
-      ...[
+    let theirs = plugins.flatMap((p) => {
+      let rules: Declared[] = [
         ...p.declared ?? [],
         ...rulesIn((p.vocab ?? []).filter((d) => !loaded.has(d))),
-      ].map((r) => ({
+      ]
+      return rules.map((r) => ({
         ...r,
         match: reworded(r.match, vocab.in(namespaceOfPlugin(p)), vocab),
-      })),
-    ])
+        emit: r.emit && scopedEmit(p, r.emit),
+      }))
+    })
     let key = theirs.length ? JSON.stringify(theirs) : ''
-    if (key !== declarationKey) {
+    // JSON omits the mapper. Replacing one must still replace the rule.
+    if (
+      key !== declarationKey || theirs.some((r, i) => r.emit !== emitters[i])
+    ) {
+      emitters = theirs.map((r) => r.emit)
       declarations = ready([...vocabRules, ...theirs].map((r) => ({
         ...r,
         ...(r.before ? { before: [...r.before] } : {}),
@@ -1960,6 +1976,7 @@ export let graph = (opts: Options): Graph => {
     loaded = new Set(next.docs)
     declarationKey = undefined
     scopedRule = scopingRules()
+    scopedEmit = scopingEmits()
     scopedHook = scopingHooks()
     for (let changed of vocabularyListeners) changed(previous)
     return true

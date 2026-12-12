@@ -4,7 +4,7 @@
 // batch); and this file is the other half — what a matched row writes, and
 // how the whole set of rules reaches a fixpoint.
 //
-// What a rule emits is deliberately small. Each of its patterns writes exactly
+// Each pattern writes exactly
 // what its `+` and `*` clauses declared: a `+comp` or `+!comp` component
 // arrives as an empty component, and `+result.call=$call` fills a property with
 // whatever the variable was bound to. A pattern that only writes creates its
@@ -17,10 +17,9 @@
 // batch, the overlay is rebuilt, and every rule is evaluated again — so a rule
 // can fire on what another rule just wrote. It terminates because a rule fires
 // at most once per `(rule name, the entities it matched)`: a second firing with
-// the same key is not slow convergence, it is a rule that failed to exclude
-// what it had already written, and it throws, naming the rule and the match,
-// rather than being looped over. That refusal is the whole termination
-// argument; there is no iteration limit doing the real work.
+// the same key is a mistake for a write clause, which must exclude its own
+// output. An emit function can write entirely different entities, leaving
+// the input untouched. Its first binding consumes the key for this batch.
 //
 // Nothing here writes rows. The patches join the batch and `mutate` writes
 // them, so a rule's output is admitted, stamped, journaled, cascaded and
@@ -56,6 +55,9 @@ export type Declared = {
   name: string
   /** the query, as text: `$call .call, results=; +result.call=$call` */
   match: string
+  /** A pure mapping from the first match for each tuple of entities to
+   * further patches, with identities chosen by the mapper. */
+  emit?: (row: Binding) => Bundle[]
   /** rules this one runs before (their names) */
   before?: string[]
   /** a page runs it on its own copy as it writes, before its server has
@@ -72,7 +74,8 @@ export type Ready = { rule: Declared; plan: Match }
  * that never leaves the page holding it. A page runs it on every batch; a
  * graph that serves pages never holds what it writes, so it never runs one.
  */
-export let own = ({ plan }: Ready, vocab: Vocab): boolean => {
+export let own = ({ rule, plan }: Ready, vocab: Vocab): boolean => {
+  if (rule.emit) return false
   let made = writes(plan)
   return made.length > 0 && made.every((c) => syncOf(vocab, c) == 'none')
 }
@@ -194,6 +197,7 @@ export let emitted = (
       out.push({ entity: { eid: at[i] }, ...patch })
     }
   })
+  if (rule.emit) out.push(...rule.emit(row))
   return out
 }
 
@@ -299,6 +303,7 @@ export let settle = (
           for (let row of found[i] ?? []) {
             let key = firing(r.rule, row)
             if (fired.has(key)) {
+              if (r.rule.emit) continue
               throw new Error(
                 `rule ${r.rule.name} fired twice on the same binding: ` +
                   `${key} — a rule that matches again after it has written ` +

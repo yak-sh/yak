@@ -4,6 +4,8 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { loadVocab } from '@yaks/vocab'
 import { graph } from './graph.ts'
+import { mint } from './mint.ts'
+import type { Declared } from './declared.ts'
 import { Refused } from './admit.ts'
 import { admitSchema } from './admit_schema.ts'
 import { books, memory, slow } from './testing.ts'
@@ -393,4 +395,29 @@ test('a warmed write uses rules installed after its first apply', async () => {
   await g.apply(input(2))
   policy.declared!.push({ name: 'title', match: '.book !doc +doc.title=Read' })
   assertEquals((await g.apply(input(3)))[0].doc, { title: 'Read' })
+})
+
+test('a replaced mapper runs on the next write and a bad patch rolls it back', async () => {
+  let entity = { eid: mint() }
+  let rule: Declared = {
+    name: 'label',
+    match: '.position',
+    emit: () => [{ entity, position: { label: 'first' } }],
+  }
+  let g = graph({
+    vocab: positions,
+    storage: ram(positions),
+    plugins: [{ name: 'positions', declared: [rule] }],
+  })
+  await g.apply([{ entity, position: { x: 1 } }])
+  rule.emit = () => [{ entity, position: { unknown: true } }]
+  await assertRejects(
+    async () => await g.apply([{ entity, position: { x: 2 } }]),
+    Refused,
+    'unknown',
+  )
+  assertEquals((await g.get([entity.eid]))[0].position, {
+    x: 1,
+    label: 'first',
+  })
 })

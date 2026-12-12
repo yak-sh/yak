@@ -1380,9 +1380,10 @@ match identifies the same created entity.
 
 Generated patches join the pending batch and every rule is evaluated again,
 allowing one rule to react to another's output. A rule may fire only once per
-`(rule name, matched entities)` in one application. If it matches again, the
-transaction is refused with the rule name and binding. Write the match so its
-own output makes it stop matching, as `+!shelf` does above.
+`(rule name, matched entities)` in one application. If a rule with only write
+clauses matches again, the transaction is refused with the rule name and
+binding. Write the match so its own output makes it stop matching, as `+!shelf`
+does above.
 
 Declared rules run alphabetically by name, adjusted for `before` dependencies.
 Registration order does not determine their order; cyclic dependencies are
@@ -1391,6 +1392,28 @@ kind's `with` values declare
 ([@yaks/vocab](../vocab/README.md#rules-and-effects)). Declarations without a
 phase, or with `phase: 'rules'`, run here; other phases need their corresponding
 runner.
+
+### Mapping a binding to several entities
+
+A plugin can supply a pure `emit` function on a declared rule. It gets the first
+binding for each tuple of matched entities in the batch, including nested
+collections. Its patches join the write clauses. Other rules can act on these
+patches in the same transaction. Since the mapper chooses its own identities,
+two matches can share an output without marking either input. A rule with a
+mapper runs on the server by default.
+
+```ts
+import { type Declared, derivedEid } from '@yaks/graph'
+
+let index: Declared = {
+  name: 'index',
+  match: '.book.author=$author',
+  emit: ({ vars }) => [{
+    entity: { eid: derivedEid(String(vars.author)) },
+    author: { name: vars.author },
+  }],
+}
+```
 
 ### Templates
 

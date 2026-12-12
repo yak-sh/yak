@@ -197,8 +197,7 @@ export type Bound = Bundle & {
 /**
  * What a rule writes: components by name (or `null` to remove one), with no
  * identity of its own — the bundle it matched determines which entity it is
- * about. A rule writes to the entity it matched and nowhere else; creating
- * other entities is still a hook's job.
+ * about. To write multiple entities use a declared rule's `emit` mapper.
  */
 export type Patch = Record<string, Comp | null>
 
