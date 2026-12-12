@@ -71,10 +71,13 @@ test('the home page links its studio, guides, look and pictures from the address
     let hero = home.querySelector('.Hero')!
     ok(hero.textContent!.includes(`$${custom.subtotal / 100}`))
     ok(hero.textContent!.includes(`${custom.pages}-page`))
-    for (let path of ['make-your-book', '#pdf', '#chat']) {
+    for (let path of ['#pdf', '#chat']) {
       ok(hero.querySelector(`a[href="${base}${path}"]`), path)
     }
-    let offer = home.querySelector(`#pricing a[href="${base}make-your-book"]`)
+    let chat = hero.querySelector('a.Button-go')!.getAttribute('href')
+    equal(chat, base + 'make-your-book')
+    ok(hrefs(home, '#faq details').includes(chat!))
+    let offer = home.querySelector(`#pricing a[href="${chat}"]`)
     equal(
       offer!.closest('article')!.querySelector('strong')!.textContent,
       `$${custom.subtotal / 100}`,

@@ -24,7 +24,7 @@ let MAKE = 'Help me make a book with PrintBound.'
 
 let HEAD = 'PrintBound — Custom picture books and book printing'
 let DESCRIPTION =
-  `We make a ${custom.pages}-page hardcover picture book from your words or photos for ${CUSTOM} plus shipping and tax. Or print a book from a PDF, ChatGPT or Claude.`
+  `Chat with our AI to create a ${custom.pages}-page hardcover picture book from your words or photos for ${CUSTOM} plus shipping and tax. Or print a book from a PDF, ChatGPT or Claude.`
 
 // What an engine reads of the page: no ratings or review counts until there
 // are some.
@@ -70,11 +70,11 @@ let PAGES = [
 let FAQ = [
   [
     'Do I need an AI account?',
-    'No. We can make a picture book from your words or photos, or you can upload a finished PDF. To print directly from a chat, connect PrintBound to ChatGPT, Claude or another AI that supports custom MCP connectors.',
+    'No. You can write a picture book with our AI here or upload a finished PDF. If you prefer to print directly from your own chat, connect PrintBound to ChatGPT, Claude or another AI that supports custom MCP connectors.',
   ],
   [
     'When do I see my preview?',
-    'For a custom book, you pay first. We write and illustrate your story, then you can look through every page and send us one list of small fixes. If you bring a finished book, you see the preview before you pay.',
+    'For a custom book, you can read sample pages and descriptions of the pictures in the chat. Change the draft until you’re ready to order. After payment, we illustrate the book and send a preview of every page. You can request one round of small fixes before you approve it. If you bring a finished book, you see the full preview before you pay.',
   ],
   [
     'Will pictures from ChatGPT look sharp in print?',
@@ -231,14 +231,18 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             Hero.Sub,
             {},
-            `We turn your words or photos into a ${custom.pages}-page hardcover picture book. We use AI to write and illustrate it. A person checks every page.`,
+            `Chat with our AI to turn your words or photos into a ${custom.pages}-page hardcover picture book. A person checks every page before printing.`,
           ),
           h(
             Hero.Note,
             {},
             h('strong', {}, CUSTOM),
             ' plus shipping and tax. No AI account needed.',
-            h('span', {}, 'Includes a preview and one round of small fixes.'),
+            h(
+              'span',
+              {},
+              'Includes a full preview and one round of small fixes.',
+            ),
           ),
           h(Hero.Actions, {}, make, pdf),
           h(
@@ -308,16 +312,16 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
         'ol',
         {},
         [
-          ['pen', 'Share your idea', 'Or bring a book from a chat or PDF.'],
+          ['pen', 'Write together', 'Read sample pages and revise the draft.'],
           [
             'book',
             'Check every page',
-            'Look through your book and approve it.',
+            'After you pay, review the full book.',
           ],
           [
             'parcel',
             'Get it in the mail',
-            'A person checks your book before printing.',
+            'We print and mail the book you approve.',
           ],
         ].map(([mark, name, detail]) =>
           h(
@@ -337,7 +341,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
         {},
         intro(
           'Print your own book',
-          'Start with a chat or PDF.',
+          'Bring a book from a chat or PDF.',
           'start-title',
         ),
         h(
@@ -354,7 +358,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
               'a',
               { href: to('#chat'), 'aria-controls': 'chat' },
               glyph('chat'),
-              'In a chat',
+              'My AI chat',
             ),
             h(
               'a',
@@ -531,7 +535,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
             CUSTOM,
             'We make your book.',
             '9 × 7 in',
-            `We write and illustrate your ${custom.pages}-page hardcover. Includes a preview and one round of small fixes.`,
+            `Write with our AI. We illustrate your ${custom.pages}-page hardcover and include a preview and one round of small fixes.`,
             'make-your-book',
             'Start my book',
           ], [
@@ -647,6 +651,18 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
         Band.Inner,
         {},
         h(Band.Title, { id: 'faq-title' }, 'Common questions.'),
+        h(
+          'details',
+          {},
+          h('summary', {}, 'Can I come back to my draft?'),
+          h(
+            'p',
+            {},
+            'Yes. We save your conversation. Use the same browser to ',
+            h('a', { href: to('make-your-book') }, 'return to your book'),
+            ' and keep working on it. Ask for changes until you’re ready to order.',
+          ),
+        ),
         ...FAQ.map(([question, answer]) =>
           h(
             'details',

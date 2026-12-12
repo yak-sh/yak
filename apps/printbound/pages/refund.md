@@ -18,8 +18,9 @@ Once your book is being printed, we can't refund it because you changed your
 mind or found a typo or mistake in what you sent us. If you send a finished
 book, look over the preview before you pay.
 
-For a custom picture book, you pay before we make it. Check every page in
-your preview and send any small fixes together in one round before you
+For a custom picture book, you can read sample pages and revise the draft
+before you pay. After payment, we send you a preview of the finished book.
+Check every page and send any small fixes together in one round before you
 approve it.
 
 ## When we refund or reprint.

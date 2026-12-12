@@ -16,9 +16,10 @@ PrintBound prints, binds and mails books. You can upload a finished book,
 send it through your AI assistant, or ask us to make a custom picture book
 from your words or photos. By placing an order, you agree to these Terms.
 
-**Custom picture books.** You pay before we start. We use OpenAI to write and
-illustrate the book. You get a preview and one round of small fixes. A person
-checks your book before it goes to the printer.
+**Custom picture books.** Work on the story with our AI assistant and read
+sample pages before you order. After payment, we illustrate the book and send
+you a full preview. You can ask for one round of small fixes. A person
+checks the book you approve before it goes to the printer.
 
 [Who can order](#eligibility) · [Your content](#yourcontent) ·
 [What we won't print](#prohibited) · [Refusing or canceling](#refuse) ·

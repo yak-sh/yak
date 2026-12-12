@@ -12,6 +12,10 @@ or your AI assistant send us only to make and print your book. We use your
 name, email, phone number and address only to handle your order. Our team
 sees your materials to make and check your book or help you with it.
 
+We save your conversation with our AI assistant so you can return to your
+draft and keep working on it. If you use a shared browser, others using it
+may also be able to open that conversation.
+
 Keep your custom book's review link private. Anyone with that link can see
 your order, request fixes and approve the book.
 
