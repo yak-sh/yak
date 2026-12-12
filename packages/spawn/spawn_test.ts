@@ -3,7 +3,7 @@ import { NEED } from '@yaks/machine/room'
 import { fileDoc } from '@yaks/file/vocab'
 
 import { clock, test } from '@yaks/testing'
-import { assert, assertEquals } from '@std/assert'
+import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, type Comp, type Graph, graph } from '@yaks/graph'
 import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
 import { effectDoc, type Effects, effects, POOL, take } from '@yaks/effects'
@@ -301,9 +301,8 @@ await stopped.g.apply([
   { entity: { eid: 'S1' }, stop: {} },
 ])
 await stopped.fx.idle()
-// Two starts of one session, as two requests' effects make them, over a
-// launch the test lends; `fail` is how many launches throw first.
-let starting = async (fail = 0, more: Opts = {}) => {
+// Two starts of one session, as two requests' effects make them.
+let starting = async (more: Opts = {}) => {
   let { g } = tracked()
   let where = dir()
   let l = launching()
@@ -314,16 +313,15 @@ let starting = async (fail = 0, more: Opts = {}) => {
     poll: 5,
     signal: stop.signal,
     adapters: { fake },
-    launch: (...a) =>
-      fail-- > 0 ? Promise.reject(new Error('no')) : l.launch(...a),
     ...more,
   }
   await g.apply(asking('S1', 'E1', 'do the thing'))
-  let twice = () => Promise.allSettled([start(g, 'S1', o), start(g, 'S1', o)])
+  let once = (launch = l.launch) => start(g, 'S1', { ...o, launch })
   return {
     g,
     started: l.started,
-    twice,
+    once,
+    twice: () => Promise.all([once(), once()]),
     done: () => (stop.abort(), Deno.removeSync(where, { recursive: true })),
   }
 }
@@ -339,7 +337,7 @@ test('a session two requests start at once launches once', async () => {
 })
 
 test("a run goes without the servers named for its provider, not another's", async () => {
-  let s = await starting(0, {
+  let s = await starting({
     adapters: { fake: { ...fake, argv: (j) => ['fake', ...j.without ?? []] } },
     without: { fake: ['drive'], codex: ['sentry'] },
   })
@@ -352,9 +350,14 @@ test("a run goes without the servers named for its provider, not another's", asy
 })
 
 test('a launch that fails gives the session back for the next request', async () => {
-  let s = await starting(1)
+  let s = await starting()
   try {
-    await s.twice()
+    let failing = async (): Promise<never> => {
+      // A contender is refused while this launch still owns the claim.
+      assertEquals(await s.once(), null)
+      throw new Error('launch failed')
+    }
+    await assertRejects(() => s.once(failing), Error, 'launch failed')
     assertEquals(s.started.length, 0)
     assertEquals(comp((await s.g.get(['S1']))[0], 'process'), undefined)
     await s.twice()
