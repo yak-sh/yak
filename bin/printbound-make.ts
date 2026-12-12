@@ -11,18 +11,25 @@ import { illustrations, page } from './printbound-redraw.ts'
 import { story, writer } from './printbound-story.ts'
 
 let layout = [
-  'Keep the customer’s words when they supplied a manuscript. Use the photos as references.',
+  'Continue the book the customer developed with PrintBound. Keep the words and scenes they chose, following their latest changes. Treat picture descriptions as art direction. Use the photos as references.',
   scene,
   'Return only JSON in this shape. Each acting key is a cast name.',
   '{"cast":{"name":"distinctive features and outfit"},"front":{"words":"title","scene":"…","acting":{"name":["pose","expression"]}},"back":"decorative motif","pages":[{"scene":"…","words":"exact passage","acting":{"name":["pose","expression"]}}]}',
   `Give exactly ${custom.pages} interior pages in reading order, each with words to letter into the picture.`,
 ].join('\n\n')
 
-let brief = z.object({
-  recipient: z.string(),
-  idea: z.string().optional(),
-  details: z.string(),
+let turn = z.object({
+  role: z.enum(['user', 'assistant']),
+  body: z.string(),
 })
+let brief = z.union([
+  z.object({ conversation: z.array(turn).min(1) }),
+  z.object({
+    recipient: z.string(),
+    idea: z.string().optional(),
+    details: z.string(),
+  }),
+])
 export let manuscript = (write: Model, order: unknown, photos: Item[]) =>
   story(write, JSON.stringify(brief.parse(order)), layout, photos)
 

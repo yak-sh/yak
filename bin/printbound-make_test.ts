@@ -28,12 +28,7 @@ let script = {
 }
 let book = panels(script, '/book')
 
-test('Astra receives the paid story idea and photos without contact details or private links', async () => {
-  let idea = {
-    recipient: 'Nell',
-    idea: 'A lost mitten.',
-    details: 'Her left hand is Midge.',
-  }
+let checkBrief = async (idea: object, order = idea) => {
   let photo = sample('Photo 1')
   let text = await manuscript(
     ({ model, items }) => {
@@ -48,10 +43,28 @@ test('Astra receives the paid story idea and photos without contact details or p
         items: [{ kind: 'assistant', text: JSON.stringify(script) }],
       })
     },
-    { ...idea, photos: ['private'], email: 'name@example.org' },
+    { ...order, photos: ['private'], email: 'name@example.org' },
     [photo],
   )
   equal(panels(JSON.parse(text), '/book').title, script.front.words)
+}
+
+test('Astra receives the paid story idea and photos without contact details or private links', () =>
+  checkBrief({
+    recipient: 'Nell',
+    idea: 'A lost mitten.',
+    details: 'Her left hand is Midge.',
+  }))
+
+test('the paid writer gets the sample pages and revisions in order', async () => {
+  let conversation = [
+    { role: 'user', body: 'Nell calls her left hand Midge.' },
+    { role: 'assistant', body: 'Page 2\nMidge!\nPicture: A blue mitten.' },
+    { role: 'user', body: 'Keep the words but make the mitten red.' },
+  ]
+  await checkBrief({ conversation }, {
+    conversation: conversation.map((line) => ({ ...line, id: 'private' })),
+  })
 })
 
 test('one print-quality pass from the two fixed references, resuming past completed images', async () => {
