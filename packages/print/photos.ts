@@ -117,7 +117,11 @@ export let readPhoto = (
   id: string,
 ): Promise<Response> => app.fetch(image(group, id))
 
-export let photoSize = async (app: Binding, group: string, id: string) => {
+export let photoSize = async (
+  app: Binding,
+  group: string,
+  id: string,
+): Promise<number | undefined> => {
   let response = await app.fetch(image(group, id), { method: 'HEAD' })
   if (response.status === 404) return
   await answered(response)
