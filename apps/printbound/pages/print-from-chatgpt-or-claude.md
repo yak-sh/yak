@@ -54,17 +54,23 @@ On a Claude Team or Enterprise account, an owner adds the connector once under
 
 <h2 id="ask">What to say.</h2>
 
-**A picture book in ChatGPT.** Make the pages first; our
-[free guide](make-a-picture-book-in-chatgpt) shows how to make them big enough
-to print, with the words drawn into the pictures. Then, in the same chat:
+**Starting a picture book.** Connect PrintBound before drawing so your
+assistant can read the [picture book guide](make-a-picture-book-in-chatgpt).
+If it can’t draw with the two reference pictures itself, it can write each
+prompt for an image tool. Bring the finished pictures back to the chat.
+
+```prompt Start a book
+Help me make a book with PrintBound.
+```
+
+**A finished picture book.** Ask for the preview in the chat with your images.
 
 ```prompt Ask for the book
 Print this as a picture book with PrintBound: use the pages we made, in order, with the cover we made as the front. Show me a preview, then a quote for one hardcover.
 ```
 
 **A book of words.** A memoir, a collection of recipes or a story you wrote
-together prints as a 6×9 paperback, from $23.99. Claude doesn't draw pictures,
-so a book made in Claude prints this way. Say:
+together prints as a 6×9 paperback, from $23.99. Say:
 
 ```prompt Ask for the paperback
 Put what we wrote together into a book and print it as a paperback with PrintBound. Show me a preview, then a quote for one copy.

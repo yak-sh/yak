@@ -130,5 +130,5 @@ picture stretched to fill a page stays blurry, and the words in it blur first.
 PrintBound checks every picture at its printed size and tells you which pages
 are too small before you can order. The fix is to make those pages again at
 about 2784 × 2176 pixels; the
-[character sheet](make-a-picture-book-in-chatgpt#style-sheet) keeps them
+[reference pictures](make-a-picture-book-in-chatgpt#style-sheet) keep them
 matching the rest of the book.

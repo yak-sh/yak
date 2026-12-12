@@ -8,6 +8,7 @@ import { address, root, signIn } from '@yaks/store/request'
 import { stylesheets } from './look/links.ts'
 import { draw, framed, type Framing, pageFile } from './site/frame.ts'
 import { Home, HomeHead } from './site/home.ts'
+import { story, storybook } from './storybook.ts'
 import { Guide, read } from './site/doc.ts'
 import { SEND, Send } from './site/send.ts'
 import pictureBook from './pages/make-a-picture-book-in-chatgpt.md' with {
@@ -29,7 +30,7 @@ type Files = { fetch(path: string): Promise<Response> }
 
 // The guide's Markdown is part of the same release as its renderer.
 let guides = {
-  'make-a-picture-book-in-chatgpt': pictureBook,
+  'make-a-picture-book-in-chatgpt': pictureBook.replace('__STORY__', story),
   'print-your-chatgpt-book': chatgptBook,
   'print-from-chatgpt-or-claude': assistants,
   'can-you-print-ai-images': aiImages,
@@ -127,7 +128,10 @@ let answers: Record<
         let file = await files.fetch('/public/' + name)
         if (!file.ok) return file
         return new Response(
-          (await file.text()).replaceAll('__APP_BASE__', base),
+          (await file.text()).replaceAll('__APP_BASE__', base).replace(
+            '__STORYBOOK__',
+            storybook,
+          ),
           { headers: { 'content-type': type + '; charset=utf-8' } },
         )
       },

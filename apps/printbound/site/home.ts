@@ -18,6 +18,7 @@ let MCP = 'https://printbound.net/mcp'
 
 // What a visitor tells their AI to print a book.
 let SAY = 'Print my book with PrintBound.'
+let MAKE = 'Help me make a book with PrintBound.'
 
 let HEAD = 'PrintBound — Print the book you make with AI'
 let DESCRIPTION =
@@ -358,9 +359,10 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
               h('a', { href: to(setup + '#chatgpt') }, 'ChatGPT'),
               ' or ',
               h('a', { href: to(setup + '#claude') }, 'Claude'),
-              '. Then paste this into the chat where you made your book.',
+              '. Paste the request that fits your book.',
             ),
-            h(Copy, { label: 'Your print request', text: SAY, mod: 'say' }),
+            h(Copy, { label: 'I have a book', text: SAY, mod: 'say' }),
+            h(Copy, { label: 'I’m starting a book', text: MAKE, mod: 'say' }),
             h(
               'details',
               {},
@@ -484,7 +486,9 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
             h(Copy, {
               label: 'Start a new chat',
               text:
-                'Help me write a picture book about Maya exploring a moonlit garden with a firefly.',
+                `${MAKE} A picture book for Maya called “Maya and the Moon Garden” about Maya exploring a moonlit garden with a firefly. Ask me three questions so the book feels personal. Then propose a page-by-page outline. Before drawing, read PrintBound’s storybook_guide or ${
+                  to('llms.txt')
+                } and follow it from the outline through the covers.`,
             }),
             arc(to(guide), 'Read the picture book guide'),
           ),

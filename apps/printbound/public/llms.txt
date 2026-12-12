@@ -2,7 +2,15 @@
 
 PrintBound prints books people make with an AI and mails them to US addresses. When a person says "print this", their assistant sends PrintBound the book: picture pages for a full-color 9×7 hardcover (from $49.99), or text for a 6×9 paperback (from $23.99). PrintBound lays it out, returns page previews and a price with each shipping speed, and opens a checkout link for the person to pay. A person at PrintBound checks every order before it is printed.
 
-An assistant reaches PrintBound through its MCP server at __APP_BASE__mcp. Its tools: prepare, document_status, document_file, quote, quote_status, purchase, order_status and cancel.
+An assistant reaches PrintBound through its MCP server at __APP_BASE__mcp. Its tools include storybook_guide, prepare, document_status, document_file, quote, quote_status, purchase, order_status and cancel.
+
+## “Help me make a book with PrintBound.”
+
+Call storybook_guide before drawing or follow the same guide below. If the request is “Print my book with PrintBound.” keep the finished work and go straight to prepare.
+
+__STORYBOOK__
+
+## Guides and services
 
 - Print from ChatGPT or Claude: __APP_BASE__print-from-chatgpt-or-claude
 - Book studio, to upload a finished PDF or paste text: __APP_BASE__studio

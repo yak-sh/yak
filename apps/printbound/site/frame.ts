@@ -185,6 +185,7 @@ export let Head: FunctionComponent<About & { data?: unknown }> = (
     h('title', {}, head),
     description && h('meta', { name: 'description', content: description }),
     h('link', { rel: 'canonical', href: to(path) }),
+    h('link', { rel: 'help', type: 'text/plain', href: to('llms.txt') }),
     h('meta', { property: 'og:type', content: 'website' }),
     h('meta', { property: 'og:site_name', content: 'PrintBound' }),
     h('meta', { property: 'og:title', content: head }),

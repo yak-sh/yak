@@ -2,6 +2,7 @@ import type { Environment as Printing } from '@yaks/print/runtime'
 import { SERVICE } from '@yaks/print/service'
 import { InputError } from '@yaks/print/refusal'
 import { DocumentInputError } from '@yaks/print/document'
+import { storybook } from './storybook.ts'
 import { site } from './site.ts'
 import { seller } from './request.ts'
 import { relative } from '@yaks/store/request'
@@ -28,6 +29,7 @@ let answer = async (request: Request, env: Environment) => {
   try {
     request = relative(request)
     let path = new URL(request.url).pathname
+    if (path === '/service/storybook_guide') return new Response(storybook)
     if (path === '/preview') {
       let { previewDoor } = await import('./preview.ts')
       return await previewDoor(request, env)

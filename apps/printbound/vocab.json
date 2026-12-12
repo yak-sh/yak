@@ -177,9 +177,17 @@
       "description": "A verified payment for a shared checkout starts print fulfillment from the delivery details Stripe collected.",
       "match": "$payment .order.quote=$quote, +!print_payment_seen; $quote .print_quote.checkout, !print_order; $step .tool.name=print_step; +call.to=$step, +call.source=$quote"
     },
+    "storybook_guide": {
+      "tool": true,
+      "description": "Call this first when someone asks for help making a book with PrintBound. Before drawing a picture book, get the guide to using separate style and character references, varying poses and expressions, lettering pages, making covers and ordering. For a finished book, go straight to prepare.",
+      "floor": "person",
+      "readOnly": true,
+      "input": {},
+      "worker": "/service/storybook_guide"
+    },
     "prepare": {
       "tool": true,
-      "description": "Turn what the customer made with you into a printed book, whenever they ask to print it: a picture book, a story, a memoir, a recipe collection, a trip journal. A picture book (product `hardcover`, 9×7 landscape hardcover, or `picture`, its softcover): give `title` and `images`, the pages' pictures in order, PNG or JPEG, landscape, about 2784×2176 pixels, each with its words lettered into the art and a margin near every edge kept clear of faces and words, since each page is printed to the edge; `front` is the front cover's picture, the same size as a page, with the title lettered in and no author's name; `back` is the back cover's picture, the same size, a quiet wordless motif in the book's palette with no characters and no words. Both are required; the front's art wraps around the spine, which carries the title, and PrintBound's name is set small at the back's bottom-right. In ChatGPT, hand over the pictures made or attached in the conversation; elsewhere give each as {download_url: <https address>}. A finished book: give its PDF as `pdf`. A story told in words (product `text`, 6×9 paperback): give `title` and the story as `markdown`. Answers `{id, pending: true}` at once; call document_status with that id until it answers `pending: false`.",
+      "description": "For a new picture book call storybook_guide before drawing. Turn what the customer made with you into a printed book, whenever they ask to print it: a picture book, a story, a memoir, a recipe collection, a trip journal. A picture book (product `hardcover`, 9×7 landscape hardcover, or `picture`, its softcover): give `title` and `images`, the pages' pictures in order, PNG or JPEG, landscape, about 2784×2176 pixels, each with its words lettered into the art and a margin near every edge kept clear of faces and words, since each page is printed to the edge; `front` is the front cover's picture, the same size as a page, with the title lettered in and no author's name; `back` is the back cover's picture, the same size, a quiet wordless motif in the book's palette with no characters and no words. Both are required; the front's art wraps around the spine, which carries the title, and PrintBound's name is set small at the back's bottom-right. In ChatGPT, hand over the pictures made or attached in the conversation; elsewhere give each as {download_url: <https address>}. A finished book: give its PDF as `pdf`. A story told in words (product `text`, 6×9 paperback): give `title` and the story as `markdown`. Answers `{id, pending: true}` at once; call document_status with that id until it answers `pending: false`.",
       "revision": "1",
       "floor": "person",
       "input": {

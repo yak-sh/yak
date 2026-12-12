@@ -124,6 +124,7 @@ function keepsakes() {
   const heading = one('strong', cloth)
   const buttons = all('[data-genre]')
   const prompt = one('.Inspiration .Prompt_Text')
+  const picture = prompt.textContent
   const more = one('.Inspiration .Thread')
   more.dataset.picture = more.href
   more.dataset.printing = new URL('print-your-chatgpt-book', more.href).href
@@ -142,14 +143,11 @@ function keepsakes() {
     while (heading.offsetHeight > cloth.offsetWidth * .32 && size > 7) {
       heading.style.setProperty('--letters', --size + 'cqi')
     }
-    const workingTitle = selected === 0 ? title + ' ' + subtitle : subtitle
-    const subject = selected === 0
-      ? title + ' exploring a moonlit garden with a firefly'
-      : about
-    prompt.textContent = 'Help me make a ' + kind.toLowerCase() + ' for ' +
-      title +
-      ' called “' + workingTitle + '.” It’s about ' + subject +
-      '. Ask me three questions first so the book feels personal. Then propose a page-by-page outline.'
+    prompt.textContent = selected === 0
+      ? picture.replaceAll(placeholder, () => title)
+      : 'Help me make a ' + kind.toLowerCase() + ' for ' + title +
+        ' called “' + subtitle + '.” It’s about ' + about +
+        '. Ask me three questions first so the book feels personal. Then propose a page-by-page outline.'
     const link = one('.Inspiration .Thread')
     link.href = selected === 0 ? link.dataset.picture : link.dataset.printing
     link.firstChild.textContent = selected === 0
