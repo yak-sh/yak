@@ -13,6 +13,7 @@ import {
   detached,
   graph,
   guard,
+  mint,
   type Reads,
   type Storage,
 } from '@yaks/graph'
@@ -838,6 +839,26 @@ test("a run's write owes a generation on, and the chain stops at depth", async (
   // post that one wrote is past the depth and owes nothing.
   assertEquals(a.ran.sort(), ['p', 'p+', 'p++'])
   assertEquals((await rows(a.g, '.post')).length, 4)
+})
+
+test('a replacement worker resumes at the recorded generation', async () => {
+  let s = store()
+  let worker = () => {
+    let a = proc(s, { depth: 3, defer: true })
+    a.fx.handle({
+      post_note: (_, _tx, write) => write([post(mint())]),
+    })
+    return a
+  }
+  let first = worker()
+  await first.g.apply([post('p')])
+  await first.fx.work(first.g, undefined, { passes: 3 })
+  await first.fx.stop()
+  let next = worker()
+  assertEquals((await rows(next.g)).map((r) => r.generation), [3])
+  await next.fx.work(next.g)
+  assertEquals((await rows(next.g, '.post')).length, 5)
+  assertEquals(await owed(next.g), [])
 })
 
 // What a process that died left behind: its presence and a claim, both still

@@ -123,6 +123,7 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
     // store's own write.
     effects: (host, disabled) =>
       effects(host.vocab, {
+        depth: host.config.depth,
         singleOwner: true,
         startup: 'join',
         defer: (handler) => handler != 'session_tool',

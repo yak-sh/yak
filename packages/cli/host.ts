@@ -957,6 +957,7 @@ let composed = async (
           write: (b) => built.graph.apply(b, { trusted: true }),
           owner: built.me,
           lease: config.lease,
+          depth: config.depth,
           gone: built.gone,
           // How busy a worker says its process is (@yaks/effects worker).
           cpu: () => {

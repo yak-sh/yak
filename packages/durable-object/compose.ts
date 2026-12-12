@@ -224,6 +224,7 @@ let bound = (object: Durable, assembly: Assembly, report: Spec['report']) => {
     },
     effects: (host, disabled) =>
       effects(host.vocab, {
+        depth: host.config.depth,
         disabled,
         singleOwner: true,
         defer: true,

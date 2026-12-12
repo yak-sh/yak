@@ -1008,6 +1008,32 @@ let pooled = (effects: Plugged['effects']): Plugged => ({
   effects,
 })
 
+let cascade = await compose(
+  { db: ':memory:', plugins: ['shop'], depth: 3 },
+  only({
+    shop: pooled({
+      effects: () => ({
+        book_seen: (_, _tx, write) =>
+          write([{ entity: { eid: mint() }, book: { title: 'Again' } }]),
+      }),
+    }),
+  }),
+)
+test('the configured depth lets generation three run and stops a cycle there', async () => {
+  try {
+    await cascade.graph.apply([{
+      entity: { eid: mint() },
+      book: { title: 'One' },
+    }])
+    await cascade.fx.work(cascade.graph)
+    await cascade.fx.idle()
+    assertEquals((await cascade.graph.read('.book')).length, 5)
+    assertEquals(await cascade.graph.read('.effect'), [])
+  } finally {
+    await cascade.close()
+  }
+})
+
 test('a declared effect with no handler owes no run in a composed host', async () => {
   let host = await compose(
     { db: ':memory:', plugins: ['shop'] },

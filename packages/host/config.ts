@@ -87,6 +87,9 @@ export type Config = {
    * expires, which is how a second long-running process takes over without
    * anybody having to reap the first. */
   lease?: number
+  /** Last generation of writes that can trigger effects. Client writes are
+   * generation zero. Each effect adds one. Defaults to two. */
+  depth?: number
   /** whether this process runs its duties: the effect pool, each plugin's
    * `./service`, and the start-up passes a plugin holds a lease for (default
    * true). `false` takes no lease, works no effects and runs none of them, so
