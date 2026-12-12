@@ -71,6 +71,16 @@ export type Service = (
   args: Record<string, unknown>,
   caller: Who,
 ) => Promise<unknown>
+
+export class PreparationRefusal extends Refusal {
+  constructor(
+    message: string,
+    public reason: 'missing_source' | 'changed_source' | 'composition',
+  ) {
+    super(message)
+  }
+}
+
 // A book without uploads keeps the revision it had before uploads existed.
 export let revision = (book: Book) => {
   let s = book.book_source
@@ -232,8 +242,9 @@ export let studio = (db: Store, service: Service) => {
     async prepare(id: unknown, caller: Who) {
       let book = await owned(id, caller), s = book.book_source
       if (!s.pdf && !s.markdown.trim()) {
-        throw new Refusal(
-          'Paste your conversation or Markdown, or upload your finished PDF, before preparing the book.',
+        throw new PreparationRefusal(
+          'Your draft is saved. Upload your finished PDF or paste your text, then choose Preview my book.',
+          'missing_source',
         )
       }
       // A finished PDF is a hardcover: its own cover, or its first page, on
@@ -255,7 +266,7 @@ export let studio = (db: Store, service: Service) => {
         ...content,
       }, caller) as Document | { id: string; pending: true }
       if ('error' in document && document.error) {
-        throw new Refusal(String(document.error))
+        throw new PreparationRefusal(String(document.error), 'composition')
       }
       if (document?.pending) {
         await write(book, {
@@ -281,8 +292,9 @@ export let studio = (db: Store, service: Service) => {
       let book = await owned(id, caller), pending = book.book_preparation
       if (!pending) return book.book_prepared?.document ?? null
       if (pending.source !== revision(book)) {
-        throw new Refusal(
-          'Your source changed. Prepare the saved edition again.',
+        throw new PreparationRefusal(
+          'Your draft changed. Choose Preview my book again.',
+          'changed_source',
         )
       }
       let document = await service('document_status', {
@@ -290,7 +302,7 @@ export let studio = (db: Store, service: Service) => {
       }, caller) as Document | { id: string; pending: true }
       if (document.pending) return document
       if ('error' in document && document.error) {
-        throw new Refusal(String(document.error))
+        throw new PreparationRefusal(String(document.error), 'composition')
       }
       if (!document.revision || !document.pages?.length) {
         throw new Error('Preparation returned no reviewable document.')

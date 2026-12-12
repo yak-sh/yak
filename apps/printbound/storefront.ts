@@ -1,7 +1,12 @@
 import { type Binding, identifier, Refusal, store } from '@yaks/store'
 import { principal, who } from '@yaks/store/caller'
 import { root } from '@yaks/store/request'
-import { type Attached, type Service, studio } from './source.ts'
+import {
+  type Attached,
+  PreparationRefusal,
+  type Service,
+  studio,
+} from './source.ts'
 import { stored } from '@yaks/print/render'
 import { createPreview, revokePreview } from './preview.ts'
 
@@ -33,6 +38,46 @@ let kind = (role: Attached, bytes: Uint8Array) => {
 let STUDIO_MOST = 25 * 1024 * 1024
 let TOO_LARGE =
   'The studio takes files up to 25 MB. Send a bigger book at printbound.net/send-your-book and we’ll set it up by hand.'
+
+let refusals = {
+  missing_source: 'Studio preparation needs a PDF or text',
+  changed_source: 'Studio draft changed during preparation',
+  composition: 'Studio composition refused a preparation',
+  request: 'Studio preparation request was refused',
+}
+
+let reportRefusal = async (
+  app: Binding,
+  request: Request,
+  route: string,
+  error: Refusal,
+) => {
+  let reason: keyof typeof refusals = error instanceof PreparationRefusal
+    ? error.reason
+    : 'request'
+  let message = refusals[reason]
+  try {
+    let response = await app.fetch('/report', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        type: 'worker',
+        page: new URL('studio/' + route, root(request)).href,
+        message: `${message} (${error.status})`,
+        mechanism: 'catch',
+      }),
+    })
+    if (!response.ok) {
+      throw new Error(`Report door answered ${response.status}`)
+    }
+  } catch (failure) {
+    console.error('Could not report studio preparation refusal', {
+      route,
+      reason,
+      failure,
+    })
+  }
+}
 
 export type Env = { APP: Binding; STORE: Binding; FILES: Binding }
 export let storefront = async (
@@ -148,6 +193,11 @@ export let storefront = async (
     return Response.json(result)
   } catch (error) {
     if (!(error instanceof Refusal)) throw error
+    if (
+      (route === 'prepare' || route === 'preparation') && error.status === 422
+    ) {
+      await reportRefusal(env.APP, request, route, error)
+    }
     return Response.json({ error: error.message }, {
       status: error.status,
       headers: { 'cache-control': 'private, no-store' },

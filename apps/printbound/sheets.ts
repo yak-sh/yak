@@ -219,6 +219,7 @@ let Source = ({ book, on }: { book: Row | null; on: Does }) => {
   return h(
     Card,
     {},
+    h(Upload, { book, on }),
     h(
       Form,
       { 'data-source': '', onInput: on.typed, onSubmit: on.keep },
@@ -255,7 +256,6 @@ let Source = ({ book, on }: { book: Row | null; on: Does }) => {
         ),
       ),
     ),
-    h(Upload, { book, on }),
   )
 }
 
@@ -512,8 +512,10 @@ let Receipt = ({ receipt: r, on }: { receipt: Ordered; on: Does }) =>
 
 /** The line the desk says back, a refusal in the negative. The line is there
  * whether or not anything is said, so what comes to be said in it is heard. */
-export let Said: FunctionComponent<{ text: string; bad: boolean }> = (
-  { text, bad },
+export let Said: FunctionComponent<
+  { text: string; bad: boolean; sendBook: boolean }
+> = (
+  { text, bad, sendBook },
 ) =>
   h(
     Desk.Said,
@@ -522,6 +524,15 @@ export let Said: FunctionComponent<{ text: string; bad: boolean }> = (
       Notice,
       { role: 'status', 'aria-live': 'polite', mod: bad && 'negative' },
       text || null,
+      sendBook &&
+        [
+          ' ',
+          h(
+            'a',
+            { href: 'send-your-book' },
+            'Send us your PDF for a hand check.',
+          ),
+        ],
     ),
   )
 

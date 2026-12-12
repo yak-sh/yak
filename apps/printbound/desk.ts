@@ -46,6 +46,8 @@ export type Page = {
 }
 
 let KEPT = 'That didn’t go through. Your text is still here.'
+let RETRY = 'Your draft is saved. Choose Preview my book to try again.'
+class PreparationError extends Error {}
 /** How long after a typed word its save is sent, in ms. */
 let PACE = 400
 /** How long a book being prepared waits to be asked after again, in ms. */
@@ -73,15 +75,15 @@ let asking =
         }
         : {},
     )
-    let body = await response.json()
-    if (!response.ok) {
-      throw new Error(
-        typeof body.error === 'string'
-          ? body.error
-          : body.error?.message || KEPT,
-      )
+    if (response.ok) return await response.json()
+    let body = await response.json().catch(() => null)
+    let message = typeof body?.error === 'string'
+      ? body.error
+      : body?.error?.message
+    if (name === 'prepare' || name === 'preparation') {
+      throw new PreparationError(message || RETRY)
     }
-    return body
+    throw new Error(message || KEPT)
   }
 
 // Signing in comes back to the book that is open, wherever the studio has
@@ -118,18 +120,20 @@ export let start = async (root: Element, page: Page) => {
   // between repaints the line alone and leaves every field as typed.
   // preact draws beside what it did not draw, so the page's placeholder is
   // cleared before the first.
-  let sheet: ComponentChild = null, said = { text: '', bad: false }, drawn = 0
+  let sheet: ComponentChild = null, drawn = 0
+  let silent = { text: '', bad: false, sendBook: false }, said = silent
   let blank = true
   let paint = () => {
     if (blank) root.replaceChildren()
     blank = false
     render(h(Fragment, {}, sheet, h(Said, said)), root)
   }
-  let tell = (text: string, bad = false) => {
-    said = { text, bad }
+  let tell = (text: string, bad = false, sendBook = false) => {
+    said = { text, bad, sendBook }
     paint()
   }
-  let fail = (error: Error) => tell(error.message, true)
+  let fail = (error: Error) =>
+    tell(error.message, true, error instanceof PreparationError)
   let show = (next: ComponentChild) => {
     sheet = next
     paint()
@@ -231,7 +235,7 @@ export let start = async (root: Element, page: Page) => {
         return
       }
       if (pageId !== id) return
-      said = { text: '', bad: false }
+      said = silent
       await open()
     }
     return ask

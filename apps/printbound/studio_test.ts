@@ -460,6 +460,25 @@ studio(
   },
 )
 
+studio(
+  'keeps the draft open and shows the preparation refusal and PDF help',
+  await desk('/book/a', {
+    prepare: () => ({ pending: true }),
+    preparation: () => ({ error: 'Use a sharper picture on page 2.' }),
+  }),
+  async (d) => {
+    d.type('markdown', 'The book stays here.')
+    await d.press('Preview my book')
+    equal(d.field('markdown').value, 'The book stays here.')
+    equal(d.said()?.includes('Use a sharper picture on page 2.'), true)
+    equal(
+      d.root.querySelector('[role=status] a')?.getAttribute('href'),
+      'send-your-book',
+    )
+    equal(d.pressable('Preview my book').disabled, false)
+  },
+)
+
 let refusals = [{ error: 'Sign in to save.' }, { error: {} }]
 studio(
   'says a refusal in its words, or that the text is kept',
