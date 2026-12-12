@@ -1172,9 +1172,13 @@ html:has(.Reader[open]) {
     animation: liftGlyph .48s var(--ease);
   }
   @keyframes liftGlyph {
-    45% { transform: translateY(-3px) rotate(-8deg); }
+    45% {
+      transform: translateY(-3px) rotate(-8deg);
+    }
   }
 }
 @media (max-width:600px) {
-  .Moon .Hero_Actions .Button { min-height: 47px; }
+  .Moon .Hero_Actions .Button {
+    min-height: 47px;
+  }
 }

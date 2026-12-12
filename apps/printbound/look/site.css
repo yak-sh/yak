@@ -122,9 +122,16 @@ a:hover {
   color: #fff6e4;
   text-decoration: none;
 }
-.Wordmark:hover { color: #fff6e4; }
-.Wordmark_Mark { display: inline-flex; }
-.Wordmark_Mark svg { height: auto; overflow: visible; }
+.Wordmark:hover {
+  color: #fff6e4;
+}
+.Wordmark_Mark {
+  display: inline-flex;
+}
+.Wordmark_Mark svg {
+  height: auto;
+  overflow: visible;
+}
 .Wordmark_Text {
   font-family: var(--display);
   font-optical-sizing: auto;
@@ -151,20 +158,28 @@ a:hover {
     transform-box: fill-box;
     transform-origin: center;
   }
-  .Wordmark:is(:hover,:focus-visible) .Dust { animation-delay: .13s; }
+  .Wordmark:is(:hover,:focus-visible) .Dust {
+    animation-delay: .13s;
+  }
   @keyframes lightUp {
-    40% { transform: translateY(-4px) scale(1.24); filter: drop-shadow(0 0 4px #f9c358); }
+    40% {
+      transform: translateY(-4px) scale(1.24);
+      filter: drop-shadow(0 0 4px #f9c358);
+    }
   }
 }
 
 /* One continuous night sky above the garden, with a gilt rule. */
-:root { --mast: 76px; }
+:root {
+  --mast: 76px;
+}
 .Mast {
   position: sticky;
   top: 0;
   z-index: 50;
   color: #fff5df;
-  background: radial-gradient(ellipse at 23% -65%,#20346988,transparent 60%),#07122df7;
+  background: radial-gradient(ellipse at 23% -65%,#20346988,transparent
+    60%),#07122df7;
   backdrop-filter: blur(12px);
   box-shadow: 0 1px 0 #dfae5736;
 }
@@ -173,7 +188,8 @@ a:hover {
   position: absolute;
   inset: auto 0 -1px;
   height: 1px;
-  background: linear-gradient(90deg,transparent,#e3bb765e 18%,#d2a9581a 54%,#e3bb765c 91%,transparent);
+  background: linear-gradient(90deg,transparent,#e3bb765e 18%,#d2a9581a
+    54%,#e3bb765c 91%,transparent);
 }
 .Mast_Inner {
   display: flex;
@@ -197,7 +213,9 @@ a:hover {
   text-decoration: none;
   white-space: nowrap;
 }
-.Mast_Link-quiet { color: #e0e5ff; }
+.Mast_Link-quiet {
+  color: #e0e5ff;
+}
 .Mast_Link::after {
   content: '';
   position: absolute;
@@ -207,9 +225,16 @@ a:hover {
   transform: scaleX(0);
   transition: transform .25s var(--ease);
 }
-.Mast_Link:hover { color: #ffd989; }
-.Mast_Link:hover::after { transform: scaleX(1); }
-.Mast a:focus-visible { outline-color: #ffda93; outline-offset: 4px; }
+.Mast_Link:hover {
+  color: #ffd989;
+}
+.Mast_Link:hover::after {
+  transform: scaleX(1);
+}
+.Mast a:focus-visible {
+  outline-color: #ffda93;
+  outline-offset: 4px;
+}
 .Mast .Button {
   padding: .64rem 1.28rem;
   min-height: 42px;
@@ -223,24 +248,53 @@ a:hover {
   background: #172343;
 }
 @media (max-width: 1130px) {
-  .Mast_Inner { padding-inline: var(--pad); width: 100%; }
-  .Mast_Nav { gap: 1.12rem; }
-  .Mast_Link { font-size: .97rem; }
+  .Mast_Inner {
+    padding-inline: var(--pad);
+    width: 100%;
+  }
+  .Mast_Nav {
+    gap: 1.12rem;
+  }
+  .Mast_Link {
+    font-size: .97rem;
+  }
 }
 @media (max-width: 940px) {
-  .Mast_Link:not(.Mast_Link-quiet) { display: none; }
+  .Mast_Link:not(.Mast_Link-quiet) {
+    display: none;
+  }
 }
 @media (max-width: 600px) {
-  :root { --mast: 66px; }
-  .Mast_Link-quiet { display: none; }
-  .Mast_Inner { padding-inline: 4.6%; gap: 8px; }
-  .Wordmark { gap: .38rem; }
-  .Wordmark_Mark svg { width: clamp(30px,9.7vw,43px); }
-  .Wordmark_Text { font-size: clamp(1.19rem,5.85vw,1.6rem); }
-  .Mast .Button { padding: .53rem 1rem; min-height: 39px; font-size: .9rem; }
+  :root {
+    --mast: 66px;
+  }
+  .Mast_Link-quiet {
+    display: none;
+  }
+  .Mast_Inner {
+    padding-inline: 4.6%;
+    gap: 8px;
+  }
+  .Wordmark {
+    gap: .38rem;
+  }
+  .Wordmark_Mark svg {
+    width: clamp(30px,9.7vw,43px);
+  }
+  .Wordmark_Text {
+    font-size: clamp(1.19rem,5.85vw,1.6rem);
+  }
+  .Mast .Button {
+    padding: .53rem 1rem;
+    min-height: 39px;
+    font-size: .9rem;
+  }
 }
 @media (max-width: 360px) {
-  .Mast .Button { padding-inline: .73rem; font-size: .85rem; }
+  .Mast .Button {
+    padding-inline: .73rem;
+    font-size: .85rem;
+  }
 }
 
 /* A band of a page. */

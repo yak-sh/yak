@@ -318,4 +318,3 @@ export let framed = (
     set('<!--foot-->', draw(base, h(Bottom, { base }))),
   ].reduce((page, fill) => fill(page), file)
 }
-
