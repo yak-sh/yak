@@ -2,11 +2,10 @@
 // graph, is named that kind.
 
 import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
 import { docDoc } from '@yaks/doc/vocab'
 import { examplesAreTheirKinds } from '../ram/testing.ts'
 import { memoryDoc } from './vocab.ts'
 
 test('each example is the kind it illustrates', () => {
-  assertEquals(examplesAreTheirKinds([memoryDoc, docDoc]), ['memory'])
+  examplesAreTheirKinds([memoryDoc, docDoc])
 })

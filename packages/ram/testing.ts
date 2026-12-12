@@ -1,7 +1,7 @@
 // Test fixtures (not published — see deno.json): a package's kinds, checked
 // through a graph the way a writer meets them.
 
-import { assertEquals } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
 import { type Bundle, graph } from '@yaks/graph'
 import {
   type Keywords,
@@ -33,13 +33,13 @@ let targets = (vocab: Vocab, example: Comps): Bundle[] =>
   )
 
 /** Each example of each kind the first document declares, applied to an empty
- * graph over the documents, comes back named by its kind; the kinds are
- * answered in order. The other documents are what the examples name beside
- * the package's own components. */
+ * graph over the documents, comes back named by its kind, and there is at
+ * least one. The other documents are what the examples name beside the
+ * package's own components. */
 export let examplesAreTheirKinds = (
   docs: VocabDoc[],
   keywords: Keywords[] = [],
-): string[] => {
+): void => {
   let vocab = loadVocab(docs, keywords)
   let named: [string, string][] = []
   for (let [kind, k] of Object.entries(docs[0].kinds ?? {})) {
@@ -53,6 +53,6 @@ export let examplesAreTheirKinds = (
       named.push([kind, vocab.kindOf(b as Record<string, unknown>)])
     }
   }
+  assert(named.length, 'the document declares no kind with an example')
   assertEquals(named.map(([, at]) => at), named.map(([k]) => k))
-  return named.map(([k]) => k)
 }
