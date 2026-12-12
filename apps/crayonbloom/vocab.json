@@ -317,6 +317,9 @@
         },
         "pages": {
           "type": "array"
+        },
+        "reply": {
+          "type": "string"
         }
       }
     },
@@ -841,6 +844,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "sources": {
+          "type": "object"
         }
       }
     },
@@ -854,6 +860,45 @@
           "items": {
             "type": "string"
           }
+        }
+      }
+    },
+    "book_chat": {
+      "component": true,
+      "type": "object",
+      "properties": {
+        "lines": {
+          "type": "array"
+        },
+        "pending": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "private": {
+          "type": "boolean"
+        }
+      }
+    },
+    "story_turn": {
+      "component": true,
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string"
+        }
+      }
+    },
+    "turn_photos": {
+      "component": true,
+      "type": "object",
+      "properties": {
+        "photos": {
+          "type": "array"
         }
       }
     }

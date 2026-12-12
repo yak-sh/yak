@@ -37,6 +37,7 @@ let selected = [
   'coloring_book',
   'character_art',
   'book_photos',
+  'book_chat',
   'drawing',
   'book_print_review',
   'book_print_quote',
@@ -172,7 +173,41 @@ export let atelier = (db: Store, io: AtelierIO) => {
     }
     return { look, swatch: row.swatch as { attempt: number } | undefined }
   }
+  let request = async (
+    book: Book,
+    row: Book | Page,
+    prompt: string,
+    extra: Record<string, unknown> = {},
+  ): Promise<Bundle> => {
+    let photos = originals(book),
+      input = inputOf(book, row),
+      page = 'coloring_page' in row
+    return {
+      entity: row.entity,
+      ...io.preview
+        ? {
+          [page ? 'artwork' : 'character_art']: {
+            ...await io.preview(input),
+            input,
+            ...photos && page ? { private: true } : {},
+          },
+        }
+        : {
+          drawing: { prompt, input, attempt: row.drawing?.attempt ?? 0 },
+          photo_drawing: photos ? { photos } : null,
+          ...extra,
+        },
+      $was: was(row, [page ? 'coloring_page' : 'coloring_book']),
+    }
+  }
+  let sheet = async (book: Book, look?: Style) =>
+    request(
+      book,
+      book,
+      characterPrompt(book, look ?? (await style(book)).look),
+    )
   return {
+    sheet,
     owned,
     pages,
     async shelf(caller: Who) {
@@ -376,38 +411,8 @@ export let atelier = (db: Store, io: AtelierIO) => {
         story = !!book.book_photos || book.coloring_book.mode !== 'free',
         pending = all.filter((p) => !current(book, p) && !p.page_drawing),
         scenes = pending.filter((p) => !p.coloring_page.activity),
-        sheet = fingerprint(book),
+        sheetInput = fingerprint(book),
         changes: Bundle[] = []
-      let ask = async (
-        row: Book | Page,
-        prompt: string,
-        extra: Bundle | Record<string, unknown> = {},
-      ) => {
-        let photos = originals(book),
-          input = inputOf(book, row),
-          name = 'coloring_page' in row ? 'coloring_page' : 'coloring_book',
-          art = io.preview &&
-            {
-              ...await io.preview(input),
-              input,
-              ...photos && name === 'coloring_page' ? { private: true } : {},
-            }
-        changes.push({
-          entity: row.entity,
-          ...art
-            ? { [name === 'coloring_page' ? 'artwork' : 'character_art']: art }
-            : {
-              drawing: {
-                prompt,
-                input,
-                attempt: row.drawing?.attempt ?? 0,
-              },
-              photo_drawing: photos ? { photos } : null,
-              ...extra,
-            },
-          $was: was(row, [name]),
-        })
-      }
       for (let page of pending) {
         if (page.coloring_page.activity) {
           let art = await io.puzzle(
@@ -422,19 +427,23 @@ export let atelier = (db: Store, io: AtelierIO) => {
             $was: was(page, ['coloring_page']),
           })
         } else if (!story) {
-          await ask(page, singlePrompt(book, page, look), {
-            drawing_sheet: null,
-            drawing_anchor: null,
-          })
+          changes.push(
+            await request(book, page, singlePrompt(book, page, look), {
+              drawing_sheet: null,
+              drawing_anchor: null,
+            }),
+          )
         } else {
-          await ask(page, pagePrompt(book, page, look), {
-            drawing_sheet: { input: sheet },
-            drawing_anchor: {
-              style: book.coloring_book.style,
-              page: null,
-              input: null,
-            },
-          })
+          changes.push(
+            await request(book, page, pagePrompt(book, page, look), {
+              drawing_sheet: { input: sheetInput },
+              drawing_anchor: {
+                style: book.coloring_book.style,
+                page: null,
+                input: null,
+              },
+            }),
+          )
         }
       }
       if (story && scenes.length) {
@@ -448,8 +457,8 @@ export let atelier = (db: Store, io: AtelierIO) => {
             },
           })
         }
-        if (book.character_art?.input !== sheet && !book.page_drawing) {
-          await ask(book, characterPrompt(book, look))
+        if (book.character_art?.input !== sheetInput && !book.page_drawing) {
+          changes.push(await sheet(book, look))
         }
       }
       if (changes.length) await db.apply(changes)

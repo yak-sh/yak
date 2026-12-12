@@ -30,11 +30,29 @@ export type Drawn = {
   page_drawing?: true
   page_failed?: { message: string }
 }
+export type Line = {
+  id: string
+  role: 'user' | 'assistant'
+  body: string
+  photos: string[]
+}
 export type Book = Bundle & Drawn & {
   doc: { title: string; body: string }
   coloring_book: Input
   character_art?: Art
-  book_photos?: { revision: string; group?: string; photos?: string[] }
+  book_photos?: {
+    revision: string
+    group?: string
+    photos?: string[]
+    sources?: Record<string, string>
+  }
+  book_chat?: {
+    lines: Line[]
+    pending?: string
+    input?: string
+    error?: string
+    private?: boolean
+  }
   book_print_review?: { document: Record<string, unknown>; revision?: string }
   book_print_quote?: { quote: Record<string, unknown> }
   book_print_receipt?: { receipt: Record<string, unknown> }

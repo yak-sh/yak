@@ -5,7 +5,7 @@ import { bookFile } from './files.ts'
 import { story } from './story.ts'
 import { printable, printableRequest, sheet } from './printable.ts'
 import { photoDoor, referenceReady } from '@yaks/print/photos'
-import { changePhotos, checkPhotos, finishPhotos } from './photos.ts'
+import { changePhotos, checkPhotos, finishPhotos, original } from './photos.ts'
 import { APPROVE } from './approve.ts'
 import { atelier } from './atelier.ts'
 import { type Binding, identifier, Refusal, store, was } from '@yaks/store'
@@ -18,7 +18,8 @@ import { answer, approval, ask } from './approval.ts'
 import { styleNamed, summary } from './assistant.ts'
 import { publicPage } from './public.ts'
 import { legacyPage } from './legacy.ts'
-import type { Book, Page } from './model.ts'
+import { receive, send } from './chat.ts'
+import { type Book, fingerprint, type Page } from './model.ts'
 import { styleLinks, stylesheets } from './look/links.ts'
 import { type Place, placed } from './pages/chrome.ts'
 import { galleryPage } from './pages/gallery.ts'
@@ -39,7 +40,21 @@ let replyError = (error: Refusal) =>
   })
 // The editor polls while pages draw. Keep builder instructions and
 // references in the store, sending the parent's own words and progress.
-let editor = (book: Book) => ({
+let editorAt = (place: Place) => (book: Book) => ({
+  chat: {
+    lines: (book.book_chat?.lines ?? []).map((line) => ({
+      ...line,
+      photos: line.photos.filter((id) => book.book_photos?.photos?.includes(id))
+        .map((id) =>
+          place.at('/studio/reference?id=' + book.entity.eid + '&photo=' + id)
+        ),
+    })),
+    pending: !!book.book_chat?.pending,
+    error: book.book_chat?.error,
+  },
+  sheet: book.character_art?.input === fingerprint(book)
+    ? book.character_art.blob
+    : undefined,
   entity: book.entity,
   doc: book.doc,
   coloring_book: book.coloring_book,
@@ -184,6 +199,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
           : {},
       })
     }
+    let editor = editorAt(place)
     let runtime = await settings(db)
     let engine = atelier(db, {
       puzzle: puzzle(env.APP, caller, runtime),
@@ -225,7 +241,8 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
         entity: book.entity,
         doc: { title: book.doc.title },
         coloring_book: {
-          prompt: book.coloring_book.prompt,
+          prompt: book.coloring_book.prompt || book.book_chat?.lines[0]?.body ||
+            '',
           mode: book.coloring_book.mode,
         },
         book_print_review: book.book_print_review && {},
@@ -239,8 +256,20 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
         approval: await approval(db, book),
       })
     }
+    if (action === 'reference') {
+      let book = await engine.owned(url.searchParams.get('id'), caller)
+      return await original(
+        env.APP,
+        book,
+        identifier(url.searchParams.get('photo')),
+      )
+    }
     if (action === 'book') {
       let book = await engine.owned(url.searchParams.get('id'), caller)
+      if (book.book_chat?.pending) {
+        await receive(db, engine, book, runtime.preview)
+        book = await engine.owned(book.entity.eid, caller)
+      }
       await Promise.all([press.quoting(book), press.progress(book)])
       return reply({
         book: { ...editor(book), approval: await approval(db, book) },
@@ -386,6 +415,37 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       )
     }
     let book = await engine.owned(value.id, caller)
+    if (
+      action === 'chat' ||
+      action === 'story' && (book.book_chat || book.book_photos)
+    ) {
+      if (value.references || book.book_photos?.photos?.length) {
+        await requirePhotos()
+      }
+      let suggesting = action === 'story'
+      await send(
+        db,
+        env.APP,
+        book,
+        await engine.pages(book),
+        caller,
+        suggesting
+          ? { message: 'Suggest a complete coloring book story from our idea.' }
+          : value,
+        runtime.preview,
+      )
+      // The studio reopens the book and follows the reply in the transcript.
+      return reply(
+        suggesting
+          ? { pending: false }
+          : editor(await engine.owned(value.id, caller)),
+      )
+    }
+    if (action === 'retry_sheet') {
+      await checkPhotos(env.APP, book)
+      await engine.retrySheet(value.id, caller)
+      return reply(editor(await engine.owned(value.id, caller)))
+    }
     if (action === 'photos') {
       if (value.references !== null) await requirePhotos()
       await changePhotos(db, env.APP, book, caller, value.references)
@@ -399,7 +459,9 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     }
     if (action === 'quoting') return reply(await press.quoting(book))
     if (action === 'progress') return reply(await press.progress(book))
-    if (action === 'cancel') return reply(await press.cancel(book, value.order))
+    if (action === 'cancel') {
+      return reply(await press.cancel(book, value.order))
+    }
     if (action === 'assemble') {
       return reply(
         await collection(db, engine).assemble(book, value.pages, caller),

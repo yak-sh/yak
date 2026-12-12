@@ -6,13 +6,18 @@ or order an 8.5 × 11 paperback on uncoated paper.
 
 ## Stories and illustrations
 
-[The builders](seed.json) select the latest priced OpenAI releases through the
-`astra` and `gpt-image` families. A retry keeps its original release. The studio
-currently asks GPT-6.3 Astra for six scenes, each with a short sentence and
-directions for the illustration. [The story request](story.ts) records the
-parent's idea and story as an input fingerprint. The studio applies the
-suggestion only if those inputs still match. A parent can also supply a story
-directly, with one paragraph per page.
+The [studio](studio/run.ts) starts a [conversation](chat.ts) with Astra on the
+book. Each message can add photos. Reopening the book resumes a pending reply.
+Astra can revise the character brief, draft editable scenes or ask a question. A
+changed brief starts a new character sheet. The customer sees it and can ask for
+changes before drawing any pages.
+
+The [builders](seed.json) send the current book and conversation to Astra. Photo
+conversations use the dedicated Zero Data Retention connection, even after the
+customer removes the photos. A reply can update the book only while the inputs
+it answered still match. The [story request](story.ts) also supports a single
+suggestion from a saved idea. Customers can enter their own stories directly,
+one paragraph per page.
 
 [The drawing workflow](atelier.ts) currently uses GPT Image 2.6 Sunburst and the
 [shared illustration guide](../../packages/print/illustration.ts). Story scenes
@@ -31,8 +36,6 @@ first page through `drawing_anchor.page` can finish with that page as their
 style reference. A redraw moves the scene and any scenes waiting for its old
 input to the swatch.
 
-The [studio](studio/run.ts) offers optional photo uploads when the platform has
-a private image connection with Zero Data Retention.
 [Photo references](photos.ts) belong to one book. The sheet builder receives the
 originals. Each scene and redraw receives the style sample, sheet and originals
 in that order and uses maximum quality. The studio deletes the originals when

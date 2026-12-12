@@ -423,6 +423,47 @@
   },
   {
     "entity": {
+      "eid": "1f333613-6f06-4d3e-b8f7-aa59527430e3"
+    },
+    "doc": {
+      "title": "Develop the book with its author"
+    },
+    "content": {
+      "body": "$prompt\n\nAnswer one output, slot \"turn\", citing $t, whose components are {\"story_suggestion\":{\"reply\":\"your message\",\"character\":\"updated character brief or empty string\",\"pages\":[{\"prompt\":\"scene to draw\",\"caption\":\"sentence\"}]}}."
+    },
+    "using": {
+      "provider": "openai",
+      "model": "astra"
+    },
+    "builder": {
+      "query": "$t .story_turn.prompt=$prompt, !turn_photos",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "d7be34fc-1b1e-4931-b39c-f685fec31cdf"
+    },
+    "doc": {
+      "title": "Develop the book with its author from private references"
+    },
+    "content": {
+      "body": "$prompt\n\nThe author’s original photos in order: $photos. Answer one output, slot \"turn\", citing $t, whose components are {\"story_suggestion\":{\"reply\":\"your message\",\"character\":\"updated character brief or empty string\",\"pages\":[{\"prompt\":\"scene to draw\",\"caption\":\"sentence\"}]}}."
+    },
+    "using": {
+      "provider": "openai",
+      "model": "astra",
+      "zdr": true
+    },
+    "builder": {
+      "query": "$t .story_turn.prompt=$prompt, turn_photos.photos=$photos",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
       "eid": "3b8044b4-2044-4d30-b0ed-738da250690e"
     },
     "doc": {

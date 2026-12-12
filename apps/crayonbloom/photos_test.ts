@@ -1,7 +1,9 @@
+import { selected } from '@yaks/builders'
+import seed from './seed.json' with { type: 'json' }
 import { equal, test } from '@yaks/testing'
 import { uploading } from '@yaks/blob/browser'
 import { referenceProbe } from '@yaks/platform/reference-probe'
-import { readPhoto } from '@yaks/print/photos'
+import { clearPhotos, readPhoto } from '@yaks/print/photos'
 import { encode } from 'fast-png'
 import { parseHTML } from 'linkedom'
 import { memory } from '../printbound/storefront_fixture.ts'
@@ -10,7 +12,7 @@ import manifest from './vocab.json' with { type: 'json' }
 import { fetchApp } from './worker.ts'
 
 let fixture = (ready = true) => {
-  let { db, binding } = memory({
+  let { g, db, binding } = memory({
     $defs: {
       ...manifest.$defs,
       decided: {
@@ -46,7 +48,32 @@ let fixture = (ready = true) => {
       { method: 'POST', body: JSON.stringify(value) },
       as,
     )
-  return { db, app, request, post, draft }
+  let upload = async (draft = crypto.randomUUID(), tone = 0) => {
+    let root = 'photos/' + draft + '/'
+    let { group } = await (await request(root + 'scope')).json()
+    let send = uploading(async (path, init) => {
+      let headers = new Headers(init.headers)
+      headers.set('x-photo-group', group)
+      headers.set('x-photo-consent', 'yes')
+      let response = await request(root + path, { ...init, headers })
+      equal(response.status, 200)
+      return response.json()
+    })
+    let png = encode({
+      data: new Uint8Array([tone, 255, 0]),
+      width: 1,
+      height: 1,
+      channels: 3,
+      depth: 8,
+    })
+    let { attachment } = await send(
+      new Blob([new Uint8Array(png)], { type: 'image/png' }),
+      { parts: true },
+    )
+    let references = { draft, photos: [attachment], consent: true }
+    return { group, attachment, references }
+  }
+  return { db, g, app, request, post, draft, upload }
 }
 
 test('a photo can start a coloring book from home without typing an idea', async () => {
@@ -67,33 +94,12 @@ test('without a private image connection the studio offers no photo uploads', as
 })
 
 test('a saved book claims only approved uploads and deletes the originals on approval', async () => {
-  let { request, app, db, draft, post } = fixture()
+  let { request, app, db, draft, post, upload } = fixture()
   let id = (await (await post('save', {
     style: crypto.randomUUID(),
     prompt: 'A cat catches a kite.',
   })).json()).entity.eid
-  let root = 'photos/' + draft + '/'
-  let { group } = await (await request(root + 'scope')).json()
-  let send = uploading(async (path, init) => {
-    let headers = new Headers(init.headers)
-    headers.set('x-photo-group', group)
-    headers.set('x-photo-consent', 'yes')
-    let response = await request(root + path, { ...init, headers })
-    equal(response.status, 200)
-    return response.json()
-  })
-  let png = encode({
-    data: new Uint8Array([0, 255, 0]),
-    width: 1,
-    height: 1,
-    channels: 3,
-    depth: 8,
-  })
-  let { attachment } = await send(
-    new Blob([new Uint8Array(png)], { type: 'image/png' }),
-    { parts: true },
-  )
-  let references = { draft, photos: [attachment], consent: true }
+  let { group, attachment, references } = await upload(draft)
   equal(
     (await post('photos', {
       id,
@@ -125,4 +131,137 @@ test('a saved book claims only approved uploads and deletes the originals on app
   let data = await (await request('studio/book?id=' + id)).json()
   equal(data.book.photos, { count: 0 })
   equal(data.book.approval.choice, APPROVE)
+})
+
+let chatFixture = async () => {
+  let f = fixture()
+  let { db, g, post, request } = f
+  let style = crypto.randomUUID()
+  await db.apply([
+    {
+      entity: { eid: style },
+      doc: { title: 'Storybook' },
+      coloring_style: { prompt_modifier: 'Bold' },
+    },
+    {
+      entity: { eid: crypto.randomUUID() },
+      coloring_runtime: { preview: false },
+    },
+  ])
+  let idea = { style, prompt: 'A cat rides the bus.' }
+  let id = (await (await post('save', idea)).json()).entity.eid
+  let read = async () => await (await request('studio/book?id=' + id)).json()
+  let speak = async (message: string, references?: unknown) =>
+    await (await post('chat', { id, message, references })).json()
+  let reply = async (character: string, caption = '') => {
+    let [turn] = await db.query('.story_turn')
+    let build = crypto.randomUUID()
+    await db.apply([
+      { entity: { eid: build }, build: { for: turn.entity.eid } },
+      {
+        entity: { eid: crypto.randomUUID() },
+        built: { build, current: true },
+        story_suggestion: {
+          reply: 'How about this?',
+          character,
+          pages: caption ? [{ prompt: 'Bus stop', caption }] : [],
+        },
+      },
+    ])
+    return await read()
+  }
+  let turns = async () =>
+    (await Promise.all(
+      seed.filter((b) => b.builder?.query.includes('story_turn.prompt')).map(
+        async (builder) => {
+          let rows = await g.storage.tx((tx) => selected(tx, builder, g.vocab))
+          return rows.map((row) => ({
+            zdr: !!builder.using?.zdr,
+            photos: row.binding.vars.photos,
+            prompt: String(row.binding.vars.prompt),
+          }))
+        },
+      ),
+    )).flat()
+  return { ...f, id, read, speak, reply, turns, idea }
+}
+
+test('a conversation keeps each private photo across visits and revises the sheet before drawing pages', async () => {
+  let { app, db, id, request, post, upload, read, speak, reply, turns } =
+    await chatFixture()
+  let first = await upload()
+  let started = await speak('Draw my cat.', first.references)
+  equal(started.chat.pending, true)
+  equal((await speak('Draw my cat.', first.references)).chat, started.chat)
+  let path = started.chat.lines[0].photos[0].slice(1)
+  equal((await request(path, {}, crypto.randomUUID())).status, 403)
+  equal((await request(path)).status, 200)
+  equal((await turns()).map(({ zdr, photos }) => ({ zdr, photos })), [{
+    zdr: true,
+    photos: [first.attachment],
+  }])
+  let { book } = await reply('A tabby.', 'She waits.')
+  equal(book.chat.pending, false)
+  equal(book.page_drawing, true)
+  equal((await db.query('.coloring_page&.drawing')).length, 0)
+  let [row] = await db.query('.drawing&?drawing')
+  let blob = 'b'.repeat(64)
+  await db.apply([{
+    entity: row.entity,
+    character_art: { blob, input: (row.drawing as { input: string }).input },
+  }])
+  equal((await read()).book.sheet, blob)
+  let second = await upload(undefined, 10)
+  await speak('Add this hat.', second.references)
+  let [next] = await turns()
+  equal(next.prompt.includes('Draw my cat.'), true)
+  equal(next.prompt.includes('How about this?'), true)
+  equal(next.photos, [first.attachment, second.attachment])
+  let revised = await reply('A tabby in a hat.')
+  equal(revised.book.sheet, undefined)
+  equal(revised.book.page_drawing, true)
+  equal(revised.book.chat.lines.length, 4)
+  equal(revised.pages[0].coloring_page.caption, 'She waits.')
+  let [sheet] = await db.query('.drawing&?drawing&?photo_drawing')
+  equal(
+    (sheet.drawing as { prompt: string }).prompt.includes('in a hat.'),
+    true,
+  )
+  equal(sheet.photo_drawing, { photos: next.photos })
+  await post('photos', { id, references: null })
+  equal((await request(path)).status, 404)
+  for (let { group, attachment } of [first, second]) {
+    equal((await readPhoto(app, group, attachment)).status, 404)
+  }
+  equal((await read()).book.chat.lines[0].photos, [])
+  equal((await post('story', { id })).status, 200)
+  equal((await turns()).map(({ zdr, photos }) => ({ zdr, photos })), [{
+    zdr: true,
+    photos: [],
+  }])
+  let edited = await reply('', 'The bus is here.')
+  equal(edited.pages[0].coloring_page.caption, 'The bus is here.')
+})
+
+test('a reply cannot overwrite an edit made while the author was away', async () => {
+  let { post, speak, reply, id, idea, turns } = await chatFixture()
+  await speak('Write a surprise ending.')
+  equal((await turns()).map((t) => t.zdr), [false])
+  await post('save', { id, ...idea, body: 'I changed my mind.' })
+  let { book, pages } = await reply('A dragon.', 'She flies.')
+  equal(book.doc.body, 'I changed my mind.')
+  equal(pages, [])
+  equal(book.chat.pending, false)
+  equal(!!book.chat.error, true)
+})
+
+test('an expired original stops a new turn before the model runs and keeps the conversation', async () => {
+  let { app, id, post, upload, read, speak, reply, turns } = await chatFixture()
+  let { group, references } = await upload()
+  await speak('Can you put my cat on the bus?', references)
+  let { book } = await reply('A tabby.')
+  await clearPhotos(app, group)
+  equal((await post('chat', { id, message: 'Try a new pose.' })).status, 422)
+  equal((await read()).book.chat, book.chat)
+  equal(await turns(), [])
 })
