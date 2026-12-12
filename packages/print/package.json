@@ -20,7 +20,8 @@
     "./inspection": "./inspection.ts",
     "./illustration": "./illustration.ts",
     "./photos": "./photos.ts",
-    "./photo-client": "./photo-client.ts"
+    "./photo-client": "./photo-client.ts",
+    "./economics": "./economics.ts"
   },
   "runs": {
     "./spark": [
@@ -72,6 +73,9 @@
       "browser"
     ],
     "./photo-client": [
+      "browser"
+    ],
+    "./economics": [
       "browser"
     ]
   },
