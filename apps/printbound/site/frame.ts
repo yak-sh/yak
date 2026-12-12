@@ -217,7 +217,8 @@ export let Head: FunctionComponent<About & { data?: unknown }> = (
     h('meta', { property: 'og:image', content: image }),
     h('meta', { name: 'twitter:card', content: 'summary_large_image' }),
     h('meta', { name: 'twitter:title', content: head }),
-    description && h('meta', { name: 'twitter:description', content: description }),
+    description &&
+      h('meta', { name: 'twitter:description', content: description }),
     h('meta', { name: 'twitter:image', content: image }),
     h('meta', { name: 'theme-color', content: '#0d1330' }),
     h('link', {
@@ -329,4 +330,3 @@ export let framed = (
     set('<!--foot-->', draw(base, h(Bottom, { base }))),
   ].reduce((page, fill) => fill(page), file)
 }
-
