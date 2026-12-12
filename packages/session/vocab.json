@@ -942,7 +942,7 @@
         "zdr": {
           "$id": "urn:uuid:44fd9f70-486b-4a1e-bc55-09e4f521d5f7",
           "type": "boolean",
-          "description": "Require a provider project configured for Zero Data Retention."
+          "description": "Use the app host's private model route for order references."
         },
         "grade": {
           "$id": "urn:uuid:c742e9dc-b8ba-4d67-bb35-a2a7b113b245",

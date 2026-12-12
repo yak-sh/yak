@@ -340,9 +340,6 @@ export type Env = {
   AI_GATEWAY?: string
   GOOGLE_VERTEX_SERVICE_ACCOUNT?: string
   OPENAI_API_KEY?: string
-  // Private photo requests, on a dedicated Zero Data Retention project with
-  // data sharing disabled. Never substitute the general images credential.
-  OPENAI_ZDR_API_KEY?: string
   // The key scoped to OpenAI text models, for Operator conversations
   // (config.ts `operatorProviders`): with it the Operator may run on OpenAI.
   // OPENAI_API_KEY remains the image service's credential.

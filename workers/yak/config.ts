@@ -555,11 +555,16 @@ let supplied = (
 
 export let providing: Config = supplied('OPENAI_API_KEY')
 
+let customerImageKey = 'OPENAI_API_KEY'
+let customerTextKey = 'OPENAI_MODELS_KEY'
+
+// Order photos use the customer projects directly, with data sharing off.
 export let privateModels: Config = {
   plugins: [{
     use: '@yaks/openai',
     with: {
-      key: { secret: 'OPENAI_ZDR_API_KEY' },
+      key: { secret: customerImageKey },
+      textKey: { secret: customerTextKey },
       credentialFallback: false,
       store: false,
       images: false,
@@ -634,7 +639,7 @@ export let serving: Config = {
   plugins: [
     workersAi,
     '@yaks/openrouter',
-    openai('OPENAI_API_KEY', false, 'OPENAI_MODELS_KEY'),
+    openai(customerImageKey, false, customerTextKey),
     vertex,
     {
       use: '@yaks/anthropic',

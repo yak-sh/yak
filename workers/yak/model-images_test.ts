@@ -162,9 +162,9 @@ test(
 let privatePhoto = async (fetch: typeof globalThis.fetch) => {
   let app = await vale(() => ({}), {
     env: {
-      OPENAI_ZDR_API_KEY: 'private-key',
-      OPENAI_API_KEY: 'other-key',
-      OPENAI_MODELS_KEY: 'text-key',
+      OPENAI_API_KEY: 'customer-image-key',
+      OPENAI_MODELS_KEY: 'customer-model-key',
+      OPENAI_OPERATOR_API_KEY: 'operator-key',
       OPENAI_API: 'https://other.invalid',
       VAULT: d1() as unknown as D1Like,
       VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(8))),
@@ -207,7 +207,7 @@ let privatePhoto = async (fetch: typeof globalThis.fetch) => {
   return { app, photo, apply }
 }
 
-test('private edits use only the dedicated OpenAI project and never freeze the input', async () => {
+test('private edits use the customer image project and never freeze the input', async () => {
   let posts: [string, string | null, unknown][] = []
   let { app, photo, apply } = await privatePhoto((url, init) => {
     if (!init?.body) return Promise.resolve(new Response(''))
@@ -224,36 +224,43 @@ test('private edits use only the dedicated OpenAI project and never freeze the i
       },
     }))
   })
-  let ask = async (model: string, zdr = true) => {
+  let ask = async (zdr = true, provider = 'openai') => {
     let session = crypto.randomUUID()
     let [start, , picture, , prompt] = imageTurn(session, photo.attachment)
     let rows = [start, picture, {
       ...prompt,
-      using: { model, provider: 'openai', zdr },
+      using: { model: 'gpt-image-2.6-sunburst', provider, zdr },
     }]
     await apply(rows)
     return app.read(`.entry.session=${session}&*`)
   }
-  let ordinary = await ask('gpt-image-2.6-sunburst', false)
+  let ordinary = await ask(false)
   assertEquals(ordinary.some((row) => !!row.refusal), true)
   assertEquals(posts.length, 0)
-  let entries = await ask('gpt-image-2.6-sunburst')
+  let entries = await ask()
   assertEquals(entries.some((row) => !!row.inference), false)
   assertEquals(posts, [[
     'https://api.openai.com/v1/images/edits',
-    'Bearer private-key',
+    'Bearer customer-image-key',
     [{ image_url: 'data:image/png;base64,' + uploadPng }],
   ]])
   assertEquals(entries.some((row) => !!row.output && !!row.attachment), true)
-  let unsupported = await ask('gpt-image-2.5-flare')
+  let unsupported = await ask(true, 'anthropic')
   assertEquals(unsupported.some((row) => !!row.refusal), true)
-  delete app.env.OPENAI_ZDR_API_KEY
-  let unconfigured = await ask('gpt-image-2.6-sunburst')
-  assertEquals(unconfigured.some((row) => !!row.refusal), true)
+  for (let key of ['OPENAI_API_KEY', 'OPENAI_MODELS_KEY'] as const) {
+    let saved = app.env[key]
+    delete app.env[key]
+    try {
+      let unconfigured = await ask()
+      assertEquals(unconfigured.some((row) => !!row.refusal), true)
+    } finally {
+      app.env[key] = saved
+    }
+  }
   assertEquals(posts.length, 1)
 })
 
-test('Astra rereads the private original on every turn without stored Responses or hosted copies', async () => {
+test('Astra rereads private originals using the customer model project without stored Responses or hosted copies', async () => {
   let requests: Request[] = [], counts: Request[] = []
   let { app, photo, apply } = await privatePhoto((input, init) => {
     let req = new Request(input, init)
@@ -316,7 +323,7 @@ test('Astra rereads the private original on every turn without stored Responses 
       req.url,
       'https://api.openai.com/v1/responses' + (count ? '/input_tokens' : ''),
     )
-    assertEquals(req.headers.get('authorization'), 'Bearer private-key')
+    assertEquals(req.headers.get('authorization'), 'Bearer customer-model-key')
     let body = await req.json()
     assertEquals(body.store, count ? undefined : false)
     assertEquals(body.previous_response_id, undefined)

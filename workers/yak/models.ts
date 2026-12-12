@@ -392,7 +392,7 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
   )
   // A hosted executor freezes request bytes for replay. A private request
   // runs inline, reading the originals anew on retry. Give this provider
-  // only its dedicated project key, never a custom endpoint or fallback.
+  // the customer projects' credentials and OpenAI's direct endpoint.
   let confidential = async (using: Comp | undefined, row: Bundle) => {
     if (!privateImagesReady(env)) {
       throw new ModelError(
@@ -400,8 +400,7 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
         'Private photo processing is unavailable.',
       )
     }
-    let { OPENAI_ZDR_API_KEY } = env
-    let { openai } = served({ OPENAI_ZDR_API_KEY }, lent(at), privateModels)
+    let { openai } = served(env, lent(at), privateModels)
     let resolve = providerResolver(at.graph, {
       openai: metering('openai', openai),
     })
@@ -415,6 +414,7 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
       // needed to dispatch it; only a successful answer creates an offering.
       let rows = await planting(at.graph.read, { app, meta: at.meta, env })
       if (rows.length) await at.graph.apply(rows, { trusted: true })
+      // Existing photo conversations and builders persist this field.
       let resolve = using?.zdr === true ? confidential : resolveModel
       let selection = await choose(using, model, prior)
       if (selection) {

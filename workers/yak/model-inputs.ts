@@ -77,7 +77,7 @@ export let modelInputs =
       }
       let id = source!.entity.eid
       let photo = isReference(id, artifact.address)
-      if (photo) requirePrivateImages(current.model, current.name)
+      if (photo) requirePrivateImages(current.model)
       let bytes = photo
         ? await referenceBytes(at.env.BLOBS, scope, id, artifact)
         : await artifactBytes(blobs, artifact)
