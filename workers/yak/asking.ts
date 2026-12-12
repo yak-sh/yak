@@ -76,13 +76,14 @@ export let ours = (said: string | null) => {
 // answered 401 with the challenge rather than quietly served the surface a
 // stranger gets (T-34344). Verification happens once, here, so nobody has to
 // re-derive the difference from the headers. `door` is an app's own MCP
-// address (app-mcp.ts), where a token granted for that app is a caller too.
+// address (app-mcp.ts), where a token granted for that app is a caller too,
+// or `true` for any one app's door (oauth-provider.ts `unwrapped`).
 export let asking = async (
   env: Env,
   req: Request,
   ahead?: (who: Caller) => void,
   dir: Directory = dirOf(env),
-  door?: string,
+  door?: string | true,
 ): Promise<{ who: Caller | null; tried: boolean }> => {
   // The caller, once the directory says their person stands: by
   // `standing`, a credential's own read that says it with the person's row

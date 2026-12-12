@@ -1,5 +1,7 @@
-// yaks.app signs in as a discovered MCP integration. A bot walks the same
-// sign-in and consent pages, retaining its website session only in the vault.
+// yaks.app signs in as a discovered MCP integration, and so does any MCP
+// server named by its address (a space's own, as https://printbound.net/mcp,
+// whose sign-in is yaks.app's). A bot walks yaks.app's sign-in and consent
+// pages for any of them, retaining its website session only in the vault.
 import type { Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { discover } from '@yaks/mcp-client/oauth'
@@ -139,30 +141,35 @@ export let yaksApp = (
     fetch: go,
     offers: ['yaks.app'],
     prepare: async (name) => {
-      if (name != 'yaks.app') return undefined
-      let held = await known(h.graph.read, name)
-      let clientName = `mcp ${origin}/mcp`
+      let server = name == 'yaks.app' ? `${origin}/mcp` : served(name)
+      if (!server) return undefined
+      let integration = name == 'yaks.app' ? name : server
+      let held = await known(h.graph.read, integration)
+      let clientName = `mcp ${server}`
       if (!held || !await registered(h.vault, clientName)) {
-        let found = await discover(`${origin}/mcp`, {}, go)
+        let found = await discover(server, {}, go)
         let id = await found.register(REDIRECT)
         await h.graph.apply([
           {
-            entity: { eid: integrationEid(name) },
+            entity: { eid: integrationEid(integration) },
             integration: {
               ...found.integration,
-              name,
-              title: 'yaks.app',
-              site: origin,
+              name: integration,
+              ...integration == 'yaks.app'
+                ? { title: 'yaks.app', site: origin }
+                : { title: new URL(server).host },
               client: clientName,
             },
           },
           registration(clientName, { id }),
         ])
       }
-      return { integration: name, redirect: REDIRECT }
+      return { integration, redirect: REDIRECT }
     },
-    callback: async (target, url, as) => {
-      if (target.integration != 'yaks.app') return undefined
+    // Only yaks.app's own pages are walked: a bot's code is yaks.app's, and
+    // is never sent to a sign-in anywhere else.
+    callback: async (_target, url, as) => {
+      if (new URL(url).origin != origin) return undefined
       if (!as && !opts.session) return undefined
       if (!opts.session && !as!.toLowerCase().endsWith('@bot.yak.sh')) {
         // --as selects accounts, it must not silently request mail we cannot read.
@@ -175,3 +182,10 @@ export let yaksApp = (
     },
   }
 }
+
+// An MCP server named by its https address, as the CLI names its account
+// (@yaks/cli remote.ts): the address is the integration's name.
+let served = (name: string) =>
+  URL.canParse(name) && new URL(name).protocol == 'https:'
+    ? new URL(name).href
+    : undefined

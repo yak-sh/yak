@@ -278,7 +278,7 @@ import * as ads from './ads.ts'
 import { Blocked, consentEid, shown } from '@yaks/phone'
 import { sendable, Undeliverable } from '@yaks/mail'
 import { codeIn, codeOf, credit, linkOf, qr } from './referral.ts'
-import { unauthorized, withAuth } from './asking.ts'
+import { asking, unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from './oidc.ts'
 
@@ -2429,7 +2429,9 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
         headers: { ...headers, allow: 'GET, OPTIONS' },
       })
     }
-    let who = await withAuth(env, req)
+    // A token granted for one app's door names its account too: the consent
+    // page that granted it already showed the client whose account it was.
+    let { who } = await asking(env, req, undefined, undefined, true)
     if (who?.via != 'oauth') {
       let res = unauthorized(req, env)
       return new Response(res.body, {

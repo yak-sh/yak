@@ -67,18 +67,26 @@ export let forUs = (resource: string | string[] | undefined, env: Host) =>
 
 // Whether a token's audience is the one app door asking (app-mcp.ts): a
 // token a person granted for one app's MCP server opens that server and
-// nothing else, since its holder was only ever handed that app.
-let only = (audience: string | string[] | undefined, door: string) => {
+// nothing else, since its holder was only ever handed that app. `true` is
+// any one door, for the account discovery that names who granted it
+// (identity.ts `/oauth/userinfo`): the token endpoint mints a token for no
+// resource but ours and an app's door (identity.ts `elsewhere`).
+let only = (audience: string | string[] | undefined, door: string | true) => {
   let named = [audience ?? []].flat()
-  return named.length > 0 && named.every((r) => r == door)
+  return named.length > 0 &&
+    named.every((r) => door === true ? r == named[0] : r == door)
 }
 
 /** The person an OAuth access token was granted for, the grant, and when it
  * ends, as the provider reads them from KV (asking.ts `asking`, which asks
  * the directory whether the grant still stands: grant-rows.ts `stands`). A
  * token for another resource is nobody here; `door` names the one app door
- * (app-mcp.ts) a token granted for it also opens. */
-export let unwrapped = async (env: Env, token: string, door?: string) => {
+ * (app-mcp.ts) a token granted for it also opens, or is `true` for any one. */
+export let unwrapped = async (
+  env: Env,
+  token: string,
+  door?: string | true,
+) => {
   let held = await getOAuthApi<Env>(providerOptions(env), env).unwrapToken<
     Props
   >(token)

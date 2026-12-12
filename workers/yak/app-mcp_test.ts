@@ -282,6 +282,14 @@ test('a token granted for an app’s door opens it and nothing else', async () =
   let account = await hello(k.host, '/mcp')
   assertEquals(account.status, 401)
   await account.body?.cancel()
+  // It names its account, as the consent page that granted it already did.
+  let named = await k.at(k.host, '/oauth/userinfo', {
+    headers: { authorization: `Bearer ${bearer}` },
+  })
+  assertEquals(await named.json(), {
+    sub: stranger.person,
+    email: stranger.email,
+  })
 
   // Its grant is held to the door: a token asked for the account is refused.
   let { q, client_id, back, verifier } = await authorizing(k, {
