@@ -35,8 +35,10 @@ let floor = (
 export let each = (terms: Pricing, unit: number, product: string): number => {
   let extra = terms.extra
   if (!extra) return price(terms, unit, product, 1)
-  // Stripe keeps 2.9% and 30¢ of what the copy is charged.
-  let least = Math.ceil((unit + extra.margin + 30) / (1 - 0.029))
+  // Stripe keeps 2.9% of what the copy adds to a payment; its 30¢ and
+  // Lulu's fulfillment fee come once a payment, out of the first copy or,
+  // when every copy is an extra one, out of the margin.
+  let least = Math.ceil((unit + extra.margin) / (1 - 0.029))
   let rounded = terms.exact
     ? least
     : terms.wholeDollars

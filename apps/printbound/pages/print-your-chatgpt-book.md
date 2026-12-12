@@ -99,8 +99,9 @@ order:
   [send it to us](send-your-book). We reply by email with the price, a preview
   and a link to pay.
 
-A hardcover is from __HARDCOVER_PRICE__, plus shipping. A person at PrintBound looks over
-every order before it is printed.
+A hardcover is from __HARDCOVER_PRICE__, plus shipping, and each extra copy from
+__EXTRA_HARDCOVER_PRICE__, to give to grandparents and friends. Order them together to share
+shipping. A person at PrintBound looks over every order before it is printed.
 
 <h2 id="faq">Questions.</h2>
 
@@ -120,8 +121,11 @@ pages to the story. The
 
 At PrintBound, a hardcover picture book is from __HARDCOVER_PRICE__. A book of only words,
 printed as a 6×9 paperback, costs less: from __PAPERBACK_PRICE__. A longer book costs a
-little more for each extra page. Shipping is what the printer charges us, and
-sales tax is added where it applies. You see the whole price before you pay.
+little more for each extra page. Each extra copy of the same book costs much
+less: from __EXTRA_HARDCOVER_PRICE__ for a hardcover or __EXTRA_PAPERBACK_PRICE__ for a paperback, whether you order it
+with the first or later. Shipping is what the printer charges us, and copies in
+one order share it. Sales tax is added where it applies. You see the whole
+price before you pay.
 
 ### My pictures are too small. Can I enlarge them?
 

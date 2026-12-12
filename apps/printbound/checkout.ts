@@ -7,6 +7,7 @@ import {
   quoteCheckout,
   readCheckout,
   readShipping,
+  reorderCheckout,
 } from '@yaks/print/shared-checkout'
 import type { Address } from '@yaks/print/lulu'
 import { store } from '@yaks/store'
@@ -128,7 +129,10 @@ export let checkoutDoor = async (
     )
   let go = (location: string) =>
     new Response(null, { status: 303, headers: { ...headers, location } })
-  if (request.method !== 'POST' || !stage && book.status !== 'available') {
+  if (
+    request.method !== 'POST' ||
+    !stage && !['available', 'paid'].includes(book.status)
+  ) {
     return show({ shipping })
   }
   let form = Object.fromEntries(
@@ -137,6 +141,16 @@ export let checkoutDoor = async (
     ),
   )
   try {
+    // More copies of the book the buyer has: a custom book's approved
+    // edition, else the one this link sold.
+    if (form.action === 'more') {
+      let { id: next } = await reorderCheckout(ports, id, {
+        document: edition?.document ?? '',
+        preview: edition?.preview ?? '',
+      })
+      return go(new URL(path(next), home).href)
+    }
+    if (book.status !== 'available' && !stage) return show({ shipping })
     if (stage) {
       if (
         !preview || preview.document.id !== form.document ||
@@ -172,7 +186,9 @@ export let checkoutDoor = async (
     return go(new URL(`${path(id)}&shipping=${priced.id}#buy`, home).href)
   } catch (error) {
     let said = refusal(error)
-    if (stage) return show({ error: said, fixes: form.fixes }, 409)
+    if (stage || form.action === 'more') {
+      return show({ error: said, fixes: form.fixes }, 409)
+    }
     book = await readCheckout(ports, id)
     if (!book) return unavailable(home.href, request)
     if (book.status !== 'available') return go(new URL(path(id), home).href)

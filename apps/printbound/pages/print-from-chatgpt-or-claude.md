@@ -66,14 +66,14 @@ Help me make a book with PrintBound.
 **A finished picture book.** Ask for the preview in the chat with your images.
 
 ```prompt Ask for the book
-Print this picture book with PrintBound using the pages we made, in order, with our wraparound cover. Show me a preview, then a quote for one hardcover.
+Print this picture book with PrintBound using the pages we made, in order, with our wraparound cover. Show me a preview, then a quote.
 ```
 
 **A book of words.** A memoir, a collection of recipes or a story you wrote
 together prints as a 6×9 paperback, from __PAPERBACK_PRICE__. Say:
 
 ```prompt Ask for the paperback
-Put what we wrote together into a book and print it as a paperback with PrintBound. Show me a preview, then a quote for one copy.
+Put what we wrote together into a book and print it as a paperback with PrintBound. Show me a preview, then a quote.
 ```
 
 **A finished PDF.** Upload it in our [book studio](studio#new) instead. You see
@@ -83,9 +83,11 @@ the pages and the price the same way.
 
 1. **You see the pages.** The assistant shows you each page as it will print.
    Ask it to change anything first.
-2. **You see the price.** Tell it where to send the book and pick a shipping
-   speed. It shows the price of the book, the shipping and any tax, with the
-   estimated delivery. It's an estimate: when the book arrives is up to the
+2. **You see the price.** Tell it how many copies you want, where to send
+   them and how fast. Each extra copy costs much less: from
+   __EXTRA_HARDCOVER_PRICE__ for a hardcover or __EXTRA_PAPERBACK_PRICE__ for a paperback. Copies in one
+   order share shipping, so order them together. It shows the price of the
+   books, the shipping and any tax, with the estimated delivery. It's an estimate: when the book arrives is up to the
    printer and the carrier, so we don't promise a date.
 3. **You pay.** The assistant gives you a link to a secure checkout page.
 4. **A person checks it, then it's printed.** We look over every order before

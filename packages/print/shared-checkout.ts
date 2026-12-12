@@ -4,6 +4,7 @@ import type {
   Shipping,
   ShippingRate,
 } from '@yaks/host/payments'
+import { derivedEid } from '@yaks/graph/identity'
 import type { Order } from './fulfillment.ts'
 import { type Address, type Arrival, type Print, validPrint } from './lulu.ts'
 import {
@@ -14,26 +15,33 @@ import {
   type Quoting,
   settle,
 } from './quotes.ts'
+import { each, price } from './pricing.ts'
 import { InputError } from './refusal.ts'
 import type { Prepared, ServicePorts, Summary, Who } from './service.ts'
-import { type Commission, commissionPaid } from './commission.ts'
+import { type Commission, commissionPaid, selection } from './commission.ts'
 export {
   checkCommission,
   completeCommission,
   createCommission,
 } from './commission.ts'
 
-// A link's offer. An offer shared before the buyer's address was asked on
-// our page also holds the shipping options and Stripe session it sold by.
+// A link's offer: its first copy at `subtotal` and each further copy at
+// the seller's extra-copy price, or, on a link for more copies of a book
+// already bought, which has no `subtotal`, every copy at that price. An
+// offer shared before the buyer's address was asked on our page also holds
+// the shipping options and Stripe session it sold by.
 type Offer = {
   document: string
   preview: string
   seller: string
   manifest: Prepared | Commission
-  subtotal: number
+  subtotal?: number
   currency: string
   expires?: string
 }
+
+/** The most copies one link sells in an order. */
+export let COPIES = 20
 
 export type SharedCheckout =
   & Pick<Offer, 'document' | 'preview' | 'manifest' | 'subtotal' | 'currency'>
@@ -66,11 +74,14 @@ export type ShippingLevel = {
   arrival: Arrival
 }
 
-/** Shipping priced for one address on a link: pending until the app's step
- * prices it, then its levels or why there are none. */
+/** Shipping priced for one address and number of copies on a link:
+ * pending until the app's step prices it, then the copies' `subtotal` and
+ * its levels, or why there are none. */
 export type CheckoutShipping = {
   id: string
   address: Address
+  quantity: number
+  subtotal?: number
   pending?: true
   failed?: string
   levels?: ShippingLevel[]
@@ -291,6 +302,56 @@ export let readCheckout = async (
   }
 }
 
+/** A link for more copies of the book a paid link sold, every copy at the
+ * seller's extra-copy price: the same one each time it's asked for until
+ * it's paid, then the next. `edition` is the book the buyer has, and its
+ * preview: a custom book's is the edition they approved. */
+export let reorderCheckout = async (
+  ports: ServicePorts,
+  id: string,
+  edition: { document: string; preview: string },
+): Promise<{ id: string }> => {
+  let link = await standing(ports, id)
+  if (!link || ports.preview || link.status !== 'paid') {
+    throw new InputError('Order more copies once this book is paid for.')
+  }
+  let { offer } = link, { document, preview } = edition
+  let bought = 'commission' in offer.manifest
+    ? (await selection(ports, id))?.document
+    : offer.document
+  let [row] = bought === document
+    ? await ports.store.query<{ print_document?: { manifest: Prepared } }>(
+      `.entity.eid=${document}`,
+    )
+    : []
+  let manifest = row?.print_document?.manifest
+  if (!manifest || !uuid(preview)) {
+    throw new InputError('Order more copies once your book is approved.')
+  }
+  let next = derivedEid(JSON.stringify(['print reorder', id]))
+  let later = await standing(ports, next)
+  if (later?.status === 'paid' || later?.status === 'refunded') {
+    return reorderCheckout(ports, next, edition)
+  }
+  if (later?.status !== 'available') {
+    await ports.store.apply([{
+      entity: { eid: next },
+      print_checkout: {
+        document,
+        preview,
+        seller: offer.seller,
+        manifest,
+        currency: 'usd',
+        subtotal: null,
+        expires: null,
+        shippingOptions: null,
+        url: null,
+      },
+    }])
+  }
+  return { id: next }
+}
+
 let available = async (ports: ServicePorts, id: string) => {
   let link = await standing(ports, id)
   if (!link || ports.preview) {
@@ -310,8 +371,14 @@ let available = async (ports: ServicePorts, id: string) => {
 
 let text = (value: unknown) => typeof value === 'string' ? value.trim() : ''
 
-/** One copy of the offered edition, sent to a US address the buyer gave. */
-let printFor = (ports: ServicePorts, offer: Offer, given: unknown): Print => {
+/** The copies of the offered edition the buyer asked for, sent to a US
+ * address they gave. */
+let printFor = (
+  ports: ServicePorts,
+  offer: Offer,
+  given: unknown,
+  copies: unknown,
+): Print => {
   let a = (given && typeof given === 'object' ? given : {}) as Record<
     string,
     unknown
@@ -330,31 +397,37 @@ let printFor = (ports: ServicePorts, offer: Offer, given: unknown): Print => {
   if (!address.state_code) {
     throw new InputError('Enter the full shipping address and a phone number.')
   }
+  let quantity = Number(copies ?? 1)
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > COPIES) {
+    throw new InputError(`Choose 1 to ${COPIES} copies.`)
+  }
   return validPrint({
     title: offer.manifest.title,
     contact: ports.contact,
     pages: offer.manifest.interior.pages,
     package: offer.manifest.specification.sku,
-    quantity: 1,
+    quantity,
     address,
     shipping: '',
     currency: 'USD',
   })
 }
 
-/** Price shipping to the buyer's address: checked now, priced by the app's
- * next step, and read back if it is priced within the wait. */
+/** Price the copies and their shipping to the buyer's address: checked
+ * now, priced by the app's next step, and read back if it is priced within
+ * the wait. `form` is the address with the number of copies, `quantity`. */
 export let quoteCheckout = async (
   ports: ServicePorts,
   id: string,
-  address: unknown,
+  form: Record<string, unknown>,
 ): Promise<CheckoutShipping> => {
   let offer = await available(ports, id)
-  let print = printFor(ports, offer, address)
-  let request = await queue(ports, { checkout: id, address: print.address }, {
-    person: id,
-    seller: offer.seller,
-  })
+  let print = printFor(ports, offer, form, form.quantity)
+  let request = await queue(ports, {
+    checkout: id,
+    address: print.address,
+    quantity: print.quantity,
+  }, { person: id, seller: offer.seller })
   return settle(ports, () => readShipping(ports, id, request))
 }
 
@@ -372,17 +445,31 @@ export let readShipping = async (
     throw new InputError('Enter the shipping address again.')
   }
   let address = asked.args.address as Address
+  let quantity = Number(asked.args.quantity ?? 1)
   if (row.print_quoting_failed) {
-    return { id: request, address, failed: row.print_quoting_failed.reason }
+    return {
+      id: request,
+      address,
+      quantity,
+      failed: row.print_quoting_failed.reason,
+    }
   }
   let quote = row.print_quoted?.quote as Levels | undefined
   return quote
-    ? { id: request, address, levels: quote.levels, expires: quote.expires }
-    : { id: request, address, pending: true }
+    ? {
+      id: request,
+      address,
+      quantity,
+      subtotal: quote.subtotal,
+      levels: quote.levels,
+      expires: quote.expires,
+    }
+    : { id: request, address, quantity, pending: true }
 }
 
-/** The app's step pricing a link's request: every level Lulu ships one copy
- * at to the address, for the link's price, until the link expires. */
+/** The app's step pricing a link's request: every level Lulu ships the
+ * copies at to the address, for the link's price, until the link expires.
+ * The copies share one parcel, so shipping is Lulu's for all of them. */
 export let priceCheckout = async (
   ports: ServicePorts,
   args: Record<string, unknown>,
@@ -394,17 +481,28 @@ export let priceCheckout = async (
     now + hour,
     offer.expires ? Date.parse(offer.expires) : Infinity,
   )
+  let print = printFor(ports, offer, args.address, args.quantity)
+  let product = offer.manifest.specification.id, copies = print.quantity
   return leveled(
     await levelQuotes(ports, {
       buyer: id,
       seller: offer.seller,
       document: offer.document,
       manifest: offer.manifest,
-      print: printFor(ports, offer, args.address),
+      print,
       receipt: ports.receipt(offer.manifest, offer),
-      subtotal: () => offer.subtotal,
+      subtotal: (cost) =>
+        price(
+          ports.pricing,
+          cost,
+          product,
+          copies,
+          offer.subtotal ??
+            each(ports.pricing, Math.ceil(cost / copies), product),
+        ),
       expires: new Date(ends).toISOString(),
       checkout: id,
+      first: offer.subtotal,
     }),
   )
 }
@@ -433,7 +531,7 @@ export let openCheckout = async (
   let q: Quote = JSON.parse(row.service_quote.snapshot)
   if (
     q.document !== offer.document || q.revision !== offer.manifest.revision ||
-    q.subtotal !== offer.subtotal ||
+    row.print_quote.first !== offer.subtotal ||
     Date.parse(q.expires) - Date.parse(ports.now()) < OPENS
   ) {
     throw new InputError(
@@ -453,6 +551,8 @@ export let openCheckout = async (
 
 type Offered = {
   checkout?: string
+  /** The link's first-copy price the quote was priced at. */
+  first?: number
   manifest: Prepared | Commission
   print?: Print
 }

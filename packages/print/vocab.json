@@ -280,6 +280,11 @@
           "$id": "urn:uuid:376158d1-b589-4188-9997-ef30f5376c43",
           "type": "string"
         },
+        "first": {
+          "$id": "urn:uuid:d961ce2f-d939-4194-ac8e-6f9aaab7d499",
+          "description": "The checkout's first-copy price in cents this quote was priced at; absent when every copy is priced as an extra copy.",
+          "type": "integer"
+        },
         "print": {
           "$id": "urn:uuid:8e851d3e-fec2-4e10-a20d-89590fa09dd2",
           "type": "object"

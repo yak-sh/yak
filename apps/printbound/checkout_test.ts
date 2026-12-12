@@ -133,7 +133,7 @@ let setup = (commission = false) => {
           expires,
         }),
       },
-      print_quote: { checkout: share, manifest },
+      print_quote: { checkout: share, manifest, first: subtotal },
     }]),
   ])
   let status = {
@@ -312,6 +312,7 @@ test('the checkout link gives a guest the selected edition and previews only', a
       i.name
     ),
     [
+      'quantity',
       'name',
       'street1',
       'street2',
@@ -499,25 +500,25 @@ test('a link closes when its book moves to an edition not yet shared', async () 
   equal((await ask(image)).status, 404)
 })
 
-test('a custom checkout sells a $99 book before it exists and quotes shipping without dates', async () => {
+test('a custom checkout sells the making and a first copy before the book exists and quotes shipping without dates', async () => {
   let { ask, share, levels, status } = setup(true)
   let at = 'checkout?book=' + share
   let page = async (here: string) =>
     parseHTML(await (await ask(here)).text()).document
   let form = await page(at)
-  equal(form.querySelector('[data-bar-total]')?.textContent, '$99')
+  equal(form.querySelector('[data-bar-total]')?.textContent, '$124')
   ok(form.querySelector('form#where'))
   ok(!form.querySelector('.Proof_Image'))
   ok(!form.body.textContent?.includes('Private'))
   let priced = (await ask(at, posted(address))).headers.get('location')!
   let prices = await page(priced)
-  equal(prices.querySelector('[data-bar-total]')?.textContent, '$106.19')
+  equal(prices.querySelector('[data-bar-total]')?.textContent, '$131.19')
   ok(!prices.body.textContent?.includes('Dec 18'))
   let pay = await ask(priced, posted({ quote: levels[0].id }))
   equal(pay.headers.get('location'), stripe)
   status.payment = 'paid'
   let received = await page(at + '&returned=1')
-  ok(received.body.textContent?.includes('$106.19'))
+  ok(received.body.textContent?.includes('$131.19'))
   ok(received.body.textContent?.includes('preview'))
   ok(!received.body.textContent?.includes('Dec 16'))
   ok(!received.querySelector('form'))

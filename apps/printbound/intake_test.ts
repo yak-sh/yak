@@ -75,7 +75,7 @@ test('a guest can order a custom book from words at the advertised price', async
     base + 'checkout?book=' + order.entity.eid,
   )
   equal(order.custom_book.brief, { ...brief, photos: [] })
-  equal(order.print_checkout.subtotal, 9900)
+  equal(order.print_checkout.subtotal, 12400)
   ok(
     doc.querySelector('main')!.textContent!.includes(
       '$' + order.print_checkout.subtotal / 100,

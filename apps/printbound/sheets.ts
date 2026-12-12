@@ -22,7 +22,7 @@ import {
 import { Desk, Proof, Slip } from './site/parts.ts'
 import { said, settled } from '@yaks/print/fulfillment'
 import { previewPath, seen } from './preview-links.ts'
-import { money } from './offer.ts'
+import { extra, money } from './offer.ts'
 
 type File = { blob: string }
 type Leaf = File & {
@@ -404,6 +404,15 @@ let Destination = ({ on }: { on: Does }) =>
         max: 100,
         value: 1,
       }),
+      h(
+        Form.Hint,
+        {},
+        `Each extra copy costs much less: from ${
+          money(extra('hardcover'))
+        } for a hardcover or ${
+          money(extra('text'))
+        } for a paperback. Copies in one order share shipping.`,
+      ),
       h(
         Form.Actions,
         {},

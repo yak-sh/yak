@@ -33,6 +33,7 @@ import {
   swatch,
 } from './characters.ts'
 import { form } from './intake.ts'
+import { extra, money } from './offer.ts'
 import { seller } from './request.ts'
 import { samples } from './samples.ts'
 import { limit } from './site/intake.ts'
@@ -86,6 +87,8 @@ let headers = {
   'referrer-policy': 'no-referrer',
 }
 
+let EXTRA = money(extra(custom.product))
+
 let instructions = (photos: boolean) =>
   `You’re Astra, PrintBound’s picture book writer. Make a story with the person, in their language. Pick up where they left off. Keep replies short and warm.
 
@@ -103,9 +106,11 @@ ${
       : 'Photo uploads are unavailable. Ask for a description of any visual details that matter.'
   }
 
-Their ${custom.pages}-page 9×7 hardcover is $${
-    custom.subtotal / 100
-  } plus shipping and tax. After checkout we make the illustrated book with AI. They see a preview with one round of small fixes, and a person checks the book before printing. Never promise a delivery date. Leave email, payment and ordering to the checkout controls.
+Their ${custom.pages}-page 9×7 hardcover is ${
+    money(custom.subtotal)
+  } plus shipping and tax: ${
+    money(custom.making)
+  } to make the book and ${EXTRA} for the copy. Extra copies are ${EXTRA} each, ordered with the first or later, and copies ordered together share shipping. Mention once that extra copies make good gifts, such as for grandparents. After checkout we make the illustrated book with AI. They see a preview with one round of small fixes, and a person checks the book before printing. Never promise a delivery date. Leave email, payment and ordering to the checkout controls.
 
 ${samples}`
 

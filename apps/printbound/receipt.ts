@@ -9,6 +9,12 @@ import { runtime } from '@yaks/print/runtime'
 import type { Environment } from './worker.ts'
 import { note } from './site/note.ts'
 import { Slip } from './site/parts.ts'
+import { extra, money } from './offer.ts'
+import { products } from '@yaks/print/products'
+
+// The product a print's Lulu package is.
+let product = (sku: string) =>
+  Object.keys(products).find((id) => products[id].sku === sku)
 
 let denied = () =>
   new Response('This receipt is not available.', {
@@ -82,6 +88,13 @@ export let receiptPage = async (
         line('Status', said(status)),
         line('Quantity', order.print_order.print.quantity),
         line('Order number', id),
+      ),
+      !preview && h(
+        Notice,
+        {},
+        `More copies of this book are ${
+          money(extra(product(order.print_order.print.package)))
+        } each — give them to grandparents. Ask the assistant that ordered it for more.`,
       ),
       order.print_cancel_denied &&
         h(

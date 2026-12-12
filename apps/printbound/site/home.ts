@@ -2,14 +2,15 @@
  * garden.js adds the page turns, moving light and gift cover lettering. */
 import { Fragment, type FunctionComponent, h } from 'preact'
 import { Button } from '@yaks/ui/parts'
-import { custom, money, pricing } from '../offer.ts'
+import { custom, extra, money, pricing } from '../offer.ts'
 import { Head } from './frame.ts'
 import { SendForm } from './send.ts'
 import { Band, Bookshot, Copy, Hero } from './parts.ts'
 import garden from '../look/garden.css' with { type: 'text' }
 
 let HARDCOVER = money(pricing.hardcover), SOFTCOVER = money(pricing.paperback)
-let CUSTOM = money(custom.subtotal)
+let CUSTOM = money(custom.subtotal), MAKING = money(custom.making)
+let EXTRA = money(extra('hardcover')), EXTRA_PAPERBACK = money(extra('text'))
 
 // Where a person's assistant reaches PrintBound, as the setup guide gives it.
 let MCP = 'https://printbound.net/mcp'
@@ -20,7 +21,7 @@ let MAKE = 'Help me make a book with PrintBound.'
 
 let HEAD = 'PrintBound — Custom picture books and book printing'
 let DESCRIPTION =
-  `Make your child, pet or grandparent the star of a ${custom.pages}-page hardcover picture book for ${CUSTOM} plus shipping and tax. Or print a book from a PDF, ChatGPT or Claude.`
+  `Make your child, pet or grandparent the star of a ${custom.pages}-page hardcover picture book for ${CUSTOM} plus shipping and tax, with extra copies ${EXTRA} each. Or print a book from a PDF, ChatGPT or Claude.`
 
 // What an engine reads of the page: no ratings or review counts until there
 // are some.
@@ -36,7 +37,7 @@ let data = (home: string) => ({
     'lowPrice': SOFTCOVER.slice(1),
     'priceCurrency': 'USD',
     'description':
-      `Custom picture books ${CUSTOM}. Print your own hardcover from ${HARDCOVER} or paperback from ${SOFTCOVER}. Shipping and applicable tax are extra.`,
+      `Custom picture books ${CUSTOM}. Print your own hardcover from ${HARDCOVER} or paperback from ${SOFTCOVER}. Extra copies from ${EXTRA} for a hardcover or ${EXTRA_PAPERBACK} for a paperback. Shipping and applicable tax are extra.`,
     'availableDeliveryMethod': 'https://schema.org/ParcelService',
     'eligibleRegion': { '@type': 'Country', 'name': 'US' },
   },
@@ -82,7 +83,7 @@ let FAQ = [
   ],
   [
     'What does shipping cost, and when will it arrive?',
-    'We ship to the lower 48 US states. You see shipping prices and any sales tax before you pay. For a custom book, allow time for us to make the book and for you to review it before printing. We can’t promise a delivery date.',
+    'We ship to the lower 48 US states. You see shipping prices and any sales tax before you pay. Copies in one order ship together, so order them together to share shipping. For a custom book, allow time for us to make the book and for you to review it before printing. We can’t promise a delivery date.',
   ],
 ]
 
@@ -242,7 +243,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             Hero.Note,
             {},
             h('strong', {}, CUSTOM),
-            ' plus shipping and tax. No AI account needed.',
+            ` plus shipping and tax. Extra copies ${EXTRA} each, to give to grandparents. No AI account needed.`,
             h(
               'span',
               {},
@@ -539,7 +540,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
       h(
         Band.Inner,
         {},
-        intro('Pricing', 'Start with one copy.', 'pricing-title'),
+        intro('Pricing', 'Extra copies cost much less.', 'pricing-title'),
         h(
           'div',
           { class: 'Rates' },
@@ -548,6 +549,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             'We make your book.',
             '9 × 7 in',
             `Write with our AI. We illustrate your ${custom.pages}-page hardcover and include a preview and one round of small fixes.`,
+            `${MAKING} to make your book plus ${EXTRA} a copy, so extra copies are ${EXTRA} each.`,
             'make-your-book',
             'Start my book',
           ], [
@@ -555,6 +557,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             'Print your hardcover.',
             '9 × 7 in',
             'We print your finished pages in full color on coated paper. Up to about 80 pages at this price.',
+            `Extra copies from ${EXTRA} each.`,
             '#pdf',
             'Upload a PDF',
           ], [
@@ -562,9 +565,10 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             'Print your paperback.',
             '6 × 9 in',
             'We print your own stories, memoir or family recipes in black and white.',
+            `Extra copies from ${EXTRA_PAPERBACK} each.`,
             '#chat',
             'Print from chat',
-          ]].map(([price, kind, size, note, path, link]) =>
+          ]].map(([price, kind, size, note, more, path, link]) =>
             h(
               'article',
               { key: kind },
@@ -576,6 +580,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
                 h('strong', {}, price),
               ),
               h('p', {}, size, ' · ', note),
+              h('p', {}, more),
               arc(to(path), link),
             )
           ),
@@ -583,7 +588,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
         h(
           Band.Note,
           {},
-          'All prices are for one copy, plus shipping and tax. We ship to the lower 48 US states. You see the total before you pay.',
+          'Prices are for your first copy. Each extra copy costs less, whether you order it with the first or later. Order copies together to share shipping. Shipping and tax are extra. We ship to the lower 48 US states. You see the total before you pay.',
         ),
       ),
     ),

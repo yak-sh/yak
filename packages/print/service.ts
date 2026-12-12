@@ -21,7 +21,7 @@ import { token } from '@yaks/graph/sha256'
 import type { Store } from '@yaks/store'
 import { allowed } from '@yaks/store/caller'
 import { shipping } from './layout.ts'
-import { price, type Pricing } from './pricing.ts'
+import { each, price, type Pricing } from './pricing.ts'
 import { leveled, levelQuotes, queue, type Quoting, settle } from './quotes.ts'
 import { priceCheckout, receiveCheckout } from './shared-checkout.ts'
 import type { Commission } from './commission.ts'
@@ -232,6 +232,12 @@ let priced = async (
   who: Who,
 ) => {
   let { person, document, manifest, print } = await ordering(ports, args, who)
+  let product = manifest.specification.id
+  // A buyer who already has this book pays the extra-copy price for every
+  // copy they order again.
+  let again = (await ports.store.query<{ print_refunded?: object }>(
+    `.print_order.document=${document}&.print_order.person=${person}&.print_paid&?print_refunded`,
+  )).some((order) => !order.print_refunded)
   let quotes = await levelQuotes(ports, {
     buyer: person,
     seller: who.seller,
@@ -240,7 +246,15 @@ let priced = async (
     print,
     receipt: ports.receipt(manifest),
     subtotal: (cost) =>
-      price(ports.pricing, cost, manifest.specification.id, print.quantity),
+      price(
+        ports.pricing,
+        cost,
+        product,
+        print.quantity,
+        again
+          ? each(ports.pricing, Math.ceil(cost / print.quantity), product)
+          : undefined,
+      ),
     expires: new Date(Date.parse(ports.now()) + 60 * 60_000).toISOString(),
   })
   return print.shipping

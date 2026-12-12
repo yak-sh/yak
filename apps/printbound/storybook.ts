@@ -2,7 +2,7 @@ import { guide, wrapPrompt } from '@yaks/print/illustration'
 import { products } from '@yaks/print/products'
 import { InputError } from '@yaks/print/refusal'
 import { sparkGuide } from '@yaks/print/spark'
-import { custom } from './offer.ts'
+import { custom, extra, money } from './offer.ts'
 
 type Book = { product?: string; pages?: number; title?: string }
 
@@ -46,11 +46,11 @@ If the page count or binding changes, call storybook_guide with the final page c
 ${wrapPrompt(spec, pages, name || '[title]')}`
 }
 
-export let storybook = (book: Book = {}) =>
+export let storybook = ({ product = custom.product, ...book }: Book = {}) =>
   `If the kind of book is unclear, ask first. For a book of words, help write the text. Use the \`astra\` family if you can call yaks.app models. Send the approved Markdown to prepare with product text when asked to print. For a picture book, follow this guide.
 
-${story(book)}
+${story({ product, ...book })}
 
-When the reader asks to print, call prepare with title, product ${
-    book.product ?? custom.product
-  }, the approved interior images in reading order and the single cover image as wrap. Leave the references out. Follow document_status until ready and show each preview with document_file. Once approved, ask for shipping details, call quote and follow quote_status if pending. Show every shipping option with its total and estimated delivery. After the reader chooses, use purchase with the document and chosen quote ID and share the payment link.`
+When the reader asks to print, call prepare with title, product ${product}, the approved interior images in reading order and the single cover image as wrap. Leave the references out. Follow document_status until ready and show each preview with document_file. Once approved, ask how many copies they want and where to send them. Each extra copy costs much less than the first, from ${
+    money(extra(product))
+  }, and copies in one order share shipping, so offer extras to give to grandparents and friends. For more copies later, quote the same document again: every copy is then the extra-copy price. Call quote with that quantity and follow quote_status if pending. Show every shipping option with its total and estimated delivery. After the reader chooses, use purchase with the document and chosen quote ID and share the payment link.`

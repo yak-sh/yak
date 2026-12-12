@@ -65,7 +65,7 @@ let matches = (
   sale.total_cents === q.total && sale.currency === q.currency &&
   sale.buyer === q.buyer && sale.source === q.source &&
   sale.document === q.document && sale.revision === q.revision &&
-  q.document === id && q.buyer === id && q.quantity === 1
+  q.document === id && q.buyer === id
 
 // The next action belongs to the seller. There is no print order to wake,
 // review or send until the customer accepts a prepared book.
@@ -98,7 +98,7 @@ export let commissionPaid = async (
   }
 }
 
-let selection = async (ports: ServicePorts, id: string) => {
+export let selection = async (ports: ServicePorts, id: string) => {
   let [row] = await ports.store.query<{ print_commission?: Selection }>(
     `.entity.eid=${identifier(id)}`,
   )
@@ -130,7 +130,11 @@ let edition = async (ports: ServicePorts, id: string, document: string) => {
   if (
     !manifest || manifest.specification.sku !== quote.specification ||
     manifest.interior.pages !== spec.interior.pages
-  ) throw new InputError('Choose an edition in the paid format and page count.')
+  ) {
+    throw new InputError(
+      'Choose an edition in the paid format and page count.',
+    )
+  }
   return { current, manifest, print }
 }
 

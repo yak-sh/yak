@@ -13,7 +13,7 @@ test('each further copy costs its floor, or Lulu and Stripe plus the margin', ()
   for (
     let [product, unit, cents] of [
       ['hardcover', 1300, 2900],
-      ['hardcover', 2600, 3100],
+      ['hardcover', 2600, 3000],
       ['text', 400, 1200],
       ['text', 1100, 1500],
       ['picture', 500, 1200],

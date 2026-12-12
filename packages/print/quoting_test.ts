@@ -30,6 +30,7 @@ import {
   readCheckout,
   readShipping,
   receiveCheckout,
+  reorderCheckout,
 } from './shared-checkout.ts'
 import type { Quote } from '@yaks/host/payments'
 import { AccessError, InputError } from './refusal.ts'
@@ -353,6 +354,88 @@ test('a shared link prices every level live at the buyer’s address and opens S
     () => openCheckout(ports, id, { seller }, urls, express.id),
     InputError,
   )
+})
+
+// PrintBound's terms: $49 for a hardcover's first copy, $25 for each more.
+let copies = {
+  margin: 2000,
+  hardcover: 4900,
+  extra: { margin: 300, hardcover: 2500 },
+  wholeDollars: true,
+} as Pricing
+
+test('a link sells extra copies in one parcel, and a paid book sells more at the extra price', async () => {
+  let built = await fixture(() => Promise.resolve(1860), { pricing: copies })
+  let { ports, g, document } = built, preview = crypto.randomUUID()
+  let id = await share(built, preview)
+  await assertRejects(
+    () => quoteCheckout(ports, id, { ...denver, quantity: '21' }),
+    InputError,
+  )
+  let three = await quoteCheckout(ports, id, { ...denver, quantity: '3' })
+  equal([three.quantity, three.subtotal], [3, 4900 + 2 * 2500])
+  let [standard] = three.levels!
+  equal(standard.total, 4900 + 2 * 2500 + 569 + 150)
+  await openCheckout(ports, id, { seller }, urls, standard.id)
+  await assertRejects(
+    () => reorderCheckout(ports, id, { document, preview }),
+    InputError,
+  )
+  await g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    order: {
+      quote: standard.id,
+      buyer: id,
+      source: seller,
+      document,
+      revision: 'r',
+      session: 'paid-session',
+      intent: 'paid-intent',
+      currency: 'usd',
+      status: 'paid',
+      total_cents: standard.total,
+      shipping_cents: 569,
+    },
+  }])
+  await receiveCheckout(ports, standard.id)
+  equal((await ports.orders.read(standard.id)).print_order.print.quantity, 3)
+  let more = await reorderCheckout(ports, id, { document, preview })
+  equal(await reorderCheckout(ports, id, { document, preview }), more)
+  let link = (await readCheckout(ports, more.id))!
+  equal([link.status, link.subtotal, link.preview], [
+    'available',
+    undefined,
+    preview,
+  ])
+  let two = await quoteCheckout(ports, more.id, { ...denver, quantity: '2' })
+  equal(two.subtotal, 2 * 2500)
+  equal(
+    await openCheckout(ports, more.id, { seller }, urls, two.levels![0].id),
+    { url: `https://pay.invalid/${two.levels![0].id}` },
+  )
+})
+
+test('a buyer who has the book pays the extra-copy price for every copy they order again', async () => {
+  let { ask, document, g } = await fixture(() => Promise.resolve(1860), {
+    pricing: copies,
+  })
+  let price = async () =>
+    (await ask('quote', order(document, { quantity: 2 }), who) as {
+      subtotal: number
+    }).subtotal
+  equal(await price(), 4900 + 2500)
+  await g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    print_order: {
+      quote: crypto.randomUUID(),
+      person: who.person,
+      document,
+      manifest: {},
+      print: {},
+    },
+    print_paid: { checkout: 's', payment: 'p', total: 7400, currency: 'usd' },
+  }])
+  equal(await price(), 2 * 2500)
 })
 
 test('a commission waits for its paid edition, then sends only the accepted book to review', async () => {

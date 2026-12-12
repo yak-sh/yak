@@ -155,7 +155,7 @@ test('Astra keeps a guest’s words, photos and revisions in the book they order
       conversation: saved.lines.map(({ role, body }) => ({ role, body })),
     },
   })
-  equal((order.print_checkout as { subtotal: number }).subtotal, 9900)
+  equal((order.print_checkout as { subtotal: number }).subtotal, 12400)
 })
 
 test('a book belongs to the browser that started it and its claimed account', async () => {

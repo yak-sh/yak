@@ -50,6 +50,8 @@ export type Sold = {
   expires: string
   /** The shared checkout its quotes are bought through. */
   checkout?: string
+  /** The checkout's first-copy price, when it fixes one. */
+  first?: number
 }
 
 /** A quote for one address at one level. */
@@ -121,6 +123,7 @@ export let levelQuotes = async (
         print: at,
         ...!('commission' in manifest) && { arrival },
         ...(sold.checkout ? { checkout: sold.checkout } : {}),
+        ...(sold.first !== undefined && { first: sold.first }),
       },
     }])
     // When the book arrives is up to Lulu and the carrier, so the quote says

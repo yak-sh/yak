@@ -1,9 +1,10 @@
 import { bound, products } from '@yaks/print/products'
-import type {
-  CheckoutShipping,
-  Paid,
-  SharedCheckout,
-  ShippingLevel,
+import {
+  type CheckoutShipping,
+  COPIES,
+  type Paid,
+  type SharedCheckout,
+  type ShippingLevel,
 } from '@yaks/print/shared-checkout'
 import type { Address } from '@yaks/print/lulu'
 import {
@@ -17,7 +18,7 @@ import {
 } from '@yaks/ui/parts'
 import { h } from 'preact'
 import type { progress } from './custom.ts'
-import { money } from './offer.ts'
+import { extra, money } from './offer.ts'
 import type { readPreview } from './preview.ts'
 import { previewPath } from './preview-links.ts'
 import { type BookPage, Preview } from './preview-view.ts'
@@ -88,16 +89,46 @@ let fields: [keyof Address, string, Record<string, string>][] = [
   }],
 ]
 
-// The address form; the page's own (`id`) gives its button to the phone's
-// bar, and one opened to ship somewhere else keeps its own.
-let Where = ({ at, address, id }: {
+// How many copies, and what each extra one costs: copies in one order
+// share one parcel, so they ship for less together.
+let Copies = ({ copies, each }: { copies: number; each: string }) =>
+  h(
+    Form.Field,
+    {},
+    h(Form.Label, { for: 'to-quantity' }, 'Copies'),
+    h(Field, {
+      id: 'to-quantity',
+      name: 'quantity',
+      type: 'number',
+      min: 1,
+      max: COPIES,
+      placeholder: '1',
+      value: String(copies),
+      required: true,
+      inputmode: 'numeric',
+      'aria-describedby': 'copies-hint',
+    }),
+    h(
+      Form.Hint,
+      { id: 'copies-hint' },
+      `Extra copies ${each} each — give them to grandparents. Order them together to share shipping.`,
+    ),
+  )
+
+// The address form with the number of copies; the page's own (`id`) gives
+// its button to the phone's bar, and one opened to ship somewhere else
+// keeps its own.
+let Where = ({ at, address, id, copies, each }: {
   at: string
   address?: Address
   id?: string
+  copies: number
+  each: string
 }) =>
   h(
     Form,
     { method: 'post', action: at, id },
+    h(Copies, { copies, each }),
     fields.map(([name, title, props]) =>
       h(
         Form.Field,
@@ -178,7 +209,7 @@ let Levels = ({ at, levels, cost, custom }: {
           ),
         )
       ),
-      h(Form.Hint, {}, 'Each total includes the book, shipping and tax.'),
+      h(Form.Hint, {}, 'Each total includes the books, shipping and tax.'),
     ),
     h(
       Notice,
@@ -194,13 +225,16 @@ let Levels = ({ at, levels, cost, custom }: {
     ),
   )
 
-let Shipping = ({ at, asked, cost, custom }: {
+let Shipping = ({ at, asked, cost, custom, each, copies }: {
   custom?: boolean
   at: string
   asked: Asked
   cost: (cents: number) => string
+  each: string
+  copies: number
 }) => {
   let { shipping, typed, error } = asked
+  let where = { at, each, copies }
   let refused = error && h(ErrorNotice, {}, error)
   if (shipping?.levels) {
     let here = `${at}&shipping=${shipping.id}`
@@ -212,7 +246,7 @@ let Shipping = ({ at, asked, cost, custom }: {
         'details',
         {},
         h('summary', {}, 'Ship somewhere else'),
-        h(Where, { at, address: typed ?? shipping.address }),
+        h(Where, { ...where, address: typed ?? shipping.address }),
       ),
     ]
   }
@@ -237,7 +271,7 @@ let Shipping = ({ at, asked, cost, custom }: {
     ),
     refused,
     shipping?.failed && h(ErrorNotice, {}, shipping.failed),
-    h(Where, { at, address: typed ?? shipping?.address, id: 'where' }),
+    h(Where, { ...where, address: typed ?? shipping?.address, id: 'where' }),
   ]
 }
 
@@ -253,6 +287,10 @@ let Bar = ({ book, at, asked }: {
   let shipping = asked.shipping
   let [first] = shipping?.levels ?? []
   let subtotal = book.commission ? 'Plus shipping and tax' : 'Plus shipping'
+  let price = cost(
+    shipping?.subtotal ?? book.subtotal ??
+      extra(book.manifest.specification.id),
+  )
   let total = (note: string, value: string) =>
     h(
       Desk.Total,
@@ -274,7 +312,7 @@ let Bar = ({ book, at, asked }: {
       ]
       : shipping?.pending
       ? [
-        total(subtotal, cost(book.subtotal)),
+        total(subtotal, price),
         h(
           Button,
           { mod: 'go', href: `${at}&shipping=${shipping.id}#buy` },
@@ -282,7 +320,7 @@ let Bar = ({ book, at, asked }: {
         ),
       ]
       : [
-        total(subtotal, cost(book.subtotal)),
+        total(subtotal, price),
         h(
           Button,
           { mod: 'go', type: 'submit', form: 'where' },
@@ -315,7 +353,13 @@ let where = (to: NonNullable<Paid['destination']>) =>
 
 /** A paid link's page leads with this: that the payment went through, what
  * happens to the book next, and the receipt. */
-let Received = ({ paid, stage }: { paid?: Paid; stage?: Progress }) => {
+let Received = ({ paid, stage, at, each, error }: {
+  paid?: Paid
+  stage?: Progress
+  at: string
+  each: string
+  error?: string
+}) => {
   let when = paid && arrives(paid)
   return h(
     Card,
@@ -354,6 +398,8 @@ let Received = ({ paid, stage }: { paid?: Paid; stage?: Progress }) => {
       paid.shipping && line('Shipping', paid.shipping),
       paid.destination && line('Ships to', where(paid.destination)),
     ),
+    error && h(ErrorNotice, {}, error),
+    (!stage || stage.approved) && h(More, { at, each }),
     h(
       Notice,
       {},
@@ -361,6 +407,24 @@ let Received = ({ paid, stage }: { paid?: Paid; stage?: Progress }) => {
     ),
   )
 }
+
+/** More copies of a paid book, each at the extra-copy price. */
+let More = ({ at, each }: { at: string; each: string }) =>
+  h(
+    Form,
+    { method: 'post', action: at },
+    h(Form.Hidden, { name: 'action', value: 'more' }),
+    h(
+      Notice,
+      {},
+      `More copies are ${each} each — give them to grandparents.`,
+    ),
+    h(
+      Form.Actions,
+      {},
+      h(Button, { type: 'submit', mod: 'go' }, 'Order more copies'),
+    ),
+  )
 
 let Buy = ({ book, at, returned, asked, stage }: {
   stage?: Progress
@@ -372,7 +436,17 @@ let Buy = ({ book, at, returned, asked, stage }: {
   if (book.status === 'refunded') {
     return h(Card, {}, cardHead('Payment refunded'))
   }
-  if (book.status === 'paid') return h(Received, { paid: book.paid, stage })
+  let cost = (cents: number) => money(cents, book.currency)
+  let each = cost(extra(book.manifest.specification.id))
+  if (book.status === 'paid') {
+    return h(Received, {
+      paid: book.paid,
+      stage,
+      at,
+      each,
+      error: asked.error,
+    })
+  }
   if (book.status === 'expired') {
     return h(
       Card,
@@ -399,13 +473,30 @@ let Buy = ({ book, at, returned, asked, stage }: {
       h(Button, { href: at + '&returned=1' }, 'Check again'),
     )
   }
-  let cost = (cents: number) => money(cents, book.currency)
+  let { shipping } = asked, copies = shipping?.quantity ?? 1
   return h(
     Card,
     {},
     cardHead('Price and shipping'),
-    h(Slip, {}, line('One copy', cost(book.subtotal), 'total')),
-    h(Shipping, { at, asked, cost, custom: book.commission }),
+    h(
+      Slip,
+      {},
+      book.subtotal === undefined ? line('Each copy', each, 'total') : [
+        line(
+          book.commission ? 'Your book and one copy' : 'First copy',
+          cost(book.subtotal),
+          'total',
+        ),
+        line('Each extra copy', each),
+      ],
+      shipping?.subtotal !== undefined &&
+        line(
+          `${copies} ${copies === 1 ? 'copy' : 'copies'}`,
+          cost(shipping.subtotal),
+          'total',
+        ),
+    ),
+    h(Shipping, { at, asked, cost, custom: book.commission, each, copies }),
   )
 }
 

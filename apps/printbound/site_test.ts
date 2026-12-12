@@ -2,7 +2,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { guide as illustration } from '@yaks/print/illustration'
 import { parseHTML } from 'linkedom'
 import { relative } from '@yaks/store/request'
-import { custom } from './offer.ts'
+import { custom, extra, money } from './offer.ts'
 import { memory } from './storefront_fixture.ts'
 import manifest from './vocab.json' with { type: 'json' }
 import { story, storybook } from './storybook.ts'
@@ -300,6 +300,25 @@ test('the storefront, guides and assistant listing show the same starting prices
     prices((await page('print-from-chatgpt-or-claude')).body.textContent!),
     ['$23'],
   )
+})
+
+test('wherever a price is chosen, the page says what an extra copy costs', async () => {
+  let hardcover = money(extra('hardcover')), paperback = money(extra('text'))
+  for (
+    let [path, prices] of [
+      ['', [hardcover, paperback]],
+      ['make-your-book', [hardcover]],
+      ['make-a-picture-book-in-chatgpt', [hardcover]],
+      ['print-from-chatgpt-or-claude', [hardcover, paperback]],
+      ['print-your-chatgpt-book', [hardcover, paperback]],
+      ['llms.txt', [hardcover, paperback]],
+    ] as const
+  ) {
+    let text = await (await ask(path))!.text()
+    for (let price of prices) {
+      ok(new RegExp(`\\${price}(?!\\d)`).test(text), `${path} ${price}`)
+    }
+  }
 })
 
 test('HEAD answers without a body, and the door reads no source or saved book', async () => {

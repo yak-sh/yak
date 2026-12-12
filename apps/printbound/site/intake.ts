@@ -6,10 +6,11 @@ import {
   type FieldProps,
   Form,
 } from '@yaks/ui/parts'
-import { custom } from '../offer.ts'
+import { custom, extra, money } from '../offer.ts'
 import { Reading } from './parts.ts'
 
 export let MAKE = 'make-your-book'
+let EXTRA = money(extra(custom.product))
 export let limit = { recipient: 160, idea: 10000, details: 2000, email: 254 }
 export type Words = Partial<Record<keyof typeof limit, string>>
 
@@ -27,8 +28,10 @@ export let Intake = (props: Props) =>
     h(
       'p',
       {},
-      h('strong', {}, '$' + custom.subtotal / 100 + ' plus shipping and tax. '),
-      `One ${custom.pages}-page, full-color 9×7 hardcover. We ship to the lower 48 US states.`,
+      h('strong', {}, money(custom.subtotal) + ' plus shipping and tax. '),
+      `One ${custom.pages}-page, full-color 9×7 hardcover: ${
+        money(custom.making)
+      } to make your book plus ${EXTRA} a copy. Extra copies are ${EXTRA} each, and copies ordered together share shipping. We ship to the lower 48 US states.`,
     ),
     props.error ? h(Brief, props) : h(
       Fragment,
