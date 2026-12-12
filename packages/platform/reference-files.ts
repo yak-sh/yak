@@ -1,0 +1,280 @@
+// Reference photos live outside an app's file library and its restorable
+// history. Only the seller and model input reader have this store.
+import {
+  type Artifact,
+  artifactBytes,
+  broken,
+  type Bucket,
+  bucketObjects,
+  Gone,
+  mediaTypeOf,
+  MiB,
+  type Multipart,
+  objectBlobs,
+  type Objects,
+  parts,
+  purgeParts,
+  sizeOf,
+  Wrong,
+} from '@yaks/blob'
+import { minted, sha256 } from '@yaks/graph'
+import type { Images } from './blob-images.ts'
+
+type BucketParts = Bucket & Multipart
+type Ports = {
+  bucket: BucketParts
+  scope: string
+  find: (id: string) => Promise<Artifact | undefined>
+  keep: (id: string, artifact: Artifact) => Promise<void>
+  images?: Images
+}
+let ROOT = '.references/'
+let LIFE = 30 * 24 * 60 * 60_000
+let LIMIT = 5_000_000
+let digest = /^[a-f0-9]{64}$/
+let groupId = (scope: string, group: string) =>
+  sha256(JSON.stringify([scope, group])).slice(0, 32)
+let idOf = (group: string, sha: string) =>
+  group + sha256(group + sha).slice(0, 32)
+let directory = (scope: string, group: string) =>
+  ROOT + sha256(scope) + '/' + group + '/'
+let folder = (scope: string, id: string) =>
+  directory(scope, id.slice(0, 32)) + id.slice(32) + '/'
+let where = (folder: string) => ({
+  prefix: folder + 'image/',
+  ledger: folder + 'parts/',
+})
+
+/** The artifact id binds a digest to one order, even when two orders use
+ * the same photograph. Ordinary artifacts use the digest itself as id. */
+export let isReference = (id: string, address: string): boolean =>
+  digest.test(id) && idOf(id.slice(0, 32), address) == id
+
+/** The model reads the original, checking its length and digest. */
+export let referenceBytes = (
+  bucket: Bucket,
+  scope: string,
+  id: string,
+  artifact: Artifact,
+): Promise<Uint8Array | undefined> => {
+  if (!isReference(id, artifact.address)) throw new Error('Invalid reference')
+  return artifactBytes(
+    objectBlobs(bucket, where(folder(scope, id)).prefix),
+    artifact,
+  )
+}
+
+let remove = async (bucket: BucketParts, objects: Objects, dir: string) => {
+  await purgeParts(objects, bucket, where(dir))
+  await objects.delete(await objects.list(dir))
+}
+
+let folders = (keys: string[]) => {
+  let paths = new Set<string>()
+  for (let key of keys) {
+    let dir = key.match(
+      /^\.references\/[a-f0-9]{64}\/[a-f0-9]{32}\/[a-f0-9]{32}\//,
+    )?.[0]
+    if (dir) paths.add(dir)
+  }
+  return paths
+}
+
+/** Backstop for abandoned orders, including unfinished multipart sessions. */
+export let expireReferences = async (
+  bucket: BucketParts,
+  now: number,
+): Promise<void> => {
+  let objects = bucketObjects(bucket)
+  let stored = await objects.uploaded(ROOT)
+  let old = Object.keys(stored).filter((key) => stored[key] <= now - LIFE)
+  for (let dir of folders(old)) {
+    let stamps = Object.values(await objects.uploaded(dir))
+    if (stamps.every((at) => at <= now - LIFE)) {
+      await remove(bucket, objects, dir)
+    }
+  }
+  await objects.delete(old.filter((key) => key.endsWith('/claim')))
+}
+
+let headers = { 'cache-control': 'private, no-store' }
+let json = (value: unknown, status = 200) =>
+  Response.json(value, { status, headers })
+let error = (status: number, message: string) =>
+  json({ error: { message } }, status)
+let missing = () => error(404, 'This photo is unavailable.')
+let closed = () => error(409, 'These photos already belong to a book.')
+
+// Ask the platform codec to read the pixels without changing the source.
+let decoded = async (
+  images: Images | undefined,
+  bytes: Uint8Array<ArrayBuffer>,
+  type: string,
+) => {
+  if (!images) return !await broken(bytes, type)
+  try {
+    let out = await images.input(new Blob([bytes]).stream()).transform({
+      width: 1,
+      height: 1,
+      fit: 'scale-down',
+    }).output({ format: 'image/png', quality: 90, anim: false })
+    let response = out.response()
+    await response.body?.cancel()
+    return response.ok
+  } catch (e) {
+    if (Object(e).code == 9520) return false
+    throw e
+  }
+}
+
+let accept = async (
+  ports: Ports,
+  id: string,
+  sha: string,
+  bytes: number,
+  head: Uint8Array,
+) => {
+  let { scope, bucket, images } = ports
+  let mime = mediaTypeOf(head)
+  let size = sizeOf(head)
+  if (size && (mime == 'image/png' || mime == 'image/jpeg')) {
+    let store = bucketObjects(bucket)
+    let path = where(folder(scope, id)).prefix + sha
+    let data = await store.get(path)
+    if (await decoded(images, data, mime)) {
+      await ports.keep(id, { address: sha, size: bytes, media_type: mime })
+      return json({ eid: sha, attachment: id, url: '', mime, bytes, ...size })
+    }
+  }
+  await remove(bucket, bucketObjects(bucket), folder(scope, id))
+  return error(415, 'Choose a JPEG or PNG photo.')
+}
+
+let upload = async (
+  ports: Ports,
+  request: Request,
+  id: string,
+  sha: string,
+  n?: string,
+) => {
+  let { bucket, scope } = ports
+  let { prefix, ledger } = where(folder(scope, id))
+  let up = parts(bucketObjects(bucket), bucket, {
+    key: prefix + sha,
+    sha,
+    ledger,
+    part: 8 * MiB,
+  })
+  try {
+    if (request.method == 'PUT' && n && request.body) {
+      await up.put(
+        Number(n),
+        request.body,
+        Number(request.headers.get('content-length')),
+        request.headers.get('x-yak-state') ?? undefined,
+      )
+      return json({ n: Number(n) })
+    }
+    if (request.method != 'POST' || n) return missing()
+    let body = await request.json().catch(() => null)
+    let bytes = Number(body?.bytes)
+    if (!Number.isInteger(bytes) || bytes < 1) {
+      return error(400, 'Choose a photo.')
+    }
+    if (bytes > LIMIT) return error(413, 'Choose a photo up to 5 MB.')
+    let { part, need, whole } = await up.post(bytes)
+    if (!whole) return json({ part, need })
+    if (whole.bytes != bytes) return error(400, 'Photo size changed.')
+    return await accept(ports, id, sha, bytes, whole.head)
+  } catch (e) {
+    if (e instanceof Gone) return error(409, e.message)
+    if (e instanceof Wrong) return error(400, e.message)
+    throw e
+  }
+}
+
+let serve = async (ports: Ports, id: string, method: string) => {
+  let artifact = await ports.find(id)
+  if (!artifact || !isReference(id, artifact.address)) return missing()
+  let file = await bucketObjects(ports.bucket).open(
+    where(folder(ports.scope, id)).prefix + artifact.address,
+  )
+  if (!file || file.size != artifact.size) return missing()
+  return new Response(method == 'HEAD' ? null : await file.read(), {
+    headers: {
+      ...headers,
+      'content-type': artifact.media_type,
+      'content-length': String(file.size),
+      'x-content-type-options': 'nosniff',
+    },
+  })
+}
+
+let claim = async (
+  ports: Ports,
+  request: Request,
+  group: string,
+  key: string,
+) => {
+  let { book, photos } = await request.json().catch(() => null) ?? {}
+  if (
+    !minted(book) || !Array.isArray(photos) || !photos.length ||
+    photos.length > 16 || new Set(photos).size != photos.length ||
+    photos.some((id) =>
+      typeof id != 'string' || !digest.test(id) || !id.startsWith(group)
+    )
+  ) {
+    return error(400, 'Choose photos for this book.')
+  }
+  for (let id of photos) {
+    if (!(await serve(ports, id, 'HEAD')).ok) return missing()
+  }
+  let marker = sha256(JSON.stringify([book, photos.slice().sort()]))
+  let bytes = new TextEncoder().encode(marker)
+  await ports.bucket.put(key, bytes, {
+    onlyIf: new Headers({ 'if-none-match': '*' }),
+  })
+  let kept = await bucketObjects(ports.bucket).get(key)
+  return new TextDecoder().decode(kept) == marker
+    ? json({ book, photos })
+    : closed()
+}
+
+/** The seller authenticates the customer on each request and supplies the
+ * order's group. Multipart paths and replies are those of @yaks/blob/browser. */
+export let referenceFiles =
+  (ports: Ports): (request: Request, path: string) => Promise<Response> =>
+  async (request, path) => {
+    let matched =
+      /^\/pay\/references\/([a-f0-9]{64})(?:\/(claim|blob|image)(?:\/([a-f0-9]{64})(?:\/([1-9][0-9]*))?)?)?$/
+        .exec(path)
+    if (!matched) return missing()
+    let { bucket, scope } = ports
+    let objects = bucketObjects(bucket)
+    let [, key, action, sha, n] = matched
+    let group = groupId(scope, key)
+    let root = directory(scope, group)
+    let marker = root + 'claim'
+    let method = request.method
+    if (!action && method == 'DELETE') {
+      for (let dir of folders(await objects.list(root))) {
+        await remove(bucket, objects, dir)
+      }
+      return json({ removed: true })
+    }
+    if (action == 'claim' && !sha && method == 'POST') {
+      return claim(ports, request, group, marker)
+    }
+    if (!sha || action == 'claim') return missing()
+    let id = action == 'image' ? sha : idOf(group, sha)
+    if (!id.startsWith(group)) return missing()
+    if (action == 'image' && !n && (method == 'GET' || method == 'HEAD')) {
+      return serve(ports, id, method)
+    }
+    if (await objects.has(marker)) return closed()
+    if (method == 'DELETE' && !n) {
+      await remove(bucket, objects, folder(scope, id))
+      return json({ removed: true })
+    }
+    return action == 'blob' ? upload(ports, request, id, sha, n) : missing()
+  }

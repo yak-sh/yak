@@ -3,6 +3,7 @@
   "version": "0.2.39",
   "type": "module",
   "exports": {
+    "./memory": "./memory.ts",
     ".": "./mod.ts",
     "./files": "./files.ts",
     "./chat": "./chat.ts",

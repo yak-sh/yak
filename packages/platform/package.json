@@ -3,6 +3,8 @@
   "version": "0.2.39",
   "type": "module",
   "exports": {
+    "./reference-files": "./reference-files.ts",
+    "./reference-probe": "./reference-probe.ts",
     "./site-assets": "./site-assets.ts",
     "./release-reads": "./release-reads.ts",
     "./directory-route": "./directory-route.ts",

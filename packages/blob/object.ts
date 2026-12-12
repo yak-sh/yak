@@ -52,6 +52,7 @@ export type Bucket = {
   put: (
     key: string,
     value: ArrayBuffer | ArrayBufferView | string | ReadableStream<Uint8Array>,
+    options?: { onlyIf: Headers },
   ) => Promise<unknown>
   /** remove the object under this key, or under each of these keys: at most
    * {@link DELETES} of them in one call */
