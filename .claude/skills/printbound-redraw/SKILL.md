@@ -124,6 +124,21 @@ deno run --allow-read bin/printbound-redraw.ts "$book/book.json"
 Use the guide below to make `swatch.png` and the cast sheet `card.png`.
 Draw `world.png` and each page from the returned requests.
 
+A sample made from photos goes through the paid photo flow. Put the
+customer's `brief.json` (`recipient`, `idea`, `details`), openly licensed
+photos in `photos/` and the swatch in a folder under `~/.printbound/samples/`.
+`sample` writes `book.json` with Codex against the shared sample history.
+A manuscript that misses the page count stays in `draft.json` to fix by hand.
+`sheet` and `draw` then use the editor's platform route under an id derived
+from the folder's name. `draw` takes the panels to draw, such as `wrap 1 8`.
+Run one book at a time: overlapping large image calls restart the runner.
+
+```sh
+deno run -A bin/printbound-make.ts sample "$book"
+deno run -A bin/printbound-make.ts sheet "$book"
+deno run -A bin/printbound-make.ts draw "$book" wrap 1 8 20 26
+```
+
 ## Redrawing a supplied book
 
 `send-your-book` hands the files to us by email. Check what the customer wants

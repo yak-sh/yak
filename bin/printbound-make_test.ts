@@ -19,7 +19,12 @@ import {
   sheet,
   world,
 } from './printbound-make.ts'
-import { editorModel, type Reference, sources } from './printbound-model.ts'
+import {
+  editorModel,
+  type Picture,
+  type Reference,
+  sources,
+} from './printbound-model.ts'
 import type { Calls } from './printbound-story.ts'
 
 let png =
@@ -445,6 +450,34 @@ test('one print-quality pass from the fixed references, resuming past completed 
       ['/book/swatch.png', '/book/card.png', '/book/world.png'],
     )
   }
+})
+
+test('the review sees the copies the glance makes while the drawing keeps the originals', async () => {
+  let refs: [Picture, Picture, Picture] = [
+    sample('Style'),
+    sample('Cast'),
+    sample('Places'),
+  ]
+  let glance = (p: Picture) =>
+    Promise.resolve(p.kind == 'image' ? sample('Seen ' + p.label) : p)
+  let drawn: unknown[] = [], seen: unknown[] = []
+  await draw(
+    { ...book, series: book.series.slice(0, 1) },
+    refs,
+    artist(() => ({ items, model }) => {
+      drawn.push(items.slice(0, -1))
+      return Promise.resolve({ id: 'art', model, items: [] })
+    }),
+    (req) => {
+      seen.push(req.items.slice(0, -1))
+      return verdict()(req)
+    },
+    glance,
+  )
+  equal(drawn, [refs])
+  equal(seen, [
+    ['Style', 'Cast', 'Places', '1'].map((label) => sample('Seen ' + label)),
+  ])
 })
 
 test('a drifted scene gets a fresh full-quality drawing from its originals, then a second review', async () => {

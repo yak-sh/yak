@@ -1,7 +1,8 @@
 // A paid custom book. The operator reads the story and checks the fixed
 // references before drawing, then checks every drawing before preparation.
-import { resolve } from '@std/path'
+import { basename, resolve } from '@std/path'
 import { addressOf, holding, mediaTypeOf, sizeOf } from '@yaks/blob'
+import { derivedEid } from '@yaks/graph'
 import type { Model } from '@yaks/model'
 import { providers } from '@yaks/openai/provider'
 import {
@@ -170,6 +171,7 @@ export let draw = async (
   refs: [Picture, Picture, Picture, ...Picture[]],
   artist: Artist,
   check: BookModel,
+  glance = (picture: Picture) => Promise.resolve(picture),
 ) => {
   for (let { id, page, size } of book.series) {
     let panel = await artist(id)
@@ -188,7 +190,8 @@ export let draw = async (
           size,
         )
       }
-      fix = await inspect(check, [...refs, await panel.read(n)], prompt)
+      let seen = await Promise.all([...refs, await panel.read(n)].map(glance))
+      fix = await inspect(check, seen, prompt)
       if (!fix) {
         await panel.accept(n)
         break
@@ -426,19 +429,76 @@ let write = async (folder: string, id: string, as: string) => {
   })
 }
 
+// A sample book's brief and openly licensed photos sit in its folder. Codex
+// writes it against the shared sample history and the editor's platform
+// route draws it as it draws a paid photo book, under an id the folder names.
+let sampleId = (folder: string) =>
+  derivedEid(JSON.stringify(['PrintBound sample', basename(folder)]))
+let samplePhotos = async (folder: string) => {
+  let dir = resolve(folder, 'photos'), names = []
+  for await (let { name, isFile } of Deno.readDir(dir)) {
+    if (isFile) names.push(name)
+  }
+  return Promise.all(
+    names.sort().map(async (name, i) =>
+      picture(await read(resolve(dir, name)), 'Photo ' + (i + 1))
+    ),
+  )
+}
+
+let sample = async (folder: string) => {
+  let file = resolve(folder, 'book.json')
+  if (await exists(file)) throw Error('This book already has a manuscript')
+  let { localSpark } = await import('./local-spark.ts')
+  let photos = await samplePhotos(folder)
+  let draft = await manuscript(
+    local(writer()),
+    await localSpark(),
+    JSON.parse(await Deno.readTextFile(resolve(folder, 'brief.json'))),
+    photos,
+  )
+  let book = { ...draft, sample: sampleId(folder), photos: photos.length }
+  // Keep a manuscript that misses the page count to correct by hand.
+  let kept = resolve(folder, 'draft.json')
+  await Deno.writeTextFile(kept, JSON.stringify(book, null, 2))
+  panels(book, folder)
+  await Deno.rename(kept, file)
+}
+
 type Illustration = 'sheet' | 'draw'
-let illustrate = async (job: Illustration, folder: string, as: string) => {
+let illustrate = async (
+  job: Illustration,
+  folder: string,
+  as: string,
+  only: string[],
+) => {
   // A restarted run can wait on an earlier one and pick up where it stopped.
   let file = resolve(folder, 'book.json')
   using run = await Deno.open(file, { write: true })
   await run.lock()
   let draft = JSON.parse(await Deno.readTextFile(file))
   let book = panels(draft, folder)
-  let { model, photos, selected } = await briefFor(as, draft.order)
+  if (only.length) {
+    book.series = book.series.filter(({ id }) => only.includes(id))
+  }
+  let { model, photos, selected } = draft.sample
+    ? {
+      model: (await app(as)).model(draft.sample),
+      photos: await samplePhotos(folder),
+      selected: undefined,
+    }
+    : await briefFor(as, draft.order)
   if (photos.length !== draft.photos || !!selected !== !!draft.chosen) {
     throw Error('The book’s references changed.')
   }
-  await artwork(job, book, { selected, photos }, folder, model)
+  await artwork(
+    job,
+    book,
+    { selected, photos },
+    folder,
+    await model,
+    reviewCopy,
+  )
 }
 
 export let artwork = async (
@@ -447,6 +507,7 @@ export let artwork = async (
   { selected, photos }: { selected?: [Picture, Picture]; photos: Picture[] },
   folder: string,
   model?: (output?: string) => BookModel,
+  glance?: (picture: Picture) => Promise<Picture>,
 ) => {
   let render = (output: string) => {
     console.log('Drawing', output)
@@ -469,7 +530,26 @@ export let artwork = async (
     [swatch, character, places, ...photos],
     files(folder, render),
     model ? model() : local(writer()),
+    glance,
   )
+}
+
+// The reviewer reads each picture at no more than 2048 pixels a side. A
+// review of full-size sheets and pages overruns what one platform model
+// call can hold, so it sees copies at that size.
+let reviewCopy = async (image: Picture): Promise<Picture> => {
+  if (image.kind !== 'image') return image
+  let child = new Deno.Command('magick', {
+    args: ['-', '-resize', '2048x2048>', '-quality', '90', 'jpg:-'],
+    stdin: 'piped',
+    stdout: 'piped',
+  }).spawn()
+  let input = child.stdin.getWriter()
+  await input.write(image.bytes)
+  await input.close()
+  let { success, stdout } = await child.output()
+  if (!success) throw Error(`Check ${image.label}`)
+  return picture(stdout, image.label)
 }
 
 let prepare = async (folder: string, book: Series, as: string) => {
@@ -489,25 +569,24 @@ let prepare = async (folder: string, book: Series, as: string) => {
 }
 
 if (import.meta.main) {
-  let [job, dir, id] = Deno.args
-  if (
-    !dir ||
-    job !== 'write' && job !== 'sheet' && job !== 'draw' && job !== 'prepare'
-  ) {
+  let [job, dir, ...ids] = Deno.args
+  let jobs = ['write', 'sample', 'sheet', 'draw', 'prepare']
+  if (!dir || !jobs.includes(job)) {
     throw Error(
-      'Expected write FOLDER ORDER, sheet FOLDER, draw FOLDER or prepare FOLDER',
+      'Expected write FOLDER ORDER, sample FOLDER, sheet FOLDER, draw FOLDER [PANEL…] or prepare FOLDER',
     )
   }
   let folder = resolve(dir)
   let as = Deno.env.get('PRINTBOUND_EDITOR') ?? 'jeff'
   if (job == 'write') {
     await Deno.mkdir(folder, { recursive: true, mode: 0o700 })
-    await write(folder, id, as)
-  } else if (job == 'prepare') {
+    await write(folder, ids[0], as)
+  } else if (job == 'sample') await sample(folder)
+  else if (job == 'prepare') {
     let book = panels(
       JSON.parse(await Deno.readTextFile(resolve(folder, 'book.json'))),
       folder,
     )
     await prepare(folder, book, as)
-  } else await illustrate(job, folder, as)
+  } else await illustrate(job as Illustration, folder, as, ids)
 }
