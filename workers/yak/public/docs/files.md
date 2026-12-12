@@ -3,22 +3,22 @@ doc:
   title: Files and Uploads
 guide:
   slug: files
-  brief: private draft previews, files, releases, uploads, searchable PDFs and web pages, scanned documents, document questions and page citations
+  brief: private draft previews, files, releases, uploads, erasing uploads for good, photos of other people and children, searchable PDFs and web pages, scanned documents, document questions and page citations
   description: >-
-    Build and check a private draft with app_preview before app_deploy:
-    screenshots at phone and desktop widths, page console and errors, isolated
-    test data and a private preview URL. app_deploy's reload levels and the
-    yak-release event, with a notice keeping unsaved input; app_files: what a
-    write returns, the patch and fetch ops, version history and restore, page
-    URLs and 404 handling, icon.png and icon.svg for the app's icon. A
-    resumable file queue for a folder, drop, or picker; upload() for one file
-    and the ./api/blob URL serving its bytes; MCP uploads from ChatGPT or
-    local files, inbound email fallback, attachment and image rows, embedded
-    file metadata, resumable multipart uploads, who may upload, deleting or
-    erasing an upload, vocab.json size and type limits, ?width= image sizes,
-    ?download of the original, ./api/blob/zip of many files, a photo gallery
-    without duplicate rows, and publish() for a public file at a path of the
-    app's URL, ahead of its worker, whatever its access.
+    Build and check a private draft with app_preview before app_deploy: phone
+    and desktop screenshots, page console and errors, isolated test data and a
+    private preview URL. app_deploy's reload levels and the yak-release event,
+    with a notice keeping unsaved input; app_files: what a write returns, the
+    patch and fetch ops, version history and restore, page URLs and 404
+    handling, icon.png and icon.svg for the app's icon. A resumable file queue
+    for a folder, drop, or picker; upload() for one file and the ./api/blob
+    URL serving its bytes; MCP uploads from ChatGPT or local files, inbound
+    email fallback, attachment and image rows, embedded file metadata,
+    resumable multipart uploads, who may upload, deleting or erasing an
+    upload, photos of children, vocab.json size and type limits, ?width= image
+    sizes, ?download of the original, ./api/blob/zip of many files, a gallery
+    without duplicates, and publish() for a public file at a path of the app's
+    URL, ahead of its worker, whatever its access.
 ---
 
 # Files and Uploads
@@ -1296,6 +1296,10 @@ To delete an upload, delete its content row, at the upload's eid:
 
     await apply({ entity: { eid: file.eid }, $delete: true })
 
+A delete can be undone, so the app tells people the photo was removed, not
+deleted (Saying what the app does: hidden, or erased, below). To remove one for
+good, erase it (Erasing an upload, below).
+
 The same write deletes its `attachment` row, and every other attachment that
 points at it by `blob`. From that write on, `./api/blob/<eid>` and every
 `file.url` it handed out answer `404 no_such_file`, with two exceptions on an
@@ -1383,16 +1387,125 @@ a worker, post the eids to `/trash/erase`:
       body: JSON.stringify({ eids }),
     })
 
-To erase an album when it expires, give its row a `wake` at the expiry, and a
-command whose worker route reads the album's uploads and erases them
-([Scheduling](./wakes.md), "Scheduling a command"). Erase in batches of a few
-hundred eids per call for a large album.
-
 What erasing does not reach: a copy a browser already saved or a person
 downloaded, and `store_restore`, which for 30 days can bring back the rows
 (never the bytes) if someone restores the whole store to a moment before the
 erase. A restored row then names bytes that are gone, and its address answers as
 a missing file.
+
+### Saying what the app does: hidden, or erased
+
+People take "deleted" to mean gone for good, and a delete keeps everything in
+recoverable trash. So an app's own words follow what its code does, on every
+button, confirmation, help text, terms page and privacy page:
+
+- What `apply` deletes is "removed", "hidden" or "moved to the trash", never
+  "deleted" or "permanently deleted".
+- Only what the app erases with `erase` is "deleted" or "erased". A button that
+  erases says it cannot be undone and asks for confirmation first.
+- A promise of when something is erased ("photos are deleted 90 days after the
+  event") stands only if the app schedules that erase, as below. Write the
+  promise and the schedule in the same change.
+- No promise reaches what erasing does not: copies people downloaded or saved,
+  and a restore of the whole store within 30 days.
+
+### Erasing an album when it expires
+
+An app that promises to erase an album on a date erases it on a schedule, with
+no page open: a command whose route in `worker.js` erases the album, and a
+`call` with a `wake` at the expiry that runs it ([Scheduling](./wakes.md),
+"Scheduling a command"). The command, in `vocab.json`:
+
+    "expire_album": {
+      "tool": true,
+      "description": "Erase an expired album's photos for good",
+      "input": { "album": { "type": "string" } },
+      "required": ["album"],
+      "worker": "/expire"
+    }
+
+When the album is made, the page schedules its end:
+
+    let [expire] = await query('.tool.name=expire_album')
+    await apply({
+      entity: { eid: '$end' },
+      call: { to: expire.entity.eid, args: { album: album.entity.eid } },
+      wake: { at: album.album.expires },
+    })
+
+The route reads the album's photos and erases each photo row with its upload, a
+batch at a time, through `env.APP`:
+
+    let post = (env, path, body) =>
+      env.APP.fetch(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+
+    export default {
+      async fetch(req, env) {
+        if (!new URL(req.url).pathname.endsWith('/expire')) {
+          return new Response('not found', { status: 404 })
+        }
+        let { album } = await req.json()
+        let r = await env.APP.fetch(`/query?.photo.album=${album}&?photo`)
+        if (!r.ok) return r
+        let photos = await r.json()
+        for (let i = 0; i < photos.length; i += 200) {
+          let eids = photos.slice(i, i + 200)
+            .flatMap((p) => [p.entity.eid, p.photo.blob])
+          let erased = await post(env, '/trash/erase', { eids })
+          if (!erased.ok) return erased
+        }
+        return Response.json({ erased: photos.length })
+      },
+    }
+
+A run that fails part way leaves a `failed` result on the call, and running it
+again erases what is left: erasing what is already gone frees nothing and is not
+refused. The album's own row can go in the last batch, or stay as a record that
+it expired.
+
+## Photos of other people, and of children
+
+An app that keeps photos of other people (guests at an event, a class, a team)
+keeps them for those people as much as for its owner, and photos of children
+most of all. Build these in from the first release, not on request:
+
+- **Private by default.** Make the app `private`, or show an album only to the
+  people its owner chose (Upload and read permissions, above). Never make an
+  album of children public, listed or searchable by default. Its owner may make
+  one public, as their own choice.
+- **No face recognition on children.** Recognition stays off unless the space
+  owner turns it on and accepts its terms ([Photo Import](./photos.md),
+  "Recognition and consent"). Do not offer to turn it on for an app of
+  children's photos, and do not name or tag children where strangers can read
+  it.
+- **The location leaves with the original.** An original keeps its camera's GPS
+  position, and the app's readers can read it (Embedded file metadata, above).
+  Where strangers can view photos, downscale in the page before upload, which
+  draws the picture again without its metadata (Size and type limits, below), or
+  show only `?width=` sizes and never offer the original for download.
+- **A way to report a photo and have it removed.** Each photo has a "Report"
+  action anyone who can see it can use. It writes a row saying which photo and
+  why, hides that photo from everyone but the owner at once, and tells the owner
+  ([Scheduling](./wakes.md), "An app telling the Operator", or
+  [Mail](./mail.md)). The owner then removes it for good with `erase` (Erasing
+  an upload, above), photo row and upload together, or puts it back.
+- **Terms and privacy text is a draft for the owner.** Write what the app does,
+  in plain words: who can see the photos, how long they are kept, how to report
+  one, and when they are erased (Saying what the app does, above). Show it to
+  the owner as a draft to read and change before the app opens to guests.
+- **No claim of legal compliance.** Never write that the app "complies with" or
+  "is compliant with" a law (COPPA, GDPR or any other), or that it meets an age
+  requirement. Whether it does is a legal question about the owner's business
+  that the app cannot answer. Tell the owner which questions to take to a lawyer
+  instead, such as whether the app collects personal information from children
+  under 13.
+
+Nothing that exposes a child to harm is built at all, whatever it would earn: no
+public gallery of children with their names, schools or whereabouts.
 
 ## Size and type limits, and downscaling images
 

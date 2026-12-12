@@ -67,6 +67,11 @@ Settings. Before processing photos for recognition, obtain and document any
 required notices, permissions and releases.
 [Terms of service](https://yaks.app/terms#face-recognition)
 
+An app of photos of children never offers recognition, and an app of other
+people's photos keeps them private, lets anyone report one and erases what is
+reported ([Files and Uploads](./files.md), "Photos of other people, and of
+children").
+
 An app whose owner directs it to match every uploaded photo can install
 `automaticPhotoRecipe()` from `@yaks/face/recipe`. It scans supported image
 uploads and indexes them while face recognition is enabled in their space. For a
