@@ -72,3 +72,15 @@ test('the public feed shows reviewed titles only, newest completion first', () =
   equal(completed, [app, book]))
 test('reopening a task retracts its public title', () =>
   equal(reopened, [book]))
+
+test('the home page of a draft passes through to the app files without the graph', async () => {
+  let page = new Request('https://example.org/bot/~draft/')
+  equal((await worker.fetch(page, { BOX })).status, 404)
+})
+
+test('a draft can render the feed area without access to live connections', async () => {
+  let page = new Request('https://example.org/bot/~draft/work.json', {
+    headers: { 'x-yak-mount': '/bot/~draft/' },
+  })
+  equal((await worker.fetch(page, { BOX })).status, 204)
+})

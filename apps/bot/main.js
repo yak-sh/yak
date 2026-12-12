@@ -209,6 +209,10 @@ let refresh = async () => {
     let response = await fetch('./work.json', {
       signal: AbortSignal.timeout(10000),
     })
+    if (response.status == 204) {
+      status.textContent = 'Completed work appears on the live site.'
+      return
+    }
     if (!response.ok) throw new Error('Work feed unavailable')
     let next = (await response.json()).filter(({ operator }) =>
       team.some(({ id }) => id == operator)
@@ -224,8 +228,9 @@ let refresh = async () => {
   } catch {
     status.classList.remove('Live')
     status.textContent = 'Updates paused. Retrying shortly.'
+  } finally {
+    updating = false
   }
-  updating = false
   timer = setTimeout(refresh, 60000)
 }
 document.addEventListener('visibilitychange', refresh)
