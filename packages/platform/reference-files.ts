@@ -15,6 +15,7 @@ import {
   type Objects,
   parts,
   purgeParts,
+  rangedOpen,
   sizeOf,
   Wrong,
 } from '@yaks/blob'
@@ -208,21 +209,24 @@ let upload = async (
   }
 }
 
-let serve = async (ports: Ports, id: string, method: string) => {
+let original = async (ports: Ports, id: string) => {
   let artifact = await ports.find(id)
-  if (!artifact || !isReference(id, artifact.address)) return missing()
+  if (!artifact || !isReference(id, artifact.address)) return
   let file = await bucketObjects(ports.bucket).open(
     where(folder(ports.scope, id)).prefix + artifact.address,
   )
-  if (!file || file.size != artifact.size) return missing()
-  return new Response(method == 'HEAD' ? null : await file.read(), {
-    headers: {
+  if (file && file.size == artifact.size) return { file, artifact }
+}
+
+let serve = async (ports: Ports, id: string, request: Request) => {
+  let saved = await original(ports, id)
+  return saved
+    ? rangedOpen(saved.file, request, {
       ...headers,
-      'content-type': artifact.media_type,
-      'content-length': String(file.size),
+      'content-type': saved.artifact.media_type,
       'x-content-type-options': 'nosniff',
-    },
-  })
+    })
+    : missing()
 }
 
 let claim = async (
@@ -247,9 +251,9 @@ let claim = async (
   // Reserve space in a model request for the style and character sheets.
   let total = 0
   for (let id of photos) {
-    let image = await serve(ports, id, 'HEAD')
-    if (!image.ok) return missing()
-    total += Number(image.headers.get('content-length'))
+    let saved = await original(ports, id)
+    if (!saved) return missing()
+    total += saved.file.size
     if (total > LIMIT) return error(413, 'Choose photos totaling up to 8 MB.')
   }
   let marker = sha256(JSON.stringify([book, photos.slice().sort()]))
@@ -300,7 +304,7 @@ export let referenceFiles =
     let id = action == 'image' ? sha : idOf(group, sha)
     if (!id.startsWith(group)) return missing()
     if (action == 'image' && !n && (method == 'GET' || method == 'HEAD')) {
-      return serve(ports, id, method)
+      return serve(ports, id, request)
     }
     if (await objects.has(marker)) return closed()
     if (method == 'DELETE' && !n) {

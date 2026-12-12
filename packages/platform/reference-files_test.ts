@@ -32,6 +32,25 @@ let binding = () => {
   return { ...store, send, ask, upload, image, claim }
 }
 
+test('photo metadata keeps the original size across HTTP without a response body', async () => {
+  let order = binding()
+  let { attachment } = await order.upload(a)
+  await using server = Deno.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    onListen: () => {},
+  }, (request) =>
+    order.fetch(new URL(request.url).pathname, {
+      method: request.method,
+    }))
+  let photo = `http://127.0.0.1:${server.addr.port}${root}/image/${attachment}`
+  let response = await fetch(photo, { method: 'HEAD' })
+  equal(response.status, 200)
+  equal(response.headers.get('content-length'), String(a.size))
+  equal(response.headers.get('cache-control'), 'private, no-store')
+  equal(await response.text(), '')
+})
+
 let order = binding()
 let first = await order.upload(a)
 let second = await order.upload(b)
