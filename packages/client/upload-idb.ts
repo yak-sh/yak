@@ -8,7 +8,7 @@ type Entry = { row: UploadRow; file: Blob }
 type UploadDisk = {
   list: () => Promise<UploadRow[]>
   add: (entries: Entry[]) => Promise<void>
-  remove: (eid: Eid) => Promise<boolean>
+  remove: (eid: Eid, receipt?: boolean) => Promise<boolean>
   read: (eid: Eid) => Promise<UploadRow | undefined>
   file: (eid: Eid) => Promise<Blob | undefined>
   change: (
@@ -59,7 +59,11 @@ export let unsent = async (
   return scopes.filter((_, i) => held[i])
 }
 
-export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
+export let uploadDisk = (
+  scope: string,
+  factory?: IDBFactory,
+  keepReceipts = false,
+): UploadDisk => {
   let held: Promise<IDBDatabase> | undefined
   let db = () =>
     held ??= new Promise<IDBDatabase>((ok, no) => {
@@ -96,7 +100,8 @@ export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
       let keys = files.getAllKeys()
       let finished = false
       listing.onsuccess = () => {
-        finished = listing.result.every((row) => row.upload_result)
+        finished = !keepReceipts &&
+          listing.result.every((row) => row.upload_result)
         if (finished) {
           rows.clear()
           files.clear()
@@ -123,18 +128,18 @@ export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
       }
       await committed
     },
-    remove: async (eid) => {
+    remove: async (eid, receipt = false) => {
       let tx = (await db()).transaction([ROWS, FILES], 'readwrite')
       let committed = done(tx)
       let rows = tx.objectStore(ROWS), files = tx.objectStore(FILES)
       let request = rows.get(eid) as IDBRequest<UploadRow | undefined>
       let removed = false
       request.onsuccess = () => {
-        if (!request.result || request.result.upload_result) return
+        if (!request.result || !receipt && request.result.upload_result) return
         removed = true
         rows.delete(eid)
         files.delete(eid)
-        clearFinished(rows, files)
+        if (!keepReceipts) clearFinished(rows, files)
       }
       await committed
       return removed
@@ -157,7 +162,7 @@ export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
         if (next.upload_result) {
           let files = tx.objectStore(FILES)
           files.delete(eid)
-          clearFinished(rows, files)
+          if (!keepReceipts) clearFinished(rows, files)
         }
       }
       await committed

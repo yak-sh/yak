@@ -294,6 +294,37 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
   }
 })
 
+test('a form can reopen finished uploads and remove each receipt without keeping the files', async () => {
+  let { ask } = fixtures()
+  let opts = { ...disk(), scope: 'book', ask, keepReceipts: true }
+  let cache = uploadDisk(opts.scope, opts.indexedDB)
+  let queue = uploads(opts)
+  try {
+    let [one, two] = await queue.add([photo(1), photo(2)])
+    let rows = await until(queue, (rows) => complete(rows) == 2)
+    equal(await cache.file(one), undefined)
+    let receipt = rows.find((row) => row.entity.eid == two)!.upload_result
+    queue.close()
+
+    queue = uploads(opts)
+    await queue.ready
+    let watch = queue.watch()
+    equal(complete(watch.value), 2)
+    await queue.cancel(one)
+    equal(watch.value.map((row) => row.entity.eid), [two])
+    queue.close()
+
+    queue = uploads(opts)
+    await queue.ready
+    equal(queue.watch().value.map((row) => row.upload_result), [receipt])
+    await queue.cancel(two)
+    equal(await cache.read(two), undefined)
+  } finally {
+    queue.close()
+    cache.close()
+  }
+})
+
 test('cancel clears cached files and reopening names a file missing from the cache', async () => {
   let opts = disk()
   let open = () =>

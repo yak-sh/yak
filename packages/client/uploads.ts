@@ -93,6 +93,9 @@ export type UploadOptions = {
   ) => ReturnType<Ask>
   /** Supply the app's store after resolving the queue's scope. */
   store?: () => UploadStore | undefined
+  /** Keep receipts across reloads until cancel removes them from the form.
+   * The browser still drops the file bytes on receipt. */
+  keepReceipts?: boolean
   indexedDB?: IDBFactory
   clock?: Clock
   events?: EventTarget
@@ -429,7 +432,7 @@ export let uploadQueue = (
     let identify = opts.scope
     scope = typeof identify == 'string' ? identify : await identify(stopped)
     stopped.throwIfAborted()
-    disk = uploadDisk(scope, opts.indexedDB)
+    disk = uploadDisk(scope, opts.indexedDB, opts.keepReceipts)
     let store = opts.store?.()
     saved = store && uploadStore(store)
     let rows = await disk.list()
@@ -655,12 +658,13 @@ export let uploadQueue = (
       await ready()
       stopped.throwIfAborted()
       let row = mine().find((row) => row.entity.eid == eid)
-      if (!row || row.upload_result || cancelling.has(eid)) return
+      if (!row || cancelling.has(eid)) return
+      if (row.upload_result && !opts.keepReceipts) return
       cancelling.add(eid)
       active.get(eid)?.abort()
       try {
-        await saved?.cancel(eid)
-        let removed = await disk.remove(eid)
+        if (!row.upload_result) await saved?.cancel(eid)
+        let removed = await disk.remove(eid, opts.keepReceipts)
         if (removed || row.upload_failed?.missing) {
           channel?.postMessage({ cancelled: eid })
           if (!stopped.aborted) await remove(eid)
