@@ -12,10 +12,14 @@
       "properties": {
         "brief": { "type": "object" },
         "fixes": { "type": "string" },
-        "revised": { "type": "boolean" }
+        "revised": {
+          "type": "boolean",
+          "description": "The published edition includes the customer’s requested fixes."
+        }
       }
     },
     "custom_started": {
+      "description": "The paid book has queued its notification to the editor.",
       "component": true,
       "type": "object",
       "readers": "editor",
@@ -95,10 +99,15 @@
       "type": "object"
     },
     "book_preview": {
-      "description": "A private bearer key to the last prepared edition shared from this studio book.",
+      "description": "A private bearer key to the current preview of a studio or custom book.",
       "properties": {
         "key": { "type": "string", "index": true },
-        "document": { "type": "string", "ref": "entity", "death": "detach" }
+        "document": {
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "The prepared print document the customer can see."
+        }
       },
       "readers": "editor",
       "writers": "editor",

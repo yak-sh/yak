@@ -69,6 +69,8 @@ let setup = async () => {
       id: quote,
       quantity: 1,
       total: 10500,
+      name: 'Custom picture book',
+      shipping: { id: 'MAIL', name: 'Standard', cents: 600 },
       specification: products.hardcover.sku,
     }
     await g.apply([{
