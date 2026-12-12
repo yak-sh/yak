@@ -273,5 +273,17 @@ export let credit = async (
   if ('app' in by) return await badged(dir, invitee, by.app)
   let inviter = await inviterOf(dir, by)
   if (!inviter || inviter == invitee) return false
-  return await credited(dir, invitee, { inviter })
+  if (!await credited(dir, invitee, { inviter })) return false
+  // A person's own invite is their friend request too: inviting someone and
+  // adding them as a friend are one act, so the newcomer finds it waiting in
+  // their Updates and one press makes them friends (@yaks/platform/friends).
+  if ('code' in by) {
+    await dir.stamp({
+      entities: [{
+        entity: { eid: '$friend' },
+        $friend: { person: inviter, other: invitee, verdict: 'approved' },
+      }],
+    })
+  }
+  return true
 }

@@ -8,6 +8,11 @@ export let DASHBOARD = 'dashboard'
 /** And answers the pencil's tag for a person who may write the site's pages,
  * which the page then draws (public/edit.js at `pencil`). */
 export let PENCIL = 'pencil'
+/** The person's own invite code, a QR code a friend scans to open their
+ * invite link, as an SVG. A page shows it to a person signed in in an
+ * `img` whose `data-signed-src` names it: the island fills the `src` only
+ * once it knows they are, so a stranger's browser never asks. */
+export let INVITE_CODE = '/login/invite.svg'
 
 /** The site's cached pages paint and warm the remembered link first. For a
  * newly recognized session, the check supplies the Dashboard directly. A Home
@@ -15,7 +20,8 @@ export let PENCIL = 'pencil'
  * request, so it cannot compete with a conversation the person is opening.
  * A page of the home app, the same for everyone, names its `pencil` script:
  * the check answers its tag for a person who may write the page, and the
- * island draws it. */
+ * island draws it. A person signed in is shown the images only they may
+ * see (`data-signed-src`). */
 export let island = (module: string, pencil?: string) =>
   `<script>(open => {
   if (document.prerendering) {
@@ -23,7 +29,18 @@ export let island = (module: string, pencil?: string) =>
   } else open()
 })(() => {
   let root = document.documentElement, key = 'yak:signed'
-  let mark = (on) => root.toggleAttribute('data-signed', on)
+  let shown = () => {
+    for (let img of document.querySelectorAll('img[data-signed-src]')) {
+      if (!img.getAttribute('src')) img.src = img.dataset.signedSrc
+    }
+  }
+  let mark = (on) => {
+    root.toggleAttribute('data-signed', on)
+    if (!on) return
+    if (document.readyState == 'loading') {
+      document.addEventListener('DOMContentLoaded', shown, { once: true })
+    } else shown()
+  }
   try { mark(!!localStorage.getItem(key)) } catch {}
   let remembered = root.hasAttribute('data-signed')
   let checking = fetch('${WHO}?${DASHBOARD}${

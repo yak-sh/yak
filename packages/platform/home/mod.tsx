@@ -25,7 +25,8 @@ import {
   planPrice,
   planSaving,
 } from '../price.ts'
-import { GET_PLAN } from '../routes.ts'
+import { GET_PLAN, managePath } from '../routes.ts'
+import { INVITE_CODE } from '../site-nav.ts'
 import { DEMOS, SCENES, TURNS } from './demos.ts'
 import { GAME_DEMOS, GAME_FEATURES, GAME_SCENES } from './games.ts'
 import { gift, ICONS, priceTag } from './icons.ts'
@@ -136,6 +137,37 @@ let YakRun = ({ copy }: { copy: Copy }) => (
   </ol>
 )
 
+/** What a person signed in finds under the hero's box in place of Sign up:
+ * their own invite code, large enough for a friend to scan off their
+ * screen, and what each friend who builds earns them. Its image is filled
+ * in once the page knows they are signed in (../site-nav.ts `island`). */
+let Invite = ({ copy }: { copy: Copy }) => (
+  <Card className='Hello_Invite'>
+    <a className='Hello_InviteCode' href={managePath('invite')}>
+      <img
+        data-signed-src={INVITE_CODE}
+        width={176}
+        height={176}
+        {...copy.attr('alt', 'home.hello.invite.code')}
+      />
+    </a>
+    <p className='Hello_InviteWords'>
+      <b {...copy.text('home.hello.invite.title')} />
+      <span
+        className='Note Note-small'
+        {...copy.text('home.hello.invite.body', {
+          link: (
+            <a
+              href={managePath('invite')}
+              {...copy.text('home.hello.invite.link')}
+            />
+          ),
+        })}
+      />
+    </p>
+  </Card>
+)
+
 let Hero = (
   { copy, action, yak, works, offer }: {
     copy: Copy
@@ -173,6 +205,7 @@ let Hero = (
           ),
         })}
       />
+      <Invite copy={copy} />
       {offer && (
         <p className='Note Home_Lead'>
           <b {...copy.text('home.hello.offer')} />

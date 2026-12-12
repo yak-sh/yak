@@ -222,7 +222,10 @@ let otherOf = async (dir: Directory, args: Record<string, unknown>) => {
   }
   let person = await dir.personAt(email)
   if (!person) {
-    throw refuse('missing', 'No yaks.app account has that sign-in email.')
+    throw refuse(
+      'missing',
+      'Nobody on yaks.app signs in with that email yet. Send them your invite: when they sign up with it, they are asked to be your friend.',
+    )
   }
   return person
 }

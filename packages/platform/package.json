@@ -156,6 +156,7 @@
     "./profile-view": "./profile-view.ts",
     "./profile-browser": "./profile-browser.ts",
     "./invite-view": "./invite-view.ts",
+    "./invite-binding": "./invite-binding.ts",
     "./invite-browser": "./invite-browser.ts",
     "./shared-view": "./shared-view.ts",
     "./shared-browser": "./shared-browser.ts",

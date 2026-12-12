@@ -78,6 +78,36 @@
   color: inherit;
 }
 
+/* A person signed in: their invite code under the box, a card a friend
+   scans off the screen, and what each friend who builds earns them. */
+.Hello_Invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  max-width: 30em;
+  color: var(--text);
+}
+.Hello_InviteCode {
+  flex: none;
+  line-height: 0;
+}
+.Hello_InviteCode img {
+  width: 9rem;
+  height: 9rem;
+  border-radius: var(--radius, .5rem);
+  background: #fff;
+}
+.Hello_InviteWords {
+  flex: 1 1 12rem;
+  display: grid;
+  gap: .25rem;
+  margin: 0;
+}
+.Home_Story .Hello_InviteWords a {
+  color: var(--link);
+}
+
 .Home_Ask .Form_Field {
   max-width: none;
 }

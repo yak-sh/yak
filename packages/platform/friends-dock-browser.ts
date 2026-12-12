@@ -57,6 +57,9 @@ import {
   TOASTS,
   unread,
 } from './friends-dock-view.ts'
+import { INVITE_PANE, INVITE_TAB } from './invite-view.ts'
+import { bindInvitePane } from './invite-binding.ts'
+import { sideWords } from './side-rows.ts'
 import { pageGraph } from './page-graph.ts'
 import { settingsDrafts } from './settings-drafts-browser.ts'
 
@@ -84,6 +87,9 @@ export type Typed = {
  * when first wanted), and the clock. */
 export type Docking = {
   graph: Pick<Client, 'watch' | 'mutate'>
+  /** the graph the side-car's invite pane draws from, made when it first
+   * opens (./invite-browser.ts `bindInvitePane`) */
+  invites?: () => Pick<Client, 'watch' | 'mutate'>
   drafts: () => Typed
   now?: () => number
   timer?: (fn: () => void, ms: number) => unknown
@@ -245,15 +251,14 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     }
   }
 
-  // The box to ask a friend by email, opened or closed, and its field
-  // ready to type in once open.
-  let ask = () => {
-    at = { ...at, asking: !at.asking }
-    draw()
-    if (at.asking) {
-      root.querySelector<HTMLInputElement>('[data-friend-ask] [name=email]')
-        ?.focus()
-    }
+  // Add a friend: the side-car's invite, where a friend is asked by their
+  // email or sent the invite (./invite-view.ts). A side-car with none (a
+  // dock framed in an app's) opens the Invite page in a tab of its own.
+  let ask = (e: Event, link: HTMLElement) => {
+    e.preventDefault()
+    if (car.querySelector(`#${INVITE_PANE}`)) {
+      side.move({ type: 'open', name: INVITE_TAB })
+    } else win?.open((link as HTMLAnchorElement).href, '_blank', 'noopener')
   }
 
   // A friend removed, or a request withdrawn (./friends-dock-view.ts
@@ -284,7 +289,7 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
       hit?.hasAttribute('data-dock-open')
     if (!hit || !root.contains(hit) && !anywhere) return
     if (hit.hasAttribute('data-dock-open')) open(undefined)
-    else if (hit.hasAttribute('data-dock-ask')) ask()
+    else if (hit.hasAttribute('data-dock-ask')) ask(e, hit)
     else if (hit.dataset.friendRemove) void remove(hit.dataset.friendRemove)
     else open(hit.dataset.dockFriend, hit.dataset.dockName)
   }
@@ -292,29 +297,12 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   let submit = async (e: Event) => {
     let form = e.target as HTMLFormElement
     let to = form.dataset.friendMessage
-    let asking = form.hasAttribute('data-friend-ask')
-    if (to === undefined && !asking) return
+    if (to === undefined) return
     e.preventDefault()
-    let input = form.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-      asking ? '[name=email]' : '[name=say]',
-    )!
+    let input = form.querySelector<HTMLTextAreaElement>('[name=say]')!
     let words = input.value.trim()
     if (!words) return
     tell(form, '')
-    if (asking) {
-      try {
-        await o.graph.mutate([{
-          entity: { eid: mint() },
-          friendAsk: { email: words },
-        }])
-        // The list now holds them, pending until they accept.
-        at = { ...at, asking: false }
-        draw()
-      } catch (error) {
-        tell(form, refusal(error, 'That could not be sent. Try again.'), true)
-      }
-      return
-    }
     let drafts = o.drafts()
     void drafts.spend(to!)
     input.value = ''
@@ -401,6 +389,7 @@ let onPage = (): (person: string) => Docking => {
   let drafts: Typed | undefined
   return (person) => ({
     graph: pageGraph([accountWords], person),
+    invites: () => pageGraph([accountWords, sideWords], person),
     drafts: () => drafts ??= settingsDrafts({ scope: 'friends', by: person }),
   })
 }
@@ -425,10 +414,16 @@ export let start = (
     let stop = () => {}
     held = { root, stop: () => stop() }
     hold(root, VIEW, () => {
-      let off = bindDock(root, docking(person))
+      let o = docking(person)
+      let off = bindDock(root, o)
+      let pane = doc.getElementById(INVITE_PANE)
+      let unpane = pane && o.invites
+        ? bindInvitePane(pane, o.invites)
+        : () => {}
       stop = () => {
         stop = () => {}
         off()
+        unpane()
       }
       return () => stop()
     })

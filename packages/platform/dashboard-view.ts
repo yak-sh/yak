@@ -1,7 +1,8 @@
 /**
  * A space's Dashboard (T-3702), the view at its own address, yaks.app/<space>:
  * its apps to open, most opened first; a box to ask its Operator for something
- * new, with what the space could use next to try in it; what its agents did
+ * new, with what the space could use next to try in it; the person's invite
+ * to give a friend; what its agents did
  * lately, each line opening what it made (a fix its conversation, a release its
  * version's page, ./version-view.ts); and its Updates. It is drawn from rows (./dashboard.ts), by the
  * server for the first paint and by the browser as they move
@@ -247,6 +248,34 @@ let askPart = (view: DashboardView, offered: Kids) => {
   )
 }
 
+// The person's invite, where they look every day: each friend who builds
+// their first app gives them a free month of the Plus plan.
+let invitePart = () =>
+  h(
+    Card,
+    {
+      as: 'section',
+      mod: 'accent',
+      className: 'Dash_Panel Dash_Invite',
+      'aria-labelledby': 'dash-invite',
+    },
+    h(
+      'div',
+      { className: 'Dash_InviteWords' },
+      h(
+        'h2',
+        { id: 'dash-invite', className: 'Dash_Head' },
+        'Give a friend yaks.app',
+      ),
+      h(
+        'p',
+        { className: 'Dash_InviteNote' },
+        'Each friend who signs up with your invite and builds their first app gives you a free month of the Plus plan.',
+      ),
+    ),
+    h(Button, { href: managePath('invite') }, 'Invite a friend'),
+  )
+
 // Where a line of Recent work leads: a fix to the conversation it was worked
 // in, a release to its version's page; none for an app no longer listed.
 let opening = (
@@ -457,6 +486,7 @@ export let dashboardPanels = (
 ) => [
   appsPart(view, read),
   askPart(view, offered),
+  invitePart(),
 ]
 
 /** The Dashboard of `view`'s space, as `read` says it. */

@@ -4,13 +4,18 @@ import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { markup } from '@yaks/html'
 import { SiteDashboard } from './site-header.ts'
-import { island } from './site-nav.ts'
+import { INVITE_CODE, island } from './site-nav.ts'
 
-let page = (prerendering = false, who: unknown = null, pencil?: string) => {
+let page = (
+  prerendering = false,
+  who: unknown = null,
+  pencil?: string,
+  { body = '', remembered = true } = {},
+) => {
   let { document, Event } = parseHTML(
     `<html><head><script data-yak-at="/" data-yak-version="7"></script></head><body>${
       markup(h(SiteDashboard, null))
-    }</body></html>`,
+    }${body}</body></html>`,
   )
   Object.assign(document, { prerendering })
   let module = Promise.withResolvers<{
@@ -27,7 +32,7 @@ let page = (prerendering = false, who: unknown = null, pencil?: string) => {
     .replace('import(', 'load(')
   new Function('document', 'localStorage', 'fetch', 'location', 'load', script)(
     document,
-    { getItem: () => '1' },
+    { getItem: () => remembered ? '1' : null, setItem() {}, removeItem() {} },
     (to: string) => {
       requests.push(to)
       if (to.startsWith('/login/who') && who) {
@@ -106,4 +111,18 @@ test('a home app page draws the pencil its sign-in check answers, and only that 
     tag: ['/edit.js', '/home/', '7'],
   })
   assertEquals(await drawn(), { asked: '/login/who?dashboard', tag: null })
+})
+
+// What only a person signed in may see (their invite code) is asked for only
+// once the page knows they are.
+test('an image only a person signed in may see loads once they are known to be', async () => {
+  let body = `<img data-signed-src="${INVITE_CODE}">`
+  let src = async (who: unknown, remembered: boolean) => {
+    let { document } = page(false, who, undefined, { body, remembered })
+    await new Promise((done) => setTimeout(done))
+    return document.querySelector('img')!.getAttribute('src')
+  }
+  assertEquals(await src(null, true), INVITE_CODE)
+  assertEquals(await src({ signedIn: true }, false), INVITE_CODE)
+  assertEquals(await src({ signedIn: false }, false), null)
 })

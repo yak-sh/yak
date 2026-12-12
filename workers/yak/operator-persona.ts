@@ -38,7 +38,7 @@ import { planPrice } from '@yaks/platform/price'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { type Host, hosted, url } from '@yaks/platform/host'
-import { chatPath } from '@yaks/platform/routes'
+import { chatPath, managePath } from '@yaks/platform/routes'
 import { choices, paceOf, type Speaking, voiceOf } from './speech.ts'
 import { speechFrom } from '@yaks/speech'
 import { BASE } from '@yaks/platform/operator-model'
@@ -67,14 +67,15 @@ export let bases = (env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>): Reads => ({
 })
 
 // What the base's files leave to the platform to say: what a free space
-// holds, what the Plus plan costs and adds, and how the Operator says times
-// in writing and on a call.
+// holds, what the Plus plan costs and adds, where a person's invite is, and
+// how the Operator says times in writing and on a call.
 let slots = (env: Host) => ({
   app_culture: hosted(APP_CULTURE, env).replace(/^# /, '## '),
   free_apps: String(FREE.apps),
   free_emails: String(LETTERS.free),
   plus_price: planPrice('plus'),
   plus_emails: LETTERS.plus.toLocaleString('en-US'),
+  invite_url: url(env, managePath('invite')),
   time_policy: timePolicy,
 })
 

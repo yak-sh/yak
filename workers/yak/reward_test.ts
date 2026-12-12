@@ -10,6 +10,7 @@ import { effects } from './facets/directory-effects.ts'
 import type { Options } from './facets/store.ts'
 import { codeOf, credit, invitation } from './referral.ts'
 import { monthOn } from './reward.ts'
+import { friendsOf } from './friend-reads.ts'
 
 let NOW = Date.now()
 let now = new Date(NOW).toISOString()
@@ -122,6 +123,13 @@ let credited = [
   await credit(dir, fay.person, null),
   await credit(dir, gus.person, { code: 'nobody' }),
 ]
+
+test("signing up with a person's invite finds their friend request waiting", async () => {
+  let stand = async (of: string, toward: string) =>
+    (await friendsOf(dir, of)).find((f) => f.person == toward)?.standing
+  equal(await stand(ana.person, jeff.person), 'asked')
+  equal(await stand(jeff.person, ana.person), 'asking')
+})
 
 test("each friend who builds their first app gives the inviter's free space one more month of the Plus plan", () => {
   equal(free?.comped, monthOn(monthOn(now)))

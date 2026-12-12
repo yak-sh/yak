@@ -3,6 +3,12 @@ import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
 import { bindInvite, type Sharer } from './invite-browser.ts'
+import { bindInvitePane } from './invite-binding.ts'
+import { INVITE_PANE } from './invite-view.ts'
+import { SIDECAR, sidecarView } from './sidecar-view.ts'
+import { sidecar } from '@yaks/ux/sidecar'
+import { WriteRefused } from '@yaks/client'
+import type { Bundle } from '@yaks/graph'
 import { type InviteView, inviteView } from './invite-view.ts'
 import { type Invitation, INVITE_PAGE, inviteRow } from './account-rows.ts'
 import { type Picked, SIDE_SPACES, spaceRows } from './side-rows.ts'
@@ -100,4 +106,56 @@ test('the way chosen stays chosen as the page is drawn again', () => {
   email().checked = true
   g.set(INVITE_PAGE, [inviteRow(ADA, invite(1))])
   equal(email().checked, true)
+})
+
+// The side-car's invite: a friend's email over the person's invite, read
+// once the gift tab first opens it.
+let pane = (answer = (b: Bundle[]) => Promise.resolve(b)) => {
+  let html = renderToString(sidecarView(view))
+  let { document, window } = parseHTML(`<html><body>${html}</body></html>`)
+  let root = document.getElementById(INVITE_PANE)!
+  let g = graph(answer)
+  g.set(INVITE_PAGE, [inviteRow(ADA, invite())])
+  g.set(SIDE_SPACES, spaceRows(ADA, spaces('Ada’s')))
+  let made = 0
+  bindInvitePane(root, () => (made++, g))
+  let car = sidecar(document.getElementById(SIDECAR)!)
+  let ask = async (email: string) => {
+    let form = root.querySelector<HTMLFormElement>('[data-invite-ask]')!
+    form.querySelector('input')!.value = email
+    form.dispatchEvent(
+      new window.Event('submit', { bubbles: true, cancelable: true }),
+    )
+    await new Promise((r) => setTimeout(r))
+    return root.querySelector('[data-said]')?.textContent ||
+      root.querySelector('.ErrorNotice')?.textContent
+  }
+  return { root, g, car, ask, made: () => made }
+}
+
+test('the gift tab opens the invite, which is read only once it is opened', () => {
+  let { root, car, made } = pane()
+  equal(made(), 0)
+  equal(root.querySelector('.Invite_Code'), null)
+  car.move({ type: 'tab', name: 'invite' })
+  equal(made(), 1)
+  equal(root.querySelectorAll('.Invite_Code').length, 2)
+  equal(root.querySelector('.Invite_Link .Copy_Text')?.textContent, LINK)
+  ok(!root.querySelector('#way-text'), 'its ways are its own, not the page’s')
+})
+
+test('a friend’s email in the invite asks them, and a refusal says why', async () => {
+  let { g, ask } = pane()
+  equal(
+    await ask('bo@example.com'),
+    'Asked bo@example.com. They are in your friends, waiting to say yes.',
+  )
+  equal(g.wrote.flat().map((b) => b.friendAsk), [{ email: 'bo@example.com' }])
+  let no = 'Nobody on yaks.app signs in with that email yet.'
+  let refused = pane((b) =>
+    Promise.reject(
+      new WriteRefused(b, { error: 'missing', message: no } as never),
+    )
+  )
+  equal(await refused.ask('new@example.com'), no)
 })

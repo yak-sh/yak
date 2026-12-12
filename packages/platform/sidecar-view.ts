@@ -1,7 +1,8 @@
 /**
  * yaks.app's side-car on a signed-in person's own pages (@yaks/ui
  * `Sidecar`): the Setup tab and pane for a space whose owner has steps left
- * (./blockers-view.ts), and the friends tab and pane (./friends-dock-view.ts),
+ * (./blockers-view.ts), the friends tab and pane (./friends-dock-view.ts),
+ * and the gift tab and its pane, the person's invite (./invite-view.ts),
  * with the yak beside them. It is the tab's, not a page's: a swap leaves it
  * as it stands (@yaks/ui/navigate `KEPT`), and each page's scripts draw
  * into it, the page's slot naming the space whose steps it shows.
@@ -17,6 +18,7 @@ import {
   type DockView,
   friendsTab,
 } from './friends-dock-view.ts'
+import { invitePane, inviteTab } from './invite-view.ts'
 
 /** The side-car's element. */
 export let SIDECAR = 'sidecar'
@@ -30,7 +32,7 @@ export let sidecarView = (friends: DockView) =>
   h(
     Sidecar,
     { id: SIDECAR, 'data-kept': '' },
-    h(Sidecar.Panes, null, setupPane(), dock(friends)),
+    h(Sidecar.Panes, null, setupPane(), dock(friends), invitePane(friends)),
     dockToasts(),
     h(
       Sidecar.Bar,
@@ -41,6 +43,7 @@ export let sidecarView = (friends: DockView) =>
         { role: 'tablist', 'aria-label': 'yaks.app' },
         setupTab(),
         friendsTab(),
+        inviteTab(),
       ),
     ),
   )

@@ -39,6 +39,7 @@ import {
 import { COOKIE, cookieValue, verify } from '@yaks/platform/token'
 import { SENDS } from './signin.ts'
 import { NO_MAIL, NO_MAILBOX, NOT_EMAIL } from './identity.ts'
+import { INVITE_CODE } from '@yaks/platform/site-nav'
 import { ours } from './asking.ts'
 import { chatPath, dashboardPath, managePath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
@@ -1801,6 +1802,31 @@ test('a token is only ever for yaks.app', async () => {
     equal([other.status, (await other.json()).error], [400, 'invalid_target'])
     let got = await (await token(code)).json()
     equal(await me(got.access_token), 200)
+  } finally {
+    await k.stop()
+  }
+})
+
+// The home page shows a person signed in their invite code: a QR code of
+// their own invite link, the same each time, and nothing to anybody else.
+test('the invite code is shown only to the person it belongs to', async () => {
+  let k = await kernel()
+  try {
+    let code = (cookie?: string) =>
+      k.at('yaks.app', INVITE_CODE, { headers: cookie ? { cookie } : {} })
+    let stranger = await code()
+    await stranger.body?.cancel()
+    assertEquals(stranger.status, 404)
+    let { cookie } = await signIn(k)
+    let svg = async () => {
+      let r = await code(cookie)
+      assertEquals(r.headers.get('content-type'), 'image/svg+xml')
+      return await r.text()
+    }
+    let first = await svg()
+    assertStringIncludes(first, 'aria-label="Your invite code')
+    // Their code is minted once and theirs after that.
+    assertEquals(await svg(), first)
   } finally {
     await k.stop()
   }

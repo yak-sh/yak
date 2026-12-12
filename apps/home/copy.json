@@ -37,6 +37,12 @@
       "go": "Build my app",
       "first": "Or %{signup} first",
       "signup": "sign up",
+      "invite": {
+        "code": "Your invite code: a friend scans it to sign up for yaks.app",
+        "title": "Show a friend your code.",
+        "body": "Each friend who signs up with it and builds their first app gives you a free month of the Plus plan. %{link}",
+        "link": "Your invite"
+      },
       "note": "Free, no card: 5 apps and $20 of building credit for the AI. When it runs out, your apps stay online. The Plus plan is %{price}.",
       "price": "$12 per month",
       "examples": "See examples"

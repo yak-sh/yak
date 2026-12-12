@@ -967,7 +967,8 @@
     display: none;
   }
   /* A space's Dashboard (@yaks/platform/dashboard-view): its apps across
-     the top, the box to ask its Operator under them, then what its agents
+     the top, the box to ask its Operator under them, the person's invite in
+     a slim band, then what its agents
      did beside its Updates on a wide screen, and one above the other on a
      phone, Updates first. */
   .Dash {
@@ -979,12 +980,12 @@
     padding: 1rem;
     text-align: left;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "apps" "ask" "updates" "work";
+    grid-template-areas: "apps" "ask" "invite" "updates" "work";
   }
   @media (min-width: 1000px) {
     .Dash {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-areas: "apps apps" "ask ask" "work updates";
+      grid-template-areas: "apps apps" "ask ask" "invite invite" "work updates";
       padding: 1.5rem 2rem;
     }
   }
@@ -1000,6 +1001,24 @@
   }
   .Dash_Updates {
     grid-area: updates;
+  }
+  .Dash_Invite {
+    grid-area: invite;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1rem;
+  }
+  .Dash_InviteWords {
+    display: grid;
+    gap: .25rem;
+    flex: 1 1 18rem;
+  }
+  .Dash_InviteNote {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--small);
   }
   .Dash_Head {
     font-size: 1rem;
@@ -2010,9 +2029,13 @@
     font-size: var(--small);
     cursor: pointer;
   }
-  .Dock_Ask {
-    display: grid;
-    gap: .35rem;
+  /* The side-car's invite (@yaks/platform/invite-view `invitePane`): a
+     friend's email over the person's invite, the code a pane wide. */
+  .Invite_Pane .Invite_Code {
+    width: min(100%, 14rem);
+  }
+  .Invite_Pane .Invite_Head {
+    margin: 0;
   }
   .Friend_Avatar {
     position: relative;

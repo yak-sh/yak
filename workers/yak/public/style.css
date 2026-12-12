@@ -427,8 +427,9 @@
 
   /* The site's sign-in check sets data-signed on the root: a stranger reads
      Sign in and Sign up, in the nav and under the hero's box, a person
-     signed in their Dashboard. */
+     signed in their Dashboard, and under the box their invite code. */
   :root:not([data-signed]) .Nav_Open,
+  :root:not([data-signed]) .Hello_Invite,
   :root[data-signed] .Nav_SignIn,
   :root[data-signed] .Nav_SignUp,
   :root[data-signed] .Hello_SignUp {

@@ -417,6 +417,9 @@
 .Sidecar[data-yak='setup'] .Sidecar_Mark {
   animation: Sidecar-hop calc(3 * var(--motion-slow)) var(--ease-out);
 }
+.Sidecar[data-yak='invite'] .Sidecar_Mark {
+  animation: Sidecar-hop calc(3 * var(--motion-slow)) var(--ease-out);
+}
 .Sidecar[data-yak='friends'] .Sidecar_Mark {
   animation: Sidecar-wave calc(3 * var(--motion-slow)) var(--ease-out);
 }

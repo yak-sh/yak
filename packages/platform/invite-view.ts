@@ -11,22 +11,37 @@
  * browser draws it again as the rows move (./invite-browser.ts), showing the
  * copy button and, where the browser can share, the share button.
  *
+ * The side-car's gift tab opens the same invite in a pane of its own, under
+ * a box for a friend's email: adding a friend and inviting one are one act.
+ * Someone on yaks.app is asked to be a friend at once; anybody else is sent
+ * the invite, and is asked when they sign up with it. The friends list's Add
+ * a friend opens this pane too (./friends-dock-view.ts).
+ *
  * @module
  */
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
+import { Composer } from '@yaks/ui/Composer'
+import { Dock } from '@yaks/ui/Dock'
+import { Form } from '@yaks/ui/Form'
+import { Icon } from '@yaks/ui/Icon'
+import { Loading } from '@yaks/ui/Loading'
+import { item, pane, Sidecar } from '@yaks/ui/Sidecar'
 import { TabSet } from '@yaks/ui/Tabs'
+// @ts-types="@yaks/ui/lucide"
+import gift from 'lucide/dist/esm/icons/gift.mjs'
 import type { Invitation } from './account-rows.ts'
 import { url } from './host.ts'
-import { copyable, heading } from './page-parts.ts'
+import { copyable, heading, said } from './page-parts.ts'
 import { STARTER } from './plans.ts'
 import { qr } from './qr.ts'
 import type { Picked } from './side-rows.ts'
 
-/** What the Invite page says about itself beside the rows: whose it is and
- * the zone yaks.app answers under. */
-export type InviteView = { person: string; apex: string }
+/** What the Invite page says about itself beside the rows: whose it is,
+ * the zone yaks.app answers under, and what its ways' ids start with, so the
+ * side-car's copy and the page's never share one. */
+export type InviteView = { person: string; apex: string; ids?: string }
 
 /** The Invite page: the person's `invite`, and the space of their own that
  * each friend's free month goes to, from their `spaces`. */
@@ -35,6 +50,7 @@ export let inviteView = (
   invite: Invitation,
   spaces: Picked[],
 ): Kids[] => {
+  let id = view.ids ?? 'way'
   let own = spaces.find((s) => s.own)
   let space = own ? own.title || own.slug : 'your space'
   let env = { APEX: view.apex }
@@ -93,12 +109,12 @@ export let inviteView = (
           { key: w.key },
           h(TabSet.Input, {
             type: 'radio',
-            name: 'way',
-            id: `way-${w.key}`,
+            name: id,
+            id: `${id}-${w.key}`,
             value: w.key,
             checked: !i,
           }),
-          h(TabSet.Tab, { for: `way-${w.key}` }, w.tab),
+          h(TabSet.Tab, { for: `${id}-${w.key}` }, w.tab),
           h(
             TabSet.Panel,
             { as: Card, className: 'Invite_Way' },
@@ -135,3 +151,74 @@ export let inviteView = (
     ),
   ]
 }
+
+/** The side-car's tab and pane the invite is drawn in. */
+export let INVITE_TAB = 'invite'
+
+/** The invite pane's element. */
+export let INVITE_PANE = pane(INVITE_TAB)
+
+/** Where the pane's invite is drawn, holding its `InviteView`. */
+export let INVITE_BODY = 'data-invite-view'
+
+/** The gift tab of the side-car's pill, which opens the invite. */
+export let inviteTab = () =>
+  item({
+    name: INVITE_TAB,
+    label: 'Add a friend',
+    face: h(Icon, { of: gift }),
+  })
+
+/** The invite pane as a page draws it, shut: the box a friend's email goes
+ * in, and under it the invite, coming once the pane first opens
+ * (./invite-browser.ts `bindInvitePane`). */
+export let invitePane = (view: InviteView) =>
+  h(
+    Sidecar.Pane,
+    {
+      id: INVITE_PANE,
+      role: 'tabpanel',
+      hidden: true,
+      'aria-label': 'Add a friend',
+      'data-pane': INVITE_TAB,
+    },
+    h(
+      Dock.Body,
+      { className: 'Invite_Pane' },
+      h(
+        Form,
+        { className: 'Invite_Ask', 'data-invite-ask': '' },
+        h(
+          Form.Field,
+          null,
+          h(Form.Label, { htmlFor: 'invite-email' }, 'Add a friend by email'),
+          h(
+            Composer,
+            null,
+            h(Composer.Field, {
+              id: 'invite-email',
+              name: 'email',
+              type: 'email',
+              required: true,
+              autocomplete: 'off',
+              spellcheck: 'false',
+              placeholder: 'Their email',
+              'aria-describedby': 'invite-email-hint',
+            }),
+            h(Composer.Send, { type: 'submit' }, 'Add'),
+          ),
+          h(
+            Form.Hint,
+            { id: 'invite-email-hint' },
+            'Someone on yaks.app is asked to be your friend. Anybody else, send your invite below: they are asked when they sign up with it.',
+          ),
+        ),
+        said(),
+      ),
+      h(
+        'div',
+        { [INVITE_BODY]: JSON.stringify({ ...view, ids: 'sidecar-way' }) },
+        h(Loading, null, 'Finding your invite…'),
+      ),
+    ),
+  )
