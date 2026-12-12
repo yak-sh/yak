@@ -115,7 +115,7 @@ import type {
   HookContext,
   Tx,
 } from '@yaks/graph'
-import { after, type Clock, system } from '@yaks/fp'
+import { after, type Clock, groupBy, system } from '@yaks/fp'
 import {
   during,
   outcome,
@@ -850,7 +850,17 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // One pass over what is owed: every row this process can run that nobody
   // holds and whose backoff is up, claimed and started. Returns the runs.
   // Separate handler windows keep one backlog from owning the pass.
-  let next = 0
+  let next = new Map<number, number>()
+  let priority = (s: Slot) => s.effect?.priority ?? 0
+  // Only handlers in the first group can claim work immediately after a
+  // commit. Other handlers must give pending work a chance at the slot.
+  let leading = () => {
+    let first = Infinity
+    for (let s of ctx.slots()) {
+      if (s.run && s.effect) first = Math.min(first, priority(s))
+    }
+    return first
+  }
   // The last pass found every slot taken: the next run to end wakes the
   // worker, rather than leaving its slot empty for a nap.
   let full = false
@@ -878,7 +888,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let reserved = 0, progressed = false
     full = false
     let slots = ctx.slots().filter((s) => s.effect && s.run)
-    let names = [...new Set([...slots.map((s) => s.id), ...disabled])]
+    let priorities = new Map(slots.map((s) => [s.id, priority(s)]))
+    let names = [...new Set([...priorities.keys(), ...disabled])]
     if (!room() || !names.length) {
       full = member && running.size + admitting >= max
       // A thread behind takes its next turn before it looks again.
@@ -1028,7 +1039,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     // What the page holds of a handler's runs heads its backlog. A short page
     // held them all, so a handler it holds none of is drained without a read;
     // after a full one, a handler whose rows run out reads its own window.
-    let drained = new Set<string>(), visited = new Set(live)
+    let visited = new Set(live)
     let heads = new Map(
       names.map((name) => [name, {
         rows: [] as Bundle[],
@@ -1038,10 +1049,12 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     for (let b of found) {
       heads.get(String((b[EFFECT] as Comp).handler))?.rows.push(b)
     }
-    try {
-      while (room() && budget > 0 && drained.size < names.length) {
-        let name = names[next % names.length]
-        next = (next + 1) % names.length
+    let select = async (level: number, peers: string[]) => {
+      let drained = new Set<string>()
+      let cursor = next.get(level) ?? 0
+      while (room() && budget > 0 && drained.size < peers.length) {
+        let name = peers[cursor % peers.length]
+        cursor = (cursor + 1) % peers.length
         if (drained.has(name)) continue
         if (!disabled.has(name) && (resources?.get(name)?.left ?? 1) <= 0) {
           drained.add(name)
@@ -1091,10 +1104,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         visited.add(b.entity.eid)
         await examine(b)
       }
-      if (!member) {
-        return { started, more: false, progressed }
-      }
-      let begin = ({ eid, row, mine }: typeof claims[number]) => {
+      next.set(level, cursor)
+      return drained.size == peers.length
+    }
+    let admit = async () => {
+      let begin = ({ eid, row, mine }: Claim) => {
         admitting--
         reserved--
         started.push(start(g, eid, { ...row, ...mine }))
@@ -1125,6 +1139,19 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             if (await swap(g, c.eid, c.row, c.mine)) begin(c)
           }
         }
+      }
+    }
+    // Order the handlers, never the backlog. Reserve and claim one priority
+    // at a time so a resource claim cannot jump ahead of a batch.
+    let groups = groupBy(names, (name) => priorities.get(name) ?? 0)
+    try {
+      for (let [level, peers] of [...groups].sort(([a], [b]) => a - b)) {
+        if (!room() || budget <= 0) break
+        let drained = await select(level, peers)
+        if (!member) return { started, more: false, progressed }
+        await admit()
+        if (!drained) break
+        claims.length = limited.length = 0
       }
     } finally {
       admitting -= reserved
@@ -1306,9 +1333,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let at = stamp(clock())
     let mine: Owed[] = []
     let rows: Bundle[] = []
+    let first = leading()
     for (let s of ctx.slots()) {
       if (s.kind != 'started' || !s.run) continue
-      let ours = immediate && !s.effect?.resource && !disabled.has(s.id) &&
+      let ours = immediate && priority(s) == first && !s.effect?.resource &&
+        !disabled.has(s.id) &&
         limit(s) > 0 &&
         mine.length < page && room(mine.length)
       let eid = mint()
@@ -1538,6 +1567,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let seen = new Set<string>()
       let rows: Bundle[] = []
       let mine: Owed[] = []
+      let first = leading()
       for (let [s, e] of found) {
         let key = e.invocation?.call ??
           (e.invocation
@@ -1548,7 +1578,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         let deferred = typeof opts.defer == 'function'
           ? opts.defer(s.id)
           : opts.defer
-        let ours = !deferred && !s.effect?.fifo && !s.effect?.resource &&
+        let ours = !deferred && priority(s) == first && !s.effect?.fifo &&
+          !s.effect?.resource &&
           !!s.run &&
           mine.length < page &&
           room(mine.length)

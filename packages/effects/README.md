@@ -412,8 +412,15 @@ slots across workers on the graph. Use the same count for each. An active claim
 holds a slot until release or expiry. Waiting spends no attempt and leaves other
 handlers free to run. A single-owner host counts its running handlers locally.
 
-A worker joining the pool claims runs its own commits owe and starts them after
-commit. `defer: true` leaves those runs for `work`. A `defer` function receives
+Set `priority: 1` on a backfill effect to give new work the first available
+slots. Lower numbers go first and the default is `0`. The pool shares turns
+among handlers of equal priority. A run already in progress keeps its slot. A
+future retry or a handler waiting for a resource leaves other slots free. A
+continuous supply of higher priority work can delay a backfill indefinitely.
+
+A worker joining the pool can claim its highest priority runs as it commits and
+start them immediately after commit. Other priorities wait for `work` to check
+the queue. `defer: true` leaves all runs for `work`. A `defer` function receives
 the handler name and selects which runs wait for `work`. How many runs go at
 once is bounded by the worker's event loop, not a number: a turn starts at most
 a page of runs, and a worker whose last turn came back more than `LATE` (50) ms
@@ -431,11 +438,10 @@ the remaining runs.
 
 Each pass examines a bounded page of candidate runs, 32 by default, read for
 every handler at once. A candidate starts only when it is due, claimable and has
-a local slot. Selection shares turns among handled and explicitly disabled
-effects, so one handler's backlog does not crowd out the others: where the page
-comes back full, a handler it holds no run of reads a window of its own on its
-turn. Disabled runs settle without spending attempts. The page bounds candidate
-reads; the event loop, or `max`, separately limits concurrent handlers.
+a local slot. When a page comes back full, each handler missing from it reads a
+window of its own on its turn. Disabled runs settle without spending attempts.
+The page bounds candidate reads. The event loop or `max` separately limits
+concurrent handlers.
 
 `pool(ctx, options)` exposes the same operations for a caller supplying registry
 slots, a writer, and a reporter.

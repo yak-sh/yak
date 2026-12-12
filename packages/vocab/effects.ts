@@ -66,6 +66,9 @@ export type EffectDecl = {
   /** For commit-triggered effects, work only the oldest pending run, or the
    * one its handler's rank puts first (@yaks/effects `ranked`). */
   fifo?: boolean
+  /** The pool gives ready handlers with lower numbers the first slots.
+   * Default 0. */
+  priority?: number
   /** Maximum concurrent claims on this resource across handlers and workers. */
   resource?: { key: string; slots: number }
   /** what it does, in one line */
@@ -137,6 +140,11 @@ export let effectsIn = (input: VocabDoc | VocabDoc[]): EffectDecl[] => {
       }
       if (entry.start === true) decl.start = true
       if (entry.fifo === true && !decl.start) decl.fifo = true
+      if (
+        typeof entry.priority == 'number' && Number.isFinite(entry.priority)
+      ) {
+        decl.priority = entry.priority
+      }
       if (typeof entry.tries == 'number') decl.tries = entry.tries
       if (typeof entry.idempotent == 'boolean') {
         decl.idempotent = entry.idempotent

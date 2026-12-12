@@ -980,6 +980,10 @@
           "required": ["key", "slots"],
           "additionalProperties": false
         },
+        "priority": {
+          "type": "number",
+          "description": "The pool gives ready handlers with lower numbers the first slots. Default 0."
+        },
         "fifo": {
           "type": "boolean",
           "description": "For commit-triggered effects, work only the oldest pending run."
