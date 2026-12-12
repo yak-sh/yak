@@ -41,6 +41,8 @@ export type Seller = {
    * it returns one who cancelled, both relative to the app's root. */
   success: (order: string) => string
   cancel: string
+  /** Terms supplied by the app when its prices are part of its release. */
+  pricing?: Pricing
   /** Where page `page` of the edition `edition` shared at `preview` is
    * shown as a picture, relative to the app's root; only its `region`, in
    * fractions of the page, when one is given. */
@@ -468,10 +470,15 @@ export let runtime = async (
   let [configured] = await graph.query<Settings>('.print_service&.limit=1')
   let settings = configured?.print_service
   if (!settings) throw await unready(env, seller, 'has no print_service row')
+  let pricing = seller.pricing ?? {
+    margin: settings.margin,
+    hardcover: settings.hardcover,
+    exact: settings.exact,
+  }
   if (
-    ![settings.margin, settings.hardcover ?? 0].every((cents) =>
-      Number.isSafeInteger(cents) && cents >= 0
-    ) || !settings.contact
+    ![pricing.margin, pricing.hardcover ?? 0, pricing.paperback ?? 0].every((
+      cents,
+    ) => Number.isSafeInteger(cents) && cents >= 0) || !settings.contact
   ) {
     throw await unready(env, seller, 'has incomplete print_service settings')
   }
@@ -501,11 +508,7 @@ export let runtime = async (
     printer,
     now,
     preview,
-    pricing: {
-      margin: settings.margin,
-      hardcover: settings.hardcover,
-      exact: settings.exact,
-    },
+    pricing,
     contact: settings.contact,
     receipt: (manifest, shared) => {
       let spec = products[manifest.specification.id]

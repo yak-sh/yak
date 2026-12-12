@@ -103,8 +103,6 @@ try {
     preview: true,
     font: await font(printer, config.font),
     product: 'text',
-    margin: 2000,
-    hardcover: 4999,
     contact: 'preview@example.invalid',
   })
   let typography = await font(coloring, config.font)

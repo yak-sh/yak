@@ -10,6 +10,7 @@ import { stylesheets } from './look/links.ts'
 import { draw, framed, type Framing, Head, pageFile } from './site/frame.ts'
 import { Home, HomeHead } from './site/home.ts'
 import { story, storybook } from './storybook.ts'
+import { printPrices } from './offer.ts'
 import { Guide, read } from './site/doc.ts'
 import { Intake, MAKE, type Words } from './site/intake.ts'
 import { SEND, Send } from './site/send.ts'
@@ -162,7 +163,9 @@ let answers: Record<
     Object.entries(guides).map(([path, source]) => [
       path,
       (_files: Files, base: string) =>
-        page(draw(base, h(Guide, { base, doc: read(source), path }))),
+        page(
+          draw(base, h(Guide, { base, doc: read(printPrices(source)), path })),
+        ),
     ]),
   ),
   ...Object.fromEntries(
@@ -172,10 +175,11 @@ let answers: Record<
         let file = await files.fetch('/public/' + name)
         if (!file.ok) return file
         return new Response(
-          (await file.text()).replaceAll('__APP_BASE__', base).replace(
-            '__STORYBOOK__',
-            storybook(),
-          ),
+          printPrices(await file.text()).replaceAll('__APP_BASE__', base)
+            .replace(
+              '__STORYBOOK__',
+              storybook(),
+            ),
           { headers: { 'content-type': type + '; charset=utf-8' } },
         )
       },

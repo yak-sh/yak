@@ -121,7 +121,7 @@ too small to print sharply before you can order it.
 Once the pages and cover are done, you can order the hardcover without leaving
 ChatGPT: [connect PrintBound](print-from-chatgpt-or-claude) and ask it to print
 the book. It shows you the pages, the price and a link to pay. A hardcover is
-from $49.99, plus shipping.
+from __HARDCOVER_PRICE__, plus shipping.
 
 To compare PrintBound with other ways to print a book, read
 [how to print the book you made in ChatGPT](print-your-chatgpt-book). And if

@@ -660,6 +660,46 @@ test('a quote prices the book as print cost plus the margin, at .99, above the h
   }
 })
 
+test('whole-dollar book prices carry through checkout while shipping and tax keep their cents', async () => {
+  let pricing = {
+    margin: 2000,
+    hardcover: 4900,
+    paperback: 2300,
+    wholeDollars: true,
+  }
+  for (
+    let [product, cost, subtotal] of [
+      ['hardcover', 1860, 4900],
+      ['hardcover-portrait', 3421, 5400],
+      ['text', 397, 2300],
+      ['text', 299, 2300],
+    ] as const
+  ) {
+    let { ask, document, ports } = await fixture(() => Promise.resolve(cost), {
+      product,
+      pricing,
+    })
+    let quote = await ask('quote', order(document), who) as {
+      id: string
+      subtotal: number
+      total: number
+    }
+    equal([quote.subtotal, quote.total], [subtotal, subtotal + 569 + 150])
+    let checkout = ports.checkout
+    ports.checkout = (selected, ...args) => {
+      equal([selected.subtotal, selected.total], [
+        subtotal,
+        subtotal + 569 + 150,
+      ])
+      return checkout(selected, ...args)
+    }
+    let bought = await ask('purchase', { quote: quote.id, document }, who) as {
+      checkout: string
+    }
+    equal(bought.checkout, `https://pay.invalid/${quote.id}`)
+  }
+})
+
 test('a buyer’s assistant gets the priced quote and Lulu’s delivery estimate in one call, priced as the app', async () => {
   let { ask, document } = await fixture(() => Promise.resolve(3421))
   let quote = await ask('quote', order(document), who) as {

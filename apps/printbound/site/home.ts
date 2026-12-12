@@ -2,18 +2,14 @@
  * garden.js adds the page turns, moving light and gift cover lettering. */
 import { Fragment, type FunctionComponent, h } from 'preact'
 import { Button } from '@yaks/ui/parts'
-import { custom } from '../offer.ts'
+import { custom, money, pricing } from '../offer.ts'
 import { Head } from './frame.ts'
 import { SendForm } from './send.ts'
 import { Band, Bookshot, Copy, Hero } from './parts.ts'
 import garden from '../look/garden.css' with { type: 'text' }
 
-// What a book sells for before shipping, as a quote prices the least of each
-// (pricing.ts: Lulu's cost plus the seller's $20 margin, rounded up to .99,
-// and the hardcover floor): a hardcover of up to about 80 pages, and a
-// 32-page 6×9 softcover laid out from text, quoted live at $23.99.
-let HARDCOVER = '$49.99', SOFTCOVER = '$23.99'
-let CUSTOM = `$${custom.subtotal / 100}`
+let HARDCOVER = money(pricing.hardcover), SOFTCOVER = money(pricing.paperback)
+let CUSTOM = money(custom.subtotal)
 
 // Where a person's assistant reaches PrintBound, as the setup guide gives it.
 let MCP = 'https://printbound.net/mcp'

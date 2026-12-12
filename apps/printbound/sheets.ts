@@ -22,6 +22,7 @@ import {
 import { Desk, Proof, Slip } from './site/parts.ts'
 import { said, settled } from '@yaks/print/fulfillment'
 import { previewPath, seen } from './preview-links.ts'
+import { money } from './offer.ts'
 
 type File = { blob: string }
 type Leaf = File & {
@@ -118,10 +119,6 @@ let field = (
 let file = (id: string, blob: string) =>
   './studio/file?id=' + encodeURIComponent(id) + '&blob=' +
   encodeURIComponent(blob)
-
-let money = (q: Quoted, cents: number) =>
-  new Intl.NumberFormat(undefined, { style: 'currency', currency: q.currency })
-    .format(cents / 100)
 
 // A date Lulu gave, as the buyer reads one: "Tue, Dec 22".
 let day = (iso: string) =>
@@ -446,7 +443,11 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
             h(
               'span',
               null,
-              h('b', null, `${l.shipping.name} · ${money(q, l.total)}`),
+              h(
+                'b',
+                null,
+                `${l.shipping.name} · ${money(l.total, q.currency)}`,
+              ),
               ' ',
               h(
                 Check.Note,

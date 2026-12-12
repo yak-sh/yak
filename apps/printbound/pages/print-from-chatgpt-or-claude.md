@@ -70,7 +70,7 @@ Print this picture book with PrintBound using the pages we made, in order, with 
 ```
 
 **A book of words.** A memoir, a collection of recipes or a story you wrote
-together prints as a 6×9 paperback, from $23.99. Say:
+together prints as a 6×9 paperback, from __PAPERBACK_PRICE__. Say:
 
 ```prompt Ask for the paperback
 Put what we wrote together into a book and print it as a paperback with PrintBound. Show me a preview, then a quote for one copy.

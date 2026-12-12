@@ -20,7 +20,7 @@ let manifest = {
 }
 
 let setup = (commission = false) => {
-  let subtotal = commission ? custom.subtotal : 4999
+  let subtotal = commission ? custom.subtotal : 4900
   let [app, book, document, owner, share, quote, preview, paidQuote] = Array
     .from(
       { length: 8 },
@@ -138,6 +138,7 @@ let setup = (commission = false) => {
   ])
   let status = {
     payment: undefined as 'paid' | 'refunded' | undefined,
+    paidTotal: levels[0].total,
     revoked: false,
   }
   let calls: string[] = [], opened: string[] = []
@@ -194,7 +195,7 @@ let setup = (commission = false) => {
                 revision: offer.manifest.revision,
                 email: 'private@example.net',
                 quote: paidQuote,
-                total_cents: levels[0].total,
+                total_cents: status.paidTotal,
                 currency: 'usd',
                 shipping_level: 'MAIL',
                 destination: {
@@ -305,7 +306,7 @@ test('the checkout link gives a guest the selected edition and previews only', a
   ok(res.headers.get('x-robots-tag')?.includes('noindex'))
   let dom = parseHTML(await res.text()).document
   equal(dom.querySelector('h1')?.textContent, manifest.title)
-  ok(dom.body.textContent?.includes('$49.99'))
+  ok(dom.body.textContent?.includes('$49'))
   equal(
     [...dom.querySelectorAll<HTMLInputElement>('form input')].map((i) =>
       i.name
@@ -327,7 +328,7 @@ test('the checkout link gives a guest the selected edition and previews only', a
     'where',
   )
   ok(dom.querySelector('form#where .Desk_Act button[type=submit]'))
-  equal(dom.querySelector('[data-bar-total]')?.textContent, '$49.99')
+  equal(dom.querySelector('[data-bar-total]')?.textContent, '$49')
   let images = [...dom.querySelectorAll<HTMLImageElement>('.Proof_Image')]
   equal(images.map((image) => image.alt), ['Cover', 'Page 1'])
   equal((await ask(images[0].src)).headers.get('content-type'), 'image/png')
@@ -381,9 +382,9 @@ test('the buyer’s address is priced live, and Stripe opens at the level chosen
   let dom = parseHTML(await (await ask(here.href)).text()).document
   let text = dom.body.textContent ?? ''
   ok(text.includes('Shipping to Neal Reader, 800 Lincoln St, Denver, CO 80203'))
-  ok(text.includes('Standard · $57.18'))
+  ok(text.includes('Standard · $56.19'))
   ok(text.includes('Estimated delivery Fri, Dec 18 to Tue, Dec 22'))
-  ok(text.includes('Express (fastest) · $87.23'))
+  ok(text.includes('Express (fastest) · $86.24'))
   ok(text.includes('not a promise'))
   equal(
     [...dom.querySelectorAll<HTMLInputElement>('input[name=quote]')].map((
@@ -398,7 +399,7 @@ test('the buyer’s address is priced live, and Stripe opens at the level chosen
       dom.querySelector('.Desk_Bar button')?.getAttribute('form'),
       dom.querySelector('form#levels')?.querySelectorAll('.Desk_Act').length,
     ],
-    ['$57.18', 'levels', 1],
+    ['$56.19', 'levels', 1],
   )
   let paying = await ask(here.href, posted({ quote: levels[1].id }))
   equal(paying.status, 303)
@@ -426,6 +427,7 @@ test('a return from Stripe alone never confirms a payment', async () => {
   ok(waiting.includes('Checking your payment'))
   ok(!waiting.includes('Payment received'))
   status.payment = 'paid'
+  status.paidTotal = 5718
   let paid = parseHTML(await (await ask(at + '&returned=1')).text()).document
   let main = paid.querySelector('main')!
   // The confirmation leads the page, the book below it.
@@ -503,7 +505,7 @@ test('a custom checkout sells a $99 book before it exists and quotes shipping wi
   let page = async (here: string) =>
     parseHTML(await (await ask(here)).text()).document
   let form = await page(at)
-  equal(form.querySelector('[data-bar-total]')?.textContent, '$99.00')
+  equal(form.querySelector('[data-bar-total]')?.textContent, '$99')
   ok(form.querySelector('form#where'))
   ok(!form.querySelector('.Proof_Image'))
   ok(!form.body.textContent?.includes('Private'))

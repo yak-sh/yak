@@ -17,6 +17,7 @@ import {
 } from '@yaks/ui/parts'
 import { h } from 'preact'
 import type { progress } from './custom.ts'
+import { money } from './offer.ts'
 import type { readPreview } from './preview.ts'
 import { previewPath } from './preview-links.ts'
 import { type BookPage, Preview } from './preview-view.ts'
@@ -25,10 +26,6 @@ import { Desk, Slip } from './site/parts.ts'
 let cardHead = (title: string) => h(Card.Head, {}, h(Card.Title, {}, title))
 let line = (name: string, value: string, mod?: string) =>
   h(Slip.Line, {}, h(Slip.Name, {}, name), h(Slip.Value, { mod }, value))
-let money = (cents: number, currency: string) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
-    cents / 100,
-  )
 // A date the printer gave, as the buyer reads one: "Tue, Dec 22".
 let day = (iso: string) =>
   new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', {

@@ -35,7 +35,8 @@ call to Lulu finds it missing.
 
 - `runtime(env, seller)` (`./runtime`): the service's ports for the app, from
   its settings and connection. `seller` is the app as a buyer and its reviewer
-  meet it: its name, its public root, and where checkout returns.
+  meet it: its name, its public root, where checkout returns, and its prices
+  when the app supplies them.
 - `commands(ports)(name, args, who)` (`./service`): `prepare`,
   `document_status`, `document_file`, `quote`, `quote_request`, `quote_status`,
   `purchase`, `order_status` and `cancel`, for the person `caller(request)`

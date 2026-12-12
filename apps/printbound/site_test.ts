@@ -281,6 +281,25 @@ test('files that name the app say the address it is opened at', async () => {
   }
 })
 
+test('the storefront, guides and assistant listing show the same starting prices', async () => {
+  let prices = (text: string) =>
+    [...new Set(text.match(/\$(?:23|49)(?:\.\d+)?\b/g))].sort()
+  for (
+    let path of ['', 'print-your-chatgpt-book', 'llms.txt']
+  ) {
+    let response = await ask(path)
+    equal(prices(await response!.text()), ['$23', '$49'], path)
+  }
+  equal(
+    prices((await page('make-a-picture-book-in-chatgpt')).body.textContent!),
+    ['$49'],
+  )
+  equal(
+    prices((await page('print-from-chatgpt-or-claude')).body.textContent!),
+    ['$23'],
+  )
+})
+
 test('HEAD answers without a body, and the door reads no source or saved book', async () => {
   let head = await ask('privacy.html', PLACES[0], 'HEAD')
   equal(head?.status, 200)
