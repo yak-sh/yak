@@ -16,7 +16,8 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import { appStore } from './directory.ts'
 import type { Env } from './env.ts'
-import { accounted, countedMedia } from './meter.ts'
+import { accounted, CALL, countedMedia } from './meter.ts'
+import { expired } from './model-spend.ts'
 import { identityEid } from '@yaks/graph'
 import { edgeEid } from '@yaks/edge'
 import {
@@ -536,6 +537,35 @@ test('a hosted text call freezes and sends the output its remaining space budget
       await sourceTotal(v.env, (await v.spent()).eid, 'openrouter'),
       0.0001 + tokens / 1000,
     )
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('a hosted call the executor never ran frees its hold an hour on', async () => {
+  let { v, quiet } = await hosted()
+  cleanup(v.close)
+  let original = globalThis.fetch
+  globalThis.fetch = (() =>
+    Promise.resolve(Response.json({
+      data: [{
+        id: 'vendor/text',
+        name: 'Text',
+        context_length: 100,
+        architecture: { output_modalities: ['text'] },
+        pricing: { prompt: '0.000001', completion: '0.001' },
+      }],
+    }))) as typeof fetch
+  // The app's Store resets once the call holds its budget, before the
+  // executor is handed it.
+  v.env.MODEL!.submit = () => Promise.reject(new Error('isolate reset'))
+  try {
+    let before = (await v.spent()).meter!.models
+    await v.send('/apply', asking(crypto.randomUUID(), 'vendor/text'))
+    await quiet()
+    assert((await v.spent()).meter!.models > before)
+    await expired(v.env, new Date(Date.now() + CALL + 1))
+    assertAlmostEquals((await v.spent()).meter!.models, before)
   } finally {
     globalThis.fetch = original
   }

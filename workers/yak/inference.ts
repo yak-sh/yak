@@ -37,7 +37,7 @@ import { egressOf } from './outbound.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Stored } from './graph.ts'
-import { countedMedia } from './meter.ts'
+import { CALL, countedMedia } from './meter.ts'
 import { whoseOf } from './app-whose.ts'
 import { monthOf } from '@yaks/platform/meter'
 import { reservation, reserved } from './model-spend.ts'
@@ -140,6 +140,12 @@ let completed = async (env: Bindings, job: Inference) => {
     : await askAt(env, job, frozen, found)
   return { frozen, found, receipt, graph: active?.graph, ask: active?.ask }
 }
+// A lent call's hold expires as an inline call's does (meter.ts `accounted`),
+// so one whose Store died before it was submitted does not hold its space's
+// budget for good: the hourly sweep settles it at nothing (model-spend.ts
+// `expired`). A call the executor ran is settled from its receipt, which
+// replaces that.
+let expiring = () => ({ likely: 0, until: new Date(Date.now() + CALL) })
 let budgetRefusal = (failure?: InferenceReceipt['failure']) =>
   failure?.code === 'limit' && !failure.interrupted
 let quoted = (
@@ -250,6 +256,7 @@ export let lending = async (
               {
                 source: provider,
                 person: (await whoseOf(at, req.conversation)).person,
+                ...expiring(),
               },
             )).value
           if (!quote) {
@@ -355,7 +362,7 @@ export let hosting = (env: Bindings): Kernel => ({
             return quote?.tokens == desired ? quote : null
           },
           job.call,
-          { source: frozen.provider.name },
+          { source: frozen.provider.name, ...expiring() },
         )
       } catch (error) {
         if (error instanceof ModelError && error.code == 'limit') {
