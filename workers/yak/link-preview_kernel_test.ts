@@ -1,10 +1,31 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { kernel } from './probe.ts'
-import { chatPath } from '@yaks/platform/routes'
+import { connector, kernel, owned, plainPage } from './probe.ts'
+import { chatPath, managePath } from '@yaks/platform/routes'
 
 let k = await kernel()
+
+// The preview tags a stranger's link to `path` unfurls into, through the
+// sign-in it is sent to.
+let unfurled = async (host: string, path: string) => {
+  let first = await k.at(host, path)
+  let to = new URL(first.headers.get('location')!, `https://${host}`)
+  let { document } = parseHTML(
+    await (await k.at(to.host, to.pathname + to.search)).text(),
+  )
+  let meta = (key: string) =>
+    document.querySelector(
+      `meta[${key.startsWith('og:') ? 'property' : 'name'}="${key}"]`,
+    )?.getAttribute('content')
+  let tags: Record<string, string | null | undefined> = {
+    title: document.title,
+  }
+  for (let key of ['og:title', 'og:description', 'og:image', 'twitter:title']) {
+    tags[key] = meta(key)
+  }
+  return tags
+}
 
 test('signed-out links keep sign-in navigation while previewing their destination', async () => {
   for (
@@ -40,5 +61,50 @@ test('signed-out links keep sign-in navigation while previewing their destinatio
       'value',
     )
     assertEquals(new URL(original!, 'https://yaks.app').pathname, path)
+  }
+})
+
+test('a link to a private page of a space names the space and the kind of page, never its content', async () => {
+  await owned(k, k.owner.person, 'grove', 'Grove Church')
+  let agent = connector(k, k.owner.cookie)
+  await agent.answer('app_new', {
+    space: 'grove',
+    slug: 'ledger',
+    title: 'Secret ledger',
+    access: 'private',
+    blank: true,
+  })
+  await agent.tool('app_files', {
+    space: 'grove',
+    app: 'ledger',
+    path: 'index.html',
+    content: plainPage('Secret ledger'),
+  })
+  for (
+    let [host, path, title] of [
+      ['yaks.app', '/grove?blocker=need-taxes', 'A to-do for Grove Church'],
+      ['yaks.app', '/grove', 'Grove Church'],
+      [
+        'yaks.app',
+        chatPath('grove', '15ae7fb4-dc03-48f8-b3b6-31a62133ccf9'),
+        'A conversation in Grove Church',
+      ],
+      [
+        'yaks.app',
+        managePath('settings', 'grove'),
+        'Settings for Grove Church',
+      ],
+      ['grove.yaks.app', '/ledger/', 'An app in Grove Church'],
+    ]
+  ) {
+    let tags = await unfurled(host, path)
+    let named = `${title} · yaks.app`
+    assertEquals(tags, {
+      ...tags,
+      title: named,
+      'og:title': named,
+      'twitter:title': named,
+    })
+    assert(!JSON.stringify(tags).match(/Secret|taxes|15ae7fb4/), path)
   }
 })

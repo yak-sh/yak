@@ -1471,7 +1471,13 @@ let phoneAt = async (env: Env, person: string) => {
 let signCard = async (env: Env, at: Parameters<typeof askEmail>[0] = {}) => {
   let [texts, preview, providers] = await Promise.all([
     textable(env),
-    linked(env, at.back, dirOf(env)),
+    linked(
+      env,
+      at.back,
+      dirOf(env),
+      (space, app) =>
+        import('./gallery.ts').then((g) => g.pictureOf(env, space, app)),
+    ),
     oidc.offered(env),
   ])
   return askEmail(
