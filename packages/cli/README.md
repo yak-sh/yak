@@ -26,6 +26,9 @@ macOS and Linux (glibc 2.38 or later). The first command fetches the matching
 CLI release and plugins from JSR. If you already have Deno and SQLite, you can
 also run `deno run -A jsr:@yaks/cli/install`.
 
+pnpm normally selects a release at least a day old. To install a release
+published today, append its version to `@yaks/cli`.
+
 The [repository README](https://github.com/yak-sh/yak#start) walks a first
 session.
 

@@ -159,6 +159,7 @@ export let SECTIONS: Section[] = [
       sh(INSTALL),
       'Or use pnpm with its global bin directory on your PATH.',
       sh('pnpm add -g @yaks/cli'),
+      'pnpm normally picks a release at least a day old. To install a release published today, append its version to `@yaks/cli`.',
       '### Check the installation',
       sh('yak help'),
       'Run `yak init` to create a local graph. You can also use the packages directly without installing the CLI.',

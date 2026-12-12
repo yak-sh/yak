@@ -32,7 +32,9 @@ yak help            # every command
 ```
 
 Use `pnpm add -g @yaks/cli` if pnpm's global bin directory is on your PATH. The
-first command fetches the matching CLI release and plugins from JSR.
+first command fetches the matching CLI release and plugins from JSR. pnpm
+normally selects a release at least a day old. To install a release published
+today, append its version to `@yaks/cli`.
 
 If you already have [Deno](https://deno.com) 2.9 or later and SQLite 3.45 or
 later, run `deno run -A jsr:@yaks/cli/install`. Deno normally selects the newest
