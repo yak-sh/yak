@@ -211,7 +211,7 @@ reads `unknown` until it is verified again.
 ## Checking and verifying citations
 
 `@yaks/git/tools` puts the two verbs on the command line, reading the checkout
-the command runs in:
+the command runs in (an MCP caller names its checkout as `cwd`):
 
 ```sh
 yak cites check                  # every citation that moved or was never checked

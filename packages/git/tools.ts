@@ -77,8 +77,13 @@ let reach = async (graph: Graph, cites: Bundle[]) => {
   return at
 }
 
+// The checkout a call reads: the `cwd` its caller named (the CLI fills its
+// own directory), else the directory of the process the call runs in.
+let dirOf = (call: Bundle): string =>
+  str(argsOf(call).cwd) || str(comp(call, 'process')?.cwd)
+
 let cwdOf = (call: Bundle, verb: string): string => {
-  let cwd = comp(call, 'process')?.cwd
+  let cwd = dirOf(call)
   if (!cwd) {
     throw new CallError(
       'cwd',
@@ -261,7 +266,7 @@ export let runs = (host?: { report?: LandOps['report'] }): Runs => ({
 
   cites_check: async (call, graph): Promise<Bundle[]> => {
     let args = argsOf(call)
-    let cwd = str(comp(call, 'process')?.cwd) || undefined
+    let cwd = dirOf(call) || undefined
     let id = human(graph.vocab)
     let of = str(args.of)
     let scope = of || undefined

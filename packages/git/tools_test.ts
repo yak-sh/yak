@@ -450,6 +450,19 @@ test('a landing names each document citing code it moved, and the commit that mo
     let said = await landed(sha)
     assert(said.includes('a.md ('), said)
     assert(said.includes(`cites src/db.ts — moved by ${sha.slice(0, 7)}`), said)
+    // A check run through a server elsewhere reads the checkout its caller
+    // names, as the CLI names its own directory.
+    let r = runner(g, {
+      tools: loadTools(gitDoc, runs()),
+      process: { cwd: '/' },
+    })
+    let [checked] = await r.call({
+      entity: { eid: crypto.randomUUID() },
+      call: { to: toolEid('cites_check'), args: { cwd: dir } },
+      $actor: { by: crypto.randomUUID(), via: crypto.randomUUID() },
+    })
+    let report = String((checked.content as Bundle)?.body ?? '')
+    assert(report.includes(sha.slice(0, 7)), report)
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
