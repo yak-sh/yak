@@ -21,6 +21,7 @@ import { type ServicePorts } from './service.ts'
 import { InputError } from './refusal.ts'
 import { price, type Pricing } from './pricing.ts'
 import { checkoutRate } from './shared-checkout.ts'
+import { accepted } from './commission.ts'
 
 /** What the app's worker is handed: its graph and its Lulu connection's
  * sentinels, used under the binding `LULU`. */
@@ -508,6 +509,14 @@ export let runtime = async (
     contact: settings.contact,
     receipt: (manifest, shared) => {
       let spec = products[manifest.specification.id]
+      if ('commission' in manifest) {
+        return {
+          format: format(spec),
+          next:
+            `${seller.name} will make your book and send a preview. You can ask for one round of small fixes. A person checks your book before printing.`,
+          contact: settings.contact,
+        }
+      }
       let cover = manifest.pages.findIndex((page) => page.role === 'cover')
       let pages = manifest.pages.filter((page) => page.role === 'interior')
       return {
@@ -549,7 +558,8 @@ export let runtime = async (
         !order.print_paid?.payment || order.print_paid.total !== expected ||
         order.print_paid.currency !== quote.currency ||
         order.print_order.person !== quote.buyer ||
-        order.print_order.manifest.revision !== quote.revision
+        (order.print_order.manifest.revision !== quote.revision &&
+          !await accepted(ports, quote, order.print_order.document))
       ) {
         throw new Error('Print fulfillment lost its paid order entitlement')
       }

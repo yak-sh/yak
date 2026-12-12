@@ -15,7 +15,13 @@ import {
   settle,
 } from './quotes.ts'
 import { InputError } from './refusal.ts'
-import type { Prepared, ServicePorts, Who } from './service.ts'
+import type { Prepared, ServicePorts, Summary, Who } from './service.ts'
+import { type Commission, commissionPaid } from './commission.ts'
+export {
+  checkCommission,
+  completeCommission,
+  createCommission,
+} from './commission.ts'
 
 // A link's offer. An offer shared before the buyer's address was asked on
 // our page also holds the shipping options and Stripe session it sold by.
@@ -23,7 +29,7 @@ type Offer = {
   document: string
   preview: string
   seller: string
-  manifest: Prepared
+  manifest: Prepared | Commission
   subtotal: number
   currency: string
   expires?: string
@@ -33,6 +39,7 @@ export type SharedCheckout =
   & Pick<Offer, 'document' | 'preview' | 'manifest' | 'subtotal' | 'currency'>
   & {
     id: string
+    commission?: true
     status: 'available' | 'paid' | 'refunded' | 'expired'
     /** What a paid link's buyer paid for, as their receipt shows it. */
     paid?: Paid
@@ -270,7 +277,7 @@ export let readCheckout = async (
   let link = await standing(ports, id)
   if (!link) return null
   let { offer, status, kept } = link
-  let { document, preview, manifest, subtotal, currency } = offer
+  let { document, preview = id, manifest, subtotal, currency } = offer
   return {
     id,
     document,
@@ -279,6 +286,7 @@ export let readCheckout = async (
     subtotal,
     currency,
     status,
+    ...'commission' in manifest && { commission: true },
     ...kept && { paid: await receipt(ports, kept) },
   }
 }
@@ -443,7 +451,11 @@ export let openCheckout = async (
   return ports.checkout(q, who, urls)
 }
 
-type Offered = { checkout?: string; manifest: Prepared; print?: Print }
+type Offered = {
+  checkout?: string
+  manifest: Prepared | Commission
+  print?: Print
+}
 
 type RateOrder =
   & Omit<
@@ -507,7 +519,7 @@ let delivery = (
 export let receiveCheckout = async (
   ports: ServicePorts,
   id: string,
-): Promise<boolean> => {
+): Promise<boolean | Summary> => {
   let [row] = await ports.store.query<
     Partial<Order> & {
       wake?: object
@@ -523,6 +535,9 @@ export let receiveCheckout = async (
   }
   let q: Quote = JSON.parse(row.service_quote.snapshot)
   let manifest = row.print_quote.manifest
+  if ('commission' in manifest) {
+    return commissionPaid(ports, row.print_quote.checkout, q, sale.order)
+  }
   let paid = sale.order
   // A fixed quote's payment is read and checked by the fulfillment step.
   let collected = q.shippingOptions && {

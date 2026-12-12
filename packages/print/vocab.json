@@ -1,6 +1,28 @@
 {
   "$id": "urn:uuid:68fcc93e-f9e5-48b9-b1af-417a8a1a4955",
   "$defs": {
+    "print_commission": {
+      "$id": "urn:uuid:334820f6-3d5b-4212-be12-350c572d698f",
+      "description": "The paid quote for a book made to order and the prepared edition its buyer accepted for review.",
+      "properties": {
+        "paid": {
+          "$id": "urn:uuid:9b72f284-5869-4567-b55d-04707af7593d",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
+        },
+        "document": {
+          "$id": "urn:uuid:cdff7bd5-3ec6-4394-99ed-4adb584dde6f",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
     "print_checkout": {
       "$id": "urn:uuid:12ab44d7-d249-4716-96e7-36b8ccf0b3ff",
       "description": "A private checkout link for the newest shared edition of a book, at a fixed book price; shipping is quoted live for the buyer's address. shippingOptions and url are what a link sold by before it asked the address.",

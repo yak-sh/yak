@@ -12,9 +12,19 @@ import { toolEid } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { wakeDoc } from '@yaks/wake/vocab'
 import { executionComputed } from '@yaks/tools/state'
-import { commands, quoteStep, type ServicePorts } from './service.ts'
 import {
+  commands,
+  quoteStep,
+  type ServicePorts,
+  step as printStep,
+} from './service.ts'
+import { runtime } from './runtime.ts'
+import { products } from './layout.ts'
+import {
+  checkCommission,
+  completeCommission,
   createCheckout,
+  createCommission,
   openCheckout,
   quoteCheckout,
   readCheckout,
@@ -96,6 +106,7 @@ let fixture = async (
   price: () => Promise<number>,
   {
     product = 'hardcover',
+    sku = '',
     tax = 150,
     pricing = { margin: 2000, hardcover: 4999 } as Pricing,
   } = {},
@@ -120,7 +131,7 @@ let fixture = async (
       manifest: {
         title: 'Amelia’s Christmas Ballet',
         revision: 'r',
-        specification: { id: product, sku: `${product}-sku` },
+        specification: { id: product, sku: sku || `${product}-sku` },
         interior: { blob: 'i', hash: 'i', pages: 32 },
         cover: { blob: 'c', hash: 'c', pages: 1 },
         pages: [{ blob: 'p' }],
@@ -221,7 +232,7 @@ let fixture = async (
     return Promise.resolve({ closed: 1, paid: false })
   }
   let ask = commands(ports)
-  return { ask, ports, document, g, step, closed }
+  return { ask, ports, document, g, step, closed, store }
 }
 
 let order = (document: string, extra = {}) => ({
@@ -342,6 +353,112 @@ test('a shared link prices every level live at the buyer’s address and opens S
     () => openCheckout(ports, id, { seller }, urls, express.id),
     InputError,
   )
+})
+
+test('a commission waits for its paid edition, then sends only the accepted book to review', async () => {
+  let { ports, g, store, document } = await fixture(
+    () => Promise.resolve(1860),
+    {
+      sku: products.hardcover.sku,
+    },
+  )
+  let review: string[] = []
+  let live = await runtime({
+    APP: {
+      fetch: (path, init) => {
+        if (path.startsWith('/query?q=.print_service')) {
+          return Promise.resolve(Response.json([{
+            print_service: {
+              preview: false,
+              product: 'hardcover',
+              margin: 2000,
+              contact: ports.contact,
+            },
+          }]))
+        }
+        if (path === '/apply') {
+          let [first] = JSON.parse(String(init?.body)).entities
+          if (first.decision) {
+            review.push(first.decision.question)
+            return Promise.resolve(Response.json({}))
+          }
+        }
+        if (decodeURIComponent(path).includes('?decision')) {
+          return Promise.resolve(Response.json([]))
+        }
+        return store.fetch(path, init)
+      },
+    },
+  }, {
+    name: 'PrintBound',
+    base: new URL('https://print.example/'),
+    success: () => 'receipt',
+    cancel: 'studio',
+  })
+  ports.receipt = live.receipt
+  let { id } = await createCommission(ports, who, {
+    title: 'Custom picture book',
+    product: 'hardcover',
+    pages: 32,
+    subtotal: 9900,
+  }, crypto.randomUUID())
+  equal((await readCheckout(ports, id))?.commission, true)
+  let shipping = await quoteCheckout(ports, id, denver)
+  let [level] = shipping.levels!
+  equal(level.total, 9900 + 569 + 150)
+  equal(level.shipping.estimate, undefined)
+  await openCheckout(ports, id, who, urls, level.id)
+  await assertRejects(() => completeCommission(ports, id, document), InputError)
+  let [row] = await ports.store.query<{ service_quote: { snapshot: string } }>(
+    `.entity.eid=${level.id}`,
+  )
+  let q: Quote = JSON.parse(row.service_quote.snapshot)
+  equal(/^[a-f0-9]{64}$/.test(q.revision), true)
+  equal(q.receipt?.image, undefined)
+  equal(q.shipping?.estimate, undefined)
+  let payment = crypto.randomUUID()
+  await g.apply([{
+    entity: { eid: payment },
+    order: {
+      quote: q.id,
+      buyer: q.buyer,
+      source: q.source,
+      document: q.document,
+      revision: q.revision,
+      status: 'paid',
+      session: 'session',
+      intent: 'intent',
+      currency: q.currency,
+      total_cents: q.total,
+    },
+  }])
+  equal((await printStep(live, q.id)).status, 'commissioned')
+  equal(await g.read(whole('.print_order')), [])
+  equal(await g.read(whole('.wake')), [])
+  equal(review, [])
+  let prepared = await checkCommission(live, id, document)
+  let other = crypto.randomUUID()
+  await g.apply([{
+    entity: { eid: other },
+    print_document: { manifest: { ...prepared, interior: { pages: 36 } } },
+  }])
+  await assertRejects(() => completeCommission(live, id, other), InputError)
+  await assertRejects(() =>
+    completeCommission(live, id, document, {
+      print_checkout: { seller: null },
+    })
+  )
+  equal(await g.read(whole('.print_order')), [])
+  await completeCommission(live, id, document)
+  await completeCommission(live, id, document)
+  equal((await printStep(live, q.id)).status, 'awaiting_review')
+  let order = await live.orders.read(q.id)
+  equal(order.print_order.document, document)
+  equal(order.print_order.print.address, shipping.address)
+  equal(order.print_submission, undefined)
+  equal(review.length, 1)
+  equal(review[0].includes(prepared.title), true)
+  equal(review[0].includes('Lulu expects'), false)
 })
 
 test('shipping prices too close to expiry, or for an earlier edition, are priced again', async () => {

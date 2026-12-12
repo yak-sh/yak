@@ -3,6 +3,26 @@
 import { token } from '@yaks/graph/sha256'
 import type { Store } from '@yaks/store'
 import { type Order, type Patch, type Repository } from './fulfillment.ts'
+import type { ServicePorts } from './service.ts'
+
+export let scheduled = async (
+  ports: ServicePorts,
+  order: string,
+  delay = 0,
+) => {
+  let [tool] = await ports.store.query<{ entity: { eid: string } }>(
+    '.tool.name=print_step',
+  )
+  if (!tool) throw new Error('The print fulfillment command is not installed')
+  return {
+    entity: { eid: order },
+    call: { to: tool.entity.eid, args: { order } },
+    wake: {
+      at: new Date(Date.parse(ports.now()) + delay).toISOString(),
+      every: '1m',
+    },
+  }
+}
 
 export let repository = (store: Store): Repository => ({
   read: async (id) => {

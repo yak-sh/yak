@@ -23,6 +23,8 @@ import { allowed } from '@yaks/store/caller'
 import { price, type Pricing } from './pricing.ts'
 import { leveled, levelQuotes, queue, type Quoting, settle } from './quotes.ts'
 import { priceCheckout, receiveCheckout } from './shared-checkout.ts'
+import type { Commission } from './commission.ts'
+import { scheduled } from './orders.ts'
 
 export type Prepared = Manifest & {
   title: string
@@ -60,7 +62,7 @@ export type ServicePorts = Fulfillment & {
   /** What the buyer's receipt says of a book, in the seller's words, with
    * its cover when the edition `document` is shared at `preview`. */
   receipt: (
-    manifest: Prepared,
+    manifest: Prepared | Commission,
     shared?: { preview: string; document: string },
   ) => QuoteReceipt
 }
@@ -72,7 +74,7 @@ type DocumentRow = {
 }
 type QuoteRow = {
   entity: { eid: string }
-  print_quote: { manifest: Prepared; print: Print }
+  print_quote: { manifest: Prepared; print: Print; checkout?: string }
   service_quote: { snapshot: string }
 }
 let id = (value: unknown): string => {
@@ -331,7 +333,7 @@ let purchased = async (
     throw new InputError('Request a print quote first')
   }
   let quote: Quote = JSON.parse(row.service_quote.snapshot)
-  if (quote.shippingOptions) {
+  if (quote.shippingOptions || row.print_quote.checkout) {
     throw new InputError('Open the shared checkout to buy this book')
   }
   if (
@@ -380,25 +382,16 @@ export let schedule = async (
   order: string,
   delay = 0,
 ): Promise<void> => {
-  let [tool] = await ports.store.query<{ entity: { eid: string } }>(
-    '.tool.name=print_step',
-  )
-  if (!tool) throw new Error('The print fulfillment command is not installed')
-  await ports.store.apply([{
-    entity: { eid: order },
-    call: { to: tool.entity.eid, args: { order } },
-    wake: {
-      at: new Date(Date.parse(ports.now()) + delay).toISOString(),
-      every: '1m',
-    },
-  }])
+  await ports.store.apply([await scheduled(ports, order, delay)])
 }
 
 export let step = async (
   ports: ServicePorts,
   orderId: string,
 ): Promise<Summary> => {
-  if (await receiveCheckout(ports, orderId)) await schedule(ports, orderId)
+  let receipt = await receiveCheckout(ports, orderId)
+  if (typeof receipt === 'object') return receipt
+  if (receipt) await schedule(ports, orderId)
   let order = await ports.orders.read(orderId)
   if (!order.print_paid) {
     let paid = await ports.payment(order)
