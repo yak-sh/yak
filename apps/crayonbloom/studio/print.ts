@@ -3,6 +3,7 @@
 import { h } from 'preact'
 import { Button, Card, Cards } from '@yaks/ui/parts'
 import { Desk } from '../look/parts/Desk.ts'
+import { Picture } from '../picture.ts'
 import { Sheet } from '../look/parts/Sheet.ts'
 import { Shipping } from './shipping.ts'
 import type { Place } from '../pages/chrome.ts'
@@ -24,27 +25,20 @@ let Review = (
     h(
       Card.Sub,
       {},
-      'These are the pages we print, the same files sent to the printer, including the cover and blank leaves.',
+      'Open any page to zoom in. Check the cover and each page, including any blank pages, before you approve the book.',
     ),
     h(
       Cards,
-      {},
-      edition.pages.map((page) =>
-        h(
+      { 'data-lightbox-group': '' },
+      edition.pages.map((page) => {
+        let name = page.role === 'cover' ? 'Cover' : `Page ${page.number}`
+        return h(
           Sheet,
           {},
-          h(
-            Sheet.Art,
-            {},
-            h(Sheet.Line, {
-              src: file(page.blob),
-              alt: `${page.role} ${page.number}`,
-              loading: 'lazy',
-            }),
-          ),
-          h(Sheet.Caption, {}, `${page.role} · page ${page.number}`),
+          h(Picture, { src: file(page.blob), alt: name }),
+          h(Sheet.Caption, {}, name),
         )
-      ),
+      }),
     ),
     h(
       Desk.Row,

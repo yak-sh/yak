@@ -22,6 +22,10 @@
   border-radius: var(--radius);
   background: #fff;
 }
+a.Sheet_Art {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  cursor: zoom-in;
+}
 .Sheet_Line,
 .Sheet_Color {
   display: block;

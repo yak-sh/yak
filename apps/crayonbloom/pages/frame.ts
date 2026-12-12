@@ -62,7 +62,7 @@ export let page = (
             href: place.at(`/look/fonts/${face}.ttf`),
           })
         ),
-        styleLinks((path) => place.at('/' + path)),
+        styleLinks(place),
         pageStyle &&
           h('style', { dangerouslySetInnerHTML: { __html: pageStyle } }),
         h('link', {

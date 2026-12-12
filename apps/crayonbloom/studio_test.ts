@@ -1,5 +1,6 @@
 import { clock, equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
+import { lightboxes } from '@yaks/ux/lightbox-browser'
 import { h } from 'preact'
 import { renderToString } from 'preact-render-to-string'
 import { placed } from './pages/chrome.ts'
@@ -126,10 +127,14 @@ test('the editor draws a saved idea into the fields a save reads by name', () =>
 test('a page with artwork shows it and offers its free printable', () => {
   equal(
     pages[0].querySelector('img')!.getAttribute('src'),
-    '/preview/studio/file?id=a&blob=art',
+    '/preview/studio/file?id=a&blob=art&width=640',
   )
   equal(
-    pages[0].querySelector('a')!.getAttribute('href'),
+    pages[0].querySelector('a[data-lightbox]')!.getAttribute('href'),
+    '/preview/studio/file?id=a&blob=art&width=2048',
+  )
+  equal(
+    pages[0].querySelector('a[href*="/printable"]')!.getAttribute('href'),
     '/preview/studio/printable?id=a&page=p1',
   )
   equal(pages[1].querySelector('img'), null)
@@ -314,6 +319,7 @@ let studio = async (
     },
   }
   let loads = new Map<string, ReturnType<typeof held<Book>>>()
+  let pages: Leaf[] = []
   let posts: { name: string; value: Record<string, unknown> }[] = []
   let save: ReturnType<typeof held<Book>> | undefined
   let fetch = async (url: URL, init?: RequestInit) => {
@@ -331,7 +337,7 @@ let studio = async (
     else if (name == 'shelf') value = []
     else if (name == 'book') {
       let loaded = await loads.get(url.searchParams.get('id')!)!.promise
-      value = { book: loaded, pages: [] }
+      value = { book: loaded, pages }
     }
     return { ok: true, json: () => value }
   }
@@ -400,7 +406,8 @@ let studio = async (
       return { done, resolve: () => response.resolve(book(id)) }
     },
     // Go to a book and wait until it is drawn.
-    opened: (id: string, more: Partial<Book> = {}) => {
+    opened: (id: string, more: Partial<Book> = {}, leaves: Leaf[] = []) => {
+      pages = leaves
       replace(id, more)
       return go('studio/book/' + id)
     },
@@ -410,6 +417,7 @@ let studio = async (
         preventDefault() {},
         target: app.querySelector('[data-source]'),
       }),
+    input: (target: Element) => handlers.get('input')!({ target }),
     press: (selector: string) =>
       handlers.get('click')!({ target: app.querySelector(selector) }),
   }
@@ -425,6 +433,7 @@ let prompted = await studio(
   racing = await studio(),
   leaving = await studio(),
   typing = await studio(undefined, { collection: 'No pages to gather.' }),
+  zooming = await studio(),
   preparing = await studio()
 
 test('an idea brought in the address opens a new book and is saved at once', () => {
@@ -514,4 +523,67 @@ test('what is typed stays when the page says something back, and a draw puts bac
     equal(f.$('[name=title]').value, 'Typed and not saved')
     await f.opened('a')
     equal(f.$('[name=title]').value, 'Title of a')
+  }))
+
+test('zoom steps through the print review separately from saved drawings and leaves edits in place', () =>
+  zooming.amid(async () => {
+    let f = zooming
+    await f.opened('a', {
+      book_print_review: {
+        document: {
+          pages: [
+            { blob: 'front', role: 'cover', number: 1 },
+            { blob: 'inside', role: 'interior', number: 1 },
+          ],
+          cover: { blob: 'cover-pdf' },
+          interior: { blob: 'interior-pdf' },
+        },
+      },
+    }, [
+      leaf('p1', 1, { artwork: { blob: 'art', mime: 'image/png' } }),
+      leaf('p2', 2, { artwork: { blob: 'maze', mime: 'application/pdf' } }),
+    ])
+    let document = f.$('main').ownerDocument
+    let source = '/studio/file?id=a&blob='
+    equal(
+      document.querySelector('object')?.getAttribute('data'),
+      source + 'maze',
+    )
+    ok(document.querySelector(`a[href="${source}cover-pdf"]`))
+    let [drawings, review] = document.querySelectorAll('[data-lightbox-group]')
+    equal(drawings.querySelectorAll('[data-lightbox]').length, 1)
+    let cover = review.querySelector('img')!
+    ok(cover.getAttribute('srcset')?.includes(source + 'front&width=480 480w'))
+    let title = document.querySelector<HTMLInputElement>('[name=title]')!
+    title.value = 'An unsaved title'
+    await f.input(title)
+    let dialog = document.querySelector<HTMLDialogElement>('#lightbox')!
+    let win = document.defaultView!
+    let history = Object.getOwnPropertyDescriptor(win, 'history')
+    Object.defineProperty(win, 'history', {
+      configurable: true,
+      value: { pushState() {} },
+    })
+    Object.assign(dialog, { showModal: () => dialog.setAttribute('open', '') })
+    lightboxes(document)
+    try {
+      cover.dispatchEvent(Object.assign(
+        new win.Event('click', { bubbles: true, cancelable: true }),
+        { button: 0 },
+      ))
+    } finally {
+      if (history) Object.defineProperty(win, 'history', history)
+      else Reflect.deleteProperty(win, 'history')
+    }
+    await f.press('[data-lightbox-group] a[href*="blob=front"] img')
+    let image = dialog.querySelector('img')!
+    equal(image.getAttribute('src'), source + 'front&width=2048')
+    dialog.querySelector<HTMLElement>('[data-lightbox-step="1"]')!.click()
+    equal(image.getAttribute('src'), source + 'inside&width=2048')
+    equal(title.value, 'An unsaved title')
+    await f.opened('b')
+    equal(
+      f.posts.find((post) => post.name === 'save')?.value.title,
+      'An unsaved title',
+    )
   }))

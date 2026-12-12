@@ -311,25 +311,6 @@ export let printing = (
         order: book.book_print_receipt.receipt.id,
       })
     },
-    async file(book: Book, pages: Page[], blob: string) {
-      let doc = book.book_print_review?.document
-      let preview = doc?.pages as { blob: string }[] | undefined
-      let known = [
-        book.character_art?.blob,
-        ...pages.map((p) => p.artwork?.blob),
-        ...preview?.map((page) => page.blob) ?? [],
-        (doc?.interior as { blob: string } | undefined)?.blob,
-        (doc?.cover as { blob: string } | undefined)?.blob,
-      ]
-      // The composed files are this app's own artifacts, like its pages.
-      if (!known.includes(blob)) {
-        throw new Refusal('That document is not available.', 403)
-      }
-      let file = await app.fetch('/pay/artifacts/' + blob)
-      let headers = new Headers(file.headers)
-      headers.set('cache-control', 'private, no-store')
-      return new Response(file.body, { status: file.status, headers })
-    },
     runtime,
   }
 }

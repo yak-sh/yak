@@ -1,4 +1,5 @@
 import { Fragment, h } from 'preact'
+import type { Place } from '../pages/chrome.ts'
 import partsBand from './parts/Band.css' with { type: 'text' }
 import partsDesk from './parts/Desk.css' with { type: 'text' }
 import partsDoodles from './parts/Doodles.css' with { type: 'text' }
@@ -26,6 +27,9 @@ import skinForm from './skin/Form.css' with { type: 'text' }
 import skinNotice from './skin/Notice.css' with { type: 'text' }
 import skinSurface from './skin/Surface.css' with { type: 'text' }
 import skinBase from './skin/base.css' with { type: 'text' }
+import kitIcon from '@yaks/ui/Icon.css' with { type: 'text' }
+import kitIconButton from '@yaks/ui/IconButton.css' with { type: 'text' }
+import kitLightbox from '@yaks/ui/Lightbox.css' with { type: 'text' }
 import kitBody from '@yaks/ui/Body.css' with { type: 'text' }
 import kitButton from '@yaks/ui/Button.css' with { type: 'text' }
 import kitCard from '@yaks/ui/Card.css' with { type: 'text' }
@@ -100,14 +104,22 @@ let parts = {
   'look/parts/Desk.css': partsDesk,
   'look/parts/Tray.css': partsTray,
 }
+let viewer = {
+  [ui + 'Icon.css']: kitIcon,
+  [ui + 'IconButton.css']: kitIconButton,
+  [ui + 'Lightbox.css']: kitLightbox,
+}
 let rules = Object.values(parts).join('\n')
+let zoom = Object.values(viewer).join('\n')
 
-export let stylesheets = [theme, ...Object.keys(parts)]
+export let stylesheets = [theme, ...Object.keys(parts), ...Object.keys(viewer)]
 
-export let styleLinks = (href: (path: string) => string) =>
+export let styleLinks = ({ at, path }: Place) =>
   h(
     Fragment,
     {},
-    h('link', { rel: 'stylesheet', href: href(theme) }),
+    h('link', { rel: 'stylesheet', href: at('/' + theme) }),
     h('style', { dangerouslySetInnerHTML: { __html: rules } }),
+    (path === '/gallery' || path.startsWith('/studio')) &&
+      h('style', { dangerouslySetInnerHTML: { __html: zoom } }),
   )

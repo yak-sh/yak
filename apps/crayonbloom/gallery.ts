@@ -1,4 +1,5 @@
 import { type Binding, identifier, Refusal, type Store } from '@yaks/store'
+import { artifact } from './files.ts'
 import type { Page } from './model.ts'
 export let gallery = (db: Store, app: Binding) => {
   let selected = async (id: string) => {
@@ -44,17 +45,10 @@ export let gallery = (db: Store, app: Binding) => {
       }
       return rows
     },
-    async file(id: string) {
+    async file(id: string, width: string | null = null) {
       let page = await selected(id)
       if (!page) throw new Refusal('This gallery page is not available.', 403)
-      let response = await app.fetch('/pay/artifacts/' + page.artwork!.blob)
-      return new Response(response.body, {
-        status: response.status,
-        headers: {
-          'content-type': page.artwork!.mime,
-          'cache-control': 'no-store',
-        },
-      })
+      return artifact(app, page.artwork!.blob, width)
     },
   }
 }

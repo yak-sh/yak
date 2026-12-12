@@ -1,6 +1,7 @@
 import { renderToString } from 'preact-render-to-string'
 import { collection } from './collection.ts'
 import { gallery } from './gallery.ts'
+import { bookFile } from './files.ts'
 import { story } from './story.ts'
 import { printable, printableRequest, sheet } from './printable.ts'
 import { atelier } from './atelier.ts'
@@ -50,9 +51,9 @@ let leaf = (page: Page) => ({
   page_failed: page.page_failed,
 })
 let file = (env: Env, name: string) => env.FILES.fetch('/' + name)
-// The fonts, home page art, marks and studio script a visitor may read.
+// The fonts, home page art, marks and browser scripts a visitor may read.
 let STATIC =
-  /^\/(look\/fonts\/[\w-]+\.ttf|art\/[\w/-]+\.(png|webp)|(icon|favicon|wordmark)\.svg|bloom\.js|studio\.ts)$/
+  /^\/(look\/fonts\/[\w-]+\.ttf|art\/[\w/-]+\.(png|webp)|(icon|favicon|wordmark)\.svg|bloom\.js|(studio|zoom)\.ts)$/
 
 // The shell says whether a person is signed in, so the studio offers the
 // sign-in only to a visitor who is not.
@@ -66,7 +67,7 @@ let studio = async (env: Env, place: Place, signed: boolean) => {
   return new Response(
     (await shell.text()).replace(
       '<!--stylesheets-->',
-      renderToString(styleLinks((path) => place.at('/' + path))),
+      renderToString(styleLinks(place)),
     ).replace('<div id="app">', signed ? '<div id="app" data-signed>' : '$&'),
     { status: shell.status, headers },
   )
@@ -129,9 +130,13 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
   if (!action) return new Response('Not found', { status: 404 })
   try {
     if (action === 'gallery') return reply(await gallery(db, env.APP).list())
+    if (action === 'file') {
+      return await bookFile(db, env.APP, caller, url.searchParams)
+    }
     if (action === 'gallery_file') {
       return await gallery(db, env.APP).file(
         identifier(url.searchParams.get('id')),
+        url.searchParams.get('width'),
       )
     }
     if (action === 'approval') {
@@ -213,14 +218,6 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
         )
       if (!page) throw new Refusal('That page is not available.', 403)
       return await printableRequest(db, env.APP, book, page, place)
-    }
-    if (action === 'file') {
-      let book = await engine.owned(url.searchParams.get('id'), caller)
-      return await press.file(
-        book,
-        await engine.pages(book),
-        identifier(url.searchParams.get('blob')),
-      )
     }
     if (request.method !== 'POST') {
       throw new Refusal('Use the controls on this page.', 405)

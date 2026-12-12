@@ -27,12 +27,28 @@ test('a gallery page needs continuing consent and serves only its reviewed publi
     },
   }])
   let published = gallery(db, {
-    fetch: () => Promise.resolve(new Response('artwork')),
+    fetch: (path) =>
+      Promise.resolve(
+        new Response(path, {
+          headers: {
+            'content-type': path.includes('?width=')
+              ? 'image/webp'
+              : 'image/png',
+          },
+        }),
+      ),
   })
   assertEquals((await published.list()).map((row) => row.caption), [
     'A day at the river',
   ])
-  assertEquals(await (await published.file(page)).text(), 'artwork')
+  assertEquals(
+    await (await published.file(page)).text(),
+    '/pay/artifacts/' + blob,
+  )
+  let small = await published.file(page, '480')
+  assertEquals(small.headers.get('content-type'), 'image/webp')
+  assertEquals(small.headers.get('cache-control'), 'private, no-store')
+  assertEquals(await small.text(), '/pay/artifacts/' + blob + '?width=480')
   await db.apply([{
     entity: { eid: page },
     gallery_approved: { caption: null },
@@ -41,4 +57,5 @@ test('a gallery page needs continuing consent and serves only its reviewed publi
   await db.apply([{ entity: { eid: book }, gallery_consent: null }])
   assertEquals(await published.list(), [])
   await assertRejects(() => published.file(page))
+  await assertRejects(() => published.file(page, '480'))
 })

@@ -1,10 +1,12 @@
 /** The community gallery: pages shared with their parent's consent and
  * reviewed, as sheets. */
 import { h } from 'preact'
+import { LightboxShell } from '@yaks/ux/lightbox'
 import { Cards, Empty } from '@yaks/ui/parts'
 import { Band } from '../look/parts/Band.ts'
 import { Kicker } from '../look/parts/Kicker.ts'
 import { Lead } from '../look/parts/Lead.ts'
+import { Picture } from '../picture.ts'
 import { Sheet } from '../look/parts/Sheet.ts'
 import { answered, type Place } from './frame.ts'
 
@@ -39,23 +41,17 @@ export let galleryPage = (
           shared.length
             ? h(
               Cards,
-              {},
+              { 'data-lightbox-group': '' },
               shared.map((page) =>
                 h(
                   Sheet,
                   {},
-                  h(
-                    Sheet.Art,
-                    {},
-                    h(Sheet.Line, {
-                      src: place.at(
-                        '/studio/gallery_file?id=' +
-                          encodeURIComponent(page.id),
-                      ),
-                      alt: page.caption || 'A shared coloring page',
-                      loading: 'lazy',
-                    }),
-                  ),
+                  h(Picture, {
+                    src: place.at(
+                      '/studio/gallery_file?id=' + encodeURIComponent(page.id),
+                    ),
+                    alt: page.caption || 'A shared coloring page',
+                  }),
                   page.caption && h(Sheet.Caption, {}, page.caption),
                 )
               ),
@@ -68,5 +64,9 @@ export let galleryPage = (
             ),
         ),
       ),
+      shared.length > 0 && [
+        h(LightboxShell, {}),
+        h('script', { type: 'module', src: place.at('/zoom.ts') }),
+      ],
     ),
   })

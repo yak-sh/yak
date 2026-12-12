@@ -21,6 +21,7 @@ import {
   Notice,
   State,
 } from '@yaks/ui/parts'
+import { LightboxShell } from '@yaks/ux/lightbox'
 import { Desk } from '../look/parts/Desk.ts'
 import { Kicker } from '../look/parts/Kicker.ts'
 import { Lead } from '../look/parts/Lead.ts'
@@ -435,4 +436,5 @@ export let Page = (s: Studio) =>
     h(Top, { place: s.place, account: !s.signed }),
     h(SCREENS[s.screen], s),
     h(Bottom, { place: s.place }),
+    s.book && h(LightboxShell, {}),
   )

@@ -2,6 +2,7 @@
  * how its drawing stands, and the scene and sentence to edit under it. */
 import { h } from 'preact'
 import { Button, Cards, Form, State } from '@yaks/ui/parts'
+import { Picture } from '../picture.ts'
 import { Sheet } from '../look/parts/Sheet.ts'
 import { Tray } from '../look/parts/Tray.ts'
 import type { Place } from '../pages/chrome.ts'
@@ -22,19 +23,24 @@ let stands = (page: Leaf): [string | undefined, string] =>
 
 let Art = ({ place, book, page }: Shown) => {
   if (!page.artwork) {
-    return h(Sheet.Wait, {}, 'Artwork has not been drawn yet.')
+    return h(
+      Sheet.Art,
+      {},
+      h(Sheet.Wait, {}, 'Artwork has not been drawn yet.'),
+    )
   }
   let src = filed(place, book)(page.artwork.blob)
   return page.artwork.mime == 'application/pdf'
     ? h(
-      Sheet.Line,
-      { as: 'object', data: src, type: 'application/pdf' },
-      h('a', { href: src }, 'Open puzzle PDF'),
+      Sheet.Art,
+      {},
+      h(
+        Sheet.Line,
+        { as: 'object', data: src, type: 'application/pdf' },
+        h('a', { href: src }, 'Open puzzle PDF'),
+      ),
     )
-    : h(Sheet.Line, {
-      src,
-      alt: `Completed artwork for page ${page.coloring_page.position}`,
-    })
+    : h(Picture, { src, alt: `page ${page.coloring_page.position}` })
 }
 
 let Page = ({ place, book, page }: Shown) => {
@@ -45,7 +51,7 @@ let Page = ({ place, book, page }: Shown) => {
   return h(
     Sheet,
     { as: 'article' },
-    h(Sheet.Art, {}, h(Art, { place, book, page })),
+    h(Art, { place, book, page }),
     h(
       Sheet.Caption,
       { as: 'header' },
@@ -104,7 +110,7 @@ export let Leaves = (
     h(Tray.Title, { as: 'h2' }, 'Your saved pages'),
     h(
       Cards,
-      {},
+      { 'data-lightbox-group': '' },
       pages.map((page) => h(Page, { key: page.entity.eid, place, book, page })),
     ),
   )
