@@ -1,0 +1,161 @@
+import { equal, ok, test, tick } from '@yaks/testing'
+import { heldDrafts } from '@yaks/ux'
+import { parseHTML } from 'linkedom'
+import { render } from 'preact'
+import type { Author } from './author.ts'
+import { start } from './chat-view.ts'
+import { site } from './site.ts'
+import { relative } from '@yaks/store/request'
+import { released } from './storefront_fixture.ts'
+
+let base = 'https://checks.yaks.app/printbound/'
+let address = base + 'make-your-book'
+let book = crypto.randomUUID()
+let checkout = base + 'checkout?book=' + crypto.randomUUID()
+let empty: Author = { book: '', pending: false, ready: false, lines: [] }
+let draft: Author = {
+  book,
+  pending: false,
+  ready: true,
+  lines: [
+    {
+      id: crypto.randomUUID(),
+      role: 'user',
+      body: 'A lost mitten',
+      photos: [base + 'photo'],
+    },
+    {
+      id: crypto.randomUUID(),
+      role: 'assistant',
+      body:
+        'Try this.\n\nPage 2\nWhere’s my mitten?\nPicture: Nell searches her pocket.\n\nPage 3\nAchoo!\nPicture: A mouse peeks out of a mitten.\n\nAny changes?',
+      photos: [],
+    },
+  ],
+}
+
+let visit = async (initial: Author = empty) => {
+  let page = await site(
+    relative(new Request(address, { headers: { 'x-yak-app': 'printbound' } })),
+    { FILES: released },
+  )
+  let { document, Event } = parseHTML(await page!.text())
+  ok(document.querySelector(`script[src="${base}chat.ts"]`))
+  let root = document.querySelector<HTMLElement>('#chat')!
+  equal(root.dataset.base, base)
+  let global = globalThis as { document?: unknown }
+  let old = global.document
+  global.document = document
+  let posts: FormData[] = [], visits: string[] = [], drafts = heldDrafts()
+  let saved = initial
+  let open = async (url = new URL(address)) => {
+    render(null, root)
+    await start(root, {
+      url,
+      base,
+      drafts,
+      remember: (url) => visits.push(url.href),
+      go: (url) => visits.push(url),
+      fetch: (target, init) => {
+        equal(target.pathname, '/printbound/author')
+        if (!init) {
+          if (target.search) equal(target.searchParams.get('book'), book)
+          return Promise.resolve(Response.json(saved))
+        }
+        let body = init.body as FormData
+        posts.push(body)
+        if (body.get('message') === 'fail') {
+          return Promise.resolve(
+            Response.json({ error: 'Try again.' }, { status: 422 }),
+          )
+        }
+        if (body.get('action') === 'checkout') {
+          return Promise.resolve(
+            Response.json({ ...saved, checkout }),
+          )
+        }
+        saved = draft
+        return Promise.resolve(Response.json(saved))
+      },
+    })
+  }
+  await open()
+  let field = (name: string) =>
+    root.querySelector<HTMLInputElement>(`[name="${name}"]`)!
+  let fire = async (node: Element, type: string) => {
+    node.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }))
+    await tick()
+  }
+  return {
+    posts,
+    visits,
+    field,
+    fire,
+    root,
+    type: async (text: string) => {
+      field('message').value = text
+      await fire(field('message'), 'input')
+    },
+    send: async (name = 'message') => {
+      await fire(field(name).closest('form')!, 'submit')
+    },
+    reload: () => open(new URL(visits.at(-1)!)),
+    [Symbol.dispose]: () => {
+      render(null, root)
+      global.document = old
+    },
+  }
+}
+
+test('a visitor develops a draft with Astra, comes back, changes the story and orders from that conversation', async () => {
+  using p = await visit()
+  equal(p.field('email'), null)
+  await p.type('A lost mitten')
+  await p.send()
+  equal(p.posts[0].get('message'), 'A lost mitten')
+  equal(p.visits, [address + '?book=' + book])
+  equal(p.field('message').value, '')
+  equal(p.root.querySelectorAll('article').length, 2)
+  ok(p.root.textContent!.includes('Achoo!'))
+  await p.type('Make the mouse a fox.')
+  await p.reload()
+  equal(p.field('message').value, 'Make the mouse a fox.')
+  await p.send()
+  equal(p.posts[1].get('book'), book)
+  equal(p.posts[1].get('message'), 'Make the mouse a fox.')
+  p.field('email').value = 'parent@example.org'
+  await p.send('email')
+  equal(Object.fromEntries(p.posts[2]), {
+    book,
+    action: 'checkout',
+    email: 'parent@example.org',
+  })
+  equal(p.visits.at(-1), checkout)
+})
+
+test('a photo can start the story, only after consent', async () => {
+  using p = await visit()
+  let photo = new File(['image'], 'nell.png', { type: 'image/png' })
+  let photos = p.field('photos')
+  Object.defineProperty(photos, 'files', { value: [photo] })
+  await p.fire(photos, 'change')
+  await p.send()
+  equal(p.posts.length, 0)
+  p.field('consent').checked = true
+  await p.fire(p.field('consent'), 'change')
+  await p.send()
+  equal(p.posts[0].get('consent'), 'yes')
+  equal((p.posts[0].get('photos') as File).name, photo.name)
+  equal(p.field('consent'), null)
+  equal(p.root.querySelector('img')!.getAttribute('src'), base + 'photo')
+})
+
+test('a refused message stays in the composer and never becomes an order', async () => {
+  using p = await visit(draft)
+  await p.type('fail')
+  await p.send()
+  equal(p.field('message').value, 'fail')
+  ok(p.root.textContent!.includes('Try again.'))
+  await p.send('email')
+  equal(p.posts.length, 1)
+})

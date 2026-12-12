@@ -52,6 +52,7 @@ let KEPT: Record<string, string> = {
   'copy.js': 'copy.js',
   'studio.ts': 'studio.ts',
   'send.ts': 'send.ts',
+  'chat.ts': 'chat.ts',
   'book.ts': 'book.ts',
   'recovery.js': 'recovery.js',
   'spellbound.md': 'public/spellbound.md',
@@ -90,15 +91,16 @@ let filed = async (
   })
 }
 
-let upload = (
+let interactive = (
   files: Files,
   base: string,
   path: string,
   head: string,
   description: string,
   content: ComponentChildren,
+  script: string,
 ) =>
-  filed(files, base, 'send.html', {
+  filed(files, base, script + '.html', {
     homeHead: draw(base, h(Head, { base, path, head, description })),
     main: draw(base, content),
   })
@@ -109,13 +111,14 @@ export let intakePage = (
   words?: Words,
   error?: string,
 ) =>
-  upload(
+  interactive(
     files,
     base,
     MAKE,
     'We make your book · PrintBound',
     'Tell us who your picture book is for and send a story idea or photos. We write, illustrate and print a hardcover for you.',
     h(Intake, { base, words, error }),
+    error ? 'send' : 'chat',
   )
 
 let answers: Record<
@@ -141,13 +144,14 @@ let answers: Record<
     }),
   [MAKE]: (files, base) => intakePage(files, base),
   [SEND]: (files, base) =>
-    upload(
+    interactive(
       files,
       base,
       SEND,
       'Send us your book’s PDF · PrintBound',
       'Upload the finished PDF of your book. We check every page by hand and email you the price, a preview of the printed book and a payment link.',
       h(Send, { base }),
+      'send',
     ),
   ...Object.fromEntries(
     Object.entries(guides).map(([path, source]) => [

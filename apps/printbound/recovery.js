@@ -48,6 +48,7 @@ export let recovery = async (request, report) => {
     bound.push(desk.bind(input, place))
   }
   return {
+    desk,
     field,
     bind: (form, place) => {
       for (

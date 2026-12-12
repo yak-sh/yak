@@ -19,6 +19,10 @@ import kitBody from '@yaks/ui/Body.css' with { type: 'text' }
 import kitIcon from '@yaks/ui/Icon.css' with { type: 'text' }
 import kitIconButton from '@yaks/ui/IconButton.css' with { type: 'text' }
 import kitLightbox from '@yaks/ui/Lightbox.css' with { type: 'text' }
+import kitPills from '@yaks/ui/Pills.css' with { type: 'text' }
+import kitAttachments from '@yaks/ui/Attachments.css' with { type: 'text' }
+import kitTranscript from '@yaks/ui/Transcript.css' with { type: 'text' }
+import kitComposer from '@yaks/ui/Composer.css' with { type: 'text' }
 import skin from './skin.css' with { type: 'text' }
 import site from './site.css' with { type: 'text' }
 import studio from './studio.css' with { type: 'text' }
@@ -49,6 +53,10 @@ let parts = {
   [ui + 'Icon.css']: kitIcon,
   [ui + 'IconButton.css']: kitIconButton,
   [ui + 'Lightbox.css']: kitLightbox,
+  [ui + 'Pills.css']: kitPills,
+  [ui + 'Attachments.css']: kitAttachments,
+  [ui + 'Transcript.css']: kitTranscript,
+  [ui + 'Composer.css']: kitComposer,
   'look/skin.css': skin,
   'look/site.css': site,
   'look/studio.css': studio,

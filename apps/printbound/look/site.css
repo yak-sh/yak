@@ -1002,3 +1002,73 @@ a:hover {
 .Reading :is(h2,h3)[id] {
   scroll-margin-top: calc(var(--mast) + 1rem);
 }
+
+/* A conversation with Astra. The story scrolls above the writing box. */
+.Chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .85rem;
+  padding: clamp(.85rem, 3vw, 1.7rem);
+  margin-bottom: var(--gap);
+  background: var(--cream);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+.Chat_History {
+  max-height: min(32rem, calc(var(--viewport-height, 100dvh) * .46));
+  overflow-y: auto;
+  padding: .2rem;
+}
+.Chat .Transcript_Activity {
+  min-block-size: 0;
+}
+.Chat .Transcript_Origin {
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--gold-ink);
+}
+.Chat .Composer_Well {
+  --well: white;
+}
+.Chat .Composer_Send {
+  padding-inline: .85rem;
+}
+.Chat .Composer_Status {
+  display: none;
+}
+.Chat_Samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  white-space: pre-wrap;
+  gap: .75rem;
+}
+.Chat_Samples > div {
+  grid-column: 1 / -1;
+}
+.Chat_Page {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: .35rem;
+  padding: 1rem;
+  color: var(--gold-ink);
+  font-size: var(--small);
+}
+.Chat_Words {
+  color: var(--text);
+  font-size: 1.2rem;
+  line-height: 1.45;
+  margin: .5rem 0 1rem;
+}
+.Chat_Idea {
+  color: var(--muted);
+  margin: 0;
+}
+.Chat_Next {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  font-size: var(--small);
+}

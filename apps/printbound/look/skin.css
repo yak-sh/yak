@@ -39,10 +39,12 @@ a:hover {
 }
 
 /* A press. */
+:where(.Button) {
+  display: inline-flex;
+}
 .Button {
   --ink: var(--text);
   --line: color-mix(in srgb, var(--text) 28%, transparent);
-  display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: .8rem 1.5rem;
