@@ -57,7 +57,7 @@ export let Intake = (props: Props) =>
     h(
       Form.Hint,
       {},
-      'PrintBound and OpenAI use your words and photos to make your book. ',
+      'PrintBound and OpenAI use the details you share to make your book. ',
       h(
         'a',
         { href: props.base + 'privacy' },
@@ -103,11 +103,6 @@ let Brief = ({ base, words = {}, error }: Props) => {
       'data-replay-block': '',
     },
     error && h(ErrorNotice, {}, error),
-    h(
-      Form.Hint,
-      {},
-      'You can order with words alone here. Adding photos requires JavaScript.',
-    ),
     field(
       'recipient',
       'Who the book is for',

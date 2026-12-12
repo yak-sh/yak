@@ -234,6 +234,19 @@ test('the studio asks only a visitor not signed in to sign in', async () => {
   equal(answer!.headers.get('cache-control'), 'private, no-store')
 })
 
+test('the custom book listings and written form do not offer unavailable photo uploads', async () => {
+  let intake = await page('make-your-book')
+  let listing = (await (await ask('llms.txt'))!.text()).split('\n')
+    .find((line) => line.includes(PLACES[1][0] + 'make-your-book'))
+  for (
+    let text of [
+      ok(listing),
+      intake.querySelector('meta[name=description]')!.getAttribute('content')!,
+      intake.querySelector('noscript')!.textContent!,
+    ]
+  ) equal(/photo/i.test(text), false)
+})
+
 test('files that name the app say the address it is opened at', async () => {
   for (let name of ['llms.txt', 'sitemap.xml', 'robots.txt']) {
     let text = await (await ask(name, PLACES[0]))!.text()

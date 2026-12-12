@@ -14,7 +14,7 @@ head: Terms of Service — PrintBound
 
 PrintBound prints, binds and mails books. You can upload a finished book,
 send it through your AI assistant, or ask us to make a custom picture book
-from your words or photos. By placing an order, you agree to these Terms.
+from your story idea. By placing an order, you agree to these Terms.
 
 **Custom picture books.** Work on the story with our AI assistant and read
 sample pages before you order. After payment, we illustrate the book and send

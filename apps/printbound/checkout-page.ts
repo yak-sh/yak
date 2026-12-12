@@ -423,7 +423,7 @@ let Included = () =>
       h(
         'li',
         {},
-        'We use AI to write and illustrate a full-color hardcover from your words or photos. You don’t need an AI account.',
+        'We use AI to turn your story idea into a full-color hardcover. You don’t need an AI account.',
       ),
       h(
         'li',

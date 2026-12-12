@@ -116,7 +116,7 @@ export let intakePage = (
     base,
     MAKE,
     'We make your book · PrintBound',
-    'Tell us who your picture book is for and send a story idea or photos. We write, illustrate and print a hardcover for you.',
+    'Tell us who your picture book is for and what makes them special. Write the story with our AI, then order an illustrated hardcover.',
     h(Intake, { base, words, error }),
     error ? 'send' : 'chat',
   )

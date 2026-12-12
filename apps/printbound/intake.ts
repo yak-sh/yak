@@ -76,7 +76,9 @@ export let intakeDoor = async (request: Request, env: Environment) => {
     let brief = wordsOf(data)
     words = brief
     if (data.has('photos') || data.has('references')) {
-      throw new Refusal('Add photos through the story conversation.')
+      throw new Refusal(
+        'This form accepts text only. Describe the characters in your story instead.',
+      )
     }
     check(brief)
     let ports = await runtime(env, seller(request))
