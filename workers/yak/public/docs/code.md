@@ -986,8 +986,9 @@ as only their own book.
 Everything that arrives at an app is a row in its store, so one mechanism runs
 the app's code for each kind:
 
-- a text to the app's number (`number_assign`) is
-  `text{from, to, at, message_id}` with its words in `doc{body}`;
+- a text to the app's number (`number_assign`), or to the shared number it
+  texted that person from, is `text{from, to, at, message_id}` with its words in
+  `doc{body}`;
 - an email to the app's address is a `mail` row ([Email](./mail.md));
 - a webhook is a request to a `worker.js` route, which can answer it at once or
   write a row for later;

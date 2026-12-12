@@ -453,16 +453,18 @@ comes back, how an arriving letter is stored, and the limits.
 
 ## Texts
 
-An app texts the people who gave it their number and agreed to its texts, from a
-number of its own that the space buys and assigns to it. A text is a row, as an
-email is: the person's `phone{number}`, their `sms_consent`, and a `text{}` +
-`doc{body}` + `deliver{to}` row written by an editor or the app's worker through
-`env.APP`. Each text is paid from the space's budget, and a text to the app's
-number is a `text` row in its store.
+An app texts the people who gave it their number and agreed to its texts: on a
+paid plan from yaks.app's shared numbers with no setup, or from a number of its
+own that the space buys and assigns to it. A text is a row, as an email is: the
+person's `phone{number}`, their `sms_consent`, and a `text{}` + `doc{body}` +
+`deliver{to}` row written by an editor or the app's worker through `env.APP`.
+Each text is paid from the space's budget, and a text to the app's number is a
+`text` row in its store.
 
-Deeper: <https://yaks.app/docs/texts.md> — the app's number and carrier
-approval, consent and STOP, a one-time code, a reminder from a schedule,
-replies, the outcome, the cost, and who can read the numbers.
+Deeper: <https://yaks.app/docs/texts.md> — shared numbers and how a reply finds
+its app, the app's own number and carrier approval, consent and STOP, a one-time
+code, a reminder from a schedule, replies, the outcome, the cost, and who can
+read the numbers.
 
 ## Forms and Sign-ups
 

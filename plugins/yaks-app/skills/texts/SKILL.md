@@ -34,6 +34,9 @@ other app sees it. The same app always texts the same person from the same
 number. If every shared number already texts that person for another app, the
 text is bounced and the reason says to give the app a number of its own.
 
+The shared numbers cost the space nothing beyond each text it sends
+([What a text costs](#what-a-text-costs)).
+
 Since a shared number texts for many apps, start each text with the app's name
 ("GatherSnap: your album closes tomorrow"), so the person knows who it is from.
 
