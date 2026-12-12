@@ -106,9 +106,9 @@ the seller for review before submission to Lulu. Shipping dates are estimates.
 [economics.ts](economics.ts) is CrayonBloom's financial model: the prices over
 measured costs (generation, Lulu's printing and shipping, Stripe, a refund
 reserve) and monthly fixed costs, with each number's source.
-`deno run -A apps/crayonbloom/economics.ts` prints it; the printed model is kept
-as the memory "CrayonBloom financial model" on the CrayonBloom project. Change a
-price or a measured cost here, then print it and save it there.
+`deno run -A apps/crayonbloom/economics.ts` prints it. The printed model is the
+doc "CrayonBloom financial model" filed on the CrayonBloom project. Change a
+price or a measured cost here, then print the model and replace that doc's body.
 
 ## Assistant commands
 
