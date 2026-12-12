@@ -456,9 +456,11 @@ export let toBase64 = (bytes: Uint8Array): string => {
 export let fromBase64 = (text: string): Uint8Array<ArrayBuffer> => {
   let native = (Uint8Array as { fromBase64?: (t: string) => Uint8Array })
     .fromBase64
-  return native
-    ? native(text) as Uint8Array<ArrayBuffer>
-    : Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
+  if (native) return native(text) as Uint8Array<ArrayBuffer>
+  let binary = atob(text)
+  let bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
 }
 
 /// toBase64url(new Uint8Array([251, 255])) -> '-_8'

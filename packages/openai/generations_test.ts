@@ -126,6 +126,10 @@ test('a recovered image is delivered from its receipt without asking again', asy
   let reply = await h.model.recover!('c1')
   assertEquals(h.sent.length, 1)
   assertEquals(reply.artifacts?.length, 1)
+  assertEquals(
+    h.stored.map(({ bytes }) => bytes.toBase64()),
+    [png, png],
+  )
 })
 
 test('a receipt keeps no reference pixels, and no base64 once its image is delivered', async () => {

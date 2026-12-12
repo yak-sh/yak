@@ -1,5 +1,6 @@
 // A generated-media receipt survives delivery failure. Hosts keep these records
 // in private storage: provider responses can contain temporary URL credentials.
+import { fromBase64 } from '@yaks/fp'
 import { ModelError, type Reply, type Request } from './mod.ts'
 import {
   addressOf,
@@ -183,13 +184,12 @@ export let generatedMedia = async (
   ) {
     throw new ModelError('media_payload', 'Invalid or oversized media payload')
   }
-  let raw: string
+  let bytes: Uint8Array
   try {
-    raw = atob(data)
+    bytes = fromBase64(data)
   } catch {
     throw new ModelError('media_payload', 'Invalid media encoding')
   }
-  let bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0))
   return await generatedBytes(bytes, mediaType, call, options)
 }
 
