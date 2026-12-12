@@ -64,7 +64,7 @@
  *
  * ## Writing back
  * An effect that writes has one route, and it is the graph's own `apply()`:
- * `effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })`.
+ * `effects(vocab, { write: { graph: g } })`.
  *
  * So the write is admitted, stamped, journaled and broadcast like any other. A
  * write from an effect could trigger an effect; that loop is stopped in one
@@ -89,6 +89,7 @@ export { type Listed, WORKER, type Worker } from './worker.ts'
 
 export * from './expire.ts'
 export * from './backfill.ts'
+export * from './bulk.ts'
 
 export { effectInvocation, effectRetry, enqueue, owe } from './enqueue.ts'
 export { firstPending } from './ready.ts'

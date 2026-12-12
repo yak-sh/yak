@@ -234,7 +234,7 @@ export let yak = async (
       effects(host.vocab, {
         disabled,
         singleOwner: true,
-        write: (b) => host.graph.apply(b, { trusted: true }),
+        write: host,
         nudge: () => void work(),
         backoff: () => retry,
         report: (error) => globalThis.reportError(error),

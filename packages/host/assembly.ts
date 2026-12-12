@@ -8,6 +8,7 @@ import type {
   GraphBranches,
   NamedTool,
   Plugin,
+  ReadTx,
 } from '@yaks/graph'
 import { type graph, namesBetween, toolIn, transactionIn } from '@yaks/graph'
 import { after, type Clock, groupBy, id } from '@yaks/fp'
@@ -699,6 +700,8 @@ export let assemble = (
               let local = host.graph.in({ label: plugin })
               let names = namesBetween(g!.vocab, local.vocab)
               let inward = namesBetween(local.vocab, g!.vocab)
+              let read = (tx: ReadTx) =>
+                transactionIn(tx, g!.vocab, local.vocab)
               let name = names.comp(event.name)
               return run(
                 {
@@ -711,8 +714,15 @@ export let assemble = (
                     [event.name]: event.comp,
                   }])[0][name] as Comp,
                 },
-                transactionIn(tx, g!.vocab, local.vocab),
-                (bs) => after(write(inward.write(bs)), names.read),
+                read(tx),
+                (bs, expand) =>
+                  after(
+                    write(
+                      inward.write(bs),
+                      expand && ((tx) => after(expand(read(tx)), inward.write)),
+                    ),
+                    names.read,
+                  ),
                 attempt,
               )
             }

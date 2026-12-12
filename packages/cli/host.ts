@@ -958,7 +958,7 @@ let composed = async (
         return effects(vocab, {
           owes: roles.includes('effects') ? 'handled' : 'declared',
           disabled,
-          write: (b) => built.graph.apply(b, { trusted: true }),
+          write: built,
           owner: built.me,
           lease: config.lease,
           depth: config.depth,

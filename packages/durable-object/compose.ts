@@ -257,7 +257,7 @@ let bound = (
         depth: host.config.depth,
         disabled,
         singleOwner: true,
-        write: (bundles) => host.graph.apply(bundles, { trusted: true }),
+        write: host,
         page: options.work?.page,
         defer: true,
         // How a run ended is written while the object is stopped too, so a

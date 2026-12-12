@@ -19,21 +19,20 @@
 // watches runs a bounded number of times and stops, whatever it writes and
 // however it is registered.
 
-import type { Bundle } from '@yaks/graph'
+import type { ApplyOpts, Bundle } from '@yaks/graph'
 
 /**
  * A write from inside an effect: one new batch through the graph's own
  * `apply()`, post-commit, returning the batch as applied.
  *
- * The application supplies it ({@link Opts.write}), because only it knows which
- * graph and in whose name. It writes as the kernel — the server itself, not the
- * client whose batch triggered the effect — so it must be applied `trusted`: an
- * outcome an effect records (`delivered`, `bounced`) is a server-owned
- * property, and an untrusted apply would refuse the properties the effect
- * exists to write, as in
- * `effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })`.
+ * An optional expansion reads the transaction's starting rows and returns
+ * further patches with final identities, as in Graph.apply. Register the
+ * owning graph with `effects(vocab, { write: { graph: g } })` to use it.
  */
-export type Write = (bundles: Bundle[]) => Bundle[] | Promise<Bundle[]>
+export type Write = (
+  bundles: Bundle[],
+  expand?: ApplyOpts['expand'],
+) => Bundle[] | Promise<Bundle[]>
 
 /** The key a batch's generation rides under. Not a component: `$`-prefixed
  * keys are `apply()`'s pipeline, never properties, so no storage adapter sees

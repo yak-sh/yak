@@ -131,7 +131,7 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
         // next inbound message are still running.
         max: 12,
         disabled,
-        write: (bundles) => host.graph.apply(bundles, { trusted: true }),
+        write: host,
         // No request waits on the pool, so none counts its trips (hops.ts).
         apart,
         ...bound.effects,

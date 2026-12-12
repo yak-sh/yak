@@ -182,6 +182,52 @@
         }
       }
     },
+    "bulk_job": {
+      "$id": "urn:uuid:9902733e-f952-4355-bad6-d9a8d9639ef2",
+      "component": true,
+      "type": "object",
+      "description": "One part of a bulk operation on a target.",
+      "required": ["target", "part"],
+      "properties": {
+        "name": {
+          "$id": "urn:uuid:5cfe4d29-df2c-4417-b022-665d875aa8d2",
+          "type": "string",
+          "description": "The effect that plans this part."
+        },
+        "target": {
+          "$id": "urn:uuid:fa10ac4a-a353-4b18-9472-2c20f8ea99f6",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "part": {
+          "$id": "urn:uuid:18d7821c-707d-4b86-9310-9b8d9662a519",
+          "type": "string"
+        }
+      }
+    },
+    "bulk_planned": {
+      "$id": "urn:uuid:868cfdb4-7e84-4e4c-8968-f3e99d6bd602",
+      "component": true,
+      "type": "object",
+      "description": "The job and its outputs committed together.",
+      "properties": {}
+    },
+    "bulk_output": {
+      "$id": "urn:uuid:47b272f8-7a1b-4b80-93cc-a77a703f696b",
+      "component": true,
+      "type": "object",
+      "description": "The bulk job that requested this work.",
+      "required": ["job"],
+      "properties": {
+        "job": {
+          "$id": "urn:uuid:36656411-f312-4b36-84e3-c7cc577601cf",
+          "type": "string",
+          "ref": "bulk_job",
+          "death": "cascade"
+        }
+      }
+    },
     "backfill": {
       "$id": "urn:uuid:be6c4e36-bd12-43c2-8788-9f4853637054",
       "component": true,

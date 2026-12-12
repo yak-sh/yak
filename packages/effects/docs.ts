@@ -6,7 +6,9 @@ import doc from './vocab.json' with { type: 'json' }
  * This package's components, to load beside your own when effects should be
  * written down and worked by a pool: `loadVocab([effectDoc, ...mine])`. The
  * pool keeps each run in `effect` and advances `backfill{after}` on a target
- * with each page. A `lease` holds a duty for one process, `worker` records
+ * with each page. Bulk jobs use `bulk_job{name, target, part}`,
+ * `bulk_planned{}` and `bulk_output{job}`.
+ * A `lease` holds a duty for one process, `worker` records
  * a process working the pool, and `provisional` marks an unfinished step.
  */
 export let effectDoc: VocabDoc = doc

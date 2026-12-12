@@ -347,11 +347,12 @@ grouped approximately by function, **not** by dependency order.
   transaction. What a commit owes is declared in the vocabulary
   (`effect: true`); with the optional `effect` component, each commit writes its
   runs down in its own transaction and any number of processes claim and run
-  them, with retries and backoff. It does not guarantee exactly-once external
-  effects. `lease{name, holder, until}` records named duty ownership using
-  deterministic ids and transactional preconditions. Coordination requires
-  suitable storage isolation and lease configuration. This package provides
-  mechanisms, not domain-specific actions.
+  them with priority, retries and backoff. A bulk job creates missing outputs
+  from a query in one write per part and counts completed outputs. It does not
+  guarantee exactly-once external effects. `lease{name, holder, until}` records
+  named duty ownership using deterministic ids and transactional preconditions.
+  Coordination requires suitable storage isolation and lease configuration. This
+  package provides mechanisms, not domain-specific actions.
 
 - **[@yaks/threads](./threads)** — Start a Deno or browser Worker for a graph's
   roles, using its own connection or authoritative access over a MessagePort.

@@ -48,6 +48,7 @@ import type {
   Bundle,
   Comp,
   Eid,
+  Graph,
   Hook,
   HookContext,
   Match,
@@ -206,10 +207,11 @@ export type Opts = Partial<PoolOpts> & {
   report?: Report
   /** the plugin's name, for diagnostics (default: `@yaks/effects`) */
   name?: string
-  /** how a handler writes back: one new batch through the graph's own
-   * `apply()`, trusted (see {@link Write}). Without it a handler that tries to
-   * write is reported rather than quietly writing past the pipeline. */
-  write?: Write
+  /** The host whose graph applies trusted effect writes, including transactional
+   * expansions. A callback can handle ordinary batch writes on its own. */
+  write?:
+    | { graph: Pick<Graph, 'apply'> }
+    | ((bundles: Bundle[]) => Bundle[] | Promise<Bundle[]>)
   /** which declared effects a commit owes runs for: only those this process
    * handles (`handled`, the default: a process that runs every effect itself,
    * as a yaks.app store does), or every declared one (`declared`: a process
@@ -503,27 +505,40 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
 
   // The write callback as one run sees it: whatever it writes is marked a
   // generation on from the batch that owed it.
-  let writer = (gen: number, context?: HookContext): Write => (bundles) => {
-    if (!opts.write) {
-      throw new Error(
-        'this effect asked to write and no write door is registered — ' +
-          'effects(vocab, { write: (b) => graph.apply(b, { trusted: true }) })',
-      )
+  let writer =
+    (gen: number, context?: HookContext): Write => (bundles, expand) => {
+      let destination = opts.write
+      if (!destination) {
+        throw new Error(
+          'this effect asked to write and no write door is registered — ' +
+            'effects(vocab, { write: { graph } })',
+        )
+      }
+      let tagged = marked(bundles, gen + 1)
+      let save = () => {
+        if (typeof destination != 'function') {
+          return destination.graph.apply(tagged, { trusted: true, expand })
+        }
+        if (expand) {
+          throw Error(
+            'Transactional effect writes need a graph. Use effects(vocab, { write: { graph } })',
+          )
+        }
+        return destination(tagged)
+      }
+      if (!context?.parent || !peek(context.graph)) return save()
+      link(context.graph, tagged, context.parent)
+      let clean = () => unlink(context.graph, tagged)
+      try {
+        let out = save()
+        if (isPromise(out)) return out.finally(clean)
+        clean()
+        return out
+      } catch (error) {
+        clean()
+        throw error
+      }
     }
-    let tagged = marked(bundles, gen + 1)
-    if (!context?.parent || !peek(context.graph)) return opts.write(tagged)
-    link(context.graph, tagged, context.parent)
-    let clean = () => unlink(context.graph, tagged)
-    try {
-      let out = opts.write(tagged)
-      if (isPromise(out)) return out.finally(clean)
-      clean()
-      return out
-    } catch (error) {
-      clean()
-      throw error
-    }
-  }
 
   let name = (comp: string, kind: Kind, prop?: string) => {
     let base = prop ? `${comp}.${kind}.${prop}` : `${comp}.${kind}`

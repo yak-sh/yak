@@ -102,18 +102,18 @@ deno add jsr:@yaks/effects
 
 ## Exports
 
-| Import                 | Exports                                                                                                                                                                                                                                                                                                                                                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/effects`        | `effects`; registry, handler, registration and event types; `before`, `wanting`, `events`, `strip`, `BEFORE`; `generation`, `marked`, `unmark`, `ORIGIN`, `Write`; `pool`, `working`, `effectDoc`, pool types and retry settings; lease operations and types; `expire`, `expireDaily`, `expiration`; `PROVISIONAL`, `provisionalDoc`; `WORKER` and the `Worker` it says |
-| `@yaks/effects/vocab`  | `docs`, `description`, `effectDoc`, `provisionalDoc`                                                                                                                                                                                                                                                                                                                    |
-| `@yaks/effects/outage` | `failing`, `answered`, `Outage`, `Failing`: the record of a failure that lasts, told once and its end logged                                                                                                                                                                                                                                                            |
-| `@yaks/effects/tools`  | `runs`, `Options`: implementation and configuration of `effect_check`                                                                                                                                                                                                                                                                                                   |
-| `@yaks/effects/views`  | `destinations`, `inspectViews`, `icons`: the Effects page a browsing app offers                                                                                                                                                                                                                                                                                         |
+| Import                 | Exports                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/effects`        | `effects`; registry, handler, registration and event types; `bulk`, `backfill`; `before`, `wanting`, `events`, `strip`, `BEFORE`; `generation`, `marked`, `unmark`, `ORIGIN`, `Write`; `pool`, `working`, `effectDoc`, pool types and retry settings; lease operations and types; `expire`, `expireDaily`, `expiration`; `PROVISIONAL`, `provisionalDoc`; `WORKER` and the `Worker` it says |
+| `@yaks/effects/vocab`  | `docs`, `description`, `effectDoc`, `provisionalDoc`                                                                                                                                                                                                                                                                                                                                        |
+| `@yaks/effects/outage` | `failing`, `answered`, `Outage`, `Failing`: the record of a failure that lasts, told once and its end logged                                                                                                                                                                                                                                                                                |
+| `@yaks/effects/tools`  | `runs`, `Options`: implementation and configuration of `effect_check`                                                                                                                                                                                                                                                                                                                       |
+| `@yaks/effects/views`  | `destinations`, `inspectViews`, `icons`: the Effects page a browsing app offers                                                                                                                                                                                                                                                                                                             |
 
-`effectDoc` declares `effect`, `lease`, `worker`, `provisional`, and
-`effect_check`. `docs` contains `effectDoc`; loading it alone does not install a
-registry or work the pool. `provisionalDoc` declares only `provisional`; load
-one document or the other.
+`effectDoc` declares `effect`, `lease`, `worker`, `provisional`, `backfill`,
+`bulk_job`, `bulk_planned`, `bulk_output` and the pool tools. `docs` contains
+`effectDoc`; loading it alone does not install a registry or work the pool.
+`provisionalDoc` declares only `provisional`; load one document or the other.
 
 ## Observers and events
 
@@ -729,6 +729,80 @@ resumed under the same version, or where the host names none, crashed its
 process and spends an attempt, so a crash loop stops at the attempt limit and is
 reported. A pooled run rebuilds its event from the target's current state, so a
 handler needing a historical value must store it itself.
+
+### Bulk creation from a query
+
+`bulk` starts one durable job per distinct part of a selection. For example, a
+subscriber joining a reading group can receive its earlier issues in several
+formats. Use one job per format. Each job queries the current issues and creates
+all missing notices in one transaction. Only the format selection and the notice
+contents depend on the application.
+
+```ts
+import { derivedEid, graph } from '@yaks/graph'
+import { bulk, effectDoc, effects } from '@yaks/effects'
+import { eq, present } from '@yaks/query'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([effectDoc, {
+  $defs: {
+    subscriber: { component: true, properties: { email: { type: 'string' } } },
+    issue: { component: true },
+    notice: { component: true, properties: { format: { type: 'string' } } },
+    sent: { component: true },
+    subscribe: { effect: true, created: ['subscriber'], priority: 1 },
+    notify: {
+      effect: true,
+      created: ['bulk_job'],
+      target: '.bulk_job.name=notify',
+      priority: 1,
+    },
+  },
+}])
+let notices = bulk<{ email: string }>({
+  name: 'notify',
+  target: 'subscriber',
+  source: () => present('issue'),
+  parts: () => ['text', 'audio'],
+  skip: ['notice', 'sent'],
+  plan: (issues, { email }, format) =>
+    issues.map(({ entity }) => ({
+      entity: { eid: derivedEid(JSON.stringify([email, entity.eid, format])) },
+      notice: { format },
+    })),
+})
+let g = graph({ storage: ram(vocab), vocab })
+let fx = effects(vocab, { write: { graph: g } })
+g.use(fx)
+fx.handle({ subscribe: notices.start, notify: notices.fill })
+await g.apply([
+  { entity: { eid: 'issue' }, issue: {} },
+  { entity: { eid: 'reader' }, subscriber: { email: 'ada@example.org' } },
+])
+await fx.work(g)
+equal(await notices.progress(g, eq('notice.format', 'audio'), 'sent'), {
+  done: 0,
+  total: 1,
+})
+await fx.stop()
+```
+
+The CLI and Durable Object hosts supply the graph for transactional writes. When
+wiring a pool directly, use `write: { graph: g }` as above. The second argument
+to a handler's `write` is an optional function of the transaction's starting
+rows. Its patches pass through the graph's validation and rules.
+
+`start` creates a `bulk_job{name, target, part}` for each key. `fill` commits
+`bulk_planned{}` with the outputs, each carrying `bulk_output{job}`. Supply
+stable output identities. A retry leaves committed jobs alone. If any component
+in `skip` is present, existing work keeps its ownership. Set `retired` to a
+component name to skip targets carrying that mark.
+
+`progress` counts the operation's matching outputs and those with a completion
+mark. The total grows as jobs commit. Use a filter on `bulk_output.job` for one
+part or on an output field for a group.
 
 ### Paged backfills
 
