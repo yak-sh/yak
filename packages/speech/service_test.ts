@@ -3,9 +3,11 @@ import { HANGUP, packet, PCM, TALK_ID } from './audio-socket.ts'
 import type { talk } from './mod.ts'
 import { call } from './service.ts'
 
-Deno.test('a phone call exchanges PCM using only its approved voice setup', async () => {
-  let input = new Uint8Array(960).fill(1)
-  let output = new Uint8Array(960).fill(2)
+Deno.test('a phone call bridges PCM and G.711 using only its approved voice setup', async () => {
+  let input = new Uint8Array(320)
+  input.set([0x00, 0x7d])
+  let output = new Uint8Array(160).fill(0xff)
+  output[0] = 0
   let { readable, writable } = new TransformStream<Uint8Array>()
   let writer = writable.getWriter()
   let sent = Promise.withResolvers<Uint8Array>()
@@ -26,7 +28,7 @@ Deno.test('a phone call exchanges PCM using only its approved voice setup', asyn
     assertEquals(setup.fallback, false)
     assertEquals(setup.instructions, 'Only the public PR information.')
     assertEquals(setup.tools, undefined)
-    assertEquals(setup.format, { encoding: 'linear16', rate: 24000 })
+    assertEquals(setup.format, { encoding: 'mulaw', rate: 8000 })
     return {
       send: (bytes) => {
         toVoice.push(bytes)
@@ -52,9 +54,13 @@ Deno.test('a phone call exchanges PCM using only its approved voice setup', asyn
   )
   await writer.write(packet(TALK_ID, new Uint8Array(16)))
   await writer.write(packet(PCM, input))
-  assertEquals(await sent.promise, packet(PCM, output))
+  let decoded = new Uint8Array(320)
+  decoded.set([0x84, 0x82]) // -32124 in little-endian PCM.
+  assertEquals(await sent.promise, packet(PCM, decoded))
   await writer.write(packet(HANGUP, new Uint8Array()))
   await using
-  assertEquals(toVoice, [input])
+  let encoded = new Uint8Array(160).fill(0xff)
+  encoded[0] = 0x80
+  assertEquals(toVoice, [encoded])
   assertEquals([closed, stopped], [1, 1])
 })

@@ -5,9 +5,11 @@ import WebSocket from 'ws'
 import {
   FAILURE,
   HANGUP,
+  mulaw,
   packet,
   packets,
   PCM,
+  pcm,
   TALK_ID,
 } from './audio-socket.ts'
 import { OPENAI, type Socket as ModelSocket, type Talk, talk } from './mod.ts'
@@ -27,7 +29,7 @@ type Host = { report?: (error: unknown) => unknown }
 type Line = NonNullable<Options['audioSocket']>
 type Heard = (who: 'caller' | 'agent', text: string) => void
 type Socket = Pick<Deno.Conn, 'readable' | 'write' | 'close'>
-let FRAME = 960
+let FRAME = 160
 
 /** One call's speech stream, clocked in 20 ms frames for the phone system. */
 export let call = async (
@@ -47,7 +49,12 @@ export let call = async (
     if (ended) return
     ended = true
     model?.close()
-    socket.close()
+    try {
+      socket.close()
+    } catch (error) {
+      // A readable that reached EOF has already closed its socket.
+      if (!(error instanceof Deno.errors.BadResource)) throw error
+    }
   }
   let fail = (error: unknown) => {
     failure = error
@@ -58,7 +65,7 @@ export let call = async (
     if (sending || ended || !audio.length) return
     sending = true
     try {
-      let bytes = packet(PCM, audio.shift()!)
+      let bytes = packet(PCM, pcm(audio.shift()!))
       while (bytes.length) bytes = bytes.subarray(await socket.write(bytes))
     } catch (error) {
       if (!ended) fail(error)
@@ -87,7 +94,7 @@ export let call = async (
             new WebSocket(url, {
               headers: { authorization },
             }) as unknown as ModelSocket,
-          format: { encoding: 'linear16', rate: 24000 },
+          format: { encoding: 'mulaw', rate: 8000 },
           instructions: line.instructions,
           opens: line.greeting,
           told: {
@@ -117,7 +124,7 @@ export let call = async (
               fail(new Error(`Phone voice refused: ${reason}`)),
           },
         })
-      } else if (type == PCM) model.send(body)
+      } else if (type == PCM) model.send(mulaw(body))
     }
   } catch (error) {
     if (!ended) throw error

@@ -1,8 +1,31 @@
-// Asterisk AudioSocket framing for 24 kHz signed linear PCM.
+// Asterisk AudioSocket framing for 8 kHz signed linear PCM.
+import { mulawOf } from './audio.ts'
+
 export let TALK_ID = 0x01
-export let PCM = 0x13
+export let PCM = 0x10
 export let HANGUP = 0x00
 export let FAILURE = 0xff
+
+/** Asterisk's PCM samples as G.711 μ-law bytes for the voice provider. */
+export let mulaw = (pcm: Uint8Array): Uint8Array => {
+  let view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength)
+  return Uint8Array.from(
+    { length: pcm.length / 2 },
+    (_, i) => mulawOf(view.getInt16(i * 2, true)),
+  )
+}
+
+/** The voice provider's G.711 μ-law bytes as Asterisk's PCM samples. */
+export let pcm = (bytes: Uint8Array): Uint8Array => {
+  let samples = new Uint8Array(bytes.length * 2)
+  let view = new DataView(samples.buffer)
+  for (let [i, byte] of bytes.entries()) {
+    let code = ~byte & 0xff
+    let magnitude = (((code & 0x0f) << 3) + 132) << ((code >> 4) & 7)
+    view.setInt16(i * 2, code & 0x80 ? 132 - magnitude : magnitude - 132, true)
+  }
+  return samples
+}
 
 export let packet = (type: number, audio: Uint8Array) => {
   let bytes = new Uint8Array(3 + audio.length)
