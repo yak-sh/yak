@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
 import { formatConfig, formatting } from './format.ts'
 
 test('an excluded path is never handed to Deno, whatever --ignore would do', () => {
@@ -63,6 +63,13 @@ test('a checkout without a Deno config has no formatting config', async () => {
   equal(
     await formatConfig('/source', () => Promise.resolve(undefined)),
     undefined,
+  )
+})
+
+test('formatting refuses a malformed config', async () => {
+  await throws(
+    () => formatConfig('/source', () => Promise.resolve('{"fmt":')),
+    'deno.json at offset',
   )
 })
 

@@ -1,6 +1,8 @@
 // Publish JSR's JavaScript and declarations under @yaks on npm. Both
-// registries ship the same files and use the dependency pins set at release.
+// registries use the dependency pins set at release.
 import { glob } from 'node:fs/promises'
+import cli from '../packages/cli/npm.json' with { type: 'json' }
+import { released } from '../packages/cli/release.ts'
 import release from '../packages/cli/release.json' with { type: 'json' }
 
 let NPM = 'https://registry.npmjs.org'
@@ -111,6 +113,20 @@ let extract = async (url: string, dir: string) => {
   if (!status.success) throw new Error(`Could not extract ${url}`)
 }
 
+// The JS mirror supplies the library exports. The npm bin supplies the
+// runtime and runs the same pinned JSR command as the Deno installer.
+let cliBin = async (dir: string) => {
+  for (let path of Object.values(cli.bin)) {
+    let file = `${dir}/${path}`
+    await Deno.copyFile(new URL(`packages/cli/${path}`, root), file)
+    await Deno.chmod(file, 0o755)
+  }
+  await Deno.writeTextFile(
+    `${dir}/yak.runtime.json`,
+    JSON.stringify({ ...released, nodeModulesDir: 'none' }) + '\n',
+  )
+}
+
 let stage = async (pkg: Artifact, dir: string) => {
   await extract(pkg.tarball, dir)
   let path = `${dir}/package/package.json`
@@ -122,8 +138,13 @@ let stage = async (pkg: Artifact, dir: string) => {
   let { description, license, repository } = JSON.parse(
     await Deno.readTextFile(workspace),
   )
+  let npm = native(manifest, license)
+  let command = pkg.name == '@yaks/cli' ? cli : null
+  if (command) await cliBin(`${dir}/package`)
   manifest = {
-    ...native(manifest, license),
+    ...npm,
+    ...command,
+    dependencies: { ...npm.dependencies, ...command?.dependencies },
     description,
     repository: repository ?? 'https://github.com/yak-sh/yak.git',
   }

@@ -8,7 +8,9 @@
   },
   "publish": {
     "exclude": [
-      "**/*_test.ts"
+      "**/*_test.ts",
+      "npm.json",
+      "yak.mjs"
     ]
   }
 }

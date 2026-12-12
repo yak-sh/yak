@@ -1,0 +1,9 @@
+{
+  "bin": {
+    "yak": "./yak.mjs"
+  },
+  "dependencies": {
+    "@effect-native/libsqlite": "3.51.0",
+    "deno": "2.9.9"
+  }
+}

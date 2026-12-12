@@ -6,7 +6,7 @@
 // Deno keeps file-type support and all formatting options. A checkout without
 // a Deno config never chose Deno's formatter, so it is not formatted: Deno's
 // defaults would rewrite a Rails app's Markdown and YAML it never authored.
-import { parse } from '@std/jsonc'
+import { parse, type ParseError, printParseErrorCode } from 'jsonc-parser'
 import * as disk from '@yaks/file/io'
 
 let object = (value: unknown): value is Record<string, unknown> =>
@@ -80,6 +80,17 @@ export let formatConfig = async (
 ): Promise<{ file: string; config: unknown } | undefined> => {
   for (let file of ['deno.json', 'deno.jsonc']) {
     let text = await source(disk.join(cwd, file))
-    if (text != null) return { file, config: parse(text) ?? {} }
+    if (text == null) continue
+    let errors: ParseError[] = []
+    let config: unknown = parse(text, errors, { allowTrailingComma: true })
+    let error = errors[0]
+    if (error) {
+      throw new SyntaxError(
+        `${file} at offset ${error.offset}: ${
+          printParseErrorCode(error.error)
+        }`,
+      )
+    }
+    return { file, config: config ?? {} }
   }
 }

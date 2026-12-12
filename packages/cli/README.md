@@ -9,7 +9,7 @@ current state or a change to it. A batch is a list of bundles applied in one
 transaction.
 
 ```sh
-deno run -A jsr:@yaks/cli/install
+npm install -g @yaks/cli
 
 yak init                        # Start this machine's own graph, with you as its person.
 yak task new 'Add the sign-up page' # Open that graph, run a tool, and exit.
@@ -19,6 +19,12 @@ yak --config yak.json task list # The same, on the graph another config names.
 yak auth yaks.app               # Sign in to yaks.app,
 yak app_list                    # then call its tools over MCP.
 ```
+
+Use `pnpm add -g @yaks/cli` if pnpm's global bin directory is on your PATH. The
+npm install includes Deno and SQLite for Node.js 22 or later on x64 or Arm64
+macOS and Linux (glibc 2.38 or later). The first command fetches the matching
+CLI release and plugins from JSR. If you already have Deno and SQLite, you can
+also run `deno run -A jsr:@yaks/cli/install`.
 
 The [repository README](https://github.com/yak-sh/yak#start) walks a first
 session.

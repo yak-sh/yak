@@ -42,7 +42,7 @@
     "@yaks/query": "0.2.37",
     "@yaks/tools": "0.2.37",
     "@yaks/vocab": "0.2.37",
-    "@std/jsonc": "npm:@jsr/std__jsonc@1.0.2"
+    "jsonc-parser": "3.3.1"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

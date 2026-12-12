@@ -12,16 +12,16 @@ change is a batch of entity patches, and every list is a query.
 
 There are two ways to run `yak`; pick one.
 
-- **Install the published `yak` from jsr.io**: no clone, no build. Below.
+- **Install the published `yak`** from npm or JSR.
 - **Develop from a clone**: run this repository's own code, the way its
   maintainers do. See [Develop](#develop).
 
-`yak` runs on [Deno](https://deno.com) 2.9 or later. To see what Claude Code and
-Codex have cost you, [docs/SPEND.md](docs/SPEND.md) is the short version.
+The npm install includes Deno and SQLite for Node.js 22 or later on macOS and
+Linux (glibc 2.38 or later), on x64 and Arm64.
 
 ```sh
-deno run -A jsr:@yaks/cli/install
-# to update, or take a release from today: deno run -A --minimum-dependency-age=0 --reload=jsr:@yaks/cli jsr:@yaks/cli/install
+npm install -g @yaks/cli
+
 yak init            # writes ~/.yak/yak.json and starts your graph; --force rewrites it for this release
 yak task new 'Add the sign-up page'
 yak task list
@@ -31,14 +31,16 @@ yak auth yaks.app   # sign in to yaks.app, to reach your apps from here
 yak help            # every command
 ```
 
-The installer puts `yak` on your PATH at its own release, so the command and
-every package a config names are one set. Deno refuses any package published
-less than a day ago (its minimum dependency age), so the installer takes the
-newest release at least a day old. To update, or if Deno says a version "was
-newer than the specified minimum dependency date", run the command commented
-below it: `--minimum-dependency-age=0` takes a release published today, and
-`--reload=jsr:@yaks/cli` asks jsr.io again instead of reusing the release Deno
-found last. They are Deno's flags, so they go before the package.
+Use `pnpm add -g @yaks/cli` if pnpm's global bin directory is on your PATH. The
+first command fetches the matching CLI release and plugins from JSR.
+
+If you already have [Deno](https://deno.com) 2.9 or later and SQLite 3.45 or
+later, run `deno run -A jsr:@yaks/cli/install`. Deno normally selects the newest
+release at least a day old. To update to the latest release, run
+`deno run -A --minimum-dependency-age=0 --reload=jsr:@yaks/cli jsr:@yaks/cli/install`.
+
+To see what Claude Code and Codex have cost you, see
+[docs/SPEND.md](docs/SPEND.md).
 
 `yak init` writes the config (`db`, the plugins, and who you are) and never
 replaces one. `yak init --force` rewrites it for the release you are running,

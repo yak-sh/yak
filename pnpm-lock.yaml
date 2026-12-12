@@ -267,9 +267,6 @@ importers:
       '@std/fs':
         specifier: npm:@jsr/std__fs@1.0.19
         version: '@jsr/std__fs@1.0.19'
-      '@std/jsonc':
-        specifier: npm:@jsr/std__jsonc@1.0.2
-        version: '@jsr/std__jsonc@1.0.2'
       '@std/media-types':
         specifier: npm:@jsr/std__media-types@1.1.0
         version: '@jsr/std__media-types@1.1.0'
@@ -2526,9 +2523,6 @@ importers:
 
   packages/git:
     dependencies:
-      '@std/jsonc':
-        specifier: npm:@jsr/std__jsonc@1.0.2
-        version: '@jsr/std__jsonc@1.0.2'
       '@yaks/blob':
         specifier: 0.2.37
         version: link:../blob
@@ -2571,6 +2565,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.37
         version: link:../vocab
+      jsonc-parser:
+        specifier: 3.3.1
+        version: 3.3.1
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -8389,12 +8386,6 @@ packages:
   '@jsr/std__internal@1.0.14':
     resolution: {integrity: sha512-JT8b/t40WcR9q0GDwRZUooY7aXeXnFal8iidE/5TckdAFtvpVAsaJ71/Xgf1SfoChs41s6CZkuCYM8toaNgdvA==, tarball: https://npm.jsr.io/~/11/@jsr/std__internal/1.0.14.tgz}
 
-  '@jsr/std__json@1.1.0':
-    resolution: {integrity: sha512-a9Eylh7ox33tFn5RxhESnvI4akpefQP5Qn+ePz3Ih4IJ/EPA8p0SKq0aztRfN1sGDhfyWMPWwlUcwNxONt+Ncg==, tarball: https://npm.jsr.io/~/11/@jsr/std__json/1.1.0.tgz}
-
-  '@jsr/std__jsonc@1.0.2':
-    resolution: {integrity: sha512-Lva9lY0UPvvgmS8INUHU8Tqijq2SPfdlnSAvofOYUBiB6ALPxo0rTMznRlY5Wt30nMW+rhMTha1x5RGpMBKUoQ==, tarball: https://npm.jsr.io/~/11/@jsr/std__jsonc/1.0.2.tgz}
-
   '@jsr/std__media-types@1.1.0':
     resolution: {integrity: sha512-dHvaxHL7ENWnltgL653uo3KnKFse3ZbopZop2gqsT7yrscx7irZEClu5Cba7gMPPRk4Lg1FbriNcaBViM2RSBw==, tarball: https://npm.jsr.io/~/11/@jsr/std__media-types/1.1.0.tgz}
 
@@ -9713,6 +9704,9 @@ packages:
   json-stringify-pretty-compact@4.0.0:
     resolution: {integrity: sha512-3CNZ2DnrpByG9Nqj6Xo8vqbjT4F6N+tb4Gb28ESAZjYZ5yqvmc56J+/kuIwkaAMOyblTQhUW7PxMkUb8Q36N3Q==}
 
+  jsonc-parser@3.3.1:
+    resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
+
   kdbush@4.1.0:
     resolution: {integrity: sha512-e9vurzrXJQrFX6ckpHP3bvj5l+9CnYzkxDNnNQ1h2QTqdWsUAJgXiKdGNcOa1EY85dU8KbQ+z/FdQdB7P+9yfQ==}
 
@@ -10885,14 +10879,6 @@ snapshots:
       '@jsr/std__path': 1.1.6
 
   '@jsr/std__internal@1.0.14': {}
-
-  '@jsr/std__json@1.1.0':
-    dependencies:
-      '@jsr/std__streams': 1.2.0
-
-  '@jsr/std__jsonc@1.0.2':
-    dependencies:
-      '@jsr/std__json': 1.1.0
 
   '@jsr/std__media-types@1.1.0': {}
 
@@ -12109,6 +12095,8 @@ snapshots:
   json-schema-typed@8.0.2: {}
 
   json-stringify-pretty-compact@4.0.0: {}
+
+  jsonc-parser@3.3.1: {}
 
   kdbush@4.1.0: {}
 
