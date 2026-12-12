@@ -1,6 +1,7 @@
 // The friends dock's page, framed in an app's side-car
 // (@yaks/platform/friends-pane): the signed-in person's dock, or the ask to
-// sign in, framed only by the platform's own hostname it names.
+// sign in, framed by the app's hostname and by the platform canvas that
+// may hold the app.
 import { apex, url } from '@yaks/platform/host'
 import { FRIENDS_PANE, paneParent } from '@yaks/platform/friends-pane'
 import {
@@ -38,7 +39,7 @@ export let answerFriendsPane = async (
         'cache-control': 'private, no-store',
         'referrer-policy': 'no-referrer',
         'content-security-policy':
-          `frame-ancestors ${parent}; form-action 'none'; base-uri 'none'`,
+          `frame-ancestors 'self' ${parent}; form-action 'none'; base-uri 'none'`,
         'x-robots-tag': 'noindex',
       },
     },

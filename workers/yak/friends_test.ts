@@ -29,6 +29,7 @@ import { managePath, talkPath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { APP_FRIEND, APP_FRIENDS } from '@yaks/platform/app-friends'
 import { DAY, type Day } from '@yaks/platform/updates-day'
+import { paneUrl } from '@yaks/platform/friends-pane'
 
 let k = await kernel()
 let [ann, bo, cy, dee, eve, fay] = await Promise.all(
@@ -61,6 +62,25 @@ let answer = (p: typeof ann, slug: string, friend: string, verdict: string) =>
     },
     body: new URLSearchParams({ friend, answer: verdict }).toString(),
   })
+
+test('the Friends pane can open inside an app that the platform canvas frames', async () => {
+  let app = `https://${annSpace.slug}.${k.host}`
+  let pane = async (origin: string) => {
+    let at = new URL(paneUrl(`https://${k.host}`, origin))
+    let res = await k.at(k.host, at.pathname + at.search, {
+      headers: { cookie: ann.cookie },
+    })
+    await res.body?.cancel()
+    return res
+  }
+  let allowed = await pane(app)
+  assertEquals(allowed.status, 200)
+  assertEquals(
+    allowed.headers.get('content-security-policy')?.split(';')[0],
+    `frame-ancestors 'self' ${app}`,
+  )
+  assertEquals((await pane('https://example.com')).status, 400)
+})
 
 test('two people are friends once each says yes, and the second says it in Updates', async () => {
   let asked = await tools(ann).answer('friend_add', { email: bo.email })
