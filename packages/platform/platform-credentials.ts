@@ -19,7 +19,6 @@ import { PLATFORM_STORE } from './names.ts'
 let openai = { integration: 'openai-api', hosts: ['api.openai.com'] }
 let imports: Record<string, { integration: string; hosts: string[] }> = {
   OPENAI_API_KEY: openai,
-  OPENAI_ZDR_API_KEY: openai,
   OPENAI_MODELS_KEY: openai,
   OPENAI_OPERATOR_API_KEY: openai,
   OPENAI_VOICE_KEY: openai,
