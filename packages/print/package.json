@@ -17,7 +17,9 @@
     "./refusal": "./refusal.ts",
     "./composition": "./composition.ts",
     "./inspection": "./inspection.ts",
-    "./illustration": "./illustration.ts"
+    "./illustration": "./illustration.ts",
+    "./photos": "./photos.ts",
+    "./photo-client": "./photo-client.ts"
   },
   "runs": {
     "./vocab": [
@@ -61,6 +63,12 @@
     ],
     "./inspection": [
       "browser"
+    ],
+    "./photos": [
+      "browser"
+    ],
+    "./photo-client": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
@@ -73,7 +81,10 @@
     "fast-png": "8.0.0",
     "marked": "18.2.0",
     "pdf-lib": "1.17.1",
-    "@yaks/store": "0.2.39"
+    "@yaks/store": "0.2.39",
+    "@yaks/client": "0.2.39",
+    "@yaks/ui": "0.2.39",
+    "@yaks/react": "0.2.39"
   },
   "devDependencies": {
     "@hyzyla/pdfium": "3.0.0",
@@ -85,6 +96,14 @@
     "@yaks/ram": "0.2.39",
     "@yaks/testing": "0.2.39",
     "@yaks/tools": "0.2.39",
-    "@yaks/wake": "0.2.39"
+    "@yaks/wake": "0.2.39",
+    "fake-indexeddb": "^6.2.2",
+    "linkedom": "^0.18.12",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0",
+    "react-dom": "^18.3.0 || ^19.0.0"
   }
 }

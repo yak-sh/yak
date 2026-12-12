@@ -6146,6 +6146,7 @@
             "npm:@hyzyla/pdfium@3.0.0",
             "npm:@jsr/std__assert@1",
             "npm:@pdf-lib/fontkit@1.1.1",
+            "npm:@yaks/client@0.2.39",
             "npm:@yaks/graph@0.2.39",
             "npm:@yaks/host@0.2.39",
             "npm:@yaks/id@0.2.39",
@@ -6154,14 +6155,20 @@
             "npm:@yaks/provenance@0.2.39",
             "npm:@yaks/query@0.2.39",
             "npm:@yaks/ram@0.2.39",
+            "npm:@yaks/react@0.2.39",
             "npm:@yaks/store@0.2.39",
             "npm:@yaks/testing@0.2.39",
             "npm:@yaks/tools@0.2.39",
+            "npm:@yaks/ui@0.2.39",
             "npm:@yaks/vocab@0.2.39",
             "npm:@yaks/wake@0.2.39",
+            "npm:fake-indexeddb@^6.2.2",
             "npm:fast-png@8.0.0",
+            "npm:linkedom@~0.18.12",
             "npm:marked@18.2.0",
-            "npm:pdf-lib@1.17.1"
+            "npm:pdf-lib@1.17.1",
+            "npm:react-dom@19.3.0",
+            "npm:react@19.3.0"
           ]
         }
       },
