@@ -1,4 +1,5 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import { modelToolEid } from '@yaks/builders/model'
 import { mint } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { test } from '@yaks/testing'
@@ -131,11 +132,19 @@ let initial = {
 }
 let latest = { provider: 'openai', model: 'gpt-image' }
 let chosen = { provider: 'vertex-ai', model: 'gemini-3.8-flash' }
+let choice = (using: typeof initial) => ({
+  using,
+  builder: {
+    query: `$book .doc, doc.title=${using.provider}`,
+    to: modelToolEid(),
+  },
+  staged: {},
+})
 let choosing = (using: typeof initial) => ({
   path: 'seed.json',
   content: JSON.stringify([offered, overridden].map((eid) => ({
     entity: { eid },
-    using,
+    ...choice(using),
   }))),
 })
 await agent.tool('app_new', { slug: choices.app, title: 'Choices' })
@@ -150,7 +159,7 @@ let models = client(
   choices.app,
   owner.cookie,
 )
-await models.applied([{ entity: { eid: overridden }, using: chosen }])
+await models.applied([{ entity: { eid: overridden }, ...choice(chosen) }])
 await agent.tool('app_files', { ...choices, files: [choosing(latest)] })
 let reselected = await agent.tool('app_deploy', choices)
 
@@ -171,4 +180,15 @@ test('a moved seed updates references by name and leaves a person’s selections
     reselected,
     `seed left seed.json[1] (${overridden}) as a person changed it:`,
   )
+})
+
+test('a release carries a query the store reformatted and preserves an edited one', async () => {
+  let queries = Object.fromEntries(
+    (await models.get('.builder')).map((row) => [
+      row.entity.eid,
+      (row.builder as { query: string }).query,
+    ]),
+  )
+  assertStringIncludes(queries[offered], 'doc.title=' + latest.provider)
+  assertStringIncludes(queries[overridden], 'doc.title=' + chosen.provider)
 })

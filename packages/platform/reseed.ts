@@ -7,6 +7,7 @@
 // rows for the merge. The release transaction applies its patches.
 import {
   type Bundle,
+  canonicalQueries,
   type Graph,
   isAlias,
   minted,
@@ -123,8 +124,8 @@ let pick = (v: Record<string, unknown>, keys: Record<string, unknown>) =>
 
 type SeedGraph = Pick<Graph, 'get' | 'named' | 'vocab'>
 
-// A seed can name a reference by name while the store holds its eid. Compare
-// them in the same form, leaving unresolved names for write admission.
+// Compare both seeds as the graph reads them back. It resolves names to
+// references and may reformat queries when storing their word identities.
 let addressed = (graph: SeedGraph, ...seeds: Bundle[][]) => {
   let names = new Set<string>()
   for (let row of seeds.flat()) {
@@ -141,7 +142,8 @@ let addressed = (graph: SeedGraph, ...seeds: Bundle[][]) => {
   if (at instanceof Promise) {
     throw new Error('a staged seed must read synchronously')
   }
-  return seeds.map((seed) => substitute(seed, graph.vocab, at))
+  let canonical = canonicalQueries(graph.vocab)
+  return seeds.map((seed) => canonical(substitute(seed, graph.vocab, at)))
 }
 
 /** What a seed writes in its release transaction. On a first seeding,
