@@ -29,8 +29,9 @@ through the platform's form door to the `form` and `question` rows the app is
 seeded with (`seed.json`), and the door mails the customer a confirmation and
 the address the form notifies, hello@printbound.net (whose mail reaches the
 graph on the PrintBound project and Jeff), the answers with links to the files.
-Nothing after that is automatic: we check the file, order it from Lulu and
-reply.
+We check the file and reply by hand. When a customer requests new art,
+[PrintBound redraw](../../.claude/skills/printbound-redraw/SKILL.md) prepares
+the image prompts and local fixes for the studio preview.
 
 The look is Spellbound, the design of the site PrintBound had before it moved
 here (`bindery` at `10aaf7c`; `public/spellbound.md` has its reasons): a theme
