@@ -35,6 +35,12 @@ it is written.
 
 ## Models and media by task
 
+For app design work, the Operator and its helpers use the latest Astra through
+the `astra` model family. This covers new interfaces, layout, styling, and
+visual polish. The space pays for that work from its model budget at the
+selected Astra release's rates. For other work, the Operator uses its usual
+model selection.
+
 An agent connected to yaks.app can write and read an app's model requests and
 replies using `graph_apply` and `graph_query` scoped to that app. The same app
 permissions and space allowance apply whether the write comes from the agent, a

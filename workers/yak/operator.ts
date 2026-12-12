@@ -22,6 +22,7 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import { planned, share } from '@yaks/platform/standing'
 import { budget, visiting } from '@yaks/platform/meter'
 import { operatorRefusal } from '@yaks/platform/refusal-loop'
+import { familyChoice } from '@yaks/platform/app-models'
 import { line as q, whole as wholeLine } from '@yaks/query'
 import { inputSource } from './operator-provenance.ts'
 import { inputBody } from '@yaks/platform/operator-source'
@@ -47,6 +48,7 @@ import {
   type ChildLimits,
   contextManagement,
   contextTools,
+  type Deps,
   forkAnswer,
   forkProgress,
   forkReceipt,
@@ -93,7 +95,6 @@ import {
 import { forwarding } from '@yaks/model/step'
 import { overloaded } from '@yaks/durable-object/resets'
 import {
-  designWork,
   falling,
   MACHINE,
   MACHINE_ONLY,
@@ -294,9 +295,14 @@ import {
   BASE,
   type Choice,
   chooser,
+  DESIGN_MODEL,
+  DESIGN_PROVIDER,
+  designWork,
   listingOf,
   longForFork,
   namedBy,
+  usingForDesign,
+  workWords,
 } from '@yaks/platform/operator-model'
 import {
   oracleContext,
@@ -316,6 +322,7 @@ export type Options = {
   directory?: () => Directory
   model?: Model
   providers?: Record<string, Model>
+  classifier?: Model
   name?: string
   price?: Price
   latencyTrial?: boolean
@@ -2009,6 +2016,15 @@ export let operating = (
         return undefined
       }),
     using: async (u, parent) => {
+      if (u.model == DESIGN_MODEL) {
+        let hosted = await current()
+        let rows = seed(hosted)
+        return {
+          ...u,
+          provider: rows[0].entity.eid,
+          model: rows[1].entity.eid,
+        }
+      }
       if (parent.provider == local) return { ...u, provider: local }
       if (u.provider != machined) return u
       let hosted = await current()
@@ -2090,7 +2106,7 @@ export let operating = (
   }
   // The windows a machine serves its models with (config.ts
   // `agents.machine`), which the machine, answering only steps, never lists.
-  let sized = [...agents.machine, agents.design].map(({ model, context }) => ({
+  let sized = agents.machine.map(({ model, context }) => ({
     name: model,
     context,
   }))
@@ -2288,9 +2304,8 @@ export let operating = (
         let [price, { asking: session, paying }] = await Promise.all([
           free
             ? undefined
-            : priced(req.model, from).then((value) =>
-              reached('catalogue_price', value)
-            ),
+            : Promise.resolve(req.listing?.price ?? priced(req.model, from))
+              .then((value) => reached('catalogue_price', value)),
           payerOf(store, req.call).then((value) =>
             reached('payer_resolved', value)
           ),
@@ -2405,6 +2420,70 @@ export let operating = (
         result: resultOf(env, modelResults(g), implementations),
       },
     )
+  let classifier = options.classifier ??
+    (!options.model && !options.providers && available(DESIGN_PROVIDER)
+      ? implementations[DESIGN_PROVIDER]
+      : undefined)
+  let evidence = modelResults(g)
+  let classified = resultOf(env, evidence)
+  let classifierName = 'gpt-5.4-nano'
+  let classifies = async (
+    session: string,
+    source: string,
+    text: string,
+    earlier: string[],
+  ) => {
+    if (!classifier || !text.trim()) return false
+    let call = derivedEid('operator work routing|' + source)
+    return await designWork(
+      async (req) => {
+        let saved = await classified(call, req.signal)
+        if (saved) return saved.reply
+        let work = await workFor(session)
+        let price = listPrice(classifierName)
+        let ask = accounted(
+          env,
+          () => work.space,
+          classifier,
+          () => Promise.resolve(price),
+          () => whoseOf(work, session),
+          DESIGN_PROVIDER,
+          evidence,
+        )
+        return ask({
+          ...req,
+          listing: { name: classifierName, price, context: 400_000 },
+        })
+      },
+      classifierName,
+      call,
+      text,
+      earlier,
+    ).catch((error) => {
+      if (!(error instanceof BudgetError)) {
+        caught(error, { request: 'operator work routing', session })
+      }
+      return false
+    })
+  }
+  let design: Operator['design'] = async (session, source, text) =>
+    await classifies(session, source, text, [])
+      ? await usingForDesign(g)
+      : undefined
+  let selectUsing: NonNullable<Deps['selectUsing']> = async (
+    using,
+    { session, entries, input, prior },
+  ) => {
+    if (prior) {
+      let routed = comp(prior, 'using')
+      return routed?.model == DESIGN_MODEL ? routed : using
+    }
+    if (!input || !classifier || using?.model == DESIGN_MODEL) return using
+    let { request, previous } = await workWords(g, input, entries)
+    return await classifies(session, input.entity.eid, request, previous)
+      ? await usingForDesign(g, using)
+      : using
+  }
   // The line that tells a conversation a hosted model is answering it
   // (`operator_hosted`), while its machine has not answered since: said once,
   // until the machine answers again. A helper's step says nothing of its own;
@@ -2467,6 +2546,7 @@ export let operating = (
         onward(
           async function* (req) {
             yield { model: m, name: req.model }
+            if (req.listing) return
             let chain = chainOf(
               { provider: p, model: req.model },
               await namings(),
@@ -2522,9 +2602,7 @@ export let operating = (
   let locally = accounting(implementations[MACHINE_ONLY], MACHINE_ONLY, true)
   models[MACHINE_ONLY] = falling(
     (req) =>
-      (req.model == agents.design.model
-        ? [req.model]
-        : namesFor(req.model, agents.machine))
+      namesFor(req.model, agents.machine)
         .map((name) => ({
           model: locally,
           name,
@@ -3461,11 +3539,12 @@ export let operating = (
           `I stopped after the same tool call was refused repeatedly. ${repeated}`,
         )
       }
-      let [skills, served, conversation] = await Promise.all([
+      let [skills, [servingProvider], conversation] = await Promise.all([
         skillItems(g, current),
-        servingFor(current.session),
+        current.provider ? g.get([current.provider], ['provider']) : [],
         topOf(store.g, current.session),
       ])
+      let served = { model: current.model, provider: servingProvider }
       return reached('request_items', [
         ...skills ?? [],
         {
@@ -3817,8 +3896,26 @@ export let operating = (
       }
     }),
   })
+  let family = familyChoice(g, {
+    catalog: async () =>
+      await heldBases(env).read!(q`.model&?price&.limit=1000`),
+    media: () => Promise.resolve([]),
+  })
   fx.handle(stepwise(running(g, {
     ...runner,
+    selectUsing,
+    resolveModel: async (using, row, prior) => {
+      if (using?.model != DESIGN_MODEL) return runner.resolveModel!(using, row)
+      let selected = await family(using, row, prior)
+      if (!selected) return runner.resolveModel!(using, row)
+      return {
+        ...await runner.resolveModel!({
+          ...using,
+          provider: selected.provider,
+        }, selected.row),
+        selection: selected,
+      }
+    },
     observe: recording(env)
       ? (work) => {
         let turns = work.inputs.flatMap((input) => {
@@ -4644,32 +4741,10 @@ export let operating = (
   // The model that answers words given naming `model` (and `from`, its
   // provider), else the Operator's own, with what any words given need
   // first: one its provider does not list is refused.
-  let choose: Operator['choose'] = async (held, space, model, from, work) => {
+  let choose: Operator['choose'] = async (held, space, model, from) => {
     let selected = await readying(held, space, model, from)
     if (model && selected.model != model) {
       throw await unknown(model, selected.provider)
-    }
-    if (from == MACHINE_ONLY && !model && work) {
-      let session = work.session
-      let [fetch, previous] = await Promise.all([
-        localMachine(space, held.person),
-        session
-          ? g.read(
-            q`.entry.session=${session}&.channel.name=connector&.using&!ask&.order=-entry.seq&.limit=3&.fields=content.body`,
-          )
-          : [],
-      ])
-      if (
-        fetch && await designWork(
-          forwarding({ fetch }),
-          selected.model,
-          work.text,
-          previous.reverse().map(textOf),
-        ).catch((error) => {
-          caught(error, { request: 'operator machine routing', session })
-          return false
-        })
-      ) return { ...selected, model: agents.design.model }
     }
     return selected
   }
@@ -4784,6 +4859,7 @@ export let operating = (
     tools,
     chats,
     choose,
+    design,
     children,
     machine: (held, space, session) =>
       reachMachine(space, held.person, () => topOf(g, session)),
@@ -4978,8 +5054,13 @@ export type Operator = {
     space: Space,
     model?: string,
     provider?: string,
-    work?: { text: string; session?: string },
   ) => Promise<{ provider: string; model: string }>
+  /** Whether externally launched helper work belongs in the hosted design route. */
+  design: (
+    session: string,
+    source: string,
+    text: string,
+  ) => Promise<Comp | undefined>
   /** What a child of one of its sessions is started with (@yaks/session
    * `spawnChild`): on the hosted model, where its parent is answered by a
    * machine. */

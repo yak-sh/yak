@@ -97,7 +97,6 @@ export let chat = async (
         space,
         undefined,
         args.provider as string | undefined,
-        { text: say, session: carried },
       )).model
       : undefined)
   let given = {

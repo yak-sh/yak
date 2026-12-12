@@ -5,7 +5,7 @@
 import { line as q } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import { identityEid, mint } from '@yaks/graph'
+import { type Comp, identityEid, mint } from '@yaks/graph'
 import { type Model, ModelError, type Request } from '@yaks/model'
 import { answering, TURN, turnWords } from '@yaks/model/step'
 import { CALLER } from '@yaks/tunnel'
@@ -29,27 +29,28 @@ import { gatewayOf } from '@yaks/tunnel/hosted'
 // The machine: what it was asked for, the models it has no allowance left for
 // (`spent`), and whether its tunnel's gateway reaches it (`up`).
 let box: string[] = [], spent: string[] = [], up = true
+let classifier: Model = (req) => {
+  let input = req.items[0]
+  let work = JSON.parse(input?.kind == 'user' ? input.text : '{}')
+  let design = work.request == 'Build a film diary' ||
+    work.request == 'Redesign the home page' ||
+    work.request == 'Make it darker' &&
+      work.previous.includes('Build a film diary')
+  return Promise.resolve({
+    id: mint(),
+    model: req.model,
+    items: [{ kind: 'assistant', text: design ? 'DESIGN' : 'DEFAULT' }],
+    usage: { input_tokens: 10, output_tokens: 1 },
+  })
+}
 let serve: Model = (req) => {
-  if (req.instructions?.startsWith('Classify the requested work.')) {
-    let input = req.items[0]
-    let work = JSON.parse(input?.kind == 'user' ? input.text : '{}')
-    let design = work.request == 'Build a film diary' ||
-      work.request == 'Redesign the home page' ||
-      work.request == 'Make it darker' &&
-        work.previous.includes('Build a film diary')
-    return Promise.resolve({
-      id: mint(),
-      model: req.model,
-      items: [{ kind: 'assistant', text: design ? 'DESIGN' : 'DEFAULT' }],
-    })
-  }
   box.push(req.model)
   if (spent.includes(req.model)) {
     return Promise.reject(new ModelError('limit', 'usage limit reached'))
   }
   return Promise.resolve({
     id: mint(),
-    model: req.model == agents.design.model ? 'claude-fable-5-2' : req.model,
+    model: req.model,
     items: [{ kind: 'assistant', text: `the machine's ${req.model}` }],
     usage: { input_tokens: 1000, output_tokens: 10 },
     cost: 5,
@@ -341,44 +342,46 @@ test('machine-only finds the caller’s sole tunneled space without a personal s
   }
 })
 
-test('machine-only routes builds and UI follow-ups to Claude and backend work to the usual model', async () => {
-  let count = hosted.length
+test('design and its follow-up use hosted Astra, while backend work stays on the selected machine', async () => {
+  let routed = operating(operatorMemory(), env, {
+    ...paid,
+    classifier,
+    providers: { openai: paid.model },
+  })
   let run = (say: string, args = {}) =>
-    chatted(familyOperator, { person: jeff }, family, {
+    chatted(routed, { person: jeff }, family, {
       say,
       provider: 'machine-only',
       ...args,
     })
-
+  let before = (await dir.at(family.eid))!.meter?.models ?? 0
   let build = await run('Build a film diary')
   let follow = await run('Make it darker', { task: build.task })
   let backend = await run('Fix the import job', { task: build.task })
   let explicit = await run('Redesign the home page', { model: lent.model })
   assertEquals(
-    [build, follow, backend, explicit].map((
-      out,
-    ) => [out.model, out.cost, out.status]),
+    [build, follow, backend, explicit].map(
+      (out) => [out.model, out.cost, out.status],
+    ),
     [
-      ['claude-fable-5-2', 0, 'settled'],
-      ['claude-fable-5-2', 0, 'settled'],
+      ['gpt-6.3-astra', 0.001, 'settled'],
+      ['gpt-6.3-astra', 0.001, 'settled'],
       [lent.model, 0, 'settled'],
-      [lent.model, 0, 'settled'],
+      ['gpt-6.3-astra', 0.001, 'settled'],
     ],
   )
-  assertEquals(hosted.length, count)
-  spent = [agents.design.model]
-  try {
-    box.length = 0
-    let unavailable = await run('Redesign the home page')
-    assertEquals([unavailable.status, unavailable.cost, hosted.length, box], [
-      'failed',
-      0,
-      count,
-      [agents.design.model],
-    ])
-  } finally {
-    spent = []
-  }
+  assertEquals((await dir.at(family.eid))!.meter!.models! > before, true)
+
+  let helper = await spawnChild(routed.store.g, backend.session, {
+    prompt: 'Redesign the home page',
+    report: 'record',
+  }, routed.children)
+  await drain(routed.store)
+  let lines = await transcript(routed.store.g, helper)
+  assertEquals(
+    (lines.findLast((line) => line.ask)?.ask as Comp)?.to,
+    identityEid('model', ['gpt-6.3-astra']),
+  )
 })
 
 test('a machine-only turn whose machine has no allowance cannot spend on a hosted answer', async () => {

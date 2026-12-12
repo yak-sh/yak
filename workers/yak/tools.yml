@@ -2139,13 +2139,11 @@ operator_chat:
     and once it settles it leaves a notice there that they see, so a test or a
     timing check of the operator runs in a space kept for testing, never
     through a person's conversation.
-    With provider machine-only, model steps run on your machine, including
-    for another space whose Operator you may use. Select the space that owns
-    the app. New app builds, redesigns, and other UI work use Claude on the
-    machine by default. Pass model to choose explicitly. This mode is
-    available to platform admins with an owned tunnel and has no paid hosted
-    fallback. In the yak CLI, use --as to select the tunnel owner's saved
-    account.
+    App design runs on the latest Astra, paid by the space. For other work,
+    machine-only uses your machine without a hosted fallback, including when
+    you work with another space's Operator. Select the space that owns the app.
+    This mode is available to platform admins with an owned tunnel. In the yak
+    CLI, use --as to select the tunnel owner's saved account.
 conversation_projects:
   title: List the spaces you can talk in
   step:

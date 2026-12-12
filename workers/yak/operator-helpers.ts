@@ -69,9 +69,9 @@ export let helperParent = async (
  * names a machine (`children`), answered at once; its report reaches the chat
  * as the session tools' helpers' do (@yaks/session `spawnChild`). */
 export let spawnHelper = async (
-  { store, choose, machine, children }: Pick<
+  { store, choose, design, machine, children }: Pick<
     Operator,
-    'store' | 'choose' | 'machine' | 'children'
+    'store' | 'choose' | 'design' | 'machine' | 'children'
   >,
   held: Pick<Held, 'person' | 'administrative'>,
   space: Space,
@@ -101,6 +101,8 @@ export let spawnHelper = async (
     : args.report == 'record'
     ? 'record' as const
     : undefined
+  let source = crypto.randomUUID()
+  let routed: Comp | undefined
   if (at) {
     let mine = at == space.slug
     let reached = mine && await machine(held, space, parent)
@@ -114,20 +116,29 @@ export let spawnHelper = async (
         }, or omit machine for yaks.app's sandbox.`,
       )
     }
-    return await onMachine(store, reached, space, parent, {
-      brief,
-      title,
-      ...model ? { model } : {},
-      report,
-    }, scope)
+    routed = await design(parent, source, brief)
+    if (!routed) {
+      return await onMachine(store, reached, space, parent, {
+        brief,
+        title,
+        ...model ? { model } : {},
+        report,
+      }, scope)
+    }
   }
-  let selected = await choose(held, space, model)
-  let session = await spawnChild(store.g, parent, {
-    prompt: brief,
-    model: selected.model,
-    ...title ? { title } : {},
-    ...report ? { report } : {},
-  }, children)
+  let selected = routed ? undefined : await choose(held, space, model)
+  let session = await spawnChild(
+    store.g,
+    parent,
+    {
+      prompt: brief,
+      ...selected ? { model: selected.model } : {},
+      ...title ? { title } : {},
+      ...report ? { report } : {},
+    },
+    routed ? { ...children, using: () => routed } : children,
+    source,
+  )
   // The chat takes up the report when it comes, however long ago it closed.
   if (report != 'record') {
     await store.g.apply([{ entity: { eid: parent }, completed: null }], {

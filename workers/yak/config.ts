@@ -587,14 +587,13 @@ export let operatorSocketProviders: Config = supplied(
 /** What the platform's own agents run on, each a model of a provider
  * `providing` (the Operator's, `operatorProviders`) names: the Operator's
  * choices, the first taken whose provider the Worker holds every credential
- * of. An Operator's helpers, forks and coding run on the same model. The model the directory's base persona names
+ * of. The model the directory's base persona names
  * (@yaks/platform/operator-model) comes first, and these answer where it names
  * none. `machine` is what the Operator of someone whose own machine serves it
  * asks that machine for instead. */
 export let agents: {
   operator: { provider: string; model: string }[]
   machine: Lends
-  design: Lends[number]
 } = {
   operator: [
     { provider: 'openai', model: 'gpt-6.2-sol' },
@@ -606,8 +605,6 @@ export let agents: {
   // model's own name, in the order asked. The machine says which of its
   // providers answers each. The box's GPT-6.2 Sol has a 1M-token window.
   machine: [{ model: 'gpt-6.2-sol', context: 1_000_000 }],
-  // Claude Code resolves this alias to the current Fable release.
-  design: { model: 'fable', context: 1_000_000 },
 }
 
 /** The Operator's image models in default selection order, grouped by the

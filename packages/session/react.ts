@@ -404,6 +404,17 @@ export type Deps = {
   model: Model
   /** Hosted execution persists an ask and yields while its receipt is pending. */
   executor?: Executor
+  /** Route a work request before resolving its provider. The prior ask, when
+   * present, belongs to the same request. Entry bodies may be projected out. */
+  selectUsing?: (
+    using: Comp | undefined,
+    work: {
+      session: Eid
+      entries: readonly Bundle[]
+      input?: Bundle
+      prior?: Bundle
+    },
+  ) => Promise<Comp | undefined>
   /** Choose the provider that serves the model, and what it calls the model. */
   resolveModel?: (
     using: Comp | undefined,
@@ -502,7 +513,12 @@ export type Deps = {
   requestItems?: (
     window: Bundle[],
     entries: Bundle[],
-    current: { session: Eid; tools: readonly Tool[] },
+    current: {
+      session: Eid
+      tools: readonly Tool[]
+      model: Bundle
+      provider?: Eid
+    },
   ) => Promise<Item[]>
   /** Current context, read again for each request and kept beside the
    * transcript, so changes reach the model without breaking the cached prefix.
@@ -2239,6 +2255,16 @@ export let react = async (
 
   // Pending, or an error under the bound: ask the model. The anchor is the
   // newest ask the model can continue from; only what followed it travels.
+  let through = asked &&
+    entries.find((b) => b.entity.eid == comp(asked!, ASK)?.through)
+  let input = entries.findLast(given)
+  let prior = asked && (open.length || !input ||
+      seqOf(input) <= seqOf(through ?? asked))
+    ? asked
+    : undefined
+  if (deps.selectUsing && !original) {
+    using = await deps.selectUsing(using, { session, entries, input, prior })
+  }
   let subscription = !!using?.grade
   let signed = subscription ? await deps.account?.(using) : undefined
   if (subscription) {
@@ -2261,13 +2287,6 @@ export let react = async (
   // The account the step signs in with, kept on its ask for the steps after.
   if (!subscription) signed = await deps.account?.(using)
   if (signed) using = signed.using
-  let through = asked &&
-    entries.find((b) => b.entity.eid == comp(asked!, ASK)?.through)
-  let input = entries.findLast(given)
-  let prior = asked && (open.length || !input ||
-      seqOf(input) <= seqOf(through ?? asked))
-    ? asked
-    : undefined
   let resolved: Served
   try {
     resolved = original ??
@@ -2462,7 +2481,12 @@ export let react = async (
         model: providerModel,
         name: spelled,
       }),
-      deps.requestItems?.(window, entries, { session, tools }),
+      deps.requestItems?.(window, entries, {
+        session,
+        tools,
+        model: release,
+        provider: resolved.provider,
+      }),
       currentItems,
       metered(g, session, entries, {
         model: served,
