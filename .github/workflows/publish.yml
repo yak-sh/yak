@@ -27,13 +27,17 @@ concurrency:
 jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: [self-hosted, gce]
+    # A release uses a hosted runner so the main test suite cannot delay it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.8
 
       # bin/publish.ts imports workspace packages, which resolve through
       # node_modules: each member's name and exports live in its package.json.

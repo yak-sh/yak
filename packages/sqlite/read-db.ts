@@ -3,6 +3,7 @@
 // database images or the writer's native wrapper. Extensions can read existing
 // indexes; SQLite's read-only handle refuses any metadata they try to write.
 import { sqlitePath } from './sqlitepath.ts'
+import { configure } from './db-config.ts'
 import type { Opened } from './db.ts'
 import type { Param, Row } from '@yaks/sql'
 import { driver } from './driver.ts'
@@ -17,10 +18,6 @@ let bind = () =>
         result: 'i32',
       },
       sqlite3_close: { parameters: ['pointer'], result: 'i32' },
-      sqlite3_db_config: {
-        parameters: ['pointer', 'i32', 'i32', 'pointer'],
-        result: 'i32',
-      },
       sqlite3_busy_timeout: { parameters: ['pointer', 'i32'], result: 'i32' },
       // Optional: Apple's system libsqlite3 is built without it.
       sqlite3_load_extension: {
@@ -133,8 +130,8 @@ export let open = (path: string): Opened => {
     closed = true
   }
   try {
-    check(c.sqlite3_db_config(db, 1006, 1, null)) // NO_CKPT_ON_CLOSE
-    check(c.sqlite3_db_config(db, 1002, 1, null)) // ENABLE_FKEY
+    configure(db, 'SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE', true)
+    configure(db, 'SQLITE_DBCONFIG_ENABLE_FKEY', true)
     check(c.sqlite3_busy_timeout(db, path == ':memory:' ? 0 : 60_000))
     let prepare = (sql: string) => {
       let bytes = cstring(sql),
@@ -264,11 +261,11 @@ export let open = (path: string): Opened => {
           extension: (file: string) => {
             checkOpen()
             // Enable only the C loading API, never SQL's load_extension().
-            check(c.sqlite3_db_config(db, 1005, 1, null)) // ENABLE_LOAD_EXTENSION
+            configure(db, 'SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION', true)
             try {
               check(c.sqlite3_load_extension!(db, cstring(file), null, null))
             } finally {
-              check(c.sqlite3_db_config(db, 1005, 0, null))
+              configure(db, 'SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION', false)
             }
           },
         },

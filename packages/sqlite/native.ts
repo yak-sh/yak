@@ -4,6 +4,7 @@
 // text.
 
 import { sqlitePath } from './sqlitepath.ts'
+import { type ConfigOption, configure as toggle } from './db-config.ts'
 import { Database, Statement } from './legacy.ts'
 import { driver as connection } from './driver.ts'
 import { meter } from './budget.ts'
@@ -114,10 +115,6 @@ let bindSteps = () =>
       result: 'i32',
     },
     sqlite3_reset: { parameters: ['pointer'], result: 'i32' },
-    sqlite3_db_config: {
-      parameters: ['pointer', 'i32', 'i32', 'pointer'],
-      result: 'i32',
-    },
     sqlite3_file_control: {
       parameters: ['pointer', 'pointer', 'i32', 'buffer'],
       result: 'i32',
@@ -306,25 +303,13 @@ let listen = (version: () => unknown) => (changed: () => void): () => void => {
   return () => clearInterval(timer)
 }
 
-// The `sqlite3_db_config` switches this package turns, by their C names.
-let CONFIGS = {
-  SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE: 1006,
-  SQLITE_DBCONFIG_DQS_DDL: 1014,
-}
-
 /** Turn one of a connection's `sqlite3_db_config` switches on or off. */
 export let configure = (
   db: Database,
-  name: keyof typeof CONFIGS,
+  name: ConfigOption,
   on: boolean,
 ): void => {
-  let code = (steps ??= bindSteps()).symbols.sqlite3_db_config(
-    db.unsafeHandle,
-    CONFIGS[name],
-    on ? 1 : 0,
-    null,
-  )
-  if (code) throw new Error(`SQLite refused ${name} (${code})`)
+  toggle(db.unsafeHandle, name, on)
 }
 
 /** Grow the main database's file `bytes` at a time
