@@ -4,7 +4,7 @@ import { gallery } from './gallery.ts'
 import { bookFile } from './files.ts'
 import { story } from './story.ts'
 import { printable, printableRequest, sheet } from './printable.ts'
-import { photoDoor, referenceReady } from '@yaks/print/photos'
+import { photoDoor, photoScope, referenceReady } from '@yaks/print/photos'
 import { changePhotos, checkPhotos, finishPhotos, original } from './photos.ts'
 import { APPROVE } from './approve.ts'
 import { atelier } from './atelier.ts'
@@ -227,9 +227,13 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     }
     if (action === 'settings') {
       let styles = await db.query('.coloring_style&?doc')
+      let scope = await referenceReady(env.APP)
+        ? photoScope(request)
+        : undefined
       return reply({
         preview: runtime.preview,
-        photos: await referenceReady(env.APP),
+        photos: !!scope,
+        photoScope: scope,
         styles: styles.map(({ entity, doc }) => ({ entity, doc })),
       })
     }

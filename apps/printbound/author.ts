@@ -7,6 +7,7 @@ import {
   photoGroup,
   type PhotoInput,
   photoInput,
+  photoScope,
   photoSize,
   readPhoto,
 } from '@yaks/print/photos'
@@ -51,6 +52,7 @@ export type Author = {
   checkout?: string
   locked?: boolean
   photosReady?: boolean
+  photoScope?: string
   drawing?: boolean
   sheetFailed?: boolean
   error?: string
@@ -297,7 +299,9 @@ let send = async (
     throw new Refusal('Write a message or add a photo.')
   }
   if (message.length > limit.idea) {
-    throw new Refusal(`Keep each message to ${limit.idea} characters or fewer.`)
+    throw new Refusal(
+      `Keep each message to ${limit.idea} characters or fewer.`,
+    )
   }
   let id = crypto.randomUUID()
   let at = new Date().toISOString()
@@ -315,7 +319,9 @@ let send = async (
     Object.keys(sources).length !== files.length + prior ||
     sizes.some((size) => !size)
   ) {
-    throw new Refusal('These photos are unavailable. Choose your photos again.')
+    throw new Refusal(
+      'These photos are unavailable. Choose your photos again.',
+    )
   }
   if (sizes.reduce<number>((sum, n) => sum + (n ?? 0), bytes) > PHOTO) {
     throw new Refusal('Choose photos totaling up to 8 MB for this book.', 413)
@@ -520,9 +526,11 @@ export let authorDoor = async (request: Request, env: Environment) => {
           )
       }
     }
+    let scope = enabled ? photoScope(request) : undefined
     return Response.json({
       ...chat,
-      photosReady: enabled,
+      photosReady: !!scope,
+      photoScope: scope,
       lines: chat.lines.map((line) => ({
         ...line,
         ...line.sheet &&

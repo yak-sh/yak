@@ -153,20 +153,23 @@ test('a photo can start the story after consent and the receipt stays until Astr
   let consent = false
   let resets = 0
   let pasted: File[] = []
-  using p = await visit({ ...empty, photosReady: true }, () => ({
-    add(files) {
-      pasted = files
-    },
-    value: () =>
-      consent
-        ? Promise.resolve(references)
-        : Promise.reject(new Error('Please confirm permission.')),
-    reset() {
-      resets++
-      return Promise.resolve()
-    },
-    close() {},
-  }))
+  using p = await visit(
+    { ...empty, photosReady: true, photoScope: 'owner' },
+    () => ({
+      add(files) {
+        pasted = files
+      },
+      value: () =>
+        consent
+          ? Promise.resolve(references)
+          : Promise.reject(new Error('Please confirm permission.')),
+      reset() {
+        resets++
+        return Promise.resolve()
+      },
+      close() {},
+    }),
+  )
   let photo = new File(['image'], 'nell.png', { type: 'image/png' })
   let message = p.field('message')
   let paste = new message.ownerDocument.defaultView!.Event('paste', {
@@ -191,7 +194,9 @@ test('a photo can start the story after consent and the receipt stays until Astr
     references: JSON.stringify(references),
   })
   equal(p.root.querySelector('img')!.getAttribute('src'), base + 'photo')
-  ok(p.root.querySelector(`a[href="${base}sheet/2"] img[src="${base}sheet/2"]`))
+  ok(
+    p.root.querySelector(`a[href="${base}sheet/2"] img[src="${base}sheet/2"]`),
+  )
 })
 
 test('a saved request changes the character sheet once, then the conversation continues', async () => {
@@ -208,7 +213,9 @@ test('a saved request changes the character sheet once, then the conversation co
     action: 'revise',
     message: messageText,
   })
-  ok(p.root.querySelector(`a[href="${base}sheet/1"] img[src="${base}sheet/1"]`))
+  ok(
+    p.root.querySelector(`a[href="${base}sheet/1"] img[src="${base}sheet/1"]`),
+  )
   await p.type('Can the mouse save the day?')
   await p.send()
   equal(p.posts[1].has('action'), false)
@@ -235,8 +242,9 @@ test('drawing or retrying the sheet holds checkout and leaves the next message a
 test('a new upload must be sent to Astra before checkout, and a paid book reopens at the order', async () => {
   {
     using p = await visit(
-      { ...draft, photosReady: true },
-      (_host, _base, _place, _browser, count) => {
+      { ...draft, photosReady: true, photoScope: 'owner' },
+      (_host, _base, _place, scope, _browser, count) => {
+        equal(scope, 'owner')
         equal(count, 2)
         return {
           add() {},
@@ -255,7 +263,13 @@ test('a new upload must be sent to Astra before checkout, and a paid book reopen
     equal(p.posts.length, 0)
     ok(p.root.textContent!.includes('Send or clear'))
   }
-  using p = await visit({ ...draft, photosReady: true, locked: true, checkout })
+  using p = await visit({
+    ...draft,
+    photosReady: true,
+    photoScope: 'owner',
+    locked: true,
+    checkout,
+  })
   equal(p.field('message'), null)
   equal(p.field('email'), null)
   equal(p.root.querySelector('[data-photos]'), null)

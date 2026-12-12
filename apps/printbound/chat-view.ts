@@ -139,14 +139,21 @@ export let Write = (
     book.lines.reduce((n, line) => n + line.photos.length, 0)
   let available = book.photosReady && !book.locked && remaining > 0
   useLayoutEffect(() => {
-    if (!available || !container.current) return
-    let mount = picker(container.current, base, place, undefined, remaining)
+    if (!available || !container.current || !book.photoScope) return
+    let mount = picker(
+      container.current,
+      base,
+      place,
+      book.photoScope,
+      undefined,
+      remaining,
+    )
     photos.current = mount
     return () => {
       photos.current = undefined
       mount.close()
     }
-  }, [available, place, remaining])
+  }, [available, place, remaining, book.photoScope])
   useLayoutEffect(() => {
     if (!book.pending) return
     let timeout = setTimeout(() => {

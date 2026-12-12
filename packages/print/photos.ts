@@ -3,6 +3,16 @@ import { answered, type Binding, identifier, Refusal } from '@yaks/store'
 import { principal, type Who, who } from '@yaks/store/caller'
 import { root } from '@yaks/store/request'
 
+/** The app gives the browser its private queue namespace when it opens
+ * the editor, so a photo can be saved before the next network request. */
+export let photoScope = (request: Request): string | undefined => {
+  let { person, via } = who(request)
+  let id = person || via
+  return id
+    ? sha256(JSON.stringify(['book queue', root(request).href, id]))
+    : undefined
+}
+
 /** A draft names a queue. Only the platform-vouched customer can use it. */
 export let photoGroup = (caller: Who, draft: string): string => {
   let { owner, via } = principal(caller)
@@ -45,7 +55,10 @@ export let photoDoor = async (
   }
   if (
     sent.get('origin') !== root(request).origin ||
-    sent.get('x-photo-consent') !== 'yes' || sent.get('x-photo-group') !== group
+    sent.get('x-photo-consent') !== 'yes' ||
+    (sent.has('x-photo-scope')
+      ? sent.get('x-photo-scope') !== photoScope(request)
+      : sent.get('x-photo-group') !== group)
   ) {
     return deny(consent, 403)
   }

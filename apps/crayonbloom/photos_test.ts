@@ -51,9 +51,10 @@ let fixture = (ready = true) => {
   let upload = async (draft = crypto.randomUUID(), tone = 0) => {
     let root = 'photos/' + draft + '/'
     let { group } = await (await request(root + 'scope')).json()
+    let { photoScope } = await (await request('studio/settings')).json()
     let send = uploading(async (path, init) => {
       let headers = new Headers(init.headers)
-      headers.set('x-photo-group', group)
+      headers.set('x-photo-scope', photoScope)
       headers.set('x-photo-consent', 'yes')
       let response = await request(root + path, { ...init, headers })
       equal(response.status, 200)

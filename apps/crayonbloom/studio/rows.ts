@@ -83,5 +83,6 @@ export type Settings = {
   /** fixtures stand in for models, payments and print orders */
   preview: boolean
   photos?: boolean
+  photoScope?: string
   styles: (Row & { doc: { title: string } })[]
 }

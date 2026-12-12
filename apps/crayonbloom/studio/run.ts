@@ -207,10 +207,15 @@ export let run = async (world: World): Promise<void> => {
       photos?.picker.close()
       photos = undefined
       let host = $<HTMLElement>('[data-photos]')
-      if (host) {
+      if (host && settings?.photoScope) {
         photos = {
           place,
-          picker: world.photoPicker(host, state.place.at('/'), place),
+          picker: world.photoPicker(
+            host,
+            state.place.at('/'),
+            place,
+            settings.photoScope,
+          ),
         }
       }
     }

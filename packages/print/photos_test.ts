@@ -4,7 +4,7 @@ import { mint, sha256 } from '@yaks/graph'
 import { IDBFactory } from 'fake-indexeddb'
 import { parseHTML } from 'linkedom'
 import { photoPicker } from './photo-client.ts'
-import { claimPhotos, photoDoor, photoGroup } from './photos.ts'
+import { claimPhotos, photoDoor, photoGroup, photoScope } from './photos.ts'
 
 let base = 'https://books.example/'
 let via = mint()
@@ -12,24 +12,30 @@ let file = new File(['a photo'], 'cat.png', { type: 'image/png' })
 let blob = sha256('a photo')
 let attachment = sha256('private receipt')
 
-let form = (binding: Parameters<typeof photoDoor>[1], offline = false) => {
-  let draft: string | null = null
+let scope = (id: string) =>
+  photoScope(
+    new Request(base, {
+      headers: { 'x-yak-via': id },
+    }),
+  )!
+
+let form = (binding: Parameters<typeof photoDoor>[1]) => {
+  let saved = new Map<string, string>()
+  let online = true, requests = 0
   let browser = {
     localStorage: {
-      getItem: () => draft,
-      setItem: (_: string, value: string) => {
-        draft = value
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        saved.set(key, value)
       },
-      removeItem: () => {
-        draft = null
+      removeItem: (key: string) => {
+        saved.delete(key)
       },
     },
     indexedDB: new IDBFactory(),
     fetch: (url: string, init: RequestInit) => {
-      if (offline) {
-        offline = false
-        throw new TypeError('Network lost')
-      }
+      requests++
+      if (!online) throw new TypeError('Network lost')
       let req = new Request(url, init)
       req.headers.set('origin', base.slice(0, -1))
       req.headers.set('x-yak-via', via)
@@ -38,7 +44,7 @@ let form = (binding: Parameters<typeof photoDoor>[1], offline = false) => {
   }
   let { document, Event } = parseHTML('<main></main>')
   let root = document.querySelector('main')!
-  let open = () => photoPicker(root, base, 'draft', browser)
+  let open = (id = via) => photoPicker(root, base, 'draft', scope(id), browser)
   let check = (checked: boolean) => {
     let input = root.querySelector<HTMLInputElement>('input[type=checkbox]')!
     input.checked = checked
@@ -47,7 +53,10 @@ let form = (binding: Parameters<typeof photoDoor>[1], offline = false) => {
   let choose = (file: File) => {
     let input = root.querySelector<HTMLInputElement>('input[type=file]')!
     ok(input && !input.disabled)
-    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    Object.defineProperty(input, 'files', {
+      value: [file],
+      configurable: true,
+    })
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
   let paste = (photo: File) => {
@@ -56,7 +65,18 @@ let form = (binding: Parameters<typeof photoDoor>[1], offline = false) => {
     root.querySelector('.Drop_Zone')!.dispatchEvent(event)
     ok(event.defaultPrevented)
   }
-  return { open, check, choose, paste, root, draft: () => draft }
+  return {
+    open,
+    check,
+    choose,
+    paste,
+    root,
+    draft: () => saved.values().next().value ?? null,
+    connect: (value: boolean) => {
+      online = value
+    },
+    requests: () => requests,
+  }
 }
 
 test('a photo form keeps the receipt on reload, asks for consent and forgets it after checkout', async () => {
@@ -129,19 +149,35 @@ test('a photo form keeps the receipt on reload, asks for consent and forgets it 
   }
 })
 
-test('a lost connection opening the queue keeps a pasted photo for retry', async () => {
-  let { root, open, paste } = form({
-    fetch: () => {
-      throw Error('The photo has no consent')
-    },
-  }, true)
+test('offline photo selection survives a reload and stays private on a shared browser', async () => {
+  let { root, open, paste, connect, check, requests } = form({
+    fetch: () =>
+      Promise.resolve(Response.json({
+        eid: blob,
+        attachment,
+        url: '',
+        mime: file.type,
+        bytes: file.size,
+      })),
+  })
+  connect(false)
   let page = open()
   try {
     paste(file)
-    await assertRejects(() => page.value(), Error, 'retry')
-    root.querySelector<HTMLButtonElement>('button')!.click()
+    await assertRejects(() => page.value(), Error, 'permission')
+    page.close()
+    page = open(mint())
+    equal(await page.value(), undefined)
+    equal(root.querySelector('img'), null)
+    page.close()
+    page = open()
     await assertRejects(() => page.value(), Error, 'permission')
     ok(root.querySelector('img[alt="cat.png"]'))
+    equal(requests(), 0)
+    connect(true)
+    check(true)
+    equal((await page.value())?.photos, [attachment])
+    equal(requests(), 1)
   } finally {
     page.close()
   }
@@ -226,6 +262,17 @@ test('the public door binds each upload to the browser and keeps reads, claims a
     )
   }
   equal((await send('POST', 'blob/' + blob, other)).status, 403)
+  let path = 'photos/' + draft + '/blob/' + blob
+  let stale = new Request(base + path, {
+    method: 'POST',
+    headers: {
+      origin: base.slice(0, -1),
+      'x-yak-via': other,
+      'x-photo-scope': scope(via),
+      'x-photo-consent': 'yes',
+    },
+  })
+  equal((await photoDoor(stale, app, path)).status, 403)
   equal((await send('POST', 'blob/' + blob, via, '')).status, 403)
   equal((await send('GET', 'image/' + attachment)).status, 404)
   equal((await send('POST', 'claim')).status, 404)

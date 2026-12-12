@@ -34,6 +34,7 @@ let leaf = (id: string, position: number, more: Partial<Leaf> = {}): Leaf => ({
 let settings = {
   preview: false,
   photos: true,
+  photoScope: 'owner',
   styles: ['pencil', 'ink'].map((id) => ({
     entity: { eid: id },
     doc: { title: id },
@@ -833,8 +834,8 @@ test('polling for art preserves the photo picker and opening another book clears
     undefined,
     {},
     false,
-    (container, base, key) =>
-      photoPicker(container, base, key, {
+    (container, base, key, scope) =>
+      photoPicker(container, base, key, scope, {
         localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
         indexedDB: {} as IDBFactory,
         fetch: () => {

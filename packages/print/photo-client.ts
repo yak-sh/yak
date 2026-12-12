@@ -49,6 +49,7 @@ export let photoPicker = (
   container: HTMLElement,
   base: string,
   key: string,
+  scope: string,
   browser: Browser = globalThis,
   count: number = COUNT,
 ): PhotoPicker => {
@@ -62,20 +63,18 @@ export let photoPicker = (
     if (url) URL.revokeObjectURL(url)
     previews.delete(id)
   }
-  let name = 'book-photos:' + base + ':' + key
+  let name = 'book-photos:' + scope + ':' + key
   let agreed = false, error = ''
   let life = new AbortController()
   let { signal } = life
   let pending: Promise<void> | undefined
-  let unsaved: File[] = []
   let state: ReturnType<typeof open> | undefined
   let open = (draft: string) => {
     let url = base + 'photos/' + draft + '/'
-    let group: string
     let send = (path: string, init: RequestInit) => {
       if (!agreed && init.method != 'DELETE') throw new Error(permission)
       let headers = new Headers(init.headers)
-      headers.set('x-photo-group', group)
+      headers.set('x-photo-scope', scope)
       headers.set('x-photo-consent', 'yes')
       return request(browser.fetch, url + path, { ...init, headers })
     }
@@ -84,10 +83,7 @@ export let photoPicker = (
       // A paste or drop can precede consent. Queue it on this device only.
       online: () => agreed && globalThis.navigator?.onLine !== false,
       indexedDB: browser.indexedDB,
-      scope: async (signal) => {
-        group = (await request(browser.fetch, url + 'scope', { signal })).group
-        return 'book:' + group
-      },
+      scope: 'book:' + scope + ':' + draft,
       ask: send,
       report: failed,
     })
@@ -113,16 +109,7 @@ export let photoPicker = (
   }
   let choose = async (files: File[]) => {
     let { queue, watch, draft } = state ??= open(mint())
-    try {
-      await queue.ready
-    } catch {
-      // This browser cannot name its private queue until the app confirms
-      // its scope. Keep the selection for retry if that first read failed.
-      unsaved.push(...files)
-      throw new Error(
-        'Couldn’t open your photo draft. Keep this page open and retry to save your photos.',
-      )
-    }
+    await queue.ready
     let bytes = watch.value.reduce((sum, row) => sum + row.upload.bytes, 0)
     if (
       files.length + watch.value.length > count ||
@@ -152,13 +139,9 @@ export let photoPicker = (
   }
 
   let add = (files: File[]) => {
-    if (!files.length && !unsaved.length) return
+    if (!files.length) return
     error = ''
-    wait(() => {
-      let batch = unsaved.concat(files)
-      unsaved = []
-      return choose(batch)
-    })
+    wait(() => choose(files))
   }
   let paste = (event: ClipboardEvent) => {
     let files = Array.from(event.clipboardData?.files ?? [])
@@ -241,7 +224,7 @@ export let photoPicker = (
           multiple: count - rows.length > 1,
           'aria-label': 'Choose reference photos',
           hint,
-          disabled: !!pending || !!unsaved.length,
+          disabled: !!pending,
           onChange: chooseFiles,
         }),
         rows.length > 0 &&
@@ -265,14 +248,8 @@ export let photoPicker = (
           }),
           permission,
         ),
-        unsaved.length > 0 && h(Button, {
-          type: 'button',
-          disabled: !!pending,
-          onClick: () => add([]),
-        }, 'Retry'),
         error && h(ErrorNotice, {
           onDismiss: () => {
-            unsaved = []
             error = ''
             draw()
           },
@@ -338,7 +315,6 @@ export let photoPicker = (
         queue.close()
         state = undefined
       }
-      unsaved = []
       previews.forEach((_, id) => forget(id))
       agreed = false
       error = ''
@@ -348,7 +324,6 @@ export let photoPicker = (
       life.abort(
         new Error('The book was closed. Reopen it to continue the upload.'),
       )
-      unsaved = []
       previews.forEach((_, id) => forget(id))
       state?.queue.close()
       face.close()

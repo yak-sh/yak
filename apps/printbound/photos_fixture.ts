@@ -21,10 +21,12 @@ export let upload = async (
   let root = '/photos/' + draft + '/'
   let { group } = await (await visit(root + 'scope', { headers: visitor }))
     .json()
+  let { photoScope } =
+    await (await visit('/author?book=new', { headers: visitor })).json()
   let { attachment } = await uploading(async (path, init) => {
     let headers = new Headers(init.headers)
     for (let [key, value] of Object.entries(visitor)) headers.set(key, value)
-    headers.set('x-photo-group', group)
+    headers.set('x-photo-scope', photoScope)
     headers.set('x-photo-consent', 'yes')
     if (init.body instanceof Blob) {
       headers.set('content-length', String(init.body.size))
