@@ -27,7 +27,13 @@ test('Resend sends every reader in one request with the reply address and thread
     },
   })
   // A Resend API UUID cannot match In-Reply-To. Never store it as Message-ID.
-  equal(await sender.send(message), {})
+  equal(
+    await sender.send({
+      ...message,
+      unsubscribe: 'https://books.example/leave',
+    }),
+    {},
+  )
   equal(requests.length, 1)
   let [url, init] = requests[0]
   equal(url, 'https://mail.test/emails')
@@ -45,6 +51,8 @@ test('Resend sends every reader in one request with the reply address and thread
     headers: {
       'In-Reply-To': '<prior@example.com>',
       References: '<prior@example.com>',
+      'List-Unsubscribe': '<https://books.example/leave>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     },
   })
 })

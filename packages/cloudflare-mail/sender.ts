@@ -40,7 +40,7 @@ export type Payload = {
   text: string
   /** the body as HTML */
   html: string
-  /** threading and automatic reply headers */
+  /** extra headers from the portable sender */
   headers?: Record<string, string>
 }
 
@@ -48,19 +48,22 @@ export type Payload = {
  * A message → the Email Sending payload. Pure, so a test asserts on it without
  * a network anywhere.
  */
-export let payload = (m: Message): Payload => ({
-  from: { address: m.from, name: m.name ?? m.from.split('@')[0] },
-  to: [m.to].flat(),
-  ...(m.cc ? { cc: [m.cc] } : {}),
-  ...(m.bcc?.length ? { bcc: m.bcc } : {}),
-  reply_to: m.replyAddress ?? m.from,
-  subject: m.subject,
-  text: m.text,
-  // The builder requires nonempty text or HTML. A subject-only letter has
-  // an empty visible body, not an invalid request (T-64121's real probe).
-  html: m.html || (m.text ? '' : '<div></div>'),
-  ...(m.replyTo || m.automatic ? { headers: mailHeaders(m) } : {}),
-})
+export let payload = (m: Message): Payload => {
+  let headers = mailHeaders(m)
+  return {
+    from: { address: m.from, name: m.name ?? m.from.split('@')[0] },
+    to: [m.to].flat(),
+    ...(m.cc ? { cc: [m.cc] } : {}),
+    ...(m.bcc?.length ? { bcc: m.bcc } : {}),
+    reply_to: m.replyAddress ?? m.from,
+    subject: m.subject,
+    text: m.text,
+    // The builder requires nonempty text or HTML. A subject-only letter has
+    // an empty visible body, not an invalid request (T-64121's real probe).
+    html: m.html || (m.text ? '' : '<div></div>'),
+    ...(headers ? { headers } : {}),
+  }
+}
 
 /** The part of `fetch` this file uses — satisfied by the web `fetch` and by a
  * Worker's. */

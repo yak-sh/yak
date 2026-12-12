@@ -1,7 +1,7 @@
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
-import { toBase64url } from '@yaks/fp'
-import { gmailPoll, gmailSender, gmailStart } from './gmail.ts'
+import { fromBase64url, toBase64url } from '@yaks/fp'
+import { gmailLetter, gmailPoll, gmailSender, gmailStart } from './gmail.ts'
 
 let primary = 'mailer@workspace.example'
 let mailFrom = 'tester@example.net'
@@ -10,6 +10,31 @@ let raw = toBase64url(new TextEncoder().encode(
   `From: ${mailFrom}\r\nTo: ${primary}\r\nSubject: Test\r\n\r\nBody\r\n`,
 ))
 let at = (days: number) => new Date(Date.UTC(2026, 11, days)).toISOString()
+
+test('Gmail includes one-click unsubscribe alongside automatic reply headers', () => {
+  let raw = gmailLetter({
+    from: primary,
+    to: mailFrom,
+    subject: 'Guide',
+    text: 'Welcome',
+    html: '<p>Welcome</p>',
+    automatic: true,
+    replyTo: ' prior@example.net\r\n',
+    unsubscribe: 'https://books.example/leave',
+  })
+  let headers =
+    new TextDecoder().decode(fromBase64url(raw)).split('\r\n\r\n')[0]
+  assertStringIncludes(headers, 'In-Reply-To: <prior@example.net>')
+  assertStringIncludes(headers, 'Auto-Submitted: auto-replied')
+  assertStringIncludes(
+    headers,
+    'List-Unsubscribe: <https://books.example/leave>',
+  )
+  assertStringIncludes(
+    headers,
+    'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
+  )
+})
 
 test('Gmail recovers expired history without reading mail from before activation', async () => {
   let calls: string[] = []

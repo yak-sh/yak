@@ -30,6 +30,7 @@ let limited = (err: unknown) =>
 export let bound = (mail?: Binding): Sender => ({
   send: async (m) => {
     if (!mail) throw new Error('this deploy has no mail binding')
+    let headers = mailHeaders(m)
     let sent = await mail.send({
       from: m.name ? { name: m.name, email: m.from } : m.from,
       to: m.to,
@@ -39,7 +40,7 @@ export let bound = (mail?: Binding): Sender => ({
       subject: m.subject,
       text: m.text,
       html: m.html,
-      ...(m.replyTo || m.automatic ? { headers: mailHeaders(m) } : {}),
+      ...(headers ? { headers } : {}),
     }).catch((err) => {
       throw limited(err)
         ? new Unsent(`not sent: ${(err as Error).message}`)

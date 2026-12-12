@@ -1,6 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { cloudflare, type Fetch, payload } from './sender.ts'
+import { bound } from './binding.ts'
 import { senders } from './graph.ts'
 import { type Message, Unsent } from '@yaks/host/senders'
 
@@ -25,6 +26,23 @@ test('payload: the display name is the local part; a reply carries headers', () 
     'In-Reply-To': '<a1@x.example>',
     References: '<a1@x.example>',
   })
+})
+
+test('Cloudflare carries one-click unsubscribe through REST and the binding', async () => {
+  let letter = { ...m, unsubscribe: 'https://books.example/leave?t=abc' }
+  let seen: unknown
+  await bound({
+    send: (sent) => {
+      seen = sent.headers
+      return Promise.resolve({})
+    },
+  }).send(letter)
+  let headers = {
+    'List-Unsubscribe': '<https://books.example/leave?t=abc>',
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  }
+  assertEquals(seen, headers)
+  assertEquals(payload(letter).headers, headers)
 })
 
 let answers = (body: string, status = 200): [Fetch, string[]] => {

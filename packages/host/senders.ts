@@ -29,18 +29,25 @@ export type Message = {
   replyTo?: string
   /** the address replies go to, when different from the sender */
   replyAddress?: string
+  /** HTTPS URL to unsubscribe this recipient with one click (RFC 8058) */
+  unsubscribe?: string
 }
 
-/** The extra headers a sender adds for threading and automatic replies. */
-export let mailHeaders = (m: Message): Record<string, string> | undefined =>
-  m.replyTo || m.automatic
-    ? {
-      ...(m.replyTo
-        ? { 'In-Reply-To': `<${m.replyTo}>`, References: `<${m.replyTo}>` }
-        : {}),
-      ...(m.automatic ? { 'Auto-Submitted': 'auto-replied' } : {}),
-    }
-    : undefined
+let bracketed = (value: string) => `<${value.replace(/[\r\n]+/g, ' ').trim()}>`
+
+/** Extra headers for threading, automatic replies and list subscriptions. */
+export let mailHeaders = (m: Message): Record<string, string> | undefined => {
+  let headers: Record<string, string> = {}
+  if (m.replyTo) {
+    headers['In-Reply-To'] = headers.References = bracketed(m.replyTo)
+  }
+  if (m.automatic) headers['Auto-Submitted'] = 'auto-replied'
+  if (m.unsubscribe) {
+    headers['List-Unsubscribe'] = bracketed(m.unsubscribe)
+    headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'
+  }
+  return Object.keys(headers).length ? headers : undefined
+}
 
 /** What a sender reports about a message it accepted. */
 export type Receipt = {

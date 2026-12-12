@@ -1,4 +1,4 @@
-import type { Binding } from '@yaks/cloudflare-mail/binding'
+import { type Binding, bound } from '@yaks/cloudflare-mail/binding'
 import type { Graph } from '@yaks/graph'
 import { html, text } from '@yaks/mail'
 import { caught } from '@yaks/workerd/defects'
@@ -26,11 +26,6 @@ Those prices hold up to 48 pages — the classic picture-book length is 32 — a
 — PrintBound`,
 }
 
-let headers = (url: string) => ({
-  'List-Unsubscribe': `<${url}>`,
-  'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-})
-
 // Both the guide and the launch announcement go to one subscriber at a time.
 export let letter = (
   to: Subscriber,
@@ -48,8 +43,8 @@ Yak Shaving LLC, 971 S Centerville Rd #2009, Sturgis, MI 49091`
   return {
     from,
     to: to.email,
-    replyTo: hello,
-    headers: headers(url),
+    replyAddress: hello,
+    unsubscribe: url,
     subject,
     text: text(body + '\n\n' + footer),
     html:
@@ -77,12 +72,13 @@ export let sweepGuideEmails = async (g: Graph, env: Mail, now = Date.now()) => {
     if (owed.length) console.warn(`Guide email is off, ${owed.length} waiting`)
     return 0
   }
+  let sender = bound(env.EMAIL)
   let sent = 0
   for (let to of owed) {
     let { email, unsubscribe_token } = to
     if (!await claimGuideEmail(g, email, now, unsubscribe_token)) continue
     try {
-      await env.EMAIL.send(letter(to, guide, env.EMAIL_FROM || hello))
+      await sender.send(letter(to, guide, env.EMAIL_FROM || hello))
       sent++
     } catch {
       caught(new Error('Guide delivery failed'), { service: 'printbound' })

@@ -2,6 +2,7 @@ import PostalMime from 'postal-mime'
 import { fromBase64url, toBase64, toBase64url } from '@yaks/fp'
 import {
   type Incoming,
+  mailHeaders,
   type Message,
   type Sender,
   Undeliverable,
@@ -34,13 +35,9 @@ export let gmailLetter = (m: Message, id?: string): string => {
     `Subject: ${word(line(m.subject))}`,
     ...(id ? [`Message-ID: <${id}>`] : []),
     ...(m.replyAddress ? [`Reply-To: ${line(m.replyAddress)}`] : []),
-    ...(m.automatic ? ['Auto-Submitted: auto-replied'] : []),
-    ...(m.replyTo
-      ? [
-        `In-Reply-To: <${line(m.replyTo)}>`,
-        `References: <${line(m.replyTo)}>`,
-      ]
-      : []),
+    ...Object.entries(mailHeaders(m) ?? {}).map(([key, value]) =>
+      `${key}: ${value}`
+    ),
     'MIME-Version: 1.0',
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ]

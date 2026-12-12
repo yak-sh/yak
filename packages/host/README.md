@@ -170,7 +170,10 @@ built from its own options. One name has one sender: two parties lending a name
 fail composition. `afresh(build)` (`@yaks/host/senders`) makes a sender that
 builds again at every use, and says through `waiting()` why it cannot send yet,
 so a letter waits for a credential instead of bouncing. `Message.id` is the
-caller's letter UUID, for an asynchronous receipt. `Incoming` is a
+caller's letter UUID, for an asynchronous receipt. A list message can set
+`Message.unsubscribe` to the recipient's HTTPS unsubscribe URL. Senders use
+`mailHeaders(message)` from `@yaks/host/senders` for the paired one-click
+unsubscribe headers, threading and automatic replies. `Incoming` is a
 provider-neutral letter with headers, text and attachments; its provider
 supplies the receiving server's verdicts separately from the author's headers:
 `verified` is DKIM, unset where nobody checked, and `vouched` is DMARC passing
