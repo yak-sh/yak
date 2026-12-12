@@ -40,6 +40,7 @@ import { lookup } from 'node:dns/promises'
 import { account } from './account.ts'
 import { rpc, zone } from './api.ts'
 import { homeOf, push, sentTexts, type Target, versions } from './push.ts'
+import { making } from './make.ts'
 import {
   blobs,
   carrying,
@@ -542,6 +543,7 @@ export let box = (
       return await push(rpc(at.bearer), files, to, {
         ...await versions(homeOf(host.config.db), key),
         message,
+        make: making,
         review: false,
         keep: to.keep,
         sent: sentTexts(homeOf(host.config.db)),

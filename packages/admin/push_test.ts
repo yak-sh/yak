@@ -14,6 +14,7 @@ import {
   sentTexts,
   versions,
 } from './push.ts'
+import type { Making } from './make.ts'
 
 type Args = Record<string, unknown> & { files?: File[] }
 
@@ -106,6 +107,11 @@ let platform = (
             files: paths.map((path) => ({ path })),
           },
       )
+    } else if (a.op == 'read' && a.encoding == 'base64') {
+      let f = files.get(String(a.path))
+      if (!f) return no(`no file ${a.path}`)
+      let base64 = 'base64' in f ? f.base64 : btoa(f.content)
+      return ok('bytes', { base64, offset: a.offset, next_offset: null })
     } else if (a.op == 'read') {
       let f = files.get(String(a.path))
       if (!f || !('content' in f)) return no(`no file ${a.path}`)
@@ -349,6 +355,31 @@ test('a push leaves the app holding exactly the directory, released once', async
   assertEquals(p.deployed, ['mail'])
   assertEquals(p.writes, [['new.js']])
   assertEquals(said[0], 'wrote 1 file, deleted old.js')
+})
+
+test('a release adds what its make.ts makes from its files and the pictures it holds', async () => {
+  let shop = new Map([[
+    'cover.png',
+    fileOf('cover.png', new Uint8Array([1, 2])),
+  ]])
+  let p = platform({ shop })
+  let ran: unknown[] = []
+  let make: Making = async (module, files, have) => {
+    ran.push([module, files.map((f) => f.path)])
+    return [{
+      path: 'shot.png',
+      bytes: new Uint8Array([...await have('cover.png'), ...await have('a')]),
+    }]
+  }
+  await push(p.ask, [file('a'), file('make.ts')], { app: 'shop' }, { make })
+  assertEquals(ran, [['make.ts', ['a', 'make.ts']]])
+  assertEquals(p.held('shop'), ['a', 'cover.png', 'shot.png'])
+  assertEquals(
+    shop.get('shot.png'),
+    fileOf('shot.png', new Uint8Array([1, 2, 97])),
+  )
+  await push(p.ask, [file('a')], { app: 'shop' }, { make })
+  assertEquals(ran.length, 1)
 })
 
 test('a new app is made with the title and access the push names', async () => {

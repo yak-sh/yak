@@ -6,6 +6,7 @@ import { custom, extra, money, pricing } from '../offer.ts'
 import { Head } from './frame.ts'
 import { SendForm } from './send.ts'
 import { Band, Bookshot, Copy, Hero } from './parts.ts'
+import { SHOTS } from './shots.ts'
 import garden from '../look/garden.css' with { type: 'text' }
 
 let HARDCOVER = money(pricing.hardcover), SOFTCOVER = money(pricing.paperback)
@@ -544,7 +545,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
         h(
           'div',
           { class: 'Rates' },
-          [[
+          ([[
             CUSTOM,
             'We make your book.',
             '9 × 7 in',
@@ -552,6 +553,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             `${MAKING} to make your book plus ${EXTRA} a copy, so extra copies are ${EXTRA} each.`,
             'make-your-book',
             'Start my book',
+            SHOTS.hardcover,
           ], [
             HARDCOVER,
             'Print your hardcover.',
@@ -560,6 +562,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             `Extra copies from ${EXTRA} each.`,
             '#pdf',
             'Upload a PDF',
+            SHOTS.hardcover,
           ], [
             SOFTCOVER,
             'Print your paperback.',
@@ -568,10 +571,20 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             `Extra copies from ${EXTRA_PAPERBACK} each.`,
             '#chat',
             'Print from chat',
-          ]].map(([price, kind, size, note, more, path, link]) =>
+            undefined,
+          ]] as const).map((
+            [price, kind, size, note, more, path, link, shot],
+          ) =>
             h(
               'article',
               { key: kind },
+              shot && h('img', {
+                src: to(shot.file),
+                width: shot.width,
+                height: shot.width,
+                loading: 'lazy',
+                alt: 'Maya & the Moon Garden as a 9 × 7 hardcover.',
+              }),
               h('h3', {}, kind),
               h(
                 'p',

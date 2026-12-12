@@ -95,7 +95,9 @@ of the kit's roles (`look/spellbound.css`), a skin laid over the kit's parts
 the kit, skin and part styles in cascade order on public pages and in the
 studio. The theme stays linked at its content-addressed URL so the browser can
 reuse it and its fonts. The fonts (`fonts/`) and pictures (`img/`, `og.png`) are
-released as app assets (`apps/.gitignore`).
+released as app assets (`apps/.gitignore`). The pricing cards' pictures are made
+as the app is released (`make.ts`): each product in `site/shots.ts` drawn as a
+printed book from the sample cover, `img/cover.webp`.
 
 The initial fixture preview is explicit and makes no paid model or print calls.
 `bin/print-previews.ts` provisions typography and preview settings as artifacts.

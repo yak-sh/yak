@@ -29,6 +29,14 @@
 // holds, so the next release takes it again; only a checkout that has the
 // bytes changes it. The app's own `icon.png` is kept in git like code.
 //
+// An app that has a `make.ts` makes files when it is released (./make.ts): its
+// default export is given each of the app's files by path, from the release
+// or, for a picture git does not keep, the copy the app holds, and what it
+// returns is released with the app's files, so a picture derived from the
+// app's own (a storefront's product shots) is made once per release, never on
+// a request. `make.ts` runs on the box that releases and is not the app's, so
+// it is not sent.
+//
 // The one file the app holds that git need not is the package-lock.json the
 // compile writes beside a package.json (workers/yak esbuild.ts): it pins what
 // the deploy installed, so a push keeps it while its package.json is pushed,
@@ -41,6 +49,10 @@ import { dirname } from 'node:path'
 import { CallError } from '@yaks/tools/errors'
 import { type Reply, saidBy, valueOf } from './api.ts'
 import { merge } from './merge.ts'
+import { decodeBase64, encodeBase64, type Making } from './make.ts'
+
+/** Where an app keeps what it makes as it is released (./make.ts). */
+export let MAKE = 'make.ts'
 
 /** One file as app_files takes it. */
 export type File = { path: string; content: string } | {
@@ -125,6 +137,9 @@ export type PushOptions = {
    * platform change, whatever checkout or account sent them. */
   sent?: Sent
   remember?: (version: number) => void | Promise<void>
+  /** What runs an app's make.ts (./make.ts `making`); without it, an app's
+   * make.ts makes nothing. */
+  make?: Making
   wait?: number
   poll?: number
   progress?: (event: PushProgress) => void
@@ -158,28 +173,20 @@ let batches = (files: File[]): File[][] => {
 
 let utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
-let b64 = (bytes: Uint8Array) => {
-  let s = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(s)
-}
-
 /** A file's bytes as app_files takes them: text when they are UTF-8, base64
  * when they are not. */
 export let fileOf = (path: string, bytes: Uint8Array): File => {
   try {
     return { path, content: utf8.decode(bytes) }
   } catch {
-    return { path, base64: b64(bytes) }
+    return { path, base64: encodeBase64(bytes) }
   }
 }
 
 let bytesOf = (file: File) =>
   'content' in file
     ? new TextEncoder().encode(file.content)
-    : Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0))
+    : decodeBase64(file.base64)
 
 let shaOf = async (file: File) => {
   let hash = new Uint8Array(
@@ -416,6 +423,50 @@ let keepLock = async (
   }
 }
 
+// The bytes of the file the app holds at `path`, read a MiB at a time.
+let heldBytes = async (ask: Ask, at: Record<string, string>, path: string) => {
+  let parts: Uint8Array[] = []
+  for (let offset: number | null = 0; offset != null;) {
+    let value = valueOf(
+      await reply(ask, 'app_files', {
+        ...at,
+        op: 'read',
+        path,
+        encoding: 'base64',
+        offset,
+      }),
+    )
+    if (typeof value?.base64 != 'string') {
+      throw new Error(`app_files answered no bytes for ${path}`)
+    }
+    parts.push(bytesOf({ path, base64: value.base64 }))
+    offset = typeof value.next_offset == 'number' ? value.next_offset : null
+  }
+  let out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  parts.reduce((at, p) => (out.set(p, at), at + p.length), 0)
+  return out
+}
+
+// `local` with what its make.ts makes from it, each made file in place of
+// any file of its path.
+let made = async (
+  ask: Ask,
+  at: Record<string, string>,
+  local: File[],
+  making: Making,
+) => {
+  let by = new Map(local.map((f) => [f.path, f]))
+  let files = await making(MAKE, local, async (path) => {
+    let f = by.get(path)
+    return f ? bytesOf(f) : await heldBytes(ask, at, path)
+  })
+  let out = new Set(files.map((f) => f.path))
+  return [
+    ...local.filter((f) => !out.has(f.path)),
+    ...files.map((f) => fileOf(f.path, f.bytes)),
+  ].sort((a, b) => a.path < b.path ? -1 : 1)
+}
+
 /**
  * Make the app hold exactly `local`, released as a version, along with each
  * picture, PDF, font or sound it holds that `local` lacks. An app
@@ -490,6 +541,10 @@ let pushing = async (
     ? opts.base
     : held.version
   if (base != opts.base) await opts.remember?.(base)
+  if (opts.make && local.some((f) => f.path == MAKE)) {
+    local = await made(ask, at, local, opts.make)
+  }
+  local = local.filter((f) => f.path != MAKE)
   opts.progress?.({ phase: 'hash', state: 'start', count: local.length })
   let hashes = await Promise.all(local.map(shaOf))
   let checkout = opts.checkout

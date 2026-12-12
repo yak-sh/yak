@@ -118,6 +118,7 @@ import {
   type Target,
   versions,
 } from './push.ts'
+import { making } from './make.ts'
 import { fileHistory, saveCarried, workingSource } from './git-files.ts'
 import { errors, tail } from './logs.ts'
 import { observe } from './observed.ts'
@@ -1217,6 +1218,7 @@ export let runs = (
       let lines = await push(rpc(at.bearer), files, to, {
         ...known,
         message,
+        make: making,
         checkout: {
           earlier: async function* (path) {
             if (source) {

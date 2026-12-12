@@ -769,6 +769,15 @@ body:has(.Moon) .Mast .Button-go:is(:hover,:focus,:active) {
 .Rates article + article {
   border-left: 1px solid #cebc9a;
 }
+.Rates img {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  margin: 0 auto .4rem;
+  mix-blend-mode: multiply;
+  mask-image: radial-gradient(closest-side,#000 80%,transparent);
+}
 .Rates h3 {
   margin: 0;
   font-size: 1.4rem;
