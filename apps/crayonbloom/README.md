@@ -1,96 +1,88 @@
 # CrayonBloom
 
-A parent’s saved idea, editable story and personal shelf on yaks.app. The source
-style library, character reference prompts and age profiles are ported from
-`coloring-book-maker` at `2250bce`. Puzzles are seeded pure geometry; Letter
-printables are free. A finished print edition is laid out by @yaks/print, then
-reviewed before its destination quote and CrayonBloom's own checkout; Lulu
-prints it, through CrayonBloom's own Lulu connection.
+CrayonBloom turns a child's idea into editable coloring pages on yaks.app.
+Parents can save a book on their shelf, download individual Letter PDFs for free
+or order an 8.5 × 11 paperback on uncoated paper.
 
-Approving the print document is a workflow step (D-467): the "Approve the print
-document" builder in `seed.json` matches a book whose
-`book_print_review.revision` (the prepared document's id) is set, and its worker
-command (`/studio/approval`, `approval.ts`) writes a decision assigned to the
-book's owner, marked `print_approval{book, revision}`. The owner answers it on
-the book's print card or in their Updates. Only an approved document is quoted;
-preparing the book again asks again.
+## Stories and illustrations
 
-The app is private. Its Worker serves the home page, public guides, blog, RSS,
-curated theme art and the studio; customer routes check the platform-vouched
-person or guest instrument before reading any book or artifact. Gallery exposure
-requires both a reviewed page and its parent’s consent. Marketing suppression
-and historical links are kept independently; this code sends no marketing mail.
+[The builders](seed.json) select the models for story suggestions and artwork.
+The studio asks GPT-6.3 Astra for six scenes, each with a short sentence and
+directions for the illustration. [The story request](story.ts) records the
+parent's idea and story as an input fingerprint. The studio applies the
+suggestion only if those inputs still match. A parent can also supply a story
+directly, with one paragraph per page.
 
-## The look
+[The drawing workflow](atelier.ts) uses GPT Image 2.6 Sunburst and the
+[shared illustration guide](../../packages/print/illustration.ts). Story scenes
+can draw independently once two references are ready.
 
-CrayonBloom wears its own design: cream paper, white pages inked round, sticker
-buttons, Fredoka over Nunito. It is made of three things under `look/`:
+1. The first book in a library style requests a **swatch**, a wordless
+   lighthouse scene shared by books in that style. Only the library style and a
+   fixed scene go into the swatch. Each page points to the style through
+   `drawing_anchor.style`.
+2. The book's own **character sheet** shows the recurring characters. The page's
+   `drawing_sheet.input` selects the sheet for this book's inputs.
 
-- `crayon.css`, the theme: the crayon box as the kit's custom properties.
-- `skin/`, a sheet laid over each `@yaks/ui` part the pages wear.
-- `parts/`, the app's own parts (`Hero`, `Sheet`, `Band`, `Mast` and the rest),
-  each a `Name.ts` beside its `Name.css`.
+[Page prompts](prompts.ts) vary the poses and expressions with the action.
+Redrawing a scene reuses the two references. Drawings already waiting on the
+first page through `drawing_anchor.page` can finish with that page as their
+style reference. A redraw moves the scene and any scenes waiting for its old
+input to the swatch.
 
-`look/links.ts` puts the kit, skin and part styles in the HTML in cascade order
-for the public pages and the studio. The linked theme keeps its font URLs
-relative to the release, so browsers can reuse the theme and fonts.
+Single coloring pages draw without references. Puzzles use seeded geometry. The
+`drawing_drawn` rule calls `coloring_keep` to save a matching image as `artwork`
+on a page or `character_art` on the book. A superseded image stays in the build
+history.
 
-The worker draws every public page from those parts (`pages/`: the frame, the
-home page, the theme pages from `themes.json`, and the kept prose in `public/`)
-and answers it as HTML. The studio is a page script (`studio.html`, `studio.ts`,
-`studio/`) drawn in the browser from the same parts.
+## Print approval and checkout
 
-The fonts (`look/fonts/`) and the home page's art (`art/`) come from the
-`coloring-book-maker` repo. Like every picture and font, they are released by
-`yak admin push` and not kept in git.
+[Printing](printing.ts) runs [@yaks/print](../../packages/print/README.md) in
+CrayonBloom's store. The prepared document's ID in `book_print_review.revision`
+triggers the approval builder. [The decision](approval.ts) belongs to the book's
+owner and appears on the print card and in Updates. A different document needs
+its own approval.
 
-## From a parent's assistant
+Only an approved document can be quoted. CrayonBloom sells the book through its
+own checkout and Lulu connection. The `print_service` row in
+[seed.json](seed.json) sets the coloring product and prices it at cost with zero
+margin. A paid order goes to the seller for review before submission to Lulu.
+Shipping dates are estimates.
 
-The commands in `vocab.json` let a parent's assistant (ChatGPT, Claude) do what
-the studio does, as the parent: `make_coloring_book` saves an idea with the
-story the assistant wrote with them, a page a paragraph, and draws it at once;
-`coloring_books` and `read_coloring_book` read the shelf and one book;
-`prepare_print`, `preparation_status`, `approve_print`, `quote_print`,
-`buy_print` and `print_progress` are the print card's steps. Each is a `worker`
-command on the studio's own action (`assistant.ts` says a book in an assistant's
-words), so the two never differ. The parent still reviews the print document and
-pays on their own pages: the answers carry those addresses.
+## Assistant commands
 
-## Drawing and stories
+The [commands](vocab.json) use the same [worker](worker.ts) as the studio. An
+assistant calls `make_coloring_book` with the story it wrote with the parent.
+Drawing starts immediately. `coloring_books` lists the shelf and
+`read_coloring_book` returns the pages and print status.
 
-The pictures and story suggestions are builders in `seed.json` (@yaks/builders),
-so the platform runs, retries and records every model call:
+`prepare_print` starts layout and `preparation_status` reports progress. The
+parent reviews the prepared document in the studio. `approve_print` records
+their answer, `quote_print` prices delivery and `buy_print` returns the checkout
+link. `print_progress` reports the order status and tracking.
 
-- Pressing Draw saves a `drawing{prompt, input, attempt}` on the book and each
-  page still needed. Puzzles are laid out at once. Single pages draw alone.
-- Stories use the
-  [shared illustration guide](../../packages/print/illustration.ts). The first
-  story in each library style requests a wordless example
-  (`swatch{prompt, attempt}`) on that style. Only the library prompt goes into
-  this shared image. The book keeps its own character sheet. Every scene draws
-  independently from the style sample (`drawing_anchor.style`) and that sheet
-  (`drawing_sheet.input`), in that order. Redraws reuse both originals.
-- Older requests keep their first-page reference until they finish. Their two
-  builders select only pages without a style reference. Redrawing a page moves
-  it and any scenes still waiting for its old input onto the shared sample.
-- The `drawing_drawn` rule asks the `coloring_keep` command to keep each image a
-  builder answers as the page's `artwork` or the book's `character_art`, for the
-  book's customer. Whether a page is drawing or failed is read off its build;
-  nothing about it is stored. A redraw is a new seed, or a new sheet `attempt`.
-- Asking for a story saves `story_request{prompt, input, ask}`; the "Suggest a
-  story" builder answers a `story_suggestion`, which the studio's next read lays
-  out as pages, unless the parent edited the idea or story meanwhile.
+## Public pages and private books
 
-The two new builders have their own IDs. Older stories keep their existing
-builder bindings when an app release adds the new seed rows.
+The worker serves the home page, guides, blog, RSS, theme art and studio.
+Customer routes verify the person or guest instrument before reading a book or
+artwork. A gallery page requires both review and the parent's consent. Marketing
+suppression and historical links are kept independently.
 
-## Running it
+[Public pages](pages/) render as HTML. [The studio](studio.ts) renders in the
+browser. Both use [the same styles](look/links.ts), with Fredoka and Nunito, the
+theme in `look/crayon.css`, overrides for @yaks/ui in `look/skin/` and
+CrayonBloom's own components in `look/parts/`. Fonts and public artwork are
+release assets kept outside git.
 
-`coloring_runtime{preview,font,printer}` configures deployment. A preview store
-keeps deterministic fixture art and stories in place of the builders, spending
-nothing on models. The builders' rows say which model draws and writes.
+## Fixture previews
 
-`bin/print-previews.ts` provisions the separate fixture apps and their licensed
-font blobs. Images, fonts and PDF examples are uploaded artifacts, never large
-git assets. Account activation, paid physical proofs and each existing domain’s
-cutover have separate owner decisions.
+[Preview setup](../../bin/print-previews.md) configures two independent settings
+in a dedicated fixture app. Set both to test the whole workflow.
+
+- `coloring_runtime.preview` supplies deterministic artwork and a four-page
+  fixture story. `coloring_runtime.font` identifies the font for puzzle PDFs.
+- `print_service.preview` supplies fixture quotes, simulates payment and seller
+  approval, and uses a fixture printer. Its receipts persist in the app's store.
+
+The studio preview flag alone leaves checkout and fulfillment unchanged. Keep
+fixture and live orders in separate apps.

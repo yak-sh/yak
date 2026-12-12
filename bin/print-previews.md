@@ -1,14 +1,14 @@
 # Print service fixture previews
 
 `deno run -A bin/print-previews.ts <config.json>` deploys both app source
-directories, uploads a private licensed font, configures deterministic preview
-adapters and connects CrayonBloom to the selected PrintBound service operations.
-It does not configure a payment account, Lulu credentials, domains or model
-keys. The service integration remains unlisted.
+directories to dedicated fixture apps and uploads a private licensed font to
+each. Each app runs `@yaks/print` with its own fixture printer and simulated
+checkout. CrayonBloom also uses fixture stories and artwork. The script leaves
+payment accounts, Lulu credentials, domains and model keys unconfigured and
+publishes the PrintBound integration as unlisted.
 
 Create two private apps under agent fixture accounts with `yak command app_new`
-and retain their returned IDs. Use different spaces to exercise cross-app
-permission. Sign in to those accounts locally with
+and retain their returned IDs. Sign in to those accounts locally with
 `yak auth yaks.app --as
 <fixture>@bot.yak.sh`. Give the setup command a local
 configuration file:
@@ -37,9 +37,6 @@ images and PDFs. The setup uses each selected account's own person as the
 fixture font's customer. A connection without a website session can name that
 person explicitly with `buyer` in its target.
 
-Both `/studio` routes use the app worker's customer interfaces. Private source
-stores remain closed to strangers; selected service operations carry the
-customer's identity separately from store membership. Quotes and receipts in
-these previews are fixtures, and preparation uses the deployed PDF raster
-boundary. Production adapters remain available for separately authorized account
-activation and physical proofs.
+Use each app's `/studio` route to test document preparation, quotes and
+receipts. Preparation uses the deployed PDF renderer. The fixture printer stores
+simulated order progress in the app's store.
