@@ -4,6 +4,9 @@ import { gallery } from './gallery.ts'
 import { bookFile } from './files.ts'
 import { story } from './story.ts'
 import { printable, printableRequest, sheet } from './printable.ts'
+import { photoDoor, referenceReady } from '@yaks/print/photos'
+import { changePhotos, checkPhotos, finishPhotos } from './photos.ts'
+import { APPROVE } from './approve.ts'
 import { atelier } from './atelier.ts'
 import { type Binding, identifier, Refusal, store, was } from '@yaks/store'
 import { who } from '@yaks/store/caller'
@@ -29,6 +32,11 @@ let reply = (value: unknown) =>
   Response.json(value ?? { ok: true }, {
     headers: { 'cache-control': 'private, no-store' },
   })
+let replyError = (error: Refusal) =>
+  Response.json({ error: { message: error.message } }, {
+    status: error.status,
+    headers: { 'cache-control': 'private, no-store' },
+  })
 // The editor polls while pages draw. Keep builder instructions and
 // references in the store, sending the parent's own words and progress.
 let editor = (book: Book) => ({
@@ -38,6 +46,7 @@ let editor = (book: Book) => ({
   page_drawing: book.page_drawing,
   page_failed: book.page_failed,
   gallery_consent: book.gallery_consent,
+  photos: book.book_photos && { count: book.book_photos.photos?.length ?? 0 },
   book_print_preparation: book.book_print_preparation,
   book_print_review: book.book_print_review,
   book_print_quote: book.book_print_quote,
@@ -90,6 +99,23 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     ) ?? new Response('Not found', { status: 404 })
   }
   let db = store(env.APP), caller = who(request)
+  let requirePhotos = async () => {
+    if (!await referenceReady(env.APP)) {
+      throw new Refusal(
+        'Photo uploads are temporarily unavailable. Try again later.',
+        503,
+      )
+    }
+  }
+  if (url.pathname.startsWith('/photos/')) {
+    try {
+      if (request.method !== 'DELETE') await requirePhotos()
+      return await photoDoor(request, env.APP, url.pathname.slice(1))
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error
+      return replyError(error)
+    }
+  }
   let old = await legacyPage(
     request,
     db,
@@ -185,6 +211,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       let styles = await db.query('.coloring_style&?doc')
       return reply({
         preview: runtime.preview,
+        photos: await referenceReady(env.APP),
         styles: styles.map(({ entity, doc }) => ({ entity, doc })),
       })
     }
@@ -330,6 +357,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     if (
       action === 'draw' || action === 'retry' || action === 'retry_character'
     ) {
+      await checkPhotos(env.APP, await engine.owned(value.id, caller))
       if (action === 'retry') await engine.retry(value.id, value.page, caller)
       if (action === 'retry_character') {
         await engine.retrySheet(value.id, caller)
@@ -356,9 +384,16 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       )
     }
     let book = await engine.owned(value.id, caller)
+    if (action === 'photos') {
+      if (value.references !== null) await requirePhotos()
+      await changePhotos(db, env.APP, book, caller, value.references)
+      return reply(editor(await engine.owned(value.id, caller)))
+    }
     if (action === 'story') return reply(await story(db, runtime)(book))
     if (action === 'approve') {
-      return reply(await answer(db, book, value.choice, value.decision))
+      let result = await answer(db, book, value.choice, value.decision)
+      if (result.choice === APPROVE) await finishPhotos(db, env.APP, book)
+      return reply(result)
     }
     if (action === 'quoting') return reply(await press.quoting(book))
     if (action === 'progress') return reply(await press.progress(book))
@@ -384,11 +419,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     return new Response('Not found', { status: 404 })
   } catch (error) {
     if (!(error instanceof Refusal)) throw error
-    // `{error: {message}}`, so a command's caller reads the refusal too.
-    return Response.json({ error: { message: error.message } }, {
-      status: error.status,
-      headers: { 'cache-control': 'private, no-store' },
-    })
+    return replyError(error)
   }
 }
 

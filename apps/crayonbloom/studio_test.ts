@@ -1,4 +1,5 @@
 import { clock, equal, ok, test } from '@yaks/testing'
+import { photoPicker } from '@yaks/print/photo-client'
 import { parseHTML } from 'linkedom'
 import { lightboxes } from '@yaks/ux/lightbox-browser'
 import { h } from 'preact'
@@ -31,6 +32,7 @@ let leaf = (id: string, position: number, more: Partial<Leaf> = {}): Leaf => ({
 })
 let settings = {
   preview: false,
+  photos: true,
   styles: ['pencil', 'ink'].map((id) => ({
     entity: { eid: id },
     doc: { title: id },
@@ -281,6 +283,7 @@ let studio = async (
   address = `https://fixture.test/studio/new/${ONE}`,
   refused: Record<string, string> = {},
   signed = false,
+  picker?: World['photoPicker'],
 ) => {
   let { document, window } = parseHTML(
     `<div id="app"${signed ? ' data-signed' : ''}><p>Opening…</p></div>`,
@@ -333,7 +336,7 @@ let studio = async (
       if (name == 'progress') {
         value = (await loads.get(body.id)!.promise).book_print_receipt?.receipt
       }
-      if (name == 'save') {
+      if (name == 'save' || name == 'photos') {
         value = await (save?.promise ?? book(body.id ?? body.draft))
       }
     } else if (name == 'settings') value = settings
@@ -365,6 +368,12 @@ let studio = async (
     loads.set(id, { promise: Promise.resolve(book(id, more)), resolve() {} })
   let world = {
     after: time.after,
+    photoPicker: picker ??
+      (() => ({
+        value: () => Promise.resolve(),
+        reset: () => Promise.resolve(),
+        close() {},
+      })),
     document,
     location,
     routes: {
@@ -773,3 +782,59 @@ test('checking the order during an edit keeps the draft and saves it', () =>
     equal(f.posts.at(-1)?.value.title, 'The next chapter')
     equal(f.$('[role=status]').textContent, 'Saved.')
   }))
+
+test('saving photos waits for the upload, attaches to the saved book and only then clears the picker', async () => {
+  let sent = {
+    draft: crypto.randomUUID(),
+    photos: ['a'.repeat(64)],
+    consent: true as const,
+  }
+  let resets = 0
+  let refused: Record<string, string> = { photos: 'Try again.' }
+  let f = await studio(undefined, refused, false, () => ({
+    value: () => Promise.resolve(sent),
+    reset: () => {
+      resets++
+      return Promise.resolve()
+    },
+    close() {},
+  }))
+  await f.amid(async () => {
+    await f.press('[data-act=photos]')
+    equal(resets, 0)
+    equal(f.$('[role=status]').textContent, 'Try again.')
+    delete refused.photos
+    await f.press('[data-act=photos]')
+    equal(f.posts.at(-1), {
+      name: 'photos',
+      value: { id: ONE, references: sent },
+    })
+    equal(resets, 1)
+  })
+})
+
+test('polling for art preserves the photo picker and opening another book clears it', async () => {
+  let f = await studio(
+    undefined,
+    {},
+    false,
+    (container, base, key) =>
+      photoPicker(container, base, key, {
+        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        indexedDB: {} as IDBFactory,
+        fetch: () => {
+          throw Error('An upload needs consent')
+        },
+      }),
+  )
+  await f.amid(async () => {
+    await f.opened(ONE, { page_drawing: true })
+    let permission = () => f.$('[data-photos] input[type=checkbox]')
+    let first = permission()
+    ok(first)
+    await f.time.advance(1500)
+    ok(permission() === first)
+    await f.opened('b')
+    ok(permission() !== first)
+  })
+})

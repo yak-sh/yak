@@ -13,6 +13,7 @@ import { placed } from '../pages/chrome.ts'
 import type { Ask, Recovering, Typed } from '../recovery.ts'
 import type { Book, Leaf, Settings } from './rows.ts'
 import { Page, type Studio } from './views.ts'
+import type { photoPicker } from '@yaks/print/photo-client'
 import type { router } from '@yaks/client/router'
 
 /** What a page stands in: a browser's own, and its draft desk. */
@@ -22,6 +23,7 @@ export type World =
     'document' | 'location' | 'fetch' | 'FormData'
   >
   & {
+    photoPicker: typeof photoPicker
     routes: Pick<ReturnType<typeof router>, 'href' | 'go' | 'start'>
     after?: (ms: number, run: () => void) => () => void
     recovery: (
@@ -54,6 +56,11 @@ export let run = async (world: World): Promise<void> => {
     printing: (() => void) | undefined,
     watching: (() => void) | undefined,
     drafts: Promise<Recovering>,
+    photos: {
+      picker: ReturnType<typeof photoPicker>
+      host: HTMLElement
+      place: string
+    } | undefined,
     recovering: Recovering
   let state: Studio = {
     place: placed(
@@ -157,6 +164,22 @@ export let run = async (world: World): Promise<void> => {
       gather: null,
     })
     let place = 'book:' + pageId
+    // Polling redraws the form. Keep the same picker and upload queue until
+    // the parent opens a different book.
+    let container = $('[data-photos]')
+    if (photos?.place !== place) {
+      photos?.picker.close()
+      photos = undefined
+      if (container) {
+        let host = document.createElement('div')
+        photos = {
+          host,
+          place,
+          picker: world.photoPicker(host, state.place.at('/'), place),
+        }
+      }
+    }
+    if (photos) container?.append(photos.host)
     recovering.bind($('[data-source]')!, place)
     recovering.field($<Typed>('[data-story-text]')!, place + ':body')
     for (let form of app.querySelectorAll<HTMLElement>('form[data-page]')) {
@@ -218,6 +241,8 @@ export let run = async (world: World): Promise<void> => {
       return
     }
     recovering.unbind()
+    photos?.picker.close()
+    photos = undefined
     pageId = null
     show({ screen: 'shelf', drawn: state.drawn + 1, settings, shelf: value })
   }
@@ -349,14 +374,49 @@ export let run = async (world: World): Promise<void> => {
     })
     routes.go('studio/book/' + next.entity.eid)
   }
+  let attach = async (
+    id: string,
+    picker: ReturnType<typeof photoPicker> | undefined,
+    required = false,
+  ) => {
+    let references = await picker?.value()
+    if (!references) {
+      if (required) throw new Error('Choose photos to save for this book.')
+      return
+    }
+    let saved = await request('photos', { id, references })
+    await picker!.reset()
+    if (pageId === id) {
+      book = saved
+      show({ book })
+    }
+  }
   /** Do what a pressed button names in `data-act`. */
   let act = async (button: HTMLButtonElement) => {
     let { act, page, kind } = button.dataset,
       id = pageId!,
       hadPages = pages.length > 0
-    if (['outline', 'draw', 'story', 'prepare'].includes(act!)) {
+    let picker = photos?.picker
+    if (
+      ['outline', 'draw', 'story', 'prepare', 'photos', 'remove_photos']
+        .includes(act!)
+    ) {
       carry()
       id = (await save()).entity.eid
+    }
+    if (act === 'remove_photos') {
+      await request('photos', { id, references: null })
+      return open()
+    }
+    if (
+      ['draw', 'story', 'photos', 'retry', 'retry_character', 'prepare']
+        .includes(act!)
+    ) {
+      await attach(id, picker, act === 'photos')
+      if (act === 'photos') {
+        tell('Your photos are saved for this book.')
+        return
+      }
     }
     if (act === 'progress' || act === 'cancel') {
       let receipt = await request(act, { id, order: button.dataset.order })
@@ -432,7 +492,8 @@ export let run = async (world: World): Promise<void> => {
     try {
       if (form.matches('[data-source]')) {
         carry()
-        await save()
+        let picker = photos?.picker
+        await attach((await save()).entity.eid, picker)
         return
       }
       if (form.matches('[data-collection-form]')) {

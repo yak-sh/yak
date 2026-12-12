@@ -16,6 +16,7 @@ import {
   type Page,
 } from './model.ts'
 import type { Runtime } from './generation.ts'
+import { finishPhotos } from './photos.ts'
 import { approved } from './approval.ts'
 import { checkoutBy } from './quote.ts'
 
@@ -244,6 +245,8 @@ export let printing = (
           'Approve the print document on this card before asking for its price.',
         )
       }
+      // A parent may have approved in Updates, outside the studio.
+      await finishPhotos(db, app, book)
       let address = value.address as Record<string, unknown> | undefined
       let quote = await service(book)('quote', {
         document: doc.id,

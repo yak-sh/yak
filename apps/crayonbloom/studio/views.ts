@@ -156,6 +156,34 @@ let AGES: [string, string][] = [
   ['13+', 'Ages 13 and up'],
 ]
 
+let Photos = ({ book, available }: { book: Book | null; available: boolean }) =>
+  h(
+    Tray,
+    { mod: 'ruled' },
+    book?.photos && h(
+      Tray.Note,
+      {},
+      book.photos.count
+        ? `${book.photos.count} photo${
+          book.photos.count === 1 ? '' : 's'
+        } saved for this book. New photos replace this set.`
+        : 'We deleted the photos after approval. Add them again if you want to redraw.',
+    ),
+    available && h('div', { 'data-photos': true }),
+    h(
+      Desk.Row,
+      {},
+      available &&
+        press('photos', book?.photos?.count ? 'Replace photos' : 'Save photos'),
+      book?.photos &&
+        press(
+          'remove_photos',
+          book.photos.count ? 'Remove photos' : 'Remove photo references',
+          { mod: 'quiet' },
+        ),
+    ),
+  )
+
 /** The idea a book is made from. Its hidden `body` carries the story, which
  * is written in the card beside it, into the same save. */
 let Idea = ({ settings, book, idea, pages }: Studio) => {
@@ -262,6 +290,8 @@ let Idea = ({ settings, book, idea, pages }: Studio) => {
       ),
       h(Form.Hint, {}, 'Your idea and story save as you type.'),
     ),
+    (settings?.photos || book?.photos) &&
+      h(Photos, { book, available: !!settings?.photos }),
   )
 }
 
@@ -424,7 +454,7 @@ export let Editor = (s: Studio) =>
       s.book && s.pages.length > 0 &&
         h(Leaves, { place: s.place, book: s.book, pages: s.pages }),
       h(Print, { place: s.place, book: s.book, signed: s.signed }),
-      s.book && h(Consent, { book: s.book }),
+      s.book && !s.book.photos && h(Consent, { book: s.book }),
     ),
   )
 

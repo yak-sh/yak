@@ -48,6 +48,7 @@ export type Book = Row & {
   approval?: { decision: string; choice?: string } | null
   book_print_quote?: { quote?: Quote }
   book_print_receipt?: { receipt?: Receipt }
+  photos?: { count: number }
   gallery_consent?: unknown
 }
 
@@ -78,5 +79,6 @@ export type Offered = { title: string; page: Leaf }
 export type Settings = {
   /** fixtures stand in for models, payments and print orders */
   preview: boolean
+  photos?: boolean
   styles: (Row & { doc: { title: string } })[]
 }

@@ -402,3 +402,39 @@ test('a puzzle-only book completes without requesting a character image', async 
   assertEquals((result.book as Book).drawing, undefined)
   assertEquals(await f.asked(), [])
 })
+
+test('each photo scene and redraw uses the same ordered originals after the style and sheet', async () => {
+  let f = await fixture()
+  let original = await f.desk.save(input, alice)
+  let id = original.entity.eid
+  let photos = [sha256('hat'), sha256('boots')]
+  await f.db.apply([{
+    entity: original.entity,
+    book_photos: { revision: sha256('set'), photos },
+  }])
+  let pages = await f.desk.outline(id, alice)
+  let { book } = await f.desk.draw(id, alice)
+  assert(fingerprint(original) !== fingerprint(book))
+  let refs = async (target: string) =>
+    (await f.requests()).filter((r) => r.target === target).map((r) =>
+      r.prompt.match(/[a-f0-9]{64}/g) ?? []
+    )
+  assertEquals(await refs(id), [photos])
+  assertEquals(await refs(style), [[]])
+  assertEquals(await refs(pages[0].entity.eid), [])
+  let sample = await f.sample()
+  await f.drawn(id)
+  let card = (await f.desk.owned(id, alice)).character_art!.blob
+  for (let p of ids(pages)) {
+    assertEquals(await refs(p), [[sample, card, ...photos]])
+    await f.drawn(p)
+  }
+  let [done] = await f.desk.pages(book)
+  assertEquals(done.artwork?.private, true)
+  let copy = await f.desk.save(input, alice)
+  await collection(f.db, f.desk).assemble(copy, [done.entity.eid], alice)
+  assertEquals((await f.desk.pages(copy))[0].artwork?.private, true)
+  await f.desk.retry(id, done.entity.eid, alice)
+  await f.desk.draw(id, alice)
+  assertEquals(await refs(done.entity.eid), [[sample, card, ...photos]])
+})

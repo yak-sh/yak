@@ -225,7 +225,7 @@
       }
     },
     "builder": {
-      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !drawing_sheet",
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !photo_drawing, !drawing_sheet",
       "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
       "immediate": true
     }
@@ -337,7 +337,65 @@
       }
     },
     "builder": {
-      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !photo_drawing, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "35d6ca53-7e79-42e6-b22b-5d1fbedbd513"
+    },
+    "doc": {
+      "title": "Draw a character sheet from the family\u2019s photos",
+      "body": "Draw once from the original references for this book."
+    },
+    "content": {
+      "body": "Original photos ($photos).\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst",
+      "zdr": true
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "max",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, photo_drawing.photos=$photos, !drawing_sheet",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "bb6dd343-c77a-4eeb-951c-9d173943cd21"
+    },
+    "doc": {
+      "title": "Draw a scene from the family\u2019s photos, sheet and style sample",
+      "body": "Draw once from the original references for this book."
+    },
+    "content": {
+      "body": "Image 1 ($swatch) shows the linework. Image 2 ($sheet) is the character sheet.\n\nOriginal photos ($photos).\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst",
+      "zdr": true
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "max",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, photo_drawing.photos=$photos, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
       "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
       "immediate": true
     }

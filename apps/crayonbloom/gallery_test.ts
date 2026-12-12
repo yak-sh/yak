@@ -59,3 +59,21 @@ test('a gallery page needs continuing consent and serves only its reviewed publi
   await assertRejects(() => published.file(page))
   await assertRejects(() => published.file(page, '480'))
 })
+
+test('a private drawing stays out of the public gallery despite review and consent', async () => {
+  let { db, binding } = memory(manifest),
+    book = crypto.randomUUID(),
+    page = crypto.randomUUID()
+  await db.apply([{
+    entity: { eid: book },
+    gallery_consent: { at: new Date().toISOString() },
+  }, {
+    entity: { eid: page },
+    coloring_page: { book, position: 1 },
+    artwork: { private: true, blob: 'a'.repeat(64) },
+    gallery_approved: { at: new Date().toISOString() },
+  }])
+  let published = gallery(db, binding)
+  assertEquals(await published.list(), [])
+  await assertRejects(() => published.file(page))
+})

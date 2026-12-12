@@ -32,9 +32,11 @@ export let checked = (value: Story): Story => {
 let prompt = (book: Book, style: Record<string, unknown>) =>
   `Write an age-appropriate illustrated coloring-book story from this parent's own idea: ${book.coloring_book.prompt}. Age range: ${book.coloring_book.age}. Character information: ${book.coloring_book.character}. Personalization: ${book.coloring_book.personalization}. Art style: ${
     style.prompt_modifier ?? ''
-  }. Available visual motifs: ${
-    style.motif_vocabulary ?? ''
-  }. Make six varied scenes forming a complete story: for each page, a specific new visual scene with its camera angle and composition, and one short sentence of the story. ${scene} In the character brief, list each recurring character's fixed features, outfit and exceptions. Respect the parent's content and style. Do not infer personal details they did not supply.`
+  }. Available visual motifs: ${style.motif_vocabulary ?? ''}. ${
+    book.book_photos
+      ? 'Photos will supply the appearance of the subjects. Keep the parent’s description as given without inventing features. '
+      : ''
+  }Make six varied scenes forming a complete story: for each page, a specific new visual scene with its camera angle and composition, and one short sentence of the story. ${scene} In the character brief, list each recurring character's fixed features, outfit and exceptions. Respect the parent's content and style. Do not infer personal details they did not supply.`
 let fixture = (book: Book): Story => ({
   character: book.coloring_book.character || book.coloring_book.prompt,
   pages: [1, 2, 3, 4].map((n) => ({

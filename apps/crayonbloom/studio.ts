@@ -1,5 +1,6 @@
 /** The studio's page script: the studio (studio/run.ts), run in this
  * browser's document with its draft desk. */
+import { photoPicker } from '@yaks/print/photo-client'
 import { recovery } from './recovery.ts'
 import { run } from './studio/run.ts'
 
@@ -18,5 +19,6 @@ await run({
   }),
   fetch,
   FormData,
+  photoPicker,
   recovery,
 })

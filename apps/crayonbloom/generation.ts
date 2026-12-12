@@ -84,7 +84,7 @@ export let keep = async (db: Store, app: Binding, take: string) => {
     return { superseded: true }
   }
   let [target] = await db.query(
-    `.entity.eid=${made.for}&?drawing&?coloring_page&?coloring_book`,
+    `.entity.eid=${made.for}&?drawing&?photo_drawing&?coloring_page&?coloring_book`,
   )
   let page = target?.coloring_page as { book: string } | undefined
   let [book] = page
@@ -103,6 +103,7 @@ export let keep = async (db: Store, app: Binding, take: string) => {
     bytes.body,
     bytes.headers.get('content-type') ?? 'image/png',
   )
+  if (page && target.photo_drawing) art.private = true
   await db.apply([{
     entity: target.entity,
     [page ? 'artwork' : 'character_art']: { ...art, input: drawing.input },

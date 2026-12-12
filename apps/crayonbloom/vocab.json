@@ -96,6 +96,10 @@
         },
         "input": {
           "type": "string"
+        },
+        "private": {
+          "description": "Photo-based pages stay off the public gallery, including copies gathered into another book.",
+          "type": "boolean"
         }
       },
       "component": true,
@@ -820,6 +824,38 @@
       "rule": true,
       "description": "Each image a drawing builder answers is kept as its page's artwork or its book's character sheet.",
       "match": "$take .built.artifact=$art, built.build=$build, +!drawing_taken; $build .build.for=$target; $target .drawing; $keep .tool.name=coloring_keep; +call.to=$keep, +call.source=$take"
+    },
+    "book_photos": {
+      "description": "A private set of original references for one book. The revision keeps finished pages printable after the originals have been deleted.",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "photos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "photo_drawing": {
+      "component": true,
+      "type": "object",
+      "properties": {
+        "photos": {
+          "description": "Ordered original photo references for the drawing, kept separately from the shared style sample.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

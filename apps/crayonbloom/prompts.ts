@@ -1,4 +1,4 @@
-import { references } from '@yaks/print/illustration'
+import { photoScene, photoSheet, references } from '@yaks/print/illustration'
 import text from './prompt-text.json' with { type: 'json' }
 import type { Book, Page, Style } from './model.ts'
 let age: Record<string, string> = {
@@ -17,6 +17,7 @@ let styleText = (style: Style) =>
 export let characterPrompt = (book: Book, style: Style) =>
   [
     styleText(style),
+    ...book.book_photos ? [photoSheet] : [],
     `Reference sheet of the main recurring characters. ${
       book.coloring_book.character || book.coloring_book.prompt
     }. ${
@@ -25,7 +26,7 @@ export let characterPrompt = (book: Book, style: Style) =>
           '.'
         : ''
     } Show each character full-body, front view, neutral pose, clearly separated on one white page.`,
-    text.SHEET_NO_TEXT,
+    book.book_photos ? 'No words or labels on the sheet.' : text.SHEET_NO_TEXT,
   ].join('\n\n')
 let emphasis = [
   'Show the action through weight and balance and where the character looks.',
@@ -45,6 +46,7 @@ export let pagePrompt = (book: Book, page: Page, style: Style) => {
     ].filter(Boolean).join(' '),
     age[book.coloring_book.age] ?? age['4-8'],
     references,
+    book.book_photos && photoScene,
     text.CHARACTER_SHEET_ANCHOR,
     `For the characters present, keep these details. ${character || prompt}`,
     personalization && `The story’s star is named ${personalization}.`,

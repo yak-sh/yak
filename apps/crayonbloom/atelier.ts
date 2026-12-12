@@ -36,6 +36,7 @@ let selected = [
   'doc',
   'coloring_book',
   'character_art',
+  'book_photos',
   'drawing',
   'book_print_review',
   'book_print_quote',
@@ -57,6 +58,15 @@ let swatchFailed = async (db: Store, style: string) => {
     `.build.for=${style}&.build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279&.build.variant=main&.failed&?build`,
   )
   return failed.some((row) => !(row.build as { stale?: boolean }).stale)
+}
+
+let originals = (book: Book) => {
+  if (book.book_photos && !book.book_photos.photos?.length) {
+    throw new Refusal(
+      'These photos were deleted after approval. Add the photos again or remove the references to redraw.',
+    )
+  }
+  return book.book_photos?.photos
 }
 
 export let atelier = (db: Store, io: AtelierIO) => {
@@ -326,6 +336,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
     },
     async retry(id: unknown, pageId: unknown, caller: Who) {
       let book = await owned(id, caller), page = await pageOf(book, pageId)
+      if (!page.coloring_page.activity) originals(book)
       if (page.page_drawing) {
         throw new Refusal(
           'This page is still drawing; completed artwork is kept while you wait.',
@@ -347,6 +358,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
       if (book.page_drawing) {
         throw new Refusal('The character sheet is still drawing.')
       }
+      originals(book)
       if (book.drawing) {
         await db.apply([{
           entity: book.entity,
@@ -361,7 +373,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
       let book = await owned(id, caller), all = await pages(book)
       if (complete(book, all)) return { book, pages: all, complete: true }
       let { look, swatch } = await style(book),
-        story = book.coloring_book.mode !== 'free',
+        story = !!book.book_photos || book.coloring_book.mode !== 'free',
         pending = all.filter((p) => !current(book, p) && !p.page_drawing),
         scenes = pending.filter((p) => !p.coloring_page.activity),
         sheet = fingerprint(book),
@@ -371,15 +383,26 @@ export let atelier = (db: Store, io: AtelierIO) => {
         prompt: string,
         extra: Bundle | Record<string, unknown> = {},
       ) => {
-        let input = inputOf(book, row),
+        let photos = originals(book),
+          input = inputOf(book, row),
           name = 'coloring_page' in row ? 'coloring_page' : 'coloring_book',
-          art = io.preview && { ...await io.preview(input), input }
+          art = io.preview &&
+            {
+              ...await io.preview(input),
+              input,
+              ...photos && name === 'coloring_page' ? { private: true } : {},
+            }
         changes.push({
           entity: row.entity,
           ...art
             ? { [name === 'coloring_page' ? 'artwork' : 'character_art']: art }
             : {
-              drawing: { prompt, input, attempt: row.drawing?.attempt ?? 0 },
+              drawing: {
+                prompt,
+                input,
+                attempt: row.drawing?.attempt ?? 0,
+              },
+              photo_drawing: photos ? { photos } : null,
               ...extra,
             },
           $was: was(row, [name]),
@@ -436,6 +459,9 @@ export let atelier = (db: Store, io: AtelierIO) => {
     },
     async consent(id: unknown, agree: boolean, caller: Who) {
       let book = await owned(id, caller)
+      if (agree && book.book_photos) {
+        throw new Refusal('Pages drawn from photos stay private.')
+      }
       await db.apply([{
         entity: book.entity,
         gallery_consent: agree ? { at: new Date().toISOString() } : null,

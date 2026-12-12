@@ -31,10 +31,20 @@ first page through `drawing_anchor.page` can finish with that page as their
 style reference. A redraw moves the scene and any scenes waiting for its old
 input to the swatch.
 
-Single coloring pages draw without references. Puzzles use seeded geometry. The
-`drawing_drawn` rule calls `coloring_keep` to save a matching image as `artwork`
-on a page or `character_art` on the book. A superseded image stays in the build
-history.
+The [studio](studio/run.ts) offers optional photo uploads when the platform has
+a private image connection with Zero Data Retention.
+[Photo references](photos.ts) belong to one book. The sheet builder receives the
+originals. Each scene and redraw receives the style sample, sheet and originals
+in that order and uses maximum quality. The studio deletes the originals when
+the parent removes or replaces the set, approves the edition, or asks for a
+price after approving in Updates. Expired references must be supplied again to
+redraw. Finished pages remain printable and stay out of the public gallery,
+including gathered copies.
+
+A single coloring page skips the sheet and swatch unless it has photos. Puzzles
+use seeded geometry. The `drawing_drawn` rule calls `coloring_keep` to save a
+matching image as `artwork` on a page or `character_art` on the book. A
+superseded image stays in the build history.
 
 ## Print approval and checkout
 

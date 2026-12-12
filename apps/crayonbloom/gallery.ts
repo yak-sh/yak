@@ -8,7 +8,9 @@ export let gallery = (db: Store, app: Binding) => {
         identifier(id)
       }&.gallery_approved&?coloring_page&?artwork&?gallery_approved`,
     ) as Page[]
-    if (!page?.artwork || !page.coloring_page) return null
+    if (!page?.artwork || page.artwork.private || !page.coloring_page) {
+      return null
+    }
     let [book] = await db.query(
       `.entity.eid=${page.coloring_page.book}&.gallery_consent`,
     )
@@ -32,7 +34,10 @@ export let gallery = (db: Store, app: Binding) => {
           : [],
       )
       for (let page of candidates) {
-        if (page.artwork && consented.has(page.coloring_page.book)) {
+        if (
+          page.artwork && !page.artwork.private &&
+          consented.has(page.coloring_page.book)
+        ) {
           rows.push({
             id: page.entity.eid,
             caption: String(

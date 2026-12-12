@@ -10,9 +10,19 @@ export type Input = {
   personalization: string
   dedication: string
 }
-export type Art = { blob: string; mime: string; hash: string; input: string }
+export type Art = {
+  blob: string
+  mime: string
+  hash: string
+  input: string
+  private?: boolean
+}
 /** What art is drawn from, as the studio saved it (vocab.json `drawing`). */
-export type Drawing = { prompt: string; input: string; attempt: number }
+export type Drawing = {
+  prompt: string
+  input: string
+  attempt: number
+}
 /** How a drawing stands, read off its build rather than stored: drawing, or
  * failed with the reason. */
 export type Drawn = {
@@ -24,6 +34,7 @@ export type Book = Bundle & Drawn & {
   doc: { title: string; body: string }
   coloring_book: Input
   character_art?: Art
+  book_photos?: { revision: string; group?: string; photos?: string[] }
   book_print_review?: { document: Record<string, unknown>; revision?: string }
   book_print_quote?: { quote: Record<string, unknown> }
   book_print_receipt?: { receipt: Record<string, unknown> }
@@ -60,6 +71,9 @@ export let fingerprint = (book: Book, page?: Page) =>
       book.coloring_book.style,
       book.coloring_book.character,
       book.coloring_book.personalization,
+      ...book.book_photos && !page?.coloring_page.activity
+        ? [book.book_photos.revision]
+        : [],
       page
         ? [
           page.coloring_page.prompt,
