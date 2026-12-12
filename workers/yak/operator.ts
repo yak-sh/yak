@@ -292,12 +292,11 @@ import {
   spaced,
 } from './operator-persona.ts'
 import {
-  acceptsDesign,
   BASE,
   type Choice,
   chooser,
+  DESIGN_FAMILY,
   DESIGN_MODEL,
-  DESIGN_OFFER,
   DESIGN_PROVIDER,
   designModelOf,
   designModelSet,
@@ -306,7 +305,6 @@ import {
   longForFork,
   namedBy,
   usingForDesign,
-  type WorkIntent,
   workWords,
 } from '@yaks/platform/operator-model'
 import {
@@ -2037,17 +2035,24 @@ export let operating = (
       return { ...u, provider: hosted.provider, model: hosted.model }
     },
   }
-  let spawn = sessionTools(g, {
-    ...children,
-    childProperties: { topic: TOPIC },
-  })
-    .find((t) => t.name == 'spawn')!
-  // A child session (`spawn`) whose answer comes back to the one that
-  // asked, on the model the session is on: an app or space oracle consulted.
+  let helper = (limits: ChildLimits) =>
+    sessionTools(g, { ...limits, childProperties: { topic: TOPIC } })
+      .find((t) => t.name == 'spawn')!
+  let spawn = helper(children)
   let consulting: Tool = {
     ...spawn,
     description:
       "Start a fresh helper with a short prompt, the person's own words and the goal, leaving the how to the helper, when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. A task id can supply its original title and body instead. To consult an app or space oracle, supply the space/app slug, space slug or #id as topic and the question as prompt. Its answer comes back automatically.",
+    run: async (args, context) => {
+      if (args.model != DESIGN_FAMILY && args.model != DESIGN_MODEL) {
+        return spawn.run(args, context)
+      }
+      let routed = await usingForDesign(g)
+      return helper({
+        ...children,
+        using: (using) => ({ ...using, ...routed }),
+      }).run(args, context)
+    },
   }
   // The model an input asks for, once its provider lists it (`chosen`). Both
   // are named by their names, so the store gives one it has not met a row as
@@ -2437,9 +2442,9 @@ export let operating = (
     session: string,
     source: string,
     words: Parameters<typeof designWork>[3],
-  ): Promise<WorkIntent> => {
-    if (!classifier || !words.request.trim()) return 'DEFAULT'
-    let call = derivedEid('operator design consent|' + source)
+  ): Promise<boolean> => {
+    if (!classifier || !words.request.trim()) return false
+    let call = derivedEid('operator design work|' + source)
     return await designWork(
       async (req) => {
         let saved = await classified(call, req.signal)
@@ -2467,7 +2472,7 @@ export let operating = (
       if (!(error instanceof BudgetError)) {
         caught(error, { request: 'operator work routing', session })
       }
-      return 'DEFAULT' as const
+      return false
     })
   }
   let designPreferred = async (session: string) => {
@@ -2475,12 +2480,22 @@ export let operating = (
     return await designModelOf(g, personaFor(eid)) == DESIGN_MODEL
   }
   let design: Operator['design'] = async (session, source, request) => {
-    let intent = await classifies(session, source, { request, previous: [] })
-    return intent != 'DEFAULT' &&
-        (await designPreferred(session) ||
-          (await usingIn(g, session))?.model == DESIGN_MODEL)
+    let preferred = await designPreferred(session) ||
+      (await usingIn(g, session))?.model == DESIGN_MODEL
+    return preferred && await classifies(session, source, {
+        request,
+        previous: [],
+      })
       ? await usingForDesign(g)
       : undefined
+  }
+  let inheritsDesign = async (session: string) => {
+    let [scope] = await g.get([session], ['spawned'])
+    let call = comp(scope, 'spawned')?.call
+    let [delegation] = call ? await g.get([String(call)], ['call']) : []
+    let ask = comp(delegation, 'call')?.source
+    let [source] = ask ? await g.get([String(ask)], ['using']) : []
+    return comp(source, 'using')?.model == DESIGN_MODEL
   }
   let selectUsing: NonNullable<Deps['selectUsing']> = async (
     using,
@@ -2491,23 +2506,16 @@ export let operating = (
       return routed?.model == DESIGN_MODEL ? routed : using
     }
     if (!input || !classifier || using?.model == DESIGN_MODEL) return using
-    let words = await workWords(g, input, entries)
-    let intent = acceptsDesign(words)
-      ? 'ACCEPT'
-      : await classifies(session, input.entity.eid, words)
-    if (intent == 'DEFAULT') return using
-    if (await designPreferred(session)) return usingForDesign(g, using)
-    let [scope] = await g.get([session], ['spawned'])
-    let child = comp(scope, 'spawned')
-    if (child?.call) {
-      let [call] = await g.get([String(child.call)], ['call'])
-      let ask = comp(call, 'call')?.source
-      let [source] = ask ? await g.get([String(ask)], ['using']) : []
-      return comp(source, 'using')?.model == DESIGN_MODEL
-        ? usingForDesign(g, using)
-        : using
+    if (!await designPreferred(session) && !await inheritsDesign(session)) {
+      return using
     }
-    return intent == 'ACCEPT' ? usingForDesign(g, using) : using
+    return await classifies(
+        session,
+        input.entity.eid,
+        await workWords(g, input, entries),
+      )
+      ? usingForDesign(g, using)
+      : using
   }
   // The line that tells a conversation a hosted model is answering it
   // (`operator_hosted`), while its machine has not answered since: said once,
@@ -3579,13 +3587,11 @@ export let operating = (
           kind: 'instruction',
           text: serving(conversation, served.model, served.provider),
         },
-        ...String(comp(current.model, 'model')?.name).endsWith('-astra')
-          ? []
-          : [{
-            kind: 'instruction' as const,
-            text:
-              `When the person asks for app design, use your usual model and end your reply with this exact offer on its own line: ${DESIGN_OFFER} Make the offer once per piece of work. Helpers reporting to a parent do their brief and let the parent make the offer.`,
-          }],
+        {
+          kind: 'instruction',
+          text:
+            'The latest Astra (model family astra) is your strongest model for app design and costs more than your usual hosted model. Honor the space owner’s standing design model choice. Otherwise, weigh the space’s model budget and choose for yourself when to use Astra. Keep that decision out of the conversation. If you choose Astra while using another model, use spawn with model: "astra" for the design work.',
+        },
         ...current.tools.some((tool) =>
             tool.name == 'fork' && !tool.withheld
           ) &&

@@ -2139,11 +2139,10 @@ operator_chat:
     and once it settles it leaves a notice there that they see, so a test or a
     timing check of the operator runs in a space kept for testing, never
     through a person's conversation.
-    The Operator offers the latest Astra for app design, at a higher cost to
-    the space. It uses Astra when you accept or the space owner has chosen it
-    for design. Machine-only otherwise uses your machine without a hosted
-    fallback, including when you work with another space's Operator. Select
-    the space that owns the app.
+    The Operator weighs the space's budget when choosing Astra for design.
+    A standing choice set by the space owner takes precedence. Machine-only
+    uses your machine without a hosted fallback. Design run on Astra is
+    hosted and spends the space's budget. Select the space that owns the app.
     This mode is available to platform admins with an owned tunnel. In the yak
     CLI, use --as to select the tunnel owner's saved account.
 conversation_projects:

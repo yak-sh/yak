@@ -24,7 +24,7 @@ import { drain } from './operator-store.ts'
 import { operating, operatorChoice } from './operator.ts'
 import { personaFor } from './operator-persona.ts'
 import { resumeWaiting } from '@yaks/platform/operator-wait'
-import { DESIGN_OFFER } from '@yaks/platform/operator-model'
+import { DESIGN_FAMILY, DESIGN_MODEL } from '@yaks/platform/operator-model'
 import { gatewayOf } from '@yaks/tunnel/hosted'
 
 // The machine: what it was asked for, the models it has no allowance left for
@@ -33,8 +33,6 @@ let box: string[] = [], spent: string[] = [], up = true
 let classifier: Model = (req) => {
   let input = req.items[0]
   let work = JSON.parse(input?.kind == 'user' ? input.text : '{}')
-  let accepted = work.request == 'Make it darker' &&
-    work.previous.includes('Yes, please.')
   let design = work.request == 'Build a film diary' ||
     work.request == 'Redesign the home page' ||
     work.request == 'Make it darker' &&
@@ -44,7 +42,7 @@ let classifier: Model = (req) => {
     model: req.model,
     items: [{
       kind: 'assistant',
-      text: accepted ? 'ACCEPT' : design ? 'DESIGN' : 'DEFAULT',
+      text: design ? 'DESIGN' : 'DEFAULT',
     }],
     usage: { input_tokens: 10, output_tokens: 1 },
   })
@@ -59,9 +57,7 @@ let serve: Model = (req) => {
     model: req.model,
     items: [{
       kind: 'assistant',
-      text: promptOf(req).includes('Build a film diary')
-        ? DESIGN_OFFER
-        : `the machine's ${req.model}`,
+      text: `the machine's ${req.model}`,
     }],
     usage: { input_tokens: 1000, output_tokens: 10 },
     cost: 5,
@@ -353,40 +349,81 @@ test('machine-only finds the caller’s sole tunneled space without a personal s
   }
 })
 
-test('design starts on the usual model, moves to Astra with assent, and routes backend work back', async () => {
+test('the Operator can choose the latest Astra and return its design on the first request', async () => {
+  let result = 'Use a compact film list and a two-column detail view.'
+  let calls: string[] = []
+  let model = operatorModel((req) => {
+    calls.push(req.model)
+    let items = req.model == 'gpt-6.3-astra' || promptOf(req).includes(result)
+      ? [{ kind: 'assistant' as const, text: result }]
+      : req.items.some((item) => item.kind == 'result')
+      ? [{ kind: 'assistant' as const, text: '(listening)' }]
+      : [{
+        kind: 'call' as const,
+        id: mint(),
+        name: 'spawn',
+        args: JSON.stringify({
+          title: 'Design the film diary',
+          prompt: 'Design the film diary layout.',
+          model: DESIGN_FAMILY,
+          report: 'resume',
+        }),
+      }]
+    return Promise.resolve({ id: mint(), model: req.model, items, cost: 0.001 })
+  })
+  let routed = operating(operatorMemory(), env, {
+    ...model,
+    providers: { openai: model.model },
+  })
+  let before = (await dir.at(family.eid))!.meter?.models ?? 0
+  let request = 'Design a layout for my film diary.'
+  let out = await chatted(routed, { person: jeff }, family, { say: request })
+  await drain(routed.store)
+  let g = routed.store.g
+  let [child] = await g.read(q`.spawned.parent=${out.session}`)
+  let lines = await transcript(g, child.entity.eid)
+  assertEquals(
+    (lines.findLast((line) => line.ask)?.ask as Comp)?.to,
+    identityEid('model', ['gpt-6.3-astra']),
+  )
+  assertEquals(calls.includes('gpt-6.3-astra'), true)
+  let chat = await transcript(g, out.session)
+  assertEquals(
+    chat.filter((line) => line.output && line.content && !line.notice)
+      .map((line) => (line.content as Comp).body)
+      .filter((text) => text != '(listening)'),
+    [result],
+  )
+  assertEquals((await dir.at(family.eid))!.meter!.models! > before, true)
+})
+
+test('the owner’s Astra choice covers design requests and helpers, with backend work on its usual model', async () => {
   let routed = operating(operatorMemory(), env, {
     ...paid,
     classifier,
     providers: { openai: paid.model },
   })
+  await routed.store.g.apply([{
+    entity: { eid: personaFor(family.eid) },
+    operator_design: { model: DESIGN_MODEL },
+  }], { trusted: true })
   let run = (say: string, args = {}) =>
     chatted(routed, { person: jeff }, family, {
       say,
       provider: 'machine-only',
       ...args,
     })
-  let before = (await dir.at(family.eid))!.meter?.models ?? 0
   let build = await run('Build a film diary')
-  let accepted = await run('Yes, please.', { task: build.task })
   let follow = await run('Make it darker', { task: build.task })
   let backend = await run('Fix the import job', { task: build.task })
   assertEquals(
-    [build, accepted, follow, backend].map(
-      (out) => [out.model, out.cost, out.status],
-    ),
+    [build, follow, backend].map((out) => [out.model, out.cost, out.status]),
     [
-      [lent.model, 0, 'settled'],
       ['gpt-6.3-astra', 0.001, 'settled'],
       ['gpt-6.3-astra', 0.001, 'settled'],
       [lent.model, 0, 'settled'],
     ],
   )
-  assertEquals((await dir.at(family.eid))!.meter!.models! > before, true)
-
-  await routed.store.g.apply([{
-    entity: { eid: personaFor(family.eid) },
-    operator_design: { model: identityEid('model', ['astra']) },
-  }], { trusted: true })
   let helper = await spawnChild(routed.store.g, backend.session, {
     prompt: 'Redesign the home page',
     report: 'record',

@@ -259,7 +259,7 @@ export let ESCALATING: Record<
   design_model_set: (a) =>
     a.model == 'astra'
       ? 'Use the latest Astra for future app design'
-      : 'Return future app design to the usual model',
+      : 'Let the Operator choose the model for each design request',
   mail_send: async (a, { known }) => {
     let to = await strangers(known, a.to)
     return to.length ? `Email ${to.join(', ')}` : undefined

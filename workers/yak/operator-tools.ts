@@ -116,7 +116,7 @@ let chat: Omit<Tool, 'title' | 'description'> = {
         'The id of an existing operator task to continue. Omit for a new request.',
       ),
       provider: str(
-        'The configured provider for this run. Use machine-only to work on your own machine with this space’s context. Astra design work uses the space budget when you accept the offer or the owner has chosen it.',
+        'The configured provider for this run. Use machine-only to work on your own machine with this space’s context. Hosted Astra design work uses the space’s model budget.',
       ),
       model: str('The model the selected provider lists for this run.'),
       effort: {
@@ -308,7 +308,7 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
             'Resume the chat or record a successful report without starting a turn.',
         },
         machine: str(
-          'A space you own whose tunnel goes to your machine, by its slug. Opted-in Astra design uses yaks.app’s sandbox.',
+          'A space you own whose tunnel goes to your machine, by its slug. Astra design work selected by the space owner or inherited from the parent’s Astra design runs in yaks.app’s sandbox.',
         ),
       },
       required: ['task', 'brief'],

@@ -35,12 +35,11 @@ it is written.
 
 ## Models and media by task
 
-For app design work, the Operator offers the latest Astra for better results at
-a higher cost to the space's model budget. The Operator and its helpers use the
-`astra` model family for that work if you accept the offer or if the space owner
-has chosen Astra for design. Otherwise, the Operator uses its usual model. Space
-owners can ask their Operator to use Astra for future design work or to go back
-to the usual model.
+The latest Astra is the Operator’s strongest model for app design and uses more
+of the space’s model budget than its usual hosted model. The Operator weighs
+that budget and decides when to use the `astra` model family. A space owner can
+set Astra as the standing choice for design or clear that setting to let the
+Operator decide per request.
 
 An agent connected to yaks.app can write and read an app's model requests and
 replies using `graph_apply` and `graph_query` scoped to that app. The same app
