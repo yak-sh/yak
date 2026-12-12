@@ -353,8 +353,9 @@ part draws which control.
   examples
 - [sandbox](https://yaks.app/docs/sandbox.md): the sandbox, a private Linux
   container for running commands and keeping files
-- [selling](https://yaks.app/docs/selling.md): accepting payments on Stripe's
-  checkout page or on a form in your app
+- [selling](https://yaks.app/docs/selling.md): accepting payments by card, Apple
+  Pay and Google Pay through Stripe, on its checkout page or a form in your app
+  (Plus plan; no PayPal or Venmo)
 - [sharing](https://yaks.app/docs/sharing.md): access settings, inviting people,
   building installable apps, publishing and installing
 - [speed](https://yaks.app/docs/speed.md): loading a page in one round trip, and
@@ -367,7 +368,7 @@ part draws which control.
 - [storage](https://yaks.app/docs/storage.md): sync, durable, pace and save for
   multiplayer state
 - [store](https://yaks.app/docs/store.md): live data and collaboration with the
-  app's store client, and signing people in
+  app's store client, and signing people in, an app's own customers included
 - [tools](https://yaks.app/docs/tools.md): commands an app declares for an agent
   to call
 - [voice](https://yaks.app/docs/voice.md): voice calls between the people in an

@@ -1,6 +1,6 @@
 ---
 name: store
-description: "Frontend Data (yaks.app). The @yaks/client frontend data API at ./api/client.js. Live reads with useAnswered and Answer, watch and subscribe, shared writes with apply, snapshots with readOnce, search, upload, digest, me, the outbox of unsaved writes, friends for the person's yaks.app friends and inviting one, morph for drawing rows in place, qr for SVG QR codes and store(base) for another app's store; the bundle of components a write sends; patching and deleting; compare-and-set with $was so two writers cannot both spend one value; read and write access; the created.by author stamp on a row; shared work queues for people and agents; seed.json seed data and store_load imports; and the HTTP endpoints underneath."
+description: "Frontend Data (yaks.app). The @yaks/client frontend data API at ./api/client.js. Live reads with useAnswered and Answer, watch and subscribe, shared writes with apply, snapshots with readOnce, search, upload, digest, me, the outbox of unsaved writes, friends for the person's yaks.app friends and inviting one, morph for drawing rows in place, qr for SVG QR codes and store(base) for another app's store; the bundle of components a write sends; patching and deleting; compare-and-set with $was so two writers cannot both spend one value; read and write access; signing an app's own customers in with yaks.app's emailed or texted code, never a passcode the app stores; the created.by author stamp on a row; shared work queues for people and agents; seed.json seed data and store_load imports; and the HTTP endpoints underneath."
 ---
 
 # Frontend Data
@@ -722,6 +722,45 @@ What `me()` returns:
   `kept` is `true` once they have installed the app and the store is theirs.
   yaks.app shows them a bar with a button that keeps it; a page can word its own
   prompt from this too.
+
+## Signing in your app's customers
+
+An app never builds a sign-in of its own. Its customers, members or not, sign in
+with yaks.app's: send them to `me().signIn` (or `e.signIn` from a refusal). They
+type their email address or a US mobile number, receive a six-digit code by
+email or text, and come back to the page signed in. The page reads who they are
+from `me().person`, and a worker from the `x-yak-person` header, which no client
+can forge (<https://yaks.app/docs/code.md>).
+
+- **Nothing to store.** The app keeps no password, passcode, PIN, session token
+  or recovery question, and runs no recovery flow. Recovery is signing in again:
+  a new phone or a forgotten device is one more code to the same address. A
+  person who adds a passkey under Profile (`https://yaks.app/manage/profile`)
+  signs in with it instead of a code. A browser stays signed in while it is
+  used, until ninety days pass without use.
+- **The first sign-in makes a free yaks.app account**, with no invitation and no
+  role in your space. A customer is not a member: what they may do in the app is
+  the app's own data. Record who owns what on the row, set from the verified
+  person (`x-yak-person` in the worker, written through `env.APP`), or give the
+  component `personal` so each person keeps their own rows
+  (<https://yaks.app/docs/components.md>). The worker checks that row before it
+  acts.
+- **A buyer is the same person.** Checkout records the signed-in buyer, so their
+  receipt and subscription follow them to another device once they sign in there
+  (<https://yaks.app/docs/selling.md>).
+- **The store learns no email address from a sign-in.** For an address to write
+  to (a reminder, a receipt), ask the customer for it in a form, and have the
+  worker keep it on their row as `email{address}`
+  (<https://yaks.app/docs/mail.md>).
+
+When a person asks for customers to sign in with a passcode, a PIN or two-factor
+sign-in, build it with yaks.app's sign-in and tell them why: each sign-in
+already proves the customer holds their email or phone, which is what a passcode
+plus a recovery code by email or text would prove, and the app never holds a
+secret to leak. A passcode kept in the app's store is readable by every editor
+and agent of the app, and a hand-written check is guessed until it opens. Never
+store a passcode, never mint a session token or cookie of the app's own, and
+never send sign-in codes from the app's worker.
 
 ## Author names on rows: `created.by`
 
