@@ -2,8 +2,10 @@
 // guide. With one, prepare the calls to the operator's image tool.
 import { dirname, resolve } from '@std/path'
 import {
+  anchored,
   guide,
   references,
+  scenery,
   wrapPrompt,
   wrapSize,
 } from '@yaks/print/illustration'
@@ -24,6 +26,7 @@ let artwork = z.object({
   interiorPages: z.number().int().positive().optional(),
   swatch: text,
   card: text,
+  world: text.optional(),
   cast: z.record(text),
   pages: z.record(z.string().regex(/^[\w-]+$/), page),
 })
@@ -67,9 +70,10 @@ let drawing = (folder: string) => (files: string[], ...parts: string[]) => ({
   prompt: [bleed, ...parts].filter(Boolean).join('\n\n'),
 })
 export let illustrations = (input: unknown, folder: string) => {
-  let { swatch, card, cast, pages, product, interiorPages } = artwork.parse(
-    input,
-  )
+  let { swatch, card, cast, pages, world, product, interiorPages } = artwork
+    .parse(
+      input,
+    )
   let { front, back, wrap, ...inside } = pages
   let spec = products[product ?? custom.product]
   let total = Object.keys(inside).length
@@ -85,15 +89,19 @@ export let illustrations = (input: unknown, folder: string) => {
       throw Error('Give the cover its title and each page its passage.')
     }
     let cover = id == 'wrap'
+    let places = world ? ['world.png'] : []
     let source = p.source ? [p.source] : []
     return {
       id,
       size: cover ? wrapSize(spec, count) : pageSize,
       page: draw(
-        [swatch, card, ...source],
+        [swatch, card, ...places, ...source],
+        ...world ? [anchored, world] : [],
         ...cover ? [wrapPrompt(spec, count, p.words)] : [sheet, references],
         source.length
-          ? 'Use image 3 only for the original idea and layout.'
+          ? `Use image ${
+            3 + places.length
+          } only for the original idea and layout.`
           : '',
         p.scene,
         ...players,
@@ -117,12 +125,13 @@ export let illustrations = (input: unknown, folder: string) => {
 }
 
 export let redraw = (input: unknown, folder: string) => {
-  let { examples, study } = book.parse(input)
+  let { examples, study, swatch, card, world } = book.parse(input)
   return {
     swatch: drawing(folder)(
       examples,
       `Draw ${study} in the art style of the attached examples. No words.`,
     ),
+    ...world && { world: drawing(folder)([swatch, card], scenery(world)) },
     pages: illustrations(input, folder),
   }
 }

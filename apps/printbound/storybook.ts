@@ -36,7 +36,7 @@ Make one page at a time at the highest image quality, about 2784 × 2176 pixels.
 
 Show each page for approval before moving on. Check the spelling and compare neighboring pages for both continuity and variety. If you can't draw with references here, supply the full prompts and attachment order for an image tool and ask for the finished pictures back.
 
-If the page count or binding changes, call storybook_guide with the final page count, product and title before drawing the cover. To draw one wraparound cover, attach the swatch first, the character sheet second, then any original photos. Add the scene, characters’ details, poses and expressions and a quiet motif from the story to this prompt.${
+If the page count or binding changes, call storybook_guide with the final page count, product and title before drawing the cover. To draw one wraparound cover, attach the swatch first, the character sheet second, the places and objects third, then any original photos. Add the scene, characters’ details, poses and expressions and a quiet motif from the story to this prompt.${
     name ? '' : ' Replace [title] with the exact book title.'
   }
 

@@ -98,3 +98,18 @@ test('a cover-only redraw uses the binding and full interior count', () => {
   equal(cover.size, wrapSize(products.picture, 97))
   ok(cover.page.prompt.includes(wrapPrompt(products.picture, 97, start.words)))
 })
+
+test('a redraw can use the book’s landmarks and props alongside the supplied layout', () => {
+  let world = 'A green springboard with three white stripes.'
+  let result = redraw({ ...book, world }, '/art')
+  let refs = ['/art/baker.png', '/art/sheet.jpg']
+  equal(result.world?.referenced_image_paths, refs)
+  ok(result.world?.prompt.includes(world))
+  let [{ page: a }, { page: b }] = result.pages
+  equal(a.referenced_image_paths, [...refs, '/art/world.png'])
+  equal(b.referenced_image_paths, [
+    ...a.referenced_image_paths,
+    '/art/layout.jpg',
+  ])
+  ok(a.prompt.includes(world) && b.prompt.includes(world))
+})

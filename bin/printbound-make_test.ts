@@ -1,4 +1,4 @@
-import { equal, ok, test, throws } from '@yaks/testing'
+import { cleanup, equal, ok, test, throws } from '@yaks/testing'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { providers } from '@yaks/openai/provider'
 import { wrapSize } from '@yaks/print/illustration'
@@ -9,11 +9,13 @@ import {
   edition,
   editorCommand,
   editorImage,
+  files,
   local,
   manuscript,
   panels,
   picture,
   sheet,
+  world,
 } from './printbound-make.ts'
 import { editorModel, type Reference, sources } from './printbound-model.ts'
 import type { Calls } from './printbound-story.ts'
@@ -23,11 +25,13 @@ let png =
 let sample = (label: string) =>
   picture(Uint8Array.from(atob(png), (c) => c.charCodeAt(0)), label)
 let page = {
-  scene: 'A mitten in the snow.',
+  scene: 'Morning light. A mitten rests under the red gate.',
   acting: { Nell: ['On tiptoes.', 'Looking down.'] },
   source: 'an-unsafe-draft.png',
 }
 let script = {
+  world:
+    'A blue mitten with a white star. A red gate with a round brass latch.',
   cast: { Nell: 'One blue boot and one green boot.' },
   front: { ...page, words: 'Nell and Midge' },
   back: 'Falling snow.',
@@ -38,6 +42,28 @@ let script = {
 }
 let book = panels(script, '/book')
 let size = wrapSize(products.hardcover, script.pages.length)
+let workspace = async () => {
+  let dir = await Deno.makeTempDir()
+  cleanup(() => Deno.remove(dir, { recursive: true }))
+  return dir
+}
+let verdict = (fix = ''): Calls<Reference> => ({ model }) =>
+  Promise.resolve({
+    id: 'review',
+    model,
+    items: [{ kind: 'assistant', text: JSON.stringify({ fix }) }],
+  })
+let artist =
+  (render: (id: string) => Calls<Reference> | undefined) => (id: string) => {
+    let model = render(id)
+    return Promise.resolve(
+      model && {
+        paint: () => Promise.resolve(model),
+        read: () => Promise.resolve(sample(id)),
+        accept: () => Promise.resolve(),
+      },
+    )
+  }
 
 let checkBrief = async (idea: object, order = idea) => {
   let photo = sample('Photo 1')
@@ -129,7 +155,7 @@ test('the paid writer and artist use the platform model with the chosen sheet an
   }
   let refs = sources(true, order, { photos: [photo], swatch, sheet })
   if (!refs.selected) throw Error('Missing the chosen sheet')
-  let generated = mint()
+  let generated = mint(), places = mint(), candidate = mint()
   let kept: string[] = []
   let saved: Bundle[][] = []
   let settled = false
@@ -159,7 +185,9 @@ test('the paid writer and artist use the platform model with the chosen sheet an
         (q.includes('.attachment.artifact')
           ? [{ attachment: { artifact: generated } }]
           : [{ reasoning: {}, content: { body: 'Thinking about the book.' } }, {
-            content: { body: JSON.stringify(script) },
+            content: {
+              body: JSON.stringify(saved.length == 1 ? script : { fix: '' }),
+            },
           }]) as T[],
       )
     },
@@ -181,18 +209,29 @@ test('the paid writer and artist use the platform model with the chosen sheet an
     written,
   )
   equal(saved.length, 1)
-  let parsed = panels(JSON.parse(written), '/book')
-  let artist = (id: string) =>
-    Promise.resolve(
-      id === '1' || id === 'wrap'
-        ? editorModel(db, book, keep, (id) => {
+  let folder = await workspace()
+  let parsed = panels(JSON.parse(written), folder)
+  let page = {
+    ...parsed,
+    series: parsed.series.filter(({ id }) => id == '1' || id == 'wrap'),
+  }
+  let model = (output?: string) =>
+    editorModel(
+      db,
+      book,
+      ({ label }) =>
+        Promise.resolve(label == 'Places and objects' ? places : candidate),
+      output
+        ? async (id) => {
           kept.push(id)
-          return Promise.resolve()
-        }, wait)
+          await Deno.writeFile(output, sample('Art').bytes, { createNew: true })
+        }
         : undefined,
+      wait,
     )
-  await artwork('sheet', parsed, refs, artist)
-  await artwork('draw', parsed, refs, artist)
+  await artwork('sheet', page, refs, folder, model)
+  await artwork('draw', page, refs, folder, model)
+  await artwork('draw', page, refs, folder, model)
   equal(
     saved.map((rows) =>
       rows.flatMap((row) =>
@@ -202,10 +241,15 @@ test('the paid writer and artist use the platform model with the chosen sheet an
     [
       [sheet, photo],
       [swatch, sheet, photo],
-      [swatch, sheet, photo],
+      [swatch, sheet, places, photo],
+      [swatch, sheet, places, photo, candidate],
+      [swatch, sheet, places, photo],
+      [swatch, sheet, places, photo, candidate],
     ],
   )
-  let [writing, drawing, cover] = saved.map((rows) => rows.at(-1)!)
+  let [writing, reference, drawing, review, cover, coverReview] = saved.map((
+    rows,
+  ) => rows.at(-1)!)
   equal(writing.using, {
     provider: 'openai',
     model: 'gpt-6.3-astra',
@@ -216,18 +260,21 @@ test('the paid writer and artist use the platform model with the chosen sheet an
     model: 'gpt-image-2.6-sunburst',
     zdr: true,
   })
+  equal(reference.using, drawing.using)
+  equal(review.using, writing.using)
   equal((drawing.sending as Comp).input, {
     size: '2784x2176',
     quality: 'max',
     output_format: 'png',
   })
   equal(cover.using, drawing.using)
+  equal(coverReview.using, review.using)
   equal((cover.sending as Comp).input, {
     size,
     quality: 'max',
     output_format: 'png',
   })
-  equal(kept, [generated, generated])
+  equal(kept, [generated, generated, generated])
 })
 
 test('a photo conversation with expired originals still uses the private writer', async () => {
@@ -258,83 +305,93 @@ test('a photo conversation with expired originals still uses the private writer'
   equal((saved.at(-1)?.using as Comp).zdr, true)
 })
 
-test('the sheet, scenes and whole wrap draw from the same originals', async () => {
-  let style = sample('Style'), card = sample('Card')
+test('the sheets, scenes and whole wrap draw from the same originals', async () => {
+  let style = sample('Style'), card = sample('Card'), places = sample('World')
   let photos = [sample('cat'), sample('den')]
   let saved: string[] = []
-  let artist = (id: string): Calls<Reference> => ({ model, items, input }) => {
-    let expected = id == 'sheet' ? [style, ...photos] : [style, card, ...photos]
+  let paint = (id: string): Calls<Reference> => ({ model, items, input }) => {
+    let expected = id == 'sheet'
+      ? [style, ...photos]
+      : id == 'world'
+      ? [style, card, ...photos]
+      : [style, card, places, ...photos]
     equal(items.slice(0, -1), expected)
     let prompt = items.at(-1)
     if (id == 'sheet') {
       ok(prompt?.kind === 'user' && prompt.text.includes(script.cast.Nell))
     }
+    if (id != 'sheet') {
+      ok(prompt?.kind === 'user' && prompt.text.includes(script.world))
+    }
     equal(input?.quality, 'max')
     saved.push(id)
     return Promise.resolve({ id, model, items: [] })
   }
-  await sheet(book, style, photos, artist('sheet'))
+  await sheet(book, style, photos, paint('sheet'))
+  await world(book, [style, card, ...photos], paint('world'))
   await draw(
     book,
-    [style, card, ...photos],
-    (id) => Promise.resolve(artist(id)),
+    [style, card, places, ...photos],
+    artist(paint),
+    verdict(),
   )
   equal(saved, [
     'sheet',
+    'world',
     ...script.pages.map((_, i) => String(i + 1)),
     'wrap',
   ])
 })
 
-test('one print-quality pass from the two fixed references, resuming past completed images', async () => {
+test('one print-quality pass from the fixed references, resuming past completed images', async () => {
   let saved: string[] = []
   await draw(
     book,
-    [sample('Style swatch'), sample('Character card')],
-    (id) =>
-      Promise.resolve(
-        id === '1' ? undefined : local(
-          providers({
-            env: (name) => name === 'OPENAI_API_KEY' ? 'test' : undefined,
-            key: () => Promise.resolve(undefined),
-            refresh: () => Promise.resolve(undefined),
-            fetch: async (url, init) => {
-              let body = await new Request(url, init).formData()
-              equal(String(url), 'https://api.openai.com/v1/images/edits')
-              equal(
-                ['model', 'quality', 'size', 'n'].map((key) => body.get(key)),
-                [
-                  'gpt-image-2.6-sunburst',
-                  'max',
-                  id == 'wrap' ? size : '2784x2176',
-                  '1',
-                ],
-              )
-              equal(body.getAll('image[]').length, 2)
-              let prompt = String(body.get('prompt'))
-              ok(!prompt.includes(page.source))
-              if (id == 'wrap') {
-                ok(prompt.includes(script.front.words))
-                ok(prompt.includes(script.back))
-                ok(prompt.includes(script.front.scene))
-                ok(prompt.includes(script.cast.Nell))
-              } else ok(prompt.includes(script.pages[Number(id) - 1].words))
-              return Promise.resolve(Response.json({
-                data: [{ b64_json: png }],
-                usage: { output_tokens: 42 },
-              }))
-            },
-            store: (bytes, media_type) => {
-              saved.push(id)
-              return Promise.resolve({
-                address: id,
-                size: bytes.length,
-                media_type,
-              })
-            },
-          }).openai,
-        ),
-      ),
+    [sample('Style swatch'), sample('Character card'), sample('Places')],
+    artist((id) =>
+      id === '1' ? undefined : local(
+        providers({
+          env: (name) => name === 'OPENAI_API_KEY' ? 'test' : undefined,
+          key: () => Promise.resolve(undefined),
+          refresh: () => Promise.resolve(undefined),
+          fetch: async (url, init) => {
+            let body = await new Request(url, init).formData()
+            equal(String(url), 'https://api.openai.com/v1/images/edits')
+            equal(
+              ['model', 'quality', 'size', 'n'].map((key) => body.get(key)),
+              [
+                'gpt-image-2.6-sunburst',
+                'max',
+                id == 'wrap' ? size : '2784x2176',
+                '1',
+              ],
+            )
+            equal(body.getAll('image[]').length, 3)
+            let prompt = String(body.get('prompt'))
+            ok(!prompt.includes(page.source))
+            if (id == 'wrap') {
+              ok(prompt.includes(script.front.words))
+              ok(prompt.includes(script.back))
+              ok(prompt.includes(script.front.scene))
+              ok(prompt.includes(script.cast.Nell))
+            } else ok(prompt.includes(script.pages[Number(id) - 1].words))
+            return Promise.resolve(Response.json({
+              data: [{ b64_json: png }],
+              usage: { output_tokens: 42 },
+            }))
+          },
+          store: (bytes, media_type) => {
+            saved.push(id)
+            return Promise.resolve({
+              address: id,
+              size: bytes.length,
+              media_type,
+            })
+          },
+        }).openai,
+      )
+    ),
+    verdict(),
   )
   equal(saved, [
     ...script.pages.map((_, i) => String(i + 1)).slice(1),
@@ -343,9 +400,115 @@ test('one print-quality pass from the two fixed references, resuming past comple
   for (let item of book.series) {
     equal(
       item.page.referenced_image_paths,
-      ['/book/swatch.png', '/book/card.png'],
+      ['/book/swatch.png', '/book/card.png', '/book/world.png'],
     )
   }
+})
+
+test('a drifted scene gets a fresh full-quality drawing from its originals, then a second review', async () => {
+  let first = { ...book, series: book.series.slice(0, 1) }
+  let fix = 'Bring back the morning light and the star on the mitten.'
+  let style = sample('Style'), cast = sample('Cast'), world = sample('Places')
+  let prompts: string[] = [], accepted: number[] = [], checked: number[] = []
+  let paint: Calls<Reference> = ({ items, input, model }) => {
+    equal(items.slice(0, -1), [style, cast, world])
+    equal(input?.quality, 'max')
+    let prompt = items.at(-1)
+    if (prompt?.kind !== 'user') throw Error('Missing brief')
+    prompts.push(prompt.text)
+    return Promise.resolve({ id: 'art', model, items: [] })
+  }
+  let inspect: Calls<Reference> = (req) => {
+    let n = checked.length + 1
+    equal(req.items.slice(0, -1), [style, cast, world, sample('Page ' + n)])
+    let prompt = req.items.at(-1)
+    ok(
+      prompt?.kind == 'user' && prompt.text.includes(script.world) &&
+        prompt.text.includes(page.scene),
+    )
+    checked.push(n)
+    return verdict(n == 1 ? fix : '')(req)
+  }
+  await draw(first, [style, cast, world], () =>
+    Promise.resolve({
+      paint: () => Promise.resolve(paint),
+      read: (n) => Promise.resolve(sample('Page ' + n)),
+      accept: (n) => {
+        accepted.push(n)
+        return Promise.resolve()
+      },
+    }), inspect)
+  equal(checked, [1, 2])
+  equal(accepted, [2])
+  equal(prompts.length, 2)
+  ok(!prompts[0].includes(fix))
+  ok(prompts[1].includes(fix) && prompts[1].includes(prompts[0]))
+})
+
+test('an interrupted review keeps the candidate and repeated drift stays out of originals', async () => {
+  let folder = await workspace()
+  let first = { ...book, series: book.series.slice(0, 1) }
+  let painted = 0
+  let render = files(folder, (output) => async ({ model }) => {
+    painted++
+    await Deno.writeFile(output, sample('Page').bytes, { createNew: true })
+    return { id: 'art', model, items: [] }
+  })
+  let run = (check: Calls<Reference>) =>
+    draw(
+      first,
+      [
+        sample('Style'),
+        sample('Cast'),
+        sample('Places'),
+      ],
+      render,
+      check,
+    )
+  await throws(() =>
+    run(({ model }) =>
+      Promise.resolve({
+        id: 'review',
+        model,
+        items: [],
+      })
+    ), /Incomplete/)
+  equal(painted, 1)
+  await throws(() => run(verdict('Restore the missing star.')), /panel 1.*star/)
+  equal(painted, 2)
+  await throws(() => Deno.stat(folder + '/originals/1.png'))
+  await Deno.copyFile(folder + '/drafts/1-2.png', folder + '/originals/1.png')
+  await run(verdict('Restore the missing star.'))
+  equal(painted, 2)
+  for (let n of [1, 2]) ok(await Deno.stat(folder + '/drafts/1-' + n + '.png'))
+})
+
+test('an older manuscript gets a reference from its scenes without rewriting the story', async () => {
+  let folder = await workspace()
+  let saved = panels({ ...script, world: undefined }, folder)
+  equal(
+    await edition(saved, (id) => Promise.resolve(id)),
+    await edition(book, (id) => Promise.resolve(id)),
+  )
+  let prompts: string[] = []
+  let make = (output?: string): Calls<Reference> => async (req) => {
+    if (!output) return verdict()(req)
+    let prompt = req.items.at(-1)
+    if (prompt?.kind != 'user') throw Error('Missing brief')
+    prompts.push(prompt.text)
+    await Deno.writeFile(output, sample('Art').bytes)
+    return { id: 'drawing', model: req.model, items: [] }
+  }
+  await artwork(
+    'draw',
+    { ...saved, series: saved.series.slice(0, 1) },
+    { selected: [sample('Style'), sample('Cast')], photos: [] },
+    folder,
+    make,
+  )
+  equal(prompts.length, 2)
+  ok(prompts[0].includes(page.scene))
+  ok(prompts[1].includes(script.pages[0].words))
 })
 
 test('prepare takes 32 full-bleed pages in reading order and one wrap', async () => {
