@@ -46,6 +46,7 @@
 //                entities in the meta vocabulary, and back
 
 export * from './types.ts'
+export * from './infer.ts'
 export { identity, identityIn, idOf, nameIn, namespaceOf } from './namespace.ts'
 export * from './order.ts'
 export * from './kinds.ts'

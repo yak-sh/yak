@@ -2,6 +2,7 @@
  * declarations a vocabulary carries. Compiled once per schema. */
 import { type OutputUnit, type Schema, Validator } from '@cfworker/json-schema'
 import { timeInstant } from './time.ts'
+import type { ToolArgs } from './infer.ts'
 import type { PropSchema, VocabDoc } from './types.ts'
 
 // A schema is interpreted, never compiled to code: a Cloudflare Worker refuses
@@ -374,13 +375,15 @@ const filled = (schema: unknown, value: unknown): void => {
  * read as the value it spells, a `date` or `date-time` argument read in the
  * time grammar against `now` (`timeSpan`), defaults filled in. A fault
  * refuses, through `refuse`, in one line saying what each argument wants. */
-export const validateToolInput = (
-  tool: { inputSchema?: Record<string, unknown> },
+export const validateToolInput = <
+  const T extends { inputSchema?: Record<string, unknown> },
+>(
+  tool: T,
   args: Record<string, unknown>,
   refuse: (message: string) => Error = (message) => new Error(message),
   now: number = Date.now(),
-): Record<string, unknown> => {
-  if (!tool.inputSchema) return args
+): ToolArgs<T> => {
+  if (!tool.inputSchema) return args as ToolArgs<T>
   const check = toolCheck(tool.inputSchema)
   const value = spelled(tool.inputSchema, copied(args), now) as Record<
     string,
@@ -394,7 +397,7 @@ export const validateToolInput = (
         errorsText(errors, tool.inputSchema, value),
     )
   }
-  return value
+  return value as ToolArgs<T>
 }
 
 /** Validate the emitted object without applying defaults or changing the result. */

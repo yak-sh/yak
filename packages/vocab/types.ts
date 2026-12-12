@@ -358,7 +358,7 @@ export type PropSchema = {
   unique?: boolean | Composite[]
   index?: boolean | Composite[]
   // native: the properties a row must hold (NOT NULL), on the component
-  required?: string[]
+  required?: readonly string[]
   // What the entity's id is derived from. On a property, true; on a component,
   // the property list a composite identity is written across. One tuple, not a
   // list of them: an entity has one id. `Vocab.identity` merges the two forms.

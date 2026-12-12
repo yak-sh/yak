@@ -10,7 +10,7 @@ import { alive } from './bundle.ts'
 import { minted } from './mint.ts'
 import { Refused } from './errors.ts'
 import type { ReadTx } from './storage.ts'
-import type { Vocab } from '@yaks/vocab'
+import type { ToolArgs, Vocab } from '@yaks/vocab'
 import { after, each, same } from '@yaks/fp'
 import { merged } from './gather.ts'
 import { and, eq, limit, or, order, present, text, want } from '@yaks/query'
@@ -20,6 +20,8 @@ let part = (call: Bundle, comp: string): Comp | undefined =>
 
 /** A call's arguments: `call.args`, the object the tool's schema describes,
  * already checked by the runner that handed the call over — or none at all.
+ * Give a declaration as `argsOf<typeof commands.find>(call)` to read its
+ * argument types. Dynamic tools keep a record of unknown values.
  *
  * ```ts
  * import { argsOf } from '@yaks/graph'
@@ -27,8 +29,8 @@ let part = (call: Bundle, comp: string): Comp | undefined =>
  * argsOf({ entity: { eid: 'c' }, call: { args: { id: 'T-1' } } }).id // 'T-1'
  * ```
  */
-export let argsOf = (call: Bundle): Record<string, unknown> =>
-  (part(call, 'call')?.args ?? {}) as Record<string, unknown>
+export let argsOf = <T = unknown>(call: Bundle): ToolArgs<T> =>
+  (part(call, 'call')?.args ?? {}) as ToolArgs<T>
 
 /** Who decided the request: `call.actor` after an executable edit, otherwise
  * `created{by, via}` — the identity it acts for and the run it came through —

@@ -488,3 +488,42 @@ export let requested = (bundles: Bundle[], answered: string[]): Bundle[] => {
   }
   return bundles
 }
+
+/** A whole read can omit any component. */
+export type RowOf<C> = Bundle & Partial<C>
+
+/** A projection selecting individual fields can also omit any property. */
+export type FieldsOf<C> = { [K in keyof C]: Partial<C[K]> }
+
+/** Writes may omit even required properties, clear a value with null or
+ * remove a whole component. */
+export type PatchOf<C> =
+  & Bundle
+  & {
+    -readonly [K in keyof C]?:
+      | { -readonly [P in keyof C[K]]?: C[K][P] | null }
+      | null
+  }
+
+type Viewed<C, R> = R extends Bundle[] ? RowOf<C>[]
+  : R extends Bundle ? RowOf<C>
+  : R
+
+/** Read whole components using the declarations of the graph being read.
+ * Use `view<FieldsOf<C>>()` for a projection selecting individual fields.
+ * A view leaves the bundle or array in place. It neither validates
+ * untrusted data nor fills in absent components.
+ *
+ * ```ts
+ * import { type Components, vocabulary } from '@yaks/vocab'
+ * let doc = vocabulary({ $defs: {
+ *   book: { component: true, properties: { price: { type: 'number' } } },
+ * } })
+ * let row = view<Components<typeof doc>>()
+ * let book = row({ entity: { eid: 'b' }, book: { price: 12 } })
+ * book.book?.price?.toFixed(2) // '12.00'
+ * ```
+ */
+export let view =
+  <C>(): <R extends Bundle | Bundle[] | undefined>(read: R) => Viewed<C, R> =>
+  <R extends Bundle | Bundle[] | undefined>(read: R) => read as Viewed<C, R>
