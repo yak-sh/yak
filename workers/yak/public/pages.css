@@ -289,6 +289,32 @@
   .Tv_Said:empty {
     display: none;
   }
+  /* An app alone in the window (@yaks/platform/app-window-view): a slim
+     bar back to the Dashboard, and the app filling the rest edge to edge. */
+  .AppWindow {
+    height: var(--viewport-height, 100dvh);
+    overflow: clip;
+  }
+  .AppWindow_Main {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    max-width: none;
+    padding: 0;
+  }
+  .AppWindow_Bar {
+    --toolbar-padding-block: .25rem;
+    --control-height: var(--control-small);
+    padding-inline: max(.5rem, env(safe-area-inset-left, 0px))
+      max(.5rem, env(safe-area-inset-right, 0px));
+    border-block-end: 1px solid var(--line);
+  }
+  .AppWindow_Frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
   /* The frame a signed-in page stands in (frame.ts), the Operator's chat
      and the settings pages alike: the kit's Shell, the window's height, the
      side (sidebar.ts) beside the page's column and any panes beside that.
@@ -1012,7 +1038,7 @@
     color: var(--text);
     text-align: center;
   }
-  .Dash_App::after {
+  .Dash_App:not(.Dash_App-window)::after {
     content: '';
     position: absolute;
     top: .45rem;

@@ -113,10 +113,16 @@ let news = updateRows(ADA, SPACE, [
 
 // The Dashboard bound to a page graph holding the space's rows, and what it
 // draws.
-let bound = () => {
+let bound = (standalone = false) => {
   let { document } = parseHTML(
     `<div data-view="dashboard" ${VIEW_ATTR}='${JSON.stringify(view)}'></div>`,
   )
+  Object.defineProperty(document.defaultView!, 'matchMedia', {
+    value: (query: string) => ({
+      matches: standalone && query == '(display-mode: standalone)',
+    }),
+    configurable: true,
+  })
   let root = document.querySelector<HTMLElement>('[data-view]')!
   let g = graph((b: Bundle[]) => Promise.resolve(b))
   g.set(spaceApps(SPACE), apps)
@@ -131,6 +137,14 @@ let bound = () => {
     )
   return { root, g, texts }
 }
+
+test('a home-screen yaks.app opens each app alone in its own window', () => {
+  let { root } = bound(true)
+  equal(
+    [...root.querySelectorAll('.Dash_App')].map((a) => a.getAttribute('href')),
+    ['strides', 'packing', 'roster', 'notes'].map((app) => `/ada/app/${app}/`),
+  )
+})
 
 test('the Dashboard draws its apps most opened first, what its agents did, its suggestions and its Updates', () => {
   let { root, texts } = bound()

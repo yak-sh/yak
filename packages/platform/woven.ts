@@ -202,7 +202,7 @@ let pinTags = (
       : '<meta name="apple-mobile-web-app-capable" content="yes">') +
     (has('meta', 'name', 'apple-mobile-web-app-status-bar-style')
       ? ''
-      : '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">') +
+      : '<meta name="apple-mobile-web-app-status-bar-style" content="default">') +
     (!app.splash || has('link', 'rel', 'apple-touch-startup-image')
       ? ''
       : splashMark(at, app.splash))

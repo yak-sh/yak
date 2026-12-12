@@ -30,7 +30,8 @@ import {
 } from './connections.ts'
 import { paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/platform/payment-rows'
-import { type DeskPage, nothingHere, sentence } from './pages.ts'
+import { type DeskPage, nothingHere, page, sentence } from './pages.ts'
+import { appWindow } from '@yaks/platform/app-window-view'
 import { askOf } from '@yaks/platform/connections-page'
 import { logoed, logoImage, logoPosted } from './logo.ts'
 import { monogram } from '@yaks/platform/monogram'
@@ -48,6 +49,7 @@ import {
   backTo,
   chatPath,
   DASHBOARD_WARM_VERSION,
+  dashboardPath,
   donationPath,
   landing,
   logoPath,
@@ -206,6 +208,25 @@ let rosterOf = (at: SpaceAt): Roster =>
 // Only the isolate that loaded the renderer for this deployment can say so.
 let dashboardWarm: { version: string; at: number; ray?: string } | undefined
 
+// An app alone in the window (@yaks/platform/app-window-view): the page is
+// only its frame, so it reads nothing; the app answers for who may see it.
+let windowed = (
+  env: Env,
+  at: { space: string; path: string },
+  search: string,
+) => {
+  let title = at.path.split('/')[0] || at.space
+  return page(
+    env,
+    { title, layout: 'AppWindow' },
+    appWindow({
+      src: `https://${spaceHost(env, at.space)}/${at.path}${search}`,
+      back: dashboardPath(at.space),
+      title,
+    }),
+  )
+}
+
 // A person's spaces and account, at the apex (T-39354): the person's own
 // pages at `/manage/account/<page>`, each space's settings at
 // `/manage/<space>/<page>` (T-136122), and its Operator at its own address,
@@ -229,6 +250,7 @@ export let manage = async (
   let at = managed(url.pathname) ?? spaced(url.pathname)
   if (!at) return nothingHere(env)
   if ('moved' in at) return moved(req, hostUrl(env, at.moved) + url.search)
+  if ('window' in at) return windowed(env, at.window, url.search)
   let dir = dirOf()
   let q = url.searchParams
   // Keep old chat links working without treating campaign or browser-check

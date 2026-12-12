@@ -18,6 +18,20 @@
   let version = () =>
     document.documentElement.dataset.yakVersion || script?.dataset.yakVersion
   let host = document.createElement('yaks-sidecar')
+  // A framed app's side-car is the screen's only one: it tells the page
+  // around it, which puts its own away while the frame shows (public/frames.js).
+  let framer = globalThis.parent
+  let drawn = () => {
+    if (!framer || framer == globalThis) return
+    let tell = (origin = '*') =>
+      framer.postMessage({ 'yak-sidecar': true }, origin)
+    addEventListener('message', (event) => {
+      if (event.source == framer && event.data?.['yak-sidecar'] === true) {
+        tell(event.origin)
+      }
+    })
+    tell()
+  }
   // Read against the page: this script is served from the platform, and an
   // import from it reads a relative address against its own.
   let sidecar = new URL(api + 'api/_sidecar.js', document.baseURI).href
@@ -27,6 +41,7 @@
       root.innerHTML = look.html
       inCorner(host)
       appSidecar({ root, host, at, api, ask, report, version })
+      drawn()
     }).catch((error) => {
       // The reporter (report.js) hears it.
       if (document.visibilityState != 'hidden') globalThis.reportError?.(error)

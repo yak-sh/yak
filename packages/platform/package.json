@@ -142,6 +142,7 @@
     "./app-made": "./app-made.ts",
     "./app-canvas": "./app-canvas.ts",
     "./app-canvas-view": "./app-canvas-view.ts",
+    "./app-window-view": "./app-window-view.ts",
     "./app-canvas-browser": "./app-canvas-browser.ts",
     "./edit-mode": "./edit-mode.ts",
     "./updates-day": "./updates-day.ts",

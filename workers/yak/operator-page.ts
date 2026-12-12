@@ -1355,7 +1355,7 @@ let installable = (space: Space) =>
     h('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }),
     h('meta', {
       name: 'apple-mobile-web-app-status-bar-style',
-      content: 'black-translucent',
+      content: 'default',
     }),
     h('meta', { name: 'apple-mobile-web-app-title', content: space.operator }),
   ])

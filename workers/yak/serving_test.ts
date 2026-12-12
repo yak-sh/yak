@@ -626,7 +626,7 @@ test('a private app exposes every install icon without opening the page', async 
   )
   assert(
     html.includes(
-      '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+      '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
     ),
     html,
   )
@@ -2774,7 +2774,7 @@ test('a worker storefront can install without opening its private files', async 
       gateway.fetch(new Request(`https://${host}${path}`, init), k.env)
     let html = await (await get('/')).text()
     assertStringIncludes(html, 'href="/_web/install/manifest.webmanifest"')
-    assertStringIncludes(html, 'content="black-translucent"')
+    assertStringIncludes(html, 'content="default"')
     let touch =
       /rel="apple-touch-icon" sizes="180x180" href="([^"]+)"/.exec(html)![1]
     let set = /<meta data-yak-splash="([^"]+)"/.exec(html)![1]

@@ -28,7 +28,7 @@ test('live and draft app shells serve the location reporter inline', () => {
 
 let page = () => {
   let { document, Event } = parseHTML(
-    '<html><body><section data-app=notes><a data-open href="https://ada.yaks.app/draft/" target="_blank">Open</a><input name=preview value=draft type=radio checked><input name=preview value=live type=radio>' +
+    '<html><body><div id=sidecar></div><section data-app=notes><a data-open href="https://ada.yaks.app/draft/" target="_blank">Open</a><input name=preview value=draft type=radio checked><input name=preview value=live type=radio>' +
       ['draft', 'live'].map((which) =>
         `<iframe data-frame="${which}" src="https://ada.yaks.app/${which}/" data-at="https://ada.yaks.app/${which}/"></iframe>`
       ).join('') + '</section></body></html>',
@@ -95,7 +95,8 @@ let initial = page(),
   navigating = page(),
   guarded = page(),
   inserted = page(),
-  switching = page()
+  switching = page(),
+  sidecars = page()
 
 test('a preview reports its initial address even when its shell loads before the Operator script', () => {
   let p = initial
@@ -167,7 +168,30 @@ test('frames inserted after the Operator script ask their loaded shell for its a
   })
   p.document.body.append(frame)
   frame.dispatchEvent(new p.Event('load', { bubbles: true }))
-  equal(asked, [[{ 'yak-location': true }, 'https://ada.yaks.app']])
+  equal(asked, [
+    [{ 'yak-location': true }, 'https://ada.yaks.app'],
+    [{ 'yak-sidecar': true }, 'https://ada.yaks.app'],
+  ])
+})
+
+test('the page puts its side-car away while a framed app showing its own is on screen', () => {
+  let p = sidecars
+  let car = p.document.getElementById('sidecar')!
+  let seen = new Map([[p.live.frame, true], [p.draft.frame, false]])
+  for (let [frame] of seen) {
+    Object.defineProperty(frame, 'checkVisibility', {
+      value: () => seen.get(frame),
+    })
+  }
+  p.send({}, p.live.location.origin, { 'yak-sidecar': true })
+  equal(car.hidden, false)
+  p.send(p.draft.source, 'null', { 'yak-sidecar': true })
+  equal(car.hidden, false)
+  p.send(p.live.source, p.live.location.origin, { 'yak-sidecar': true })
+  equal(car.hidden, true)
+  seen.set(p.live.frame, false)
+  p.document.body.dispatchEvent(new p.Event('change', { bubbles: true }))
+  equal(car.hidden, false)
 })
 
 test('Open follows the visible frame’s address through navigation, switching and header redraws', () => {

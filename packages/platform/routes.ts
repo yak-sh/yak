@@ -164,6 +164,24 @@ let home = (space: string) =>
  */
 export let dashboardPath = (space: string): string =>
   rooted(space) ? home(space) : `${home(space)}/dashboard`
+// The segment of a space's address an app's window stands under.
+let WINDOW = 'app'
+/** An app of a space alone in the window, at the space's own address on the
+ * platform: `path` is where the app answers on the space's host (`''` for
+ * the space's home app). A home-screen yaks.app opens its apps here, as one
+ * opened anywhere else would leave its window. Null for a space whose pages
+ * stand under Manage.
+ *
+ * ```ts
+ * import { windowPath } from '@yaks/platform/routes'
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(windowPath('ada', 'roster/'), '/ada/app/roster/')
+ * assertEquals(windowPath('ada', ''), '/ada/app/')
+ * assertEquals(windowPath('yak', 'roster/'), null)
+ * ```
+ */
+export let windowPath = (space: string, path: string): string | null =>
+  rooted(space) ? `${home(space)}/${WINDOW}/${path}` : null
 /** A page of a space's Operator: its Dashboard, Updates or Matches. Without
  * a space, Updates from every space the person talks to.
  *
@@ -542,6 +560,7 @@ export type Managed =
   | { legacy: Exclude<ManageView, 'versions'> }
   | { first: true }
   | { moved: string }
+  | { window: { space: string; path: string } }
 // A page of a space's Operator under Manage, where it was before D-473: sent
 // on to the space's own address, unless the space holds a name the apex keeps
 // (`rooted`), whose Operator is still served there.
@@ -600,7 +619,8 @@ export let managed = (path: string): Managed | null => {
 /** What an address at the apex's root asks for: the person's Updates from
  * every space (`/updates`), or a page of a space at the space's own address
  * (`rooted`): its Dashboard, its Operator's chat or another page of its
- * Operator; or null where it is none. A conversation's address from before
+ * Operator, or one of its apps alone in the window; or null where it is
+ * none. A conversation's address from before
  * the chat moved under `/operator` is sent on to where it is now.
  *
  * ```ts
@@ -618,6 +638,9 @@ export let managed = (path: string): Managed | null => {
  *   version: { app: 'roster', version: 4 },
  * })
  * assertEquals(spaced('/ada/dashboard'), { moved: '/ada' })
+ * assertEquals(spaced('/ada/app/roster/'), {
+ *   window: { space: 'ada', path: 'roster/' },
+ * })
  * assertEquals(spaced('/pricing'), null)
  * ```
  */
@@ -630,6 +653,7 @@ export let spaced = (path: string): Managed | null => {
     return OPEN.test(open) ? { space: one, view: 'operator', open } : null
   }
   if (two == VERSIONS && rest.length == 2) return shipped(one, rest)
+  if (two == WINDOW) return { window: { space: one, path: rest.join('/') } }
   if (rest.length) return null
   if (two == null) return { space: one, view: 'dashboard' }
   if (two == 'dashboard') return { moved: dashboardPath(one) }
@@ -642,7 +666,7 @@ export let ATTACHMENT = 'attachment'
 /** Whether `address` (a path, with its query or not, or a whole URL) is a
  * page a signed-in person opens in the frame: a space's page, every space's
  * Updates, a settings page, or an address moved to one; never a store's
- * door, a logo, a manifest or a conversation's file.
+ * door, a logo, a manifest, a conversation's file or an app's window.
  *
  * ```ts
  * import { framed } from '@yaks/platform/routes'
@@ -659,8 +683,8 @@ export let framed = (address: string): boolean => {
   let url = new URL(address, 'https://yaks.app')
   if (url.searchParams.has(ATTACHMENT)) return false
   let at = managed(url.pathname) ?? spaced(url.pathname)
-  return !!at && !('door' in at && at.door || 'logo' in at && at.logo ||
-    'manifest' in at && at.manifest)
+  return !!at && !('window' in at || 'door' in at && at.door ||
+    'logo' in at && at.logo || 'manifest' in at && at.manifest)
 }
 /** Where an address that names no space (`/manage`, or one from before the
  * space was in the path) is now, for `space`: a page names its own, and none

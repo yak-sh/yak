@@ -34,7 +34,13 @@ import {
 } from './dashboard.ts'
 import { type Broken, listedOf } from './space-apps.ts'
 import { type Update, updatesIn } from './update-rows.ts'
-import { appMarkImage, chatPath, managePath, versionPath } from './routes.ts'
+import {
+  appMarkImage,
+  chatPath,
+  managePath,
+  versionPath,
+  windowPath,
+} from './routes.ts'
 
 /** What the Dashboard says beside its rows: whose it is, its space, where
  * its apps answer (`at`), and its Operator's chat and Updates. */
@@ -124,18 +130,25 @@ let opens = (a: Broken) =>
 // page.
 let FIRST_SCREEN = 35
 
+/** Where a tile opens in a home-screen yaks.app (./dashboard-browser.ts). */
+export let INSTALLED = 'data-installed-href'
+
 // An app's tile: its icon, or its colored initial until the icon comes, its
-// name, and how often it was opened; a press opens it to use.
-let tile = (at: string, a: Broken, first: boolean) => {
-  let mark = appMarkImage(`${at}/${a.slug}`, a, first)
+// name, and how often it was opened; a press opens it to use. A home-screen
+// yaks.app opens it alone in its own window (`INSTALLED`), as its own
+// address would open in a sheet over that window.
+let tile = (view: DashboardView, a: Broken, first: boolean) => {
+  let path = a.home ? '' : `${a.slug}/`
+  let mark = appMarkImage(`${view.at}/${a.slug}`, a, first)
   return h(
     Card.Frame,
     {
       key: a.eid,
       mod: 'link',
       className: 'Dash_App',
-      href: `${at}/${a.home ? '' : `${a.slug}/`}`,
+      href: `${view.at}/${path}`,
       target: '_self',
+      [INSTALLED]: windowPath(view.space.slug, path) ?? undefined,
     },
     h(
       'span',
@@ -167,7 +180,7 @@ let appsPart = (view: DashboardView, { apps, pending }: Opening) =>
       ? h(
         'div',
         { className: 'Dash_AppGrid' },
-        apps.map((a, i) => tile(view.at, a, i < FIRST_SCREEN)),
+        apps.map((a, i) => tile(view, a, i < FIRST_SCREEN)),
       )
       : h(
         'p',

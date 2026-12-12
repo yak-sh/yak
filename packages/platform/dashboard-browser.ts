@@ -40,6 +40,7 @@ import {
   type DashboardView,
   dashboardView,
   DEFERRED,
+  INSTALLED,
   VIEW_ATTR,
 } from './dashboard-view.ts'
 import { spaceApps, spaceAppsWords } from './space-apps.ts'
@@ -52,6 +53,23 @@ export let VIEW = '[data-view="dashboard"]'
 
 // The rows the page carried for its first paint stay as they are.
 let KEPT = { leave: (n: Node) => (n as Element).localName == 'script' }
+
+// A home-screen yaks.app: its window keeps to the platform's address, and a
+// tile's app answers at the space's own, so a tile opens it alone in the
+// window (./app-window-view.ts) rather than in a sheet over it.
+let installed = (root: HTMLElement): boolean => {
+  let win = root.ownerDocument.defaultView
+  let navigator = win?.navigator as { standalone?: boolean } | undefined
+  return !!(navigator?.standalone ||
+    win?.matchMedia?.('(display-mode: standalone)').matches)
+}
+let windowed = (root: HTMLElement) => {
+  if (!installed(root)) return
+  for (let tile of root.querySelectorAll<HTMLAnchorElement>(`[${INSTALLED}]`)) {
+    tile.href = tile.getAttribute(INSTALLED)!
+    tile.classList.add('Dash_App-window')
+  }
+}
 
 let paint = (
   root: HTMLElement,
@@ -71,6 +89,7 @@ let paint = (
       ),
     ),
   )
+  windowed(next)
   morph(root, next, KEPT)
   root.dispatchEvent(
     new (root.ownerDocument.defaultView ?? globalThis).Event(REDRAWN, {
@@ -104,6 +123,7 @@ export let bindDashboard = (
   graph: Pick<Client, 'watch' | 'mutate'>,
 ): () => void => {
   let view = JSON.parse(root.getAttribute(VIEW_ATTR)!) as DashboardView
+  windowed(root)
   let { eid } = view.space
   let remote = dashboardLines(eid).map((line) => graph.watch(line))
   let dismissals = graph.watch(`.dismissSuggestion.space=${eid}`, {

@@ -21,7 +21,7 @@ let MANIFEST = '<link rel="manifest" href="/cookbook/manifest.webmanifest" ' +
 let CAPABLE = '<meta name="apple-mobile-web-app-capable" content="yes">'
 let MOBILE = '<meta name="mobile-web-app-capable" content="yes">'
 let STATUS_BAR =
-  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
+  '<meta name="apple-mobile-web-app-status-bar-style" content="default">'
 let MANAGED_META = '<meta data-yak-theme-color>'
 
 let page = (head: string) => `<!doctype html><html><head>${head}</head><body>`

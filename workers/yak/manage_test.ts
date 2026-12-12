@@ -31,6 +31,7 @@ import {
   managePath,
   type Setting,
   talkPath,
+  windowPath,
 } from '@yaks/platform/routes'
 import { WAKE } from '@yaks/platform/door'
 import { DASHBOARD, WHO } from '@yaks/platform/site-nav'
@@ -405,6 +406,20 @@ let switchFrames = (page: Setting, opens: Setting, title: string) =>
 switchFrames('connections', 'connections', 'Connections')
 switchFrames('settings', 'settings', 'Space settings')
 switchFrames('new', 'apps', 'Apps')
+
+test('an app alone in the window frames its own address under a way back to the Dashboard', async () => {
+  let res = await get(windowPath(slug, 'site/notes?q=tea')!)
+  assertEquals(res.status, 200)
+  let { document } = parseHTML(await res.text())
+  assertEquals(
+    document.querySelector('iframe.AppWindow_Frame')?.getAttribute('src'),
+    `https://${host}/site/notes?q=tea`,
+  )
+  assertEquals(
+    document.querySelector('.AppWindow_Back')?.getAttribute('href'),
+    dashboardPath(slug),
+  )
+})
 
 test('the dashboard’s old addresses move to their pages', async () => {
   let billing = `/manage/${slug}/billing?paid=1`
