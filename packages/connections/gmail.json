@@ -2,7 +2,7 @@
   "name": "gmail",
   "visitors": "never",
   "title": "Gmail",
-  "tagline": "Your Gmail account: its mail read, sent, drafted and labelled.",
+  "tagline": "Read, send, draft and label Gmail, and manage filters and basic settings.",
   "site": "https://mail.google.com",
   "image": "https://app.nango.dev/images/template-logos/google-mail.svg",
   "authorize": "https://accounts.google.com/o/oauth2/v2/auth",
@@ -10,11 +10,17 @@
   "client": "google",
   "broker": {
     "name": "nango",
-    "integration": "google-mail"
+    "integration": "google-mail",
+    "managed": true
   },
   "scopes": [
-    "https://mail.google.com/"
+    "https://mail.google.com/",
+    "https://www.googleapis.com/auth/gmail.settings.basic"
   ],
+  "scope_labels": {
+    "https://mail.google.com/": "mailbox access",
+    "https://www.googleapis.com/auth/gmail.settings.basic": "permission to manage Gmail filters and basic settings"
+  },
   "params": {
     "access_type": "offline",
     "prompt": "consent"

@@ -209,6 +209,24 @@ test('each card’s menu offers what can be done with its item, a press sending 
   equal(sends('dialog'), sends('.Menu[role=menu]'))
 })
 
+test('a connected account names the additional permission on its card and in its reconnect dialog', () => {
+  let gmail = shown('Gmail')
+  gmail.keyed = false
+  gmail.face.scopeLabels = {
+    settings: 'permission to manage Gmail filters and basic settings',
+  }
+  gmail.lacking = ['settings']
+  let state = connections({ list: [gmail], open: gmail.integration })
+  let root = page(undefined, state)
+  let hint =
+    'Reconnect to grant permission to manage Gmail filters and basic settings.'
+  for (let selector of ['.Cards .Card', 'dialog .Modal_Body:not([hidden])']) {
+    equal(root.querySelector(selector)?.textContent?.includes(hint), true)
+  }
+  gmail.lacking = []
+  equal(page(undefined, state).textContent?.includes(hint), false)
+})
+
 test('an inspected page’s card menus only open their items', () => {
   let view = { ...connectionsViewOf(), inspection: '/inspect/ada' }
   equal(offers(page(view), 'weather'), [

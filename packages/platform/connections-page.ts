@@ -53,6 +53,8 @@ export type Face = {
   connects?: 'key' | 'signin' | 'client'
   visitors?: VisitorPolicy
   broker?: string
+  /** the permissions a reconnect would add, keyed by OAuth scope */
+  scopeLabels?: Record<string, string>
   site: string
   /** its integration's name, which a logo kept elsewhere is served by */
   name: string

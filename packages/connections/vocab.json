@@ -58,6 +58,12 @@
           },
           "description": "what a connection asks for when nothing narrower was needed"
         },
+        "scope_labels": {
+          "$id": "urn:uuid:24b792a7-7936-48ef-b903-3dc6aca9b7d3",
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "the permissions a reconnect would add, in words for the person signing in, keyed by OAuth scope"
+        },
         "scope_separator": {
           "$id": "urn:uuid:bec544d7-450b-426a-b940-269167642252",
           "type": "string",

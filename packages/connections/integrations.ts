@@ -103,6 +103,8 @@ export type Integration = {
   chat_grant?: boolean
   /** what a connection asks for when nothing narrower was needed */
   scopes?: string[]
+  /** the permissions a reconnect would add, in words for the person signing in */
+  scope_labels?: Record<string, string>
   /** The provider separates OAuth scopes with commas. */
   scope_separator?: ' ' | ','
   /** Whether the OAuth provider accepts PKCE for this client. */

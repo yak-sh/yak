@@ -67,6 +67,7 @@ import {
   recall,
   refresh,
   registration,
+  request,
   resolve,
   seeds,
   set,
@@ -2028,6 +2029,123 @@ test('signing in again at a broker keeps the row and takes the new grant once it
   assertEquals(await credential(c, eid), 'T2')
   assert(nango.asked.some((a) => a.startsWith('DELETE /connections/n1')))
   assertEquals((await g.read('.connection.owner=space')).length, 1)
+})
+
+test('Gmail reconnect adds settings access to the same connection and request command', async () => {
+  let { g, c, needs } = await setup()
+  let gmail = (await known(g.read, 'gmail'))!
+  let mailbox = 'https://mail.google.com/'
+  let settings = 'https://www.googleapis.com/auth/gmail.settings.basic'
+  await g.apply([
+    ...await install(g.read, [{
+      ...gmail,
+      broker: { name: 'nango', integration: 'google-mail' },
+      scopes: [mailbox],
+    }]),
+    brokerKey('nango', 'nk'),
+  ], { trusted: true })
+  let eid = await needs({ integration: 'gmail' })
+  let grants = ['old']
+  let account = 'ann@example.com'
+  let grant = (
+    access_token: string,
+    scope: string,
+  ): [number, unknown] => [200, {
+    connection_config: { emailAddress: account },
+    credentials: { access_token, raw: { scope } },
+  }]
+  let nango = nangoAt({
+    'GET /integrations/google-mail': () => [200, {}],
+    'POST /connect/sessions': () => [201, { data: { connect_link: 'L' } }],
+    'GET /connections?': () => [200, {
+      connections: grants.map((id, n) => ({
+        connection_id: id,
+        provider_config_key: 'google-mail',
+        tags: { end_user_id: eid, end_user_email: account },
+        created: String(n),
+      })),
+    }],
+    'GET /connections/old': () => grant('mail-token', mailbox),
+    'GET /connections/new': () =>
+      grant('settings-token', `${mailbox} ${settings}`),
+    'DELETE /connections/old': () => [200, {}],
+  })
+  let defaults: unknown
+  let api: [string, string, string | null, unknown][] = []
+  c.fetch = async (url, init) => {
+    let at = new URL(String(url))
+    if (at.pathname == '/connect/sessions') {
+      defaults = JSON.parse(String(init?.body)).integrations_config_defaults
+    }
+    if (at.hostname == 'gmail.googleapis.com') {
+      let req = new Request(url, init)
+      api.push([
+        req.method,
+        at.pathname,
+        req.headers.get('authorization'),
+        req.body ? await req.json() : null,
+      ])
+      return new Response(null, { status: 204 })
+    }
+    return nango.fetch(url, init)
+  }
+  let send = (path: string, method: string, body?: unknown) =>
+    request(c, {
+      at: `connection:${eid}`,
+      owners: ['space'],
+      name: 'request',
+      args: {
+        url: `https://gmail.googleapis.com/gmail/v1/users/me/${path}`,
+        method,
+        body,
+      },
+    })
+
+  await begin(c, eid, false, account)
+  await settle(c, eid)
+  await g.apply(await install(g.read), { trusted: true })
+  assertEquals(lacking(gmail, [mailbox]), [settings])
+  assertEquals(await begin(c, eid, true, account), { url: 'L' })
+  assertEquals(defaults, {
+    'google-mail': {
+      connection_config: { oauth_scopes_override: `${mailbox},${settings}` },
+    },
+  })
+  assertEquals(await settle(c, eid), [])
+  await send('messages', 'GET')
+  grants.push('new')
+  await settle(c, eid)
+  let connection = of(await at(g, eid), 'connection')
+  assertEquals(lacking(gmail, connection.scopes as string[]), [])
+  let path = 'settings/filters'
+  let filter = {
+    criteria: { subject: 'Example' },
+    action: { addLabelIds: ['TRASH'] },
+  }
+  await send(path, 'GET')
+  await send(path, 'POST', filter)
+  await send(`${path}/one`, 'DELETE')
+  assertEquals(api, [
+    ['GET', '/gmail/v1/users/me/messages', 'Bearer mail-token', null],
+    [
+      'GET',
+      '/gmail/v1/users/me/settings/filters',
+      'Bearer settings-token',
+      null,
+    ],
+    [
+      'POST',
+      '/gmail/v1/users/me/settings/filters',
+      'Bearer settings-token',
+      filter,
+    ],
+    [
+      'DELETE',
+      '/gmail/v1/users/me/settings/filters/one',
+      'Bearer settings-token',
+      null,
+    ],
+  ])
 })
 
 test('signing in again asks for every scope its integration now asks for, and keeps what was granted', async () => {

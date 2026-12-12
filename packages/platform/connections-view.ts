@@ -307,9 +307,15 @@ let credentialFields = (face: Face, id: string) => [
   h(Save.Slot, { label: 'Save' }),
 ]
 
-// What a connection lacking scopes its integration now asks for says.
-let FULLER = 'Reconnect to grant full access.'
 let APP_NAMES = new Intl.ListFormat('en', { type: 'conjunction' })
+
+// What a connection lacking scopes its integration now asks for says.
+let widerAccess = (c: Shown) => {
+  let labels = c.lacking.map((scope) => c.face.scopeLabels?.[scope])
+  return labels.every((label): label is string => !!label)
+    ? `Reconnect to grant ${APP_NAMES.format(labels)}.`
+    : 'Reconnect to grant full access.'
+}
 
 // A connection signed in to, rather than given a key, that is connected or
 // was refused, signs in again in place: the same connection, the apps using
@@ -518,7 +524,7 @@ let connection = (
         connecting
           ? purpose
           : c.lacking.length
-          ? FULLER
+          ? widerAccess(c)
           : 'Sign in again to restore this connection.',
       ),
       sending(connecting ? signin : reconnect, true, false),
@@ -1811,7 +1817,7 @@ export let connectionsView = (
           one.apps.map((a) => a.title).join(', ') || 'the app'
         }.`
         : one.lacking.length && reconnects(one)
-        ? FULLER
+        ? widerAccess(one)
         : one.apps.length
         ? `For ${one.apps.map((a) => a.title).join(', ')}`
         : one.face.tagline,

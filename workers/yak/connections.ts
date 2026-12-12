@@ -224,6 +224,7 @@ let faceOf = async (
   docs: i?.docs ?? '',
   connects: i?.connects ?? (i?.token || i?.broker ? 'signin' : 'key'),
   broker: i?.broker?.name ?? '',
+  ...i?.scope_labels ? { scopeLabels: i.scope_labels } : {},
   visitors: visitorPolicy(i),
   site: i?.site ?? '',
   name,
