@@ -98,23 +98,38 @@ test('the paid writer and artist use the platform model with the chosen sheet an
   let generated = mint()
   let kept: string[] = []
   let saved: Bundle[][] = []
+  let settled = false
+  let wait = () => {
+    settled = true
+    return Promise.resolve()
+  }
   let db = {
     guarded: (rows: Bundle[]) => {
       saved.push(rows)
+      settled = false
       return Promise.resolve(true)
     },
     query: <T>(q: string) => {
-      if (q.startsWith('.entity.eid=')) return Promise.resolve([])
-      ok(q.includes(`.output.source=${saved.at(-1)!.at(-1)!.entity.eid}`))
-      return Promise.resolve([{
-        content: { body: JSON.stringify(script) },
-        attachment: { artifact: generated },
-      }] as T[])
+      if (q.startsWith('.entity.eid=')) {
+        return Promise.resolve(
+          [{ session: { status: settled ? 'settled' : 'running' } }] as T[],
+        )
+      }
+      ok(settled)
+      let [transcript] = saved.at(-1)!
+      ok(q.startsWith(`.entry.session=${transcript.entity.eid}&.output&`))
+      return Promise.resolve(
+        [
+          q.includes('.attachment.artifact')
+            ? { attachment: { artifact: generated } }
+            : { content: { body: JSON.stringify(script) } },
+        ] as T[],
+      )
     },
   }
   let keep = () => Promise.reject(Error('The original must stay in the app'))
   let written = await manuscript(
-    editorModel(db, book, keep),
+    editorModel(db, book, keep, undefined, wait),
     order,
     refs.photos,
     refs.selected,
@@ -126,7 +141,7 @@ test('the paid writer and artist use the platform model with the chosen sheet an
         ? editorModel(db, book, keep, (id) => {
           kept.push(id)
           return Promise.resolve()
-        })
+        }, wait)
         : undefined,
     )
   await artwork('sheet', parsed, refs, artist)
@@ -174,8 +189,14 @@ test('a photo conversation with expired originals still uses the private writer'
         saved = rows
         return Promise.resolve(true)
       },
-      query: <T>() =>
-        Promise.resolve([{ content: { body: JSON.stringify(script) } }] as T[]),
+      query: <T>(q: string) =>
+        Promise.resolve(
+          [
+            q.startsWith('.entity.eid=')
+              ? { session: { status: 'settled' } }
+              : { content: { body: JSON.stringify(script) } },
+          ] as T[],
+        ),
     },
     mint(),
     () => Promise.reject(Error('No artwork to upload')),

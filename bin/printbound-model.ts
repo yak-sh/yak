@@ -124,16 +124,20 @@ async ({ model, items, input }) => {
     },
   ])
 
+  let noAnswer = () =>
+    Error(`The photo model finished without an answer (${entry}).`)
   let end = Date.now() + 10 * 60_000
   while (Date.now() < end) {
-    let [answer] = await db.query<Answer>(
-      `.output.source=${entry}&.entry&!refusal&!exception&!reasoning&!notice&?content&?attachment&.limit=1`,
-    )
-    if (answer) {
-      if (image) {
-        if (!answer.attachment) throw Error('The artist returned no image.')
-        await image(answer.attachment.artifact)
-      }
+    let state = await status(db, session)
+    if (state === 'settled') {
+      // The runner relates outputs to its ask, inside this one-call session.
+      let result = image ? '.attachment.artifact' : '.content.body&!attachment'
+      let [answer] = await db.query<Answer>(
+        `.entry.session=${session}&.output&!refusal&!exception&!reasoning&!notice&${result}&.limit=1`,
+      )
+      let artifact = answer?.attachment?.artifact
+      if (!answer || image && !artifact) throw noAnswer()
+      if (image && artifact) await image(artifact)
       let text = answer.content?.body
       return {
         id: entry,
@@ -141,9 +145,7 @@ async ({ model, items, input }) => {
         items: text ? [{ kind: 'assistant', text }] : [],
       }
     }
-    if (canRetry(await status(db, session))) {
-      throw Error(`The photo model finished without an answer (${entry}).`)
-    }
+    if (canRetry(state)) throw noAnswer()
     await wait()
   }
   throw Error(
