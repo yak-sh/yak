@@ -33,6 +33,7 @@ import {
   refuse,
   type Told,
 } from '@yaks/api'
+import { receive } from '@yaks/blob/files'
 import { TEXT } from '@yaks/api/address'
 import type { Actor, Bundle, Graph } from '@yaks/graph'
 import { status } from '@yaks/graph/errors'
@@ -63,6 +64,8 @@ import {
 /** How the HTTP handler is built: everything {@link Options} takes except the
  * actor, which is decided per HTTP request. */
 export type MountOptions = Omit<Options, 'actor' | 'only'> & {
+  /** The host's blob routes, behind its usual request filters. */
+  blobs?: Handler
   /** the graph that owns MCP connection transcripts. Without one, the
    * calling application owns its own Mcp-Session-Id and this transport does
    * not create graph sessions. */
@@ -675,6 +678,7 @@ export let mcp = (opts: MountOptions): Handler => {
     await prepared(
       server({
         ...opts,
+        file: opts.blobs ? receive(opts.blobs, request) : opts.file,
         instructions: await instructing(request, exchange),
         actor,
         only: opts.offers?.(request),

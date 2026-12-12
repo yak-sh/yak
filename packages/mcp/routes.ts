@@ -29,6 +29,7 @@ export let PATH = '/mcp'
 export type Hosting = {
   config: { name?: string }
   graph: Graph
+  handler?: Handler
   /** Working directory of a host that supplies local repository skills. */
   cwd?: () => string
   who: Authenticate
@@ -65,6 +66,7 @@ let mounted = async (host: Hosting): Promise<Handler> => {
   return mcp({
     graph: host.graph,
     runner: host.runner,
+    blobs: host.handler,
     sessions: host.graph.vocab.comp(SESSION) ? host.graph : undefined,
     authenticate: host.who,
     offers: (request) => host.offers?.(request),

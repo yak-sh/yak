@@ -8,6 +8,7 @@
 // (./warm.ts), and only where none can answer it imports the code that opens
 // the graph here (./local.ts).
 
+import { fileFields } from '@yaks/blob/files'
 import { type Config, read, subpath } from './config.ts'
 import type { CliFacet } from './host.ts'
 import { type Declarations, declarations } from './declarations.ts'
@@ -54,7 +55,11 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
       }
       let code = await warm(c, config, declared, args)
       if (code !== undefined) return code
-      return (await local(declared)).tool(c, declared, args, listing)
+      let files = Object.keys(fileFields(declared.inputSchema ?? {})).length
+      let tool = files
+        ? { ...declared, roles: [...declared.roles ?? [], 'web'] as const }
+        : declared
+      return (await local(tool)).tool(c, tool, args, listing)
     },
   }))
   let controls: Command[] = said.controls.flatMap(({ plugin, value }) =>

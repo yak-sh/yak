@@ -42,7 +42,8 @@ import {
   runner,
 } from '@yaks/tools'
 import { answerSchema, saying } from '@yaks/tools/schema'
-import { REFUSAL_CODE } from '@yaks/tools/errors'
+import { fileFields, fileParams, type Receive } from '@yaks/blob/files'
+import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
 import { imagesIn } from '@yaks/tools/value'
 import {
   core,
@@ -92,6 +93,8 @@ export type Outcome =
 
 /** How an MCP server over a graph is built. */
 export type Options = {
+  /** Resolve declared file inputs before recording an invocation. */
+  file?: Receive
   /** the graph its tools read and write */
   graph: Graph
   /** the runner these tools are run by, when the calling program already has
@@ -656,9 +659,10 @@ export let server = (
     let out: CallToolResult
     let id = mint()
     let input = translated(name, args ?? {})
+    let request = { to: toolEid(name), args: input }
     let asked: Bundle = {
       entity: { eid: id },
-      call: { to: toolEid(name), args: input },
+      call: request,
       ...(actor ? { $actor: { ...actor } } : {}),
     }
     let admitted = run.admit(asked)
@@ -688,12 +692,20 @@ export let server = (
     // cannot undo the tool's outcome, so its failure is reported on its own.
     let notice: Notice | undefined
     let invocation = { call: asked, started, tool: t }
-    ;(async () => {
-      notice = await opts.roster?.(tools().map(toolName), invocation)
-    })().catch((err) => report(err, asked, t.name))
     let outcome: Outcome
     let refusal: Refusal | undefined
     try {
+      let fields = fileFields(t.inputSchema ?? {})
+      if (Object.keys(fields).length) {
+        request.args = {}
+        if (!opts.file) {
+          throw new CallError('file', 'This server cannot receive files')
+        }
+        request.args = await opts.file(fields, input)
+      }
+      ;(async () => {
+        notice = await opts.roster?.(tools().map(toolName), invocation)
+      })().catch((err) => report(err, asked, t.name))
       if (t.readOnly) opts.reading?.()
       else await admitted.ensure()
       let landed =
@@ -756,18 +768,19 @@ export let server = (
   // every tool answers bundles, unless it declared its own. A call's
   // arguments are the runner's to check, and it records every graph call.
   mcp.handle('tools/list', () => ({
-    tools: tools().map((t) => ({
-      name: t.name,
-      ...(t.title ? { title: t.title } : {}),
-      description: t.description,
-      inputSchema: inputSchema(
-        t.name,
-        inputSchemaOf(t),
-      ),
-      outputSchema: schemaOf(t),
-      annotations: annotated(t),
-      ...(metaOf(t, opts.security) ? { _meta: metaOf(t, opts.security) } : {}),
-    })),
+    tools: tools().map((t) => {
+      let files = fileParams(inputSchemaOf(t), true)
+      let meta = metaOf(t, opts.security)
+      return {
+        name: t.name,
+        ...(t.title ? { title: t.title } : {}),
+        description: t.description,
+        inputSchema: inputSchema(t.name, files.inputSchema),
+        outputSchema: schemaOf(t),
+        annotations: annotated(t),
+        ...meta || files._meta ? { _meta: { ...meta, ...files._meta } } : {},
+      }
+    }),
   }))
   mcp.handle('tools/call', (params) =>
     call(

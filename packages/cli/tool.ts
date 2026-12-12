@@ -10,6 +10,7 @@
 /** One property of an input schema, as much of it as this client reads:
  * enough to decide how the argument on the command line becomes a value. */
 export type Prop = {
+  file?: boolean
   type?: string | string[]
   short?: string
   description?: string

@@ -35,6 +35,7 @@
 // tool). Once a call is under way, what the server says is the answer, and a
 // connection lost during it is an error, never a second run.
 
+import { uploads } from './files.ts'
 import type { Bundle } from '@yaks/graph'
 import { ailing } from '@yaks/tools/check'
 import { DB, served, TEXT } from '@yaks/api/address'
@@ -97,7 +98,7 @@ export let warm = async (
   try {
     said = await ask('tools/call', {
       name: declared.name,
-      arguments: args,
+      arguments: await uploads(args, declared.inputSchema, ask.upload),
     }) as Result
   } catch (error) {
     if (last && !ours()) return

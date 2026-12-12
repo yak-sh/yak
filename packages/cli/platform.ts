@@ -17,6 +17,7 @@
 // schema of its own, a server that is not a graph — is printed as the text it
 // came as.
 
+import { uploads } from './files.ts'
 import type { Bundle } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Command, Ctx } from './run.ts'
@@ -198,7 +199,7 @@ let toolOf = (roster: Roster, t: Listed, load: Prepare): Command => ({
       t.name,
       await c.ask('tools/call', {
         name: t.name,
-        arguments: args,
+        arguments: await uploads(args, t.inputSchema, c.ask.upload),
       }) as Result,
       args,
       { readOnly: t.annotations?.readOnlyHint, page: spelling(t).page },

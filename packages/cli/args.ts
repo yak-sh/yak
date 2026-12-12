@@ -212,7 +212,7 @@ export let argsFor = async (
   for (let [name, raw] of pairs) {
     let value = raw === true || raw === null ? raw : valueOf(
       name,
-      await inflate(raw, reads),
+      props[name]?.file ? raw : await inflate(raw, reads),
       name == '_files' ? { type: 'boolean' } : props[name],
     )
     let had = out[name]
@@ -230,7 +230,9 @@ export let argsFor = async (
   if (forward) out[forward] = spare
   else if (rest && spare.length) {
     let had = out[rest]
-    let values = await Promise.all(spare.map((w) => inflate(w, reads)))
+    let values = props[rest]?.file
+      ? spare
+      : await Promise.all(spare.map((w) => inflate(w, reads)))
     out[rest] = typeOf(props[rest]) == 'array'
       ? [
         ...Array.isArray(had) ? had : [],
@@ -262,11 +264,17 @@ export let argsFor = async (
     }
     return out
   }
-  return validateToolInput(
+  let checked = validateToolInput(
     { inputSchema: tool.inputSchema as Record<string, unknown> },
     out,
     (message) => new Usage(message),
   )
+  // Only the line can name a local upload. Leave file defaults to the server
+  // so a schema from a remote host cannot request a file on this machine.
+  for (let name of Object.keys(checked)) {
+    if (props[name]?.file && !Object.hasOwn(out, name)) delete checked[name]
+  }
+  return checked
 }
 
 export let commandFor = <T extends Grammar>(

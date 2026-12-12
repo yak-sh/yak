@@ -16,6 +16,7 @@
 // flow, and this client has no browser to follow it with — so it prints the
 // door's refusal, or a sign-in sentence when the door sends only a challenge.
 
+import type { Upload } from './files.ts'
 import { forwarded } from './account-forward.ts'
 
 /** The newest MCP protocol version this client supports. */
@@ -53,10 +54,12 @@ export type Door = {
 }
 
 /** Send one JSON-RPC method and return its result. */
-export type Rpc = (
-  method: string,
-  params?: unknown,
-) => Promise<Record<string, unknown>>
+export type Rpc =
+  & ((
+    method: string,
+    params?: unknown,
+  ) => Promise<Record<string, unknown>>)
+  & { upload?: Upload }
 
 // This machine's own server (`yak serve`) answers plain http, and nothing else
 // is reached without TLS unless the line names the scheme.
@@ -89,10 +92,16 @@ export let rpc = (door: Door): Rpc => {
   let platform = /^https:\/\/yaks\.app\/mcp(?:\?|$)/.test(door.url)
   let n = 0
   let session: string | null = null
-  return async (method, params = {}) => {
-    let token = typeof door.token == 'function'
-      ? await door.token()
-      : door.token
+  let credential = () =>
+    typeof door.token == 'function' ? door.token() : door.token
+  let headers = (token?: string | null) => ({
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+    ...(door.via ? { [VIA]: door.via } : {}),
+    ...(session ? { 'mcp-session-id': session } : {}),
+    ...door.headers,
+  })
+  let ask: Rpc = async (method, params = {}) => {
+    let token = await credential()
     if (platform && token && method == 'tools/call') {
       let call = params as { _meta?: Record<string, unknown> }
       params = {
@@ -110,10 +119,7 @@ export let rpc = (door: Door): Rpc => {
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
         'mcp-protocol-version': PROTOCOL,
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
-        ...(door.via ? { [VIA]: door.via } : {}),
-        ...(session ? { 'mcp-session-id': session } : {}),
-        ...door.headers,
+        ...headers(token),
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method, params }),
     })
@@ -147,6 +153,18 @@ export let rpc = (door: Door): Rpc => {
     if (!reply.result) throw new Refused(`${door.url} said ${r.status}`)
     return reply.result
   }
+  ask.upload = async (path) => {
+    let token = await credential()
+    let { url, init } = forwarded(
+      new URL('./blob', door.url).href,
+      token,
+      false,
+      { headers: headers(token) },
+    )
+    let { upload } = await import('./uploads.ts')
+    return await upload(path, new URL(url), go, init.headers)
+  }
+  return ask
 }
 
 /** The `initialize` handshake, sent before listing tools: it returns what the

@@ -3704,6 +3704,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.36
         version: link:../api
+      '@yaks/blob':
+        specifier: 0.2.36
+        version: link:../blob
       '@yaks/file':
         specifier: 0.2.36
         version: link:../file

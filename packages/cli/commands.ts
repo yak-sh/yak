@@ -1,6 +1,7 @@
 // Remote tools and apps' commands use the same grammar as local commands.
 // The outer command keeps only its selector flags; the receiving schema is
 // fetched before the remaining words are parsed by argsFor.
+import { uploads } from './files.ts'
 import { valueIn } from '@yaks/tools/value'
 import type { Bundle } from '@yaks/graph'
 import { argsFor, type Grammar, type Reads, Usage } from './args.ts'
@@ -39,7 +40,10 @@ export let toolCall = async (
       [...takes ? ['--app', o.app!] : [], ...words],
       o.reads,
     )
-    return await ask('tools/call', { name, arguments: args }) as Result
+    return await ask('tools/call', {
+      name,
+      arguments: await uploads(args, spelt.inputSchema, ask.upload),
+    }) as Result
   }
   let answer = await ask('tools/call', {
     name: 'commands',

@@ -8,6 +8,7 @@
 // Unlike the platform's connector, whose tool list is fixed for every caller
 // because a directory snapshots it, this list is one app's, and moves only
 // when the app's commands do.
+import { filed, fileParams, type Handed } from '@yaks/blob/files'
 import {
   type Implementation,
   protocol,
@@ -22,15 +23,7 @@ import { admits, type Caller, type Reply } from './app-command.ts'
 let object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v == 'object' && !Array.isArray(v)
 
-/** A file the assistant hands over: one attached to or made in a ChatGPT
- * conversation (its temporary `download_url` and `file_id`), or any https
- * address for one, given as `download_url`. */
-export type Handed = {
-  download_url: string
-  file_id?: string
-  mime_type?: string
-  file_name?: string
-}
+export { filed, type Handed } from '@yaks/blob/files'
 
 /** What an app's door is built from: how it presents itself, the app's
  * commands, who is calling, how one command runs for them, and how a file
@@ -47,32 +40,6 @@ export type Door = {
   ) => Promise<Reply>
   file: (file: Handed) => Promise<string>
   report?: (err: unknown) => unknown
-}
-
-// An input the app declared `"file": true` takes files: one, or a list when
-// it is an array. The command reads each as text, the address the door
-// answered for it, so the same command serves a page that sends addresses.
-let filesOf = (tool: ToolDef) =>
-  Object.entries(tool.input)
-    .filter(([, arg]) => arg.file === true)
-    .map(([name]) => name)
-
-let FILE = {
-  type: 'object',
-  properties: {
-    download_url: { type: 'string' },
-    file_id: { type: 'string' },
-    mime_type: { type: 'string' },
-    file_name: { type: 'string' },
-  },
-  required: ['download_url'],
-}
-
-let fileSchema = (arg: Record<string, unknown>) => {
-  let { file: _, type, items: __, ...rest } = arg
-  return type == 'array'
-    ? { ...rest, type: 'array', items: FILE }
-    : { ...rest, ...FILE }
 }
 
 /** The commands `who` may run here, as MCP lists a tool. A file input is
@@ -101,70 +68,19 @@ export let offered = (tools: Tools, who: Caller) =>
   Object.entries(tools)
     .filter(([, tool]) => tool.discoverable !== false && admits(tool, who))
     .map(([name, tool]) => {
-      let files = filesOf(tool), schema = schemaOf(tool)
-      for (let field of files) {
-        schema.properties[field] = fileSchema(schema.properties[field])
-      }
+      let { inputSchema, _meta } = fileParams(schemaOf(tool))
       return {
         name,
         description: tool.description ?? name,
-        inputSchema: schema,
+        inputSchema,
         annotations: {
           readOnlyHint: tool.query != null || tool.readOnly === true,
           // An app's worker may reach anywhere: a print order, a payment.
           openWorldHint: tool.worker != null,
         },
-        ...files.length ? { _meta: { 'openai/fileParams': files } } : {},
+        ..._meta ? { _meta } : {},
       }
     })
-
-let handed =
-  (file: (f: Handed) => Promise<string>, field: string) => (v: unknown) => {
-    if (typeof v == 'string') return Promise.resolve(v)
-    if (object(v) && typeof v.download_url == 'string') {
-      return file(v as Handed)
-    }
-    throw new CallError(
-      'arguments',
-      `${field} is a file: give it as {download_url}, or its address as text`,
-    )
-  }
-
-/** The call's arguments with each handed file made the text its command
- * reads: an address given as text stays as it is.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * let tool = {
- *   description: 'Make a book',
- *   input: {
- *     pdf: { type: 'string', file: true },
- *     images: { type: 'array', file: true },
- *   },
- * }
- * let kept = (f: { download_url: string }) => Promise.resolve('kept:' + f.download_url)
- * equal(
- *   await filed(tool, {
- *     pdf: 'https://example.com/book.pdf',
- *     images: [{ download_url: 'a' }, { download_url: 'b', file_id: 'f' }],
- *   }, kept),
- *   { pdf: 'https://example.com/book.pdf', images: ['kept:a', 'kept:b'] },
- * )
- * ``` */
-export let filed = async (
-  tool: ToolDef,
-  args: Record<string, unknown>,
-  file: (f: Handed) => Promise<string>,
-) => {
-  let out = { ...args }
-  for (let field of filesOf(tool)) {
-    let v = out[field]
-    if (v == null) continue
-    let one = handed(file, field)
-    out[field] = Array.isArray(v) ? await Promise.all(v.map(one)) : await one(v)
-  }
-  return out
-}
 
 type Result = {
   content: (

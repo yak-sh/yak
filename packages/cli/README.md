@@ -50,6 +50,12 @@ text. The client reads the file on its machine and sends the contents to the
 HTTP server. CLI arguments such as `--body @note.md` expand locally. `--_files`
 also expands strings inside JSON arguments.
 
+For a [file argument](../mcp/README.md#file-arguments) declared with
+`file: true`, `--file @report.pdf` streams the file to `POST /blob` on the same
+host and passes its returned URL to the tool. A local stdio client can use
+`{ "_files": true, "file": "@/path/to/report.pdf" }` for the same upload. Use
+the argument name from the tool's schema in place of `file`.
+
 The package has two main responsibilities:
 
 - [`host.ts`](./host.ts) opens the graph a config names for the roles a process

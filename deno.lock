@@ -5077,6 +5077,7 @@
             "npm:@modelcontextprotocol/core@2.2.0",
             "npm:@modelcontextprotocol/sdk@^1.29.0",
             "npm:@yaks/api@0.2.36",
+            "npm:@yaks/blob@0.2.36",
             "npm:@yaks/cli@0.2.36",
             "npm:@yaks/file@0.2.36",
             "npm:@yaks/fp@0.2.36",

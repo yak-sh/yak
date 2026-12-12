@@ -93,6 +93,27 @@ only a server knows: the search it ranks with. The host's copies of that tier
 (@yaks/graph `tier`, the form a command line reads) are dropped from the list
 the route is handed, so each generic tool is listed once.
 
+## File arguments
+
+List `@yaks/blob` beside `@yaks/api` and `@yaks/mcp` to accept uploads. Declare
+a tool input as `{ type: 'string', file: true }` or mark an array of strings
+with `file: true`. Each value the tool receives and the call records is a
+SHA-256 address in the host's [blob store](../blob/README.md).
+
+A client can stream bytes to `POST /blob` and send the returned `url` as the
+argument. The server checks read access to that representation as the caller.
+ChatGPT can send a file as `{ download_url }` using the listed
+`openai/fileParams` fields. The server transfers that attachment through the
+same upload route before recording the call. The blob route sets the file size
+limit. The MCP JSON request still has a 4 MiB limit.
+
+To support a legacy inline field, declare it as an optional string and give the
+file input its name with `base64: 'old_field'`. The server uploads those bytes
+and replaces the old field with the file argument.
+
+For an HTTP handler built with `mcp()`, pass the authenticated blob request
+handler as `blobs`. An in-process `server()` can supply its own `file` resolver.
+
 ## Storage
 
 This package does not create its own database. `tools/call` uses the

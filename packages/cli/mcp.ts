@@ -33,6 +33,7 @@ export let bridge = (
         (params.arguments ?? {}) as Object,
         schemas.get(name) ?? {},
         read,
+        ask.upload,
       ),
     })
   }

@@ -20,6 +20,7 @@
   "description": "Exposes a graph through generic MCP tools for writes, queries, entity inspection, schema inspection, and optional search.",
   "dependencies": {
     "@yaks/api": "0.2.36",
+    "@yaks/blob": "0.2.36",
     "@yaks/file": "0.2.36",
     "@yaks/fp": "0.2.36",
     "@yaks/graph": "0.2.36",

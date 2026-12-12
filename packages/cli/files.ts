@@ -2,6 +2,8 @@
 // only ordinary arguments; they never interpret paths on their own host.
 import { CallError } from '@yaks/tools/errors'
 
+export type Upload = (path: string) => Promise<string>
+
 type Schema = Record<string, unknown>
 export type ReadFile = (path: string) => string | Promise<string>
 
@@ -50,6 +52,31 @@ let within = (child: unknown): Schema[] =>
     ? [child as Schema]
     : []
 
+/** Binary arguments are expanded only at the boundary that knows the
+ * destination. An explicit @path is the only value that reads a local file. */
+export let uploads = async (
+  args: Schema,
+  schema?: Schema,
+  upload?: Upload,
+): Promise<Schema> => {
+  let fields = schema?.properties as Record<string, Schema> | undefined
+  let out = { ...args }
+  for (let [name, value] of Object.entries(args)) {
+    if (fields?.[name]?.file !== true) continue
+    let one = (v: unknown) => {
+      if (typeof v != 'string' || !v.startsWith('@')) return v
+      if (!upload) {
+        throw new CallError('file', 'This connection cannot upload files')
+      }
+      return upload(v.slice(1))
+    }
+    out[name] = Array.isArray(value)
+      ? await Promise.all(value.map(one))
+      : await one(value)
+  }
+  return out
+}
+
 let readReference = async (value: string, read: ReadFile): Promise<string> => {
   if (value.startsWith('@@')) return value.slice(1)
   try {
@@ -81,6 +108,7 @@ let expanded = async (
   read: ReadFile,
 ): Promise<unknown> => {
   let shapes = schemas.flatMap((s) => parts(s, root))
+  if (shapes.some((s) => s.file === true)) return value
   if (typeof value == 'string') {
     return shapes.some((s) => open(s) || typed(s, 'string'))
       ? await expandText(value, read)
@@ -115,6 +143,7 @@ export let fileArgs = async (
   args: Record<string, unknown>,
   schema: Schema,
   read: ReadFile,
+  upload?: Upload,
 ): Promise<Record<string, unknown>> => {
   if (!('_files' in args || '$files' in args)) return args
   // Keep calls made from the previously published schema working.
@@ -123,7 +152,7 @@ export let fileArgs = async (
   if (typeof files != 'boolean') {
     throw new CallError('file', '_files wants true or false')
   }
-  return files
-    ? await expanded(input, [schema], schema, read) as Record<string, unknown>
-    : input
+  if (!files) return input
+  let values = await expanded(input, [schema], schema, read) as Schema
+  return upload ? await uploads(values, schema, upload) : values
 }
