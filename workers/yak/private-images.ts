@@ -3,9 +3,12 @@
 import { Refused } from '@yaks/graph/errors'
 import { type Model, ModelError } from '@yaks/model'
 import type { Served } from '@yaks/session'
+import { families } from '@yaks/platform/app-models'
 import type { Env } from './env.ts'
 
-let releases = new Set(['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare'])
+let edits = new Set(['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare'])
+let supported = (name: string) =>
+  edits.has(name) || families.astra[1].test(name)
 
 export let privateImagesReady = (env: Partial<Env>): boolean => {
   let key = env.OPENAI_ZDR_API_KEY?.trim()
@@ -22,10 +25,10 @@ export let privateImagesReady = (env: Partial<Env>): boolean => {
 let approved = new WeakSet<Model>()
 
 export let privateImages = (resolved: Served): Served => {
-  if (!releases.has(resolved.name) || resolved.executor || !resolved.provider) {
+  if (!supported(resolved.name) || resolved.executor || !resolved.provider) {
     throw new ModelError(
       'provider',
-      'Choose an image model with Zero Data Retention.',
+      'Choose a model with Zero Data Retention.',
     )
   }
   approved.add(resolved.model)
@@ -33,7 +36,7 @@ export let privateImages = (resolved: Served): Served => {
 }
 
 export let requirePrivateImages = (model: Model, name: string) => {
-  if (!approved.has(model) || !releases.has(name)) {
+  if (!approved.has(model) || !supported(name)) {
     throw new Refused('Private reference images require Zero Data Retention.')
   }
 }

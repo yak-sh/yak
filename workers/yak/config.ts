@@ -555,8 +555,17 @@ let supplied = (
 
 export let providing: Config = supplied('OPENAI_API_KEY')
 
-export let privateEdits: Config = {
-  plugins: [openai('OPENAI_ZDR_API_KEY')],
+export let privateModels: Config = {
+  plugins: [{
+    use: '@yaks/openai',
+    with: {
+      key: { secret: 'OPENAI_ZDR_API_KEY' },
+      credentialFallback: false,
+      store: false,
+      images: false,
+      web: false,
+    },
+  }],
 }
 
 /** The providers of Operator conversations: OpenAI on the key of the

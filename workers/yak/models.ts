@@ -50,7 +50,7 @@ import { whoseOf } from './app-whose.ts'
 import { modelInputs } from './model-inputs.ts'
 import { bare, connection, served } from './providers.ts'
 import { names, planting } from './provider-names.ts'
-import { images, privateEdits, serving } from './config.ts'
+import { images, privateModels, serving } from './config.ts'
 import { privateImages, privateImagesReady } from './private-images.ts'
 import { familyChoice } from '@yaks/platform/app-models'
 import { visitorKey } from '@yaks/workerd/rate'
@@ -390,18 +390,18 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     undefined,
     (provider) => lending(at, provider, models[provider]),
   )
-  // A hosted executor freezes request bytes for replay. A private edit
+  // A hosted executor freezes request bytes for replay. A private request
   // runs inline, reading the originals anew on retry. Give this provider
   // only its dedicated project key, never a custom endpoint or fallback.
-  let edit = async (using: Comp, row: Bundle) => {
+  let confidential = async (using: Comp | undefined, row: Bundle) => {
     if (!privateImagesReady(env)) {
       throw new ModelError(
         'provider',
-        'Private image generation is unavailable.',
+        'Private photo processing is unavailable.',
       )
     }
     let { OPENAI_ZDR_API_KEY } = env
-    let { openai } = served({ OPENAI_ZDR_API_KEY }, lent(at), privateEdits)
+    let { openai } = served({ OPENAI_ZDR_API_KEY }, lent(at), privateModels)
     let resolve = providerResolver(at.graph, {
       openai: metering('openai', openai),
     })
@@ -415,12 +415,12 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
       // needed to dispatch it; only a successful answer creates an offering.
       let rows = await planting(at.graph.read, { app, meta: at.meta, env })
       if (rows.length) await at.graph.apply(rows, { trusted: true })
-      if (using?.zdr === true) return edit(using, model)
+      let resolve = using?.zdr === true ? confidential : resolveModel
       let selection = await choose(using, model, prior)
       if (selection) {
         let { provider, row, listing } = selection
         return {
-          ...await resolveModel({ ...using, provider }, row),
+          ...await resolve({ ...using, provider }, row),
           selection: { row, listing },
         }
       }
@@ -429,7 +429,7 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
         !using?.provider &&
         !(await offers(at.graph, model.entity.eid, models)).length
       ) using = { ...using, provider: identityEid('provider', [first]) }
-      return resolveModel(using, model)
+      return resolve(using, model)
     },
     // This store owns every model turn in its app. There is no other host
     // to wait for: an unresolved selection must reach the runner's refusal.

@@ -159,30 +159,16 @@ test(
   },
 )
 
-test('private edits use only the dedicated OpenAI project and never freeze the input', async () => {
-  let posts: [string, string | null, unknown][] = []
+let privatePhoto = async (fetch: typeof globalThis.fetch) => {
   let app = await vale(() => ({}), {
     env: {
       OPENAI_ZDR_API_KEY: 'private-key',
       OPENAI_API_KEY: 'other-key',
+      OPENAI_MODELS_KEY: 'text-key',
       OPENAI_API: 'https://other.invalid',
       VAULT: d1() as unknown as D1Like,
       VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(8))),
-      MODEL_FETCH: (url, init) => {
-        if (!init?.body) return Promise.resolve(new Response(''))
-        posts.push([
-          String(url),
-          new Headers(init?.headers).get('authorization'),
-          JSON.parse(String(init.body)).images,
-        ])
-        return Promise.resolve(Response.json({
-          data: [{ b64_json: referencePng }],
-          usage: {
-            input_tokens_details: { text_tokens: 10, image_tokens: 1 },
-            output_tokens: 823,
-          },
-        }))
-      },
+      MODEL_FETCH: fetch,
     },
   })
   cleanup(app.close)
@@ -213,6 +199,31 @@ test('private edits use only the dedicated OpenAI project and never freeze the i
   let photo = await send(new Blob([bytes], { type: 'image/png' }), {
     parts: true,
   })
+  let apply = async (rows: Bundle[]) => {
+    let response = await app.send('/apply', rows)
+    assertEquals(response.status, 200, await response.text())
+    await app.settled()
+  }
+  return { app, photo, apply }
+}
+
+test('private edits use only the dedicated OpenAI project and never freeze the input', async () => {
+  let posts: [string, string | null, unknown][] = []
+  let { app, photo, apply } = await privatePhoto((url, init) => {
+    if (!init?.body) return Promise.resolve(new Response(''))
+    posts.push([
+      String(url),
+      new Headers(init?.headers).get('authorization'),
+      JSON.parse(String(init.body)).images,
+    ])
+    return Promise.resolve(Response.json({
+      data: [{ b64_json: referencePng }],
+      usage: {
+        input_tokens_details: { text_tokens: 10, image_tokens: 1 },
+        output_tokens: 823,
+      },
+    }))
+  })
   let ask = async (model: string, zdr = true) => {
     let session = crypto.randomUUID()
     let [start, , picture, , prompt] = imageTurn(session, photo.attachment)
@@ -220,9 +231,7 @@ test('private edits use only the dedicated OpenAI project and never freeze the i
       ...prompt,
       using: { model, provider: 'openai', zdr },
     }]
-    let response = await app.send('/apply', rows)
-    assertEquals(response.status, 200, await response.text())
-    await app.settled()
+    await apply(rows)
     return app.read(`.entry.session=${session}&*`)
   }
   let ordinary = await ask('gpt-image-2.6-sunburst', false)
@@ -242,4 +251,79 @@ test('private edits use only the dedicated OpenAI project and never freeze the i
   let unconfigured = await ask('gpt-image-2.6-sunburst')
   assertEquals(unconfigured.some((row) => !!row.refusal), true)
   assertEquals(posts.length, 1)
+})
+
+test('Astra rereads the private original on every turn without stored Responses or hosted copies', async () => {
+  let requests: Request[] = [], counts: Request[] = []
+  let { app, photo, apply } = await privatePhoto((input, init) => {
+    let req = new Request(input, init)
+    if (req.method == 'GET') return Promise.resolve(new Response(''))
+    if (req.url.endsWith('/input_tokens')) {
+      counts.push(req)
+      return Promise.resolve(Response.json({ input_tokens: 100 }))
+    }
+    requests.push(req)
+    let events = [{
+      type: 'response.output_item.done',
+      item: {
+        type: 'message',
+        content: [{ type: 'output_text', text: 'What happens next?' }],
+      },
+    }, {
+      type: 'response.completed',
+      response: {
+        id: 'reply-' + requests.length,
+        model: 'gpt-6.3-astra',
+        status: 'completed',
+        usage: {
+          input_tokens: 100,
+          output_tokens: 10,
+          input_tokens_details: { cache_write_tokens: 0 },
+        },
+      },
+    }]
+    return Promise.resolve(
+      new Response(
+        events.map((event) => 'data: ' + JSON.stringify(event) + '\n\n').join(
+          '',
+        ),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+    )
+  })
+  let session = crypto.randomUUID()
+  let turn = (body: string) => ({
+    entity: { eid: crypto.randomUUID() },
+    entry: { session },
+    using: { model: 'astra', zdr: true },
+    sending: { tokens: 32 },
+    content: { body },
+  })
+  let [start, , picture] = imageTurn(session, photo.attachment)
+  await apply([start, picture, turn('Tell me a story.')])
+  await apply([turn('Add a bridge.')])
+  let asks = await app.read(`.entry.session=${session} .ask&*`)
+  assertEquals(asks.length, 2)
+  assertEquals(
+    asks.every((row) => !row.inference && !!row.cost),
+    true,
+  )
+  assertEquals(requests.length, 2)
+  assertEquals(counts.length, 2)
+  for (let req of [...requests, ...counts]) {
+    let count = counts.includes(req)
+    assertEquals(
+      req.url,
+      'https://api.openai.com/v1/responses' + (count ? '/input_tokens' : ''),
+    )
+    assertEquals(req.headers.get('authorization'), 'Bearer private-key')
+    let body = await req.json()
+    assertEquals(body.store, count ? undefined : false)
+    assertEquals(body.previous_response_id, undefined)
+    assertEquals(body.background, undefined)
+    assertEquals(
+      JSON.stringify(body.input).includes('data:image/png;base64,' + uploadPng),
+      true,
+    )
+  }
 })

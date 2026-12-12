@@ -7,7 +7,11 @@ import {
   type ModelFamily,
 } from './app-model-families.ts'
 
-export { modelFamilies, type ModelFamily } from './app-model-families.ts'
+export {
+  families,
+  modelFamilies,
+  type ModelFamily,
+} from './app-model-families.ts'
 
 export let modelFamily = (name: unknown): ModelFamily | undefined =>
   typeof name == 'string' && Object.hasOwn(families, name)
