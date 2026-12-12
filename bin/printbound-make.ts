@@ -88,7 +88,7 @@ export let sheet = (
     render,
     [swatch, ...photos],
     [
-      'Draw a wordless character sheet. Use image 1 for style alone. Keep the margins clear of characters.',
+      'Draw a wordless character sheet showing only the cast listed below, in several poses. Image 1 is an unrelated sample of the painting technique. Omit all its subjects, props, scenery and lettering. The remaining images show the subjects to draw. Keep the margins clear of characters.',
       ...photos.length ? [photoSheet] : [],
       JSON.stringify(book.cast),
     ].join('\n\n'),
