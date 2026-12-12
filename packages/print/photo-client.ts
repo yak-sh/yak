@@ -67,6 +67,7 @@ export let photoPicker = (
   let life = new AbortController()
   let { signal } = life
   let pending: Promise<void> | undefined
+  let unsaved: File[] = []
   let state: ReturnType<typeof open> | undefined
   let open = (draft: string) => {
     let url = base + 'photos/' + draft + '/'
@@ -112,7 +113,16 @@ export let photoPicker = (
   }
   let choose = async (files: File[]) => {
     let { queue, watch, draft } = state ??= open(mint())
-    await queue.ready
+    try {
+      await queue.ready
+    } catch {
+      // This browser cannot name its private queue until the app confirms
+      // its scope. Keep the selection for retry if that first read failed.
+      unsaved.push(...files)
+      throw new Error(
+        'Couldn’t open your photo draft. Keep this page open and retry to save your photos.',
+      )
+    }
     let bytes = watch.value.reduce((sum, row) => sum + row.upload.bytes, 0)
     if (
       files.length + watch.value.length > count ||
@@ -142,9 +152,13 @@ export let photoPicker = (
   }
 
   let add = (files: File[]) => {
-    if (!files.length) return
+    if (!files.length && !unsaved.length) return
     error = ''
-    wait(() => choose(files))
+    wait(() => {
+      let batch = unsaved.concat(files)
+      unsaved = []
+      return choose(batch)
+    })
   }
   let paste = (event: ClipboardEvent) => {
     let files = Array.from(event.clipboardData?.files ?? [])
@@ -227,7 +241,7 @@ export let photoPicker = (
           multiple: count - rows.length > 1,
           'aria-label': 'Choose reference photos',
           hint,
-          disabled: !!pending,
+          disabled: !!pending || !!unsaved.length,
           onChange: chooseFiles,
         }),
         rows.length > 0 &&
@@ -251,8 +265,14 @@ export let photoPicker = (
           }),
           permission,
         ),
+        unsaved.length > 0 && h(Button, {
+          type: 'button',
+          disabled: !!pending,
+          onClick: () => add([]),
+        }, 'Retry'),
         error && h(ErrorNotice, {
           onDismiss: () => {
+            unsaved = []
             error = ''
             draw()
           },
@@ -318,6 +338,7 @@ export let photoPicker = (
         queue.close()
         state = undefined
       }
+      unsaved = []
       previews.forEach((_, id) => forget(id))
       agreed = false
       error = ''
@@ -327,6 +348,7 @@ export let photoPicker = (
       life.abort(
         new Error('The book was closed. Reopen it to continue the upload.'),
       )
+      unsaved = []
       previews.forEach((_, id) => forget(id))
       state?.queue.close()
       face.close()

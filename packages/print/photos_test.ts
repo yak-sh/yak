@@ -12,7 +12,7 @@ let file = new File(['a photo'], 'cat.png', { type: 'image/png' })
 let blob = sha256('a photo')
 let attachment = sha256('private receipt')
 
-let form = (binding: Parameters<typeof photoDoor>[1]) => {
+let form = (binding: Parameters<typeof photoDoor>[1], offline = false) => {
   let draft: string | null = null
   let browser = {
     localStorage: {
@@ -26,6 +26,10 @@ let form = (binding: Parameters<typeof photoDoor>[1]) => {
     },
     indexedDB: new IDBFactory(),
     fetch: (url: string, init: RequestInit) => {
+      if (offline) {
+        offline = false
+        throw new TypeError('Network lost')
+      }
       let req = new Request(url, init)
       req.headers.set('origin', base.slice(0, -1))
       req.headers.set('x-yak-via', via)
@@ -120,6 +124,24 @@ test('a photo form keeps the receipt on reload, asks for consent and forgets it 
     check(true)
     equal((await page.value())?.photos, [attachment])
     equal(methods, ['POST', 'PUT', 'POST', 'POST'])
+  } finally {
+    page.close()
+  }
+})
+
+test('a lost connection opening the queue keeps a pasted photo for retry', async () => {
+  let { root, open, paste } = form({
+    fetch: () => {
+      throw Error('The photo has no consent')
+    },
+  }, true)
+  let page = open()
+  try {
+    paste(file)
+    await assertRejects(() => page.value(), Error, 'retry')
+    root.querySelector<HTMLButtonElement>('button')!.click()
+    await assertRejects(() => page.value(), Error, 'permission')
+    ok(root.querySelector('img[alt="cat.png"]'))
   } finally {
     page.close()
   }
