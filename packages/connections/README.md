@@ -144,26 +144,22 @@ needs no registered client, and its exchange answers an API key
 (`answers: 'key'`, @yaks/oauth), kept as the connection's grant. `gmail` is
 brokered by Nango's CASA-verified Google app
 (`broker: {name: 'nango', integration: 'google-mail', managed: true}`, D-439).
-The connect session asks for the whole mailbox (`https://mail.google.com/`) and
-Gmail filters and basic settings (`gmail.settings.basic`). The connection sends
-its token to `gmail.googleapis.com` alone. Existing mailbox grants keep working.
-To add settings access, reconnect the same account once from its space's
-Connections page. With the new grant, use the connection's `request` command or
-the app's connected fetch for `GET` and `POST`
-`/gmail/v1/users/me/settings/filters`, and `DELETE` at that path plus the filter
-ID. Other basic settings use the same generic request. See the
-[Gmail API reference](https://developers.google.com/workspace/gmail/api/reference/rest).
-Gmail stands in for Nango's own listing of Gmail (`standIn`): the catalog, the
-integration directory and a connections page opened at `#google-mail` all offer
-`gmail` instead. A gmail connection made earlier, directly as the `google`
-client asking for `gmail.send`, keeps using its existing grant until
-reconnected. `google-calendar` and `google-drive` are brokered by Nango's
-managed Google apps the same way (M-20): Calendar's fixed grant is `calendar`,
-every calendar read and written, and Drive's is `drive`, every file read, made
-and shared. Each sends its token to `www.googleapis.com` alone. A calendar
-connection made earlier, directly as the `google` client asking for
-`calendar.events` and `calendar.calendarlist.readonly`, keeps signing in that
-way until it is connected again. `google-search-console` is built on the
+Its grant is the whole mailbox (`https://mail.google.com/`), the fixed scope
+Nango's app is verified for, and it sends its token to `gmail.googleapis.com`
+alone. Google blocks a sign-in to Nango's app that asks for any other scope:
+`gmail.settings.basic`, which Gmail's filters need, made every Gmail sign-in
+answer "This app is blocked". Filters stay out of reach until an app of ours is
+verified for that scope. Gmail stands in for Nango's own listing of Gmail
+(`standIn`): the catalog, the integration directory and a connections page
+opened at `#google-mail` all offer `gmail` instead. A gmail connection made
+earlier, directly as the `google` client asking for `gmail.send`, keeps using
+its existing grant until reconnected. `google-calendar` and `google-drive` are
+brokered by Nango's managed Google apps the same way (M-20): Calendar's fixed
+grant is `calendar`, every calendar read and written, and Drive's is `drive`,
+every file read, made and shared. Each sends its token to `www.googleapis.com`
+alone. A calendar connection made earlier, directly as the `google` client
+asking for `calendar.events` and `calendar.calendarlist.readonly`, keeps signing
+in that way until it is connected again. `google-search-console` is built on the
 `google` client: it asks for `webmasters`, which reads a site's search numbers
 and submits its sitemaps, asks for offline access, sends its token to
 `searchconsole.googleapis.com` alone, and is `testing: true` while Google's app
