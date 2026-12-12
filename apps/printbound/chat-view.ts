@@ -307,9 +307,9 @@ export let Write = (
         drafts,
         name: 'message',
         placeholder: redraw && sheet
-          ? 'What should I change in the drawing?'
+          ? 'What should I change?'
           : available && !book.lines.length
-          ? 'Who’s in the photos? What’s their story?'
+          ? 'Who’s in the photos?'
           : 'Message Astra…',
         words: (body) => ({
           entity: { eid: crypto.randomUUID() },
