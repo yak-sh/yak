@@ -37,8 +37,9 @@ is the space, the part after is the app; the bare space name is the app that
 space made its front page with `app_set(app, home: true)`. Every space has these
 addresses, on every plan.
 
-A space on the Plus plan also takes mail at its own subdomain, which is set up
-the first time the space sends or receives an email:
+A space on a paid plan (the Plus plan or the Pro plan) also takes mail at its
+own subdomain, which is set up the first time the space sends or receives an
+email:
 
     <app>@<space>.yaks.app        cookbook@ada.yaks.app — that app
     <anything>@<space>.yaks.app   clerk@ada.yaks.app — the space's own mailbox
@@ -48,7 +49,7 @@ An app's name there is that app's address, and any other name (`clerk@`,
 `clerk@` from `treasurer@` by the email's `mail.to`. Setting it up takes a few
 minutes after that first email, and `app_list` says each app's addresses once it
 is set up. A free space has only the addresses at yaks.app. A space that leaves
-the Plus plan keeps receiving at its subdomain. A domain attached to the space
+its paid plan keeps receiving at its subdomain. A domain attached to the space
 or an app takes mail the same way (<https://yaks.app/docs/domains.md>, "Mail at
 the domain").
 
@@ -200,8 +201,8 @@ outcome.
 The platform queues a separate letter for each confirmed subscriber, using the
 same delivery and monthly email allowance as other app mail. Confirmations count
 too. A letter over the allowance is recorded as `bounced{reason}`; receiving
-mail continues. Texts are their own page
-([Texts](https://yaks.app/docs/texts.md)).
+mail continues. Notices go by email only; an app texts the people who agreed to
+its texts with rows of its own ([Texts](https://yaks.app/docs/texts.md)).
 
 ## Who may send email
 
@@ -435,6 +436,7 @@ rather than guessing at a number.
   is no way to supply your own template.
 - **cc, bcc, or several recipients.** Each email has one recipient and is sent
   from one of the app's own addresses.
-- **Sending by anonymous visitors.** An anonymous visitor cannot send an email,
-  from a page or through a worker route. Store their write, and send from a
-  member's side.
+- **Sending by anonymous visitors.** A visitor's own write cannot send an email,
+  from a page or through a worker route that writes as them. Store their write,
+  and send from the worker through `env.APP` or from a member's side ("Who may
+  send email", above).

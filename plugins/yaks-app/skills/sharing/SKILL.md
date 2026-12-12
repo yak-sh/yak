@@ -133,7 +133,7 @@ Under every access setting, **only a member can write an app's files**. An
 
 ## Inviting people: `member_add` and `member_remove`
 
-    member_add(email, app?, name?, note?, role?, roles?, space?)
+    member_add(email | friend, app?, name?, note?, role?, roles?, space?)
     member_remove(email, app?, space?)
 
 Any owner can invite people. A space can have multiple owners with the same
@@ -343,8 +343,8 @@ An app is a plugin. Once it is deployed, you can publish it, which offers that
 version to every other space on yaks.app, and anyone can install a copy into
 their own space.
 
-**`app_publish(app, name?, about?, price?, interval?, free?, space?)`** — offer
-the version that is live now.
+**`app_publish(app, name?, about?, gallery?, demo?, price?, interval?, free?, space?)`**
+— offer the version that is live now.
 
 - The app must have been deployed. An app at v0 has no files for an installer to
   copy, so publishing it is refused.
@@ -361,10 +361,11 @@ the version that is live now.
   republish and the previous one stays.
 - `price` sells each copy, in dollars to the cent (`40`, `4.99`). It is paid
   once, or each month or year with `interval: 'month'` or `'year'`. Only a space
-  on the Plus plan whose payment account is ready may set one, which
-  `space_sell` connects (see the selling guide); otherwise the refusal names
-  what is missing. A republish keeps the price unless it names another, and a
-  new price reaches new buyers only. `free: true` takes the price off.
+  on a paid plan (the Plus plan or the Pro plan) whose payment account is ready
+  may set one, which `space_sell` connects (see the selling guide); otherwise
+  the refusal names what is missing. A republish keeps the price unless it names
+  another, and a new price reaches new buyers only. `free: true` takes the price
+  off.
 - Every published app has a page of its own at `https://yaks.app/apps/<name>`,
   which the answer names: its title, its `about`, the space it was made in, a
   link to open it, and a button to make your own copy. It is the address to send
@@ -384,7 +385,8 @@ the version that is live now.
 every installed copy is unchanged and keeps working, and the name becomes
 available again. Refused if the app was not published.
 
-**`app_published()`** — lists published apps, newest first, one line each:
+**`app_published(words?, name?)`** — lists published apps and skills, newest
+first, one line each; `words` keeps the listings whose text holds all of them:
 
     - tally v1 — Tally: Count the votes (from yourname/tally, installs as
       tally, published 2026-08-14; Reviewed by yaks.app on 2026-08-15;
@@ -392,8 +394,10 @@ available again. Refused if the app was not published.
 
 Read it before you build something somebody may already have made.
 
-**`app_install(name, as?, space?, version?)`** — install a copy of a published
-app.
+**`app_install(name, as?, message?, space?, version?, visit?)`** — install a
+copy of a published app. `message` is the copy's first release note, the
+publisher's own by default; `visit` is under "A stranger at a private published
+app" below.
 
 - `name` is the published name from `app_published`.
 - The copy is of the published release. An app of yaks.app's demo space, whose
@@ -410,8 +414,8 @@ app.
   addresses, and a former address stops redirecting when another app takes it.
   The default skips addresses held by live apps.
 - An installed app counts against the space's app ceiling like any other (the
-  free tier allows five, the Plus plan has no limit, and trashed apps do not
-  count).
+  free tier allows five, the Plus and Pro plans have no limit, and trashed apps
+  do not count).
 - The copy keeps the published app's `access` setting, so an app built for
   anyone to vote on still accepts votes. `app_set` changes it afterwards.
 - The copy is not made the front page: `<space>.yaks.app/` lists the space's
@@ -651,10 +655,11 @@ Only the app's own files are copied: the pages, the stylesheets, the
 
 ## Lending a connection to installed copies
 
-    connection_lend(app, integration, cap, space?)
+    connection_lend(app, integration, cap, binding?, space?)
 
 Only an owner can lend a connection their space owns and the app uses. Set `cap`
-to a positive whole number of calls per month for each installed copy:
+to a positive whole number of calls per month for each installed copy, and
+`binding` when the app reads more than one connection of that integration:
 
     connection_lend(app, integration: 'ESV', cap: 100)
 

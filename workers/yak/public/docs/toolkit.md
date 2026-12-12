@@ -9,8 +9,8 @@ guide:
     none: every part of the UI kit (@yaks/ui and @yaks/ux), every @yaks package
     an app imports as a "platform" dependency in package.json, with what each
     one is, and the platform's features (live data, sign-in, files and
-    uploads, models, mail, payments, schedules, maps, games, voice) with the
-    guide page for each. Read from the packages' own manifests, so it lists
+    uploads, models, mail, phone numbers and texts, payments, schedules, maps,
+    games, voice) with the guide page for each. Read from the packages' own manifests, so it lists
     what there is today.
 ---
 
@@ -20,10 +20,11 @@ Start from the [yaks app standard](https://yaks.app/docs/culture.md). In the
 connector, use `guide` with `page: 'culture'`.
 [All guides](https://yaks.app/docs.md).
 
-Every yaks app builds with all of this, whether it began from the UI kit
-starter, the plain HTML starter or files of its own. A package here is a
-dependency an app names as `"platform"` in the `package.json` beside its
-`index.html`, in place of a version, and imports from any page module or worker:
+Every yaks app builds with all of this, whether it began from the UI kit starter
+`app_new` stages, from `app_new` with `blank: true`, or from files of its own. A
+package here is a dependency an app names as `"platform"` in the `package.json`
+beside its `index.html`, in place of a version, and imports from any page module
+or worker:
 
 ```json
 { "dependencies": { "@yaks/ui": "platform", "@yaks/maps": "platform" } }
@@ -347,6 +348,8 @@ part draws which control.
   version from an app
 - [notes](https://yaks.app/docs/notes.md): NOTES.md, the notes an app keeps for
   the agents that work on it
+- [numbers](https://yaks.app/docs/numbers.md): a space's own phone numbers,
+  bought, assigned to the space or an app, approved for texting, and released
 - [photos](https://yaks.app/docs/photos.md): folder uploads, face boxes,
   portrait crops, optional face recognition, confirmation, and photo filters on
   a camera preview and stored photos
@@ -356,7 +359,7 @@ part draws which control.
   container for running commands and keeping files
 - [selling](https://yaks.app/docs/selling.md): accepting payments by card, Apple
   Pay and Google Pay through Stripe, on its checkout page or a form in your app
-  (Plus plan; no PayPal or Venmo)
+  (a paid plan; no PayPal or Venmo)
 - [sharing](https://yaks.app/docs/sharing.md): access settings, inviting people,
   building installable apps, publishing and installing
 - [speed](https://yaks.app/docs/speed.md): loading a page in one round trip, and

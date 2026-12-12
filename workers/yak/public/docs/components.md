@@ -277,9 +277,9 @@ producing an answer or transcript entry. Defect reports are kept by the tracker;
 `app_errors` reads the app's tracked occurrences. A failed tool call in a
 session stays in that session's history.
 
-Outside the component list: `edge`, which is a relation between two entities
-rather than a component on either one; see the last section, "Edges: relations
-between entities".
+**`edge`** — `from` (eid), `to` (eid), `ord` (number). A link between two
+entities, on an entity of its own beside the component naming the relation; see
+the last section, "Edges: relations between entities".
 
 ## Property types
 
@@ -1018,39 +1018,41 @@ the properties are always written and removed together, as `image` keeps `w` and
 
 ## Edges: relations between entities
 
-A relation between two entities is not a property on either. It is an edge: a
-record of its own, naming the relation and the entity at the other end:
+A relation between two entities is not a property on either. It is an edge: an
+entity of its own, carrying `edge{from, to, ord}` and the component that names
+the relation:
 
-    await apply({ entity: { eid: menu },
-      edges: { type: 'contains', child: recipe } })
+    await apply({ edge: { from: menu, to: recipe }, contains: {} })
 
-    await apply({ entity: { eid: menu }, edges: [
-      { type: 'contains', child: starter },
-      { type: 'contains', child: pudding },
-    ] })
+    await apply([
+      { edge: { from: menu, to: starter, ord: 1 }, contains: {} },
+      { edge: { from: menu, to: pudding, ord: 2 }, contains: {} },
+    ])
 
-An edge reads parent first: the entity you addressed `contains` the child. Both
-ends must already exist, or be written in the same `apply` call. An edge naming
-a missing entity is dropped on its own instead of refusing your write, and so is
-an edge whose type is not one of these:
+An edge reads `from` first: the menu `contains` the recipe. `ord` is optional,
+the edge's place in an ordered list. The edge's eid is derived from its two ends
+and its relation, so a bundle needs no `entity` key and writing the same link
+twice writes one entity. Both ends must exist, or be minted in the same `apply`
+call (a `$alias` works at either end). The relations every app's store declares:
 
-    requires  contains  reads  about  supervises  delegates
-    recalled  supersedes  worked  referenced  wants  satisfies
+    about  contains  requires  referenced  supersedes  reads  wants
+    worked  delegates  supervises  satisfies  recalled  serves  cites
 
 Five of these are useful in an app: `contains` for a whole and its parts (a menu
 and its courses), `requires` for one thing that waits on another, `about` for a
 note aimed at a subject, `referenced` for a mention, and `supersedes` for a
 version replacing the one before it. The rest are used by the platform
-internally.
+internally. A relation is written as a component, so a misspelled one is refused
+like any other unknown component, naming it. The old form, an `edges` key on a
+bundle, is refused as `unknown component: edges`.
 
-Note the exact name: the type is `referenced`, not `references`. A type the
-store does not know is not refused; the edge is never created, so a typo fails
-silently, and you notice only when nothing comes back.
+An edge is a row like any other, so a query names its relation and asks for
+`edge`. This lists a menu's courses, each row's `edge.to` a course:
 
-A listing does not include edges (a query returns components), so an app that
-displays a relation stores the other end where it can read it back: on the
-child's own row, or as an eid in a `text` property the app declares. Deleting an
-entity deletes every edge connected to it.
+    let courses = await readOnce(`.contains&.edge.from=${menu}&?edge`)
+
+Deleting an entity deletes every edge connected to it, and deleting the edge
+entity removes only the link.
 
 The whole guide is at <https://yaks.app/docs.md>; two apps writing about one
 entity is Cross-App Data, <https://yaks.app/docs/entities.md>, and the full

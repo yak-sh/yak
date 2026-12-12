@@ -219,7 +219,8 @@ platform tracker, not as errors in the person’s app.
 
 `app_errors` reads these occurrences. Reports from before the tracker keep their
 existing ids and archive arguments; the tool translates those ids through their
-original app store. A new bug also notifies the platform operator by mail.
+original app store. No letter goes out for each error: the space's Operator
+hears of it as it happens (below).
 
 The person sees them too. Their dashboard (<https://yaks.app/manage>) shows each
 app's count of open errors, lists each one in the same wording `app_errors`

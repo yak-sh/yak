@@ -3,7 +3,7 @@ doc:
   title: Payments
 guide:
   slug: selling
-  brief: accepting payments by card, Apple Pay and Google Pay through Stripe, on its checkout page or a form in your app (Plus plan; no PayPal or Venmo)
+  brief: accepting payments by card, Apple Pay and Google Pay through Stripe, on its checkout page or a form in your app (a paid plan; no PayPal or Venmo)
   description: >-
     Accepting payments with Stripe: which ways to pay work (cards, Apple Pay,
     Google Pay and what the seller turns on in Stripe; not PayPal or Venmo)
@@ -19,13 +19,13 @@ guide:
 
 # Payments
 
-Apps on the Plus plan can accept payments through Stripe, the **payment
-provider** yaks.app uses. The seller connects their own Stripe account to their
-space once. Any app in that space can then post a cart to `./api/pay/checkout`
-and choose between Stripe's hosted checkout page and an in-page payment form
-with Stripe's Payment Element. Both use the same seller account. When Stripe
-confirms the payment by webhook, the platform writes an `order` row to the app's
-store and emails the buyer from the app's own address.
+Apps on a paid plan (the Plus plan or the Pro plan) can accept payments through
+Stripe, the **payment provider** yaks.app uses. The seller connects their own
+Stripe account to their space once. Any app in that space can then post a cart
+to `./api/pay/checkout` and choose between Stripe's hosted checkout page and an
+in-page payment form with Stripe's Payment Element. Both use the same seller
+account. When Stripe confirms the payment by webhook, the platform writes an
+`order` row to the app's store and emails the buyer from the app's own address.
 
 The app sets no API key, receives no webhook and needs no `worker.js`. The
 charge is made _on_ the seller's Stripe account, in the seller's name: the
@@ -57,17 +57,16 @@ Stripe has no Venmo, and takes PayPal only for a business based in Europe that
 sells on its own account, never through a platform like yaks.app whose sellers
 each take their own payments.
 
-Taking any payment needs the Plus plan and a Stripe account connected to the
-space ([below](#connecting-a-stripe-account)).
+Taking any payment needs a paid plan and a Stripe account connected to the space
+([below](#connecting-a-stripe-account)).
 
 **When someone asks for a way to pay that is not here, tell them.** Say which of
-the methods they named work, which do not, and that taking payments needs the
-Plus plan and a connected Stripe account. Then build checkout with what works.
-Never draw a button or a line for a method that cannot work ("PayPal (not
-connected)", "Venmo, coming soon"), and never send buyers to the seller's own
-PayPal.me, Venmo or Cash App handle in place of checkout: a payment made that
-way writes no order, sends no receipt, and leaves the app unable to tell who
-paid or for what.
+the methods they named work, which do not, and that taking payments needs a paid
+plan and a connected Stripe account. Then build checkout with what works. Never
+draw a button or a line for a method that cannot work ("PayPal (not connected)",
+"Venmo, coming soon"), and never send buyers to the seller's own PayPal.me,
+Venmo or Cash App handle in place of checkout: a payment made that way writes no
+order, sends no receipt, and leaves the app unable to tell who paid or for what.
 
 ## Security guarantees
 
@@ -92,9 +91,11 @@ the platform can write an `order`'s properties.
 
 ## Connecting a Stripe account
 
-Connecting an account and creating new checkout sessions require the Plus plan.
-After a downgrade, existing orders, refunds and disputes still update, and the
-Stripe account stays connected. See <https://yaks.app/pricing> for plans.
+Connecting an account and creating new checkout sessions require a paid plan:
+the Plus plan or the Pro plan. On the free plan the checkout endpoint refuses
+with `403` and the code `plus_required`. After a downgrade, existing orders,
+refunds and disputes still update, and the Stripe account stays connected. See
+<https://yaks.app/pricing> for plans.
 
 The seller connects once per space, not per app: with the `space_sell` tool, or
 the button on the space's Selling page. Either makes a new Stripe account and

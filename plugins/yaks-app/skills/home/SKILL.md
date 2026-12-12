@@ -145,7 +145,7 @@ A glob may not name a reserved path. A glob that overlaps one is refused, along
 with the whole call, before anything is written. These are the reserved paths:
 
     /login      /login/*      /connect      /mcp        /deploy
-    /_yaks      /_yaks/*
+    /_yaks      /_yaks/*      /_app-guide.css           /_app-specimens.js
     /api/*      /*/api/*      /platform     /platform/*
 
 On a space's hostname the platform answers some of them itself, ahead of every
@@ -156,6 +156,7 @@ app (step 1 of the routing order):
   own store endpoints are `/api/…` with no slug in front of them: the same
   endpoints, at two addresses.
 - `/_yaks` and every path under it, where a service's webhooks arrive.
+- `/_app-guide.css` and `/_app-specimens.js`, the style guide's assets.
 - `POST /deploy`, a zip dropped on the space's page. A request to `/deploy` with
   any other method goes to the app named `deploy`, or to the front page.
 

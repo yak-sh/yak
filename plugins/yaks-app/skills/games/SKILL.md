@@ -86,8 +86,9 @@ files hold its world, its rules and its interface.
   the HUD's `#party` from a live watch on every change, adding `#party` when the
   page has none.
 - **`@yaks/game/rooms`**: `rooms(rules)` is the app worker's `fetch` for live
-  rooms: invitation-only rooms of up to four seats, each seat bound to the
-  browser that took it, and an action written only when your rules accept it.
+  rooms: invitation-only rooms of four seats unless your rules' `seats` says
+  another number, each seat bound to the browser that took it, and an action
+  written only when your rules accept it.
 - **`@yaks/game/room`**: the page's side of a room: `hostRoom()`,
   `joinRoom(room, invite)`, `linkedRoom()` for the room and invitation in the
   page's address, `inviteLink(member)`, and `connectRoom(seat, line)` for the
@@ -183,6 +184,7 @@ export default { fetch: rooms({ line, open, seat, act, relay }) }
 - `relay(member, bundle)` passes on a seat's peer component, such as where it
   points, rebuilt from its seat. Use peer components for frequent motion, with
   an appropriate `pace`.
+- `seats` is how many seats a room has, 4 when left out.
 
 The worker answers `room`, the address an invitation opens, with `room.html`
 (set `ROOM_PAGE` in wrangler.json's `vars` for another page), and serves the

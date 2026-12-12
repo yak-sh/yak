@@ -86,8 +86,8 @@ at `../api/client.js`.
 An entity is a bundle, `{entity: {eid}, ...components}`; a `$alias` in place of
 the eid creates one. Never mint or invent a UUID by hand: use a `$alias`, or an
 eid a tool or `apply()` answered. Who may read and write is the app's `access`:
-`public`, `open` or `private`. Ask `me()` on load and shape the page before
-anyone types.
+`public`, `open`, `private` or `friends`. Ask `me()` on load and shape the page
+before anyone types.
 
 Deeper: <https://yaks.app/docs/store.md> — every function of the client, the
 HTTP endpoints underneath, and who may read and write.
@@ -277,12 +277,12 @@ and a two-app pair end to end.
 An app can declare commands, so the person's agent can act on it without a page
 open: a `$defs` entry of `vocab.json` marked `"tool": true`, the way a yaks
 package declares its tools, with a description, an argument schema, and one
-action, an `apply` template or a `query`. They are listed by `commands` and run
-by `command`; they never join the connector's own tool list, which is fixed and
-the same for everyone. Declare one for each task the app's person does again and
-again when it is more than adding one row of one component, named as they would
-say it (`add_agenda`, `schedule_meeting`); each component already has an `add_`
-and a `find_`.
+action: an `apply` template, a `query`, or a `worker` path in the app's own
+server code. They are listed by `commands` and run by `command`; they never join
+the connector's own tool list, which is fixed and the same for everyone. Declare
+one for each task the app's person does again and again when it is more than
+adding one row of one component, named as they would say it (`add_agenda`,
+`schedule_meeting`); each component already has an `add_` and a `find_`.
 
     "log_run": {
       "tool": true,
@@ -457,11 +457,12 @@ An app texts the people who gave it their number and agreed to its texts, from a
 number of its own that the space buys and assigns to it. A text is a row, as an
 email is: the person's `phone{number}`, their `sms_consent`, and a `text{}` +
 `doc{body}` + `deliver{to}` row written by an editor or the app's worker through
-`env.APP`. Each text is paid from the space's budget.
+`env.APP`. Each text is paid from the space's budget, and a text to the app's
+number is a `text` row in its store.
 
 Deeper: <https://yaks.app/docs/texts.md> — the app's number and carrier
-approval, consent and STOP, a one-time code, a reminder from a schedule, the
-outcome, the cost, and who can read the numbers.
+approval, consent and STOP, a one-time code, a reminder from a schedule,
+replies, the outcome, the cost, and who can read the numbers.
 
 ## Forms and Sign-ups
 
@@ -476,10 +477,10 @@ a page, opening dates and a capacity, and what a sign-up sets off.
 
 ## Payments
 
-A seller on the Plus plan connects a Stripe account to their space once, and
-after that any app in the space posts a cart to `./api/pay/checkout` and sends
-the buyer to the page it returns. A card number never reaches the app, and a
-paid order is written into the app's store as an `order` row.
+A seller on a paid plan connects a Stripe account to their space once, and after
+that any app in the space posts a cart to `./api/pay/checkout` and sends the
+buyer to the page it returns. A card number never reaches the app, and a paid
+order is written into the app's store as an `order` row.
 
 Deeper: <https://yaks.app/docs/selling.md> — connecting the account, the whole
 shape of the checkout endpoint, what an order contains, and who can read one.
@@ -490,7 +491,7 @@ A space, or one app of it, can also answer at a domain the person already owns,
 with the `.yaks.app` address still working. `domain_attach` gives the CNAME
 pointing at `origin.saas.yaks.app` and the ownership TXT record to add. The
 domain serves only after ownership is verified and Cloudflare is ready;
-`domain_status` says what is still needed. Custom domains need the Plus plan.
+`domain_status` says what is still needed. Custom domains need a paid plan.
 
 Deeper: <https://yaks.app/docs/domains.md> — the records to add and where to
 type it at each registrar, the apex, moving DNS to Cloudflare, and what each
@@ -498,47 +499,29 @@ pending state means.
 
 ## Phone Numbers
 
-A space can hold a phone number of its own: `number_find` lists numbers and
-their prices (local ones by area code, state and city, or any; toll-free ones on
-request), `number_buy` buys the one the person chooses from the space's budget,
-and `number_assign` puts it on the space or one of its apps.
+A space can hold phone numbers of its own: `number_find` lists numbers and their
+prices (local ones by area code, state and city, or near the person; toll-free
+ones on request), `number_buy` buys the one the person chooses from the space's
+budget, and `number_assign` puts it on the space, where its Operator texts from
+it, or on one of its apps. Only an owner may buy, assign, verify or release one.
 
-A new number costs $1 per month over the provider's monthly charge. For example,
-a voip.ms number with a $1.10 monthly charge costs $2.10 per month. The upfront
-charge is the provider's charge, rounded up to the nearest cent. Calls and texts
-cost 25% over the provider's usage rates. A number keeps the monthly price it
-had at purchase.
+A number costs the provider's charge up front, rounded up to the cent, and the
+provider's monthly charge plus $1 each month: a voip.ms number with a $1.10
+monthly charge costs $2.10 per month, fixed at purchase. Calls cost the
+provider's rate plus 25%, and texts $0.01 per segment, sent or received.
 
-A local number takes calls on a softphone (`number_status` with `login`) and
-texts people who know it. Texts to many people need carrier approval: a
+A number texts people who know it. Texts to many people need carrier approval: a
 toll-free number's verification, which `number_verify` files, or a local
 number's 10DLC campaign, which `number_assign` records. `number_status` says
-what each number is approved for. Until then a number is a personal line: a text
-to it from anyone outside the space is told to the space's owners in their
-Updates and the way they chose to be alerted, and nobody answers it.
+what each number is approved for, and gives an owner a softphone's sign-in.
+`number_release` puts a number in the trash, where it keeps its monthly price
+until an owner confirms returning it; nothing returns it on its own. A person
+can also connect a number they already have from their own voip.ms account on
+the connections page, and their Operator texts from it.
 
-A text to an app's number is a `text` row in its store. To run the app's own
-code for each one (reply, file it, start a workflow), give the app a builder
-whose tool is a `worker` command: Backend Code, handling each text, email or
-webhook with the app's own code. Texting the app's own customers is
-<https://yaks.app/docs/texts.md>.
-
-`number_release` puts the number in the space's trash for 30 days. It stops
-taking calls and texts, and the space keeps paying its monthly price. Restore it
-beside deleted apps on the manage page's Trash tab to bring back its assignment.
-After 30 days the sweep returns it to the phone company. Calling
-`number_release` again for a trashed number emails an owner a confirmation link
-to return it sooner; an owner’s press on that page completes the return. A space
-with held numbers waits out its trash grace before permanent erasure. A number
-returned to the phone company may never be available to buy again.
-
-A person can also connect a number they already have, from their own voip.ms
-account, on the connections page, and their Operator texts from it. A number you
-connected from your own account is never cancelled by yaks.app: `number_release`
-releases only numbers a space bought, and yaks.app reaches that account through
-a client that can only read its numbers, text from them, and set where their
-texts go. Disconnecting the account puts each number's texts back where they
-went before.
+Deeper: <https://yaks.app/docs/numbers.md> — every number tool, what a number
+costs, what carriers let it text, the Operator's line, and releasing a number.
+Texting from an app's number is <https://yaks.app/docs/texts.md>.
 
 ## Query Syntax
 

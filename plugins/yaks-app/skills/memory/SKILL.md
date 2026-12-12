@@ -154,13 +154,13 @@ lives, which is what the `doc` component is for:
 `doc.title` and `doc.body` are both searched, so the document can be found as
 soon as it is written, by anyone, in any conversation, including you next week:
 
-    search({ text: 'a swing resolves' })
-    graph_query({ app: 'idler-rpg', query: '.note&?doc' })
+    search({ words: 'a swing resolves' })
+    graph_query({ app: 'idler-rpg', q: '.note&?doc' })
     graph_show({ ids: ['combat'] })
 
 Give `search` the words that are in the document, not the question you want
-answered: it matches the text as a phrase, ranked. A trailing `*` prefix-matches
-the last word.
+answered: it finds what holds every word, ranked, each word also matching as the
+start of a longer one. Words in quotes match only together, in that order.
 
 The example uses two ordinary components:
 

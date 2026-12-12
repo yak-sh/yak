@@ -130,8 +130,10 @@ check.
 
 **`save`** is a query the entity's _stored state_ must match before the server
 stores the latest admitted relayed value. It requires `sync: peers` and
-`durable: forever`. Declare all three explicitly. `save` is a query, not a
-duration and not a timer measured since the latest movement.
+`durable: forever`. Declare all three explicitly. The reverse holds too: a
+component declared `sync: peers` and `durable: forever` without a `save` is
+refused at `app_deploy`. `save` is a query, not a duration and not a timer
+measured since the latest movement.
 
 Mossvale uses this declaration for `position` on heroes and wildlife:
 

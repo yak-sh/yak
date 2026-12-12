@@ -8465,7 +8465,7 @@ let OURS: Row[] = [
           type: 'number',
           description:
             'what a copy costs, in dollars to the cent (40, or 4.99), from ' +
-            'a space on the Plus plan whose payment account is ready ' +
+            'a space on a paid plan whose payment account is ready ' +
             '(space_sell). Kept when publishing again without one',
         },
         interval: {

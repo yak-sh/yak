@@ -4,13 +4,13 @@
 // at the app's number is a row it reads, written at the kernel's door with
 // nobody on it.
 //
-// The app's number is its directory row's `phone{number}`, which an admin
-// writes once the number is registered to text for whoever owns the app (a
-// 10DLC brand and campaign of their own). Until then the app is in its pilot:
+// The app's number is its directory row's `phone{number}`, which an owner
+// writes by putting a number the space bought on the app (numbers.ts
+// `number_assign`). Until then the app is in its pilot:
 // its texts leave from the platform's toll-free number (operator-texts.ts
 // `texter`), and only to someone who agreed to the platform's own texts. So
-// nothing reaches the people an app keeps before its owner's registration
-// stands, and nothing needs a flag to say so.
+// nothing reaches the people an app keeps before it has a number of its own,
+// and nothing needs a flag to say so.
 //
 // A local number with no 10DLC campaign has its texts to many people
 // blocked by US carriers. The app's page asks `./api/line` (`lineAnswer`)

@@ -79,6 +79,7 @@ export let PAGES: Page[] = [
   'home',
   'mail',
   'texts',
+  'numbers',
   'forms',
   'selling',
   'domains',
@@ -522,14 +523,23 @@ letter written to the address lands in that app's store in the same shape — do
 for the subject and body, mail {from, to, at, message_id, verified} for the
 envelope — and a page subscribed to it sees it arrive. A letter is a row in the
 store like any other, and its from address is a value on that row. Mail is
-metered both ways against the space's plan, and mail at the person's own domain
-is not offered. mail_list and store_mail_send are that mailbox as two tools;
-mail asked about with no app named — "check my email" — is the person's own
+metered both ways against the space's plan, and a domain attached to the space
+or the app takes mail too (domains page). mail_list and store_mail_send are
+that mailbox as two tools; mail asked about with no app named — "check my email" — is the person's own
 mailbox, which whatever mail tool they have connected answers and this one does
 not, and naming an app or its address is what makes it this one. Call guide with
 page mail for the whole thing (${url(env, '/docs/mail.md')}).
 
-A store on the Plus plan can take payments without Stripe keys or backend code. The seller connects
+An app texts the same way: a text is a row, text {} + doc {body} + deliver {to},
+naming a recipient with phone {number} and sms_consent {person, consent, at},
+the words they agreed to. It goes from a number the space bought and put on the
+app (number_find, number_buy, number_assign), spent from the space's budget; an
+app without one texts only people who already agreed to yaks.app's own texts.
+Texts to the app's number land in its store as text rows. Call guide with page
+texts for the whole thing (${url(env, '/docs/texts.md')}), and page numbers for
+buying a number and what it costs (${url(env, '/docs/numbers.md')}).
+
+A store on a paid plan can take payments without Stripe keys or backend code. The seller connects
 an account of their own at the payment provider to their space once
 (space_sell, or the button on their space page). space_sell makes a new
 account; someone who already has one connects it from the Selling page instead,

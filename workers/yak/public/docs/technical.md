@@ -99,7 +99,7 @@ for live updates, and `upload` for files.
 
 ## Access levels
 
-Each app has one of three access levels, which can be changed:
+Each app has one of four access levels, which can be changed:
 
 - **Public.** Anyone with the link can read it. Only you and invited members can
   make changes. This is the default.
@@ -107,10 +107,13 @@ Each app has one of three access levels, which can be changed:
   suits votes, signup sheets, and guestbooks.
 - **Private.** Only you and invited members can open it. Other visitors are not
   told that it exists.
+- **Friends.** Like Private, and your confirmed yaks.app friends can also read
+  it.
 
-Invitations use email addresses and apply to the whole space, not one app.
-Members can be owners, editors, or viewers. Only members can change app files;
-the Open level applies to app data, not code.
+An invitation goes to an email address, or to a confirmed friend. It covers the
+whole space, or one app when the invitation names that app. Invited people are
+owners, editors, or viewers. Only members can change app files; the Open level
+applies to app data, not code.
 
 ## Custom domains
 
@@ -130,21 +133,22 @@ CNAME flattening for this case.
 
 A plan belongs to a space, and each space is free or on a paid plan; it is
 upgraded, changed or cancelled from that space, and its members pay nothing. The
-free plan allows five apps, 1 GB of app data, and 100 emails per month. A person
-owns one free space, and every other space they make is on a paid plan; a space
-somebody invited you into does not count toward yours, and spaces that were free
-before stay free. Each space has its own monthly AI budget. The Free plan
-includes limited AI use per month, and the allowance can change. The Plus plan
-includes $8 of AI use per month, unlimited apps, 10 GB of app data, 50 GB of
-photos and files, and 2,500 emails per month. The Pro plan includes $35 of AI
-use per month, 50 GB of app data, 250 GB of photos and files, and 10,000 emails
-per month. Visitors are never capped on any plan: an app is served to however
-many people come. The hourly meter estimates each space's request units (an
-ordinary request uses one unit; incoming WebSocket messages use one unit per 20
-messages, as Cloudflare bills them), and your assistant is told when a month
-passes 50,000 on Free, 1,000,000 on the Plus plan or 5,000,000 on the Pro plan.
-Operations that exceed a limit are refused, but existing apps and data are not
-deleted. Your assistant receives a notice when usage reaches 80% of a limit.
+free plan allows five apps, three connections, 1 GB of app data, 1 GB of photos
+and files, and 100 emails per month. A person owns one free space, and every
+other space they make is on a paid plan; a space somebody invited you into does
+not count toward yours, and spaces that were free before stay free. Each space
+has its own monthly AI budget. The Free plan includes limited AI use per month,
+and the allowance can change. The Plus plan includes $8 of AI use per month,
+unlimited apps, 10 GB of app data, 50 GB of photos and files, and 2,500 emails
+per month. The Pro plan includes $35 of AI use per month, unlimited apps, 50 GB
+of app data, 250 GB of photos and files, and 10,000 emails per month. Visitors
+are never capped on any plan: an app is served to however many people come. The
+hourly meter estimates each space's request units (an ordinary request uses one
+unit; incoming WebSocket messages use one unit per 20 messages, as Cloudflare
+bills them), and your assistant is told when a month passes 50,000 on Free,
+1,000,000 on the Plus plan or 5,000,000 on the Pro plan. Operations that exceed
+a limit are refused, but existing apps and data are not deleted. Your assistant
+receives a notice when usage reaches 80% of a limit.
 
 A space on the Plus plan or the Pro plan can hold more photos and files than its
 plan includes. Its owner chooses how many GB more in the space's settings
@@ -204,19 +208,21 @@ and Bun. Playwright 1.65.1 and headless Chromium are also installed. Anything
 else installs for that session with `apt` or a package manager; the container's
 network reaches the whole internet. One build gets **10 minutes** of container
 time; past that the build says so and keeps whatever it has already shipped. A
-month holds **1 hour** of compute time on Free and **10 hours** on the Plus
-plan, the container's and the compiling at `app_deploy` together, and one person
-has one container awake at a time on Free, two on the Plus plan. The container
-goes to sleep after one minute of inactivity once its processes have finished.
-The platform snapshots changed files and restores them on its next wake.
+month holds **1 hour** of compute time on Free, **10 hours** on the Plus plan
+and **50 hours** on the Pro plan, the container's and the compiling at
+`app_deploy` together, and a space has one container awake at a time on Free,
+two on the Plus plan and three on the Pro plan. The container goes to sleep
+after one minute of inactivity once its processes have finished. The platform
+snapshots changed files and restores them on its next wake.
 
-[The pricing page](/pricing) has both plans in full.
+[The pricing page](/pricing) has every plan in full.
 
-These limits apply to both plans:
+These limits apply to every plan:
 
 - **20 versions** of an app are kept to roll back to.
 - An app's own `worker.js` gets **50 ms of CPU** and **50 outgoing requests**
-  per request. Waiting for an external API does not count toward CPU time.
+  per request, and **5 seconds of CPU** for one step of a declared command.
+  Waiting for an external API does not count toward CPU time.
 - A sign-in code lasts **ten minutes**, allows **five guesses**, and yaks.app
   sends at most **three per hour** to one address.
 - Without signing in, one place (one IP address) may ask for **5 sign-in
@@ -231,10 +237,13 @@ These limits apply to both plans:
 - **App email uses yaks.app addresses.** An app sends and receives at
   `<space>.<app>@yaks.app` — the space's front page at `<space>@yaks.app` — and
   a custom domain cannot receive app mail, even when it serves the app pages.
-- **No server-side image resizing.** An app can resize a photo in the browser
-  before uploading it. yaks.app reads image dimensions but does not otherwise
-  process the image.
-- **Search matches whole words.** Looking for _lemon_ won't find _lemons_.
+- **Images are resized to set widths only.** An upload's address with `?width=`
+  answers a smaller WebP copy at 240, 360, 480, 640, 960, 1280, 1600 or 2048
+  pixels, optionally cropped
+  (<https://yaks.app/docs/files.md#image-sizes-width>); the stored original is
+  never changed, and there are no other edits such as rotating or filters.
+- **Search does not stem.** A typed word matches the start of a word, so _lemon_
+  finds _lemons_, but _lemons_ won't find _lemon_ and _ran_ won't find _run_.
 - **Live subscriptions have a 2 KB query limit.** A connection can watch about 2
   KB of queries. Additional queries are refused.
 - **Deleting a space requires email confirmation.** Your assistant cannot

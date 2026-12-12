@@ -150,10 +150,32 @@ subscribe(
 A person moves it with two fingers on a phone, or with Ctrl (⌘ on a Mac) and the
 scroll wheel, so scrolling past the map scrolls the page.
 
+`<Map>` also takes:
+
+| Prop          | What it is                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `points`      | clickable dots, each `{ id, at }`, which may change without moving the map                                          |
+| `onPoint`     | called with a dot's `id` when it is pressed                                                                         |
+| `overlay`     | an image laid on the map, such as an old map: `{ url, corners, opacity }`, its four corners clockwise from top left |
+| `fill`        | fill the element's whole space instead of the 16:10 shape                                                           |
+| `cooperative` | keep the page scrolling over the map, as above; off by default when it fills                                        |
+
 `onMap` receives the MapLibre `Map`
 (<https://maplibre.org/maplibre-gl-js/docs/>) once it is drawn: add a GeoJSON
 layer of routes or areas, a popup, or a click handler there. The map is removed
 when its element leaves the page.
+
+## A map through time
+
+`@yaks/maps/MapExplorer` is a whole map screen for dated places: places grouped
+by where they are (`groups`, each with its dated `entries` and the `layers` it
+belongs to), a layer picker (`layers`), historical images laid over the map
+(`overlays`, each `{ id, title, date, url, corners }`), and a year slider that
+shows only what was there in a chosen year. `details` draws a chosen place's
+panel, and `events` turns the places into people's paths, which play forward
+year by year. Its parts are exported on their own: `@yaks/maps/YearSlider` picks
+one year from a range, or all of them, and `@yaks/maps/tracks` draws each
+person's path on a MapLibre map (`tracksThrough`, `trackLayers`).
 
 ## Colours, type and size
 

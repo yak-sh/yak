@@ -79,8 +79,18 @@ and every installed copy has the form.
   `email{address}`.
 - `opens`, `closes` (date-times): the form takes sign-ups from `opens` up to,
   but not at, `closes`.
-- `capacity` (number): how many sign-ups it takes. Cancelled ones do not count.
+- `capacity` (number): how many sign-ups it takes. Cancelled ones, and ones an
+  owner or editor marked `waitlisted{}`, do not count.
 - `closed` (text): what the form says while it is not open or is full.
+- `seen` (a path): the app's page where a sign-up is read, with `{id}` standing
+  for the sign-up (`signups?id={id}`); the letter to `notify` links to it.
+- `shares` (`{question, is}`): a sign-up whose answer to `question` is `is`
+  shares its answers to the questions marked `shared: true` with the app's
+  people. They are written to a `shared{form, registration, answers, at}` row
+  that the app's viewers, editors and owners read, and deleting the sign-up
+  deletes it. A prayer form asking "Share with our church or just the prayer
+  team?" shows the church the request and the name, and keeps the email with the
+  team.
 
 **`question`** — `form` (the form's eid), `label`, and `kind`, one of:
 
@@ -102,7 +112,10 @@ and every installed copy has the form.
 refuses a sign-up without an answer, `hint` is a line shown under the label, and
 `order` sorts the questions, lowest first. A question shown only after an
 earlier answer carries `when: { question: <eid>, is: <answer> }`, and a question
-asked inside a `repeat` carries `within: <the repeat's eid>`.
+asked inside a `repeat` carries `within: <the repeat's eid>`. `fills` names the
+directory property an answer fills, such as `individual.born` (see "What a
+sign-up sets off"), and on a `repeat`, `relates` says what each entry is to the
+person signing up: `child`, `parent`, `spouse` or `sibling`.
 
 ## The door: `./api/form/<name>`
 

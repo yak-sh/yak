@@ -416,7 +416,7 @@ test('the code page describes main as server source, not the upload wrapper', ()
 })
 
 test('domain guidance directs unpaid users to settings, not checkout', () => {
-  const domains = pageText('domains')
+  const domains = pageText('domains').replace(/\s+/g, ' ')
   assert(domains.includes('plan-settings'))
   assert(domains.includes('/manage/<space>/billing'))
   assert(domains.includes('never link directly to checkout'))

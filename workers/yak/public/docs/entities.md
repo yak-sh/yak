@@ -92,10 +92,10 @@ that:
 `loan` only. Its store never creates a `book` table, so asking that store for
 one is refused, and all the rows are in one store:
 
-    graph_query { app: 'lending', filter: '.book' }
+    graph_query { app: 'lending', q: '.book' }
     → unknown prop: .book
 
-    graph_query { app: 'reading-list', filter: '.book' }
+    graph_query { app: 'reading-list', q: '.book' }
     → both books, however they were written
 
 `graph_query` with an app named asks that store directly. The lending page's
@@ -152,7 +152,7 @@ vocabulary only ever grows.
 another), the rows are kept apart. The same eid comes back as two bundles, each
 naming the space it is answering for:
 
-    graph_query { filter: '.note' }
+    graph_query { q: '.note' }
     → [ { kind: 'note', space: 'shelf', entity: {…}, note: { body: 'lovely' } },
         { kind: 'note', space: 'stall', entity: {…}, note: { body: 3 } } ]
 
@@ -197,7 +197,7 @@ With an app named, you get that app's own answer, unchanged. With `app` left
 out, the query is asked of every app in reach (every app the person may read, in
 every space they belong to), and the answer is one bundle per entity.
 
-    graph_query { filter: '.book&?loan' }
+    graph_query { q: '.book&?loan' }
     → [ { kind: 'book', entity: { eid: '…' },
           book: { pages: 245 }, loan: { to: 'Maya' },
           _stores: { book: 'yourname/reading-list', loan: 'yourname/lending' } } ]
@@ -265,7 +265,7 @@ components through one query:
 
 The person's agent can read the whole entity at once, without naming an app:
 
-    graph_query { filter: '.book&.loan&?doc' }
+    graph_query { q: '.book&.loan&?doc' }
     → every book that is out, with its title and who has it
 
 Neither app knows the other's schema. Deleting the lending app leaves the books

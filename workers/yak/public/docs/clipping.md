@@ -45,10 +45,12 @@ app the address of the page they are on, and the app, which is signed in because
 it runs in their own tab on its own origin, does the reading and the writing. So
 the flow is: press the bookmarklet, the app opens, and it shows what was saved.
 
-Do not build around an API token or a browser extension. Neither exists on
-yaks.app today, and a page that tells the person to paste an API key somewhere
-teaches them a bad habit, for an endpoint that refuses cross-origin writes
-anyway.
+Do not build around an API key or a browser extension of the app's own. An app
+has neither: its MCP door (`<space>.yaks.app/<app>/mcp`) takes a token from
+yaks.app's sign-in, for an assistant such as ChatGPT or Claude, not for a script
+on another site, and nothing packages an app as an extension. A page that tells
+the person to paste an API key somewhere teaches them a bad habit, for an
+endpoint that refuses cross-origin writes anyway.
 
 ## Page metadata: JSON-LD, Open Graph and the title
 
@@ -548,8 +550,9 @@ page is extracted and searched like a Word file. Document Q&A
 
 ## Limitations
 
-- **No writing into an app from another site.** No API token, and no endpoint
-  that accepts a cross-origin write. The bookmarklet is the only mechanism.
+- **No writing into an app from another site's page.** No API key, and no
+  endpoint that accepts a cross-origin write from a browser. The bookmarklet is
+  the mechanism.
 - **No browser extension.** An app is pages and a worker; there is nothing that
   packages one.
 - **No headless browser.** The worker fetches HTML. A page that draws itself

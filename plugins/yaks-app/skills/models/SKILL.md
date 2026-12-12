@@ -386,17 +386,18 @@ POSTs text to `./api/speech/speak` and gets an MP3 back, or POSTs a recording to
 
 `text` is up to 2,000 characters. `voice` defaults to ElevenLabs’ George and can
 also name a Deepgram Aura-2 voice
-(<https://developers.deepgram.com/docs/tts-models>), or one of OpenAI's
-(`cedar`, `marin`, `alloy`, `ash`, `ballad`, `coral`, `echo`, `sage`, `shimmer`,
-`verse`, `fable`, `nova` or `onyx`), spoken at $0.015 per thousand characters. A
-recording posted is up to 25 MB in any audio type a browser's `MediaRecorder`
-makes; a longer one is kept at `./api/blob` and heard from there (below).
-`turns` are what each speaker said, `{speaker, text, from, to}`, with `from` and
-`to` its seconds in the recording and `speaker` numbering the voices from 0. The
-same people who may call a model may use speech, and it spends the same space
-budget. The ElevenLabs rates are $0.08 per thousand characters spoken and $0.20
-per hour transcribed. A refusal is `{error: {code, message}}`: `402` past the
-budget, `413` a recording too large, `503` while speech is paused.
+(<https://developers.deepgram.com/docs/tts-models>), spoken at $0.03 per
+thousand characters, or one of OpenAI's (`cedar`, `marin`, `alloy`, `ash`,
+`ballad`, `coral`, `echo`, `sage`, `shimmer` or `verse`), spoken at $0.025 per
+thousand characters and answered as WAV rather than MP3. A recording posted is
+up to 25 MB in any audio type a browser's `MediaRecorder` makes; a longer one is
+kept at `./api/blob` and heard from there (below). `turns` are what each speaker
+said, `{speaker, text, from, to}`, with `from` and `to` its seconds in the
+recording and `speaker` numbering the voices from 0. The same people who may
+call a model may use speech, and it spends the same space budget. The ElevenLabs
+rates are $0.08 per thousand characters spoken and $0.20 per hour transcribed. A
+refusal is `{error: {code, message}}`: `402` past the budget, `413` a recording
+too large, `503` while speech is paused.
 
 ### ElevenLabs voices: `"provider": "elevenlabs"`
 

@@ -41,10 +41,10 @@ that doesn't ask for the kit doesn't get it.
 The [style guide](https://yaks.app/ui) shows the shared parts and their
 variants. Import parts from `@yaks/ui` and build the app's own layout from them.
 The
-[@yaks/ui manifest](https://github.com/yak-sh/yak/blob/main/packages/ui/deno.json)
+[@yaks/ui manifest](https://github.com/yak-sh/yak/blob/main/packages/ui/package.json)
 and
-[@yaks/ux manifest](https://github.com/yak-sh/yak/blob/main/packages/ux/deno.json)
-list the module paths. The
+[@yaks/ux manifest](https://github.com/yak-sh/yak/blob/main/packages/ux/package.json)
+list the module paths under `exports`. The
 [@yaks/ui/parts entry point](https://github.com/yak-sh/yak/blob/main/packages/ui/parts.ts)
 lists named parts. For example, use
 `import { ErrorNotice } from '@yaks/ui/parts'`.
@@ -188,7 +188,16 @@ holds the words the module names.
 ```ts ignore
 import { createElement as h, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Button, Card, Empty, Form, Notice, Rows, Stamp } from '@yaks/ui'
+import {
+  Button,
+  Card,
+  Empty,
+  ErrorNotice,
+  Form,
+  Notice,
+  Rows,
+  Stamp,
+} from '@yaks/ui'
 import { relative } from '@yaks/ui/relative'
 import {
   Answer,

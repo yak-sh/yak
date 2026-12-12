@@ -194,7 +194,7 @@ export let selling = (space: Space): 'none' | 'setup' | 'ready' =>
 export let refusedSell = (space: Space, env: Host = {}) =>
   paid(space.tier)
     ? null
-    : `Taking payments requires the Plus plan. Compare plans: ${
+    : `Taking payments requires a paid plan, the Plus plan or the Pro plan. Compare plans: ${
       hostUrl(env, '/pricing')
     }`
 

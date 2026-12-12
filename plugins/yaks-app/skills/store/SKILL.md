@@ -118,9 +118,12 @@ at `../api/client.js`.
 `client.js` exports the app’s bound client as its default export. Its named
 exports include the same store methods.
 
-- the functions `watch`, `subscribe`, `edit`, `apply`, `readOnce`, `search`,
-  `upload`, `uploads`, `me` and `operatorSend`, and the `outbox` object, each
-  documented below.
+- the functions `watch`, `subscribe`, `apply`, `readOnce`, `search`, `upload`,
+  `uploads`, `me` and `operatorSend`, and the `outbox` object, each documented
+  below. `edit(patch)` is kept for pages written before `apply`: it writes the
+  same way and returns `{key, bundles, confirmed}`. New code uses `apply`.
+- `issue(eid)` and `syncStatus(element)`, for showing a refused write beside its
+  record ([Optimistic writes](#optimistic-writes)).
 - `drafts`, which keeps a person's typed input in the store
   ([Realtime Sync and Persistence](./storage.md)).
 - `publish`, `unpublish` and `publicFiles`, which put a file on the public web
@@ -152,6 +155,16 @@ The module also exports these functions.
   below.
 - `store(base)`, described next.
 - `mint()`, a fresh entity ID for a record created in the page.
+- `router(options)`, the app's view URLs
+  ([App navigation](./files.md#app-navigation)).
+- `metadata(eid)`, the camera, place, date and other fields scanned from an
+  uploaded file ([Files and Uploads](./files.md)).
+- `modelFamilies`, the model family names `using.model` accepts, for a model
+  picker ([Models](./models.md)).
+- `posterUrl(src, width?)`, the address of a still of an uploaded video at that
+  width (640 by default), and `videoCover(src, title, {controls, width}?)`, an
+  element showing that still with a play mark, which plays the video in place
+  when `controls` is true.
 
 `store(base)` returns the same store interface bound to the address you pass.
 Call `close()` when you are done with that client. Every app in a space shares
@@ -323,9 +336,10 @@ blob's own `type`; `name` defaults to `file.name` and is sent percent-encoded.
 The bytes are stored under their SHA-256, so `eid` is that hash, and uploading
 the same file twice stores one copy and writes one row. The app's `vocab.json`
 sets which files it accepts, by size and type ([Files and Uploads](./files.md)).
-A file of 32 MiB or more is uploaded in parts, several at a time, and resumes
-where it stopped: uploading the same file again sends only the parts that had
-not arrived ([Files and Uploads](./files.md)).
+Every file is uploaded in parts, several at a time, whatever its size, so a
+connection that drops partway costs one part, and an upload resumes where it
+stopped: uploading the same file again sends only the parts that had not arrived
+([Files and Uploads](./files.md)).
 
 ### digest(file)
 
@@ -336,9 +350,10 @@ reads the file a few MiB at a time, so it works on a file larger than memory.
 
 ### me()
 
-Returns `{person, name, role, reads, writes, signIn, invited, visit}` to any
-caller, including a signed-out visitor at a `private` app, so a page can always
-ask what the visitor may do. The fields are described below.
+Returns
+`{person, name, role, roles, reads, writes, signIn, invited, join, visit}` to
+any caller, including a signed-out visitor at a `private` app, so a page can
+always ask what the visitor may do. The fields are described below.
 
 ### operatorSend(say, context?)
 
@@ -464,21 +479,28 @@ components it carries.
 - A new entity needs at least one component, and a batch holds one bundle per
   entity: the same eid twice is refused, so merge them into one bundle.
 
-A `$alias`, or a whole nested bundle, can be used anywhere an eid is expected:
-in `entity.eid`, in a property that references an entity, in an edge's child. An
-edge is a link between two entities rather than a property, so edges are written
-under `edges`:
+A `$alias` can be used anywhere an eid is expected: in `entity.eid`, in a
+property that references an entity, and at either end of an edge. A reference
+property holds the eid itself; a nested bundle there is refused
+(`comment.target is a scalar, not an object`). An edge is a link between two
+entities rather than a property, and it is an entity of its own: an
+`edge{from,
+to}` and the component that names the relation, such as `about`:
 
-    await apply({
-      entity: { eid: '$note' },
-      doc: { body: 'needs a lemon' },
-      comment: { target: { entity: { eid: cake } } },   // or just `cake`
-      edges: [{ type: 'about', child: cake }],
-    })
+    await apply([
+      { entity: { eid: '$note' },
+        doc: { body: 'needs a lemon' },
+        comment: { target: cake } },
+      { edge: { from: '$note', to: cake }, about: {} },
+    ])
 
-Both ends of an edge must exist, or be minted in the same batch. The `type` is
-written the way the store declares it: the referencing edge is `referenced`,
-never `references`, which is refused as `unknown edge type: references`.
+Both ends of an edge must exist, or be minted in the same batch. The edge's eid
+is derived from its two ends and its relation, so writing the same link twice
+writes one entity and an edge bundle needs no `entity` key. The relation is
+written as the component the store declares, such as `about`, `contains` or
+`referenced`
+([Components and vocab.json](./components.md#edges-relations-between-entities)).
+A bundle with an `edges` key is refused as `unknown component: edges`.
 
 ### Patching, clearing and deleting
 
@@ -496,13 +518,13 @@ Each of these four operations is written differently:
     // delete the entity
     await apply({ entity: { eid: cake }, tombstone: {} })
 
-A tombstone bundle carries nothing else: it names an existing entity by eid and
-carries no components and no edges (one that does is refused with
-`a dead entity takes no patch`), and it needs an eid that already exists, since
-a `$alias` names nothing to delete. Deleting an entity cascades to the entities
-that exist only about it. A later write to the same eid brings the entity back,
-holding only what that write carries; a write whose `$was` was read before the
-delete is dropped.
+A tombstone bundle names an existing entity by eid and carries nothing else: a
+component sent beside the tombstone is not written, because the delete wins. A
+`$alias` or an eid that names no entity has nothing to delete, so the bundle
+writes nothing. Deleting an entity cascades to the entities that exist only
+about it. A later write to the same eid brings the entity back, holding only
+what that write carries; a write whose `$was` was read before the delete is
+dropped.
 
 A row returned by a read can be sent back as a patch once its stamps are
 removed: the fields a read adds, `kind` and `rank`, are dropped when the write
@@ -525,7 +547,7 @@ component and per property, the SHA-256 of the value you read, and the store
 refuses the whole batch if that property has changed since. `was()` computes
 that hash, and is exported beside `apply`:
 
-    import { apply, query, was } from './api/client.js'
+    import { apply, readOnce, was } from './api/client.js'
 
     let claim = async (eid) => {
       let [me] = await readOnce(`id=${eid}&.player`)
@@ -624,9 +646,10 @@ which keeps what the person has open and playing.
   view it feeds is torn down.
 - Use `watch(filter).reduced` for live aggregates such as `.count`.
   `readOnce(filter)` returns an aggregate snapshot.
-- Keep the number of subscriptions small. A socket stores its subscription
-  declarations in about 2 KB of state so that it survives hibernation, and a
-  declaration past that limit is refused without any error reaching the page.
+- Prefer a few broad subscriptions to many narrow ones. A socket keeps its
+  subscriptions so they survive hibernation: up to about 2 KB of them on the
+  socket itself, and past that in the store's storage, which costs a write each
+  time they change.
 - A filter the store cannot serve is thrown where the page's error reporter
   picks it up, and rejects the subscription's `ready` (below), which is the
   place to catch it.
@@ -708,7 +731,9 @@ What `me()` returns:
 - `person`: their eid, `null` when signed out.
 - `name`: what to call them, `null` when signed out. A name, never an email
   address.
-- `role`: `owner`, `editor`, `viewer`, or `null`.
+- `role`: `owner`, `editor`, `viewer`, or `null`: the highest level they hold.
+- `roles`: every role they hold on this app, its own app roles included
+  ([Access, Publishing and Installing](./sharing.md#app-roles-and-abilities)).
 - `reads` / `writes`: this app's access, already worked out for this caller.
 - `signIn`: the platform login page, already carrying this page as its return
   address. `null` once they are signed in. It is set even on an `open` app,
@@ -718,6 +743,8 @@ What `me()` returns:
   and the owner has invited them (`member_add`). The remaining step is the
   accept link in the email yaks.app sent them, which no page can follow for
   them.
+- `join`: the role pressing Join gives them where the app's own rows list them,
+  else `null` ([Access, Publishing and Installing](./sharing.md)).
 - `visit`: `null`, unless they are a stranger at a `private` published app,
   trying it out. They read its seed, and their first write gives them a store of
   their own, which only this browser reaches, for 90 days. Then it is `{kept}`:
@@ -947,15 +974,16 @@ directly from `curl`, from another page, or from your own `worker.js` through
     → {"count": 12}
 
     GET ./api/who
-    → {"person": null, "name": null, "role": null, "reads": true,
-       "writes": false, "signIn": "https://yaks.app/login?return=…",
-       "invited": false, "visit": null}
+    → {"person": null, "name": null, "role": null, "roles": [],
+       "reads": true, "writes": false, "writeOwner": true,
+       "signIn": "https://yaks.app/login?return=…",
+       "invited": false, "join": null, "visit": null}
 
     POST ./api/operator/send               ← the app's words, never the reader's
     content-type: application/json
     {"say": "Is this still true?", "context": {"selection": "Dues are paid in May."}}
     → 202 {"request": "7d1e…",
-           "conversation": "https://yaks.app/clerk/7d1e…"}
+           "conversation": "https://yaks.app/ada/operator/7d1e…"}
 
     GET ./api/vocab.json
     → [ {"title": "spine", "$defs": {"entity": {…}, "created": {…}, …}}, …,
@@ -1009,11 +1037,12 @@ lines, so write `$cake` and the row pointing at it close together.
 
 From outside a page (a terminal, a script, an assistant's own sandbox) the
 writer is whoever the token names. The `grant` tool mints one,
-`grant(space: 'ada')`: it lasts an hour, reaches that one space, and writes as
-the person with exactly their access, so the rows carry their name. Use it to
-load a dataset from a machine into a store without typing it into a tool call,
-and without opening the app to everyone while it loads. Revoke it when the load
-is done: `grant(revoke: <id>)`, with the id its response named.
+`grant(space: 'ada')`: it lasts an hour (`hours` asks for up to 24), reaches
+that one space, and writes as the person with exactly their access, so the rows
+carry their name. Use it to load a dataset from a machine into a store without
+typing it into a tool call, and without opening the app to everyone while it
+loads. Revoke it when the load is done: `grant(revoke: <id>)`, with the id its
+response named.
 
 Each endpoint is governed by the app's `access`: its read rule for `query`,
 `vocab.json`, `blob/<eid>` and the live socket (`ws`), its write rule for

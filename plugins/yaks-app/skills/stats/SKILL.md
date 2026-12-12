@@ -116,6 +116,7 @@ count every request for a page instead, unknown ones included.
     app_stats(app: 'recipes', days: 7)
     app_stats(app: 'recipes', bots: true)
     app_stats(app: 'recipes', visitor: '<an order's created.via>')
+    app_stats()                         every app in the space
 
 It returns, for the window of days:
 
@@ -127,6 +128,9 @@ It returns, for the window of days:
 - **first came by**: where the browsers that first came in the window came from,
   each browser once
 - **countries**: the visitors' countries
+
+With no `app`, it answers every app in the space instead: a total each, busiest
+first, as the Visits page shows them.
 
 With `visitor`, it lists that browser's pages of the app instead, oldest first,
 over the three months counts are kept, marking the first one with where it came

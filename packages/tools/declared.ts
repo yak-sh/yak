@@ -72,8 +72,8 @@ export { mayCall } from './access.ts'
 /** One argument's JSON Schema. */
 export type Arg = Record<string, unknown>
 
-// One declared tool, as its store keeps it. `apply` and `query` are the two
-// acts; an entry names exactly one.
+// One declared tool, as its store keeps it. `apply`, `query` and `worker` are
+// the three acts; an entry names exactly one.
 //
 // `drop` is the one field a manifest cannot spell (see KEYS): it belongs to the
 // tools a KIND is worth (workers/yak/kinds.ts), whose templates nobody wrote.
@@ -170,7 +170,7 @@ let HOLE = /\{\{[a-z][a-z0-9_]*\}\}/
 
 // The wire's own keys beside the components: what an entity bundle may say
 // that is not a component name (@yaks/graph `Bundle`).
-let WIRE = ['entity', 'edges', 'tombstone', 'was']
+let WIRE = ['entity', 'tombstone', 'was']
 
 // Every variable in a template, wherever the strings are.
 let vars = (v: unknown, found: Set<string> = new Set()): Set<string> => {

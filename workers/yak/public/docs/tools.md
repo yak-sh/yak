@@ -305,12 +305,15 @@ resources, and `notifications/resources/list_changed` announces the change.
 
 ## Entry keys
 
-An entry has `"tool": true`, a `description`, its arguments (`input` and
+An entry has `"tool": true`, a `description` (or a `title`, used as the
+description when `description` is left out), its arguments (`input` and
 `required`), exactly one action (`apply`, `query` or `worker`), an optional
 `view`, an optional `"model": true`, and the optional access keys `floor`,
 `discoverable` and `readOnly` (below). It may also carry `revision`, a source
-version string, and `positional`, a command-line grammar for its arguments. A
-deploy refuses any other key by name instead of ignoring it, so a mistyped key
+version string, `positional`, a command-line grammar for its arguments, and
+`service`, `{"pricing": "<terms>"}` on a `worker` command, which publishes it as
+an operation other apps may call through [App services](./code.md#app-services).
+A deploy refuses any other key by name instead of ignoring it, so a mistyped key
 is an error at deploy time rather than a command that does only part of what was
 intended.
 
@@ -409,6 +412,12 @@ bundles in steps. The worker side, its `env` and its limits are on
   anyone signed in even on a private app: a shop's checkout, open to customers
   who are not its members. The store and the worker still check each read and
   write the command makes.
+- **`"discoverable": false`** leaves an internal command out of `commands`,
+  `./api/commands` and the list a refused call offers. It can still be run by
+  name with `command` (within its `floor`) and by scheduled work in the store.
+- **`"readOnly": true`** is only for a `worker` command, and says it leaves the
+  store unchanged, so `commands` lists it as `reads`. A `query` command always
+  reads and an `apply` command always writes, so neither takes it.
 
 ## The app's own MCP server
 
@@ -425,13 +434,6 @@ A customer signs in through yaks.app's OAuth with the app's door as the
 resource. The protected-resource metadata is at
 `<app>/.well-known/oauth-protected-resource/mcp`, the consent page names the
 app, and the token opens that one door and nothing else of the person's account.
-
-- **`"discoverable": false`** leaves an internal command out of `commands`,
-  `./api/commands` and the list a refused call offers. It can still be run by
-  name with `command` (within its `floor`) and by scheduled work in the store.
-- **`"readOnly": true`** is only for a `worker` command, and says it leaves the
-  store unchanged, so `commands` lists it as `reads`. A `query` command always
-  reads and an `apply` command always writes, so neither takes it.
 
 ## Template variables
 
@@ -499,9 +501,11 @@ Aliases and arguments share one namespace, so an alias and an argument cannot
 have the same name: the alias here is `$said` because `$note` is already an
 argument. For the same reason an eid can be an argument: put a bound variable
 where the eid goes, and the bundle patches the entity that argument names and
-leaves its other components unchanged. A bundle's own keys (`entity`, `edges`,
-`tombstone`, `was`) work in a template beside the components, so a command can
-add an edge or delete an entity:
+leaves its other components unchanged. A bundle's own keys (`entity`,
+`tombstone`, `was`) work in a template beside the components; a link is a bundle
+of its own, `edge{from, to}` with the relation's component
+([Edges](https://yaks.app/docs/components.md#edges-relations-between-entities)).
+A command that deletes an entity:
 
     "drop_run": {
       "tool": true,
@@ -578,9 +582,10 @@ Code that calls an outside API, uses a secret or computes an answer belongs in a
 every problem in one message**, so an agent can fix them all at once instead of
 one per deploy:
 
-    vocab.json: bad: screen — a tool says tool, description, input, required,
-    apply, query, view, model; bad: $who names no input and no entity here —
-    declare it in bad.input
+    vocab.json: bad: screen — a tool says tool, description, title, revision,
+    service, input, required, positional, apply, query, worker, view, model,
+    floor, discoverable, readOnly; bad: $who names no input and no entity
+    here — declare it in bad.input
 
 When the deploy refuses, nothing is installed, and the app's existing commands
 keep working unchanged. It checks:

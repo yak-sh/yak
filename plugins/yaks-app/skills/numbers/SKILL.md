@@ -1,0 +1,126 @@
+---
+name: numbers
+description: "Phone Numbers (yaks.app). Phone numbers a space buys and holds (number_find, number_buy, number_assign, number_status, number_verify, number_release), what a number costs up front, each month, by the minute and by the text, what carriers let a number text (people who know it, or many people once its 10DLC campaign or toll-free verification stands), a number on the space as the Operator's line, a number on an app that texts its customers, a number connected from the person's own voip.ms account, and releasing a number."
+---
+
+# Phone Numbers
+
+A space can buy phone numbers of its own and put each on the space, where its
+Operator texts and answers from it, or on one of its apps, which texts its
+customers from it ([Texts](https://yaks.app/docs/texts.md)).
+
+Back to the map: <https://yaks.app/docs.md>
+
+## Getting a number
+
+Every number tool takes `space`; only an owner of the space may buy, assign,
+verify or release one.
+
+    number_find(space, area: '269')          local numbers in an area code
+    number_find(space, state: 'MI', city: 'Kalamazoo')
+    number_find(space, contains: '4242')     digits the number should contain
+    number_find(space, toll_free: true)      toll-free numbers
+    number_buy(space, number: '+12695550100')
+    number_assign(space, number, app)        the app texts from it
+    number_assign(space, number)             the space's Operator texts from it
+    number_status(space)                     where each texts from, its price,
+                                             what it is approved for
+
+`number_find` lists up to five numbers (`limit`, at most 20), each with where it
+is local to, both of its prices, and whether it takes texts and calls. A local
+search that names no area, state or city looks near the person asking (their
+home, else their work, else where they are now) and says why there, widening to
+the state when the city has nothing on offer. Local numbers come from voip.ms
+and toll-free ones from Telnyx.
+
+`number_buy` buys a number `number_find` offered. A number that is no longer on
+offer is refused with others in its area code to choose from. Tell the person
+both prices before buying. While the phone company is still confirming an order,
+the number reads as pending, and calling `number_buy` again for it says whether
+it has gone through.
+
+A number texts nothing until `number_assign` puts it somewhere. On an app, the
+app's texts go from it and texts to it arrive in the app's store. On the space,
+the Operator texts from it and texts to it reach the Operator. A number is in
+one place at a time: assigning it moves it off wherever it was.
+
+`number_status` with `number` and `login: true` gives an owner the sign-in a
+softphone uses to make and take calls on a local number.
+
+A person can also connect a number they already have, from their own voip.ms
+account, on the connections page, and their Operator texts from it. yaks.app
+never cancels a number connected that way and charges nothing for its texts: the
+person's own account pays the provider.
+
+## What a number costs
+
+Everything a number costs is spent from the space's one monthly budget, the same
+budget models and voice spend from
+([AI Models](https://yaks.app/docs/models.md)).
+
+- **Up front**: the provider's charge for the number, rounded up to the cent.
+- **Each month**: the provider's monthly charge plus $1. A voip.ms number with a
+  $1.10 monthly charge costs $2.10 per month. The price is fixed when the number
+  is bought, and charged on the day of the month it was bought (the 28th for a
+  number bought on the 29th, 30th or 31st), for as long as the space holds it,
+  including while it is in the trash.
+- **Calls**: by the minute, at what the provider charged plus 25%, counted each
+  hour.
+- **Texts**: $0.01 per segment, sent or received. A segment is 160 characters,
+  or 70 when the text uses characters outside the basic GSM set (an emoji, for
+  one); a longer text is sent as parts of 153 or 67 characters each. A group
+  text is charged once for each number it reaches.
+
+`number_buy` takes the up-front price and the first month from the budget at
+once, and is refused when the budget cannot cover them. A text that would go
+past the budget is not sent and is marked `bounced`. A text that arrives is
+always kept and counted, never refused. A number whose space has spent its
+budget still takes calls and makes none until the budget has room again.
+
+## What a number is approved to text
+
+US carriers decide what a number may text, and block the rest:
+
+- **Calls**, when the provider says the number takes them.
+- **Texts to people who know it**: people who agreed to texts from it, and
+  answers to people who texted it first. Every number that takes texts may send
+  these.
+- **Texts to many people**, once the carriers approve it. For a toll-free number
+  that is its toll-free verification, which `number_verify` files with the
+  organization's legal name, address, kind and EIN, a contact, what the texts
+  are for, a sample text, the monthly volume, and how people agree to be texted
+  with a picture of it. Ask the person for each; never invent them. Carriers
+  review it over days. For a local number it is a 10DLC campaign registered for
+  the organization; once it is approved, record its id with
+  `number_assign(space, number, campaign)`.
+
+`number_status` says what each number is approved for. Use a number for those
+uses alone.
+
+On the space, a number approved only for texts to people who know it is a
+personal line: a text to it from anyone without a seat in the space is told to
+the space's owners in their Updates and the way they chose to be alerted, and
+nobody answers it. Once its campaign or verification stands it is the space's
+public line, and such a text signs the person up with the Operator.
+
+## Texting from an app's number
+
+An app texts from the number assigned to it, the way it emails: a text is a row
+it writes, and a text to the number is a row in its store. The rows, the consent
+each person gives first, replies, STOP and HELP, and who may send and read texts
+are on [Texts](https://yaks.app/docs/texts.md). An app without a number of its
+own texts only people who already agreed to yaks.app's own texts.
+
+## Releasing a number
+
+`number_release(space, number)` puts the number in the space's trash. Texts stop
+at once and calls stop shortly after, and the space keeps paying its monthly
+price. Restore it on the manage page's Trash tab, beside deleted apps, to bring
+back where it was assigned and its softphone sign-ins. Nothing returns it to the
+phone company on its own: calling `number_release` again for a number in the
+trash emails an owner a confirmation link, good for an hour, and their press on
+that page returns it. Permanently erasing the space returns every number it
+holds. A number returned to the phone company may never be available to buy
+again. `number_release` never touches a number connected from a person's own
+account; disconnecting that account on the connections page puts its texts back
+where they went before.

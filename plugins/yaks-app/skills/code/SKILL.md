@@ -343,11 +343,12 @@ and 404 handling"). Unset, or `true`, the worker is asked about every path.
 
 ## Request paths and the reserved `/api/` routes
 
-The request keeps its full address, so `url.pathname` includes the app's own
-slug: a visit to `<space>.yaks.app/recipes/mine` reaches the worker as
-`/recipes/mine`. On a custom domain the request still names that address; the
-one the visitor asked for, such as `https://example.com/mine`, is in the
-`x-yak-address` header, so build absolute links from it when it is there.
+The request keeps the address the visitor asked for, so `url.pathname` includes
+the app's own slug: a visit to `<space>.yaks.app/recipes/mine` reaches the
+worker as `/recipes/mine`. On a custom domain, or when the app is the space's
+front page, `req.url` is that address (`https://example.com/mine`), and the
+`x-yak-mount` header names the path the app is served under there (`/`), so
+build absolute links from `req.url`.
 
 This has two consequences:
 
@@ -358,8 +359,9 @@ This has two consequences:
   header the platform sets.
 - `/api/*` is reserved for the platform. Its paths are the platform's endpoints,
   and the platform answers a request for one without calling the worker. The
-  worker's routes go outside `/api/`. Each endpoint, with the page that covers
-  it:
+  worker's routes go outside `/api/`. The endpoints an app's code calls, with
+  the page that covers each (a few more serve the platform's own controls, such
+  as edit mode and the trash):
   - `client.js`, `storage.js`: the store client a page imports
     ([Frontend Data](store.md)), and the `localStorage` replacement injected
     into a sandboxed page.
@@ -372,7 +374,27 @@ This has two consequences:
     ([App Commands](tools.md)).
   - `blob`, `blob/<id>`, `files/<path>`: keep and read an uploaded file, and a
     member's write of one of the app's own files ([Files and Uploads](files.md),
-    [Access, Publishing and Installing](sharing.md)).
+    [Access, Publishing and Installing](sharing.md)). `public`, `public/<path>`:
+    publish a file at an address of the app ([Files and Uploads](files.md)).
+  - `documents/search`, `documents/ask`: find passages in the app's uploaded
+    documents, and answer a question from them ([Files and Uploads](files.md)).
+  - `pdf?page=<n>`: a writer posts a PDF and gets `{pages, text}` for that page,
+    from 1; `&render=1` adds the page drawn as a base64 PNG in `image`. A worker
+    calls it through `env.APP`.
+  - `form/<name>`: a form's public page and the answers posted to it
+    ([Forms and Sign-ups](forms.md)).
+  - `notices/subscribe`: a visitor asking for an app's email notices
+    ([Email](mail.md)).
+  - `who`, `join`, `allow`: who the app's people are, a signed-in person asking
+    to join, and opening a connection to the person's agent
+    ([Frontend Data](store.md), [Access, Publishing and Installing](sharing.md),
+    [App Commands](tools.md)).
+  - `copy`: the app's words in a language ([Copy and On-Page Editing](copy.md)).
+  - `line`: the number the app texts from, and the texting campaign registered
+    for it, or `null` for either it lacks. Anyone who reads the app may ask.
+  - `drafts`: where the client's `drafts` keeps what a person is typing.
+  - `service`, `service/connect`: another app's service operations, called as
+    the signed-in person (App services, below).
   - `env`, `fetch`, `connections/<integration>`: a page's sentinels, the
     outgoing call that replaces a sentinel with its key, and the page where a
     person connects their own account (API keys and connections, below).
@@ -388,6 +410,10 @@ This has two consequences:
   - `operator/send`: words from a page to the space's Operator, in its signed-in
     reader's own conversation with it, read as the app's words and never acted
     on with the reader's permissions ([Frontend Data](store.md) `operatorSend`).
+  - `operator/record`, `operator/record/retry`: a writer's private conversation
+    with the Operator about one row of the app, which the client's
+    `operatorRecord(item, say, context)` starts and `operatorRecords(items)`
+    reads back (up to 100 rows), and `retryOperatorRecord(request)` retries.
   - `operator/tell`: the app's own worker telling its space's Operator
     something, once a key ([Scheduling](wakes.md)).
   - `stats`: page-view counts, for the app's members
@@ -600,15 +626,22 @@ supported keys are `main` (the app-relative server source path, `worker.js` by
 default; directories such as `dist/server.js` are allowed, and the upload
 wrapper is internal), `compatibility_date`, `compatibility_flags`, `vars`,
 `d1_databases`, `r2_buckets`, `durable_objects.bindings` with local
-`class_name`, `migrations`, `vectorize`, `vpc_services` and `ai` (both below).
-D1 databases, R2 buckets and Vectorize indexes belong to that app; yaks.app
-creates them at deploy and reuses them. A new Vectorize index also names its
-`dimensions` and `metric`, or a `preset`. `app_deploy` reports unsupported
-settings and names the bindings, and so does `app_list(app)`. Removing a binding
-keeps its resource and data while the app is in the trash. Only the person's
-confirmed permanent purge removes them. A declared binding keeps its name,
-including `STORE`, `FILES` or `APP`; otherwise those names are the bindings
-described above.
+`class_name`, `migrations`, `vectorize`, `assets`, `vpc_services` and `ai` (both
+below). D1 databases, R2 buckets and Vectorize indexes belong to that app;
+yaks.app creates them at deploy and reuses them. A new Vectorize index also
+names its `dimensions` and `metric`, or a `preset`. `app_deploy` reports
+unsupported settings and names the bindings, and so does `app_list(app)`.
+`assets` takes `directory`, `not_found_handling`, `run_worker_first`, `public`
+and `html_redirect_exclude` (above, and [Files and Uploads](./files.md)), and
+`cache_worker`: on a public app, what the worker answers a signed-out visitor
+may be served from the edge cache, and `"cache_worker": false` turns that off,
+or a list of paths such as `["/p/*"]` keeps it to those. `kv_namespaces`,
+`queues` and `triggers.crons` are refused, each with what to use instead:
+Durable Object storage or the app's store, and a `wake` for a schedule
+([Scheduling](./wakes.md)). Removing a binding keeps its resource and data while
+the app is in the trash. Only the person's confirmed permanent purge removes
+them. A declared binding keeps its name, including `STORE`, `FILES` or `APP`;
+otherwise those names are the bindings described above.
 
 `vpc_services` connects the worker to a machine an owner of the space runs, such
 as a server on their computer, without opening a port on it. An owner first
@@ -643,13 +676,17 @@ returned checkout in your app with `mountPayment`. Payments,
 
 ## Request headers that identify the visitor
 
-The platform sets three headers on the request it passes to the worker, and
+The platform sets these headers on the request it passes to the worker, and
 removes any headers with the same names that the client sent:
 
 - `x-yak-person` — the visitor's eid. **Absent** when nobody is signed in.
-- `x-yak-role` — `owner`, `editor` or `viewer`. Absent when they have no role in
-  the space, which includes every signed-out visitor and every signed-in
-  stranger.
+- `x-yak-role` — `owner`, `editor` or `viewer`: what the visitor may do with
+  this app, as an owner of the space or by their grant on it. Absent when they
+  have neither, which includes every signed-out visitor, every signed-in
+  stranger and a member of the space with no grant on this app.
+- `x-yak-roles` — the app's own role names the visitor's grants carry, joined by
+  commas, when a grant names a role the app defines or more than one
+  ([Access, Publishing and Installing](sharing.md)).
 - `x-yak-app` — the app's own slug, so a worker can build its own addresses
   without hard-coding its name.
 
@@ -664,10 +701,11 @@ deleted before your code runs.
 
 What they do not guarantee:
 
-- **Permission.** The role is the visitor's membership in the space. What this
-  visitor may do with this app's data also depends on the app's `access`, and
-  `env.STORE` already applies it. Do not write your own check and assume it
-  matches; let the store refuse and pass the refusal on.
+- **Permission.** The role is what a grant or ownership gives the visitor. What
+  this visitor may do with this app's data also depends on the app's `access`
+  and the abilities of the app's own roles, and `env.STORE` already applies it.
+  Do not write your own check and assume it matches; let the store refuse and
+  pass the refusal on.
 - **An identity you can email.** An eid is not an email address and not a name.
   No email address ever reaches app code.
 - **A session.** The platform's session cookie is removed from the request: the
@@ -1431,11 +1469,11 @@ without uploading it again.
 ## CPU and subrequest limits
 
 Each ordinary request is limited to **50ms of CPU time and 50 subrequests**. A
-command declared with `"worker": "/tick"` gets up to 5 seconds of CPU time for
-one bounded step, with the same 50-subrequest limit. Its next step is another
-`wake`; the worker does not keep running. The compatibility date the script is
-uploaded with is `2025-05-08`, unless `wrangler.jsonc` sets
-`compatibility_date`.
+call to one of the app's declared commands (a `"worker"` route in `vocab.json`,
+such as `"/tick"`) gets up to 5 seconds of CPU time for one bounded step, with
+the same 50-subrequest limit. Its next step is another `wake`; the worker does
+not keep running. The compatibility date the script is uploaded with is
+`2025-05-08`, unless `wrangler.jsonc` sets `compatibility_date`.
 
 50ms is CPU time, not wall-clock time, so time spent waiting on a fetch does not
 count against it. A store read, an outside call, and building the response fit

@@ -110,13 +110,21 @@ open, an `app_files` write without `draft` opens a new one.
 DOMContentLoaded to capture asynchronous rendering and diagnostics, from 0 to
 3000 (default 1000). `screenshot: false` omits the PNG. With `steps`, the
 browser still runs the steps and returns page diagnostics. With no steps, it
-returns only the preview URL and skips the browser.
+returns only the preview URL and skips the browser. `width` and `height` are 240
+to 2560 CSS pixels (default 1280 by 900).
 
-Use `steps` to interact with the page before capturing it. For example,
-`steps: [{type: 'Basil', into: '#name'}, {press: 'Enter'}]` fills and submits a
-field. The steps run against the draft's isolated rows. With `released: true`, a
-private app opens with your sign-in, and the steps can change live rows. Use
-`{history: 'back'}` and `{history: 'forward'}` to check view navigation.
+`for` takes who the app is for, in the person's own words. A model shown only
+the words the app's pages show, and those words, names each line a visitor would
+find odd, and the preview returns those lines with the rest: rewrite them.
+`keep: true` on a preview of the release saves its screenshot as the picture of
+the current release.
+
+Use `steps`, up to six of them, to interact with the page before capturing it.
+For example, `steps: [{type: 'Basil', into: '#name'}, {press: 'Enter'}]` fills
+and submits a field. The steps run against the draft's isolated rows. With
+`released: true`, a private app opens with your sign-in, and the steps can
+change live rows. Use `{history: 'back'}` and `{history: 'forward'}` to check
+view navigation.
 
 The accessibility report uses a vendored axe-core checker, including WCAG 2.0
 and 2.1 A and AA rules. `accessibility.problems` lists every affected element;
@@ -154,8 +162,10 @@ were asked is asked about again rather than written over. Once merged, the
 branch is dropped. Discarding an unreleased draft drops its branch and what its
 pages wrote. A draft that changes a word in a way `app_deploy` would refuse is
 refused in its preview the same way. An app no release has seeded yet takes its
-draft's seed files on the branch, as its first release would. External D1, R2,
-Vectorize and Durable Object bindings are unavailable in a draft preview.
+draft's seed files on the branch, as its first release would. A draft whose
+`wrangler.jsonc` binds `d1_databases`, `r2_buckets`, `vectorize`,
+`durable_objects` or `migrations` is refused a preview, since those run only in
+a release: release it with `app_deploy` and preview with `released: true`.
 
 ### A preview that follows the draft
 
@@ -916,19 +926,17 @@ Its reply is `{answer, citations}`. Each citation is a hit as above, without its
 matches, the answer says so. The same model permissions apply.
 
 Text extraction itself makes no model call on a text-only PDF; Office conversion
-uses Workers AI's free `toMarkdown` conversion. A scanned page is transcribed
-with `@cf/google/gemma-4-26b-a4b-it`, priced at $0.10 per million input tokens
-and $0.30 per million output tokens. Page embeddings and semantic
-query embeddings use `@cf/qwen/qwen3-embedding-0.6b` ($0.0118 per million input
-tokens). Answers are separate model calls. All model costs spend the space's one
-budget, alongside the app's other use. Costs vary with page content and answer
-length; there is no separate document allowance.
+uses Workers AI's free `toMarkdown` conversion. A scanned page is transcribed,
+and `./api/documents/ask` answered, by `@cf/google/gemma-4-26b-a4b-it`, which
+OpenAI's GPT-6 Luna answers at its price ([AI Models](./models.md)). Page
+embeddings and semantic query embeddings use `@cf/qwen/qwen3-embedding-0.6b`
+($0.0118 per million input tokens). Answers are separate model calls. All model
+costs spend the space's one budget, alongside the app's other use. Costs vary
+with page content and answer length; there is no separate document allowance.
 
 Cloudflare's PDF conversion extracts existing text; it does not OCR scans. The
 platform renders and transcribes scanned pages explicitly. See
-[Cloudflare's conversion behavior](https://developers.cloudflare.com/workers-ai/features/markdown-conversion/how-it-works/)
-and
-[model pricing](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/).
+[Cloudflare's conversion behavior](https://developers.cloudflare.com/workers-ai/features/markdown-conversion/how-it-works/).
 
 ## Content addressing
 
@@ -1698,8 +1706,9 @@ The HTTP endpoints, under the app's own `/api/`:
   erasing it removes the bytes for good (Erasing an upload, above).
 - **No `image` for anything but png, jpeg, gif and webp** — a pdf, an svg or a
   heic uploads, but has no size recorded.
-- **No progress events.** `upload` returns when it is done, so a page shows
-  progress per file, not within one.
+- **No progress events from `upload`.** It returns when it is done. The upload
+  queue (Uploading files from a page, above) reports each file's accepted parts
+  in `upload_parts{size, sent}`, so progress within a file comes from the queue.
 
 The guide's map, with everything else an app can do, is at
 <https://yaks.app/docs.md>.
