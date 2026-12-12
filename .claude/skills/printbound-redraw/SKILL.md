@@ -12,7 +12,16 @@ description: >
 
 Work in a private directory per order. From the repo, list paid work and
 set `id` to the order named in PrintBound’s notification. Use the PrintBound
-editor’s saved yak account and the operator’s Codex sign-in.
+editor’s saved yak account.
+
+For photo orders, keep a scoped `OPENAI_ZDR_API_KEY` in the editor’s local
+vault for a project with
+[Zero Data Retention](https://developers.openai.com/api/docs/guides/your-data)
+and training data sharing off. Set `.custom_photos.ready=true` in PrintBound
+only once that project is available for writing and drawing. The commands
+fetch the originals into memory for each step. Keep photos out of local files
+and chats. For orders without photos the writer uses Codex and the illustrator
+uses PrintBound’s scoped `OPENAI_API_KEY`.
 
 ```sh
 export PRINTBOUND_EDITOR=jeff
@@ -22,22 +31,25 @@ yak command custom_books --app printbound/printbound --as "$PRINTBOUND_EDITOR" -
 deno run --allow-read bin/printbound-redraw.ts
 ```
 
-For a new book, `write` reads the paid brief and photos, keeps the photos
-locally and asks GPT-6.3 Astra for the manuscript and scenes in `book.json`.
-Read the story aloud and check it against the customer’s details. Follow the
-illustration guide above to make one unrelated style swatch in `swatch.png`
-and a character sheet in `card.png` from the original photos and cast.
-Inspect both before drawing. Keep each under 14 MiB.
+For a new book, `write` asks GPT-6.3 Astra for a manuscript and scenes
+in `book.json`. Read it aloud and check the cast and the customer’s details.
+Make one unrelated style swatch in `swatch.png` following the guide.
 
 ```sh
 deno run -A bin/printbound-make.ts write "$book" "$id"
 ```
 
-With PrintBound’s scoped image key in `OPENAI_API_KEY`, `draw` buys one
-max-quality image for each missing panel in `originals/`. It always uses
-the two references, except for the wordless motif back which takes the
-swatch alone. Check the words, faces, poses, hands and margins on
-pages 1–32, front and back. Save any masked corrections as `fixed/<id>.png`.
+Draw the character sheet from the swatch, cast and any original photos.
+Inspect `card.png` and the swatch before drawing pages. Keep each under 14 MiB.
+
+```sh
+deno run -A bin/printbound-make.ts sheet "$book"
+```
+
+`draw` buys one max-quality image per missing panel in `originals/` from
+the swatch, sheet and original photos. The wordless motif back takes only
+the swatch. Check words, faces, poses, hands and margins on pages 1–32,
+front and back. Save any masked corrections as `fixed/<id>.png`.
 
 ```sh
 deno run -A bin/printbound-make.ts draw "$book"

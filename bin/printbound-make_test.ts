@@ -1,11 +1,18 @@
+import { assertRejects } from '@std/assert'
+import type { Model } from '@yaks/model'
+import { ramVault } from '@yaks/secrets'
 import { equal, ok, test, throws } from '@yaks/testing'
 import { providers } from '@yaks/openai/provider'
 import {
   draw,
   edition,
   manuscript,
+  originals,
   panels,
+  photoKey,
+  photoWriter,
   picture,
+  sheet,
 } from './printbound-make.ts'
 
 let png =
@@ -65,6 +72,100 @@ test('the paid writer gets the sample pages and revisions in order', async () =>
   await checkBrief({ conversation }, {
     conversation: conversation.map((line) => ({ ...line, id: 'private' })),
   })
+})
+
+test('photo orders keep the writer on the private project without stored responses', async () => {
+  let vault = ramVault()
+  await assertRejects(() =>
+    photoKey(vault, (name) => name === 'OPENAI_API_KEY' ? 'general' : undefined)
+  )
+  let key = await photoKey(
+    vault,
+    (name) => name === 'OPENAI_ZDR_API_KEY' ? 'private' : 'general',
+  )
+  let writer = photoWriter(key, (url, init) => {
+    equal(String(url), 'https://api.openai.com/v1/responses')
+    equal(new Headers(init?.headers).get('authorization'), 'Bearer private')
+    let body = JSON.parse(String(init?.body))
+    equal(body.store, false)
+    ok(JSON.stringify(body.input).includes(png))
+    let events = [
+      {
+        type: 'response.output_item.done',
+        item: {
+          type: 'message',
+          content: [{ type: 'output_text', text: 'Story' }],
+        },
+      },
+      {
+        type: 'response.completed',
+        response: { id: 'book', model: body.model, status: 'completed' },
+      },
+    ]
+    return Promise.resolve(
+      new Response(
+        events.map((event) => 'data: ' + JSON.stringify(event) + '\n\n').join(
+          '',
+        ),
+      ),
+    )
+  })
+  equal(
+    await manuscript(writer, { recipient: 'Nell', details: 'A mitten.' }, [
+      sample('Photo 1'),
+    ]),
+    'Story',
+  )
+})
+
+test('unavailable private photos stop drawing instead of falling back to a partial set', async () => {
+  await assertRejects(
+    () =>
+      originals(['first', 'second'], (path) =>
+        Promise.resolve(
+          path === 'first'
+            ? new Response(sample(path).bytes.slice())
+            : new Response(null, { status: 403 }),
+        )),
+    Error,
+    'Could not read the photo',
+  )
+})
+
+test('the sheet, scenes and title draw from the same originals while the motif takes only the swatch', async () => {
+  let style = sample('Style'), card = sample('Card')
+  let photos = await originals(
+    ['cat', 'den'],
+    (path) => Promise.resolve(new Response(sample(path).bytes.slice())),
+  )
+  let saved: string[] = []
+  let artist = (id: string): Model => ({ model, items, input }) => {
+    let expected = id == 'back'
+      ? [style]
+      : id == 'sheet'
+      ? [style, ...photos]
+      : [style, card, ...photos]
+    equal(items.slice(0, -1), expected)
+    let prompt = items.at(-1)
+    if (id == 'sheet') {
+      ok(prompt?.kind === 'user' && prompt.text.includes(script.cast.Nell))
+    }
+    equal(input?.quality, 'max')
+    saved.push(id)
+    return Promise.resolve({ id, model, items: [] })
+  }
+  await sheet(book, style, photos, artist('sheet'))
+  await draw(
+    book,
+    [style, card, ...photos],
+    (id) => Promise.resolve(artist(id)),
+  )
+  equal(saved, [
+    'sheet',
+    ...script.pages.map((_, i) => String(i + 1)),
+    'front',
+    'back',
+  ])
 })
 
 test('one print-quality pass from the two fixed references, resuming past completed images', async () => {
