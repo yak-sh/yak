@@ -3,6 +3,7 @@ import { parseHTML } from 'linkedom'
 import { type Book, revision } from './source.ts'
 import worker, { type Environment } from './worker.ts'
 import { released } from './storefront_fixture.ts'
+import { custom } from './offer.ts'
 
 let place = 'https://printbound.net/'
 let stripe = 'https://checkout.stripe.com/c/pay/fixture'
@@ -18,7 +19,8 @@ let manifest = {
   cover: { blob: 'cover-pdf', pages: 1 },
 }
 
-let setup = () => {
+let setup = (commission = false) => {
+  let subtotal = commission ? custom.subtotal : 4999
   let [app, book, document, owner, share, quote, preview, paidQuote] = Array
     .from(
       { length: 8 },
@@ -26,11 +28,19 @@ let setup = () => {
     )
   let shipping = { id: 'MAIL', name: 'Standard', cents: 500 }
   let offer = {
-    document,
-    preview,
+    document: commission ? share : document,
+    ...!commission && { preview },
     seller: app,
-    manifest,
-    subtotal: 4999,
+    manifest: commission
+      ? {
+        commission: true,
+        title: custom.title,
+        specification: manifest.specification,
+        interior: { pages: 32 },
+        revision: share,
+      }
+      : manifest,
+    subtotal,
     currency: 'usd',
   }
   // What the app's step prices a request on this link at: Standard and
@@ -43,19 +53,19 @@ let setup = () => {
     id: crypto.randomUUID(),
     shipping: { id: level, name, cents },
     tax: 150,
-    total: 4999 + Number(cents) + 150,
+    total: subtotal + Number(cents) + 150,
     arrival: { earliest, latest },
   }))
   let price = {
-    document,
+    document: offer.document,
     seller: app,
-    revision: manifest.revision,
+    revision: offer.manifest.revision,
     quantity: 1,
     currency: 'usd',
     destination: { address: { country: 'US' } },
     shipping,
     tax: 150,
-    subtotal: 4999,
+    subtotal,
     expires: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   }
   let studio: Book = {
@@ -75,15 +85,37 @@ let setup = () => {
   studio.book_prepared!.source = revision(studio)
   let rows = new Map<string, Record<string, unknown>>([
     [book, studio],
-    [share, { print_checkout: offer }],
+    [share, {
+      entity: { eid: share },
+      print_checkout: offer,
+      ...commission && {
+        custom_book: {
+          brief: {
+            recipient: 'Private name',
+            idea: 'Private story',
+            email: 'private@example.net',
+            details: 'Private details',
+            photos: [],
+          },
+        },
+        print_commission: { paid: paidQuote },
+      },
+    }],
     [document, { print_document: { manifest } }],
     [quote, { service_quote: { snapshot: JSON.stringify(price) } }],
     ['print_quote_step', { entity: { eid: crypto.randomUUID() } }],
+    ['print_step', { entity: { eid: crypto.randomUUID() } }],
     // The quote a paid order was paid on, Standard estimated 5 to 9 days.
     [paidQuote, {
+      print_quote: { checkout: share, manifest: offer.manifest },
       service_quote: {
         snapshot: JSON.stringify({
           ...price,
+          id: paidQuote,
+          source: app,
+          buyer: share,
+          total: levels[0].total,
+          specification: manifest.specification.sku,
           shipping: { ...shipping, estimate: { minimum: 5, maximum: 9 } },
         }),
       },
@@ -147,15 +179,22 @@ let setup = () => {
           ),
         )
       }
-      if (filter.startsWith('.order.buyer=')) {
+      if (
+        filter === '.order.buyer=' + share ||
+        filter === '.order.quote=' + paidQuote
+      ) {
         return Response.json(
           status.payment
             ? [{
               order: {
                 status: status.payment,
+                buyer: share,
+                source: app,
+                document: offer.document,
+                revision: offer.manifest.revision,
                 email: 'private@example.net',
                 quote: paidQuote,
-                total_cents: 5718,
+                total_cents: levels[0].total,
                 currency: 'usd',
                 shipping_level: 'MAIL',
                 destination: {
@@ -174,8 +213,10 @@ let setup = () => {
             : [],
         )
       }
-      if (filter === `.book_preview.key=${preview}&.book_source`) {
-        return Response.json(status.revoked ? [] : [studio])
+      if (filter === `.book_preview.key=${preview}`) {
+        return Response.json(
+          status.revoked ? [] : [commission ? rows.get(share) : studio],
+        )
       }
       let row = rows.get(filter.split('=')[1].split('&')[0])
       return Response.json(row ? [row] : [])
@@ -189,6 +230,14 @@ let setup = () => {
           ...previous,
           ...patch,
           ...(asked ? { print_quoted: { quote: { levels, expires } } } : {}),
+          ...(patch.custom_book
+            ? {
+              custom_book: {
+                ...previous?.custom_book as object,
+                ...patch.custom_book,
+              },
+            }
+            : {}),
           ...(patch.print_checkout
             ? {
               print_checkout: {
@@ -233,6 +282,7 @@ let setup = () => {
   return {
     ask,
     share,
+    preview,
     levels,
     opened,
     rows,
@@ -445,4 +495,70 @@ test('a link closes when its book moves to an edition not yet shared', async () 
   shareNewEdition()
   equal((await ask(at)).status, 410)
   equal((await ask(image)).status, 404)
+})
+
+test('a custom checkout sells a $99 book before it exists and quotes shipping without dates', async () => {
+  let { ask, share, levels, status } = setup(true)
+  let at = 'checkout?book=' + share
+  let page = async (here: string) =>
+    parseHTML(await (await ask(here)).text()).document
+  let form = await page(at)
+  equal(form.querySelector('[data-bar-total]')?.textContent, '$99.00')
+  ok(form.querySelector('form#where'))
+  ok(!form.querySelector('.Proof_Image'))
+  ok(!form.body.textContent?.includes('Private'))
+  let priced = (await ask(at, posted(address))).headers.get('location')!
+  let prices = await page(priced)
+  equal(prices.querySelector('[data-bar-total]')?.textContent, '$106.19')
+  ok(!prices.body.textContent?.includes('Dec 18'))
+  let pay = await ask(priced, posted({ quote: levels[0].id }))
+  equal(pay.headers.get('location'), stripe)
+  status.payment = 'paid'
+  let received = await page(at + '&returned=1')
+  ok(received.body.textContent?.includes('$106.19'))
+  ok(received.body.textContent?.includes('preview'))
+  ok(!received.body.textContent?.includes('Dec 16'))
+  ok(!received.querySelector('form'))
+})
+
+test('a paid preview takes one list of fixes, then only approval for the revised edition', async () => {
+  let { ask, share, status, rows, preview, document } = setup(true)
+  let at = 'checkout?book=' + share
+  let order = rows.get(share)!
+  let show = async () => parseHTML(await (await ask(at)).text()).document
+  status.payment = 'paid'
+  order.book_preview = { key: preview, document }
+  let proof = await show()
+  equal(proof.querySelectorAll('.Proof_Image').length, 2)
+  equal(
+    proof.querySelector('input[name=document]')?.getAttribute('value'),
+    document,
+  )
+  ok(proof.querySelector('textarea[name=fixes]'))
+  let reply = (fixes: string) =>
+    ask(at, posted({ action: 'fixes', document, fixes }))
+  equal((await reply(' ')).status, 409)
+  equal(
+    (await ask(
+      at,
+      posted({ action: 'approve', document: crypto.randomUUID() }),
+    )).status,
+    409,
+  )
+  equal((await reply('Page 9: red boots.')).status, 303)
+  ok(!(await show()).querySelector('#review'))
+  equal((await reply('Page 8: blue boots.')).status, 409)
+  let current = rows.get(share)!
+  let next = crypto.randomUUID()
+  rows.set(next, { print_document: { manifest } })
+  current.book_preview = { key: preview, document: next }
+  Object.assign(current.custom_book!, { revised: true })
+  let revised = await show()
+  ok(!revised.querySelector('textarea[name=fixes]'))
+  ok(revised.querySelector('input[value=approve]'))
+  let approve = (document: string) =>
+    ask(at, posted({ action: 'approve', document }))
+  equal((await approve(document)).status, 409)
+  equal((await approve(next)).status, 303)
+  ok(!(await show()).querySelector('#review'))
 })
