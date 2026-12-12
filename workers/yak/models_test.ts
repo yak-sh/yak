@@ -13,6 +13,7 @@ import { install, seeds } from '@yaks/connections/integrations'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import type { Bundle, Comp } from '@yaks/graph'
+import { toolEid } from '@yaks/tools'
 import { appStore } from './directory.ts'
 import type { Env } from './env.ts'
 import { accounted, countedMedia } from './meter.ts'
@@ -816,6 +817,12 @@ test('a model calls only the commands marked for it, as the person who asked', a
           mood: { feeling: '$feeling', of: '$session' },
         },
       },
+      sparkle: {
+        tool: true,
+        model: true,
+        description: 'Ask for a new idea.',
+        worker: '/sparkle',
+      },
       moods: {
         tool: true,
         description: 'Every mood so far',
@@ -847,6 +854,119 @@ test('a model calls only the commands marked for it, as the person who asked', a
   // And what it wrote came through that transcript, which no page can say.
   assertEquals((mood.created as Comp).via, s)
 })
+
+let workerTurns = async (open = false) => {
+  let calls: unknown[] = []
+  let manifest = {
+    ...open ? { models: 'open' } : {},
+    $defs: {
+      spark: {
+        tool: true,
+        model: true,
+        floor: 'person',
+        description: 'Find a new story idea.',
+        input: { subject: { type: 'string' } },
+        worker: '/service/spark',
+      },
+    },
+  }
+  let v = await vale(
+    (_, n) =>
+      n == 1
+        ? {
+          response: '',
+          tool_calls: [{
+            name: 'spark',
+            arguments: { subject: 'forge', extra: true },
+          }],
+        }
+        : { response: '{"outputs":[]}' },
+    {
+      manifest,
+      access: open ? 'open' : 'private',
+      env: {
+        DISPATCH: {
+          get: () => ({
+            fetch: async (req) => {
+              calls.push([
+                new URL(req.url).pathname,
+                req.headers.get('x-yak-person'),
+                await req.json(),
+              ])
+              return Response.json({ cues: 'songbird' })
+            },
+          }),
+        },
+      },
+    },
+  )
+  await v.dir.stamp({
+    entities: [{
+      entity: { eid: v.app.eid },
+      app: { version: 1, worker: 'forge' },
+    }],
+  }, { 'x-yak-role': 'owner' })
+  let heard = async () => {
+    await v.settled()
+    assertEquals(calls, [['/vale/service/spark', v.app.eid, {
+      subject: 'forge',
+    }]])
+    assert(JSON.stringify(v.asked[1].input).includes('songbird'))
+  }
+  return { v, calls, heard }
+}
+
+let spark = { tools: ['spark'] }
+
+test('a model hears the named worker command as the app that asked for its turn', async () => {
+  let { v, heard } = await workerTurns()
+  let s = crypto.randomUUID()
+  assertEquals(
+    (await v.send('/apply', asking(s, FLASH, { sending: spark }), v.app.eid))
+      .status,
+    200,
+  )
+  await heard()
+})
+
+test('a model builder can ask its own worker for a spark before answering', async () => {
+  let { v, heard } = await workerTurns()
+  let launch = await v.send('/apply', [
+    { entity: { eid: crypto.randomUUID() }, doc: { title: 'Source' } },
+    {
+      entity: { eid: crypto.randomUUID() },
+      content: { body: 'Make up a story.' },
+      builder: {
+        query: '.doc.title=Source',
+        to: toolEid('builder_model'),
+        immediate: true,
+      },
+      using: {
+        model: FLASH,
+        provider: identityEid('provider', ['workers-ai']),
+      },
+      sending: spark,
+    },
+  ], v.app.eid)
+  assertEquals(launch.status, 200, await launch.text())
+  await heard()
+})
+
+for (let browser of [true, false]) {
+  test(`a model cannot call a worker requiring a person for an anonymous turn ${browser ? 'with' : 'without'} a browser`, async () => {
+    let { v, calls } = await workerTurns(true)
+    let launch = await v.send(
+      '/apply',
+      asking(crypto.randomUUID(), FLASH, { sending: spark }),
+      null,
+      browser ? crypto.randomUUID() : undefined,
+    )
+    assertEquals(launch.status, 200, await launch.text())
+    await v.settled()
+    assertEquals(calls, [])
+    assert(JSON.stringify(v.asked[1].input).includes('requires the app person'))
+  })
+}
 
 test('a visitor asks an app for a turn only where it opens its models', async () => {
   let answer = () => ({

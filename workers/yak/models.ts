@@ -59,36 +59,35 @@ import { keyed } from './platform-keys.ts'
 export let guess = (sent: unknown) =>
   Math.ceil(JSON.stringify(sent ?? '').length / 4)
 
-// Who asked for the turn a tool call belongs to: the author of the newest
-// entry asking for one (`using`, and not an ask the runner wrote) at or before
-// the ask the call came from. Nobody signed in is null.
-let asker = (ctx?: ToolContext): string | null => {
-  if (!ctx) return null
+// The input that asked for the turn a tool call belongs to. Its stamp
+// distinguishes a signed-out browser from the app's own automation.
+let turn = (ctx?: ToolContext) => {
+  if (!ctx) return
   let source = (ctx.call.call as Comp | undefined)?.source
   let at = ctx.entries.findIndex((b) => b.entity.eid == source)
   let before = at < 0 ? ctx.entries : ctx.entries.slice(0, at + 1)
-  let asked = before.findLast((b) => b.using && !b.ask)
-  let by = (asked?.created as Comp | undefined)?.by
-  return typeof by == 'string' ? by : null
+  return before.findLast((b) => b.using && !b.ask)
 }
 
 /**
- * The commands an app marks `"model": true`, as the tools its models may call
- * (@yaks/tools/declared). A command runs as the person who asked for the turn, held to
- * what they may write here: a model can do what they could do on the page, and
- * never more. Its `$session` is the transcript the turn is in, and what it
- * writes names that transcript as `created.via`, which no page can. A query answers
- * what it reads.
+ * The app's model commands. A worker command runs through the same caller
+ * and floor checks as a recorded call. An apply template writes as the
+ * person who asked for the turn, with the transcript as `created.via`.
  */
-export let tooled = (at: Stored): Tool[] =>
+export let tooled = (at: Stored, workers = false): Tool[] =>
   Object.entries(at.commands()).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-    .filter(([, def]) => def.model).map((
+    .filter(([, def]) => def.model && !!def.worker === workers).map((
       [name, def],
     ) => ({
       name,
       description: def.description,
       parameters: schemaOf(def),
       run: async (args, ctx) => {
+        let asked = turn(ctx)
+        if (def.worker) {
+          if (!ctx || !asked) throw Error('A worker call requires a turn.')
+          return worded(await at.command(name, def, ctx.call, asked))
+        }
         let act = filled(def, args, { session: ctx?.session })
         // The command's own declared line, its arguments filled in by
         // @yaks/tools `filled`: the app wrote it whole.
@@ -96,8 +95,13 @@ export let tooled = (at: Stored): Tool[] =>
           return worded(await at.graph.read(whole(act.query)))
         }
         let bundles = Array.isArray(act.apply) ? act.apply : [act.apply]
+        let by = (asked?.created as Comp | undefined)?.by
         return worded(
-          await at.as(asker(ctx), bundles as Bundle[], ctx?.session),
+          await at.as(
+            typeof by == 'string' ? by : null,
+            bundles as Bundle[],
+            ctx?.session,
+          ),
         )
       },
     }))
@@ -437,6 +441,8 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     tools: [],
     contextItems: modelInputs(at),
     toolSnapshot: () => Promise.resolve(tooled(at)),
+    // Calls into app code belong only to the turns that ask for them.
+    named: () => tooled(at, true),
     report: (error, _, phase) => at.broke(`model ${phase}`, error),
   })
 }

@@ -397,7 +397,7 @@ import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { workerAnatomy } from './anatomy.ts'
 import { answerOf, toolEid } from '@yaks/tools/result'
 import { runner } from '@yaks/tools'
-import { commands, type Tools } from '@yaks/tools/declared'
+import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/platform/app-commands'
 import { soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
@@ -868,6 +868,13 @@ export type Stored = Lent & {
   /** the app's own commands, as its manifest declares them now
    * (@yaks/tools/declared) */
   commands: () => Tools
+  /** A model's recorded call, authorized as the author of its turn. */
+  command: (
+    name: string,
+    def: ToolDef,
+    call: Bundle,
+    input: Bundle,
+  ) => Promise<Bundle[]>
   /** a failure noted in the app's break log and reported, never thrown */
   broke: (what: string, error: unknown) => void
   /** the store's clock (`Time`), which its own decisions read the hour by */
@@ -2608,7 +2615,7 @@ export class Store extends Durable {
       // `running` (evicted, reset, cut off by a deploy) has nobody coming
       // back to finish it, and is taken again (`#calls`).
       calls: (made) => ({
-        records: this.#kernelGraph(made.graph),
+        records: this.#records(made.graph, app),
         takes: (call) => !call.entry,
         report: (error) => void this.#broke('tool', error),
         owner: this.#incarnation,
@@ -3648,6 +3655,25 @@ export class Store extends Durable {
       this.#asIs(bundles, branch == null ? opts : { ...opts, branch }, true),
   })
 
+  // A builder opens a transcript through the tool runner. Sign an
+  // otherwise unsigned turn here, where we know it came from automation.
+  // An unsigned turn from an open app's page belongs to nobody.
+  #records(g: Graph, app: string | null): Graph {
+    let records = this.#kernelGraph(g)
+    if (!app) return records
+    return {
+      ...records,
+      apply: (rows, options) => {
+        let turn = rows.some((b) => b.entry && b.using && !b.ask)
+        let automatic = turn && !rows.some((b) => b.$actor)
+        return records.apply(
+          automatic ? signed(rows, { by: app }) : rows,
+          options,
+        )
+      },
+    }
+  }
+
   // What a facet may know about this store (`Stored`), over the
   // graph it is built with. Its kernel door is `#asIs`, as the runner's is,
   // and a write as somebody goes through `apply()` the way their own request
@@ -3670,6 +3696,8 @@ export class Store extends Durable {
       return applied
     },
     commands: () => readTools(this.#get('tools') || '{}'),
+    command: (name, def, call, input) =>
+      this.#command(this.#graph, name, def, call, input),
     manifest: () => meant(this.#get('vocab')),
     broke: (what, error) => void this.#broke(what, error),
     now: () => this.#now(),
@@ -3883,166 +3911,175 @@ export class Store extends Durable {
       // is its own, kept beside the call like any tool's, so a builder whose
       // tool it is hears its value (D-467).
       applied: declared[tool.name!].worker == null,
-      run: async (call: Bundle) => {
-        let ns = this.#bind.STORE, appId = this.#get('app')
-        if (!appId) throw new Error('app store is unavailable')
-        let dir = ns ? this.#directory() : null
-        let held = dir ? await dir.appAt(appId) : null
-        if (
-          dir && (!held || held.app.trashed || held.space.trashed)
-        ) {
-          throw new Error('app is unavailable')
-        }
-        let context = this.#expires?.context
-        if (held && context) {
-          held = {
-            space: held.space,
-            app: { ...context.app, policy: held.app.policy },
-          }
-        }
-        let actor = instrumentActor(who(call))
-        // Unattributed recorded work is the app's automation. A
-        // browser's vouched instrument alone never supplies a person.
-        let person = this.#authority(actor)?.person ?? actor?.by ??
-          (actor?.via ? null : appId)
-        let local = policy(g.storage, { ignore: this.#staleGrant })
-        let standing = person == appId
-          ? { role: 'editor' as const }
-          : person
-          ? held && dir
-            ? await this.#standing(dir, held.space, held.app, person)
-            : { role: await local.levelOf(person, appId) }
-          : { role: null }
-        let { role, roles } = standing
-        let access = held ? mode(held.app.access) : await local.modeOf(appId)
-        if (held) {
-          let req = new Request('http://store', {
-            headers: {
-              'x-yak-app': appId,
-              'x-yak-access': held.app.access,
-              ...(held.app.policy == null
-                ? {}
-                : { 'x-yak-policy': String(held.app.policy) }),
-              ...(person && person != appId ? { 'x-yak-person': person } : {}),
-              ...(role ? { 'x-yak-role': role } : {}),
-              ...(roles ? { [APP_ROLES]: roles.join(',') } : {}),
-            },
-          })
-          await this.#learn(req)
-          access = mode(req.headers.get('x-yak-access'))
-          if (person != appId) {
-            let standing = this.#vouchOf(req)
-            role = standing.level
-            roles = standing.roles
-          }
-        }
-        if (!reads(access, role)) {
-          let denied = new Denied(person, appId, 'viewer', 'read')
-          if (person) denied.message += ' (member_add naming the app)'
-          throw denied
-        }
-        if (person) {
-          this.#vouch({
-            person,
-            ...(actor?.by && actor.by != person ? { actor: actor.by } : {}),
-            via: actor?.via ?? null,
-            level: role,
-            roles,
-            title: null,
-          })
-        }
-        let caller = {
-          person,
-          role,
-          roles,
-          ...(actor?.by && actor.by != person ? { actor: actor.by } : {}),
-          ...(actor?.via ? { via: actor.via } : {}),
-        }
-        // The kept command template is the writer's vocabulary, not
-        // the current host's. Only old declarative apply commands need
-        // the session bridge; worker replies and current templates
-        // already write the current shape.
-        let template = declared[tool.name!].apply
-        let legacyTemplate = (Array.isArray(template) ? template : [template])
-          .some((row) => {
-            let using = (row as Bundle | undefined)?.using as
-              | Comp
-              | undefined
-            return !(row as Bundle | undefined)?.sending &&
-              ['input', 'instructions', 'window', 'tools']
-                .some((prop) => using?.[prop] !== undefined)
-          })
-        let releasedSession = held?.app.lenses?.[sessionPackage]
-        let sessionVersion = template === undefined
-          ? sessionStep
-          : releasedSession ?? (legacyTemplate ? 0 : sessionStep)
-        let acts = {
-          // A command's own declared line, as @yaks/platform/app-command
-          // hands it on.
-          query: (asked: string) =>
-            Promise.resolve(g.read(asked as Line, { person })),
-          apply: async ({ entities }: { entities: Bundle[] }) => {
-            let made = await g.apply(signed(
-              sessionVersion < sessionStep
-                ? entities.map((row) => ({
-                  ...row,
-                  $speaks: { [sessionPackage]: sessionVersion },
-                }))
-                : entities,
-              {
-                ...(actor?.by || person ? { by: actor?.by ?? person! } : {}),
-                ...(actor?.via ? { via: actor.via } : {}),
-              },
-            ))
-            return {
-              entities: [...new Set(made.map((b) => b.entity.eid))],
-              aliases: minted(made),
-            }
-          },
-        }
-        let answered = held
-          ? await (await import('./app-command.ts')).commandAt(
-            this.#bind as Env,
-            held.space,
-            held.app,
-            caller,
-            tool.name!,
-            declared[tool.name!],
-            argsOf(call),
-            acts,
-            {
-              call: call.entity.eid,
-              at: String(
-                (call.created as Comp | undefined)?.at ?? '',
-              ),
-              source: String(
-                (call.call as Comp | undefined)?.source ??
-                  call.entity.eid,
-              ),
-            },
-          )
-          : await commandReply(
-            this.#get('name') ?? '',
-            caller,
-            tool.name!,
-            declared[tool.name!],
-            argsOf(call),
-            acts,
-          )
-        this.#used(true)
-        // The value is what the command answered: a worker's JSON as it sent
-        // it, so a builder whose tool is the app's own code takes its outputs
-        // (D-467).
-        return [{
-          entity: { eid: '$answer' },
-          content: { body: answered.text },
-          output: {
-            source: call.entity.eid,
-            value: answered.json ?? answered.value,
-          },
-        }]
-      },
+      run: (call: Bundle) =>
+        this.#command(g, tool.name!, declared[tool.name!], call),
     }))
+
+  #command = async (
+    g: Graph,
+    name: string,
+    def: ToolDef,
+    call: Bundle,
+    input?: Bundle,
+  ) => {
+    let ns = this.#bind.STORE, appId = this.#get('app')
+    if (!appId) throw new Error('app store is unavailable')
+    let dir = ns ? this.#directory() : null
+    let held = dir ? await dir.appAt(appId) : null
+    if (
+      dir && (!held || held.app.trashed || held.space.trashed)
+    ) {
+      throw new Error('app is unavailable')
+    }
+    let context = this.#expires?.context
+    if (held && context) {
+      held = {
+        space: held.space,
+        app: { ...context.app, policy: held.app.policy },
+      }
+    }
+    let actor = instrumentActor(who(input ?? call))
+    // Only an unattributed scheduled call defaults to app authority.
+    // A model always acts for the author of its input, including nobody.
+    let person = this.#authority(actor)?.person ?? actor?.by ??
+      (input || actor?.via ? null : appId)
+    let local = policy(g.storage, { ignore: this.#staleGrant })
+    let standing = person == appId
+      ? { role: 'editor' as const }
+      : person
+      ? held && dir
+        ? await this.#standing(dir, held.space, held.app, person)
+        : { role: await local.levelOf(person, appId) }
+      : { role: null }
+    let { role, roles } = standing
+    let access = held ? mode(held.app.access) : await local.modeOf(appId)
+    if (held) {
+      let req = new Request('http://store', {
+        headers: {
+          'x-yak-app': appId,
+          'x-yak-access': held.app.access,
+          ...(held.app.policy == null
+            ? {}
+            : { 'x-yak-policy': String(held.app.policy) }),
+          ...(person && person != appId ? { 'x-yak-person': person } : {}),
+          ...(role ? { 'x-yak-role': role } : {}),
+          ...(roles ? { [APP_ROLES]: roles.join(',') } : {}),
+        },
+      })
+      await this.#learn(req)
+      access = mode(req.headers.get('x-yak-access'))
+      if (person != appId) {
+        let standing = this.#vouchOf(req)
+        role = standing.level
+        roles = standing.roles
+      }
+    }
+    if (!reads(access, role)) {
+      let denied = new Denied(person, appId, 'viewer', 'read')
+      if (person) denied.message += ' (member_add naming the app)'
+      throw denied
+    }
+    if (person) {
+      this.#vouch({
+        person,
+        ...(actor?.by && actor.by != person ? { actor: actor.by } : {}),
+        via: actor?.via ?? null,
+        level: role,
+        roles,
+        title: null,
+      })
+    }
+    let caller = {
+      person,
+      role,
+      roles,
+      ...(actor?.by && actor.by != person ? { actor: actor.by } : {}),
+      ...(actor?.via ? { via: actor.via } : {}),
+    }
+    // The kept command template is the writer's vocabulary, not
+    // the current host's. Only old declarative apply commands need
+    // the session bridge; worker replies and current templates
+    // already write the current shape.
+    let template = def.apply
+    let legacyTemplate = (Array.isArray(template) ? template : [template])
+      .some((row) => {
+        let using = (row as Bundle | undefined)?.using as
+          | Comp
+          | undefined
+        return !(row as Bundle | undefined)?.sending &&
+          ['input', 'instructions', 'window', 'tools']
+            .some((prop) => using?.[prop] !== undefined)
+      })
+    let releasedSession = held?.app.lenses?.[sessionPackage]
+    let sessionVersion = template === undefined
+      ? sessionStep
+      : releasedSession ?? (legacyTemplate ? 0 : sessionStep)
+    let acts = {
+      // A command's own declared line, as @yaks/platform/app-command
+      // hands it on.
+      query: (asked: string) =>
+        Promise.resolve(g.read(asked as Line, { person })),
+      apply: async ({ entities }: { entities: Bundle[] }) => {
+        let made = await g.apply(signed(
+          sessionVersion < sessionStep
+            ? entities.map((row) => ({
+              ...row,
+              $speaks: { [sessionPackage]: sessionVersion },
+            }))
+            : entities,
+          {
+            ...(actor?.by || person ? { by: actor?.by ?? person! } : {}),
+            ...(actor?.via ? { via: actor.via } : {}),
+          },
+        ))
+        return {
+          entities: [...new Set(made.map((b) => b.entity.eid))],
+          aliases: minted(made),
+        }
+      },
+    }
+    let answered = held
+      ? await (await import('./app-command.ts')).commandAt(
+        this.#bind as Env,
+        held.space,
+        held.app,
+        caller,
+        name,
+        def,
+        argsOf(call),
+        acts,
+        {
+          call: call.entity.eid,
+          at: String(
+            (call.created as Comp | undefined)?.at ?? '',
+          ),
+          source: String(
+            (call.call as Comp | undefined)?.source ??
+              call.entity.eid,
+          ),
+        },
+      )
+      : await commandReply(
+        this.#get('name') ?? '',
+        caller,
+        name,
+        def,
+        argsOf(call),
+        acts,
+      )
+    this.#used(true)
+    // The value is what the command answered: a worker's JSON as it sent
+    // it, so a builder whose tool is the app's own code takes its outputs
+    // (D-467).
+    return [{
+      entity: { eid: '$answer' },
+      content: { body: answered.text },
+      output: {
+        source: call.entity.eid,
+        value: answered.json ?? answered.value,
+      },
+    }]
+  }
 
   // ---- the clock (D-37562) -------------------------------------------------
   //
