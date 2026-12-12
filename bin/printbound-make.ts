@@ -154,9 +154,13 @@ let exists = (path: string) =>
     throw error
   })
 
-// A photo order stays on the private API project for writing and drawing.
-// No fallback to the operator’s subscription or general image key.
-export let photoKey = async (vault: Vault, env = Deno.env.get) => {
+// The transcript still describes the photos after the originals expire.
+export let photoKey = async (
+  order: Sources & { zdr?: boolean },
+  vault: Vault,
+  env = Deno.env.get,
+) => {
+  if (!order.zdr && !order.photos.length && !order.sheet) return
   let key = (await reveal(vault, 'OPENAI_ZDR_API_KEY', { env }))?.trim()
   if (!key) {
     throw Error(
@@ -253,9 +257,7 @@ let briefFor = async (as: string, id: string) => {
   let { call, request, vault } = await app(as)
   let order = await call('commissions?book=' + z.string().uuid().parse(id))
   if (order.approved) throw Error('This order is already approved.')
-  let key = order.photos.length || order.sheet
-    ? await photoKey(vault)
-    : undefined
+  let key = await photoKey(order, vault)
   return { order, key, ...await references(order, request) }
 }
 

@@ -75,15 +75,37 @@ test('the paid writer gets the sample pages and revisions in order', async () =>
   })
 })
 
-test('photo orders keep the writer on the private project without stored responses', async () => {
+test('the editor keeps photo conversations private after their originals expire', async () => {
   let vault = ramVault()
-  await assertRejects(() =>
-    photoKey(vault, (name) => name === 'OPENAI_API_KEY' ? 'general' : undefined)
+  let expired = { photos: [], zdr: true }
+  let ordinary = (name: string) =>
+    name === 'OPENAI_API_KEY' ? 'general' : undefined
+  equal(await photoKey({ photos: [] }, vault, ordinary), undefined)
+  for (
+    let order of [expired, { photos: ['photo'] }, {
+      photos: [],
+      sheet: 'chosen',
+    }]
+  ) {
+    await assertRejects(() => photoKey(order, vault, ordinary))
+  }
+  equal(
+    await photoKey(
+      expired,
+      vault,
+      (name) => name === 'OPENAI_ZDR_API_KEY' ? 'private' : 'general',
+    ),
+    'private',
   )
+})
+
+test('photo orders keep the writer on the private project without stored responses', async () => {
   let key = await photoKey(
-    vault,
+    { photos: ['photo'] },
+    ramVault(),
     (name) => name === 'OPENAI_ZDR_API_KEY' ? 'private' : 'general',
   )
+  if (!key) throw Error('Missing the photo project key')
   let writer = photoWriter(key, (url, init) => {
     equal(String(url), 'https://api.openai.com/v1/responses')
     equal(new Headers(init?.headers).get('authorization'), 'Bearer private')

@@ -20,8 +20,9 @@ vault for a project with
 and training data sharing off. Set `.custom_photos.ready=true` in PrintBound
 only once that project is available for writing and drawing. The commands
 fetch the originals into memory for each step. Keep photos out of local files
-and chats. For orders without photos the writer uses Codex and the illustrator
-uses PrintBound’s scoped `OPENAI_API_KEY`.
+and chats. Photo conversations stay on this project after the originals
+expire. For books that never used photos, the writer uses Codex and the
+illustrator uses PrintBound’s scoped `OPENAI_API_KEY`.
 
 ```sh
 export PRINTBOUND_EDITOR=jeff
