@@ -172,6 +172,7 @@ test('a parent compares the rates for their address and can change it without st
     levels: rates.map((shipping) => ({
       id: shipping.id,
       shipping,
+      subtotal: 1400,
       tax: 100,
       total: 1500 + shipping.cents,
       arrival: { earliest: '2026-12-15', latest: '2026-12-19' },
