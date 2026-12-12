@@ -289,14 +289,14 @@
         "done": "Looked through deleted records",
         "icon": "look"
       },
-      "description": "Read recoverable graph deletions, grouped by deletion id and time, with their saved bundles. Omit ids to list the trash; ids selects groups containing those entity eids. id reads one group; after continues after the last group id returned. Returned bundles are saved snapshots, not live entities. graph_restore restores a deletion. Permanent purging requires the person's confirmation page.",
+      "description": "Read recoverable graph deletions, grouped by deletion id and time, with their saved bundles. It deletes nothing: graph_apply deletes. Omit ids to list the trash; ids selects groups containing those entities, named by eid, human id (M-12) or handle. id reads one group; after continues after the last group id returned. Returned bundles are saved snapshots, not live entities. graph_restore restores a deletion. Permanent purging requires the person's confirmation page.",
       "input": {
         "ids": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Deleted entity eids; omit to list the trash."
+          "description": "Deleted entities by eid, human id or handle; omit to list the trash."
         },
         "id": {
           "type": "string",
@@ -402,7 +402,7 @@
         "done": "Brought back deleted records",
         "icon": "restore"
       },
-      "description": "Restore one saved deletion by id, or the newest deletions containing ids (entity eids), including their deletion cascades. Supply id or ids. Restore missing entities, components and properties while preserving later live values. Returns applied bundles. Read graph_trash first to choose the deletion. Permanent purging requires the person's confirmation page.",
+      "description": "Restore one saved deletion by id, or the newest deletions containing ids (eids, human ids or handles), including their deletion cascades. Supply id or ids. Restore missing entities, components and properties while preserving later live values. Returns applied bundles. Read graph_trash first to choose the deletion. Permanent purging requires the person's confirmation page.",
       "input": {
         "ids": {
           "type": "array",
@@ -410,7 +410,7 @@
             "type": "string"
           },
           "minItems": 1,
-          "description": "Entity eids from graph_trash."
+          "description": "Deleted entities by eid, human id or handle."
         },
         "id": {
           "type": "string",

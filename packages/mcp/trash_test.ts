@@ -1,7 +1,8 @@
 // Graph deletions can be read and restored through the caller's tool door.
 import { equal, test } from '@yaks/testing'
-import { type Bundle, derivedEid, Refused } from '@yaks/graph'
-import { connect, result, shopGraph } from './testing.ts'
+import { type Bundle, derivedEid, graph, Refused } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { connect, result, shop, shopGraph } from './testing.ts'
 import { valueIn } from '@yaks/tools/value'
 import { assert } from '@std/assert'
 
@@ -121,5 +122,41 @@ test('graph trash pages older deletions and reads a chosen group by id', async (
     equal((await paged.get([eid]))[0].doc, { title: eid })
   } finally {
     await pageClient.close()
+  }
+})
+
+// A deleted entity is named the way a live one is: by the id a person copies
+// (`M-99`), not only by its eid.
+let named = graph({
+  storage: ram(shop),
+  vocab: shop,
+  plugins: [{
+    name: 'numbers',
+    address: (_, ids) =>
+      new Map(ids.filter((id) => id == 'B-1').map((id) => [id, 'gone'])),
+  }],
+})
+await named.apply([{ entity: { eid: 'gone' }, doc: { title: 'Gone' } }])
+await named.apply([{ entity: { eid: 'gone' }, $delete: true }])
+let namedClient = await connect({ graph: named })
+
+test('graph trash and restore take the id that names a deleted entity', async () => {
+  try {
+    let answer = result(
+      await namedClient.callTool({
+        name: 'graph_trash',
+        arguments: { ids: ['B-1'] },
+      }),
+    ) as Bundle[]
+    let saved = valueIn(answer) as unknown as { bundles: Bundle[] }[]
+    equal(saved.map((x) => x.bundles.map((b) => b.entity.eid)), [['gone']])
+    let restored = await namedClient.callTool({
+      name: 'graph_restore',
+      arguments: { ids: ['B-1'] },
+    })
+    assert(!restored.isError, JSON.stringify(restored))
+    equal((await named.get(['gone']))[0].doc, { title: 'Gone' })
+  } finally {
+    await namedClient.close()
   }
 })

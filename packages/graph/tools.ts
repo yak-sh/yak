@@ -384,6 +384,15 @@ let byId = async (
   return { rows, missing }
 }
 
+// The eids the ids a caller wrote for deleted entities name: a human id
+// (`M-99`) or a handle answers as it does for a live one, through the graph's
+// addressing; an id nothing addresses is taken as the eid it is.
+let deleted = async (graph: Graph, ids: string[]): Promise<string[]> => {
+  if (!ids.length) return ids
+  let at = await graph.address(ids)
+  return ids.map((id) => at.get(id) ?? id)
+}
+
 /** The read of graph_show's IDs with the clauses that narrow them. */
 export let showLine = (ids: string[], clauses: string[]): string =>
   conjoin(`.entity.eid=${listed(ids)}`, ...clauses)
@@ -641,7 +650,9 @@ export let runs = (seams: Seams = {}): Runs => {
     },
     graph_trash: async (call, graph) => {
       let args = argsOf(call)
-      let ids = args.ids === undefined ? undefined : strings(args.ids)
+      let ids = args.ids === undefined
+        ? undefined
+        : await deleted(graph, strings(args.ids))
       let value = await readTrash(graph, ids, undefined, {
         id: str(args.id) || undefined,
         after: str(args.after) || undefined,
@@ -654,7 +665,7 @@ export let runs = (seams: Seams = {}): Runs => {
     },
     graph_restore: async (call, graph) => {
       let args = argsOf(call)
-      let ids = strings(args.ids), id = str(args.id)
+      let ids = await deleted(graph, strings(args.ids)), id = str(args.id)
       if (!id && !ids.length) throw new Refused('graph_restore needs id or ids')
       if (id && ids.length) throw new Refused('graph_restore takes id or ids')
       let entries = await readTrash(

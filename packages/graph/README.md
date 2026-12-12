@@ -1099,14 +1099,15 @@ search function is supplied. These declarations add no components to the graph.
 
 `graph trash` lists the newest saved deletion groups, including each group's id,
 deletion time and saved bundles. Pass `ids` to select groups containing those
-deleted entity eids. `id` reads one saved group; `after` continues after the
-last group id returned, and `limit` bounds a page (20 by default). Snapshots
-follow the graph's read visibility and answer policies. `graph restore` takes a
-saved group `id`, or `ids` for the newest deletions containing those entity
-eids, and returns restoration patches through the ordinary caller-authorized
-write pipeline. It restores cascade deletions together and preserves later live
-values. Permanent purging is not an agent tool; a person's confirmation page
-owns that action.
+deleted entities, named as a live one is: eid, human id (`M-12`) or handle. It
+deletes nothing; `$delete` in a write does. `id` reads one saved group; `after`
+continues after the last group id returned, and `limit` bounds a page (20 by
+default). Snapshots follow the graph's read visibility and answer policies.
+`graph restore` takes a saved group `id`, or `ids` for the newest deletions
+containing those entities, and returns restoration patches through the ordinary
+caller-authorized write pipeline. It restores cascade deletions together and
+preserves later live values. Permanent purging is not an agent tool; a person's
+confirmation page owns that action.
 
 ```ts
 import { argsOf, namedTool, offered, who } from '@yaks/graph'
