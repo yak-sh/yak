@@ -300,6 +300,7 @@
   box-shadow: 0 0 5px #67300f4d;
 }
 .tape {
+  pointer-events: none;
   display: block;
   position: absolute;
   left: 31%;
@@ -348,6 +349,7 @@
   filter: drop-shadow(3px 7px 3px #6932224f);
 }
 .nudge {
+  pointer-events: none;
   position: absolute;
   top: 20%;
   left: 103%;

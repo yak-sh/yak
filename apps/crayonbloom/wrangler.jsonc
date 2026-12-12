@@ -1,4 +1,7 @@
 {
-  // The worker answers every page; an address it passes is no page.
-  "assets": { "not_found_handling": "none" }
+  // The worker answers every page. Only the share image needs a public asset URL.
+  "assets": {
+    "not_found_handling": "none",
+    "public": ["art/coloring.png"]
+  }
 }

@@ -165,7 +165,7 @@ function celebrate() {
   for (let i = 0; i < 26; i++) {
     const fleck = document.createElement('i')
     fleck.style.cssText =
-      'position:absolute;pointer-events:none;z-index:6;top:45%;left:50%;width:9px;height:15px;border-radius:3px;background:' +
+      'position:absolute;opacity:0;pointer-events:none;z-index:6;top:45%;left:50%;width:9px;height:15px;border-radius:3px;background:' +
       colors[i % 5]
     pad.append(fleck)
     const x = (Math.random() - .5) * pad.offsetWidth * 1.6
@@ -188,7 +188,7 @@ function celebrate() {
 }
 function done() {
   view.full = true
-  crayon.hidden = true
+  crayon.setAttribute('hidden', '')
   get('.nudge').hidden = true
   fill.querySelector('span').textContent = 'Replay'
   fill.title = 'Replay coloring'
@@ -204,7 +204,7 @@ function reset() {
   fill.title = 'Color it all'
   fill.setAttribute('aria-label', fill.title)
   get('.nudge').hidden = false
-  crayon.hidden = false
+  crayon.removeAttribute('hidden')
   point(.64 * W, .54 * H)
 }
 function cancelStroke() {
@@ -314,7 +314,7 @@ function changeSheet(i, animate = true) {
       view.probe = saved.probe
       view.full = saved.full
       if (view.full) {
-        crayon.hidden = true
+        crayon.setAttribute('hidden', '')
         get('.nudge').hidden = true
         fill.querySelector('span').textContent = 'Replay'
         fill.title = 'Replay coloring'
@@ -367,6 +367,7 @@ pad.addEventListener('pointerdown', (e) => {
   cancelStroke()
   pad.setPointerCapture(e.pointerId)
   pointer = { id: e.pointerId, at: coords(e) }
+  if (!get('.nudge').hidden) status.textContent = 'Coloring ' + view.name
   stroke(pointer.at, pointer.at, 162)
   get('.nudge').hidden = true
 })

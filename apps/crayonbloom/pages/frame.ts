@@ -43,6 +43,24 @@ export let page = (
         }),
         h('title', {}, title),
         description && h('meta', { name: 'description', content: description }),
+        !robots && [
+          h('meta', { property: 'og:site_name', content: 'CrayonBloom' }),
+          h('meta', { property: 'og:title', content: title }),
+          description && h('meta', { property: 'og:description', content: description }),
+          h('meta', {
+            property: 'og:image',
+            content: place.at('/art/coloring.png'),
+          }),
+          h('meta', {
+            property: 'og:image:alt',
+            content: 'CrayonBloom. A capybara delivering birthday cards, half colored in.',
+          }),
+          h('meta', { name: 'twitter:card', content: 'summary_large_image' }),
+          h('meta', {
+            name: 'twitter:image',
+            content: place.at('/art/coloring.png'),
+          }),
+        ],
         robots && h('meta', { name: 'robots', content: robots }),
         refresh &&
           h('meta', { 'http-equiv': 'refresh', content: String(refresh) }),
