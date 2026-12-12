@@ -168,10 +168,13 @@ let configuredOnly = {
 let authOf = (lent: Lent, options: Options) =>
   options.credentialFallback === false ? configuredOnly : lent
 
-// The metered account is also the account that signs the request. A grant
-// from another account, configured API keys, gateways and refresh fallbacks
-// are outside this transport.
-let subscription = (lent: Lent, options: Options): Model => async (req) => {
+/** Sign only with the Codex account named in the request. No API key,
+ * gateway or fallback account can pick up the charge. */
+export let subscription = (
+  lent: Pick<Lent, 'accountFile' | 'fetch' | 'env'>,
+  options: Pick<Options, 'web'>,
+): Model =>
+async (req) => {
   let raw = req.account && await lent.accountFile?.(req.account, 'auth.json')
   let saved: {
     auth_mode?: string

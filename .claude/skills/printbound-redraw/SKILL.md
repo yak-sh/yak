@@ -1,12 +1,28 @@
 ---
 name: printbound-redraw
 description: >
-  Use for a PrintBound customer's illustration redraw or local art correction,
-  including a book received through send-your-book. Covers prompts for the image
-  tool and applying masked repairs before preparing the studio preview.
+  Use when PrintBound writes a new picture book from an idea, redraws a
+  customer's illustrations or makes local art corrections, including books
+  received through send-your-book.
 ---
 
-# Redrawing a picture book
+# Making a picture book
+
+## From an idea
+
+When the customer wants us to write the book, give their idea to our writer.
+Run from the repo with the operator's Codex sign-in.
+
+```sh
+deno run --allow-read --allow-net=chatgpt.com --allow-env=HOME,CODEX_HOME \
+  bin/printbound-story.ts 'Make a picture book about Nell and a lost mitten.'
+```
+
+Read it aloud. Carry the title and each page's words into `book.json` below,
+with a scene and acting that tell the same story. For a redraw, keep the
+customer's own words.
+
+## Illustration
 
 `send-your-book` hands the files to us by email. Check what the customer wants
 changed. Keep their files and working art in a private directory outside git.
