@@ -253,10 +253,8 @@ export let alertsCard = (
         id: 'push',
         name: 'Browser notification',
         about: n
-          ? `on the ${
-            n == 1 ? 'browser' : `${n} browsers`
-          } you allowed; saving here allows this one too`
-          : 'on this browser, once you allow it',
+          ? `on the ${n == 1 ? 'browser' : `${n} browsers`} you allowed`
+          : 'on devices where you allow notifications',
         also: { 'data-push': key },
       }]
       : [],
@@ -292,6 +290,32 @@ export let alertsCard = (
         'channel',
         offers.map((o) => ({ ...o, checked: o.id == current })),
       ),
+      alerting.channel == 'push' && alerting.lastLoss &&
+        h(
+          'p',
+          null,
+          'A browser notification subscription ended ',
+          h(Time, { at: alerting.lastLoss }),
+          '.',
+        ),
+      alerting.channel == 'push' && alerting.by != 'push' &&
+        h(
+          'p',
+          null,
+          alerting.by == 'updates'
+            ? 'Browser notifications are disconnected. New alerts appear in Updates.'
+            : `Browser notifications are disconnected. Alerts are going by ${
+              alerting.by == 'text' ? 'text' : 'email'
+            } for now.`,
+        ),
+      key &&
+        h(
+          Card.Actions,
+          { hidden: true, 'data-push-device': '' },
+          h('span', { 'data-push-status': '', role: 'status' }),
+          h(Button, { type: 'button', 'data-push-connect': '' }),
+          h(ErrorNotice, null),
+        ),
     ),
   )
 }

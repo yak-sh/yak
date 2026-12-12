@@ -16,6 +16,7 @@ import {
   textingRows,
 } from '@yaks/platform/operator-settings'
 import { routeOf } from '@yaks/notify/alerts'
+import { subscriptionEid } from '@yaks/push'
 import { writes } from '@yaks/member'
 import type { Bundle } from '@yaks/graph'
 import { logoPath } from '@yaks/platform/routes'
@@ -216,16 +217,19 @@ export let personRows = async (
     return chatLinkRows(person, await ownLinks(env, rows))
   }
   if (line == ALERTING) {
-    let [channel, texting, email, pushes] = await Promise.all([
+    let [channel, texting, email, pushes, losses] = await Promise.all([
       dir.alerts(person),
       dir.texting(person),
       dir.emailAt(person),
       dir.pushes(person),
+      dir.pushLosses(person, 1),
     ])
     return [alertingRow(person, {
       channel,
       by: routeOf(channel, texting, email, pushes)?.by as Channel ?? 'updates',
       browsers: pushes.length,
+      subscriptions: pushes.map(({ endpoint }) => subscriptionEid(endpoint)),
+      ...losses[0] ? { lastLoss: losses[0].at } : {},
     })]
   }
   if (line == TEXTING) return textingRows(person, await dir.texting(person))

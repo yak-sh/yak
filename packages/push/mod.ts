@@ -10,6 +10,7 @@ import { identityEid } from '@yaks/graph/identity'
 export type Subscription = {
   endpoint: string
   keys: { p256dh: string; auth: string }
+  declarative?: boolean
 }
 
 /** A site's VAPID identity: its P-256 private key as a JWK (`vapidKey`), and
@@ -19,6 +20,10 @@ export type Vapid = { key: JsonWebKey; subject: string }
 /** How a push went: carried, or gone because the browser took back its
  * subscription (the service answered 404 or 410) and nothing reaches it. */
 export type Pushed = 'sent' | 'gone'
+
+/** A push service's status for a subscription it no longer has. */
+export type Gone = 404 | 410
+export type LostSubscription = { subscription: Subscription; status: Gone }
 
 /** A push service refused a message for a reason other than a dead
  * subscription. A timeout, rate limit or service outage carries `retry`,
@@ -251,18 +256,16 @@ export let pushRequest = async (
   })
 }
 
-/** Push `payload` to `sub` through `send`: `sent` once the service took it,
- * `gone` when the subscription is dead, and {@link Unpushed} otherwise. */
-export let push = async (
+let sending = async (
   sub: Subscription,
   payload: string,
   vapid: Vapid,
   send: (request: Request) => Promise<Response> = (r) => fetch(r),
-): Promise<Pushed> => {
+): Promise<'sent' | Gone> => {
   let response = await send(await pushRequest(sub, payload, vapid))
   let why = await response.text().catch(() => '')
   if (response.ok) return 'sent'
-  if (response.status == 404 || response.status == 410) return 'gone'
+  if (response.status == 404 || response.status == 410) return response.status
   let later = response.headers.get('retry-after')
   let after = later == null
     ? 1000
@@ -276,11 +279,22 @@ export let push = async (
   )
 }
 
+/** Push `payload` to `sub` through `send`: `sent` once the service took it,
+ * `gone` when the subscription is dead, and {@link Unpushed} otherwise. */
+export let push = async (
+  sub: Subscription,
+  payload: string,
+  vapid: Vapid,
+  send?: (request: Request) => Promise<Response>,
+): Promise<Pushed> =>
+  await sending(sub, payload, vapid, send) == 'sent' ? 'sent' : 'gone'
+
 /** How one message pushed to several browsers went: those that took it,
  * those whose subscription is gone, and the first refusal of any other. */
 export type Spread = {
   sent: Subscription[]
   gone: Subscription[]
+  losses?: LostSubscription[]
   refused?: Unpushed | Error
 }
 
@@ -295,18 +309,23 @@ export let pushAll = async (
 ): Promise<Spread> => {
   let outcomes = await Promise.allSettled(
     browsers.map((b) =>
-      push(b, typeof payload == 'string' ? payload : payload(b), vapid, send)
+      sending(b, typeof payload == 'string' ? payload : payload(b), vapid, send)
     ),
   )
-  let were = (want: Pushed) =>
-    browsers.filter((_, i) => {
-      let o = outcomes[i]
-      return o.status == 'fulfilled' && o.value == want
-    })
   let failed = outcomes.find((o) => o.status == 'rejected')
+  let losses = browsers.flatMap((subscription, i) => {
+    let o = outcomes[i]
+    return o.status == 'fulfilled' && o.value != 'sent'
+      ? [{ subscription, status: o.value }]
+      : []
+  })
   return {
-    sent: were('sent'),
-    gone: were('gone'),
+    sent: browsers.filter((_, i) => {
+      let o = outcomes[i]
+      return o.status == 'fulfilled' && o.value == 'sent'
+    }),
+    gone: losses.map(({ subscription }) => subscription),
+    ...losses.length ? { losses } : {},
     ...failed ? { refused: failed.reason } : {},
   }
 }

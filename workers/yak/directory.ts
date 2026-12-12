@@ -190,7 +190,7 @@ import { firstOf } from '@yaks/platform/routes'
 import { nameOf } from './names.ts'
 import type { Texting } from './operator-texts.ts'
 import type { Alerting } from '@yaks/notify/alerts'
-import type { Subscription } from '@yaks/push'
+import type { Gone, Subscription } from '@yaks/push'
 import type { Row as GrantRow } from './grant-rows.ts'
 import { principals, type Stamp, stampOf, writers } from './stamps.ts'
 import { agentName, instrumentEid } from '@yaks/platform/instrument'
@@ -794,7 +794,9 @@ export type Row = MeteredRow & {
     endpoint: string
     p256dh: string
     auth: string
+    declarative?: boolean
   }
+  push_loss?: { person: Id; at: string; status: Gone }
   oauth_grant?: Omit<GrantRow, 'person'> & { person: Id }
   grants_listed?: { at: string }
   browser_session?: { person: Id; via: Id; until: string; agent: string }
@@ -5277,8 +5279,24 @@ export let directoryRows = (rows: {
             ? [{
               endpoint: sub.endpoint,
               keys: { p256dh: sub.p256dh, auth: sub.auth },
+              ...sub.declarative ? { declarative: true } : {},
               ...created?.at ? { since: created.at } : {},
             }]
+            : []
+        ),
+    // The status the service returned for a retired subscription, without
+    // the endpoint or keys. Its own eid identifies the browser in Settings.
+    pushLosses: async (
+      person: string,
+      limit = 100,
+    ): Promise<{ browser: string; at: string; status: Gone }[]> =>
+      (await theirs(
+        person,
+        line`.push_loss.person=${person} .order=-push_loss.at .limit=${limit}`,
+      ))
+        .flatMap(({ entity, push_loss: loss }) =>
+          loss
+            ? [{ browser: entity.eid, at: loss.at, status: loss.status }]
             : []
         ),
     // A conversation refresh needs only the servers that can open a mention.

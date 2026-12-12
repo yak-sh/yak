@@ -34,8 +34,39 @@
           "$id": "urn:uuid:52149b40-d721-4977-bbff-831a2a5329a4",
           "type": "string",
           "description": "the browser's 16-byte auth secret, base64url"
+        },
+        "declarative": {
+          "$id": "urn:uuid:0528a580-0fc2-4719-80f8-bf6cfc68f933",
+          "type": "boolean",
+          "description": "The subscribing browser can display a declarative push without its service worker."
         }
       }
+    },
+    "push_loss": {
+      "$id": "urn:uuid:da2f2dc6-6496-4579-89dd-809e0ada115d",
+      "component": true,
+      "type": "object",
+      "description": "The last time the service retired this browser's subscription, kept on its row without the endpoint or keys.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:ce9bf38d-f384-4808-816f-b7ba9930f787",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "index": true
+        },
+        "at": {
+          "$id": "urn:uuid:d7a02a20-dc57-40b7-a21a-81c831a7e82d",
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "$id": "urn:uuid:578de0cc-4bef-4890-8556-930e75870e1e",
+          "type": "integer",
+          "enum": [404, 410]
+        }
+      },
+      "required": ["person", "at", "status"]
     }
   }
 }

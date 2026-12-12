@@ -3,7 +3,7 @@
 // the options its entry gives it. The Operator's texts and calls, app texts,
 // and sign-in texts use the selected phone with the platform's keys.
 import { Blocked, type Own, type Transport } from '@yaks/phone'
-import { directoryOf } from './directory.ts'
+import { type Directory, directoryOf } from './directory.ts'
 import type { Phone } from '@yaks/phone/plugin'
 import { phoneConfig } from './config.ts'
 import type { Env } from './env.ts'
@@ -72,30 +72,39 @@ export let phoneAddress = async (env: Env, chosen?: Transport) => {
   }
 }
 
+type Lines = Pick<Directory, 'heldLine' | 'textSpace' | 'lined'>
+
 /**
  * The phone a text goes through: the one `chosen` names, a space's own
  * (`sender{via}` beside its `phone{number}`), else the platform's
  * (`PHONE_SENDER`), whose settings lie under any choice of the same
- * provider. Undefined where none is chosen or no plugin lends it.
+ * provider. Undefined where none is chosen or no plugin lends it. A reader
+ * in the directory store can supply its local line lookups.
  */
 export let phoneAt = async (
   env: Env,
   chosen?: Transport,
+  lines?: Lines,
 ): Promise<Phone | undefined> => {
   let found = await selected(env, chosen)
   if (!found) return undefined
   await keyed(env)
-  return guarded(env, found.phone, found.platform)
+  return guarded(env, found.phone, found.platform, lines)
 }
 
 // Every outgoing text, including queued work with an old assignment, asks
 // the present trash state at the generic phone boundary.
-let guarded = (env: Env, phone: Phone, platform: Phone): Phone => ({
+let guarded = (
+  env: Env,
+  phone: Phone,
+  platform: Phone,
+  lines?: Lines,
+): Phone => ({
   ...phone,
-  over: (more) => guarded(env, phone.over(more), platform),
+  over: (more) => guarded(env, phone.over(more), platform, lines),
   send: async (text) => {
     let number = text.from ?? await phone.from()
-    let dir = directoryOf(env.STORE)
+    let dir = lines ?? directoryOf(env.STORE)
     let held = number ? await dir.heldLine(number) : null
     if (held?.line.trashed || held?.space.trashed) {
       throw new Blocked('This phone number is in the trash.')

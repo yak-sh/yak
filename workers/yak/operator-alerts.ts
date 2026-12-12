@@ -22,18 +22,28 @@ import {
   type Told,
   toldOf,
 } from '@yaks/notify/alerts'
-import type { Bundle, Comp } from '@yaks/graph'
+import { type Bundle, type Comp, mint } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
 import { Unreachable } from '@yaks/chat'
 import { Blocked } from '@yaks/phone'
 import { Unsent } from '@yaks/mail'
 import {
+  type LostSubscription,
   pushAll,
   type Subscription,
   subscriptionEid,
   Unpushed,
   type Vapid,
 } from '@yaks/push'
-import { closing, noticeOf, quietly, refreshed, said } from '@yaks/push/notice'
+import {
+  closing,
+  declared,
+  noticeOf,
+  quietly,
+  refreshed,
+  said,
+} from '@yaks/push/notice'
 import { pushAddress } from '@yaks/platform/open-script'
 import { resolve } from '@yaks/render'
 import { createElement as h } from 'react'
@@ -53,6 +63,8 @@ import { refuse } from '@yaks/tools/arguments'
 import type { Direct } from './chat.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { rootAt, spaceOf } from '@yaks/platform/operator-root'
+import { KERNEL } from '@yaks/platform/meta'
+import { letterRows as platformLetter } from './mail.ts'
 
 type Store = OperatorStore
 
@@ -160,13 +172,17 @@ let senders = (
     let notice = await noticeFor(env, store, space, person, note.row, note)
     if (!notice) return false
     let { count } = await waitingOn(env, store, person, space.eid)
-    let usual = said(notice, count),
-      safari = said(notice, count, checkAt(env, space))
+    let check = checkAt(env, space)
+    let usual = said(notice, count), safari = said(notice, count, check)
+    let fallback = notice.url
+      ? declared({ ...notice, url: notice.url }, count, check)
+      : safari
     return await pushed(
       env,
       dir,
       to,
-      (b) => quietly(b.endpoint) ? usual : safari,
+      (b) => b.declarative ? fallback : quietly(b.endpoint) ? usual : safari,
+      { person, space },
     )
   },
   chat: async (to, words) => {
@@ -282,28 +298,91 @@ let replyAt = async (
   return url(env, chatAt(space, { from }))
 }
 
-/** Whether `payload` reached any of `browsers`. A browser whose
- * subscription is gone is dropped; one the push service refused is
- * retained. Refusals come back when none took it, or when refreshing every
- * browser, so the effect can retry. */
+// The recovery notice uses an address the person already gave us. An
+// Updates-only choice still lets Settings show which browser stopped.
+let lossNotice = async (
+  env: Env,
+  dir: Directory,
+  person: string,
+  space: Space,
+  at: string,
+  browser: string,
+): Promise<Bundle[]> => {
+  if (await dir.alerts(person) == 'updates') return []
+  let subject = 'Browser notifications stopped on one device'
+  let settings = url(env, `${managePath('operator', space.slug)}#alerts`)
+  let body =
+    `Your browser's push service ended its subscription on one device. To turn notifications back on, open Settings on that device: ${settings}`
+  let to = await dir.emailAt(person)
+  if (to) return platformLetter({ to, subject, body, about: browser }, env, at)
+  let texting = await dir.texting(person)
+  return texting
+    ? [{
+      entity: { eid: mint() },
+      text: { to: texting.number },
+      doc: { body: `yaks.app: ${body}` },
+      deliver: { to: person },
+    }]
+    : []
+}
+
+// Commit the loss with its queued email or text. The subscription's keys
+// and person identify what we sent to. A concurrent loss or a replacement
+// subscription makes this write stale before it can queue another notice.
+let lost = async (
+  env: Env,
+  dir: Directory,
+  person: string,
+  space: Space,
+  { subscription: { endpoint, keys }, status }: LostSubscription,
+) => {
+  let browser = subscriptionEid(endpoint)
+  let at = new Date().toISOString()
+  let notice = await lossNotice(env, dir, person, space, at, browser)
+  try {
+    await dir.apply({
+      entities: [{
+        entity: { eid: browser },
+        push_subscription: null,
+        push_loss: { person, at, status },
+        $was: {
+          push_subscription: {
+            p256dh: token(keys.p256dh),
+            auth: token(keys.auth),
+            person: token(person),
+          },
+        },
+      }, ...notice],
+    }, KERNEL)
+  } catch (error) {
+    if (!(error instanceof Stale) || error.eid != browser) throw error
+  }
+}
+
+/** Whether `payload` reached any of `browsers`. Record a subscription's
+ * permanent loss and keep one the service refused temporarily. Refusals
+ * come back when none took it, or when refreshing every browser. */
 export let pushed = async (
   env: Env,
   dir: Directory,
   browsers: Subscription[],
   payload: Parameters<typeof pushAll>[1],
-  { every = false } = {},
+  { person, space, every = false }: {
+    person: string
+    space: Space
+    every?: boolean
+  },
 ) => {
   let vapid = vapidOf(env)
   if (!vapid) throw refuse('push', 'Browser notifications are not switched on.')
-  let { sent, gone, refused } = await pushAll(browsers, payload, vapid)
-  if (gone.length) {
-    await dir.apply({
-      entities: gone.map((b) => ({
-        entity: { eid: subscriptionEid(b.endpoint) },
-        $delete: true,
-      })),
-    })
-  }
+  let { sent, losses = [], refused } = await pushAll(browsers, payload, vapid)
+  await Promise.all(
+    losses.map((b) =>
+      lost(env, dir, person, space, b).catch((error) =>
+        caught(error, { request: 'recording a push subscription loss' })
+      )
+    ),
+  )
   if (refused && (every || !sent.length)) throw refused
   return sent.length > 0
 }
@@ -370,7 +449,7 @@ export let unalert = async (
       dir,
       [...quiet, ...safari],
       (b) => quietly(b.endpoint) ? close : refresh,
-      { every: true },
+      { person: to, space, every: true },
     )
   } catch (error) {
     if (error instanceof Unpushed && error.retry) {

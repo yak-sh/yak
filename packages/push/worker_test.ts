@@ -3,7 +3,7 @@
 // counts, where pressing one opens, and what pressing a button sends.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { closing, refreshed, said } from './notice.ts'
+import { closing, declared, refreshed, said } from './notice.ts'
 
 let source = await Deno.readTextFile(new URL('./worker.js', import.meta.url))
 type Shown = { title?: string; tag?: string; body?: string; data?: object }
@@ -17,6 +17,7 @@ let worker = (
     posted = 303,
     handled = [] as string[],
     inaccessible = false,
+    cannotShow = false,
   } = {},
 ) => {
   let on: Record<string, (event: unknown) => void> = {}
@@ -30,6 +31,9 @@ let worker = (
     registration: {
       // Keep same-tag notifications separate, as WebKit can do.
       showNotification: (title: string, options: Omit<Shown, 'title'>) => {
+        if (cannotShow) {
+          return Promise.reject(new Error('Could not show notifications'))
+        }
         visible.push({ title, ...options })
         return done('shown', title, options)
       },
@@ -241,6 +245,27 @@ test('Safari has a declarative fallback if the worker cannot read its notificati
   let did = await safari.declarative(push)
   assertEquals(did.at(-1), ['fallback', notice.title])
   assertEquals(safari.visible(), [notice.title])
+})
+
+test('a fresh declarative push displays its alert even if the worker cannot show it', async () => {
+  let safari = worker({ cannotShow: true })
+  let push = declared(notice, 1, check)
+  let fallback = JSON.parse(push).notification
+  assertEquals([fallback.silent, fallback.navigate, fallback.tag], [
+    false,
+    ask,
+    notice.tag,
+  ])
+  let did = await safari.declarative(push)
+  assertEquals(did.at(-1), ['fallback', notice.title])
+  assertEquals(safari.visible(), [notice.title])
+})
+
+test('the worker displays and tidies fresh declarative pushes in browsers that read their JSON', async () => {
+  let safari = worker({ shown: ['d1', 'd2', 'd3'], handled: ['d2'] })
+  let did = await safari.push(declared(notice, 1, check))
+  assertEquals(did.at(-2), ['post', check, '["d2","d3"]'])
+  assertEquals(safari.visible(), ['d3', notice.title])
 })
 
 test('a dismissal sent before a new alert preserves it when the pushes arrive out of order', async () => {

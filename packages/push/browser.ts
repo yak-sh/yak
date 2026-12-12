@@ -8,6 +8,62 @@ export class Unallowed extends Error {
   override name = 'Unallowed'
 }
 
+let appleMobile = (): boolean => {
+  let { userAgent, maxTouchPoints } = navigator
+  return /iPhone|iPad|iPod/.test(userAgent) ||
+    (/Macintosh/.test(userAgent) && maxTouchPoints > 1)
+}
+
+/** Whether this iPhone or iPad is outside its Home Screen web app. */
+export let needsHomeScreen = (): boolean =>
+  appleMobile() &&
+  !globalThis.matchMedia?.('(display-mode: standalone)').matches &&
+  !(navigator as { standalone?: boolean }).standalone
+
+/** The browser's ability to receive push and the subscription it holds. */
+export type Device =
+  | { state: 'install' | 'unsupported' | 'blocked' }
+  | { state: 'ready'; endpoint?: string }
+
+let permission = (): Device['state'] =>
+  needsHomeScreen()
+    ? 'install'
+    : !navigator.serviceWorker || !('PushManager' in globalThis) ||
+        !('Notification' in globalThis)
+    ? 'unsupported'
+    : Notification.permission == 'denied'
+    ? 'blocked'
+    : 'ready'
+
+/** The root worker's subscription on this device, without prompting. */
+export let device = async (): Promise<Device> => {
+  let state = permission()
+  if (state != 'ready') return { state }
+  if (Notification.permission != 'granted') return { state }
+  let worker = await navigator.serviceWorker.getRegistration('/')
+  let sub = await worker?.pushManager.getSubscription()
+  return { state, endpoint: sub?.endpoint }
+}
+
+/** What the person can do when this device cannot be subscribed. */
+export let pushHelp = (state: Exclude<Device['state'], 'ready'>): string => {
+  if (state == 'install') {
+    return 'On iPhone or iPad, use Share → Add to Home Screen, then open the app from its icon to turn on notifications.'
+  }
+  if (state == 'unsupported') {
+    return 'This browser cannot show notifications. Choose another way to receive alerts.'
+  }
+  return appleMobile()
+    ? 'Notifications are blocked. Open iPhone or iPad Settings → Notifications, select the Home Screen app, and turn on Allow Notifications.'
+    : 'Notifications are blocked. Allow notifications for this site in your browser settings, then try again.'
+}
+
+/** The subscription as sent to the host, including declarative support. */
+export let subscriptionJSON = (sub: PushSubscription) => ({
+  ...sub.toJSON(),
+  declarative: 'pushManager' in globalThis,
+})
+
 // How long to wait before each new try when the browser's push service
 // refuses a subscription.
 let WAITS = [10_000, 60_000, 300_000]
@@ -52,17 +108,22 @@ export let persist = async <T>(
  * it tries again later (`persist`), calling `waiting` once. */
 export let subscribe = async (
   key: string,
-  { worker = '/push.js', waiting }: { worker?: string; waiting?: () => void } =
-    {},
+  { worker = '/push.js', waiting, replace }: {
+    worker?: string
+    waiting?: () => void
+    replace?: (endpoint: string) => boolean
+  } = {},
 ): Promise<PushSubscription> => {
-  if (!('serviceWorker' in navigator) || !('PushManager' in globalThis)) {
+  let state = permission()
+  if (state != 'ready') throw new Unallowed(pushHelp(state))
+  if (
+    Notification.permission != 'granted' &&
+    await Notification.requestPermission() != 'granted'
+  ) {
     throw new Unallowed(
-      'This browser cannot show notifications. Choose another way.',
-    )
-  }
-  if (await Notification.requestPermission() != 'granted') {
-    throw new Unallowed(
-      'Notifications are blocked for this site in this browser. Allow them in its settings, then try again.',
+      Notification.permission == 'denied'
+        ? pushHelp('blocked')
+        : 'Allow notifications when prompted to turn them on.',
     )
   }
   let registered = await navigator.serviceWorker.register(worker)
@@ -71,12 +132,19 @@ export let subscribe = async (
     atob(key.replaceAll('-', '+').replaceAll('_', '/')),
     (c) => c.charCodeAt(0),
   )
-  return await registered.pushManager.getSubscription() ??
-    await persist(() =>
-      registered.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: server,
-      }), { waiting })
+  let current = await registered.pushManager.getSubscription()
+  if (current) {
+    let old = current.options.applicationServerKey
+    let changed = old && (old.byteLength != server.length ||
+      new Uint8Array(old).some((byte, i) => byte != server[i]))
+    if (!changed && !replace?.(current.endpoint)) return current
+    await current.unsubscribe()
+  }
+  return await persist(() =>
+    registered.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: server,
+    }), { waiting })
 }
 
 /** The installed app's icon shows `count` things waiting, or none. */

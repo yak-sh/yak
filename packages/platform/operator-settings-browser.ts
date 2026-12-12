@@ -23,7 +23,15 @@ import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { showError } from '@yaks/ui/ErrorNotice'
-import { subscribe, Unallowed } from '@yaks/push/browser'
+import { subscriptionEid } from '@yaks/push'
+import {
+  type Device,
+  device,
+  pushHelp,
+  subscribe,
+  subscriptionJSON,
+  Unallowed,
+} from '@yaks/push/browser'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { ACCOUNT, accountOf, accountWords } from './account-rows.ts'
 import { actionFailure, tell } from './account-browser.ts'
@@ -101,12 +109,12 @@ let settingsFrom = (body: FormData): Settings =>
 export let bindSettings = (
   root: HTMLElement,
   graph: Pick<Client, 'watch' | 'mutate'>,
-  allow: (key: string) => Promise<unknown> = (key) =>
-    subscribe(key).then((sub) => sub.toJSON(), (error) => {
-      throw error instanceof Unallowed
-        ? new CallError('arguments', error.message)
-        : error
-    }),
+  allow: (
+    key: string,
+    replace: (endpoint: string) => boolean,
+  ) => Promise<unknown> = (key, replace) =>
+    subscribe(key, { worker: '/worker.js', replace }).then(subscriptionJSON),
+  inspect = device,
 ): () => void => {
   let view = JSON.parse(root.dataset.operatorView!) as OperatorView
   let space = view.space.eid
@@ -126,6 +134,30 @@ export let bindSettings = (
   }
   let lost =
     'Operator settings could not be saved. The form still has your changes. Try again.'
+  let kept = () => alertingOf(watches.alerting.value)
+  let connected = (endpoint: string) =>
+    kept()?.subscriptions?.includes(subscriptionEid(endpoint))
+  let saveAlerts = async (channel: string) => {
+    let allowed: Bundle[] = []
+    if (channel == 'push' && view.key) {
+      try {
+        let subscription = await allow(
+          view.key,
+          (endpoint) => connected(endpoint) == false,
+        )
+        allowed.push({ entity: { eid: mint() }, allowPush: { subscription } })
+      } catch (error) {
+        if (error instanceof Unallowed) {
+          throw new CallError('arguments', error.message)
+        }
+        throw error
+      }
+    }
+    return write([...allowed, {
+      entity: { eid: alertingEid(view.person) },
+      alerting: { channel },
+    }], lost)
+  }
   // The settings a form changes, on the row the page is drawn from.
   let setting = (body: FormData): Bundle => ({
     entity: { eid: settingsEid(space) },
@@ -134,22 +166,7 @@ export let bindSettings = (
   let saves: Record<string, (body: FormData) => Promise<string | undefined>> = {
     name: (body) => write([setting(body)], lost),
     voice: (body) => write([setting(body)], lost),
-    alerts: async (body) => {
-      let channel = String(body.get('channel') ?? '')
-      let push = channel == 'push'
-        ? root.querySelector<HTMLInputElement>('#alerts [data-push]')
-        : null
-      let allowed = push
-        ? [{
-          entity: { eid: mint() },
-          allowPush: { subscription: await allow(push.dataset.push!) },
-        }]
-        : []
-      return write([...allowed, {
-        entity: { eid: alertingEid(view.person) },
-        alerting: { channel },
-      }], lost)
-    },
+    alerts: (body) => saveAlerts(String(body.get('channel') ?? '')),
     texts: (body) =>
       write([{
         entity: { eid: mint() },
@@ -160,6 +177,65 @@ export let bindSettings = (
           code: String(body.get('code') ?? '').trim(),
         },
       }], lost),
+  }
+  let here: Device | undefined
+  let working = false, stopped = false, problem = '', reading = 0
+  let drawPush = () => {
+    let box = root.querySelector<HTMLElement>('[data-push-device]')
+    if (!box || !here) return
+    let status = box.querySelector<HTMLElement>('[data-push-status]')!
+    let button = box.querySelector<HTMLButtonElement>('[data-push-connect]')!
+    let ready = here.state == 'ready'
+    let on = here.state == 'ready' && !!here.endpoint &&
+      connected(here.endpoint)
+    status.textContent = here.state != 'ready'
+      ? pushHelp(here.state)
+      : working
+      ? 'Connecting this device…'
+      : on
+      ? 'Browser notifications are connected on this device.'
+      : 'Browser notifications are off on this device.'
+    button.hidden = !ready
+    button.disabled = working
+    button.textContent = on && kept()?.channel == 'push'
+      ? 'Reconnect notifications'
+      : 'Turn on notifications'
+    box.hidden = false
+    showError(box, problem)
+  }
+  let readPush = async () => {
+    if (!view.key || root.ownerDocument.visibilityState == 'hidden') return
+    let read = ++reading
+    try {
+      let found = await inspect()
+      if (stopped || read != reading) return
+      here = found
+    } catch (error) {
+      if (stopped || read != reading) return
+      problem = actionFailure(
+        error,
+        'Could not check notifications on this device.',
+      )
+      here = { state: 'ready' }
+    }
+    drawPush()
+  }
+  let connect = async () => {
+    if (working) return
+    working = true
+    problem = ''
+    drawPush()
+    try {
+      await saveAlerts('push')
+    } catch (error) {
+      if (stopped) return
+      problem = error instanceof CallError ? error.message : actionFailure(
+        error,
+        'Could not turn on notifications on this device. Try again.',
+      )
+    }
+    working = false
+    await readPush()
   }
   let draw = () => {
     drawSettings(root, view, {
@@ -172,6 +248,7 @@ export let bindSettings = (
       let save = saves[form.dataset.save!]
       if (save) form[SAVE_THROUGH] = save
     }
+    drawPush()
   }
   let all = Object.values(watches)
   let refresh = () => {
@@ -187,6 +264,7 @@ export let bindSettings = (
   let playing: HTMLAudioElement | undefined
   let click = async (e: Event) => {
     let target = e.target as Element
+    if (target.closest('[data-push-connect]')) return await connect()
     let play = target.closest<HTMLButtonElement>('[data-sample]')
     if (play) return await sample(play)
     let stop = target.closest<HTMLButtonElement>('[data-stop-texts]')
@@ -257,10 +335,16 @@ export let bindSettings = (
   }
   root.addEventListener('click', click)
   root.addEventListener('save-restored', restored)
+  root.ownerDocument.addEventListener('visibilitychange', readPush)
+  root.ownerDocument.defaultView?.addEventListener('focus', readPush)
   refresh()
+  void readPush()
   return () => {
+    stopped = true
     root.removeEventListener('click', click)
     root.removeEventListener('save-restored', restored)
+    root.ownerDocument.removeEventListener('visibilitychange', readPush)
+    root.ownerDocument.defaultView?.removeEventListener('focus', readPush)
     playing?.pause()
     for (let stop of off) stop()
     for (let w of all) w.close()

@@ -13,7 +13,10 @@ the subscription names carries the message to the browser.
   its P-256 public key and auth secret, base64url, as its
   `PushSubscription.toJSON()` gave them. Its eid is derived from `endpoint`
   (`subscriptionEid`), so a browser subscribing again is the same row. Deleting
-  the person deletes it. A host deletes it when a push answers `gone`.
+  the person deletes it.
+- `push_loss{person, at, status}` can replace the subscription on its row when
+  the push service returns 404 or 410. The loss record keeps the time and
+  response status without the endpoint or keys.
 
 ## Sending
 
@@ -40,8 +43,9 @@ message can go to.
 
 `pushAll(browsers, payload, vapid, send?)` pushes to several browsers at once.
 Pass one payload or a function that chooses one for each subscription. It
-answers which took it (`sent`), which are `gone`, and the first refusal of any
-other, which a host retries or falls back from when none took it.
+answers which took it (`sent`), which are `gone`, the response statuses for each
+of those (`losses`), and the first refusal of any other, which a host retries or
+falls back from when none took it.
 
 ## Notifications
 

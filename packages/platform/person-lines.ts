@@ -125,6 +125,7 @@ let DIRECTORY_VIEWS = [
   // they agreed to texts at (operator-settings).
   'operator_alerts',
   'push_subscription',
+  'push_loss',
   'sms_consent',
   // Who is in a space they own: an invitation, and another
   // space's Operator let in and taken back out (people-rows).

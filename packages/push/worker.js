@@ -138,6 +138,7 @@ let fresh = async (said) => {
   } finally {
     await showing(said)
   }
+  if (!said.check) return
   let handled = new Set(await handledTags(said.check, older.map((n) => n.tag)))
   for (let n of older) if (handled.has(n.tag)) n.close()
 }
@@ -159,16 +160,17 @@ self.addEventListener('push', (event) => {
   }
   let proposed = event.notification ??
     (said.web_push == 8030 ? said.notification : null)
-  if (proposed && !proposed.data?.handled) return
-  let badge = proposed ? event.appBadge ?? proposed.data.count : said.count
+  let badge = proposed ? event.appBadge ?? proposed.data?.count : said.count
   let count = Number.isInteger(badge) ? badge : null
   let badged = count == null || !self.navigator.setAppBadge
     ? null
     : count
     ? self.navigator.setAppBadge(count)
     : self.navigator.clearAppBadge()
-  let done = proposed
+  let done = proposed?.data?.handled
     ? queued(() => refresh(proposed, !!event.notification))
+    : proposed
+    ? queued(() => fresh({ ...wordsOf(proposed), check: proposed.data?.check }))
     : Array.isArray(said.close)
     ? Promise.all(
       said.close.map((tag) =>

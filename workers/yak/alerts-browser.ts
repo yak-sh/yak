@@ -8,7 +8,14 @@
 // press there, so in an iPhone's browser the offer says to add it first.
 import { inPage } from '@yaks/ui/in-page'
 import { CallError } from '@yaks/tools/errors'
-import { badge, subscribe, tidy, Unallowed } from '@yaks/push/browser'
+import {
+  badge,
+  device,
+  subscribe,
+  subscriptionJSON,
+  tidy,
+  Unallowed,
+} from '@yaks/push/browser'
 import { leaving, PAGE } from '@yaks/ui/navigate'
 import { showError } from '@yaks/ui/ErrorNotice'
 
@@ -46,7 +53,7 @@ export let allow = async (
   let response = await fetch(at, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(sub),
+    body: JSON.stringify(subscriptionJSON(sub)),
   })
   if (!response.ok) {
     throw await refusal(
@@ -69,22 +76,6 @@ export let tidied = (at: string) =>
     if (!response.ok) throw await refusal(response, 'Not read.')
     return (await response.json()).handled ?? []
   })
-
-// An iPhone or iPad, whose browser takes no push until the page is added to
-// its Home Screen and opened from there. iPadOS calls itself a Mac with touch.
-let apple = () =>
-  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-let installed = () =>
-  matchMedia('(display-mode: standalone)').matches ||
-  (navigator as { standalone?: boolean }).standalone === true
-
-// Whether this device already brings this person's alerts.
-let alerting = async (on: boolean) => {
-  if (!on || Notification.permission != 'granted') return false
-  let worker = await navigator.serviceWorker.getRegistration('/')
-  return !!await worker?.pushManager.getSubscription()
-}
 
 /** The event the chat sends when the Operator starts work that will take a
  * while (operator-aside.ts `long`), which is when the offer asks; the chat
@@ -120,13 +111,12 @@ export let offer = async (root: Document = document, signal?: AbortSignal) => {
   let part = (name: string) =>
     box.querySelector<HTMLElement>(`[data-shows=${name}]`)
   if (!part('offer')) return
-  let asked = apple() && !installed()
+  let here = await device()
+  let asked = here.state == 'install'
     ? 'install'
-    : !('serviceWorker' in navigator) || !('PushManager' in globalThis) ||
-        Notification.permission == 'denied' ||
-        await alerting(box.dataset.on != null)
-    ? null
-    : 'offer'
+    : here.state == 'ready' && (!here.endpoint || box.dataset.on == null)
+    ? 'offer'
+    : null
   if (!asked) return
   await due(root, box, signal)
   if (signal?.aborted) return

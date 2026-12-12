@@ -171,15 +171,11 @@ export let said = (
       ...check ? { check } : {},
     }))
 
-/** A mutable declarative push after `handled` was read or answered. Safari
- * shows `notice` if the worker cannot replace it. A notice without a tag
- * summarizes the dismissals when the inbox is empty. */
-export let refreshed = (
+let declarative = (
   notice: Omit<Notice, 'tag' | 'url'> & { tag?: string; url: string },
-  handled: string,
-  empty: boolean,
   count?: number | null,
   check?: string,
+  dismiss?: { handled: string; empty: boolean },
 ): string =>
   wordsFit(notice.body, (body) => {
     // Safari 18.4 read these two fields inside notification. Later Safari
@@ -197,20 +193,38 @@ export let refreshed = (
         body,
         tag: notice.tag,
         icon: notice.icon,
-        silent: true,
-        renotify: false,
+        silent: !!dismiss,
+        renotify: !dismiss && !!notice.tag,
         navigate: notice.url,
         data: {
           url: notice.url,
           badge: notice.badge,
-          handled,
-          empty,
+          ...notice.actions ? { actions: notice.actions } : {},
+          ...dismiss,
           count,
           check,
         },
       },
     })
   })
+
+/** A fresh alert whose browser can display it even if its worker fails. */
+export let declared = (
+  notice: Notice & { url: string },
+  count?: number | null,
+  check?: string,
+): string => declarative(notice, count, check)
+
+/** A mutable declarative push after `handled` was read or answered. Safari
+ * shows `notice` if the worker cannot replace it. A notice without a tag
+ * summarizes the dismissals when the inbox is empty. */
+export let refreshed = (
+  notice: Omit<Notice, 'tag' | 'url'> & { tag?: string; url: string },
+  handled: string,
+  empty: boolean,
+  count?: number | null,
+  check?: string,
+): string => declarative(notice, count, check, { handled, empty })
 
 /**
  * The push that takes away the notifications tagged `tags`, where what they

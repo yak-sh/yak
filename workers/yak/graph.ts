@@ -2191,6 +2191,22 @@ export class Store extends Durable {
           () => this.#get('phone'),
           () => this.#get('space'),
         ),
+        ...meta
+          ? {
+            platform: {
+              send: async (text: import('@yaks/phone').Text) => {
+                let [{ phoneAt }, { inStore }, { Unsent }] = await Promise.all([
+                  import('./phones.ts'),
+                  import('./facets/directory-effects.ts'),
+                  import('@yaks/host/senders'),
+                ])
+                let phone = await phoneAt(env as Env, undefined, inStore(at))
+                if (!phone) throw new Unsent('waiting for a configured phone')
+                return await phone.send(text)
+              },
+            },
+          }
+          : {},
       },
       // An app's chat messages, posted by its connection's bot into that
       // connection's server alone (chat.ts).

@@ -116,7 +116,11 @@ export let routeFor = async <D = never>(
     way == 'discord' ? chosen : way,
     texting,
     email,
-    before.map(({ endpoint, keys }) => ({ endpoint, keys })),
+    before.map(({ endpoint, keys, declarative }) => ({
+      endpoint,
+      keys,
+      ...declarative ? { declarative } : {},
+    })),
     except,
   )
 }
@@ -185,7 +189,9 @@ export let pushRow = (person: string, sub: unknown): Bundle => {
       endpoint: sub.endpoint,
       p256dh: sub.keys.p256dh,
       auth: sub.keys.auth,
+      declarative: sub.declarative === true,
     },
+    push_loss: null,
   }
 }
 

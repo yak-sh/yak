@@ -55,6 +55,16 @@
         "browsers": {
           "$id": "urn:uuid:fae0d5d8-7012-4a93-80a7-f89c7a005585",
           "type": "integer"
+        },
+        "subscriptions": {
+          "$id": "urn:uuid:7e18cecb-355a-4b7b-9440-3dccd6e3df2c",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "lastLoss": {
+          "$id": "urn:uuid:9eab7c46-147b-4e30-b5f4-16b6efbbc3d2",
+          "type": "string",
+          "format": "date-time"
         }
       }
     },

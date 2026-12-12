@@ -7,7 +7,7 @@
  *   its persona in the space's store, which answers `operatorSettings(space)`
  *   live (yaks.app's operator-api.ts). A write of it names the space and the
  *   settings it changes, and the page graph's door takes it to that store.
- * - `alerting{channel, by, browsers}` and `texting{number, at}`: how the
+ * - `alerting{channel, by, browsers, subscriptions, lastLoss}` and `texting{number, at}`: how the
  *   person is told things away from the page, and the number they agreed to
  *   texts at, which the directory answers as reads of them (./person-lines.ts).
  * - `allowPush{subscription}`, `agreeTexts{space, number, agreed, code}` and
@@ -34,12 +34,14 @@ export type Settings = {
 }
 
 /** How the person is told something away from the page: the way they chose,
- * if any, the way an alert goes now, and how many browsers they allowed
- * notifications on. */
+ * if any, the way an alert goes now, and the count and eids of the browsers
+ * they allowed notifications on. */
 export type Alerting = {
   channel?: Channel | null
   by: Channel
   browsers: number
+  subscriptions?: string[]
+  lastLoss?: string
 }
 
 /** The number the person agreed to texts at, and when. */

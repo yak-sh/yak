@@ -548,6 +548,7 @@ test('a tab chooses how its person is told things away from the page', async () 
     channel: 'updates',
     by: 'updates',
     browsers: 0,
+    subscriptions: [],
   })
   equal(alertingOf(await rowsOf(ada, ALERTING))?.channel, 'updates')
   equal(alertingOf(await rowsOf(bea, ALERTING))?.channel, null)

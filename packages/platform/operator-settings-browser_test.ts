@@ -1,10 +1,14 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
+import { subscriptionEid } from '@yaks/push'
+import type { Device } from '@yaks/push/browser'
 import { bindSettings } from './operator-settings-browser.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
+  ALERTING,
   alertingEid,
+  alertingRow,
   operatorSettings,
   settingsEid,
   settingsRow,
@@ -22,14 +26,24 @@ import {
 // The settings page bound to a page graph holding `rows`, each write
 // answered by `answer`, and this browser allowed as `allow` says.
 let bound = (
-  { view = operatorView(), rows = operatorRows(), answer = ok, allow = sub } =
-    {},
+  {
+    view = operatorView(),
+    rows = operatorRows(),
+    answer = ok,
+    allow = sub,
+    inspect = () => Promise.resolve<Device>({ state: 'ready' }),
+  } = {},
 ) => {
   let root = page(view, rows)
   let g = graph(answer)
   for (let [line, held] of lines(rows)) g.set(line, held)
   let allowed: string[] = []
-  bindSettings(root, g, (key) => (allowed.push(key), allow()))
+  bindSettings(
+    root,
+    g,
+    (key, replace) => (allowed.push(key), allow(replace)),
+    inspect,
+  )
   let save = (id: string, fields: Record<string, string>) => {
     let body = new FormData()
     for (let [k, v] of Object.entries(fields)) body.set(k, v)
@@ -38,7 +52,9 @@ let bound = (
   return { root, g, save, allowed }
 }
 let ok = (b: Bundle[]) => Promise.resolve(b)
-let sub = () => Promise.resolve({ endpoint: 'https://push.test/1' })
+let endpoint = 'https://push.test/1'
+let sub = (_replace: (endpoint: string) => boolean) =>
+  Promise.resolve({ endpoint })
 let wrote = (g: ReturnType<typeof bound>['g']) =>
   g.wrote.map((b) =>
     b.map(({ entity, ...comps }) =>
@@ -93,6 +109,79 @@ test('choosing browser notifications allows this browser first, then saves the c
     eid: alertingEid(ADA),
     alerting: { channel: 'email' },
   }]]])
+})
+
+test('Settings reconnects a locally retained subscription that the server dropped', async () => {
+  let canSend = Promise.withResolvers<Bundle[]>()
+  let rechecked = Promise.withResolvers<void>()
+  let reads = 0
+  let replacements: boolean[] = []
+  let { root, g } = bound({
+    view: operatorView({ key: 'vapid' }),
+    rows: operatorRows({
+      alerting: {
+        channel: 'push',
+        by: 'email',
+        browsers: 0,
+        subscriptions: [],
+      },
+    }),
+    inspect: () => {
+      if (++reads == 2) rechecked.resolve()
+      return Promise.resolve({ state: 'ready', endpoint })
+    },
+    allow: (replace) => {
+      replacements.push(replace(endpoint))
+      return sub(replace)
+    },
+    answer: (patch) => {
+      canSend.resolve(patch)
+      return Promise.resolve(patch)
+    },
+  })
+  await Promise.resolve()
+  let button = root.querySelector<HTMLButtonElement>('[data-push-connect]')!
+  equal(button.textContent, 'Turn on notifications')
+  equal(
+    root.querySelector('[data-push-status]')?.textContent,
+    'Browser notifications are off on this device.',
+  )
+  button.click()
+  await canSend.promise
+  equal(replacements, [true])
+  equal(wrote(g)[0], [
+    { allowPush: { subscription: { endpoint } } },
+    { eid: alertingEid(ADA), alerting: { channel: 'push' } },
+  ])
+  await rechecked.promise
+  await Promise.resolve()
+  g.set(ALERTING, [
+    alertingRow(ADA, {
+      channel: 'push',
+      by: 'push',
+      browsers: 1,
+      subscriptions: [subscriptionEid(endpoint)],
+    }),
+  ])
+  equal(
+    root.querySelector('[data-push-status]')?.textContent,
+    'Browser notifications are connected on this device.',
+  )
+})
+
+test('Settings explains how iPhone browser users can enable notifications', async () => {
+  let { root } = bound({
+    view: operatorView({ key: 'vapid' }),
+    inspect: () => Promise.resolve({ state: 'install' }),
+  })
+  await Promise.resolve()
+  equal(root.querySelector<HTMLElement>('[data-push-connect]')?.hidden, true)
+  equal(
+    root.querySelector('[data-push-status]')?.textContent?.includes(
+      'Add to Home Screen',
+    ),
+    true,
+  )
 })
 
 test('a number is agreed to in the space, and Stop texts stops them', async () => {

@@ -101,24 +101,31 @@ export let directoryConfig: Config = {
     // A person's mobile number beside their address, the words they agreed
     // to before being texted, and the numbers their own connected phone
     // account holds (operator-line.ts), with the words each answers carrier
-    // keywords in. Texts themselves are kept by the Operator, not here, so
-    // `text` stays free for apps.
+    // keywords in. The directory sends platform notices using the same text
+    // queue an app uses. The Operator keeps its own conversations.
     {
       use: '@yaks/phone',
-      facets: ['vocab'],
+      facets: ['vocab', 'effects'],
       words: [
         'phone',
         'own_number',
         'keyword_replies',
         'sms_consent',
         'sender',
+        'text',
+        'text_post',
       ],
+      with: { sender: { via: 'platform' } },
     },
     // Where a place is, as a geocoder answered it once for every space
     // (places.ts, @yaks/maps/lookup).
     { use: '@yaks/maps', facets: ['vocab'], words: ['geocode'] },
     // The browsers a person allowed notifications on (operator-alerts.ts).
-    { use: '@yaks/push', facets: ['vocab'], words: ['push_subscription'] },
+    {
+      use: '@yaks/push',
+      facets: ['vocab'],
+      words: ['push_subscription', 'push_loss'],
+    },
     // The passkeys a person signs in with (@yaks/platform/passkeys).
     { use: '@yaks/passkey', facets: ['vocab'], words: ['passkey'] },
     // Where each person is available now, channel by channel (whereabouts.ts):

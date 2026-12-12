@@ -12,20 +12,33 @@ import { operatorContext } from './operator.ts'
 import { letterFor, receive, textSigned } from './operator-channels.ts'
 import { notification, updatesOf } from '@yaks/platform/operator-updates'
 import { updating } from './operator-updates.ts'
-import { notificationSend } from './operator-alerts.ts'
-import { routeFor } from '@yaks/notify/alerts'
+import { notificationSend, pushed } from './operator-alerts.ts'
+import { alertsRow, pushRow, routeFor } from '@yaks/notify/alerts'
+import { consentEid, sending, type Text } from '@yaks/phone'
 import { rootAt } from '@yaks/platform/operator-root'
 import { chatPage, operatorAnswer, operatorBody } from './operator-page.ts'
 import { reachedApply } from './reached-writes.ts'
 import { endpoints } from './endpoints.ts'
 import { PER_SEGMENT } from './text-spend.ts'
-import { vapidKey } from '@yaks/push'
+import { subscriptionEid, vapidKey } from '@yaks/push'
 import { browser } from '@yaks/push/testing'
 import { chatPath } from '@yaks/platform/routes'
 
 // A space's Operator tells its person something away from the page, the way
 // they chose to be alerted (T-145056).
-let { env } = platform('operator-alerts')
+let lossTexts: Text[] = []
+let { env } = platform('operator-alerts', {}, {
+  handlers: () => ({
+    text_post: sending({
+      sender: {
+        send: (text) => {
+          lossTexts.push(text)
+          return Promise.resolve({ id: 'loss-text' })
+        },
+      },
+    }),
+  }),
+})
 let dir = directoryOf(env.STORE)
 let person = crypto.randomUUID(), eid = crypto.randomUUID()
 let owner = { 'x-yak-person': person, 'x-yak-role': 'owner' }
@@ -308,6 +321,7 @@ test("a wake-up's own words reach nobody", () => {
 // two browsers at a push service in this process, each opening what it is
 // handed with its own keys.
 let pushes: Record<string, number> = {}
+env.MAIL_VIA = 'binding'
 let heard: { at: string; request: Request }[] = [], refused: string[] = []
 let receivePush = (req: Request) => {
   let at = new URL(req.url).pathname, status = pushes[at] ?? 201
@@ -389,10 +403,23 @@ let outageText = take(texted)
 let outageRefused = take(refused)
 pushes['/phone'] = 201
 pushes['/laptop'] = 410
+let owedBeforeGone = take(letters)
 let afterGone = await told('The laptop is gone.')
 let onPhone = await opened()
 let goneOnce = take(refused)
 let left = await dir.pushes(person)
+let lostLaptop = (await dir.pushLosses(person))[0]
+let laptopLossNotice = take(letters)
+await pushed(env, dir, [laptop.subscription], '{}', { person, space })
+let repeatedLossNotices = take(letters)
+let lossWriteFailed = await pushed(
+  env,
+  { ...dir, apply: () => Promise.reject(new Error('directory write failed')) },
+  [laptop.subscription],
+  '{}',
+  { person, space },
+)
+take(refused)
 let root = await rootAt(store, eid, person)
 let replyLine = crypto.randomUUID()
 await store.g.apply([{
@@ -415,12 +442,53 @@ pushes['/phone'] = 404
 take(texted)
 let fellBack = await told('Every browser is gone.')
 let fallen = [take(heard), take(refused), take(texted).map((t) => t.to)]
+let phoneLossNotice = take(letters)
+let modernPhone = await browser(`${applePush.url}/declarative`)
+await page('push', { ...modernPhone.subscription, declarative: true })
+let modern = await told('You can open this Update from your phone.')
+let [modernPush] = take(heard)
+let declarative = JSON.parse(
+  (await modernPhone.opened(modernPush.request)).payload,
+)
+await dir.apply({
+  entities: [{
+    entity: { eid: subscriptionEid(modernPhone.subscription.endpoint) },
+    $delete: true,
+  }],
+})
+let phoneOnly = crypto.randomUUID()
+let phoneOnlyNumber = '+12695550143'
+let phoneOnlyBrowser = await browser(`${applePush.url}/phone-only`)
+await dir.apply({
+  entities: [
+    {
+      entity: { eid: phoneOnly },
+      person: {},
+      phone: { number: phoneOnlyNumber },
+    },
+    {
+      entity: { eid: consentEid(phoneOnly) },
+      sms_consent: {
+        person: phoneOnly,
+        consent: 'Text me alerts.',
+        at: new Date().toISOString(),
+      },
+    },
+    alertsRow(phoneOnly, 'push'),
+    pushRow(phoneOnly, phoneOnlyBrowser.subscription),
+  ],
+})
+pushes['/phone-only'] = 410
+await pushed(env, dir, [phoneOnlyBrowser.subscription], '{}', {
+  person: phoneOnly,
+  space,
+})
 await pushService.stop()
 await applePush.stop()
 test('a person allows browser notifications on the Operator page, one subscription per browser', () => {
   assertEquals(offerless.includes('value="push"'), false)
   assertStringIncludes(offered, 'value="push"')
-  assertStringIncludes(offered, 'on this browser, once you allow it')
+  assertStringIncludes(offered, 'data-push-connect')
   assertEquals(notAllowed.status, 400)
   assertEquals(allowed.map((a) => a.said), [{ browsers: 1 }, { browsers: 2 }, {
     browsers: 2,
@@ -517,6 +585,24 @@ test('a browser that took back its subscription is dropped, and the rest still h
   assertEquals(left.map((b) => b.endpoint), [phone.subscription.endpoint])
   assertEquals(typeof (afterGone.row.delivered as { at: string }).at, 'string')
 })
+test('a permanent push loss leaves its status and one recovery email even when another device takes the Update', () => {
+  assertEquals(owedBeforeGone, [])
+  assertEquals(
+    lostLaptop.browser,
+    subscriptionEid(laptop.subscription.endpoint),
+  )
+  assertEquals(lostLaptop.status, 410)
+  assertEquals(repeatedLossNotices, [])
+  assertEquals(laptopLossNotice.map((letter) => letter.to), [ADDRESS])
+  assertStringIncludes(
+    String(laptopLossNotice[0].text),
+    '/manage/ana/operator#alerts',
+  )
+  assertEquals(
+    String(laptopLossNotice[0].text).includes(laptop.subscription.endpoint),
+    false,
+  )
+})
 test('one refused push still reaches other browsers, and all refused pushes fall back to text', () => {
   assertEquals([Object.keys(partialPush), partialRefused], [['phone'], [
     '/laptop',
@@ -529,10 +615,39 @@ test('one refused push still reaches other browsers, and all refused pushes fall
   }])
   assertEquals([!!outage.row.delivered, outage.row.bounced], [true, undefined])
 })
+test('an outage recording a push loss still lets the Update fall back', () => {
+  assertEquals(lossWriteFailed, false)
+})
 test('when every browser allowed is gone, the alert goes the next way, as for a stopped number', async () => {
   assertEquals(fallen, [[], ['/phone'], [ANA]])
   assertEquals(await dir.pushes(person), [])
   assertEquals(typeof (fellBack.row.delivered as { at: string }).at, 'string')
+  let loss = (await dir.pushLosses(person)).find((row) =>
+    row.browser == subscriptionEid(phone.subscription.endpoint)
+  )
+  assertEquals(loss?.status, 404)
+  assertEquals(phoneLossNotice.map((letter) => letter.to), [ADDRESS])
+  assertEquals(await dir.alerts(person), 'push')
+})
+test('push loss is texted to a consenting person with no email address', () => {
+  assertEquals(lossTexts.map((text) => text.to), [phoneOnlyNumber])
+  assertStringIncludes(lossTexts[0].text, '/manage/ana/operator#alerts')
+})
+test('an Apple browser that supports declarative push receives a visible notification payload', () => {
+  assertEquals(declarative.web_push, 8030)
+  assertEquals(declarative.notification.tag, modern.notification)
+  assertEquals(
+    declarative.notification.body,
+    'You can open this Update from your phone.',
+  )
+  assertEquals(
+    new URL(declarative.notification.navigate).pathname,
+    chatPath('ana'),
+  )
+  assertEquals(
+    new URL(declarative.notification.data.check).search,
+    '?handled=1',
+  )
 })
 
 // A spent budget sends nothing and says why on the notification.
