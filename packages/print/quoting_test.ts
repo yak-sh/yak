@@ -724,12 +724,13 @@ test('a buyer’s quote the app has not priced in time answers pending, for quot
 })
 
 test('a seller who prices at cost passes Lulu’s book price, shipping and tax through to the cent', async () => {
-  let { ask, document } = await fixture(() => Promise.resolve(414), {
+  let { ask, document, g } = await fixture(() => Promise.resolve(414), {
     product: 'coloring',
     tax: 20,
     pricing: { margin: 0, exact: true },
   })
   let quote = await ask('quote', order(document), who) as {
+    id: string
     subtotal: number
     shipping: { cents: number }
     tax: number
@@ -741,6 +742,31 @@ test('a seller who prices at cost passes Lulu’s book price, shipping and tax t
     20,
     1003,
   ])
+  await ask('purchase', { quote: quote.id, document }, who)
+  await g.apply([{
+    entity: { eid: quote.id },
+    print_paid: {
+      checkout: 'cs',
+      payment: 'pi',
+      total: quote.total,
+      currency: 'usd',
+    },
+  }])
+  let receipt = await ask('order_status', { order: quote.id }, who)
+  equal([receipt.title, receipt.quantity, receipt.shipping, receipt.payment], [
+    'Amelia’s Christmas Ballet',
+    1,
+    'Standard',
+    { total: 1003, currency: 'usd' },
+  ])
+  await assertRejects(
+    () =>
+      ask('order_status', { order: quote.id }, {
+        ...who,
+        person: crypto.randomUUID(),
+      }),
+    InputError,
+  )
 })
 
 test('a studio quote refuses an incomplete address before anything is scheduled', async () => {

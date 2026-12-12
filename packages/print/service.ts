@@ -20,6 +20,7 @@ import { type Address, type Print, ProviderError, validPrint } from './lulu.ts'
 import { token } from '@yaks/graph/sha256'
 import type { Store } from '@yaks/store'
 import { allowed } from '@yaks/store/caller'
+import { shipping } from './layout.ts'
 import { price, type Pricing } from './pricing.ts'
 import { leveled, levelQuotes, queue, type Quoting, settle } from './quotes.ts'
 import { priceCheckout, receiveCheckout } from './shared-checkout.ts'
@@ -105,6 +106,11 @@ let requirePerson = (who: Who): string => {
 }
 export type Summary = {
   id: string
+  title: string
+  quantity: number
+  shipping: string
+  payment?: { total: number; currency: string }
+  canceling?: boolean
   document: string
   revision: string
   status: string
@@ -116,6 +122,18 @@ export type Summary = {
 }
 let summary = (order: Order): Summary => ({
   id: order.entity.eid,
+  title: order.print_order.print.title,
+  quantity: order.print_order.print.quantity,
+  shipping: shipping[order.print_order.print.shipping] ??
+    order.print_order.print.shipping,
+  ...(order.print_paid && {
+    payment: {
+      total: order.print_paid.total,
+      currency: order.print_paid.currency,
+    },
+  }),
+  ...(order.print_cancel && !order.print_cancelled &&
+    !order.print_cancel_denied && !order.print_refunded && { canceling: true }),
   document: order.print_order.document,
   revision: order.print_order.manifest.revision,
   status: progress(order),
@@ -460,7 +478,9 @@ async (
     throw new InputError('Unknown print command')
   }
   return {
-    ...summary(await ports.orders.read(order.entity.eid)),
+    ...summary(
+      name === 'cancel' ? await ports.orders.read(order.entity.eid) : order,
+    ),
     seller: who.seller,
   }
 }

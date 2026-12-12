@@ -21,6 +21,7 @@ let SAID: Record<string, string> = {
   refunded: 'Refunded',
   rejected: 'The printer couldn’t print these files',
   expired: 'This quote expired before it was paid',
+  payment_lost: 'Printing stopped after a payment dispute',
   payment_refunded: 'Your payment was refunded before printing',
   payment_disputed: 'Your payment is disputed, so printing is on hold',
 }
@@ -31,5 +32,18 @@ export let said = (status: string): string =>
 
 /** Whether an order is past being canceled. */
 export let settled = (status: string): boolean =>
-  ['refunded', 'cancelled', 'canceled', 'shipped', 'delivered', 'expired']
+  [
+    'refunded',
+    'cancelled',
+    'canceled',
+    'shipped',
+    'delivered',
+    'expired',
+    'payment_lost',
+    'payment_refunded',
+    'rejected',
+    'in_production',
+    'production_ready',
+    'payment_in_progress',
+  ]
     .includes(status)

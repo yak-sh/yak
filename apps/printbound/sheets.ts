@@ -20,7 +20,7 @@ import {
   Notice,
 } from '@yaks/ui/parts'
 import { Desk, Proof, Slip } from './site/parts.ts'
-import { said, settled } from './status.ts'
+import { said, settled } from '@yaks/print/fulfillment'
 import { previewPath, seen } from './preview-links.ts'
 
 type File = { blob: string }

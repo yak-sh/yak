@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { Button, Card, Notice } from '@yaks/ui/parts'
-import { type Order, progress } from '@yaks/print/fulfillment'
+import { type Order, progress, said, settled } from '@yaks/print/fulfillment'
 import { store } from '@yaks/store'
 import { seller } from './request.ts'
 import { address, root, signIn } from '@yaks/store/request'
@@ -9,7 +9,6 @@ import { runtime } from '@yaks/print/runtime'
 import type { Environment } from './worker.ts'
 import { note } from './site/note.ts'
 import { Slip } from './site/parts.ts'
-import { said, settled } from './status.ts'
 
 let denied = () =>
   new Response('This receipt is not available.', {
