@@ -226,10 +226,11 @@ action to result in an email, it has two ways:
 
 - **The worker sends it through `env.APP`.** `env.APP` writes as the app itself
   with the `editor` role, so it may write `deliver`. This is how an app emails
-  its own customers: a sign-in code, a receipt, a reminder from a wake, a link
-  to their album. The worker decides who gets a letter and what it says, after
-  its own check has passed, so a visitor never chooses the recipient or the
-  body:
+  its own customers: a receipt, a reminder from a wake, a link to their album.
+  Signing customers in is yaks.app's, never a code the app mails
+  (<https://yaks.app/docs/store.md#signing-in-your-apps-customers>). The worker
+  decides who gets a letter and what it says, after its own check has passed, so
+  a visitor never chooses the recipient or the body:
 
       await env.APP.fetch('/apply', {
         method: 'POST',
