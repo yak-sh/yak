@@ -52,20 +52,22 @@ let Review = (
     ),
   )
 
-export let Print = ({ place, book }: { place: Place; book: Book | null }) => {
+export let Print = (
+  { place, book, signed }: { place: Place; book: Book | null; signed: boolean },
+) => {
   let edition = book?.book_print_review?.document
   if (!book || !edition) return null
   let approved = book.approval?.choice === APPROVE
   return [
     h(Review, { edition, file: filed(place, book) }),
-    h(Approve, { book }),
+    h(Approve, { book, signed }),
     approved && h(Shipping, { book }),
   ]
 }
 
 /** The workflow's person step: the owner approves the document they just
  * reviewed, or goes back to change pages. Asked in their Updates too. */
-let Approve = ({ book }: { book: Book }) => {
+let Approve = ({ book, signed }: { book: Book; signed: boolean }) => {
   let choice = book.approval?.choice
   return h(
     Card,
@@ -81,13 +83,22 @@ let Approve = ({ book }: { book: Book }) => {
           : 'Print it as the preview shows it?',
       ),
     ),
-    !book.approval
+    !signed
       ? h(
-        Card.Sub,
-        {},
-        'Asking you to approve this document… it shows here and in your Updates in a moment.',
+        Button,
+        { href: 'https://yaks.app/login', 'data-account': true },
+        'Sign in to approve your book',
       )
-      : choice === CHANGE
+      : !book.approval
+      ? [
+        h(
+          Card.Sub,
+          {},
+          'Your preview is ready. The approval buttons will appear here shortly.',
+        ),
+        press('review', 'Check again', { mod: 'quiet' }),
+      ]
+      : choice && choice !== APPROVE
       ? h(
         Card.Sub,
         {},
@@ -97,8 +108,16 @@ let Approve = ({ book }: { book: Book }) => {
         h(
           Desk.Row,
           {},
-          press('approve', APPROVE, { mod: 'go', 'data-choice': APPROVE }),
-          press('approve', CHANGE, { mod: 'quiet', 'data-choice': CHANGE }),
+          press('approve', APPROVE, {
+            mod: 'go',
+            'data-choice': APPROVE,
+            'data-decision': book.approval.decision,
+          }),
+          press('approve', CHANGE, {
+            mod: 'quiet',
+            'data-choice': CHANGE,
+            'data-decision': book.approval.decision,
+          }),
         ),
   )
 }

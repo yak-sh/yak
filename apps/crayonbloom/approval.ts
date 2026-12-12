@@ -4,6 +4,7 @@
 // print card, whether to print it as it looks. Only an approved document is
 // quoted; a new document (pages changed, prepared again) is asked anew.
 import type { Bundle } from '@yaks/graph'
+import { markdown } from '@yaks/text'
 import { identifier, Refusal, type Store } from '@yaks/store'
 import type { Book } from './model.ts'
 import { APPROVE, CHANGE } from './approve.ts'
@@ -14,7 +15,7 @@ type Binding = {
 }
 
 /** The builder's step: one decision for the book's reviewed document. */
-export let ask = ({ entities: [book], vars }: Binding) => ({
+export let ask = ({ entities: [book], vars }: Binding, base: URL) => ({
   outputs: [{
     slot: 'approval',
     inputs: [book],
@@ -22,18 +23,22 @@ export let ask = ({ entities: [book], vars }: Binding) => ({
       task: {},
       filed: { assignee: vars.owner },
       decision: {
-        question:
-          `Print “${vars.title}” as its preview shows it? Every page, the cover and the blank leaves are in the preview on the book's print card.`,
+        question: `[Check the cover and every page](${new URL(
+          'studio/book/' + identifier(book),
+          base,
+        )}). Is “${
+          markdown(vars.title)
+        }” ready to print? You’ll see the price with shipping before you pay.`,
         choices: [
           {
             label: APPROVE,
             description:
-              'Print these files. You choose where copies go and see the price before paying.',
+              'Keep these pages and see the price. You can still decide whether to order.',
           },
           {
             label: CHANGE,
             description:
-              'Edit, redraw or reorder pages first; the book is prepared and asked again.',
+              'Make a change, then check the new preview before you order.',
           },
         ],
         recommended: APPROVE,
@@ -64,7 +69,12 @@ export let approval = async (
 }
 
 /** The owner's answer, from the studio. */
-export let answer = async (db: Store, book: Book, choice: unknown) => {
+export let answer = async (
+  db: Store,
+  book: Book,
+  choice: unknown,
+  decision?: unknown,
+) => {
   if (choice !== APPROVE && choice !== CHANGE) {
     throw new Refusal('Choose to approve the document or change pages.')
   }
@@ -72,10 +82,25 @@ export let answer = async (db: Store, book: Book, choice: unknown) => {
   if (!asked) {
     throw new Refusal('This book’s print document is still being prepared.')
   }
-  await db.apply([{
-    entity: { eid: identifier(asked.decision) },
-    decided: { choice },
-  }])
+  if (decision !== undefined && decision !== asked.decision) {
+    throw new Refusal(
+      'The preview changed. Check the new pages before you approve them.',
+      409,
+    )
+  }
+  if (asked.choice === choice) return asked
+  if (
+    asked.choice || !await db.guarded([{
+      entity: { eid: identifier(asked.decision) },
+      decided: { choice },
+      $was: { decided: { '': null } },
+    }])
+  ) {
+    throw new Refusal(
+      'You’ve already answered for this preview. Reopen the book to see your choice.',
+      409,
+    )
+  }
   return { ...asked, choice }
 }
 

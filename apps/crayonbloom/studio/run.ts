@@ -205,6 +205,7 @@ export let run = async (world: World): Promise<void> => {
       book = value.book as Book
       pages = value.pages
       draw()
+      if (!book.approval) awaitDecision(turn)
       if (book.page_drawing || pages.some((p) => p.page_drawing)) watch(id)
       return
     }
@@ -212,6 +213,44 @@ export let run = async (world: World): Promise<void> => {
     pageId = null
     show({ screen: 'shelf', drawn: state.drawn + 1, settings, shelf: value })
   }
+  // The preview can arrive before its decision. Update only the print
+  // controls, keeping the current page's fields and unsaved edits.
+  let checking: (() => void) | undefined
+  let awaitDecision = (turn: number, delay = 500) => {
+    checking?.()
+    let review = state.book?.book_print_review
+    if (!state.signed || !review?.revision || state.book?.approval?.choice) {
+      return
+    }
+    checking = after(delay, async () => {
+      if (turn !== opening || document.hidden) return
+      try {
+        let result = await request('review?id=' + pageId)
+        if (
+          turn !== opening || !state.book ||
+          state.book.book_print_review !== review
+        ) return
+        if (result.revision !== review.revision) {
+          tell(
+            'The preview changed. Reopen your book to check the latest pages.',
+          )
+          return
+        }
+        if (!result.approval) {
+          if (delay < 8000) awaitDecision(turn, Math.max(500, delay * 2))
+          return
+        }
+        show({ book: { ...state.book, approval: result.approval } })
+        let destination = $('[data-destination]')
+        if (destination) recovering.bind(destination, 'shipping:' + pageId)
+      } catch (error) {
+        if (turn === opening) fail(error)
+      }
+    })
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.screen === 'book') awaitDecision(opening, 0)
+  })
   /** Read the book again shortly, and keep on while it is being drawn;
    * `begun` reads once more for a drawing only just asked for. */
   let watch = (id: string, begun = false) => {
@@ -303,7 +342,11 @@ export let run = async (world: World): Promise<void> => {
     }
     if (act === 'freebook') return freebook()
     if (act === 'approve') {
-      await request('approve', { id, choice: button.dataset.choice })
+      await request('approve', {
+        id,
+        choice: button.dataset.choice,
+        decision: button.dataset.decision,
+      })
       return open()
     }
     if (act === 'retry' && page) {
@@ -411,6 +454,7 @@ export let run = async (world: World): Promise<void> => {
     }
     let button = target.closest<HTMLButtonElement>('[data-act]')
     if (!button) return
+    if (button.dataset.act === 'review') return awaitDecision(opening, 0)
     button.disabled = true
     unsaved()
     try {

@@ -335,9 +335,14 @@ let studio = async (
       }
     } else if (name == 'settings') value = settings
     else if (name == 'shelf') value = []
-    else if (name == 'book') {
+    else if (name == 'book' || name == 'review') {
       let loaded = await loads.get(url.searchParams.get('id')!)!.promise
-      value = { book: loaded, pages }
+      value = name == 'review'
+        ? {
+          revision: loaded.book_print_review?.revision,
+          approval: loaded.approval,
+        }
+        : { book: loaded, pages }
     }
     return { ok: true, json: () => value }
   }
@@ -393,6 +398,8 @@ let studio = async (
     amid,
     time,
     replace,
+    returnToTab: () =>
+      document.dispatchEvent(new window.Event('visibilitychange')),
     posts,
     location,
     $: <T extends Element = HTMLInputElement>(selector: string) =>
@@ -586,4 +593,55 @@ test('zoom steps through the print review separately from saved drawings and lea
       f.posts.find((post) => post.name === 'save')?.value.title,
       'An unsaved title',
     )
+  }))
+
+let preview = {
+  book_print_review: {
+    revision: 'first',
+    document: {
+      pages: [],
+      interior: { blob: 'inside' },
+      cover: { blob: 'outside' },
+    },
+  },
+}
+let waiting = await studio(undefined, {}, true)
+test("the preview receives its approval buttons without replacing a parent's edits", () =>
+  waiting.amid(async () => {
+    let f = waiting
+    await f.opened('a', preview)
+    f.$('[name=title]').value = 'Keep this edit'
+    equal(f.$('[data-act=approve]'), null)
+    await f.time.advance(1000)
+    f.replace('a', { ...preview, approval: { decision: 'first-choice' } })
+    await f.time.advance(2000)
+    equal(f.$('[name=title]').value, 'Keep this edit')
+    await f.press('[data-act=approve]')
+    equal(
+      f.posts.find((post) => post.name == 'approve')!.value.decision,
+      'first-choice',
+    )
+  }))
+
+test('a guest can sign in to approve a prepared book', () => {
+  let guest = drawn({ signed: false, book: book('a', preview) })
+  ok(guest.querySelector('main [data-account]'))
+  equal(guest.querySelector('[data-act=approve]'), null)
+})
+
+let returning = await studio(undefined, {}, true)
+test('an answer in Updates reaches the studio when the parent returns', () =>
+  returning.amid(async () => {
+    let f = returning
+    let approval = { decision: 'first-choice' }
+    await f.opened('a', { ...preview, approval })
+    ok(f.$('[data-act=approve]'))
+    f.replace('a', {
+      ...preview,
+      approval: { ...approval, choice: 'Change pages' },
+    })
+    f.returnToTab()
+    await f.time.advance(1)
+    equal(f.$('[data-act=approve]'), null)
+    ok(f.$('main').textContent?.includes('prepare the book again'))
   }))

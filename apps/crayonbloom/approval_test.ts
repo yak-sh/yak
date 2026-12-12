@@ -2,8 +2,8 @@
 // vocab.json and seed.json: a prepared document is asked of the book's owner
 // as a decision, the answer is what lets it be quoted, and a new document is
 // asked anew.
-import { equal, test, until } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+import { cleanup, equal, test, until } from '@yaks/testing'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { parseTools } from '@yaks/tools/declared'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Dispatch } from '@yaks/platform/door'
@@ -15,6 +15,13 @@ import {
   platform,
   seeded,
 } from '../../workers/yak/serving-probe.ts'
+import { alertsRow, pushRow } from '@yaks/notify/alerts'
+import { vapidKey } from '@yaks/push'
+import { browser } from '@yaks/push/testing'
+import { root } from '@yaks/store/request'
+import { endpoints } from '../../workers/yak/endpoints.ts'
+import { SPACE } from '../../workers/yak/build-door.ts'
+import type { Update } from '@yaks/platform/operator-updates'
 import { answer, approval, approved, ask } from './approval.ts'
 import { APPROVE, CHANGE } from './approve.ts'
 import { store as storeOf } from '@yaks/store'
@@ -33,6 +40,31 @@ test('a prepared document is approved by its owner before it is quoted, and a ne
   await using p = hosting(platform())
   let { env } = p
   let { space, app } = await seeded(env, 'private', p.dir)
+  let received: Request[] = []
+  let push = endpoints(globalThis).open((request) => {
+    received.push(request)
+    return new Response(null, { status: 201 })
+  })
+  cleanup(push.stop)
+  let phone = await browser(push.url)
+  env.PUSH_VAPID_KEY = JSON.stringify(await vapidKey())
+  await p.dir.apply({
+    entities: [alertsRow(ADA, 'push'), pushRow(ADA, phone.subscription)],
+  }, ADA_OWNS)
+  let updates = async (args = {}) => {
+    let response = await p.builder(space.eid).fetch(
+      new Request('https://builder/operator/updates', {
+        method: 'POST',
+        headers: { ...ADA_OWNS, [SPACE]: space.eid },
+        body: JSON.stringify(args),
+      }),
+    )
+    let body = await response.text()
+    assertEquals(response.status, 200, body)
+    return 'choose' in args
+      ? []
+      : (JSON.parse(body).updates as Update[]).filter((u) => u.needs)
+  }
   let asked: string[] = []
   env.DISPATCH = {
     get: () => ({
@@ -40,7 +72,7 @@ test('a prepared document is approved by its owner before it is quoted, and a ne
         assertEquals(new URL(req.url).pathname.endsWith('/approval'), true)
         let { binding } = await req.json()
         asked.push(binding.vars.revision)
-        return Response.json(ask(binding))
+        return Response.json(ask(binding, root(req)))
       },
     }),
   } as Dispatch
@@ -105,8 +137,21 @@ test('a prepared document is approved by its owner before it is quoted, and a ne
   )
   assertEquals(await approved(db, b), false)
 
-  await answer(db, b, CHANGE)
+  await p.settled()
+  let [waiting] = await updates()
+  assertStringIncludes(waiting.words, 'The bridge')
+  assertStringIncludes(
+    waiting.words,
+    'https://ada.yaks.app/cookbook/studio/book/' + book,
+  )
+  equal(received.length, 1)
+  let notice = JSON.parse((await phone.opened(received[0])).payload)
+  equal(new URL(notice.url).hash, '#u-' + waiting.eid)
+  await answer(db, b, CHANGE, a.decision)
   assertEquals(await approved(db, await current()), false)
+  await p.settled()
+  equal(await updates(), [])
+  await assertRejects(() => answer(db, b, APPROVE, a.decision))
 
   // Prepared again: the new document is asked of its owner anew, and only
   // approving it lets it be quoted.
@@ -114,7 +159,11 @@ test('a prepared document is approved by its owner before it is quoted, and a ne
   await review(second)
   let again = await question(second)
   assertEquals(again.a.choice, undefined)
-  await answer(db, again.b, APPROVE)
+  await assertRejects(() => answer(db, again.b, APPROVE, a.decision))
+  await p.settled()
+  let [next] = await updates()
+  await updates({ choose: next.eid, choice: APPROVE })
+  await p.settled()
   assertEquals(await approved(db, await current()), true)
   equal(asked, [first, second])
 })

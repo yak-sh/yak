@@ -143,7 +143,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       if (
         request.method !== 'POST' || !request.headers.get('x-yak-command-call')
       ) throw new Refusal('A workflow step is required.', 403)
-      return reply(ask((await request.json()).binding))
+      return reply(ask((await request.json()).binding, root(request)))
     }
     if (action === 'drafts') {
       return await env.STORE.fetch('/drafts', {
@@ -202,6 +202,13 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
         book_print_review: book.book_print_review && {},
         book_print_receipt: book.book_print_receipt && {},
       })))
+    }
+    if (action === 'review') {
+      let book = await engine.owned(url.searchParams.get('id'), caller)
+      return reply({
+        revision: book.book_print_review?.revision,
+        approval: await approval(db, book),
+      })
     }
     if (action === 'book') {
       let book = await engine.owned(url.searchParams.get('id'), caller)
@@ -351,7 +358,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     let book = await engine.owned(value.id, caller)
     if (action === 'story') return reply(await story(db, runtime)(book))
     if (action === 'approve') {
-      return reply(await answer(db, book, value.choice))
+      return reply(await answer(db, book, value.choice, value.decision))
     }
     if (action === 'quoting') return reply(await press.quoting(book))
     if (action === 'progress') return reply(await press.progress(book))
