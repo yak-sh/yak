@@ -1,18 +1,20 @@
-// Every model call's hold made before holds said when they expire (T-2199) is
+// Every model call's hold made before holds said when they expire is
 // given the expiry and likely cost the hourly sweep settles by
 // (model-spend.ts `expired`): an hour after it was made, at nothing, since
-// nothing measured what the call it held for spent, and OpenAI's own bill for
-// those days shows such calls cost it next to nothing. A hold made since
-// without `until` is its owner's (inference.ts), and is left alone. Only the
-// directory holds model reservations.
+// nothing measured what the call it held for spent. Holds made before T-2199
+// had no expiry, and an app's lent call's had none until T-7498
+// (inference.ts `expiring`): CrayonBloom's photo-book checks, whose Store
+// reset before the executor was handed them, left such holds counting against
+// its month for good. A call the executor ran is settled from its receipt,
+// which replaces the estimate. Only the directory holds model reservations.
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 import { CALL } from './meter.ts'
 
-// When holds began to say when they expire.
-let BEFORE = '2026-11-21T03:04:47.000Z'
+// When every lent call's hold says when it expires: after T-7498's release.
+let BEFORE = '2026-12-13T00:00:00.000Z'
 
 export let holdExpiryMove = (row: Bundle): Bundle[] => {
   let at = Date.parse(String((row.created as Comp | undefined)?.at))
@@ -30,7 +32,7 @@ export let holdExpiryMove = (row: Bundle): Bundle[] => {
 }
 
 export let holdExpiryRule: Rule = {
-  mark: 'yak/store/hold-expiry/1',
+  mark: 'yak/store/hold-expiry/2',
   stores: [PLATFORM_STORE],
   core: ['model_reservation'],
   live: 'all',

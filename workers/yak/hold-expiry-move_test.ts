@@ -25,11 +25,12 @@ let hold = (eid: string, at: string, more = {}) => ({
 })
 await g.apply([
   hold('old', '2026-11-20T03:07:00.000Z'),
+  hold('lent', '2026-12-12T16:20:00.000Z'),
   hold('expiring', '2026-11-20T03:07:00.000Z', {
     likely: 0.1,
     until: '2026-11-20T04:07:00.000Z',
   }),
-  hold('owned', '2026-11-21T04:00:00.000Z'),
+  hold('owned', '2026-12-13T01:00:00.000Z'),
 ], { trusted: true, stamp: false })
 
 test('a hold made before holds expired expires an hour on, at nothing', async () => {
@@ -46,6 +47,7 @@ test('a hold made before holds expired expires an hour on, at nothing', async ()
   )
   assertEquals(held, {
     old: [5, 0, '2026-11-20T04:07:00.000Z'],
+    lent: [5, 0, '2026-12-12T17:20:00.000Z'],
     expiring: [5, 0.1, '2026-11-20T04:07:00.000Z'],
     owned: [5, null, null],
   })

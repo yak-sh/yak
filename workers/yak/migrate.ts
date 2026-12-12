@@ -361,6 +361,8 @@ export let BOUNDARIES = [
   // Every model call's hold made before holds expired expires an hour after
   // it was made, at nothing (hold-expiry-move.ts, T-2199).
   'yak/store/hold-expiry/1',
+  // and every lent call's hold made before those expired too (T-7498).
+  'yak/store/hold-expiry/2',
   // Every ask names the instructions it sent by their told row, kept once per
   // text, and an Operator's asks kept before are moved to it (instructions-move.ts,
   // T-1617).
