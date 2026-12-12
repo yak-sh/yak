@@ -22,7 +22,7 @@ import { adminDoc } from './vocab.ts'
 import { readable } from '@yaks/tools/readable'
 import { structured, worded } from '@yaks/tools'
 
-let box = async () => {
+let box = async (options: Parameters<typeof runs>[1] = {}) => {
   let host = await compose({
     db: ':memory:',
     person: 'owner',
@@ -70,7 +70,7 @@ let box = async () => {
     }])
   }
   let ask = (tool: string, args: Record<string, unknown> = {}) =>
-    runs(host)[tool](
+    runs(host, options)[tool](
       { entity: { eid: 'call' }, call: { args } },
       host.graph,
     ) as Promise<Bundle[]>
@@ -381,6 +381,77 @@ test('support lists threads with their outcome and fixes, narrowed on request, a
   } finally {
     await host.close()
   }
+})
+
+test("an answer is copied to the owner, one letter thread per person, once, and never the owner's own", async () => {
+  let copy = { copy: ['jeff@example.com'], copyFrom: 'support@box.test' }
+  let thread = (eid: string, email: string, ...words: string[]) => ({
+    eid,
+    title: 'It scrolls',
+    link: `L/${eid}`,
+    text: 'T',
+    person: `p-${email}`,
+    who: { name: 'Ann', email },
+    completed: null,
+    messages: words.map((w, i) => ({
+      eid: `${eid}m${i}`,
+      words: w,
+      from: 'platform',
+      fixes: [],
+    })),
+  })
+  let copies = async (
+    options: typeof copy | Record<string, never>,
+    answers: [ReturnType<typeof thread>, Record<string, unknown>][],
+  ) => {
+    let { host, kept, ask } = await box(options)
+    try {
+      await kept(ADMIN, 'admin-bearer')
+      for (let [t, args] of answers) {
+        await answering(() => Response.json(t), async () => {
+          let rows = await ask('admin_support', { thread: t.eid, ...args })
+          await host.graph.apply(rows.filter((r) => r.mail || r.email))
+        })
+      }
+      let letters = await host.graph.read('.mail ?doc ?deliver')
+      let [jeff] = await host.graph.read('.email.address=jeff@example.com')
+      return letters.map((l) => {
+        ok((l.deliver as Comp).to == jeff.entity.eid)
+        equal((l.mail as Comp).from, 'support@box.test')
+        let before = letters.find((b) =>
+          b.entity.eid == (l.mail as Comp).reply_to
+        )
+        return [
+          (l.doc as Comp).title,
+          String((l.doc as Comp).body).split('\n\n')[1],
+          before && String((before.doc as Comp).body).split('\n\n')[1],
+        ]
+      }).sort()
+    } finally {
+      await host.close()
+    }
+  }
+  let ann = 'ann@example.com', bo = 'bo@example.com'
+  equal(
+    await copies(copy, [
+      [thread('t1', ann, 'Wrapped.'), { text: 'Wrapped.' }],
+      [thread('t1', ann, 'Wrapped.'), { text: 'Wrapped.' }],
+      [thread('t2', ann, 'Also this.'), { text: 'Also this.' }],
+      [thread('t3', bo, 'Hi Bo.'), { text: 'Hi Bo.', complete: true }],
+      [thread('t2', ann, 'Also this.'), { complete: true }],
+      [thread('t4', 'Jeff@example.com', 'Mine.'), { text: 'Mine.' }],
+    ]),
+    [
+      ['Support with Ann <ann@example.com>', 'Also this.', 'Wrapped.'],
+      ['Support with Ann <ann@example.com>', 'It is completed.', 'Also this.'],
+      ['Support with Ann <ann@example.com>', 'Wrapped.', undefined],
+      ['Support with Ann <bo@example.com>', 'Hi Bo.', undefined],
+    ],
+  )
+  equal(
+    await copies({}, [[thread('t1', ann, 'Wrapped.'), { text: 'Wrapped.' }]]),
+    [],
+  )
 })
 
 // What the hosted tools are asked, for each gallery decision the CLI takes.

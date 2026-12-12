@@ -465,7 +465,9 @@ test("an answer rides the agent's next result once, and the person's Updates lea
     (await feedback(me.agent, { app: 'board', text: 'The chart is blank.' }))
       .value
   let reply = 'Fixed: the chart draws now.'
-  equal((await support({ thread, text: reply, complete: 'true' })).status, 200)
+  let answered = await support({ thread, text: reply, complete: 'true' })
+  // The answer names who it went to, for the owner's copy of it.
+  equal((await answered.json()).who.email, me.email)
   await k.settled()
   // A read carries it, and the next result does not again.
   assertStringIncludes(await carried(me.agent, 'about'), reply)

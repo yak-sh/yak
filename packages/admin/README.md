@@ -217,6 +217,23 @@ yak admin comp ada plus 'partner site' --as admin@bot.yak.sh
 yak admin comp ada revoke --as admin@bot.yak.sh
 ```
 
+## The owner's copy of a support answer
+
+`support` with text, a fix or `--complete` reaches the thread's person on
+yaks.app. With `copy` set, the box sends the first address listed a copy of each
+answer as a letter from `copyFrom`. It sends the same way @yaks/mail's `bcc`
+copies letters and @yaks/phone's `copy` copies texts. Each person's copies share
+one subject and answer the copy before them, so they read as one thread. No copy
+is sent for a thread the owner opened himself, or for one opened by someone
+signed out.
+
+```json
+{
+  "use": "@yaks/admin",
+  "with": { "copy": ["owner@example.com"], "copyFrom": "support@bot.example" }
+}
+```
+
 ## The funnel
 
 `funnel` leads with the customer goal's number: outside people who built a first

@@ -633,8 +633,16 @@ export type SupportThread = {
   text: string
   app?: string | null
   appAddress?: string
+  /** whose thread it is, by eid, and who that is: absent signed out */
+  person?: string | null
+  who?: { name: string | null; email: string | null }
   completed: { at: string | null; by: string | null } | null
-  messages?: { fixes: { eid: string; title: string | null }[] }[]
+  messages?: {
+    eid: string
+    words: string
+    from: 'person' | 'platform'
+    fixes: { eid: string; title: string | null }[]
+  }[]
 }
 export let SUPPORT = '/api/support'
 

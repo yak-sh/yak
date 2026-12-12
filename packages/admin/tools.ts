@@ -102,6 +102,8 @@ import {
 } from './deploys.ts'
 import type { Copying } from './copy.ts'
 import { copyThread } from './copy_thread.ts'
+import { copying } from './support-copy.ts'
+import type { Options } from './service.ts'
 import { gateway } from './gateway.ts'
 import { sleep } from '@yaks/fp'
 import { erase } from './erase.ts'
@@ -399,6 +401,7 @@ export let runs = (
     Host,
     'vault' | 'config' | 'graph' | 'stopping' | 'fetch' | 'report'
   >,
+  options: Pick<Options, 'copy' | 'copyFrom'> = {},
 ): Runs => {
   let acting = (a: Args, fallback?: string) =>
     account(host)(word(a, 'as') ?? fallback)
@@ -866,17 +869,24 @@ export let runs = (
         ? (await graph.address([named])).get(named) ?? named
         : undefined
       let [row] = fix ? await graph.get([fix]) : []
-      let t = writes
-        ? await supportAnswer(at.bearer, thread, {
-          text,
-          reply_to,
-          fix,
-          fix_message: word((row?.commit ?? {}) as Comp, 'message'),
-          fix_title: word((row?.doc ?? {}) as Comp, 'title'),
-          complete,
-        })
-        : await supportNow(at.bearer, thread)
-      return [said(call, [t.text, t.link])]
+      if (!writes) {
+        let t = await supportNow(at.bearer, thread)
+        return [said(call, [t.text, t.link])]
+      }
+      let t = await supportAnswer(at.bearer, thread, {
+        text,
+        reply_to,
+        fix,
+        fix_message: word((row?.commit ?? {}) as Comp, 'message'),
+        fix_title: word((row?.doc ?? {}) as Comp, 'title'),
+        complete,
+      })
+      // The owner's copy of what the person was told (./support-copy.ts).
+      let copies = await copying(options, graph, t, {
+        said: !!(text || fix),
+        complete,
+      })
+      return [said(call, [t.text, t.link]), ...copies]
     }),
 
     // A trial of every Operator's email between visits

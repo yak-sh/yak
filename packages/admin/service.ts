@@ -147,6 +147,11 @@ export type Options = {
   analytics?: string
   /** the Cloudflare account the usage watch reads */
   account?: string
+  /** the owner's addresses: the first is sent a copy of every support answer
+   * (./support-copy.ts), as @yaks/mail's `bcc` is sent every letter */
+  copy?: string[]
+  /** the address the copies are letters from */
+  copyFrom?: string
 }
 
 /** The source and destination of an app release. */

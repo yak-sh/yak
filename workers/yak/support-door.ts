@@ -46,6 +46,15 @@ let reader = (dir: Directory, env: Env) => {
   }
 }
 
+// One thread whole with who its person is, by name and address, so an answer
+// copied to the platform's owner names them (@yaks/admin support-copy.ts).
+let shown = async (dir: Directory, env: Env, t: Thread) => ({
+  ...await reader(dir, env)(t),
+  who: t.person
+    ? { name: await dir.nameAt(t.person), email: await dir.emailAt(t.person) }
+    : null,
+})
+
 export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (req.method != 'GET' && req.method != 'POST') {
     return no(405, 'method_not_allowed', 'get a thread, or post an answer')
@@ -86,7 +95,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   }
   let t = await read(store, eid)
   if (!t) return no(404, 'no_thread', `no thread ${eid}`)
-  if (!form) return Response.json(await show(t))
+  if (!form) return Response.json(await shown(dir, env, t))
   let reply_to = said('reply_to')
   if (reply_to && !t.messages.some((m) => m.eid == reply_to)) {
     return no(400, 'no_message', `no message ${reply_to} in ${eid}`)
@@ -115,5 +124,5 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       ...who.via ? { via: who.via } : {},
     }),
   )
-  return Response.json(await show((await read(store, t.eid))!))
+  return Response.json(await shown(dir, env, (await read(store, t.eid))!))
 }
