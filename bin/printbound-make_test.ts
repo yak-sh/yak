@@ -4,6 +4,9 @@ import { providers } from '@yaks/openai/provider'
 import { wrapSize } from '@yaks/print/illustration'
 import { products } from '@yaks/print/products'
 import type { Spark } from '@yaks/print/spark'
+import { sizeOf } from '@yaks/blob'
+import { budget } from '@yaks/model/budget'
+import { resolve } from '@std/path'
 import {
   artwork,
   draw,
@@ -12,11 +15,16 @@ import {
   editorImage,
   editorSpark,
   files,
+  FULL,
   local,
   manuscript,
+  MOCK,
+  mockBook,
   panels,
   picture,
+  proofing,
   sheet,
+  TINY,
   world,
 } from './printbound-make.ts'
 import { editorModel, type Reference, sources } from './printbound-model.ts'
@@ -567,4 +575,33 @@ test('prepare takes 32 full-bleed pages in reading order and one wrap', async ()
     },
   )
   throws(() => panels({ ...script, pages: script.pages.slice(1) }, '/book'))
+})
+
+test('a sample draws its whole book tiny or a few panels in full', async () => {
+  equal(proofing([]), TINY)
+  equal(proofing(['wrap', '1', '2']), FULL)
+  await throws(() => proofing(['1', '2', '3', '4']), 'at most 3 panels')
+})
+
+test('the mock draws a whole book into mock/ for nothing', async () => {
+  let folder = await workspace()
+  let parsed = panels(script, folder)
+  let one = { ...parsed, series: parsed.series.filter(({ id }) => id == '1') }
+  let said: string[] = []
+  let held = budget({ dollars: 0.01, say: (line) => said.push(line) })
+  await artwork(
+    'draw',
+    one,
+    { selected: [sample('Style'), sample('Cast')], photos: [] },
+    folder,
+    mockBook,
+    MOCK,
+    held,
+  )
+  let drawn = await Deno.readFile(resolve(folder, 'mock/originals/1.png'))
+  equal(sizeOf(drawn), { w: 2784, h: 2176 })
+  equal(said, [
+    'gpt-image-2.6-sunburst: $0.00 (budget $0.00 of $0.01)',
+    'gpt-image-2.6-sunburst: $0.00 (budget $0.00 of $0.01)',
+  ])
 })

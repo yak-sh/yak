@@ -79,6 +79,7 @@
     "@yaks/mcp-client": "0.2.41",
     "@yaks/member": "0.2.41",
     "@yaks/memory": "0.2.41",
+    "@yaks/mock": "0.2.41",
     "@yaks/model": "0.2.41",
     "@yaks/native": "0.2.41",
     "@yaks/notify": "0.2.41",

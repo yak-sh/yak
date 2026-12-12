@@ -403,6 +403,13 @@ test('a page sends what an earlier visit left, unasked, and keeps a photo chosen
   let open = (reach: (path: string) => boolean) =>
     mod.store(`https://${host}/photos/api/`, {
       indexedDB,
+      // Uploads go by fetch; the live socket stays connecting.
+      connect: () => ({
+        readyState: 0,
+        send: () => {},
+        close: () => {},
+        addEventListener: () => {},
+      }),
       fetch: (url, init) => {
         if (!reach(url.pathname)) {
           return Promise.reject(new TypeError('Failed to fetch'))

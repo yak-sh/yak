@@ -3899,6 +3899,22 @@ importers:
         specifier: 0.2.41
         version: link:../testing
 
+  packages/mock:
+    dependencies:
+      '@yaks/blob':
+        specifier: 0.2.41
+        version: link:../blob
+      '@yaks/model':
+        specifier: 0.2.41
+        version: link:../model
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@yaks/testing':
+        specifier: 0.2.41
+        version: link:../testing
+
   packages/model:
     dependencies:
       '@yaks/blob':
@@ -7500,6 +7516,9 @@ importers:
       '@yaks/memory':
         specifier: 0.2.41
         version: link:../../packages/memory
+      '@yaks/mock':
+        specifier: 0.2.41
+        version: link:../../packages/mock
       '@yaks/model':
         specifier: 0.2.41
         version: link:../../packages/model

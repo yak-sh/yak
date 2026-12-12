@@ -634,7 +634,8 @@ export let images = [
  * the hosted executor makes (inference.ts) carries as a sentinel, exchanged
  * on the way to the provider's `hosts`; a `{"binding": NAME}` is what the
  * Worker holds that is no credential (a setting, a binding), carried as it
- * is. */
+ * is. `mock` answers free placeholders, so a store's builders or studio run a
+ * whole book end to end without spending (@yaks/mock). */
 export let serving: Config = {
   plugins: [
     workersAi,
@@ -645,6 +646,7 @@ export let serving: Config = {
       use: '@yaks/anthropic',
       with: { key: { secret: 'ANTHROPIC_API_KEY' }, web: false },
     },
+    '@yaks/mock',
   ],
 }
 

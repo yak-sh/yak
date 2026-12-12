@@ -4,6 +4,8 @@ import { basename, resolve } from '@std/path'
 import { addressOf, holding, mediaTypeOf, sizeOf } from '@yaks/blob'
 import { derivedEid } from '@yaks/graph'
 import type { Model } from '@yaks/model'
+import { budget, type Held } from '@yaks/model/budget'
+import { mock } from '@yaks/mock'
 import { providers } from '@yaks/openai/provider'
 import {
   anchoredPhotos,
@@ -109,16 +111,58 @@ type Artist = (id: string) => Promise<
     accept: (attempt: number) => Promise<void>
   } | undefined
 >
+
+/// tiny('2784x2176') -> '1024x800'
+/// tiny('640x480') -> '640x480'
+/** A picture's size shrunk to at most `long` pixels on its longer side, each
+ * side a multiple of 16 as the image models take it. */
+export let tiny = (size: string, long = 1024) => {
+  let [w, h] = size.split('x').map(Number)
+  let k = Math.min(1, long / Math.max(w, h))
+  let side = (n: number) => Math.max(16, Math.round(n * k / 16) * 16)
+  return `${side(w)}x${side(h)}`
+}
+
+/** How a run draws: where in the book's folder its pictures go, and at what
+ * quality and size. A whole book is checked tiny or on the mock model; full
+ * quality is for the customer's book and for proofing a few panels. */
+export type Look = {
+  dir: string
+  quality: 'max' | 'low'
+  size: (size: string) => string
+}
+export let FULL: Look = { dir: '', quality: 'max', size: (s) => s }
+export let TINY: Look = { dir: 'tiny', quality: 'low', size: (s) => tiny(s) }
+export let MOCK: Look = { dir: 'mock', quality: 'max', size: (s) => s }
+
+/** The most panels a sample draws at full quality in one run. */
+export let PROOF = 3
+
+/** How a sample draws `only` these panels: the whole book tiny, or a few
+ * panels at full quality to proof it. */
+export let proofing = (only: string[]): Look => {
+  if (!only.length) return TINY
+  if (only.length <= PROOF) return FULL
+  throw Error(
+    `Proof at most ${PROOF} panels at full quality in a run. Draw the whole book with no panels named to see it tiny, or with PRINTBOUND_MOCK=1 for free.`,
+  )
+}
+
 let paint = (
   render: BookModel,
   refs: Picture[],
   prompt: string,
   size = pageSize,
+  look = FULL,
 ) =>
   render({
     model: 'gpt-image-2.6-sunburst',
     items: [...refs, { kind: 'user', text: prompt }],
-    input: { quality: 'max', size, output_format: 'png' },
+    input: {
+      quality: look.quality,
+      size: look.size(size),
+      output_format: 'png',
+    },
     tools: [],
   })
 
@@ -127,6 +171,7 @@ export let sheet = (
   swatch: Picture,
   photos: Picture[],
   render: BookModel,
+  look = FULL,
 ) =>
   paint(
     render,
@@ -137,9 +182,15 @@ export let sheet = (
       JSON.stringify(book.cast),
     ].join('\n\n'),
     pageSize,
+    look,
   )
 
-export let world = (book: Series, refs: Originals, render: BookModel) =>
+export let world = (
+  book: Series,
+  refs: Originals,
+  render: BookModel,
+  look = FULL,
+) =>
   paint(
     render,
     refs,
@@ -147,6 +198,8 @@ export let world = (book: Series, refs: Originals, render: BookModel) =>
       scenery(book.world),
       ...refs.length > 2 ? [sceneryPhotos] : [],
     ].join('\n\n'),
+    pageSize,
+    look,
   )
 
 let inspect = async (
@@ -171,6 +224,7 @@ export let draw = async (
   refs: [Picture, Picture, Picture, ...Picture[]],
   artist: Artist,
   check: BookModel,
+  look = FULL,
 ) => {
   for (let { id, page, size } of book.series) {
     let panel = await artist(id)
@@ -187,6 +241,7 @@ export let draw = async (
           refs,
           fix ? prompt + '\n\n' + correction(fix) : prompt,
           size,
+          look,
         )
       }
       fix = await inspect(check, [...refs, await panel.read(n)], prompt)
@@ -479,17 +534,60 @@ let illustrate = async (
   if (only.length) {
     book.series = book.series.filter(({ id }) => only.includes(id))
   }
-  let { model, photos, selected } = draft.sample
+  // The mock draws free placeholders into mock/. A sample draws its whole
+  // book tiny, or a few panels at full quality.
+  let mocked = !!Deno.env.get('PRINTBOUND_MOCK')
+  let look = mocked
+    ? MOCK
+    : draft.sample && job == 'draw'
+    ? proofing(only)
+    : FULL
+  let source = draft.sample
     ? {
-      model: (await app(as)).model(draft.sample),
+      model: mocked ? undefined : (await app(as)).model(draft.sample),
       photos: await samplePhotos(folder),
       selected: undefined,
     }
     : await briefFor(as, draft.order)
+  let { photos, selected } = source
   if (photos.length !== draft.photos || !!selected !== !!draft.chosen) {
     throw Error('The book’s references changed.')
   }
-  await artwork(job, book, { selected, photos }, folder, await model)
+  // Every drawing says what it cost and what the run has spent.
+  let held = budget({
+    dollars: Number(
+      Deno.env.get('PRINTBOUND_BUDGET') ?? (draft.sample ? SAMPLE : ORDER),
+    ),
+  })
+  await artwork(
+    job,
+    book,
+    { selected, photos },
+    folder,
+    mocked ? mockBook : await source.model,
+    look,
+    held,
+  )
+}
+
+/** The dollars a run may spend on drawings, unless PRINTBOUND_BUDGET says:
+ * a sample's few proofs or tiny book, and a customer's whole book. */
+export let SAMPLE = 10
+export let ORDER = 40
+
+/** The mock model as a book's artist, writing its placeholder to `output`,
+ * and as its reviewer, finding nothing to fix. */
+export let mockBook = (output?: string): BookModel => {
+  let model = mock({
+    text: JSON.stringify({ fix: '' }),
+    store: output
+      ? async (bytes, media_type) => {
+        await Deno.writeFile(output, bytes, { createNew: true })
+        return { address: output, media_type, size: bytes.length }
+      }
+      : undefined,
+  })
+  return (req) => model(req as Parameters<Model>[0])
 }
 
 export let artwork = async (
@@ -498,28 +596,38 @@ export let artwork = async (
   { selected, photos }: { selected?: [Picture, Picture]; photos: Picture[] },
   folder: string,
   model?: (output?: string) => BookModel,
+  look = FULL,
+  held: Held = (call) => call,
 ) => {
   let render = (output: string) => {
     console.log('Drawing', output)
-    return model ? model(output) : localArtist(output)
+    return held(model ? model(output) : localArtist(output))
   }
-  let [style, card] = book.series[0].page.referenced_image_paths
+  // A tiny or mock run keeps its pictures apart, using the book's own
+  // references where they are drawn.
+  let out = resolve(folder, look.dir)
+  await Deno.mkdir(out, { recursive: true })
+  let place = async (file: string) =>
+    look.dir && !await exists(file) ? resolve(out, basename(file)) : file
+  let [style, drawn] = book.series[0].page.referenced_image_paths
+  let card = await place(drawn)
   let swatch = selected?.[0] ?? picture(await read(style), 'Style swatch')
   if (!selected && job == 'sheet' && !await exists(card)) {
-    await sheet(book, swatch, photos, render(card))
+    await sheet(book, swatch, photos, render(card), look)
   }
   let character = selected?.[1] ?? picture(await read(card), 'Character card')
-  let path = resolve(folder, 'world.png')
+  let path = await place(resolve(folder, 'world.png'))
   if (!await exists(path)) {
-    await world(book, [swatch, character, ...photos], render(path))
+    await world(book, [swatch, character, ...photos], render(path), look)
   }
   if (job == 'sheet') return
   let places = picture(await read(path), 'Places and objects')
   await draw(
     book,
     [swatch, character, places, ...photos],
-    files(folder, render),
+    files(out, render),
     model ? model() : local(writer()),
+    look,
   )
 }
 

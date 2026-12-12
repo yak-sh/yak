@@ -1,0 +1,19 @@
+{
+  "name": "@yaks/mock",
+  "version": "0.2.41",
+  "type": "module",
+  "exports": {
+    ".": "./mod.ts",
+    "./provider": "./provider.ts"
+  },
+  "license": "Apache-2.0",
+  "description": "A model provider that costs nothing and answers at once: a fixed reply for text and a placeholder picture at the asked size for image models, for tests and for running a whole book end to end without spending.",
+  "dependencies": {
+    "@yaks/blob": "0.2.41",
+    "@yaks/model": "0.2.41"
+  },
+  "devDependencies": {
+    "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/testing": "0.2.41"
+  }
+}

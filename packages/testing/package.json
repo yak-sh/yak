@@ -12,6 +12,7 @@
     "./main": "./main.ts",
     "./matrix": "./matrix.ts",
     "./names": "./names.ts",
+    "./offline": "./offline.ts",
     "./own": "./own.ts",
     "./reads": "./reads.ts"
   },

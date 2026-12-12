@@ -5164,6 +5164,16 @@
           ]
         }
       },
+      "packages/mock": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@jsr/std__assert@1",
+            "npm:@yaks/blob@0.2.41",
+            "npm:@yaks/model@0.2.41",
+            "npm:@yaks/testing@0.2.41"
+          ]
+        }
+      },
       "packages/model": {
         "packageJson": {
           "dependencies": [
@@ -6711,6 +6721,7 @@
             "npm:@yaks/mcp@0.2.41",
             "npm:@yaks/member@0.2.41",
             "npm:@yaks/memory@0.2.41",
+            "npm:@yaks/mock@0.2.41",
             "npm:@yaks/model@0.2.41",
             "npm:@yaks/native@0.2.41",
             "npm:@yaks/notify@0.2.41",

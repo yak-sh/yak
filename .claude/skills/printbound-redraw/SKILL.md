@@ -132,11 +132,27 @@ A manuscript that misses the page count stays in `draft.json` to fix by hand.
 `sheet` and `draw` then use the editor's platform route under an id derived
 from the folder's name. `draw` takes the panels to draw, such as `wrap 1 8`.
 
+Jeff, verbatim: "Use tiny images if you want the whole book. Use few images
+if you want to proof the quality". So a sample's `draw` with no panels named
+draws the whole book tiny (low quality, 1024 pixels on the long side) into
+`tiny/`, and naming panels draws at most three of them at full quality.
+`PRINTBOUND_MOCK=1` runs any job end to end on the mock model, free
+placeholders into `mock/`, to check the flow itself. Every drawing prints what
+it cost and what the run has spent; a run stops at `PRINTBOUND_BUDGET`
+dollars ($10 for a sample, $40 for a customer's book).
+
 ```sh
 deno run -A bin/printbound-make.ts sample "$book"
 deno run -A bin/printbound-make.ts sheet "$book"
-deno run -A bin/printbound-make.ts draw "$book" wrap
+PRINTBOUND_MOCK=1 deno run -A bin/printbound-make.ts draw "$book"
+deno run -A bin/printbound-make.ts draw "$book"
+deno run -A bin/printbound-make.ts draw "$book" wrap 1
 ```
+
+To try a store's studio or builders end to end, point their builder rows at
+the free `mock` provider (`using{provider: "mock"}`, model names kept), run
+the book, and put `openai` back after. yaks.app serves `mock` to every store
+(@yaks/mock). Never run whole books through a store's paid models as a test.
 
 ## Redrawing a supplied book
 

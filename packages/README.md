@@ -488,6 +488,9 @@ grouped approximately by function, **not** by dependency order.
 
 - **[@yaks/model-cli](./model-cli)** — Native harness models through the local,
   subscription-signed-in Grok Build and Google Antigravity CLIs.
+- **[@yaks/mock](./mock)** — A free, instant model provider: a fixed text reply
+  and a placeholder picture at the asked size, for tests and for running a whole
+  book end to end without spending.
 - **[@yaks/openai](./openai)** — that interface implemented over OpenAI's
   Responses API: one streamed exchange over `fetch`, a bearer token from
   `OPENAI_API_KEY` or from the Codex sign-in, and the two endpoints those tokens
