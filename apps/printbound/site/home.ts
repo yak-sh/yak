@@ -79,7 +79,7 @@ let FAQ = [
   ],
   [
     'What is the book like?',
-    'A picture book is a 9×7-inch hardcover like the ones sold in bookstores, printed in full color on coated paper. A text-only book is a 6×9-inch paperback printed in black and white. A PDF you upload can also be 8.5×11 or 8.5×8.5 inches.',
+    'A picture book is a 9×7-inch hardcover like the ones sold in bookstores, printed in full color on coated paper. A text-only book is a 6×9-inch paperback printed in black and white. Want something else? Choose any of 16 sizes, from pocket to 11×8.5 landscape; a paperback, hardcover, linen hardcover with a dust jacket, coil binding that lies flat or a stapled booklet; black and white or color; white, cream or coated paper; and a gloss or matte cover. The price follows what you choose.',
   ],
   [
     'What does shipping cost, and when will it arrive?',

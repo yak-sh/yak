@@ -121,7 +121,10 @@ pages to the story. The
 
 At PrintBound, a hardcover picture book is from __HARDCOVER_PRICE__. A book of only words,
 printed as a 6×9 paperback, costs less: from __PAPERBACK_PRICE__. A longer book costs a
-little more for each extra page. Each extra copy of the same book costs much
+little more for each extra page. You can also choose another size, a linen
+hardcover with a dust jacket, a coil binding that lies flat, color or black and
+white, cream or coated paper, and a gloss or matte cover; the price follows what
+you choose. Each extra copy of the same book costs much
 less: from __EXTRA_HARDCOVER_PRICE__ for a hardcover or __EXTRA_PAPERBACK_PRICE__ for a paperback, whether you order it
 with the first or later. Shipping is what the printer charges us, and copies in
 one order share it. Sales tax is added where it applies. You see the whole

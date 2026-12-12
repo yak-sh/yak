@@ -2,9 +2,11 @@
 
 PrintBound prints books people make with an AI and mails them to US addresses. When a person says "print this", their assistant sends PrintBound the book: picture pages for a full-color 9×7 hardcover (from __HARDCOVER_PRICE__), or text for a 6×9 paperback (from __PAPERBACK_PRICE__). PrintBound lays it out, returns page previews and a price with each shipping speed, and opens a checkout link for the person to pay. A person at PrintBound checks every order before it is printed.
 
+Any other book can be printed too: 16 trims from 4.25×6.875 pocket to 11×8.5 landscape (including 5×8, 5.5×8.5 digest, A5, 6×9, 6.14×9.21 royal, 6.625×10.25 comic, 7×10, 7.5×7.5 and 8.5×8.5 square, 8.5×11 and A4); paperback, hardcover, linen hardcover with a printed dust jacket and the title foil-stamped on the spine, coil-bound or a stapled booklet; black and white or full color, standard or premium; white, cream or coated paper; a gloss or matte cover. Call print_options with the kind of book (picture, novel, cookbook, comic, journal, photo) and its page count for the usual choice and its price, and for every alternative when the person wants something else; give prepare the `product` it answers. Offer the usual choice first.
+
 Each extra copy of a book costs much less: from __EXTRA_HARDCOVER_PRICE__ for a hardcover or __EXTRA_PAPERBACK_PRICE__ for a paperback, whether ordered with the first copy or later. Copies in one order ship together in one parcel, so ordering them together saves on shipping. Before quoting, ask how many copies the person wants; people often give extra copies to grandparents and friends.
 
-An assistant reaches PrintBound through its MCP server at __APP_BASE__mcp. Its tools include storybook_guide, spark, prepare, document_status, document_file, quote, quote_status, purchase, order_status and cancel.
+An assistant reaches PrintBound through its MCP server at __APP_BASE__mcp. Its tools include storybook_guide, spark, print_options, prepare, document_status, document_file, quote, quote_status, purchase, order_status and cancel.
 
 ## “Help me make a book with PrintBound.”
 
