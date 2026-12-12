@@ -138,12 +138,25 @@ function point(x, y) {
   crayon.style.transform = 'translate(-50%,-98%) rotate(' +
     (43 + 19 * limit(x / W)) + 'deg)'
 }
-function stroke(a, b, size = 132) {
-  ctx.lineWidth = size
-  ctx.beginPath()
-  ctx.moveTo(a.x, a.y)
-  ctx.lineTo(b.x + .01, b.y + .01)
-  ctx.stroke()
+// Measure only our strokes on a thumbnail. Artwork may be served from a
+// different origin, and we never need to read a single pixel of it.
+function coverage() {
+  const map = document.createElement('canvas')
+  map.width = 24
+  map.height = 36
+  const probe = map.getContext('2d', { willReadFrequently: true })
+  probe.scale(24 / W, 36 / H)
+  probe.lineCap = 'round'
+  return probe
+}
+function stroke(a, b, size = 176) {
+  for (const layer of [ctx, view.probe]) {
+    layer.lineWidth = size
+    layer.beginPath()
+    layer.moveTo(a.x, a.y)
+    layer.lineTo(b.x + .01, b.y + .01)
+    layer.stroke()
+  }
   point(b.x, b.y)
 }
 function celebrate() {
@@ -186,6 +199,7 @@ function done() {
 function reset() {
   view.full = false
   ctx.clearRect(0, 0, W, H)
+  view.probe = coverage()
   fill.querySelector('span').textContent = 'Color it all'
   fill.title = 'Color it all'
   fill.setAttribute('aria-label', fill.title)
@@ -220,7 +234,7 @@ function scribble(complete, animate) {
     const x = i % 2 ? W + 24 : -24
     route.push({ x, y: i * 78 - 95 - x * .33 + Math.sin(i * 3.9) * 16 })
   }
-  if (!complete) route.push({ x: W * .76, y: H * .49 })
+  if (!complete) route.push({ x: W * .72, y: H * .525 })
   automatic = { route, complete }
   if (!animate || !moving()) return finishStroke()
   let start, step = 0, a = route[0]
@@ -257,6 +271,7 @@ function changeSheet(i, animate = true) {
     pages.set(index, { ...view, copy })
   }
   brush = null
+  fill.disabled = get('.erase').disabled = true
   pad.classList.remove('active')
   index = next
   const link = sheets[next]
@@ -283,10 +298,12 @@ function changeSheet(i, animate = true) {
     )
     ctx.strokeStyle = brush
     ctx.lineCap = 'round'
+    fill.disabled = get('.erase').disabled = false
     pad.classList.add('active')
     if (saved) {
       ctx.drawImage(saved.copy, 0, 0)
       pages.delete(index)
+      view.probe = saved.probe
       view.full = saved.full
       if (view.full) {
         crayon.hidden = true
@@ -328,7 +345,7 @@ all('[data-index]').forEach((link) =>
       block: 'center',
       behavior: moving() ? 'smooth' : 'instant',
     })
-    fill.focus({ preventScroll: true })
+    get('.next-sheet').focus({ preventScroll: true })
   }
 )
 function coords(e) {
@@ -356,13 +373,7 @@ pad.addEventListener('pointermove', (e) => {
 pad.addEventListener('lostpointercapture', (e) => {
   if (pointer?.id !== e.pointerId) return
   pointer = null
-  // Estimate coverage at a small scale on release only, away from the drawing loop.
-  const sample = document.createElement('canvas')
-  sample.width = 24
-  sample.height = 36
-  const probe = sample.getContext('2d')
-  probe.drawImage(canvas, 0, 0, 24, 36)
-  const data = probe.getImageData(0, 0, 24, 36).data
+  const data = view.probe.getImageData(0, 0, 24, 36).data
   let total = 0
   for (let i = 3; i < data.length; i += 4) total += data[i]
   if (total > 255 * 24 * 36 * .955) {
