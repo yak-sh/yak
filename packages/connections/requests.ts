@@ -185,8 +185,9 @@ let asked = (i: Integration, args: Record<string, unknown>): Request => {
   if (args.headers != null && !object(args.headers)) {
     throw new CallError('arguments', 'headers is an object of strings')
   }
+  let entries = Object.entries(args.headers ?? {})
   let headers = new Headers(
-    Object.entries(args.headers ?? {}).map(([k, v]) => [k, String(v)]),
+    entries.map<[string, string]>(([k, v]) => [k, String(v)]),
   )
   let body = args.body == null
     ? undefined
