@@ -1,4 +1,4 @@
-import { equal, ok, test } from '@yaks/testing'
+import { clock, equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { h } from 'preact'
 import { renderToString } from 'preact-render-to-string'
@@ -256,7 +256,11 @@ let studio = async (
     at = new URL('/' + path, at)
     return hear()
   }
+  let time = clock()
+  let replace = (id: string, more: Partial<Book> = {}) =>
+    loads.set(id, { promise: Promise.resolve(book(id, more)), resolve() {} })
   let world = {
+    after: time.after,
     document,
     location,
     routes: {
@@ -291,6 +295,8 @@ let studio = async (
   await amid(() => run(world as unknown as World))
   return {
     amid,
+    time,
+    replace,
     posts,
     location,
     $: <T extends Element = HTMLInputElement>(selector: string) =>
@@ -304,8 +310,8 @@ let studio = async (
       return { done, resolve: () => response.resolve(book(id)) }
     },
     // Go to a book and wait until it is drawn.
-    opened: (id: string) => {
-      loads.set(id, { promise: Promise.resolve(book(id)), resolve() {} })
+    opened: (id: string, more: Partial<Book> = {}) => {
+      replace(id, more)
       return go('studio/book/' + id)
     },
     holdSave: () => save = held<Book>(),

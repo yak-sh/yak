@@ -23,18 +23,24 @@ export type World =
   >
   & {
     routes: Pick<ReturnType<typeof router>, 'href' | 'go' | 'start'>
+    after?: (ms: number, run: () => void) => () => void
     recovery: (
       request: Ask,
       report: (error: unknown) => void,
     ) => Promise<Recovering>
   }
 
+let later = (ms: number, run: () => void) => {
+  let timer = setTimeout(run, ms)
+  return () => clearTimeout(timer)
+}
+
 let said = (error: unknown) => (error as Error).message || String(error)
 
 /** Run the studio in `#app`, opening what the address names. An address
  * with `?prompt=` opens a new book on that idea and saves it at once. */
 export let run = async (world: World): Promise<void> => {
-  let { document, location, routes, fetch, FormData } = world
+  let { document, location, routes, fetch, FormData, after = later } = world
   let app = document.querySelector('#app')!
   let $ = <T extends Element = HTMLElement>(selector: string) =>
     app.querySelector<T>(selector)
@@ -42,10 +48,10 @@ export let run = async (world: World): Promise<void> => {
     pages: Leaf[] = [],
     settings: Settings | null = null,
     queued: Promise<unknown> = Promise.resolve(),
-    saving: ReturnType<typeof setTimeout> | null = null,
+    saving: (() => void) | null = null,
     pageId: string | null = null,
     opening = 0,
-    watching: ReturnType<typeof setTimeout> | undefined,
+    watching: (() => void) | undefined,
     recovering: Recovering
   let state: Studio = {
     place: placed(
@@ -71,7 +77,7 @@ export let run = async (world: World): Promise<void> => {
   let fail = (error: unknown) =>
     show({ notice: { text: said(error), negative: true } })
   let unsaved = () => {
-    if (saving != null) clearTimeout(saving)
+    saving?.()
     saving = null
   }
 
@@ -203,8 +209,8 @@ export let run = async (world: World): Promise<void> => {
   /** Read the book again shortly, and keep on while it is being drawn;
    * `begun` reads once more for a drawing only just asked for. */
   let watch = (id: string, begun = false) => {
-    clearTimeout(watching)
-    watching = setTimeout(async () => {
+    watching?.()
+    watching = after(1500, async () => {
       if (pageId !== id) return
       try {
         let value = await request('book?id=' + id)
@@ -227,12 +233,12 @@ export let run = async (world: World): Promise<void> => {
       } catch (e) {
         fail(e)
       }
-    }, 1500)
+    })
   }
   let pollStory = async (id: string) => {
     let result = await request('story', { id })
     if (result.pending) {
-      setTimeout(() => pollStory(id).catch(fail), 1000)
+      after(1000, () => pollStory(id).catch(fail))
       return
     }
     if (pageId === id) {
@@ -243,7 +249,7 @@ export let run = async (world: World): Promise<void> => {
   let pricing = async (id: string) => {
     let result = await request('quoting', { id })
     if (result?.pending) {
-      setTimeout(() => pricing(id).catch(fail), 1000)
+      after(1000, () => pricing(id).catch(fail))
       return
     }
     if (pageId === id) await open()
@@ -251,7 +257,7 @@ export let run = async (world: World): Promise<void> => {
   let preparation = async (id: string) => {
     let result = await request('preparation', { id })
     if (result.pending) {
-      setTimeout(() => preparation(id).catch(fail), 1000)
+      after(1000, () => preparation(id).catch(fail))
       return
     }
     if (pageId === id) await open()
@@ -327,10 +333,10 @@ export let run = async (world: World): Promise<void> => {
     carry()
     unsaved()
     tell('Saving…')
-    saving = setTimeout(() => {
+    saving = after(400, () => {
       saving = null
       save().catch(fail)
-    }, 400)
+    })
   })
   app.addEventListener('change', async (event) => {
     let target = event.target as HTMLInputElement
