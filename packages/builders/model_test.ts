@@ -69,7 +69,7 @@ test('replaying a legacy model builder call keeps its recorded session', async (
   assertEquals(await g.read('.session|.entry&*'), before)
 })
 
-test('a template naming an image sends it to the model before the prompt', async () => {
+test('a template sends named images and image lists as handles in prompt order', async () => {
   let art = (n: string, media_type: string): Bundle => {
     let address = n.repeat(64)
     return {
@@ -77,20 +77,23 @@ test('a template naming an image sends it to the model before the prompt', async
       artifact: { address, media_type, size: 1 },
     }
   }
-  let [sheet, page, pdf] = [
+  let [sheet, page, pdf, one, two] = [
     art('a', 'image/png'),
     art('b', 'image/webp'),
     art('c', 'application/pdf'),
+    art('d', 'image/jpeg'),
+    art('e', 'image/png'),
   ]
   let vars = {
     sheet: sheet.entity.eid,
     page: page.entity.eid,
     pdf: pdf.entity.eid,
+    photos: [two.entity.eid, one.entity.eid],
   }
   let { g, call, tool } = await desk(
     { entities: [], vars },
-    'Draw like $sheet; also see $pdf',
-    [sheet, page, pdf],
+    'Draw $photos like $sheet with $pdf',
+    [sheet, page, pdf, one, two],
   )
   let rows = await tool.run(call, g)
   await g.apply(rows)
@@ -102,8 +105,10 @@ test('a template naming an image sends it to the model before the prompt', async
       row.attachment,
     ]),
     [
-      [1, '@1', { artifact: vars.sheet, audience: 'model' }],
-      [2, 'Draw like @1; also see @3\n\nInputs: (none)\n', undefined],
+      [1, '@4', { artifact: vars.photos[0], audience: 'model' }],
+      [2, '@5', { artifact: vars.photos[1], audience: 'model' }],
+      [3, '@1', { artifact: vars.sheet, audience: 'model' }],
+      [4, 'Draw ["@4","@5"] like @1 with @3\n\nInputs: (none)\n', undefined],
     ],
   )
 })

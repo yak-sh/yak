@@ -14,7 +14,7 @@ let EID =
 
 let walk = (binding: Binding, see: (eid: string) => void, own: Set<string>) => {
   for (let eid of binding.entities) if (eid != null) see(eid)
-  for (let value of Object.values(binding.vars)) {
+  for (let value of Object.values(binding.vars).flat()) {
     if (typeof value == 'string' && (own.has(value) || EID.test(value))) {
       see(value)
     }
