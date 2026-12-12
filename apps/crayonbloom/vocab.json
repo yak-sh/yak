@@ -980,7 +980,7 @@
     "scene_checked": {
       "rule": true,
       "description": "Keep a checked illustration or request its correction.",
-      "match": "$take .scene_verdict, built.build=$build, +!drawing_taken; $build .build.for=$target; $target .scene_review; $keep .tool.name=coloring_keep; +call.to=$keep, +call.source=$take"
+      "match": "$take .built.build=$build, !built.artifact, +!drawing_taken; $build .build.for=$target; $target .scene_review; $keep .tool.name=coloring_keep; +call.to=$keep, +call.source=$take"
     }
   }
 }

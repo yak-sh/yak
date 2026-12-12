@@ -148,7 +148,11 @@ let fixture = async (preview = false) => {
     assert(call, 'the take was not asked to be kept')
     return await keep(db, app, take)
   }
-  let checked = async (target: string, fix = '', stale = false) => {
+  let checked = async (
+    target: string,
+    fix: string | null = '',
+    stale = false,
+  ) => {
     let build = crypto.randomUUID(), take = crypto.randomUUID()
     await db.apply([
       {
@@ -158,7 +162,7 @@ let fixture = async (preview = false) => {
       {
         entity: { eid: take },
         built: { build, inputs: 'check' },
-        scene_verdict: { fix },
+        ...fix === null ? {} : { scene_verdict: { fix } },
       },
     ])
     let [call] = await db.query(`.call.source=${take}&?call`)
@@ -592,6 +596,9 @@ test('a drifting scene redraws once from the originals and is checked again befo
   await f.drawn(page)
   await f.checked(page)
   assert((await f.desk.pages(book))[0].artwork)
+  await f.drawn(other.entity.eid)
+  assertEquals(await f.checked(other.entity.eid, null), { rejected: true })
+  assert((await f.desk.pages(book))[1].page_failed)
 })
 
 test('a failed scenery sheet can be retried without drawing the cast again', async () => {

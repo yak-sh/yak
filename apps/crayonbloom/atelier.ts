@@ -159,7 +159,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
       if (row.drawing?.rejected) {
         row.page_failed = {
           message:
-            'This drawing still differs from the story. Redraw it to try again.',
+            'We couldn’t confirm this drawing matches the story. Redraw it to try again.',
         }
       } else if (failed) {
         row.page_failed = {
