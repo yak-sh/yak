@@ -95,9 +95,20 @@ the studio. A different document needs its own approval.
 
 Only an approved document can be quoted. CrayonBloom sells the book through its
 own checkout and Lulu connection. The `print_service` row in
-[seed.json](seed.json) sets the coloring product and prices it at cost with zero
-margin. A paid order goes to the seller for review before submission to Lulu.
-Shipping dates are estimates.
+[seed.json](seed.json) sets the coloring product, and [offer.ts](offer.ts) sets
+the price: one first-copy price for every book and a lower price for each extra
+copy in the same order, and for every copy of a later "Order more copies".
+Copies in one order ship together, and shipping and tax pass through at Lulu's
+cost. The pricing page, FAQ and Copies field read the prices from offer.ts;
+`quote_print` in [vocab.json](vocab.json) states them too. A paid order goes to
+the seller for review before submission to Lulu. Shipping dates are estimates.
+
+[economics.ts](economics.ts) is CrayonBloom's financial model: the prices over
+measured costs (generation, Lulu's printing and shipping, Stripe, a refund
+reserve) and monthly fixed costs, with each number's source.
+`deno run -A apps/crayonbloom/economics.ts` prints it; the printed model is kept
+as the memory "CrayonBloom financial model" on the CrayonBloom project. Change a
+price or a measured cost here, then print it and save it there.
 
 ## Assistant commands
 
