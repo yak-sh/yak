@@ -1,7 +1,8 @@
 // What a printed CrayonBloom book costs a parent: one price for the first
 // copy of any book, and a lower one for each extra copy, whether in the
 // same order or every copy of a later one. Checkout, the pages and the financial model all read
-// these terms. Shipping and tax are added at Lulu's cost.
+// these terms. Shipping is added at Lulu's cost; Lulu's tax is part of
+// printing, and Michigan sales tax is added where @yaks/print/tax says.
 import type { Pricing } from '@yaks/print/pricing'
 
 export let pricing = {

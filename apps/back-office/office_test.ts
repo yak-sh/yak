@@ -229,3 +229,16 @@ test('someone who is not the shop’s editor is told, not shown an empty shop', 
   equal(o.names(), [])
   equal(o.text().includes('Only the shop’s owners and editors'), true)
 })
+
+test('sales tax shows each month’s sales by the state they shipped to', async () => {
+  let o = office()
+  await o.start()
+  await o.go('#taxes')
+  equal(o.names(), ['November 2026 · No address'])
+  equal(
+    o.text().includes(
+      '2 orders · Sales $146.00 · Shipping $0.00 · Sales tax $0.00 · Refunded $90.00',
+    ),
+    true,
+  )
+})

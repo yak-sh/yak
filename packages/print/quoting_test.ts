@@ -36,6 +36,7 @@ import type { Quote } from '@yaks/host/payments'
 import { AccessError, InputError } from './refusal.ts'
 import { type Print, ProviderError } from './lulu.ts'
 import type { Pricing } from './pricing.ts'
+import type { Registration } from './tax.ts'
 import { printDoc, printRules } from './vocab.ts'
 
 let manifest = { $defs: { ...printDoc.$defs, ...printRules.$defs } }
@@ -108,8 +109,9 @@ let fixture = async (
   {
     product = 'hardcover',
     sku = '',
-    tax = 150,
+    tax = 0,
     pricing = { margin: 2000, hardcover: 4999 } as Pricing,
+    registrations = [] as Registration[],
   } = {},
 ) => {
   let g = graph({
@@ -175,6 +177,7 @@ let fixture = async (
     },
     preview: false,
     pricing,
+    registrations,
     contact: 'printbound@yaks.app',
     // The seller's words for a receipt, with the shared book's cover.
     receipt: (_: unknown, shared?: { preview: string }) => ({
@@ -283,10 +286,10 @@ test('a shared link prices every level live at the buyer’s address and opens S
       l,
     ) => [l.shipping.name, l.total, l.shipping.estimate]),
     [
-      ['Standard', 4999 + 569 + 150, { minimum: 9, maximum: 13 }],
-      ['Priority mail', 4999 + 899 + 150, { minimum: 7, maximum: 10 }],
-      ['Expedited', 4999 + 1999 + 150, { minimum: 5, maximum: 7 }],
-      ['Express (fastest)', 4999 + 3574 + 150, { minimum: 3, maximum: 5 }],
+      ['Standard', 4999 + 569, { minimum: 9, maximum: 13 }],
+      ['Priority mail', 4999 + 899, { minimum: 7, maximum: 10 }],
+      ['Expedited', 4999 + 1999, { minimum: 5, maximum: 7 }],
+      ['Express (fastest)', 4999 + 3574, { minimum: 3, maximum: 5 }],
     ],
   )
   equal(await readShipping(ports, id, shipping.id), shipping)
@@ -321,7 +324,7 @@ test('a shared link prices every level live at the buyer’s address and opens S
       country: 'US',
     },
   })
-  equal(opened[0].total, 4999 + 3574 + 150)
+  equal(opened[0].total, 4999 + 3574)
   await assertRejects(
     () =>
       openCheckout(ports, crypto.randomUUID(), { seller }, urls, express.id),
@@ -375,7 +378,7 @@ test('a link sells extra copies in one parcel, and a paid book sells more at the
   let three = await quoteCheckout(ports, id, { ...denver, quantity: '3' })
   equal([three.quantity, three.subtotal], [3, 4900 + 2 * 2500])
   let [standard] = three.levels!
-  equal(standard.total, 4900 + 2 * 2500 + 569 + 150)
+  equal(standard.total, 4900 + 2 * 2500 + 569)
   await openCheckout(ports, id, { seller }, urls, standard.id)
   await assertRejects(
     () => reorderCheckout(ports, id, { document, preview }),
@@ -488,10 +491,13 @@ test('a commission waits for its paid edition, then sends only the accepted book
   equal((await readCheckout(ports, id))?.commission, true)
   let shipping = await quoteCheckout(ports, id, denver)
   let [level] = shipping.levels!
-  equal(level.total, 9900 + 569 + 150)
+  equal(level.total, 9900 + 569)
   equal(level.shipping.estimate, undefined)
   await openCheckout(ports, id, who, urls, level.id)
-  await assertRejects(() => completeCommission(ports, id, document), InputError)
+  await assertRejects(
+    () => completeCommission(ports, id, document),
+    InputError,
+  )
   let [row] = await ports.store.query<{ service_quote: { snapshot: string } }>(
     `.entity.eid=${level.id}`,
   )
@@ -682,7 +688,7 @@ test('a studio quote is priced by the scheduled step and read back with its deli
     arrival: object
   }
   equal([quote.total, quote.document, quote.arrival], [
-    5499 + 569 + 150,
+    5499 + 569,
     document,
     {
       earliest: '2026-12-18',
@@ -739,11 +745,11 @@ test('a quote prices the book as print cost plus the margin, at .99, above the h
       subtotal: number
       total: number
     }
-    equal([quote.subtotal, quote.total], [subtotal, subtotal + 569 + 150])
+    equal([quote.subtotal, quote.total], [subtotal, subtotal + 569])
   }
 })
 
-test('whole-dollar book prices carry through checkout while shipping and tax keep their cents', async () => {
+test('whole-dollar book prices carry through checkout while shipping keeps its cents', async () => {
   let pricing = {
     margin: 2000,
     hardcover: 4900,
@@ -767,12 +773,12 @@ test('whole-dollar book prices carry through checkout while shipping and tax kee
       subtotal: number
       total: number
     }
-    equal([quote.subtotal, quote.total], [subtotal, subtotal + 569 + 150])
+    equal([quote.subtotal, quote.total], [subtotal, subtotal + 569])
     let checkout = ports.checkout
     ports.checkout = (selected, ...args) => {
       equal([selected.subtotal, selected.total], [
         subtotal,
-        subtotal + 569 + 150,
+        subtotal + 569,
       ])
       return checkout(selected, ...args)
     }
@@ -792,7 +798,7 @@ test('a buyer’s assistant gets the priced quote and Lulu’s delivery estimate
     expires: string
   }
   equal([quote.total, quote.arrival, quote.expires], [
-    5499 + 569 + 150,
+    5499 + 569,
     {
       earliest: '2026-12-18',
       latest: '2026-12-22',
@@ -823,10 +829,10 @@ test('a quote asking no level lists each level Lulu ships the book at, and buys 
   equal(
     quote.levels.map((l) => [l.shipping.name, l.total, l.arrival]),
     [
-      ['Standard', 5499 + 569 + 150],
-      ['Priority mail', 5499 + 899 + 150],
-      ['Expedited', 5499 + 1999 + 150],
-      ['Express (fastest)', 5499 + 3574 + 150],
+      ['Standard', 5499 + 569],
+      ['Priority mail', 5499 + 899],
+      ['Expedited', 5499 + 1999],
+      ['Express (fastest)', 5499 + 3574],
     ].map((row, n) => {
       let [, earliest, latest] = Object.values(LEVELS)[n]
       return [...row, { earliest, latest, estimated_by: 'the printer' }]
@@ -864,7 +870,7 @@ test('a buyer’s quote the app has not priced in time answers pending, for quot
   )
 })
 
-test('a seller who prices at cost passes Lulu’s book price, shipping and tax through to the cent', async () => {
+test('a seller who prices at cost passes Lulu’s book price, its tax in it, and shipping through to the cent', async () => {
   let { ask, document, g } = await fixture(() => Promise.resolve(414), {
     product: 'coloring',
     tax: 20,
@@ -878,9 +884,9 @@ test('a seller who prices at cost passes Lulu’s book price, shipping and tax t
     total: number
   }
   equal([quote.subtotal, quote.shipping.cents, quote.tax, quote.total], [
-    414,
+    434,
     569,
-    20,
+    0,
     1003,
   ])
   await ask('purchase', { quote: quote.id, document }, who)
@@ -908,6 +914,37 @@ test('a seller who prices at cost passes Lulu’s book price, shipping and tax t
       }),
     InputError,
   )
+})
+
+// Lulu's own tax is part of printing: the book's price takes it in, here at
+// the hardcover floor, and the buyer sees no tax for it.
+test('Michigan books carry 6% sales tax, shipping left out, from the day the seller collects it there', async () => {
+  for (
+    let [from, state, printer, tax] of [
+      ['2026-12-01', 'MI', 0, 294],
+      ['2026-12-10', 'MI', 150, 0],
+      [undefined, 'MI', 150, 0],
+      ['2026-12-01', 'OH', 150, 0],
+    ] as const
+  ) {
+    let { ask, document } = await fixture(() => Promise.resolve(1860), {
+      tax: printer,
+      pricing: { margin: 0, hardcover: 4900 },
+      registrations: [{ state: 'MI', bps: 600, from }],
+    })
+    let quote = await ask(
+      'quote',
+      order(document, {
+        address: { ...address, state_code: state },
+      }),
+      who,
+    ) as { subtotal: number; tax: number; total: number }
+    equal([quote.subtotal, quote.tax, quote.total], [
+      4900,
+      tax,
+      4900 + 569 + tax,
+    ])
+  }
 })
 
 test('a studio quote refuses an incomplete address before anything is scheduled', async () => {

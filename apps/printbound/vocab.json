@@ -453,7 +453,7 @@
     },
     "quote": {
       "tool": true,
-      "description": "Price the prepared book for a quantity and a shipping address in the lower 48 US states, the only addresses PrintBound ships to, at every shipping level the printer ships it at there, slowest and cheapest first: Standard, Priority mail, Expedited, Express. Each copy after the first costs much less, and the copies ship together in one parcel, so ask the customer how many copies they want before quoting: people give extras to grandparents and friends. A customer who has already bought this book pays the extra-copy price for every copy, so quote it again whenever they want more. Returns the book's price (`subtotal` in cents), the quote's expiry, and `levels`: for each, its own quote `id`, its `shipping{id, name, cents}`, `tax`, `total` in cents, and the printer's estimate of when the book arrives by it (`arrival{earliest, latest, estimated_by}`). Show the customer every level as a table of its total and estimated delivery, and let them choose one; buy it with purchase and that level's `id`. Each estimate is the printer's, not PrintBound's promise: when a book arrives is up to the printer and the carrier, so tell the customer the dates are estimates and never promise a delivery date, such as before a holiday. If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
+      "description": "Price the prepared book for a quantity and a shipping address in the lower 48 US states, the only addresses PrintBound ships to, at every shipping level the printer ships it at there, slowest and cheapest first: Standard, Priority mail, Expedited, Express. Each copy after the first costs much less, and the copies ship together in one parcel, so ask the customer how many copies they want before quoting: people give extras to grandparents and friends. A customer who has already bought this book pays the extra-copy price for every copy, so quote it again whenever they want more. Returns the book's price (`subtotal` in cents), the quote's expiry, and `levels`: for each, its own quote `id`, its `shipping{id, name, cents}`, `subtotal`, `tax` (sales tax, charged only on books shipped to Michigan, else 0), `total` in cents, and the printer's estimate of when the book arrives by it (`arrival{earliest, latest, estimated_by}`). Show the customer every level as a table of its total and estimated delivery, and let them choose one; buy it with purchase and that level's `id`. Each estimate is the printer's, not PrintBound's promise: when a book arrives is up to the printer and the carrier, so tell the customer the dates are estimates and never promise a delivery date, such as before a holiday. If PrintBound is still pricing it, the answer is `{id, pending: true}`: read it with quote_status.",
       "revision": "2",
       "floor": "person",
       "input": {
@@ -517,7 +517,7 @@
       ],
       "worker": "/service/quote",
       "service": {
-        "pricing": "An exact printing, shipping and tax quote for every shipping level is returned before checkout."
+        "pricing": "An exact price with shipping and any sales tax for every shipping level is returned before checkout."
       }
     },
     "quote_status": {

@@ -205,7 +205,7 @@ export let quotedSale = (
   key: q.id,
   lines: [
     { name: `${q.name} × ${q.quantity}`, cents: q.subtotal, qty: 1 },
-    ...(q.tax ? [{ name: 'Tax', cents: q.tax, qty: 1 }] : []),
+    ...(q.tax ? [{ name: 'Sales tax', cents: q.tax, qty: 1 }] : []),
   ],
   currency: q.currency,
   bps: at.bps,
@@ -322,6 +322,7 @@ export let quotedOrder = (q: Quote, paid: Paid) => {
     quantity: q.quantity,
     currency: q.currency,
     ...(q.shippingOptions ? collectedOrder(q, paid) : {
+      destination: q.destination,
       shipping_cents: q.shipping.cents,
       tax_cents: q.tax,
     }),
@@ -417,7 +418,7 @@ export let quotedLetter = (
       block(
         `| ${cell(q.name)} × ${q.quantity} | ${subtotal} |`,
         rate && `| Shipping: ${cell(rate.name)} | ${cost(rate.cents)} |`,
-        `| Tax | ${cost(order.tax_cents)} |`,
+        order.tax_cents > 0 && `| Sales tax | ${cost(order.tax_cents)} |`,
         `| **Total paid** | **${cost(order.total_cents)}** |`,
       ),
       where && block('**Ships to**', ...where),

@@ -1,7 +1,8 @@
 /**
  * What the back office reads off a shop's rows, as pure functions: an order's
  * money, its lines, who bought it, what is left to refund, the other words its
- * entity carries, and the shop's customers as the people on its orders. The
+ * entity carries, the shop's customers as the people on its orders, and its
+ * sales by month and state for a sales-tax return. The
  * rows are the platform's `product`, `order` and `refund_request`
  * (https://yaks.app/docs/selling.md).
  *
@@ -103,6 +104,41 @@ export let lines = (row, products = []) => {
       product: i.product,
     }
   })
+}
+
+/** What a sales-tax return asks of the shop's orders: for each month and
+ * the state each order shipped to, how many orders, their sales (what the
+ * goods sold for, shipping and tax left out), shipping, the sales tax
+ * collected and what was refunded. The newest month first, its states in
+ * order; an order with no delivery address is under state ''. */
+/// let shipped = (at, state, total_cents, shipping_cents, tax_cents, refunded_cents) => ({ created: { at }, order: { total_cents, shipping_cents, tax_cents, refunded_cents, ...state && { destination: { address: { state } } } } })
+/// taxes([shipped('2026-12-03T10:00:00Z', 'MI', 5763, 569, 294), shipped('2026-12-20T10:00:00Z', 'MI', 5763, 569, 294, 5763), shipped('2026-12-04T10:00:00Z', 'OH', 5469, 569, 0), shipped('2026-11-30T10:00:00Z', '', 2800)])
+///   -> [{ month: '2026-12', state: 'MI', orders: 2, sales: 9800, shipping: 1138, tax: 588, refunded: 5763 }, { month: '2026-12', state: 'OH', orders: 1, sales: 4900, shipping: 569, tax: 0, refunded: 0 }, { month: '2026-11', state: '', orders: 1, sales: 2800, shipping: 0, tax: 0, refunded: 0 }]
+export let taxes = (rows) => {
+  let by = new Map()
+  for (let row of rows) {
+    let o = row.order
+    if (!o) continue
+    let month = (row.created?.at ?? '').slice(0, 7)
+    let state = String(o.destination?.address?.state ?? '').toUpperCase()
+    let key = `${month} ${state}`
+    let t = by.get(key) ??
+      { month, state, orders: 0, sales: 0, shipping: 0, tax: 0, refunded: 0 }
+    let shipping = o.shipping_cents ?? 0, tax = o.tax_cents ?? 0
+    t.orders++
+    t.sales += (o.total_cents ?? 0) - shipping - tax
+    t.shipping += shipping
+    t.tax += tax
+    t.refunded += o.refunded_cents ?? 0
+    by.set(key, t)
+  }
+  return [...by.values()].sort((a, b) =>
+    a.month == b.month
+      ? (a.state < b.state ? -1 : 1)
+      : a.month < b.month
+      ? 1
+      : -1
+  )
 }
 
 // What every row carries, and what the back office shows of an order itself.

@@ -26,11 +26,15 @@ What it shows is the platform's words every store has (docs/selling.md):
   for an amount or all that is left. Only the shop's editors may.
 - **Customers**: the people on orders, by email (or the person a quote was for),
   with their orders and what they spent.
+- **Sales tax**: each month's orders by the state they shipped to
+  (`order.destination`), with their sales (the total less `shipping_cents` and
+  `tax_cents`), shipping, the sales tax collected and refunds, to copy into a
+  sales-tax return.
 - **Products**: `product{price_cents, sizes, stock, image}`, edited with the
   data editor's row form (@yaks/data-editor/form).
 
-Orders, refunds and customers are the shop's editors' alone; anyone else is told
-so.
+Orders, refunds, customers and sales tax are the shop's editors' alone; anyone
+else is told so.
 
 | File             | What it holds                                                     |
 | ---------------- | ----------------------------------------------------------------- |

@@ -38,6 +38,11 @@ let stock = (name: string, product: string, pages: number, copy: number) => ({
 export let printbound: Venture = {
   name: 'PrintBound',
   pricing,
+  printerTax: {
+    rate: 0.07,
+    source:
+      'assumed: near the average US state and local rate; Lulu charges each address its state’s rate, on shipping too where that state taxes it',
+  },
   fee: {
     rate: 0.029,
     fixed: 30,

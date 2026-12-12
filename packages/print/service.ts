@@ -22,6 +22,7 @@ import type { Store } from '@yaks/store'
 import { allowed } from '@yaks/store/caller'
 import { shipping } from './layout.ts'
 import { each, price, type Pricing, unit } from './pricing.ts'
+import type { Registration } from './tax.ts'
 import { leveled, levelQuotes, queue, type Quoting, settle } from './quotes.ts'
 import { priceCheckout, receiveCheckout } from './shared-checkout.ts'
 import type { Commission } from './commission.ts'
@@ -59,6 +60,8 @@ export type ServicePorts = Fulfillment & {
   sleep: (ms: number) => Promise<void>
   preview: boolean
   pricing: Pricing
+  /** The states the seller collects sales tax in (./tax.ts). */
+  registrations: Registration[]
   contact: string
   /** What the buyer's receipt says of a book, in the seller's words, with
    * its cover when the edition `document` is shared at `preview`. */

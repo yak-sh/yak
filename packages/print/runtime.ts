@@ -20,6 +20,7 @@ import { advance, type Draft, type PageSource, start } from './document.ts'
 import { type ServicePorts } from './service.ts'
 import { InputError } from './refusal.ts'
 import { price, type Pricing } from './pricing.ts'
+import { REGISTRATIONS } from './tax.ts'
 import { checkoutRate } from './shared-checkout.ts'
 import { accepted } from './commission.ts'
 
@@ -241,13 +242,12 @@ let checkDelivery = async (
     let cost = await printer.quote(print)
     let expected = price(
       pricing,
-      cost.subtotal - cost.shipping,
+      cost.subtotal - cost.shipping + cost.tax,
       product,
       print.quantity,
       undefined,
       cost.fee,
-    ) +
-      cost.shipping + cost.tax
+    ) + cost.shipping
     let shortfall = expected - paid
     let blocked = shortfall > 300 || cost.total > paid
     return {
@@ -515,6 +515,7 @@ export let runtime = async (
     now,
     preview,
     pricing,
+    registrations: REGISTRATIONS,
     contact: settings.contact,
     receipt: (manifest, shared): QuoteReceipt => {
       let spec = products[manifest.specification.id]

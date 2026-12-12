@@ -312,7 +312,6 @@ test("a quoted sale's receipt reads as a receipt: the book, each amount, where i
       '**The Little Lighthouse**\n9×7 premium hardcover',
       '| The Little Lighthouse × 1 | $20.00 |\n' +
       '| Shipping: Air | $12.50 |\n' +
-      '| Tax | $0.00 |\n' +
       '| **Total paid** | **$32.50** |',
       '**Ships to**\nAna\n1 Main St\nAustin, TX 78701',
       '**What happens next**\n' +
@@ -363,7 +362,7 @@ test('a stored quote can omit zero cents from the book line without changing any
       [
         `| My book × 2 | ${book} |`,
         '| Shipping: Ground | $5.00 |',
-        '| Tax | $2.00 |',
+        '| Sales tax | $2.00 |',
         `| **Total paid** | **${total}** |`,
       ],
     )

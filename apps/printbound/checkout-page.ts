@@ -209,7 +209,11 @@ let Levels = ({ at, levels, cost, custom }: {
           ),
         )
       ),
-      h(Form.Hint, {}, 'Each total includes the books, shipping and tax.'),
+      h(
+        Form.Hint,
+        {},
+        'Each total includes the books, shipping and any sales tax.',
+      ),
     ),
     h(
       Notice,
@@ -266,7 +270,7 @@ let Shipping = ({ at, asked, cost, custom, each, copies }: {
       Notice,
       {},
       custom
-        ? 'We ship to the lower 48 states. Enter the delivery address to see shipping and tax.'
+        ? 'We ship to the lower 48 states. Enter the delivery address to see shipping and any sales tax.'
         : 'Enter the address the book goes to, in the U.S., for its shipping prices and delivery dates.',
     ),
     refused,
@@ -286,7 +290,9 @@ let Bar = ({ book, at, asked }: {
   let cost = (cents: number) => money(cents, book.currency)
   let shipping = asked.shipping
   let [first] = shipping?.levels ?? []
-  let subtotal = book.commission ? 'Plus shipping and tax' : 'Plus shipping'
+  let subtotal = book.commission
+    ? 'Plus shipping and any sales tax'
+    : 'Plus shipping'
   let price = cost(
     shipping?.subtotal ?? book.subtotal ??
       extra(book.manifest.specification.id),

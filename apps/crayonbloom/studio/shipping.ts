@@ -111,8 +111,8 @@ let Options = ({ quote }: { quote: Priced }) => {
         quote.quantity && quote.subtotal != null
           ? `${quote.quantity} ${quote.quantity === 1 ? 'copy' : 'copies'} · ${
             cost(quote.subtotal)
-          } before shipping and tax`
-          : 'Total with shipping and tax',
+          } before shipping and any sales tax`
+          : 'Total with shipping and any sales tax',
       ),
       levels.map(({ id, shipping, arrival, total, tax }, index) =>
         h(
@@ -133,8 +133,10 @@ let Options = ({ quote }: { quote: Priced }) => {
             h(
               Check.Note,
               {},
-              shipping.cents != null && tax != null &&
-                `${cost(shipping.cents)} shipping · ${cost(tax)} tax`,
+              shipping.cents != null &&
+                `${cost(shipping.cents)} shipping${
+                  tax ? ` · ${cost(tax)} sales tax` : ''
+                }`,
               arrival &&
                 [
                   h('br', {}),
@@ -228,7 +230,7 @@ export let Shipping = ({ book }: { book: Book }) => {
             h(
               Card.Sub,
               {},
-              'See the total with shipping and tax before you pay.',
+              'See the total with shipping and any sales tax before you pay.',
             ),
             form,
           ],

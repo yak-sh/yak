@@ -27,8 +27,8 @@ The editor retrieves the last sheet shown and its swatch through the paid brief.
 A photo order can be revised by returning to the conversation and continuing to
 shipping again until the payment page opens. Then its story and originals are
 fixed. The price and print format come from `offer.ts`. The shared checkout
-quotes shipping and tax before the customer pays. Settlement adds the order to
-the editor’s `custom_books` list and notifies hello@printbound.net.
+quotes shipping and any sales tax before the customer pays. Settlement adds the
+order to the editor’s `custom_books` list and notifies hello@printbound.net.
 [Making a picture book](../../.claude/skills/printbound-redraw/SKILL.md) covers
 writing, illustration, corrections and publishing a prepared edition.
 

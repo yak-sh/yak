@@ -1,7 +1,8 @@
 /**
  * The back office drawn in a page: a shop's orders, each order with what it
  * sold, who bought it, what else its shop keeps on it and its refunds, the
- * shop's customers, and its products, edited with the data editor's row form
+ * shop's customers, its sales by month and state for a sales-tax return, and
+ * its products, edited with the data editor's row form
  * (@yaks/data-editor/form). `shop` is the store it runs: `store(env.STORE)`
  * from `./api/client.js`, the store this app is attached to. The route is the
  * location's hash.
@@ -28,6 +29,7 @@ import {
   others,
   said,
   states,
+  taxes,
 } from './shop.js'
 
 let ORDERS = `.order&*&.order=-created.at&.limit=${MAX}`
@@ -101,6 +103,7 @@ export let open = ({ root, shop, view, files, home, uuid }) => {
       tab('orders', 'Orders'),
       tab('customers', 'Customers'),
       tab('products', 'Products'),
+      tab('taxes', 'Sales tax'),
     )
   }
 
@@ -166,6 +169,68 @@ export let open = ({ root, shop, view, files, home, uuid }) => {
           : null,
       ),
     )
+  }
+
+  // A sales-tax return's figures: each month's sales by the state they
+  // shipped to, with the tax collected, to copy into the return.
+  let taxed = async () => {
+    let at = drawn
+    if (!await editors()) return
+    let rows = await shop.query(ORDERS)
+    if (at != drawn) return
+    let months = taxes(rows)
+    let cur = rows.find((r) => r.order?.currency)?.order.currency
+    let month = (m) =>
+      m
+        ? new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        })
+        : 'Undated'
+    paint(card(
+      heading('Sales tax'),
+      h(
+        'p',
+        { class: 'Card_Sub' },
+        'Each month’s sales by the state they shipped to. Sales are what the goods sold for, without shipping or tax.',
+      ),
+      months.length
+        ? h(
+          'ul',
+          { class: 'Rows' },
+          months.map((t) =>
+            h(
+              'li',
+              { class: 'Rows_Item' },
+              h(
+                'div',
+                { class: 'Rows_Main' },
+                h(
+                  'span',
+                  { class: 'Rows_Name' },
+                  `${month(t.month)} · ${t.state || 'No address'}`,
+                ),
+                h(
+                  'span',
+                  { class: 'Rows_Meta' },
+                  ...joined([
+                    `${t.orders} ${t.orders == 1 ? 'order' : 'orders'}`,
+                    `Sales ${money(t.sales, cur)}`,
+                    `Shipping ${money(t.shipping, cur)}`,
+                    `Sales tax ${money(t.tax, cur)}`,
+                    t.refunded ? `Refunded ${money(t.refunded, cur)}` : null,
+                  ]),
+                ),
+              ),
+            )
+          ),
+        )
+        : h('p', {}, 'No orders yet.'),
+      rows.length == MAX
+        ? h('p', { class: 'Form_Hint' }, `From the newest ${MAX} orders.`)
+        : null,
+    ))
   }
 
   let order = async (eid) => {
@@ -484,6 +549,8 @@ export let open = ({ root, shop, view, files, home, uuid }) => {
       ? orders(null, decodeURIComponent(arg))
       : name == 'products'
       ? products()
+      : name == 'taxes'
+      ? taxed()
       : name == 'product' && arg
       ? product(arg == 'new' ? undefined : arg)
       : orders(name == 'orders' ? arg : null)

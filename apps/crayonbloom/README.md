@@ -98,10 +98,12 @@ own checkout and Lulu connection. The `print_service` row in
 [seed.json](seed.json) sets the coloring product, and [offer.ts](offer.ts) sets
 the price: one first-copy price for every book and a lower price for each extra
 copy in the same order, and for every copy of a later "Order more copies".
-Copies in one order ship together, and shipping and tax pass through at Lulu's
-cost. The pricing page, FAQ and Copies field read the prices from offer.ts;
-`quote_print` in [vocab.json](vocab.json) states them too. A paid order goes to
-the seller for review before submission to Lulu. Shipping dates are estimates.
+Copies in one order ship together, and shipping passes through at Lulu's cost.
+Lulu's tax is part of printing, and Michigan sales tax is added on books shipped
+there ([@yaks/print/tax](../../packages/print/tax.ts)). The pricing page, FAQ
+and Copies field read the prices from offer.ts; `quote_print` in
+[vocab.json](vocab.json) states them too. A paid order goes to the seller for
+review before submission to Lulu. Shipping dates are estimates.
 
 [economics.ts](economics.ts) is CrayonBloom's financial model: the prices over
 measured costs (generation, Lulu's printing and shipping, Stripe, a refund

@@ -471,7 +471,7 @@ let Quote = ({ quote: q, on }: { quote: Quoted; on: Does }) =>
         h(
           Form.Hint,
           {},
-          'Each price is the total: printing, shipping and tax.',
+          'Each price is the total: the book, shipping and any sales tax.',
         ),
       ),
       h(

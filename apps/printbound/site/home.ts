@@ -21,7 +21,7 @@ let MAKE = 'Help me make a book with PrintBound.'
 
 let HEAD = 'PrintBound — Custom picture books and book printing'
 let DESCRIPTION =
-  `Make your child, pet or grandparent the star of a ${custom.pages}-page hardcover picture book for ${CUSTOM} plus shipping and tax, with extra copies ${EXTRA} each. Or print a book from a PDF, ChatGPT or Claude.`
+  `Make your child, pet or grandparent the star of a ${custom.pages}-page hardcover picture book for ${CUSTOM} plus shipping and any sales tax, with extra copies ${EXTRA} each. Or print a book from a PDF, ChatGPT or Claude.`
 
 // What an engine reads of the page: no ratings or review counts until there
 // are some.
@@ -243,7 +243,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             Hero.Note,
             {},
             h('strong', {}, CUSTOM),
-            ` plus shipping and tax. Extra copies ${EXTRA} each, to give to grandparents. No AI account needed.`,
+            ` plus shipping and any sales tax. Extra copies ${EXTRA} each, to give to grandparents. No AI account needed.`,
             h(
               'span',
               {},
@@ -588,7 +588,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
         h(
           Band.Note,
           {},
-          'Prices are for your first copy. Each extra copy costs less, whether you order it with the first or later. Order copies together to share shipping. Shipping and tax are extra. We ship to the lower 48 US states. You see the total before you pay.',
+          'Prices are for your first copy. Each extra copy costs less, whether you order it with the first or later. Order copies together to share shipping. Shipping and any sales tax are extra. We ship to the lower 48 US states. You see the total before you pay.',
         ),
       ),
     ),

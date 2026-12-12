@@ -21,7 +21,8 @@
     "./illustration": "./illustration.ts",
     "./photos": "./photos.ts",
     "./photo-client": "./photo-client.ts",
-    "./economics": "./economics.ts"
+    "./economics": "./economics.ts",
+    "./tax": "./tax.ts"
   },
   "runs": {
     "./spark": [
@@ -76,6 +77,9 @@
       "browser"
     ],
     "./economics": [
+      "browser"
+    ],
+    "./tax": [
       "browser"
     ]
   },

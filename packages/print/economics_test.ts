@@ -17,6 +17,7 @@ let venture = (making = 300, monthly = 1000): Venture => ({
     extra: { margin: 300, paperback: 800 },
     wholeDollars: true,
   },
+  printerTax: { rate: 0, source },
   fee: { rate: 0.029, fixed: 30, source },
   reserve: { rate: 0.05, source },
   monthly: [{ name: 'Hosting', cents: monthly, source }],
@@ -62,6 +63,12 @@ test('a fixed first-copy price holds for the first order only, and the platform 
     fee: { rate: 0.029, fixed: 30, bps: 100, source },
   }
   equal(order(shared, book, 1).fee - order(venture(), book, 1).fee, 25)
+})
+
+test('Lulu’s tax on printing and shipping is part of printing, out of the margin at a floor price', () => {
+  let taxed = { ...venture(), printerTax: { rate: 0.1, source } }
+  let [plain, paid] = [order(venture(), book, 1), order(taxed, book, 1)]
+  equal([paid.price, paid.print, plain.margin - paid.margin], [2000, 600, 100])
 })
 
 test('shipping past the quoted parcels grows by its last step', () => {

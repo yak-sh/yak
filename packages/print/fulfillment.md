@@ -10,32 +10,34 @@ checkpoints through bounded scheduled commands. `document_status` returns a
 manifest only after all pages and PDFs pass inspection. Failed source reads
 retain completed checkpoints; resuming can renew tickets for the same immutable
 artwork. Quotes bind that UUID, document revision, quantity, full destination
-with shipping phone, shipping level, subtotal, tax and total. The platform
-issues the immutable quote and creates the app's own checkout; a caller cannot
-replace its price or destination. Expired unpaid quotes stop scheduling work. A
-verified platform payment restarts its order even if the callback arrives after
-expiry.
+with shipping phone, shipping level, subtotal, tax and total. The subtotal is
+priced from Lulu's charge with its tax, which is part of printing; `tax` is only
+the sales tax the seller collects, in a state it is registered in
+([tax.ts](tax.ts)). The platform issues the immutable quote and creates the
+app's own checkout; a caller cannot replace its price or destination. Expired
+unpaid quotes stop scheduling work. A verified platform payment restarts its
+order even if the callback arrives after expiry.
 
 A quote asking one shipping level answers that level's quote. A quote asking
 none answers `levels`: a quote for each level Lulu ships the book at to that
-address, slowest first, each with its own `id`, `shipping`, `tax` and `total`,
-beside what they share (the book's `subtotal`, destination and expiry). The
-buyer chooses one and `purchase` buys it by that level's `id`; the request's own
-id buys nothing until a level is chosen. Every level carries Lulu's
-`arrival{earliest, latest}`, read from `/shipping-options/`, and answers it with
-`estimated_by: 'Lulu'`: the dates are Lulu's estimate, never the seller's
-promise. Its `shipping.estimate{minimum, maximum}` counts them as days from the
-quote, which the platform hands Stripe as the rate's delivery estimate. A level
-Lulu doesn't offer is refused with the levels it does. A buyer holds no role on
-the space, so the platform will not let their request call out through the Lulu
-connection: every quote is asked for by recording `print_quoting`, once their
-document and destination check out, and the scheduled `print_quote_step` prices
-it as the app. `quote` does that and waits for the price, up to 4 seconds by the
-clock, inside the shortest time the platform gives an app's worker to answer a
-caller. An assistant gets the quote in one call when it is ready in time;
-otherwise the command answers `{id, pending: true}` while the scheduled pricing
-step continues. The studio asks with `quote_request` and polls. `quote_status`
-reads the quote, or the reason it could not be priced.
+address, slowest first, each with its own `id`, `shipping`, `subtotal`, `tax`
+and `total`, beside what they share (the book's `subtotal`, destination and
+expiry). The buyer chooses one and `purchase` buys it by that level's `id`; the
+request's own id buys nothing until a level is chosen. Every level carries
+Lulu's `arrival{earliest, latest}`, read from `/shipping-options/`, and answers
+it with `estimated_by: 'Lulu'`: the dates are Lulu's estimate, never the
+seller's promise. Its `shipping.estimate{minimum, maximum}` counts them as days
+from the quote, which the platform hands Stripe as the rate's delivery estimate.
+A level Lulu doesn't offer is refused with the levels it does. A buyer holds no
+role on the space, so the platform will not let their request call out through
+the Lulu connection: every quote is asked for by recording `print_quoting`, once
+their document and destination check out, and the scheduled `print_quote_step`
+prices it as the app. `quote` does that and waits for the price, up to 4 seconds
+by the clock, inside the shortest time the platform gives an app's worker to
+answer a caller. An assistant gets the quote in one call when it is ready in
+time; otherwise the command answers `{id, pending: true}` while the scheduled
+pricing step continues. The studio asks with `quote_request` and polls.
+`quote_status` reads the quote, or the reason it could not be priced.
 
 A shared checkout link (`shared-checkout.ts`) sells one copy of an edition an
 editor shared, at a book price fixed from their quotes. The buyer gives their US

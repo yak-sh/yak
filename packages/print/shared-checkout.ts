@@ -65,10 +65,12 @@ export type Paid = {
   destination?: Shipping
 }
 
-/** A level a book ships to the buyer's address at, bought by its quote id. */
+/** A level a book ships to the buyer's address at, bought by its quote id:
+ * the books, shipping, and the sales tax the seller collects (./tax.ts). */
 export type ShippingLevel = {
   id: string
   shipping: ShippingRate
+  subtotal: number
   tax: number
   total: number
   arrival: Arrival

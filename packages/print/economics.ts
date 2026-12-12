@@ -27,12 +27,15 @@ export type Offer = {
 }
 
 /** A venture's terms and costs: its pricing as checkout applies it, the
- * card fee on each charge and the platform's share in basis points (none
- * for a house space), the share of sales held for refunds and
- * reprints, and what it pays each month whatever it sells. */
+ * share of Lulu's charge Lulu adds in tax, part of printing outside a state
+ * the venture collects sales tax in (@yaks/print/tax), the card fee on each
+ * charge and the platform's share in basis points (none for a house
+ * space), the share of sales held for refunds and reprints, and what it
+ * pays each month whatever it sells. */
 export type Venture = {
   name: string
   pricing: Pricing
+  printerTax: { rate: number; source: string }
   fee: { rate: number; fixed: number; bps?: number; source: string }
   reserve: { rate: number; source: string }
   monthly: (Sourced & { name: string })[]
@@ -80,7 +83,11 @@ export let order = (
   copies: number,
   later = false,
 ): Order => {
-  let print = offer.print.order + offer.print.copy * copies
+  let shipping = postage(offer.shipping.cents, copies)
+  // Lulu's tax on its whole charge is part of printing, which the price is
+  // made from, as checkout makes it.
+  let charge = offer.print.order + offer.print.copy * copies
+  let print = charge + Math.round((charge + shipping) * venture.printerTax.rate)
   let sale = price(
     venture.pricing,
     print,
@@ -95,7 +102,6 @@ export let order = (
       : offer.first,
     offer.print.order,
   )
-  let shipping = postage(offer.shipping.cents, copies)
   let making = later ? 0 : offer.making.cents
   let card = fee(venture.fee, sale + shipping)
   let reserve = Math.round(sale * venture.reserve.rate)
@@ -220,7 +226,9 @@ export let markdown = (venture: Venture, counts = [1, 2, 3]): string => {
   let bad = losses(venture)
   return [
     `# ${venture.name} financial model`,
-    `Every amount is per order, in US dollars. Margin is the price less making, printing, the fees on the whole charge and the refund reserve; the buyer pays shipping and tax at cost.`,
+    `Every amount is per order, in US dollars. Margin is the price less making, printing, the fees on the whole charge and the refund reserve; the buyer pays shipping at cost. Printing includes the tax Lulu charges on printing and shipping, ${
+      percent(venture.printerTax.rate)
+    }, ${venture.printerTax.source}: everywhere but Michigan it is our cost and the buyer sees no tax. A Michigan buyer pays Michigan's 6% sales tax on the books, which we collect and remit, from the day Lulu stops charging its tax there; the back office's Sales tax page gives each month's figures for the return.`,
     `Fees: ${percent(fee.rate)} + ${dollars(fee.fixed)}${
       fee.bps ? ` and the platform's ${percent(fee.bps / 10000)}` : ''
     }, ${fee.source}. Refund reserve: ${

@@ -6,6 +6,7 @@ import { shipping } from './layout.ts'
 import type { Arrival, Level, Print } from './lulu.ts'
 import { InputError } from './refusal.ts'
 import type { Prepared, ServicePorts } from './service.ts'
+import { salesTax } from './tax.ts'
 
 let words = (level: string) => shipping[level] ?? level
 let either = (all: string[]) =>
@@ -45,8 +46,8 @@ export type Sold = {
   print: Print
   /** What the buyer's receipt says of it. */
   receipt: QuoteReceipt
-  /** What the copies sell for, from what Lulu charges to print them,
-   * `fee` of it Lulu's once an order. */
+  /** What the copies sell for, from what Lulu charges to print them, its
+   * tax included, `fee` of it Lulu's once an order. */
   subtotal: (cost: number, fee: number) => number
   expires: string
   /** The shared checkout its quotes are bought through. */
@@ -77,8 +78,18 @@ export let levelQuotes = async (
   return Promise.all(chosen.map(async ({ level, arrival }) => {
     let at = { ...print, shipping: level }
     let cost = await ports.printer.quote(at)
-    let items = sold.subtotal(cost.subtotal - cost.shipping, cost.fee ?? 0)
     let a = at.address
+    // The printer's tax is part of what printing costs (./tax.ts).
+    let subtotal = sold.subtotal(
+      cost.subtotal - cost.shipping + cost.tax,
+      cost.fee ?? 0,
+    )
+    let tax = salesTax(
+      ports.registrations,
+      a.state_code ?? '',
+      ports.now(),
+      subtotal,
+    )
     let quote: Fixed = {
       id: crypto.randomUUID(),
       buyer: sold.buyer,
@@ -110,9 +121,9 @@ export let levelQuotes = async (
           estimate: within(ports.now(), arrival),
         },
       },
-      subtotal: items,
-      tax: cost.tax,
-      total: items + cost.shipping + cost.tax,
+      subtotal,
+      tax,
+      total: subtotal + cost.shipping + tax,
       expires: sold.expires,
       receipt: sold.receipt,
     }
@@ -133,7 +144,9 @@ export let levelQuotes = async (
   }))
 }
 
-/** Quotes at several levels as one answer, each level bought by its id. */
+/** Quotes at several levels as one answer, each level bought by its id.
+ * `subtotal` is the first level's books. Each level carries its own, since
+ * the printer's tax, part of printing, can differ where shipping is taxed. */
 export type Levels =
   & Pick<
     Fixed,
@@ -147,7 +160,10 @@ export type Levels =
     | 'expires'
   >
   & {
-    levels: Pick<Leveled, 'id' | 'shipping' | 'tax' | 'total' | 'arrival'>[]
+    levels: Pick<
+      Leveled,
+      'id' | 'shipping' | 'subtotal' | 'tax' | 'total' | 'arrival'
+    >[]
   }
 
 export let leveled = (quotes: Leveled[]): Levels => {
@@ -161,9 +177,10 @@ export let leveled = (quotes: Leveled[]): Levels => {
     destination: first.destination,
     subtotal: first.subtotal,
     expires: first.expires,
-    levels: quotes.map(({ id, shipping, tax, total, arrival }) => ({
+    levels: quotes.map(({ id, shipping, subtotal, tax, total, arrival }) => ({
       id,
       shipping,
+      subtotal,
       tax,
       total,
       arrival,
