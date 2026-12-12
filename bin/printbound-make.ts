@@ -35,7 +35,7 @@ let layout = [
   'The cover is one continuous scene. Describe the action on the front and a quiet, wordless motif from that scene extending onto the back.',
   continuity,
   'Return only JSON in this shape. Each acting key is a cast name.',
-  '{"world":"recurring places and objects","cast":{"name":"distinctive features and outfit"},"front":{"words":"title","scene":"…","acting":{"name":["pose","expression"]}},"back":"decorative motif","pages":[{"scene":"…","words":"exact passage","acting":{"name":["pose","expression"]}}]}',
+  '{"world":"recurring places and objects","cast":{"name":"distinctive features and outfit"},"front":{"words":"title","scene":"…","acting":{"name":["pose","expression"]}},"back":"wordless decorative motif continuing the front scene with matching object designs","pages":[{"scene":"…","words":"exact passage","acting":{"name":["pose","expression"]}}]}',
   `Give exactly ${custom.pages} interior pages in reading order, each with words to letter into the picture.`,
 ].join('\n\n')
 

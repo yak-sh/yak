@@ -16,7 +16,7 @@ export const continuity: string =
 export let scenery = (plan: string): string =>
   [
     'Make one wordless reference sheet for the illustrator. Use the technique of image 1 and the scale of the cast in image 2. Use the light in the plan. Leave out the cast and the swatch subjects. Keep the margins clear of characters and lettering.',
-    'Show the recurring places with their landmarks, and clear close views of the recurring objects. Make their shapes, proportions and connections easy to copy. Show each design once. Use the story below as design notes only.',
+    'Use separate studies of landmarks and close views of the recurring objects. Make their shapes, proportions and connections easy to copy. Show each design once. Leave the composition of each page to the illustrator.',
     plan,
   ].join('\n\n')
 
@@ -80,7 +80,7 @@ export const photoSheet: string =
   photos
 
 export const anchored: string =
-  'Image 3 shows the places and objects. Match their designs and relative sizes. Show only what belongs in this moment, in the state and light the scene describes.'
+  'Image 3 is a design reference for places and objects. Match their designs and relative sizes. Compose a fresh view for this moment from the viewpoint in the scene. Show only the details in frame, in the state and light the scene describes. The wider setting can fall entirely outside a close view.'
 
 let originalPhotos = (after: string) =>
   `Images after the first ${after} are the original photos. Keep the sheet’s designs recognizable from these photos. Draw only the subjects called for in this scene. ` +
