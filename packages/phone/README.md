@@ -114,6 +114,25 @@ a text that asks to go, and refuses anyone else. The texter the config names
 sends it, from its own number. A reply arrives as a `text` from their number,
 and @yaks/session's `session_texted` knocks the session that texted them.
 
+## The owner's copy
+
+With `copy{to, from}` in its options, every text sent and every text that
+arrived is copied to the address `to` as a letter from the address `from`, by
+the `text_copy` effect, unless the other party is the person wearing `to` as
+their `email{address}`. It is the texting half of @yaks/mail's `bcc`: the owner
+holds every conversation their agents have, letter or text, in one inbox. The
+copies of one conversation are one thread, each answering the copy before it.
+
+```json
+{
+  "use": "@yaks/phone",
+  "with": {
+    "sender": { "via": "voipms" },
+    "copy": { "to": "owner@example.com", "from": "texts@bot.example.com" }
+  }
+}
+```
+
 ## Receiving
 
 `keyword(text)` recognizes the carrier keywords, each the whole text in any

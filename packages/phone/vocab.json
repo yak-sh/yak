@@ -208,6 +208,16 @@
       "tries": 6,
       "description": "Hand an outbound text to the sender and record its outcome. A send the sender knows never left is tried again."
     },
+    "text_copy": {
+      "effect": true,
+      "created": [
+        "text",
+        "delivered"
+      ],
+      "target": ".text",
+      "option": "copy",
+      "description": "Copy a text sent or arrived to the owner as a letter to copy.to from copy.from, threaded on the copy of the conversation's text before it, unless the other party is the owner, so they hold every text conversation their agents have."
+    },
     "sender": {
       "$id": "urn:uuid:7dce26e3-24e2-4108-9581-a2ab08b943c3",
       "component": true,

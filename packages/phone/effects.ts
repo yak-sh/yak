@@ -5,6 +5,7 @@ import type { Host } from '@yaks/host'
 import type { Comp } from '@yaks/graph'
 import type { Options } from './options.ts'
 import { sending } from './send.ts'
+import { copying } from './copy.ts'
 import { type Stash, stash } from './stash.ts'
 
 export let effects = (
@@ -13,6 +14,7 @@ export let effects = (
 ): Handlers => {
   let kept: Stash | undefined
   return {
+    ...copying(options),
     text_post: async (event, tx, write, attempt) => {
       let [row] = await tx.get([event.entity.eid], ['text'])
       let text = row?.text as Comp | undefined
