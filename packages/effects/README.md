@@ -535,6 +535,38 @@ its attempt count after progress, giving a subsequent failure its full retry
 allowance. `attempt.retry(body)` retries a local completion while keeping the
 claim, so the handler need not repeat its external work.
 
+Use `attempt.perform` when one operation has its own retry policy and its
+outcome must survive the run. Read the last attempt from the target, pass it as
+`previous` and save the new one with the result in `record`. A future `next`
+date delays the first call too, so imported work keeps its schedule. The pool
+commits this patch under its claim. Once a terminal patch lands, the handler
+should recognize the finished target on replay.
+
+```ts ignore
+await attempt.perform({
+  previous: order.mailing,
+  run: (signal) => send(order, signal),
+  timeout: 10_000,
+  tries: 5,
+  backoff: { baseMs: 500, capMs: 60_000, jitter: 0.5 },
+  classify: (error) => {
+    if (error instanceof InvalidAddress) return { stop: true }
+    if (error instanceof RateLimit) return { defer: true, after: error.waitMs }
+  },
+  record: (result) => ({
+    mailing: result.attempt,
+    ...result.state == 'succeeded' ? { sent: { id: result.value } } : {},
+    ...result.state == 'failed' ? { bounced: { at: result.at } } : {},
+  }),
+})
+```
+
+The operation must observe its abort signal. A timeout spends a try. Passing a
+shutdown `signal` cancels the call and keeps it pending without spending one. A
+deferral waits at least `after` milliseconds and also keeps its try. Unexpected
+errors are reported, then retried up to the operation's limit. The handler's
+separate crash allowance still protects against a crash loop.
+
 A pooled handler waiting for a dependency calls
 `await attempt.defer(delayMs, reason)` and returns normally. The positive,
 finite delay leaves the same run pending until it is due again, releases its

@@ -146,6 +146,7 @@ import type { Report, Slot } from './registry.ts'
 import type { Event, Kind } from './trace.ts'
 import type { Write } from './write.ts'
 import { HOLD, LEASE, leaseEid, sleep, take } from './lease.ts'
+import { asked, type Perform, perform, retryOf } from './perform.ts'
 import { callRun } from './invocation.ts'
 import { finishedRun } from './cleanup.ts'
 import { available, except, firstPending, ready } from './ready.ts'
@@ -205,25 +206,11 @@ export let TRIES = 3
 export { backoff } from '@yaks/fp'
 import { backoff } from '@yaks/fp'
 
-// A thrown error that asks to be tried again: it carries `retry`, with the
-// wait it asks for as `retry.after` in milliseconds, the shape a provider's
-// Retry-After takes (@yaks/model `ModelError`).
-let retryOf = (err: unknown) =>
-  (err as { retry?: { after?: unknown } } | null)?.retry
-let retried = (err: unknown): boolean => {
-  let retry = retryOf(err)
-  return retry != null && typeof retry == 'object'
-}
-let asked = (err: unknown): number => {
-  let after = retryOf(err)?.after
-  return typeof after == 'number' && after > 0 ? after : 0
-}
-// An error that asks for a wait and is no failure: it spends no attempt.
-let deferral = (err: unknown): boolean =>
-  (retryOf(err) as { defer?: unknown } | undefined)?.defer === true
-
 /** A run the pool started, as its handler sees it. */
 export type Attempt = {
+  /** Perform a cancellable operation with its own policy, recording its
+   * outcome on the target under this claim. */
+  perform?: Perform
   /** Whether this attempt is the run's last: if it fails now, it is left
    * failed, so what the handler records about the failure is what stands. */
   last: () => boolean
@@ -648,9 +635,10 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let tries = held.attempts
     let deferred: number | undefined
     let waiting: string | undefined
+    let claimNow = () => ({ lease_token: held.token, attempts: held.attempts })
     let settle = (patch: Comp) =>
       kept
-        ? swap(g, eid, { lease_token: held.token, attempts: held.attempts }, {
+        ? swap(g, eid, claimNow(), {
           ...patch,
           attempts: tries,
         })
@@ -674,8 +662,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       progressed: async () => {
         tries = 1
         if (held.attempts <= 1) return
-        let was = { lease_token: held.token, attempts: held.attempts }
-        if (await swap(g, eid, was, { attempts: 1 })) held.attempts = 1
+        if (await swap(g, eid, claimNow(), { attempts: 1 })) held.attempts = 1
       },
     }
     attempt.retry = async <T>(body: () => Promise<T>): Promise<T> => {
@@ -693,7 +680,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
               name: String(row.comp ?? ''),
             },
           })
-          let due = Math.max(wait(tries), asked(err))
+          let due = Math.max(wait(tries), asked(retryOf(err)))
           await sleep(due, undefined, time)
           tries++
         }
@@ -729,16 +716,17 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let failed = (err: unknown) => {
         errors++
         // A deferral gives its attempt back and is due after its wait.
-        let waits = deferral(err)
+        let hint = retryOf(err)
+        let waits = hint?.defer === true
         if (waits) tries = Math.max(0, tries - 1)
         // An error that asks to be tried again is the handler waiting on
         // something outside, expected and kept on the row; it is reported
         // only once nothing will try it again.
         let last = !waits && attempt.last()
-        if (last || !retried(err)) {
+        if (last || !hint) {
           ctx.report(err, { handler: String(row.handler), event, slot: s })
         }
-        let due = waits ? asked(err) : Math.max(wait(tries), asked(err))
+        let due = waits ? asked(hint) : Math.max(wait(tries), asked(hint))
         let patch = last
           ? {
             state: 'failed',
@@ -769,15 +757,23 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         let eligible = chosen &&
           (!chosen.eligible || await chosen.eligible(entity.eid, tx))
         if (eligible && chosen) {
-          await chosen.run!(
-            event,
-            tx,
-            ctx.writer(
-              Number(row.generation ?? 0),
-              span && peek(g) ? { graph: g, parent: span.id } : undefined,
-            ),
-            attempt,
+          let write = ctx.writer(
+            Number(row.generation ?? 0),
+            span && peek(g) ? { graph: g, parent: span.id } : undefined,
           )
+          attempt.perform = perform({
+            clock: time,
+            wait,
+            tries: limit(chosen),
+            report: (err) =>
+              ctx.report(err, { handler: chosen.id, event, slot: chosen }),
+            defer: (at) => deferred = Math.max(deferred ?? 0, at),
+            save: async (patch) => {
+              let guard = kept ? [guarded(eid, claimNow())] : []
+              await write([...guard, { ...patch, entity }])
+            },
+          })
+          await chosen.run!(event, tx, write, attempt)
         }
         if (peek(g) && span?.active) {
           span.end({ counts: { runs: Number(eligible) } })
@@ -793,8 +789,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
               ...free,
             })
         } else if (kept) {
-          let was = { lease_token: held.token, attempts: held.attempts }
-          ended = () => drop(g, eid, was)
+          ended = () => drop(g, eid, claimNow())
         }
       } catch (err) {
         if (peek(g) && span?.active) {
