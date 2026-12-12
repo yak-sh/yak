@@ -771,4 +771,5 @@ test('checking the order during an edit keeps the draft and saves it', () =>
     equal(f.$('[name=title]').value, 'The next chapter')
     await f.time.advance(500)
     equal(f.posts.at(-1)?.value.title, 'The next chapter')
+    equal(f.$('[role=status]').textContent, 'Saved.')
   }))

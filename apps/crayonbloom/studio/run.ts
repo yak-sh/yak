@@ -408,9 +408,9 @@ export let run = async (world: World): Promise<void> => {
     carry()
     unsaved()
     tell('Saving…')
-    saving = after(400, () => {
+    saving = after(400, async () => {
       saving = null
-      save().catch(fail)
+      await save().catch(fail)
     })
   })
   app.addEventListener('change', async (event) => {
