@@ -113,8 +113,8 @@ about 2784 × 2176 pixels. Ask for that size when you make each page.
 
 Most picture books have 32 pages, and PrintBound prints at least 32. If your
 book is shorter, PrintBound adds blank pages at the end, or you can add a few
-pages to the story; the
-[outline step of the guide](make-a-picture-book-in-chatgpt#outline) shows how.
+pages to the story. The
+[script step of the guide](make-a-picture-book-in-chatgpt#outline) shows how.
 
 ### How much does it cost to print a book made in ChatGPT?
 

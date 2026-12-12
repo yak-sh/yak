@@ -1,6 +1,7 @@
 import { selected } from '@yaks/builders'
 import { render } from '@yaks/builders/model'
 import { type Bundle } from '@yaks/graph'
+import { script } from '@yaks/print/illustration'
 import seed from './seed.json' with { type: 'json' }
 import { drawingFixture, png, upload } from './photos_fixture.ts'
 import { digest } from '@yaks/blob/browser'
@@ -14,7 +15,8 @@ import worker from './worker.ts'
 
 let base = 'https://checks.yaks.app/book/'
 let photo = 'c'.repeat(64)
-let page = 'Page 2\nNell called, “Pops!”\nPicture: Nell peeks under the bridge.'
+let page =
+  'Page 2\n“Pops?”\nPicture: At dusk, Nell peers under the bridge. A familiar red cap floats by.'
 
 let visit = async (ready = true) => {
   let { g, db, binding } = memory(manifest)
@@ -113,6 +115,9 @@ test('Astra keeps a guest’s words, photos and revisions in the book they order
   equal(reference.attachment, { artifact: photo, audience: 'model' })
   equal(prompt.using, { model: 'astra', zdr: true })
   match(prompt.sending, { tools: ['spark'] })
+  ok(
+    (prompt.sending as { instructions: string }).instructions.includes(script),
+  )
   await ask({ book, message: 'Again' }, {}, 409)
   await answer(first, 'Who’s under the bridge?')
   let changed = await ask({ book, message: 'Make it Pops.' })
@@ -333,7 +338,11 @@ test('a failed illustration can be retried from the original without resending p
   equal(failed.sheetFailed, true)
   equal(failed.ready, false)
   ok(!failed.error?.includes('provider failure'))
-  await ask({ book, action: 'checkout', email: 'reader@example.test' }, {}, 422)
+  await ask(
+    { book, action: 'checkout', email: 'reader@example.test' },
+    {},
+    422,
+  )
   let retry = await ask({ book, action: 'revise' })
   equal(retry.drawing, true)
   await answer(retry, 'Here it is!')

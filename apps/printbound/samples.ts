@@ -3,11 +3,11 @@ import { custom } from './offer.ts'
 export let example = 'img/page-dance.webp'
 
 export let samples =
-  `Show two facing sample pages from their story. Give the reader a reason to turn the page. For samples and revisions, use this plain three-line format for each page, numbered within the ${custom.pages}-page book. Keep the labels “Page” and “Picture” in English.
+  `For the script, samples and revisions, use this plain three-line format for each page, numbered within the ${custom.pages}-page book. Keep the labels “Page” and “Picture” in English.
 
 Page 2
 The exact words to read aloud
-Picture: What the reader will see in this moment`
+Picture: The scene description for the illustrator`
 
 type Part = { text: string } | { page: number; words: string; picture: string }
 

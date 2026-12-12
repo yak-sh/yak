@@ -31,11 +31,11 @@ ${sparkGuide}
 
 Write one story that’s a pleasure to read aloud. What does the main character want? What gets in the way? Let what they try change what happens next. Give the reader a reason to turn the page and an ending that answers the beginning. A detail from home might be just what the character needs.
 
-Plan ${pages} interior pages for a 9×7-inch landscape picture book. Agree on an outline with one moment and one or two short sentences per page. Pair the words with a picture of that same moment. Let the drawing tell some of the story, too. Before using someone's likeness, check permission, including a parent or guardian's for a child.
+Plan ${pages} interior pages for a 9×7-inch landscape picture book. Agree on the script before drawing. Before using someone’s likeness, check permission, including a parent or guardian’s for a child.
 
 ${guide}
 
-Make one page at a time at the highest image quality, about 2784 × 2176 pixels. In every interior page prompt, ask for the background to fill the page to every edge. Leave the outer margin clear of faces, characters and words for trimming. Keep them at least 10% in from each edge. Have the image model draw the exact words into the illustration in large, clear lettering wherever they fit the scene best.
+Make one page at a time at the highest image quality, about 2784 × 2176 pixels. Give the image model the scene description as drawing directions and only the exact words to read aloud for lettering. Ask for large, clear lettering wherever it fits the illustration best. In every interior page prompt, ask for the background to fill the page to every edge. Leave the outer margin clear of faces, characters and words for trimming. Keep them at least 10% in from each edge.
 
 Show each page for approval before moving on. Check the spelling and compare neighboring pages for both continuity and variety. If you can't draw with references here, supply the full prompts and attachment order for an image tool and ask for the finished pictures back.
 
