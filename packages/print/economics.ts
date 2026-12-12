@@ -1,7 +1,7 @@
 // What a book seller keeps from each sale, from what each sale costs: the
 // one financial model every venture selling through @yaks/print fills with
 // its own measured costs, so their margins compare line for line.
-import { each, price, type Pricing } from './pricing.ts'
+import { each, price, type Pricing, unit } from './pricing.ts'
 
 /** A cost or price with where its number came from. */
 export type Sourced = { cents: number; source: string }
@@ -87,8 +87,13 @@ export let order = (
     offer.product,
     copies,
     later
-      ? each(venture.pricing, Math.ceil(print / copies), offer.product)
+      ? each(
+        venture.pricing,
+        unit(print, offer.print.order, copies),
+        offer.product,
+      )
       : offer.first,
+    offer.print.order,
   )
   let shipping = postage(offer.shipping.cents, copies)
   let making = later ? 0 : offer.making.cents
