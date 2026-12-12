@@ -340,8 +340,56 @@ export let accounted = (
   whose?: (req: Parameters<Model>[0]) => Promise<Whose>,
   source?: string,
   results?: ModelResults,
-): Model =>
-  Object.assign(
+): Model => {
+  let recover = async (call: string) => {
+    if (!model.recover) {
+      throw new ModelError(
+        'media_missing',
+        'This provider has no media recovery',
+      )
+    }
+    let ns = bind.STORE
+    let space = ns ? await spaceOf(directoryOf(ns)) : null
+    if (!ns || !space) {
+      throw new ModelError('unbound', 'No account is bound to this model call')
+    }
+    // Delivery needs no allowance: the original generation already spent it.
+    let reply = await model.recover(call)
+    let cost = billed(reply, await price?.(reply.model))
+    if (!cost) throw new Error('Recovered provider returned no request cost')
+    if (!await settled({ STORE: ns }, call, cost.dollars, cost.reported)) {
+      await countedMedia(
+        { STORE: ns },
+        space,
+        call,
+        cost.dollars,
+        cost.reported,
+        { source },
+      )
+    }
+    return reply
+  }
+  let result = (results: ModelResults): NonNullable<Model['result']> => {
+    let saved = resultOf(bind, results)
+    return async (call, signal) => {
+      let complete = await saved(call, signal)
+      if (complete || !model.recover) return complete
+      signal?.throwIfAborted()
+      // The adapter can have saved the provider's media receipt before
+      // storing the artifact and committing the model result.
+      let reply = await recover(call).catch((error) => {
+        if (
+          !(error instanceof ModelError) ||
+          !['media_missing', 'media_incomplete'].includes(error.code)
+        ) throw error
+      })
+      if (!reply) return
+      let restored = { reply, mark: model.mark?.(reply) }
+      await results.save(call, restored)
+      return restored
+    }
+  }
+  return Object.assign(
     async (req: Parameters<Model>[0]) => {
       let ns = bind.STORE
       let dir = ns ? directoryOf(ns) : null
@@ -533,45 +581,8 @@ export let accounted = (
     },
     model,
     {
-      ...results
-        ? {
-          result: resultOf(bind, results),
-        }
-        : {},
-      recover: async (call: string) => {
-        if (!model.recover) {
-          throw new ModelError(
-            'media_missing',
-            'This provider has no media recovery',
-          )
-        }
-        let ns = bind.STORE
-        let space = ns ? await spaceOf(directoryOf(ns)) : null
-        if (!ns || !space) {
-          throw new ModelError(
-            'unbound',
-            'No account is bound to this model call',
-          )
-        }
-        // Delivery needs no allowance: the original generation already spent it.
-        let reply = await model.recover(call)
-        let cost = billed(reply, await price?.(reply.model))
-        if (!cost) {
-          throw new Error(
-            'Recovered provider returned no request cost',
-          )
-        }
-        if (!await settled({ STORE: ns }, call, cost.dollars, cost.reported)) {
-          await countedMedia(
-            { STORE: ns },
-            space,
-            call,
-            cost.dollars,
-            cost.reported,
-            { source },
-          )
-        }
-        return reply
-      },
+      ...results ? { result: result(results) } : {},
+      recover,
     },
   )
+}

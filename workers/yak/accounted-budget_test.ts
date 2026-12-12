@@ -485,6 +485,7 @@ test('an explicit Workers AI input refusal refunds the unpurchased call', async 
 
 let delivered = await fixture()
 let lostDelivery = await fixture()
+let savedMedia = await fixture()
 let uncertainDelivery = await fixture()
 let storage = () => {
   let values = new Map<string, ModelResult>()
@@ -577,13 +578,71 @@ test('a result checkpoint interrupted before settlement finishes billing on reco
   assertEquals(purchases, 1)
 })
 
+test('an interrupted image delivery resumes from its private receipt without another generation', async () => {
+  let results = storage()
+  let call = mint()
+  let purchases = 0
+  let deliveries = 0
+  let receipt: Awaited<ReturnType<Model>> | undefined
+  let raw: Model = Object.assign(async (ask: Parameters<Model>[0]) => {
+    purchases++
+    await ask.onSubmit!()
+    receipt = {
+      id: call,
+      model: ask.model,
+      items: [],
+      artifacts: [{
+        address: 'saved-picture',
+        call,
+        media_type: 'image/png',
+        size: 12,
+      }],
+      cost: 0.0015,
+    }
+    throw new Error('interrupted after saving the media receipt')
+  }, {
+    info,
+    recover: (id: string) => {
+      if (id !== call || !receipt) {
+        return Promise.reject(new ModelError('media_missing'))
+      }
+      deliveries++
+      return Promise.resolve(receipt)
+    },
+  })
+  let paid = () =>
+    accounted(
+      p.env,
+      () => Promise.resolve(savedMedia.space),
+      raw,
+      undefined,
+      undefined,
+      'test',
+      results,
+    )
+  await assertRejects(
+    () => paid()({ ...req, call }),
+    Error,
+    'interrupted after saving the media receipt',
+  )
+  assertEquals(await paid().result!(mint()), undefined)
+  assertEquals((await paid().result!(call))?.reply, receipt)
+  assertEquals((await paid().result!(call))?.reply, receipt)
+  assertAlmostEquals(await savedMedia.used(), 0.0015)
+  assertEquals(purchases, 1)
+  assertEquals(deliveries, 1)
+})
+
 test('an uncertain provider outcome has no completed result and is charged its likely cost', async () => {
   let results = storage()
   let call = mint()
   let raw: Model = Object.assign(async (ask: Parameters<Model>[0]) => {
     await ask.onSubmit!()
     throw new Error('lost provider answer')
-  }, { info })
+  }, {
+    info,
+    recover: () => Promise.reject(new ModelError('media_incomplete')),
+  })
   let paid = accounted(
     p.env,
     () => Promise.resolve(uncertainDelivery.space),
