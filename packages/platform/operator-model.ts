@@ -35,6 +35,18 @@ import { familyProvider } from './app-models.ts'
 export const DESIGN_FAMILY = 'astra'
 export const DESIGN_PROVIDER = familyProvider(DESIGN_FAMILY)
 export const DESIGN_MODEL = identityEid(MODEL, [DESIGN_FAMILY])
+export const DESIGN_OFFER =
+  'Would you like me to use the latest Astra for better design? It uses more of the space’s budget.'
+
+/** A short assent to the Operator's own offer, without another model call. */
+export let acceptsDesign = ({ request, reply }: {
+  request: string
+  reply: string
+}): boolean =>
+  /^(?:yes(?:,?\s+please)?|sure|please do|go ahead)[.!]?$/i.test(
+    request.trim(),
+  ) &&
+  reply.trimEnd().endsWith(DESIGN_OFFER)
 let designModelRow = {
   entity: { eid: DESIGN_MODEL },
   model: { name: DESIGN_FAMILY },
@@ -129,12 +141,19 @@ export let workWords = async (
     )
   )
   let request = words.pop() ?? ''
-  let [reply] = typeof session == 'string'
-    ? await g.read(
-      line`.entry.session=${session}&.entry.seq<${before}&.output&.content&!notice&.order=-entry.seq&.limit=1&.fields=content.body`,
+  let reply = entries.findLast((row) =>
+    row.output && row.content && !row.notice && seqOf(row) < before &&
+    comp(row, 'entry')?.session == session
+  )
+  if (!reply && typeof session == 'string') {
+    let [latest] = await g.read(
+      line`.entry.session=${session}&.entry.seq<${before}&.output&.content&!notice&.order=-entry.seq&.limit=1&.fields=entity.eid`,
     )
-    : []
-  return { request, previous: words, reply: reply ? textOf(reply) : '' }
+    reply = latest
+  }
+  let spoken = reply && (textOf(reply) ||
+    textOf((await g.get([reply.entity.eid], ['content']))[0] ?? reply))
+  return { request, previous: words, reply: spoken ?? '' }
 }
 
 export type WorkIntent = 'DESIGN' | 'ACCEPT' | 'DEFAULT'

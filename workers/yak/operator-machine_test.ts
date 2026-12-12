@@ -24,6 +24,7 @@ import { drain } from './operator-store.ts'
 import { operating, operatorChoice } from './operator.ts'
 import { personaFor } from './operator-persona.ts'
 import { resumeWaiting } from '@yaks/platform/operator-wait'
+import { DESIGN_OFFER } from '@yaks/platform/operator-model'
 import { gatewayOf } from '@yaks/tunnel/hosted'
 
 // The machine: what it was asked for, the models it has no allowance left for
@@ -32,10 +33,8 @@ let box: string[] = [], spent: string[] = [], up = true
 let classifier: Model = (req) => {
   let input = req.items[0]
   let work = JSON.parse(input?.kind == 'user' ? input.text : '{}')
-  let accepted = work.request == 'Yes, use Astra for it' &&
-      work.reply?.includes('Astra') ||
-    work.request == 'Make it darker' &&
-      work.previous.includes('Yes, use Astra for it')
+  let accepted = work.request == 'Make it darker' &&
+    work.previous.includes('Yes, please.')
   let design = work.request == 'Build a film diary' ||
     work.request == 'Redesign the home page' ||
     work.request == 'Make it darker' &&
@@ -61,7 +60,7 @@ let serve: Model = (req) => {
     items: [{
       kind: 'assistant',
       text: promptOf(req).includes('Build a film diary')
-        ? 'Want to use the latest Astra for better design at a higher cost?'
+        ? DESIGN_OFFER
         : `the machine's ${req.model}`,
     }],
     usage: { input_tokens: 1000, output_tokens: 10 },
@@ -368,7 +367,7 @@ test('design starts on the usual model, moves to Astra with assent, and routes b
     })
   let before = (await dir.at(family.eid))!.meter?.models ?? 0
   let build = await run('Build a film diary')
-  let accepted = await run('Yes, use Astra for it', { task: build.task })
+  let accepted = await run('Yes, please.', { task: build.task })
   let follow = await run('Make it darker', { task: build.task })
   let backend = await run('Fix the import job', { task: build.task })
   assertEquals(

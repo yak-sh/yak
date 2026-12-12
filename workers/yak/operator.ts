@@ -292,10 +292,12 @@ import {
   spaced,
 } from './operator-persona.ts'
 import {
+  acceptsDesign,
   BASE,
   type Choice,
   chooser,
   DESIGN_MODEL,
+  DESIGN_OFFER,
   DESIGN_PROVIDER,
   designModelOf,
   designModelSet,
@@ -2490,7 +2492,9 @@ export let operating = (
     }
     if (!input || !classifier || using?.model == DESIGN_MODEL) return using
     let words = await workWords(g, input, entries)
-    let intent = await classifies(session, input.entity.eid, words)
+    let intent = acceptsDesign(words)
+      ? 'ACCEPT'
+      : await classifies(session, input.entity.eid, words)
     if (intent == 'DEFAULT') return using
     if (await designPreferred(session)) return usingForDesign(g, using)
     let [scope] = await g.get([session], ['spawned'])
@@ -3580,7 +3584,7 @@ export let operating = (
           : [{
             kind: 'instruction' as const,
             text:
-              "When the person asks for app design, offer the latest Astra once in a line. It can improve the design and uses more of the space's budget. Use your usual model while waiting for their choice. If they accept, continue the same design on the next turn. Helpers reporting to a parent do their brief and let the parent make the offer.",
+              `When the person asks for app design, use your usual model and end your reply with this exact offer on its own line: ${DESIGN_OFFER} Make the offer once per piece of work. Helpers reporting to a parent do their brief and let the parent make the offer.`,
           }],
         ...current.tools.some((tool) =>
             tool.name == 'fork' && !tool.withheld
