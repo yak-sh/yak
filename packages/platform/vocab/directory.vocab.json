@@ -2448,6 +2448,20 @@
         "account",
         "at"
       ]
+    },
+    "platform_news": {
+      "$id": "urn:uuid:4080f652-8cd1-4506-95b8-c5485b7e28ad",
+      "component": true,
+      "type": "object",
+      "description": "What yaks.app changed that bears on a space's apps, waiting to be told to the agent a person connected, at its next write in the space, which takes it off. The platform admin writes it with yak admin news, which also tells the space's Operator.",
+      "properties": {
+        "body": {
+          "$id": "urn:uuid:c1d92f9e-b104-4150-8cb6-5796a26187d2",
+          "type": "string",
+          "description": "The changes in the admin's words, a paragraph each."
+        }
+      },
+      "$comment": "@yaks/platform/platform-news; unseen.ts `news` says it and takes it off."
     }
   }
 }

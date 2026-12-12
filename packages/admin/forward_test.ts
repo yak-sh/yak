@@ -10,6 +10,7 @@ import {
 import { account } from './account.ts'
 import { equal, test } from '@yaks/testing'
 import { forward, FORWARDED, forwarded } from './forward.ts'
+import { NEWS } from '@yaks/platform/platform-news'
 
 let bearer = 'private-bearer', session = 'private-session'
 let renewed: string[] = []
@@ -74,7 +75,9 @@ for (
   })
 }
 test('forwarding passes the house and the calls doors, which set what the whole platform does', async () => {
-  for (let door of ['/api/house?space=ann', '/api/operator-calls']) {
+  for (
+    let door of ['/api/house?space=ann', '/api/operator-calls', NEWS]
+  ) {
     equal((await handler(request(`https://yaks.app${door}`))).status, 200)
     equal(sent.at(-1)?.url, `https://yaks.app${door}`)
   }

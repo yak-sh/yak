@@ -31,6 +31,7 @@
     "./vocab": "./vocab.ts",
     "./names": "./names.ts",
     "./platform-credentials": "./platform-credentials.ts",
+    "./platform-news": "./platform-news.ts",
     "./provider-credits": "./provider-credits.ts",
     "./store-wake": "./store-wake.ts",
     "./store-listing": "./store-listing.ts",

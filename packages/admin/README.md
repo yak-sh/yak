@@ -149,6 +149,11 @@ the directory writes as one batch on the Operator's own model and reads back
 onto the admin's Letters page, one letter a space beside what its Operator was
 told. Nothing is sent.
 
+`yak admin news <space> '<words>' --app <slug> --as admin` tells one space what
+yaks.app changed that bears on its apps (@yaks/platform/platform-news): its
+Operator is started on it, on the `platform` channel, and the words ride once on
+the next write of the agent its person connected.
+
 ## Keeping the platform admin private
 
 On the shared box, `@yaks/admin` config names `forward` as

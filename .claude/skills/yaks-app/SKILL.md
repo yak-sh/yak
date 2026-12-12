@@ -23,6 +23,14 @@ give the task's words and feedback. Follow the returned task with
 `operator_read` in the same space and under the same account. Keep
 `--provider machine-only` when sending follow-ups.
 
+When a platform change you shipped was made for, or bears on, a particular
+space's apps, tell that space once it is live: `yak admin news <space> '<what
+yaks.app now does, and what to use for which need>' --app <slug> --as
+admin@bot.yak.sh` (@yaks/platform/platform-news). Its Operator is started on
+the `platform` channel and asks the owner before changing an app, and the
+words ride once on the next write of the agent the person connected. Write
+them for a builder who cannot read our tasks.
+
 Every person's apps run here: their recipe boxes and trip plans, their sign-ins,
 the message they haven't sent yet. Every commit on main reaches all of them
 within minutes, and nothing stands in between. A change that is merely wrong on

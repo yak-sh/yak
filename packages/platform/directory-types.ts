@@ -127,6 +127,10 @@ export type Space = Metered & {
   // an error wears once it has been served; the sweep clears it when the
   // standing changes, so a new line is one the agent has not heard.
   told: boolean
+  // What yaks.app changed that bears on its apps, waiting for the next write
+  // a connected agent makes here (@yaks/platform/platform-news, unseen.ts
+  // `news`); null when nothing waits, which is almost always.
+  news?: string | null
   // In the trash, and since when (erase.ts, T-34431) — the same word an app
   // wears, on the row above it. Null for every space that is not, which is
   // almost all of them. While it is worn every hostname of the space answers

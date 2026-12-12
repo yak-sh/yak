@@ -926,11 +926,11 @@ The complete list of reserved names:
     outreach_write outreach_written overage own_number page_purge parent
     passkey pending pending_upload pending_upload_failed person person_name
     persona phone phone_line phone_login phone_release phone_slow photo_copy
-    photo_indexed photo_scanned photo_signature plan play_invite portrait
-    preview price pro_grant process product project proposed provider
-    provisional public_file published purge_pages push_loss
-    push_subscription quarantined question questions rating read reads
-    recalled recipient reconnecting ref referenced refund_failed
+    photo_indexed photo_scanned photo_signature plan platform_news
+    play_invite portrait preview price pro_grant process product project
+    proposed provider provisional public_file published purge_pages
+    push_loss push_subscription quarantined question questions rating read
+    reads recalled recipient reconnecting ref referenced refund_failed
     refund_request refund_retry refund_sale refund_sent refusal
     refusal_report register_domain register_writes registration relationship
     release_remake release_view renew_domain_order renew_domains

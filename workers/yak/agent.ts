@@ -86,7 +86,7 @@ import { elapsed, wrote } from '@yaks/workerd/hops'
 import { sharing } from './lib/shared.ts'
 import { titling } from './session.ts'
 import { type Ctx, type Out, type Tool as Sugar, TOOLS } from './tools.ts'
-import { ceiling, serve, unseenBlock } from './unseen.ts'
+import { ceiling, news as told, serve, unseenBlock } from './unseen.ts'
 import { appVocab, directoryWord, packagesOf, platformVocab } from './vocab.ts'
 import { CallError } from '@yaks/tools/errors'
 import { lined } from '@yaks/platform/page-wire'
@@ -143,7 +143,8 @@ let inputOf = (schema: unknown, env: Host): unknown => {
  * every tool declares (@yaks/mcp `answerSchema`).
  *
  * What is unseen in the space it worked in (unseen.ts) rides on the sentence —
- * every break not yet served, once, then the month's ceiling. It rode on the
+ * every break not yet served, once, then the month's ceiling, then what
+ * yaks.app changed that bears on its apps (unseen.ts `news`). It rode on the
  * door before (mcp.ts `call`) and rides on the tool now, because the door no
  * longer knows what a space is.
  *
@@ -219,6 +220,7 @@ export let answered = async (
       )
     }),
     riding('ceiling', () => ceiling(ctx.env, space, roster)),
+    riding('news', () => told(ctx.env, space)),
   ])).join('')
   // A call to say it came from, where there is one.
   let output = {

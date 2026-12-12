@@ -392,6 +392,42 @@
         "space"
       ]
     },
+    "admin_news": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "noun": "admin",
+      "verb": "news",
+      "title": "Tell a space what yaks.app changed for its apps",
+      "description": "Tell one space that a change to yaks.app bears on its apps, in a few plain lines: what yaks.app now does and what to use for which need. Its Operator is started on it, reads the guide, weighs each app named against the change and asks the space's owner before changing what an app serves. The same words wait for the agent the person connected (their ChatGPT or Claude), and ride once on the answer to its next write in the space. Use it when a platform change was made for, or bears on, a particular space's apps; the same words to the same space ask its Operator once. Answered only to the platform role.\\n\\n  yak admin news gathersnapper 'Uploads can now be erased for good: app_erase …' --app album --as admin@bot.yak.sh",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space, by its slug"
+        },
+        "words": {
+          "type": "string",
+          "description": "what changed and what to use for each need, in plain words a builder reads; no task ids, which the space cannot read"
+        },
+        "app": {
+          "type": "string",
+          "description": "the apps it bears on, by slug, comma separated; leave it out for the space as a whole"
+        },
+        "as": {
+          "type": "string",
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
+        }
+      },
+      "openWorld": true,
+      "positional": [
+        "space",
+        "words"
+      ],
+      "required": [
+        "space",
+        "words"
+      ]
+    },
     "admin_model": {
       "tool": true,
       "destructive": false,

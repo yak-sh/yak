@@ -15,6 +15,7 @@ import {
   type DispatchTiming,
 } from '@yaks/platform/app-worker'
 import { recoveryBrief } from '@yaks/platform/operator-brief'
+import { newsBlock } from '@yaks/platform/platform-news'
 import { type Line, line as ql, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { cmp } from '@yaks/fp'
@@ -1034,6 +1035,18 @@ export let unseenBlock = (seen: Seen[]) =>
       folds(seen).map(line).join('\n')
     }\n${ENDS}`
     : ''
+
+// What yaks.app changed that bears on the space's apps, said once
+// (@yaks/platform/platform-news): the words wait on the space's row until a
+// connected agent's write here carries them, which takes them off. The read is
+// the space row the call already holds; only a space with news writes.
+export let news = async (env: Env, space: Space) => {
+  if (!space.news) return ''
+  await stamp(env, {
+    entities: [{ entity: { eid: space.eid }, platform_news: null }],
+  })
+  return newsBlock(space.news)
+}
 
 // Where the space stands against its ceilings, said once (T-32758), in the
 // line app_list says for the space (@yaks/platform/standing `gauged`). It rides

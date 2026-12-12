@@ -69,6 +69,7 @@ export let SPACE_PARTS: string[] = [
   'badge_hidden',
   'face_recognition',
   'mail_domain',
+  'platform_news',
 ]
 export let SPACE_ABOUT: Built = parts(SPACE_PARTS)
 

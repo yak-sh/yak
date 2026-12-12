@@ -81,6 +81,7 @@ import {
   supportNow,
   type SupportThread,
   supportThreads,
+  tellNews,
   tunnelNow,
   unlink,
   usesIn,
@@ -630,6 +631,30 @@ export let runs = (
           }`,
         ),
       ]
+    }),
+
+    // What yaks.app changed that bears on a space's apps, told to its
+    // Operator and its connected agents (@yaks/platform/platform-news).
+    // Answered only to an owner of `yak`.
+    admin_news: verb(async (call) => {
+      let a = argsOf(call)
+      let space = word(a, 'space'), words = word(a, 'words')?.trim()
+      if (!space) throw new CallError('space', 'name the space, by its slug')
+      if (!words) throw new CallError('words', 'say what changed')
+      let apps = [a.app].flat().flatMap((v) =>
+        v == null ? [] : String(v).split(',')
+      )
+        .map((s) => s.trim()).filter(Boolean)
+      let at = await writing(a)
+      let now = await tellNews(at.bearer, space, words, apps)
+      return [said(call, [
+        `${now.space}: ${
+          now.operator
+            ? 'its Operator is on it'
+            : 'it has no owner for an Operator to work for'
+        }`,
+        `its connected agent is told at its next write:\n${now.waiting}`,
+      ])]
     }),
 
     // How every yaks.app Operator's calls are answered: read it, or set the

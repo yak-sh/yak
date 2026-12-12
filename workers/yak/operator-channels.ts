@@ -81,6 +81,7 @@ import {
 } from '@yaks/chat'
 import { cue, passes } from '@yaks/session/turn'
 import type { Routed } from './operator-route.ts'
+import { CHANNEL as PLATFORM } from '@yaks/platform/platform-news'
 
 /** What a person reads when the Operator could not start on their request
  * for a reason that is not theirs to fix. */
@@ -440,6 +441,7 @@ let FROM: Record<string, (request: Request) => string | undefined> = {
   subscription: () => 'the system (your subscription)',
   error: () => 'the system',
   fixed: () => 'the system',
+  [PLATFORM]: () => 'the system (yaks.app changed)',
   [NOTES]: () => "the system (a call's notes)",
   machine: () => 'the system (their machine)',
   app: () => 'the system (an app in the space)',
@@ -1692,8 +1694,9 @@ export let ANSWERING = new Set(['letter', 'texted', 'signup', 'group'])
  * conversation raised (operator.ts `given`), what their machine told
  * (tunnel.ts `tell`), what an app's worker told or its page's code sent
  * (app-operator.ts), another thread's note, a conversation a fixed
- * yaks.app bug had stopped (operator-rerun.ts), and a call to write notes
- * of (`NOTES`). */
+ * yaks.app bug had stopped (operator-rerun.ts), a change to yaks.app that
+ * bears on the space's apps (@yaks/platform/platform-news), and a call to
+ * write notes of (`NOTES`). */
 export let OWN = new Set([
   'error',
   NOTES,
@@ -1702,6 +1705,7 @@ export let OWN = new Set([
   'machine',
   'app',
   'fixed',
+  PLATFORM,
   HANDOFF,
   'decision',
   THREAD,

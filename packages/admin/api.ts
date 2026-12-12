@@ -1,4 +1,5 @@
 import { CONTRACTS } from '@yaks/platform/support-contract'
+import { NEWS } from '@yaks/platform/platform-news'
 // yaks.app as a client speaks it: the sign-in card, the connector, an app's
 // two store doors, and the platform's own fee. Everything here is something a
 // person could do in a browser — this file holds no credential of its own and
@@ -492,6 +493,20 @@ export let setHouse = (
   house: boolean,
 ): Promise<House> =>
   said(posted(apex(HOUSE), { space, house: String(house) }, session))
+
+/** What a space was told of a change to yaks.app (@yaks/platform/platform-news):
+ * whether its Operator was asked, and what waits for its connected agent. */
+export type News = { space: string; operator: boolean; waiting: string }
+
+/** Tell `space` what changed that bears on its `apps`. Only an owner of the
+ * `yak` space is answered. */
+export let tellNews = (
+  session: string,
+  space: string,
+  words: string,
+  apps: string[],
+): Promise<News> =>
+  said(posted(apex(NEWS), { space, words, app: apps.join(',') }, session))
 
 /** How every yaks.app Operator's calls are answered: the model that answers,
  * who takes a hard request it hands off, and the model that says its answers

@@ -684,6 +684,7 @@ export type Row = MeteredRow & {
   space_logo?: { sha?: string | null; type?: string | null }
   byline?: Record<string, never>
   badge_hidden?: Record<string, never>
+  platform_news?: { body?: string | null } | null
   face_recognition?: { by: Id; at: string; terms: string }
   effect?: { handler: string; target: Id }
   operator?: {
@@ -1540,6 +1541,7 @@ export let spaceOf = (r: Row): Space => ({
   fee: r.fee?.bps ?? null,
   preview: previewOf(r),
   told: r.notified != null,
+  news: r.platform_news?.body ?? null,
   slugs: slugsOf(r.former),
   tunnel: tunnelOf(r),
   tunnelTrashed: r.tunnel_trashed?.at ?? null,

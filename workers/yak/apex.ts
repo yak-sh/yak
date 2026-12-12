@@ -1,6 +1,7 @@
 import { MANAGED_BROWSER } from '@yaks/platform/managed-browser-wire'
 import { CONTRACTS } from '@yaks/platform/support-contract'
 import { UPLOAD_PATH } from '@yaks/platform/connector-upload'
+import { NEWS, newsDoor } from '@yaks/platform/platform-news'
 // The apex's own pages and doors (kernel.ts routes here): the home page and
 // the listings Site caches, sign-in, the dashboard, the admin's directory,
 // money, phones and the owner's doors. Loaded on the first request to the
@@ -224,6 +225,43 @@ export let answer = async (req: Request, env: Env, path: string) => {
   // Which spaces sell on the platform's own account (sell.ts `houses`), the
   // same owner's door for the same reason.
   if (path == '/api/house') return sell.houses(req, env)
+  // What yaks.app changed that bears on a space's apps, told to its Operator
+  // and its connected agents (@yaks/platform/platform-news): the same
+  // owner's door for the same reason.
+  if (path == NEWS) {
+    let at = await sell.platformOwner(req, env, 'a space is told of changes')
+    if (at instanceof Response) return at
+    let { dir, who } = at
+    let { builderOf, SPACE } = await import('./build-door.ts')
+    return newsDoor(req, {
+      space: (slug) => dir.space(slug),
+      apps: (space) => dir.apps(space),
+      ask: async (space, say, request, id) => {
+        let [owner] = await dir.owners(space)
+        if (!owner) return false
+        let response = await builderOf(env, space.eid)(() =>
+          new Request('https://builder/operator/receive', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-yak-person': owner,
+              [SPACE]: space.eid,
+            },
+            body: JSON.stringify({ say, request, options: { id } }),
+          })
+        )
+        if (!response.ok) {
+          throw Error(`the Operator refused the news (${response.status})`)
+        }
+        await response.body?.cancel()
+        return true
+      },
+      keep: (space, body) =>
+        dirPart.stamp(env, {
+          entities: [{ entity: { eid: space.eid }, platform_news: { body } }],
+        }, { actor: { by: who.actor ?? who.person!, via: who.via } }),
+    })
+  }
   // How every Operator's calls are answered (speech.ts `callsDoor`), the
   // same owner's door for the same reason.
   if (path == '/api/operator-calls') {
