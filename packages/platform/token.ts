@@ -65,6 +65,7 @@ export type Use =
   | 'gift' // a donor's way to their monthly gift's portal, from its receipt
   | 'preview' // private draft snapshot, isolated store and expiry
   | 'notice' // an email subscription's confirmation or unsubscribe link
+  | 'letters' // a member's one-click unsubscribe from yaks.app's letters
   | 'feedback' // a private receipt for one signed-out support thread
   | 'tracker' // short-lived authorization for one independent tracker store
   | 'operator-panel' // an app writer's session in the Operator frame

@@ -217,6 +217,7 @@ export let ROOT: Set<string> = new Set([
   'technical',
   'townships',
   'tv',
+  'unsubscribe',
   'updates',
   // Words a platform's own page would be at.
   'about',

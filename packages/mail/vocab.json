@@ -99,6 +99,20 @@
           "examples": [
             "ana@example.com"
           ]
+        },
+        "html": {
+          "$id": "urn:uuid:454b1785-f257-4c04-8eb0-02833cb80ed9",
+          "type": "string",
+          "description": "for one we send whose writer drew it whole (a letter yaks.app sends its members), its HTML part, sent in place of the HTML its Markdown `doc.body` renders; the body stays its plain text part"
+        },
+        "unsubscribe": {
+          "$id": "urn:uuid:96e75be2-c9e8-4032-b4b3-c375630c02a5",
+          "type": "string",
+          "format": "uri",
+          "description": "for one we send, the HTTPS link that unsubscribes its reader with one click, sent as its `List-Unsubscribe` header (RFC 8058)",
+          "examples": [
+            "https://yaks.app/unsubscribe?t=abc"
+          ]
         }
       }
     },

@@ -147,9 +147,13 @@ export let message = (
     ...(str(mail, 'cc') ? { cc: str(mail, 'cc') } : {}),
     subject: str(doc, TITLE),
     text: mail?.public ? body : text(body, names),
-    html: mail?.public
-      ? `<div>${escape(body).replaceAll('\n', '<br>')}</div>`
-      : html(body, names),
+    html: str(mail, 'html') ||
+      (mail?.public
+        ? `<div>${escape(body).replaceAll('\n', '<br>')}</div>`
+        : html(body, names)),
+    ...(str(mail, 'unsubscribe')
+      ? { unsubscribe: str(mail, 'unsubscribe') }
+      : {}),
     ...(mail?.automatic ? { automatic: true } : {}),
     ...(replyTo ? { replyTo } : {}),
     ...(str(mail, 'reply_address')

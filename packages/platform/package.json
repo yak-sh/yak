@@ -252,6 +252,8 @@
     "./outreach": "./outreach.ts",
     "./outreach-trial": "./outreach-trial.ts",
     "./outreach-vocab": "./outreach-vocab.ts",
+    "./member-letters": "./member-letters.ts",
+    "./letters-vocab": "./letters-vocab.ts",
     "./lower-graph": "./lower-graph.ts",
     "./config": "./config.ts",
     "./lent": "./lent.ts",

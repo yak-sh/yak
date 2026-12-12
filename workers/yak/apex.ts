@@ -2,6 +2,11 @@ import { MANAGED_BROWSER } from '@yaks/platform/managed-browser-wire'
 import { CONTRACTS } from '@yaks/platform/support-contract'
 import { UPLOAD_PATH } from '@yaks/platform/connector-upload'
 import { NEWS, newsDoor } from '@yaks/platform/platform-news'
+import {
+  ticketed,
+  UNSUBSCRIBE,
+  unsubscribeDoor,
+} from '@yaks/platform/member-letters'
 // The apex's own pages and doors (kernel.ts routes here): the home page and
 // the listings Site caches, sign-in, the dashboard, the admin's directory,
 // money, phones and the owner's doors. Loaded on the first request to the
@@ -144,6 +149,30 @@ export let answer = async (req: Request, env: Env, path: string) => {
   // A TV paired by a code (screen.ts): its page, and the phone's.
   if (path == '/tv' || path.startsWith('/tv/')) {
     return (await import('./screen.ts')).fetch(req, env)
+  }
+  // A member's one-click unsubscribe from yaks.app's letters to its members
+  // (@yaks/platform/member-letters), signed out.
+  if (path == UNSUBSCRIBE) {
+    let { page } = await import('./pages.ts')
+    let secret = env.SESSION_SECRET
+    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+    return unsubscribeDoor(req, {
+      person: async (t) => secret ? await ticketed(t, secret) : null,
+      off: (person) =>
+        dir.stamp({
+          entities: [{
+            entity: { eid: person },
+            unsubscribed: { at: new Date().toISOString() },
+          }],
+        }),
+      page: (title, lead, status, ...parts) =>
+        page(env, {
+          title,
+          lead,
+          status,
+          headers: { 'cache-control': 'no-store' },
+        }, ...parts),
+    })
   }
   if (
     path == '/login' || path.startsWith('/login/') || path == '/connect' ||

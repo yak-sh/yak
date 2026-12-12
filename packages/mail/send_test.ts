@@ -314,6 +314,29 @@ test('message: the composition, without a transport anywhere', () => {
   )
 })
 
+test('message: a drawn letter leaves with its own HTML and one-click unsubscribe', () => {
+  let m = message(
+    {
+      entity: { eid: 'e-1' },
+      doc: { title: 'S', body: '**b**' },
+      mail: {
+        from: 'a@x.example',
+        html: '<table><tr><td>b</td></tr></table>',
+        unsubscribe: 'https://x.example/unsubscribe?t=1',
+      },
+    },
+    'b@y.example',
+  )
+  assertEquals(
+    [m.text, m.html, m.unsubscribe],
+    [
+      'b',
+      '<table><tr><td>b</td></tr></table>',
+      'https://x.example/unsubscribe?t=1',
+    ],
+  )
+})
+
 // A stored body holds the eid of each entity it names (@yaks/graph `Prose`).
 let plan = '711bade7-5f16-468f-a176-0db6c616ff65'
 let lost = '0e513227-de00-4000-8000-000000000009'

@@ -223,6 +223,9 @@ export let directoryConfig: Config = {
     { use: '@yaks/replay', facets: ['vocab'] },
     { use: 'yak/replays', facets: ['effects'] },
     'yak/outreach',
+    // yaks.app's letters to its members and who unsubscribed from them
+    // (@yaks/platform/member-letters).
+    'yak/letters',
     'yak/domains',
     'yak/pages',
     { use: 'yak/publishing', facets: ['graph'] },
@@ -789,6 +792,7 @@ export let domains = beside({
   'yak/refusals': { effects: './facets/refusals-effects.ts' },
   'yak/replays': { effects: './facets/replay-effects.ts' },
   'yak/outreach': { effects: './facets/outreach-effects.ts' },
+  'yak/letters': { effects: './facets/letters-effects.ts' },
   'yak/domains': {
     vocab: '@yaks/domains/vocab',
     effects: './facets/domains-effects.ts',
