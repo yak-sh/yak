@@ -1,6 +1,6 @@
 {
   "name": "@yaks/wake",
-  "version": "0.2.37",
+  "version": "0.2.38",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -23,16 +23,16 @@
   "license": "Apache-2.0",
   "description": "Stores one-shot and recurring schedules as graph components, marking due wakes as fired and advancing their next scheduled times.",
   "dependencies": {
-    "@yaks/fp": "0.2.37",
-    "@yaks/graph": "0.2.37",
-    "@yaks/query": "0.2.37",
-    "@yaks/tools": "0.2.37",
-    "@yaks/vocab": "0.2.37",
+    "@yaks/fp": "0.2.38",
+    "@yaks/graph": "0.2.38",
+    "@yaks/query": "0.2.38",
+    "@yaks/tools": "0.2.38",
+    "@yaks/vocab": "0.2.38",
     "croner": "10.0.1"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/ram": "0.2.37",
-    "@yaks/testing": "0.2.37"
+    "@yaks/ram": "0.2.38",
+    "@yaks/testing": "0.2.38"
   }
 }

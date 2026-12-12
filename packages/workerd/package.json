@@ -1,6 +1,6 @@
 {
   "name": "@yaks/workerd",
-  "version": "0.2.37",
+  "version": "0.2.38",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -29,18 +29,18 @@
   "license": "Apache-2.0",
   "description": "Makes a Cloudflare Worker from a plugin config, and serves the graph API from one with WebSocket upgrades, request authentication, and forwarding to Durable Objects.",
   "dependencies": {
-    "@yaks/api": "0.2.37",
-    "@yaks/durable-object": "0.2.37",
-    "@yaks/fp": "0.2.37",
-    "@yaks/graph": "0.2.37",
-    "@yaks/host": "0.2.37",
-    "@yaks/tools": "0.2.37",
-    "@yaks/tracker": "0.2.37"
+    "@yaks/api": "0.2.38",
+    "@yaks/durable-object": "0.2.38",
+    "@yaks/fp": "0.2.38",
+    "@yaks/graph": "0.2.38",
+    "@yaks/host": "0.2.38",
+    "@yaks/tools": "0.2.38",
+    "@yaks/tracker": "0.2.38"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/ram": "0.2.37",
-    "@yaks/testing": "0.2.37",
-    "@yaks/vocab": "0.2.37"
+    "@yaks/ram": "0.2.38",
+    "@yaks/testing": "0.2.38",
+    "@yaks/vocab": "0.2.38"
   }
 }

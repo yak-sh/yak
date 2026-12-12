@@ -1,6 +1,6 @@
 {
   "name": "@yaks/html",
-  "version": "0.2.37",
+  "version": "0.2.38",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -11,19 +11,19 @@
   "license": "Apache-2.0",
   "description": "Serializes registry-selected views to server-side HTML without a DOM.",
   "dependencies": {
-    "@yaks/render": "0.2.37",
-    "@yaks/vocab": "0.2.37",
+    "@yaks/render": "0.2.38",
+    "@yaks/vocab": "0.2.38",
     "css-select": "7.0.0",
     "domutils": "3.2.2",
     "htmlparser2": "10.1.0",
     "preact-render-to-string": "6.7.0",
-    "@yaks/react": "0.2.37",
+    "@yaks/react": "0.2.38",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/query": "0.2.37",
-    "@yaks/testing": "0.2.37",
+    "@yaks/query": "0.2.38",
+    "@yaks/testing": "0.2.38",
     "linkedom": "^0.18.12",
     "preact": "10.29.7",
     "react": "19.3.0"

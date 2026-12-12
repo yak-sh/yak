@@ -1,6 +1,6 @@
 {
   "name": "@yaks/passkey",
-  "version": "0.2.37",
+  "version": "0.2.38",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -19,10 +19,10 @@
   "license": "Apache-2.0",
   "description": "Passkeys (WebAuthn): the options a browser makes or uses one with, the checks on its answers with Web Crypto, the forms that run each ceremony in the browser, and passkey{person, credential, key, alg, signs} kept in the graph.",
   "dependencies": {
-    "@yaks/vocab": "0.2.37"
+    "@yaks/vocab": "0.2.38"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.37"
+    "@yaks/testing": "0.2.38"
   }
 }

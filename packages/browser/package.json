@@ -1,6 +1,6 @@
 {
   "name": "@yaks/browser",
-  "version": "0.2.37",
+  "version": "0.2.38",
   "type": "module",
   "description": "Managed browser sessions with site policies and private handoff.",
   "license": "Apache-2.0",
@@ -18,10 +18,10 @@
   },
   "dependencies": {
     "@cloudflare/puppeteer": "1.4.0",
-    "@yaks/fp": "0.2.37"
+    "@yaks/fp": "0.2.38"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.37",
+    "@yaks/testing": "0.2.38",
     "fflate": "0.8.3"
   }
 }

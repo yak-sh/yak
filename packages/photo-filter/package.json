@@ -21,11 +21,11 @@
   "license": "Apache-2.0",
   "description": "Photo filters as data: color matrices read from CSS filter functions, drawn with WebGL on a live camera preview and on any stored photo, and kept as a setting on the photo's row so the original upload stays untouched.",
   "dependencies": {
-    "@yaks/vocab": "0.2.37"
+    "@yaks/vocab": "0.2.38"
   },
   "devDependencies": {
-    "@yaks/graph": "0.2.37",
-    "@yaks/ram": "0.2.37",
-    "@yaks/testing": "0.2.37"
+    "@yaks/graph": "0.2.38",
+    "@yaks/ram": "0.2.38",
+    "@yaks/testing": "0.2.38"
   }
 }

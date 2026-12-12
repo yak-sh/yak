@@ -1,6 +1,6 @@
 {
   "name": "@yaks/threads",
-  "version": "0.2.37",
+  "version": "0.2.38",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -17,14 +17,14 @@
   "license": "Apache-2.0",
   "description": "Threads serving a graph's roles, by their own connection or over a MessagePort to the graph that owns the data.",
   "dependencies": {
-    "@yaks/effects": "0.2.37",
-    "@yaks/fp": "0.2.37",
-    "@yaks/graph": "0.2.37",
-    "@yaks/sync": "0.2.37",
-    "@yaks/vocab": "0.2.37"
+    "@yaks/effects": "0.2.38",
+    "@yaks/fp": "0.2.38",
+    "@yaks/graph": "0.2.38",
+    "@yaks/sync": "0.2.38",
+    "@yaks/vocab": "0.2.38"
   },
   "devDependencies": {
-    "@yaks/ram": "0.2.37",
-    "@yaks/testing": "0.2.37"
+    "@yaks/ram": "0.2.38",
+    "@yaks/testing": "0.2.38"
   }
 }

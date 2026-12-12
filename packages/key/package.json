@@ -1,6 +1,6 @@
 {
   "name": "@yaks/key",
-  "version": "0.2.37",
+  "version": "0.2.38",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -18,13 +18,13 @@
   "license": "Apache-2.0",
   "description": "Represents an entity's identifying values as separate graph entities, with ids derived from each value and its kind to enforce uniqueness.",
   "dependencies": {
-    "@yaks/fp": "0.2.37",
-    "@yaks/graph": "0.2.37",
-    "@yaks/vocab": "0.2.37"
+    "@yaks/fp": "0.2.38",
+    "@yaks/graph": "0.2.38",
+    "@yaks/vocab": "0.2.38"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/ram": "0.2.37",
-    "@yaks/testing": "0.2.37"
+    "@yaks/ram": "0.2.38",
+    "@yaks/testing": "0.2.38"
   }
 }

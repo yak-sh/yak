@@ -1,16 +1,16 @@
 {
   "name": "@yaks/mirror",
-  "version": "0.2.37",
+  "version": "0.2.38",
   "type": "module",
   "exports": "./mod.ts",
   "license": "Apache-2.0",
   "description": "Syncs files and a graph through bindings, each direction optional, reporting a path changed on both sides as a conflict instead of overwriting it.",
   "dependencies": {
-    "@yaks/file": "0.2.37",
-    "@yaks/git": "0.2.37"
+    "@yaks/file": "0.2.38",
+    "@yaks/git": "0.2.38"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.37"
+    "@yaks/testing": "0.2.38"
   }
 }
