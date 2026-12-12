@@ -1,9 +1,13 @@
 import { guide } from '@yaks/print/illustration'
 
-/** What an assistant needs before it draws, whether the customer pasted
+/** What an assistant needs before it writes or draws, whether the customer pasted
  * the prompt, pointed it at llms.txt or connected PrintBound. */
 export let story =
-  `Plan about 32 pages for a 9×7-inch landscape picture book. Agree on an outline with one moment and one or two short sentences per page. Before using someone's likeness, check permission, including a parent or guardian's for a child.
+  `If the person brings a story, keep their words unless they ask for changes. If they bring an idea, ask for one or two details the child would recognize, like a phrase they say or a game they play. Use what they’ve already shared. If they’d rather you take it from here, go ahead.
+
+Write one story that’s a pleasure to read aloud. What does the main character want? What gets in the way? Let what they try change what happens next. Give the reader a reason to turn the page and an ending that answers the beginning. A detail from home might be just what the character needs.
+
+Plan about 32 pages for a 9×7-inch landscape picture book. Agree on an outline with one moment and one or two short sentences per page. Pair the words with a picture of that same moment. Let the drawing tell some of the story, too. Before using someone's likeness, check permission, including a parent or guardian's for a child.
 
 ${guide}
 

@@ -6,7 +6,7 @@ An assistant reaches PrintBound through its MCP server at __APP_BASE__mcp. Its t
 
 ## “Help me make a book with PrintBound.”
 
-Call storybook_guide before drawing or follow the same guide below. If the request is “Print my book with PrintBound.” keep the finished work and go straight to prepare.
+Call storybook_guide before writing or drawing or follow the same guide below. If the request is “Print my book with PrintBound.” keep the finished work and go straight to prepare.
 
 __STORYBOOK__
 

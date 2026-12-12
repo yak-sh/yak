@@ -54,7 +54,7 @@ On a Claude Team or Enterprise account, an owner adds the connector once under
 
 <h2 id="ask">What to say.</h2>
 
-**Starting a picture book.** Connect PrintBound before drawing so your
+**Starting a picture book.** Connect PrintBound before writing or drawing so your
 assistant can read the [picture book guide](make-a-picture-book-in-chatgpt).
 If it can’t draw with the two reference pictures itself, it can write each
 prompt for an image tool. Bring the finished pictures back to the chat.

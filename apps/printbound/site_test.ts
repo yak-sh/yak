@@ -2,6 +2,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { guide as illustration } from '@yaks/print/illustration'
 import { parseHTML } from 'linkedom'
 import { relative } from '@yaks/store/request'
+import { story, storybook } from './storybook.ts'
 import { GUIDES, site } from './site.ts'
 
 // The app's files as its FILES binding hands them over.
@@ -154,7 +155,9 @@ test('a guide links the app from its address, its own headings in place, and cop
     ok(links.every((href) => /^(#|https:|mailto:)/.test(href)), links.join())
     let prompt = guide.querySelector('.Prompt')!
     equal(prompt.querySelector('button[data-copy]')!.textContent, 'Copy')
-    ok(prompt.querySelector('pre')!.textContent!.includes(illustration))
+    let text = prompt.querySelector('pre')!.textContent!
+    ok(text.includes(story))
+    ok(text.includes(illustration))
     equal(
       guide.querySelector('script[src]')!.getAttribute('src'),
       place[0] + 'copy.js',
@@ -169,7 +172,7 @@ test('the gift prompt leads an assistant without a connector to the shared guide
     let guide = home.querySelector('link[rel=help]')!.getAttribute('href')!
     ok(prompt.includes(guide))
     let response = await ask(guide.slice(place[0].length), place)
-    ok((await response!.text()).includes(illustration))
+    ok((await response!.text()).includes(storybook))
   }
 })
 

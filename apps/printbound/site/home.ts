@@ -486,9 +486,9 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
             h(Copy, {
               label: 'Start a new chat',
               text:
-                `${MAKE} A picture book for Maya called “Maya and the Moon Garden” about Maya exploring a moonlit garden with a firefly. Ask me three questions so the book feels personal. Then propose a page-by-page outline. Before drawing, read PrintBound’s storybook_guide or ${
+                `${MAKE} A picture book for Maya called “Maya and the Moon Garden” about Maya exploring a moonlit garden with a firefly. Before writing or drawing, read PrintBound’s storybook_guide or ${
                   to('llms.txt')
-                } and follow it from the outline through the covers.`,
+                } and follow it from the first questions through the covers.`,
             }),
             arc(to(guide), 'Read the picture book guide'),
           ),

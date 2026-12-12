@@ -4,9 +4,10 @@ import { commandReply, workerReply } from '@yaks/platform/app-command'
 import { parseTools } from '@yaks/tools/declared'
 import { guide } from '@yaks/print/illustration'
 import printbound from './vocab.json' with { type: 'json' }
+import { story } from './storybook.ts'
 import worker from './worker.ts'
 
-test('a customer can get the illustration guide over MCP before creating a book', async () => {
+test('a customer can get the writing and illustration guide over MCP before creating a book', async () => {
   let who = { person: crypto.randomUUID(), role: null, reads: false }
   let unused = () => {
     throw new Error('Unexpected storage or file access')
@@ -52,5 +53,6 @@ test('a customer can get the illustration guide over MCP before creating a book'
       .readOnlyHint,
   )
   let { content } = await call('tools/call', { name, arguments: {} })
+  ok(content[0].text.includes(story))
   ok(content[0].text.includes(guide))
 })
