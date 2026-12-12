@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@yaks/blob": "platform",
     "@yaks/member": "platform",
     "@yaks/graph": "platform",
     "@yaks/host": "platform",

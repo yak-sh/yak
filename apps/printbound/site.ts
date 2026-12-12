@@ -3,13 +3,14 @@
 // kit's parts (site/); the studio's page, and the page a finished book is
 // sent from (site/send.ts), are files the frame is set into.
 // The app is private, so a visitor has only what this door hands over.
-import { h } from 'preact'
+import { type ComponentChildren, h } from 'preact'
 import { address, root, signIn } from '@yaks/store/request'
 import { stylesheets } from './look/links.ts'
-import { draw, framed, type Framing, pageFile } from './site/frame.ts'
+import { draw, framed, type Framing, Head, pageFile } from './site/frame.ts'
 import { Home, HomeHead } from './site/home.ts'
 import { story, storybook } from './storybook.ts'
 import { Guide, read } from './site/doc.ts'
+import { Intake, MAKE, type Words } from './site/intake.ts'
 import { SEND, Send } from './site/send.ts'
 import pictureBook from './pages/make-a-picture-book-in-chatgpt.md' with {
   type: 'text',
@@ -89,6 +90,34 @@ let filed = async (
   })
 }
 
+let upload = (
+  files: Files,
+  base: string,
+  path: string,
+  head: string,
+  description: string,
+  content: ComponentChildren,
+) =>
+  filed(files, base, 'send.html', {
+    homeHead: draw(base, h(Head, { base, path, head, description })),
+    main: draw(base, content),
+  })
+
+export let intakePage = (
+  files: Files,
+  base: string,
+  words?: Words,
+  error?: string,
+) =>
+  upload(
+    files,
+    base,
+    MAKE,
+    'We make your book · PrintBound',
+    'Tell us who your picture book is for and send a story idea or photos. We write, illustrate and print a hardcover for you.',
+    h(Intake, { base, words, error }),
+  )
+
 let answers: Record<
   string,
   (
@@ -110,10 +139,16 @@ let answers: Record<
         ? undefined
         : signIn(address(request)),
     }),
+  [MAKE]: (files, base) => intakePage(files, base),
   [SEND]: (files, base) =>
-    filed(files, base, 'send.html', {
-      main: draw(base, h(Send, { base })),
-    }),
+    upload(
+      files,
+      base,
+      SEND,
+      'Send us your book’s PDF · PrintBound',
+      'Upload the finished PDF of your book. We check every page by hand and email you the price, a preview of the printed book and a payment link.',
+      h(Send, { base }),
+    ),
   ...Object.fromEntries(
     Object.entries(guides).map(([path, source]) => [
       path,
