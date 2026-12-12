@@ -78,6 +78,7 @@ export let PAGES: Page[] = [
   'sharing',
   'home',
   'mail',
+  'texts',
   'forms',
   'selling',
   'domains',
@@ -671,6 +672,7 @@ export let uriOf = (slug: string, env: Host = {}) =>
 // truthful answer when no page says more than the vocabulary does.
 let COVERS: Record<string, string[]> = {
   mail: ['mail', 'email', 'deliver', 'delivered', 'bounced'],
+  texts: ['text', 'phone', 'sms_consent'],
   forms: ['form', 'question', 'registration'],
   entities: ['edge'],
   errors: ['exception', 'failed', 'archived'],

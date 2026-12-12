@@ -7,6 +7,7 @@ import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { docDoc, docs } from '@yaks/doc'
 import { mailDoc } from '@yaks/mail'
+import { Undeliverable } from '@yaks/host/senders'
 import { arrivalEid, consentEid, phoneDoc, type Sender, stash } from './mod.ts'
 import { effects } from './effects.ts'
 import { sending } from './send.ts'
@@ -56,11 +57,18 @@ test('a text asking to go is sent to the number on its recipient and marked deli
   assertEquals(!!row.delivered, true)
 })
 
-test('a text the carrier blocks is bounced with its reason and fails nothing', async () => {
-  let g = rig(stash({ block: 'Not registered yet.' }))
-  let eid = crypto.randomUUID()
-  await g.apply([...person, outbound(eid)])
-  assertEquals((await one(g, eid))?.bounced?.reason, 'Not registered yet.')
+test('a text the carrier blocks, or that can never go, is bounced with its reason and fails nothing', async () => {
+  for (
+    let sender of [
+      stash({ block: 'Not registered yet.' }),
+      { send: () => Promise.reject(new Undeliverable('Not registered yet.')) },
+    ]
+  ) {
+    let g = rig(sender)
+    let eid = crypto.randomUUID()
+    await g.apply([...person, outbound(eid)])
+    assertEquals((await one(g, eid))?.bounced?.reason, 'Not registered yet.')
+  }
 })
 
 test('a failure that is not a carrier’s no is bounced in plain words, with the cause after them', async () => {

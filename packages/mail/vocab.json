@@ -120,7 +120,7 @@
       "$id": "urn:uuid:370fb148-e602-40d9-90f5-d8422a8f098a",
       "component": true,
       "type": "object",
-      "description": "this address is on file only because a letter is for it, and nothing else about it is; in an app, read only by its owners and editors, whatever the app's access — the platform writes it when a letter's `deliver.to` names such an address, as a letter is kept by `mail`",
+      "description": "this address is on file only because a letter or a text is for it, and nothing else about it is; in an app, read only by its owners and editors, whatever the app's access — the platform writes it when a letter's or a text's `deliver.to` names such an address, an `email{address}` or a `phone{number}`, as a letter is kept by `mail`",
       "readers": "editor"
     },
     "deliver": {

@@ -4,7 +4,9 @@
 // who had been written to. `email` itself cannot be kept (a public staff list
 // uses it), so the row is marked when it is nothing but an address: a row the
 // app also gave something of its own (`individual`, a form's `form_mail`) is
-// left as the app wrote it.
+// left as the app wrote it. A text's `deliver.to` names a `phone{number}` row
+// (@yaks/phone) the same way, so the words a store's addresses are written in
+// are given, and a row of nothing but them is kept.
 
 import { type Bundle, type Eid, hook, merged, type Plugin } from '@yaks/graph'
 import { comps } from '@yaks/graph/bundle'
@@ -29,12 +31,14 @@ export let recipientOf = async (
     : { to: '$to', made: [{ entity: { eid: '$to' }, [EMAIL]: { address } }] }
 }
 
-/** Whether a row is only an address: it wears `email` and nothing of an app's
- * own. */
-export let bare = (row: Bundle): boolean => {
+/** Whether a row is only an address: it wears one of `addresses` and
+ * nothing of an app's own. */
+export let bare = (row: Bundle, addresses: string[] = [EMAIL]): boolean => {
   let names = comps(row).filter(([, c]) => c != null).map(([n]) => n)
-  return names.includes(EMAIL) &&
-    names.every((n) => n == EMAIL || n == RECIPIENT || PROVENANCE.includes(n))
+  return names.some((n) => addresses.includes(n)) &&
+    names.every((n) =>
+      addresses.includes(n) || n == RECIPIENT || PROVENANCE.includes(n)
+    )
 }
 
 let pointing = (tx: Tx, eid: Eid) =>
@@ -45,39 +49,44 @@ let pointing = (tx: Tx, eid: Eid) =>
 // or one in the batch that a stored letter is for. A store that answers
 // without waiting is not made to wait: a batch that names no address is
 // passed through as it came.
-let marking = (bundles: Bundle[], tx: Tx): Bundle[] | Promise<Bundle[]> => {
-  let named = new Set<Eid>(), written = new Set<Eid>()
-  for (let b of bundles) {
-    let to = (b[DELIVER] as { to?: unknown } | null | undefined)?.to
-    if (typeof to == 'string') named.add(to)
-    if (b[EMAIL]) written.add(b.entity.eid)
+let marking =
+  (addresses: string[]) =>
+  (bundles: Bundle[], tx: Tx): Bundle[] | Promise<Bundle[]> => {
+    let named = new Set<Eid>(), written = new Set<Eid>()
+    for (let b of bundles) {
+      let to = (b[DELIVER] as { to?: unknown } | null | undefined)?.to
+      if (typeof to == 'string') named.add(to)
+      if (addresses.some((a) => b[a])) written.add(b.entity.eid)
+    }
+    let eids = [...new Set([...named, ...written])]
+    if (!eids.length) return bundles
+    return after(
+      tx.get(eids),
+      (held) =>
+        after(
+          each(eids, [] as Bundle[], (marks, eid) => {
+            let row = bundles.filter((b) => b.entity.eid == eid).reduce(
+              merged,
+              held.find((h) => h.entity.eid == eid) ?? null,
+            )
+            if (!row || row[RECIPIENT] || !bare(row, addresses)) return marks
+            let mark = (lettered: boolean) =>
+              lettered
+                ? [...marks, { entity: { eid }, [RECIPIENT]: {} }]
+                : marks
+            return named.has(eid)
+              ? mark(true)
+              : after(pointing(tx, eid), (letters) => mark(letters.length > 0))
+          }),
+          (marks) => [...bundles, ...marks],
+        ),
+    )
   }
-  let eids = [...new Set([...named, ...written])]
-  if (!eids.length) return bundles
-  return after(
-    tx.get(eids),
-    (held) =>
-      after(
-        each(eids, [] as Bundle[], (marks, eid) => {
-          let row = bundles.filter((b) => b.entity.eid == eid).reduce(
-            merged,
-            held.find((h) => h.entity.eid == eid) ?? null,
-          )
-          if (!row || row[RECIPIENT] || !bare(row)) return marks
-          let mark = (lettered: boolean) =>
-            lettered ? [...marks, { entity: { eid }, [RECIPIENT]: {} }] : marks
-          return named.has(eid)
-            ? mark(true)
-            : after(pointing(tx, eid), (letters) => mark(letters.length > 0))
-        }),
-        (marks) => [...bundles, ...marks],
-      ),
-  )
-}
 
 /**
  * Marks the address a letter is for `recipient` when it is only an address, so
- * an app's owners and editors read it and a stranger does not.
+ * an app's owners and editors read it and a stranger does not. `addresses` are
+ * the words an address is written in: `email`, and `phone` where texts go.
  *
  * ```ts
  * import { graph } from '@yaks/graph'
@@ -95,10 +104,10 @@ let marking = (bundles: Bundle[], tx: Tx): Bundle[] | Promise<Bundle[]> => {
  * equal((await g.read('.recipient')).map((b) => b.entity.eid), ['a'])
  * ```
  */
-export let recipients = (): Plugin => ({
+export let recipients = (addresses: string[] = [EMAIL]): Plugin => ({
   name: '@yaks/mail/recipients',
   // It only adds a mark to the batch, so a check of a batch can run without it
   // writing.
   admission: () => true,
-  hooks: { rules: hook([EMAIL, DELIVER], marking) },
+  hooks: { rules: hook([...addresses, DELIVER], marking(addresses)) },
 })

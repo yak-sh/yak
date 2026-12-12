@@ -19,6 +19,8 @@
 // same way.
 //
 // Every text that leaves spends from the space's one budget (text-spend.ts).
+// One the budget cannot pay is `Undeliverable` in the budget's words, as a
+// letter over the month's allowance is: the outcome on the text, no fault.
 import { appReads } from '@yaks/platform/app-authority'
 import { line } from '@yaks/query'
 import { type Bundle, derivedEid } from '@yaks/graph'
@@ -37,7 +39,8 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { countedTexts } from './meter.ts'
-import { charged, costOf } from './text-spend.ts'
+import { charged, costOf, unpaid } from './text-spend.ts'
+import { Undeliverable } from '@yaks/host/senders'
 
 /** Why a text from an app without a number of its own did not go. */
 export let PILOT =
@@ -70,6 +73,8 @@ export let appTexter = (
       to: text.to,
       text: text.text,
       ...(from ? { from } : {}),
+    }).catch((error) => {
+      throw unpaid(error) ? new Undeliverable(error.message) : error
     })
     return { ...receipt, ...(from ? { from } : {}) }
   },

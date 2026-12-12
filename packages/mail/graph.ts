@@ -25,6 +25,13 @@ export let plugins = (
   ...['email', 'deliver', 'recipient'].every((n) =>
       vocab.comp(n)?.namespace?.label == '@yaks/mail'
     )
-    ? [recipients()]
+    // A text's `deliver.to` is a `phone{number}` where @yaks/phone's words
+    // are spoken beside these.
+    ? [recipients([
+      'email',
+      ...vocab.comp('phone')?.namespace?.label == '@yaks/phone'
+        ? ['phone']
+        : [],
+    ])]
     : [],
 ]

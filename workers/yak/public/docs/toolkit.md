@@ -369,6 +369,8 @@ part draws which control.
   multiplayer state
 - [store](https://yaks.app/docs/store.md): live data and collaboration with the
   app's store client, and signing people in, an app's own customers included
+- [texts](https://yaks.app/docs/texts.md): texting an app's customers a code or
+  a reminder from its own number, with their consent
 - [tools](https://yaks.app/docs/tools.md): commands an app declares for an agent
   to call
 - [voice](https://yaks.app/docs/voice.md): voice calls between the people in an

@@ -450,6 +450,18 @@ subscribe to.
 Deeper: <https://yaks.app/docs/mail.md> — the bundle that sends a letter, what
 comes back, how an arriving letter is stored, and the limits.
 
+## Texts
+
+An app texts the people who gave it their number and agreed to its texts, from a
+number of its own that the space buys and assigns to it. A text is a row, as an
+email is: the person's `phone{number}`, their `sms_consent`, and a `text{}` +
+`doc{body}` + `deliver{to}` row written by an editor or the app's worker through
+`env.APP`. Each text is paid from the space's budget.
+
+Deeper: <https://yaks.app/docs/texts.md> — the app's number and carrier
+approval, consent and STOP, a one-time code, a reminder from a schedule, the
+outcome, the cost, and who can read the numbers.
+
 ## Forms and Sign-ups
 
 A form is a `form` row with a `question` row for each thing it asks, and every
@@ -507,7 +519,8 @@ Updates and the way they chose to be alerted, and nobody answers it.
 A text to an app's number is a `text` row in its store. To run the app's own
 code for each one (reply, file it, start a workflow), give the app a builder
 whose tool is a `worker` command: Backend Code, handling each text, email or
-webhook with the app's own code.
+webhook with the app's own code. Texting the app's own customers is
+<https://yaks.app/docs/texts.md>.
 
 `number_release` puts the number in the space's trash for 30 days. It stops
 taking calls and texts, and the space keeps paying its monthly price. Restore it

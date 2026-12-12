@@ -7,13 +7,16 @@
 // before the text reaches the sender, so a crash between the two leaves a
 // text that is never handed over again. A sender's `Unsent` knows the text
 // never left: the claim is given back and the run fails to be tried again.
+// A sender's `Undeliverable` knows the text as written can never go, such as
+// one its sender's budget cannot pay: it bounces with that reason, the
+// writer's to read, and reports nothing, as a letter's does.
 
 import type { Bundle, Comp, Entity, ReadTx } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import type { Handler } from '@yaks/effects'
-import { Unsent } from '@yaks/host/senders'
+import { Undeliverable, Unsent } from '@yaks/host/senders'
 import { OPTED_OUT } from './recipients.js'
 import { returnPath } from './reply.ts'
 import { Blocked, consented, Denied, type Sender, stoppedBy } from './text.ts'
@@ -49,9 +52,9 @@ export let owed = (text: Bundle | undefined): boolean =>
 
 /**
  * The `text_post` handler: hand an outbound text to the sender and write
- * back what became of it. A {@link Blocked} text is bounced with the
- * carrier's reason and reports nothing; any other refusal is bounced and
- * thrown, so the host's reporter hears it.
+ * back what became of it. A {@link Blocked} or `Undeliverable` text is
+ * bounced with its reason and reports nothing; any other refusal is bounced
+ * and thrown, so the host's reporter hears it.
  */
 export let sending =
   ({ sender, now = () => new Date().toISOString() }: Texting): Handler =>
@@ -120,14 +123,17 @@ export let sending =
         throw error
       }
       let why = error instanceof Error ? error.message : String(error)
-      // Only a carrier's no and a refused key are said as they are; any other
-      // failure is ours, reported below, and said so.
+      let expected = error instanceof Blocked ||
+        error instanceof Undeliverable
+      // Only a carrier's no, a text that can never go and a refused key are
+      // said as they are; any other failure is ours, reported below, and
+      // said so.
       await bounce(
-        error instanceof Blocked || error instanceof Denied
+        expected || error instanceof Denied
           ? why
           : `This text could not be sent because of a fault on our side, which has been reported. (${why})`,
       )
-      if (error instanceof Blocked) return
+      if (expected) return
       throw error
     }
     await settle({

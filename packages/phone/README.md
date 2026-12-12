@@ -58,6 +58,9 @@ chose one, or rejects:
   not yet registered for business texting, or the person replied STOP. Its
   message is a sentence a person can read. A blocked text is bounced and reports
   nothing.
+- `Undeliverable` (@yaks/host/senders): the text as written can never go, such
+  as one its sender's budget cannot pay. It is bounced with the message as its
+  reason, as a letter is, and reports nothing.
 - `Unsent` (@yaks/host/senders): the text never left (no connection, a 429, a
   5xx), so it is tried again.
 - `Denied`: the provider refused the credentials (a wrong key, or an address its

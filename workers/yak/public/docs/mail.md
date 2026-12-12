@@ -200,7 +200,8 @@ outcome.
 The platform queues a separate letter for each confirmed subscriber, using the
 same delivery and monthly email allowance as other app mail. Confirmations count
 too. A letter over the allowance is recorded as `bounced{reason}`; receiving
-mail continues. Text messages are not supported.
+mail continues. Texts are their own page
+([Texts](https://yaks.app/docs/texts.md)).
 
 ## Who may send email
 
