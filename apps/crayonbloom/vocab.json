@@ -167,11 +167,13 @@
         "style": {
           "type": "string",
           "ref": "coloring_style",
+          "description": "The library style whose shared swatch guides this scene’s linework.",
           "death": "detach"
         },
         "page": {
           "type": "string",
           "ref": "coloring_page",
+          "description": "The first page of this book, used as the style reference for drawings requested before swatches.",
           "death": "detach"
         },
         "input": {
@@ -275,6 +277,7 @@
       "description": "Deployment settings: explicit fixture preview and the typography blob.",
       "properties": {
         "preview": {
+          "description": "Use fixture stories and artwork in the studio. Print checkout has its own print_service.preview setting.",
           "type": "boolean"
         },
         "font": {
