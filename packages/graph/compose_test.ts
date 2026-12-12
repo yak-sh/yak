@@ -5,7 +5,16 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { composed } from './compose.ts'
-import type { Comp } from './bundle.ts'
+import { type Comp, comps, gives } from './bundle.ts'
+
+test('a patch only gives the components it carries itself', () => {
+  let b = Object.assign(Object.create({ draft: {} }), {
+    entity: { eid: 'book' },
+    title: null,
+  })
+  assertEquals(comps(b), [['title', null]])
+  assertEquals(gives(b), false)
+})
 
 let fold = (...parts: (Comp | null)[]) =>
   composed(parts.map((book) => ({ entity: { eid: 'b1' }, book })))[0].book
