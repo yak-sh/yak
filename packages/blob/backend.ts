@@ -7,10 +7,13 @@
 import { type Bucket, objectBlobs } from './object.ts'
 import type { Blobs } from './store.ts'
 
+/** Fixed filename parts around each address in a directory. */
+export type FileNames = { prefix?: string; suffix?: string }
+
 /** A byte store, as a graph's configuration names one. */
 export type Backend =
   | { via: 'sqlite' }
-  | { via: 'file'; dir: string }
+  | ({ via: 'file'; dir: string } & FileNames)
   | {
     via: 'object'
     bucket: Pick<Bucket, 'head' | 'get' | 'put' | 'delete'>
@@ -20,7 +23,7 @@ export type Backend =
 /** Build the backend named by a config, or explain why it cannot serve. */
 export let backend = (
   said: Backend,
-  host: { blobs?: Blobs; files?: (dir: string) => Blobs },
+  host: { blobs?: Blobs; files?: (dir: string, names?: FileNames) => Blobs },
 ): { store?: Blobs; waiting?: string } => {
   if (said.via == 'sqlite') {
     return host.blobs
@@ -30,7 +33,7 @@ export let backend = (
   if (said.via == 'file') {
     if (!said.dir) return { waiting: 'a file store needs `dir`' }
     return host.files
-      ? { store: host.files(said.dir) }
+      ? { store: host.files(said.dir, said) }
       : { waiting: 'a file store needs a host with files' }
   }
   if (said.via == 'object') {

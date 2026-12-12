@@ -212,9 +212,10 @@ matching shape.
 
 `fileBlobs` comes from `@yaks/file/blobs`, beside the filesystem boundary, so a
 Worker or a browser tab never loads it. It creates the directory on the first
-write, and reads return `undefined` on filesystem errors. Pass only validated
-SHA-256 addresses to this low-level adapter: it joins the supplied key directly
-to the directory path.
+write. `get` returns `undefined` for a missing address and propagates I/O
+failures. See
+[Local files and uploads](../file/README.md#local-files-and-uploads) for
+streaming uploads and filename options.
 
 A **Bucket** supplies object storage operations (`head`, `get`, `put`, `delete`
 and `list`). `objectBlobs` accepts its `head`, `get` and `put` methods.
@@ -366,8 +367,8 @@ what is past it, rather than loading it:
 | A body read in a box's tools (git packs, npm tarballs, model weights) | parsed whole by their libraries                    | the box's memory, not a Worker's                      |
 | A fixed sample sentence spoken (workers/yak speech.ts `sampled`)      | kept and served as one MP3                         | one sentence of audio                                 |
 
-A store that holds bytes in this process anyway (`memoryBlobs`, `sqliteBlobs`,
-`fileBlobs`) is given a stream whole.
+`memoryBlobs` and `sqliteBlobs` receive the entire stream in memory. `fileBlobs`
+and `objectBlobs` stage large streams as they arrive.
 
 ## Uploads in parts
 
@@ -819,6 +820,7 @@ loads `@yaks/file/blobs`. A host builds the configured store with
   uploads.
 - `{ "via": "file", "dir": "..." }`: a directory for binary or text uploads,
   made by the host's `files` (a box gives `@yaks/file/blobs` `fileBlobs`).
+  Optional `prefix` and `suffix` surround the address in each filename.
 - `{ via: 'object', bucket, prefix? }`: an object-store binding supplied in
   code, not serializable JSON configuration.
 

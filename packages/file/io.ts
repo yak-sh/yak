@@ -57,6 +57,7 @@ export type FileInfo =
     | 'blocks'
     | 'atime'
     | 'mtime'
+    | 'mtimeMs'
     | 'ctime'
     | 'birthtime'
   >

@@ -57,10 +57,42 @@ addressed `local://` (written the first time a graph asks), and
 the graph once per graph; a volume written later is seen by processes started
 after it.
 
+## Local files and uploads
+
 `@yaks/file/blobs` is @yaks/blob's store over a directory: `fileBlobs(dir)`
 keeps the bytes stored under each address in `<dir>/<sha>`, and
 `artifactsAt(path)` is the one beside a file-backed graph. It lives here, by the
 filesystem, so @yaks/blob itself loads none.
+
+`source(dir, path)` resolves a regular file within `dir`. The relative path and
+the resolved symlink target must both stay inside that root. A **file version**
+records `path`, `sizeBytes` and `mtimeMs` truncated to milliseconds. Call
+`source(dir, version)` before use to check those fields and get the resolved
+`absolute` filename. This checks metadata at lookup time. It does not lock the
+file or check its contents.
+
+`store.stage(streamed, limit)` hashes a stream into a temporary file and rejects
+it above the byte limit. Call `keep()` to publish the completed file by hard
+link, and `drop()` in a `finally` block to remove the temporary name. Concurrent
+uploads of the same bytes share a file and modification time. `stored` from
+@yaks/blob handles both steps when no inspection is needed.
+
+```ts
+import { fileBlobs, source } from '@yaks/file/blobs'
+import { bodyOf, stored } from '@yaks/blob/stream'
+import { equal } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+try {
+  let store = fileBlobs(dir, { prefix: 'note-', suffix: '.txt' })
+  let { sha } = await stored(store, bodyOf(new Response('hello')), 1024)
+  let version = await store.file(sha)
+  equal(version.path, `note-${sha}.txt`)
+  equal((await source(dir, version)).sizeBytes, 5)
+} finally {
+  await Deno.remove(dir, { recursive: true })
+}
+```
 
 ## What fills a disk
 
