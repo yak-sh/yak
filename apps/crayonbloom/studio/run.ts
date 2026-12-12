@@ -323,9 +323,6 @@ export let run = async (world: World): Promise<void> => {
         tell('Preparing composed pages…')
         return preparation(id)
       }
-      if (act === 'purchase' && result.checkout) {
-        return location.assign(result.checkout)
-      }
     }
     await open()
     if (act === 'draw' && pageId === id) watch(id, true)
@@ -358,6 +355,8 @@ export let run = async (world: World): Promise<void> => {
     event.preventDefault()
     unsaved()
     let form = event.target as HTMLFormElement
+    let submit = (event as SubmitEvent).submitter as HTMLButtonElement | null
+    if (submit) submit.disabled = true
     try {
       if (form.matches('[data-source]')) {
         carry()
@@ -375,12 +374,17 @@ export let run = async (world: World): Promise<void> => {
           id: book!.entity.eid,
           page: form.dataset.page,
         })
-      } else {
-        let { quantity, shipping, ...address } = filled(form)
+      } else if (form.matches('[data-checkout]')) {
+        let receipt = await request('purchase', {
+          id: book!.entity.eid,
+          quote: filled(form).quote,
+        })
+        if (receipt.checkout) return location.assign(receipt.checkout)
+      } else if (form.matches('[data-destination]')) {
+        let { quantity, ...address } = filled(form)
         let quote = await request('quote', {
           id: book!.entity.eid,
           quantity: Number(quantity),
-          shipping,
           address,
         })
         if (quote.pending) {
@@ -391,6 +395,8 @@ export let run = async (world: World): Promise<void> => {
       await open()
     } catch (e) {
       fail(e)
+    } finally {
+      if (submit) submit.disabled = false
     }
   })
   app.addEventListener('click', async (event) => {

@@ -6,11 +6,19 @@ import { type Book, fingerprint, type Page } from './model.ts'
 import { edition, printer, printing, seller } from './printing.ts'
 import { APPROVE } from './approve.ts'
 import { Refusal } from '@yaks/store'
+import { runtime } from '@yaks/print/runtime'
+import { commands, quoteStep } from '@yaks/print/service'
+import type { ShippingLevel } from '@yaks/print/shared-checkout'
 
 // The words the workflow's approval step writes beside the app's own.
 let words = {
   $defs: {
     ...manifest.$defs,
+    service_quote: {
+      component: true,
+      type: 'object',
+      properties: { snapshot: { type: 'string' } },
+    },
     decided: {
       component: true,
       type: 'object',
@@ -20,7 +28,7 @@ let words = {
 }
 
 let fixture = async () => {
-  let { db } = memory(words)
+  let { db, binding } = memory(words)
   let book: Book = {
     entity: { eid: crypto.randomUUID() },
     doc: { title: 'The bridge', body: '' },
@@ -57,7 +65,7 @@ let fixture = async () => {
     (await db.query(
       `.entity.eid=${book.entity.eid}&?doc&?coloring_book&?book_print_preparation&?book_print_review&?book_print_quote`,
     ))[0] as Book
-  return { db, book, page, read }
+  return { db, binding, book, page, read }
 }
 
 test('the consumer renews original artwork tickets on resume, only reviews a complete composed document, and quotes it once approved and priced', async () => {
@@ -198,4 +206,135 @@ test('checkout returns the parent to the book they bought from', () => {
   let sold = seller(new URL('https://crayonbloom.test/'), book)
   assertEquals(sold.success('q'), `studio/book/${book}`)
   assertEquals(sold.cancel, `studio/book/${book}`)
+})
+
+test('a preview book ships at the chosen rate for the latest address, with single-rate checkout still available', async () => {
+  let { db, binding, book, page, read } = await fixture()
+  let document = crypto.randomUUID()
+  let who = { person: book.coloring_book.owner, seller: crypto.randomUUID() }
+  await db.apply([
+    ...['print_step', 'print_quote_step'].map((name) => ({
+      entity: { eid: crypto.randomUUID() },
+      tool: { name },
+    })),
+    {
+      entity: { eid: crypto.randomUUID() },
+      print_service: {
+        preview: true,
+        margin: 0,
+        exact: true,
+        contact: 'books@example.com',
+      },
+    },
+    {
+      entity: { eid: document },
+      print_preparation: { person: who.person },
+      print_document: {
+        manifest: {
+          title: book.doc.title,
+          revision: 'c'.repeat(64),
+          specification: { id: 'coloring', sku: 'coloring-sku' },
+          interior: { pages: 32 },
+          pages: [],
+        },
+      },
+    },
+    {
+      entity: book.entity,
+      book_print_review: {
+        revision: document,
+        document: {
+          id: document,
+          source: edition(book, [page]),
+        },
+      },
+    },
+    {
+      entity: { eid: crypto.randomUUID() },
+      print_approval: { book: book.entity.eid, revision: document },
+      built: { current: true },
+      decided: { choice: APPROVE },
+    },
+  ])
+  let ports = await runtime(
+    { APP: binding },
+    seller(new URL('https://fixture.test/'), book.entity.eid),
+  )
+  ports.sleep = async () => {
+    for (let { entity } of await db.query('.print_quoting')) {
+      await quoteStep(ports, entity.eid)
+    }
+  }
+  ports.issue = async (quote) => {
+    await db.apply([{
+      entity: { eid: quote.id },
+      service_quote: { snapshot: JSON.stringify(quote) },
+    }])
+    return quote
+  }
+  let press = printing(
+    db,
+    binding,
+    () => (name, args) => commands(ports)(name, args, who),
+    { preview: true, font: '' },
+  )
+  let address = {
+    name: 'Ada',
+    street1: '1 Elm St',
+    city: 'Sturgis',
+    state_code: 'mi',
+    country_code: 'us',
+    postcode: '49091',
+    phone_number: '269-555-0142',
+  }
+  let single = await press.quote(await read(), [page], {
+    address,
+    quantity: 1,
+    shipping: 'MAIL',
+  })
+  let prior = await press.purchase(await read(), [page])
+  assertEquals(prior.quote, single.id)
+  let next = await press.quote(await read(), [page], {
+    address: { ...address, street1: '2 Elm St' },
+    quantity: 2,
+  })
+  let options = next.levels as ShippingLevel[]
+  let priced = await read()
+  await assertRejects(() => press.purchase(priced, [page], single.id), Refusal)
+  await assertRejects(() => press.purchase(priced, [page]), Refusal)
+  let express = options.find((level) => level.shipping.id === 'EXPRESS')!
+  let receipt = await press.purchase(priced, [page], express.id)
+  assertEquals(
+    receipt.checkout,
+    'https://fixture.test/studio/book/' + book.entity.eid + '?preview=1',
+  )
+  let order = await ports.orders.read(express.id)
+  assertEquals(order.print_order.print.address, {
+    ...address,
+    street1: '2 Elm St',
+    country_code: 'US',
+    state_code: 'MI',
+  })
+  assertEquals(order.print_order.print.shipping, 'EXPRESS')
+  assertEquals(order.print_order.print.quantity, 2)
+  assertEquals((await ports.payment(order))?.total, express.total)
+  assertEquals(
+    (await ports.orders.read(String(single.id))).print_order.print.address
+      .street1,
+    '1 Elm St',
+  )
+})
+
+test('a refused pending quote leaves the book readable with the reason to correct the address', async () => {
+  let f = await fixture()
+  let reason = 'Choose another address.'
+  await f.db.apply([{
+    entity: f.book.entity,
+    book_print_quote: { quote: { pending: true, id: crypto.randomUUID() } },
+  }])
+  let press = printing(f.db, f.binding, () => () => {
+    throw new Refusal(reason, 400)
+  }, { preview: true, font: '' })
+  assertEquals(await press.quoting(await f.read()), { failed: reason })
+  assertEquals((await f.read()).book_print_quote?.quote, { failed: reason })
 })

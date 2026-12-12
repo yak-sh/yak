@@ -374,7 +374,9 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       return reply(await press.preparation(book, pages))
     }
     if (action === 'quote') return reply(await press.quote(book, pages, value))
-    if (action === 'purchase') return reply(await press.purchase(book, pages))
+    if (action === 'purchase') {
+      return reply(await press.purchase(book, pages, value.quote))
+    }
     return new Response('Not found', { status: 404 })
   } catch (error) {
     if (!(error instanceof Refusal)) throw error

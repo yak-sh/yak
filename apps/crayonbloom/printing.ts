@@ -17,6 +17,7 @@ import {
 } from './model.ts'
 import type { Runtime } from './generation.ts'
 import { approved } from './approval.ts'
+import { checkoutBy } from './quote.ts'
 
 /** One print command (@yaks/print/service) run for the parent this worker
  * serves: `prepare`, `document_status`, `quote`, `purchase`, `order_status`,
@@ -182,7 +183,14 @@ export let printing = (
   let quoting = async (book: Book) => {
     let quote = book.book_print_quote?.quote
     if (!quote?.pending) return quote ?? null
-    let priced = await service(book)('quote_status', { request: quote.id })
+    let priced: Record<string, unknown>
+    try {
+      priced = await service(book)('quote_status', { request: quote.id })
+    } catch (error) {
+      // A refused address must not stop the owner reopening their book.
+      if (!(error instanceof Refusal) || error.status !== 400) throw error
+      priced = { failed: error.message }
+    }
     if (priced.pending) return priced
     await db.apply([{
       entity: book.entity,
@@ -235,11 +243,17 @@ export let printing = (
           'Approve the print document on this card before asking for its price.',
         )
       }
+      let address = value.address as Record<string, unknown> | undefined
       let quote = await service(book)('quote', {
         document: doc.id,
         quantity: value.quantity,
-        address: value.address,
-        shipping: value.shipping,
+        address: {
+          ...address,
+          country_code: String(address?.country_code ?? '').trim()
+            .toUpperCase(),
+          state_code: String(address?.state_code ?? '').trim().toUpperCase(),
+        },
+        ...(value.shipping ? { shipping: value.shipping } : {}),
       })
       await db.apply([{
         entity: book.entity,
@@ -248,7 +262,7 @@ export let printing = (
       }])
       return quote
     },
-    async purchase(book: Book, pages: Page[]) {
+    async purchase(book: Book, pages: Page[], selected?: unknown) {
       let doc = document(book, pages), quote = await quoting(book)
       if (quote?.pending) {
         throw new Refusal(
@@ -258,11 +272,18 @@ export let printing = (
       if (!quote || quote.document !== doc.id) {
         throw new Refusal('Request a quote for the document you reviewed.')
       }
-      if (!(Date.parse(String(quote.expires)) > Date.now())) {
-        throw new Refusal('This quote expired. Request a fresh quote.')
+      if (!(checkoutBy(String(quote.expires)) > Date.now())) {
+        throw new Refusal('Check your address and get fresh shipping prices.')
+      }
+      let id = selected ?? quote.id
+      let choices = Array.isArray(quote.levels) ? quote.levels : [quote]
+      if (
+        typeof id !== 'string' || !choices.some((choice) => choice.id === id)
+      ) {
+        throw new Refusal('Choose a shipping option from the latest prices.')
       }
       let receipt = await service(book)('purchase', {
-        quote: quote.id,
+        quote: id,
         document: doc.id,
       })
       await db.apply([{

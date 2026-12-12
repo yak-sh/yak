@@ -626,7 +626,7 @@
     "quote_print": {
       "tool": true,
       "floor": "person",
-      "description": "Price printing and shipping an approved coloring book to an address: the quote's total in cents, tax and Lulu's estimate of when it arrives (`arrival`). That estimate is Lulu's, not CrayonBloom's promise: tell the customer so and never promise a delivery date. A quote answered `pending` is still being priced: read it with read_coloring_book in a few seconds.",
+      "description": "Get live shipping options for an approved coloring book. Show the parent each option’s total in cents, including shipping and tax, and the printer’s estimated arrival dates. If pending, read the prices with read_coloring_book in a few seconds.",
       "input": {
         "id": {
           "type": "string",
@@ -645,7 +645,7 @@
             "EXPEDITED",
             "EXPRESS"
           ],
-          "description": "MAIL is the least costly"
+          "description": "Omit to compare every available option. Supply a level only when the parent requests that service."
         },
         "address": {
           "type": "object",
@@ -692,7 +692,6 @@
       "required": [
         "id",
         "quantity",
-        "shipping",
         "address"
       ],
       "worker": "/studio/quote"
@@ -700,11 +699,15 @@
     "buy_print": {
       "tool": true,
       "floor": "person",
-      "description": "Open checkout for the coloring book's latest quote. Send the parent to the answer's checkout address to pay; printing starts after payment and a final review.",
+      "description": "Open checkout for the shipping option the parent chose. Send them to the checkout address to pay. Printing starts after payment and a final review.",
       "input": {
         "id": {
           "type": "string",
           "description": "The book's id, from coloring_books or make_coloring_book"
+        },
+        "quote": {
+          "type": "string",
+          "description": "The id of the chosen option in the latest quote’s levels. Omit only for a single service priced by name."
         }
       },
       "required": [

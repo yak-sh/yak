@@ -50,10 +50,8 @@ export let summary = (
         ? 'drawn'
         : 'waiting to draw',
     })),
-    print: receipt
-      ? { ordered: receipt }
-      : quote
-      ? { quoted: quote }
+    print: receipt || quote
+      ? { ...receipt && { ordered: receipt }, ...quote && { quoted: quote } }
       : book.book_print_review
       ? {
         prepared: book.book_print_review.revision,

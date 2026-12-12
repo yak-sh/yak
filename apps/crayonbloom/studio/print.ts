@@ -1,16 +1,14 @@
 /** Printing a book: the composed document to review, where a copy goes, and
- * what its quote and order say. */
-import { type ComponentChildren, h } from 'preact'
-import { Button, Card, Cards, Empty, Form } from '@yaks/ui/parts'
+ * shipping prices for that address. */
+import { h } from 'preact'
+import { Button, Card, Cards } from '@yaks/ui/parts'
 import { Desk } from '../look/parts/Desk.ts'
 import { Sheet } from '../look/parts/Sheet.ts'
-import { Tray } from '../look/parts/Tray.ts'
+import { Shipping } from './shipping.ts'
 import type { Place } from '../pages/chrome.ts'
-import { filed, Labeled, options, press } from './kit.ts'
-import type { Book, Edition, Quote, Receipt } from './rows.ts'
+import { filed, press } from './kit.ts'
+import type { Book, Edition } from './rows.ts'
 import { APPROVE, CHANGE } from '../approve.ts'
-
-type Told = [title: string, held: ComponentChildren]
 
 let Review = (
   { edition, file }: { edition: Edition; file: (blob: string) => string },
@@ -60,180 +58,6 @@ let Review = (
     ),
   )
 
-let SHIPPING: [string, string][] = [
-  ['MAIL', 'Standard'],
-  ['GROUND', 'Ground'],
-  ['EXPEDITED', 'Expedited'],
-]
-
-let Destination = () =>
-  h(
-    Card,
-    {},
-    h(Card.Head, {}, h(Card.Title, {}, 'Print a copy')),
-    h(
-      Card.Sub,
-      {},
-      'Printing is charged at cost, with shipping and any tax shown before you pay.',
-    ),
-    h(
-      Form,
-      { 'data-destination': true },
-      ([
-        ['name', 'Recipient name', 'e.g. Maya Chen'],
-        ['street1', 'Street address', 'e.g. 123 Oak Street'],
-        ['street2', 'Apartment or unit', 'e.g. Apt 2B', '', true],
-        ['city', 'City', 'e.g. Kalamazoo'],
-        ['state_code', 'State or region', 'e.g. MI'],
-        ['postcode', 'Postal code', 'e.g. 49007'],
-        ['country_code', 'Country code', 'e.g. US', 'US'],
-        ['phone_number', 'Delivery phone', '269-555-0142'],
-      ] as const).map(([name, title, placeholder, defaultValue, optional]) =>
-        h(Labeled, {
-          id: 'to-' + name,
-          title,
-          name,
-          placeholder,
-          defaultValue,
-          optional,
-        })
-      ),
-      h(Labeled, {
-        id: 'to-quantity',
-        title: 'Copies',
-        name: 'quantity',
-        placeholder: 'e.g. 1',
-        type: 'number',
-        min: 1,
-        defaultValue: 1,
-      }),
-      h(
-        Labeled,
-        {
-          id: 'to-shipping',
-          title: 'Shipping',
-          name: 'shipping',
-          choose: true,
-        },
-        options(SHIPPING, 'MAIL'),
-      ),
-      h(
-        Form.Actions,
-        {},
-        h(Button, { type: 'submit' }, 'Get destination quote'),
-      ),
-    ),
-  )
-
-let money = (quote: Quote) =>
-  new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: quote.currency,
-  }).format(quote.total / 100)
-
-/** The quote: its heading, then what it holds. */
-let quoted = (quote: Quote): Told => [
-  quote.preview ? 'Simulated print quote' : 'Your print quote',
-  [
-    h(
-      'p',
-      {},
-      'Seller: CrayonBloom',
-      h('br', {}),
-      `Total including delivery and tax: ${money(quote)}`,
-      h('br', {}),
-      `${quote.shipping.name} · Valid until ${
-        new Date(quote.expires).toLocaleString()
-      }`,
-    ),
-    h(
-      Desk.Row,
-      {},
-      press(
-        'purchase',
-        quote.preview ? 'Simulate print purchase' : 'Continue to checkout',
-        { mod: 'go' },
-      ),
-    ),
-  ],
-]
-
-/** A quote the printer is still pricing. */
-let pricing: Told = [
-  'Your print quote',
-  [h('p', {}, 'Working out your price…')],
-]
-
-/** How an order stands: its heading, then what it holds. */
-let ordered = (receipt: Receipt): Told => [
-  receipt.preview ? 'Simulated print receipt' : 'Your print receipt',
-  [
-    h(
-      'p',
-      {},
-      'Seller: CrayonBloom',
-      h('br', {}),
-      `${
-        receipt.preview ? 'Simulated progress' : 'Provider-confirmed progress'
-      }: ${receipt.status}`,
-    ),
-    (receipt.checkout || !!receipt.tracking?.length) && h(
-      Desk.Row,
-      {},
-      receipt.checkout &&
-        h(
-          Button,
-          { mod: 'go', href: receipt.checkout },
-          'Open secure checkout',
-        ),
-      (receipt.tracking ?? []).map((href) =>
-        h(Button, { mod: 'quiet', href }, 'Track shipment')
-      ),
-    ),
-    h(
-      Desk.Row,
-      {},
-      press('progress', 'Refresh progress'),
-      press('cancel', 'Request cancellation', { mod: 'danger' }),
-    ),
-  ],
-]
-
-/** What the print order has said of a book so far, the first under the card's
- * head and the rest ruled off under it; before a quote, where one will be. */
-let Answers = ({ book }: { book: Book }) => {
-  let quote = book.book_print_quote?.quote,
-    receipt = book.book_print_receipt?.receipt
-  let [first, ...rest] = [
-    quote && (quote.pending ? pricing : quoted(quote)),
-    receipt && ordered(receipt),
-  ]
-    .filter((told): told is Told => !!told)
-  return first
-    ? h(
-      Card,
-      {},
-      h(Card.Head, {}, h(Card.Title, {}, first[0])),
-      first[1],
-      rest.map(([title, held]) =>
-        h(Tray, { mod: 'ruled' }, h(Tray.Title, {}, title), held)
-      ),
-    )
-    : h(
-      Empty,
-      {},
-      h(Empty.Title, {}, 'No quote yet'),
-      h(
-        'p',
-        {},
-        'Say where a copy goes and its total shows here, delivery and tax included.',
-      ),
-    )
-}
-
-/** A prepared book's print: its document to review, then the destination
- * beside what its quote and order said. Nothing before a book is
- * prepared. */
 export let Print = ({ place, book }: { place: Place; book: Book | null }) => {
   let edition = book?.book_print_review?.document
   if (!book || !edition) return null
@@ -241,7 +65,7 @@ export let Print = ({ place, book }: { place: Place; book: Book | null }) => {
   return [
     h(Review, { edition, file: filed(place, book) }),
     h(Approve, { book }),
-    approved && h(Desk.Pair, {}, h(Destination, {}), h(Answers, { book })),
+    approved && h(Shipping, { book }),
   ]
 }
 

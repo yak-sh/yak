@@ -1,5 +1,7 @@
 /** The rows the studio's worker answers with, as its page reads them. */
 
+import type { Quote } from '../quote.ts'
+
 type Row = { entity: { eid: string } }
 
 /** The composed print document a preparation answers with (@yaks/print). */
@@ -9,24 +11,13 @@ export type Edition = {
   cover: { blob: string }
 }
 
-/** What a destination costs, and until when. */
-export type Quote = {
-  preview?: boolean
-  /** still being priced: only its request's id is known */
-  pending?: boolean
-  currency: string
-  /** in the currency's hundredths */
-  total: number
-  shipping: { name: string }
-  expires: string
-}
-
 /** A print order, as far as it has come. */
 export type Receipt = {
   preview?: boolean
   status: string
   checkout?: string
   tracking?: string[]
+  quote?: string
 }
 
 /** A book on the shelf: its idea, its story, and where its print stands. */

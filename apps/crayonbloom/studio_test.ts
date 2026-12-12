@@ -5,6 +5,7 @@ import { renderToString } from 'preact-render-to-string'
 import { placed } from './pages/chrome.ts'
 import { run, type World } from './studio/run.ts'
 import type { Book, Leaf } from './studio/rows.ts'
+import { APPROVE } from './approve.ts'
 import { Page, type Studio } from './studio/views.ts'
 
 let ONE = '00000000-0000-4000-8000-000000000001'
@@ -134,6 +135,92 @@ test('a page with artwork shows it and offers its free printable', () => {
     'Artwork has not been drawn yet.',
     'The drawing timed out.',
   ])
+})
+
+test('a parent compares the rates for their address and can change it without starting over', () => {
+  let rates = [
+    { id: 'regular', name: 'Standard', cents: 500 },
+    { id: 'rush', name: 'Expedited', cents: 1500 },
+  ]
+  let quote = {
+    quantity: 2,
+    subtotal: 1400,
+    currency: 'usd',
+    expires: new Date(Date.now() + 3600000).toISOString(),
+    destination: {
+      name: 'Ada',
+      address: {
+        line1: '1 Elm St',
+        city: 'Sturgis',
+        state: 'MI',
+        postal_code: '49091',
+        country: 'US',
+      },
+    },
+    levels: rates.map((shipping) => ({
+      id: shipping.id,
+      shipping,
+      tax: 100,
+      total: 1500 + shipping.cents,
+      arrival: { earliest: '2026-12-15', latest: '2026-12-19' },
+    })),
+  }
+  let show = (used = '') =>
+    drawn({
+      book: book('a', {
+        book_print_review: {
+          document: {
+            pages: [],
+            interior: { blob: 'inside' },
+            cover: { blob: 'cover' },
+          },
+        },
+        approval: { decision: 'yes', choice: APPROVE },
+        book_print_quote: { quote },
+        book_print_receipt: used
+          ? { receipt: { quote: used, status: 'paid' } }
+          : undefined,
+      }),
+    })
+  let card = show()
+  let choices = card.querySelectorAll('[data-checkout] input')
+  equal([...choices].map((input) => input.getAttribute('value')), [
+    'regular',
+    'rush',
+  ])
+  ok(choices[0].closest('label')!.textContent!.includes('20.00'))
+  ok(choices[1].closest('label')!.textContent!.includes('30.00'))
+  ok(card.querySelector('[data-checkout]')!.textContent!.includes('Dec 15'))
+  equal(card.querySelector('[name=street1]')!.getAttribute('value'), '1 Elm St')
+  equal(card.querySelector('[name=quantity]')!.getAttribute('value'), '2')
+  equal(show('rush').querySelector('[data-checkout]'), null)
+})
+
+test('an older quote with a total alone still opens its own checkout', () => {
+  let quote = {
+    id: crypto.randomUUID(),
+    currency: 'USD',
+    total: 1220,
+    shipping: { name: 'Ground' },
+    expires: new Date(Date.now() + 3600000).toISOString(),
+  }
+  let card = drawn({
+    book: book('a', {
+      book_print_review: {
+        document: {
+          pages: [],
+          interior: { blob: 'inside' },
+          cover: { blob: 'cover' },
+        },
+      },
+      approval: { decision: 'yes', choice: APPROVE },
+      book_print_quote: { quote },
+    }),
+  })
+  let choice = card.querySelector('[data-checkout] input')!
+  equal(choice.getAttribute('value'), quote.id)
+  ok(choice.closest('label')!.textContent!.includes('12.20'))
+  ok(!choice.closest('label')!.textContent!.includes('NaN'))
 })
 
 let held = <T>() => {
