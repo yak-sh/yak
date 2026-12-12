@@ -15,6 +15,10 @@ import type { Bundle, Comp, Eid, Entity } from './bundle.ts'
 import { comps, TOMBSTONE, tombstoned } from './bundle.ts'
 import type { Query, Row, Storage, Taken, Tx } from './storage.ts'
 import { only } from './projection.ts'
+import { cleanup, type test } from '@yaks/testing'
+import { matrix } from '@yaks/testing/matrix'
+import type { RamOpts } from '@yaks/ram'
+import type { Opts as SqliteOpts } from '@yaks/sqlite'
 
 // A bookstore: books by publishers, reviews about books, bookmarks that only
 // exist to point at something. One reference per death behavior, so the
@@ -100,6 +104,110 @@ let doc: VocabDoc = {
 
 /** The bookstore vocabulary the package's tests write against. */
 export let books: Vocab = loadVocab(doc)
+
+type Adapter = 'ram' | 'sqlite' | 'durable' | 'd1'
+type StoreOpts = RamOpts & SqliteOpts
+type GraphTests = {
+  adapter: Adapter
+  test: typeof test
+  store: (vocab?: Vocab, options?: StoreOpts) => Promise<Storage>
+}
+
+let disposable = <T extends Disposable>(value: T): T => {
+  cleanup(() => value[Symbol.dispose]())
+  return value
+}
+
+type Factory = (
+  vocab: Vocab,
+  opts: StoreOpts,
+  cached: boolean,
+) => Storage | Promise<Storage>
+
+let fixtures = async (): Promise<Record<Adapter, Factory>> => {
+  let [
+    { ram },
+    { preparedStore, snapshot },
+    { storage: durableStore },
+    { durable },
+    { storage: d1Store },
+    { d1 },
+    { prepare },
+  ] = await Promise.all([
+    import('@yaks/ram'),
+    import('../sqlite/testing.ts'),
+    import('../durable-object/store.ts'),
+    import('../durable-object/testing.ts'),
+    import('../d1/store.ts'),
+    import('../d1/testing.ts'),
+    import('../d1/d1.ts'),
+  ])
+  let objects = new WeakMap<
+    Vocab,
+    ReturnType<ReturnType<typeof durable>['checkpoint']>
+  >()
+  let images = new WeakMap<
+    Vocab,
+    ReturnType<ReturnType<typeof d1>['snapshot']>
+  >()
+  return {
+    ram,
+    sqlite: (vocab, opts) => {
+      let image = opts.over
+        ? snapshot(vocab, { ...opts, over: undefined }, [...opts.over(vocab)])
+        : undefined
+      return disposable(preparedStore(vocab, opts, image))
+    },
+    durable: (vocab, opts, cached) => {
+      let copy = cached ? objects.get(vocab) : undefined
+      let db = disposable(copy ? copy() : durable())
+      let store = durableStore(db, vocab, opts)
+      if (!copy) {
+        store.install()
+        if (cached) objects.set(vocab, db.checkpoint())
+      }
+      return store
+    },
+    d1: async (vocab, opts, cached) => {
+      let image = cached ? images.get(vocab) : undefined
+      let db = disposable(d1(image))
+      let store = d1Store(db, vocab, opts)
+      if (!image) {
+        await store.install()
+        let extra = opts.over?.(vocab)
+        if (extra?.length) {
+          await db.batch(extra.map((stmt) => prepare(db, stmt, vocab)))
+        }
+        if (cached) images.set(vocab, db.snapshot())
+      }
+      return store
+    },
+  }
+}
+let factories: ReturnType<typeof fixtures> | undefined
+
+/** Run graph behavior against each of its storage adapters in process. */
+export let graphTests = async (
+  declare: (fixture: GraphTests) => unknown,
+): Promise<void> => {
+  let builds = await (factories ??= fixtures())
+  await matrix(
+    ['ram', 'sqlite', 'durable', 'd1'] as const,
+    (adapter, test) =>
+      declare({
+        adapter,
+        test,
+        store: async (vocab = books, options = {}) =>
+          await builds[adapter](
+            vocab,
+            { number: true, ...options },
+            // Numbering changes writes only. Reuse the schema from its own
+            // adapter, while custom storage options get their own install.
+            Object.keys(options).every((name) => name == 'number'),
+          ),
+      }),
+  )
+}
 
 type Rec = { num: number; dead: boolean; comps: Record<string, Comp> }
 

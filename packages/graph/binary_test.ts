@@ -2,7 +2,7 @@
 // The graph's byte contract through its ordinary admission, store and read doors.
 import { equal, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
-import { ram } from '@yaks/ram'
+import { graphTests } from './testing.ts'
 import { graph } from './graph.ts'
 import { admitSchema } from './admit_schema.ts'
 import { coalesced, composed } from './bundle.ts'
@@ -22,55 +22,61 @@ let vocab = loadVocab({
     },
   },
 })
-let make = () =>
-  graph({ vocab, storage: ram(vocab), plugins: [admitSchema(vocab)] })
 let data = new Uint8Array([27, 0, 255, 128, 27]).subarray(1, 4)
-let stored = make()
-let applied = stored.apply([{
-  entity: { eid: 'doc' },
-  document: { bytes: data, title: 'first' },
-}])
-
-test('bytes write and read unchanged through graph schema admission and ram', async () => {
-  equal((await applied)[0].document, { bytes: data, title: 'first' })
-  equal((await stored.get(['doc']))[0].document, {
-    bytes: data,
-    title: 'first',
-  })
-  equal((await stored.read('.document.bytes=AP+A'))[0].document, {
-    bytes: data,
-    title: 'first',
-  })
-  equal(
-    (await stored.rows('.document .fields=document.bytes'))[0][
-      'document.bytes'
-    ],
-    data,
-  )
-})
-
-let guarded = make()
-await guarded.apply([{ entity: { eid: 'doc' }, document: { bytes: data } }])
-test('$was on bytes compares content, not array identity or backing buffer', async () => {
-  await guarded.apply([{
+await graphTests(async ({ test, store }) => {
+  let make = async () =>
+    graph({
+      vocab,
+      storage: await store(vocab, { number: false }),
+      plugins: [admitSchema(vocab)],
+    })
+  let stored = await make()
+  let applied = await stored.apply([{
     entity: { eid: 'doc' },
-    $was: { document: { bytes: token(new Uint8Array([0, 255, 128])) } },
-    document: { bytes: new Uint8Array() },
+    document: { bytes: data, title: 'first' },
   }])
-  equal((await guarded.get(['doc']))[0].document, { bytes: new Uint8Array() })
-})
-let stale = make()
-await stale.apply([{ entity: { eid: 'doc' }, document: { bytes: data } }])
-test('a changed byte refuses the entire guarded batch', async () => {
-  let error = await throws(() =>
-    stale.apply([{
+
+  test('bytes write and read unchanged through graph schema admission and storage', async () => {
+    equal(applied[0].document, { bytes: data, title: 'first' })
+    equal((await stored.get(['doc']))[0].document, {
+      bytes: data,
+      title: 'first',
+    })
+    equal((await stored.read('.document.bytes=AP+A'))[0].document, {
+      bytes: data,
+      title: 'first',
+    })
+    equal(
+      (await stored.rows('.document .fields=document.bytes'))[0][
+        'document.bytes'
+      ],
+      data,
+    )
+  })
+
+  let guarded = await make()
+  await guarded.apply([{ entity: { eid: 'doc' }, document: { bytes: data } }])
+  test('$was on bytes compares content, not array identity or backing buffer', async () => {
+    await guarded.apply([{
       entity: { eid: 'doc' },
-      $was: { document: { bytes: token(new Uint8Array([0, 254, 128])) } },
-      document: { title: 'lost update' },
+      $was: { document: { bytes: token(new Uint8Array([0, 255, 128])) } },
+      document: { bytes: new Uint8Array() },
     }])
-  )
-  equal(error instanceof Stale, true)
-  equal((await stale.get(['doc']))[0].document, { bytes: data })
+    equal((await guarded.get(['doc']))[0].document, { bytes: new Uint8Array() })
+  })
+  let stale = await make()
+  await stale.apply([{ entity: { eid: 'doc' }, document: { bytes: data } }])
+  test('a changed byte refuses the entire guarded batch', async () => {
+    let error = await throws(() =>
+      stale.apply([{
+        entity: { eid: 'doc' },
+        $was: { document: { bytes: token(new Uint8Array([0, 254, 128])) } },
+        document: { title: 'lost update' },
+      }])
+    )
+    equal(error instanceof Stale, true)
+    equal((await stale.get(['doc']))[0].document, { bytes: data })
+  })
 })
 
 test('bundle composition and coalescing retain byte values', () => {

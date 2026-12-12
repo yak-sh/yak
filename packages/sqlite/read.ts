@@ -531,6 +531,20 @@ export let numberOf = (
     ...row.prefix == null ? {} : { prefix: String(row.prefix) },
   }
 
+/** Decode the identity a spine row exposes in this vocabulary. The storage
+ * layout keeps a number and archetype even where the vocabulary omits them. */
+export let spineIdentity = (vocab: Vocab): (row: Row) => Bundle['entity'] => {
+  let numbered = !!vocab.prop('entity', 'num')
+  let typed = !!vocab.comp('archetype')
+  return (row) => ({
+    eid: String(row.eid),
+    ...(numbered ? numberOf(row) : {}),
+    ...(!typed || row.archetype == null
+      ? {}
+      : { archetype: String(row.archetype) }),
+  })
+}
+
 export let spine = (vocab: Vocab, which: Expr, kind = false): Select => {
   let typed = !!vocab.comp('archetype')
   return select({
@@ -851,17 +865,10 @@ let joinedGet = (
     throw err
   }
   let found = new Map<string, Bundle>()
-  let numbered = !!vocab.prop('entity', 'num')
-  let typed = !!vocab.comp('archetype')
+  let identify = spineIdentity(vocab)
   let covered = new Set(names)
   for (let row of rows) {
-    let entity = {
-      eid: String(row.eid),
-      ...numbered ? numberOf(row) : {},
-      ...!typed || row.archetype == null
-        ? {}
-        : { archetype: String(row.archetype) },
-    }
+    let entity = identify(row)
     let bundle: Bundle = row.dead == null ? { entity } : tombstoned(entity)
     found.set(entity.eid, bundle)
     if (row.dead != null) continue
@@ -945,19 +952,22 @@ export { Unpointed } from './error.ts'
  * requested row is tested against the screen by its id, so the statement reads
  * the rows asked about and never lists everything the scope sees: `id in
  * (screen)` builds that list on every call, at the cost of a scan. */
+export let ownerVisible = (id: Expr, screen: Raw | null): Expr =>
+  screen
+    ? exists(select({
+      cols: [lit(1)],
+      from: from(screen, '__allowed'),
+      where: eq(col('id', '__allowed'), id),
+    }))
+    : lit(true)
+
 export let admitted = (eids: string[], screen: Raw | null): Select =>
   select({
     cols: [col('eid', '__requested')],
     from: table('entity', '__requested'),
     where: and(
       oneOf(col('eid', '__requested'), eids),
-      screen
-        ? exists(select({
-          cols: [lit(1)],
-          from: from(screen, '__allowed'),
-          where: eq(col('id', '__allowed'), col('id', '__requested')),
-        }))
-        : lit(true),
+      ownerVisible(col('id', '__requested'), screen),
     ),
   })
 
@@ -1201,13 +1211,7 @@ export let get = (
   }
   let asked = new Set(names)
   let found = new Map<string, Bundle>()
-  // Whether a number is this store's to show. The spine table holds the column
-  // in every layout, but the number is @yaks/id's word and a store that never
-  // loaded it has none to speak of — including one that was numbered before the
-  // plugin was opt in, whose old rows still carry the value. Read off the
-  // vocabulary, as the archetype is: every file keeps the pointer, and a store
-  // shows it where its vocabulary declares archetypes (@yaks/archetype).
-  let numbered = !!vocab.prop('entity', 'num')
+  let identify = spineIdentity(vocab)
   let typed = !!vocab.comp('archetype')
   // Bound parameter count and SQL-cache size; gather a component per set,
   // never every component per entity (a 1,000-entry transcript is otherwise
@@ -1237,14 +1241,8 @@ export let get = (
       kinded(driver, spines)
     }
     for (let row of spines) {
-      let eid = String(row.eid)
-      let entity = {
-        eid,
-        ...numbered ? numberOf(row) : {},
-        ...(!typed || row.archetype == null
-          ? {}
-          : { archetype: String(row.archetype) }),
-      }
+      let entity = identify(row)
+      let { eid } = entity
       let bundle = row.dead == null ? { entity } : tombstoned(entity)
       found.set(eid, bundle)
       byId.set(Number(row.id), bundle)

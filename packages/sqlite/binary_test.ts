@@ -1,15 +1,9 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { as, col, fn, select, table } from '@yaks/sql'
-import { binaryCases, binaryVocab } from './binary_cases.ts'
+import { binaryVocab } from '../graph/binary_fixture.ts'
 import { storage } from './mod.ts'
 import { mem } from './testing.ts'
-
-await binaryCases(() => {
-  let s = storage(mem(), binaryVocab)
-  s.install()
-  return s
-})
 
 let driver = mem()
 let s = storage(driver, binaryVocab)

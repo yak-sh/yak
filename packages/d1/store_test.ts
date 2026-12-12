@@ -14,7 +14,6 @@ import { counted, d1, interceptAll, shop, store } from './testing.ts'
 import { storage } from './store.ts'
 import { prepare } from './d1.ts'
 import { lit } from '@yaks/sql'
-import { kitchen, PROJECTED, PROJECTED_ROW, RECIPE } from '../sqlite/testing.ts'
 
 let titles = (bs: Bundle[]) =>
   bs.map((b) => (b.doc as { title?: string })?.title).sort()
@@ -110,25 +109,6 @@ test('a batch delete clears its components and keeps tombstones', async () => {
   assertEquals(await s.read('.doc'), [])
   let dead = await s.tx((tx) => tx.get(ids))
   assertEquals(dead.filter((b) => b.tombstone != null).length, ids.length)
-})
-
-test('an object and an array come back as the values written', async () => {
-  let s = await store(kitchen)
-  await s.tx((tx) => tx.patch([{ entity: { eid: 'r1' }, recipe: RECIPE }]))
-  let [read] = await s.read('.recipe')
-  let [got] = await s.tx((tx) => tx.get(['r1']))
-  let [whole] = await s.tx((tx) => tx.whole!('.recipe')) as Bundle[]
-  assertEquals([read.recipe, got.recipe, whole.recipe], [
-    RECIPE,
-    RECIPE,
-    RECIPE,
-  ])
-})
-
-test('a projected boolean reads back as true or false', async () => {
-  let s = await store(kitchen)
-  await s.tx((tx) => tx.patch([{ entity: { eid: 'r1' }, recipe: RECIPE }]))
-  assertEquals(await s.rows(PROJECTED), [PROJECTED_ROW])
 })
 
 test('a transaction that throws sends nothing', async () => {

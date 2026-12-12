@@ -356,6 +356,7 @@ export let rule = (
     // it can fold it into the statement, and it never folds one into the
     // right side of a left join: there it copies the whole table first.
     for (let comp of p.gates) {
+      if (opts.absent?.includes(comp)) continue
       let as = `${pre}gate_${comp}`
       part.where.push(
         raw(

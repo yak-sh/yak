@@ -15,7 +15,6 @@ import { loadVocab } from '@yaks/vocab'
 import { durable, shop, store } from './testing.ts'
 import { driver } from './sql.ts'
 import { storage } from './store.ts'
-import { kitchen, PROJECTED, PROJECTED_ROW, RECIPE } from '../sqlite/testing.ts'
 
 let comp = (b: Bundle, name: string) => b[name] as Record<string, unknown>
 
@@ -112,20 +111,6 @@ test('install is idempotent, and a bundle survives the round trip', async () => 
   assertEquals(size(), own)
   installed(storage(db, shop))
   assertEquals(size(), own + 31)
-})
-
-test('an object and an array come back as the values written', async () => {
-  let s = store(kitchen)
-  await s.tx((tx) => tx.patch([{ entity: { eid: 'r1' }, recipe: RECIPE }]))
-  let [read] = s.read('.recipe') as Bundle[]
-  let [got] = await s.tx((tx) => tx.get(['r1']))
-  assertEquals([read.recipe, got.recipe], [RECIPE, RECIPE])
-})
-
-test('a projected boolean reads back as true or false', async () => {
-  let s = store(kitchen)
-  await s.tx((tx) => tx.patch([{ entity: { eid: 'r1' }, recipe: RECIPE }]))
-  assertEquals(s.rows(PROJECTED), [PROJECTED_ROW])
 })
 
 test('a hosted blob-backed binding projects text at every collection level', async () => {

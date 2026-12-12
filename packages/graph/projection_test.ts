@@ -4,12 +4,11 @@
 import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { ram } from '@yaks/ram'
 import { loadVocab, type PropSchema } from '@yaks/vocab'
 import type { Bundle } from './bundle.ts'
 import { graph } from './graph.ts'
 import { named, projection } from './projection.ts'
-import { books } from './testing.ts'
+import { books, graphTests } from './testing.ts'
 
 let comp = (properties: Record<string, PropSchema> = {}) => ({
   component: true,
@@ -46,10 +45,13 @@ test('a read answers the components its query names', () => {
   ) assertEquals(asks(query), [...comps], query)
 })
 
-// A shelf: a publisher, two books, a review of each.
-let shelf = () => {
-  let g = graph({ storage: ram(books), vocab: books })
-  g.apply([
+await graphTests(async ({ test, store }) => {
+  // A shelf: a publisher, two books, a review of each.
+  let shelf = graph({
+    storage: await store(books, { number: false }),
+    vocab: books,
+  })
+  await shelf.apply([
     { entity: { eid: 'p1' }, doc: { title: 'Ace' } },
     {
       entity: { eid: 'b1' },
@@ -60,102 +62,105 @@ let shelf = () => {
     { entity: { eid: 'r1' }, review: { stars: 5, book: 'b1' } },
     { entity: { eid: 'r2' }, review: { stars: 2, book: 'b2' } },
   ])
-  return g
-}
-let at = (eid: string, comps: Record<string, unknown> = {}) => ({
-  entity: { eid },
-  ...comps,
-})
+  let at = (eid: string, comps: Record<string, unknown> = {}) => ({
+    entity: { eid },
+    ...comps,
+  })
 
-let markers = loadVocab({
-  $defs: {
-    doc: comp({ title: { type: 'string' }, body: { type: 'string' } }),
-    native: comp(),
-  },
-})
-let marked = graph({ storage: ram(markers), vocab: markers })
-marked.apply([
-  at('a', { doc: { title: 'A', body: 'large body' }, native: {} }),
-  at('b', { doc: { title: 'B', body: 'large body' } }),
-])
-let markerQuery = '.doc ?doc .fields=doc.title,native .order=doc.title'
-let markerRead = marked.read(whole(markerQuery))
-let markerCut = projection(markers, markerQuery)!
-
-test('property projections retain requested empty markers without widening other components', () => {
-  assertEquals(markerRead, [
-    at('a', { doc: { title: 'A' }, native: {} }),
-    at('b', { doc: { title: 'B' } }),
+  let markers = loadVocab({
+    $defs: {
+      doc: comp({ title: { type: 'string' }, body: { type: 'string' } }),
+      native: comp(),
+    },
+  })
+  let marked = graph({
+    storage: await store(markers, { number: false }),
+    vocab: markers,
+  })
+  await marked.apply([
+    at('a', { doc: { title: 'A', body: 'large body' }, native: {} }),
+    at('b', { doc: { title: 'B', body: 'large body' } }),
   ])
-  assertEquals(
-    markerCut.cut(at('a', {
-      doc: { title: 'A', body: 'not requested' },
-      native: {},
-    })),
-    at('a', { doc: { title: 'A' }, native: {} }),
-  )
-  assertEquals(
-    markerCut.cut(at('b', { doc: { title: 'B' } })),
-    at('b', { doc: { title: 'B' } }),
-  )
-  assertEquals(markerCut.own, { doc: ['title'], native: [] })
-})
+  let markerQuery = '.doc ?doc .fields=doc.title,native .order=doc.title'
+  let markerCut = projection(markers, markerQuery)!
 
-test('a projection answers what it names, and what its paths reach', () => {
-  let g = shelf()
-  let reviews = '.review&.order=-review.stars&.fields='
-  let cases: [string, Bundle[]][] = [
-    // each selected entity narrowed to the properties named
-    ['review.stars', [
-      at('r1', { review: { stars: 5 } }),
-      at('r2', { review: { stars: 2 } }),
-    ]],
-    // through a reference: the reference itself, and a bundle of its own
-    // for what it reaches, carrying what was read off it
-    ['review.stars,review.book.doc.title', [
-      at('r1', { review: { stars: 5, book: 'b1' } }),
-      at('r2', { review: { stars: 2, book: 'b2' } }),
-      at('b1', { doc: { title: 'Dune' } }),
-      at('b2', { doc: { title: 'Emma' } }),
-    ]],
-    // two hops, where one book names no publisher
-    ['review.book.book.publisher.doc.title', [
-      at('r1', { review: { book: 'b1' } }),
-      at('r2', { review: { book: 'b2' } }),
-      at('b1', { book: { publisher: 'p1' } }),
+  test('property projections retain requested empty markers without widening other components', async () => {
+    assertEquals(await marked.read(whole(markerQuery)), [
+      at('a', { doc: { title: 'A' }, native: {} }),
+      at('b', { doc: { title: 'B' } }),
+    ])
+    assertEquals(
+      markerCut.cut(at('a', {
+        doc: { title: 'A', body: 'not requested' },
+        native: {},
+      })),
+      at('a', { doc: { title: 'A' }, native: {} }),
+    )
+    assertEquals(
+      markerCut.cut(at('b', { doc: { title: 'B' } })),
+      at('b', { doc: { title: 'B' } }),
+    )
+    assertEquals(markerCut.own, { doc: ['title'], native: [] })
+  })
+
+  test('a projection answers what it names, and what its paths reach', async () => {
+    let reviews = '.review&.order=-review.stars&.fields='
+    let cases: [string, Bundle[]][] = [
+      // each selected entity narrowed to the properties named
+      ['review.stars', [
+        at('r1', { review: { stars: 5 } }),
+        at('r2', { review: { stars: 2 } }),
+      ]],
+      // through a reference: the reference itself, and a bundle of its own
+      // for what it reaches, carrying what was read off it
+      ['review.stars,review.book.doc.title', [
+        at('r1', { review: { stars: 5, book: 'b1' } }),
+        at('r2', { review: { stars: 2, book: 'b2' } }),
+        at('b1', { doc: { title: 'Dune' } }),
+        at('b2', { doc: { title: 'Emma' } }),
+      ]],
+      // two hops, where one book names no publisher
+      ['review.book.book.publisher.doc.title', [
+        at('r1', { review: { book: 'b1' } }),
+        at('r2', { review: { book: 'b2' } }),
+        at('b1', { book: { publisher: 'p1' } }),
+        at('p1', { doc: { title: 'Ace' } }),
+        at('b2'),
+      ]],
+      // a whole component, here or where a path reaches, is all its properties
+      ['review', [
+        at('r1', { review: { stars: 5, book: 'b1' } }),
+        at('r2', { review: { stars: 2, book: 'b2' } }),
+      ]],
+      ['review.stars,review.book.book', [
+        at('r1', { review: { stars: 5, book: 'b1' } }),
+        at('r2', { review: { stars: 2, book: 'b2' } }),
+        at('b1', { book: { pages: 412, publisher: 'p1' } }),
+        at('b2', { book: { pages: 300 } }),
+      ]],
+    ]
+    for (let [fields, answer] of cases) {
+      assertEquals(await shelf.read(whole(reviews + fields)), answer, fields)
+    }
+  })
+
+  let files = graph({ storage: await store(vocab, { number: false }), vocab })
+  await files.apply([
+    at('f1', { file: { path: 'main.ts' }, doc: { title: 'Main' } }),
+  ])
+  test('a whole component with one property projects that property', async () => {
+    assertEquals(await files.read(whole('.file&.fields=file')), [
+      at('f1', { file: { path: 'main.ts' } }),
+    ])
+  })
+
+  test('an entity both selected and reached is answered once', async () => {
+    let docs =
+      '.doc&.order=doc.title&.fields=doc.title,book.publisher.doc.title'
+    assertEquals(await shelf.read(whole(docs)), [
       at('p1', { doc: { title: 'Ace' } }),
-      at('b2'),
-    ]],
-    // a whole component, here or where a path reaches, is all its properties
-    ['review', [
-      at('r1', { review: { stars: 5, book: 'b1' } }),
-      at('r2', { review: { stars: 2, book: 'b2' } }),
-    ]],
-    ['review.stars,review.book.book', [
-      at('r1', { review: { stars: 5, book: 'b1' } }),
-      at('r2', { review: { stars: 2, book: 'b2' } }),
-      at('b1', { book: { pages: 412, publisher: 'p1' } }),
-      at('b2', { book: { pages: 300 } }),
-    ]],
-  ]
-  for (let [fields, answer] of cases) {
-    assertEquals(g.read(whole(reviews + fields)), answer, fields)
-  }
-})
-
-test('a whole component with one property projects that property', () => {
-  let g = graph({ storage: ram(vocab), vocab })
-  g.apply([at('f1', { file: { path: 'main.ts' }, doc: { title: 'Main' } })])
-  assertEquals(g.read(whole('.file&.fields=file')), [
-    at('f1', { file: { path: 'main.ts' } }),
-  ])
-})
-
-test('an entity both selected and reached is answered once', () => {
-  let docs = '.doc&.order=doc.title&.fields=doc.title,book.publisher.doc.title'
-  assertEquals(shelf().read(whole(docs)), [
-    at('p1', { doc: { title: 'Ace' } }),
-    at('b1', { doc: { title: 'Dune' }, book: { publisher: 'p1' } }),
-    at('b2', { doc: { title: 'Emma' } }),
-  ])
+      at('b1', { doc: { title: 'Dune' }, book: { publisher: 'p1' } }),
+      at('b2', { doc: { title: 'Emma' } }),
+    ])
+  })
 })

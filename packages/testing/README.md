@@ -59,6 +59,7 @@ process; page behavior uses linkedom, and terminal behavior uses @yaks/tui's
 | `@yaks/testing/choose`   | `choose`: which of a run's files run, and each one's key                                                                                                                 |
 | `@yaks/testing/deps`     | `survey`, `key`, `shared`, `proof`, `seal`, `digest`, `named`, `graph`, `remembered`; the pass record: `passed`, `remember`, `forget`, `recall`, `note`, `took`, `tally` |
 | `@yaks/testing/reads`    | `observe`, `path`: file reads and computed module loads seen at their boundaries                                                                                         |
+| `@yaks/testing/matrix`   | `matrix` declares the same cases for named fixtures                                                                                                                      |
 | `@yaks/testing/main`     | The Deno runner entry point                                                                                                                                              |
 
 ## Declaring tests
@@ -68,6 +69,12 @@ passes `it` and the assertions to its body. Each clause's name starts with the
 suite's name, its tags combine with the suite's tags, and either one's `skip`
 skips the clause. If a suite's body throws while declaring tests, it declares a
 failing test instead.
+
+`await matrix(variants, declare)` from `@yaks/testing/matrix` runs the
+declaration once for each variant name. The declaration receives that name and a
+`test` function that appends it to the test name. It can prepare a fixture
+asynchronously before declaring its cases. If setup fails, that variant reports
+the error and the remaining variants still run.
 
 `cleanup(done)` asks for `done` once the running test ends, last asked first,
 inside the test's time: a fixture that opens something closes it there, and

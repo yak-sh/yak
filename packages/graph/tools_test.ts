@@ -18,7 +18,7 @@ import {
 } from './tools.ts'
 import { graph } from './graph.ts'
 import type { SchemaDoc } from './schema.ts'
-import { ram } from '@yaks/ram'
+import { graphTests } from './testing.ts'
 import { declared } from './vocab.ts'
 import { Refused } from './errors.ts'
 import type { Bundle } from './bundle.ts'
@@ -27,6 +27,7 @@ import { toolRow } from '@yaks/tools'
 import { loadVocab } from '@yaks/vocab'
 import { unnamed } from '@yaks/id'
 import { validateToolInput, validateToolOutput } from '@yaks/vocab/tools'
+import { fields, schema as searchSchema, search } from '../fts/mod.ts'
 
 type Answer = { $defs: Record<string, unknown> }
 
@@ -277,178 +278,194 @@ let titled = loadVocab({
     },
   },
 })
-let shelf = graph({ storage: ram(titled), vocab: titled })
-shelf.apply(Array.from({ length: BEST + 1 }, (_, i) => ({
-  entity: { eid: `book-${i}` },
-  book: { title: `Dragon ${i}` },
-})))
-let found = (args: Record<string, unknown>) =>
-  query.run({ entity: { eid: 'c' }, call: { args } }, shelf) as Promise<
-    Bundle[]
-  >
-let searched = async (args: Record<string, unknown>) =>
-  (await found(args)).length
-
-test('graph_query sorts and windows rows with directive aliases', async () => {
-  let rows = await found({ q: '.book .sort=-book.title .take=2' })
-  assertEquals(rows.map((row) => row.book), [
-    { title: 'Dragon 9' },
-    { title: 'Dragon 8' },
-  ])
-})
-
-test('a search that asks for no window answers its best twenty', async () => {
-  assertEquals(await searched({ q: 'dragon' }), BEST)
-})
-
-test("a search's own window says how many it answers", async () => {
-  assertEquals(await searched({ q: 'dragon', limit: BEST + 1 }), BEST + 1)
-})
-
-test('a search that names no component says each row as its hit', async () => {
-  let [row] = await found({ q: 'dragon 7' })
-  assertEquals(row.book, { title: 'Dragon 7' })
-  assertEquals(row.hit, {
-    id: 'book-7',
-    kind: 'entity',
-    title: 'Dragon 7',
-    snippet: '',
-    source: 'text',
+await graphTests(async ({ test, store }) => {
+  let text = fields(titled)
+  let shelf = graph({
+    storage: await store(titled, {
+      number: false,
+      extend: [search(text)],
+      over: () => searchSchema(text),
+    }),
+    vocab: titled,
   })
-})
+  await shelf.apply(Array.from({ length: BEST + 1 }, (_, i) => ({
+    entity: { eid: `book-${i}` },
+    book: { title: `Dragon ${i}` },
+  })))
+  let found = (args: Record<string, unknown>) =>
+    query.run({ entity: { eid: 'c' }, call: { args } }, shelf) as Promise<
+      Bundle[]
+    >
+  let searched = async (args: Record<string, unknown>) =>
+    (await found(args)).length
 
-test('the search tool answers each row as its entity and hit alone', async () => {
-  let search = tier({ search: textSearch(shelf) })
-    .find((t) => t.name == 'search')!
-  let rows = await search.run(
-    { entity: { eid: 'c' }, call: { args: { words: 'dragon 7' } } },
-    shelf,
-  ) as Bundle[]
-  assertEquals(rows, [{
-    entity: { eid: 'book-7' },
-    hit: {
+  test('graph_query sorts and windows rows with directive aliases', async () => {
+    let rows = await found({ q: '.book .sort=-book.title .take=2' })
+    assertEquals(rows.map((row) => row.book), [
+      { title: 'Dragon 9' },
+      { title: 'Dragon 8' },
+    ])
+  })
+
+  test('a search that asks for no window answers its best twenty', async () => {
+    assertEquals(await searched({ q: 'dragon' }), BEST)
+  })
+
+  test("a search's own window says how many it answers", async () => {
+    assertEquals(await searched({ q: 'dragon', limit: BEST + 1 }), BEST + 1)
+  })
+
+  test('a search that names no component says each row as its hit', async () => {
+    let [row] = await found({ q: 'dragon 7' })
+    assertEquals(row.book, { title: 'Dragon 7' })
+    assertEquals(row.hit, {
       id: 'book-7',
       kind: 'entity',
       title: 'Dragon 7',
       snippet: '',
       source: 'text',
-    },
-  }])
-})
-
-test('fields says what each row carries, as .fields= does', async () => {
-  let rows = await found({ q: 'dragon 7', limit: 1, fields: 'entity.eid' })
-  assertEquals(rows, [{ entity: { eid: 'book-7' } }])
-  for (
-    let args of [
-      { q: '.book.title="Dragon 7" .fields=book.title,entity' },
-      { q: '.book.title="Dragon 7"', fields: 'book.title,entity' },
-    ]
-  ) {
-    let [row] = await found({ ...args, limit: 1 })
-    assertEquals(row.entity.eid, 'book-7')
-    assertEquals(row.book, { title: 'Dragon 7' })
-  }
-})
-
-test('a search that names a component answers what it names', async () => {
-  let [row] = await found({ q: 'dragon 7 ?book' })
-  assertEquals(Object.keys(row).sort(), ['book', 'entity'])
-})
-
-// Two books, and an identity a malformed writer left holding nothing.
-let kept = ram(titled)
-let books = graph({ storage: kept, vocab: titled })
-books.apply([
-  { entity: { eid: 'b1' }, book: { title: 'Dune' } },
-  { entity: { eid: 'b2' }, book: { title: 'Emma' } },
-])
-kept.tx((tx) => tx.patch([{ entity: { eid: 'empty' } }]))
-let show = tier().find((t) => t.name == 'graph_show')!
-let shown = (...ids: string[]) =>
-  show.run({ entity: { eid: 'c' }, call: { args: { ids } } }, books) as Promise<
-    Bundle[]
-  >
-
-// Callers write one id or several in either field, as a list or joined by
-// commas; each is read once.
-test('graph_show takes one id or several in id and ids alike', async () => {
-  let [a, b] = [
-    '0e513227-de00-4000-8000-00000000000a',
-    '1f513227-de00-4000-8000-00000000000b',
-  ]
-  await books.apply([
-    { entity: { eid: a }, book: { title: 'Ada' } },
-    { entity: { eid: b }, book: { title: 'Bea' } },
-  ])
-  let eids = async (args: Record<string, unknown>) =>
-    ((await show.run(
-      { entity: { eid: 'c' }, call: { args } },
-      books,
-    )) as Bundle[])
-      .map((r) => r.entity.eid)
-  for (
-    let args of [
-      { id: `${a},${b}` },
-      { id: ` ${a} , ${b} ` },
-      { ids: `${a},${b}` },
-      { ids: [`${a},${b}`, a] },
-      { id: [a], ids: b },
-    ]
-  ) assertEquals((await eids(args)).sort(), [a, b], JSON.stringify(args))
-  // A name that holds a comma stays one name.
-  assertEquals(idsOf({ ids: 'Salt, pepper' }).ids, ['Salt, pepper'])
-})
-
-// A live minted id names itself whatever name it might also be, so it is read
-// before anything is addressed, and only the ids it leaves are addressed:
-// over a reach the name lookup asks every store.
-test('graph_show addresses only the minted ids that are not live', async () => {
-  let live = '2a513227-de00-4000-8000-00000000000c'
-  let moved = '3b513227-de00-4000-8000-00000000000d'
-  let gone = '4c513227-de00-4000-8000-00000000000e'
-  await books.apply([{ entity: { eid: live }, book: { title: 'Cy' } }])
-  let reads: string[][] = [], addressed: string[][] = []
-  let traced: Graph = {
-    ...books,
-    get: (eids, ...rest) => (reads.push(eids), books.get(eids, ...rest)),
-    address: (ids) => (addressed.push(ids), new Map([[moved, 'b1']])),
-  }
-  let eids = async (...ids: string[]) =>
-    ((await show.run(
-      { entity: { eid: 'c' }, call: { args: { ids } } },
-      traced,
-    )) as Bundle[]).map((b) => b.entity.eid)
-  assertEquals(await eids(live), [live])
-  assertEquals(await eids(live, moved, gone), [live, 'b1', '$said'])
-  assertEquals(addressed, [[moved, gone]])
-  assertEquals(reads.slice(0, 2), [[live], [live, moved, gone]])
-})
-
-test('graph_show answers the ids that name something and says which do not', async () => {
-  assertEquals((await shown('b1', 'b2')).map((b) => b.entity.eid), ['b1', 'b2'])
-  let out = await shown('b1', 'gone', 'empty', 'b2')
-  assertEquals(out.map((b) => b.entity.eid), ['b1', 'b2', '$said'])
-  assertEquals(out[2].content, {
-    body: `${unnamed('gone')}; ${unnamed('empty')}; the other 2 are shown`,
+    })
   })
-  assertEquals(out[2].output, { source: 'c' })
-  await assertRejects(
-    () => shown('gone'),
-    Refused,
-    `${unnamed('gone')}; graph_query by what it holds`,
-  )
-  let searching = tier({ search: () => [] }).find((t) =>
-    t.name == 'graph_show'
-  )!
-  await assertRejects(
-    async () =>
-      await searching.run(
-        { entity: { eid: 'c' }, call: { args: { id: 'gone' } } },
+
+  test('the search tool answers each row as its entity and hit alone', async () => {
+    let search = tier({ search: textSearch(shelf) })
+      .find((t) => t.name == 'search')!
+    let rows = await search.run(
+      { entity: { eid: 'c' }, call: { args: { words: 'dragon 7' } } },
+      shelf,
+    ) as Bundle[]
+    assertEquals(rows, [{
+      entity: { eid: 'book-7' },
+      hit: {
+        id: 'book-7',
+        kind: 'entity',
+        title: 'Dragon 7',
+        snippet: '',
+        source: 'text',
+      },
+    }])
+  })
+
+  test('fields says what each row carries, as .fields= does', async () => {
+    let rows = await found({ q: 'dragon 7', limit: 1, fields: 'entity.eid' })
+    assertEquals(rows, [{ entity: { eid: 'book-7' } }])
+    for (
+      let args of [
+        { q: '.book.title="Dragon 7" .fields=book.title,entity' },
+        { q: '.book.title="Dragon 7"', fields: 'book.title,entity' },
+      ]
+    ) {
+      let [row] = await found({ ...args, limit: 1 })
+      assertEquals(row.entity.eid, 'book-7')
+      assertEquals(row.book, { title: 'Dragon 7' })
+    }
+  })
+
+  test('a search that names a component answers what it names', async () => {
+    let [row] = await found({ q: 'dragon 7 ?book' })
+    assertEquals(Object.keys(row).sort(), ['book', 'entity'])
+  })
+
+  // Two books, and an identity a malformed writer left holding nothing.
+  let kept = await store(titled, { number: false })
+  let books = graph({ storage: kept, vocab: titled })
+  await books.apply([
+    { entity: { eid: 'b1' }, book: { title: 'Dune' } },
+    { entity: { eid: 'b2' }, book: { title: 'Emma' } },
+  ])
+  await kept.tx((tx) => tx.patch([{ entity: { eid: 'empty' } }]))
+  let show = tier().find((t) => t.name == 'graph_show')!
+  let shown = (...ids: string[]) =>
+    show.run(
+      { entity: { eid: 'c' }, call: { args: { ids } } },
+      books,
+    ) as Promise<
+      Bundle[]
+    >
+
+  // Callers write one id or several in either field, as a list or joined by
+  // commas; each is read once.
+  test('graph_show takes one id or several in id and ids alike', async () => {
+    let [a, b] = [
+      '0e513227-de00-4000-8000-00000000000a',
+      '1f513227-de00-4000-8000-00000000000b',
+    ]
+    await books.apply([
+      { entity: { eid: a }, book: { title: 'Ada' } },
+      { entity: { eid: b }, book: { title: 'Bea' } },
+    ])
+    let eids = async (args: Record<string, unknown>) =>
+      ((await show.run(
+        { entity: { eid: 'c' }, call: { args } },
         books,
-      ),
-    Refused,
-    `${unnamed('gone')}; search finds an entity by its words, and ` +
-      'graph_query by what it holds',
-  )
+      )) as Bundle[])
+        .map((r) => r.entity.eid)
+    for (
+      let args of [
+        { id: `${a},${b}` },
+        { id: ` ${a} , ${b} ` },
+        { ids: `${a},${b}` },
+        { ids: [`${a},${b}`, a] },
+        { id: [a], ids: b },
+      ]
+    ) assertEquals((await eids(args)).sort(), [a, b], JSON.stringify(args))
+    // A name that holds a comma stays one name.
+    assertEquals(idsOf({ ids: 'Salt, pepper' }).ids, ['Salt, pepper'])
+  })
+
+  // A live minted id names itself whatever name it might also be, so it is read
+  // before anything is addressed, and only the ids it leaves are addressed:
+  // over a reach the name lookup asks every store.
+  test('graph_show addresses only the minted ids that are not live', async () => {
+    let live = '2a513227-de00-4000-8000-00000000000c'
+    let moved = '3b513227-de00-4000-8000-00000000000d'
+    let gone = '4c513227-de00-4000-8000-00000000000e'
+    await books.apply([{ entity: { eid: live }, book: { title: 'Cy' } }])
+    let reads: string[][] = [], addressed: string[][] = []
+    let traced: Graph = {
+      ...books,
+      get: (eids, ...rest) => (reads.push(eids), books.get(eids, ...rest)),
+      address: (ids) => (addressed.push(ids), new Map([[moved, 'b1']])),
+    }
+    let eids = async (...ids: string[]) =>
+      ((await show.run(
+        { entity: { eid: 'c' }, call: { args: { ids } } },
+        traced,
+      )) as Bundle[]).map((b) => b.entity.eid)
+    assertEquals(await eids(live), [live])
+    assertEquals(await eids(live, moved, gone), [live, 'b1', '$said'])
+    assertEquals(addressed, [[moved, gone]])
+    assertEquals(reads.slice(0, 2), [[live], [live, moved, gone]])
+  })
+
+  test('graph_show answers the ids that name something and says which do not', async () => {
+    assertEquals((await shown('b1', 'b2')).map((b) => b.entity.eid), [
+      'b1',
+      'b2',
+    ])
+    let out = await shown('b1', 'gone', 'empty', 'b2')
+    assertEquals(out.map((b) => b.entity.eid), ['b1', 'b2', '$said'])
+    assertEquals(out[2].content, {
+      body: `${unnamed('gone')}; ${unnamed('empty')}; the other 2 are shown`,
+    })
+    assertEquals(out[2].output, { source: 'c' })
+    await assertRejects(
+      () => shown('gone'),
+      Refused,
+      `${unnamed('gone')}; graph_query by what it holds`,
+    )
+    let searching = tier({ search: () => [] }).find((t) =>
+      t.name == 'graph_show'
+    )!
+    await assertRejects(
+      async () =>
+        await searching.run(
+          { entity: { eid: 'c' }, call: { args: { id: 'gone' } } },
+          books,
+        ),
+      Refused,
+      `${unnamed('gone')}; search finds an entity by its words, and ` +
+        'graph_query by what it holds',
+    )
+  })
 })

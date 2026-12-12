@@ -350,14 +350,16 @@ already admitted in a partial copy of it, leaving out the components this
 vocabulary does not declare instead of refusing them, and keeping the computed
 values it was sent, which it has no rule to derive. Accepted rows skip write
 admission, including value checks, ref resolution and admission hooks and rules.
-They retain their stored values even when current write admission would refuse
-them. `trusted: true` alone still validates writes. `g.rows(query)` returns
-adapter-specific rows for aggregates and other raw query results. `g.get(eids)`
-returns those entities whole, tombstones included, by eid rather than by query;
-`g.get(eids, comps)` returns each carrying only the components `comps` names,
-and the storage reads nothing else. The storage interface requires this lookup
-to avoid its write lock. `g.install()` makes the adapter ready for the
-vocabulary (its schema, where it has one).
+They retain stored values that the backing storage can represent, including
+values the current write admission would refuse. A database can still enforce
+its installed schema, such as a closed enum. `trusted: true` alone still
+validates writes. `g.rows(query)` returns adapter-specific rows for aggregates
+and other raw query results. `g.get(eids)` returns those entities whole,
+tombstones included, by eid rather than by query; `g.get(eids, comps)` returns
+each carrying only the components `comps` names, and the storage reads nothing
+else. The storage interface requires this lookup to avoid its write lock.
+`g.install()` makes the adapter ready for the vocabulary (its schema, where it
+has one).
 
 Graph methods work with synchronous and asynchronous storage. Using `await` is
 safe either way; a synchronous adapter can also return values directly.

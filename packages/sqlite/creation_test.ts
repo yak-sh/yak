@@ -1,14 +1,12 @@
 // Stable client ids are created through the graph's transactional guard,
-// against both storage adapters and the existing private-row authority.
-import { cleanup, test } from '@yaks/testing'
-import { assertEquals, assertThrows } from '@std/assert'
+// including the existing private-row authority.
+import { throws } from '@yaks/testing'
+import { assertEquals, assertInstanceOf } from '@std/assert'
 import { type Bundle, graph, Refused, Stale, token } from '@yaks/graph'
 import type { Was } from '@yaks/graph/bundle'
 import { Denied, personal } from '@yaks/member'
-import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { storage } from './mod.ts'
-import { open } from './db.ts'
+import { graphTests } from '../graph/testing.ts'
 
 let vocab = loadVocab({
   $defs: {
@@ -28,25 +26,16 @@ let create = (eid: string): Bundle => ({
   note: { title: 'Saved draft' },
   $was: { entity: { eid: null } },
 })
-let makers = {
-  RAM: () => ram(vocab),
-  SQLite: () => {
-    let db = open(':memory:')
-    cleanup(() => db.close())
-    let store = storage(db, vocab)
-    store.install()
-    return store
-  },
-}
-
-for (let [name, store] of Object.entries(makers)) {
-  let fresh = () => graph({ vocab, storage: store() })
-  let saved = fresh()
-  test(`${name} creates a stable id once, then reports its retained identity on retry`, async () => {
+await graphTests(async ({ store, test }) => {
+  let fresh = async () =>
+    graph({ vocab, storage: await store(vocab, { number: false }) })
+  let saved = await fresh()
+  test(`creates a stable id once, then reports its retained identity on retry`, async () => {
     let id = 'd3c11c00-395f-4dbb-a301-66bd5e81e082'
     await saved.apply([create(id)])
     assertEquals((await saved.get([id]))[0].note, { title: 'Saved draft' })
-    let error = assertThrows(() => saved.apply([create(id)]), Stale)
+    let error = await throws(() => saved.apply([create(id)]))
+    assertInstanceOf(error, Stale)
     assertEquals(error.current, id)
     assertEquals(error.comp, 'entity')
     assertEquals(error.prop, 'eid')
@@ -60,7 +49,7 @@ for (let [name, store] of Object.entries(makers)) {
   })
 
   for (let kind of ['unrelated', 'identity', 'tombstone']) {
-    let g = fresh()
+    let g = await fresh()
     let id = crypto.randomUUID()
     await g.apply([{
       entity: { eid: id },
@@ -70,24 +59,28 @@ for (let [name, store] of Object.entries(makers)) {
       await g.apply([{ entity: { eid: id }, $delete: true }])
     }
     let before = await g.get([id])
-    test(`${name} first creation collides with an existing ${kind} and rolls back its batch`, async () => {
-      assertThrows(() =>
-        g.apply([
-          { entity: { eid: 'prefix' }, note: { title: 'Must not commit' } },
-          create(id),
-        ]), Stale)
+    test(`first creation collides with an existing ${kind} and rolls back its batch`, async () => {
+      assertInstanceOf(
+        await throws(() =>
+          g.apply([
+            { entity: { eid: 'prefix' }, note: { title: 'Must not commit' } },
+            create(id),
+          ])
+        ),
+        Stale,
+      )
       assertEquals(await g.get([id]), before)
       assertEquals(await g.get(['prefix']), [])
     })
   }
 
-  let buried = fresh()
+  let buried = await fresh()
   await buried.apply([{
     entity: { eid: 'buried' },
     note: { title: 'Deleted' },
   }])
   await buried.apply([{ entity: { eid: 'buried' }, $delete: true }])
-  test(`${name} existence and property guards retain delete-race and revival semantics`, async () => {
+  test(`existence and property guards retain delete-race and revival semantics`, async () => {
     for (
       let was of [
         { entity: { eid: token('buried') } },
@@ -109,7 +102,7 @@ for (let [name, store] of Object.entries(makers)) {
     assertEquals((await buried.get(['buried']))[0].note, { title: 'Revived' })
   })
 
-  let hidden = fresh()
+  let hidden = await fresh()
   await hidden.apply([
     { entity: { eid: 'alice' }, other: {} },
     { entity: { eid: 'bob' }, other: {} },
@@ -119,16 +112,18 @@ for (let [name, store] of Object.entries(makers)) {
     },
   ])
   hidden.use(personal(vocab, { secret: 'by' }))
-  test(`${name} a hidden identity is never treated as absent or disclosed by its guard`, async () => {
+  test(`a hidden identity is never treated as absent or disclosed by its guard`, async () => {
     assertEquals(
       await hidden.get(['private'], undefined, { person: 'bob' }),
       [],
     )
-    let error = assertThrows(() =>
+    let error = await throws(() =>
       hidden.apply([{
         ...create('private'),
         $actor: { by: 'bob' },
-      }]), Denied)
+      }])
+    )
+    assertInstanceOf(error, Denied)
     assertEquals('current' in error, false)
     assertEquals((await hidden.get(['private']))[0].secret, {
       by: 'alice',
@@ -136,25 +131,29 @@ for (let [name, store] of Object.entries(makers)) {
     })
   })
 
-  let malformed = fresh()
-  test(`${name} identity metadata guards still refuse unknown properties`, () => {
-    assertThrows(
-      () =>
-        malformed.apply([{
-          ...create('bad'),
-          $was: { entity: { eidd: null } },
-        }]),
+  let malformed = await fresh()
+  test('identity metadata guards still refuse unknown properties', async () => {
+    assertInstanceOf(
+      await throws(
+        () =>
+          malformed.apply([{
+            ...create('bad'),
+            $was: { entity: { eidd: null } },
+          }]),
+        'entity.eidd',
+      ),
       Refused,
-      'entity.eidd',
     )
-    assertThrows(
-      () =>
-        malformed.apply([{
-          ...create('bad'),
-          $was: { unknown: { eid: null } },
-        }]),
+    assertInstanceOf(
+      await throws(
+        () =>
+          malformed.apply([{
+            ...create('bad'),
+            $was: { unknown: { eid: null } },
+          }]),
+        'unknown component',
+      ),
       Refused,
-      'unknown component',
     )
   })
-}
+})

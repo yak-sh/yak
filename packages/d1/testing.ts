@@ -28,7 +28,7 @@
 
 import { render, type Tx } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
-import { shop, textual } from '../sqlite/testing.ts'
+import { shop, type Snapshot, textual } from '../sqlite/testing.ts'
 import type { D1Like, D1Result, D1Value, Row } from './d1.ts'
 import { storage, type Store } from './store.ts'
 
@@ -71,9 +71,11 @@ export type Prepared = {
   run: <T = Row>() => Promise<D1Result<T>>
 }
 
-/** A stand-in for a `D1Database` binding over a fresh in-memory database. */
-export let d1 = (): D1Like<Prepared> => {
-  let db = textual()
+/** A stand-in for a `D1Database` binding, empty or cloned from a snapshot. */
+export let d1 = (
+  from?: Snapshot,
+): D1Like<Prepared> & Disposable & { snapshot: () => Snapshot } => {
+  let db = textual({}, from)
 
   let run = (sql: string, params: D1Value[]): Row[] => {
     // The runtime takes an ArrayBuffer; the library underneath takes bytes.
@@ -115,6 +117,8 @@ export let d1 = (): D1Like<Prepared> => {
   }
 
   return {
+    [Symbol.dispose]: () => db.close(),
+    snapshot: () => db.snapshot(),
     prepare: (sql) => stmt(sql, []),
     // One transaction over the whole list: every statement runs in order, and
     // any failure rolls all of them back.

@@ -1,9 +1,10 @@
 // A rule's match, compiled and run: one statement, however many entities it
 // is about, against committed rows and against a batch that has not landed.
 
-import { test } from '@yaks/testing'
+import { cleanup, test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import { match } from '@yaks/graph'
+import { open } from './db.ts'
 import { mem, shop } from './testing.ts'
 import { storage } from './mod.ts'
 import { overlay } from './overlay.ts'
@@ -54,6 +55,19 @@ test('a gate is a component the matched entity does not wear', () => {
   ])
   s.tx((tx) => tx.patch([{ entity: { eid: 'p1' }, shelf: { aisle: 'a' } }]))
   assertEquals(matched(driver, m, shop).map((h) => h.entities[0]), ['p2'])
+})
+
+test('a rule gate matches before the component has a table', () => {
+  let driver = open(':memory:')
+  cleanup(driver.close)
+  let s = storage(driver, shop)
+  s.install()
+  s.tx((tx) => tx.patch([{ entity: { eid: 'p1' }, product: { price: 9 } }]))
+  let m = match('.product, +!shelf')
+  assertEquals(
+    matched(driver, m, shop, { absent: ['shelf'] }).map((h) => h.entities),
+    [['p1']],
+  )
 })
 
 test('two patterns share a variable, and that is the join', () => {

@@ -1,4 +1,5 @@
 import { preserving, type Trash, type TrashPage } from '@yaks/graph/trash'
+import { gravePoints } from '@yaks/sqlite/deferred'
 import {
   purgeTrashSql,
   retainSql,
@@ -68,7 +69,7 @@ import type {
   Loose,
   Tx,
 } from '@yaks/graph'
-import { comps, tombstoned } from '@yaks/graph/bundle'
+import { comps, dead, tombstoned } from '@yaks/graph/bundle'
 import { only } from '@yaks/graph/read'
 import { type Clock, system } from '@yaks/fp'
 import { matcher } from '@yaks/match'
@@ -94,6 +95,7 @@ import {
 import {
   asked,
   defined,
+  eraseSql,
   fitting,
   grown,
   heard,
@@ -133,6 +135,7 @@ import {
   gatherSql,
   type Query,
   sql,
+  visible,
   whole,
   wholeSql,
 } from './read.ts'
@@ -165,7 +168,7 @@ export type Store = {
   rows: (query: Query, opts?: BindOpts) => Promise<Row[]>
   /** these entities as they stand, carrying the components `comps` names or
    * every one: D1 holds no lock to take */
-  get: (eids: Eid[], comps?: string[]) => Promise<Bundle[]>
+  get: (eids: Eid[], comps?: string[], opts?: BindOpts) => Promise<Bundle[]>
   /** run `body` against a transaction: flush its writes as one atomic batch on
    * return, discard them on throw */
   tx: <R>(body: (tx: Tx) => R) => Promise<Awaited<R>>
@@ -186,12 +189,13 @@ let merged = (v: Vocab, held: Bundle, b: Bundle): Bundle => {
       delete out[name]
       continue
     }
-    let kept = Object.entries(comp)
-      .filter(([p]) => v.prop(name, p)?.computed === false)
-    out[name] = {
-      ...(out[name] as Comp | undefined ?? {}),
-      ...Object.fromEntries(kept),
+    let next = { ...out[name] as Comp | undefined }
+    for (let [prop, value] of Object.entries(comp)) {
+      if (v.prop(name, prop)?.computed !== false) continue
+      if (value == null) delete next[prop]
+      else next[prop] = value
     }
+    out[name] = next
   }
   return out
 }
@@ -283,19 +287,24 @@ export let storage = <S extends Prepared<S>>(
   let shapes = (bundles: Bundle[]) =>
     bundles.map((b) => ({
       eid: b.entity.eid,
-      tables: comps(b).filter(([n]) => !vocab.comp(n)?.computed).map(([n]) =>
-        n
-      ),
+      tables: dead(b)
+        ? ['tombstone']
+        : comps(b).filter(([n]) => !vocab.comp(n)?.computed).map(([n]) => n),
     }))
   // Explicit installation repair for files written before this adapter kept
   // pointers. Each component is read once; ordinary reads never classify.
   let backfill = async () => {
-    let missing = await one(select({
-      cols: [col('id'), col('eid')],
-      from: table('entity'),
-      where: isNull(col('archetype')),
-    }))
-    if (!missing.length) return
+    let graves = gravePoints(vocab)
+    let [missing, misclassified] = await send([
+      select({
+        cols: [col('id'), col('eid')],
+        from: table('entity'),
+        where: isNull(col('archetype')),
+      }),
+      graves.probe,
+    ])
+    let repair = misclassified.length ? graves.repair() : []
+    if (!missing.length) return void await write(repair)
     let owners = new Map(missing.map((r) => [Number(r.id), {
       eid: String(r.eid),
       tables: [] as string[],
@@ -322,7 +331,7 @@ export let storage = <S extends Prepared<S>>(
     parts.forEach((rows, i) => {
       for (let r of rows) owners.get(Number(r.entity))?.tables.push(names[i])
     })
-    await write(pointSql([...owners.values()], vocab))
+    await write([...pointSql([...owners.values()], vocab), ...repair])
   }
 
   let rows = async (query: Query, opts: BindOpts = {}): Promise<Row[]> => {
@@ -339,7 +348,15 @@ export let storage = <S extends Prepared<S>>(
     opts: BindOpts = {},
     names?: string[],
   ): Promise<Bundle[]> =>
-    eids.length
+    opts.visibility
+      ? visible(
+        vocab,
+        eids,
+        names,
+        { ...opts, visibility: opts.visibility },
+        send,
+      )
+      : eids.length
       ? bundles(
         vocab,
         eids,
@@ -368,6 +385,7 @@ export let storage = <S extends Prepared<S>>(
   // ./read.ts `wholeSql` for why it is not what `read` does.
   let seek = async (query: Query, opts: BindOpts = {}): Promise<Bundle[]> => {
     let o = { ...base, ...opts }
+    if (o.visibility) return read(query, o)
     return whole(
       vocab,
       await send(wholeSql(vocab, sql(vocab, query, o), o)),
@@ -400,26 +418,34 @@ export let storage = <S extends Prepared<S>>(
     // @yaks/graph walks it through the overlay instead.
     let moved = false
 
-    // Learn about these eids, asking the database only about the ones no
-    // question has covered yet.
+    // Learn the bundles these eids hold. The cascade can already know an
+    // identity without ever having read the bundle trash must retain.
     let learn = async (eids: Eid[]): Promise<void> => {
-      let ask = [...new Set(eids)].filter((e) => !known.has(e))
+      let ask = [...new Set(eids)].filter((eid) =>
+        known.get(eid) !== null && !held.has(eid) && !dirty.has(eid)
+      )
       if (!ask.length) return
-      let found = await gather(ask, base)
-      for (let b of found) {
+      for (let b of await gather(ask, base)) {
         held.set(b.entity.eid, b)
-        known.set(b.entity.eid, {
-          num: b.entity.num,
-          dead: b.tombstone != null,
-        })
+        known.set(b.entity.eid, { num: b.entity.num, dead: dead(b) })
       }
-      for (let e of ask) if (!known.has(e)) known.set(e, null)
+      for (let e of ask) if (!held.has(e)) known.set(e, null)
     }
 
     let at = (eid: Eid): Bundle | undefined =>
       pruned.has(eid) ? undefined : dirty.get(eid) ?? held.get(eid)
 
     let buried = (eid: Eid): boolean => known.get(eid)?.dead == true
+
+    let forget = (eids: Eid[]) => {
+      moved = true
+      for (let eid of eids) {
+        pruned.add(eid)
+        known.set(eid, null)
+        dirty.delete(eid)
+        held.delete(eid)
+      }
+    }
 
     // Mint an identity for an eid that has none, so a reference may name a
     // target created in the same batch, in any order. `flush` fills in what
@@ -430,6 +456,7 @@ export let storage = <S extends Prepared<S>>(
       let entity: Entity = { eid }
       births.push({ at: pending.length, entity })
       pending.push(mintSql(eid))
+      pruned.delete(eid)
       known.set(eid, { dead: false })
       dirty.set(eid, { entity })
       return entity
@@ -520,6 +547,9 @@ export let storage = <S extends Prepared<S>>(
         dead = [...depth.keys()]
         base = least
       }
+      // The before-images of casualties and detached owners are read
+      // together, regardless of which graph phase requests each one.
+      await learn([...gone, ...loose].map(({ eid }) => eid))
       return { gone, loose }
     }
 
@@ -610,13 +640,20 @@ export let storage = <S extends Prepared<S>>(
         }
         pending.push(...removeSql([...vocab.all], found, now))
       },
+      discard: async (entities) => {
+        if (!entities.length) return
+        let eids = entities.map((e) => e.eid)
+        await learn(eids)
+        pending.push(...eids.filter(buried).map(unburySql))
+        pending.push(...eraseSql([...vocab.all], entities))
+        forget(eids)
+      },
       prune: async (eids) => {
         if (!eids.length) return
         let saved = await one(trashTargetsSql(eids))
         for (let row of saved) retained.add(String(row.eid))
         eids = eids.filter((eid) => !retained.has(eid))
         if (!eids.length) return
-        moved = true
         pending.push(
           ...pointSql(
             shapes(eids.flatMap((eid) => dirty.get(eid) ?? [])),
@@ -624,12 +661,7 @@ export let storage = <S extends Prepared<S>>(
           ),
         )
         pending.push(...pruneSql(vocab, eids))
-        for (let eid of eids) {
-          pruned.add(eid)
-          known.set(eid, null)
-          dirty.delete(eid)
-          held.delete(eid)
-        }
+        forget(eids)
       },
     }
 
@@ -697,9 +729,9 @@ export let storage = <S extends Prepared<S>>(
       await ready()
       return rows(...args)
     },
-    get: async (eids, names) => {
+    get: async (eids, names, opts) => {
       await ready()
-      return gather(eids, base, names)
+      return gather(eids, { ...base, ...opts }, names)
     },
     purgeTrash: async (id) => {
       await write([purgeTrashSql(id)])

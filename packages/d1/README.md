@@ -137,9 +137,9 @@ The graph accepts storage methods returning either values or promises. Over D1,
 synchronous SQLite storage, graph operations can return immediately unless a
 plugin makes them asynchronous.
 
-`parity_test.ts` runs the shared storage conformance cases over D1 and embedded
-SQLite, checking returned bundles, rejected changes, and asynchronous behavior.
-These shared cases do not remove the D1 transaction limitations below.
+[The graph storage suite](../graph/storage_test.ts) checks returned bundles,
+rejected changes, and the asynchronous contract across D1 and the other
+adapters.
 
 ## The transaction
 

@@ -26,21 +26,34 @@
 import { type And, parse } from '@yaks/query'
 import {
   among,
+  and,
+  as,
   type BindOpts,
   col,
   compile,
   eq,
+  exists,
   from,
+  lit,
+  not,
+  notNull,
   type Raw,
+  type Select,
   select,
+  sourceScreen,
+  star,
   type Stmt,
+  table,
   val,
+  visibleDerived,
 } from '@yaks/sql'
 import { compSql, decoded, OWNER, setSql, spine } from '@yaks/sqlite'
+import { admitted, ownerVisible, spineIdentity } from '@yaks/sqlite/deferred'
 import type { Bundle, Comp, Entity } from '@yaks/graph'
 import { tombstoned } from '@yaks/graph/bundle'
 import type { Vocab } from '@yaks/vocab'
 import type { Row } from './d1.ts'
+import { only } from '@yaks/graph/read'
 
 /** A query, as text or as an already-built AST. Text is parsed; an AST passes
  * through, so a caller may hand-build one with @yaks/query's builders. */
@@ -65,10 +78,52 @@ export let gatherSql = (
   eid: string,
   opts: BindOpts = {},
   names?: string[],
+  targets?: Raw | null,
 ): Stmt[] => [
   spineSql(v, eid),
-  ...comps(v, names).map((comp) => compSql(v, comp, eid, opts.derived)),
+  ...comps(v, names).map((comp) => {
+    let query = compSql(v, comp, eid, opts.derived)
+    return targets ? scopeRefs(v, comp, query, targets) : query
+  }),
 ]
+
+let HIDDEN = '@hidden:'
+
+// Keep the original property until decoding so a missing value stays absent
+// and a present reference to a hidden entity is returned as null. Both the
+// value and its permission are read in the same database batch.
+let scopeRefs = (
+  v: Vocab,
+  comp: string,
+  query: Select,
+  screen: Raw,
+): Select => {
+  let refs = v.props(comp).filter((prop) =>
+    v.prop(comp, prop)?.category == 'ref' &&
+    query.cols?.some((expr) => expr.t == 'as' && expr.name == prop)
+  )
+  if (!refs.length) return query
+  let target = '__target'
+  let row = '__component'
+  return select({
+    cols: [
+      star(row),
+      ...refs.map((prop) => {
+        let value = col(prop, row)
+        let admitted = exists(select({
+          cols: [lit(1)],
+          from: table('entity', target),
+          where: and(
+            eq(col('eid', target), value),
+            ownerVisible(col('id', target), screen),
+          ),
+        }))
+        return as(and(notNull(value), not(admitted)), HIDDEN + prop)
+      }),
+    ],
+    from: from(query, row),
+  })
+}
 
 /** The components a gather reads, in the vocabulary's order: every one, or
  * those `names` names — the spine is the identity, not a component of its
@@ -80,23 +135,26 @@ export let comps = (v: Vocab, names?: string[]): string[] =>
 // order `gatherSql` asked: the spine first, then a component per statement.
 let bundleOf = (
   v: Vocab,
-  eid: string,
+  identify: (row: Row) => Entity,
   answers: Row[][],
   names?: string[],
 ): Bundle | undefined => {
   let spine = answers[0][0]
   if (!spine) return undefined
-  let entity: Entity = {
-    eid,
-    ...(spine.num == null ? {} : { num: Number(spine.num) }),
-  }
+  let entity = identify(spine)
   if (spine.dead != null) return tombstoned(entity)
   let out: Bundle = { entity }
   comps(v, names).forEach((comp, i) => {
     let row = answers[i + 1][0]
     if (!row) return
     delete row.present
-    out[comp] = decoded(v, comp, row) as Comp
+    let hidden = Object.keys(row).filter((key) => key.startsWith(HIDDEN))
+    let values = decoded(v, comp, row) as Comp
+    for (let key of hidden) {
+      if (values[key]) values[key.slice(HIDDEN.length)] = null
+      delete values[key]
+    }
+    out[comp] = values
   })
   return out
 }
@@ -117,10 +175,58 @@ export let bundles = (
   names?: string[],
 ): Bundle[] => {
   let width = comps(v, names).length + 1
-  return eids.flatMap((eid, i) => {
-    let b = bundleOf(v, eid, answers.slice(i * width, (i + 1) * width), names)
+  let identify = spineIdentity(v)
+  return eids.flatMap((_, i) => {
+    let b = bundleOf(
+      v,
+      identify,
+      answers.slice(i * width, (i + 1) * width),
+      names,
+    )
     return b ? [b] : []
   })
+}
+
+type Send = (stmts: readonly Stmt[]) => Promise<Row[][]>
+
+/** Screen a committed gather with the same relations as a scoped query. */
+export let visible = async (
+  v: Vocab,
+  eids: string[],
+  names: string[] | undefined,
+  opts: BindOpts & { visibility: NonNullable<BindOpts['visibility']> },
+  send: Send,
+): Promise<Bundle[]> => {
+  if (!eids.length) return []
+  let aspects = Object.keys(opts.visibility.components ?? {})
+  let gathered = names && [...new Set([...names, ...aspects])]
+  let options = { ...opts, graves: true }
+  let root = sourceScreen(v, options)
+  let screens = [
+    ...(root ? [admitted(eids, root)] : []),
+    ...aspects.map((name) => admitted(eids, sourceScreen(v, options, [name]))),
+  ]
+  let projected = { ...opts, derived: visibleDerived(v, opts) }
+  let queries = eids.flatMap((eid) =>
+    gatherSql(v, eid, projected, gathered, root)
+  )
+  let answers = await send([...queries, ...screens])
+  let permissions = answers.slice(queries.length)
+  let allowed = (rows: Row[]) => new Set(rows.map((row) => String(row.eid)))
+  let owners = root ? allowed(permissions.shift()!) : null
+  let byAspect = aspects.map((name, i) =>
+    [name, allowed(permissions[i])] as const
+  )
+  let visible = bundles(v, eids, answers, gathered)
+    .filter(({ entity }) => !owners || owners.has(entity.eid))
+  for (let row of visible) {
+    for (let [name, eids] of byAspect) {
+      if (!row[name] || eids.has(row.entity.eid)) continue
+      delete row[name]
+      delete row.entity.archetype
+    }
+  }
+  return names ? visible.map(only(new Set(names))) : visible
 }
 
 /**
@@ -147,11 +253,9 @@ export let wholeSql = (v: Vocab, q: Raw, opts: BindOpts = {}): Stmt[] => {
 export let whole = (v: Vocab, answers: Row[][]): Bundle[] => {
   let [hits, spines, ...parts] = answers
   let out = new Map<string, Bundle>()
+  let identify = spineIdentity(v)
   for (let r of spines) {
-    let entity: Entity = {
-      eid: String(r.eid),
-      ...(r.num == null ? {} : { num: Number(r.num) }),
-    }
+    let entity = identify(r)
     out.set(entity.eid, r.dead == null ? { entity } : tombstoned(entity))
   }
   comps(v).forEach((comp, i) => {

@@ -8,6 +8,7 @@
     "./tools": "./tools.ts",
     "./db": "./db.ts",
     "./cache": "./cache.ts",
+    "./deferred": "./deferred.ts",
     "./service": "./service.ts",
     "./unit": "./unit.ts",
     "./trash": "./trash.ts",

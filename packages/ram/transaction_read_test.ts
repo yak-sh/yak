@@ -32,19 +32,3 @@ test('transaction reads select components without gathering other computed value
   assertEquals(rows, [{ entity: { eid: 'one' } }])
   assertEquals(computed, 0)
 })
-
-test('transaction read predicates still inspect unselected components', () => {
-  let rows = s.tx((tx) => tx.read('.summary.value=7', undefined, ['doc']))
-  assertEquals(rows[0].doc, { title: 'One' })
-  assertEquals(rows[0].summary, undefined)
-})
-
-test('transaction read projection preserves visibility and whole defaults', () => {
-  assertEquals(
-    s.tx((tx) =>
-      tx.read('.doc', { visibility: { entity: '.entity.eid=missing' } }, [])
-    ),
-    [],
-  )
-  assertEquals(s.tx((tx) => tx.read('.doc'))[0].summary, { value: 7 })
-})

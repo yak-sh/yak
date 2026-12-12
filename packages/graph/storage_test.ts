@@ -1,32 +1,22 @@
-// The conformance script every storage adapter is held to (not part of the
-// published package — see deno.json): one list of batches, two storages, no
-// disagreement.
-//
-// This adapter is the reference. A new adapter — a Map, a Durable Object's
-// embedded SQLite, a remote SQL service — proves itself by running the same
-// script through @yaks/graph's own `apply()` and agreeing with this one on
-// every step: the same bundles returned (new entities with the same numbers,
-// casualties, stamped properties, `$alias` resolutions), the same batches
-// refused with the same error, and the same entities read back afterwards. That
-// agreement is what the Storage interface promises: a graph does not care where
-// its bytes are.
-//
-// A cleared property is absent from a whole read; `plain()` also compares
-// adapters that represent a cleared property as null.
+// The same batches and queries must carry the same graph behavior across
+// every storage adapter, including rollback, aliases, and projections.
 
-import { assertEquals } from '@std/assert'
+import { graphTests } from './testing.ts'
+import { assert, assertEquals } from '@std/assert'
+import { isPromise } from '@yaks/fp'
+import { parse } from '@yaks/query'
 import type { Bundle, Graph, Plugin, Storage } from '@yaks/graph'
 import { after, each } from '@yaks/fp'
 import { graph } from '@yaks/graph'
 import { only } from '@yaks/graph/read'
 import { token } from '@yaks/graph/sha256'
 import { whole } from '@yaks/query'
-import { shop } from './testing.ts'
+import { preparedStore, shop } from '../sqlite/testing.ts'
 
 /** A bookmark is content-addressed: its eid is derived from what it marks, so
  * two writers recording the same bookmark land on one entity. This is what
  * gives the script an `$alias` whose id is derived rather than minted. */
-export let bookmarks: Plugin = {
+let bookmarks: Plugin = {
   name: 'bookmarks',
   derive: { bookmark: (comp) => `mark:${comp.of}` },
 }
@@ -34,7 +24,7 @@ export let bookmarks: Plugin = {
 /** The batch nobody wants: a hook that refuses at the last moment inside the
  * transaction, after the patches have gone in. Whatever it wrote must be
  * gone. */
-export let doorman: Plugin = {
+let doorman: Plugin = {
   name: 'doorman',
   hooks: {
     commit: (bundles) => {
@@ -49,14 +39,14 @@ export let doorman: Plugin = {
 
 /** A fresh alias-id counter. Every contender mints from its own, so an entity
  * the batch named rather than identified is comparable across them. */
-export let counter = (): () => string => {
+let counter = (): () => string => {
   let n = 0
   return () => `x${++n}`
 }
 
 /** A graph rigged for the script: the shop vocabulary, both plugins, and a
  * counter of its own. Hand it the storage under test. */
-export let rig = (storage: Storage): Graph =>
+let rig = (storage: Storage): Graph =>
   graph({
     storage,
     vocab: shop,
@@ -65,12 +55,12 @@ export let rig = (storage: Storage): Graph =>
   })
 
 /** One step of the script: a batch, and the clock it is applied under. */
-export type Step = { name: string; bundles: Bundle[]; now?: string }
+type Step = { name: string; bundles: Bundle[]; now?: string }
 
 let AT = '2026-03-01T00:00:00.000Z'
 
 /** The script: everything a batch can do, in the order a shop would do it. */
-export let script: Step[] = [
+let script: Step[] = [
   {
     name: 'create',
     bundles: [
@@ -289,7 +279,7 @@ let state = (g: Graph) =>
  * asynchronous. Asserting the return is NOT a promise is therefore how a
  * synchronous adapter proves it stayed synchronous through the whole script.
  */
-export let parity = (a: Graph, b: Graph): void | Promise<void> =>
+let parity = (a: Graph, b: Graph): void | Promise<void> =>
   after(
     each(script, null, (_, step) =>
       after(say(a, step.bundles, step.now ?? AT), (sa) =>
@@ -350,7 +340,7 @@ let iso = (ms: number) => new Date(ms).toISOString()
  * each query, the rows that query means. Threaded like {@link parity}: `void`
  * over a synchronous adapter, a promise over an asynchronous one.
  */
-export let answers = (g: Graph): void | Promise<void> =>
+let answers = (g: Graph): void | Promise<void> =>
   after(
     each(STOCK, null, (_, [eid, made, product]) =>
       after(
@@ -369,3 +359,46 @@ export let answers = (g: Graph): void | Promise<void> =>
         () => {},
       ),
   )
+
+let SERIES = { doc: 'D', product: 'P', review: 'R', bookmark: 'B' }
+
+await graphTests(async ({ adapter, store, test }) => {
+  test('the same writes and reads agree with SQLite', async () => {
+    // D1 leaves human numbers to its consumer.
+    let number = adapter == 'd1' ? false : SERIES
+    using reference = preparedStore(shop, { number })
+    let out = parity(rig(await store(shop, { number })), rig(reference))
+    assertEquals(isPromise(out), adapter == 'd1')
+    await out
+  })
+
+  let stocked = rig(await store(shop))
+  test('a graph selects the rows each query means', () => answers(stocked))
+
+  let s = await store(shop)
+  await s.tx((tx) =>
+    tx.patch([
+      { entity: { eid: 'first' }, product: { price: 20 } },
+      { entity: { eid: 'second' }, product: { price: 10 } },
+      { entity: { eid: 'third' }, product: { price: 30 } },
+    ])
+  )
+  let limited = parse('.product.price>=20 .limit=1')
+  test('unordered reads retain filters, limits and separate cached defaults', async () => {
+    let any = await s.rows(limited, { unordered: true })
+    assertEquals(any.length, 1)
+    assert(['first', 'third'].includes(String(any[0].eid)))
+    assertEquals(await s.rows(limited), [{ eid: 'third' }])
+  })
+  for (
+    let query of [
+      '.product .order=product.price .limit=1',
+      '.product .after=second .limit=1',
+    ]
+  ) {
+    let q = parse(query)
+    let expected = await s.rows(q)
+    test(`unordered leaves requested sequences intact: ${query}`, async () =>
+      assertEquals(await s.rows(q, { unordered: true }), expected))
+  }
+})
