@@ -1012,7 +1012,7 @@
     color: var(--text);
     text-align: center;
   }
-  .Dash_App:not(.Dash_App-local)::after {
+  .Dash_App::after {
     content: '';
     position: absolute;
     top: .45rem;

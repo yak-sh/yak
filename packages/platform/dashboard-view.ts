@@ -35,7 +35,6 @@ import {
 import { type Broken, listedOf } from './space-apps.ts'
 import { type Update, updatesIn } from './update-rows.ts'
 import { appMarkImage, chatPath, managePath, versionPath } from './routes.ts'
-import { liveAppPath } from './space-switch.ts'
 
 /** What the Dashboard says beside its rows: whose it is, its space, where
  * its apps answer (`at`), and its Operator's chat and Updates. */
@@ -127,17 +126,16 @@ let FIRST_SCREEN = 35
 
 // An app's tile: its icon, or its colored initial until the icon comes, its
 // name, and how often it was opened; a press opens it to use.
-let tile = (view: DashboardView, a: Broken, first: boolean) => {
-  let mark = appMarkImage(`${view.at}/${a.slug}`, a, first)
+let tile = (at: string, a: Broken, first: boolean) => {
+  let mark = appMarkImage(`${at}/${a.slug}`, a, first)
   return h(
     Card.Frame,
     {
       key: a.eid,
       mod: 'link',
       className: 'Dash_App',
-      href: `${view.at}/${a.home ? '' : `${a.slug}/`}`,
+      href: `${at}/${a.home ? '' : `${a.slug}/`}`,
       target: '_self',
-      'data-installed-href': liveAppPath(view.space.slug, a.slug),
     },
     h(
       'span',
@@ -169,7 +167,7 @@ let appsPart = (view: DashboardView, { apps, pending }: Opening) =>
       ? h(
         'div',
         { className: 'Dash_AppGrid' },
-        apps.map((a, i) => tile(view, a, i < FIRST_SCREEN)),
+        apps.map((a, i) => tile(view.at, a, i < FIRST_SCREEN)),
       )
       : h(
         'p',

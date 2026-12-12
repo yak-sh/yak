@@ -39,7 +39,6 @@ import { Time } from '@yaks/ui/Time'
 import { does, keeps, runs } from './app-made.ts'
 import { draftPreview, type Making, type ShownDraft } from './app-canvas.ts'
 import { appMark, type MarkedApp } from './routes.ts'
-import { LIVE_TAB } from './space-switch.ts'
 
 /** What the canvas is drawn for, beside its rows: where the space's apps
  * answer (`https://<space host>`), what its Operator is called, and the app,
@@ -193,7 +192,6 @@ let preview = (
   live: string | null,
   draft: string | null,
   edited: string | null,
-  liveFirst: boolean,
 ) => {
   if (!live && !draft) {
     return h(
@@ -214,11 +212,10 @@ let preview = (
     },
     live && { id: 'live' as const, at: live, said: 'Live' },
   ].filter((x) => !!x)
-  let selected = liveFirst && live ? 'live' : choices[0].id
   return h(
     Preview.Choices,
     { role: 'radiogroup', 'aria-label': 'Which preview' },
-    choices.map((choice) =>
+    choices.map((choice, i) =>
       h(
         Preview.Item,
         // Keyed, so a draft arriving beside the live app leaves it loaded
@@ -232,7 +229,7 @@ let preview = (
               type: 'radio',
               name: 'preview',
               value: choice.id,
-              defaultChecked: choice.id == selected,
+              defaultChecked: i == 0,
             }),
             choice.said,
           )
@@ -247,7 +244,7 @@ let preview = (
             name: `preview-${choice.id}`,
             'data-frame': choice.id,
             'data-at': choice.at,
-            ...choice.id != selected ? { loading: 'lazy' } : {},
+            ...choice.id == 'live' && draft ? { loading: 'lazy' } : {},
           }),
         ),
       )
@@ -281,8 +278,7 @@ export let appCanvas = (
     ? 'preview'
     : requested
   // Open starts at the frame on screen; location reports keep it current.
-  let liveFirst = view.tab == LIVE_TAB
-  let away = liveFirst && live ? live : now.draft ?? live
+  let away = now.draft ?? live
   let tab = (id: string, name: Node, ...inside: Node[]) =>
     h(
       TabSet.Item,
@@ -361,7 +357,7 @@ export let appCanvas = (
         tab(
           'preview',
           'Preview',
-          preview(title, operator, live, now.draft, now.edited, liveFirst),
+          preview(title, operator, live, now.draft, now.edited),
         ),
         tab('keeps', 'Data', keeps(now.made, whose)),
         tab(
