@@ -88,11 +88,11 @@ import {
 } from '@yaks/platform/giving'
 import { opened, seal } from '@yaks/platform/token'
 import { bound, type Env } from './env.ts'
-import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { type Door, MANAGE, manageAt } from '@yaks/platform/routes'
 import { telling } from '@yaks/platform/cookie'
 import { hold, take } from './attempts.ts'
-import { whoIs } from './session.ts'
+import { vouched, whoIs } from './session.ts'
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { adminWho } from './asking.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -100,6 +100,7 @@ import { caught, defect, refused, refusing } from '@yaks/workerd/defects'
 import {
   checkedQuote,
   checkoutQuote,
+  frozenCheckout,
   issueQuote,
   quotedLetter,
   quotedOrder,
@@ -662,6 +663,7 @@ export let buying = async (
         app: at.app,
         bps,
         done: success,
+        via: at.via,
         cancel,
         ...(email ? { email } : {}),
         ...(at.arrived ? { arrived: at.arrived } : {}),
@@ -1119,16 +1121,11 @@ let asApp = (env: Env, space: Space, app: App) => {
  * request says (service-quotes.ts `checkoutQuote`): the app's page for the
  * order, with the provider's placeholder for the checkout filled in as the
  * provider filled it. */
-let returnedTo = async (store: Meta, quote: string, session: string) => {
-  let [row] = await store.query(line`.entity.eid=${quote}`)
-  let frozen = (row?.service_checkout as { snapshot?: string } | undefined)
-    ?.snapshot
-  let done = frozen && (JSON.parse(frozen) as Sale).done
-  return done?.replace(
+let returnedTo = (done: string | undefined, session: string) =>
+  done?.replace(
     /\{CHECKOUT_SESSION_ID\}|%7BCHECKOUT_SESSION_ID%7D/gi,
     session,
   )
-}
 
 /**
  * A completed checkout, as one batch into the app's store: the order, the buyer
@@ -1206,10 +1203,12 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
     await term()
     return 'unchanged'
   }
+  let checkout = quote && await frozenCheckout(store, quote)
+  let browser = quote ? checkout?.via : o.tags.via
   let letter = quote && quoted
     ? quotedLetter(app.title || app.slug, quote, { ...quoted, ...order }, {
       paid: new Date().toISOString(),
-      page: await returnedTo(store, quote.id, order.session),
+      page: returnedTo(checkout?.sale.done, order.session),
     })
     : receipt(
       app.title || app.slug,
@@ -1217,7 +1216,7 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
       items,
       (p) => named.get(p) || 'Item',
     )
-  await store.apply(protectedSale([
+  let rows = protectedSale([
     {
       entity: { eid },
       doc: { title: letter.title },
@@ -1245,7 +1244,9 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
         },
       ]
       : []),
-  ], { buyer: o.tags.buyer, via: o.tags.via })).catch((e) => {
+  ], { buyer: o.tags.buyer, via: o.tags.via })
+  let writer = vouched({ person: app.eid, role: 'editor', via: browser })
+  await store.apply(rows, writer).catch((e) => {
     if (!(e instanceof Stale)) throw e
   })
   await term()

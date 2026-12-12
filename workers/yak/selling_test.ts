@@ -576,7 +576,10 @@ test('a quoted sale sends its buyer a receipt they can read', async () => {
     },
   }
   await issueQuote(store, quote)
+  let browser = mint()
   let sale = await checkoutQuote(store, quote, {
+    via: browser,
+    arrived: 'at=2026-12-09T14%3A42%3A14.000Z&landing=%2Fbook&utm_source=news',
     space: k.space.eid,
     app: 'shop',
     bps: 0,
@@ -595,6 +598,12 @@ test('a quoted sale sends its buyer a receipt they can read', async () => {
     }, 'acct_shop'),
     'shop: paid 2600',
   )
+  let [order] = await store.query(
+    line`.order.quote=${quote.id}&?created&?arrived`,
+  )
+  assertEquals((order.created as Comp).by, k.app.eid)
+  assertEquals((order.created as Comp).via, browser)
+  assertEquals((order.arrived as Comp).source, 'news')
   let [letter] = await store.query(line`.mail&.deliver&?doc`) as unknown as {
     doc: { title: string; body: string }
     mail: { name: string }

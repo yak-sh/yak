@@ -234,30 +234,36 @@ export let quotedSale = (
   },
 })
 
+/** The browser which opened a quote stays in its app. Only the sale goes
+ * to the payment provider. Older checkouts have no browser recorded. */
+export let frozenCheckout = async (store: Meta, quote: Quote) => {
+  let [row] = await store.query(line`.entity.eid=${quote.id}`)
+  let stored = row?.service_checkout as { snapshot?: string } | undefined
+  if (!stored?.snapshot) return
+  let { via, ...sale } = JSON.parse(stored.snapshot) as Sale & { via?: string }
+  if (sale.key != quote.id || sale.tags.quote_hash != quoteHash(quote)) {
+    throw new Error('stored checkout does not match its quote')
+  }
+  return { sale, via }
+}
+
 /** Freeze the provider request before reaching it. A later change of fee,
  * email or return URL must not change the parameters under its retry key. */
 export let checkoutQuote = async (
   store: Meta,
   quote: Quote,
-  at: Parameters<typeof quotedSale>[1],
+  at: Parameters<typeof quotedSale>[1] & { via?: string | null },
 ): Promise<Sale> => {
-  let saved = async () => {
-    let [row] = await store.query(line`.entity.eid=${quote.id}`)
-    let stored = row?.service_checkout as { snapshot?: string } | undefined
-    if (!stored?.snapshot) return
-    let sale = JSON.parse(stored.snapshot) as Sale
-    if (sale.key != quote.id || sale.tags.quote_hash != quoteHash(quote)) {
-      throw new Error('stored checkout does not match its quote')
-    }
-    return sale
-  }
+  let saved = async () => (await frozenCheckout(store, quote))?.sale
   let previous = await saved()
   if (previous) return previous
   let sale = quotedSale(quote, at)
   try {
     await store.apply([{
       entity: { eid: quote.id },
-      service_checkout: { snapshot: JSON.stringify(sale) },
+      service_checkout: {
+        snapshot: JSON.stringify({ ...sale, via: at.via ?? undefined }),
+      },
       $was: { service_checkout: { snapshot: null } },
     }])
   } catch (error) {
