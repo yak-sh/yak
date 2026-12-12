@@ -79,7 +79,7 @@ let spark: Spark = (args) => {
 let checkBrief = async (idea: object, order = idea) => {
   let turn = 0
   let photo = sample('Photo 1')
-  let text = await manuscript(
+  let draft = await manuscript(
     ({ model, items }) => {
       equal(model, 'gpt-6.3-astra')
       equal(items.slice(1), [photo, {
@@ -99,7 +99,7 @@ let checkBrief = async (idea: object, order = idea) => {
     { ...order, photos: ['private'], email: 'name@example.org' },
     [photo],
   )
-  equal(panels(JSON.parse(text), '/book').title, script.front.words)
+  equal(panels(draft, '/book').title, script.front.words)
 }
 
 test('Astra receives the paid story idea and photos without contact details or private links', () =>
@@ -245,7 +245,7 @@ test('the paid writer and artist use the platform model with the chosen sheet an
   )
   equal(saved.length, 2)
   let folder = await workspace()
-  let parsed = panels(JSON.parse(written), folder)
+  let parsed = panels(written, folder)
   let page = {
     ...parsed,
     series: parsed.series.filter(({ id }) => id == '1' || id == 'wrap'),

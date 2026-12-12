@@ -34,10 +34,9 @@ let book = {
 }
 
 test('the study alone sees the samples, each page gets its own action and the same cast details', () => {
-  let { swatch, pages: [{ page: a }, { page: b, fixes }] } = redraw(
-    book,
-    '/art',
-  )
+  let result = redraw(book, '/art')
+  if (!('swatch' in result)) throw Error('Missing the swatch request')
+  let { swatch, pages: [{ page: a }, { page: b, fixes }] } = result
   equal(swatch.referenced_image_paths, ['/art/one.png', '/art/two.png'])
   ok(swatch.prompt.includes(book.study))
   let refs = ['/art/baker.png', '/art/sheet.jpg']

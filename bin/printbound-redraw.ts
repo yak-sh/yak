@@ -14,13 +14,39 @@ import { z } from 'zod'
 import { custom } from '../apps/printbound/offer.ts'
 
 let text = z.string().regex(/\S/)
-export let page = z.object({
+let page = z.object({
   source: text.optional(),
   scene: text,
   words: z.string(),
   acting: z.record(z.tuple([text, text])),
   fixes: z.array(text).default([]),
 })
+// The writer supplies scenes. Only an operator can supply reference files.
+let panel = page.omit({ source: true }).partial({ fixes: true }).extend({
+  words: text,
+})
+export let plan = z.object({
+  world: text,
+  cast: z.record(text),
+  front: panel,
+  back: text,
+  pages: z.array(panel).min(1),
+})
+
+export let fromScript = (
+  { cast, pages, front, back, world }: z.infer<typeof plan>,
+) => ({
+  cast,
+  world,
+  card: 'card.png',
+  swatch: 'swatch.png',
+  pages: {
+    front,
+    back: { scene: back, words: '', acting: {} },
+    ...Object.fromEntries(pages.map((p, i) => [i + 1, p])),
+  },
+})
+
 let artwork = z.object({
   product: z.enum(['hardcover', 'picture']).optional(),
   interiorPages: z.number().int().positive().optional(),
@@ -125,14 +151,20 @@ export let illustrations = (input: unknown, folder: string) => {
 }
 
 export let redraw = (input: unknown, folder: string) => {
-  let { examples, study, swatch, card, world } = book.parse(input)
+  let source = z.union([book, plan.transform(fromScript)]).parse(input)
+  let { swatch, card, world } = source
+  let draw = drawing(folder)
   return {
-    swatch: drawing(folder)(
-      examples,
-      `Draw ${study} in the art style of the attached examples. No words.`,
-    ),
-    ...world && { world: drawing(folder)([swatch, card], scenery(world)) },
-    pages: illustrations(input, folder),
+    ...'examples' in source
+      ? {
+        swatch: draw(
+          source.examples,
+          `Draw ${source.study} in the art style of the attached examples. No words.`,
+        ),
+      }
+      : { cast: source.cast },
+    ...world && { world: draw([swatch, card], scenery(world)) },
+    pages: illustrations(source, folder),
   }
 }
 

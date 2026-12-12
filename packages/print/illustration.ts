@@ -13,6 +13,12 @@ export const scene: string =
 export const continuity: string =
   'Plan the whole story before describing the pictures. Give each recurring place distinct landmarks and each returning object a specific design, including its parts, size and how they join. Each scene will be drawn in isolation. Say where and when it happens, the light, which landmarks and objects are in view, and exactly where those objects are, who holds them or what has changed. Carry these details forward until the story changes them. Vary the viewpoint and action freely.'
 
+export const script: string = [
+  'Write a page-by-page script. Pair the exact words to print on each page with a separate scene description for the illustrator. Keep the words few. Let the picture reveal things the words leave unsaid, like a clue slipping away or a face changing as someone understands. Draw each page from its scene description.',
+  continuity,
+  scene,
+].join('\n\n')
+
 export let scenery = (plan: string): string =>
   [
     'Make one wordless reference sheet for the illustrator. Use the technique of image 1 and the scale of the cast in image 2. Use the light in the plan. Leave out the cast and the swatch subjects. Keep the margins clear of characters and lettering.',
@@ -115,8 +121,7 @@ export const repair: string =
 export const guide: string = [
   style,
   card,
-  continuity,
-  scene,
+  script,
   'From the plan, swatch and character sheet, draw one wordless reference sheet for recurring places and objects. Show landmarks and close views of the objects and their parts.',
   'Attach the same swatch, character sheet and place and object sheet in that order to each new scene. Include these instructions in the prompt. ' +
   references + ' ' + anchored,

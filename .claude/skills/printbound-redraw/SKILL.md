@@ -113,9 +113,16 @@ deno run --allow-read --allow-write="$HOME/.yak/samples" --allow-ffi \
   bin/printbound-story.ts 'Nell taps out the rhythm of every passing bus. Write her a four-page picture book.'
 ```
 
-Read it aloud. Carry the title and each page's words into `book.json` below,
-with a scene and acting that tell the same story. For a redraw, keep the
-customer's own words.
+Save the JSON output as `book.json`. Read the words aloud alongside the
+scene and acting on each page. Look for moments where a child can see
+something the words leave unsaid. Keep the script intact for drawing.
+
+```sh
+deno run --allow-read bin/printbound-redraw.ts "$book/book.json"
+```
+
+Use the guide below to make `swatch.png` and the cast sheet `card.png`.
+Draw `world.png` and each page from the returned requests.
 
 ## Redrawing a supplied book
 
