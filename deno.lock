@@ -3586,6 +3586,7 @@
         "npm:@gabrielbryk/jq-ts@1.7.0",
         "npm:@huggingface/tokenizers@0.2.0",
         "npm:@hyzyla/pdfium@3.0.0",
+        "npm:@jsquash/webp@1.5.0",
         "npm:@jsr/luca__esbuild-deno-loader@0.11.1",
         "npm:@jsr/std__assert@1",
         "npm:@jsr/std__csv@1.0.6",
@@ -5552,7 +5553,6 @@
         "packageJson": {
           "dependencies": [
             "npm:@hyzyla/pdfium@3.0.0",
-            "npm:@jsquash/webp@1.5.0",
             "npm:@jsr/std__assert@1",
             "npm:@pdf-lib/fontkit@1.1.1",
             "npm:@yaks/client@0.2.41",

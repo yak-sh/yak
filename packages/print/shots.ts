@@ -2,7 +2,6 @@
 // cover the site already shows, made once when the app is released, never on
 // a request. An app lists its shots as data and hands the list to `shots`;
 // the release reads each cover from the app's own files.
-import decodeWebp from '@jsquash/webp/decode.js'
 import { geometry, type Product, products } from './layout.ts'
 import {
   jpg,
@@ -26,17 +25,9 @@ export type Shot = Omit<Look, 'product'> & {
 /** An app file's bytes, from the release or the copy the app holds. */
 export type Have = (path: string) => Promise<Uint8Array>
 
-/** A PNG's, JPEG's or WebP's pixels. */
-export let picture = async (bytes: Uint8Array): Promise<Raster> => {
-  let webp = String.fromCharCode(...bytes.subarray(8, 12)) == 'WEBP'
-  if (!webp) return raster(bytes)
-  let img = await decodeWebp(bytes.slice().buffer)
-  return {
-    width: img.width,
-    height: img.height,
-    data: new Uint8Array(img.data.buffer),
-  }
-}
+/** A cover's pixels from its bytes: `raster` reads PNG and JPEG; an app
+ * whose covers are in another format brings its own. */
+export type Read = (bytes: Uint8Array) => Raster | Promise<Raster>
 
 /// mirror(-2, 5) -> 1
 /// mirror(6, 5) -> 3
@@ -80,14 +71,16 @@ export let around = (
 /** A file a shot makes: its path among the app's files, and its bytes. */
 export type Made = { path: string; bytes: Uint8Array }
 
-/** The files `list` makes, each a JPEG of its book. */
-export let shots = (list: Shot[]) => (have: Have): Promise<Made[]> =>
-  Promise.all(list.map(async (shot) => {
-    let product = products[shot.product]
-    if (!product) throw new Error(`${shot.file}: no product ${shot.product}`)
-    let wrap = 'wrap' in shot
-      ? await picture(await have(shot.wrap))
-      : around(await picture(await have(shot.front)), product, shot.pages)
-    let img = mockup(wrap, { ...shot, product })
-    return { path: shot.file, bytes: jpg(img, shot.quality ?? 86) }
-  }))
+/** The files `list` makes, each a JPEG of its book, its covers read by
+ * `read`. */
+export let shots =
+  (list: Shot[], read: Read = raster) => (have: Have): Promise<Made[]> =>
+    Promise.all(list.map(async (shot) => {
+      let product = products[shot.product]
+      if (!product) throw new Error(`${shot.file}: no product ${shot.product}`)
+      let wrap = 'wrap' in shot
+        ? await read(await have(shot.wrap))
+        : around(await read(await have(shot.front)), product, shot.pages)
+      let img = mockup(wrap, { ...shot, product })
+      return { path: shot.file, bytes: jpg(img, shot.quality ?? 86) }
+    }))

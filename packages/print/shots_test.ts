@@ -1,8 +1,7 @@
 import { equal, test } from '@yaks/testing'
-import encodeWebp from '@jsquash/webp/encode.js'
 import { geometry, products } from './layout.ts'
-import { raster } from './mockup.ts'
-import { around, picture, shots } from './shots.ts'
+import { png, raster } from './mockup.ts'
+import { around, shots } from './shots.ts'
 
 // A front of `width` × `height` px, red on its left half and blue on its right.
 let halves = (width: number, height: number) => {
@@ -34,24 +33,17 @@ test('a front alone wraps the spine with its own art, mirrored at its edge', () 
   equal(at(wrap, Math.round((g.front - g.spine / 2) * k), mid), [220, 0, 0])
 })
 
-test('a shot of a WebP front is a JPEG of the book at its width', async () => {
-  let front = halves(90, 70)
-  let webp = new Uint8Array(
-    await encodeWebp(
-      new ImageData(new Uint8ClampedArray(front.data), 90, 70),
-      { lossless: 1 },
-    ),
-  )
-  equal(at(await picture(webp), 5, 5), [220, 0, 0])
+test('a shot of a front is a JPEG of the book at its width', async () => {
+  let front = png(halves(90, 70))
   let [made] = await shots([{
     file: 'img/book.jpg',
     product: 'hardcover',
     pages: 32,
-    front: 'cover.webp',
+    front: 'cover.png',
     width: 120,
   }])((path) => {
-    equal(path, 'cover.webp')
-    return Promise.resolve(webp)
+    equal(path, 'cover.png')
+    return Promise.resolve(front)
   })
   equal(made.path, 'img/book.jpg')
   equal(raster(made.bytes).width, 120)

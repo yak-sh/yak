@@ -225,6 +225,9 @@ importers:
       '@hyzyla/pdfium':
         specifier: 3.0.0
         version: 3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)
+      '@jsquash/webp':
+        specifier: 1.5.0
+        version: 1.5.0
       '@luca/esbuild-deno-loader':
         specifier: npm:@jsr/luca__esbuild-deno-loader@0.11.1
         version: '@jsr/luca__esbuild-deno-loader@0.11.1'
@@ -4772,9 +4775,6 @@ importers:
 
   packages/print:
     dependencies:
-      '@jsquash/webp':
-        specifier: 1.5.0
-        version: 1.5.0
       '@pdf-lib/fontkit':
         specifier: 1.1.1
         version: 1.1.1

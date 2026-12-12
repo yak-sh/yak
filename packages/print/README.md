@@ -101,7 +101,8 @@ names, photos, quotations and private details out of the summaries.
 - `./shots`: an app's product pictures as data. `shots(list)` is the `make.ts`
   an app releases with (packages/admin/push.ts): each shot names its file, its
   product and pages, and its cover, a whole wrap or only the front's art, which
-  then runs on over the spine; WebP covers are read too.
+  then runs on over the spine. Covers are read as PNG or JPEG unless the app
+  passes its own reader.
 - `./lulu`: Lulu's wire behind the `Printer` interface; `./runtime` also has the
   fixture printer a preview uses.
 - `./pricing`, `./fulfillment`, `./orders`: a price from Lulu's cost and the
