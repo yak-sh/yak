@@ -9,6 +9,8 @@ import { parseHTML } from 'linkedom'
 import { memory } from '../printbound/storefront_fixture.ts'
 import { APPROVE } from './approve.ts'
 import manifest from './vocab.json' with { type: 'json' }
+import { coverPhotos } from './photos.ts'
+import type { Book } from './model.ts'
 import { fetchApp } from './worker.ts'
 
 let fixture = (ready = true) => {
@@ -257,11 +259,15 @@ test('a reply cannot overwrite an edit made while the author was away', async ()
 })
 
 test('an expired original stops a new turn before the model runs and keeps the conversation', async () => {
-  let { app, id, post, upload, read, speak, reply, turns } = await chatFixture()
+  let { app, db, id, post, upload, read, speak, reply, turns } =
+    await chatFixture()
   let { group, references } = await upload()
   await speak('Can you put my cat on the bus?', references)
   let { book } = await reply('A tabby.')
+  let [saved] = await db.query<Book>(`.entity.eid=${id}&?book_photos`)
+  equal(await coverPhotos(app, saved), references.photos)
   await clearPhotos(app, group)
+  equal(await coverPhotos(app, saved), [])
   equal((await post('chat', { id, message: 'Try a new pose.' })).status, 422)
   equal((await read()).book.chat, book.chat)
   equal(await turns(), [])

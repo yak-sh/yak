@@ -15,7 +15,10 @@ import type { Book } from './model.ts'
 
 export let stopDrawings = async (db: Store, book: Book) => {
   let pages = await db.query(`.coloring_page.book=${book.entity.eid}&.drawing`)
-  return pages.map(({ entity }) => ({
+  let covers = await db.query(
+    `.coloring_cover.book=${book.entity.eid}&.drawing`,
+  )
+  return [...pages, ...covers].map(({ entity }) => ({
     entity,
     drawing: null,
     photo_drawing: null,
@@ -35,10 +38,19 @@ export let original = async (app: Binding, book: Book, id: string) => {
   return await readPhoto(app, group, id)
 }
 
-let total = async (app: Binding, files: Record<string, string>) => {
-  let sizes = await Promise.all(
+let sizesOf = (app: Binding, files: Record<string, string>) =>
+  Promise.all(
     Object.entries(files).map(([id, group]) => photoSize(app, group, id)),
   )
+
+export let coverPhotos = async (app: Binding, book: Book) => {
+  let photos = book.book_photos?.photos ?? []
+  let sizes = await sizesOf(app, sources(book))
+  return sizes.length === photos.length && sizes.every(Boolean) ? photos : []
+}
+
+let total = async (app: Binding, files: Record<string, string>) => {
+  let sizes = await sizesOf(app, files)
   if (sizes.some((size) => !size)) {
     throw new Refusal('These photos expired. Add your photos again to redraw.')
   }

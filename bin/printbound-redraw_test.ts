@@ -1,4 +1,6 @@
 import { equal, ok, test, throws } from '@yaks/testing'
+import { wrapPrompt, wrapSize } from '@yaks/print/illustration'
+import { products } from '@yaks/print/products'
 import { redraw } from './printbound-redraw.ts'
 
 let cast = {
@@ -59,4 +61,40 @@ test('the study alone sees the samples, each page gets its own action and the sa
 
 test('a misspelled character cannot silently drop their details', () => {
   throws(() => redraw({ ...book, cast: { Kit: cast.Kit } }, '/art'), /Ren/)
+})
+
+test('a saved cover plan yields one wrap with its motif and both sets of corrections', () => {
+  let pages = {
+    ...book.pages,
+    front: { ...start, fixes: ['Brighten the boots.'] },
+    back: {
+      scene: 'Ripples.',
+      acting: {},
+      words: '',
+      fixes: ['Smaller ripples.'],
+    },
+  }
+  let { pages: drawings } = redraw({ ...book, pages }, '/art')
+  equal(drawings.map(({ id }) => id), ['first', 'next', 'wrap'])
+  let { page, fixes } = drawings[2]
+  equal(page.referenced_image_paths, ['/art/baker.png', '/art/sheet.jpg'])
+  for (let detail of [cast.Kit, start.scene, start.words, pages.back.scene]) {
+    ok(page.prompt.includes(detail))
+  }
+  equal(fixes.map((fix) => fix.referenced_image_paths[0]), [
+    '/art/originals/wrap.png',
+    '/art/originals/wrap.png',
+  ])
+})
+
+test('a cover-only redraw uses the binding and full interior count', () => {
+  let { pages: [cover] } = redraw({
+    ...book,
+    product: 'picture',
+    interiorPages: 97,
+    pages: { wrap: start },
+  }, '/art')
+  equal(cover.id, 'wrap')
+  equal(cover.size, wrapSize(products.picture, 97))
+  ok(cover.page.prompt.includes(wrapPrompt(products.picture, 97, start.words)))
 })

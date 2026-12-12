@@ -2,10 +2,11 @@
 // drawn as fixture art where a preview store spends nothing on a model. The
 // drawing itself is the app's builders' (seed.json).
 import { encode } from 'fast-png'
+import { canvas, geometry, products } from '@yaks/print/products'
 import { sha256 } from '@yaks/graph'
 import { type Binding, identifier, json, type Store, was } from '@yaks/store'
 import { type Who } from '@yaks/store/caller'
-import type { Art, Drawing } from './model.ts'
+import { type Art, coverKey, type Drawing } from './model.ts'
 import { puzzlePdf } from './puzzle-pdf.ts'
 
 export type Runtime = { preview: boolean; font: string }
@@ -35,10 +36,12 @@ export let put = async (
   )
   return { blob: result.eid, hash: result.eid, mime }
 }
-let sample = (seed: number) => {
-  let width = 2400,
-    height = 3040,
-    data = new Uint8Array(width * height).fill(255)
+let sample = (seed: number, wrap: boolean) => {
+  let spec = products.coloring
+  let { width, height } = wrap
+    ? canvas(spec, geometry(spec, spec.minimum))
+    : { width: 2400, height: 3040 }
+  let data = new Uint8Array(width * height).fill(255)
   let stroke = (left: number, right: number, y: number) => {
     data.fill(
       0,
@@ -57,16 +60,24 @@ let sample = (seed: number) => {
       stroke(cx + inner, cx + outer, y)
     }
   }
-  ellipse(1200, 1380, 640, 650)
-  ellipse(760 + seed % 700, 1140, 132, 135)
-  for (let y = 2328; y < 2340; y++) stroke(240, 2160, y)
+  let center = width * (wrap ? .75 : .5)
+  ellipse(center, height * .45, 640, 650)
+  ellipse(center - 440 + seed % 700, height * .375, 132, 135)
+  let line = Math.floor(height * .77)
+  for (let y = line; y < line + 12; y++) stroke(240, width - 240, y)
   return encode({ width, height, data, channels: 1, depth: 8 })
 }
 /** Fixture art for an input, kept for its customer. */
-export let preview = (app: Binding, caller: Who) => (input: string) =>
-  put(app, caller, sample(parseInt(sha256(input).slice(0, 6), 16)), 'image/png')
+export let preview =
+  (app: Binding, caller: Who) => (input: string, wrap = false) =>
+    put(
+      app,
+      caller,
+      sample(parseInt(sha256(input).slice(0, 6), 16), wrap),
+      'image/png',
+    )
 
-/** Keep a drawing builder's take as its page's artwork or its book's
+/** Keep a drawing builder's take as page or cover artwork or its book's
  * character sheet, for the book's customer. A take answering what its page
  * said before an edit or a redraw stays the build's history only. */
 export let keep = async (db: Store, app: Binding, take: string) => {
@@ -84,15 +95,27 @@ export let keep = async (db: Store, app: Binding, take: string) => {
     return { superseded: true }
   }
   let [target] = await db.query(
-    `.entity.eid=${made.for}&?drawing&?photo_drawing&?coloring_page&?coloring_book`,
+    `.entity.eid=${made.for}&?drawing&?photo_drawing&?coloring_page&?coloring_cover&?coloring_book`,
   )
-  let page = target?.coloring_page as { book: string } | undefined
+  let page = (target?.coloring_page ?? target?.coloring_cover) as {
+    book: string
+  } | undefined
   let [book] = page
-    ? await db.query(`.entity.eid=${page.book}&?coloring_book`)
+    ? await db.query(
+      `.entity.eid=${page.book}&?coloring_book${
+        target.coloring_cover ? '&?character_art' : ''
+      }`,
+    )
     : [target]
   let owner = book?.coloring_book as { owner?: string; via?: string }
   let drawing = target?.drawing as Drawing | undefined
   if (!drawing || !owner) return { superseded: true }
+  let input = drawing.input
+  if (target.coloring_cover) {
+    let sheet = book.character_art as Art | undefined
+    if (!sheet) return { superseded: true }
+    input = coverKey(input, sheet.blob)
+  }
   let bytes = await app.fetch('/blob/' + built.artifact)
   if (!bytes.ok || !bytes.body) {
     throw new Error('Drawn artwork could not be read: ' + bytes.status)
@@ -106,7 +129,8 @@ export let keep = async (db: Store, app: Binding, take: string) => {
   if (page && target.photo_drawing) art.private = true
   await db.apply([{
     entity: target.entity,
-    [page ? 'artwork' : 'character_art']: { ...art, input: drawing.input },
+    [page ? 'artwork' : 'character_art']: { ...art, input },
+    ...target.coloring_cover ? { drawing: null, photo_drawing: null } : {},
     $was: was(target, ['drawing']),
   }])
   return { kept: true }

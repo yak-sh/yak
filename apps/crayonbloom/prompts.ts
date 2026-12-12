@@ -1,4 +1,10 @@
-import { photoScene, photoSheet, references } from '@yaks/print/illustration'
+import {
+  photoScene,
+  photoSheet,
+  references,
+  wrapPrompt,
+} from '@yaks/print/illustration'
+import { products } from '@yaks/print/products'
 import text from './prompt-text.json' with { type: 'json' }
 import type { Book, Page, Style } from './model.ts'
 let age: Record<string, string> = {
@@ -74,3 +80,25 @@ export let swatchPrompt = (style: Style) =>
     '4-8',
     'a lighthouse keeper tuning a radio in a lighthouse. Draw no words or letters.',
   )
+
+export let coverPrompt = (book: Book, pages: Page[]) => {
+  let { character, prompt, personalization } = book.coloring_book
+  let scenes = pages.filter((p) => !p.coloring_page.activity)
+  let moments = scenes.map((p) => p.coloring_page.caption).filter(Boolean)
+  let scene = moments.length
+    ? moments.slice(0, 6).join(' ')
+    : scenes[0]?.coloring_page.prompt
+  let traits = character?.split(/\n\s*\n/).filter((paragraph) =>
+    !/^(character sheet layout|illustration style):/i.test(paragraph.trim())
+  ).join('\n\n')
+  return [
+    'Use only the story, action and character details from these interior notes. Ignore page layout, coloring and typography instructions in the notes.',
+    prompt && `Book idea: ${prompt}`,
+    traits && `Keep these distinctive features and outfits: ${traits}`,
+    personalization && `The story’s star is named ${personalization}.`,
+    scene && `Choose a single moment to illustrate from this story. ${scene}`,
+    'Now draw the full-color cover. Preserve the linework of the style sample and bring the open spaces to life with color. Give each character a single lively pose and fresh expression. Show where their weight falls, what catches their eye and how their face reacts.',
+    wrapPrompt(products.coloring, pages.length, book.doc.title),
+    'Use the left two thirds for landscape and decorative motifs. Keep the figures small and compact in the rightmost third. Turn them inward, with any tails curling forward close to the feet. Leave a generous sweep of scenery above the lettering and below the figures.',
+  ].filter(Boolean).join('\n\n')
+}

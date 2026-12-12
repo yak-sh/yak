@@ -66,7 +66,7 @@ Help me make a book with PrintBound.
 **A finished picture book.** Ask for the preview in the chat with your images.
 
 ```prompt Ask for the book
-Print this as a picture book with PrintBound: use the pages we made, in order, with the cover we made as the front. Show me a preview, then a quote for one hardcover.
+Print this picture book with PrintBound using the pages we made, in order, with our wraparound cover. Show me a preview, then a quote for one hardcover.
 ```
 
 **A book of words.** A memoir, a collection of recipes or a story you wrote

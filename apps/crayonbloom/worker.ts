@@ -5,7 +5,13 @@ import { bookFile } from './files.ts'
 import { story } from './story.ts'
 import { printable, printableRequest, sheet } from './printable.ts'
 import { photoDoor, photoScope, referenceReady } from '@yaks/print/photos'
-import { changePhotos, checkPhotos, finishPhotos, original } from './photos.ts'
+import {
+  changePhotos,
+  checkPhotos,
+  coverPhotos,
+  finishPhotos,
+  original,
+} from './photos.ts'
 import { APPROVE } from './approve.ts'
 import { atelier } from './atelier.ts'
 import { type Binding, identifier, Refusal, store, was } from '@yaks/store'
@@ -202,6 +208,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     let editor = editorAt(place)
     let runtime = await settings(db)
     let engine = atelier(db, {
+      photos: (book) => coverPhotos(env.APP, book),
       puzzle: puzzle(env.APP, caller, runtime),
       ...runtime.preview ? { preview: preview(env.APP, caller) } : {},
     })
@@ -214,7 +221,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
           request,
           seller(new URL(place.at('/'), address), book.entity.eid),
         ),
-      runtime,
+      engine.cover,
     )
     if (action === 'resume_free') {
       let saved = (await engine.shelf(caller)).find((b) =>

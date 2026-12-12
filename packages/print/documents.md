@@ -27,12 +27,21 @@ between the title and author bands, retaining native print resolution. The
 default front artwork fills the cover. Neither mode enlarges insufficient
 resolution artwork.
 
-A `lettered` cover's art carries its own words. Its back picture sits on the
-back board and its front picture on the front board, each reflected over its
-turn-ins, and the front's art wraps the spine and runs a little onto the back,
-so the one seam is where the spine meets the back. Nothing is set over the
-front: the spine carries the title alone in white over an opaque gray shadow,
-and a seller's name sits at the bottom-right of back art as its colophon.
+For a generated cover, give `wrap` with the ordered interior images. Call
+`wrapPrompt(product, pages, title)` and `wrapSize(product, pages)` from
+`@yaks/print/illustration` with the interior count before padding. Attach the
+style swatch, character sheet and any original photos in that order. The single
+image spans the back, spine and front. The artist letters the front title.
+Preparation centers the image on the full sheet, scales it uniformly to fill the
+sheet, clips any excess and adds the spine title and the PrintBound imprint.
+
+GPT Image's
+[canvas limits](https://developers.openai.com/api/docs/guides/image-generation)
+give a 32-page landscape hardcover a 3840 × 1680 cover at 192 dpi. The 32-page
+coloring paperback uses 3552 × 2304 at about 204 dpi. Preparation checks
+generated wraps at their canvas resolution. Interior art keeps its product
+resolution. Separate `lettered` front and back images from older books still use
+the panel layout with reflected edges.
 
 `layout.ts` owns binding padding, trim, bleed, perfect-bound spines and casewrap
 board bands. `inspection.ts` uses pdf-lib's object and stream parser, walks font

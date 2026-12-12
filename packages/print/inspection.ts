@@ -10,7 +10,7 @@ import {
 } from 'pdf-lib'
 import type { PDFPage } from 'pdf-lib'
 import type { Product } from './layout.ts'
-import { count, floor, geometry } from './layout.ts'
+import { count, floor, geometry, wrapFloor } from './layout.ts'
 
 export type Image = {
   width: number
@@ -293,6 +293,7 @@ export let preflight = (
   spec: Product,
   interior: Inspected[],
   cover: Inspected[],
+  generated = false,
 ): void => {
   if (count(spec, interior.length) != interior.length) {
     throw new Error('Interior needs binding padding')
@@ -304,10 +305,20 @@ export let preflight = (
     )
   }
   for (
-    let [pages, width, height] of [
-      [interior, spec.width + 2 * spec.bleed, spec.height + 2 * spec.bleed],
-      [cover, wrap.width, wrap.height],
-    ] satisfies [Inspected[], number, number][]
+    let [pages, width, height, minimum] of [
+      [
+        interior,
+        spec.width + 2 * spec.bleed,
+        spec.height + 2 * spec.bleed,
+        floor(spec),
+      ],
+      [
+        cover,
+        wrap.width,
+        wrap.height,
+        generated ? wrapFloor(spec, wrap) : floor(spec),
+      ],
+    ] satisfies [Inspected[], number, number, number][]
   ) {
     for (let page of pages) {
       if (
@@ -317,10 +328,10 @@ export let preflight = (
           'PDF page ' + page.number + ' isn’t the size of the printed page',
         )
       }
-      if (page.images.some((image) => image.dpi + .1 < floor(spec))) {
+      if (page.images.some((image) => image.dpi + .1 < minimum)) {
         throw new Error(
           'The pictures on PDF page ' + page.number + ' are below ' +
-            floor(spec) + ' dpi, too low to print sharply',
+            minimum + ' dpi, too low to print sharply',
         )
       }
     }

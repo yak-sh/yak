@@ -1,6 +1,8 @@
 import { equal, ok, test, throws } from '@yaks/testing'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { providers } from '@yaks/openai/provider'
+import { wrapSize } from '@yaks/print/illustration'
+import { products } from '@yaks/print/products'
 import {
   artwork,
   draw,
@@ -35,6 +37,7 @@ let script = {
   ),
 }
 let book = panels(script, '/book')
+let size = wrapSize(products.hardcover, script.pages.length)
 
 let checkBrief = async (idea: object, order = idea) => {
   let photo = sample('Photo 1')
@@ -181,7 +184,7 @@ test('the paid writer and artist use the platform model with the chosen sheet an
   let parsed = panels(JSON.parse(written), '/book')
   let artist = (id: string) =>
     Promise.resolve(
-      id === '1'
+      id === '1' || id === 'wrap'
         ? editorModel(db, book, keep, (id) => {
           kept.push(id)
           return Promise.resolve()
@@ -199,9 +202,10 @@ test('the paid writer and artist use the platform model with the chosen sheet an
     [
       [sheet, photo],
       [swatch, sheet, photo],
+      [swatch, sheet, photo],
     ],
   )
-  let [writing, drawing] = saved.map((rows) => rows.at(-1)!)
+  let [writing, drawing, cover] = saved.map((rows) => rows.at(-1)!)
   equal(writing.using, {
     provider: 'openai',
     model: 'gpt-6.3-astra',
@@ -217,7 +221,13 @@ test('the paid writer and artist use the platform model with the chosen sheet an
     quality: 'max',
     output_format: 'png',
   })
-  equal(kept, [generated])
+  equal(cover.using, drawing.using)
+  equal((cover.sending as Comp).input, {
+    size,
+    quality: 'max',
+    output_format: 'png',
+  })
+  equal(kept, [generated, generated])
 })
 
 test('a photo conversation with expired originals still uses the private writer', async () => {
@@ -248,16 +258,12 @@ test('a photo conversation with expired originals still uses the private writer'
   equal((saved.at(-1)?.using as Comp).zdr, true)
 })
 
-test('the sheet, scenes and title draw from the same originals while the motif takes only the swatch', async () => {
+test('the sheet, scenes and whole wrap draw from the same originals', async () => {
   let style = sample('Style'), card = sample('Card')
   let photos = [sample('cat'), sample('den')]
   let saved: string[] = []
   let artist = (id: string): Calls<Reference> => ({ model, items, input }) => {
-    let expected = id == 'back'
-      ? [style]
-      : id == 'sheet'
-      ? [style, ...photos]
-      : [style, card, ...photos]
+    let expected = id == 'sheet' ? [style, ...photos] : [style, card, ...photos]
     equal(items.slice(0, -1), expected)
     let prompt = items.at(-1)
     if (id == 'sheet') {
@@ -276,8 +282,7 @@ test('the sheet, scenes and title draw from the same originals while the motif t
   equal(saved, [
     'sheet',
     ...script.pages.map((_, i) => String(i + 1)),
-    'front',
-    'back',
+    'wrap',
   ])
 })
 
@@ -301,16 +306,19 @@ test('one print-quality pass from the two fixed references, resuming past comple
                 [
                   'gpt-image-2.6-sunburst',
                   'max',
-                  '2784x2176',
+                  id == 'wrap' ? size : '2784x2176',
                   '1',
                 ],
               )
-              equal(body.getAll('image[]').length, id == 'back' ? 1 : 2)
+              equal(body.getAll('image[]').length, 2)
               let prompt = String(body.get('prompt'))
               ok(!prompt.includes(page.source))
-              if (id == 'front') ok(prompt.includes(script.front.words))
-              else if (id == 'back') ok(prompt.includes(script.back))
-              else ok(prompt.includes(script.pages[Number(id) - 1].words))
+              if (id == 'wrap') {
+                ok(prompt.includes(script.front.words))
+                ok(prompt.includes(script.back))
+                ok(prompt.includes(script.front.scene))
+                ok(prompt.includes(script.cast.Nell))
+              } else ok(prompt.includes(script.pages[Number(id) - 1].words))
               return Promise.resolve(Response.json({
                 data: [{ b64_json: png }],
                 usage: { output_tokens: 42 },
@@ -330,26 +338,28 @@ test('one print-quality pass from the two fixed references, resuming past comple
   )
   equal(saved, [
     ...script.pages.map((_, i) => String(i + 1)).slice(1),
-    'front',
-    'back',
+    'wrap',
   ])
   for (let item of book.series) {
     equal(
       item.page.referenced_image_paths,
-      item.id == 'back'
-        ? ['/book/swatch.png']
-        : ['/book/swatch.png', '/book/card.png'],
+      ['/book/swatch.png', '/book/card.png'],
     )
   }
 })
 
-test('prepare takes 32 full-bleed pages in reading order and both covers', async () => {
-  equal(await edition(book, (id) => Promise.resolve(id + '.jpg')), {
-    product: 'hardcover',
-    title: script.front.words,
-    images: script.pages.map((_, i) => i + 1 + '.jpg'),
-    front: 'front.jpg',
-    back: 'back.jpg',
-  })
+test('prepare takes 32 full-bleed pages in reading order and one wrap', async () => {
+  equal(
+    await edition(book, (id, expected) => {
+      equal(expected, id == 'wrap' ? size : '2784x2176')
+      return Promise.resolve(id + '.jpg')
+    }),
+    {
+      product: 'hardcover',
+      title: script.front.words,
+      images: script.pages.map((_, i) => i + 1 + '.jpg'),
+      wrap: 'wrap.jpg',
+    },
+  )
   throws(() => panels({ ...script, pages: script.pages.slice(1) }, '/book'))
 })

@@ -48,10 +48,11 @@ Inspect `card.png` and the swatch before drawing pages. Keep each under 14 MiB.
 deno run -A bin/printbound-make.ts sheet "$book"
 ```
 
-`draw` buys one max-quality image per missing panel in `originals/` from
-the swatch, sheet and original photos. The wordless motif back takes only
-the swatch. Check words, faces, poses, hands and margins on pages 1–32,
-front and back. Save any masked corrections as `fixed/<id>.png`.
+`draw` buys one max-quality image per missing page and one continuous
+`originals/wrap.png` from the same swatch, sheet and original photos. Check
+words, faces, poses, hands and margins. On the wrap, check that the front
+title and figures clear the fold and the scene continues across the spine
+into a quiet motif. Save masked corrections as `fixed/<id>.png`.
 
 ```sh
 deno run -A bin/printbound-make.ts draw "$book"
@@ -63,7 +64,7 @@ corrections on the same page by including their masks in the same pass.
 
 Prepare both the first and revised preview from the finished artwork at
 its original resolution. Encoding the print copy as JPEG keeps the assembled
-PDF within the Worker’s memory. `prepare` uploads the 34 images privately
+PDF within the Worker’s memory. `prepare` uploads the 33 images privately
 and returns a document id. Set `document` to that id, read `document_status`
 until complete and inspect the assembled book with `document_file`.
 
@@ -113,8 +114,11 @@ deno run --allow-read bin/printbound-redraw.ts "$book/book.json"
 
 Paths in `book.json` are relative to it. Each acting pair gives the pose and
 the expression for that moment. Supply the customer's page as `source` when
-you want to carry over its layout. Use `front` for the title and `back` with
-empty words and an empty cast of actors for the motif.
+you want to carry over its layout. For the cover, put the title in
+`pages.wrap.words` and describe one scene spanning the sheet. The wrap
+uses the book’s binding and interior page count. For a partial redraw, give
+the full `interiorPages`. Set `product` to `picture` for a 9×7 paperback
+or leave it at `hardcover`.
 
 ```json
 {
@@ -123,7 +127,13 @@ empty words and an empty cast of actors for the motif.
   "swatch": "baker.png",
   "card": "customer.jpg",
   "cast": { "Kit": "Striped coat, yellow boots and a tiny gap between the front teeth." },
+  "interiorPages": 32,
   "pages": {
+    "wrap": {
+      "scene": "Kit jumps over a puddle. Ripples carry fallen leaves across the back.",
+      "acting": { "Kit": ["Leaping with arms high.", "Laughing, eyes on the water."] },
+      "words": "Kit and the Last Puddle"
+    },
     "10": {
       "source": "10.png",
       "scene": "The last puddle before home.",
@@ -136,8 +146,9 @@ empty words and an empty cast of actors for the motif.
 ```
 
 The command only prints the requests. Inspect the references, draw the swatch
-once and save it at the given path. Draw each page with its request and keep
-the first drawing in `originals/<id>.png`. Check the pages side by side and
+once and save it at the given path. Draw each page and the wrap at the
+requested `size` with GPT Image 2.6 Sunburst at max quality. Keep the first
+drawing in `originals/<id>.png`. Check the pages side by side and
 read every word against the source. Look for expressions that repeat, features
 that change owners and objects that came along from the swatch.
 

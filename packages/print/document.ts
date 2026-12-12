@@ -99,6 +99,14 @@ let previews = async (
 export let FINISHED = 150
 
 export let start = (spec: Product, draft: Draft): Preparation => {
+  if (
+    draft.wrap &&
+    (!draft.pages?.length || draft.front || draft.back || draft.backText)
+  ) {
+    throw new DocumentInputError(
+      'Give the wrap with the interior pictures, without separate front or back artwork or back text.',
+    )
+  }
   if (!!draft.interior != !!draft.cover) {
     throw new DocumentInputError('Upload both interior and cover PDFs')
   }
@@ -240,7 +248,7 @@ export let advance = async (
   if (!state.inspected) {
     let interior = await inspect(await io.read(state.interior.blob), live),
       cover = await inspect(await io.read(state.cover.blob), live)
-    preflight(spec, interior, cover)
+    preflight(spec, interior, cover, !!draft.wrap)
     return { ...state, inspected: { interior, cover } }
   }
   let { prepared, total } = progress(state)

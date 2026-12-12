@@ -60,6 +60,18 @@
       "component": true,
       "type": "object"
     },
+    "coloring_cover": {
+      "description": "One wraparound cover for a coloring book, drawn from the same references as the pages.",
+      "properties": {
+        "book": {
+          "type": "string",
+          "ref": "coloring_book",
+          "death": "cascade"
+        }
+      },
+      "component": true,
+      "type": "object"
+    },
     "coloring_style": {
       "description": "A rendering style and its character portrayal and printed edge directions, ported from the source style library.",
       "properties": {
@@ -127,7 +139,7 @@
     "drawing": {
       "component": true,
       "type": "object",
-      "description": "What a page or a book's character sheet is drawn from: its prompt, the input fingerprint the art will answer, and the attempt a redraw advances. The app's drawing builders draw it.",
+      "description": "What a page, cover or character sheet is drawn from: its prompt, the input fingerprint the art will answer, and the attempt a redraw advances. The app's drawing builders draw it.",
       "properties": {
         "prompt": {
           "type": "string"
@@ -232,7 +244,7 @@
       "tool": true,
       "discoverable": false,
       "floor": "editor",
-      "description": "Keep one drawn take as its page's artwork or its book's character sheet.",
+      "description": "Keep one drawn take as page artwork, cover artwork or a character sheet.",
       "worker": "/studio/keep"
     },
     "book_print_quote": {
@@ -324,7 +336,7 @@
       }
     },
     "book_print_preparation": {
-      "description": "The print document job preparing this exact selected page edition.",
+      "description": "The selected edition being prepared. The document ID follows once its cover is drawn.",
       "properties": {
         "source": {
           "type": "string"
@@ -580,7 +592,7 @@
     "prepare_print": {
       "tool": true,
       "floor": "person",
-      "description": "Lay out a fully drawn coloring book as an 8.5 x 11 paperback on uncoated paper that crayons take. Answers pending while it is laid out; call preparation_status until it is ready. The parent then reviews it on the studio page before approving it.",
+      "description": "Draw a wraparound cover and lay out a fully drawn coloring book as an 8.5 x 11 paperback on uncoated paper that crayons take. Answers pending while it is laid out; call preparation_status until it is ready. The parent then reviews it on the studio page before approving it.",
       "input": {
         "id": {
           "type": "string",
@@ -825,7 +837,7 @@
     },
     "drawing_drawn": {
       "rule": true,
-      "description": "Each image a drawing builder answers is kept as its page's artwork or its book's character sheet.",
+      "description": "Each image a drawing builder answers is kept as page artwork, cover artwork or a character sheet.",
       "match": "$take .built.artifact=$art, built.build=$build, +!drawing_taken; $build .build.for=$target; $target .drawing; $keep .tool.name=coloring_keep; +call.to=$keep, +call.source=$take"
     },
     "book_photos": {

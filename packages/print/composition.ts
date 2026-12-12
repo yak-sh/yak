@@ -30,6 +30,7 @@ import {
   geometry,
   placed,
   type Product,
+  wrapFloor,
 } from './layout.ts'
 
 export type PageSource = {
@@ -51,6 +52,8 @@ export type Draft = {
   cover?: string
   /** A finished book's PDF, laid out as `pages` when preparation begins. */
   pdf?: string
+  /** One full-bleed illustration, with the title drawn into its front. */
+  wrap?: string
   front?: string
   /** The 1-based page of `front` that is the front cover, when a PDF. */
   frontPage?: number
@@ -656,13 +659,14 @@ export type Run = {
 /** The type on a cover whose art carries its own words (M-12527): the title
  * alone on the spine, reading top to bottom, and the colophon at the back's
  * bottom-right. No byline, and nothing lettered over the front or the back's
- * art. A spine too narrow to read carries nothing. */
+ * art. A generated wrap fits the title even to a narrow paperback spine. */
 export let lettering = (
   spec: Product,
   box: Geometry,
   title: string,
   font: Pick<PDFFont, 'widthOfTextAtSize'>,
   colophon?: string,
+  minimum = 9,
 ): Run[] => {
   let runs: Run[] = []
   let requested = Math.min(16, box.spine * .5)
@@ -673,7 +677,7 @@ export let lettering = (
         font.widthOfTextAtSize(title, requested) * 10,
     ) / 10,
   )
-  if (box.text && size >= 9) {
+  if (box.spine > 0 && size >= minimum) {
     // Turned a quarter clockwise, the letters stand to the right of the
     // baseline, about seven tenths of the size tall.
     runs.push({
@@ -727,6 +731,21 @@ export let cover = async (
 ): Promise<Uint8Array> => {
   let pdf = await fresh(), box = geometry(spec, pages)
   let page = pdf.addPage([box.width, box.height])
+  if (draft.wrap) {
+    await picture(
+      page,
+      { ...spec, floor: wrapFloor(spec, box) },
+      await read(draft.wrap),
+      { x: 0, y: 0, width: box.width, height: box.height },
+      true,
+      false,
+    )
+    let font = await face(pdf, draft, read)
+    for (let run of lettering(spec, box, draft.title, font, 'PrintBound', 0)) {
+      shadowed(page, font, run)
+    }
+    return pdf.save()
+  }
   if (draft.lettered) {
     // The back's motif on its board up to the seam, then the front's art
     // over the spine and a little past it; the colophon rides only on back

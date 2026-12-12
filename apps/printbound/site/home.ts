@@ -522,7 +522,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
               text:
                 `${MAKE} A picture book for Maya called “Maya and the Moon Garden” about Maya exploring a moonlit garden with a firefly. Before writing or drawing, read PrintBound’s storybook_guide or ${
                   to('llms.txt')
-                } and follow it from the first questions through the covers.`,
+                } and follow it from the first questions through the wraparound cover.`,
             }),
             arc(to(guide), 'Read the picture book guide'),
           ),

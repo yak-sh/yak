@@ -215,6 +215,30 @@ export let fit = (
   }
 }
 
+/** GPT Image draws on a 16px grid, up to 3840px per side and 8,294,400px.
+ * Coloring books share a canvas across the studio's page counts. */
+export let canvas = (
+  spec: Product,
+  box: Geometry,
+): { width: number; height: number } => {
+  if (spec.coloring) return { width: 3552, height: 2304 }
+  let ratio = box.width / box.height
+  let grid = (n: number) => Math.floor(n / 16) * 16
+  let width = Math.min(3840, grid(Math.sqrt(8294400 * ratio)))
+  let height = grid(Math.min(width / ratio + 8, 8294400 / width))
+  return { width, height }
+}
+
+/** A single generated sheet prints at the resolution of the full canvas.
+ * Keep the source pixels intact. Interior and supplied PDF limits stand. */
+export let wrapFloor = (spec: Product, box: Geometry): number => {
+  let { width, height } = canvas(spec, box)
+  return Math.min(
+    floor(spec),
+    Math.floor(72 * Math.min(width / box.width, height / box.height)),
+  )
+}
+
 /** The least resolution a page's artwork may have at print size. */
 export let floor = (spec: Product) => spec.floor ?? spec.dpi
 

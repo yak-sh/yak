@@ -1,11 +1,15 @@
-import { type Bundle, token } from '@yaks/graph'
+import { type Bundle, derivedEid, sha256, token } from '@yaks/graph'
+import { photoScene } from '@yaks/print/illustration'
+import { products } from '@yaks/print/products'
 import { identifier, Refusal, type Store, was } from '@yaks/store'
 import { allowed, principal, type Who } from '@yaks/store/caller'
 import {
   type Art,
   type Book,
   complete,
+  coverKey,
   current,
+  type Drawn,
   fingerprint,
   input,
   ordered,
@@ -15,6 +19,7 @@ import {
 } from './model.ts'
 import {
   characterPrompt,
+  coverPrompt,
   pagePrompt,
   singlePrompt,
   swatchPrompt,
@@ -22,6 +27,7 @@ import {
 import { profile } from './puzzles.ts'
 
 export type AtelierIO = {
+  photos(book: Book): Promise<string[]>
   puzzle(
     activity: string,
     age: string,
@@ -30,7 +36,7 @@ export type AtelierIO = {
   ): Promise<Omit<Art, 'input'>>
   /** A preview store keeps fixture art for an input in place of a drawing,
    * so it spends nothing on a model. */
-  preview?: (input: string) => Promise<Omit<Art, 'input'>>
+  preview?: (input: string, wrap?: boolean) => Promise<Omit<Art, 'input'>>
 }
 let selected = [
   'doc',
@@ -52,14 +58,17 @@ let inputOf = (book: Book, row: Book | Page) =>
   'coloring_page' in row ? fingerprint(book, row as Page) : fingerprint(book)
 let artOf = (row: Book | Page) =>
   'coloring_page' in row ? (row as Page).artwork : (row as Book).character_art
+let failedBuild = async (db: Store, id: string, builder?: string) => {
+  let filter = builder ? `&.build.builder=${builder}` : ''
+  let rows = await db.query(
+    `.build.for=${id}${filter}&.build.variant=main&.failed&?build`,
+  )
+  return rows.some((row) => !(row.build as { stale?: boolean }).stale)
+}
 // This builder runs once per library style. A second parent using the same
 // style never puts their book or their character sheet in the shared drawing.
-let swatchFailed = async (db: Store, style: string) => {
-  let failed = await db.query(
-    `.build.for=${style}&.build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279&.build.variant=main&.failed&?build`,
-  )
-  return failed.some((row) => !(row.build as { stale?: boolean }).stale)
-}
+let swatchFailed = (db: Store, style: string) =>
+  failedBuild(db, style, 'e4248740-3fc6-43b1-a402-d40dbbbb5279')
 
 let originals = (book: Book) => {
   if (book.book_photos && !book.book_photos.photos?.length) {
@@ -193,7 +202,11 @@ export let atelier = (db: Store, io: AtelierIO) => {
           },
         }
         : {
-          drawing: { prompt, input, attempt: row.drawing?.attempt ?? 0 },
+          drawing: {
+            prompt,
+            input,
+            attempt: (row.drawing?.attempt ?? 0) + (row.page_failed ? 1 : 0),
+          },
           photo_drawing: photos ? { photos } : null,
           ...extra,
         },
@@ -206,9 +219,89 @@ export let atelier = (db: Store, io: AtelierIO) => {
       book,
       characterPrompt(book, look ?? (await style(book)).look),
     )
+  let references = async (
+    book: Book,
+    { look, swatch }: Awaited<ReturnType<typeof style>>,
+  ) => {
+    let changes: Bundle[] = [], eid = book.coloring_book.style
+    if (!io.preview && (!swatch || await swatchFailed(db, eid))) {
+      changes.push({
+        entity: { eid },
+        swatch: {
+          prompt: swatchPrompt(look),
+          attempt: (swatch?.attempt ?? -1) + 1,
+        },
+      })
+    }
+    if (book.character_art?.input !== fingerprint(book) && !book.page_drawing) {
+      changes.push(await sheet(book, look))
+    }
+    return changes
+  }
+  let scene = (book: Book) => ({
+    drawing_sheet: { input: fingerprint(book) },
+    drawing_anchor: {
+      style: book.coloring_book.style,
+      page: null,
+      input: null,
+    },
+  })
   return {
     sheet,
     owned,
+    async cover(book: Book, pages: Page[], resume: boolean) {
+      if (pages.length > products.coloring.maximum) {
+        throw new Refusal(
+          `Choose up to ${products.coloring.maximum} pages for this book.`,
+        )
+      }
+      let prompt = coverPrompt(book, pages),
+        input = sha256(JSON.stringify([prompt, fingerprint(book)])),
+        id = book.entity.eid,
+        eid = derivedEid('coloring_cover|' + id)
+      let [cover] = await db.query<Bundle & Drawn & { artwork?: Art }>(
+        `.entity.eid=${eid}&?drawing&?artwork`,
+      )
+      let sheet = book.character_art?.input === fingerprint(book)
+        ? book.character_art.blob
+        : undefined
+      if (sheet && cover?.artwork?.input === coverKey(input, sheet)) {
+        return cover.artwork.blob
+      }
+      if (io.preview) return (await io.preview(input, true)).blob
+      let attempt = cover?.drawing?.attempt ?? 0
+      if (cover?.drawing?.input === input) {
+        let failed = await failedBuild(db, eid)
+        if (resume) {
+          if (
+            failed || book.page_failed ||
+            await swatchFailed(db, book.coloring_book.style)
+          ) {
+            throw new Refusal(
+              'The cover did not finish drawing. Prepare your book again to retry.',
+            )
+          }
+          return
+        }
+        if (failed) attempt++
+      }
+      // Approval deletes the originals, but the saved sheet is still private.
+      let photos = book.book_photos || book.book_chat?.private
+        ? await io.photos(book)
+        : undefined
+      if (book.book_photos && !photos?.length && !sheet) {
+        throw new Refusal('Add the photos again to draw a new character sheet.')
+      }
+      if (photos?.length) prompt += '\n\n' + photoScene
+      await db.apply([...await references(book, await style(book)), {
+        entity: { eid },
+        coloring_cover: { book: id },
+        drawing: { prompt, input, attempt },
+        photo_drawing: photos ? { photos } : null,
+        ...scene(book),
+        $was: cover ? was(cover, ['drawing']) : { entity: { eid: null } },
+      }])
+    },
     pages,
     async shelf(caller: Who) {
       principal(caller)
@@ -407,11 +500,11 @@ export let atelier = (db: Store, io: AtelierIO) => {
     async draw(id: unknown, caller: Who) {
       let book = await owned(id, caller), all = await pages(book)
       if (complete(book, all)) return { book, pages: all, complete: true }
-      let { look, swatch } = await style(book),
+      let material = await style(book),
+        { look } = material,
         story = !!book.book_photos || book.coloring_book.mode !== 'free',
         pending = all.filter((p) => !current(book, p) && !p.page_drawing),
         scenes = pending.filter((p) => !p.coloring_page.activity),
-        sheetInput = fingerprint(book),
         changes: Bundle[] = []
       for (let page of pending) {
         if (page.coloring_page.activity) {
@@ -435,31 +528,17 @@ export let atelier = (db: Store, io: AtelierIO) => {
           )
         } else {
           changes.push(
-            await request(book, page, pagePrompt(book, page, look), {
-              drawing_sheet: { input: sheetInput },
-              drawing_anchor: {
-                style: book.coloring_book.style,
-                page: null,
-                input: null,
-              },
-            }),
+            await request(
+              book,
+              page,
+              pagePrompt(book, page, look),
+              scene(book),
+            ),
           )
         }
       }
       if (story && scenes.length) {
-        let eid = book.coloring_book.style
-        if (!io.preview && (!swatch || await swatchFailed(db, eid))) {
-          changes.push({
-            entity: { eid },
-            swatch: {
-              prompt: swatchPrompt(look),
-              attempt: (swatch?.attempt ?? -1) + 1,
-            },
-          })
-        }
-        if (book.character_art?.input !== sheetInput && !book.page_drawing) {
-          changes.push(await sheet(book, look))
-        }
+        changes.push(...await references(book, material))
       }
       if (changes.length) await db.apply(changes)
       book = await owned(id, caller)

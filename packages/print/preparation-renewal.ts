@@ -39,7 +39,7 @@ export let renewal = (
   args: Record<string, unknown>,
 ): Preparation => {
   let draft = { ...state.draft }
-  for (let field of ['front', 'back', 'interior', 'cover'] as const) {
+  for (let field of ['wrap', 'front', 'back', 'interior', 'cover'] as const) {
     draft[field] = renewed(draft[field], args[field])
   }
   if (args.pages != null) {

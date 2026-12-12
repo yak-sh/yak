@@ -1,8 +1,15 @@
 // The hand redraw after send-your-book. Without a book, show the artist's
 // guide. With one, prepare the calls to the operator's image tool.
 import { dirname, resolve } from '@std/path'
-import { guide, references } from '@yaks/print/illustration'
+import {
+  guide,
+  references,
+  wrapPrompt,
+  wrapSize,
+} from '@yaks/print/illustration'
+import { products } from '@yaks/print/products'
 import { z } from 'zod'
+import { custom } from '../apps/printbound/offer.ts'
 
 let text = z.string().regex(/\S/)
 export let page = z.object({
@@ -13,6 +20,8 @@ export let page = z.object({
   fixes: z.array(text).default([]),
 })
 let artwork = z.object({
+  product: z.enum(['hardcover', 'picture']).optional(),
+  interiorPages: z.number().int().positive().optional(),
   swatch: text,
   card: text,
   cast: z.record(text),
@@ -22,19 +31,34 @@ type Page = z.infer<typeof page>
 
 let bleed =
   'Extend the background to all edges. Keep a generous trim margin clear of characters, faces and lettering.'
-let sheet = 'Draw a fresh full-bleed landscape picture at 2784 × 2176 pixels.'
-let lettering = (id: string, words: string) =>
-  id == 'back'
-    ? 'Draw a quiet decorative motif, without words, characters or story scenes.'
-    : [
-      id == 'front'
-        ? 'Continue the art over the spine on the left. Letter only the title into the front cover.'
-        : 'Letter the passage directly into the artwork, wherever it reads best.',
-      'Use these exact words and punctuation.',
-      words,
-    ].join('\n\n')
+export let pageSize = '2784x2176'
+let sheet = `Draw a fresh full-bleed landscape picture at ${
+  pageSize.replace('x', ' × ')
+} pixels.`
+let lettering = (words: string) =>
+  [
+    'Letter the passage directly into the artwork, wherever it reads best.',
+    'Use these exact words and punctuation.',
+    words,
+  ].join('\n\n')
 
-let book = artwork.extend({
+let coverPlan = ({ front, back, wrap }: Record<string, Page>) => {
+  if (wrap && (front || back)) throw Error('Give only one cover scene.')
+  if (!back) return wrap ?? front
+  if (!front || Object.keys(back.acting).length || back.words) {
+    throw Error(
+      'Give the front its title and keep the back free of words and characters.',
+    )
+  }
+  return {
+    ...front,
+    scene:
+      `Front scene: ${front.scene}\nContinue it on the back with this motif: ${back.scene}`,
+    fixes: [...front.fixes, ...back.fixes],
+  }
+}
+
+let book = z.object({
   examples: z.array(text).nonempty(),
   study: text,
 })
@@ -43,45 +67,53 @@ let drawing = (folder: string) => (files: string[], ...parts: string[]) => ({
   prompt: [bleed, ...parts].filter(Boolean).join('\n\n'),
 })
 export let illustrations = (input: unknown, folder: string) => {
-  let { swatch, card, cast, pages } = artwork.parse(input)
+  let { swatch, card, cast, pages, product, interiorPages } = artwork.parse(
+    input,
+  )
+  let { front, back, wrap, ...inside } = pages
+  let spec = products[product ?? custom.product]
+  let total = Object.keys(inside).length
+  let count = interiorPages ?? total
+  if (count < total) throw Error('Check the total number of interior pages.')
   let draw = drawing(folder)
   let requests = (id: string, p: Page) => {
     let players = Object.entries(p.acting).map(([name, [pose, expression]]) => {
       if (!Object.hasOwn(cast, name)) throw Error(`Missing details for ${name}`)
       return `${name}: ${cast[name]}\n${pose} ${expression}`
     })
-    if (id == 'back' ? players.length || p.words : !p.words.trim()) {
-      throw Error(
-        'Give the front its title and each page its passage. Keep the back free of words and characters.',
-      )
+    if (!p.words.trim()) {
+      throw Error('Give the cover its title and each page its passage.')
     }
-    let scene = [p.scene, ...players]
-    let motif = id == 'back'
-    let source = !motif && p.source ? [p.source] : []
+    let cover = id == 'wrap'
+    let source = p.source ? [p.source] : []
     return {
       id,
+      size: cover ? wrapSize(spec, count) : pageSize,
       page: draw(
-        motif ? [swatch] : [swatch, card, ...source],
-        sheet,
-        motif ? 'Use only the drawing style from the swatch.' : references,
+        [swatch, card, ...source],
+        ...cover ? [wrapPrompt(spec, count, p.words)] : [sheet, references],
         source.length
           ? 'Use image 3 only for the original idea and layout.'
           : '',
-        ...scene,
-        lettering(id, p.words),
+        p.scene,
+        ...players,
+        cover ? '' : lettering(p.words),
       ),
       fixes: p.fixes.map((fix) =>
         draw(
-          [`originals/${id}.png`, ...motif ? [] : [card]],
+          [`originals/${id}.png`, card],
           'Change only the requested detail in image 1. Keep all other pixels, including the lettering and framing.',
-          motif ? '' : 'Image 2 supplies the character designs.',
+          'Image 2 supplies the character designs.',
           ...players,
           fix,
         )
       ),
     }
   }
-  return Object.entries(pages).map(([id, p]) => requests(id, p))
+  let drawings = Object.entries(inside).map(([id, p]) => requests(id, p))
+  let cover = coverPlan({ front, back, wrap })
+  if (cover) drawings.push(requests('wrap', cover))
+  return drawings
 }
 
 export let redraw = (input: unknown, folder: string) => {

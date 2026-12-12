@@ -90,7 +90,7 @@ PrintBound does the layout and the printing for you. There are three ways to
 order:
 
 - **From the chat.** [Connect PrintBound to ChatGPT or Claude](print-from-chatgpt-or-claude)
-  and ask it to print the book you made. It lays out the pages and covers,
+  and ask it to print the book you made. It lays out the pages and cover,
   shows you the book and the price, and gives you a link to pay.
 - **From a finished PDF.** Upload it in the [book studio](studio#new). It
   checks the size and every picture, shows you the pages as they will print,

@@ -196,7 +196,7 @@ test('a guide links the app from its address, its own headings in place, and cop
     let prompt = guide.querySelector('.Prompt')!
     equal(prompt.querySelector('button[data-copy]')!.textContent, 'Copy')
     let text = prompt.querySelector('pre')!.textContent!
-    ok(text.includes(story))
+    ok(text.includes(story()))
     ok(text.includes(illustration))
     equal(
       guide.querySelector('script[src]')!.getAttribute('src'),
@@ -212,7 +212,7 @@ test('the gift prompt leads an assistant without a connector to the shared guide
     let guide = home.querySelector('link[rel=help]')!.getAttribute('href')!
     ok(prompt.includes(guide))
     let response = await ask(guide.slice(place[0].length), place)
-    ok((await response!.text()).includes(storybook))
+    ok((await response!.text()).includes(storybook()))
   }
 })
 

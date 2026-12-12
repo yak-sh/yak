@@ -32,7 +32,7 @@ type Files = { fetch(path: string): Promise<Response> }
 
 // The guide's Markdown is part of the same release as its renderer.
 let guides = {
-  'make-a-picture-book-in-chatgpt': pictureBook.replace('__STORY__', story),
+  'make-a-picture-book-in-chatgpt': pictureBook.replace('__STORY__', story()),
   'print-your-chatgpt-book': chatgptBook,
   'print-from-chatgpt-or-claude': assistants,
   'can-you-print-ai-images': aiImages,
@@ -174,7 +174,7 @@ let answers: Record<
         return new Response(
           (await file.text()).replaceAll('__APP_BASE__', base).replace(
             '__STORYBOOK__',
-            storybook,
+            storybook(),
           ),
           { headers: { 'content-type': type + '; charset=utf-8' } },
         )

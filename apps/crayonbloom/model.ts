@@ -53,6 +53,7 @@ export type Book = Bundle & Drawn & {
     error?: string
     private?: boolean
   }
+  book_print_preparation?: { source: string; document?: string }
   book_print_review?: { document: Record<string, unknown>; revision?: string }
   book_print_quote?: { quote: Record<string, unknown> }
   book_print_receipt?: { receipt: Record<string, unknown> }
@@ -101,6 +102,10 @@ export let fingerprint = (book: Book, page?: Page) =>
         : null,
     ]),
   )
+// The selected sheet can change on a retry of the same character brief.
+export let coverKey = (input: string, sheet: string) =>
+  sha256(JSON.stringify([input, sheet]))
+
 export let current = (book: Book, page: Page) =>
   page.artwork?.input === fingerprint(book, page)
 export let complete = (book: Book, pages: Page[]) =>

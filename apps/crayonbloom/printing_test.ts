@@ -28,6 +28,8 @@ let words = {
   },
 }
 
+let cover = () => Promise.resolve('f'.repeat(64))
+
 let fixture = async () => {
   let { db, binding } = memory(words)
   let book: Book = {
@@ -85,47 +87,59 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
     interior: { blob: 'd'.repeat(64) },
     cover: { blob: 'e'.repeat(64) },
   }
-  let press = printing(f.db, {
-    fetch: (_path, init) => {
-      let ids = JSON.parse(String(init?.body)).artifacts as string[]
-      return Promise.resolve(
-        Response.json({
-          links: ids.map((artifact) => ({
-            artifact,
-            url: 'https://assets.example/' + artifact + '?ticket=' + ++links,
-          })),
-        }),
-      )
+  let drawing = true
+  let wrap = () => drawing ? Promise.resolve(undefined) : cover()
+  let press = printing(
+    f.db,
+    {
+      fetch: (_path, init) => {
+        let ids = JSON.parse(String(init?.body)).artifacts as string[]
+        return Promise.resolve(
+          Response.json({
+            links: ids.map((artifact) => ({
+              artifact,
+              url: 'https://assets.example/' + artifact + '?ticket=' + ++links,
+            })),
+          }),
+        )
+      },
     },
-  }, () => (name, args) => {
-    requests.push([name, args])
-    if (name === 'prepare') {
-      return Promise.resolve(ready ? composed : { id: job, pending: true })
-    }
-    if (name === 'document_status') {
-      return Promise.resolve(
-        failed
-          ? {
-            id: job,
-            pending: false,
-            error: 'Resume the saved document.',
-          }
-          : ready
-          ? composed
-          : { id: job, pending: true },
-      )
-    }
-    if (name === 'quote') return Promise.resolve({ id: asked, pending: true })
-    if (name === 'quote_status') {
-      return Promise.resolve(
-        priced
-          ? { id: crypto.randomUUID(), document: job }
-          : { id: asked, pending: true },
-      )
-    }
-    throw new Error('Checkout before review')
-  }, { preview: true, font: '' })
-  await press.prepare(f.book, [f.page])
+    () => (name, args) => {
+      requests.push([name, args])
+      if (name === 'prepare') {
+        return Promise.resolve(ready ? composed : { id: job, pending: true })
+      }
+      if (name === 'document_status') {
+        return Promise.resolve(
+          failed
+            ? {
+              id: job,
+              pending: false,
+              error: 'Resume the saved document.',
+            }
+            : ready
+            ? composed
+            : { id: job, pending: true },
+        )
+      }
+      if (name === 'quote') {
+        return Promise.resolve({ id: asked, pending: true })
+      }
+      if (name === 'quote_status') {
+        return Promise.resolve(
+          priced
+            ? { id: crypto.randomUUID(), document: job }
+            : { id: asked, pending: true },
+        )
+      }
+      throw new Error('Checkout before review')
+    },
+    wrap,
+  )
+  assertEquals((await press.prepare(f.book, [f.page])).pending, true)
+  assertEquals(requests, [])
+  drawing = false
+  await press.preparation(await f.read(), [f.page])
   let pending = await f.read()
   assertEquals(pending.book_print_review, undefined)
   await assertRejects(() => press.quote(pending, [f.page], {}))
@@ -133,7 +147,8 @@ test('the consumer renews original artwork tickets on resume, only reviews a com
   let first = requests[0][1], resumed = requests[1][1]
   assertEquals(first.document, undefined)
   assertEquals(resumed.document, job)
-  assertEquals(resumed.front_bleed, false)
+  assertEquals(resumed.front, undefined)
+  assertEquals(new URL(String(resumed.wrap)).pathname, '/' + await cover())
   assertEquals(resumed.product, 'coloring')
   let source = (value: Record<string, unknown>) =>
     new URL((value.pages as { blob: string }[])[0].blob)
@@ -286,7 +301,7 @@ test('a preview book ships at the chosen rate for the latest address, with singl
     db,
     binding,
     () => (name, args) => commands(ports)(name, args, who),
-    { preview: true, font: '' },
+    cover,
   )
   let address = {
     name: 'Ada',
@@ -377,7 +392,7 @@ test('a refused pending quote leaves the book readable with the reason to correc
   }])
   let press = printing(f.db, f.binding, () => () => {
     throw new Refusal(reason, 400)
-  }, { preview: true, font: '' })
+  }, cover)
   assertEquals(await press.quoting(await f.read()), { failed: reason })
   assertEquals((await f.read()).book_print_quote?.quote, { failed: reason })
 })

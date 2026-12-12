@@ -15,7 +15,7 @@ import {
   ordered,
   type Page,
 } from './model.ts'
-import type { Runtime } from './generation.ts'
+import type { atelier } from './atelier.ts'
 import { finishPhotos } from './photos.ts'
 import { approved } from './approval.ts'
 import { checkoutBy } from './quote.ts'
@@ -78,7 +78,7 @@ export let printing = (
   db: Store,
   app: Binding,
   service: (book: Book) => Printer,
-  runtime: Runtime,
+  cover: ReturnType<typeof atelier>['cover'],
 ) => {
   let links = async (blobs: string[]) => {
     let answer = await json<{ links: { artifact: string; url: string }[] }>(
@@ -110,17 +110,30 @@ export let printing = (
       throw new Error('Preparation returned no reviewable document.')
     }
   }
-  let prepare = async (book: Book, pages: Page[]) => {
+  let prepare = async (book: Book, pages: Page[], resume = false) => {
     if (!complete(book, pages)) {
       throw new Refusal(
         'Finish drawing every selected page before preparing your print document.',
       )
     }
-    let pending = book.book_print_preparation as
-      | { source: string; document: string }
-      | undefined
-    let selected = ordered(pages),
-      link = await links(selected.map((page) => page.artwork!.blob)),
+    let pending = book.book_print_preparation
+    let selected = ordered(pages), source = edition(book, pages)
+    let wrap = await cover(book, selected, resume)
+    if (!wrap) {
+      if (pending?.source !== source || pending.document) {
+        await db.apply([{
+          entity: book.entity,
+          book_print_preparation: { source, document: null },
+          book_print_quote: null,
+          $was: was(book, ['doc', 'coloring_book']),
+        }])
+      }
+      return { pending: true }
+    }
+    let link = await links([
+        wrap,
+        ...selected.map((page) => page.artwork!.blob),
+      ]),
       assets = []
     for (let page of selected) {
       assets.push({
@@ -130,22 +143,21 @@ export let printing = (
       })
     }
     let document = await service(book)('prepare', {
-      ...(pending?.source === edition(book, pages)
+      ...(pending?.source === source && pending.document
         ? { document: pending.document }
         : {}),
       title: book.doc.title,
       dedication: book.coloring_book.dedication,
       pages: assets,
-      front: link(selected[0].artwork!.blob),
+      wrap: link(wrap),
       product: 'coloring',
-      front_bleed: false,
     })
     if (document.error) throw new Refusal(String(document.error))
     if (document.pending) {
       await db.apply([{
         entity: book.entity,
         book_print_preparation: {
-          source: edition(book, pages),
+          source,
           document: document.id,
         },
         book_print_quote: null,
@@ -158,7 +170,7 @@ export let printing = (
       entity: book.entity,
       book_print_preparation: null,
       book_print_review: {
-        document: { ...document, source: edition(book, pages) },
+        document: { ...document, source },
         revision: String(document.id),
       },
       book_print_quote: null,
@@ -211,16 +223,14 @@ export let printing = (
           'Your selected pages changed. Finish drawing them before reviewing a print document.',
         )
       }
-      let pending = book.book_print_preparation as {
-        source: string
-        document: string
-      } | undefined
+      let pending = book.book_print_preparation
       if (!pending) return book.book_print_review?.document ?? null
       if (pending.source !== edition(book, pages)) {
         throw new Refusal(
           'Your selected pages changed. Prepare this edition again.',
         )
       }
+      if (!pending.document) return await prepare(book, pages, true)
       let doc = await service(book)('document_status', {
         document: pending.document,
       })
@@ -317,6 +327,5 @@ export let printing = (
       }
       return await service(book)('cancel', { order: receipt.id })
     },
-    runtime,
   }
 }

@@ -122,6 +122,12 @@ test('a picture book is begun only with a drawn front and a wordless back, 2026-
   let who = {} as Parameters<typeof ports.begin>[1]
   let begin = (draft: Record<string, unknown>) => ports.begin(draft, who)
   let book = { title: 'Pip', images: ['a', 'b'], front: 'f', back: 'm' }
+  let full = await begin({
+    title: 'Pip',
+    images: book.images,
+    wrap: 'panorama',
+  })
+  assertEquals(full.draft.wrap, 'panorama')
   let begun = await begin(book)
   assertEquals(begun.draft.colophon, 'PrintBound')
   assertEquals(begun.draft.lettered, true)

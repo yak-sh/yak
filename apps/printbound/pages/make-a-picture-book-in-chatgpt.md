@@ -84,17 +84,19 @@ change only that area. If you need another fix, start again from the original.
 If you can’t select an area or a whole scene needs changing, draw it again
 with the two reference pictures.
 
-<h2 id="cover">Step 6. Make the covers.</h2>
+<h2 id="cover">Step 6. Draw one wraparound cover.</h2>
 
-Use both references for the front cover. Make a landscape picture the same
-size as a page. **Draw only the title into the picture.** A title like
-_Maya & the Moon Garden_ already names your hero.
-Use just the swatch for the back cover. Make a quiet pattern in the book’s
-colors, the same size as the front, with no characters and no words.
+The cover size in the starter prompt fits a 32-page hardcover. For a different
+page count or binding, [connect PrintBound](print-from-chatgpt-or-claude) and
+ask ChatGPT to get the cover prompt for that book from `storybook_guide`.
 
-When PrintBound prints it, the front picture wraps around the spine, the title
-is printed on the spine, and "PrintBound" is printed small in the back cover's
-bottom-right corner.
+Attach the swatch and character sheet again. Ask for **one continuous scene**.
+On the right, Maya follows a firefly through the garden. Draw only the title,
+_Maya & the Moon Garden_, into the picture. Keep Maya and the lettering clear
+of the folds and the outer edges. Let the garden continue across the spine
+and onto the back on the left, with a quiet pattern of leaves and no
+characters or words. PrintBound adds the title to the spine and “PrintBound”
+in the bottom-right corner of the back.
 
 <h2 id="print-ready">Sizes for printing.</h2>
 
@@ -116,7 +118,7 @@ too small to print sharply before you can order it.
 
 <h2 id="print">Printing it.</h2>
 
-Once the pages and covers are done, you can order the hardcover without leaving
+Once the pages and cover are done, you can order the hardcover without leaving
 ChatGPT: [connect PrintBound](print-from-chatgpt-or-claude) and ask it to print
 the book. It shows you the pages, the price and a link to pay. A hardcover is
 from $49.99, plus shipping.

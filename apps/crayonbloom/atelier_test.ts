@@ -1,4 +1,6 @@
 import { assert, assertEquals, assertRejects } from '@std/assert'
+import { wrapSize } from '@yaks/print/illustration'
+import { products } from '@yaks/print/products'
 import { test } from '@yaks/testing'
 import { type Bundle, sha256 } from '@yaks/graph'
 import { render } from '@yaks/builders/model'
@@ -48,6 +50,7 @@ let fixture = async (preview = false) => {
     tool: { name: 'coloring_keep' },
   }])
   let io = {
+    photos: (book: Book) => Promise.resolve(book.book_photos?.photos ?? []),
     puzzle: () =>
       Promise.resolve({
         blob: 'f'.repeat(64),
@@ -70,9 +73,11 @@ let fixture = async (preview = false) => {
     (await Promise.all(builders.map(async (builder) => {
       let matches = await g.storage.tx((tx) => selected(tx, builder, g.vocab))
       return matches.map(({ binding }) => ({
-        target: binding.entities[0],
+        target: binding.entities[0]!,
         prompt: render((builder.content as { body: string }).body, binding),
         attempt: binding.vars.attempt,
+        settings: (builder.sending as { input: Record<string, string> }).input,
+        private: !!(builder.using as { zdr?: boolean }).zdr,
       }))
     }))).flat()
   let asked = async () => (await requests()).map((r) => r.target)
@@ -118,7 +123,7 @@ let fixture = async (preview = false) => {
   let failed = async (target: string, reason: string) =>
     await db.apply([{
       entity: { eid: crypto.randomUUID() },
-      build: { for: target, inputs: 'now' },
+      build: { for: target, variant: 'main', inputs: 'now' },
       failed: { reason },
     }])
   return {
@@ -431,10 +436,128 @@ test('each photo scene and redraw uses the same ordered originals after the styl
   }
   let [done] = await f.desk.pages(book)
   assertEquals(done.artwork?.private, true)
+  let current = await f.desk.owned(id, alice)
+  await f.desk.cover(current, pages, false)
+  let [wrap] = (await f.requests()).filter((r) =>
+    ![id, style, ...ids(pages)].includes(r.target)
+  )
+  assert(wrap.private)
+  assertEquals(await refs(wrap.target), [[sample, card, ...photos]])
+  await f.drawn(wrap.target)
+  let blob = await f.desk.cover(current, pages, true)
+  assert(blob)
+  let approved = {
+    ...current,
+    book_photos: { revision: current.book_photos!.revision },
+  }
+  assertEquals(await f.desk.cover(approved, pages, false), blob)
   let copy = await f.desk.save(input, alice)
   await collection(f.db, f.desk).assemble(copy, [done.entity.eid], alice)
   assertEquals((await f.desk.pages(copy))[0].artwork?.private, true)
   await f.desk.retry(id, done.entity.eid, alice)
   await f.desk.draw(id, alice)
   assertEquals(await refs(done.entity.eid), [[sample, card, ...photos]])
+})
+
+test('a puzzle book gets references at print time, then one cover, reused until its title changes', async () => {
+  let f = await fixture(), book = await f.desk.save(input, alice)
+  let id = book.entity.eid
+  await f.desk.addPuzzle(id, 'maze', alice)
+  let { pages } = await f.desk.draw(id, alice)
+  assertEquals(await f.desk.cover(book, pages, false), undefined)
+  assertEquals(await f.asked(), [id, style])
+  let sample = await f.sample()
+  await f.drawn(id)
+  let current = await f.desk.owned(id, alice)
+  let covers = async () =>
+    (await f.requests()).filter((r) => r.target !== id && r.target !== style)
+  let [wrap] = await covers()
+  assertEquals(wrap.prompt.match(/[a-f0-9]{64}/g), [
+    sample,
+    current.character_art!.blob,
+  ])
+  assert(wrap.prompt.includes(book.doc.title))
+  assert(wrap.prompt.includes(input.character))
+  assertEquals(wrap.settings.size, wrapSize(products.coloring, pages.length))
+  assertEquals(wrap.settings.quality, 'max')
+  assertEquals(await f.desk.cover(current, pages, true), undefined)
+  await f.drawn(wrap.target)
+  let blob = await f.desk.cover(current, pages, true)
+  assert(blob)
+  assertEquals(await f.desk.cover(current, pages, false), blob)
+  assertEquals(await covers(), [])
+  assertEquals(ids(await f.desk.pages(current)), ids(pages))
+  let edited = await f.desk.save(
+    { ...input, id, title: 'Ada finds a bridge' },
+    alice,
+  )
+  assertEquals(await f.desk.cover(edited, pages, false), undefined)
+  let [next] = await covers()
+  assert(next.prompt.includes(edited.doc.title))
+  await f.failed(next.target, 'timeout')
+  await assertRejects(
+    () => f.desk.cover(edited, pages, true),
+    Error,
+    'Prepare your book again',
+  )
+  await f.desk.cover(edited, pages, false)
+  assertEquals((await covers())[0].attempt, Number(next.attempt) + 1)
+})
+
+test('after approval a private cover can use the retained sheet without photos, until the cast changes', async () => {
+  let f = await fixture(), original = await f.desk.save(input, alice)
+  let id = original.entity.eid
+  let pages = await f.desk.outline(id, alice)
+  let book = { ...original, book_photos: { revision: sha256('removed') } }
+  let sheet = sha256('approved sheet')
+  await f.db.apply([{
+    entity: book.entity,
+    book_photos: book.book_photos,
+    character_art: { input: fingerprint(book), blob: sheet },
+  }])
+  let sample = await f.sample()
+  let current = await f.desk.owned(id, alice)
+  await f.desk.cover(current, pages, false)
+  let [wrap] = (await f.requests()).filter((r) => r.target !== style)
+  assert(wrap.private)
+  assertEquals(wrap.prompt.match(/[a-f0-9]{64}/g), [sample, sheet])
+  assert(!wrap.prompt.includes('Images after the first two'))
+  await f.drawn(wrap.target)
+  assert(await f.desk.cover(current, pages, true))
+  let edited = await f.desk.save({
+    ...input,
+    id,
+    character: 'Ada has a red cape.',
+  }, alice)
+  await assertRejects(
+    () => f.desk.cover(edited, pages, false),
+    Error,
+    'photos again',
+  )
+})
+
+test('a new character sheet invalidates the cover even for the same character brief', async () => {
+  let f = await fixture(), book = await f.desk.save(input, alice)
+  let id = book.entity.eid, pages = await f.desk.outline(id, alice)
+  await f.desk.draw(id, alice)
+  await f.sample()
+  await f.drawn(id)
+  let current = await f.desk.owned(id, alice)
+  await f.desk.cover(current, pages, false)
+  let covers = async () =>
+    (await f.requests()).filter((r) =>
+      ![id, style, ...ids(pages)].includes(r.target)
+    )
+  let [wrap] = await covers()
+  await f.drawn(wrap.target)
+  assert(await f.desk.cover(current, pages, true))
+  await f.desk.retrySheet(id, alice)
+  let replacement = sha256('new sheet')
+  await f.db.apply([{
+    entity: book.entity,
+    character_art: { blob: replacement },
+  }])
+  let next = await f.desk.owned(id, alice)
+  assertEquals(await f.desk.cover(next, pages, false), undefined)
+  assert((await covers())[0].prompt.includes(replacement))
 })

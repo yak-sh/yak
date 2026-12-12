@@ -402,6 +402,61 @@
   },
   {
     "entity": {
+      "eid": "925d3995-220e-45dc-bf9c-a20411be70b4"
+    },
+    "doc": {
+      "title": "Draw a continuous coloring book cover"
+    },
+    "content": {
+      "body": "Image 1 ($swatch) shows the linework. Image 2 ($sheet) is the character sheet.\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst"
+    },
+    "sending": {
+      "input": {
+        "size": "3552x2304",
+        "quality": "max",
+        "output_format": "jpeg"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, !photo_drawing, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_cover.book=$book; $book .character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.variant=main, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "62c1ed43-092b-4943-a21e-773cf882c186"
+    },
+    "doc": {
+      "title": "Draw a continuous coloring book cover from private photo references"
+    },
+    "content": {
+      "body": "Image 1 ($swatch) shows the linework. Image 2 ($sheet) is the character sheet.\n\n$photos\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst",
+      "zdr": true
+    },
+    "sending": {
+      "input": {
+        "size": "3552x2304",
+        "quality": "max",
+        "output_format": "jpeg"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, photo_drawing.photos=$photos, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_cover.book=$book; $book .character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.variant=main, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
       "eid": "362cd6e3-f090-4742-9e96-4c87a0b08b9d"
     },
     "doc": {

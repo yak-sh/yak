@@ -1,13 +1,27 @@
 import { equal, test } from '@yaks/testing'
 import { appDoc, unmixed } from '../../workers/yak/vocab.ts'
 import { invoke, parseTools } from '@yaks/tools/declared'
+import { filed } from '@yaks/platform/app-mcp'
 import printbound from './vocab.json' with { type: 'json' }
 import crayonbloom from '../crayonbloom/vocab.json' with { type: 'json' }
+
+let tools = parseTools(printbound)
+
+test('prepare accepts one wraparound attachment alongside the interior images', async () => {
+  let attachment = (name: string) => ({
+    download_url: 'https://example.org/' + name,
+    file_name: name,
+  })
+  let draft = await filed(tools.prepare, {
+    images: [attachment('first.png')],
+    wrap: attachment('garden.png'),
+  }, (file) => Promise.resolve('uploaded-' + file.file_name))
+  equal(draft, { images: ['uploaded-first.png'], wrap: 'uploaded-garden.png' })
+})
 
 test('released print services carry selected artwork options through declared commands', async () => {
   unmixed(appDoc(printbound))
   appDoc(crayonbloom)
-  let tools = parseTools(printbound)
   parseTools(crayonbloom)
   let selected = {
     title: 'My book',

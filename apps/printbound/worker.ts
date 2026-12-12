@@ -29,7 +29,13 @@ let answer = async (request: Request, env: Environment) => {
   try {
     request = relative(request)
     let path = new URL(request.url).pathname
-    if (path === '/service/storybook_guide') return new Response(storybook)
+    if (path === '/service/storybook_guide') {
+      let book = request.body ? await request.json().catch(() => null) : {}
+      if (!book || typeof book !== 'object' || Array.isArray(book)) {
+        throw new InputError('Give the picture book details as an object.')
+      }
+      return new Response(storybook(book))
+    }
     if (path === '/author' || path.startsWith('/photos/')) {
       let { authorDoor } = await import('./author.ts')
       return await authorDoor(request, env)

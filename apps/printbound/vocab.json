@@ -302,16 +302,31 @@
     },
     "storybook_guide": {
       "tool": true,
-      "description": "Call this first when someone asks for help making a book with PrintBound. Before writing or drawing a picture book, get the guide to shaping a story, using separate style and character references, varying poses and expressions, lettering pages, making covers and ordering. For a finished book, go straight to prepare.",
+      "description": "Call this first when someone asks for help making a book with PrintBound. Get the writing and illustration guide. For the wraparound cover prompt, call again with the title, number of interior pages and binding. For a finished book, go straight to prepare.",
       "floor": "person",
       "readOnly": true,
-      "input": {},
+      "input": {
+        "title": {
+          "type": "string",
+          "description": "The exact title to draw into the front of the wrap."
+        },
+        "pages": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of interior pages before adding any blank pages for binding. Defaults to 32."
+        },
+        "product": {
+          "type": "string",
+          "enum": ["hardcover", "picture"],
+          "description": "Use hardcover (default) or picture for a softcover."
+        }
+      },
       "worker": "/service/storybook_guide"
     },
     "prepare": {
       "tool": true,
-      "description": "For a new picture book call storybook_guide before writing or drawing. Turn what the customer made with you into a printed book, whenever they ask to print it: a picture book, a story, a memoir, a recipe collection, a trip journal. A picture book (product `hardcover`, 9×7 landscape hardcover, or `picture`, its softcover): give `title` and `images`, the pages' pictures in order, PNG or JPEG, landscape, about 2784×2176 pixels, each with its words lettered into the art and a margin near every edge kept clear of faces and words, since each page is printed to the edge; `front` is the front cover's picture, the same size as a page, with the title lettered in and no author's name; `back` is the back cover's picture, the same size, a quiet wordless motif in the book's palette with no characters and no words. Both are required; the front's art wraps around the spine, which carries the title, and PrintBound's name is set small at the back's bottom-right. In ChatGPT, hand over the pictures made or attached in the conversation; elsewhere give each as {download_url: <https address>}. A finished book: give its PDF as `pdf`. A story told in words (product `text`, 6×9 paperback): give `title` and the story as `markdown`. Answers `{id, pending: true}` at once; call document_status with that id until it answers `pending: false`.",
-      "revision": "1",
+      "description": "For a new picture book call storybook_guide before writing or drawing. To print a 9×7 landscape picture book, choose product `hardcover` or `picture` (softcover). Give `title`, `images` in reading order and `wrap`, one continuous cover image. Supply PNG or JPEG files. Each page needs about 2784×2176 pixels with its words drawn into the art and the edges clear of faces and words. Get the wrap size from storybook_guide for this page count and binding. If you already have separate `front` and `back` images, send both in place of `wrap`. In ChatGPT hand over the pictures from the conversation. Elsewhere give each as {download_url: <https address>}. For a finished book give its PDF as `pdf`. For a book of words (product `text`, 6×9 paperback), give `title` and the story as `markdown`. Answers {id, pending: true} at once. Call document_status with that id until pending is false.",
+      "revision": "2",
       "floor": "person",
       "input": {
         "title": {
@@ -363,6 +378,11 @@
         "cover": {
           "type": "string",
           "file": true
+        },
+        "wrap": {
+          "type": "string",
+          "file": true,
+          "description": "One image across back, spine and front. Draw only the front title. PrintBound adds the spine title and its name on the back."
         },
         "front": {
           "type": "string",

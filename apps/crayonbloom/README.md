@@ -47,10 +47,23 @@ including gathered copies.
 
 A single coloring page skips the sheet and swatch unless it has photos. Puzzles
 use seeded geometry. The `drawing_drawn` rule calls `coloring_keep` to save a
-matching image as `artwork` on a page or `character_art` on the book. A
-superseded image stays in the build history.
+matching image as `artwork` on a page or cover, or `character_art` on the book.
+A superseded image stays in the build history.
 
 ## Print approval and checkout
+
+`prepare_print` first draws a single full-color cover across the back, spine and
+front. The [cover prompt](prompts.ts) uses the padded page count and paper to
+locate the folds. The cover builder uses the same swatch and sheet as the pages,
+followed by any original photos. If either reference is missing, as in a puzzle
+book, the studio requests it before drawing the cover.
+
+`preparation_status` follows both drawing and layout. The studio keeps the
+finished cover on `coloring_cover` separately from the ordered pages. A retry
+reuses the cover when its inputs still match. Changing the title, spine width or
+selected character sheet requests a new cover. Once original photos expire, a
+private cover can still use the swatch and the matching character sheet.
+Changing the cast requires new photos.
 
 [Printing](printing.ts) runs [@yaks/print](../../packages/print/README.md) in
 CrayonBloom's store. The prepared document's ID in `book_print_review.revision`

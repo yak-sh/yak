@@ -389,9 +389,9 @@ export let pictureBook = (
  * 2026-07-08): its front with the title in the art, and a wordless motif on
  * its back. */
 let pictureCover = (draft: Record<string, unknown>) => {
-  if (!draft.front || !draft.back) {
+  if (!draft.wrap && (!draft.front || !draft.back)) {
     throw new InputError(
-      "A picture book needs its cover drawn: `front`, a page-sized picture with the title lettered in, and `back`, a quiet wordless motif in the book's palette, with no characters and no words.",
+      'A picture book needs its cover drawn. Give `wrap` as a single image with the title on the right and a wordless motif on the left.',
     )
   }
   if (draft.back_text) {
