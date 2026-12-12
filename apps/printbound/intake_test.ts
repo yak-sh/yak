@@ -103,6 +103,9 @@ test('a photo can supply the idea, kept for the visitor as a private artifact', 
     (c) => c.charCodeAt(0),
   )
   data.append('photos', new File([png], 'photo.jpg', { type: 'image/jpeg' }))
+  equal((await ask(data)).status, 422)
+  equal(saved, [])
+  data.set('consent', 'yes')
   let sent = await ask(data)
   equal(sent.status, 303)
   equal(saved, ['image/png'])
@@ -123,7 +126,7 @@ test('a refused form keeps the words, saves no photos and opens no checkout', as
   ) {
     equal((await ask(input)).status, 422)
   }
-  let data = form()
+  let data = form({ consent: 'yes' })
   data.append('photos', new File(['bad'], 'a.jpg', { type: 'image/jpeg' }))
   let response = await ask(data)
   equal(response.status, 422)

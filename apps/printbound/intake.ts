@@ -77,6 +77,9 @@ export let photosOf = async (form: FormData) => {
   for (let file of form.getAll('photos')) {
     if (typeof file == 'string') throw new Refusal(pictures)
     if (!file.name && !file.size) continue
+    if (form.get('consent') !== 'yes') {
+      throw new Refusal('Confirm you have permission to use these photos.')
+    }
     if (photos.length >= COUNT || file.size > PHOTO) {
       throw new Refusal(pictures, 413)
     }
