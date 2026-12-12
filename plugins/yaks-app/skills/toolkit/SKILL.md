@@ -314,9 +314,9 @@ part draws which control.
 - [errors](https://yaks.app/docs/errors.md): error codes, error reports,
   rollback and the trash
 - [files](https://yaks.app/docs/files.md): private draft previews, files,
-  releases, uploads, erasing uploads for good, photos of other people and
-  children, searchable PDFs and web pages, scanned documents, document questions
-  and page citations
+  releases, uploads, guest album links, erasing uploads for good, photos of
+  other people and children, searchable PDFs and web pages, scanned documents,
+  document questions and page citations
 - [forms](https://yaks.app/docs/forms.md): forms anyone can fill in, whose
   sign-ups email the person and the app's own people
 - [games](https://yaks.app/docs/games.md): game components for a 3D, voxel or 2D

@@ -8,6 +8,7 @@ import { connector, kernel, txt, vocabFile } from './probe.ts'
 let k = await kernel()
 let owner = await k.account()
 let op = connector(k, owner.cookie)
+let of = (target: string) => ({ type: 'string', ref: target, death: 'keep' })
 let app = 'album'
 let made = await op.answer('app_new', {
   slug: app,
@@ -23,9 +24,8 @@ await op.tool('app_files', {
       path: 'vocab.json',
       content: vocabFile({
         gathering: { name: txt },
-        photo: {
-          gathering: { type: 'string', ref: 'gathering', death: 'keep' },
-        },
+        photo: { gathering: of('gathering') },
+        capture: { gathering: of('gathering') },
       }),
     },
   ],
@@ -57,7 +57,10 @@ let jar = (start = '') => {
   return { at, kept }
 }
 
-let [here, there, ours, theirs, pass, over] = Array.from({ length: 6 }, mint)
+let [here, there, ours, theirs, pass, over, door, look] = Array.from(
+  { length: 8 },
+  mint,
+)
 let soon = (days: number) => new Date(Date.now() + days * 864e5).toISOString()
 let as = (cookie: string) => (path: string, init?: RequestInit) =>
   k.at(host, `/${app}/api/${path}`, {
@@ -83,6 +86,17 @@ await apply(
     },
   },
   { entity: { eid: over }, pass: { read: '.photo', until: soon(-1) } },
+  // At the door, a link that only takes photos; afterwards, one that only
+  // shows what came in at the door.
+  {
+    entity: { eid: door },
+    pass: { uploads: 1 },
+    capture: { gathering: there },
+  },
+  {
+    entity: { eid: look },
+    pass: { read: `.attachment.pass.capture.gathering=${there}` },
+  },
 )
 let linkOf = async (eid: string, page = '') => {
   let res = await mine(`pass/${eid}?page=${page}`)
@@ -157,4 +171,24 @@ test('a pass opens one album and uploads its count, for its window', async () =>
   await apply({ entity: { eid: pass }, pass: { until: soon(-1) } })
   equal(await eids(guest, '.photo'), 401)
   equal((await jar().at(link)).status, 410)
+})
+
+test('a capture link shows nothing, and a viewing link shows what it took', async () => {
+  let guest = jar()
+  await guest.at(await linkOf(door))
+  equal(await eids(guest, '.attachment'), [])
+  let sent = await upload(guest, [5])
+  equal(sent.status, 200)
+  let file = ((await (await mine(
+    `query?q=${encodeURIComponent(`.attachment.pass=${door}`)}`,
+  )).json()) as Bundle[]).map((b) => b.entity.eid)
+  equal(await eids(guest, '.attachment'), [])
+
+  let viewer = jar()
+  await viewer.at(await linkOf(look))
+  equal(file.length, 1)
+  equal(await eids(viewer, '.attachment'), file)
+  equal(await eids(viewer, '.photo'), [])
+  let more = await upload(viewer, [6])
+  equal([more.status, (await more.json()).error.code], [403, 'pass_used'])
 })
