@@ -1,3 +1,7 @@
+// What the admin's forwarding service lets through (bin/admin-forward.ts).
+// That service runs a root-owned bundle of this file that neither `yak land`
+// nor a box restart replaces: after landing a change here, rebuild and install
+// it (README.md, Keeping the platform admin private).
 import {
   BROWSE_ID,
   mapped,

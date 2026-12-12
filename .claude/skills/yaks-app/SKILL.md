@@ -31,6 +31,11 @@ the `platform` channel and asks the owner before changing an app, and the
 words ride once on the next write of the agent the person connected. Write
 them for a builder who cannot read our tasks.
 
+A new apex door the `yak admin` tools call is listed in
+packages/admin/forward.ts, and the root-owned forwarder that runs that file is
+not replaced by `yak land` or a restart: reinstall it as packages/admin/README.md
+says, or the tool answers `403 Choose a platform control door`.
+
 Every person's apps run here: their recipe boxes and trip plans, their sign-ins,
 the message they haven't sent yet. Every commit on main reaches all of them
 within minutes, and nothing stands in between. A change that is merely wrong on

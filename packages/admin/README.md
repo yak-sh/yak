@@ -179,9 +179,21 @@ loader; it loads nothing from an agent-writable home directory. Its private
 record holds the existing OAuth provider/client description and tokens,
 including the website session. The service refreshes through @yaks/oauth and
 persists cookie renewal there. Credentials never enter its command line or
-environment. Rebuilding the service uses
-`deno bundle bin/admin-forward.ts -o .scratch/admin-forward.js`, followed by
-installing that bundle and restarting the system service.
+environment.
+
+Neither `yak land` nor a box restart touches this service: its code is a
+root-owned copy on purpose, so the agent's checkout can't change what holds the
+admin's credentials. After landing a change to `forward.ts` (a new `/api/*` door
+the admin tools call, say), or to anything it imports, rebuild and install it
+from the landed checkout, or the old copy answers the new door with
+`403 Choose a platform control door`:
+
+```sh
+deno bundle bin/admin-forward.ts -o .scratch/admin-forward.js
+sudo cp /usr/local/lib/yak-admin/forward.js /usr/local/lib/yak-admin/forward.js.before-$(git rev-parse --short HEAD)
+sudo install -o root -g root -m 0644 .scratch/admin-forward.js /usr/local/lib/yak-admin/forward.js
+sudo systemctl restart yak-admin-forward.service
+```
 
 The forwarding door accepts only HTTPS platform control and built-in store
 paths, including browser visits to `/admin` on the apex. The private service
