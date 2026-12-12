@@ -4,14 +4,15 @@ import { ramVault } from '@yaks/secrets'
 import { equal, ok, test, throws } from '@yaks/testing'
 import { providers } from '@yaks/openai/provider'
 import {
+  artwork,
   draw,
   edition,
   manuscript,
-  originals,
   panels,
   photoKey,
   photoWriter,
   picture,
+  references,
   sheet,
 } from './printbound-make.ts'
 
@@ -121,21 +122,69 @@ test('photo orders keep the writer on the private project without stored respons
 test('unavailable private photos stop drawing instead of falling back to a partial set', async () => {
   await assertRejects(
     () =>
-      originals(['first', 'second'], (path) =>
+      references({ photos: ['first', 'second'] }, (path) =>
         Promise.resolve(
           path === 'first'
             ? new Response(sample(path).bytes.slice())
             : new Response(null, { status: 403 }),
         )),
     Error,
-    'Could not read the photo',
+    'Could not read Photo 2',
+  )
+})
+
+test('the writer and final pages use the customer’s chosen revision and original photos', async () => {
+  let order = {
+    conversation: [{ role: 'user', body: 'Keep the striped coat.' }],
+    photos: ['photo'],
+    swatch: 'sample',
+    sheet: 'second sheet',
+  }
+  let source = (path: string) =>
+    new Uint8Array([...sample(path).bytes, path.length])
+  let { selected, photos } = await references(
+    order,
+    (path) => Promise.resolve(new Response(source(path))),
+  )
+  if (!selected) throw Error('Missing the chosen sheet')
+  let saved: Uint8Array[][] = []
+  let render: Model = ({ model, items }) => {
+    saved.push(
+      items.filter((item) => item.kind == 'image').map((item) => item.bytes),
+    )
+    return Promise.resolve({
+      id: 'page',
+      model,
+      items: [{ kind: 'assistant', text: JSON.stringify(script) }],
+    })
+  }
+  let text = await manuscript(render, order, photos, selected)
+  let chosen = panels(JSON.parse(text), '/book')
+  let artist = (id: string) =>
+    Promise.resolve(id === '1' || id === 'card' ? render : undefined)
+  await artwork('sheet', chosen, { selected, photos }, artist)
+  await artwork('draw', chosen, { selected, photos }, artist)
+  equal(saved, [
+    [order.sheet, ...order.photos].map(source),
+    [order.swatch, order.sheet, ...order.photos].map(source),
+  ])
+  await assertRejects(
+    () =>
+      references(order, (path) =>
+        Promise.resolve(
+          path === order.sheet
+            ? new Response(null, { status: 403 })
+            : new Response(source(path)),
+        )),
+    Error,
+    'Character card',
   )
 })
 
 test('the sheet, scenes and title draw from the same originals while the motif takes only the swatch', async () => {
   let style = sample('Style'), card = sample('Card')
-  let photos = await originals(
-    ['cat', 'den'],
+  let { photos } = await references(
+    { photos: ['cat', 'den'] },
     (path) => Promise.resolve(new Response(sample(path).bytes.slice())),
   )
   let saved: string[] = []

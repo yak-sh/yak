@@ -33,13 +33,16 @@ deno run --allow-read bin/printbound-redraw.ts
 
 For a new book, `write` asks GPT-6.3 Astra for a manuscript and scenes
 in `book.json`. Read it aloud and check the cast and the customer’s details.
-Make one unrelated style swatch in `swatch.png` following the guide.
+When they chose a character sheet in the conversation, `write` and `draw`
+use that exact design. Skip straight to `draw` after checking the story.
 
 ```sh
 deno run -A bin/printbound-make.ts write "$book" "$id"
 ```
 
-Draw the character sheet from the swatch, cast and any original photos.
+For an order without a chosen sheet, make one unrelated style swatch in
+`swatch.png` following the guide. Draw the character sheet from the swatch,
+cast and any original photos.
 Inspect `card.png` and the swatch before drawing pages. Keep each under 14 MiB.
 
 ```sh

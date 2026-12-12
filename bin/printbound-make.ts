@@ -33,8 +33,21 @@ let brief = z.union([
     details: z.string(),
   }),
 ])
-export let manuscript = (write: Model, order: unknown, photos: Item[]) =>
-  story(write, JSON.stringify(brief.parse(order)), layout, photos)
+export let manuscript = (
+  write: Model,
+  order: unknown,
+  photos: Picture[],
+  selected?: [Picture, Picture],
+) =>
+  story(
+    write,
+    JSON.stringify(brief.parse(order)),
+    selected
+      ? layout +
+        '\n\nImage 1 is the character sheet the customer chose. Keep those designs and outfits in the cast. The remaining images are the original photos.'
+      : layout,
+    selected ? [selected[1], ...photos] : photos,
+  )
 
 // The artist gets the originals from the paid brief. The writer cannot
 // supply file paths or add another layout reference.
@@ -70,6 +83,7 @@ export let picture = (bytes: Uint8Array, label: string): Picture => {
 }
 
 type Series = ReturnType<typeof panels>
+type Artist = (id: string) => Promise<Model | undefined>
 let paint = (render: Model, refs: Picture[], prompt: string) =>
   render({
     model: 'gpt-image-2.6-sunburst',
@@ -97,7 +111,7 @@ export let sheet = (
 export let draw = async (
   book: Series,
   refs: [Picture, Picture, ...Picture[]],
-  artist: (id: string) => Promise<Model | undefined>,
+  artist: Artist,
 ) => {
   for (let { id, page } of book.series) {
     let render = await artist(id)
@@ -207,39 +221,60 @@ let app = async (as: string) => {
   return { call, request, bearer: login.bearer, vault: host.vault }
 }
 
-export let originals = async (
-  paths: string[],
-  request: (path: string) => Promise<Response>,
+type Sources = { photos: string[]; sheet?: string; swatch?: string }
+type Read = (path: string) => Promise<Response>
+
+let image = async (request: Read, path: string, label: string) => {
+  let response = await request(path)
+  if (!response.ok || !response.body) throw Error('Could not read ' + label)
+  return picture(await bounded(response.body, 14), label)
+}
+
+export let references = async (
+  { photos: paths, sheet, swatch }: Sources,
+  request: Read,
 ) => {
+  let selected: [Picture, Picture] | undefined
+  if (sheet || swatch) {
+    if (!sheet || !swatch) throw Error('The chosen references are incomplete.')
+    selected = [
+      await image(request, swatch, 'Style swatch'),
+      await image(request, sheet, 'Character card'),
+    ]
+  }
   let photos = []
   for (let path of paths) {
-    let response = await request(path)
-    if (!response.ok || !response.body) throw Error('Could not read the photo')
-    photos.push(
-      picture(await bounded(response.body, 14), 'Photo ' + (photos.length + 1)),
-    )
+    photos.push(await image(request, path, 'Photo ' + (photos.length + 1)))
   }
-  return photos
+  return { selected, photos }
 }
 
 let briefFor = async (as: string, id: string) => {
   let { call, request, vault } = await app(as)
   let order = await call('commissions?book=' + z.string().uuid().parse(id))
   if (order.approved) throw Error('This order is already approved.')
-  let key = order.photos.length ? await photoKey(vault) : undefined
-  return { order, key, photos: await originals(order.photos, request) }
+  let key = order.photos.length || order.sheet
+    ? await photoKey(vault)
+    : undefined
+  return { order, key, ...await references(order, request) }
 }
 
 let write = async (folder: string, id: string, as: string) => {
   let file = resolve(folder, 'book.json')
   if (await exists(file)) throw Error('This book already has a manuscript')
-  let { order, key, photos } = await briefFor(as, id)
+  let { order, key, photos, selected } = await briefFor(as, id)
   if (order.document) throw Error('Reopen the existing book for corrections.')
-  let text = await manuscript(key ? photoWriter(key) : writer(), order, photos)
+  let text = await manuscript(
+    key ? photoWriter(key) : writer(),
+    order,
+    photos,
+    selected,
+  )
   let book = {
     ...plan.parse(JSON.parse(text)),
     order: id,
     photos: photos.length,
+    ...selected && { chosen: true },
   }
   panels(book, folder)
   await Deno.writeTextFile(file, JSON.stringify(book, null, 2), {
@@ -247,28 +282,42 @@ let write = async (folder: string, id: string, as: string) => {
   })
 }
 
-let illustrate = async (job: string, folder: string, as: string) => {
+type Illustration = 'sheet' | 'draw'
+let illustrate = async (job: Illustration, folder: string, as: string) => {
   // A restarted run can wait on an earlier one and pick up where it stopped.
   let file = resolve(folder, 'book.json')
   using run = await Deno.open(file, { write: true })
   await run.lock()
   let draft = JSON.parse(await Deno.readTextFile(file))
   let book = panels(draft, folder)
-  let { key, photos } = await briefFor(as, draft.order)
-  if (photos.length !== draft.photos) {
-    throw Error('The reference photos changed.')
+  let { key, photos, selected } = await briefFor(as, draft.order)
+  if (photos.length !== draft.photos || !!selected !== !!draft.chosen) {
+    throw Error('The book’s references changed.')
+  }
+  let out = job == 'sheet' ? folder : resolve(folder, 'originals')
+  await Deno.mkdir(out, { recursive: true })
+  await artwork(job, book, { selected, photos }, artist(out, key))
+}
+
+export let artwork = async (
+  job: Illustration,
+  book: Series,
+  { selected, photos }: Awaited<ReturnType<typeof references>>,
+  render: Artist,
+) => {
+  if (selected) {
+    if (job == 'sheet') return
+    return draw(book, [...selected, ...photos], render)
   }
   let [style, card] = book.series[0].page.referenced_image_paths
   let swatch = picture(await read(style), 'Style swatch')
   if (job == 'sheet') {
-    let render = await artist(folder, key)('card')
-    if (render) await sheet(book, swatch, photos, render)
+    let make = await render('card')
+    if (make) await sheet(book, swatch, photos, make)
     return
   }
-  let out = resolve(folder, 'originals')
-  await Deno.mkdir(out, { recursive: true })
   let character = picture(await read(card), 'Character card')
-  await draw(book, [swatch, character, ...photos], artist(out, key))
+  await draw(book, [swatch, character, ...photos], render)
 }
 
 let prepare = async (folder: string, book: Series, as: string) => {
@@ -299,7 +348,10 @@ let prepare = async (folder: string, book: Series, as: string) => {
 
 if (import.meta.main) {
   let [job, dir, id] = Deno.args
-  if (!dir || !['write', 'sheet', 'draw', 'prepare'].includes(job)) {
+  if (
+    !dir ||
+    job !== 'write' && job !== 'sheet' && job !== 'draw' && job !== 'prepare'
+  ) {
     throw Error(
       'Expected write FOLDER ORDER, sheet FOLDER, draw FOLDER or prepare FOLDER',
     )
