@@ -1,6 +1,8 @@
 import { assertAlmostEquals, assertEquals } from '@std/assert'
 import { cleanup, test } from '@yaks/testing'
-import type { Bundle, Comp } from '@yaks/graph'
+import { type Bundle, type Comp, sha256 } from '@yaks/graph'
+import { uploading } from '@yaks/blob/browser'
+import { referenceFiles } from '@yaks/platform/reference-files'
 import { identityEid } from '@yaks/graph/identity'
 import { KERNEL } from '@yaks/platform/meta'
 import { objectBlobs } from '@yaks/blob'
@@ -8,6 +10,7 @@ import { artifactStore } from '@yaks/blob/identify'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { vale } from './models-probe.ts'
+import { RELEASE } from './inference.ts'
 import { blobPrefix } from './blob-key.ts'
 import { meta } from './speaks.ts'
 
@@ -155,3 +158,88 @@ test(
     )
   },
 )
+
+test('private edits use only the dedicated OpenAI project and never freeze the input', async () => {
+  let posts: [string, string | null, unknown][] = []
+  let app = await vale(() => ({}), {
+    env: {
+      OPENAI_ZDR_API_KEY: 'private-key',
+      OPENAI_API_KEY: 'other-key',
+      OPENAI_API: 'https://other.invalid',
+      VAULT: d1() as unknown as D1Like,
+      VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(8))),
+      MODEL_FETCH: (url, init) => {
+        if (!init?.body) return Promise.resolve(new Response(''))
+        posts.push([
+          String(url),
+          new Headers(init?.headers).get('authorization'),
+          JSON.parse(String(init.body)).images,
+        ])
+        return Promise.resolve(Response.json({
+          data: [{ b64_json: referencePng }],
+          usage: {
+            input_tokens_details: { text_tokens: 10, image_tokens: 1 },
+            output_tokens: 823,
+          },
+        }))
+      },
+    },
+  })
+  cleanup(app.close)
+  app.env.MODEL_RECEIPTS = app.env.BLOBS
+  app.env.MODEL = {
+    version: () => Promise.resolve({ executor: RELEASE, id: 'live' }),
+    submit: () =>
+      Promise.reject(Error('Private references reached hosted execution')),
+  }
+  let space = (await app.dir.space('ada'))!
+  let files = referenceFiles({
+    bucket: app.env.BLOBS,
+    scope: blobPrefix(space, app.app),
+    find: () => Promise.resolve(undefined),
+    keep: async (eid, artifact) => {
+      let sent = await app.kernel('/apply', [{ entity: { eid }, artifact }])
+      assertEquals(sent.status, 200, await sent.text())
+    },
+  })
+  let send = uploading(async (path, init) => {
+    let url = '/pay/references/' + sha256('story') + '/' + path
+    let request = new Request('https://seller.invalid' + url, init)
+    let response = await files(request, url)
+    assertEquals(response.status, 200)
+    return await response.json()
+  })
+  let bytes = Uint8Array.from(atob(uploadPng), (c) => c.charCodeAt(0))
+  let photo = await send(new Blob([bytes], { type: 'image/png' }), {
+    parts: true,
+  })
+  let ask = async (model: string, zdr = true) => {
+    let session = crypto.randomUUID()
+    let [start, , picture, , prompt] = imageTurn(session, photo.attachment)
+    let rows = [start, picture, {
+      ...prompt,
+      using: { model, provider: 'openai', zdr },
+    }]
+    let response = await app.send('/apply', rows)
+    assertEquals(response.status, 200, await response.text())
+    await app.settled()
+    return app.read(`.entry.session=${session}&*`)
+  }
+  let ordinary = await ask('gpt-image-2.6-sunburst', false)
+  assertEquals(ordinary.some((row) => !!row.refusal), true)
+  assertEquals(posts.length, 0)
+  let entries = await ask('gpt-image-2.6-sunburst')
+  assertEquals(entries.some((row) => !!row.inference), false)
+  assertEquals(posts, [[
+    'https://api.openai.com/v1/images/edits',
+    'Bearer private-key',
+    [{ image_url: 'data:image/png;base64,' + uploadPng }],
+  ]])
+  assertEquals(entries.some((row) => !!row.output && !!row.attachment), true)
+  let unsupported = await ask('gpt-image-2.5-flare')
+  assertEquals(unsupported.some((row) => !!row.refusal), true)
+  delete app.env.OPENAI_ZDR_API_KEY
+  let unconfigured = await ask('gpt-image-2.6-sunburst')
+  assertEquals(unconfigured.some((row) => !!row.refusal), true)
+  assertEquals(posts.length, 1)
+})
