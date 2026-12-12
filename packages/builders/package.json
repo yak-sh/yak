@@ -1,6 +1,6 @@
 {
   "name": "@yaks/builders",
-  "version": "0.2.40",
+  "version": "0.2.41",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -25,30 +25,30 @@
   "license": "Apache-2.0",
   "description": "Build query-selected graph inputs into stable, named output entities.",
   "dependencies": {
-    "@yaks/edge": "0.2.40",
-    "@yaks/effects": "0.2.40",
-    "@yaks/fp": "0.2.40",
-    "@yaks/graph": "0.2.40",
-    "@yaks/host": "0.2.40",
-    "@yaks/id": "0.2.40",
-    "@yaks/kernel": "0.2.40",
-    "@yaks/key": "0.2.40",
-    "@yaks/query": "0.2.40",
-    "@yaks/session": "0.2.40",
-    "@yaks/sql": "0.2.40",
-    "@yaks/tools": "0.2.40",
-    "@yaks/vocab": "0.2.40",
-    "@yaks/wake": "0.2.40"
+    "@yaks/edge": "0.2.41",
+    "@yaks/effects": "0.2.41",
+    "@yaks/fp": "0.2.41",
+    "@yaks/graph": "0.2.41",
+    "@yaks/host": "0.2.41",
+    "@yaks/id": "0.2.41",
+    "@yaks/kernel": "0.2.41",
+    "@yaks/key": "0.2.41",
+    "@yaks/query": "0.2.41",
+    "@yaks/session": "0.2.41",
+    "@yaks/sql": "0.2.41",
+    "@yaks/tools": "0.2.41",
+    "@yaks/vocab": "0.2.41",
+    "@yaks/wake": "0.2.41"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/blob": "0.2.40",
-    "@yaks/cli": "0.2.40",
-    "@yaks/doc": "0.2.40",
-    "@yaks/model": "0.2.40",
-    "@yaks/ram": "0.2.40",
-    "@yaks/sqlite": "0.2.40",
-    "@yaks/task": "0.2.40",
-    "@yaks/testing": "0.2.40"
+    "@yaks/blob": "0.2.41",
+    "@yaks/cli": "0.2.41",
+    "@yaks/doc": "0.2.41",
+    "@yaks/model": "0.2.41",
+    "@yaks/ram": "0.2.41",
+    "@yaks/sqlite": "0.2.41",
+    "@yaks/task": "0.2.41",
+    "@yaks/testing": "0.2.41"
   }
 }

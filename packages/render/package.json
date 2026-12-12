@@ -1,6 +1,6 @@
 {
   "name": "@yaks/render",
-  "version": "0.2.40",
+  "version": "0.2.41",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -11,17 +11,17 @@
   "license": "Apache-2.0",
   "description": "Selects views, editors, and actions for entity bundles through a query-matched registry independent of the rendering host.",
   "dependencies": {
-    "@yaks/graph": "0.2.40",
-    "@yaks/match": "0.2.40",
-    "@yaks/query": "0.2.40",
-    "@yaks/vocab": "0.2.40"
+    "@yaks/graph": "0.2.41",
+    "@yaks/match": "0.2.41",
+    "@yaks/query": "0.2.41",
+    "@yaks/vocab": "0.2.41"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/doc": "0.2.40",
-    "@yaks/kernel": "0.2.40",
-    "@yaks/task": "0.2.40",
-    "@yaks/testing": "0.2.40",
-    "@yaks/text": "0.2.40"
+    "@yaks/doc": "0.2.41",
+    "@yaks/kernel": "0.2.41",
+    "@yaks/task": "0.2.41",
+    "@yaks/testing": "0.2.41",
+    "@yaks/text": "0.2.41"
   }
 }

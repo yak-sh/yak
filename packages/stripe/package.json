@@ -1,6 +1,6 @@
 {
   "name": "@yaks/stripe",
-  "version": "0.2.40",
+  "version": "0.2.41",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -13,13 +13,13 @@
   "license": "Apache-2.0",
   "description": "Stripe's API over fetch, and the plans, shops and signed webhook doors it lends a host as a payment provider.",
   "dependencies": {
-    "@yaks/fp": "0.2.40",
-    "@yaks/hook": "0.2.40",
-    "@yaks/host": "0.2.40"
+    "@yaks/fp": "0.2.41",
+    "@yaks/hook": "0.2.41",
+    "@yaks/host": "0.2.41"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@std/testing": "npm:@jsr/std__testing@^1.0.0",
-    "@yaks/testing": "0.2.40"
+    "@yaks/testing": "0.2.41"
   }
 }

@@ -9,11 +9,11 @@
   "license": "Apache-2.0",
   "description": "Serves Gemini text and image models through Google Cloud Vertex AI.",
   "dependencies": {
-    "@yaks/blob": "0.2.40",
-    "@yaks/fp": "0.2.40",
-    "@yaks/model": "0.2.40"
+    "@yaks/blob": "0.2.41",
+    "@yaks/fp": "0.2.41",
+    "@yaks/model": "0.2.41"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.40"
+    "@yaks/testing": "0.2.41"
   }
 }
