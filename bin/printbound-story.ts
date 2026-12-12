@@ -1,17 +1,23 @@
-import { accountHome, type Model } from '@yaks/model'
+import { accountHome, type Item, type Model } from '@yaks/model'
 import { subscription } from '@yaks/openai/provider'
 
-let direction = [
-  'Write a picture book a child will ask to hear again. Tell one story, each page giving us a reason to turn to the next, with words that feel good to read aloud.',
-  'Return only the title and the words of the book, divided into numbered pages. Aim for 32 pages unless asked otherwise.',
-].join('\n\n')
+let direction =
+  'Write a picture book a child will ask to hear again. Tell one story, each page giving us a reason to turn to the next, with words that feel good to read aloud.'
+let manuscript =
+  'Return only the title and the words of the book, divided into numbered pages. Aim for 32 pages unless asked otherwise.'
 
-export let story = async (write: Model, idea: string) => {
+export let story = async (
+  write: Model,
+  idea: string,
+  format = manuscript,
+  photos: Item[] = [],
+) => {
   if (!idea.trim()) throw Error('Give the writer a book idea.')
   let { items, cut } = await write({
     model: 'gpt-6.3-astra',
     items: [
-      { kind: 'instruction', text: direction },
+      { kind: 'instruction', text: [direction, format].join('\n\n') },
+      ...photos,
       { kind: 'user', text: idea },
     ],
     tools: [],
@@ -23,14 +29,16 @@ export let story = async (write: Model, idea: string) => {
   return text
 }
 
-if (import.meta.main) {
+export let writer = (): Model => {
   let account = accountHome('codex', Deno.env.get)
   let write = subscription({
     accountFile: (dir, file) => Deno.readTextFile(`${dir}/${file}`),
     fetch,
     env: Deno.env.get,
   }, { web: false })
-  console.log(
-    await story((req) => write({ ...req, account }), Deno.args.join(' ')),
-  )
+  return (req) => write({ ...req, account })
+}
+
+if (import.meta.main) {
+  console.log(await story(writer(), Deno.args.join(' ')))
 }

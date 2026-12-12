@@ -5,16 +5,14 @@ import { guide, references } from '@yaks/print/illustration'
 import { z } from 'zod'
 
 let text = z.string().regex(/\S/)
-let page = z.object({
+export let page = z.object({
   source: text.optional(),
   scene: text,
   words: z.string(),
   acting: z.record(z.tuple([text, text])),
   fixes: z.array(text).default([]),
 })
-let book = z.object({
-  examples: z.array(text).nonempty(),
-  study: text,
+let artwork = z.object({
   swatch: text,
   card: text,
   cast: z.record(text),
@@ -36,13 +34,17 @@ let lettering = (id: string, words: string) =>
       words,
     ].join('\n\n')
 
-export let redraw = (input: unknown, folder: string) => {
-  let { examples, study, swatch, card, cast, pages } = book.parse(input)
-  let path = (file: string) => resolve(folder, file)
-  let draw = (files: string[], ...parts: string[]) => ({
-    referenced_image_paths: files.map(path),
-    prompt: [bleed, ...parts].filter(Boolean).join('\n\n'),
-  })
+let book = artwork.extend({
+  examples: z.array(text).nonempty(),
+  study: text,
+})
+let drawing = (folder: string) => (files: string[], ...parts: string[]) => ({
+  referenced_image_paths: files.map((file) => resolve(folder, file)),
+  prompt: [bleed, ...parts].filter(Boolean).join('\n\n'),
+})
+export let illustrations = (input: unknown, folder: string) => {
+  let { swatch, card, cast, pages } = artwork.parse(input)
+  let draw = drawing(folder)
   let requests = (id: string, p: Page) => {
     let players = Object.entries(p.acting).map(([name, [pose, expression]]) => {
       if (!Object.hasOwn(cast, name)) throw Error(`Missing details for ${name}`)
@@ -54,33 +56,42 @@ export let redraw = (input: unknown, folder: string) => {
       )
     }
     let scene = [p.scene, ...players]
-    let source = p.source ? [p.source] : []
+    let motif = id == 'back'
+    let source = !motif && p.source ? [p.source] : []
     return {
       id,
       page: draw(
-        [swatch, card, ...source],
+        motif ? [swatch] : [swatch, card, ...source],
         sheet,
-        references,
-        p.source ? 'Use image 3 only for the original idea and layout.' : '',
+        motif ? 'Use only the drawing style from the swatch.' : references,
+        source.length
+          ? 'Use image 3 only for the original idea and layout.'
+          : '',
         ...scene,
         lettering(id, p.words),
       ),
       fixes: p.fixes.map((fix) =>
         draw(
-          [`originals/${id}.png`, card],
-          'Change only the requested detail in image 1. Keep all other pixels, including the lettering and framing. Image 2 supplies the character designs.',
+          [`originals/${id}.png`, ...motif ? [] : [card]],
+          'Change only the requested detail in image 1. Keep all other pixels, including the lettering and framing.',
+          motif ? '' : 'Image 2 supplies the character designs.',
           ...players,
           fix,
         )
       ),
     }
   }
+  return Object.entries(pages).map(([id, p]) => requests(id, p))
+}
+
+export let redraw = (input: unknown, folder: string) => {
+  let { examples, study } = book.parse(input)
   return {
-    swatch: draw(
+    swatch: drawing(folder)(
       examples,
       `Draw ${study} in the art style of the attached examples. No words.`,
     ),
-    pages: Object.entries(pages).map(([id, p]) => requests(id, p)),
+    pages: illustrations(input, folder),
   }
 }
 

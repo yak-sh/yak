@@ -1,12 +1,75 @@
 ---
 name: printbound-redraw
 description: >
-  Use when PrintBound writes a new picture book from an idea, redraws a
-  customer's illustrations or makes local art corrections, including books
-  received through send-your-book.
+  Use for PrintBound’s paid custom books (custom_books), including the
+  customer’s one round of small fixes, and for writing picture books,
+  redrawing illustrations or correcting books from send-your-book.
 ---
 
 # Making a picture book
+
+## Paid custom books
+
+Work in a private directory per order. From the repo, list paid work and
+set `id` to the order named in PrintBound’s notification. Use the PrintBound
+editor’s saved yak account and the operator’s Codex sign-in.
+
+```sh
+export PRINTBOUND_EDITOR=jeff
+yak command custom_books --app printbound/printbound --as "$PRINTBOUND_EDITOR"
+book="$HOME/.printbound/$id"
+yak command custom_books --app printbound/printbound --as "$PRINTBOUND_EDITOR" --id "$id"
+deno run --allow-read bin/printbound-redraw.ts
+```
+
+For a new book, `write` reads the paid brief and photos, keeps the photos
+locally and asks GPT-6.3 Astra for the manuscript and scenes in `book.json`.
+Read the story aloud and check it against the customer’s details. Follow the
+illustration guide above to make one unrelated style swatch in `swatch.png`
+and a character sheet in `card.png` from the original photos and cast.
+Inspect both before drawing. Keep each under 14 MiB.
+
+```sh
+deno run -A bin/printbound-make.ts write "$book" "$id"
+```
+
+With PrintBound’s scoped image key in `OPENAI_API_KEY`, `draw` buys one
+max-quality image for each missing panel in `originals/`. It always uses
+the two references, except for the wordless motif back which takes the
+swatch alone. Check the words, faces, poses, hands and margins on
+pages 1–32, front and back. Save any masked corrections as `fixed/<id>.png`.
+
+```sh
+deno run -A bin/printbound-make.ts draw "$book"
+```
+
+For a request for fixes, reopen this same folder. Read `requested` and
+apply the local corrections below to the original images. Keep earlier
+corrections on the same page by including their masks in the same pass.
+
+Prepare both the first and revised preview from the finished artwork at
+its original resolution. Encoding the print copy as JPEG keeps the assembled
+PDF within the Worker’s memory. `prepare` uploads the 34 images privately
+and returns a document id. Set `document` to that id, read `document_status`
+until complete and inspect the assembled book with `document_file`.
+
+```sh
+mkdir -p "$book/print"
+for panel in "$book"/originals/*.png; do
+  file=${panel##*/}
+  if test -f "$book/fixed/$file"; then panel="$book/fixed/$file"; fi
+  magick "$panel" -strip -define jpeg:extent=700KB "$book/print/${file%.png}.jpg"
+done
+deno run -A bin/printbound-make.ts prepare "$book"
+yak command document_status --app printbound/printbound --as "$PRINTBOUND_EDITOR" --document "$document"
+```
+
+The following command publishes that edition and emails the customer their
+private review link. Customer approval sends the order to Jeff for review.
+
+```sh
+yak command custom_books --app printbound/printbound --as "$PRINTBOUND_EDITOR" --id "$id" --document "$document"
+```
 
 ## From an idea
 
@@ -22,7 +85,7 @@ Read it aloud. Carry the title and each page's words into `book.json` below,
 with a scene and acting that tell the same story. For a redraw, keep the
 customer's own words.
 
-## Illustration
+## Redrawing a supplied book
 
 `send-your-book` hands the files to us by email. Check what the customer wants
 changed. Keep their files and working art in a private directory outside git.
@@ -32,7 +95,6 @@ calls for that book.
 ```sh
 deno run --allow-read bin/printbound-redraw.ts
 deno run --allow-read bin/printbound-redraw.ts "$book/book.json"
-repo=$PWD
 ```
 
 Paths in `book.json` are relative to it. Each acting pair gives the pose and
@@ -65,6 +127,8 @@ the first drawing in `originals/<id>.png`. Check the pages side by side and
 read every word against the source. Look for expressions that repeat, features
 that change owners and objects that came along from the swatch.
 
+## Local corrections
+
 For each fix, align the corrected image to the original. Crop the part you need
 and trace a matching grayscale mask, white where the correction goes, black
 elsewhere. Feather inside the trace. In the book directory, apply the mask
@@ -74,11 +138,14 @@ Include all the corrections for that page in one call, repeating the last
 three arguments per patch. Use 8-bit grayscale, RGB or RGBA page PNGs.
 
 ```sh
+repo=$PWD
 cd "$book"
+mkdir -p fixed
 magick sleeve.png mask.png -alpha off -compose CopyOpacity -composite \
   -filter Box -resize '256x256!' PNG32:sleeve-patch.png
 deno run --config "$repo/deno.json" --allow-read --allow-write \
-  "$repo/bin/printbound-patch.ts" 10 proof.png sleeve-patch.png 805 740
+  "$repo/bin/printbound-patch.ts" 10 fixed/10.png sleeve-patch.png 805 740
+cd "$repo"
 ```
 
 Inspect the patch at print resolution. Use the corrected art for both the

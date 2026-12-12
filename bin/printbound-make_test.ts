@@ -1,0 +1,122 @@
+import { equal, ok, test, throws } from '@yaks/testing'
+import { providers } from '@yaks/openai/provider'
+import {
+  draw,
+  edition,
+  manuscript,
+  panels,
+  picture,
+} from './printbound-make.ts'
+
+let png =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG7cAAAAASUVORK5CYII='
+let sample = (label: string) =>
+  picture(Uint8Array.from(atob(png), (c) => c.charCodeAt(0)), label)
+let page = {
+  scene: 'A mitten in the snow.',
+  acting: { Nell: ['On tiptoes.', 'Looking down.'] },
+  source: 'an-unsafe-draft.png',
+}
+let script = {
+  cast: { Nell: 'One blue boot and one green boot.' },
+  front: { ...page, words: 'Nell and Midge' },
+  back: 'Falling snow.',
+  pages: Array.from(
+    { length: 32 },
+    (_, i) => ({ ...page, words: 'Midge! ' + (i + 1) }),
+  ),
+}
+let book = panels(script, '/book')
+
+test('Astra receives the paid story idea and photos without contact details or private links', async () => {
+  let idea = {
+    recipient: 'Nell',
+    idea: 'A lost mitten.',
+    details: 'Her left hand is Midge.',
+  }
+  let photo = sample('Photo 1')
+  let text = await manuscript(
+    ({ model, items }) => {
+      equal(model, 'gpt-6.3-astra')
+      equal(items.slice(1), [photo, {
+        kind: 'user',
+        text: JSON.stringify(idea),
+      }])
+      return Promise.resolve({
+        id: 'book',
+        model,
+        items: [{ kind: 'assistant', text: JSON.stringify(script) }],
+      })
+    },
+    { ...idea, photos: ['private'], email: 'name@example.org' },
+    [photo],
+  )
+  equal(panels(JSON.parse(text), '/book').title, script.front.words)
+})
+
+test('one print-quality pass from the two fixed references, resuming past completed images', async () => {
+  let saved: string[] = []
+  await draw(
+    book,
+    [sample('Style swatch'), sample('Character card')],
+    (id) =>
+      Promise.resolve(
+        id === '1' ? undefined : providers({
+          env: (name) => name === 'OPENAI_API_KEY' ? 'test' : undefined,
+          key: () => Promise.resolve(undefined),
+          refresh: () => Promise.resolve(undefined),
+          fetch: (url, init) => {
+            let body = JSON.parse(String(init?.body))
+            equal(String(url), 'https://api.openai.com/v1/images/edits')
+            equal([body.model, body.quality, body.size, body.n], [
+              'gpt-image-2.6-sunburst',
+              'max',
+              '2784x2176',
+              1,
+            ])
+            equal(body.images.length, id == 'back' ? 1 : 2)
+            ok(!body.prompt.includes(page.source))
+            if (id == 'front') ok(body.prompt.includes(script.front.words))
+            else if (id == 'back') ok(body.prompt.includes(script.back))
+            else ok(body.prompt.includes(script.pages[Number(id) - 1].words))
+            return Promise.resolve(Response.json({
+              data: [{ b64_json: png }],
+              usage: { output_tokens: 42 },
+            }))
+          },
+          store: (bytes, media_type) => {
+            saved.push(id)
+            return Promise.resolve({
+              address: id,
+              size: bytes.length,
+              media_type,
+            })
+          },
+        }).openai,
+      ),
+  )
+  equal(saved, [
+    ...script.pages.map((_, i) => String(i + 1)).slice(1),
+    'front',
+    'back',
+  ])
+  for (let item of book.series) {
+    equal(
+      item.page.referenced_image_paths,
+      item.id == 'back'
+        ? ['/book/swatch.png']
+        : ['/book/swatch.png', '/book/card.png'],
+    )
+  }
+})
+
+test('prepare takes 32 full-bleed pages in reading order and both covers', async () => {
+  equal(await edition(book, (id) => Promise.resolve(id + '.jpg')), {
+    product: 'hardcover',
+    title: script.front.words,
+    images: script.pages.map((_, i) => i + 1 + '.jpg'),
+    front: 'front.jpg',
+    back: 'back.jpg',
+  })
+  throws(() => panels({ ...script, pages: script.pages.slice(1) }, '/book'))
+})
