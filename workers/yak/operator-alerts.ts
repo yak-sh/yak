@@ -49,12 +49,16 @@ import { resolve } from '@yaks/render'
 import { createElement as h } from 'react'
 import { pushViews, type Telling } from '@yaks/platform/operator-push'
 import type { Tool } from '@yaks/session'
-import { notificationSend as told } from '@yaks/platform/operator-alerts'
-import { type Directory, directoryOf } from './directory.ts'
+import {
+  answerPage,
+  notificationSend as told,
+} from '@yaks/platform/operator-alerts'
+import { writes } from '@yaks/member'
+import { type Directory, directoryOf, url as appUrl } from './directory.ts'
 import { type Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { url } from '@yaks/platform/host'
-import { alerted } from '@yaks/platform/letters'
+import { alerted, signed } from '@yaks/platform/letters'
 import { chatPath, logoPath, managePath, talkPath } from '@yaks/platform/routes'
 import { listsOf, needCount, updateAnchor } from './operator-lists.ts'
 import { caught } from '@yaks/workerd/defects'
@@ -85,6 +89,23 @@ let checkAt = (env: Env, space: Space) =>
 let spaceFor = async (store: Store, row: Bundle) =>
   (row.decision ? await spaceOf(store) : undefined) ??
     String(part(row, 'created')?.by ?? '')
+
+// Only writers can open this space's Updates. A customer can instead
+// follow the question's link through the app's usual access checks.
+let reviewAt = async (env: Env, space: Space, person: string, row: Bundle) => {
+  let from = part(row, 'app_decision')?.app
+  if (!from || person != assignee(row)) return
+  let { app, role } = await directoryOf(env.STORE).target(
+    space.eid,
+    person,
+    String(from),
+  )
+  if (!app || app.trashed || writes(role)) return
+  return answerPage(
+    appUrl(space, app, env),
+    String(part(row, 'decision')?.question),
+  )
+}
 
 /**
  * The `operator_alert` effect: notification or decision `eid` (`toldOf`),
@@ -134,15 +155,17 @@ export let alert = async (
   let route = await routeFor(dir, to, written, undefined, reach, direct)
   if (!route) return
   let updates = url(env, talkPath('updates', space.slug))
-  // What asks them opens at itself in their Updates, answered there.
-  let answer = asks ? `${updates}#${updateAnchor(eid)}` : undefined
+  // The app's review link is already in the question itself.
+  let page = asks ? await reviewAt(env, space, to, row) : undefined
+  let answer = asks && !page ? `${updates}#${updateAnchor(eid)}` : undefined
   let note: Note = {
     ...told,
     id: eid,
     row,
     at: written,
     updates,
-    open: answer ?? openAt(url(env, chatPath(space.slug)), updates, told.about),
+    open: page ?? answer ??
+      openAt(url(env, chatPath(space.slug)), updates, told.about),
     ...answer ? { answer } : {},
   }
   let host = senders(env, store, dir, space, to, written)
@@ -202,13 +225,16 @@ let senders = (
     let { textPerson } = await import('./operator-texts.ts')
     await textPerson(env, space, to, words, person)
   },
-  email: async (to, { id, words, subject, answer, updates, asks }) => {
+  email: async (to, { id, row, words, subject, answer, updates, asks }) => {
     let { letterFor, letterRows } = await import('./operator-channels.ts')
+    let title = row.app_decision && part(row, 'doc')?.title
     let [recipient, letter] = await letterRows(env, space, {
       eid: letterFor(id),
       to,
-      title: subjectOf(subject ?? words),
-      body: alerted(space, words, answer ?? updates, asks),
+      title: subjectOf(String(subject ?? title ?? words)),
+      body: asks && !answer
+        ? `${words}\n\n${signed(space)}`
+        : alerted(space, words, answer ?? updates, asks),
       target: id,
     })
     // Written for the person it alerts, so a reply finds it from any address
@@ -265,12 +291,13 @@ let noticeFor = async (
   space: Space,
   person: string,
   row: Bundle,
-  note: Pick<Told, 'asks' | 'about'> | null = toldOf(row),
+  note: (Pick<Told, 'asks' | 'about'> & { open?: string }) | null = toldOf(row),
 ) => {
   if (!note) return null
   let updates = url(env, talkPath('updates', space.slug))
   let open = note.asks
-    ? `${updates}#${updateAnchor(row.entity.eid)}`
+    ? note.open ?? await reviewAt(env, space, person, row) ??
+      `${updates}#${updateAnchor(row.entity.eid)}`
     : await replyAt(env, store, space, person, row) ??
       openAt(url(env, chatPath(space.slug)), updates, note.about)
   return noticeIn(store, row, tellingOf(env, space, pushAddress(open)))

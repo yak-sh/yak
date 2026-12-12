@@ -6,12 +6,13 @@
 // runner.ts), at generation zero, so each step starts the count again. Steps
 // that require none of each other run at once.
 import { cleanup, test, until } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertStringIncludes } from '@std/assert'
 import { toolEid } from '@yaks/tools'
 import { valueIn } from '@yaks/tools/value'
 import { agentToolEid } from '@yaks/builders/agent'
 import { parseTools } from '@yaks/tools/declared'
 import type { Bundle, Comp } from '@yaks/graph'
+import type { Binding as Mail } from '@yaks/cloudflare-mail'
 import type { Dispatch } from '@yaks/platform/door'
 import { appStore } from './directory.ts'
 import { appArrived } from './app-texts.ts'
@@ -19,6 +20,7 @@ import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { SPACE } from './build-door.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import type { Update } from '@yaks/platform/operator-updates'
+import { plainAddress } from '@yaks/platform/open-script'
 import { alertsRow, pushRow } from '@yaks/notify/alerts'
 import { vapidKey } from '@yaks/push'
 import { browser } from '@yaks/push/testing'
@@ -297,8 +299,8 @@ test('a workflow decision given another person is asked of them', async () => {
   }, { label: 'the question asked of Bo' })
 })
 
-test('an app decision alerts its assignee and clears the push after they answer', async () => {
-  await using w = await workflow([], () => '')
+let onPhone = async (person: string) => {
+  let w = await workflow([], () => '')
   let received: Request[] = []
   let push = endpoints(globalThis).open((request) => {
     received.push(request)
@@ -308,9 +310,72 @@ test('an app decision alerts its assignee and clears the push after they answer'
   let phone = await browser(push.url)
   w.env.PUSH_VAPID_KEY = JSON.stringify(await vapidKey())
   await w.dir.apply({
-    entities: [alertsRow(ADA, 'push'), pushRow(ADA, phone.subscription)],
+    entities: [
+      ...person == ADA ? [] : [{ entity: { eid: person }, person: {} }],
+      alertsRow(person, 'push'),
+      pushRow(person, phone.subscription),
+    ],
   }, ADA_OWNS)
 
+  return {
+    ...w,
+    received,
+    notice: async (i: number) =>
+      JSON.parse((await phone.opened(received[i])).payload),
+  }
+}
+
+test('only the customer receives a review link, and their alert opens inside the asking app', async () => {
+  let customer = crypto.randomUUID()
+  await using w = await onPhone(customer)
+  let root = 'https://ada.yaks.app/cookbook/'
+  let page = root + 'studio/book/' + crypto.randomUUID()
+  let ask = () =>
+    w.apply([{
+      entity: { eid: crypto.randomUUID() },
+      task: {},
+      doc: { title: 'Review the book' },
+      decision: {
+        question:
+          `[External](https://example.com/) [Other](${root}../other/) [Review](${page})`,
+        choices: [{ label: 'Print' }, { label: 'Change' }],
+      },
+      filed: { assignee: customer },
+    }])
+  await ask()
+  await w.settled()
+  assertEquals(w.received.length, 1)
+  assertEquals(plainAddress((await w.notice(0)).url), page)
+  assertEquals((await w.updating()).updates.filter((u) => u.needs), [])
+  assertEquals(await w.dir.role(w.space, customer), null)
+  let letters: Parameters<Mail['send']>[0][] = []
+  w.env.MAIL = {
+    send: (letter) => {
+      letters.push(letter)
+      return Promise.resolve({ messageId: 'review' })
+    },
+  } satisfies Mail
+  await w.dir.apply({
+    entities: [
+      { entity: { eid: customer }, email: { address: 'customer@bot.yak.sh' } },
+      alertsRow(customer, 'email'),
+    ],
+  }, ADA_OWNS)
+  await ask()
+  await w.settled()
+  assertEquals(letters.map((l) => l.subject), ['Review the book'])
+  assertStringIncludes(String(letters[0].text), page)
+  assertEquals(String(letters[0].text).includes('/ada/updates'), false)
+
+  await w.dir.apply({ entities: [alertsRow(customer, 'updates')] }, ADA_OWNS)
+  await ask()
+  await w.settled()
+  assertEquals(w.received.length, 1)
+  assertEquals(letters.length, 1)
+})
+
+test('an app decision alerts its assignee and clears the push after they answer', async () => {
+  await using w = await onPhone(ADA)
   let question = 'A paid order waits. Print it?'
   await w.apply([{
     entity: { eid: crypto.randomUUID() },
@@ -321,14 +386,14 @@ test('an app decision alerts its assignee and clears the push after they answer'
   }])
   await w.settled()
   let [copy] = await w.questions()
-  assertEquals(received.length, 1)
-  let notice = JSON.parse((await phone.opened(received[0])).payload)
+  assertEquals(w.received.length, 1)
+  let notice = await w.notice(0)
   assertEquals(notice.body, question)
   assertEquals(new URL(notice.url).hash, `#u-${copy.entity.eid}`)
 
   await w.updating({ choose: copy.entity.eid, choice: 'Print' })
   await w.settled()
-  let closed = JSON.parse((await phone.opened(received[1])).payload)
+  let closed = await w.notice(1)
   assertEquals(closed.close, [copy.entity.eid])
 })
 

@@ -2,6 +2,8 @@
 // their Updates and told to them the way they chose (@yaks/notify/alerts
 // `delivered`). Keeping the notification and saying how it reaches them is
 // the host's (`Notifying`), so nothing here names a store.
+import { mentions, parse } from '@yaks/markdown/structural'
+import { appLink } from './app-link.ts'
 import type { Tool } from '@yaks/session'
 import { CallError } from '@yaks/tools/errors'
 
@@ -68,3 +70,13 @@ export let notificationSend = (notify: Notifying): Tool => ({
     )
   },
 })
+
+/** A customer outside the space answers on the page the question links
+ * to. Only the asking app's own pages can be alert destinations. */
+export let answerPage = (root: string, question: string) => {
+  for (let ref of mentions(parse(question))) {
+    if (ref.kind != 'link' || !ref.href.startsWith(root)) continue
+    let page = appLink(root, ref.href.slice(root.length))
+    if (page) return page
+  }
+}

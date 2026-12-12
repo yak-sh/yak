@@ -13,8 +13,8 @@ import {
   type FriendInvite,
   friendPermission,
   friendsStatus,
-  playLink,
 } from '@yaks/platform/app-friends'
+import { appLink } from '@yaks/platform/app-link'
 import { appStore, type Directory, url } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { ACROSS } from '@yaks/platform/door'
@@ -111,7 +111,7 @@ export let inviteFriend = async (
       'Allow this app to see your friends before inviting one.',
     )
   }
-  let link = playLink(url(space, { ...app, home: false }, env), path ?? '')
+  let link = appLink(url(space, { ...app, home: false }, env), path ?? '')
   if (!link) throw refuse('arguments', 'Choose a play link inside this app.')
   let { sendFriend } = await import('./friends.ts')
   await sendFriend(dir, { ...who, person }, {
