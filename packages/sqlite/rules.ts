@@ -18,6 +18,7 @@ import {
   type Row,
   rule,
 } from '@yaks/sql'
+import { scalar } from './jsonb.ts'
 import { overlay } from './overlay.ts'
 import { readingVocab } from './shape.ts'
 
@@ -59,7 +60,10 @@ export let matched = (
           p.makes ? null : String(row[`e${i}`])
         ),
         vars: Object.fromEntries(
-          plan.vars.map((name) => [name, row[`v_${name}`]]),
+          statement.variables.map(([name, tag]) => [
+            name,
+            scalar(tag, row[`v_${name}`]),
+          ]),
         ),
       }]
     })

@@ -150,9 +150,12 @@ type Affinity = 'text' | 'real' | 'integer' | 'blob'
 // column it stands beside. Every value here was lowered for that column
 // (`lower`), so the cast changes no value the column would have kept: a JSON
 // value's text becomes the binary JSON the column holds, which `json()` reads
-// the same.
+// the same. A binary property travels in the row as hex.
 let typed = (e: Expr, affinity: Affinity, json: boolean): Expr =>
-  cast(json ? fn('jsonb', e) : e, affinity)
+  cast(
+    json ? fn('jsonb', e) : affinity == 'blob' ? fn('unhex', e) : e,
+    affinity,
+  )
 
 let fromRow = (value: Expr) => from(select({ cols: [as(value, 'value')] }))
 let idPath = (id: Expr) => op('||', lit('$."'), id, lit('"'))
@@ -426,11 +429,12 @@ export let overlay = (
         let was = held.get(id) ?? {}
         return [[
           id,
-          ...cols.map((c) =>
-            c in patch
+          ...cols.map((c) => {
+            let value = c in patch
               ? lower(vocab, comp, c, patch[c], ids)
               : (was[c] ?? null) as Param
-          ),
+            return value instanceof Uint8Array ? value.toHex() : value
+          }),
         ]]
       }),
     )

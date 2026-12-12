@@ -208,6 +208,20 @@ export let binaryCases = async (make: () => Store): Promise<void> => {
     )
   })
 
+  let pending = match('.document.bytes=$bytes')
+  test('rule bindings preserve new and unchanged bytes in pending rows', async () => {
+    let [found] = await joins.tx((tx) =>
+      tx.bindings([pending], [
+        { entity: { eid: 'a' }, document: { title: 'changed' } },
+        { entity: { eid: 'd' }, document: { bytes: Uint8Array.of(254) } },
+      ], reads(pending, binaryVocab))
+    )
+    let byId = Object.fromEntries(
+      found.map((b) => [b.entities[0], b.vars.bytes]),
+    )
+    assertEquals(byId, { a: Uint8Array.of(0, 255), d: Uint8Array.of(254) })
+  })
+
   let visible = make()
   await put(visible, 'a', Uint8Array.of(0, 255))
   test('binary writes are visible in their transaction', async () => {

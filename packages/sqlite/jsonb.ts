@@ -21,7 +21,15 @@
 
 import type { And } from '@yaks/query'
 import type { Hop, Vocab } from '@yaks/vocab'
-import { type Expr, fn, lit, op, type Param, unpacked } from '@yaks/sql/core'
+import {
+  type Expr,
+  fn,
+  lit,
+  op,
+  type Param,
+  type Tag,
+  unpacked,
+} from '@yaks/sql/core'
 
 /** Whether `comp.prop` holds a JSON value. */
 export let isJsonb = (v: Vocab, comp: string, prop: string): boolean =>
@@ -39,14 +47,15 @@ export let jsonb = (e: Expr): Expr => fn('jsonb', e)
 
 // One value as read: a JSON column's text parsed back into its value, a
 // boolean's 0/1 as `false`/`true`, anything else as stored.
-let value = (v: Vocab, comp: string, prop: string, raw: unknown): unknown => {
-  let scalar = v.prop(comp, prop)?.scalar
-  return typeof raw == 'string' && scalar == 'jsonb'
+export let scalar = (tag: Tag | undefined, raw: unknown): unknown =>
+  typeof raw == 'string' && tag == 'jsonb'
     ? JSON.parse(raw)
-    : raw != null && scalar == 'bool'
+    : raw != null && tag == 'bool'
     ? !!Number(raw)
     : raw
-}
+
+let value = (v: Vocab, comp: string, prop: string, raw: unknown): unknown =>
+  scalar(v.prop(comp, prop)?.scalar, raw)
 
 /** A component row as read: absent SQL columns are omitted, each JSON column
  * is parsed back into its value, and booleans read as `true`/`false`. A null

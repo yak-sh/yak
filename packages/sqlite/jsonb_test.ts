@@ -5,7 +5,7 @@
 
 import { test } from '@yaks/testing'
 import { assertEquals, assertThrows } from '@std/assert'
-import { type Bundle, graph } from '@yaks/graph'
+import { type Bundle, graph, match, reads } from '@yaks/graph'
 import { kitchen, mem, PROJECTED, PROJECTED_ROW, RECIPE } from './testing.ts'
 import { storage } from './mod.ts'
 import { overlay } from './overlay.ts'
@@ -49,6 +49,24 @@ test('a projected boolean reads back as true or false', async () => {
   await s.tx((tx) => tx.patch([{ entity: { eid: 'r1' }, recipe: RECIPE }]))
   assertEquals(s.rows(PROJECTED), [PROJECTED_ROW])
 })
+
+let rule = match(
+  '.recipe.title=$title .recipe.tags=$tags .recipe.baked=$baked; ' +
+    '[.recipe.title=$title .recipe.meta=$meta .recipe.any=$any .recipe.vegan=$vegan]',
+)
+let row = { entity: { eid: 'r1' }, recipe: RECIPE }
+for (let pending of [true, false]) {
+  let { s } = kitchenStore()
+  if (!pending) await s.tx((tx) => tx.patch([row]))
+  test(`rule bindings read ${pending ? 'pending' : 'stored'} JSON and booleans at every level`, async () => {
+    let [[binding]] = await s.tx((tx) =>
+      tx.bindings([rule], pending ? [row] : [], reads(rule, kitchen))
+    )
+    let { title, tags, baked } = RECIPE
+    assertEquals(binding.vars, { title, tags, baked })
+    assertEquals(binding.collections?.[0].members[0].vars, RECIPE)
+  })
+}
 
 test('a string property holds what it was sent as a string', () => {
   let g = graph({ storage: kitchenStore().s, vocab: kitchen })

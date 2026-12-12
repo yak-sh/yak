@@ -246,15 +246,16 @@ let uncarry = (e: Expr, tag: Tag): Expr =>
 
 /**
  * A rule's match as one select: one `e<i>` column per pattern (its eid), one
- * `v_<name>` column per variable. Put an overlay's CTEs in its `with` to read
- * it against a batch.
+ * `v_<name>` column per variable. `variables` gives each name's type for
+ * decoding its column. JSON values project as text. Put an overlay's CTEs
+ * in its `with` to read it against a batch.
  */
 export let rule = (
   m: Plan,
   vocab: Vocab,
   opts: BindOpts = {},
   on: On = {},
-): Select | Compound => {
+): (Select | Compound) & { variables: [string, Tag][] } => {
   if (m.collections?.length) {
     throw new Error('a collection is evaluated by the storage adapter')
   }
@@ -464,10 +465,9 @@ export let rule = (
     let held = (s: Slot, which: 'sql' | 'read'): Expr => {
       let at = carried.get(s)
       if (!at) return raw(s[which])
-      return uncarry(
-        fn('json_extract', col('value', at.row), lit(`$[${at[which]}]`)),
-        s.tag,
-      )
+      let e = fn('json_extract', col('value', at.row), lit(`$[${at[which]}]`))
+      // Joins compare stored JSONB, but the driver reads its JSON text.
+      return which == 'read' && s.tag == 'jsonb' ? e : uncarry(e, s.tag)
     }
     let rows = new Map<number, string>()
     let sources: Source[] = []
@@ -575,7 +575,12 @@ export let rule = (
   //
   // Several patterns are anchored together, any one of them enough: one arm
   // for each, starting from it, their rows together.
-  if (!touched) return { ...arm(ordered(0)), ...with_ }
-  let arms = parts.map((_, k) => arm(ordered(k)))
-  return { ...unionAllWithin(arms) as Select | Compound, ...with_ }
+  let query = touched
+    ? unionAllWithin(parts.map((_, k) => arm(ordered(k)))) as Select | Compound
+    : arm(ordered(0))
+  return {
+    ...query,
+    ...with_,
+    variables: [...slots].map(([name, [s]]) => [name, s.tag]),
+  }
 }
