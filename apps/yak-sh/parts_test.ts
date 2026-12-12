@@ -4,7 +4,7 @@ import { cleanup, equal, lend, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { start } from './page.ts'
 import { partOf } from './parts.ts'
-import { ANCHORS, INSTALL, SECTIONS } from './site.ts'
+import { ADD, ANCHORS, INSTALL, SECTIONS } from './site.ts'
 
 test('a part body is its heading words, then prose, commands, files and items', () => {
   let body = [
@@ -42,6 +42,11 @@ test('the page draws its parts from the graph: numbered steps, the package list,
   Object.defineProperty(document, 'baseURI', { value: dir.href })
   cleanup(lend('document', document))
   let root = document.querySelector('#page')!
+  let hero = () =>
+    [...root.querySelectorAll(
+      '.Hero h1, .Hero .Lead p, .Hero code, .Hero .Hint',
+    )].map((el) => el.textContent!.replace(/\s+/g, ' ').trim())
+  let first = hero()
   let page = await start(root, {
     fetch: (path) => fetch(new URL(path, dir)),
     load: () => import('./views.ts'),
@@ -49,6 +54,7 @@ test('the page draws its parts from the graph: numbered steps, the package list,
     retry: 0,
   })
   let all = (s: string) => [...root.querySelectorAll(s)]
+  equal(hero(), first)
   equal(all('.Part .Bubble').map((b) => b.textContent), [
     '1',
     '2',
@@ -68,8 +74,9 @@ test('the page draws its parts from the graph: numbered steps, the package list,
     [...install.body.matchAll(/^### (.+)$/gm)].map((m) => m[1]),
   )
   equal(all('#install .Copy code')[0].textContent, `$ ${INSTALL}`)
+  equal(all('#packages .Copy code')[0].textContent, `$ ${ADD}`)
   equal(all('#packages details.Packages').length, 1)
-  equal(all('#packages .File_Bar').map((b) => b.textContent), ['main.ts'])
+  equal(all('#packages .File_Bar').map((b) => b.textContent), ['main.mjs'])
   equal(all('.Block dt').map((d) => d.textContent)[0], 'runs on')
   page.page.close()
 })

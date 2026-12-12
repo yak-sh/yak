@@ -30,21 +30,21 @@ let fence = (lang: string, ...lines: string[]) =>
 
 let packages: Post = {
   slug: 'yaks-packages',
-  title: 'The @yaks packages: 143 packages built on one graph',
+  title: 'How the @yaks packages fit together',
   description:
-    'How the 143 @yaks packages share one data model: entities, components and bundles in @yaks/graph, a vocabulary per package, storage given to the graph, and effects that run after a commit.',
+    'How @yaks/graph combines a vocabulary and a storage adapter, how packages define records, and how effects run after a commit.',
   date: '2026-12-01',
   body: [
-    'The yak repository holds 143 TypeScript packages under [`packages/`](' +
-    `${REPO}/tree/main/packages), each named \`@yaks/…\`. They share one data model, defined by @yaks/graph, and a package that keeps records declares their components in it. This post describes the model and counts the packages, components and effects built on it. Every figure comes from a command you can run in a checkout of the repository; each command is shown after a \`$\`, with its output below it.`,
+    'The yak CLI and yaks.app use the same data model. Packages such as @yaks/doc and @yaks/task define records, @yaks/graph handles reads and writes, and a storage adapter keeps the data in memory or in a database.',
+    `On December 1, 2026, [the repository](${REPO}/tree/${COUNTED}/packages) contained 143 TypeScript packages in the \`@yaks\` scope. The commands below show how to reproduce the counts in that checkout. The [package index](${MAIN}/packages/README.md) lists the packages on the main branch.`,
     fence(
       'sh',
       "$ git ls-files 'packages/*/package.json' | xargs jq -r .name | grep -c '^@yaks/'",
       '143',
     ),
     '## Entities, components and bundles',
-    "An **entity** is a record identified by its **eid**. It has no type of its own. A **component** is a named object of properties attached to an entity, such as `doc: { title, body }`, and what an entity is follows from the components it carries: a task is an entity with a `task` component, and it carries `doc` as well for its title and text. A **bundle** is one entity's components as a JSON object. Reads return bundles, and a write is a list of bundles, a **batch**, that `apply()` commits in one transaction.",
-    `[packages/README.md](${MAIN}/packages/README.md) opens with this example. It stores one document in memory and reads it back with a query:`,
+    "An **entity** is a record identified by its **eid**. It has no type of its own. A **component** is a named object of properties attached to an entity. For example, `task{}` marks an entity as a task and `doc{title, body}` holds its title and text. A **bundle** is one entity's components as a JSON object. Reads return bundles, and a write is a list of bundles, a **batch**, that `apply()` commits in one transaction.",
+    `[packages/README.md](${MAIN}/packages/README.md) includes this example of storing a document in memory and reading it back with a query.`,
     fence(
       'ts',
       "import { docDoc } from '@yaks/doc'",
@@ -61,9 +61,9 @@ let packages: Post = {
       `console.log(await g.read('.doc.title="Getting started"'))`,
     ),
     `The full set of terms is in [@yaks/graph's data model](${MAIN}/packages/graph/README.md#data-model).`,
-    '## A vocabulary per package',
-    `A **vocabulary** declares the components a graph accepts and the type of each property. A package ships its vocabulary as a \`vocab.json\` file beside its code: @yaks/doc declares \`doc\`, @yaks/task declares \`task\`, and an application passes the vocabularies of the packages it uses to \`loadVocab()\`. The format is described in [@yaks/vocab](${MAIN}/packages/vocab/README.md).`,
-    'There are 88 `vocab.json` files under `packages/`, and together they declare 464 distinct components:',
+    '## How packages declare components',
+    `A **vocabulary** declares the components a graph accepts and the type of each property. A package that defines components ships its vocabulary as a \`vocab.json\` file beside its code: @yaks/doc declares \`doc\`, @yaks/task declares \`task\`, and an application passes the vocabularies of the packages it uses to \`loadVocab()\`. The format is described in [@yaks/vocab](${MAIN}/packages/vocab/README.md).`,
+    'The 88 `vocab.json` files under `packages/` declared 464 distinct components.',
     fence(
       'sh',
       "$ git ls-files 'packages/*/vocab.json' | wc -l",
@@ -71,14 +71,14 @@ let packages: Post = {
       "$ git ls-files 'packages/*/vocab.json' | xargs jq -r '.[\"$defs\"] | to_entries[] | select(.value.component == true) | .key' | sort -u | wc -l",
       '464',
     ),
-    '## Storage is given to the graph',
-    "@yaks/graph's `package.json` lists six dependencies: @yaks/fp, @yaks/id, @yaks/match, @yaks/query, @yaks/trace and @yaks/vocab. None of them stores data. A graph is given a **storage** adapter when it is made, and the same code runs on each:",
+    '## Storage adapters',
+    'In that checkout, @yaks/graph depended on @yaks/fp, @yaks/id, @yaks/match, @yaks/query, @yaks/trace and @yaks/vocab. None of the six provides storage. You choose a **storage adapter** when you create a graph. The same queries and patches work with each adapter.',
     [
       `- [@yaks/ram](${MAIN}/packages/ram/README.md) holds bundles in a JavaScript \`Map\`, for tests and browser state.`,
       `- [@yaks/sqlite](${MAIN}/packages/sqlite/README.md) builds a SQLite schema from the vocabulary.`,
       `- [@yaks/d1](${MAIN}/packages/d1/README.md) stores the same schema in a Cloudflare D1 database.`,
     ].join('\n'),
-    'Since the graph depends on no adapter, a test can give it `ram()` and run in memory, and a server can give it SQLite. 91 of the 143 packages list @yaks/graph as a direct dependency:',
+    'Since the graph depends on no adapter, a test can give it `ram()` and run in memory, and a server can give it SQLite. At the time, 91 of the 143 packages listed @yaks/graph as a direct dependency.',
     fence(
       'sh',
       "$ git ls-files 'packages/*/package.json' | xargs jq -r 'select(.dependencies[\"@yaks/graph\"]) | .name' | wc -l",
@@ -86,7 +86,7 @@ let packages: Post = {
     ),
     '## Effects run after the commit',
     `Work that reaches outside the graph, such as sending mail or calling another service's API, is not part of a transaction. An **effect** is declared in a vocabulary with \`effect: true\` and names the changes that owe it a run, for example \`post_announce: { effect: true, created: ['post'] }\`. A **handler** registered with [@yaks/effects](${MAIN}/packages/effects/README.md) does the work after the batch commits. A handler that fails is reported, and the batch it followed stays committed.`,
-    'Since an effect is declared in the vocabulary, every process that loads the vocabulary knows what a commit owes. With the optional pool, runs are stored as `effect` components, so one process can claim and run work another process committed. The vocabularies declare 53 effects:',
+    'Since an effect is declared in the vocabulary, every process that loads the vocabulary knows what a commit owes. With the optional pool, runs are stored as `effect` components, so one process can claim and run work another process committed. The vocabularies in that checkout declared 53 distinct effects.',
     fence(
       'sh',
       "$ git ls-files 'packages/*/vocab.json' | xargs jq -r '.[\"$defs\"] | to_entries[] | select(.value.effect == true) | .key' | sort -u | wc -l",
@@ -95,7 +95,7 @@ let packages: Post = {
     '## Where the figures come from',
     `Each count above was taken at commit [\`${
       COUNTED.slice(0, 9)
-    }\`](${REPO}/tree/${COUNTED}). Run the commands in a later checkout and they count what is there then. [packages/README.md](${MAIN}/packages/README.md) describes the packages and links to their READMEs.`,
+    }\`](${REPO}/tree/${COUNTED}). Run the commands at the repository root with Git and jq installed.`,
   ].join('\n\n'),
 }
 
@@ -117,9 +117,9 @@ let watched: Post = {
     "A page that shows a list of records has to show it again when a record changes. In the @yaks packages the list is a **watch**: a query held open, with a `value` that is its current answer and a `subscribe()` that is called with each later answer. This post follows one write from `apply()` to a watch's listener, in one process with the graph in memory. Each step links to the source at commit [`" +
     TRACED.slice(0, 9) + '`](' + `${REPO}/tree/${TRACED}).`,
     '## The example',
-    'Save this as a file at the root of a checkout of [the repository](' +
+    'Save this as `watch.ts` at the root of a checkout of [the repository](' +
     REPO +
-    ') and run it with `deno run --no-check <file>`. It makes a graph that stores `note` components, watches the pinned notes, then makes four writes:',
+    ') and run it with `deno run --no-check watch.ts`. It creates a graph with `note{text, pinned}` records, watches the pinned notes, then makes four writes.',
     fence(
       'ts',
       "import { watches } from '@yaks/client'",
@@ -270,7 +270,7 @@ let nav = (base: string) =>
 <span class="Nav_Links"><a class="Nav_Link" href="${base}#install">Install</a>
 <a class="Nav_Link" href="${base}#yaks-app">Hosting</a>
 <a class="Nav_Link" href="https://yaks.app" target="_blank" rel="noopener">yaks.app</a>
-<a class="Nav_Link" href="https://jsr.io/@yaks">Packages</a>
+<a class="Nav_Link" href="${base}#packages">Packages</a>
 <a class="Nav_Link" href="${REPO}">GitHub</a>
 <a class="Nav_Link" href="${base}blog">Blog</a></span></nav>`
 

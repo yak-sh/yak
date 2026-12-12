@@ -8,7 +8,7 @@
 // canonical address. `install` is the script `curl … | sh` runs
 // (install.ts). The blog (blog.ts) is its index at `blog`, each post's page
 // at `blog/<slug>` and the post's Markdown at `blog/<slug>.md`.
-import { ANCHORS, SECTIONS } from './site.ts'
+import { ADD, ANCHORS, INSTALL, SECTIONS } from './site.ts'
 import { SCRIPT } from './install.ts'
 import {
   address,
@@ -98,9 +98,12 @@ let llms = (base: string) =>
     '',
     `> ${hero.body}`,
     '',
-    said('install'),
+    'Install the CLI with `' + INSTALL +
+    '`. Run `yak help` to see the commands.',
     '',
-    said('yaks-app'),
+    'Add the packages with `' + ADD + '`.',
+    '',
+    said('packages'),
     '',
     said('yak'),
     '',
@@ -129,19 +132,24 @@ let llms = (base: string) =>
       'Source',
       'the repository, Apache-2.0',
     ]),
-    link(['https://jsr.io/@yaks', 'Packages on JSR', 'every @yaks package']),
+    link([
+      'https://jsr.io/@yaks',
+      'Packages on JSR',
+      'published TypeScript packages',
+    ]),
     '',
   ].join('\n')
 
 let setup = (base: string) =>
   [
-    '# Set up yak and yaks.app',
+    '# Install yak and the @yaks packages',
     `> ${hero.body}`,
-    'This page is for an agent setting up yak and yaks.app, for itself or for the person it works for. Run each command as written, in order. Two steps need the person: signing in to yaks.app opens a page in their browser, and an agent such as Claude Code signs in to yaks.app in theirs. For those, tell them the one thing to open, click or paste.',
+    'Choose one installation method for the CLI or the packages. The local graph and the package example work without an account. Connecting to yaks.app is optional and requires signing in.',
     section(part('install')),
-    section(part('yaks-app')),
+    section(part('packages')),
     section(part('yak')),
     section(part('own-graph')),
+    section(part('yaks-app')),
     '## Read more',
     more(base).join('\n'),
     '',

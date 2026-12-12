@@ -134,7 +134,7 @@ let Hero: FunctionComponent<Ctx & { e: Bundle }> = ({ e }) =>
   h('header', { className: 'Hero', 'data-eid': e.entity.eid }, [
     h('p', { className: 'Kicker' }, [
       h('span', { className: 'Kicker_Dot' }),
-      ...words('the command line for yaks.app · open source'),
+      'open source · TypeScript',
     ]),
     h('h1', null, words(text(e, 'doc', 'title'))),
     h(
@@ -145,9 +145,9 @@ let Hero: FunctionComponent<Ctx & { e: Bundle }> = ({ e }) =>
     h(Copy, { line: INSTALL }),
     h('p', { className: 'Hint' }, [
       'Then run ',
-      h('code', null, 'yak start'),
-      ' in your project. ',
-      h('a', { href: '#install' }, 'Every step'),
+      h('code', null, 'yak help'),
+      '. ',
+      h('a', { href: '#install' }, 'Installation options'),
     ]),
   ])
 

@@ -70,6 +70,7 @@ export let FILES = [
   'outbox.ts',
   'docs.ts',
   'install.ts',
+  'yak.tar.gz',
   'packages.ts',
   'idle.ts',
   'signin.ts',
@@ -106,7 +107,9 @@ let reply = (subject: string, words: string) =>
  * window is what the session is given. */
 let session = (persona: string) => '```session\n' + persona + '\n```'
 
-export let INSTALL = `curl -fsSL ${INSTALLER} | sh`
+export let INSTALL = 'npm install -g https://yak.sh/yak.tar.gz'
+export let ADD = 'npm install @yaks/doc @yaks/graph @yaks/ram @yaks/vocab'
+export let SHELL = `curl -fsSL ${INSTALLER} | sh`
 /** yak's own installer, asking jsr.io for the newest release, even one
  * published today: Deno otherwise keeps the release it found before. */
 export let UPDATE =
@@ -142,60 +145,116 @@ export let SECTIONS: Section[] = [
     eid: HERO,
     pane: '68496d50-1f05-4653-a937-2bd2f96455c9',
     view: 'Hero',
-    title: 'Build and host web apps on yaks.app with Claude Code or Codex.',
+    title: 'The yak CLI and the @yaks packages',
     body:
-      '`yak` signs you in to yaks.app, connects your agent to it, and runs its tasks on your machine with your own Claude or Codex subscription.',
+      'Run `yak` to manage tasks, query your local graph and share it with agents over MCP. Build the same graph into your own app with the `@yaks` TypeScript packages.',
   },
   {
     eid: INSTALL_PART,
     pane: '156e61d0-9281-41ac-a1b3-19aa77f1c2be',
     view: 'Part',
-    title: 'Install yak, then start it in your project.',
+    title: 'Install the yak CLI',
     body: part(
-      'yak runs on [Deno](https://deno.com). The installer installs Deno first where it is missing, then puts `yak` on your PATH, at one release with every package it loads.',
-      '### Install yak',
+      'Use Node.js 22 or later on macOS or Linux (glibc 2.38 or later), on x64 or Arm64. The npm package includes Deno and SQLite. The first command downloads the CLI and its plugins from JSR.',
+      '### Install with npm',
       sh(INSTALL),
-      'It installs the newest release at least a day old, since Deno waits a day for a new one. To update to the newest, even one published today:',
+      'Or use pnpm with its global bin directory on your PATH.',
+      sh('pnpm add -g https://yak.sh/yak.tar.gz'),
+      '### Check the installation',
+      sh('yak help'),
+      'Run `yak init` to create a local graph. You can also use the packages directly without installing the CLI.',
+      '### Alternative for Deno users',
+      'With [Deno](https://deno.com) 2.9 or later and a system SQLite library with JSONB support (3.45 or later), install directly from JSR. Make sure `~/.deno/bin` is on your PATH.',
+      sh('deno run -A jsr:@yaks/cli/install'),
+      'Deno normally selects a release at least a day old. To update a JSR installation to the latest release, run',
       sh(UPDATE),
-      '### Start it in your project',
-      sh('cd ~/code/my-app', 'yak start'),
-      "It opens yaks.app in your browser to sign in, and the terminal carries on once you have. It adds yaks.app's tools to the `claude` and `codex` it finds, as the MCP server `yaks`. Then it keeps a runner going on this machine, which runs the sessions your space asks of it with your own Claude or Codex, each in a worktree of this checkout.",
-      '### Hand your agent a task',
+      'The shell installer can also install Deno for you.',
+      sh(SHELL),
+    ),
+  },
+  {
+    eid: PACKAGES,
+    pane: '7a2d5e8f-1c4b-4e93-a6d0-2f8b9c7e1d45',
+    view: 'Part',
+    title: 'Add @yaks packages to a project',
+    body: part(
+      '`@yaks/graph` applies changes and answers queries. `@yaks/doc` defines the `doc{title, body}` component and `@yaks/vocab` loads its definition. Choose `@yaks/ram` for in-memory storage or `@yaks/sqlite` for a local database. The CLI combines these packages with plugins such as `@yaks/task`.',
+      '### Install from npm',
+      sh(ADD),
+      'Or use pnpm.',
+      sh('pnpm add @yaks/doc @yaks/graph @yaks/ram @yaks/vocab'),
+      'For a Deno project, use JSR instead.',
       sh(
-        "yak task new 'Add a sign-up page'",
-        "yak session spawn T-1 --provider 'claude on my-laptop'",
+        'deno add jsr:@yaks/doc jsr:@yaks/graph jsr:@yaks/ram jsr:@yaks/vocab',
       ),
-      'The task is kept in your space on yaks.app, and the session runs on your machine. Its transcript and its report go back to the space, where every later session can read them.',
-      '### Put an app online',
-      sh(
-        'yak app_new --slug notes --title Notes',
-        'yak app_files --app notes --path index.html --content @index.html',
-        'yak app_deploy --app notes',
+      '### Store and query a document',
+      'Save this example as `main.mjs`. It creates an in-memory graph, writes a document and reads it back by title.',
+      code(
+        'main.mjs',
+        "import { docDoc } from '@yaks/doc'",
+        "import { graph } from '@yaks/graph'",
+        "import { ram } from '@yaks/ram'",
+        "import { loadVocab } from '@yaks/vocab'",
+        '',
+        'let vocab = loadVocab([docDoc])',
+        'let g = graph({ storage: ram(vocab), vocab })',
+        'await g.apply([{',
+        '  entity: { eid: crypto.randomUUID() },',
+        "  doc: { title: 'Getting started', body: 'A document stored as components.' },",
+        '}])',
+        `console.log(await g.read('.doc.title="Getting started"'))`,
       ),
-      'With an `index.html` in this folder, these make the app, write that file as its page, and put it online at `yourname.yaks.app/notes`. Your agent calls the same tools.',
-      '### Or push it with Git',
-      sh(
-        'git clone https://yourname.yaks.app/.git',
-        'git push origin HEAD:main',
-      ),
-      'Your space is a Git repository with each app under `apps/<slug>/`, and a push to `main` releases the apps it changes. `yak` hands Git a short-lived sign-in when it asks.',
-      '### See what broke',
-      sh('yak app_errors --app notes'),
-      "Lists the failures your app's visitors hit, for you or your agent to fix.",
-      '### Connect an agent yourself',
-      sh(
-        'yak auth yaks.app',
-        'claude mcp add --transport http --scope user yaks https://yaks.app/mcp',
-        'codex mcp add yaks --url https://yaks.app/mcp',
-      ),
-      '`yak start` adds the server to both for you. Where you only want the tools, `yak auth yaks.app` signs this terminal in, and each agent signs in on its own: `/mcp` in Claude Code, then **Authenticate**, or `codex mcp login yaks`. [The setup page for each agent](https://yaks.app/agent) has the steps for Cursor, VS Code, Claude and ChatGPT too.',
+      'Run `node main.mjs` with Node.js 22 or later, or `deno run main.mjs` with Deno. The result is an array with one document titled **Getting started**.',
+      '### Package reference',
+      'Read [how the packages fit together](blog/yaks-packages) or browse the [package index](https://github.com/yak-sh/yak/blob/main/packages/README.md) for individual READMEs.',
+      packages(),
+    ),
+  },
+  {
+    eid: '8d0c64a5-4f1e-4b8e-9a51-0c3e2f6a7b19',
+    pane: 'c2f4e0a1-3b6d-4f7e-8a90-5d1c2b3e4f60',
+    view: 'Part',
+    title: 'yak is a command line for the tools your graph declares.',
+    body: part(
+      'A config names a SQLite file and a list of plugins. The CLI turns the tools those plugins declare into commands. For example, `@yaks/task` provides `yak task list`. With `yak serve`, agents can call tools over the Model Context Protocol (MCP).',
+      [
+        "- **Every tool is a command.** Its arguments and help come from the tool's input schema, so a new tool needs no new release of yak.",
+        '- **No server needed.** A command opens the graph in its own process, runs one tool and exits.',
+        '- **Every call is recorded.** A call from you and a call from an agent go through the same checks, rules and effects, and each is kept in the graph.',
+        '- **`yak serve` answers HTTP.** The browse app at `/`, the tools for agents at `/mcp`, and `/query` and `/apply` for programs, on this machine only.',
+        '- **Your agents join it.** `yak hooks install` makes each Claude Code session an entity in the graph, told the tasks it holds when it starts. Any MCP client can call the tools at `/mcp`.',
+        '- **Other graphs too.** `--config` opens the graph another config names, and `--host` calls the graph on another machine.',
+      ].join('\n'),
+    ),
+  },
+  {
+    eid: OWN,
+    pane: '2a6f9d4e-8b13-4c70-95e2-7d1c3b8a6f05',
+    view: 'Part',
+    title: 'Run your own graph on your own machine.',
+    body: part(
+      '`yak` keeps a graph of its own in a SQLite file, with no account anywhere. Use `--host yaks.app` to target your hosted space explicitly.',
+      '### Start your graph',
+      sh('yak init'),
+      "It writes `~/.yak/yak.json`, with the graph's SQLite file beside it, and never replaces a config that is already there.",
+      '### Add a task, and list them',
+      sh("yak task new 'Add the sign-up page'", 'yak task list'),
+      '### Browse it in a terminal',
+      sh('yak browse', 'yak browse T-2'),
+      "Use the task number from `yak task list` in place of `T-2`. This opens [@yaks/browse](https://github.com/yak-sh/yak/tree/main/packages/browse) on your graph in this terminal: your tasks at home, and with an id, that entity's page.",
+      '### Open it in a browser',
+      sh('yak serve'),
+      'Serves the graph at `http://127.0.0.1:8787`, on this machine only, until you stop it: the same app at `/` to read and edit it, `/mcp` for agents and `/query` for programs.',
+      '### Bring your agents',
+      sh('yak hooks install'),
+      "Each Claude Code session becomes a session entity in the graph. Any MCP client can call the graph's tools at `http://127.0.0.1:8787/mcp`.",
     ),
   },
   {
     eid: YAKS_APP,
     pane: '0b6f3e2a-8d41-4c57-9a1e-6c2d7f9b3a84',
     view: 'Part',
-    title: 'Your space on yaks.app keeps the work, and your machine does it.',
+    title: 'Connect to yaks.app',
     body: part(
       'yaks.app builds, hosts and shares web apps. Signing in gives you a space there: your apps, at addresses like `yourname.yaks.app/notes`, and everything your agents need to keep working on them.',
       [
@@ -206,6 +265,41 @@ export let SECTIONS: Section[] = [
         '- **Errors.** A failure a visitor hits in one of your apps is kept for you, and `yak app_errors` lists them.',
         '- **Sandboxes.** `yak sandbox_shell` runs commands in a private Linux container in your space, for a build or tests.',
       ].join('\n'),
+      '### Start it in your project',
+      'In a Git checkout on macOS or Linux, with Claude Code or Codex installed, run',
+      sh('yak start'),
+      "It opens yaks.app in your browser to sign in, and the terminal carries on once you have. It adds yaks.app's tools to the `claude` and `codex` it finds, as the MCP server `yaks`. Then it keeps a runner going on this machine, which runs the sessions your space asks of it with your own Claude or Codex, each in a worktree of this checkout.",
+      '### Hand your agent a task',
+      sh(
+        "yak --host yaks.app task new 'Add a sign-up page'",
+        "yak --host yaks.app session spawn T-1 --provider 'claude on my-laptop'",
+      ),
+      'Replace `T-1` with the returned task number and `my-laptop` with your machine name. The task is kept in your space on yaks.app, and the session runs on your machine. Its transcript and its report go back to the space, where every later session can read them.',
+      '### Put an app online',
+      sh(
+        'yak app_new --slug notes --title Notes',
+        'yak app_files --app notes --path index.html --content @index.html',
+        'yak app_deploy --app notes',
+      ),
+      'With an `index.html` in this folder, these make the app, write that file as its page, and put it online at `yourname.yaks.app/notes`. Your agent calls the same tools.',
+      '### Or push it with Git',
+      sh(
+        'git clone https://yourname.yaks.app/.git my-space',
+        'cd my-space',
+        '# Edit files under apps/<slug>/ and commit your changes.',
+        'git push origin HEAD:main',
+      ),
+      'Replace `yourname` with your space name. Your space is a Git repository with each app under `apps/<slug>/`, and a push to `main` releases the apps it changes. `yak` hands Git a short-lived sign-in when it asks.',
+      '### See what broke',
+      sh('yak app_errors --app notes'),
+      "Lists the failures your app's visitors hit, for you or your agent to fix.",
+      '### Connect an agent yourself',
+      sh(
+        'yak auth yaks.app',
+        'claude mcp add --transport http --scope user yaks https://yaks.app/mcp',
+        'codex mcp add yaks --url https://yaks.app/mcp',
+      ),
+      '`yak start` adds the server to both for you. Where you only want the tools, `yak auth yaks.app` signs this terminal in, and each agent signs in on its own: `/mcp` in Claude Code, then **Authenticate**, or `codex mcp login yaks`. [The setup page for each agent](https://yaks.app/agent.md) has the steps for Cursor, VS Code, Claude and ChatGPT too.',
     ),
   },
   {
@@ -222,7 +316,7 @@ export let SECTIONS: Section[] = [
     eid: LEDE,
     pane: '5d0a3f8c-7e21-4b96-a4c3-1f8e2d6b9a70',
     view: 'Lede',
-    title: 'Under it all is one graph that you and your agents share.',
+    title: 'Interactive graph walkthrough',
     body:
       "Your tasks, memories and sessions on yaks.app, and each app's data, are entities in a graph built from the open-source `@yaks` packages. Scroll to run each step in this tab and see what it adds to the graph.",
   },
@@ -232,7 +326,7 @@ export let SECTIONS: Section[] = [
     view: 'Step',
     title: 'Everything in the graph is an entity.',
     body: [
-      "The graph is one database, here a SQLite file, that you and your agents share. Everything in it is an **entity**: an id, its **eid**, and the components it carries. A **component** is one named set of properties, written `name{property, …}`: `doc{title, body}` holds text, and `task{}`, a component with no properties, makes an entity a piece of work. An entity has no type of its own; its components make it what it is. This page brings in yak's ideas one at a time, and each comes with an example: a business you start, whose product your agents build. The tasks, letters and memories in the example are not ideas of yak itself. Each is a set of components that one of the `@yaks` packages declares. In the example, `task new` writes an entity with `doc{title}` and `task{}`, and the graph gives it a short number for people to type, T-1.",
+      "This demo keeps the graph in memory in your tab. The CLI uses a local SQLite file. Everything in it is an **entity**: an id, its **eid**, and the components it carries. A **component** is one named set of properties, written `name{property, …}`: `doc{title, body}` holds text, and `task{}`, a component with no properties, makes an entity a piece of work. An entity has no type of its own; its components make it what it is. This page brings in yak's ideas one at a time, and each comes with an example: a business you start, whose product your agents build. The tasks, letters and memories in the example are not ideas of yak itself. Each is a set of components that one of the `@yaks` packages declares. In the example, `task new` writes an entity with `doc{title}` and `task{}`, and the graph gives it a short number for people to type, T-1.",
       sh(
         '# A task for an agent: the sign-up page',
         "yak task new 'Add the sign-up page'",
@@ -395,83 +489,12 @@ export let SECTIONS: Section[] = [
     ].join('\n\n'),
   },
   {
-    eid: '8d0c64a5-4f1e-4b8e-9a51-0c3e2f6a7b19',
-    pane: 'c2f4e0a1-3b6d-4f7e-8a90-5d1c2b3e4f60',
-    view: 'Part',
-    title: 'yak is a command line for the tools your graph declares.',
-    body: part(
-      'A config names a SQLite file and a list of plugins. Each plugin is an `@yaks` package, and every tool it declares is a `yak` command and an MCP tool.',
-      [
-        "- **Every tool is a command.** Its arguments and help come from the tool's input schema, so a new tool needs no new release of yak.",
-        '- **No server needed.** A command opens the graph in its own process, runs one tool and exits.',
-        '- **Every call is recorded.** A call from you and a call from an agent go through the same checks, rules and effects, and each is kept in the graph.',
-        '- **`yak serve` answers HTTP.** The browse app at `/`, the tools for agents at `/mcp`, and `/query` and `/apply` for programs, on this machine only.',
-        '- **Your agents join it.** `yak hooks install` makes each Claude Code session an entity in the graph, told the tasks it holds when it starts. Any MCP client can call the tools at `/mcp`.',
-        '- **Other graphs too.** `--config` opens the graph another config names, and `--host` calls the graph on another machine.',
-      ].join('\n'),
-    ),
-  },
-  {
-    eid: OWN,
-    pane: '2a6f9d4e-8b13-4c70-95e2-7d1c3b8a6f05',
-    view: 'Part',
-    title: 'Run your own graph on your own machine.',
-    body: part(
-      "The same `yak` keeps a graph of its own in a SQLite file, with no account anywhere. A command your own graph doesn't declare still goes to yaks.app.",
-      '### Start your graph',
-      sh('yak init'),
-      "It writes `~/.yak/yak.json`, with the graph's SQLite file beside it, and never replaces a config that is already there.",
-      '### Add a task, and list them',
-      sh("yak task new 'Add the sign-up page'", 'yak task list'),
-      '### Browse it in a terminal',
-      sh('yak browse', 'yak browse T-1'),
-      "Opens [@yaks/browse](https://github.com/yak-sh/yak/tree/main/packages/browse) on your graph in this terminal: your tasks at home, and with an id, that entity's page.",
-      '### Open it in a browser',
-      sh('yak serve'),
-      'Serves the graph at `http://127.0.0.1:8787`, on this machine only, until you stop it: the same app at `/` to read and edit it, `/mcp` for agents and `/query` for programs.',
-      '### Bring your agents',
-      sh('yak hooks install'),
-      "Each Claude Code session becomes a session entity in the graph. Any MCP client can call the graph's tools at `http://127.0.0.1:8787/mcp`.",
-    ),
-  },
-  {
-    eid: PACKAGES,
-    pane: '7a2d5e8f-1c4b-4e93-a6d0-2f8b9c7e1d45',
-    view: 'Part',
-    title: 'Use the packages on their own.',
-    body: part(
-      'yak and yaks.app are built from open-source TypeScript packages on [JSR](https://jsr.io/@yaks). Many build on others, and each README says what it exports, how to set it up and where it stops.',
-      packages(),
-      '### The same graph in your own code',
-      'This example keeps a document in memory and reads it back with a query. `@yaks/sqlite` keeps the same data in a file.',
-      sh(
-        'deno add jsr:@yaks/doc jsr:@yaks/graph jsr:@yaks/ram jsr:@yaks/vocab',
-      ),
-      code(
-        'main.ts',
-        "import { docDoc } from '@yaks/doc'",
-        "import { graph } from '@yaks/graph'",
-        "import { ram } from '@yaks/ram'",
-        "import { loadVocab } from '@yaks/vocab'",
-        '',
-        'let vocab = loadVocab([docDoc])',
-        'let g = graph({ storage: ram(vocab), vocab })',
-        'await g.apply([{',
-        '  entity: { eid: crypto.randomUUID() },',
-        "  doc: { title: 'Getting started', body: 'A document stored as components.' },",
-        '}])',
-        `console.log(await g.read('.doc.title="Getting started"'))`,
-      ),
-      'Run it with `deno run main.ts`. In a Node project, add the packages with `npx jsr add`.',
-    ),
-  },
-  {
     eid: 'f4a8c2d6-9b3e-4d71-8c05-6e2a1b9f7d38',
     pane: 'b9e1d3c7-5a2f-4b86-9e04-8c6d2a1f3e57',
     view: 'Block',
     title: 'yak.sh',
     body: [
-      'The yak command line for yaks.app, and the @yaks packages.',
+      'The yak CLI and the @yaks packages',
       '- runs on: [Deno](https://deno.com)',
       '- hosts on: [yaks.app](https://yaks.app)',
       '- license: Apache-2.0',
@@ -514,9 +537,9 @@ let rows = (): Bundle[] => [
   ]),
 ]
 
-// An image is not text, so it has no contents to keep, and reading it would
+// A binary file is not text, so it has no contents to keep, and reading it would
 // only fetch its bytes on every visit.
-let image = (path: string) => /\.(png|jpg|webp)$/.test(path)
+let binary = (path: string) => /\.(png|jpg|webp|gz)$/.test(path)
 
 let file = (path: string) => ({
   entity: { eid: fileOf(SITE, path) },
@@ -529,13 +552,13 @@ export let fileList = () => FILES.map(file)
 type Source = ReturnType<typeof file> & { content?: { body: string } }
 
 /** The files, read with `fetch` from where the page is served: text keeps
- * its contents as `content{body}`, and an image is listed unread. */
+ * its contents as `content{body}`, and a binary file is listed unread. */
 export let files = async (
   fetch: (path: string) => Promise<Response>,
 ): Promise<Source[]> =>
   await Promise.all(FILES.map(async (path) => {
     let row = file(path)
-    if (image(path)) return row
+    if (binary(path)) return row
     let res = await fetch(path).catch(() => null)
     if (!res?.ok) return row
     return { ...row, content: { body: await res.text() } }

@@ -3,7 +3,7 @@ import { equal, match, test } from '@yaks/testing'
 import { fences } from '@yaks/testing/examples'
 import * as io from '@yaks/file/io'
 import worker from './worker.ts'
-import { INSTALL, SECTIONS } from './site.ts'
+import { ADD, INSTALL, SECTIONS, SHELL } from './site.ts'
 import { INSTALLER } from './install.ts'
 import { POSTS } from './blog.ts'
 
@@ -21,7 +21,7 @@ let get = async (url: string, headers: HeadersInit = {}) => {
 test('llms.txt says what yak is and links pages the site answers', async () => {
   let { status, type, text } = await get('https://yak.sh/llms.txt')
   equal([status, type], [200, 'text/plain; charset=utf-8'])
-  match(text, /^# yak\.sh\n\n> `yak` signs you in to yaks\.app/)
+  for (let command of [INSTALL, ADD]) equal(text.includes(command), true)
   let own = [...text.matchAll(/\]\((https:\/\/yak\.sh\/[^)]*)\)/g)]
     .map((m) => m[1])
   equal(own, [
@@ -48,12 +48,13 @@ test('setup.md holds the steps from installing yak to an app online', async () =
   for (
     let line of [
       INSTALL,
+      ADD,
       'yak start',
       'yak auth yaks.app',
       'yak app_deploy',
       'yak init',
     ]
-  ) match(text, new RegExp(`\n${line}`))
+  ) match(text, new RegExp(`\n${RegExp.escape(line)}`))
   match(text, /https:\/\/yaks\.app\/agent\.md/)
 })
 
@@ -195,7 +196,7 @@ test('opening an agent document in a browser wraps its source without changing t
 })
 
 test('the install line fetches a shell script that installs yak from jsr.io', async () => {
-  match(INSTALL, new RegExp(`^curl -fsSL ${RegExp.escape(INSTALLER)} \\| sh$`))
+  match(SHELL, new RegExp(`^curl -fsSL ${RegExp.escape(INSTALLER)} \\| sh$`))
   let { status, type, text } = await get(INSTALLER)
   equal([status, type], [200, 'text/plain; charset=utf-8'])
   match(text, /^#!\/bin\/sh\n/)
