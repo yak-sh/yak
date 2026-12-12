@@ -320,6 +320,71 @@ export class Shelf extends Durable {
 }
 ```
 
+## Hosting a server on yaks.app
+
+Use `@yaks/durable-object/server` in the app worker. Each installation gets one
+private SQLite graph. The server runs the configured plugins' hooks, rules and
+effects there. The app's HTTP routes and its MCP commands reach that same graph.
+The raw graph endpoints such as `/query` and `/apply` stay private.
+
+Bundle the worker with its plugin modules and the config used locally. The
+following entry point assumes the deployment supplies the worker bindings and
+the app publishes `commands` in its [vocabulary](https://yaks.app/docs/code.md).
+
+```ts ignore
+import { mount, type Namespace, server } from '@yaks/durable-object/server'
+import { commands, config } from './config.ts'
+import * as vocab from './vocab.ts'
+import * as graph from './graph.ts'
+import * as effects from './effects.ts'
+import * as tools from './tools.ts'
+import * as routes from './routes.ts'
+
+export const Server = server(config, {
+  shelf: { vocab, graph, effects, tools, routes },
+}, { commands })
+
+export default {
+  fetch(request: Request, env: { SERVER: Namespace }) {
+    return mount(env.SERVER, request)
+  },
+}
+```
+
+Bind the exported class in the app's `wrangler.json`. The migration creates the
+SQLite object class. Keep this entry on later deploys.
+
+```json
+{
+  "main": "worker.js",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "SERVER", "class_name": "Server" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Server"] }]
+}
+```
+
+The server supplies facets for `@yaks/kernel`, `@yaks/provenance`,
+`@yaks/tools`, `@yaks/effects`, `@yaks/api` and `@yaks/mcp` when the config
+names them. Pass the remaining plugins by name. The API serves plugin routes
+relative to the app's mount path. MCP uses yaks.app's authenticated endpoint.
+Each command names its tool and declares a POST path in `worker`. That path
+enforces the command's `floor` even on direct HTTP requests. Use `mount` behind
+yaks.app's worker entry point, which verifies the caller and sets the identity
+and role headers.
+
+- `options(name, defaults, env)` supplies plugin options from object bindings.
+  Use `artifacts: env => objectBlobs(env.FILES_BUCKET)` with an R2 bucket for
+  binary files.
+- `start(host, env)` runs whenever the object opens. To import existing data
+  once, pass `seed: async () => data` to `mount` and
+  `seed: async (host, data, env) => …` to `server`. The worker can read the
+  app's files and store and send a JSON snapshot. The object records completion
+  after the import succeeds. Make the import safe to repeat if interrupted.
+- `work: { passes: 1, page: 10 }` limits each alarm to one pass over ten
+  candidates. Pending effects run on another alarm.
+
 ## Hibernation, and why `wake()`
 
 A socket accepted with `ctx.acceptWebSocket` can remain connected while the

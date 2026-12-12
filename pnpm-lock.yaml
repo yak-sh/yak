@@ -1901,6 +1901,12 @@ importers:
       '@yaks/host':
         specifier: 0.2.36
         version: link:../host
+      '@yaks/kernel':
+        specifier: 0.2.36
+        version: link:../kernel
+      '@yaks/provenance':
+        specifier: 0.2.36
+        version: link:../provenance
       '@yaks/secrets':
         specifier: 0.2.36
         version: link:../secrets
@@ -1910,6 +1916,9 @@ importers:
       '@yaks/sqlite':
         specifier: 0.2.36
         version: link:../sqlite
+      '@yaks/tools':
+        specifier: 0.2.36
+        version: link:../tools
       '@yaks/trace':
         specifier: 0.2.36
         version: link:../trace

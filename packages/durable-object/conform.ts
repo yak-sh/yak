@@ -17,6 +17,7 @@ import type { Hibernation, Wire } from './sockets.ts'
 import type { Sockets } from './sockets.ts'
 import { Durable, sockets, type Spec, storage } from './mod.ts'
 import type { Vocab } from '@yaks/vocab'
+import type { Namespace } from './server.ts'
 import type { Subs } from '@yaks/api'
 
 let state = null as unknown as DurableObjectState
@@ -41,3 +42,6 @@ let _live = (subs: Subs): Sockets => sockets(subs, state)
 
 // The object class takes the runtime's own state.
 let _object = (spec: Spec) => new Durable(state, spec)
+
+// The app's local class binding forwards a worker request to one named object.
+let _namespace: Namespace = null as unknown as DurableObjectNamespace

@@ -77,22 +77,9 @@ let closer = (a: Route, b: Route) => {
   return a.path.length >= b.path.length
 }
 
-/**
- * The host's one request handler: each plugin's route, and this package's
- * three endpoints, behind every plugin's filter. A filter that throws answers
- * the request with that refusal, and nothing past it runs: a `/ws` upgrade it
- * refuses (a `Refused`) opens, and answers each subscription with it. An
- * answer at 500 or over, from a route, a filter or a door, goes to
- * `host.report` with a `request` bundle named by its route (./request.ts
- * `served`).
- *
- * The route that names the path most closely wins, whichever plugin listed it:
- * literals, then patterns, then prefixes, with longer prefixes first and
- * plugin order between equals. `/apply`, `/query` and `/ws` are exact paths, so a plugin's
- * catch-all (`/*`) answers only what nothing else claims. A request no route
- * claimed goes to the doors, which refuse anything they do not serve.
- */
-export let handler = (host: Hosting, options: {
+type Options = {
+  /** Expose the raw graph API alongside plugin routes (default true). */
+  doors?: boolean
   /** Time between store revision checks, in ms (default 1000). */
   every?: number
   /** Schedule a revision check and return its cancellation function. */
@@ -102,10 +89,9 @@ export let handler = (host: Hosting, options: {
   /** A path the doors answer under as well as at the root (`/api`, where a
    * page's `./api/` client finds its store). */
   under?: string
-} = {}): Handler => {
-  let under = options.under
-  let upgrade = options.upgrade ?? denoUpgrade
-  let routes = host.routes
+}
+
+let graphDoor = (host: Hosting, options: Options, report?: Report) => {
   let graph = host.graph
   // One registry, fed twice: its own graph's `effect` phase for what this host
   // commits, and the host's feed for what every other process or thread
@@ -144,6 +130,34 @@ export let handler = (host: Hosting, options: {
     }
     cancel = timer(look, options.every ?? 1000)
   }
+  return api({
+    graph,
+    authenticate: host.who,
+    subs,
+    report,
+    upgrade: options.upgrade ?? denoUpgrade,
+    under: options.under,
+  })
+}
+
+/**
+ * The host's one request handler: each plugin's route, and this package's
+ * three endpoints, behind every plugin's filter. A filter that throws answers
+ * the request with that refusal, and nothing past it runs: a `/ws` upgrade it
+ * refuses (a `Refused`) opens, and answers each subscription with it. An
+ * answer at 500 or over, from a route, a filter or a door, goes to
+ * `host.report` with a `request` bundle named by its route (./request.ts
+ * `served`).
+ *
+ * The route that names the path most closely wins, whichever plugin listed it:
+ * literals, then patterns, then prefixes, with longer prefixes first and
+ * plugin order between equals. `/apply`, `/query` and `/ws` are exact paths, so a plugin's
+ * catch-all (`/*`) answers only what nothing else claims. A request no route
+ * claimed goes to the doors, which refuse anything they do not serve.
+ */
+export let handler = (host: Hosting, options: Options = {}): Handler => {
+  let under = options.under
+  let routes = host.routes
   let report: Report | undefined = host.report
     ? (request, error) => {
       void host.report!(error ?? 'HTTP request failed', {
@@ -152,14 +166,9 @@ export let handler = (host: Hosting, options: {
       })
     }
     : undefined
-  let door = api({
-    graph,
-    authenticate: host.who,
-    subs,
-    report,
-    upgrade,
-    under,
-  })
+  let door = options.doors === false
+    ? undefined
+    : graphDoor(host, options, report)
   let claimed = (request: Request): Route | undefined => {
     let path = new URL(request.url).pathname
     let route = routes.filter((r) => routed(r, request.method, path))
@@ -167,14 +176,16 @@ export let handler = (host: Hosting, options: {
         (best, r) => best && closer(best, r) ? best : r,
         undefined,
       )
-    return route && (exact(route) || !DOORS.includes(pathOf(request, under)))
+    return route &&
+        (!door || exact(route) || !DOORS.includes(pathOf(request, under)))
       ? route
       : undefined
   }
   let filters = host.filters ?? []
   let routeOf = (request: Request) => {
     let path = pathOf(request, under)
-    return claimed(request)?.path ?? (DOORS.includes(path) ? path : undefined)
+    return claimed(request)?.path ??
+      (door && DOORS.includes(path) ? path : undefined)
   }
   // Whatever a request starts, a read on another thread too, answers the
   // route it came through and the page that sent it (@yaks/graph/asker).
@@ -188,13 +199,17 @@ export let handler = (host: Hosting, options: {
       for (let f of filters) await f(request)
     } catch (error) {
       // A socket hears its refusal on the socket, where its client reads it.
-      if (!(error instanceof Refused) || !socketing(request, under)) throw error
-      let { socket, response } = upgrade(request)
+      if (!door || !(error instanceof Refused) || !socketing(request, under)) {
+        throw error
+      }
+      let { socket, response } = (options.upgrade ?? denoUpgrade)(request)
       refusing(socket, error)
       return response
     }
     let route = claimed(request)
-    if (!route) return door(request)
+    if (!route) {
+      return door ? door(request) : new Response(null, { status: 404 })
+    }
     let answered = await route.handle(request)
     return request.method == 'HEAD' ? new Response(null, answered) : answered
   }

@@ -63,7 +63,7 @@ import { statements } from '@yaks/sqlite'
 import { soonest, tick } from '@yaks/wake'
 import { driver } from './sql.ts'
 import { storage } from './store.ts'
-import type { Durable, Spec } from './object.ts'
+import type { Durable, Opened, Spec } from './object.ts'
 
 /** A kind's plan, once its facets are imported: its assembly under `words`,
  * made once a vocabulary, or under the words its facets declare. */
@@ -135,6 +135,17 @@ export type Composing = {
   /** The words the graph speaks, where the object knows them before its
    * facets do. */
   words?: Words
+  /** Per-instance capabilities bound to each plugin's options. */
+  options?: Binding['options']
+  /** Binary objects live separately from the store's text table. */
+  artifacts?: Blobs
+  /** Bound one alarm invocation by passes and candidates per pass. */
+  work?: { passes?: number; page?: number }
+  /** Serve the application's own routes instead of the graph's raw API. */
+  door?: (
+    host: Host,
+    object: Durable,
+  ) => Promise<Pick<Opened, 'serve' | 'subs'>>
   /** A failure the object caught, by its entry (the console by default). */
   report?: Spec['report']
   /** The deploy the object runs (`Spec.version`). */
@@ -163,19 +174,11 @@ export let composed = (
     ...options.version ? { version: options.version } : {},
     open: async (object) => {
       let assembly = (await plan())(options.words)
-      let { host } = bound(object, assembly, report)
+      let { host } = bound(object, assembly, report, options)
       let g = host.graph, fx = host.fx
-      // The door, loaded only by an object that opens one.
-      let { api, subscriptions } = await import('@yaks/api')
-      let subs = subscriptions(g)
-      let door = api({ graph: g, subs, db: host.storage.statements })
       let wakes = !!host.vocab.comp('wake'), runs = !!host.vocab.comp('effect')
       return {
-        serve: (request) =>
-          new URL(request.url).pathname == '/ws'
-            ? object.accept(request)
-            : door(request),
-        subs,
+        ...await (options.door ?? graphDoor)(host, object),
         works: {
           ...wakes
             ? {
@@ -191,7 +194,10 @@ export let composed = (
           ...runs
             ? {
               effects: async (until: number) => {
-                await fx.work(g, undefined, { until })
+                await fx.work(g, undefined, {
+                  until,
+                  passes: options.work?.passes,
+                })
                 await fx.idle()
                 return await fx.next(g)
               },
@@ -203,15 +209,39 @@ export let composed = (
   }
 }
 
+let graphDoor = async (host: Host, object: Durable) => {
+  let { api, subscriptions } = await import('@yaks/api')
+  let graph = host.graph, subs = subscriptions(graph)
+  let door = api({ graph, subs, db: host.storage.statements })
+  return {
+    serve: (request: Request) =>
+      new URL(request.url).pathname == '/ws'
+        ? object.accept(request)
+        : door(request),
+    subs,
+  }
+}
+
 // `assembly` bound inside `object`: its storage, its blobs and its pool.
-let bound = (object: Durable, assembly: Assembly, report: Spec['report']) => {
+let bound = (
+  object: Durable,
+  assembly: Assembly,
+  report: Spec['report'],
+  options: Composing,
+) => {
   let { ctx } = object
   let sql = driver(ctx.storage)
   let store: ReturnType<typeof storage> | undefined
   let arm = (at: number) =>
     void object.clock.arm(at).catch((e) => report(e, 'arm'))
+  let host = lent(ctx.id?.name ?? 'object', sqliteBlobs(statements(sql)))
+  if (options.artifacts) host.artifacts = options.artifacts
+  host.report = (error, context) => {
+    report(error, context?.request ? 'request' : 'plugin')
+  }
   let made = assembly.bind({
-    host: lent(ctx.id?.name ?? 'object', sqliteBlobs(statements(sql))),
+    host,
+    options: options.options,
     storage: (host: Host, extend) =>
       store = storage(ctx.storage, host.vocab, {
         derived: host.derived,
@@ -227,6 +257,8 @@ let bound = (object: Durable, assembly: Assembly, report: Spec['report']) => {
         depth: host.config.depth,
         disabled,
         singleOwner: true,
+        write: (bundles) => host.graph.apply(bundles, { trusted: true }),
+        page: options.work?.page,
         defer: true,
         // How a run ended is written while the object is stopped too, so a
         // run that finished never runs again (`./ceiling.ts`).
