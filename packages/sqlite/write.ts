@@ -503,16 +503,19 @@ export let rowsSql = (
   t: 'insert',
   into: comp,
   cols: ['entity', ...cols.map(field)],
+  or: cols.length ? undefined : 'ignore',
   ...rowSource(source, (at) => [
     at(0),
     ...cols.map((c, i) => isJsonb(v, comp, c) ? jsonb(at(i + 1)) : at(i + 1)),
   ]),
-  upsert: [{
-    on: [col('entity')],
-    set: Object.fromEntries(
-      cols.map((c) => [field(c), col(field(c), 'excluded')]),
-    ),
-  }],
+  upsert: cols.length
+    ? [{
+      on: [col('entity')],
+      set: Object.fromEntries(
+        cols.map((c) => [field(c), col(field(c), 'excluded')]),
+      ),
+    }]
+    : undefined,
 })
 
 type RowSource = string | Param[]
@@ -1162,13 +1165,9 @@ export let patch = (
   // A patch supplying every required value can use one INSERT…ON CONFLICT;
   // a partial one must UPDATE first, since SQLite checks NOT NULL before the
   // conflict handler can preserve the row's omitted values.
-  let full = (name: string, comp: Comp): boolean => {
-    let cols = Object.keys(comp).filter((c) =>
-      vocab.prop(name, c)?.computed === false
-    )
-    return cols.length > 0 &&
-      required(driver, name).every((prop) => comp[prop] != null)
-  }
+  // For a mark, the owner alone is a whole row.
+  let full = (name: string, comp: Comp): boolean =>
+    required(driver, name).every((prop) => comp[prop] != null)
   // A spine minted here holds no row yet, nor does a component memory knows
   // an entity lacks, so a whole one is one INSERT…ON CONFLICT and certainly a
   // row that came. Anywhere else a write's own count says whether a row came

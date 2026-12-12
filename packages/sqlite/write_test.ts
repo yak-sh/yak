@@ -447,6 +447,7 @@ test('a batch writes each table in one statement, however many entities it gives
       entity: { eid: `p${i}` },
       doc: { title: `Mug ${i}` },
       product: { price: i + 0.1 },
+      bookmark: {},
     }))
     let born = await write(s, [...reviews, ...products])
     // Each review is born first, then the product it names, in its series.
@@ -458,6 +459,7 @@ test('a batch writes each table in one statement, however many entities it gives
     let [r, p] = s.get([`r${n - 1}`, `p${n - 1}`])
     assertEquals(c(r, 'review'), { stars: n - 1, product: `p${n - 1}` })
     assertEquals(c(p, 'product').price, n - 0.9)
+    assertEquals(c(p, 'bookmark'), {})
     return seen.filter((q) => /^\s*insert/.test(q)).length
   }
   assertEquals(await written(150), await written(3))
