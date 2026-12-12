@@ -1,6 +1,6 @@
 /* PrintBound's skin: how the kit's parts (@yaks/ui) look in Spellbound, laid
    over each part's own sheet. Headings and what is pressed are set in the
-   display face; a press is a pill, and the one to press glows moonlight gold
+   display face; a press follows a bookplate, and the one to press glows moonlight gold
    on parchment and on night alike. */
 
 :root {
@@ -46,7 +46,7 @@ a:hover {
   align-items: center;
   justify-content: center;
   padding: .8rem 1.5rem;
-  border-radius: var(--pill);
+  border-radius: 10px;
   font-family: var(--display);
   font-optical-sizing: auto;
   font-size: 1.02rem;
@@ -58,7 +58,7 @@ a:hover {
     box-shadow .28s var(--ease);
 }
 .Button:focus-visible {
-  border-radius: var(--pill);
+  border-radius: 10px;
 }
 .Button:hover:not(:disabled) {
   --ink: var(--text);
@@ -68,15 +68,60 @@ a:hover {
 .Button:active:not(:disabled) {
   transform: none;
 }
+/* A foil-stamped bookplate, with a recessed rule just inside its edge. */
 .Button-go,
 .Button-go:hover:not(:disabled) {
-  --ink: #211a08;
-  --line: transparent;
-  background: linear-gradient(180deg, var(--gold-bright), var(--gold));
-  box-shadow: var(--shadow-sm);
+  --ink: #231804;
+  --line: #ffdd94;
+  --foil: #83511191;
+  --lip: #a36121;
+  --halo: #be731c24;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: linear-gradient(112deg, #ffd37c, #ffe4a3 34%, #ffda8e 67%, #f8be63);
+  box-shadow: inset 0 1px #fff3c6, inset 0 -2px #ad65063d,
+    0 2px 0 var(--lip), 0 5px 16px var(--halo);
+}
+.Button-go::before,
+.Button-go::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.Button-go::before {
+  inset: 3px;
+  border: 1px solid var(--foil);
+  border-radius: 6px;
+}
+.Button-go::after {
+  inset: 0;
+  background: linear-gradient(113deg, transparent 30%,#fff8df85 48%,transparent 58%);
+  transform: translateX(-110%);
+  z-index: -1;
 }
 .Button-go:hover:not(:disabled) {
-  box-shadow: var(--glow);
+  --halo: #f4a94461;
+  box-shadow: inset 0 1px #fff, inset 0 -2px #ad650632,
+    0 3px 0 var(--lip), 0 6px 22px var(--halo);
+}
+.Button-go:active:not(:disabled) {
+  box-shadow: inset 0 1px 4px #b86b2b80,0 1px 0 var(--lip);
+  transform: translateY(1px);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .Button-go:is(:hover,:focus-visible):not(:disabled)::after {
+    transition: transform .75s ease;
+    transform: translateX(110%);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .Button, .Button:hover:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
 }
 .Button-quiet {
   padding: .3rem .6rem;

@@ -10,7 +10,7 @@
 }
 .Moon .Button {
   gap: .55rem;
-  min-height: 46px;
+  min-height: 48px;
 }
 .Moon .Button-go,
 body:has(.Moon) .Mast .Button-go:is(:hover,:focus,:active) {
@@ -112,12 +112,23 @@ body:has(.Moon) .Mast .Button-go:is(:hover,:focus,:active) {
   text-shadow: none;
 }
 .Moon .Hero_Actions .Button {
-  padding: .9rem 1.35rem;
+  padding: .9rem 1.48rem;
+  min-height: 51px;
 }
 .Moon .Hero_Actions .Button:not(.Button-go) {
-  border: 1px solid #fff6da91;
-  color: #fff7e4;
-  background: #0e193c99;
+  border: 1px solid #f6d391c4;
+  color: #fff3d6;
+  background: linear-gradient(144deg,#1a3062dc,#0c1632d9);
+  box-shadow: 0 2px 0 #020b21,0 6px 18px #02092247;
+  position: relative;
+}
+.Moon .Hero_Actions .Button:not(.Button-go)::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 3px;
+  border-radius: 6px;
+  border: 1px solid #f9dd9742;
 }
 .Moon .Hero_Actions .Button:not(.Button-go):hover {
   background: #25365d;
@@ -220,10 +231,10 @@ body:has(.Moon) .Mast .Button-go:is(:hover,:focus,:active) {
   color: #ffdfa6;
   font: 600 1rem var(--display);
   text-shadow: 0 2px 4px #030718,0 0 10px #000;
-  background: #071432c9;
+  background: #071432ed;
   padding: .56rem 1.2rem;
-  border-radius: 5rem;
-  border: 1px solid #f9d3945e;
+  border-radius: 8px;
+  border: 1px solid #f9d39485;
   box-shadow: 0 6px 28px #03081e4a;
 }
 .Look .Mark-right,
@@ -1154,4 +1165,16 @@ html:has(.Reader[open]) {
   border-radius: 40px;
   padding: .4rem 1rem;
   line-height: 1.35;
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  .Moon .Hero_Actions .Button:hover .Mark {
+    animation: liftGlyph .48s var(--ease);
+  }
+  @keyframes liftGlyph {
+    45% { transform: translateY(-3px) rotate(-8deg); }
+  }
+}
+@media (max-width:600px) {
+  .Moon .Hero_Actions .Button { min-height: 47px; }
 }

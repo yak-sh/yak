@@ -18,12 +18,9 @@ import { Button, Skip } from '@yaks/ui/parts'
 import { styleLinks } from '../look/links.ts'
 import { Foot, Mast, Wordmark } from './parts.ts'
 
-let SPARK =
-  'M12 1.5c.55 4.9 2.6 6.95 7.5 7.5.55.06.55.94 0 1-4.9.55-6.95 2.6-7.5 7.5-.06.55-.94.55-1 0-.55-4.9-2.6-6.95-7.5-7.5-.55-.06-.55-.94 0-1 4.9-.55 6.95-2.6 7.5-7.5.06-.55.94-.55 1 0Z'
-
 /** PrintBound's name, linking home where it is given somewhere to go. */
 export let Name: FunctionComponent<{ href?: string; size?: number }> = (
-  { href, size = 24 },
+  { href, size = 48 },
 ) =>
   h(
     Wordmark,
@@ -33,14 +30,38 @@ export let Name: FunctionComponent<{ href?: string; size?: number }> = (
       { 'aria-hidden': true },
       h(
         'svg',
-        { viewBox: '0 0 24 24', width: size, height: size, focusable: 'false' },
-        h('path', { d: SPARK, fill: 'currentColor' }),
-        h('circle', {
-          cx: 19.5,
-          cy: 4.5,
-          r: 1.3,
-          fill: 'currentColor',
-          opacity: .65,
+        {
+          viewBox: '0 0 72 64',
+          width: size,
+          height: size * 8 / 9,
+          focusable: 'false',
+        },
+        h('path', {
+          fill: '#ffd681',
+          d: 'M38 3a15.6 15.6 0 1 0 15 20C39 29 29 13 38 3Z',
+        }),
+        h('path', {
+          class: 'North',
+          fill: '#fff3c4',
+          d: 'M46 2q1 9 8 10-7 1-8 10-1-9-8-10 7-1 8-10Z',
+        }),
+        h('path', {
+          class: 'Dust',
+          fill: '#ffd681',
+          d: 'M14 12q.5 6 5 7-4.5.5-5 7-.5-6.5-5-7 4.5-1 5-7ZM60 16q.5 5 4.5 5.5-4 .5-4.5 5.5-.5-5-4.5-5.5 4-.5 4.5-5.5Z',
+        }),
+        h('path', {
+          class: 'Leaves',
+          fill: '#fff1c7',
+          d: 'M10 30q15 2 24 13v10Q26 43 10 42ZM62 30q-15 2-24 13v10q8-10 24-11Z',
+        }),
+        h('path', {
+          fill: '#efb65f',
+          d: 'M4 38l3 1v6q13-.3 23 7Q18 48 4 49ZM68 38l-3 1v6q-13-.3-23 7 12-4 26-3Z',
+        }),
+        h('path', {
+          fill: '#ffda89',
+          d: 'M1 53q20-3 35 5 15-8 35-5v4q-20-3-35 6-15-9-35-6Z',
         }),
       ),
     ),
@@ -115,7 +136,7 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
       h(
         Foot.Brand,
         {},
-        h(Name, { size: 22 }),
+        h(Name, { size: 45 }),
         h(
           Foot.Tag,
           {},
@@ -297,3 +318,4 @@ export let framed = (
     set('<!--foot-->', draw(base, h(Bottom, { base }))),
   ].reduce((page, fill) => fill(page), file)
 }
+
