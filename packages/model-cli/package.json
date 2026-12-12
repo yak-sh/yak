@@ -9,12 +9,12 @@
     "./provider": "./provider.ts"
   },
   "dependencies": {
-    "@yaks/file": "0.2.36",
-    "@yaks/model": "0.2.36",
-    "@yaks/process": "0.2.36"
+    "@yaks/file": "0.2.37",
+    "@yaks/model": "0.2.37",
+    "@yaks/process": "0.2.37"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.36"
+    "@yaks/testing": "0.2.37"
   }
 }

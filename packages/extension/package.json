@@ -1,6 +1,6 @@
 {
   "name": "@yaks/extension",
-  "version": "0.2.36",
+  "version": "0.2.37",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "@types/chrome": "^0.3.7",
-    "@yaks/testing": "0.2.36",
+    "@yaks/testing": "0.2.37",
     "linkedom": "^0.18.12"
   }
 }

@@ -1,17 +1,17 @@
 {
   "name": "@yaks/yaml",
-  "version": "0.2.36",
+  "version": "0.2.37",
   "type": "module",
   "exports": "./mod.ts",
   "sideEffects": false,
   "license": "Apache-2.0",
   "description": "Parses YAML and JSON declarations and extracts Markdown frontmatter as graph bundles.",
   "dependencies": {
-    "@yaks/graph": "0.2.36",
+    "@yaks/graph": "0.2.37",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.36"
+    "@yaks/testing": "0.2.37"
   }
 }

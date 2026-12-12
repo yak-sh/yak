@@ -1,6 +1,6 @@
 {
   "name": "@yaks/provenance",
-  "version": "0.2.36",
+  "version": "0.2.37",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -20,14 +20,14 @@
   "license": "Apache-2.0",
   "description": "Who made an entity and who last changed it, when, and through what: the created and updated stamps the graph fills in on every write.",
   "dependencies": {
-    "@yaks/vocab": "0.2.36",
-    "@yaks/graph": "0.2.36",
-    "@yaks/fp": "0.2.36",
-    "@yaks/sql": "0.2.36",
-    "@yaks/match": "0.2.36"
+    "@yaks/vocab": "0.2.37",
+    "@yaks/graph": "0.2.37",
+    "@yaks/fp": "0.2.37",
+    "@yaks/sql": "0.2.37",
+    "@yaks/match": "0.2.37"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.36",
-    "@yaks/sqlite": "0.2.36"
+    "@yaks/testing": "0.2.37",
+    "@yaks/sqlite": "0.2.37"
   }
 }

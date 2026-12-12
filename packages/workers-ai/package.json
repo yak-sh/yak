@@ -1,6 +1,6 @@
 {
   "name": "@yaks/workers-ai",
-  "version": "0.2.36",
+  "version": "0.2.37",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -15,19 +15,19 @@
   "license": "Apache-2.0",
   "description": "Implements the model interface over Cloudflare Workers AI, through the AI binding a Worker is given: chat messages out, either answer shape back, no key.",
   "dependencies": {
-    "@yaks/blob": "0.2.36",
-    "@yaks/embedding": "0.2.36",
-    "@yaks/fp": "0.2.36",
-    "@yaks/model": "0.2.36"
+    "@yaks/blob": "0.2.37",
+    "@yaks/embedding": "0.2.37",
+    "@yaks/fp": "0.2.37",
+    "@yaks/model": "0.2.37"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/effects": "0.2.36",
-    "@yaks/graph": "0.2.36",
-    "@yaks/ram": "0.2.36",
-    "@yaks/secrets": "0.2.36",
-    "@yaks/testing": "0.2.36",
-    "@yaks/tools": "0.2.36",
-    "@yaks/vocab": "0.2.36"
+    "@yaks/effects": "0.2.37",
+    "@yaks/graph": "0.2.37",
+    "@yaks/ram": "0.2.37",
+    "@yaks/secrets": "0.2.37",
+    "@yaks/testing": "0.2.37",
+    "@yaks/tools": "0.2.37",
+    "@yaks/vocab": "0.2.37"
   }
 }
