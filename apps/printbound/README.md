@@ -40,7 +40,9 @@ uses that project when the conversation contains photos. The customer can view
 the originals in the private conversation. A signed-in editor can retrieve them
 through the paid brief until approval or refund queues deletion. Unused uploads
 expire after 30 days. Sending a photo in chat starts its own 30-day deadline.
-Reopening a draft with expired photos invites replacement.
+Reopening a draft with expired photos invites replacement. The saved
+conversation and any later order still use the private project because the story
+may describe what was in the photos.
 
 The customer’s checkout link shows that preview. Requesting fixes puts the book
 back on the editor’s list for one revision. Only approval of the current edition

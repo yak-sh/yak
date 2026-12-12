@@ -73,7 +73,7 @@ type Entry = {
   content: { body: string }
   output?: { source: string }
   attachment?: { artifact: string; audience: string }
-  using?: object
+  using?: { zdr?: boolean }
   author_sheet?: Drawing
 }
 
@@ -134,7 +134,7 @@ let find = async (db: Store, who: Who, id: string, optional = false) => {
   return row
 }
 
-let linesOf = async (db: Store, row: Book): Promise<Author> => {
+let linesOf = async (db: Store, row: Book) => {
   let book = row.entity.eid
   let entries = await db.query<Entry>(
     `.entry.session=${book}&.content&!refusal&!exception&?using&?attachment&?output&?author_sheet&.order=entry.seq`,
@@ -168,7 +168,12 @@ let linesOf = async (db: Store, row: Book): Promise<Author> => {
     },
   }
   await illustrate(db, chat, entries)
-  return chat
+  // Deleting an original leaves the conversation describing it.
+  let zdr = entries.some((entry) =>
+    entry.using?.zdr || entry.author_sheet ||
+    entry.attachment?.audience === 'model'
+  )
+  return { chat, zdr }
 }
 
 // Repair only confirmed missing references. A failed storage request leaves
@@ -270,7 +275,8 @@ let send = async (
   data: FormData,
   row: Book | undefined,
   chat: Author,
-  { book, bytes, selected, enabled }: {
+  { book, bytes, selected, enabled, zdr }: {
+    zdr: boolean
     book: string
     bytes: number
     selected?: PhotoInput
@@ -319,7 +325,6 @@ let send = async (
     ? row?.author_book.swatch ?? await swatch(env, who)
     : undefined
   let photos = (await claimPhotos(env.APP, who, selected, book))?.photos ?? []
-  let privatePhotos = files.length + prior > 0
   let body = textOf(data)
   let lines: AuthorLine[] = [...chat.lines, { id, role: 'user', body, photos }]
   let saved = await db.guarded([
@@ -330,7 +335,7 @@ let send = async (
       author_book: {
         ...principal(who),
         at,
-        ...privatePhotos && { sources },
+        ...selected && { sources },
         ...style && { swatch: style },
       },
       $was: { author_book: { at: token(row?.author_book.at) } },
@@ -346,7 +351,7 @@ let send = async (
       entry: { session: book },
       content: { body },
       ...style && { author_sheet: drawing(style, lines) },
-      using: { model: 'astra', ...privatePhotos && { zdr: true } },
+      using: { model: 'astra', ...zdr && { zdr } },
       sending: { instructions: instructions(enabled) },
     },
   ])
@@ -371,6 +376,7 @@ let order = async (
   who: Who,
   data: FormData,
   chat: Author,
+  zdr: boolean,
   style?: string,
 ) => {
   if (!chat.ready) {
@@ -391,10 +397,11 @@ let order = async (
   }
   let id = await begin(ports, who, {
     ...photos.length && { sheet, swatch: style },
+    ...zdr && { zdr },
     email,
     photos,
     conversation: chat.lines.map(({ role, body }) => ({ role, body })),
-  }, photos.length ? chat.book : undefined)
+  }, zdr ? chat.book : undefined)
   return {
     ...chat,
     checkout: new URL('checkout?book=' + id, root(request)).href,
@@ -439,7 +446,9 @@ export let authorDoor = async (request: Request, env: Environment) => {
       }
       return await readPhoto(env.APP, sources[photo], photo)
     }
-    let chat = row ? await linesOf(db, row) : blank()
+    let { chat, zdr } = row
+      ? await linesOf(db, row)
+      : { chat: blank(), zdr: false }
     let sheet = url.searchParams.get('sheet')
     if (!post && sheet !== null) {
       let line = chat.lines.find((line) => line.id === sheet)
@@ -460,9 +469,7 @@ export let authorDoor = async (request: Request, env: Environment) => {
       if (payment && !checkout) {
         throw new Refusal('This book is already at checkout.', 409)
       }
-      if (
-        (selected || chat.lines.some((line) => line.photos.length)) && !enabled
-      ) {
+      if ((selected || zdr) && !enabled && !payment) {
         throw new Refusal(
           'Photos are unavailable. Your conversation is saved.',
           503,
@@ -487,7 +494,15 @@ export let authorDoor = async (request: Request, env: Environment) => {
           throw new Refusal('Astra is still working on your reply.', 409)
         }
         chat = checkout
-          ? await order(request, env, who, data, chat, row?.author_book.swatch)
+          ? await order(
+            request,
+            env,
+            who,
+            data,
+            chat,
+            zdr,
+            row?.author_book.swatch,
+          )
           : await send(
             db,
             env,
@@ -500,6 +515,7 @@ export let authorDoor = async (request: Request, env: Environment) => {
               bytes,
               selected,
               enabled,
+              zdr: zdr || !!selected,
             },
           )
       }

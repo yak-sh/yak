@@ -22,6 +22,7 @@ type Brief =
   & {
     email: string
     photos: string[]
+    zdr?: boolean
     sheet?: string
     swatch?: string
   }
@@ -65,15 +66,30 @@ export let photosReady = async (app: Binding) => {
 // A photo conversation can supply only one order, even on a lost reply.
 let order = (source: string) =>
   derivedEid(JSON.stringify(['photo book', source]))
-export let locked = async (db: Store, source: string) => {
-  let id = order(source)
+let payment = async (db: Store, id: string) => {
   let [row] = await db.query<
     {
       print_checkout: { expires?: string }
       print_commission?: { paid?: string }
     }
   >(`.entity.eid=${id}&.print_checkout&?print_commission`)
-  if (row?.print_checkout.expires || row?.print_commission?.paid) return id
+  if (row?.print_commission?.paid) return { locked: true }
+  let expires = row?.print_checkout.expires
+  if (!expires) return {}
+  // A platform payment can arrive before its commission callback. Check
+  // both before reopening an abandoned checkout.
+  if (
+    Date.parse(expires) <= Date.now() &&
+    !(await db.query(`.order.buyer=${id}&.limit=1`)).length
+  ) {
+    return { expired: expires }
+  }
+  return { locked: true }
+}
+
+export let locked = async (db: Store, source: string) => {
+  let id = order(source)
+  if ((await payment(db, id)).locked) return id
 }
 
 export let begin = async (
@@ -93,11 +109,14 @@ export let begin = async (
     if (!(error instanceof InputError) || error.status !== 409 || !source) {
       throw error
     }
+    let state = await payment(ports.store, id)
+    if (state.locked) throw error
     let saved = await ports.store.guarded([{
       ...snapshot,
+      ...state.expired && { print_checkout: { expires: null } },
       $was: {
         custom_book: { source: token(source) },
-        print_checkout: { expires: null },
+        print_checkout: { expires: token(state.expired) },
         print_commission: { paid: null },
       },
     }])
@@ -115,7 +134,7 @@ let book = async (db: Store, id: string) => {
 export let available = async (app: Binding, id: string) => {
   let db = store(app)
   let { custom_book: { source, brief } } = await book(db, id)
-  if (!brief.photos.length) return true
+  if (!brief.photos.length) return !brief.zdr || await photosReady(app)
   if (!source || !await photosReady(app)) return false
   let files = await originals(db, source)
   return (await Promise.all(

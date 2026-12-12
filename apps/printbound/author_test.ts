@@ -141,6 +141,7 @@ test('Astra keeps a guest’s words, photos and revisions in the book they order
   equal(order.custom_book, {
     source: book,
     brief: {
+      zdr: true,
       email,
       sheet: await digest(new Blob([png])),
       swatch: await digest(new Blob([png])),
@@ -339,4 +340,77 @@ test('a failed illustration can be retried from the original without resending p
   equal(saved.ready, true)
   ok(saved.lines.at(-1)?.sheet)
   equal(saved.lines[0].photos, first.lines[0].photos)
+})
+
+test('even after the last original expires, edits and the ordered story stay private', async () => {
+  let { ask, answer, add, files, db } = await visit()
+  let { group, references } = await add()
+  let first = await ask({ references, message: 'Here is Nell.' })
+  let { book } = first
+  await answer(first, 'Nell has a red scarf.')
+  let checkout = { book, action: 'checkout', email: 'reader@example.test' }
+  let opened = await ask(checkout)
+  let [offer] = await db.query('.print_checkout')
+  await db.apply([{
+    entity: offer.entity,
+    print_checkout: { expires: new Date(0).toISOString() },
+  }])
+  await files.fetch('/pay/references/' + group, { method: 'DELETE' })
+  let saved = await ask(book)
+  ok(saved.error?.includes('expired'))
+  equal(saved.lines[0].photos, [])
+  equal(await db.query('.attachment'), [])
+  let next = await ask({ book, message: 'Use a blue scarf instead.' })
+  equal(
+    (await db.query(`.entity.eid=${next.lines.at(-1)!.id}&.using`))[0].using,
+    {
+      model: 'astra',
+      zdr: true,
+    },
+  )
+  await answer(next, 'A blue scarf it is.')
+  equal((await ask(checkout)).checkout, opened.checkout)
+  let orders = await db.query<
+    {
+      custom_book: {
+        brief: { zdr?: boolean; photos: string[]; sheet?: string }
+      }
+    }
+  >('.custom_book')
+  equal(orders.length, 1)
+  let { brief } = orders[0].custom_book
+  equal(brief.zdr, true)
+  equal(brief.photos, [])
+  equal(brief.sheet, undefined)
+  let [reopened] = await db.query<{ print_checkout: { expires?: string } }>(
+    '.print_checkout',
+  )
+  equal(reopened.print_checkout.expires, undefined)
+})
+
+test('a paid story stays locked after the payment deadline, even before the callback', async () => {
+  let { ask, answer, add, db } = await visit()
+  let first = await ask({ references: (await add()).references })
+  await answer(first, 'Here is your character.')
+  let { book } = first
+  let { checkout } = await ask({
+    book,
+    action: 'checkout',
+    email: 'reader@example.test',
+  })
+  let [order] = await db.query('.print_checkout')
+  await db.apply([
+    {
+      entity: order.entity,
+      print_checkout: { expires: new Date(0).toISOString() },
+    },
+    {
+      entity: { eid: crypto.randomUUID() },
+      order: { buyer: order.entity.eid, status: 'paid' },
+    },
+  ])
+  let saved = await ask(book)
+  equal(saved.locked, true)
+  equal(saved.checkout, checkout)
+  await ask({ book, message: 'Change the scarf.' }, {}, 409)
 })

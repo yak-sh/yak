@@ -127,6 +127,7 @@ export let memory = (manifest: VocabDoc) => {
       type: 'object',
       properties: {
         quote: { type: 'string', ref: 'entity' },
+        buyer: { type: 'string' },
         status: { type: 'string' },
       },
     },

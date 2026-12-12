@@ -226,6 +226,7 @@ test('paid briefs are private and only the corrected edition goes to human revie
       body: JSON.stringify({ id }),
     }).then((r) => r.json())
   let work = await read()
+  equal(work.zdr, true)
   equal(work.conversation, [{ role: 'user', body: brief.idea }, {
     role: 'assistant',
     body: brief.answer,
