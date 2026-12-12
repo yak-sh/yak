@@ -117,11 +117,15 @@ let bound = (standalone = false) => {
   let { document } = parseHTML(
     `<div data-view="dashboard" ${VIEW_ATTR}='${JSON.stringify(view)}'></div>`,
   )
-  Object.defineProperty(document.defaultView!, 'matchMedia', {
+  // linkedom's window passes what is set on it through to globalThis, so the
+  // stub stands only while the Dashboard binds.
+  let win = document.defaultView!
+  Object.defineProperty(win, 'matchMedia', {
     value: (query: string) => ({
       matches: standalone && query == '(display-mode: standalone)',
     }),
     configurable: true,
+    writable: true,
   })
   let root = document.querySelector<HTMLElement>('[data-view]')!
   let g = graph((b: Bundle[]) => Promise.resolve(b))
@@ -131,6 +135,7 @@ let bound = (standalone = false) => {
   g.set(suggestions(SPACE), offered)
   g.set(updateCards(SPACE), news)
   bindDashboard(root, g)
+  Reflect.deleteProperty(win, 'matchMedia')
   let texts = (sel: string) =>
     [...root.querySelectorAll(sel)].map((e) =>
       e.textContent!.replace(/\s+/g, ' ').trim()
