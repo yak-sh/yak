@@ -1,6 +1,5 @@
 import { MANAGED_BROWSER } from '@yaks/platform/managed-browser-wire'
 import { CONTRACTS } from '@yaks/platform/support-contract'
-import { ORG_DOOR } from '@yaks/openai/organization'
 import { UPLOAD_PATH } from '@yaks/platform/connector-upload'
 import { NEWS, newsDoor } from '@yaks/platform/platform-news'
 import {
@@ -301,34 +300,6 @@ export let answer = async (req: Request, env: Env, path: string) => {
   if (path == '/api/operator-calls') {
     let { callsDoor } = await import('./speech.ts')
     return callsDoor(req, env)
-  }
-  // What the OpenAI organization spent (@yaks/openai/organization), read
-  // with the platform's admin key, which never leaves: the same owner's door.
-  if (path == ORG_DOOR) {
-    let at = await sell.platformOwner(req, env, 'OpenAI spend is read')
-    if (at instanceof Response) return at
-    let [{ orgPath, orgRead }, { platformSecret }] = await Promise.all([
-      import('@yaks/openai/organization'),
-      import('./platform-keys.ts'),
-    ])
-    let asked = new URL(req.url).searchParams
-    let read = asked.get('path')
-    if (!orgPath(read)) {
-      return Response.json({
-        error: { code: 'path', message: `no OpenAI organization read ${read}` },
-      }, { status: 400 })
-    }
-    let key = await platformSecret(env, 'OPENAI_ADMIN_KEY')
-    if (!key) {
-      return Response.json({
-        error: {
-          code: 'source',
-          message: 'The platform has no OpenAI Admin API credential',
-        },
-      }, { status: 503 })
-    }
-    let query = [...asked].filter(([k]) => k != 'path')
-    return Response.json(await orgRead(key, read, query))
   }
   // A space's model budget, set by the same owner (budget.ts, T-137556),
   // before the connector for the same reason as the fee's.

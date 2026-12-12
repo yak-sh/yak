@@ -74,14 +74,9 @@ for (
     equal(sent.length, before)
   })
 }
-test("forwarding passes the platform owner's doors: the house, the calls, the news and OpenAI spend", async () => {
+test('forwarding passes the house and the calls doors, which set what the whole platform does', async () => {
   for (
-    let door of [
-      '/api/house?space=ann',
-      '/api/operator-calls',
-      NEWS,
-      '/api/openai-organization?path=costs',
-    ]
+    let door of ['/api/house?space=ann', '/api/operator-calls', NEWS]
   ) {
     equal((await handler(request(`https://yaks.app${door}`))).status, 200)
     equal(sent.at(-1)?.url, `https://yaks.app${door}`)

@@ -71,20 +71,6 @@ export let keyed = async <E extends object>(env: E): Promise<E> => {
  * refreshes, for what holds an env from before its first request. */
 export let keysOn = <E extends object>(env: E): E => overlay(env).env as E
 
-/** A credential the platform keeps for itself (`OPENAI_ADMIN_KEY`): its
- * vault's, else the Worker secret of that name. Never a tenant's. */
-export let platformSecret = async (
-  env: Env,
-  name: string,
-): Promise<string | undefined> => {
-  let [{ reveal }, { ctxOf }] = await Promise.all([
-    import('@yaks/secrets'),
-    import('./connections.ts'),
-  ])
-  return await reveal(ctxOf(env).vault, name, { env: () => undefined }) ??
-    workerKey(env, name)
-}
-
 /** The Worker binding before any platform connection overlays it. */
 export let workerKey = (env: Env, name: string): string | undefined => {
   let value = overlay(env).base[name]

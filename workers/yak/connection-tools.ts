@@ -21,6 +21,7 @@ import {
 } from '@yaks/connections'
 import { edgeEid } from '@yaks/edge'
 import { url } from '@yaks/platform/host'
+import { reveal } from '@yaks/secrets'
 import { admin, APP, asCaller, inApp, inSpace, SPACE } from './tool.ts'
 import { refuse, str, text } from '@yaks/tools/arguments'
 import { type Row, worded } from './tool-words.ts'
@@ -28,7 +29,7 @@ import { serviceOffer } from './app-services.ts'
 import { declarationOf } from './declaration.ts'
 import { INTEGRATIONS, rating, said } from './integrations.ts'
 import { EITHER } from './preauth.ts'
-import { platformSecret, workerKey } from './platform-keys.ts'
+import { workerKey } from './platform-keys.ts'
 import { vaulted } from '@yaks/platform/vault'
 import {
   barred,
@@ -130,7 +131,9 @@ let CONNECTIONS: Row[] = [
       let value = await importCredential(c, binding, {
         worker: (name) => workerKey(env, name),
         mint: project == null ? undefined : async () => {
-          let key = await platformSecret(env, 'OPENAI_ADMIN_KEY')
+          let name = 'OPENAI_ADMIN_KEY'
+          let key = await reveal(c.vault, name, { env: () => undefined }) ??
+            workerKey(env, name)
           if (!key) {
             throw refuse(
               'source',

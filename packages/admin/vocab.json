@@ -238,7 +238,7 @@
       "noun": "admin",
       "verb": "openai-spend",
       "title": "Read what the OpenAI organization spent",
-      "description": "What yaks.app's OpenAI organization spent from one UTC day through another, by day, model, project and API key, from OpenAI's costs and usage reads. yaks.app makes them with the platform's admin key, which never leaves it. A key's dollars are estimated: its project's cost of each model shared by the requests each key made of it. The selected account must own the platform space.\n\n  yak admin openai-spend --as admin@bot.yak.sh\n  yak admin openai-spend --since 2026-12-01 --until 2026-12-12 --as admin@bot.yak.sh",
+      "description": "What the yak.sh OpenAI organization spent from one UTC day through another, by day, model, project and API key, from OpenAI's costs and usage reads, made with the OPENAI_ADMIN_KEY in the box's vault. A key's dollars are estimated: its project's cost of each model shared by the requests each key made of it.\n\n  yak admin openai-spend\n  yak admin openai-spend --since 2026-12-01 --until 2026-12-12",
       "input": {
         "since": {
           "type": "string",
@@ -247,10 +247,6 @@
         "until": {
           "type": "string",
           "description": "the last UTC day (default: today)"
-        },
-        "as": {
-          "type": "string",
-          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "openWorld": true

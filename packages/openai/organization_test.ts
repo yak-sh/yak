@@ -45,7 +45,11 @@ let pages: Record<string, unknown[]> = {
     data: [bucket(0, [use('proj_b', 'key_builder', 'gpt-5-2026', 5)])],
   }],
   projects: [{
-    data: [{ id: 'proj_a', name: 'images' }, { id: 'proj_b', name: 'agents' }],
+    data: [
+      { id: 'proj_a', name: 'images' },
+      { id: 'proj_b', name: 'agents' },
+      { id: 'proj_old', name: 'old', status: 'archived' },
+    ],
   }],
   'projects/proj_a/api_keys': [{
     data: [{ id: 'key_test', name: 'tests' }, {
@@ -55,7 +59,9 @@ let pages: Record<string, unknown[]> = {
   }],
 }
 
+// OpenAI refuses to list an archived project's keys.
 let reader = (): Read => (path, query) => {
+  if (path.includes('proj_old')) return Promise.reject(new Error('archived'))
   let paged = query.some(([k]) => k == 'page' || k == 'after')
   return Promise.resolve(pages[path]?.[paged ? 1 : 0] ?? { data: [] })
 }
@@ -84,6 +90,7 @@ test('spend sums costs by day, model and project, and shares them among keys', a
     spendLines(s).split('\n')[0],
     '$42.00 from 2026-12-01 through 2026-12-02',
   )
+  equal(spendLines(s, 1).split('\n').at(-1), '     $12.00  2 more')
 })
 
 test('an organization read sends the admin key only to OpenAI', async () => {

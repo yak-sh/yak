@@ -2,12 +2,8 @@
 // by project and line item (`/organization/costs`), the usage behind it by API
 // key and model (`/organization/usage/*`), and the names of the projects and
 // keys. `orgRead` is the one call at the provider's boundary, a read of one
-// page; `orgSpend` pages and sums through any `Read`, so the yaks.app door that
-// holds the key and a test's fixture serve it alike.
-
-/** Where yaks.app answers an organization read for the platform's owner,
- * `?path=costs&…`, holding the admin key itself. */
-export let ORG_DOOR = '/api/openai-organization'
+// page; `orgSpend` pages and sums through any `Read`, so the admin key and a
+// test's fixture serve it alike.
 
 /** The organization reads `orgRead` makes: costs, the usage of what we call,
  * and the projects and their keys, which name them. */
@@ -47,7 +43,7 @@ export let orgRead = async (
   return body
 }
 
-/** A page reader: `orgRead` with its key, or the yaks.app door. */
+/** A page reader: `orgRead` with its key, or a fixture. */
 export type Read = (path: string, query: [string, string][]) => Promise<unknown>
 
 type Page = {
@@ -157,8 +153,9 @@ export let orgSpend = async (
       ])
     ),
   ])
+  // OpenAI lists the keys of active projects only.
   let keyed = (await Promise.all(
-    projects.map((p) =>
+    projects.filter((p) => p.status != 'archived').map((p) =>
       all(read, `projects/${p.id}/api_keys`, [['limit', '100']])
     ),
   )).flat()
@@ -229,20 +226,34 @@ export let orgSpend = async (
 
 let money = (n: number) => `$${n.toFixed(2)}`
 
-/** The breakdown as text: the total, then a table each. */
-export let spendLines = (s: Spend): string => {
-  let table = (title: string, rows: Row[], extra?: (r: Row) => string) =>
-    [
+/** The breakdown as text: the total, then a table each, every table but the
+ * days cut to its `top` rows and a line for the rest. */
+export let spendLines = (s: Spend, top = 12): string => {
+  let line = (r: Row, extra?: (r: Row) => string) =>
+    `  ${money(r.dollars).padStart(9)}  ${r.name}${
+      r.id && r.id != r.name ? ` (${r.id})` : ''
+    }${extra ? extra(r) : ''}`
+  let table = (
+    title: string,
+    rows: Row[],
+    extra?: (r: Row) => string,
+    most = top,
+  ) => {
+    let rest = rows.slice(most)
+    return [
       `${title}:`,
-      ...rows.map((r) =>
-        `  ${money(r.dollars).padStart(9)}  ${r.name}${
-          r.id && r.id != r.name ? ` (${r.id})` : ''
-        }${extra ? extra(r) : ''}`
-      ),
+      ...rows.slice(0, most).map((r) => line(r, extra)),
+      ...rest.length
+        ? [line({
+          name: `${rest.length} more`,
+          dollars: rest.reduce((a, r) => a + r.dollars, 0),
+        })]
+        : [],
     ].join('\n')
+  }
   return [
     `${money(s.dollars)} from ${s.from} through ${s.until}`,
-    table('By day', s.days),
+    table('By day', s.days, undefined, Infinity),
     table('By model', s.models),
     table('By project', s.projects),
     table(

@@ -1,6 +1,5 @@
 import { CONTRACTS } from '@yaks/platform/support-contract'
 import { NEWS } from '@yaks/platform/platform-news'
-import { ORG_DOOR } from '@yaks/openai/organization'
 // yaks.app as a client speaks it: the sign-in card, the connector, an app's
 // two store doors, and the platform's own fee. Everything here is something a
 // person could do in a browser — this file holds no credential of its own and
@@ -518,19 +517,6 @@ export type Calls = {
   voice_backend: string | null
   voice_speaker?: string | null
 }
-
-/** One page of an OpenAI organization read (@yaks/openai/organization), made
- * by yaks.app with the platform's admin key. Only an owner of the `yak` space
- * is answered. */
-export let openaiRead = (
-  session: string,
-  path: string,
-  query: [string, string][],
-): Promise<unknown> =>
-  said(sent(
-    apex(`${ORG_DOOR}?${new URLSearchParams([['path', path], ...query])}`),
-    session,
-  ))
 
 export let CALLS = '/api/operator-calls'
 

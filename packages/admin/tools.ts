@@ -51,7 +51,6 @@ import {
   houseNow,
   linkFor,
   moveIn,
-  openaiRead,
   operatorGraph,
   operatorPage,
   operatorSpaces,
@@ -125,7 +124,7 @@ import { observe } from './observed.ts'
 import { script as wrangled } from '@yaks/cloudflare/deployed'
 import { revert } from './revert.ts'
 import { modelLine, operatorModel, operatorRows } from './model.ts'
-import { orgSpend, spendLines } from '@yaks/openai/organization'
+import { orgRead, orgSpend, spendLines } from '@yaks/openai/organization'
 import type { Rows } from '@yaks/platform/operator-model'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
@@ -711,9 +710,9 @@ export let runs = (
       return [said(call, modelLine(await operatorModel(directory)))]
     }),
 
-    // What yaks.app's OpenAI organization spent, by day, model, project
-    // and key, read by yaks.app with the platform's admin key.
-    admin_openai_spend: verb(async (call) => {
+    // What the OpenAI organization spent, by day, model, project and key,
+    // read with its admin key from the box's vault, which never leaves it.
+    admin_openai_spend: verb(async (call, vault) => {
       let a = argsOf(call)
       let today = new Date().toISOString().slice(0, 10)
       let from = word(a, 'since') ?? `${today.slice(0, 7)}-01`
@@ -723,9 +722,15 @@ export let runs = (
           throw new CallError('since', `not a day: ${day} (2026-12-01)`)
         }
       }
-      let at = await acting(a)
+      let key = await reveal(vault, 'OPENAI_ADMIN_KEY')
+      if (!key) {
+        throw new CallError(
+          'source',
+          "the box's vault has no OPENAI_ADMIN_KEY (an OpenAI Admin API key)",
+        )
+      }
       let s = await orgSpend(
-        (path, query) => openaiRead(at.bearer, path, query),
+        (path, query) => orgRead(key, path, query),
         from,
         until,
       )
