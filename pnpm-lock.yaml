@@ -4461,6 +4461,9 @@ importers:
       '@yaks/archetype':
         specifier: 0.2.41
         version: link:../archetype
+      '@yaks/benchmark':
+        specifier: 0.2.41
+        version: link:../benchmark
       '@yaks/blob':
         specifier: 0.2.41
         version: link:../blob

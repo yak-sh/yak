@@ -38,6 +38,7 @@ import {
   type Paging,
 } from '@yaks/platform/directory-pages'
 import { RECENT } from '@yaks/platform/versions'
+import { onFail } from '@yaks/platform/app-tests'
 import type { Bound as GitStorage } from './gitobj.ts'
 import type { Written } from './written.ts'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
@@ -626,6 +627,7 @@ export type Row = MeteredRow & {
   theme?: { theme_color?: string | null; background_color?: string | null }
   rooted?: Record<string, never>
   publishing?: { paths?: string | null }
+  testing?: { fail?: string | null; best?: Record<string, number> | null }
   join?: { policy?: Join | null; declared?: Join | null }
   public_file?: {
     app: Id
@@ -1735,6 +1737,14 @@ export let appAbout = (r: Row): AppInfo => ({
   rooted: r.rooted != null,
   publishing: publishingOf(r.publishing),
   join: r.join?.policy ?? (r.installed ? null : r.join?.declared ?? undefined),
+  ...r.testing
+    ? {
+      testing: {
+        fail: onFail(r.testing.fail),
+        best: r.testing.best ?? {},
+      },
+    }
+    : {},
 })
 
 /** An app as the hourly meter reads it (`meteredApps`). */

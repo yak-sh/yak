@@ -1,59 +1,12 @@
 import { mint } from '@yaks/graph'
 import { equal, match, test } from '@yaks/testing'
-import { strip } from '@yaks/esbuild/strip'
+import { line } from '@yaks/query'
+import { testing } from './app-tests-probe.ts'
 import { connector, fresh } from './probe.ts'
-import { compiler } from './testing.ts'
-
-let urlOf = (source: string) =>
-  'data:text/javascript,' + encodeURIComponent(source)
 
 test('app_test compiles draft test files and drops their store writes after the run', async () => {
-  let compiled: string[] = []
-  let k = await fresh({
-    ESBUILD: compiler(async (req) => {
-      let { ask } = await req.json()
-      let path: string = ask.worker.entry
-      compiled.push(path)
-      return Response.json({
-        worker: { main: path, code: await strip(path, ask.files[path]) },
-        pages: {},
-        assets: {},
-        errors: [],
-        notes: [],
-        installed: [],
-      })
-    }),
-    CODE_MODE: async (modules, bridge, _signal, opts) => {
-      equal(opts?.isolated, true)
-      let globals = Object.getOwnPropertyDescriptors(globalThis)
-      try {
-        let source = modules['script.js']
-          .replace(
-            "import { WorkerEntrypoint } from 'cloudflare:workers';",
-            'class WorkerEntrypoint {}',
-          )
-          .replace('globalThis.Deno = { test };', '')
-          .replace(
-            '"./test.js"',
-            JSON.stringify(
-              urlOf(
-                'const Deno = { test: globalThis.test };\n' +
-                  modules['test.js'],
-              ),
-            ),
-          )
-        let { default: Entry } = await import(urlOf(source))
-        return await new Entry().run(bridge)
-      } finally {
-        if (globals.test) {
-          Object.defineProperty(globalThis, 'test', globals.test)
-        } else Reflect.deleteProperty(globalThis, 'test')
-        if (globals.store) {
-          Object.defineProperty(globalThis, 'store', globals.store)
-        } else Reflect.deleteProperty(globalThis, 'store')
-      }
-    },
-  })
+  let { seen, bindings } = testing()
+  let k = await fresh(bindings)
   try {
     let agent = connector(k, k.owner.cookie)
     let app = 'test-runner', space = k.owner.name, id = mint()
@@ -82,7 +35,7 @@ test('app_test compiles draft test files and drops their store writes after the 
       app,
       paths: ['suite_test.ts'],
     })
-    equal(compiled, ['suite_test.ts'])
+    equal(seen.asks, ['.yak-tests.js'])
     equal([out.value?.passed, out.value?.failed], [1, 1], out.text)
     match(out.value?.tests, [
       { path: 'suite_test.ts', name: 'writes stay on a branch' },
@@ -92,6 +45,120 @@ test('app_test compiles draft test files and drops their store writes after the 
       q: `.in=${space}/${app}&.entity.eid=${id}&.doc`,
     })
     equal(live.rows, [])
+  } finally {
+    await k.stop()
+  }
+})
+
+// An app whose deploys run its tests, as its `tests` setting says. Each
+// deploy writes one test file; the answer is what app_deploy said.
+let deploying = async () => {
+  let { seen, bindings } = testing()
+  let k = await fresh(bindings)
+  let agent = connector(k, k.owner.cookie)
+  let space = k.owner.name, app = 'tested'
+  await agent.tool('app_new', { space, slug: app, title: 'Tested' })
+  // A page with no packages, which this compiler's empty catalog compiles.
+  await agent.tool('app_files', {
+    space,
+    app,
+    files: [{ path: 'main.tsx', content: "document.title = 'Tested'" }],
+  })
+  let live = async () => (await k.dir.app((await k.dir.space(space))!, app))!
+  // What a deploy's row keeps of its tests, by the version the answer named.
+  let tested = async (version: unknown) => {
+    let row = await k.dir.deployAt(await live(), version as number)
+    let [kept] = await k.dir.read(line`.entity.eid=${row!.eid}&.tested`)
+    return kept?.tested as Record<string, unknown> | undefined
+  }
+  let deploys = 0
+  let deploy = async (test: string, args: Record<string, unknown> = {}) => {
+    await agent.tool('app_files', {
+      space,
+      app,
+      files: [{ path: 'a_test.ts', content: test }],
+    })
+    // A deploy asked again with the same arguments joins the first.
+    let message = `Release test ${++deploys}`
+    return await agent.answer('app_deploy', { space, app, message, ...args })
+  }
+  let set = (tests: string) => agent.tool('app_set', { space, app, tests })
+  return { k, seen, live, deploy, set, tested }
+}
+
+let PASS = "test('reads', async ({ store }) => { await store.query('.doc') })"
+let FAIL = "test('breaks', () => { throw Error('nope') })"
+
+test('a deploy runs the tests and, by default, reports a failure as an app error', async () => {
+  let { k, live, deploy, tested } = await deploying()
+  try {
+    let out = await deploy(FAIL)
+    match(out.text, /tests: 0 passed, 1 failed in \d+ ms/)
+    equal((await live()).version, out.value?.version)
+    match(await tested(out.value?.version), { passed: 0, failed: 1 })
+    match(
+      JSON.stringify(k.reported),
+      /1 of 1 tests failed: a_test.ts \/ breaks/,
+    )
+  } finally {
+    await k.stop()
+  }
+})
+
+test('a gate releases only passing tests, and skip_gate releases a hotfix', async () => {
+  let { k, live, deploy, set, tested } = await deploying()
+  try {
+    match(await set('gate'), /goes live only when the app's tests pass/)
+    let before = (await live()).version
+    let refused = await deploy(FAIL).catch((e: Error) => e.message)
+    match(refused, /was not released: its tests failed/)
+    equal((await live()).version, before)
+    let hotfix = await deploy(FAIL, { skip_gate: true })
+    match(hotfix.text, /not waited on \(skip_gate\)/)
+    match(await tested(hotfix.value?.version), { failed: 1, skipped: true })
+    let passed = await deploy(PASS)
+    match(passed.text, /tests: 1 passed, 0 failed/)
+    equal((await live()).version, passed.value?.version)
+  } finally {
+    await k.stop()
+  }
+})
+
+test('rollback puts the version before back when a deploy fails its tests', async () => {
+  let { k, live, deploy, set } = await deploying()
+  try {
+    await set('rollback')
+    let good = await deploy(PASS)
+    let bad = await deploy(FAIL)
+    match(bad.text, /rolled back, as this app asks of a failure/)
+    equal((await live()).version, good.value?.version)
+  } finally {
+    await k.stop()
+  }
+})
+
+test('the same tests count the same statements, and one past twice its best is reported once', async () => {
+  let { k, deploy, tested } = await deploying()
+  try {
+    let one = await deploy(PASS)
+    let two = await deploy(PASS + ' ')
+    let [a, b] = await Promise.all(
+      [one, two].map((out) => tested(out.value?.version)),
+    )
+    equal(a?.statements, b?.statements)
+    let heavy = "test('reads', async ({ store }) => {\n" +
+      '  for (let i = 0; i < 20; i++) {\n' +
+      '    let eid = crypto.randomUUID()\n' +
+      "    await store.apply([{ entity: { eid }, doc: { title: 'Row ' + i } }])\n" +
+      '  }\n})'
+    let slower = await deploy(heavy)
+    match(
+      slower.text,
+      /a_test.ts \/ reads ran \d+ SQL statements .* past twice/,
+    )
+    match(JSON.stringify(k.reported), /reads ran \d+ SQL statements/)
+    let again = await deploy(heavy + ' ')
+    equal(/past twice/.test(again.text), false, again.text)
   } finally {
     await k.stop()
   }

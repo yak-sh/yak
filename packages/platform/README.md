@@ -74,6 +74,17 @@ space; deployment versions are unique within an app. `plan` and `signin`
 properties are stamped, so trusted application code supplies them rather than
 ordinary client writes.
 
+## An app's tests
+
+`@yaks/platform/app-tests` runs an app's `*_test.ts` and `*_test.js` files over
+doors its host supplies: `runSuite(suite, doors)` compiles every file once
+through one generated entry (`testEntry`), runs each in its own Worker on its
+own branch of the app's store, all at once, and counts the SQL statements each
+test had the store do. `ratcheted(best, each)` holds each test's count to its
+best with @yaks/benchmark's `past`. `onFail` reads an app's `tests` setting:
+`report`, `gate` or `rollback`. app_test and every app_deploy run the same suite
+(workers/yak app-test.ts).
+
 ## Fencing directory writes
 
 A directory write commits once the serving copy has fenced its copied answers,

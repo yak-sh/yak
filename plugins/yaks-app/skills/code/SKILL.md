@@ -113,9 +113,11 @@ and storage go with it, so write what should last to an app with `fs` under
 ## App Tests
 
 Use `app_test` to compile and run the draft's `*_test.ts` and `*_test.js` files.
-Pass `paths` to run specific files or `draft` to choose an open draft. Each file
-runs in its own isolate. Its tests share a temporary branch of the app store
-with the other files in the run. The branch is dropped afterward.
+Pass `paths` to run specific files or `draft` to choose an open draft. The files
+compile together once, then each runs in its own isolate against its own
+temporary branch of the app store, all at the same time; a file's tests run in
+order. The branches are dropped afterward (packages/platform/app-tests.ts
+`runSuite`).
 
 ```ts ignore
 Deno.test('cards have titles', async ({ store }) => {
@@ -130,6 +132,42 @@ Use `test(name, callback)` or `Deno.test(name, callback)`. The callback receives
 `store.query(line)` and `store.apply(bundles)` for the branch. Test helpers can
 import other draft files. The answer includes passes and failures by file and
 test name.
+
+### Tests on every deploy
+
+Every `app_deploy` runs the release's tests. They compile and run beside the
+release's own compile, on branches given the release's vocabulary, so a small
+suite adds little to the deploy. The answer gives the passes, the failures, the
+run's time and the SQL statements the tests had the store do. The release's
+deploy row keeps the same figures as
+`tested{passed, failed, ms,
+statements, rows, skipped}` (workers/yak/app-test.ts
+`testsLanded`).
+
+What a failure does is the app's `tests` setting, set with `app_set`:
+
+| `tests`            | A deploy whose tests fail                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `report` (default) | goes live. The failure is reported as an app error: `app_errors` lists it and the space's Operator is started. |
+| `gate`             | does not go live. The answer lists the failures and the draft is unchanged.                                    |
+| `rollback`         | goes live, then the version before it is put back (`app_rollback`) and the failure is reported.                |
+
+Choose `gate` for an app holding people's photos, payments or anything else a
+bad release could lose or show to the wrong person, such as a wedding photo
+album. Choose `rollback` when visitors should keep the last good version while
+the failure is fixed. Keep `report` when a quick release matters more than
+holding one back.
+
+`app_deploy` with `skip_gate: true` releases a hotfix without waiting on a gate
+or a rollback. The tests still run and report, and the deploy row records
+`skipped: true`.
+
+Each test's SQL statement count is held to its best on a passing deploy
+(`testing{best}` on the app). A test that runs more than twice its best, and at
+least 20 more, is reported once as an app error, and its new count becomes its
+best (packages/platform/app-tests.ts `ratcheted`). Statements are counted
+because they come out the same on every run of the same tests. Time inside an
+isolate does not: its clock moves only between requests.
 
 ## When an app needs a worker
 

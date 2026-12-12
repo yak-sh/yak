@@ -10,6 +10,7 @@ import type { Tier } from './plans.ts'
 import type { Price } from './price.ts'
 import type { Sample } from './visits.ts'
 import type { Drawn } from './splash.ts'
+import type { OnFail } from './app-tests.ts'
 import type { Tunnel } from '@yaks/tunnel/hosted'
 import type { UsedCredit } from '@yaks/domains'
 
@@ -288,6 +289,10 @@ export type AppInfo = {
   // The effective join policy. Only an original app deployed before the
   // directory stored join policies can still have an undefined value.
   join?: Join | null
+  // What a failing run of its tests does to a deploy, and each test's best
+  // figure (`testing`, @yaks/platform/app-tests), where its owner set one or
+  // a deploy ran its tests.
+  testing?: { fail: OnFail; best: Record<string, number> }
 }
 
 export type Role = 'owner' | 'editor' | 'viewer'

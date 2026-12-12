@@ -18,7 +18,7 @@ import sweepInstallJson from './vocab/sweep-install.vocab.json' with {
 export let directoryDoc: VocabDoc = directoryJson as VocabDoc
 export let useDoc: VocabDoc = useJson as VocabDoc
 // How the directory serves an app, in words no app's manifest needs kept
-// from it: they only ever sit on the directory's own app rows.
+// from it: they only ever sit on the directory's own app and deploy rows.
 export let servingDoc: VocabDoc = servingJson as VocabDoc
 // A person's own invite to yaks.app (referral.ts, D-136811): words only the
 // directory keeps, about people, so no app's manifest needs them kept from it.

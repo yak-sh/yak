@@ -35,6 +35,7 @@ export let APP_PARTS: string[] = [
   'bcc',
   'join',
   'forms',
+  'testing',
 ]
 export let ABOUT: Built = parts(APP_PARTS)
 

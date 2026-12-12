@@ -98,6 +98,65 @@
           "stamped": true
         }
       }
+    },
+    "testing": {
+      "$id": "urn:uuid:cd17962a-9e5e-4a93-ad54-d8f8ef37d990",
+      "description": "What a failing run of an app's tests does to its deploys, set by its owner through `app_set` tests, and each test's best figure, which a later deploy's run is held to.",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "fail": {
+          "$id": "urn:uuid:d8774977-ba1a-4bda-b5a6-09311cdaba9a",
+          "type": "string",
+          "enum": [
+            "report",
+            "gate",
+            "rollback"
+          ],
+          "description": "report (the default when none is set) releases and reports a failure as an app error; gate releases only when the tests pass; rollback releases and puts the version before back on a failure."
+        },
+        "best": {
+          "$id": "urn:uuid:dc2fe53f-988d-40a9-91db-2331dc04f5ac",
+          "type": "object",
+          "description": "Each test's fewest SQL statements on a passing deploy, by `<file> / <test>` (@yaks/platform/app-tests `ratcheted`)."
+        }
+      },
+      "$comment": "@yaks/platform/app-tests; tools.ts `released` runs the suite and keeps `best`."
+    },
+    "tested": {
+      "$id": "urn:uuid:6f03aff5-4307-4800-9929-b07dc80dd224",
+      "description": "What a release's tests found when it was deployed: the counts, the wall time of the whole run as the kernel saw it, the SQL statements and rows its tests had the store do, and whether its deploy skipped the app's gate as a hotfix.",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "passed": {
+          "$id": "urn:uuid:4093a05b-a981-4587-aff3-50aa3395cefd",
+          "type": "number"
+        },
+        "failed": {
+          "$id": "urn:uuid:73677760-646a-4970-942f-9a84bfa1ee41",
+          "type": "number"
+        },
+        "ms": {
+          "$id": "urn:uuid:5e05e4f3-8968-46d7-b111-2d359c3c79f9",
+          "type": "number",
+          "description": "the run's wall time, from outside its Workers"
+        },
+        "statements": {
+          "$id": "urn:uuid:3e524108-2a70-4e3c-99f5-7658cb1fc38b",
+          "type": "number"
+        },
+        "rows": {
+          "$id": "urn:uuid:5e614b87-507e-4529-bbe1-d5b69866594e",
+          "type": "number"
+        },
+        "skipped": {
+          "$id": "urn:uuid:21b3d6c7-704a-4a19-84d5-16bbe286c263",
+          "type": "boolean",
+          "description": "the deploy went out without waiting on the app's gate or rollback (app_deploy skip_gate)"
+        }
+      },
+      "$comment": "Worn by a deploy row; tools.ts `released`."
     }
   }
 }

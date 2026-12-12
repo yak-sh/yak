@@ -16,7 +16,13 @@ import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
 import { base64 } from './bytes.ts'
 import { decodeHTML } from 'entities'
-import { appTest } from './app-test.ts'
+import {
+  appTest,
+  gated,
+  suiteRan,
+  type Tests,
+  testsLanded,
+} from './app-test.ts'
 import { FILE_BYTES } from '@yaks/code-mode'
 import { groupBy, lanes, size } from '@yaks/fp'
 import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
@@ -73,6 +79,7 @@ import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import type { Reload } from '@yaks/platform'
 import type { Rows } from './draft-merge.ts'
 import { configured, deployWorker } from './deploy_worker.ts'
+import { ON_FAIL, onFail, testPaths, testsSaid } from '@yaks/platform/app-tests'
 import { retirementLetter } from './durable-retirement.ts'
 import { type Config, sourceOf } from './wrangler_app.ts'
 import {
@@ -1674,6 +1681,7 @@ let published = async (
   repair = false,
   deferred?: DeferredRelease,
   releaseEid?: string,
+  tests?: Tests,
 ): Promise<Released> => {
   let c = ctx.clock ?? clock()
   let blobs = files.files
@@ -1758,6 +1766,26 @@ let published = async (
   // made of the live files rather than the draft (`keep`), was already
   // somebody's live release.
   let paths = own(keys)
+  // The app's tests, compiled and run beside the release's own compile, on
+  // a branch of its store given the release's words (app-test.ts
+  // `suiteRan`): a gate waits on them before the rows that select the
+  // release, and everything else once it is live.
+  let suite = tests && ctx.env.CODE_MODE ? testPaths(paths) : []
+  let fails = app.testing?.fail ?? 'report'
+  let testing = suite.length
+    ? suiteRan(
+      ctx,
+      space,
+      // The branch takes the release's words over the serving declaration,
+      // as app_test's takes a draft's: the candidate has none of its own yet.
+      standing,
+      who,
+      { paths, read: bytesAt, words: true },
+      suite,
+      parsed.config.compatibility_flags,
+    )
+    : undefined
+  testing?.catch(() => {})
   let present = new Set(paths)
   let main = sourceOf(parsed.config, (p) => present.has(p))
   let scripted = present.has(main)
@@ -2453,11 +2481,31 @@ let published = async (
       ? `\noffered as ${offer.name} is still v${offer.version}, so anyone ` +
         'installing it gets that code — app_publish again to offer this one'
       : ''
+    // What the tests found, kept and acted on now the release is live; the
+    // answer says it, so the agent that deployed hears it at once.
+    let checked = testing
+      ? await c.time(
+        'tests',
+        () =>
+          after(() =>
+            testsLanded(ctx, space, app, who, version, testing, {
+              fail: fails,
+              skip: !!tests?.skip,
+              back: () =>
+                call(ctx, 'app_rollback', {
+                  space: space.slug,
+                  app: app.slug,
+                  ...standing.version ? { version: standing.version } : {},
+                }),
+            })
+          ),
+      ) ?? ''
+      : ''
     let serves = parsed.config.assets?.directory
     return {
       version,
       serves,
-      said: ran +
+      said: ran + checked +
         trailing +
         (await kitting ?? '') +
         mergedSaid(merging) +
@@ -2502,6 +2550,9 @@ let published = async (
           ? `\ndropped (nothing stored in it): ${dropped.join(', ')}`
           : ''),
     }
+  }
+  if (testing && fails == 'gate' && !tests!.skip) {
+    await c.time('tests', () => gated(testing, version))
   }
   if (deferred) {
     deferred.collect(
@@ -2645,6 +2696,7 @@ export let released = async (
     deferred,
     copyFeedback,
     releaseEid,
+    tests,
   }: {
     target?: Version
     reload?: Reload
@@ -2694,6 +2746,9 @@ export let released = async (
     deferred?: DeferredRelease
     copyFeedback?: import('@yaks/copy').Feedback & { visitor?: string }
     releaseEid?: string
+    /** The app's tests run on this release, and act as the app's setting
+     * says unless `skip` (app_deploy `skip_gate`). */
+    tests?: Tests
   } = {},
 ): Promise<Released> => {
   if (!target && message != null) message = releaseMessage(message)
@@ -2975,6 +3030,7 @@ export let released = async (
           ),
       },
       releaseEid,
+      tests,
     )
     released = true
     if (deferred) {
@@ -6771,6 +6827,14 @@ let OURS: Row[] = [
             "conversation's own draft, else your one open draft; the app's " +
             'other drafts stay open',
         ),
+        skip_gate: {
+          type: 'boolean',
+          description:
+            "true releases without waiting on the app's tests where they " +
+            'gate its deploys or roll a failure back (app_set tests), for a ' +
+            'hotfix: they still run and report, and the version records ' +
+            'that it skipped them',
+        },
         rows: {
           type: 'string',
           enum: ['none', 'all'],
@@ -6810,6 +6874,9 @@ let OURS: Row[] = [
       let rows = (args.rows ?? 'none') as Rows
       if (rows != 'none' && rows != 'all') {
         throw refuse('invalid', 'rows must be none or all')
+      }
+      if (args.skip_gate != null && typeof args.skip_gate != 'boolean') {
+        throw refuse('invalid', 'skip_gate must be a boolean')
       }
       // A released draft whose preview rows its release left on the branch
       // is named to merge them, and nothing is released.
@@ -6887,6 +6954,7 @@ let OURS: Row[] = [
           releaseEid: ctx.beforeEffect && ctx.call
             ? deployReceipt(ctx.call)
             : undefined,
+          tests: { skip: args.skip_gate === true },
           holder: ctx.call && deployHolder(ctx.call),
           // It outlasts its caller (outlast.ts), so it can wait its turn.
           patience: TURN,
@@ -7529,6 +7597,16 @@ let OURS: Row[] = [
             "Unset, the platform's own colour is used",
         ),
         join: JOIN,
+        tests: {
+          type: 'string',
+          enum: [...ON_FAIL],
+          description:
+            "what a failing run of the app's tests does to a deploy, which " +
+            'runs them every time: report (the default) releases it and ' +
+            'reports the failure as an app error; gate releases it only ' +
+            'when they pass; rollback releases it and puts the version ' +
+            'before back on a failure',
+        },
         sandboxed: {
           type: 'boolean',
           description: "for an app installed from someone else's release: " +
@@ -7576,17 +7654,21 @@ let OURS: Row[] = [
       let wall = args.sandboxed == null
         ? null
         : flag(args.sandboxed, 'sandboxed')
+      let fails = args.tests == null ? null : onFail(args.tests)
+      if (fails != null && fails != args.tests) {
+        throw refuse('invalid', `tests must be ${ON_FAIL.join(', ')}`)
+      }
       if (
         title == null && to == null && open == null && home == null &&
         first == null && show == null && image == null && drop == null &&
         themeColor == null && background == null && wall == null &&
-        args.join == null
+        args.join == null && fails == null
       ) {
         throw refuse(
           'arguments',
           'nothing to change: pass title, slug, access, home, first, ' +
             'gallery, screenshot, theme_color, background_color, ' +
-            'join, sandboxed, forget, or all',
+            'join, tests, sandboxed, forget, or all',
         )
       }
       // Who may join is the space owner's, the way membership is: a join is
@@ -7666,10 +7748,11 @@ let OURS: Row[] = [
       if (
         title != null || moving || open || had || themeColor != null ||
         background != null || wall != null || image != null ||
-        join !== undefined
+        join !== undefined || fails != null
       ) {
         entities.push({
           entity: { eid: app.eid },
+          ...(fails == null ? {} : { testing: { fail: fails } }),
           ...(wall == null ? {} : { installed: sandboxing(wall) }),
           ...(title == null ? {} : { doc: { title } }),
           ...(moving || open
@@ -7799,7 +7882,7 @@ let OURS: Row[] = [
               background == null ? '' : `background ${background}`,
             ].filter(Boolean).join(', ')
           }`
-        }${
+        }${fails == null ? '' : ` — ${testsSaid(fails)}`}${
           join === undefined
             ? ''
             : join

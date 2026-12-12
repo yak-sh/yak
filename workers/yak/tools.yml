@@ -374,11 +374,12 @@ app_test:
     done: 'Ran app tests'
     icon: run
   description: >-
-    Compile and run the app draft’s *_test.ts and *_test.js files in separate
-    isolates against a temporary branch of its store. Use test(name, callback)
-    or Deno.test(name, callback). The callback receives store with query and
-    apply. The answer includes each test’s name and outcome. Pass paths to run
-    selected test files. If the connector returns a result_handle, use
+    Compile and run the app draft’s *_test.ts and *_test.js files, each in its
+    own isolate against its own temporary branch of the store. Use
+    test(name, callback) or Deno.test(name, callback). The callback receives
+    store with query and apply. The answer includes each test’s name and
+    outcome. Pass paths to run selected test files. Every app_deploy runs the
+    same tests; app_set tests says what a failure does then. If the connector returns a result_handle, use
     result_wait. Documentation: https://yaks.app/docs/code#app-tests.
 sandbox_shell:
   title: Run a sandbox command
@@ -660,7 +661,11 @@ app_deploy:
     (app_files op: list says it). When base is behind, the answer names the
     files this draft would remove or replace and keeps it unreleased; after
     reviewing them, repeat with the same base and confirm: true. Leaving
-    base out releases as usual. reload: required marks a contract change open pages must reload
+    base out releases as usual. The app's *_test.ts and *_test.js files run on every
+    release, compiled beside it, and the answer says what they found; what a
+    failure does is the app's tests setting (app_set): report, gate or
+    rollback. skip_gate: true releases a hotfix without waiting on a gate or a
+    rollback, and the version records it. reload: required marks a contract change open pages must reload
     to use; optional (or none) derives severity from what changed. Open pages
     are notified after the release and never reload on their own. It creates
     the components the app's vocab.json declares ({{vocab}}): a component is
@@ -932,7 +937,10 @@ app_set:
     or by the screenshot app_preview answered with released: true and keep:
     true; an empty string clears it. forget with a slug this app has left
     drops it: it stops redirecting and another app can take it, final for that
-    address. sandboxed: true runs an app installed from someone else's release
+    address. tests says what a failing run of the app's tests does to a
+    deploy: report (the default) releases it and reports the failure as an
+    app error, gate releases it only when they pass, rollback releases it and
+    puts the version before back. sandboxed: true runs an app installed from someone else's release
     in a browser origin of its own, reaching only its own data, with
     localStorage supplied by the platform; false lets it out, including a
     copy installed sandboxed because nobody reviewed its release. join sets

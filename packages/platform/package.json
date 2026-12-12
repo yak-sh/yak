@@ -450,6 +450,7 @@
     "@yaks/alias": "0.2.41",
     "@yaks/api": "0.2.41",
     "@yaks/archetype": "0.2.41",
+    "@yaks/benchmark": "0.2.41",
     "@yaks/blob": "0.2.41",
     "@yaks/browser": "0.2.41",
     "@yaks/builders": "0.2.41",
