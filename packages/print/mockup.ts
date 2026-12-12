@@ -1,6 +1,6 @@
 import { decode as unpng, encode as enpng } from 'fast-png'
 import jpeg from 'jpeg-js'
-import { geometry, type Product } from './layout.ts'
+import { finish, geometry, paper, type Product } from './layout.ts'
 
 /** An image as rows of RGBA bytes. */
 export type Raster = { width: number; height: number; data: Uint8Array }
@@ -81,12 +81,21 @@ let tint =
     return c && mul(c, by(u, v))
   }
 
-/** Page edges: one sheet per line across the block's thickness `t`. */
-let leaves = (sheets: number, across: 'u' | 'v'): Paint => (u, v) => {
+/** Each stock's page colour, RGB: coated white is the brightest. */
+let stocks: Record<string, V3> = {
+  coated: [250, 249, 245],
+  coated70: [250, 249, 245],
+  white: [247, 244, 236],
+  cream: [240, 230, 208],
+}
+
+/** Page edges of colour `c`: one sheet per line across the block's
+ * thickness `t`. */
+let leaves = (c: V3, sheets: number, across: 'u' | 'v'): Paint => (u, v) => {
   let t = across == 'u' ? u : v
   let tone = .9 + .06 * hash(Math.floor(t * sheets)) -
     .1 * Math.exp(-Math.min(t, 1 - t) * 40)
-  return [247 * tone, 244 * tone, 236 * tone]
+  return mul(c, tone)
 }
 
 let plain = (c: V3): Paint => () => c
@@ -94,17 +103,21 @@ let endpaper = plain([246, 243, 236])
 let steel = plain([176, 178, 184])
 
 /** How each binding is built, in pt: the boards' overhang past the pages,
- * the cover's thickness, a casewrap's hinge groove, how glossy the cover is,
- * and whether the spine is a fold. */
+ * the cover's thickness, a casewrap's hinge groove from the spine, and
+ * whether the spine is a fold. A casewrap's spine is its page block and two
+ * boards, so its boards are as thick as the spine left over. */
 let bindings = {
-  casewrap: { over: 9, board: 7, hinge: 24, gloss: .5, fold: false },
-  perfect: { over: 0, board: 1, hinge: 0, gloss: .32, fold: false },
-  saddle: { over: 0, board: .6, hinge: 0, gloss: .25, fold: true },
+  casewrap: { over: 9, board: 6.5, hinge: 18, fold: false },
+  perfect: { over: 0, board: 1, hinge: 0, fold: false },
+  saddle: { over: 0, board: .6, hinge: 0, fold: true },
   // A dust jacket hides the hinge; a coil book's covers stand apart, drawn
   // here as a stapled booklet's until the coil is modelled.
-  linen: { over: 9, board: 7, hinge: 0, gloss: .4, fold: false },
-  coil: { over: 0, board: 1, hinge: 0, gloss: .32, fold: true },
+  linen: { over: 9, board: 6.5, hinge: 0, fold: false },
+  coil: { over: 0, board: 1, hinge: 0, fold: true },
 }
+
+/** How much sheen each laminate catches. */
+let sheen: Record<string, number> = { gloss: .5, matte: .06 }
 
 /** A hinge groove pressed into a hardcover's board `hinge` pt from the spine:
  * a shadowed channel with a lit lip beside it. */
@@ -122,7 +135,8 @@ let groove = (hinge: number, width: number) => (u: number) => {
 let book = (wrap: Raster, product: Product, pages: number) => {
   let g = geometry(product, pages)
   let kind = bindings[product.binding]
-  let { over, board: b, gloss } = kind
+  let { over, board: b } = kind
+  let gloss = sheen[finish(product)], stock = stocks[paper(product)]
   let w = product.width, h = product.height
   let W = w + over, H = h + 2 * over
   let T = kind.fold ? Math.max(2, pages / product.ppi * 72) : g.spine
@@ -232,7 +246,7 @@ let book = (wrap: Raster, product: Product, pages: number) => {
       let x = -r + u * (w + r), z = b + v * depth - T / 2
       return x >= 0 || x * x + z * z <= r * r
     }
-  let block = leaves(sheets, 'v')
+  let block = leaves(stock, sheets, 'v')
   let rounded: Paint = (u, v) => inside(u, v) ? block(u, v) : undefined
   for (let [y, n] of [[over + h, 1], [over, -1]]) {
     faces.push(
@@ -245,7 +259,7 @@ let book = (wrap: Raster, product: Product, pages: number) => {
       [0, 0, depth],
       [0, -h, 0],
       [1, 0, 0],
-      leaves(sheets, 'u'),
+      leaves(stock, sheets, 'u'),
     ),
   )
   return { faces, size: [W, H, T] as V3, scale: kx }

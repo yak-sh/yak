@@ -146,8 +146,9 @@ export let catalogued = (id: string): Product | undefined =>
 export let bound = (p: Product): string =>
   bindings.find((row) => row[1] === p.binding)![2]
 
-let part = (rows: [string, string, string][], code: string) =>
-  rows.find((row) => row[0] === code)?.[2]
+// The word for `code` in `rows`: a buyer's words, or with `at` 1 its name.
+let part = (rows: [string, string, string][], code: string, at = 2) =>
+  rows.find((row) => row[0] === code)?.[at]
 
 /// format(products.hardcover) -> '9×7 premium hardcover, full color, gloss cover'
 /// format(products.text) -> '6×9 standard paperback, black and white, matte cover'
@@ -167,6 +168,18 @@ export let format = (p: Product): string => {
     p.binding === 'linen' ? part(foils, foil) : '',
   ].filter(Boolean).join(', ')
 }
+
+/// finish(products.hardcover) -> 'gloss'
+/// finish(products.coloring) -> 'matte'
+/** The cover's laminate, or a linen book's jacket's. */
+export let finish = (p: Product): string =>
+  part(finishes, p.sku.split('.')[5][0], 1)!
+
+/// paper(products.picture) -> 'coated'
+/// paper(products.booklet) -> 'white'
+/// paper(catalogued('0600X0900.BW.STD.LW.060UC444.MNG')!) -> 'cream'
+/** The interior's stock, by its name in `papers`. */
+export let paper = (p: Product): string => part(papers, p.sku.split('.')[4], 1)!
 
 /** Lulu's shipping levels in a buyer's words, slowest first. */
 export let shipping: Record<string, string> = {
