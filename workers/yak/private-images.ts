@@ -3,8 +3,19 @@
 import { Refused } from '@yaks/graph/errors'
 import { type Model, ModelError } from '@yaks/model'
 import type { Served } from '@yaks/session'
+import type { Env } from './env.ts'
 
 let releases = new Set(['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare'])
+
+export let privateImagesReady = (env: Partial<Env>): boolean => {
+  let key = env.OPENAI_ZDR_API_KEY?.trim()
+  return !!key && ![
+    env.OPENAI_API_KEY,
+    env.OPENAI_MODELS_KEY,
+    env.OPENAI_OPERATOR_API_KEY,
+    env.OPENAI_VOICE_KEY,
+  ].includes(key)
+}
 
 // Only the provider resolved on the dedicated credential, without an executor
 // that freezes input bytes, may read an order's private references.

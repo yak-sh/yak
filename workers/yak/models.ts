@@ -50,7 +50,8 @@ import { whoseOf } from './app-whose.ts'
 import { modelInputs } from './model-inputs.ts'
 import { bare, connection, served } from './providers.ts'
 import { names, planting } from './provider-names.ts'
-import { images, serving } from './config.ts'
+import { images, privateEdits, serving } from './config.ts'
+import { privateImages, privateImagesReady } from './private-images.ts'
 import { familyChoice } from '@yaks/platform/app-models'
 import { visitorKey } from '@yaks/workerd/rate'
 import { keyed } from './platform-keys.ts'
@@ -351,9 +352,8 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     let [row] = await at.graph.get([identityEid('model', [name])])
     return row?.price as Price | undefined
   }
-  let lent: Record<string, Model> = {}
-  for (let [name, model] of Object.entries(provided(at, env))) {
-    lent[name] = accounted(
+  let metering = (name: string, model: Model) =>
+    accounted(
       at.env,
       payer(app),
       model,
@@ -362,6 +362,9 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
       name,
       modelResults(at.graph),
     )
+  let models: Record<string, Model> = {}
+  for (let [name, model] of Object.entries(provided(at, env))) {
+    models[name] = metering(name, model)
   }
   let first = names(at.env, serving)[0]
   let choose = familyChoice(at.graph, {
@@ -373,7 +376,7 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
         })
         : Promise.resolve([]),
     media: async (provider) => {
-      let model = lent[provider]
+      let model = models[provider]
       if (provider == 'vertex-ai') return await model?.list?.() ?? []
       let names = images.find((entry) => entry.provider == provider)?.models ??
         []
@@ -383,18 +386,36 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
   })
   let resolveModel = providerResolver(
     at.graph,
-    lent,
+    models,
     undefined,
-    (provider) => lending(at, provider, lent[provider]),
+    (provider) => lending(at, provider, models[provider]),
   )
+  // A hosted executor freezes request bytes for replay. A private edit
+  // runs inline, reading the originals anew on retry. Give this provider
+  // only its dedicated project key, never a custom endpoint or fallback.
+  let edit = async (using: Comp, row: Bundle) => {
+    if (!privateImagesReady(env)) {
+      throw new ModelError(
+        'provider',
+        'Private image generation is unavailable.',
+      )
+    }
+    let { OPENAI_ZDR_API_KEY } = env
+    let { openai } = served({ OPENAI_ZDR_API_KEY }, lent(at), privateEdits)
+    let resolve = providerResolver(at.graph, {
+      openai: metering('openai', openai),
+    })
+    return privateImages(await resolve(using, row))
+  }
   return running(at.graph, {
     holder: app,
-    model: lent[first],
+    model: models[first],
     resolveModel: async (using, model, prior) => {
       // A turn may precede the app's first deploy. Provider identities are
       // needed to dispatch it; only a successful answer creates an offering.
       let rows = await planting(at.graph.read, { app, meta: at.meta, env })
       if (rows.length) await at.graph.apply(rows, { trusted: true })
+      if (using?.zdr === true) return edit(using, model)
       let selection = await choose(using, model, prior)
       if (selection) {
         let { provider, row, listing } = selection
@@ -406,7 +427,7 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
       // A model no row says the provider of is asked of the first.
       if (
         !using?.provider &&
-        !(await offers(at.graph, model.entity.eid, lent)).length
+        !(await offers(at.graph, model.entity.eid, models)).length
       ) using = { ...using, provider: identityEid('provider', [first]) }
       return resolveModel(using, model)
     },

@@ -555,6 +555,10 @@ let supplied = (
 
 export let providing: Config = supplied('OPENAI_API_KEY')
 
+export let privateEdits: Config = {
+  plugins: [openai('OPENAI_ZDR_API_KEY')],
+}
+
 /** The providers of Operator conversations: OpenAI on the key of the
  * "yaks.app operator" project, never the images key, so the Operator is on
  * OpenAI only where the Worker holds that key, searching the web as Claude
