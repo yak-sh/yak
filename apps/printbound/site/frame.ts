@@ -216,6 +216,8 @@ export let Head: FunctionComponent<About & { data?: unknown }> = (
     h('meta', { property: 'og:url', content: to(path) }),
     h('meta', { property: 'og:image', content: image }),
     h('meta', { name: 'twitter:card', content: 'summary_large_image' }),
+    h('meta', { name: 'twitter:title', content: head }),
+    description && h('meta', { name: 'twitter:description', content: description }),
     h('meta', { name: 'twitter:image', content: image }),
     h('meta', { name: 'theme-color', content: '#0d1330' }),
     h('link', {
@@ -294,6 +296,14 @@ export let framed = (
   base: string,
   { title = '', studio, signIn, main = '', homeHead = '' }: Framing = {},
 ): string => {
+  // A compiled shell can already contain fallback sharing tags. Keep one
+  // set from the actual storefront when its title and description arrive.
+  if (homeHead) {
+    file = file.replace(
+      /<meta\s+(?:property="og:|name="twitter:)[^>]*>/gi,
+      '',
+    )
+  }
   let set = (mark: string, html: string) => (page: string) =>
     page.replace(mark, () => html)
   return [
@@ -319,3 +329,4 @@ export let framed = (
     set('<!--foot-->', draw(base, h(Bottom, { base }))),
   ].reduce((page, fill) => fill(page), file)
 }
+
