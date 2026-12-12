@@ -213,7 +213,7 @@ let setup = (commission = false) => {
             : [],
         )
       }
-      if (filter === `.book_preview.key=${preview}`) {
+      if (filter.startsWith(`.book_preview.key=${preview}`)) {
         return Response.json(
           status.revoked ? [] : [commission ? rows.get(share) : studio],
         )

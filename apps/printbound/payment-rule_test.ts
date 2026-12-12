@@ -12,6 +12,12 @@ let vocab = loadVocab({
       component: true,
       properties: { quote: { type: 'string', ref: 'entity' } },
     },
+    custom_book: manifest.$defs.custom_book,
+    custom_started: manifest.$defs.custom_started,
+    print_commission: {
+      component: true,
+      properties: { paid: { type: 'string' } },
+    },
     print_order: { component: true, properties: {} },
     print_quote: {
       component: true,
@@ -36,7 +42,11 @@ let paymentStore = () => {
     storage: ram(vocab),
     plugins: [{
       name: 'payment',
-      declared: (['print_payment_ready', 'print_checkout_paid'] as const)
+      declared: ([
+        'print_payment_ready',
+        'print_checkout_paid',
+        'start_custom_book',
+      ] as const)
         .map((name) => ({ name, match: manifest.$defs[name].match })),
     }],
   })
@@ -88,4 +98,21 @@ test('a shared checkout queues fulfillment only once its platform payment arrive
     to: step,
     source: quote,
   }])
+})
+
+test('only confirmed payment calls the maker, once even on replay', async () => {
+  let g = paymentStore()
+  let id = crypto.randomUUID(), step = crypto.randomUUID()
+  await g.apply([
+    { entity: { eid: id }, custom_book: { brief: { recipient: 'Pip' } } },
+    { entity: { eid: step }, tool: { name: 'custom_paid' } },
+  ])
+  equal(await g.read('.call'), [])
+  let paid = [{
+    entity: { eid: id },
+    print_commission: { paid: crypto.randomUUID() },
+  }]
+  await g.apply(paid)
+  await g.apply(paid)
+  equal((await g.read('.call')).map((r) => r.call), [{ to: step, source: id }])
 })

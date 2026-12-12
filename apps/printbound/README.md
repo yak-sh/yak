@@ -14,6 +14,20 @@ The platform owns identity, private artifact grants, selling, refunds and
 resumable calls; @yaks/print owns document composition and print-provider
 reconciliation; PrintBound owns its pages, studio, storefront and prices.
 
+## Custom picture books
+
+At `make-your-book` a guest gives us a brief and optional private reference
+photos. The price and print format come from `offer.ts`. The shared checkout
+quotes shipping and tax before the customer pays. Settlement adds the order to
+the editor’s `custom_books` list and notifies hello@printbound.net.
+[Making a picture book](../../.claude/skills/printbound-redraw/SKILL.md) covers
+writing, illustration, corrections and publishing a prepared edition.
+
+The customer’s checkout link shows that preview. Requesting fixes puts the book
+back on the editor’s list for one revision. Only approval of the current edition
+creates the print order for the existing reviewer. In the printer sandbox, the
+app saves notification drafts without sending them.
+
 ## Pages and look
 
 The Worker draws every page a visitor reads (`site.ts`) from @yaks/ui's parts

@@ -3,6 +3,48 @@
     "maxLength": 1073741824
   },
   "$defs": {
+    "custom_book": {
+      "component": true,
+      "type": "object",
+      "description": "Private customer brief, original photo references and the single round of corrections on a commissioned book.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {
+        "brief": { "type": "object" },
+        "fixes": { "type": "string" },
+        "revised": { "type": "boolean" }
+      }
+    },
+    "custom_started": {
+      "component": true,
+      "type": "object",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {}
+    },
+    "start_custom_book": {
+      "rule": true,
+      "description": "Notify PrintBound once on verified payment, even if the customer closes the tab.",
+      "match": "$book .custom_book, .print_commission.paid, +!custom_started; $step .tool.name=custom_paid; +call.to=$step, +call.source=$book"
+    },
+    "custom_paid": {
+      "tool": true,
+      "floor": "editor",
+      "discoverable": false,
+      "description": "Notify the book maker of a paid order.",
+      "input": {},
+      "worker": "/service/custom_paid"
+    },
+    "custom_books": {
+      "tool": true,
+      "floor": "editor",
+      "description": "List paid custom book requests. Give an order id to read its private brief, reference photos and requested fixes. Add the prepared document id to send that edition to the customer for review.",
+      "input": {
+        "id": { "type": "string" },
+        "document": { "type": "string" }
+      },
+      "worker": "/service/custom_books"
+    },
     "book_source": {
       "description": "Saved chat, Markdown or finished PDF for one personal PrintBound book. owner is a vouched person; via keeps guest continuity until the book is claimed.",
       "properties": {

@@ -80,10 +80,13 @@ export let readPreview = async (
       `.entity.eid=${id}&.print_document`,
     ).then(([row]) => row?.print_document?.manifest)
   let expected = edition && uuid.test(edition) ? pages(edition) : undefined
-  let [book] = await db.query<Pick<Book, 'book_preview'>>(
-    `.book_preview.key=${key}&.book_source`,
+  let [book] = await db.query<
+    Pick<Book, 'book_preview'> & { book_source?: object; custom_book?: object }
+  >(
+    `.book_preview.key=${key}&?book_source&?custom_book`,
   )
-  let id = book?.book_preview?.document
+  let id = (book?.book_source || book?.custom_book) &&
+    book.book_preview?.document
   if (!id || !uuid.test(id)) {
     await expected?.catch(() => undefined)
     return null
