@@ -52,6 +52,10 @@ type Answer = {
   content?: { body: string }
   attachment?: { artifact: string }
   session?: { status?: string }
+  reasoning?: object
+  notice?: object
+  refusal?: object
+  exception?: object
 }
 type StorePort = Pick<Store, 'query' | 'guarded'>
 
@@ -66,11 +70,14 @@ let canRetry = (status: string | undefined) =>
 // Resume an outstanding generation after a lost reply. A previous terminal
 // failure gets a new turn when the editor explicitly reruns the command.
 let next = async (db: StorePort, first: string) => {
-  let entry = first
-  while (canRetry(await status(db, sessionOf(entry)))) {
+  let entry = first, session = sessionOf(entry)
+  let state = await status(db, session)
+  while (canRetry(state)) {
     entry = derivedEid(JSON.stringify(['Retry PrintBound editor', entry]))
+    session = sessionOf(entry)
+    state = await status(db, session)
   }
-  return entry
+  return { entry, session, state }
 }
 
 export let editorModel = (
@@ -92,7 +99,7 @@ async ({ model, items, input }) => {
           : reference(await keep(item), item.label)
       ),
   )
-  let entry = await next(
+  let { entry, session, state } = await next(
     db,
     derivedEid(JSON.stringify([
       'PrintBound editor',
@@ -104,25 +111,29 @@ async ({ model, items, input }) => {
       references,
     ])),
   )
-  let session = sessionOf(entry)
   let rows: Bundle[] = references.map(({ artifact, label }, index) => ({
     entity: { eid: derivedEid(JSON.stringify([entry, index])) },
     entry: { session },
     content: { body: label },
     attachment: { artifact, audience: 'model' },
   }))
-  await db.guarded([
-    { entity: { eid: session }, session: {} },
-    ...rows,
-    {
-      entity: { eid: entry },
-      entry: { session },
-      content: { body: prompt },
-      using: { provider: 'openai', model, zdr: true },
-      sending: { ...instructions && { instructions }, ...input && { input } },
-      $was: { content: { body: null } },
-    },
-  ])
+  if (!state) {
+    await db.guarded([
+      { entity: { eid: session }, session: {} },
+      ...rows,
+      {
+        entity: { eid: entry },
+        entry: { session },
+        content: { body: prompt },
+        using: { provider: 'openai', model, zdr: true },
+        sending: { ...instructions && { instructions }, ...input && { input } },
+        $was: { content: { body: null } },
+      },
+    ]).catch(async (error) => {
+      // Another editor can have started the same call after the first read.
+      if (!await status(db, session)) throw error
+    })
+  }
 
   let noAnswer = () =>
     Error(`The photo model finished without an answer (${entry}).`)
@@ -131,9 +142,13 @@ async ({ model, items, input }) => {
     let state = await status(db, session)
     if (state === 'settled') {
       // The runner relates outputs to its ask, inside this one-call session.
-      let result = image ? '.attachment.artifact' : '.content.body&!attachment'
-      let [answer] = await db.query<Answer>(
-        `.entry.session=${session}&.output&!refusal&!exception&!reasoning&!notice&${result}&.limit=1`,
+      let result = image ? '.attachment.artifact' : '.content.body'
+      let answers = await db.query<Answer>(
+        `.entry.session=${session}&.output&${result}&*`,
+      )
+      let answer = answers.find((row) =>
+        !(row.reasoning || row.notice || row.refusal || row.exception) &&
+        (image || !row.attachment)
       )
       let artifact = answer?.attachment?.artifact
       if (!answer || image && !artifact) throw noAnswer()

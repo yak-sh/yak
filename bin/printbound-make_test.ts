@@ -142,19 +142,22 @@ test('the paid writer and artist use the platform model with the chosen sheet an
     },
     query: <T>(q: string) => {
       if (q.startsWith('.entity.eid=')) {
+        let state = settled ? 'settled' : 'running'
         return Promise.resolve(
-          [{ session: { status: settled ? 'settled' : 'running' } }] as T[],
+          (saved.some(([row]) => q.includes(row.entity.eid))
+            ? [{ session: { status: state } }]
+            : []) as T[],
         )
       }
       ok(settled)
       let [transcript] = saved.at(-1)!
       ok(q.startsWith(`.entry.session=${transcript.entity.eid}&.output&`))
       return Promise.resolve(
-        [
-          q.includes('.attachment.artifact')
-            ? { attachment: { artifact: generated } }
-            : { content: { body: JSON.stringify(script) } },
-        ] as T[],
+        (q.includes('.attachment.artifact')
+          ? [{ attachment: { artifact: generated } }]
+          : [{ reasoning: {}, content: { body: 'Thinking about the book.' } }, {
+            content: { body: JSON.stringify(script) },
+          }]) as T[],
       )
     },
   }
@@ -165,6 +168,16 @@ test('the paid writer and artist use the platform model with the chosen sheet an
     refs.photos,
     refs.selected,
   )
+  equal(
+    await manuscript(
+      editorModel(db, book, keep, undefined, wait),
+      order,
+      refs.photos,
+      refs.selected,
+    ),
+    written,
+  )
+  equal(saved.length, 1)
   let parsed = panels(JSON.parse(written), '/book')
   let artist = (id: string) =>
     Promise.resolve(
@@ -220,14 +233,12 @@ test('a photo conversation with expired originals still uses the private writer'
         saved = rows
         return Promise.resolve(true)
       },
-      query: <T>(q: string) =>
-        Promise.resolve(
-          [
-            q.startsWith('.entity.eid=')
-              ? { session: { status: 'settled' } }
-              : { content: { body: JSON.stringify(script) } },
-          ] as T[],
-        ),
+      query: <T>(q: string) => {
+        let result = q.startsWith('.entity.eid=')
+          ? (saved.length ? [{ session: { status: 'settled' } }] : [])
+          : [{ content: { body: JSON.stringify(script) } }]
+        return Promise.resolve(result as T[])
+      },
     },
     mint(),
     () => Promise.reject(Error('No artwork to upload')),
