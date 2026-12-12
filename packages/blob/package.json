@@ -1,6 +1,6 @@
 {
   "name": "@yaks/blob",
-  "version": "0.2.39",
+  "version": "0.2.40",
   "type": "module",
   "exports": {
     "./memory": "./memory.ts",
@@ -37,22 +37,22 @@
   "license": "Apache-2.0",
   "description": "Stores text and binary content under SHA-256 addresses, with transparent graph text reads and writes, verified artifacts and HTTP responses.",
   "dependencies": {
-    "@yaks/api": "0.2.39",
-    "@yaks/fp": "0.2.39",
-    "@yaks/graph": "0.2.39",
-    "@yaks/match": "0.2.39",
-    "@yaks/query": "0.2.39",
-    "@yaks/ram": "0.2.39",
-    "@yaks/sql": "0.2.39",
-    "@yaks/tools": "0.2.39",
-    "@yaks/vocab": "0.2.39",
+    "@yaks/api": "0.2.40",
+    "@yaks/fp": "0.2.40",
+    "@yaks/graph": "0.2.40",
+    "@yaks/match": "0.2.40",
+    "@yaks/query": "0.2.40",
+    "@yaks/ram": "0.2.40",
+    "@yaks/sql": "0.2.40",
+    "@yaks/tools": "0.2.40",
+    "@yaks/vocab": "0.2.40",
     "file-type": "21.3.4"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/fts": "0.2.39",
-    "@yaks/sqlite": "0.2.39",
-    "@yaks/testing": "0.2.39",
+    "@yaks/fts": "0.2.40",
+    "@yaks/sqlite": "0.2.40",
+    "@yaks/testing": "0.2.40",
     "fflate": "0.8.3"
   }
 }

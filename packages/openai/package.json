@@ -1,6 +1,6 @@
 {
   "name": "@yaks/openai",
-  "version": "0.2.39",
+  "version": "0.2.40",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -20,15 +20,15 @@
   "license": "Apache-2.0",
   "description": "Implements the model interface over OpenAI's streaming Responses API using fetch, with API-key or Codex sign-in authentication.",
   "dependencies": {
-    "@yaks/blob": "0.2.39",
-    "@yaks/fp": "0.2.39",
-    "@yaks/graph": "0.2.39",
-    "@yaks/model": "0.2.39",
-    "@yaks/vocab": "0.2.39"
+    "@yaks/blob": "0.2.40",
+    "@yaks/fp": "0.2.40",
+    "@yaks/graph": "0.2.40",
+    "@yaks/model": "0.2.40",
+    "@yaks/vocab": "0.2.40"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/file": "0.2.39",
-    "@yaks/testing": "0.2.39"
+    "@yaks/file": "0.2.40",
+    "@yaks/testing": "0.2.40"
   }
 }

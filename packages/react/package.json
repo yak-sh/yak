@@ -1,6 +1,6 @@
 {
   "name": "@yaks/react",
-  "version": "0.2.39",
+  "version": "0.2.40",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -22,9 +22,9 @@
   "license": "Apache-2.0",
   "description": "Renders registry-selected views with React and binds them to an entity store.",
   "dependencies": {
-    "@yaks/render": "0.2.39",
-    "@yaks/vocab": "0.2.39",
-    "@yaks/preact": "0.2.39"
+    "@yaks/render": "0.2.40",
+    "@yaks/vocab": "0.2.40",
+    "@yaks/preact": "0.2.40"
   },
   "peerDependencies": {
     "react": "^19.3.0",
@@ -33,7 +33,7 @@
   "devDependencies": {
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "@yaks/dom": "0.2.39",
-    "@yaks/testing": "0.2.39"
+    "@yaks/dom": "0.2.40",
+    "@yaks/testing": "0.2.40"
   }
 }

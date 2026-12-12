@@ -1,6 +1,6 @@
 {
   "name": "@yaks/fts",
-  "version": "0.2.39",
+  "version": "0.2.40",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -11,14 +11,14 @@
   "license": "Apache-2.0",
   "description": "Indexes a graph's text properties with SQLite FTS5 and adds ranked full-text search to queries.",
   "dependencies": {
-    "@yaks/graph": "0.2.39",
-    "@yaks/query": "0.2.39",
-    "@yaks/sql": "0.2.39",
-    "@yaks/vocab": "0.2.39"
+    "@yaks/graph": "0.2.40",
+    "@yaks/query": "0.2.40",
+    "@yaks/sql": "0.2.40",
+    "@yaks/vocab": "0.2.40"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/sqlite": "0.2.39",
-    "@yaks/testing": "0.2.39"
+    "@yaks/sqlite": "0.2.40",
+    "@yaks/testing": "0.2.40"
   }
 }
