@@ -159,3 +159,24 @@ test('a refused message stays in the composer and never becomes an order', async
   await p.send('email')
   equal(p.posts.length, 1)
 })
+
+test('a failed reply can be dismissed and the same book continued', async () => {
+  let error = 'Astra couldn’t reply.'
+  using p = await visit({
+    ...draft,
+    lines: draft.lines.slice(0, 1),
+    ready: false,
+    error,
+  })
+  ok(p.root.textContent!.includes(error))
+  await p.fire(
+    p.root.querySelector('[data-error-dismiss]:not([hidden])')!,
+    'click',
+  )
+  equal(p.root.textContent!.includes(error), false)
+  ok(p.root.textContent!.includes('A lost mitten'))
+  await p.type('Try again.')
+  await p.send()
+  equal(p.posts[0].get('book'), book)
+  ok(p.root.textContent!.includes('Achoo!'))
+})

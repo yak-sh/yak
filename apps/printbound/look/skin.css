@@ -175,7 +175,7 @@ a.Card:hover,
   font-size: 1.02rem;
   line-height: 1.5;
 }
-.Field:focus {
+.Field:focus:where(:not(.Field-bare)) {
   outline: 3px solid var(--accent);
   outline-offset: 1px;
 }

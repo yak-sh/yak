@@ -120,7 +120,7 @@ type Page = {
 
 export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
   let [book, set] = useState(open)
-  let [error, tell] = useState('')
+  let [error, tell] = useState(open.error ?? '')
   let [files, hold] = useState<File[]>([])
   let [consent, confirm] = useState(false)
   let [posting, post] = useState(false)
@@ -133,7 +133,10 @@ export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
     if (!book.pending) return
     let timeout = setTimeout(() => {
       ask().then(
-        set,
+        (answer) => {
+          set(answer)
+          if (answer.error) tell(answer.error)
+        },
         () =>
           tell(
             'We couldn’t check for Astra’s reply. Reload this page to try again.',
@@ -245,6 +248,7 @@ export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
     h(
       Fragment,
       {},
+      error && h(ErrorNotice, { onDismiss: () => tell('') }, error),
       h(Conversation.Box, {
         mod: 'inline',
         place,
@@ -258,8 +262,6 @@ export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
         onSend: send,
         onStop: () => {},
         sending: busy,
-        error: error || book.error,
-        onDismissError: () => tell(''),
         onFiles: posting ? undefined : add,
         top: !!files.length && h(
           Check,
