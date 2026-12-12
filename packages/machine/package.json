@@ -1,6 +1,6 @@
 {
   "name": "@yaks/machine",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -26,19 +26,19 @@
   "license": "Apache-2.0",
   "description": "Computers, explicit connection transports and durable file-and-command workspaces, separate from sandbox provisioning.",
   "dependencies": {
-    "@yaks/effects": "0.2.38",
-    "@yaks/fp": "0.2.38",
-    "@yaks/graph": "0.2.38",
-    "@yaks/process": "0.2.38",
-    "@yaks/tools": "0.2.38",
-    "@yaks/vocab": "0.2.38",
-    "@yaks/query": "0.2.38"
+    "@yaks/effects": "0.2.39",
+    "@yaks/fp": "0.2.39",
+    "@yaks/graph": "0.2.39",
+    "@yaks/process": "0.2.39",
+    "@yaks/tools": "0.2.39",
+    "@yaks/vocab": "0.2.39",
+    "@yaks/query": "0.2.39"
   },
   "devDependencies": {
-    "@yaks/harness": "0.2.38",
-    "@yaks/kernel": "0.2.38",
-    "@yaks/ram": "0.2.38",
-    "@yaks/session": "0.2.38",
-    "@yaks/testing": "0.2.38"
+    "@yaks/harness": "0.2.39",
+    "@yaks/kernel": "0.2.39",
+    "@yaks/ram": "0.2.39",
+    "@yaks/session": "0.2.39",
+    "@yaks/testing": "0.2.39"
   }
 }

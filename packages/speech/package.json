@@ -1,6 +1,6 @@
 {
   "name": "@yaks/speech",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "exports": {
     ".": "./mod.ts",
     "./service": "./service.ts",
@@ -24,17 +24,17 @@
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@types/ws": "^8.18.2",
-    "@yaks/testing": "0.2.38",
+    "@yaks/testing": "0.2.39",
     "linkedom": "^0.18.12",
     "preact-render-to-string": "6.7.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "dependencies": {
-    "@yaks/fp": "0.2.38",
-    "@yaks/model": "0.2.38",
-    "@yaks/ui": "0.2.38",
-    "@yaks/vocab": "0.2.38",
+    "@yaks/fp": "0.2.39",
+    "@yaks/model": "0.2.39",
+    "@yaks/ui": "0.2.39",
+    "@yaks/vocab": "0.2.39",
     "lucide": "1.31.0",
     "preact": "10.29.7",
     "ws": "^8.21.0"

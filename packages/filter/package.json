@@ -1,6 +1,6 @@
 {
   "name": "@yaks/filter",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -17,21 +17,21 @@
   "license": "Apache-2.0",
   "description": "The query field: completion wherever a query is typed, in a browser and in a terminal, its state a component in the page's own graph and its parts @yaks/ui's.",
   "dependencies": {
-    "@yaks/query": "0.2.38",
-    "@yaks/ux": "0.2.38",
-    "@yaks/vocab": "0.2.38"
+    "@yaks/query": "0.2.39",
+    "@yaks/ux": "0.2.39",
+    "@yaks/vocab": "0.2.39"
   },
   "devDependencies": {
     "@preact/signals": "2.9.4",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/client": "0.2.38",
-    "@yaks/draft": "0.2.38",
-    "@yaks/graph": "0.2.38",
-    "@yaks/testing": "0.2.38",
-    "@yaks/tui": "0.2.38",
+    "@yaks/client": "0.2.39",
+    "@yaks/draft": "0.2.39",
+    "@yaks/graph": "0.2.39",
+    "@yaks/testing": "0.2.39",
+    "@yaks/tui": "0.2.39",
     "linkedom": "^0.18.12",
     "preact": "10.29.7",
-    "@yaks/react": "0.2.38",
+    "@yaks/react": "0.2.39",
     "@preact/signals-core": "1.14.5"
   }
 }

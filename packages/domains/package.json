@@ -1,6 +1,6 @@
 {
   "name": "@yaks/domains",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -11,13 +11,13 @@
   "license": "Apache-2.0",
   "description": "Search, price, register and renew domains for a space and attach them to an app with its DNS records.",
   "dependencies": {
-    "@yaks/graph": "0.2.38",
-    "@yaks/query": "0.2.38",
-    "@yaks/tools": "0.2.38",
-    "@yaks/vocab": "0.2.38"
+    "@yaks/graph": "0.2.39",
+    "@yaks/query": "0.2.39",
+    "@yaks/tools": "0.2.39",
+    "@yaks/vocab": "0.2.39"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.38"
+    "@yaks/testing": "0.2.39"
   }
 }

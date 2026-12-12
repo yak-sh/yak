@@ -9,10 +9,10 @@
     "./manifest": "./manifest.ts"
   },
   "dependencies": {
-    "@yaks/vocab": "0.2.38",
-    "@yaks/graph": "0.2.38",
-    "@yaks/platform": "0.2.38",
-    "@yaks/query": "0.2.38",
+    "@yaks/vocab": "0.2.39",
+    "@yaks/graph": "0.2.39",
+    "@yaks/platform": "0.2.39",
+    "@yaks/query": "0.2.39",
     "@yaks/workflow": "0.2.0"
   }
 }

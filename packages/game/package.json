@@ -1,6 +1,6 @@
 {
   "name": "@yaks/game",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -61,20 +61,20 @@
   "license": "Apache-2.0",
   "description": "Game rules, browser controls, HUD parts and live rooms over values, without a game world.",
   "dependencies": {
-    "@yaks/client": "0.2.38",
-    "@yaks/graph": "0.2.38",
-    "@yaks/platform": "0.2.38",
-    "@yaks/tui": "0.2.38",
-    "@yaks/ui": "0.2.38",
-    "@yaks/vocab": "0.2.38",
-    "@yaks/workerd": "0.2.38",
+    "@yaks/client": "0.2.39",
+    "@yaks/graph": "0.2.39",
+    "@yaks/platform": "0.2.39",
+    "@yaks/tui": "0.2.39",
+    "@yaks/ui": "0.2.39",
+    "@yaks/vocab": "0.2.39",
+    "@yaks/workerd": "0.2.39",
     "preact": "10.29.7",
-    "@yaks/react": "0.2.38",
-    "@yaks/store": "0.2.38"
+    "@yaks/react": "0.2.39",
+    "@yaks/store": "0.2.39"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.38",
+    "@yaks/testing": "0.2.39",
     "linkedom": "^0.18.12",
     "preact-render-to-string": "6.7.0",
     "react": "19.3.0",

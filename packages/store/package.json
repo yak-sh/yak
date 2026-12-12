@@ -1,6 +1,6 @@
 {
   "name": "@yaks/store",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "type": "module",
   "description": "What a yaks app's Worker uses to reach yaks.app: its Store's reads, writes and guarded writes through its binding, the caller the platform vouched for, and its path below the mount.",
   "exports": {
@@ -21,11 +21,11 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@yaks/graph": "0.2.38",
-    "@yaks/member": "0.2.38"
+    "@yaks/graph": "0.2.39",
+    "@yaks/member": "0.2.39"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.38"
+    "@yaks/testing": "0.2.39"
   }
 }

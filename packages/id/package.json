@@ -1,6 +1,6 @@
 {
   "name": "@yaks/id",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -21,13 +21,13 @@
   "license": "Apache-2.0",
   "description": "Formatting and resolution of human ids with opt-in entity numbers and vocabulary-declared prefixes.",
   "dependencies": {
-    "@yaks/fp": "0.2.38",
-    "@yaks/vocab": "0.2.38"
+    "@yaks/fp": "0.2.39",
+    "@yaks/vocab": "0.2.39"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/graph": "0.2.38",
-    "@yaks/ram": "0.2.38",
-    "@yaks/testing": "0.2.38"
+    "@yaks/graph": "0.2.39",
+    "@yaks/ram": "0.2.39",
+    "@yaks/testing": "0.2.39"
   }
 }

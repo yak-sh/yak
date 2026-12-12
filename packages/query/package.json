@@ -1,6 +1,6 @@
 {
   "name": "@yaks/query",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -10,12 +10,12 @@
   "license": "Apache-2.0",
   "description": "Parses query strings into a serializable AST, builds the same AST from code, and completes query text against a loaded vocabulary.",
   "dependencies": {
-    "@yaks/fp": "0.2.38",
-    "@yaks/id": "0.2.38",
-    "@yaks/vocab": "0.2.38"
+    "@yaks/fp": "0.2.39",
+    "@yaks/id": "0.2.39",
+    "@yaks/vocab": "0.2.39"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.38"
+    "@yaks/testing": "0.2.39"
   }
 }

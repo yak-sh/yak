@@ -1,6 +1,6 @@
 {
   "name": "@yaks/notify",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -21,16 +21,16 @@
   "license": "Apache-2.0",
   "description": "How somebody is notified: a knock aimed at an entity, what they watch or mute, an open conversation, and where they are available right now.",
   "dependencies": {
-    "@yaks/graph": "0.2.38",
-    "@yaks/vocab": "0.2.38",
-    "@yaks/fp": "0.2.38",
-    "@yaks/query": "0.2.38",
-    "@yaks/push": "0.2.38",
-    "@yaks/tools": "0.2.38"
+    "@yaks/graph": "0.2.39",
+    "@yaks/vocab": "0.2.39",
+    "@yaks/fp": "0.2.39",
+    "@yaks/query": "0.2.39",
+    "@yaks/push": "0.2.39",
+    "@yaks/tools": "0.2.39"
   },
   "devDependencies": {
-    "@yaks/kernel": "0.2.38",
-    "@yaks/ram": "0.2.38",
-    "@yaks/testing": "0.2.38"
+    "@yaks/kernel": "0.2.39",
+    "@yaks/ram": "0.2.39",
+    "@yaks/testing": "0.2.39"
   }
 }
