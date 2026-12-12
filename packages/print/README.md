@@ -80,6 +80,15 @@ names, photos, quotations and private details out of the summaries.
 - `./inspection`, `./composition`, `./document`, `./render`: preflight (trim,
   bleed, resolution), the interior and cover-wrap PDFs, and preparation in
   bounded, resumable stages (documents.md).
+- `./mockup`: a book as a photograph, from its wrap:
+  `mockup(wrap, { product,
+  pages, view, frame })` builds the book in 3D from
+  the print geometry (trim, spine width from the page count, a hardcover's board
+  overhang and hinge, a booklet's folded spine and staples), cuts each printed
+  surface from the wrap where the printer folds it, and renders it lit on a
+  backdrop, standing three-quarter or lying, square or 4:5. The same wrap and
+  shot give the same pixels. `raster`, `jpg` and `png` read and write the
+  images.
 - `./lulu`: Lulu's wire behind the `Printer` interface; `./runtime` also has the
   fixture printer a preview uses.
 - `./pricing`, `./fulfillment`, `./orders`: a price from Lulu's cost and the

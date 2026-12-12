@@ -1,0 +1,73 @@
+import { equal, ok, test } from '@yaks/testing'
+import { geometry, products } from './layout.ts'
+import { jpg, mockup, raster, type View } from './mockup.ts'
+
+// A wrap painted by panel at 1 px per pt: back green, spine blue, front red.
+let painted = (id: string, pages: number) => {
+  let g = geometry(products[id], pages)
+  let width = Math.round(g.width), height = Math.round(g.height)
+  let row = new Uint8Array(width * 4), data = new Uint8Array(width * height * 4)
+  for (let x = 0; x < width; x++) {
+    let at = x < g.back + products[id].width ? 1 : x < g.front ? 2 : 0
+    row.set([0, 0, 0, 255], x * 4)
+    row[x * 4 + at] = 220
+  }
+  for (let y = 0; y < height; y++) data.set(row, y * width * 4)
+  return { width, height, data }
+}
+
+let count = (
+  img: { data: Uint8Array },
+  hue: (r: number, g: number, b: number) => boolean,
+) => {
+  let n = 0
+  for (let i = 0; i < img.data.length; i += 4) {
+    if (hue(img.data[i], img.data[i + 1], img.data[i + 2])) n++
+  }
+  return n
+}
+// A colour where one channel is well above the other two.
+let only = (k: number) => (...c: number[]) =>
+  c[k] > 50 && c.every((v, j) => j == k || c[k] > 2 * v)
+let [red, green, blue] = [0, 1, 2].map(only)
+
+for (let id of ['hardcover', 'picture', 'booklet']) {
+  for (let view of ['standing', 'lying'] as View[]) {
+    test(`a ${id} ${view} shows its front, never its back`, () => {
+      let wrap = painted(id, 32)
+      let img = mockup(wrap, {
+        product: products[id],
+        pages: 32,
+        view,
+        frame: 'portrait',
+        width: 120,
+      })
+      equal([img.width, img.height], [120, 150])
+      ok(count(img, red) > 120 * 150 / 8)
+      equal(count(img, green), 0)
+      if (view == 'standing' && products[id].binding != 'saddle') {
+        ok(count(img, blue) > 0)
+      }
+      equal(
+        mockup(wrap, {
+          product: products[id],
+          pages: 32,
+          view,
+          frame: 'portrait',
+          width: 120,
+        }).data,
+        img.data,
+      )
+    })
+  }
+}
+
+test('a mockup round-trips through JPEG', () => {
+  let img = mockup(painted('hardcover', 32), {
+    product: products.hardcover,
+    pages: 32,
+    width: 64,
+  })
+  let back = raster(jpg(img))
+  equal([back.width, back.height], [64, 64])
+})

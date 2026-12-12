@@ -22,7 +22,8 @@
     "./photos": "./photos.ts",
     "./photo-client": "./photo-client.ts",
     "./economics": "./economics.ts",
-    "./tax": "./tax.ts"
+    "./tax": "./tax.ts",
+    "./mockup": "./mockup.ts"
   },
   "runs": {
     "./spark": [
@@ -81,23 +82,27 @@
     ],
     "./tax": [
       "browser"
+    ],
+    "./mockup": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
   "dependencies": {
+    "@pdf-lib/fontkit": "1.1.1",
+    "@yaks/client": "0.2.41",
     "@yaks/embedding": "0.2.41",
     "@yaks/graph": "0.2.41",
     "@yaks/host": "0.2.41",
     "@yaks/member": "0.2.41",
-    "@yaks/vocab": "0.2.41",
-    "@pdf-lib/fontkit": "1.1.1",
-    "fast-png": "8.0.0",
-    "marked": "18.2.0",
-    "pdf-lib": "1.17.1",
+    "@yaks/react": "0.2.41",
     "@yaks/store": "0.2.41",
-    "@yaks/client": "0.2.41",
     "@yaks/ui": "0.2.41",
-    "@yaks/react": "0.2.41"
+    "@yaks/vocab": "0.2.41",
+    "fast-png": "8.0.0",
+    "jpeg-js": "0.4.4",
+    "marked": "18.2.0",
+    "pdf-lib": "1.17.1"
   },
   "devDependencies": {
     "@hyzyla/pdfium": "3.0.0",

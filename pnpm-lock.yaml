@@ -4805,6 +4805,9 @@ importers:
       fast-png:
         specifier: 8.0.0
         version: 8.0.0
+      jpeg-js:
+        specifier: 0.4.4
+        version: 0.4.4
       marked:
         specifier: 18.2.0
         version: 18.2.0
@@ -9716,6 +9719,9 @@ packages:
   jose@6.2.15:
     resolution: {integrity: sha512-qdF6ewcZARtef63fJ9AKKZPgxw+t7USH6HLXYcD4CrdmSvDp79rpJSPFEKc90QBeGS63u1KQtN2MZQHC0yDIzA==}
 
+  jpeg-js@0.4.4:
+    resolution: {integrity: sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg==}
+
   jsdom@26.1.0:
     resolution: {integrity: sha512-Cvc9WUhxSMEo4McES3P7oK3QaXldCfNWp7pl2NNeiIFlCoLr3kfq9kb1fxftiwk1FLV7CvpvDfonxtzUDeSOPg==}
     engines: {node: '>=18'}
@@ -12092,6 +12098,8 @@ snapshots:
   isexe@2.0.0: {}
 
   jose@6.2.15: {}
+
+  jpeg-js@0.4.4: {}
 
   jsdom@26.1.0(supports-color@10.2.2):
     dependencies:
