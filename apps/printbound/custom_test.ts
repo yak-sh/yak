@@ -14,9 +14,11 @@ let origin = 'https://printbound.net'
 let ask = (path: string, init?: RequestInit) => new Request(origin + path, init)
 let brief = {
   email: 'reader@example.com',
-  recipient: 'Pip',
-  idea: 'A kite that wants to come home',
-  details: 'Pip collects red string.',
+  conversation: [
+    { role: 'user' as const, body: 'Pip collects red string.' },
+    { role: 'assistant' as const, body: 'Could Pip make a kite?' },
+    { role: 'user' as const, body: 'Yes, a kite that wants to come home.' },
+  ],
   photos: ['a'.repeat(64)],
 }
 
@@ -143,7 +145,9 @@ test('paid briefs are private and only the corrected edition goes to human revie
       headers: { ...editor, 'content-type': 'application/json' },
       body: JSON.stringify({ id }),
     }).then((r) => r.json())
-  equal((await read()).photos, ['temporary-photo-url'])
+  let work = await read()
+  equal(work.photos, ['temporary-photo-url'])
+  equal(work.conversation, brief.conversation)
   equal((await publish(first)).status, 200)
   equal(
     (await db.query<{ print_order: { document: string } }>('.print_order'))
@@ -171,6 +175,7 @@ test('paid briefs are private and only the corrected edition goes to human revie
   equal(await db.query('.print_submission'), [])
   let letters = await db.query<{ doc: { body: string } }>('.mail&.deliver&.doc')
   equal(letters.length, 4)
+  ok(letters.every((l) => !l.doc.body.includes('Pip')))
   equal(
     letters.filter((l) => l.doc.body.includes('checkout?book=' + id)).length,
     2,

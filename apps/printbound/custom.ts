@@ -11,13 +11,15 @@ import { custom } from './offer.ts'
 
 export { custom }
 
-type Brief = {
-  email: string
-  recipient: string
-  idea: string
-  details: string
-  photos: string[]
-}
+type Brief =
+  & {
+    email: string
+    photos: string[]
+  }
+  & (
+    | { recipient: string; idea: string; details: string }
+    | { conversation: { role: 'user' | 'assistant'; body: string }[] }
+  )
 
 type Order = {
   entity: { eid: string }

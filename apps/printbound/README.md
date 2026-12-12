@@ -16,10 +16,13 @@ reconciliation; PrintBound owns its pages, studio, storefront and prices.
 
 ## Custom picture books
 
-At `make-your-book` a guest gives us a brief and optional private reference
-photos. The price and print format come from `offer.ts`. The shared checkout
-quotes shipping and tax before the customer pays. Settlement adds the order to
-the editor’s `custom_books` list and notifies hello@printbound.net.
+At `make-your-book` a guest develops the story with Astra. The `author` route
+restores the conversation for that browser or account. Checkout saves a copy of
+the conversation and the original photo references for the editor. Changes to
+the draft after checkout leave that copy intact. The price and print format come
+from `offer.ts`. The shared checkout quotes shipping and tax before the customer
+pays. Settlement adds the order to the editor’s `custom_books` list and notifies
+hello@printbound.net.
 [Making a picture book](../../.claude/skills/printbound-redraw/SKILL.md) covers
 writing, illustration, corrections and publishing a prepared edition.
 

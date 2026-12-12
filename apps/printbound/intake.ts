@@ -23,7 +23,7 @@ let invalid = () =>
 
 // Bound the multipart parser even for a streamed body without a stated length.
 // The extra 64 KB covers all words and field headers.
-let form = async (request: Request) => {
+export let form = async (request: Request) => {
   let type = request.headers.get('content-type') ?? ''
   if (!/^multipart\/form-data;/i.test(type)) throw invalid()
   let bytes = await holding(bodyOf(request), COUNT * PHOTO + 65536)
@@ -72,7 +72,7 @@ let check = (words: ReturnType<typeof wordsOf>, count: number) => {
 
 // Only bytes sent in this request can become references. A customer's
 // filename, MIME label or an artifact ID in a text field does not qualify.
-let photosOf = async (form: FormData) => {
+export let photosOf = async (form: FormData) => {
   let photos = []
   for (let file of form.getAll('photos')) {
     if (typeof file == 'string') throw new Refusal(pictures)

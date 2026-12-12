@@ -30,6 +30,10 @@ let answer = async (request: Request, env: Environment) => {
     request = relative(request)
     let path = new URL(request.url).pathname
     if (path === '/service/storybook_guide') return new Response(storybook)
+    if (path === '/author') {
+      let { authorDoor } = await import('./author.ts')
+      return await authorDoor(request, env)
+    }
     if (path === '/make-your-book' && request.method === 'POST') {
       let { intakeDoor } = await import('./intake.ts')
       return await intakeDoor(request, env)

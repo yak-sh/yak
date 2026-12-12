@@ -3,6 +3,28 @@
     "maxLength": 1073741824
   },
   "$defs": {
+    "author_book": {
+      "component": true,
+      "type": "object",
+      "description": "A book conversation that its author can return to on PrintBound.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {
+        "owner": { "type": "string", "index": true },
+        "via": { "type": "string", "index": true },
+        "at": { "type": "string" }
+      }
+    },
+    "author_usage": {
+      "component": true,
+      "type": "object",
+      "description": "Book conversation turns in the current interval.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {
+        "turns": { "type": "number" }
+      }
+    },
     "custom_book": {
       "component": true,
       "type": "object",
