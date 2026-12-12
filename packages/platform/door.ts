@@ -1,4 +1,4 @@
-import { APP_ROLES } from '@yaks/platform/app-authority'
+import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/app-authority'
 // The kernel's door onto one store: where its object stands, what the kernel
 // alone may say to it, and `storeOf`, which builds every request the kernel
 // makes to an object. The door itself — a stub by name, a request built from
@@ -14,7 +14,6 @@ import { APP_ROLES } from '@yaks/platform/app-authority'
 // (metered.ts `metering`). This is why the door was lifted out of the store that
 // graph.ts replaced: living beside that class dragged src/db.ts into the
 // object's graph and failed that check. That class is gone (T-33807).
-import { FRIEND_READER } from '@yaks/platform/app-authority'
 import { ARRIVED_HEADER } from '@yaks/platform/arrival'
 import type { Caller } from '@yaks/egress'
 import type { Clock } from '@yaks/fp'
@@ -206,6 +205,7 @@ let VOUCH = [
   'x-yak-kernel',
   'x-yak-administrative',
   'x-yak-visit',
+  PASSES,
   FRIEND_READER,
   'x-yak-observe',
   'x-via',

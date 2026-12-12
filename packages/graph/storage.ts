@@ -66,6 +66,9 @@ export type ReadOpts = {
   level?: string | null
   /** App role names vouched for this person by the host. */
   roles?: readonly string[]
+  /** The passes the host verified this browser holds on the app: the eids of
+   * `pass` rows (@yaks/member/passes), each opening rows of its own. */
+  passes?: readonly Eid[]
   /** Explicit administrative access vouched by the host. */
   administrative?: boolean
   /** Relational visibility, applied before predicates, references and shaping. */

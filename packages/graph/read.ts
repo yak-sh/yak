@@ -198,6 +198,7 @@ export let reader = (opts: {
         person: options.person,
         level: options.level,
         roles: options.roles,
+        passes: options.passes,
         administrative: options.administrative,
       })
     let read: ReadTx['read'] = (q, o, comps) =>

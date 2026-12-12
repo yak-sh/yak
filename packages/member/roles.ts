@@ -13,18 +13,11 @@ import {
   withPerson,
 } from '@yaks/graph'
 import { actorOf } from '@yaks/graph/provenance'
-import {
-  absent,
-  and,
-  bare,
-  kinded,
-  map,
-  or,
-  parse,
-  type Query,
-} from '@yaks/query'
+import { absent, and, or, type Query } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
+import { abilityQuery } from './ability.ts'
 import { Denied } from './deny.ts'
+import { PASS, passReads } from './passes.ts'
 import { modeOn } from './policy.ts'
 import { type Level, LEVELS, writes } from './words.ts'
 
@@ -57,21 +50,7 @@ export let roleLevel = (
   return LEVELS.findLast((level) => levels.has(level)) ?? null
 }
 
-/** An ability selects entities using the same predicates as a graph query. */
-export let abilityQuery = (vocab: Vocab, query: string): Query => {
-  let ast = kinded(vocab, parse(query)) as Query
-  map(ast, (clause) => {
-    if (clause.kind == 'pred') {
-      vocab.aim(clause.path.join('.'), bare(clause))
-    } else if (!['and', 'or', 'refs', 'walk'].includes(clause.kind)) {
-      throw new Error(
-        'An ability query must select entities without shaping the answer',
-      )
-    }
-    return clause
-  })
-  return ast
-}
+export { abilityQuery }
 
 let none = and(absent('entity.eid'))
 let fits = (
@@ -116,6 +95,8 @@ type AppRoles = {
   app: string
   vocab: Vocab
   holder: (actor: Actor) => Holder | undefined
+  /** The clock a pass's `from` and `until` are read against. */
+  now?: () => number
 }
 
 let denied = (holder: Holder, app: string) =>
@@ -136,8 +117,11 @@ let permits = (
   )
 }
 
-/** Scope private reads and check writes in both transaction states. */
-export let appRoles = ({ app, vocab, holder }: AppRoles): Plugin => {
+/** Scope private reads, to a role's abilities or to what a pass opens
+ * (./passes.ts), and check a role's writes in both transaction states. */
+export let appRoles = (
+  { app, vocab, holder, now = Date.now }: AppRoles,
+): Plugin => {
   let checking = (tx: Tx, found: Holder, bundles: Bundle[], before: boolean) =>
     after(roleRows(tx), (definitions) => {
       let query = fits(vocab, found.person, found.roles, definitions, 'write')
@@ -183,13 +167,24 @@ export let appRoles = ({ app, vocab, holder }: AppRoles): Plugin => {
     return found ? checking(tx, found, bundles, true) : bundles
   }
   let scope: NonNullable<Plugin['scope']> = ({ tx, opts }) => {
-    if (!opts.person || !opts.roles?.some((name) => !builtIn(name))) return
+    let { person, roles, passes } = opts
+    let passing = !writes(opts.level as Level) && !!passes?.length
+    let roled = !!person && !!roles?.some((name) => !builtIn(name))
+    if (!passing && !roled) return
     let mode = modeOn(tx, app)
     if (mode == 'public' || mode == 'open') return
+    if (passing) {
+      // A pass holder reads what their passes open, and nothing else.
+      let held = tx.get([...passes!], [PASS])
+      return {
+        entity: Array.isArray(held) ? passReads(vocab, held, now()) : none,
+        dependencies: [PASS],
+      }
+    }
     let rows = roleRows(tx)
     return {
       entity: Array.isArray(rows)
-        ? fits(vocab, opts.person, opts.roles, rows, 'read')
+        ? fits(vocab, person!, roles!, rows, 'read')
         : none,
       dependencies: ROLE_DEFINITIONS,
     }
@@ -197,7 +192,8 @@ export let appRoles = ({ app, vocab, holder }: AppRoles): Plugin => {
   return {
     name: '@yaks/member/roles',
     scope,
-    reads: (opts) => !!opts.roles?.some((name) => !builtIn(name)),
+    reads: (opts) =>
+      !!opts.roles?.some((name) => !builtIn(name)) || !!opts.passes?.length,
     answer: ({ tx, opts, screened }, rows) => {
       if (screened || !rows.length) return rows
       let visibility = scope({ tx, opts })

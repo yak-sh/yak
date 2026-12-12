@@ -72,6 +72,37 @@
         }
       }
     },
+    "pass": {
+      "$id": "urn:uuid:af497563-913f-40b7-8140-e147d17775f2",
+      "component": true,
+      "type": "object",
+      "description": "A link to an app that lets whoever holds it read some of its rows, upload a number of files, or both, for a time. Its holder is a browser, not a person: the platform checks the pass on every request the browser makes with it.",
+      "properties": {
+        "read": {
+          "$id": "urn:uuid:183301e2-c6fd-4d86-841d-d76130339b96",
+          "type": "string",
+          "description": "the rows its holder may read where the app's access would show them nothing: a query, as an app role's read ability takes. Absent, it opens no rows"
+        },
+        "uploads": {
+          "$id": "urn:uuid:437c9b4b-c5f4-4cfe-9167-999c0cae1aec",
+          "type": "integer",
+          "minimum": 0,
+          "description": "how many files each browser holding it may upload. Absent, none"
+        },
+        "from": {
+          "$id": "urn:uuid:a53863ec-f9bb-45b7-9283-95f228b65219",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it starts working. Absent, at once"
+        },
+        "until": {
+          "$id": "urn:uuid:1e6c8b46-eb10-47c3-a78a-076d4edaae2b",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it stops working. Absent, it works until it is deleted"
+        }
+      }
+    },
     "access": {
       "$id": "urn:uuid:4f268033-1919-4e0f-8a9d-5a4a44e0df42",
       "component": true,
@@ -274,6 +305,20 @@
             "app": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
             "person": "e5f6a7b8-c9d0-4e1f-a2b3-c4d5e6f7a8b9",
             "access": "viewer"
+          }
+        }
+      ]
+    },
+    "pass": {
+      "$id": "urn:uuid:af497563-913f-40b7-8140-e147d17775f2",
+      "description": "a link that lets a guest view one album and add up to ten photos to it for a day",
+      "examples": [
+        {
+          "pass": {
+            "read": ".photo.album=6f481ceb-4129-4bec-b68c-3e598a045df4",
+            "uploads": 10,
+            "from": "2027-06-12T14:00:00Z",
+            "until": "2027-06-13T14:00:00Z"
           }
         }
       ]

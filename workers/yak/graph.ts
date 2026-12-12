@@ -1,4 +1,4 @@
-import { builtIn, roleLevel, roleRows } from '@yaks/member'
+import { builtIn, PASS, passOpen, roleLevel, roleRows } from '@yaks/member'
 import { TRASH_DOORS, trashDoor } from './graph-trash.ts'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { formatted } from './query-text.ts'
@@ -70,6 +70,7 @@ import {
   appStanding,
   authenticating,
   editing,
+  PASSES,
   sessionAccess,
   signer,
   type Vouch,
@@ -2906,6 +2907,7 @@ export class Store extends Durable {
                 : authority?.level ?? null,
               roles: authority?.roles,
               browsers: authority?.browsers,
+              passes: authority?.passes,
             }),
             administrative: false,
           }
@@ -3163,6 +3165,7 @@ export class Store extends Durable {
     transport: () => this.#directoryTransport(),
     vouch: (value) => this.#vouch(value),
     roles: (names) => this.#roleLevel(names),
+    passes: (eids) => this.#passesOpen(eids),
     // Learning the directory's authority is store bookkeeping. A read
     // must be able to follow a new policy even when app writes are stopped.
     atomic: (run) => this.ceiling.free(() => this.#atomic(run)),
@@ -3366,6 +3369,7 @@ export class Store extends Durable {
           ? { 'x-yak-actor': actor.by }
           : {}),
         ...(via ? { 'x-yak-via': via } : {}),
+        ...(held?.passes?.length ? { [PASSES]: held.passes.join(',') } : {}),
       },
     })
     try {
@@ -3616,6 +3620,7 @@ export class Store extends Durable {
           : undefined
       },
       ignore: this.#staleGrant,
+      now: () => this.#now(),
     }
     let plugin = appGuard(app, vocab, manifest, standing)
     let guard = plugin.hooks?.precondition
@@ -6876,6 +6881,7 @@ export class Store extends Durable {
       person: opts?.person ?? null,
       role: (opts?.level ?? null) as Role | null,
       ...(opts?.roles ? { roles: [...opts.roles] } : {}),
+      ...(opts?.passes ? { passes: [...opts.passes] } : {}),
       ...(v?.actor ? { actor: v.actor } : {}),
       ...(via ? { via } : {}),
       ...(v?.browsers?.length ? { browsers: v.browsers } : {}),
@@ -7004,6 +7010,15 @@ export class Store extends Durable {
 
   #roleLevel(names: string[]) {
     return roleLevel(names, this.#roleDefinitions(names))
+  }
+
+  // Whether any of these passes works now, as this store's rows say: the
+  // standing a browser that holds nothing else keeps (@yaks/member/passes).
+  #passesOpen(eids: string[]) {
+    let rows = this.#graph ? this.#graph.storage.get(eids, [PASS]) : []
+    let now = this.#now()
+    return Array.isArray(rows) &&
+      rows.some((row) => passOpen(row[PASS] as Comp | undefined, now))
   }
 
   async #standing(

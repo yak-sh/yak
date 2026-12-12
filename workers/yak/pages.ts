@@ -490,6 +490,16 @@ export let nothingHere = (env: Host = {}) =>
     status: 404,
   }, home(env))
 
+/** A pass's link that opens nothing now (@yaks/platform/passes): its pass is
+ * over, not begun, deleted, or the link was never one. */
+export let passEnded = (env: Host = {}) =>
+  page(env, {
+    title: 'This link does not open anything now.',
+    lead: 'It may have ended, or not started yet. ' +
+      'Ask whoever shared it for a new one.',
+    status: 410,
+  }, home(env))
+
 // An app in the trash, at its own address (erase.ts, T-34430). Everyone else
 // gets `nothingHere` — a deleted app is not a stranger's news — so this is
 // the space's owner, told the one thing that is actually true of this

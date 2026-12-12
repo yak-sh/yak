@@ -66,6 +66,8 @@ export type Vouch = {
   title: string | null
   visit?: boolean
   friend?: boolean
+  /** The passes the kernel checked this browser holds (@yaks/member/passes). */
+  passes?: string[]
 }
 
 /** The header the kernel marks a visitor's request with: a stranger reading
@@ -75,6 +77,11 @@ export let VISIT = 'x-yak-visit'
 
 /** The request vouch that the caller is a confirmed friend of a space owner. */
 export let FRIEND_READER = 'x-yak-friend-reader'
+
+/** The header naming the passes the kernel checked a request holds, by the
+ * eids of their `pass` rows in the app's store: each opens rows of its own
+ * to a caller who holds nothing else (@yaks/member/passes). */
+export let PASSES = 'x-yak-passes'
 
 /** The kernel's authenticated person and verified instrument are separate:
  * a browser's via never supplies a person. The principal is `person ?? via`,
@@ -118,21 +125,25 @@ export let vouchOf = (req: Request): Vouch => {
     title: person ? req.headers.get('x-yak-title') : null,
     ...(person && req.headers.has(FRIEND_READER) ? { friend: true } : {}),
     ...(req.headers.has(VISIT) ? { visit: true } : {}),
+    ...(req.headers.get(PASSES)
+      ? { passes: req.headers.get(PASSES)!.split(',').filter(Boolean) }
+      : {}),
   }
 }
 
 /** Reader identity from the host's vouch. A browser identifies a signed-out
  * visitor without granting the standing or data of a signed-in person. */
 export let appReader = (
-  { person, via, level, roles, browsers }: Pick<
+  { person, via, level, roles, browsers, passes }: Pick<
     Vouch,
-    'person' | 'via' | 'level' | 'roles' | 'browsers'
+    'person' | 'via' | 'level' | 'roles' | 'browsers' | 'passes'
   >,
 ): ReadOpts => ({
   person,
   browsers: person ? browsers : via ? [instrumentEid(via)] : [],
   level,
   ...(roles && { roles }),
+  ...(passes?.length && { passes }),
 })
 
 /**
@@ -240,8 +251,12 @@ async (req) => {
  *            write it.
  *   builder  an instruction that starts model turns at the account's expense.
  *            Only an editor may write its settings, even in an open app.
+ *   pass     a link that opens the app's rows and uploads to whoever holds
+ *            it (@yaks/member/passes): its writers' to hand out, never a
+ *            visitor's to make for themselves.
  */
 export let FLOORS: Floors = {
+  pass: 'editor',
   product: 'editor',
   order: 'owner',
   [DELIVER]: 'editor',
@@ -319,6 +334,8 @@ export let appGuard = (
   manifest: VocabDoc,
   standing: Pick<Parameters<typeof members>[0], 'level' | 'ignore'> & {
     holder?: Parameters<typeof appRoles>[0]['holder']
+    /** The clock a pass's window is read against (@yaks/member/passes). */
+    now?: () => number
   },
   visit = false,
 ): Plugin => {
@@ -331,7 +348,7 @@ export let appGuard = (
     ...standing,
   })
   let roles = standing.holder &&
-    appRoles({ app, vocab, holder: standing.holder })
+    appRoles({ app, vocab, holder: standing.holder, now: standing.now })
   return {
     ...guard,
     ...(roles && {

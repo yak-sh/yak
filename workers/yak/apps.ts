@@ -148,6 +148,22 @@ import { sourceParam } from '@yaks/platform/blob-images'
 import { OWNED, writeOwnerRefusal } from '@yaks/platform/write-owner'
 import { uploadRefusal } from '@yaks/platform/uploads'
 import {
+  passCookie,
+  passesAfter,
+  passesHeld,
+  passesIn,
+  passLink,
+  passOpening,
+  passRows,
+  passToken,
+  type Rows,
+  type Standing,
+  standings,
+  uploadedWith,
+  working,
+} from '@yaks/platform/passes'
+import { instrumentEid } from '@yaks/platform/instrument'
+import {
   batched,
   lined,
   lineOf,
@@ -161,6 +177,7 @@ import {
   invitedTo,
   joinable as joinPage,
   nothingHere,
+  passEnded,
   spaceBinned,
   spaceIndex,
 } from './pages.ts'
@@ -568,6 +585,37 @@ let nothingAt = (pathname: string, env: Env) =>
 
 export let redirect = (to: string, status = 302) =>
   new Response(null, { status, headers: { location: to } })
+
+// What a browser is told when every pass it holds has uploaded all it may.
+let PASS_USED = 'This link has added all the files it may. ' +
+  'Ask whoever shared it for a new one.'
+
+// An app's own rows, read as the platform: what a pass says, and how many
+// files a browser uploaded with one (@yaks/platform/passes).
+let appRows = (env: Env, space: Space, app: App): Rows => (q) =>
+  metaOf(appStore(env.STORE, space, app, env)).query(q, { trusted: true })
+
+// What this browser may still do with each pass it holds: its uploads left,
+// counted by the files it uploaded with each (`attachment{pass}`, its
+// instrument). A browser with no instrument has nothing to count by, so it
+// uploads nothing.
+let passStandings = async (
+  env: Env,
+  space: Space,
+  app: App,
+  who: Who,
+): Promise<Standing[]> => {
+  if (!who.passes?.length) return []
+  let read = appRows(env, space, app)
+  let via = who.via ? instrumentEid(who.via) : null
+  return standings(
+    await passRows(read, who.passes),
+    who.passes,
+    async (pass, most) =>
+      via ? (await read(uploadedWith(pass, via, most))).length : most,
+    Date.now(),
+  )
+}
 
 // An address the app has left, answered as the move it was. Permanent, so a
 // link someone holds heals itself — 301 for a read, 308 for everything else,
@@ -2249,7 +2297,7 @@ export let storeApi = async (
         // Asked together, so they travel as one trip (directory-copy.ts
         // `gathered`): each in turn was a round trip of the page's first
         // wait.
-        let [name, invited, join] = await Promise.all([
+        let [name, invited, join, passes] = await Promise.all([
           who.title !== undefined
             ? who.title
             : person
@@ -2259,6 +2307,9 @@ export let storeApi = async (
           // The role pressing Join gives them, where the app's own rows list
           // them and it is more than they hold (join.ts), else null.
           joinable(env, dir, space, app, who),
+          // Each pass this browser holds that works, and its uploads left
+          // (@yaks/platform/passes).
+          passStandings(env, space, app, who),
         ])
         return {
           person,
@@ -2276,6 +2327,7 @@ export let storeApi = async (
           invited,
           join,
           visit: who.visit ?? null,
+          passes,
         }
       },
     })(req)
@@ -2329,6 +2381,31 @@ export let storeApi = async (
       },
       headers,
     )
+  }
+  // A pass's link (@yaks/platform/passes), for whoever hands passes out: the
+  // app's owners and editors, as its `pass` floor says. `page` is where the
+  // link lands, relative to the app's root.
+  let passing = /^\/pass\/([\w-]+)$/.exec(path)
+  if (passing) {
+    if (req.method != 'GET') return json(405, 'method_not_allowed')
+    if (!who.person || !['owner', 'editor'].includes(who.role ?? '')) {
+      return refused('not_a_writer')
+    }
+    if (!env.SESSION_SECRET) return json(503, 'no_secret')
+    let [row] = await passRows(appRows(env, space, app), [passing[1]])
+    if (!row) return json(404, 'no_pass', 'No pass has that id.')
+    let pass = row.pass as { from?: string; until?: string }
+    return Response.json({
+      link: await passLink(
+        env.SESSION_SECRET,
+        app.eid,
+        new URL(mount, req.url).href,
+        row.entity.eid,
+        new URL(req.url).searchParams.get('page') ?? '',
+      ),
+      from: pass.from ?? null,
+      until: pass.until ?? null,
+    })
   }
   // The vocabulary a page's local graph loads: this store's words and the
   // borrowed words its own manifest uses, from their component homes, as
@@ -2549,6 +2626,7 @@ export let storeApi = async (
     }
     let writes = req.method == 'POST' || req.method == 'PUT'
     let looks = req.method == 'GET' || req.method == 'HEAD'
+    let pass: string | null = null
     if (path == '/blob' ? req.method != 'POST' : !writes && !looks) {
       return json(405, 'method_not_allowed')
     }
@@ -2559,14 +2637,25 @@ export let storeApi = async (
       let denied = await (await import('./forms.ts')).formUpload(req, store)
       if (denied) return denied
     } else if (writes) {
-      if (!mayPost) return refused()
+      // Somebody the app's access does not let write uploads with a pass
+      // that has uploads left for their browser, and the file is marked
+      // with it, which is how the next one is counted (@yaks/platform/passes).
+      // The owner who made the pass chose who uploads, so its floor is theirs.
+      pass = mayPost ? null : (await passStandings(env, space, app, who))
+        .find((s) => s.left > 0)?.pass ?? null
+      if (!mayPost && !pass) {
+        return who.passes?.length
+          ? json(403, 'pass_used', PASS_USED)
+          : refused()
+      }
       let owner = uploadRefusal(req, who.person)
       if (owner) return owner
-      let below = await unfloored()
+      let below = pass ? null : await unfloored()
       if (below) return below
     } else if (!mayRead) return refused('not_a_reader')
     return await blobDoor(req, env, space, app, store, path, {
       reader: headers,
+      pass,
       owner: form ? null : who.person,
       writer: async () =>
         form ? headers : { ...headers, ...await named(env, who, app) },
@@ -3080,6 +3169,26 @@ let appAccess = async (
   let url = new URL(req.url)
   let walls = sandboxed(app)
   let seatOf = seatOn(dir, step, person)
+  // A pass's link (@yaks/platform/passes): the browser keeps the pass for
+  // this app beside any it holds, and lands on the page the link names,
+  // while the pass works.
+  let opening = !walls && env.SESSION_SECRET ? passOpening(path) : null
+  if (opening) {
+    let secret = env.SESSION_SECRET!
+    let [pass] = await passesIn(secret, app.eid, opening.token)
+    let rows = pass ? await passRows(appRows(env, space, app), [pass]) : []
+    if (!working(rows, [pass], Date.now()).length) return passEnded(env)
+    let held = await passesHeld(req, secret, app.eid)
+    let res = redirect(`${bare}${opening.page}${url.search}`, 303)
+    res.headers.append(
+      'set-cookie',
+      passCookie(
+        await passToken(secret, app.eid, passesAfter(held, pass)),
+        bare,
+      ),
+    )
+    return res
+  }
   let paper = tokenOf(path)
   if (paper) {
     let reads = req.method == 'GET' || req.method == 'HEAD'
@@ -3263,6 +3372,22 @@ let appAccess = async (
         ))
     let standing = await appRoleStanding(env, space, app, who.role, names)
     who = { ...who, ...standing, roles: standing.roles }
+  }
+  // A browser that holds nothing on the app stands by the passes it holds
+  // that work now: a viewer, whose reads the store holds to what they open
+  // and whose uploads each pass counts (@yaks/platform/passes).
+  if (
+    !itself && !bearer && !paper && !walls && !who.role && env.SESSION_SECRET
+  ) {
+    let held = await passesHeld(req, env.SESSION_SECRET, app.eid)
+    let passes = held.length
+      ? working(
+        await c.time('passes', () => passRows(appRows(env, space, app), held)),
+        held,
+        Date.now(),
+      )
+      : []
+    if (passes.length) who = { ...who, role: 'viewer', passes }
   }
   if (app.access == 'friends' && !appReads(app.access, who)) {
     if (who.person && await dir.friendOfOwner(space.eid, who.person)) {

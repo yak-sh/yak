@@ -8,7 +8,8 @@
     "./graph": "./graph.ts",
     "./words": "./words.ts",
     "./seats": "./seats.ts",
-    "./grant": "./grant.ts"
+    "./grant": "./grant.ts",
+    "./passes": "./passes.ts"
   },
   "runs": {
     ".": [

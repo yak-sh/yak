@@ -401,6 +401,37 @@ writes when the mode is `open`.
 This package does not generate tokens, validate incoming tokens, or implement an
 HTTP route for opening a link.
 
+## Passes
+
+A pass opens part of a private app to whoever holds its link, with no account
+and no seat: a guest's way into one album, scanned from a QR code.
+
+```json
+{
+  "entity": { "eid": "6c2e…" },
+  "pass": {
+    "read": ".photo.album=6f48…|.attachment.pass=6c2e…",
+    "uploads": 10,
+    "from": "2027-06-12T14:00:00Z",
+    "until": "2027-06-13T14:00:00Z"
+  }
+}
+```
+
+- `read` is a query, as a role's read ability takes. A holder reads what it
+  selects and nothing else. Absent, the pass opens no rows.
+- `uploads` is how many files each browser holding the pass may add. Each file
+  it adds is marked `attachment{pass}`, so `read` can open what came in through
+  it.
+- `from` and `until` bound when it works. Deleting the row ends it at once.
+
+A holder stands as a viewer: it writes no rows. Only an app's owners and editors
+write a pass. The host checks the link, keeps the passes a browser opened, and
+names them on each read (`ReadOpts.passes`). This package answers what they open
+(`passReads`), whether one works now (`passOpen`) and how many uploads one has
+left (`passLeft`). @yaks/platform/passes is the yaks.app side: the sealed link,
+the cookie and the upload count.
+
 ## Invitations belong to another package
 
 [@yaks/mail](../mail) supplies invitation handling through
@@ -412,13 +443,14 @@ invitation handler.
 
 ## Exports
 
-| Import path          | Exports                                                                                        |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
-| `@yaks/member`       | Component definitions, access helpers, policy, write guard, plugin and error listed below.     |
-| `@yaks/member/vocab` | `memberDoc` and `docs`, the array of vocabulary documents.                                     |
-| `@yaks/member/words` | `role`, `level`, `mode` and the access rules over them, without the rest of the package.       |
-| `@yaks/member/seats` | `memberTools(host)`: the connector's `member_add` and `member_remove`, and the words they say. |
-| `@yaks/member/grant` | `grantTool(host)`: the connector's `grant`, a sign-in token as the person, and its revoke.     |
+| Import path           | Exports                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| `@yaks/member`        | Component definitions, access helpers, policy, write guard, plugin and error listed below.         |
+| `@yaks/member/vocab`  | `memberDoc` and `docs`, the array of vocabulary documents.                                         |
+| `@yaks/member/words`  | `role`, `level`, `mode` and the access rules over them, without the rest of the package.           |
+| `@yaks/member/seats`  | `memberTools(host)`: the connector's `member_add` and `member_remove`, and the words they say.     |
+| `@yaks/member/grant`  | `grantTool(host)`: the connector's `grant`, a sign-in token as the person, and its revoke.         |
+| `@yaks/member/passes` | `passOpen`, `passLeft` and `passReads`: whether a pass works, its uploads left, and what it opens. |
 
 The main export includes:
 

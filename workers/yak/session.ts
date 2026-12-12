@@ -36,7 +36,7 @@ import {
   verifiedSession,
 } from './browser-cookie.ts'
 
-import { APP_ROLES, FRIEND_READER } from '@yaks/platform/app-authority'
+import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/app-authority'
 import type { ServiceAuthority } from '@yaks/connections'
 
 export type Who = {
@@ -91,6 +91,10 @@ export type Who = {
   /** Whether the app's access lets this caller in, where a door that admits
    * strangers to some commands asks (@yaks/platform/app-command `admits`). */
   reads?: boolean
+  /** The passes this browser holds on the app, working now, by their `pass`
+   * rows' eids (@yaks/platform/passes): what a caller who holds nothing else
+   * reads and uploads there. */
+  passes?: string[]
 }
 
 /**
@@ -238,6 +242,7 @@ export let vouched = (who: Who): Record<string, string> => ({
   ...(who.administrative ? { 'x-yak-administrative': '1' } : {}),
   ...(who.friend ? { [FRIEND_READER]: '1' } : {}),
   ...(who.visit ? { 'x-yak-visit': '1' } : {}),
+  ...(who.passes?.length ? { [PASSES]: who.passes.join(',') } : {}),
 })
 
 /** The caller a store was handed, read back off the headers {@link vouched}
@@ -268,6 +273,9 @@ export let vouchedAs = (headers: Headers): Who => {
       : {}),
     ...(headers.has(FRIEND_READER) ? { friend: true } : {}),
     ...(headers.get('x-yak-visit') == '1' ? { visit: { kept: false } } : {}),
+    ...(headers.get(PASSES)
+      ? { passes: headers.get(PASSES)!.split(',').filter(Boolean) }
+      : {}),
   }
 }
 

@@ -11,6 +11,7 @@ import {
   APP_ROLES,
   appStanding,
   FRIEND_READER,
+  PASSES,
   VISIT,
   type Vouch,
   vouchOf,
@@ -45,6 +46,8 @@ type Host = {
   transport(): { fetch(request: Request): Promise<Response> }
   vouch(value: Vouch): void
   roles?(names: string[]): Level | null
+  /** Whether any of these passes works now, by this store's own rows. */
+  passes?(eids: string[]): boolean
   atomic(run: () => void): void
   bind(): void
   mode(value: Mode): void
@@ -165,7 +168,10 @@ export let servingAuthority = (host: Host) => {
 
   // Reread metadata and standing in one directory snapshot; never carry an
   // old role into a newly accepted revision. A stranger with no seat stands
-  // by their browser's visit to the app (@yaks/platform/visits `visitorRole`).
+  // by their browser's visit to the app (@yaks/platform/visits `visitorRole`),
+  // and one holding nothing at all by the passes the kernel checked they hold,
+  // while one of them works (@yaks/member/passes): as a viewer, whose reads
+  // the passes scope.
   let recheck = async (
     req: Request,
     expired?: { space: string | null },
@@ -242,6 +248,8 @@ export let servingAuthority = (host: Host) => {
       : standing.roles && host.roles
       ? host.roles(standing.roles)
       : standing.role ?? visitor
+    let passes = req.headers.get(PASSES)?.split(',').filter(Boolean)
+    if (!role && passes?.length && host.passes?.(passes)) role = 'viewer'
     req.headers.set('x-yak-app', app!)
     if (expired && space) req.headers.set('x-yak-space', space)
     req.headers.set('x-yak-access', mode(definition.access))

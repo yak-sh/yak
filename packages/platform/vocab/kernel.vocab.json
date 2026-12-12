@@ -210,6 +210,13 @@
           "$id": "urn:uuid:ac31cc0b-06bc-4209-86b8-1e244f9304e8",
           "type": "string",
           "description": "The app’s named upload group, where the file picker chose one."
+        },
+        "pass": {
+          "$id": "urn:uuid:b5914ad1-5a56-40ff-b223-80738332db37",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "The pass the file was uploaded with (@yaks/member `pass`), where its uploader held one: how an app finds what came in through one link, and how its count is kept."
         }
       }
     },

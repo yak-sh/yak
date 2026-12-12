@@ -279,6 +279,12 @@ export let blobImageSource = (
     (sha) => files.blobBytes(env, app, blobPrefix(space, app), sha),
   )
 
+// An upload's use row, naming the pass it came with (@yaks/platform/passes).
+let passed = (bundles: Bundle[], pass: string) =>
+  bundles.map((b) =>
+    b.attachment ? { ...b, attachment: { ...b.attachment as Comp, pass } } : b
+  )
+
 /**
  * A page's file door, `./api/blob` (@yaks/blob/routes), once the gateway has
  * asked who may read and write: its rows read as `reader` and written as
@@ -297,6 +303,8 @@ export let blobDoor = async (
     reader: Record<string, string>
     writer: () => Promise<Record<string, string>>
     owner?: string | null
+    /** The pass the upload came with, which its use row names. */
+    pass?: string | null
   },
 ) => {
   let url = new URL(req.url)
@@ -316,12 +324,20 @@ export let blobDoor = async (
         ),
       // Who may write was asked at the gateway (apps.ts: the app's access and
       // its upload floor), and the store's guard holds the rows themselves,
-      // so a check has nothing left to ask before the bytes are kept.
+      // so a check has nothing left to ask before the bytes are kept. A read
+      // writes only the platform's own record of how it serves the bytes (a
+      // `representation`), which is the platform's, not the reader's: a
+      // reader whose role or pass scopes their reads would never see it
+      // answered back.
       apply: async (bundles, o) =>
         o.check
           ? bundles
-          : await (writing ? metaOf(store, await as.writer()) : reader)
-            .apply(bundles, KERNEL),
+          : writing
+          ? await metaOf(store, await as.writer()).apply(
+            as.pass ? passed(bundles, as.pass) : bundles,
+            KERNEL,
+          )
+          : await metaOf(store).apply(bundles, KERNEL),
     },
   }, {
     ...taken,
