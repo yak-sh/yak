@@ -1,0 +1,4 @@
+{
+  "vpc_services": [{ "binding": "BOX" }],
+  "assets": { "run_worker_first": ["/work.json"], "cache_worker": false }
+}

@@ -1,6 +1,7 @@
 // The declarations, and nothing else: the module a host imports at
 // `@yaks/admin/vocab`. Its words are the `admin` verbs, the deploy catch-up's
-// `rebuilt` and `deployed` marks, and the platform's `admin_action` records.
+// `rebuilt` and `deployed` marks, the platform's `admin_action` records and
+// public work titles for bot.yak.sh.
 
 import type { VocabDoc } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }

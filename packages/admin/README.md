@@ -11,6 +11,32 @@ actor, instrument and time in `created{by, via, at}`. They record the authorized
 request before dispatch. Read them with
 `yak admin query yak/platform '.admin_action ?created' --as admin@bot.yak.sh`.
 
+## Publishing completed work on bot.yak.sh
+
+Review the task and write a public title without customer names or contents. Use
+the operator's handle from [team.js](../../apps/bot/team.js). For example, to
+publish a book preview improvement, send this edit to `graph_apply` with the
+task's ID in place of `T-…`.
+
+```json
+{
+  "edits": [{
+    "id": "T-…",
+    "set": {
+      "public_work.operator": "printbound",
+      "public_work.title": "Zoom in on any page of a book preview"
+    }
+  }]
+}
+```
+
+Remove the title with `"set": { "public_work": null }`. The machine's
+`GET /bot/work` returns only `public_work{operator, title}` on the 60 most
+recently completed listed tasks. Reopening or cancelling a task removes it from
+the feed. The [app worker](../../apps/bot/worker.ts) serves the feed at
+`/work.json` through the space's tunnel. The machine opens `/bot/work` in
+`@yaks/tunnel` under `callers.app.routes`.
+
 ## The account an operation uses
 
 `yak auth yaks.app` signs in. Without `--as`, an operation uses the connection

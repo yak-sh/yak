@@ -5,6 +5,24 @@
   },
   "title": "admin",
   "$defs": {
+    "public_work": {
+      "$id": "urn:uuid:a19deebd-535b-4421-9a18-56dbf7313766",
+      "component": true,
+      "type": "object",
+      "description": "A task's reviewed title for bot.yak.sh. Publish only completed work, without customer names or contents.",
+      "properties": {
+        "operator": {
+          "$id": "urn:uuid:b005c4c5-1e97-4d47-8cb9-204f8fb3bf5f",
+          "type": "string",
+          "description": "The operator's public handle on bot.yak.sh"
+        },
+        "title": {
+          "$id": "urn:uuid:8b1feb68-ccaf-4d75-af4a-7cbaf0266b5a",
+          "type": "string",
+          "description": "The title as it may appear in public, independent of edits to the private task"
+        }
+      }
+    },
     "rebuilt": {
       "$id": "urn:uuid:3a06e2de-1249-41c5-a7fa-da0a3f4d675e",
       "component": true,
