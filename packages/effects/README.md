@@ -718,6 +718,21 @@ process and spends an attempt, so a crash loop stops at the attempt limit and is
 reported. A pooled run rebuilds its event from the target's current state, so a
 handler needing a historical value must store it itself.
 
+### Paged backfills
+
+`backfill` makes a pooled handler for an effect triggered when a target appears.
+Give it the target component name, a `source` filter for that target, a `page`
+size and a `plan` that turns the page into patches with stable IDs. The handler
+writes only entities missing the named `output` component. One transaction
+commits those patches and the target's `backfill{after}` cursor. The same run
+resumes in storage order, even on another worker.
+
+An optional `busy` filter checks for work in flight for this target before
+taking a page. While it matches, the worker yields its slot without spending a
+retry. A `retired` mark stops the run. Clear `backfill` in the retiring patch
+and trigger the effect on removal of the mark to restart at the first page,
+reusing existing outputs.
+
 ### Startup and active effects
 
 `start: true` owes each joining shared worker one `started` run, targeting its

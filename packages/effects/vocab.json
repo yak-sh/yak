@@ -175,6 +175,21 @@
         }
       }
     },
+    "backfill": {
+      "$id": "urn:uuid:be6c4e36-bd12-43c2-8788-9f4853637054",
+      "component": true,
+      "type": "object",
+      "description": "Cursor of a pooled query backfill on its target.",
+      "properties": {
+        "after": {
+          "$id": "urn:uuid:0e099569-aadb-46ad-a766-b332a5657580",
+          "type": "string",
+          "description": "Last source entity whose outputs have been committed."
+        }
+      },
+      "wire": false,
+      "journal": false
+    },
     "lease": {
       "$id": "urn:uuid:5ad53d0f-a5e0-41d8-a31e-31ade78c7be3",
       "component": true,

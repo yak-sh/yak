@@ -88,6 +88,7 @@ export * from './provisional.ts'
 export { type Listed, WORKER, type Worker } from './worker.ts'
 
 export * from './expire.ts'
+export * from './backfill.ts'
 
 export { effectInvocation, effectRetry, enqueue, owe } from './enqueue.ts'
 export { firstPending } from './ready.ts'
