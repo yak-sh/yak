@@ -3,6 +3,7 @@ import { CONTRACTS } from '@yaks/platform/support-contract'
 import { UPLOAD_PATH } from '@yaks/platform/connector-upload'
 import { NEWS, newsDoor } from '@yaks/platform/platform-news'
 import {
+  inviteQrDoor,
   ticketed,
   UNSUBSCRIBE,
   unsubscribeDoor,
@@ -150,6 +151,9 @@ export let answer = async (req: Request, env: Env, path: string) => {
   if (path == '/tv' || path.startsWith('/tv/')) {
     return (await import('./screen.ts')).fetch(req, env)
   }
+  // An invite's QR code as a PNG, which a member letter shows, signed out.
+  let code = await inviteQrDoor(req, env)
+  if (code) return code
   // A member's one-click unsubscribe from yaks.app's letters to its members
   // (@yaks/platform/member-letters), signed out.
   if (path == UNSUBSCRIBE) {

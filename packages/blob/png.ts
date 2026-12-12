@@ -44,7 +44,7 @@ export let png = async (
   w: number,
   h: number,
   rgba: Uint8Array,
-): Promise<Uint8Array> => {
+): Promise<Uint8Array<ArrayBuffer>> => {
   let rows = new Uint8Array(h * (w * 4 + 1))
   for (let y = 0; y < h; y++) {
     rows.set(rgba.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1)

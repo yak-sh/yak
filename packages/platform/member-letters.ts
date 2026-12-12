@@ -13,7 +13,10 @@
  *
  * Each copy is the reader's own: `{name}` in the body is their first name,
  * and a line holding only `{invite}` is their invite to yaks.app, drawn as a
- * card in the HTML and as two links in the plain text. Every copy carries a
+ * card in the HTML, their QR code itself beside their link, and as two links
+ * in the plain text. The QR code is a PNG yaks.app draws at
+ * `/i/<code>/qr.png` ({@link inviteQrDoor}), since mail clients draw neither
+ * SVG nor a data URI. Every copy carries a
  * one-click unsubscribe link, in its footer and as its `List-Unsubscribe`
  * header (@yaks/mail `mail.unsubscribe`), whose press marks the person
  * `unsubscribed{at}`; the audience leaves them out from then on.
@@ -37,7 +40,7 @@ import { Button } from '@yaks/ui/Button'
 import { isFleetAddress, testIs } from './bots.ts'
 import { type Host, replyTo, url } from './host.ts'
 import { INVITED } from './names.ts'
-import { managePath } from './routes.ts'
+import { qrPng } from './qr.ts'
 import { opened, seal } from './token.ts'
 
 /** Where a member's one-click unsubscribe link opens. */
@@ -121,8 +124,40 @@ export let firstName = (title?: string | null): string =>
 export let inviteLink = (env: Host, code: string): string =>
   url(env, `${INVITED}${code}`)
 
-/** Where a member shows a friend their invite's QR code. */
-export let invitePage = (env: Host): string => url(env, managePath('invite'))
+/// inviteQr({ APEX: 'yaks.app' }, 'k7q2m') -> 'https://yaks.app/i/k7q2m/qr.png'
+/** The invite's QR code as a PNG, which opens {@link inviteLink}. */
+export let inviteQr = (env: Host, code: string): string =>
+  url(env, `${INVITED}${code}/qr.png`)
+
+let QR_AT = /^\/i\/([a-z0-9]{4,12})\/qr\.png$/i
+
+/**
+ * The door {@link inviteQr} names: the QR code for the invite link a path's
+ * code makes, or null for any other path. It reads nothing, since the code is
+ * in the link, so it is the same for everyone and is cached a long time.
+ *
+ * ```ts
+ * import { inviteQrDoor } from '@yaks/platform/member-letters'
+ * import { equal } from '@yaks/testing'
+ * let res = await inviteQrDoor(new Request('https://yaks.app/i/k7q2m/qr.png'), { APEX: 'yaks.app' })
+ * equal(res?.headers.get('content-type'), 'image/png')
+ * equal(await inviteQrDoor(new Request('https://yaks.app/i/k7q2m'), { APEX: 'yaks.app' }), null)
+ * ```
+ */
+export let inviteQrDoor = async (
+  req: Request,
+  env: Host,
+): Promise<Response | null> => {
+  let code = QR_AT.exec(new URL(req.url).pathname)?.[1]?.toLowerCase()
+  if (!code || (req.method != 'GET' && req.method != 'HEAD')) return null
+  let bytes = await qrPng(inviteLink(env, code))
+  return new Response(req.method == 'HEAD' ? null : bytes, {
+    headers: {
+      'content-type': 'image/png',
+      'cache-control': 'public, max-age=31536000, immutable',
+    },
+  })
+}
 
 let INVITE = /^\s*\{invite\}\s*$/
 
@@ -164,7 +199,7 @@ export let personal = (letter: Letter, reader: Reader, env: Host): string =>
       .filter(Boolean).join(
         reader.code
           ? `\n\nYour invite link: ${inviteLink(env, reader.code)}\n` +
-            `Your QR code, to show a friend: ${invitePage(env)}\n\n`
+            `Your QR code, to show a friend: ${inviteQr(env, reader.code)}\n\n`
           : '\n\n',
       ),
     '---',
@@ -217,32 +252,31 @@ let styled = (html: string): string =>
     (_, tag: string) => `<${tag} style="${LOOK[tag]}"`,
   )
 
-// A link drawn as a button: a rounded green pill, a table cell so Outlook
-// paints it.
-let button = (href: string, words: string) =>
-  `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>` +
-  `<td style="border-radius:999px;background:${C.green}">` +
-  `<a href="${escape(href)}" style="display:inline-block;padding:12px 24px;` +
-  `font-family:${FONT};font-size:16px;font-weight:800;color:#ffffff;` +
-  `text-decoration:none;border-radius:999px">${escape(words)}</a>` +
-  `</td></tr></table>`
-
-// The reader's invite: their link, which a friend opens, and the way to the
-// QR code they show one.
+// The reader's invite: their QR code, which a friend scans, beside their
+// link, which a friend opens. Two cells, which stack on a narrow screen as
+// inline blocks do.
 let card = (reader: Reader, env: Host) => {
   let link = inviteLink(env, reader.code!)
+  let cell = 'display:inline-block;vertical-align:middle'
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 24px">` +
     `<tr><td style="background:${C.leaf};border:1px solid ${C.vein};border-radius:18px;padding:20px">` +
     `<p style="margin:0 0 4px;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${C.green}">Your invite</p>` +
     `<p style="margin:0 0 6px;font-size:20px;line-height:1.35;font-weight:800;color:${C.ink}">Give a friend yaks.app, get a free month of the Plus plan</p>` +
-    `<p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:${C.muted}">Send a friend your link, or show them your QR code. Each friend who signs up and builds their first app gives your space one more free month of the Plus plan, and the months stack.</p>` +
-    `<p style="margin:0 0 18px;font-size:17px;line-height:1.4">` +
+    `<p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:${C.muted}">Show a friend your QR code, or send them your link. Each friend who signs up and builds their first app gives your space one more free month of the Plus plan, and the months stack.</p>` +
+    `<div style="${cell};margin:0 18px 12px 0">` +
+    `<a href="${escape(link)}" style="text-decoration:none">` +
+    `<img src="${
+      escape(inviteQr(env, reader.code!))
+    }" width="160" height="160" alt="Your invite's QR code: a friend scans it to sign up for yaks.app" style="display:block;border:0;width:160px;height:160px;border-radius:10px;background:#ffffff">` +
+    `</a></div>` +
+    `<div style="${cell};margin:0 0 12px">` +
+    `<p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:${C.muted}">Or send your link:</p>` +
+    `<p style="margin:0;font-size:17px;line-height:1.4">` +
     `<a href="${
       escape(link)
     }" style="color:${C.ink};font-weight:800;text-decoration:none;font-family:ui-monospace,Menlo,Consolas,monospace;background:${C.card};border:1px dashed ${C.vein};border-radius:10px;padding:6px 10px;display:inline-block">${
       escape(link.replace(/^https:\/\//, ''))
-    }</a></p>` +
-    button(invitePage(env), 'Show your QR code') +
+    }</a></p></div>` +
     `</td></tr></table>`
 }
 
@@ -263,6 +297,7 @@ let card = (reader: Reader, env: Host) => {
  * )
  * assertStringIncludes(page, 'Hi Ann, &lt;b&gt;')
  * assertStringIncludes(page, 'yaks.app/i/k7q2m')
+ * assertStringIncludes(page, 'src="https://yaks.app/i/k7q2m/qr.png"')
  * assertStringIncludes(page, 'href="https://yaks.app/unsubscribe?t=1"')
  * ```
  */

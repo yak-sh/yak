@@ -98,7 +98,7 @@ let GLYPHS = [
 let W = 600, H = 200, S = 2, PAD = 8, BASE = H - 18, ROOF = 16
 
 /** The chart of `days` as PNG bytes, 1200 by 400 pixels. */
-export let chart = (days: Day[]): Promise<Uint8Array> => {
+export let chart = (days: Day[]): Promise<Uint8Array<ArrayBuffer>> => {
   let px = new Uint8Array(W * S * H * S * 4).fill(255)
   let dot = (x: number, y: number, c: readonly number[]) => {
     if (x < 0 || y < 0 || x >= W * S || y >= H * S) return
@@ -184,7 +184,7 @@ export let chart = (days: Day[]): Promise<Uint8Array> => {
 export let serve = async (url: URL): Promise<Response> => {
   let drawn = days(url.searchParams)
   if (!drawn) return new Response('not a chart', { status: 400 })
-  return new Response(await chart(drawn) as Uint8Array<ArrayBuffer>, {
+  return new Response(await chart(drawn), {
     headers: {
       'content-type': 'image/png',
       'cache-control': 'public, max-age=31536000, immutable',

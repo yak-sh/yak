@@ -33,6 +33,7 @@ import {
   worked,
   workingOf,
 } from './dashboard.ts'
+import { INVITE_CODE } from './site-nav.ts'
 import { type Broken, listedOf } from './space-apps.ts'
 import { type Update, updatesIn } from './update-rows.ts'
 import {
@@ -248,8 +249,9 @@ let askPart = (view: DashboardView, offered: Kids) => {
   )
 }
 
-// The person's invite, where they look every day: each friend who builds
-// their first app gives them a free month of the Plus plan.
+// The person's invite, where they look every day: their QR code itself, which
+// a friend scans, and the way to their link. Each friend who builds their
+// first app gives them a free month of the Plus plan.
 let invitePart = () =>
   h(
     Card,
@@ -259,6 +261,16 @@ let invitePart = () =>
       className: 'Dash_Panel Dash_Invite',
       'aria-labelledby': 'dash-invite',
     },
+    h(
+      'a',
+      { className: 'Dash_InviteCode', href: managePath('invite') },
+      h('img', {
+        src: INVITE_CODE,
+        width: 128,
+        height: 128,
+        alt: 'Your invite code: a friend scans it to sign up for yaks.app',
+      }),
+    ),
     h(
       'div',
       { className: 'Dash_InviteWords' },
