@@ -17,7 +17,7 @@ let says = (eid: string, num: number | null, title: string, body: string) =>
 let who = (over: Partial<Worn> = {}): Worn => ({
   persona: {
     entity: { eid: 'n1', prefix: 'N', num: 1 },
-    doc: { title: 'TaskMaster', body: 'the voice itself' },
+    doc: { title: 'Shep', body: 'the voice itself' },
     persona: {},
   },
   contains: [],
@@ -31,14 +31,14 @@ let who = (over: Partial<Worn> = {}): Worn => ({
 let told = (over: Partial<Worn> = {}) => voice(said)(who(over))
 
 test('the persona leads: its own doc is the voice', () => {
-  assertEquals(told(), '# N-1 TaskMaster\n\nthe voice itself\n')
+  assertEquals(told(), '# N-1 Shep\n\nthe voice itself\n')
 })
 
 test('what it carries rides whole, a rule between each', () => {
   let out = told({ contains: [says('m1', 3, 'delegation', 'fork the work')] })
   assertEquals(
     out,
-    '# N-1 TaskMaster\n\nthe voice itself\n\n---\n\n' +
+    '# N-1 Shep\n\nthe voice itself\n\n---\n\n' +
       '# M-3 delegation\n\nfork the work\n',
   )
 })

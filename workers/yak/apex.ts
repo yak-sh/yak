@@ -243,7 +243,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
   if (path == browse.PATH || path == browse.ADMIN_PATH) {
     return browse.fetch(req, env, path)
   }
-  // TaskMaster's answers to support threads (support-door.ts), the owner's
+  // Shep's answers to support threads (support-door.ts), the owner's
   // door, before the connector for the same reason as the fee's.
   if (path == support.PATH) return support.fetch(req, env)
   // A support thread's own page (support-page.ts), signed in: the link the

@@ -1,7 +1,7 @@
 {
   "venture": "tasks",
   "run": {
-    "title": "TaskMaster",
+    "title": "Shep",
     "model": "opus",
     "effort": "high",
     "mode": "long-loop"

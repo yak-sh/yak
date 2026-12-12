@@ -459,7 +459,7 @@ let telling = async () => {
       do: 'tell',
       conversation: rootOf(ada.eid, ADA),
       key: 'k1',
-      text: 'T-7 completed by TaskMaster: Give the Worker a token',
+      text: 'T-7 completed by Shep: Give the Worker a token',
       ...more,
     })
   return { ...f, ada, asked, tell, wears }
@@ -480,7 +480,7 @@ test("the machine's word is a request on its owner's Operator's machine channel,
   assertEquals(new URL(t.asked[0].url).pathname, '/operator/receive')
   assertEquals(t.asked[0].headers.get('x-yak-person'), ADA)
   assertEquals(first, {
-    say: 'T-7 completed by TaskMaster: Give the Worker a token',
+    say: 'T-7 completed by Shep: Give the Worker a token',
     request: { channel: 'machine', resume: rootOf(t.ada.eid, ADA) },
     options: { id: derivedEid(`operator-machine|${t.ada.eid}|k1`) },
   })

@@ -1,5 +1,5 @@
 // Support threads (support.ts): feedback opens one, its person reads and adds
-// to it, TaskMaster answers it through the platform's door, and every message
+// to it, Shep answers it through the platform's door, and every message
 // from the thread's side owes a letter that waits out a mail outage.
 import { cleanup, equal, ok, test, until } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
@@ -147,7 +147,7 @@ test('the same call opens the same thread and owes the same letter', () => {
   equal((more[3].mail as { target: string }).target, more[0].entity.eid)
 })
 
-test("a person's letter goes to the public address, the owner's to TaskMaster, a test account's to the box's alone", async () => {
+test("a person's letter goes to the public address, the owner's to Shep, a test account's to the box's alone", async () => {
   let dir = (email: string, seat: 'owner' | 'editor' | null = null) => ({
     nameAt: () => Promise.resolve('Ann'),
     emailAt: () => Promise.resolve(email),
@@ -166,7 +166,7 @@ test("a person's letter goes to the public address, the owner's to TaskMaster, a
   equal(await to('checks@bot.yak.sh'), { address: 'hello@bot.yak.sh' })
 })
 
-test('an answer to the owner is relayed to TaskMaster once, with its words', () => {
+test('an answer to the owner is relayed to Shep once, with its words', () => {
   let t = { ...thread('jeff', 's'), title: 'Subscribe to queries' }
   let m = said('m', 'platform', '2026-11-21T00:00:00.000Z')
   let [address, mail] = relayed(
@@ -303,7 +303,7 @@ let support = (fields?: Record<string, string>, cookie = k.owner.cookie) =>
       }
       : { headers: { cookie } }),
   })
-// The threads TaskMaster's list names, narrowed by `of`.
+// The threads Shep's list names, narrowed by `of`.
 let threadIds = async (of: Record<string, string> = {}) =>
   ((await (await k.at(k.host, `/api/support?${new URLSearchParams(of)}`, {
     headers: { cookie: k.owner.cookie },
@@ -347,7 +347,7 @@ test('a thread is opened, answered and read in the same place', async () => {
   ok(sent.delivered, 'the letter went')
   assertStringIncludes(String(sent.doc.body), `thread \`${thread}\``)
 
-  // TaskMaster sees it waiting, and answers it as the platform's admin.
+  // Shep sees it waiting, and answers it as the platform's admin.
   let listed = await (await support()).json()
   let item = listed.threads.find((t: { eid: string }) => t.eid == thread)
   ok(item)
@@ -380,7 +380,7 @@ test('a thread is opened, answered and read in the same place', async () => {
   ok(!(await threadIds({ person: 'nobody@example.com' })).includes(thread))
   assertStringIncludes(read.text, 'Completed')
 
-  // And adds to it, which TaskMaster is told of in a letter of its own, and
+  // And adds to it, which Shep is told of in a letter of its own, and
   // which puts the thread back among those waiting for an answer.
   let more = await feedback(agent, { thread, text: 'Thank you!' })
   let mine = more.value.messages.at(-1)!
@@ -571,7 +571,7 @@ test('the person adds to a thread from its page, as the tool does', async () => 
   equal(posted.status, 303)
   let mine = (await feedback(me.agent, { thread })).value.messages.at(-1)!
   equal([mine.from, mine.words], ['person', 'Only on a phone.'])
-  ok((await letterOf(mine.message))?.delivered, 'TaskMaster is told')
+  ok((await letterOf(mine.message))?.delivered, 'Shep is told')
   assertStringIncludes(
     (await opened(`/support/${thread}`, me.cookie)).document.body
       .textContent ?? '',

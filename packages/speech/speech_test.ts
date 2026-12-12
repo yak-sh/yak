@@ -651,10 +651,10 @@ test('talk streams preserve the source of supplied context, replies and failures
   for (let [answer, output] of cases) {
     let { s, stream, event } = talking(answer)
     s.fire('open')
-    stream.tell('A fix is available.', 'TaskMaster')
+    stream.tell('A fix is available.', 'Shep')
     equal(
       s.json().at(-1).item.content[0].text,
-      'From TaskMaster:\nA fix is available.',
+      'From Shep:\nA fix is available.',
     )
     event({
       type: 'response.function_call_arguments.done',

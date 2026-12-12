@@ -1,5 +1,5 @@
 // The connector's refusals reach the platform store as occurrences, and the
-// hourly wake sends TaskMaster what it has not yet counted.
+// hourly wake sends Shep what it has not yet counted.
 import { equal, ok, test } from '@yaks/testing'
 import { connector, fresh, letter, meta, seed, unique } from './probe.ts'
 import { INTERNAL } from './mail-config.ts'
@@ -186,7 +186,7 @@ test('patch context reaches its caller and is absent from refusal reports', asyn
   ok(!rows[0].content.body.includes('private line'))
 })
 
-test('the hourly wake sends TaskMaster what it counted', async () => {
+test('the hourly wake sends Shep what it counted', async () => {
   await meta(k).apply([{
     entity: { eid: 'yak-refusals' },
     sweep: { kind: 'refusals' },

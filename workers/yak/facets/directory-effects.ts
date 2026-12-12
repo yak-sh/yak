@@ -58,7 +58,7 @@ export let schedules: Wake[] = [{
   entity: { eid: 'yak-refusals' },
   wake: {
     every: '@hourly',
-    note: "Report the hour's tool refusals to TaskMaster",
+    note: "Report the hour's tool refusals to Shep",
   },
   sweep: { kind: 'refusals' },
 }, {

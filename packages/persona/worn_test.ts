@@ -34,7 +34,7 @@ let ids = (bundles: Bundle[]) => bundles.map((b) => b.entity.eid)
 let graph = (...bundles: Bundle[]): Graph => {
   let g = world()
   g.apply([
-    voiced('n1', 'TaskMaster', 'the voice'),
+    voiced('n1', 'Shep', 'the voice'),
     memory('m1', 'one', 'first'),
     memory('m2', 'two', 'second'),
     memory('m3', 'three', 'third'),
@@ -117,7 +117,7 @@ test('a ring of personas ends the gather rather than spinning', () => {
 // A space's persona n1 worn on a base kept in another store: the platform's
 // b1, which contains m9 and is worn on b2.
 let on = (base: string): Bundle => ({
-  ...voiced('n1', 'TaskMaster', 'the voice'),
+  ...voiced('n1', 'Shep', 'the voice'),
   persona: { base },
 })
 let platform = world()
@@ -181,7 +181,7 @@ test('a relation this vocabulary never declares contributes nothing', () => {
   // speaks, and still names what it reads.
   let g = world(thin)
   g.apply([
-    voiced('n1', 'TaskMaster', 'the voice'),
+    voiced('n1', 'Shep', 'the voice'),
     memory('m1', 'one', 'first'),
     link('n1', 'reads', 'm1'),
   ])
@@ -192,7 +192,7 @@ test('a relation this vocabulary never declares contributes nothing', () => {
 
 test('a graph that keeps no links has its persona speak alone', () => {
   let g = world(edgeless)
-  g.apply([voiced('n1', 'TaskMaster', 'the voice'), memory('m1', 'one', 'x')])
+  g.apply([voiced('n1', 'Shep', 'the voice'), memory('m1', 'one', 'x')])
   let worn = now(g, 'n1', edgeless)!
   assertEquals([worn.persona.entity.eid, worn.contains, worn.names], [
     'n1',
@@ -255,7 +255,7 @@ test('personas folded as one run every query once', () => {
 // only proposed.
 let aims = (...bundles: Bundle[]) =>
   graph(
-    { ...voiced('n1', 'TaskMaster', 'the voice'), persona: { home: 'p1' } },
+    { ...voiced('n1', 'Shep', 'the voice'), persona: { home: 'p1' } },
     { ...voiced('n2', 'common', 'for all'), persona: { home: 'p1' } },
     { entity: { eid: 'p1' }, project: {} },
     { entity: { eid: 's1' }, project: {}, filed: { project: 'p1' } },

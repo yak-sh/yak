@@ -136,7 +136,7 @@ await sources.g.apply([
       content: { body: 'The work finished.' },
     },
     {
-      entry: { session: sourceRoot, from: 'TaskMaster' },
+      entry: { session: sourceRoot, from: 'Shep' },
       notice: {},
       content: { body: 'The fix is live.' },
     },
@@ -155,7 +155,7 @@ test('a voice receives recent history with each writer preserved, including lega
       'the system (your wake-up)',
       'your voice on the call',
       `your helper (${helper})`,
-      'TaskMaster',
+      'Shep',
     ]
   ) {
     equal(text.includes(`From ${from}:\n`), true)

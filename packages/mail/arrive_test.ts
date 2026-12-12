@@ -95,7 +95,37 @@ test('routed: the book wins, the id grammar catches the rest', async () => {
   let book = knowing(g, { 'S-31': sender })
   assertEquals(await routed(book, 'ana@books.example', domain), ana)
   assertEquals(await routed(book, 'S-31@books.example', domain), sender)
+  assertEquals(await routed(book, 'S-31+notes@books.example', domain), sender)
   assertEquals(await routed(book, 'club@books.example', domain), null)
+})
+
+test('arrived routes by mailbox and keeps the tag in the envelope', async () => {
+  let { g } = club
+  let receive = arrived({
+    graph: g,
+    domain,
+    publicAddresses: ['ana+review@books.example'],
+  })
+  let general = 'ana+anything@books.example'
+  let review = 'ana+review@books.example'
+  let from = { from: 'reviewer@elsewhere.example' }
+  let read = async (to: string) =>
+    comp((await receive(got(from, to)))[0], 'mail')
+  let ordinary = await read(general)
+  assertEquals(ordinary.to, general)
+  assertEquals(ordinary.target, ana)
+  let dedicated = await read(review)
+  assertEquals(dedicated.to, review)
+  assertEquals(dedicated.public, true)
+  assertEquals(dedicated.target, undefined)
+  assertEquals(await routed(g, 'ana+anything@elsewhere.example', domain), null)
+})
+
+test('routed keeps an exact tagged address already in the address book', async () => {
+  let { g } = await seeded()
+  let to = 'ana+discussion@books.example'
+  await g.apply([{ entity: { eid: 'discussion' }, email: { address: to } }])
+  assertEquals(await routed(g, to, domain), 'discussion')
 })
 
 test('arrived: a letter, with both lookups answered', async () => {

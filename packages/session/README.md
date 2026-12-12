@@ -1282,10 +1282,9 @@ fires it, `session_woken` knocks once with the note
 the weekday and date of the firing in the schedule's time zone.
 
 - **Aimed at a persona**, it knocks the persona's operator, else its project,
-  where the knock waits for the next session at work. TaskMaster's morning
-  standup is
-  `wake{every: '0 7 * * * America/Detroit', target: <TaskMaster>, note}`, the
-  owner's morning in his time zone.
+  where the knock waits for the next session at work. Shep's morning standup is
+  `wake{every: '0 7 * * * America/Detroit', target: <Shep>, note}`, the owner's
+  morning in his time zone.
 - **Aimed at a topic**, it knocks the session opened on that topic
   (`session.topic`, [@yaks/topic](../topic)) that has not ended or stopped, the
   one opened first where several have not (`attending`). One whose last turn
@@ -1440,14 +1439,14 @@ so it stays in sight until it is answered after a session has heard it.
 
 What is held for a project a person operates goes to its operator alone. A
 project is operated when a session a person opened (`session.operator`) wears a
-persona homed at it or at a project it is filed under, as TaskMaster's is. The
-agents it starts wear the same persona and hear only what is addressed to them,
-so the platform's feedback reaches TaskMaster rather than whichever agent calls
-a tool first. While no operator can hear, the item stays held, and the next
-session a person opens for the project hears it. Only a project nobody has ever
-operated gives what is held for it to any session that works for it. A mark said
-at the hook door or beside a tool reply names the session that heard it as
-`notified.via`, as `yak session listen` does.
+persona homed at it or at a project it is filed under, as Shep's is. The agents
+it starts wear the same persona and hear only what is addressed to them, so the
+platform's feedback reaches Shep rather than whichever agent calls a tool first.
+While no operator can hear, the item stays held, and the next session a person
+opens for the project hears it. Only a project nobody has ever operated gives
+what is held for it to any session that works for it. A mark said at the hook
+door or beside a tool reply names the session that heard it as `notified.via`,
+as `yak session listen` does.
 
 A native operator marked `session{operator: true, standing}` hears its project's
 news between turns. It stays open while quiet and takes precedence over other

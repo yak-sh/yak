@@ -329,9 +329,9 @@ test('a native transcript at rest hears only what is addressed to it, never what
 test('a native transcript at work hears what is held for its project', async () =>
   equal(await resting('working'), ['alert', 'news']))
 
-// The box as TaskMaster runs it: the platform's project filed under the
+// The box as Shep runs it: the platform's project filed under the
 // graph's, hello@yaks.app filed under the platform, and one persona worn by
-// the session a person opened (TaskMaster) and by the agents it started, one
+// the session a person opened (Shep) and by the agents it started, one
 // outside and one native at work. Feedback arrives at hello, a bug knocks the
 // platform, and a worker is knocked itself.
 let platform = async (...more: Bundle[]) => {

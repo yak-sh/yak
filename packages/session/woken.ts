@@ -4,9 +4,9 @@
 // its firing date in the schedule's time zone. One that watches a query
 // (`watch`) fires only when its rows changed, and says what changed.
 //
-// Aimed at a persona, it knocks the persona's operator: TaskMaster's morning
+// Aimed at a persona, it knocks the persona's operator: Shep's morning
 // standup is `0 7 * * * America/Detroit`, the owner's morning in his time
-// zone, and it reaches the session a person opened wearing TaskMaster, else
+// zone, and it reaches the session a person opened wearing Shep, else
 // its project, where the knock waits for the next session at work
 // (./listen.ts).
 //

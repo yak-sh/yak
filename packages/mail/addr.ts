@@ -56,6 +56,19 @@ export let sendable = (address: string): boolean => {
 export let address = (local: string, domain: string): string =>
   `${local}@${domain}`
 
+/** The mailbox a tagged address names, keeping the input for its envelope. */
+export let mailboxAddress = (raw: string): string => {
+  let split = parts(raw)
+  if (!split) return raw
+  let [name, domain] = split
+  let tag = name.indexOf('+')
+  return tag > 0 ? address(name.slice(0, tag), domain) : raw
+}
+
+/** An explicitly configured public address can select a particular tag. */
+export let publicAddress = (raw: string, addresses: string[]): boolean =>
+  addresses.includes(raw) || addresses.includes(mailboxAddress(raw))
+
 /**
  * The local part of an address at `domain`, or `null` for an address anywhere
  * else. The domain is compared case-insensitively; the local part comes back

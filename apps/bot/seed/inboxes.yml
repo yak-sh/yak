@@ -1,7 +1,7 @@
 - entity: { eid: &taskmaster e666f920-5421-883d-8c24-907a98f194cd }
   alias: { name: taskmaster }
-  doc: { title: Message for TaskMaster from bot.yak.sh }
-  email: { address: task@bot.yak.sh }
+  doc: { title: Message for Shep from bot.yak.sh }
+  email: { address: shep@bot.yak.sh }
   form: { notify: [*taskmaster] }
 - entity: { eid: 72db0433-526c-43a6-9420-48d479d04753 }
   question: {

@@ -1,4 +1,4 @@
-// TaskMaster's answer in a support thread an Operator opened (support-reply.ts)
+// Shep's answer in a support thread an Operator opened (support-reply.ts)
 // reaches that Operator conversation as a note it reads on its next turn, once,
 // and starts no turn of its own; and only the person's own conversation takes
 // it.
@@ -54,7 +54,7 @@ let chat = async (words: string) => {
 }
 await chat('The board scrolls sideways; tell yaks.app.')
 
-// The thread the conversation opened with feedback, and TaskMaster's answer.
+// The thread the conversation opened with feedback, and Shep's answer.
 let root = rootOf(space, person)
 let words = 'Fixed: the board wraps on a phone now.'
 let thread = await open(
@@ -85,7 +85,7 @@ let next = JSON.stringify(asked.at(-1)!.items)
 test('the answer is a note in the conversation it came from, starting no turn', () => {
   equal(notes.length, 1)
   ok(notes[0].notice && notes[0].system)
-  equal((notes[0].entry as { from: string }).from, 'TaskMaster')
+  equal((notes[0].entry as { from: string }).from, 'Shep')
   equal(asked.length, turns + 1, 'only the person’s next words asked a turn')
 })
 

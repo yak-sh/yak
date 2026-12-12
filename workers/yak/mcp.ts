@@ -659,7 +659,7 @@ let door = async (
       ...(ctx.who?.instrument ? { via: ctx.who.instrument } : {}),
     }),
     report: reporter(ctx, clientOf(session)),
-    // A refusal is no defect, and reaches TaskMaster in the hour's report
+    // A refusal is no defect, and reaches Shep in the hour's report
     // instead (refusals.ts), with the space the call was made in.
     refused: hearing(ctx.env, admitted(ctx)),
     // The name, the one-line description and the picture, from the one place

@@ -25,8 +25,8 @@ export let REPLY_TO = replyTo()
 export let INTERNAL = 'hello@bot.yak.sh'
 
 // OWNER is where the platform relays its owner's own words (the feedback tool,
-// and its answers to him): TaskMaster's address on the box, the one he writes
-// to himself, so what he says through an Operator reaches TaskMaster as his
+// and its answers to him): Shep's address on the box, the one he writes
+// to himself, so what he says through an Operator reaches Shep as his
 // letters do, and not the support desk everyone else's feedback goes to.
 export let OWNER = 'task@bot.yak.sh'
 

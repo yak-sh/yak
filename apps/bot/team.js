@@ -2,11 +2,15 @@
 export let team = [
   {
     id: 'taskmaster',
-    name: 'TaskMaster',
-    email: 'task@bot.yak.sh',
+    name: 'Shep',
+    email: 'shep@bot.yak.sh',
     phone: '+12693890779',
-    reviewer: 'taskmaster-review@bot.yak.sh',
-    aliases: ['taskmaster@bot.yak.sh'],
+    reviewer: 'shep+review@bot.yak.sh',
+    aliases: [
+      'task@bot.yak.sh',
+      'taskmaster@bot.yak.sh',
+      'taskmaster-review@bot.yak.sh',
+    ],
     intro:
       'I keep track of our projects, put the right agents on each job and follow up on what’s left.',
     color: '#f9c657',

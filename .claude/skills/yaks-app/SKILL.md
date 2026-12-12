@@ -762,7 +762,7 @@ is how T-161675 measured 80 of them.
   `refusal{code}` and its cause as `content{body}`, values taken out
   (refusals.ts). The directory's hourly `yak-refusals` wake counts what no
   report has (`counted{report}`) into one `refusal_report{}`, grouped by tool,
-  code and cause, which is its own platform letter to TaskMaster (mail-config.ts
+  code and cause, which is its own platform letter to Shep (mail-config.ts
   `toPlatform`), sent by the pool and marked `delivered{at}`. The letter is kept
   as the record; the same firing moves the occurrences a delivered one counted
   into recoverable graph trash once they are 30 days old (`forgotten`). Their

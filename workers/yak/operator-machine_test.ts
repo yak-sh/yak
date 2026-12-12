@@ -70,7 +70,7 @@ let turnAnswer = answering((req) => {
   return Promise.resolve({
     id: mint(),
     model: req.model,
-    items: [{ kind: 'assistant', text: 'TaskMaster on the machine' }],
+    items: [{ kind: 'assistant', text: 'Shep on the machine' }],
   })
 }, (e) => {
   throw e
@@ -224,7 +224,7 @@ test('an admin’s own conversation on a machine that carries it is a whole turn
   try {
     let t = await turn(jeff)
     assertEquals([t.box, t.hosted, t.cost], [[], 0, 0])
-    assertEquals(t.said, { body: 'TaskMaster on the machine' })
+    assertEquals(t.said, { body: 'Shep on the machine' })
     assertEquals(turned.length, 1)
     let [sent] = turned
     assertEquals([sent.tools, sent.instructions], [[], undefined])

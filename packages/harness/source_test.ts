@@ -29,7 +29,7 @@ let lines = [
   line('parent-guidance', { prompt: { source: 'delegation:instructions' } }),
   line('helper', { delivery: { child: 'h', outcome: 'settled' } }),
   line('stopped', { delivery: { child: 'h', outcome: 'stopped' } }),
-  line('TaskMaster', { entry: { session: 's', from: 'TaskMaster' } }),
+  line('Shep', { entry: { session: 's', from: 'Shep' } }),
   line('escalation', {
     entry: { session: 's', from: 'your conversation with Ana' },
     notice: {},
@@ -72,7 +72,7 @@ let expected = [
   ['your parent session', 'parent-guidance'],
   ['your helper (h)', 'helper'],
   ['the system', 'stopped'],
-  ['TaskMaster', 'TaskMaster'],
+  ['Shep', 'Shep'],
   ['your conversation with Ana', 'escalation'],
   ['your voice on the call', 'voice'],
   ['the system', 'progress'],

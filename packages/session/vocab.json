@@ -461,7 +461,7 @@
         "from": {
           "$id": "urn:uuid:a7f631c0-55c9-4113-a9a6-727a2190a32a",
           "type": "string",
-          "description": "Who wrote these words, rendered as From <from> by generic prompt assembly for every provider: the system, checkpoint summarizer, parent session, helper, TaskMaster or named person. Set for injected messages; never impersonate the person through created.by. Older rows infer their source from transcript components and writer stamps."
+          "description": "Who wrote these words, rendered as From <from> by generic prompt assembly for every provider: the system, checkpoint summarizer, parent session, helper, Shep or named person. Set for injected messages; never impersonate the person through created.by. Older rows infer their source from transcript components and writer stamps."
         }
       }
     },

@@ -17,7 +17,7 @@ let asked = (g: Graph, args: Record<string, unknown>) =>
 let peopled = (): Graph => {
   let g = world()
   g.apply([
-    voiced('n1', 'TaskMaster', 'the voice'),
+    voiced('n1', 'Shep', 'the voice'),
     memory('m1', 'one', 'first'),
     link('n1', 'contains', 'm1'),
   ])
@@ -27,7 +27,7 @@ let peopled = (): Graph => {
 test('the answer is prose, and says which call it came from', async () => {
   let [said] = await asked(peopled(), { persona: 'n1' })
   let body = String((said.content as Comp).body)
-  assert(body.startsWith('# N-1 TaskMaster\n\nthe voice'), body)
+  assert(body.startsWith('# N-1 Shep\n\nthe voice'), body)
   assert(body.includes('# M-1 one'), body)
   assertEquals((said.output as Comp).source, 'c1')
 })

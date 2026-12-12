@@ -1,5 +1,5 @@
 // A support thread: what somebody told yaks.app through `feedback`, kept as a
-// conversation TaskMaster answers in the same place (D-152906).
+// conversation Shep answers in the same place (D-152906).
 //
 // The thread is one entity in the platform's store: conversation{} marks it,
 // doc{title, body} holds the words that opened it, report{app, space, version,
@@ -14,7 +14,7 @@
 // and doc{title} for anything else. An explicit outcome is
 // completed{at, by, via} on the thread.
 //
-// Each message from the thread's side owes TaskMaster a letter, written in
+// Each message from the thread's side owes Shep a letter, written in
 // the same batch as the words: @yaks/mail's mail_post sends it after the write
 // commits, from the platform's own sender (config.ts), and marks it delivered
 // only once the sender took it. So a mail outage leaves the letter waiting
@@ -109,7 +109,7 @@ export type Thread = {
   messages: Message[]
 }
 
-/** The letter a message owes TaskMaster: its subject, the lines under the
+/** The letter a message owes Shep: its subject, the lines under the
  * words, and where it goes when that is not the platform's public address
  * (`to`). */
 export type Letter = { subject: string; lines: string[]; to?: string }
@@ -170,7 +170,7 @@ let supportOf = (said: Said) => ({
 })
 
 // The letter a message owes, its eid following the message's, ending with
-// the thread and how TaskMaster answers in it. Both are code, so the letter
+// the thread and how Shep answers in it. Both are code, so the letter
 // keeps the thread's whole eid (@yaks/mail md.ts): the box that reads it holds
 // no platform row a shorter id could name.
 let letterRows = (
@@ -223,7 +223,7 @@ export let opening = (
 
 /** The rows that add a message from the thread's side, and its letter. The
  * message reopens a thread the platform completed: whoever writes again is
- * not done, so it waits for TaskMaster again (`waiting`, T-153274). */
+ * not done, so it waits for Shep again (`waiting`, T-153274). */
 export let saying = (
   env: Host,
   thread: string,
@@ -580,8 +580,8 @@ export let valueOf = (t: Thread, env: Host) => ({
 export let noted = (t: Thread, m: Message | undefined, env: Host): string =>
   [
     m
-      ? `TaskMaster answered for yaks.app in the support thread “${t.title}” (thread ${t.eid}), opened with feedback: ${m.words}`
-      : `TaskMaster marked the support thread “${t.title}” (thread ${t.eid}) completed.`,
+      ? `Shep answered for yaks.app in the support thread “${t.title}” (thread ${t.eid}), opened with feedback: ${m.words}`
+      : `Shep marked the support thread “${t.title}” (thread ${t.eid}) completed.`,
     ...m?.fixes.length ? [`Fix: ${m.fixes.map(spelled).join(', ')}.`] : [],
     ...m ? [t.completed ? 'It is marked completed.' : 'It is still open.'] : [],
     `Read the whole thread with feedback(thread: '${t.eid}'), or at ${
@@ -604,8 +604,8 @@ export let told = (t: Thread, m: Message | undefined, env: Host): string =>
   ].join('\n\n')
 
 /** The platform's answer `m` (none: the thread was only marked completed),
- * or the completion `eid` names, as a letter to TaskMaster for a thread its
- * owner opened (mail-config.ts `OWNER`): his signal reaches TaskMaster even
+ * or the completion `eid` names, as a letter to Shep for a thread its
+ * owner opened (mail-config.ts `OWNER`): his signal reaches Shep even
  * when another session answers and closes the thread. Derived from `eid`, so
  * carrying it again writes the same letter. */
 export let relayed = (
@@ -653,7 +653,7 @@ export let lately = async (store: Meta, person: string): Promise<number> => {
 
 /** Who said it, on the letter, and where the letter goes. A person's goes to
  * the platform's public address, which the box files as support work. The
- * platform's owner's goes to TaskMaster ({@link owns}), as his own letters
+ * platform's owner's goes to Shep ({@link owns}), as his own letters
  * do. A test account's (@yaks/platform/bots) goes to the platform's own
  * address (mail-config.ts `INTERNAL`), which only the box reads: the fleet's
  * own checks reach the agents that act on feedback, and no person's inbox.
@@ -690,7 +690,7 @@ export let owns = async (
   await admin({ dir, person })
 
 /** Add a person's words to a thread, as the feedback tool and the thread's
- * page both do, with the letter TaskMaster is owed; the message's eid. */
+ * page both do, with the letter Shep is owed; the message's eid. */
 export let adding = async (
   store: Meta,
   env: Host,

@@ -688,7 +688,7 @@ test('steps and sourced notices share a fold that stays open as updates arrive',
   let note = group().querySelector('.Transcript_Note')!
   equal(
     note.querySelector('.Transcript_Source')?.textContent,
-    'From TaskMaster, who runs yaks.app',
+    'From Shep, who runs yaks.app',
   )
   equal(note.querySelector('a')?.getAttribute('href'), '/release')
   let another = entry('another', 5, {

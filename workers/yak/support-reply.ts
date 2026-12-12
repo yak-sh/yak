@@ -1,7 +1,7 @@
 // The platform's answer in a support thread (support.ts), carried to whoever
 // the thread is for (D-152906), so nobody forwards an answer by hand.
 //
-// An answer TaskMaster writes owes `support_reply`, a run of the platform
+// An answer Shep writes owes `support_reply`, a run of the platform
 // store's pool (facets/directory-vocab.ts), so it is carried after the write
 // commits and again until it is taken. Each place it goes keeps it once,
 // under an id derived from the message, however often it is sent:
@@ -12,15 +12,15 @@
 //     page (support-page.ts);
 //   - the Operator conversation it came from, when its session is one of
 //     that space's Operator sessions and the person's own: a note attributed
-//     to TaskMaster, which starts no turn and is there for the next one, as
+//     to Shep, which starts no turn and is there for the next one, as
 //     an escalation's answer is (operator-escalate.ts `escalationAnswer`);
 //   - otherwise the connector agent it was said through (support.agent): the
 //     person's Wire holds it for that agent alone, and its next tool result
 //     carries it (stream.ts `Reply`), across reconnects.
 //
-//   - for a thread the platform's owner opened, a letter to TaskMaster
+//   - for a thread the platform's owner opened, a letter to Shep
 //     (support.ts `relayed`), as his feedback's own letter went: whichever
-//     session answers or closes it, TaskMaster hears it.
+//     session answers or closes it, Shep hears it.
 //
 // A thread said signed out has nobody to carry it to.
 import { line } from '@yaks/query'
@@ -179,9 +179,9 @@ export let heard = async (
   if (session) {
     rows.push({
       entity: { eid: derivedEid(`support-note|${c.note.eid}`) },
-      entry: { session, from: 'TaskMaster' },
+      entry: { session, from: 'Shep' },
       content: { body: c.note.body },
-      // TaskMaster's words, said in one quiet line under where they came
+      // Shep's words, said in one quiet line under where they came
       // from (operator-draw.ts `VIA`), starting no turn.
       notice: {},
       system: {},

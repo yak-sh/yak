@@ -284,7 +284,7 @@ test('a month after it was refused, an occurrence a delivered letter counted is 
   equal((await doc(kept, left!)).title, 'yaks.app tool refusals: 2 in 1 group')
 })
 
-test('a report is its own letter to TaskMaster at the internal address, for the pool to send', async () => {
+test('a report is its own letter to Shep at the internal address, for the pool to send', async () => {
   let [row] = await grouped.get([first!])
   let to = (row.deliver as { to: string }).to
   equal((await grouped.get([to]))[0].email, { address: INTERNAL })

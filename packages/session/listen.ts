@@ -37,7 +37,7 @@
 // sub-project's work is done under its parent's persona (@yaks/project). A
 // persona can run other projects beside its home (@yaks/persona's `runs`
 // edge from it to each), and those, with what is filed under them, are its
-// projects too: TaskMaster's persona is homed at the graph's project and runs
+// projects too: Shep's persona is homed at the graph's project and runs
 // the ventures its owner handed it. A session wearing no persona has no
 // project and hears only its own replies.
 //
@@ -55,7 +55,7 @@
 //
 // What is held for a project a person operates is the operator's alone: a
 // project is operated when a session a person opened (`session.operator`)
-// wears a persona homed at or running it or a project it is filed under. TaskMaster is
+// wears a persona homed at or running it or a project it is filed under. Shep is
 // such a session, and the agents it starts wear the same persona, so without
 // this the first of them to call a tool would take the platform's feedback
 // at its hook. While no operator can hear, the item stays held, and the next

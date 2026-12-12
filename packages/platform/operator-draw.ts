@@ -137,7 +137,7 @@ export let VIA: Record<string, [IconName, string]> = {
   escalated: ['message-circle', 'Raised from another conversation'],
   escalation: ['message-circle', 'From another conversation'],
   'operator-handoff': ['message-circle', 'Between Operators'],
-  support: ['message-circle', 'From TaskMaster, who runs yaks.app'],
+  support: ['message-circle', 'From Shep, who runs yaks.app'],
 }
 
 // The mark of the channel words came by, named for the room they came from.

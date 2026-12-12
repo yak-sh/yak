@@ -65,7 +65,7 @@ let office = async () => {
     await g.apply([{
       entity: { eid },
       knock: { target, ...about ? { about } : {} },
-      doc: { body: 'T-7 completed by TaskMaster: Give the Worker a token' },
+      doc: { body: 'T-7 completed by Shep: Give the Worker a token' },
     }], { trusted: true })
     await fx.idle()
   }
@@ -94,12 +94,12 @@ test("a knock at a conversation's session is told up the tunnel once, and marked
   equal(o.told, [{
     conversation: HIS,
     key: 'k1',
-    text: 'T-7 completed by TaskMaster: Give the Worker a token',
+    text: 'T-7 completed by Shep: Give the Worker a token',
     about: task,
   }, {
     conversation: HIS,
     key: 'k2',
-    text: 'T-7 completed by TaskMaster: Give the Worker a token',
+    text: 'T-7 completed by Shep: Give the Worker a token',
   }])
   equal(!!(await o.g.get(['k1']))[0].notified, true)
   await tellOf(o.g, () => Promise.reject(new Error('told twice')), 'k1')

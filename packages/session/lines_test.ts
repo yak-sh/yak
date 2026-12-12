@@ -118,8 +118,8 @@ test('a reference to an operator names the recipient independently of their work
     render(views, b, 'Reference.Inline', vocab, ctx, 'plain')
   assertEquals(reference(session), 'S-3')
   assertEquals(
-    reference({ ...session, doc: { title: 'TaskMaster' } }),
-    'TaskMaster',
+    reference({ ...session, doc: { title: 'Shep' } }),
+    'Shep',
   )
   assertEquals(reference({ ...session, session: { id: 's1' } }), 'Fix the cake')
   assertEquals(

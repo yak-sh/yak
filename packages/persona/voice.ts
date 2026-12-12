@@ -97,7 +97,7 @@ let prop = (b: Bundle, name: string): string => {
  * came from first — `let render = voice(vocab)`, then `render(worn)`.
  *
  * ```md
- * # N-1 TaskMaster
+ * # N-1 Shep
  *
  * the instruction text itself
  *

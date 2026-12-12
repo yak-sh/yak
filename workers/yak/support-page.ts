@@ -6,7 +6,7 @@ import { SAYS } from '@yaks/feedback/hosted'
 //
 // Read and written signed in, through the same operations the feedback tool
 // uses: `read`, the one access decision `opens`, and `adding`, which keeps
-// the words with the letter TaskMaster is owed. A thread nobody here may read
+// the words with the letter Shep is owed. A thread nobody here may read
 // answers exactly what a thread that does not exist answers, so an id says
 // nothing about anybody's thread, a thread said signed out included.
 import { createElement as h } from 'react'

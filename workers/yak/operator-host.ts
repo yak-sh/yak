@@ -2538,7 +2538,7 @@ export let operatorReply = async (
   sender?: string | null,
 ): Promise<Response> => {
   let { store } = operator
-  // TaskMaster's answer in a support thread of someone here
+  // Shep's answer in a support thread of someone here
   // (support-reply.ts): their Update, and the note in their conversation.
   if (path == '/operator/support') {
     let { heard } = await import('./support-reply.ts')

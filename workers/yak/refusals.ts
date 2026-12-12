@@ -1,4 +1,4 @@
-// Every refusal a hosted tool gives reaches TaskMaster, grouped, once an hour
+// Every refusal a hosted tool gives reaches Shep, grouped, once an hour
 // (D-152906). A refusal is no bug (defects.ts `refused`): the caller asked
 // for something the tool would not do. But a tool refused often, or for a
 // cause its description never warned of, is an interface failing its callers:
@@ -14,7 +14,7 @@
 // call seen at two boundaries, the Operator's session and a connector tool
 // inside it, is one occurrence.
 //
-// The report is a `refusal_report{}` that is its own letter to TaskMaster
+// The report is a `refusal_report{}` that is its own letter to Shep
 // (mail-config.ts `toPlatform`: `doc{title, body}`, `mail`, `deliver`),
 // written in one transaction with `counted{report}` on each occurrence it
 // counts: a restart in between leaves either neither or both, and an

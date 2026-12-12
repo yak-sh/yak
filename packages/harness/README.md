@@ -1278,14 +1278,16 @@ conversations, adds each new request to that transcript once, and returns the
 reply to those words even if other input or knocks arrive. The session's
 selected offering and native account and provider failover apply to every turn.
 
-`publicContact{session, phone, email, voicemail, description, model}` gives the
-named operator an inbox for a public SMS line and email address. `session` is
-its eid, `phone` is in E.164 form, and `model{provider, name}` is a model from
-one of the host's configured providers. Mail must list the addresses in
-`publicAddresses`. The operator hears which message arrived. A separate model
-step has only the message and the approved `description`, with no tools or web.
-It sends one reply back from the address or number the sender contacted. Mail to
-an optional `voicemail` address leaves a notice linking to the transcript.
+`publicContact{session, phone, email, emailAliases, voicemail, description, model}`
+gives the named operator an inbox for a public SMS line and email address.
+`session` is its eid, `phone` is in E.164 form, and `model{provider, name}` is a
+model from one of the host's configured providers. Mail must list the primary
+address and any `emailAliases` in `publicAddresses`. The operator hears which
+message arrived. A separate model step has the message, the operator's name, and
+the approved `description`, with no tools or web. It sends one reply back from
+the address or number the sender contacted, signed with the session's title.
+Mail to an optional `voicemail` address leaves a notice linking to the
+transcript.
 
 Mouse clicks select session rows, **New session**, and browser controls.
 Clicking a row focuses the sidebar without changing the current mode or

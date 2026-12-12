@@ -354,7 +354,7 @@ test('a person’s words reach the operator, whoever relays them', async () => {
     knock: { target: 'operator', from: 'jeff' },
   })
   await o.knock('look at this', { $actor: { by: 'jeff' } })
-  await o.knock('T-1 completed by TaskMaster', {
+  await o.knock('T-1 completed by Shep', {
     knock: { target: 'operator', from: 'taskmaster' },
   })
   equal(await o.heard(), [
@@ -362,7 +362,7 @@ test('a person’s words reach the operator, whoever relays them', async () => {
     'look at this',
   ])
   equal((await o.helpers()).map((h) => h.told), [[
-    'T-1 completed by TaskMaster',
+    'T-1 completed by Shep',
   ]])
 })
 

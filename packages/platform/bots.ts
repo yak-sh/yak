@@ -29,7 +29,7 @@ export let isTestAddress = (address: string): boolean =>
 // The numbers the fleet texts and calls from, as the bot domain is the
 // addresses it signs in with: the platform's own senders (workers/yak
 // wrangler.toml `PHONE_SENDER`, and the toll-free number beside it on its
-// Telnyx profile), TaskMaster's line (@yaks/voipms on the box),
+// Telnyx profile), Shep's line (@yaks/voipms on the box),
 // the checks space's line and its bot's phone, and the number bought for
 // T-2541's live check. Whoever texts from one is one of our tools, so a
 // person the platform makes for it is a test account. A number our tools

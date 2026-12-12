@@ -11,6 +11,7 @@ import { type Arrival, kept, phoneDoc, stash } from '@yaks/phone'
 import { effects as phoneEffects } from '@yaks/phone/effects'
 import { projectDoc } from '@yaks/project/vocab'
 import { provenanceDoc } from '@yaks/provenance'
+import { line } from '@yaks/query'
 import { ram } from '@yaks/ram'
 import { sessionDoc, sessions } from '@yaks/session'
 import { loadVocab } from '@yaks/vocab'
@@ -32,6 +33,7 @@ let config: PublicContact = {
   session: mint(),
   phone: '+12695550100',
   email: 'review@example.com',
+  emailAliases: ['old-review@example.com'],
   voicemail: 'voicemail@example.com',
   description: 'The PR introduces a durable queue.',
   model: { provider: 'probe', name: 'test' },
@@ -61,6 +63,7 @@ let box = async () => {
     { entity: { eid: persona }, persona: { home: project } },
     {
       entity: { eid: config.session },
+      doc: { title: 'Shep' },
       session: { id: config.session, persona, operator: true },
     },
   ], { trusted: true })
@@ -96,11 +99,35 @@ test('a public SMS reaches its operator and returns from the line it reached', a
   equal(line.sent, [{
     to: from,
     from: config.phone,
-    text: 'It introduces a durable queue.',
+    text: 'It introduces a durable queue. - Shep',
   }])
   let [reply] = await g.read('.text.reply_to&*')
   equal((reply.created as { via: string }).via, config.session)
   equal(!!reply.delivered, true)
+})
+
+test('public email keeps accepting the old address and signs with the operator name', async () => {
+  let { g, receive } = await box()
+  for (let to of [config.email, ...config.emailAliases!]) {
+    let eid = mint()
+    await g.apply([{
+      entity: { eid },
+      doc: { title: 'A PR question', body: 'What changed?' },
+      mail: {
+        from: 'reviewer@elsewhere.example',
+        to,
+        public: true,
+        verified: true,
+      },
+    }], { trusted: true })
+    equal(await receive('mail', eid), true)
+    let [reply] = await g.read(line`.mail.reply_to=${eid}&*`)
+    equal((reply.mail as { from: string }).from, to)
+    equal(
+      (reply.doc as { body: string }).body,
+      'It introduces a durable queue.\n\n— Shep',
+    )
+  }
 })
 
 test('a public SMS answering a number that opted out is withheld', async () => {

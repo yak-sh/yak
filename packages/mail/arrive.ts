@@ -28,7 +28,13 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import type { ReadTx } from '@yaks/graph/storage'
 import { and, type Clause, eq, limit } from '@yaks/query'
-import { canon, local as localOf } from './addr.ts'
+import {
+  at,
+  canon,
+  local as localOf,
+  mailboxAddress,
+  publicAddress,
+} from './addr.ts'
 import { EMAIL, MAIL } from './comp.ts'
 import {
   type Arrival,
@@ -101,9 +107,13 @@ export let routed = async (
   graph: Book,
   address: string,
   domain?: string,
-): Promise<Eid | null> =>
-  await wearer(graph, address, domain) ??
-    (domain ? await named(graph, address, domain) : null)
+): Promise<Eid | null> => {
+  let exact = await wearer(graph, address, domain)
+  if (exact || !domain) return exact
+  let mailbox = at(domain)(address) ? mailboxAddress(address) : address
+  return (mailbox != address ? await wearer(graph, mailbox, domain) : null) ??
+    await named(graph, mailbox, domain)
+}
 
 /** One arrival, as another package reads it: the message whole (its headers
  * are only here), the letter as mail records it, and the lookups mail
@@ -178,7 +188,7 @@ async (m, arrival = {}) => {
   if (id && await known(graph, id)) return []
   let canonical = domain ? canon(domain) : (address: string) => address
   let to = canonical(m.to)
-  if (publicAddresses.includes(to)) {
+  if (publicAddress(to, publicAddresses)) {
     let [letter] = inbound({ ...m, to }, {
       at: arrival.at,
       eid: arrival.eid,

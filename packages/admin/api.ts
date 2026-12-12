@@ -609,7 +609,7 @@ export let setFreeSpaces = (
   said(posted(apex('/api/spaces'), { ...of, spaces }, session))
 
 /** The support threads people open with feedback (workers/yak
- * support-door.ts), each with `text`, the thread as TaskMaster reads it. Only
+ * support-door.ts), each with `text`, the thread as Shep reads it. Only
  * an owner of the `yak` space is answered. */
 export type SupportThread = {
   eid: string

@@ -1,4 +1,4 @@
-// TaskMaster's door to the support threads (support.ts): the recent threads,
+// Shep's door to the support threads (support.ts): the recent threads,
 // narrowed to those still open, by words or by whose they are, one thread whole, and an answer in it. Only an owner of the
 // platform's own space is answered, the seat every platform act answers to
 // (comp.ts), and an answer is written as that person through their verified
@@ -26,7 +26,7 @@ export let PATH = '/api/support'
 let no = (status: number, code: string, message: string) =>
   Response.json({ error: { code, message } }, { status })
 
-// A thread as TaskMaster reads it: everything the store holds about it, and
+// A thread as Shep reads it: everything the store holds about it, and
 // the same as words, each message with the id an answer names in reply_to.
 let whole = (t: Thread, env: Env, address?: string) => ({
   ...t,

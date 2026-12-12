@@ -308,7 +308,10 @@ await g.apply(await receive(message, { text: 'See you at seven.' }))
 `email.address`. For the configured domain, `named()` also resolves an address's
 local part through `graph.address`: for example, `S-31@books.example` can name
 entity S-31 without a separate email record. `routed()` tries the address record
-first, then the id. Unmatched recipients use `triage`, or have no target if it
+first and then the id. At the configured domain, it falls back from a tagged
+address to its base mailbox. The full address with its tag remains in `mail.to`.
+An explicit address in `publicAddresses` can route a particular tag to a
+dedicated consumer. Unmatched recipients use `triage`, or have no target if it
 is omitted.
 
 `known()` finds a stored message by Message-ID, whether it arrived or this graph

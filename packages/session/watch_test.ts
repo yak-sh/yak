@@ -79,7 +79,7 @@ let office = async (filer = 'worker', more: Bundle[] = []) => {
     {
       entity: { eid: 'taskmaster' },
       persona: { home: 'p' },
-      doc: { title: 'TaskMaster' },
+      doc: { title: 'Shep' },
     },
     { entity: { eid: 'jeff' }, person: {}, doc: { title: 'Jeff' } },
     { entity: { eid: 'web' } },
@@ -260,8 +260,7 @@ for (
     { actor: JEFF, message: (id: string) => `${id} answered "Yes" by Jeff` },
     {
       actor: { by: 'taskmaster', via: 'operator' },
-      message: (id: string) =>
-        `Agent decision: ${id} answered "Yes" by TaskMaster`,
+      message: (id: string) => `Agent decision: ${id} answered "Yes" by Shep`,
     },
   ]
 ) {
@@ -292,7 +291,7 @@ test("an agent's comment knocks the filer; a person's reaches it as a comment on
   }], { by: 'taskmaster', via: 'operator' })
   let [c1] = await o.g.get(['c1'])
   equal(await o.heard('worker'), [
-    `${human(vocab)(c1)} on ${o.id} by TaskMaster: landed 1234abc`,
+    `${human(vocab)(c1)} on ${o.id} by Shep: landed 1234abc`,
   ])
   // On open work his comment is for the session at work on the task: its
   // holder, or the one started on it (./start.ts).
@@ -346,7 +345,7 @@ test("a comment's knock carries the comment whole", async () => {
   let body = `Landed 1234abc. ${'It works. '.repeat(40)}`.trim()
   await o.write(comment('c1', body), { by: 'taskmaster', via: 'operator' })
   let [line] = await o.heard('worker')
-  equal(line.endsWith(`by TaskMaster: ${body}`), true)
+  equal(line.endsWith(`by Shep: ${body}`), true)
 })
 
 test("a subagent's comment knocks no session up its line", async () => {
@@ -516,7 +515,7 @@ test('work Jeff commented on tells his conversation when an agent finishes it, n
   await o.write(comment('c1', 'use the vault key'))
   equal(await o.heard('his'), [])
   await o.write(done, { by: 'taskmaster', via: 'worker' })
-  equal(await o.heard('his'), [`${o.id} completed by TaskMaster: ${TITLE}`])
+  equal(await o.heard('his'), [`${o.id} completed by Shep: ${TITLE}`])
   await o.write(comment('c2', 'landed 1234abc'), {
     by: 'taskmaster',
     via: 'worker',
@@ -545,7 +544,7 @@ test("a comment reaches Jeff's conversation only when it answers his own", async
   )
   equal(
     (await o.heard('his')).map((line) => line.split(' on ')[1]),
-    [`${o.id} by TaskMaster: the vault one`],
+    [`${o.id} by Shep: the vault one`],
   )
   await o.write(
     comment('c5', 'got it', { comment: { target: 't', reply_to: 'c4' } }),
@@ -561,7 +560,7 @@ test("a task filed through Jeff's conversation tells it when it finishes, not of
   })
   equal(await o.heard('his'), [])
   await o.write(done, { by: 'taskmaster', via: 'worker' })
-  equal(await o.heard('his'), [`${o.id} completed by TaskMaster: ${TITLE}`])
+  equal(await o.heard('his'), [`${o.id} completed by Shep: ${TITLE}`])
 })
 
 test('a person with no conversation standing here is knocked nowhere', async () => {
@@ -576,7 +575,7 @@ test('a task assigned to Jeff knocks his conversation alone, once', async () => 
   await o.g.apply([his], { trusted: true })
   await o.write(assign('jeff'), { by: 'taskmaster', via: 'operator' })
   equal(await o.heard('his'), [
-    `${o.id} assigned to Jeff by TaskMaster: ${TITLE}`,
+    `${o.id} assigned to Jeff by Shep: ${TITLE}`,
   ])
   equal(await o.heard('worker'), [])
   await o.write([{ entity: { eid: 't' }, filed: { priority: 1 } }], {
