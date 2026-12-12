@@ -117,7 +117,7 @@ views.forEach((button, i) =>
     get('.lineup').classList.toggle('in-color', i === 1)
   }
 )
-// Brush with the actual matching crayon illustrations. The line drawing
+// Brush with the matching crayon illustrations. The line drawing
 // stays underneath, so erasing only has to remove the color layer.
 const pad = get('.drawing')
 const line = get('.outline')
@@ -257,6 +257,16 @@ function scribble(complete, animate) {
   }
   frame = requestAnimationFrame(tick)
 }
+// Wait for the new request. Decoding an image while its previous request
+// is being replaced can reject even when the new picture loads.
+function load(image, src) {
+  return new Promise((resolve, reject) => {
+    image.onload = resolve
+    image.onerror = reject
+    image.src = src
+    if (image.complete && image.naturalWidth) resolve()
+  })
+}
 function changeSheet(i, animate = true) {
   cancelStroke()
   const token = ++revision
@@ -279,8 +289,6 @@ function changeSheet(i, animate = true) {
   const saved = pages.get(next)
   view = { name: link.querySelector('h3').textContent, full: false }
   line.alt = outline.alt
-  line.src = outline.src
-  peek.src = color.src
   status.textContent = view.name + ', page ' + (next + 1) + ' of ' +
     sheets.length
   reset()
@@ -290,7 +298,7 @@ function changeSheet(i, animate = true) {
       { transform: 'rotate(3deg)' },
     ], 420)
   }
-  Promise.all([peek.decode(), line.decode()]).then(() => {
+  Promise.all([load(line, outline.src), load(peek, color.src)]).then(() => {
     if (token !== revision) return
     brush = ctx.createPattern(peek, 'no-repeat')
     brush.setTransform(

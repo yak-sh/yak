@@ -4,6 +4,7 @@ import { placed } from './pages/chrome.ts'
 import { ready } from './pages/free.ts'
 import { home } from './pages/home.ts'
 import { coloring } from './pages/themes.ts'
+import samples from './pages/samples.json' with { type: 'json' }
 import themes from './pages/themes.json' with { type: 'json' }
 
 let drawn = async (response: Response) =>
@@ -14,17 +15,25 @@ let hrefs = (document: Document, selector: string) =>
 test('the home page sends an idea to the studio under its mount', async () => {
   let place = placed('https://checks.yaks.app/preview/', '/')
   let document = await drawn(home(place))
-  let form = document.querySelector('form')!
+  let form = document.querySelector('form#start')!
   equal(form.getAttribute('action'), '/preview/studio')
   equal(form.querySelector('textarea')!.getAttribute('name'), 'prompt')
-  ok(
-    hrefs(document, '.Chip').every((href) =>
-      href!.startsWith('/preview/studio?prompt=')
+  equal(
+    hrefs(document, 'a[href*="?prompt="]'),
+    samples.map((s) =>
+      '/preview/studio?prompt=' + encodeURIComponent(s.prompt)
     ),
+  )
+  equal(
+    hrefs(document, 'a[download]'),
+    samples.map((s) => '/preview/art/line/' + s.file + '.png'),
+  )
+  equal(
+    document.querySelector('script[type=module]')!.getAttribute('src'),
+    '/preview/bloom.js',
   )
   equal(hrefs(document, 'link[rel=stylesheet]'), ['/preview/look/crayon.css'])
   let rules = document.querySelector('style')!.textContent!
-  ok(rules.includes('.Hero_Title'))
   let kit = rules.search(/\.Button(?![-\w])/)
   let skin = rules.indexOf('.Button-go')
   ok(kit >= 0 && skin > kit)

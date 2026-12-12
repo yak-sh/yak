@@ -75,7 +75,8 @@ suppression and historical links are kept independently.
 browser. Both use [the same styles](look/links.ts), with Fredoka and Nunito, the
 theme in `look/crayon.css`, overrides for @yaks/ui in `look/skin/` and
 CrayonBloom's own components in `look/parts/`. Fonts and public artwork are
-release assets kept outside git.
+release assets kept outside git. The home page loads its coloring desk from
+[bloom.js](bloom.js) with [its own styles](look/bloom.css).
 
 ## Fixture previews
 

@@ -2,19 +2,12 @@ import { Fragment, h } from 'preact'
 import type { Place } from '../pages/chrome.ts'
 import partsBand from './parts/Band.css' with { type: 'text' }
 import partsDesk from './parts/Desk.css' with { type: 'text' }
-import partsDoodles from './parts/Doodles.css' with { type: 'text' }
 import partsFoot from './parts/Foot.css' with { type: 'text' }
-import partsHero from './parts/Hero.css' with { type: 'text' }
 import partsKicker from './parts/Kicker.css' with { type: 'text' }
 import partsLead from './parts/Lead.css' with { type: 'text' }
 import partsMast from './parts/Mast.css' with { type: 'text' }
 import partsSheet from './parts/Sheet.css' with { type: 'text' }
-import partsSpark from './parts/Spark.css' with { type: 'text' }
-import partsSquig from './parts/Squig.css' with { type: 'text' }
-import partsSteps from './parts/Steps.css' with { type: 'text' }
-import partsTicks from './parts/Ticks.css' with { type: 'text' }
 import partsTray from './parts/Tray.css' with { type: 'text' }
-import partsWave from './parts/Wave.css' with { type: 'text' }
 import skinBody from './skin/Body.css' with { type: 'text' }
 import skinButton from './skin/Button.css' with { type: 'text' }
 import skinCard from './skin/Card.css' with { type: 'text' }
@@ -93,14 +86,7 @@ let parts = {
   'look/parts/Band.css': partsBand,
   'look/parts/Lead.css': partsLead,
   'look/parts/Kicker.css': partsKicker,
-  'look/parts/Squig.css': partsSquig,
-  'look/parts/Hero.css': partsHero,
-  'look/parts/Doodles.css': partsDoodles,
-  'look/parts/Wave.css': partsWave,
-  'look/parts/Spark.css': partsSpark,
-  'look/parts/Steps.css': partsSteps,
   'look/parts/Sheet.css': partsSheet,
-  'look/parts/Ticks.css': partsTicks,
   'look/parts/Desk.css': partsDesk,
   'look/parts/Tray.css': partsTray,
 }

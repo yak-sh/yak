@@ -254,7 +254,7 @@ const top = (place: Place) =>
         h(
           'p',
           { class: 'promise' },
-          'Turn one little idea into a coloring page to print at home or a whole storybook starring your kid’s character.',
+          'Print a page at home for free, or order a coloring book with a story starring your kid’s character.',
         ),
         h(
           'form',
@@ -270,7 +270,6 @@ const top = (place: Place) =>
             name: 'prompt',
             required: true,
             maxlength: 200,
-            rows: 2,
             placeholder: 'A capybara delivering birthday cards by the river…',
           }),
           h(
@@ -285,7 +284,7 @@ const top = (place: Place) =>
             h(
               'button',
               { class: 'sticker', type: 'submit' },
-              'Start my page',
+              'Start my book',
               glyph('next'),
             ),
           ),
@@ -343,17 +342,31 @@ const wall = (place: Place) =>
                   width: 1024,
                   height: 1536,
                   loading: 'lazy',
+                  decoding: 'async',
+                  fetchpriority: 'low',
                   alt: s.alt,
                 }),
                 h('img', {
                   src: colored(place, s.file),
                   loading: 'lazy',
+                  decoding: 'async',
+                  fetchpriority: 'low',
                   alt: '',
                 }),
               ),
               h('h3', {}, s.title),
             ),
-            h('p', {}, '“' + s.prompt + '”'),
+            h(
+              'p',
+              {},
+              '“' + s.prompt + '” ',
+              h('a', {
+                href: place.at(
+                  '/studio?prompt=' + encodeURIComponent(s.prompt),
+                ),
+                'aria-label': 'Use this idea for a book, ' + s.title,
+              }, 'Use this idea'),
+            ),
             h(
               'div',
               { class: 'pin-tools' },
@@ -435,7 +448,7 @@ const book = (place: Place) =>
             'li',
             {},
             h('strong', {}, 'Print it.'),
-            ' Print a free page at home, or review the entire book and the price before ordering a bound copy.',
+            ' Check the whole book before you order. You’ll see the price with shipping and any tax before you pay.',
           ),
         ),
         h(
