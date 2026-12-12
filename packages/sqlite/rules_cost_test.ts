@@ -73,8 +73,14 @@ let cost = (size: number, rule: string, batch: Bundle[]) => {
     },
   }
   let m = match(rule)
-  let found = bindings(counted, shop, [m], batch, [...new Set(reads(m, shop))])
-  return { found: found[0].map((b) => b.entities), steps, ops }
+  try {
+    let [found] = bindings(counted, shop, [m], batch, [
+      ...new Set(reads(m, shop)),
+    ])
+    return { found: found.map((b) => b.entities), steps, ops }
+  } finally {
+    db.close()
+  }
 }
 
 let cases: [string, Bundle[], (string | null)[][]][] = [
@@ -189,6 +195,28 @@ test('a rule seeks each owner in a batch that creates entities', () => {
       `128 batch items took ${large.steps} steps, 16 took ${small.steps}, joined=${joined}`,
     )
   }
+})
+
+// A rule's second pass checks each pending component it just added. Testing
+// that absence once per owner must not walk the whole batch for every test.
+test('a rule checks a pending gate by owner across a batch', () => {
+  let run = (size: number) =>
+    cost(
+      10,
+      '$p .product; .review.product=$p +!shelf',
+      Array.from({ length: size }, (_, i) => ({
+        entity: { eid: `review${i}` },
+        review: { product: 'p1', stars: 5 },
+        ...i ? { shelf: { aisle: 'a' } } : {},
+      })),
+    )
+  let small = run(16), large = run(128)
+  equal(small.found, [['p1', 'review0']])
+  equal(large.found, small.found)
+  ok(
+    large.steps <= 8 * small.steps,
+    `128 batch items took ${large.steps} steps, 16 took ${small.steps}`,
+  )
 })
 
 // Workerd refuses a statement past 25,000 operations. A rule whose patterns

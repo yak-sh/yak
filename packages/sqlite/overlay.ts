@@ -44,8 +44,8 @@
 // file. See overlay_test.ts, which measures it.
 //
 // That holds only while SQLite reads the CTE in place, which takes two things.
-// Each CTE is `not materialized`, or SQLite copies one a statement names twice
-// whole. And each column of the batch's arm has its committed column's
+// Only the pending rows are materialized. Each union with the committed
+// table is `not materialized`, and each pending column has its stored column's
 // affinity (`typed`): SQLite flattens a `union all` into the statement that
 // joins it only when its arms' columns agree in affinity, and a value read
 // out of JSON has none. Flattened, a join on the owner is a primary-key lookup
@@ -62,7 +62,6 @@ import type { Vocab } from '@yaks/vocab'
 import type { Bundle, Eid } from '@yaks/graph'
 import { comps, dead } from '@yaks/graph/bundle'
 import {
-  and,
   as,
   call,
   cast,
@@ -70,20 +69,14 @@ import {
   type Cte,
   type Driver,
   each,
-  eq,
   type Expr,
   fn,
-  from,
-  isNull,
   lit,
   not,
-  notNull,
   oneOf,
-  op,
   type Param,
   type Query,
   select,
-  sub,
   table,
   unionAll,
   val,
@@ -109,10 +102,6 @@ export type Overlay = {
   with: Cte[]
   /** the name of the source a component reads from */
   at: (comp: string) => string
-  /** Read one overlay row by its owner without enumerating the batch. */
-  owned: (comp: string, owner: Expr) => Query | undefined
-  /** Read the owner ids matching an indexed reference. */
-  referring: (comp: string, column: string, target: Expr) => Query | undefined
   /** the name of the list of entities this batch removed a component from —
    * `null` where the batch removed none */
   gone: (comp: string) => string | null
@@ -156,9 +145,6 @@ let typed = (e: Expr, affinity: Affinity, json: boolean): Expr =>
     json ? fn('jsonb', e) : affinity == 'blob' ? fn('unhex', e) : e,
     affinity,
   )
-
-let fromRow = (value: Expr) => from(select({ cols: [as(value, 'value')] }))
-let idPath = (id: Expr) => op('||', lit('$."'), id, lit('"'))
 
 // What a property stores, the way ./write.ts lowers it: a boolean is 0/1, a
 // reference is its target's integer id, a JSON value is its JSON text (which
@@ -260,20 +246,6 @@ export let overlay = (
 
   let parts: Cte[] = []
   let covers: string[] = []
-  let owners = new Map<string, (id: Expr) => Query>()
-  let references = new Map<
-    string,
-    (column: string, target: Expr) => Query | undefined
-  >()
-  let document = (name: string, value: unknown) => {
-    parts.push({
-      name,
-      q: select({
-        cols: [as(fn('jsonb', val(JSON.stringify(value))), 'rows')],
-      }),
-    })
-    return sub(select({ cols: [col('rows')], from: table(name) }))
-  }
   // A component nothing has written has no table yet (./raise.ts): nothing
   // of it is committed.
   let unwritten = new Set(unraised(driver, vocab))
@@ -285,8 +257,7 @@ export let overlay = (
     key: string,
     cols: string[],
     kinds: [Affinity, boolean][],
-    from: string,
-    out: number[],
+    replaced: number[],
     rows: Param[][],
   ) => {
     let names = [key, ...cols.map(field)]
@@ -296,96 +267,38 @@ export let overlay = (
         c,
       )
     )
-    // A keyed value is a replacement row. A JSON null hides a removed row
-    // and a missing key leaves the stored row visible.
-    let pending = out.length || rows.length
-      ? document(
-        '_pending_' + comp,
-        Object.fromEntries([
-          ...out.map((id) => [id, null]),
-          ...rows.map((row) => [row[0], row]),
-        ]),
-      )
-      : undefined
-    let mine = rows.length && pending
-      ? select({
-        cols: columns,
-        from: call('json_each', [pending]),
-        where: notNull(col('value')),
+    // Decode the batch once. Materializing just the pending rows lets
+    // SQLite index their owners and references, while the committed rows
+    // keep their own indexes. Extracting each key from one JSON object
+    // would walk the document for each owner.
+    let pending = '_pending_' + comp
+    if (rows.length) {
+      parts.push({
+        name: pending,
+        materialized: true,
+        q: select({
+          cols: columns,
+          from: call('json_each', [val(JSON.stringify(rows))]),
+        }),
       })
+    }
+    let mine = rows.length
+      ? select({ cols: names.map((c) => col(c)), from: table(pending) })
       : undefined
-    let committed = (where?: Expr): Query =>
+    let committed = () =>
       select({
         cols: names.map((c) => col(c)),
-        from: table(from),
-        where,
+        from: table(comp),
+        where: replaced.length ? not(oneOf(col(key), replaced)) : undefined,
       })
-    let excluded = out.length ? not(oneOf(col(key), out)) : undefined
-    // A table nothing has raised holds no committed rows: the batch's are
-    // the whole of it.
-    let q: Query = unwritten.has(from)
+    let q: Query = unwritten.has(comp)
       ? mine ??
         select({ cols: names.map((c) => as(lit(null), c)), where: lit(0) })
       : mine
-      ? unionAll(committed(excluded), mine)
-      : committed(excluded)
+      ? unionAll(committed(), mine)
+      : committed()
     parts.push({ name: OVER + comp, q, materialized: false })
     covers.push(comp)
-
-    if (!pending) return
-    let stored = !unwritten.has(from)
-    let untouched = (id: Expr) => isNull(fn('json_type', pending, idPath(id)))
-    owners.set(comp, (id) => {
-      let replacement = select({
-        cols: columns,
-        from: fromRow(fn('jsonb_extract', pending, idPath(id))),
-        where: notNull(col('value')),
-      })
-      return stored
-        ? unionAll(
-          replacement,
-          committed(and(eq(col(key), id), untouched(id))),
-        )
-        : replacement
-    })
-    // A reference index returns only the owners that point at its target.
-    // Give the pending rows the same access path, including newly minted
-    // targets. Build buckets only for reference columns a match seeks.
-    let indexed = new Map<string, Expr>()
-    references.set(comp, (column, target) => {
-      let i = names.indexOf(column)
-      if (i < 1 || vocab.prop(comp, cols[i - 1])?.category != 'ref') return
-      let buckets = indexed.get(column)
-      if (!buckets) {
-        let grouped = new Map<number, Param[]>()
-        for (let row of rows) {
-          let ref = row[i]
-          if (typeof ref != 'number') continue
-          let ids = grouped.get(ref)
-          if (ids) ids.push(row[0])
-          else grouped.set(ref, [row[0]])
-        }
-        buckets = document(
-          '_pending_ref:' + comp + ':' + column,
-          Object.fromEntries(grouped),
-        )
-        indexed.set(column, buckets)
-      }
-      let replacement = select({
-        cols: [as(cast(col('value'), 'integer'), 'owner')],
-        from: call('json_each', [fn('jsonb_extract', buckets, idPath(target))]),
-      })
-      return stored
-        ? unionAll(
-          select({
-            cols: [as(col(key), 'owner')],
-            from: table(from),
-            where: and(eq(col(column), target), untouched(col(key))),
-          }),
-          replacement,
-        )
-        : replacement
-    })
   }
   // What a component's columns store as, its owner first.
   let kinds = (comp: string, cols: string[]): [Affinity, boolean][] => [
@@ -421,8 +334,7 @@ export let overlay = (
       'entity',
       cols,
       kinds(comp, cols),
-      comp,
-      [...rows.keys()].map((e) => ids.get(e)!),
+      owners,
       [...rows].flatMap(([eid, patch]) => {
         if (!patch) return []
         let id = ids.get(eid)!
@@ -449,7 +361,6 @@ export let overlay = (
       'id',
       cols,
       ['id', ...cols].map((c): [Affinity, boolean] => [SPINED[c], false]),
-      'entity',
       [...killed].map((e) => ids.get(e)!),
       fresh.map((
         eid,
@@ -473,15 +384,13 @@ export let overlay = (
   for (let comp of only ?? []) {
     if (unwritten.has(comp) && !touched.has(comp)) {
       let cols = stored(vocab, comp)
-      arm(comp, 'entity', cols, kinds(comp, cols), comp, [], [])
+      arm(comp, 'entity', cols, kinds(comp, cols), [], [])
     }
   }
   let over = new Set(covers)
   return {
     with: parts,
     at: (comp) => over.has(comp) ? OVER + comp : comp,
-    owned: (comp, id) => owners.get(comp)?.(id),
-    referring: (comp, column, target) => references.get(comp)?.(column, target),
     gone: (comp) => took.has(comp) ? GONE + comp : null,
     covers,
     ids,

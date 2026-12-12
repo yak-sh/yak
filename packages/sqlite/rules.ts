@@ -108,8 +108,6 @@ export let bindings = (
     : undefined
   let on = {
     at: over.at,
-    owned: over.owned,
-    referring: over.referring,
     gone: over.gone,
     touched,
   }
