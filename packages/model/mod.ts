@@ -76,7 +76,14 @@ export { windows } from './windows.ts'
 export { gone, type Link, onward, refused } from './onward.ts'
 export { type ModelResult, type ModelResults, modelResults } from './results.ts'
 export { message } from './message.ts'
-export { type Offer, offerFor, offers, serving } from './offers.ts'
+export {
+  type Offer,
+  offerFor,
+  offering,
+  offeringIds,
+  offers,
+  serving,
+} from './offers.ts'
 export type { Lent, Native, ProviderFacet, Spending } from './provider.ts'
 export {
   type Executor,

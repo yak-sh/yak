@@ -8,7 +8,7 @@ import {
 } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { eidOf, graph, identityEid, mint } from '@yaks/graph'
-import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
+import { edgeDoc, edgeKeywords, link, relation } from '@yaks/edge'
 import { loadTools } from '@yaks/graph/tools'
 import { loadVocab } from '@yaks/vocab'
 import { human, idDoc, idKeywords } from '@yaks/id'
@@ -201,6 +201,7 @@ test('work names a grade, and the plan with room runs its newest model of it', a
     [claude, 'fable', 'frontier', '2026-11-13'],
     [codex, 'sol', 'strong', '2026-11-19'],
     [codex, 'astra', 'frontier', '2026-11-19'],
+    [codex, 'astra-new', 'frontier', '2026-12-11'],
   ] as const
   let now = Date.now()
   let at = new Date(now - 60_000).toISOString()
@@ -232,7 +233,11 @@ test('work names a grade, and the plan with room runs its newest model of it', a
     ...served.flatMap(([provider, name, grade, at]) => [
       { entity: { eid: model(name) }, model: { name, grade } },
       {
-        ...link(provider, 'serves', model(name)),
+        ...link(
+          provider,
+          name == 'astra-new' ? relation(modelDoc, 'serves') : 'serves',
+          model(name),
+        ),
         serves: { name },
         created: { at },
       },
@@ -268,7 +273,15 @@ test('work names a grade, and the plan with room runs its newest model of it', a
   }
   // Coding asks a strong model, of the plan with the most room.
   assertEquals(await spawn({}), [codex, model('sol')])
-  assertEquals(await spawn({ tier: 'frontier' }), [codex, model('astra')])
+  assertEquals(await spawn({ tier: 'frontier' }), [codex, model('astra-new')])
+  assertEquals(
+    await spawn({ provider: codex, tier: 'frontier' }),
+    [codex, model('astra-new')],
+  )
+  assertEquals(
+    await spawn({ provider: codex, model: model('astra-new') }),
+    [codex, model('astra-new')],
+  )
   // Design goes only where it is taken, on the frontier.
   assertEquals(await spawn({ work: 'design' }), [
     claude,

@@ -2,11 +2,33 @@
 // implementations are the host's, keyed by `provider.name`, and these say
 // which of them answers a model.
 
-import type { Comp, Eid, Graph } from '@yaks/graph'
+import { edgeEid, relation } from '@yaks/edge'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { type Model, ModelError } from './mod.ts'
-import { MODEL } from './vocab.ts'
+import { MODEL, modelDoc } from './vocab.ts'
+
+const SERVES = relation(modelDoc, 'serves')
+
+/** The addresses of a provider's offering, current first. Existing offerings
+ * keep the address they had before edges began hashing relation identities. */
+export let offeringIds = (provider: Eid, model: Eid): [Eid, Eid] => [
+  edgeEid(provider, SERVES, model),
+  edgeEid(provider, 'serves', model),
+]
+
+export let offering = async (
+  g: Pick<Graph, 'get'>,
+  provider: Eid,
+  model: Eid,
+): Promise<Bundle | undefined> => {
+  let [current, former] = offeringIds(provider, model)
+  let rows = (await g.get([current, former], ['serves'])).filter((b) =>
+    b?.serves
+  )
+  return rows.find((b) => b.entity.eid == current) ?? rows[0]
+}
 
 /** One provider's offering of a model: who serves it, under what name, and
  * the implementation this host has for that provider (if any). */

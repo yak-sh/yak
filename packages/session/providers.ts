@@ -8,7 +8,6 @@
 // agent @yaks/spawn launches, or another host lent that provider.
 
 import { type Clock, system } from '@yaks/fp'
-import { edgeEid } from '@yaks/edge'
 import {
   type Bundle,
   type Comp,
@@ -23,6 +22,7 @@ import {
   type Model,
   ModelError,
   offerFor,
+  offering,
   offers,
   prefixCacheMark,
 } from '@yaks/model'
@@ -88,10 +88,8 @@ export let providerResolver = (
     return entry.value
   }
   // Whether `provider` already has a `serves` edge to the model named `name`.
-  let serving = async (provider: Eid, name: string) => {
-    let edge = edgeEid(provider, 'serves', identityEid('model', [name]))
-    return !!(await g.get([edge], ['serves']))[0]?.serves
-  }
+  let serving = (provider: Eid, name: string) =>
+    offering(g, provider, identityEid('model', [name]))
   return async (using, model) => {
     let all = await offers(g, model.entity.eid, implementations)
     if (using?.provider && !all.some((o) => o.provider == using.provider)) {

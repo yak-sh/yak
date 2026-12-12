@@ -4,7 +4,7 @@
 // itself (yaks.app, handing a run to its developer's machine, ./machines.ts)
 // reads a request the way ./run.ts does.
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { edgeEid } from '@yaks/edge'
+import { offering } from '@yaks/model'
 import { newest } from '@yaks/model/route'
 import { line } from '@yaks/query'
 import { firstInput, firstRequest, latestRequest, SESSION } from '@yaks/session'
@@ -60,7 +60,7 @@ export let spelling = async (
   provider: string,
   model: string,
 ): Promise<string | undefined> => {
-  let [edge] = await g.get([edgeEid(provider, 'serves', model)])
+  let edge = await offering(g, provider, model)
   let name = comp(edge, 'serves')?.name
   return name == null ? undefined : String(name)
 }

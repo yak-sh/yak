@@ -39,8 +39,7 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { dead } from '@yaks/graph/bundle'
 import { identityEid } from '@yaks/graph/identity'
-import { edgeEid } from '@yaks/edge'
-import { MODEL, PROVIDER } from '@yaks/model'
+import { MODEL, offeringIds, PROVIDER } from '@yaks/model'
 import type { Vocab } from '@yaks/vocab'
 import type { Embedder } from './embedder.ts'
 import { hashEmbedder } from './embedder.ts'
@@ -154,8 +153,10 @@ let live = (b: Bundle | undefined, comp: string): Comp | undefined =>
 let served = async (said: Named, rows: Rows): Promise<Embedder | string> => {
   let p = identityEid(PROVIDER, [said.provider])
   let m = identityEid(MODEL, [said.model!])
-  let e = edgeEid(p, 'serves', m)
-  let got = new Map((await rows.get([p, m, e])).map((b) => [b.entity.eid, b]))
+  let [current, former] = offeringIds(p, m)
+  let got = new Map(
+    (await rows.get([p, m, current, former])).map((b) => [b.entity.eid, b]),
+  )
   let provider = live(got.get(p), PROVIDER)
   if (!provider) return `no provider called ${JSON.stringify(said.provider)}`
   let api = provider.api as Api | undefined
@@ -166,7 +167,8 @@ let served = async (said: Named, rows: Rows): Promise<Embedder | string> => {
   if (typeof provider.base != 'string' || !provider.base) {
     return `${said.provider} says nowhere to reach it in \`provider.base\``
   }
-  let serves = live(got.get(e), 'serves')
+  let serves = live(got.get(current), 'serves') ??
+    live(got.get(former), 'serves')
   if (!live(got.get(m), MODEL) || !serves) {
     return `${said.provider} serves no model called ${
       JSON.stringify(said.model)

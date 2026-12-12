@@ -2,7 +2,6 @@
  * model, its `serves` edge. */
 import { type Bundle, type Comp, type Graph } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
-import { edgeEid } from '@yaks/edge'
 import { type Model, offerFor, offers } from '@yaks/model'
 
 export type ModelSelection = { choices: Bundle[]; current?: string }
@@ -79,8 +78,9 @@ export const modelSelection = async (
   )
   const using = (session ? await selectedUsing(g, session) : undefined) ??
     fallback
-  const current = using.provider && using.model
-    ? edgeEid(String(using.provider), 'serves', String(using.model))
-    : choices.find((c) => (c.edge as Comp).to == using.model)?.entity.eid
+  const current = choices.find(({ edge }) => {
+    const { from, to } = edge as Comp
+    return to == using.model && (!using.provider || from == using.provider)
+  })?.entity.eid
   return { choices, current }
 }
