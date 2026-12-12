@@ -34,6 +34,20 @@
       },
       "$comment": "Retired: the Operator's settings as its persona held them before its name was the persona's title, its voice @yaks/speech's `speech` and its cache @yaks/model's `cache`. The store moves them onto those on its first read of the persona (operator-persona.ts `held`), and this goes once every store has (T-164108)."
     },
+    "operator_design": {
+      "$id": "urn:uuid:d2c2dfbc-b6d8-454f-8768-9d9a2c3928aa",
+      "component": true,
+      "wire": false,
+      "description": "The model family a space owner chooses for their Operator's future app design work. Kept on the space's persona.",
+      "properties": {
+        "model": {
+          "$id": "urn:uuid:21831d3a-81f8-4270-8222-6b2c3a6ceeb3",
+          "type": "string",
+          "ref": "model",
+          "death": "detach"
+        }
+      }
+    },
     "walkthrough": {
       "$id": "urn:uuid:225e46a9-003f-4cfa-b63d-61bb14510f3b",
       "component": true,

@@ -297,11 +297,14 @@ import {
   chooser,
   DESIGN_MODEL,
   DESIGN_PROVIDER,
+  designModelOf,
+  designModelSet,
   designWork,
   listingOf,
   longForFork,
   namedBy,
   usingForDesign,
+  type WorkIntent,
   workWords,
 } from '@yaks/platform/operator-model'
 import {
@@ -742,6 +745,7 @@ let OWN_WORDS = new Set([
   'wake_set',
   'wake_list',
   'wake_cancel',
+  'design_model_set',
   'subscription_set',
   'subscription_list',
   'subscription_cancel',
@@ -2430,11 +2434,10 @@ export let operating = (
   let classifies = async (
     session: string,
     source: string,
-    text: string,
-    earlier: string[],
-  ) => {
-    if (!classifier || !text.trim()) return false
-    let call = derivedEid('operator work routing|' + source)
+    words: Parameters<typeof designWork>[3],
+  ): Promise<WorkIntent> => {
+    if (!classifier || !words.request.trim()) return 'DEFAULT'
+    let call = derivedEid('operator design consent|' + source)
     return await designWork(
       async (req) => {
         let saved = await classified(call, req.signal)
@@ -2457,19 +2460,26 @@ export let operating = (
       },
       classifierName,
       call,
-      text,
-      earlier,
+      words,
     ).catch((error) => {
       if (!(error instanceof BudgetError)) {
         caught(error, { request: 'operator work routing', session })
       }
-      return false
+      return 'DEFAULT' as const
     })
   }
-  let design: Operator['design'] = async (session, source, text) =>
-    await classifies(session, source, text, [])
+  let designPreferred = async (session: string) => {
+    let { eid } = await workFor(session)
+    return await designModelOf(g, personaFor(eid)) == DESIGN_MODEL
+  }
+  let design: Operator['design'] = async (session, source, request) => {
+    let intent = await classifies(session, source, { request, previous: [] })
+    return intent != 'DEFAULT' &&
+        (await designPreferred(session) ||
+          (await usingIn(g, session))?.model == DESIGN_MODEL)
       ? await usingForDesign(g)
       : undefined
+  }
   let selectUsing: NonNullable<Deps['selectUsing']> = async (
     using,
     { session, entries, input, prior },
@@ -2479,10 +2489,21 @@ export let operating = (
       return routed?.model == DESIGN_MODEL ? routed : using
     }
     if (!input || !classifier || using?.model == DESIGN_MODEL) return using
-    let { request, previous } = await workWords(g, input, entries)
-    return await classifies(session, input.entity.eid, request, previous)
-      ? await usingForDesign(g, using)
-      : using
+    let words = await workWords(g, input, entries)
+    let intent = await classifies(session, input.entity.eid, words)
+    if (intent == 'DEFAULT') return using
+    if (await designPreferred(session)) return usingForDesign(g, using)
+    let [scope] = await g.get([session], ['spawned'])
+    let child = comp(scope, 'spawned')
+    if (child?.call) {
+      let [call] = await g.get([String(child.call)], ['call'])
+      let ask = comp(call, 'call')?.source
+      let [source] = ask ? await g.get([String(ask)], ['using']) : []
+      return comp(source, 'using')?.model == DESIGN_MODEL
+        ? usingForDesign(g, using)
+        : using
+    }
+    return intent == 'ACCEPT' ? usingForDesign(g, using) : using
   }
   // The line that tells a conversation a hosted model is answering it
   // (`operator_hosted`), while its machine has not answered since: said once,
@@ -3124,6 +3145,9 @@ export let operating = (
     // What a member's turn holds beyond the space's tools: their alerts,
     // texts, mail, numbers, wakes and subscriptions.
     let mine = () => [
+      ...acts && ctx.role == 'owner'
+        ? [designModelSet(g, personaFor(space.eid), space.eid)]
+        : [],
       ...!heard && (channel == 'chat' || channel == 'voice') ? [goTo] : [],
       platformBug(ctx, space),
       textSend(env, ctx, space),
@@ -3551,6 +3575,13 @@ export let operating = (
           kind: 'instruction',
           text: serving(conversation, served.model, served.provider),
         },
+        ...String(comp(current.model, 'model')?.name).endsWith('-astra')
+          ? []
+          : [{
+            kind: 'instruction' as const,
+            text:
+              "When the person asks for app design, offer the latest Astra once in a line. It can improve the design and uses more of the space's budget. Use your usual model while waiting for their choice. If they accept, continue the same design on the next turn. Helpers reporting to a parent do their brief and let the parent make the offer.",
+          }],
         ...current.tools.some((tool) =>
             tool.name == 'fork' && !tool.withheld
           ) &&

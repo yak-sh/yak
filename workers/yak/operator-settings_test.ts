@@ -13,6 +13,7 @@ import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { BASE, bases, held, personaFor, setting } from './operator-persona.ts'
 import { KERNEL } from '@yaks/platform/meta'
+import { DESIGN_MODEL, designModelOf } from '@yaks/platform/operator-model'
 import { meta } from './speaks.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 
@@ -129,6 +130,29 @@ test('its page writes the same persona, as the person asked', async () => {
   let [row] = await store.g.get([persona])
   assertEquals(row.speech, { voice: 'aura-2-pandora-en', pace: 'brisk' })
   assertEquals((row.updated as Comp).by, owner)
+})
+
+test('only the owner can set or clear the design model through the Operator', async () => {
+  let editor = crypto.randomUUID()
+  await dir.apply({
+    entities: [
+      { entity: { eid: editor }, person: {} },
+      {
+        entity: { eid: crypto.randomUUID() },
+        member: { space: space.eid, person: editor, role: 'editor' },
+      },
+    ],
+  }, KERNEL)
+  let editing = await operator.tools({ person: editor }, space)
+  assertEquals(
+    editing.tools.some((tool) => tool.name == 'design_model_set'),
+    false,
+  )
+  let { run } = await operator.tools({ person: owner }, space)
+  await run('design_model_set', { model: 'astra' })
+  assertEquals(await designModelOf(store.g, persona), DESIGN_MODEL)
+  await run('design_model_set', { model: 'usual' })
+  assertEquals(await designModelOf(store.g, persona), undefined)
 })
 
 // The persona as the store holds it: its settings and nothing else.

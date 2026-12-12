@@ -32,6 +32,10 @@ let box: string[] = [], spent: string[] = [], up = true
 let classifier: Model = (req) => {
   let input = req.items[0]
   let work = JSON.parse(input?.kind == 'user' ? input.text : '{}')
+  let accepted = work.request == 'Yes, use Astra for it' &&
+      work.reply?.includes('Astra') ||
+    work.request == 'Make it darker' &&
+      work.previous.includes('Yes, use Astra for it')
   let design = work.request == 'Build a film diary' ||
     work.request == 'Redesign the home page' ||
     work.request == 'Make it darker' &&
@@ -39,7 +43,10 @@ let classifier: Model = (req) => {
   return Promise.resolve({
     id: mint(),
     model: req.model,
-    items: [{ kind: 'assistant', text: design ? 'DESIGN' : 'DEFAULT' }],
+    items: [{
+      kind: 'assistant',
+      text: accepted ? 'ACCEPT' : design ? 'DESIGN' : 'DEFAULT',
+    }],
     usage: { input_tokens: 10, output_tokens: 1 },
   })
 }
@@ -51,7 +58,12 @@ let serve: Model = (req) => {
   return Promise.resolve({
     id: mint(),
     model: req.model,
-    items: [{ kind: 'assistant', text: `the machine's ${req.model}` }],
+    items: [{
+      kind: 'assistant',
+      text: promptOf(req).includes('Build a film diary')
+        ? 'Want to use the latest Astra for better design at a higher cost?'
+        : `the machine's ${req.model}`,
+    }],
     usage: { input_tokens: 1000, output_tokens: 10 },
     cost: 5,
   })
@@ -342,7 +354,7 @@ test('machine-only finds the caller’s sole tunneled space without a personal s
   }
 })
 
-test('design and its follow-up use hosted Astra, while backend work stays on the selected machine', async () => {
+test('design starts on the usual model, moves to Astra with assent, and routes backend work back', async () => {
   let routed = operating(operatorMemory(), env, {
     ...paid,
     classifier,
@@ -356,22 +368,26 @@ test('design and its follow-up use hosted Astra, while backend work stays on the
     })
   let before = (await dir.at(family.eid))!.meter?.models ?? 0
   let build = await run('Build a film diary')
+  let accepted = await run('Yes, use Astra for it', { task: build.task })
   let follow = await run('Make it darker', { task: build.task })
   let backend = await run('Fix the import job', { task: build.task })
-  let explicit = await run('Redesign the home page', { model: lent.model })
   assertEquals(
-    [build, follow, backend, explicit].map(
+    [build, accepted, follow, backend].map(
       (out) => [out.model, out.cost, out.status],
     ),
     [
+      [lent.model, 0, 'settled'],
       ['gpt-6.3-astra', 0.001, 'settled'],
       ['gpt-6.3-astra', 0.001, 'settled'],
       [lent.model, 0, 'settled'],
-      ['gpt-6.3-astra', 0.001, 'settled'],
     ],
   )
   assertEquals((await dir.at(family.eid))!.meter!.models! > before, true)
 
+  await routed.store.g.apply([{
+    entity: { eid: personaFor(family.eid) },
+    operator_design: { model: identityEid('model', ['astra']) },
+  }], { trusted: true })
   let helper = await spawnChild(routed.store.g, backend.session, {
     prompt: 'Redesign the home page',
     report: 'record',

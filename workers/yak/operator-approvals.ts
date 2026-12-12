@@ -256,6 +256,10 @@ export let ESCALATING: Record<
     connections: string[],
   ) => Escalation | undefined | Promise<Escalation | undefined>
 > = {
+  design_model_set: (a) =>
+    a.model == 'astra'
+      ? 'Use the latest Astra for future app design'
+      : 'Return future app design to the usual model',
   mail_send: async (a, { known }) => {
     let to = await strangers(known, a.to)
     return to.length ? `Email ${to.join(', ')}` : undefined
