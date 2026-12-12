@@ -46,9 +46,7 @@ let held = new WeakMap<object, State>()
 let wrapped = new WeakSet<Driver>()
 
 // `outside` moves only for what this connection's statements cannot say:
-// another connection's commit, a loaded library, a template, and an `alter`
-// or `drop`. A table, index, trigger or view this connection makes is a
-// statement it saw, and moves no row.
+// another connection's commit, a loaded library, a template, and DDL.
 type Scope = 'schema' | 'catalog' | 'data' | 'descriptors' | 'outside'
 
 // Whether a statement moves a descriptor, an `archetype` row: one on that
@@ -109,12 +107,12 @@ export let tracked = <D extends Driver>(driver: D): D => {
   }
   // Making a table, index, trigger or view moves no table's rows, nor does
   // dropping anything but a table: the token of a table named moves only
-  // where the statement names it. Nothing outside moved either: what a
-  // connection's memory holds of each entity stands (@yaks/sqlite memo.ts).
+  // where the statement names it.
   let reshaped = () => {
     current.schema++
     current.catalog++
     current.data++
+    current.outside++
   }
   let undo = (at: Tokens) => {
     if (current.schema != at.schema) current.schema++
