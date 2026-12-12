@@ -1,5 +1,8 @@
 # Bench suites
 
+[Weekly service rebuilds](services/README.md) track how many lines of
+infrastructure a service needs before and after closing gaps in the toolkit.
+
 The repository's benchmarks run through
 [@yaks/benchmark](../packages/benchmark/README.md), with one committed baseline
 file per suite. `deno task bench` measures the throughput suite's three SQLite
