@@ -7,7 +7,9 @@ assistant use the same prepare, document status, quote, purchase and order
 commands at its public `/service/<name>` doors. A preparation job retains its
 input revision and resumes composed page previews before the edition can be
 quoted or bought. Editing the source invalidates the selected edition without
-losing an earlier receipt.
+losing an earlier receipt. The email receipt uses the issued quote's book
+subtotal and the amount paid. Whole-dollar book subtotals appear without
+trailing cents.
 
 The platform owns identity, private artifact grants, selling, refunds and
 resumable calls; @yaks/print owns document composition and print-provider

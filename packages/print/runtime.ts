@@ -3,7 +3,7 @@
 // configuration; live credentials and merchant activation are provisioned
 // separately from deploying this code.
 import { derivedEid } from '@yaks/graph/identity'
-import { type Quote } from '@yaks/host/payments'
+import { type Quote, type QuoteReceipt } from '@yaks/host/payments'
 import { type Order, type Review } from './fulfillment.ts'
 import {
   type Cost,
@@ -510,7 +510,7 @@ export let runtime = async (
     preview,
     pricing,
     contact: settings.contact,
-    receipt: (manifest, shared) => {
+    receipt: (manifest, shared): QuoteReceipt => {
       let spec = products[manifest.specification.id]
       if ('commission' in manifest) {
         return {
@@ -524,6 +524,7 @@ export let runtime = async (
       let pages = manifest.pages.filter((page) => page.role === 'interior')
       return {
         ...(spec ? { format: format(spec) } : {}),
+        ...(pricing.wholeDollars && { subtotalFormat: 'omit-zero-cents' }),
         // The book's front, as it lies on the shelf; the wrap's back comes
         // first and shrinks to a strip.
         ...(shared && seller.picture && spec && cover >= 0

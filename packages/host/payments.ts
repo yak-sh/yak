@@ -340,6 +340,8 @@ export type QuoteReceipt = {
   image?: string
   next?: string
   contact?: string
+  /** Display a whole-dollar subtotal without trailing cents. */
+  subtotalFormat?: 'omit-zero-cents'
 }
 
 /** An immutable seller quote. All amounts are in the currency's smallest unit;

@@ -87,8 +87,10 @@ let exactPrice = (q: Extract<Quote, { destination: Shipping }>) => {
 let told = (r: QuoteReceipt | undefined) =>
   r === undefined || !!r && typeof r == 'object' &&
     Object.entries(r).every(([key, value]) =>
-      ['format', 'image', 'next', 'contact'].includes(key) && text(value) &&
-      value.length <= 2000
+      key === 'subtotalFormat'
+        ? value === 'omit-zero-cents'
+        : ['format', 'image', 'next', 'contact'].includes(key) && text(value) &&
+          value.length <= 2000
     ) &&
     (r.contact === undefined || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.contact)) &&
     (r.image === undefined || /^(https:\/\/|[^:]*$)/i.test(r.image))
@@ -326,10 +328,12 @@ export let quotedOrder = (q: Quote, paid: Paid) => {
   }
 }
 
-let money = (cents: number, currency: string) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
-    cents / 100,
-  )
+let money = (cents: number, currency: string, omitZeroCents = false) =>
+  new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    ...(omitZeroCents && cents % 100 === 0 && { minimumFractionDigits: 0 }),
+  }).format(cents / 100)
 
 /// estimated('2026-12-11T22:00:00Z', { minimum: 9, maximum: 13 }) -> 'Sun, Dec 20 to Thu, Dec 24'
 /// estimated('2026-12-11T22:00:00Z', { minimum: 3, maximum: 3 }) -> 'Mon, Dec 14'
@@ -374,6 +378,11 @@ export let quotedLetter = (
 ) => {
   let told = q.receipt ?? {}
   let cost = (cents: number) => money(cents, q.currency)
+  let subtotal = money(
+    q.subtotal,
+    q.currency,
+    told.subtotalFormat === 'omit-zero-cents',
+  )
   let rate = q.shipping ??
     q.shippingOptions?.find((r) => r.id == order.shipping_level)
   let to = q.destination ?? order.destination
@@ -406,7 +415,7 @@ export let quotedLetter = (
       picture && `![${q.name}](${picture})`,
       block(`**${q.name}**`, told.format),
       block(
-        `| ${cell(q.name)} × ${q.quantity} | ${cost(q.subtotal)} |`,
+        `| ${cell(q.name)} × ${q.quantity} | ${subtotal} |`,
         rate && `| Shipping: ${cell(rate.name)} | ${cost(rate.cents)} |`,
         `| Tax | ${cost(order.tax_cents)} |`,
         `| **Total paid** | **${cost(order.total_cents)}** |`,

@@ -329,3 +329,43 @@ test("a quoted sale's receipt reads as a receipt: the book, each amount, where i
   throws(() => validQuote({ ...told, receipt: { contact: 'nobody' } }))
   throws(() => validQuote({ ...told, receipt: { image: 'javascript:x' } }))
 })
+
+test('a stored quote can omit zero cents from the book line without changing any paid amounts', async () => {
+  for (
+    let [subtotal, book, total] of [
+      [4900, '$49', '$56.00'],
+      [2300, '$23', '$30.00'],
+      [4999, '$49.99', '$56.99'],
+    ] as const
+  ) {
+    let at = { paid: '2026-12-11T22:00:00Z' }
+    let offered: Quote = {
+      ...quote,
+      id: mint(),
+      subtotal,
+      total: subtotal + quote.shipping.cents + quote.tax,
+      receipt: { subtotalFormat: 'omit-zero-cents' },
+    }
+    await issueQuote(store, offered)
+    let saved = await readQuote(store, offered.id)
+    let sale = quotedSale(saved, hosted)
+    let settled = {
+      ...paid,
+      tags: sale.tags,
+      total: offered.total,
+    }
+    let order = { ...quotedOrder(saved, settled), total_cents: settled.total }
+    equal(sale.lines[0].cents, subtotal)
+    equal(
+      quotedLetter('PrintBound', saved, order, at).body.split('\n').filter(
+        (line) => line.startsWith('| '),
+      ),
+      [
+        `| My book × 2 | ${book} |`,
+        '| Shipping: Ground | $5.00 |',
+        '| Tax | $2.00 |',
+        `| **Total paid** | **${total}** |`,
+      ],
+    )
+  }
+})
