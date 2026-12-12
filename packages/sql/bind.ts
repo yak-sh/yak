@@ -2414,11 +2414,18 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
       where = clause(branch, x)
       joins = joinsOf(branch)
     }
-    return indexedRelation(branch, [x], ctx.d.spine, {
-      cols,
-      joins,
-      where: owned?.after ? and(where, cond(owned.after)) : where,
-    })
+    return indexedRelation(
+      branch,
+      [x],
+      ctx.d.spine,
+      {
+        cols,
+        joins,
+        where: owned?.after ? and(where, cond(owned.after)) : where,
+      },
+      undefined,
+      true,
+    )
   })
   // Arms that each read the same rows, every row of one table or one range of
   // one index, read them once and test every alternative on each row:
@@ -4360,6 +4367,7 @@ let indexedRelation = (
   o: Parameters<typeof rel>[1],
   /** the rows the statement keeps, in `o.order`, when it keeps a page */
   page?: number,
+  alternative = false,
 ): Select => {
   if (ctx.correlated) return rel(from, o)
   // A finite identity selection is narrower than any component predicate.
@@ -4512,10 +4520,10 @@ let indexedRelation = (
   let s = rel(from, o)
   if (
     (!root || root.pred && ['<', '<=', '>', '>='].includes(opOf(root.pred)) ||
-      root.pred?.value?.kind == 'list' &&
-        flattened(clauses).some((c) =>
-          c.kind == 'pred' && !c.not && !c.where && !!gram(ctx, c)
-        )) &&
+      flattened(clauses).some((c) =>
+        (alternative || root?.pred?.value?.kind == 'list') &&
+        c.kind == 'pred' && !c.not && !c.where && !!gram(ctx, c)
+      )) &&
     (!ctx.candidates || ctx.shapeCandidates && !ctx.candidates.keyed) &&
     !ctx.correlated && s.where
   ) {
@@ -5841,6 +5849,13 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
       ? c.clauses.every(seeks)
       : c.kind == 'and' && c.clauses.some(seeks)
   if (filters.some(seeks)) return
+  // Each alternative can start from its own component or seek. A global
+  // order walk can scan all history for a page that these arms never fill.
+  let rooted = (c: Clause): boolean =>
+    seeks(c) || requiredOwners(ctx, c).some((owner) =>
+      ctx.crowded?.(owner, PREFIX) === false
+    ) || c.kind == 'or' && c.clauses.every(rooted)
+  if (filters.some((c) => c.kind == 'or' && rooted(c))) return
   let page = (road: Partial<Ctx>, has: Pred[], n: Cond | number): Query =>
     arm(
       ctx,

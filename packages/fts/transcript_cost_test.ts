@@ -21,6 +21,13 @@ let vocab = loadVocab({
         seq: { type: 'number' },
       },
     },
+    wake: {
+      component: true,
+      properties: {
+        target: { type: 'string', ref: 'entity' },
+        note: { type: 'string' },
+      },
+    },
     content: {
       component: true,
       properties: { body: { type: 'string', contains: true } },
@@ -269,4 +276,43 @@ test('literal hits bound a page of transcript ranges before their histories are 
   equal(short.eids, ['first-hit', 'second-hit'])
   equal(long.eids, short.eids)
   ok(long.cost < short.cost + 1000, `${short.cost} then ${long.cost} steps`)
+})
+
+let mixed = (history: number) => {
+  let { driver, steps } = stepping()
+  let db = { ...driver, file: true }
+  let store = storage(db, vocab, { extend: [search(fields, db)] })
+  store.install()
+  graph({ storage: store, vocab }).apply([
+    { entity: { eid: 'target' }, session: {}, created: { at: 5 } },
+    { entity: { eid: 'other' }, session: {} },
+    { entity: { eid: 'wake' }, wake: { note: 'wrenmark' }, created: { at: 3 } },
+    {
+      entity: { eid: 'sleep' },
+      wake: { target: 'target' },
+      created: { at: 1 },
+    },
+    entry('found', 'target', 'skylarknote', 4),
+    entry('wrong-session', 'other', 'skylarknote', 6),
+    ...Array.from(
+      { length: history },
+      (_, i) => entry(`ordinary-${i}`, 'target', 'ordinary line', 10 + i),
+    ),
+  ])
+  adopt(db, fields)
+  return () => {
+    let before = steps()
+    let eids = store.rows(
+      '(.wake.target=target|.wake.note~=wrenmark)|(.entry.session=target&(.content.body~=skylarknote|.content.body~=nightjarnote))|.entity.eid=target .order=-created.at .limit=16 .fields=entity.eid,entry.session,wake.note',
+    ).map((r) => r.eid)
+    return { eids, cost: steps() - before }
+  }
+}
+
+let shortMixed = mixed(20), longMixed = mixed(2000)
+test('an ordered page of wakes, transcript hits and a named row skips unrelated history', () => {
+  let short = shortMixed(), long = longMixed()
+  equal(short.eids, ['target', 'found', 'wake', 'sleep'])
+  equal(long.eids, short.eids)
+  ok(long.cost < short.cost + 5000, `${short.cost} then ${long.cost} steps`)
 })
