@@ -117,4 +117,233 @@ views.forEach((button, i) =>
     get('.lineup').classList.toggle('in-color', i === 1)
   }
 )
+// Brush with the actual matching crayon illustrations. The line drawing
+// stays underneath, so erasing only has to remove the color layer.
+const pad = get('.drawing')
+const line = get('.outline')
+const peek = get('.peek')
+const canvas = get('canvas')
+const ctx = canvas.getContext('2d')
+const crayon = get('.wax')
+const status = get('.easel [role=status]')
+const sheets = all('.choose')
+const fill = get('.fill-sheet')
+const W = canvas.width, H = canvas.height
+let index = -1, brush, pointer, frame, automatic, view, revision = 0
+const pages = new Map()
+const limit = n => Math.max(0,Math.min(1,n))
+function point(x, y) {
+  crayon.style.left = limit(x/W)*100+'%'
+  crayon.style.top = limit(y/H)*100+'%'
+  crayon.style.transform = 'translate(-50%,-98%) rotate('+(43+19*limit(x/W))+'deg)'
+}
+function stroke(a,b,size=132) {
+  ctx.lineWidth = size
+  ctx.beginPath()
+  ctx.moveTo(a.x,a.y)
+  ctx.lineTo(b.x+.01,b.y+.01)
+  ctx.stroke()
+  point(b.x,b.y)
+}
+function celebrate() {
+  if (!moving()) return
+  const colors = ['#f44d40','#ffca22','#3975e4','#805fd2','#39c385']
+  for (let i=0;i<26;i++) {
+    const fleck = document.createElement('i')
+    fleck.style.cssText = 'position:absolute;pointer-events:none;z-index:6;top:45%;left:50%;width:9px;height:15px;border-radius:3px;background:'+colors[i%5]
+    pad.append(fleck)
+    const x = (Math.random()-.5)*pad.offsetWidth*1.6
+    const y = -Math.random()*pad.offsetHeight*.54
+    play(fleck,[
+      {transform:'scale(.5)'},
+      {transform:'translate('+x+'px,'+y+'px) rotate(260deg)',offset:.48,opacity:1},
+      {transform:'translate('+1.2*x+'px,'+(y+160)+'px) rotate(470deg)',opacity:0}
+    ],780+Math.random()*360)
+    setTimeout(()=>fleck.remove(),1200)
+  }
+}
+function done() {
+  view.full = true
+  crayon.hidden = true
+  get('.nudge').hidden = true
+  fill.querySelector('span').textContent = 'Replay'
+  fill.title = 'Replay coloring'
+  fill.setAttribute('aria-label',fill.title)
+  status.textContent = view.name+' is all colored in!'
+  celebrate()
+}
+function reset() {
+  view.full = false
+  ctx.clearRect(0,0,W,H)
+  fill.querySelector('span').textContent = 'Color it all'
+  fill.title = 'Color it all'
+  fill.setAttribute('aria-label',fill.title)
+  get('.nudge').hidden = false
+  crayon.hidden = false
+  point(.64*W,.54*H)
+}
+function cancelStroke() {
+  cancelAnimationFrame(frame)
+  automatic = null
+  pointer = null
+}
+function finishStroke() {
+  if (!automatic) return
+  const complete = automatic.complete
+  if (complete) {
+    ctx.fillStyle = brush
+    ctx.fillRect(0,0,W,H)
+    done()
+  } else {
+    const {route} = automatic
+    route.slice(1).forEach((b,i)=>stroke(route[i],b))
+  }
+  cancelStroke()
+}
+// Lay the wax down along the crayon's actual path, including frames
+// skipped on slower devices. The last pass tidies the paper edges.
+function scribble(complete,animate) {
+  cancelStroke()
+  const route = []
+  for (let i=0;i<(complete?19:11);i++) {
+    const x = i%2 ? W+24 : -24
+    route.push({x,y: i*78-95-x*.33+Math.sin(i*3.9)*16})
+  }
+  if (!complete) route.push({x:W*.76,y:H*.49})
+  automatic = {route,complete}
+  if (!animate || !moving()) return finishStroke()
+  let start, step = 0, a = route[0]
+  function tick(t) {
+    start ??= t
+    const p = (t-start)/(complete ? 106 : 96)
+    if (p>=route.length-1) return finishStroke()
+    while (step < Math.floor(p)) {
+      stroke(a,route[++step])
+      a = route[step]
+    }
+    const u = route[step], v = route[step+1]
+    const b = {x:u.x+(v.x-u.x)*(p-step), y:u.y+(v.y-u.y)*(p-step)}
+    stroke(a,b)
+    a = b
+    frame = requestAnimationFrame(tick)
+  }
+  frame = requestAnimationFrame(tick)
+}
+function changeSheet(i,animate=true) {
+  cancelStroke()
+  const token = ++revision
+  const next = (i+sheets.length)%sheets.length
+  const first = index<0
+  if (!first && brush) {
+    // Keep each sample's work only for this visit.
+    const copy = document.createElement('canvas')
+    copy.width = W
+    copy.height = H
+    copy.getContext('2d').drawImage(canvas,0,0)
+    pages.set(index,{...view,copy})
+  }
+  brush = null
+  pad.classList.remove('active')
+  index = next
+  const link = sheets[next]
+  const [outline,color] = link.querySelectorAll('img')
+  const saved = pages.get(next)
+  view = {name:link.querySelector('h3').textContent,full:false}
+  line.alt = outline.alt
+  line.src = outline.src
+  peek.src = color.src
+  status.textContent = view.name+', page '+(next+1)+' of '+sheets.length
+  reset()
+  if (!first) play(get('.stack'), [
+    {transform:'translateY(-12px) rotate(-6deg) scale(.96)'},{transform:'rotate(3deg)'}
+  ],420)
+  Promise.all([peek.decode(),line.decode()]).then(()=>{
+    if (token!==revision) return
+    brush = ctx.createPattern(peek,'no-repeat')
+    brush.setTransform(new DOMMatrix().scale(W/peek.naturalWidth,H/peek.naturalHeight))
+    ctx.strokeStyle = brush
+    ctx.lineCap = 'round'
+    pad.classList.add('active')
+    if (saved) {
+      ctx.drawImage(saved.copy,0,0)
+      pages.delete(index)
+      view.full = saved.full
+      if (view.full) {
+        crayon.hidden = true
+        get('.nudge').hidden = true
+        fill.querySelector('span').textContent = 'Replay'
+        fill.title = 'Replay coloring'
+        fill.setAttribute('aria-label',fill.title)
+      }
+    } else if (first) {
+      scribble(false,animate)
+    } else {
+      point(W*.6,H*.55)
+    }
+  }).catch(()=>{
+    if (token!==revision) return
+    status.textContent = 'This picture couldn’t load. Try another page.'
+  })
+}
+get('.prev-sheet').onclick = () => changeSheet(index-1)
+get('.next-sheet').onclick = () => changeSheet(index+1)
+get('.erase').onclick = () => {
+  if (!brush) return
+  cancelStroke()
+  reset()
+  status.textContent = 'Colors cleared. Rub the picture to color it.'
+}
+fill.onclick = () => {
+  if (!brush) return
+  if (view.full) reset()
+  get('.nudge').hidden = true
+  scribble(true,true)
+}
+all('[data-index]').forEach(link=>link.onclick=e=>{
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+  e.preventDefault()
+  changeSheet(Number(link.dataset.index))
+  get('.easel').scrollIntoView({block:'center',behavior:moving()?'smooth':'instant'})
+  fill.focus({preventScroll:true})
+})
+function coords(e) {
+  return {x:e.offsetX/pad.clientWidth*W,y:e.offsetY/pad.clientHeight*H}
+}
+pad.addEventListener('pointerdown',e=>{
+  if (!brush || !e.isPrimary || e.button!==0 || view.full) return
+  cancelStroke()
+  pad.setPointerCapture(e.pointerId)
+  pointer = {id:e.pointerId,at:coords(e)}
+  stroke(pointer.at,pointer.at,162)
+  get('.nudge').hidden = true
+})
+pad.addEventListener('pointermove',e=>{
+  if (!brush || view.full || automatic) return
+  const b = coords(e)
+  if (pointer?.id===e.pointerId) {
+    stroke(pointer.at,b,162)
+    pointer.at = b
+  } else if (e.pointerType==='mouse') point(b.x,b.y)
+})
+pad.addEventListener('lostpointercapture',e=>{
+  if (pointer?.id!==e.pointerId) return
+  pointer = null
+  // Estimate coverage at a small scale on release only, away from the drawing loop.
+  const sample = document.createElement('canvas')
+  sample.width = 24
+  sample.height = 36
+  const probe = sample.getContext('2d')
+  probe.drawImage(canvas,0,0,24,36)
+  const data = probe.getImageData(0,0,24,36).data
+  let total = 0
+  for(let i=3;i<data.length;i+=4) total+=data[i]
+  if (total>255*24*36*.955) {
+    ctx.fillStyle = brush
+    ctx.fillRect(0,0,W,H)
+    done()
+  }
+})
 page.classList.add('started')
+setMotion(reduced.matches)
+changeSheet(0,matchMedia('(min-width: 801px)').matches)
+
