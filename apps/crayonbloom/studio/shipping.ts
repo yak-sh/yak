@@ -3,8 +3,13 @@ import { Button, Card, Check, Form, Notice } from '@yaks/ui/parts'
 import { Labeled } from './kit.ts'
 import { checkoutBy, type Priced } from '../quote.ts'
 import type { Book } from './rows.ts'
+import { prices } from '../offer.ts'
 
-let Destination = ({ quote }: { quote?: Priced }) => {
+/** Where to send the book, and how many copies: a parent who already
+ * bought it pays the extra-copy price for every copy. */
+let Destination = (
+  { quote, again }: { quote?: Priced; again?: boolean },
+) => {
   let to = quote?.destination, address = to?.address
   return h(
     Form,
@@ -52,6 +57,11 @@ let Destination = ({ quote }: { quote?: Priced }) => {
     h(Labeled, {
       id: 'to-quantity',
       title: 'Copies',
+      hint: prices(
+        again
+          ? '__EXTRA_PRICE__ a copy, since you already have this book. Copies ship together.'
+          : '__COPY_PRICE__ for the first copy, __EXTRA_PRICE__ for each extra. Copies ship together.',
+      ),
       name: 'quantity',
       placeholder: 'e.g. 1',
       type: 'number',
@@ -172,7 +182,7 @@ export let Shipping = ({ book }: { book: Book }) => {
       (used && receipt?.status === 'expired'))
   let repeat = used && !!receipt?.payment
   let choose = priced && !used && !expired
-  let form = h(Destination, { quote: priced })
+  let form = h(Destination, { quote: priced, again: !!repeat })
   return h(
     Card,
     {},

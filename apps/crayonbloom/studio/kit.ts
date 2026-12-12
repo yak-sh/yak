@@ -5,12 +5,14 @@ import { Button, Field, type FieldProps, Form } from '@yaks/ui/parts'
 import type { Place } from '../pages/chrome.ts'
 import type { Book } from './rows.ts'
 
-/** A field under its label. `optional` says it may be left empty. */
+/** A field under its label. `optional` says it may be left empty, and
+ * `hint` is said beneath it. */
 export let Labeled = (
-  { id, title, optional, ...field }: FieldProps & {
+  { id, title, optional, hint, ...field }: FieldProps & {
     id: string
     title: string
     optional?: boolean
+    hint?: string
   },
 ) =>
   h(
@@ -22,7 +24,12 @@ export let Labeled = (
       title,
       optional && [' ', h(Form.Optional, {}, '(optional)')],
     ),
-    h(Field, { id, ...field }),
+    h(Field, {
+      id,
+      ...hint && { 'aria-describedby': id + '-hint' },
+      ...field,
+    }),
+    hint && h(Form.Hint, { id: id + '-hint' }, hint),
   )
 
 /** A select's options, each a value and what it is called, one chosen. */

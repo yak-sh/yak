@@ -10,6 +10,8 @@ import { Refusal } from '@yaks/store'
 import { runtime } from '@yaks/print/runtime'
 import { commands, quoteStep } from '@yaks/print/service'
 import type { ShippingLevel } from '@yaks/print/shared-checkout'
+import { each } from '@yaks/print/pricing'
+import { pricing } from './offer.ts'
 
 // The words the workflow's approval step writes beside the app's own.
 let words = {
@@ -324,6 +326,11 @@ test('a preview book ships at the chosen rate for the latest address, with singl
     quantity: 2,
   })
   let options = next.levels as ShippingLevel[]
+  // The first copy at CrayonBloom's copy price, the second as an extra.
+  assertEquals(
+    next.subtotal,
+    pricing.paperback + each(pricing, 700, 'coloring'),
+  )
   let priced = await read()
   await assertRejects(() => press.purchase(priced, [page], single.id), Refusal)
   await assertRejects(() => press.purchase(priced, [page]), Refusal)

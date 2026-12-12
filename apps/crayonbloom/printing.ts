@@ -19,6 +19,7 @@ import type { atelier } from './atelier.ts'
 import { finishPhotos } from './photos.ts'
 import { approved } from './approval.ts'
 import { checkoutBy } from './quote.ts'
+import { pricing } from './offer.ts'
 
 /** One print command (@yaks/print/service) run for the parent this worker
  * serves: `prepare`, `document_status`, `quote`, `purchase`, `order_status`,
@@ -35,6 +36,7 @@ export let seller = (base: URL, book: string): Seller => ({
   base,
   success: () => book ? `studio/book/${book}` : 'studio',
   cancel: book ? `studio/book/${book}` : 'studio',
+  pricing,
 })
 
 /** The print commands, run in this app's own store with its own Lulu

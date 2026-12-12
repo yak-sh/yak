@@ -687,7 +687,7 @@
     "quote_print": {
       "tool": true,
       "floor": "person",
-      "description": "Get live shipping options for an approved coloring book. Show the parent each option’s total in cents, including shipping and tax, and the printer’s estimated arrival dates. If pending, read the prices with read_coloring_book in a few seconds.",
+      "description": "Get live shipping options for an approved coloring book. Every book is $24 for the first copy and $8 for each extra copy; copies in one order ship together, and a parent ordering more copies of a book they already bought pays $8 for every copy. Show the parent each option’s total in cents, including shipping and tax, and the printer’s estimated arrival dates. If pending, read the prices with read_coloring_book in a few seconds.",
       "input": {
         "id": {
           "type": "string",

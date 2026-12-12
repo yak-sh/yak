@@ -5,6 +5,7 @@ import routes from './public-routes.json' with { type: 'json' }
 import assets from './public-assets.json' with { type: 'json' }
 import { placed } from './pages/frame.ts'
 import { prose } from './pages/prose.ts'
+import { prices } from './offer.ts'
 import { coloring, paths } from './pages/themes.ts'
 
 type Files = { fetch(path: string): Promise<Response> }
@@ -58,7 +59,7 @@ export let publicPage = async (
   )
   if (!response.ok) return response
   let kind = types[route.split('.').at(-1)!]
-  if (!kind) return headed(prose(place, await response.text()))
+  if (!kind) return headed(prose(place, prices(await response.text())))
   let base = url.origin + path.slice(0, -route.length) + '/'
   let text = (await response.text()).replaceAll(
     'href="/',
