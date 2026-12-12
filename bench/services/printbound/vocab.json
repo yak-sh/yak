@@ -1,0 +1,40 @@
+{
+  "$defs": {
+    "signup": {
+      "component": true,
+      "type": "object",
+      "description": "One launch list entry per normalized email, with its original attribution and current opt-out link.",
+      "properties": {
+        "email": { "type": "string", "identity": true },
+        "at": { "type": "string", "format": "date-time", "index": true },
+        "source": { "type": "string" },
+        "utm": { "type": "string" },
+        "unsubscribe_token": { "type": "string", "unique": true }
+      },
+      "required": ["email", "at", "unsubscribe_token"]
+    },
+    "triage": {
+      "component": true,
+      "type": "object",
+      "description": "Short-lived abuse reports for the signup.",
+      "journal": false,
+      "expire": ".signup.at<\"30d ago\"",
+      "properties": {
+        "ip_hash": { "type": "string" },
+        "user_agent": { "type": "string" }
+      }
+    },
+    "unsubscribed": {
+      "component": true,
+      "type": "object",
+      "description": "The reader opted out of all waitlist mail.",
+      "properties": { "at": { "type": "string", "format": "date-time" } }
+    },
+    "guide_email": {
+      "component": true,
+      "type": "object",
+      "description": "The guide was claimed for delivery. A failed send releases the claim.",
+      "properties": { "at": { "type": "string", "format": "date-time" } }
+    }
+  }
+}
