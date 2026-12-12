@@ -89,7 +89,7 @@ export let Shelf = ({ place, settings, shelf, notice }: Studio) =>
       settings?.preview && h(
         Notice,
         { mod: 'fine' },
-        'Practice shelf. No charges or print orders.',
+        'Books on this shelf use sample drawings and stories.',
       ),
     ),
     h(Said, notice),
@@ -412,7 +412,7 @@ export let Editor = (s: Studio) =>
       s.settings?.preview && h(
         Notice,
         { mod: 'fine' },
-        'Practice book. You’ll see sample drawings and stories. No charges or print orders.',
+        'This book uses sample drawings and stories.',
       ),
     ),
     h(Said, s.notice),

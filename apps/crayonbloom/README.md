@@ -40,8 +40,9 @@ history.
 [Printing](printing.ts) runs [@yaks/print](../../packages/print/README.md) in
 CrayonBloom's store. The prepared document's ID in `book_print_review.revision`
 triggers the approval builder. [The decision](approval.ts) belongs to the book's
-owner and appears on the print card and in Updates. A different document needs
-its own approval.
+owner. They can answer on the print card. Owners with write access to the space
+can also answer in Updates. For other customers, the alert links to the book in
+the studio. A different document needs its own approval.
 
 Only an approved document can be quoted. CrayonBloom sells the book through its
 own checkout and Lulu connection. The `print_service` row in
@@ -58,8 +59,10 @@ Drawing starts immediately. `coloring_books` lists the shelf and
 
 `prepare_print` starts layout and `preparation_status` reports progress. The
 parent reviews the prepared document in the studio. `approve_print` records
-their answer, `quote_print` prices delivery and `buy_print` returns the checkout
-link. `print_progress` reports the order status and tracking.
+their answer. `quote_print` prices delivery to the supplied address. Without a
+shipping level it returns all available rates. Pass the chosen quote ID to
+`buy_print` for a checkout link. `print_progress` reports the order status and
+tracking.
 
 ## Public pages and private books
 
