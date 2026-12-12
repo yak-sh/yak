@@ -507,7 +507,7 @@
     "spark": {
       "tool": true,
       "model": true,
-      "description": "Call with no arguments for fresh story ideas from the world. Send premises to choose and remember the most distinct one. If asked to retry, brainstorm new ones. Use chosen instead for a story the author already picked. Leave out names, places and private details.",
+      "description": "Call with no arguments for background inspiration. The story can leave all of it out. Send premises best first. Spark remembers and returns the first that passes its check for stock plots and earlier books. If asked to retry, brainstorm new ones. Use chosen instead for a story the author already picked. Leave out names, places and private details.",
       "floor": "person",
       "input": {
         "premises": {
@@ -515,7 +515,7 @@
           "minItems": 4,
           "maxItems": 8,
           "items": { "type": "string" },
-          "description": "Different stories that fit this person, one anonymous sentence each."
+          "description": "One anonymous sentence in English per story. Rank whole stories by fit for this person, coherence, heart and the pleasure of reading aloud."
         },
         "chosen": {
           "type": "string",
@@ -527,7 +527,7 @@
     "make_coloring_book": {
       "tool": true,
       "floor": "person",
-      "description": "Make a child’s coloring book. Before inventing a story, call spark with no arguments. Let a detail from the family or their photos drive what happens. Use the fresh clues to imagine 4 to 8 different plots that fit. Send anonymous one-sentence premises in English to spark and develop the one it selects in the family’s language. If it asks you to retry, try new plots. For the family’s own story, keep it and send its anonymous premise as chosen instead. Leave names, photos and private details out of spark. Write with the family, one short paragraph per page (6 to 24 pages). CrayonBloom draws each page as black-and-white line art in a few minutes. Check progress with read_coloring_book. The parent can edit the pages at the returned studio address.",
+      "description": "Make a child’s coloring book. Before inventing a story, call spark with no arguments. Let a detail from the family or their photos drive what happens. Treat the cues as optional background. Imagine 4 to 8 plots. Send anonymous one-sentence premises in English to spark, best story first. Develop the one it selects in the family’s language. If it asks you to retry, try new plots. For the family’s own story, keep it and send its anonymous premise as chosen instead. Leave names, photos and private details out of spark. Write with the family, one short paragraph per page (6 to 24 pages). CrayonBloom draws each page as black-and-white line art in a few minutes. Check progress with read_coloring_book. The parent can edit the pages at the returned studio address.",
       "input": {
         "title": {
           "type": "string",

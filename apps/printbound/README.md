@@ -33,11 +33,12 @@ the editor’s `custom_books` list and notifies hello@printbound.net.
 writing, illustration, corrections and publishing a prepared edition.
 
 When inventing a plot, Astra and assistants following `storybook_guide` call
-`spark` for the day’s observations. They build alternatives around details the
-family shared. The tool compares anonymous summaries with earlier plots in this
-app and remembers the selection. An author’s own plot takes precedence. The
-[starter prompt](pages/make-a-picture-book-in-chatgpt.md) and `llms.txt` include
-the same writing guidance.
+[`spark`](../../packages/print/README.md#story-ideas) for background
+inspiration. They build plots around details the family shared and send
+anonymous summaries best story first. The tool remembers the first that passes
+the check for stock plots and earlier books. An author’s own plot takes
+precedence. The [starter prompt](pages/make-a-picture-book-in-chatgpt.md) and
+`llms.txt` include the same writing guidance.
 
 Photo orders use the platform’s customer OpenAI project with data sharing off.
 An editor enables photo checkout with `.custom_photos.ready=true` in the app

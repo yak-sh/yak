@@ -58,11 +58,13 @@ builder, include `sparkGuide` in the writing instructions and name `spark` in
 
 1. Call `spark` with `{}` for today's iNaturalist sightings and three random
    words. Only the date goes to iNaturalist. If sightings are unavailable, the
-   writer still gets the words.
-2. Give `premises` four to eight distinct plots that fit the person, each an
-   anonymous sentence in English. The app embeds them through Workers AI and
-   compares them with familiar stories and earlier choices. Write from the
-   returned `premise`. On `retry`, draw fresh cues and try new plots.
+   writer still gets the words. The story can leave all of these cues out.
+2. Send four to eight plots in `premises`, best first, each an anonymous
+   sentence in English. Consider what a child will understand from the words and
+   pictures together. Rank whole stories by fit for the person, coherence, heart
+   and the pleasure of reading aloud. The app uses Workers AI embeddings to skip
+   stock plots and repeats of earlier books. Write from the first remaining
+   `premise`. On `retry`, draw fresh cues and try new plots.
 3. If the author already chose the story, send the summary as `chosen` instead.
    The app keeps that choice even if another story resembles it.
 

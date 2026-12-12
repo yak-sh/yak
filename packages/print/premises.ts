@@ -71,12 +71,12 @@ async function* history(db: Books, embed: Embed, width: number) {
   }
 }
 
-let nearest = (vector: Float32Array, past: Float32Array[]) =>
-  Math.max(...past.map((v) => cosine(vector, v)))
+let distinct =
+  (past: Float32Array[]) => ({ vector }: { vector: Float32Array }) =>
+    !past.some((v) => cosine(vector, v) >= repeat)
 
-/** The writer supplies anonymous one-sentence ideas that all fit this
- * person. Keep the one furthest from its nearest predecessor, or keep
- * the author's own choice unconditionally. */
+/** The writer ranks whole stories best first. Skip repeats in that order
+ * unless the author has already picked the story. */
 export let select = async (
   db: Books,
   embed: Embed,
@@ -88,18 +88,16 @@ export let select = async (
     )
   if (!ideas.length) return { retry: true }
   let all = await vectors(embed, chosen ? ideas : [...ideas, ...familiar])
-  let best = 0
+  let candidates = ideas.map((text, i) => ({ text, vector: all[i] }))
   if (!chosen) {
-    let defaults = all.slice(ideas.length)
-    let scores = ideas.map((_, i) => nearest(all[i], defaults))
+    candidates = candidates.filter(distinct(all.slice(ideas.length)))
+    if (!candidates.length) return { retry: true }
     for await (let page of history(db, embed, all[0].length)) {
-      scores = scores.map((score, i) => Math.max(score, nearest(all[i], page)))
+      candidates = candidates.filter(distinct(page))
+      if (!candidates.length) return { retry: true }
     }
-    let lowest = Math.min(...scores)
-    if (lowest >= repeat) return { retry: true }
-    best = scores.indexOf(lowest)
   }
-  let premise = ideas[best]
-  await db.apply([row(premise, all[best])])
+  let { text: premise, vector } = candidates[0]
+  await db.apply([row(premise, vector)])
   return { premise }
 }

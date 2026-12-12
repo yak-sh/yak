@@ -43,11 +43,11 @@ let embed: Embed = (texts) =>
 
 let library = books()
 await select(library, embed, { chosen: ferry })
-test('a new story keeps its distance from both the sample and previous books', async () => {
+test('the writer’s first fresh plot wins even when another is more distant', async () => {
   equal(await select(library, embed, { premises: [echo, related, soup] }), {
-    premise: soup,
+    premise: related,
   })
-  equal(await select(library, embed, { premises: [echo, soup] }), {
+  equal(await select(library, embed, { premises: [echo, related] }), {
     retry: true,
   })
 })

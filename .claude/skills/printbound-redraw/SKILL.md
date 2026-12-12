@@ -93,14 +93,18 @@ yak command custom_books --app printbound/printbound --as "$PRINTBOUND_EDITOR" -
 
 For a PrintBound or CrayonBloom sample, start from the repo with the
 operator's Codex sign-in. The writer queries earlier sample plots first,
-then uses fresh observations to find a story of its own. Paid books use
-`write` above so their premises stay in the app's private graph.
+then reads fresh observations and random words as optional background.
+Paid books use `write` above so their premises stay in the app's private graph.
 
 To see the earlier ideas and today's cues before writing a sample by hand,
 run `deno run -A bin/local-spark.ts`. Avoid those plots. Give the same command
-a JSON argument with four to eight anonymous sentences in `premises` to pick
-and remember one. For an existing sample, record its summary as `chosen`.
-The manuscript writer below handles both the lookup and the choice.
+a JSON argument with four to eight plots in `premises`, one anonymous
+sentence in English per plot, best story first. Rank them by fit for the
+person, coherence, heart and the pleasure of reading aloud. Judge how the
+words and pictures together explain any surprises. The command remembers
+the first that passes its check for stock plots and earlier books.
+For an existing sample, record its summary as `chosen`. The manuscript writer
+below handles both the lookup and the choice.
 
 ```sh
 deno run --allow-read --allow-write="$HOME/.yak/samples" --allow-ffi \
