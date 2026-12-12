@@ -30,29 +30,32 @@ yak command custom_books --app printbound/printbound --as "$PRINTBOUND_EDITOR" -
 deno run --allow-read bin/printbound-redraw.ts
 ```
 
-For a new book, `write` asks GPT-6.3 Astra for a manuscript and scenes
-in `book.json`. Read it aloud and check the cast and the customer’s details.
-When they chose a character sheet in the conversation, `write` and `draw`
-use that exact design. Skip straight to `draw` after checking the story.
+For a new book, `write` asks GPT-6.3 Astra for `book.json`. Read the story
+aloud and check the customer’s details. Compare each scene with `world`,
+the design notes for recurring places and objects. Follow the light and
+the objects through the story, especially when something changes hands.
 
 ```sh
 deno run -A bin/printbound-make.ts write "$book" "$id"
 ```
 
-For an order without a chosen sheet, make one unrelated style swatch in
-`swatch.png` following the guide. Draw the character sheet from the swatch,
-cast and any original photos.
-Inspect `card.png` and the swatch before drawing pages. Keep each under 14 MiB.
+If the customer already chose a sheet, `sheet` reuses it and its swatch.
+Otherwise make an unrelated `swatch.png` as in the guide and `sheet` will
+draw `card.png`. In both cases it draws the places and objects in `world.png`.
+Check the references before drawing pages. Keep each under 14 MiB.
 
 ```sh
 deno run -A bin/printbound-make.ts sheet "$book"
 ```
 
-`draw` buys one max-quality image per missing page and one continuous
-`originals/wrap.png` from the same swatch, sheet and original photos. Check
-words, faces, poses, hands and margins. On the wrap, check that the front
-title and figures clear the fold and the scene continues across the spine
-into a quiet motif. Save masked corrections as `fixed/<id>.png`.
+`draw` makes each missing page and one continuous `wrap.png` at max quality
+from the swatch, both sheets and any original photos. Astra compares each
+drawing with its brief and references before it enters `originals/`. It can
+request one fresh drawing. Inspect any remaining mismatch in `drafts/`.
+Check words, faces, poses, hands and margins. Check that the front title
+and figures clear the fold and the scene continues across the spine into
+a quiet motif. Save masked corrections as `fixed/<id>.png`.
+
 
 ```sh
 deno run -A bin/printbound-make.ts draw "$book"
@@ -126,6 +129,7 @@ or leave it at `hardcover`.
   "study": "a baker kneading bread",
   "swatch": "baker.png",
   "card": "customer.jpg",
+  "world": "A lane of red brick houses. Kit’s yellow boots have navy soles and two brass buckles each.",
   "cast": { "Kit": "Striped coat, yellow boots and a tiny gap between the front teeth." },
   "interiorPages": 32,
   "pages": {
@@ -136,7 +140,7 @@ or leave it at `hardcover`.
     },
     "10": {
       "source": "10.png",
-      "scene": "The last puddle before home.",
+      "scene": "Overcast morning on the brick lane. Kit steps into the last puddle before home.",
       "acting": { "Kit": ["Balancing on one heel.", "Studying the splash with pursed lips."] },
       "words": "Plip!",
       "fixes": ["Restore the missing stripe on the left sleeve."]
@@ -146,9 +150,15 @@ or leave it at `hardcover`.
 ```
 
 The command only prints the requests. Inspect the references, draw the swatch
+<<<<<<< HEAD
 once and save it at the given path. Draw each page and the wrap at the
 requested `size` with GPT Image 2.6 Sunburst at max quality. Keep the first
 drawing in `originals/<id>.png`. Check the pages side by side and
+=======
+once and save it at the given path. Draw the `world` request as `world.png`.
+Draw each page with its request and keep
+the first drawing in `originals/<id>.png`. Check the pages side by side and
+>>>>>>> 0aec04ad9 (T-7345 Share scene planning, place and prop references, and visual review between book illustrators)
 read every word against the source. Look for expressions that repeat, features
 that change owners and objects that came along from the swatch.
 
