@@ -81,6 +81,14 @@ test('unknown, invalid and fractional token bounds never authorize spending', ()
   assertEquals(affordable({ input: 1, output: 1 }, 1, 1, 1.5), null)
 })
 
+test('an exact reservation still covers its last output token when claimed', () => {
+  let price = { input: 8, cache_write: 10, output: 40 }
+  let hold = affordable(price, 38_662, 1, 4096)!
+  assertEquals(hold, { tokens: 4096, dollars: 0.55046 })
+  assertEquals(affordable(price, 38_662, hold.dollars, hold.tokens), hold)
+  assertEquals(affordable(price, 38_662, hold.dollars - 1e-12)?.tokens, 4095)
+})
+
 test('rounding never admits the first unaffordable token', () => {
   for (let input of [0, 1, 1000, 128_000]) {
     for (let rate of [0.0118, 0.6, 3, 25]) {

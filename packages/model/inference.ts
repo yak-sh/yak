@@ -46,6 +46,7 @@ export type FrozenModelRequest =
     | 'questions'
     | 'tokens'
     | 'anchor'
+    | 'history'
     | 'conversation'
     | 'sites'
     | 'cachePrefix'
@@ -79,6 +80,7 @@ export let frozenRequest = (req: Request): FrozenModelRequest => {
     questions,
     tokens,
     anchor,
+    history,
     conversation,
     sites,
     cachePrefix,
@@ -97,6 +99,7 @@ export let frozenRequest = (req: Request): FrozenModelRequest => {
     questions,
     tokens,
     anchor,
+    history,
     conversation,
     sites,
     cachePrefix,

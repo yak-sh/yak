@@ -1,6 +1,7 @@
 // Exercise recovery through the host interface: lost acknowledgements and
 // failed delivery cannot purchase another answer for the same ask.
 import { equal, test, throws } from '@yaks/testing'
+import { affordable, requestBound } from './afford.ts'
 import {
   frozenRequest,
   infer,
@@ -190,6 +191,28 @@ test('a budget refusal before paid submission keeps a final unsubmitted outcome'
     reason: 'Account budget spent',
   })
   await throws(() => inferenceReply(state.saved!), /Account budget spent/)
+})
+
+test('the hosted executor can claim a follow-up with its reserved history and output', () => {
+  let turn: Request = {
+    model: 'gpt-6.3-astra',
+    anchor: 'first reply',
+    history: 1320,
+    items: [{ kind: 'user', text: 'What if the bridge were red?' }],
+    tools: [],
+  }
+  let price = { input: 8, cache_write: 10, output: 40 }
+  let hold = affordable(price, requestBound(turn, 1_050_000), 1)!
+  let frozen = frozenRequest({ ...turn, tokens: hold.tokens })
+  equal(
+    affordable(
+      price,
+      requestBound(frozen, 1_050_000),
+      hold.dollars,
+      frozen.tokens,
+    ),
+    hold,
+  )
 })
 
 let dot = {

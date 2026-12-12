@@ -175,18 +175,19 @@ export let affordable = (
     input * Math.max(...rates) / 1e6 + searches * (price.web_search ?? 0),
   )
   if (fixed > remaining) return null
-  let output = price.output
-    ? Math.min(tokens, Math.floor((remaining - fixed) * 1e6 / price.output))
-    : tokens
-  let dollars = upward(fixed + output * price.output / 1e6)
-  // Floating point division can round the quotient up by one output token.
-  if (dollars > remaining && output > 0) {
-    output--
-    dollars = upward(fixed + output * price.output / 1e6)
+  // A claim checks its own reservation. Inverting the price by division
+  // can lose the last token to rounding, so compare the same rounded cost
+  // throughout and search only when the whole reply doesn't fit.
+  let cost = (n: number) => upward(fixed + n * price.output / 1e6)
+  let dollars = cost(tokens)
+  if (dollars <= remaining) return { tokens, dollars }
+  let low = 0, high = tokens
+  while (high - low > 1) {
+    let mid = low + Math.floor((high - low) / 2)
+    if (cost(mid) <= remaining) low = mid
+    else high = mid
   }
-  return dollars <= remaining && (output > 0 || tokens == 0)
-    ? { tokens: output, dollars }
-    : null
+  return low ? { tokens: low, dollars: cost(low) } : null
 }
 
 /** Measured dollars require reported cost or complete usage. Input the
