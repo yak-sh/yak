@@ -134,8 +134,8 @@ export type Driver = {
    * through it too: a Durable Object's storage, which each driver bound to it
    * shares. What is remembered of a connection ({@link revision}, and
    * @yaks/sqlite's memory) is kept once for all of them, so a write through
-   * one is seen through every other. A driver that leaves it out is a
-   * connection of its own.
+   * one is seen through every other, where each is made with `tracked`. A
+   * driver that leaves it out is a connection of its own.
    */
   connection?: object
 }

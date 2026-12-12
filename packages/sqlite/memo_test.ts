@@ -13,6 +13,7 @@ import {
   table,
   val,
 } from '@yaks/sql'
+import { tracked } from '@yaks/sql/core'
 import { storage } from './mod.ts'
 import { open } from './db.ts'
 import { Denied, members } from '@yaks/member'
@@ -800,6 +801,23 @@ test('a component an entity is known to lack is written in one statement', async
   assertEquals(f.s.get(['hero'])[0].position, { x: 2 })
 })
 
+test('a table made in a transaction leaves what memory knows of its writes', async () => {
+  let f = await fixture()
+  let made = {
+    t: 'create table' as const,
+    name: 'scratch',
+    cols: [{ name: 'k', type: 'text', pk: true }],
+  }
+  let n = await writes(f.d, 'position', () =>
+    f.s.tx((tx) => {
+      tx.patch([{ entity: { eid: 'scout' }, player: { active: true } }])
+      f.d.query(made)
+      tx.patch([{ entity: { eid: 'scout' }, position: { x: 1 } }])
+    }))
+  assertEquals(n, 1)
+  assertEquals(f.s.get(['scout'])[0].position, { x: 1 })
+})
+
 test('drivers sharing a connection share what memory keeps of it', async () => {
   let d = mem()
   let other = { ...d, connection: d }
@@ -815,6 +833,19 @@ test('drivers sharing a connection share what memory keeps of it', async () => {
   assertEquals(s.get(['hero'])[0].position, { x: 2 })
   await t.tx((tx) => tx.remove([{ eid: 'hero' }]))
   assertEquals('tombstone' in s.get(['hero'])[0], true)
+})
+
+test('memory hears a driver on its connection that no store was made with', async () => {
+  let d = mem()
+  let s = storage(d, vocab)
+  s.install()
+  await s.tx((tx) =>
+    tx.patch([{ entity: { eid: 'hero' }, position: { x: 1 } }])
+  )
+  assertEquals(s.get(['hero'])[0].position, { x: 1 })
+  let other = tracked({ ...d, connection: d })
+  other.query({ t: 'delete', from: 'position' })
+  assertEquals(s.get(['hero'])[0].position, undefined)
 })
 
 test('a patch after another connection commits builds on what it committed', async () => {

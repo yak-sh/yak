@@ -48,8 +48,9 @@
 // holds is the patch's to choose its statements by (./write.ts `patch`'s
 // `had`).
 //
-// Every driver naming one connection (@yaks/sql `Driver.connection`) tells one
-// memory what it ran, so a write through any of them is seen by all.
+// Memory hears every tracked driver naming its connection (@yaks/sql
+// `Driver.connection`, `hear`), so a write through any of them is seen by
+// all, even through one no store was made with.
 //
 // A get naming components is cut from a whole entity held, or from one held
 // in part: what earlier gets naming at least those read, together. Returned
@@ -74,9 +75,12 @@ import {
   col,
   type Derived,
   type Driver,
+  type Ear,
+  hear,
   revision,
   type Row,
   type Stmt,
+  tracked,
 } from '@yaks/sql/core'
 import { derivedOf, storedOnly, tablesOf } from '@yaks/sql/query'
 import { type Filter, filter } from '@yaks/match'
@@ -458,15 +462,14 @@ type Connection = {
 // By connection (@yaks/sql `Driver.connection`): every driver speaking
 // through one tells the same memory what it ran.
 let connections = new WeakMap<object, Connection>()
-let told = new WeakSet<Driver>()
 
 let connect = (driver: Driver): Connection => {
   let at = driver.connection ?? driver
-  let c = connections.get(at) ?? opened()
-  connections.set(at, c)
-  if (!told.has(driver)) {
-    told.add(driver)
-    tell(driver, c)
+  let c = connections.get(at)
+  if (c) tracked(driver)
+  else {
+    connections.set(at, c = opened())
+    hear(driver, ear(c))
   }
   return c
 }
@@ -502,8 +505,8 @@ let trimSpines = (c: Connection) => {
   while (c.spines.size > SPINES) c.spines.delete(oldest.next().value!)
 }
 
-// Have `driver` tell the connection `c` each statement and transaction it runs.
-let tell = (driver: Driver, c: Connection) => {
+// What hears each statement and transaction run on the connection `c`.
+let ear = (c: Connection): Ear => {
   // What a rolled-back transaction had kept of spines and answers may be gone
   // with it.
   let undone = () => {
@@ -614,37 +617,16 @@ let tell = (driver: Driver, c: Connection) => {
       s.t.startsWith('create ') || s.t == 'alter table' || s.t == 'drop'
     ) moved()
   }
-  let query = driver.query.bind(driver)
-  driver.query = (s) => {
-    let rows = query(s)
-    observe(s)
-    return rows
-  }
-  if (driver.run) {
-    let run = driver.run.bind(driver)
-    driver.run = (s) => {
-      let n = run(s)
-      observe(s)
-      return n
-    }
-  }
   // A driver's own transaction is synchronous: it has ended when `tx`
-  // returns, whatever its body left running.
-  if (driver.tx) {
-    let tx = driver.tx.bind(driver)
-    driver.tx = (body) => {
-      begin()
-      let committed = false
-      try {
-        let out = tx(body)
-        committed = true
-        return out
-      } finally {
-        // One nested in another rolls back to where it began.
-        if (--c.depth <= 0) ended(committed)
-        else if (!committed) undone()
-      }
-    }
+  // returns, whatever its body left running. One nested in another rolls
+  // back to where it began.
+  return {
+    said: observe,
+    began: begin,
+    ended: (committed) => {
+      if (--c.depth <= 0) ended(committed)
+      else if (!committed) undone()
+    },
   }
 }
 

@@ -29,6 +29,16 @@ type State = Tokens & {
   scopes: (Tokens & { name?: string })[]
   /** which version pragmas the open transaction has read */
   seen: { schema: boolean; data: boolean }
+  /** who hears every statement and transaction on the connection */
+  ears: Ear[]
+}
+
+/** What hears a connection: each statement once it ran, and each transaction
+ * a driver runs by its own `tx` (`began`, then `ended` whether it committed). */
+export type Ear = {
+  said: (s: Stmt) => void
+  began: () => void
+  ended: (committed: boolean) => void
 }
 
 // The statement that reads the versions a check needs.
@@ -46,7 +56,9 @@ let held = new WeakMap<object, State>()
 let wrapped = new WeakSet<Driver>()
 
 // `outside` moves only for what this connection's statements cannot say:
-// another connection's commit, a loaded library, a template, and DDL.
+// another connection's commit, a loaded library, a template, and an `alter`
+// or `drop`. A table, index, trigger or view this connection makes is a
+// statement it saw, and moves no row.
 type Scope = 'schema' | 'catalog' | 'data' | 'descriptors' | 'outside'
 
 // Whether a statement moves a descriptor, an `archetype` row: one on that
@@ -79,6 +91,7 @@ let stateOf = (driver: Driver): State => {
       wrote: 0,
       scopes: [],
       seen: { schema: false, data: false },
+      ears: [],
     }
     held.set(at, state)
   }
@@ -107,12 +120,12 @@ export let tracked = <D extends Driver>(driver: D): D => {
   }
   // Making a table, index, trigger or view moves no table's rows, nor does
   // dropping anything but a table: the token of a table named moves only
-  // where the statement names it.
+  // where the statement names it. Nothing outside moved either: what a
+  // connection's memory holds of each entity stands (@yaks/sqlite memo.ts).
   let reshaped = () => {
     current.schema++
     current.catalog++
     current.data++
-    current.outside++
   }
   let undo = (at: Tokens) => {
     if (current.schema != at.schema) current.schema++
@@ -169,27 +182,39 @@ export let tracked = <D extends Driver>(driver: D): D => {
       current.seen.schema = current.seen.data = false
     }
   }
+  let said = (s: Stmt) => {
+    for (let ear of current.ears) ear.said(s)
+  }
   let query = driver.query.bind(driver)
   driver.query = (s) => {
     observe(s)
-    return query(s)
+    let rows = query(s)
+    said(s)
+    return rows
   }
   if (driver.run) {
     let run = driver.run.bind(driver)
     driver.run = (s) => {
       observe(s)
-      return run(s)
+      let n = run(s)
+      said(s)
+      return n
     }
   }
   if (driver.tx) {
     let tx = driver.tx.bind(driver)
     driver.tx = (body) => {
-      let was = { ...current }
+      let was = { ...current }, committed = false
+      for (let ear of current.ears) ear.began()
       try {
-        return tx(body)
+        let out = tx(body)
+        committed = true
+        return out
       } catch (error) {
         undo(was)
         throw error
+      } finally {
+        for (let ear of current.ears) ear.ended(committed)
       }
     }
   }
@@ -209,6 +234,13 @@ export let tracked = <D extends Driver>(driver: D): D => {
     }
   }
   return driver
+}
+
+/** Have `ear` hear every tracked driver speaking through the connection
+ * `driver` is, from now on: `driver` itself, and each other one made with
+ * {@link tracked}. */
+export let hear = (driver: Driver, ear: Ear): void => {
+  stateOf(tracked(driver)).ears.push(ear)
 }
 
 /** A monotonic invalidation token, not a stored row or catalog fingerprint.

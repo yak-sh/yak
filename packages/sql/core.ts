@@ -126,7 +126,7 @@ export {
   withoutColumns,
 } from './layout.ts'
 export { field, indexName, readsStored, storedIn } from './sqlite.ts'
-export { revision, tracked } from './revision.ts'
+export { type Ear, hear, revision, tracked } from './revision.ts'
 export {
   asWritten,
   catalogue,
