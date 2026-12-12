@@ -1,6 +1,6 @@
 ---
 name: texts
-description: "Texts (yaks.app). Sending text messages from an app to the people who gave it their phone number: yaks.app's shared numbers on a paid plan and how a reply finds its app, the app's own number and what carriers need before it texts many people, the rows that send a text, the consent each person gives first, who may send one (an editor, or the app's worker through env.APP, never a visitor), a sign-in code or a reminder from a schedule, the delivered and bounced outcomes, STOP and HELP, what a text costs the space's budget, and who can read the numbers."
+description: "Texts (yaks.app). Sending text messages from an app to the people who gave it their phone number: yaks.app's shared numbers and how a reply finds its app, the app's own number and what carriers need before it texts many people, the rows that send a text, the consent each person gives first, who may send one (an editor, or the app's worker through env.APP, never a visitor), a sign-in code or a reminder from a schedule, the delivered and bounced outcomes, STOP and HELP, what a text costs the space's budget, and who can read the numbers."
 ---
 
 # Texts
