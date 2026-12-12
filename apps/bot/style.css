@@ -284,6 +284,18 @@ button {
   overflow-wrap: anywhere;
   flex-wrap: wrap;
 }
+.Review {
+  font-size: .87rem;
+  border-top: 1px solid #c2cdc8;
+  padding: .65rem 0 1rem;
+}
+.Line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  font-weight: 800;
+  gap: .65em;
+}
 .Write {
   margin-top: auto;
   background: none;

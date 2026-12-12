@@ -5,8 +5,8 @@ export let team = [
     name: 'TaskMaster',
     email: 'task@bot.yak.sh',
     phone: '+12693890779',
-    purpose: 'bp-interview PR only',
-    aliases: ['taskmaster-review@bot.yak.sh', 'taskmaster@bot.yak.sh'],
+    reviewer: 'taskmaster-review@bot.yak.sh',
+    aliases: ['taskmaster@bot.yak.sh'],
     intro:
       'I keep track of our projects, put the right agents on each job and follow up on what’s left.',
     color: '#f9c657',

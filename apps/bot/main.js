@@ -11,8 +11,18 @@ let phone = icon('M2 4h20v13H9l-5 4v-4H2ZM7 10h.5m4 0h.5m4 0h.5')
 let format = (value) =>
   value.replace(/^(\+1)(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3 $4')
 
+let review = ({ phone: number, reviewer }) => `
+  <aside class="Review">
+    <strong>For reviewers of bp-interview</strong>
+    <a class="Contact" href="mailto:${reviewer}">${mail}${reviewer}</a>
+    <div class="Line">${phone}${format(number)}
+      <a href="sms:${number}">Text</a>
+      <a href="tel:${number}">Call</a>
+    </div>
+  </aside>`
+
 let card = (agent) => {
-  let { name, email, intro, sky, id, phone: number, purpose } = agent
+  let { name, email, intro, sky, id } = agent
   let article = document.createElement('article')
   article.className = 'Agent'
   article.id = id
@@ -22,13 +32,7 @@ let card = (agent) => {
       <h3 class="Name">${name}</h3>
       <p class="Bio">${intro}</p>
       <a class="Contact" href="mailto:${email}">${mail}${email}</a>
-      ${
-    number
-      ? `<a class="Contact" href="sms:${number}">${phone}${
-        format(number)
-      } <small>${purpose}</small></a>`
-      : ''
-  }
+      ${agent.reviewer ? review(agent) : ''}
       <button class="Button Write">${pen} Write to ${name}</button>
     </div>`
   article.querySelector('button').onclick = () => compose(agent)
@@ -38,9 +42,9 @@ let card = (agent) => {
 let search = get('search')
 let filter = () => {
   let query = search.value.trim().toLowerCase()
-  let digits = query.replace(/\D/g, '')
-  for (let { id, name, email, phone, aliases = [] } of team) {
-    let match = [name, email, ...aliases].some((s) =>
+  let digits = query.replace(/[+() .-]/g, '')
+  for (let { id, name, email, phone, reviewer = '', aliases = [] } of team) {
+    let match = [name, email, reviewer, ...aliases].some((s) =>
       s.toLowerCase().includes(query)
     )
     get(id).hidden = !(match || (digits && phone?.includes(digits)))
