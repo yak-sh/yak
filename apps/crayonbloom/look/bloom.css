@@ -867,12 +867,23 @@
   }
 }
 
-.bloom [hidden] { display: none; }
-.drawing.active:has(.wax:not([hidden])) { cursor: none; }
+.bloom [hidden] {
+  display: none;
+}
+.drawing.active:has(.wax:not([hidden])) {
+  cursor: none;
+}
 @media (max-width:800px) {
-  .nudge svg { transform: translate(32%,6%) rotate(-27deg); width: 2.7rem; }
+  .nudge svg {
+    transform: translate(32%,6%) rotate(-27deg);
+    width: 2.7rem;
+  }
 }
 @media (min-width:801px) and (max-width:1150px) {
-  .worktop { padding-bottom: 10rem; }
-  .shortcut { margin-left: 1.9rem; }
+  .worktop {
+    padding-bottom: 10rem;
+  }
+  .shortcut {
+    margin-left: 1.9rem;
+  }
 }
