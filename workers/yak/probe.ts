@@ -1,5 +1,6 @@
 // The kernel and its network boundaries, driven in process. Each fixture
 // owns a synthetic origin; requests to it dispatch directly to its handler.
+import { markOf } from '@yaks/mail/sent'
 import './runtime-resolve.ts'
 import { settingsEid as spaceEid } from '@yaks/platform/space-pages'
 import { apex } from '@yaks/platform/host'
@@ -789,7 +790,14 @@ export let connector = (
     if (!Array.isArray(values)) throw new Error(`${query}: too large again`)
     return values[0]
   }
-  return { call, tool, answer, narrow }
+  // A send as a writer makes it: shown what its recipient was sent
+  // (@yaks/mail/sent), it calls again with the history's seen mark.
+  let send = async (name: string, args: Record<string, unknown>) => {
+    let answered = await tool(name, args)
+    let seen = markOf(answered)
+    return seen ? await tool(name, { ...args, seen }) : answered
+  }
+  return { call, tool, send, answer, narrow }
 }
 
 // Every letter the kernel has sent to an address, oldest first. A letter

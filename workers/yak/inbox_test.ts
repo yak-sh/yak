@@ -254,7 +254,7 @@ test("a letter to a space's subdomain lands where its pages do", async () => {
     assertEquals(clerk.doc.title, 'Anyone else')
     assertEquals(clerk.mail.to, `clerk@${jeff28}.yaks.app`)
 
-    await agent.tool('mail_reply', {
+    await agent.send('mail_reply', {
       app: 'garden',
       letter: clerk.entity.eid,
       body: 'Thanks.',
@@ -281,7 +281,7 @@ test("a letter to a space's subdomain lands where its pages do", async () => {
         }],
       })
     assertEquals(faked.status, 200, await faked.text())
-    await agent.tool('mail_reply', {
+    await agent.send('mail_reply', {
       app: 'garden',
       letter: FIRST,
       body: 'Not from recipes.',

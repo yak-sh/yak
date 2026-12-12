@@ -55,7 +55,7 @@ test("an app's letters, listed and sent through the connector", async () => {
     let letterOf = (answer: string) =>
       (JSON.parse(answer) as Letter[]).find((b) => b.mail)!
     let sent = letterOf(
-      await agent.tool('store_mail_send', {
+      await agent.send('store_mail_send', {
         app: 'recipes',
         to: 'ana@books.example',
         subject: 'Thanks for the pudding',
@@ -127,7 +127,7 @@ test("an app's letters, listed and sent through the connector", async () => {
     // A second letter to the same address hangs off the recipient the app
     // already has, rather than a second row for one person.
     let again = letterOf(
-      await agent.tool('store_mail_send', {
+      await agent.send('store_mail_send', {
         app: 'recipes',
         to: 'ana@books.example',
         subject: 'One more thing',
@@ -190,7 +190,7 @@ test("an app's letters, listed and sent through the connector", async () => {
     let [opened] = await attention()
     assert(opened.opened)
     assertEquals(opened.archived, undefined)
-    await agent.tool('mail_reply', {
+    await agent.send('mail_reply', {
       app: 'recipes',
       letter,
       body: 'Thank you for bringing it.',
