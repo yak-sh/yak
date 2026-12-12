@@ -18,6 +18,7 @@ export type Sheet = {
   robots?: string
   /** the header offers a sign-in */
   account?: boolean
+  pageStyle?: string
   /** seconds after which a waiting page asks again */
   refresh?: number
   children?: ComponentChildren
@@ -25,7 +26,7 @@ export type Sheet = {
 
 /** A whole page, as HTML. */
 export let page = (
-  { place, title, description, robots, account, refresh, children }: Sheet,
+  { place, title, description, robots, account, refresh, pageStyle, children }: Sheet,
 ): string =>
   '<!doctype html>' + renderToString(
     h(
@@ -61,6 +62,7 @@ export let page = (
           })
         ),
         styleLinks((path) => place.at('/' + path)),
+        pageStyle && h('style', { dangerouslySetInnerHTML: { __html: pageStyle } }),
         h('link', {
           rel: 'alternate',
           type: 'application/rss+xml',

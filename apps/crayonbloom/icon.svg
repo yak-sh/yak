@@ -1,31 +1,9 @@
-<svg width="512" height="512" viewBox="0 0 512 512" fill="none"
-  xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CrayonBloom logo">
-  <rect width="512" height="512" fill="#FFF3DC" />
-  <g stroke="#3A2E25" stroke-width="14" stroke-linecap="round"
-    stroke-linejoin="round">
-    <!-- crayon stem -->
-    <path
-      d="M256 232 L290 290 L290 410 Q290 432 268 432 L244 432 Q222 432 222 410 L222 290 Z"
-      fill="#E8654E" />
-    <!-- crayon paper band -->
-    <path d="M222 300 H290 M222 326 H290" stroke-width="11" />
-    <!-- leaves -->
-    <path d="M288 352 Q352 308 388 324 Q352 366 288 360 Z" fill="#1FA868" />
-    <path d="M224 358 Q160 314 124 330 Q160 372 224 366 Z" fill="#1FA868" />
-    <!-- petals -->
-    <g fill="#FFB22E">
-      <ellipse cx="256" cy="120" rx="58" ry="40"
-        transform="rotate(90 256 120)" />
-      <ellipse cx="313" cy="161" rx="58" ry="40"
-        transform="rotate(-18 313 161)" />
-      <ellipse cx="199" cy="161" rx="58" ry="40"
-        transform="rotate(18 199 161)" />
-      <ellipse cx="291" cy="229" rx="58" ry="40"
-        transform="rotate(54 291 229)" />
-      <ellipse cx="221" cy="229" rx="58" ry="40"
-        transform="rotate(126 221 229)" />
-    </g>
-    <!-- flower center -->
-    <circle cx="256" cy="180" r="44" fill="#E8654E" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512" role="img" aria-label="CrayonBloom">
+  <g transform="rotate(-9 32 32)">
+    <path fill="#14885a" d="M33 62C22 60 12 61 7 47c14-2 20 1 24 10 2-8 11-13 25-10-4 11-14 14-23 15Z"/>
+    <path fill="#fc4b40" d="M21 13C20-2 41-3 43 11 56 5 65 22 53 29 67 41 49 55 41 46 38 60 18 57 20 43 6 52-4 33 10 27-2 16 12 4 21 13Z"/>
+    <circle cx="32" cy="28" r="15.5" fill="#ffce28"/>
+    <path stroke="#42243a" fill="none" stroke-linecap="round" stroke-width="2.8" d="M26 24v3m12-3v3m-12 5c2 6 10 6 12 0"/>
+    <path stroke="#ff844e" stroke-linecap="round" stroke-width="4" d="M22 30h.6M41 30h.6"/>
   </g>
 </svg>

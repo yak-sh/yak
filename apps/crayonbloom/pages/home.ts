@@ -1,429 +1,168 @@
-/** The home page: what CrayonBloom makes, a place to type the first idea,
- * and pages that began as one sentence each. */
+/** A working coloring desk, with the prompt and printable sheets available
+ * even if a visitor can't run the crayon animation. */
 import { h } from 'preact'
-import { Button, Cards, Chip, Field } from '@yaks/ui/parts'
-import { Desk } from '../look/parts/Desk.ts'
-import { Band } from '../look/parts/Band.ts'
-import { Doodles } from '../look/parts/Doodles.ts'
-import { Hero } from '../look/parts/Hero.ts'
-import { Kicker } from '../look/parts/Kicker.ts'
-import { Lead } from '../look/parts/Lead.ts'
-import { Sheet } from '../look/parts/Sheet.ts'
-import { Spark } from '../look/parts/Spark.ts'
-import { Squig } from '../look/parts/Squig.ts'
-import { Steps } from '../look/parts/Steps.ts'
-import { Ticks } from '../look/parts/Ticks.ts'
-import { Wave } from '../look/parts/Wave.ts'
+import type { ComponentChildren } from 'preact'
 import { answered, type Place } from './frame.ts'
 import samples from './samples.json' with { type: 'json' }
+import bloom from '../look/bloom.css' with { type: 'text' }
 
-let line = (place: Place, file: string) => place.at(`/art/line/${file}.png`)
-let colored = (place: Place, file: string) =>
-  place.at(`/art/colored/${file}.webp`)
-/** The studio, opened on a new book that starts from this idea. */
-let begun = (place: Place, prompt: string) =>
-  place.at('/studio?prompt=' + encodeURIComponent(prompt))
+const line = (place: Place, file: string) => place.at('/art/line/' + file + '.png')
+const colored = (place: Place, file: string) =>
+  place.at('/art/colored/' + file + '.webp')
 
-let Top = ({ place }: { place: Place }) =>
-  h(
-    Band,
-    { mod: 'first' },
-    h(
-      Band.Inner,
-      {},
-      h(
-        Hero,
-        {},
-        h(Doodles, {}),
-        h(
-          Hero.Copy,
-          {},
-          h(Kicker, { mod: 'dot' }, 'Built by a parent, drawn for kids'),
-          h(
-            Hero.Title,
-            {},
-            h(Hero.Line, {}, 'Your kid’s wildest idea,'),
-            h(Hero.Line, {}, h(Squig, {}, 'printed'), ' and ready to color.'),
-          ),
-          h(
-            Hero.Lede,
-            {},
-            'They dream up the character. CrayonBloom draws it as a page to print tonight, and the same idea can grow into their own book.',
-          ),
-          h(
-            Hero.Actions,
-            {},
-            h(Button, { mod: 'go', href: '#start' }, 'Make a book'),
-            h(Button, { mod: 'quiet', href: '#samples' }, 'see sample pages ↓'),
-          ),
-          h(
-            Hero.Start,
-            { id: 'start' },
-            h(
-              Hero.Note,
-              {},
-              h('strong', {}, 'Start with one idea.'),
-              ' Describe it and it is saved to your shelf, ready to become a page to print or a whole story.',
-            ),
-            h(
-              Spark,
-              {
-                action: place.at('/studio'),
-                method: 'get',
-                write: h(Field, {
-                  lines: true,
-                  mod: 'bare',
-                  name: 'prompt',
-                  required: true,
-                  maxlength: 200,
-                  placeholder: samples[0].prompt,
-                  'aria-label': 'Describe your coloring page idea',
-                }),
-                foot: h(Button, { mod: 'go' }, 'Start my page'),
-              },
-              h(
-                Spark.Ideas,
-                { role: 'group', 'aria-label': 'Borrow an example idea' },
-                h(Spark.Lead, {}, 'Need a spark? Borrow one of ours:'),
-                samples.filter((s) => s.spark).map((s) =>
-                  h(Chip, { href: begun(place, s.prompt) }, s.spark)
-                ),
-              ),
-            ),
-          ),
-          h(
-            Hero.Trust,
-            { 'aria-label': 'Why parents trust CrayonBloom' },
-            h('li', {}, 'Built by a parent'),
-            h('li', {}, 'Print at home tonight'),
-            h('li', {}, 'Your pages stay private'),
-          ),
-        ),
-        h(
-          Hero.Visual,
-          {},
-          h(
-            Sheet,
-            { mod: 'taped' },
-            h(
-              Sheet.Art,
-              {},
-              h(Sheet.Line, {
-                src: line(place, samples[0].file),
-                alt: samples[0].alt,
-                width: 1024,
-                height: 1536,
-              }),
-            ),
-            h(Sheet.Caption, {}, `“${samples[0].prompt}”`),
-          ),
-        ),
-      ),
+const glyphs = {
+  next: 'M4 12h16m-7-7 7 7-7 7',
+  back: 'M20 12H4m7-7-7 7 7 7',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  undo: 'M4 10a8 8 0 1 1 0 5M4 4v6h6',
+  magic: 'M3 18 15 6l3 3L6 21zM12 9l3 3M6 3v5M3.5 5.5h5M20 14v5M17.5 16.5h5M20 2v3M18.5 3.5h3',
+  die: 'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3ZM8 8h.2M16 8h.2M12 12h.2M8 16h.2M16 16h.2',
+  heart: 'M12 21C4 15 2 12 2 8a5.4 5.4 0 0 1 10-2 5.4 5.4 0 0 1 10 2q0 5-10 13Z',
+  pause: 'M8 5v14M16 5v14',
+  play: 'M6 4v16l13-8z',
+}
+const glyph = (name: keyof typeof glyphs) =>
+  h('svg', { width: 21, height: 21, viewBox: '0 0 24 24', fill: 'none',
+    'aria-hidden': true, stroke: 'currentColor', 'stroke-width': 2.3,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'ink-' + name },
+    h('path', { d: glyphs[name] }))
+
+const tool = (key: string, label: string, ...children: ComponentChildren[]) =>
+  h('button', { type: 'button', class: key, title: label, 'aria-label': label }, ...children)
+
+const bee = () => tool('bumble', 'Plant a flower',
+  h('svg', { viewBox: '0 0 88 80', 'aria-hidden': true },
+    h('g', { stroke: '#36273b', 'stroke-width': 3.6, 'stroke-linecap': 'round' },
+      h('path', { class: 'wings', fill: '#f9ffff',
+        d: 'M49 41C71 35 82 9 66 6 52 2 47 22 49 41ZM47 39C49 8 27 0 23 15 20 27 34 35 47 39Z' }),
+      h('path', { d: 'm68 41 13 2-9 8', fill: '#36273b' }),
+      h('path', { d: 'M25 38Q20 21 9 26M33 35Q32 19 20 19', fill: 'none' }),
+      h('path', { d: 'M14 59C6 30 55 19 70 37 94 67 23 88 14 59Z', fill: '#ffc924' }),
+      h('path', { d: 'M37 31Q55 51 47 70L57 66Q64 47 48 30ZM58 31Q69 47 65 61L72 54Q74 42 67 34Z', fill: '#36273b', stroke: 'none' }),
+      h('path', { class: 'eyes', d: 'M21 49v2m14-5v2m-10 8q5 5 9-2', fill: 'none' }),
+      h('path', { d: 'M39 51h1m-21 5h1', stroke: '#ff826e' }),
     ),
-  )
+  ),
+)
+const crayon = () => h('svg', { viewBox: '0 0 50 200', class: 'wax', 'aria-hidden': true },
+  h('defs', {}, h('linearGradient', { id: 'wrapper' },
+    ['#bd342d', '#ff6246', '#ff9370', '#ff533b', '#da392d'].map((color,i) =>
+      h('stop', { offset: i / 4, 'stop-color': color })))),
+  h('g', { stroke: '#732124', 'stroke-width': 2, 'stroke-linejoin': 'round' },
+    h('path',{ fill: 'url(#wrapper)', d: 'M7 9C7 3 43 3 43 9V155L30 193Q25 200 20 193L7 155Z' }),
+    h('path',{ fill: '#ffa57c', d: 'M6 22Q25 16 44 22V143Q25 149 6 143Z' }),
+    h('path',{ d: 'M7 31Q25 25 43 31M7 134Q25 140 43 134', stroke: '#812636', 'stroke-width': 6, fill: 'none' }),
+    h('ellipse',{ cx: 25, cy: 82, rx: 12, ry: 38, fill: '#e84535', stroke: 'none' }),
+    h('path',{ fill: '#ffe999', stroke: 'none', d: 'M25 63Q25 81 35 82Q25 83 25 101Q25 83 15 82Q25 81 25 63Z' }),
+    h('path',{ d: 'M11 24V141', opacity: .32, stroke: 'white', 'stroke-width': 5 }),
+  ),
+)
 
-let How = () =>
-  h(
-    Band,
-    {},
-    h(
-      Band.Inner,
-      {},
-      h(
-        Lead,
-        {},
-        h(Kicker, {}, 'How it works'),
-        h(Lead.Title, {}, 'From one bedtime idea to coloring time.'),
-        h(
-          Lead.Lede,
-          {},
-          'Three gentle steps, no design skills. Say the idea out loud, shape the story, and keep the pages you love.',
-        ),
-      ),
-      h(
-        Steps,
-        {},
-        h(
-          Steps.Step,
-          {},
-          h(Steps.Number, {}, '1'),
-          h(Steps.Title, {}, 'Tell us the spark.'),
-          h(
-            'p',
-            {},
-            'Just a sentence: a favorite character, a family joke, a rainy-day quest. The sillier, the better.',
-          ),
-        ),
-        h(
-          Steps.Step,
-          {},
-          h(Steps.Number, {}, '2'),
-          h(Steps.Title, {}, 'Watch it bloom.'),
-          h(
-            'p',
-            {},
-            'CrayonBloom shapes it into a story with a page to color for every scene. Edit any of it until it sounds like your kid.',
-          ),
-        ),
-        h(
-          Steps.Step,
-          {},
-          h(Steps.Number, {}, '3'),
-          h(Steps.Title, {}, 'Make it a keeper.'),
-          h(
-            'p',
-            {},
-            'Print a page at home tonight, or gather the pages into a book to have printed and bound.',
-          ),
-        ),
-      ),
+const easel = (place: Place) => h('div', { class: 'easel', id: 'colored',
+  role: 'group', 'aria-label': 'Try a sample coloring page' },
+  h('div', { class: 'stack' },
+    h('div', { class: 'drawing' },
+      h('img', { class: 'outline', width: 1024, height: 1536,
+        src: line(place, samples[0].file), alt: samples[0].alt, fetchpriority: 'high' }),
+      h('img', { class: 'peek', src: colored(place, samples[0].file), alt: '' }),
+      h('canvas', { width: 720, height: 1080, 'aria-hidden': true }),
+      crayon(),
     ),
-  )
-
-let Samples = ({ place }: { place: Place }) =>
-  h(
-    Band,
-    { mod: 'mint', id: 'samples' },
-    h(
-      Band.Inner,
-      {},
-      h(
-        Lead,
-        {},
-        h(Kicker, {}, 'Sample pages'),
-        h(Lead.Title, {}, 'One sentence in, a whole world to color out.'),
-        h(
-          Lead.Lede,
-          {},
-          'Every page below began as a single sentence: bold outlines, plenty of room to color, and a friendly character waiting on each one. Each book is drawn fresh; these are samples.',
-        ),
-      ),
-      h(
-        Cards,
-        {},
-        samples.map((s) =>
-          h(
-            Sheet,
-            {},
-            h(
-              Sheet.Art,
-              {
-                tabindex: 0,
-                role: 'img',
-                'aria-label':
-                  `${s.title} coloring page, colored in with crayons on focus`,
-              },
-              h(Sheet.Line, {
-                src: line(place, s.file),
-                alt: '',
-                width: 1024,
-                height: 1536,
-                loading: 'lazy',
-              }),
-              h(Sheet.Color, {
-                src: colored(place, s.file),
-                alt: '',
-                loading: 'lazy',
-                decoding: 'async',
-              }),
-              h(Sheet.Hint, { 'aria-hidden': true }, 'Hover to color'),
-            ),
-            h(
-              Sheet.Caption,
-              {},
-              h(Sheet.Title, {}, s.title),
-              `“${s.prompt}”`,
-            ),
-          )
-        ),
-      ),
+    h('span', { class: 'tape', 'aria-hidden': true }),
+    h('span', { class: 'nudge', 'aria-hidden': true }, 'Color me!',
+      h('svg', { viewBox: '0 0 90 56' },
+        h('path', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3,
+          'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+          d: 'M77 5C90 30 55 35 51 20S79 28 53 41Q36 50 7 40m12-8L6 40l11 11' }))),
+  ),
+  h('div', { class: 'crayon-tools' },
+    tool('prev-sheet', 'Previous page', glyph('back')),
+    tool('fill-sheet', 'Color it all', glyph('magic'), h('span', {}, 'Color it all')),
+    tool('erase', 'Clear colors', glyph('undo')),
+    tool('next-sheet', 'Next page', glyph('next')),
+  ),
+  h('div', { class: 'spoken', role: 'status' }, samples[0].title),
+)
+const top = (place: Place) => h('section', { class: 'meadow', 'aria-labelledby': 'dream' },
+  h('picture', { class: 'landscape' },
+    h('source', { media: '(max-width: 800px)', srcset: place.at('/art/meadow-tall.webp') }),
+    h('img', { alt: '', src: place.at('/art/meadow.webp'), fetchpriority: 'high' })),
+  h('div', { class: 'seeds', 'aria-hidden': true }),
+  h('div', { class: 'worktop' },
+    h('div', { class: 'pitch' },
+      h('p', { class: 'byline' }, glyph('heart'), 'Built by a parent, drawn for kids'),
+      h('h1', { id: 'dream' }, 'Their wildest idea,', h('br', {}), ' ready to ',
+        h('span', { class: 'rainbow' }, Array.from('color.').map(letter => h('span', {}, letter)),
+          h('svg', { viewBox: '0 0 188 20', 'aria-hidden': true },
+            h('path', { fill: 'none', stroke: '#ee4939', 'stroke-width': 4.8,
+              'stroke-linecap': 'round', d: 'M4 16Q72-1 179 10Q105 6 23 17Q116 8 184 15' })))),
+      h('p', { class: 'promise' }, 'Turn one little idea into a coloring page to print at home or a whole storybook starring your kid’s character.'),
+      h('form', { id: 'start', class: 'sketchpad', action: place.at('/studio'), method: 'get' },
+        h('label', { for: 'wish' }, 'What should we draw?'),
+        h('textarea', { id: 'wish', name: 'prompt', required: true, maxlength: 200, rows: 2,
+          placeholder: 'A capybara delivering birthday cards by the river…' }),
+        h('div', { class: 'do' },
+          tool('shuffle', 'Surprise me with an idea', glyph('die'), 'Surprise me'),
+          h('button', { class: 'sticker', type: 'submit' }, 'Start my page', glyph('next'))),
+        h('span', { class: 'spoken roll', role: 'status' })),
+      h('div', { class: 'shortcut' }, h('a', { href: '#samples' }, 'Try a free coloring page'), ' or ',
+        h('a', { href: '#keepsake' }, 'see the book')),
     ),
-  )
+    easel(place),
+    bee(),
+  ),
+  tool('motion', 'Pause animation', glyph('pause'), glyph('play')),
+)
 
-let Colored = ({ place }: { place: Place }) =>
-  h(
-    Band,
-    { mod: 'butter', id: 'colored' },
-    h(
-      Band.Inner,
-      {},
-      h(
-        Lead,
-        {},
-        h(Kicker, {}, 'Colored in'),
-        h(Lead.Title, {}, 'And here’s the part the crayons live for.'),
-        h(
-          Lead.Lede,
-          {},
-          'You print the clean outlines above; the coloring is the fun part. Here are a few of the same kind of pages after a kid (or a grown-up) filled them in. There’s no “right” way to do it: the page is theirs to color however they like.',
-        ),
-      ),
-      h(
-        Cards,
-        { mod: 'compact' },
-        samples.map((s) =>
-          h(
-            Sheet,
-            { mod: 'taped' },
-            h(
-              Sheet.Art,
-              {},
-              h(Sheet.Line, {
-                src: colored(place, s.file),
-                alt:
-                  s.alt.replace('Coloring page line art', 'A coloring page') +
-                  ', colored in with crayons',
-                width: 720,
-                height: 1080,
-                loading: 'lazy',
-                decoding: 'async',
-              }),
-            ),
-            h(Sheet.Caption, {}, h(Sheet.Title, {}, s.title)),
-          )
-        ),
-      ),
-      h(
-        Lead.Lede,
-        {},
-        'Love how they turn out? Turn a favorite into a ',
-        h('strong', {}, 'printed story book'),
-        ': its own story, activities, and plenty of pages to color. ',
-        h('a', { href: '#keepsake' }, 'See the book →'),
-      ),
+const wall = (place: Place) => h('section', { class: 'gallery', id: 'samples' },
+  h('div', { class: 'max' },
+    h('p', { class: 'rubric' }, 'The fridge gallery'),
+    h('h2', {}, 'Pick a page to color.'),
+    h('p', { class: 'intro' }, 'Play here, or download the outlines and break out the crayons.'),
+    h('div', { class: 'switch', role: 'group', 'aria-label': 'Gallery view' },
+      h('button', { type: 'button', 'aria-pressed': 'true' }, 'Outlines'),
+      h('button', { type: 'button', 'aria-pressed': 'false' }, 'Colored in')),
+    h('div', { class: 'lineup' }, samples.map((s, i) =>
+      h('article', { class: 'pin' },
+        h('a', { class: 'choose', href: line(place,s.file), 'data-index': i },
+          h('span', { class: 'artwork' },
+            h('img', { src: line(place,s.file), width: 1024, height: 1536, loading: 'lazy', alt: s.alt }),
+            h('img', { src: colored(place,s.file), loading: 'lazy', alt: '' })),
+          h('h3', {}, s.title)),
+        h('p', {}, '“' + s.prompt + '”'),
+        h('div', { class: 'pin-tools' },
+          h('a', { class: 'try', href: '#colored', 'data-index': i, 'aria-label': 'Color ' + s.title }, 'Color this', glyph('next')),
+          h('a', { href: line(place,s.file), download: s.file + '.png', 'aria-label': 'Download ' + s.title + ' outline' }, glyph('download'), 'PNG')),
+      ))),
+    h('a', { class: 'sticker more', href: place.at('/coloring-pages') }, 'Find more coloring pages', glyph('next')),
+  ),
+)
+
+const book = (place: Place) => h('section', { class: 'keepsake', id: 'keepsake' },
+  h('div', { class: 'max' },
+    h('div', { class: 'book-shot' },
+      h('img', { src: place.at('/art/printed-book.webp'), loading: 'lazy',
+        alt: 'An open printed book with the lantern festival rabbit and boardwalk band colored in.', width: 1120, height: 825 }),
+      h('span', { class: 'tape', 'aria-hidden': true })),
+    h('div', { class: 'story' },
+      h('p', { class: 'rubric' }, 'How it works'),
+      h('h2', {}, 'A whole book of their own.'),
+      h('ol', {},
+        h('li', {}, h('strong', {}, 'Dream up a character.'), ' A rabbit who makes lanterns? An otter with a guitar? Start with one sentence.'),
+        h('li', {}, h('strong', {}, 'Make the story yours.'), ' Edit the scenes, pick pictures to color and mix in mazes or dot-to-dots.'),
+        h('li', {}, h('strong', {}, 'Print it.'), ' Print a free page at home, or review the entire book and the price before ordering a bound copy.')),
+      h('div', { class: 'links' }, h('a', { class: 'sticker', href: '#start' }, 'Make a book', glyph('next')),
+        h('a', { href: place.at('/pricing') }, 'Printing & pricing')),
     ),
-  )
-
-let Keepsake = ({ place }: { place: Place }) =>
-  h(
-    Band,
-    { mod: 'blush', id: 'keepsake' },
-    h(
-      Band.Inner,
-      {},
-      h(
-        Band.Split,
-        {},
-        h(
-          'div',
-          {},
-          h('img', {
-            src: place.at('/art/printed-book.webp'),
-            alt:
-              'An open printed coloring book, two finished pages colored in with crayons: a rabbit lighting paper lanterns at a treetop festival, and an otter playing guitar on a seaside boardwalk.',
-            width: 1120,
-            height: 825,
-            loading: 'lazy',
-            decoding: 'async',
-          }),
-        ),
-        h(
-          'div',
-          {},
-          h(
-            Lead,
-            {},
-            h(Kicker, {}, 'The printed keepsake'),
-            h(
-              Lead.Title,
-              {},
-              'A real book, starring the character only your kid would dream up.',
-            ),
-            h(
-              Lead.Lede,
-              {},
-              'The sample page is just the spark. The book is the whole story, written around your kid’s idea, with pages to color and activities to do.',
-            ),
-          ),
-          h(
-            Ticks,
-            {},
-            h(
-              Ticks.Item,
-              {},
-              h('strong', {}, 'A story of their own.'),
-              ' Their idea becomes the main character, page after page.',
-            ),
-            h(
-              Ticks.Item,
-              {},
-              h('strong', {}, 'More than coloring.'),
-              ' Mazes and dot-to-dots mixed in, and word searches once they’re reading.',
-            ),
-            h(
-              Ticks.Item,
-              {},
-              h('strong', {}, 'Yours to review first.'),
-              ' You see the complete book, cover to cover, before anything is printed.',
-            ),
-            h(
-              Ticks.Item,
-              {},
-              h('strong', {}, 'One clear price.'),
-              ' We print and ship it, and show the full total before checkout.',
-            ),
-          ),
-          h(
-            Desk.Row,
-            {},
-            h(
-              Button,
-              { mod: 'go', href: place.at('/pricing') },
-              'See how printing works',
-            ),
-          ),
-        ),
-      ),
-    ),
-  )
-
-let Close = ({ place }: { place: Place }) =>
-  h(
-    Band,
-    { mod: 'center' },
-    h(
-      Band.Inner,
-      {},
-      h(
-        Lead,
-        {},
-        h(Kicker, {}, 'Ready when you are'),
-        h(Lead.Title, {}, 'Turn their idea into a book they’ll keep.'),
-        h(
-          Lead.Lede,
-          {},
-          'One idea your kid keeps coming back to. That’s all it takes to start.',
-        ),
-      ),
-      h(
-        Desk.Row,
-        {},
-        h(Button, { mod: 'go', href: '#start' }, 'Make a book'),
-        h(
-          Button,
-          { href: place.at('/coloring-pages') },
-          'Browse coloring pages',
-        ),
-      ),
-    ),
-  )
-
-/** The home page, answered. */
-export let home = (place: Place): Response =>
+  ),
+)
+export const home = (place: Place): Response =>
   answered({
     place,
-    title: 'CrayonBloom — Your kid dreams it up. We draw their coloring book.',
-    description:
-      'Tell us the idea your kid is wild about and CrayonBloom turns it into coloring pages and a story of their own, to print at home or have bound as a book.',
-    children: h(
-      'main',
-      { id: 'main' },
-      h(Top, { place }),
-      h(Wave, {}),
-      h(How, {}),
-      h(Samples, { place }),
-      h(Colored, { place }),
-      h(Keepsake, { place }),
-      h(Close, { place }),
-    ),
+    title: 'CrayonBloom | Custom coloring pages and storybooks for kids',
+    description: 'Turn your kid’s idea into printable coloring pages or a storybook of their own. Try six free coloring pages, then start with one sentence.',
+    pageStyle: bloom,
+    children: h('main', { id: 'main', class: 'bloom' },
+      top(place), wall(place), book(place),
+      h('script', { type: 'module', src: place.at('/bloom.js') })),
   })

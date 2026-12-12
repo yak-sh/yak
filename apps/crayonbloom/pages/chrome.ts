@@ -44,7 +44,13 @@ let Brand = ({ place }: { place: Place }) =>
       width: 48,
       height: 48,
     }),
-    h(Mast.Name, {}, 'CrayonBloom'),
+    h('img', {
+      class: 'Mast_Letters',
+      src: place.at('/wordmark.svg'),
+      alt: 'CrayonBloom',
+      width: 284,
+      height: 54,
+    }),
   )
 
 /** The header. `account` adds the sign-in a person orders with. */

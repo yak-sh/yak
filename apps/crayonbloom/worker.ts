@@ -29,7 +29,7 @@ let reply = (value: unknown) =>
 let file = (env: Env, name: string) => env.FILES.fetch('/' + name)
 // The fonts, home page art, marks and studio script a visitor may read.
 let STATIC =
-  /^\/(look\/fonts\/[\w-]+\.ttf|art\/[\w/-]+\.(png|webp)|(icon|favicon)\.svg|studio\.ts)$/
+  /^\/(look\/fonts\/[\w-]+\.ttf|art\/[\w/-]+\.(png|webp)|(icon|favicon|wordmark)\.svg|bloom\.js|studio\.ts)$/
 
 // The shell says whether a person is signed in, so the studio offers the
 // sign-in only to a visitor who is not.
