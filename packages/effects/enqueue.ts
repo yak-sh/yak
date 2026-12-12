@@ -56,6 +56,7 @@ let RETRIED = {
   lease_owner: null,
   lease_token: null,
   lease_expiry: null,
+  resource: null,
 }
 
 /** The patch that puts a run back to pending with a fresh allowance, guarded

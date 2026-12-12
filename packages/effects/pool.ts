@@ -5,7 +5,7 @@
 //
 //   effect{handler, target, comp, kind, touched, before, state, attempts, at,
 //          generation, error, next, version, lease_owner, lease_token,
-//          lease_expiry}
+//          lease_expiry, resource}
 //
 // A commit writes one row for each run it owes, inside its own transaction,
 // whichever process wrote it: a crash after the commit cannot lose a run,
@@ -108,6 +108,7 @@
 import type {
   Access,
   Actor,
+  Below,
   Bundle,
   Comp,
   Eid,
@@ -148,6 +149,7 @@ import type { Write } from './write.ts'
 import { HOLD, LEASE, leaseEid, sleep, take } from './lease.ts'
 import { asked, type Perform, perform, retryOf } from './perform.ts'
 import { callRun } from './invocation.ts'
+import { capacity } from './capacity.ts'
 import { finishedRun } from './cleanup.ts'
 import { available, except, firstPending, ready } from './ready.ts'
 import { lagging, SAY, seconds, SHOWN, WORKER } from './worker.ts'
@@ -226,7 +228,7 @@ export type Attempt = {
    * until the worker leaves: a failure after that is thrown, and the run goes
    * back to the pool with the tries it has left. */
   retry?: <T>(body: () => Promise<T>) => Promise<T>
-  /** Aborts when the worker that started the run leaves the pool. The run
+  /** Aborts when the worker leaves the pool or loses its resource claim. The run
    * still goes to its end under its claim, so a handler that only waits on
    * something going on without it (a command, a process) may answer early. */
   leaving?: AbortSignal
@@ -450,6 +452,7 @@ type Held = Run & {
   token: string
   attempts: number
   expiry: number
+  lost?: AbortController
   run: Promise<void>
 }
 
@@ -555,9 +558,12 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let freely = opts.free ?? (<T>(write: () => Promise<T>) => write())
   // Shared workers release their claims on every ending. A single-owner
   // store never writes claim fields, even when draining a legacy row.
-  let free = opts.singleOwner
-    ? {}
-    : { lease_owner: null, lease_token: null, lease_expiry: null }
+  let free = opts.singleOwner ? {} : {
+    lease_owner: null,
+    lease_token: null,
+    lease_expiry: null,
+    resource: null,
+  }
 
   // Compare and set: the patch lands only if the row's claim and attempt count
   // are still the ones read — the graph's own precondition, riding on the
@@ -568,6 +574,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       [EFFECT]: {
         ...(opts.singleOwner ? {} : {
           lease_token: token(was.lease_token ?? null),
+          ...was.resource
+            ? { lease_expiry: token(was.lease_expiry ?? null) }
+            : {},
         }),
         attempts: token(was.attempts ?? null),
       },
@@ -590,9 +599,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // derives from it, so it is written through storage alone (@yaks/graph
   // `book`). Through `apply()` a claim was stamped `created` and moved to
   // another archetype, eleven rows on the platform tracker where one does.
-  let swap = (g: Access, eid: Eid, was: Comp, patch: Comp) =>
+  let swap = (g: Access, eid: Eid, was: Comp, patch: Comp, below?: Below) =>
     landed(async () =>
-      (await g.book([changing(eid, was, patch)])).includes(eid)
+      (await g.book([changing(eid, was, patch)], undefined, below)).includes(
+        eid,
+      )
     )
   // A finished run's row leaves under the same guard, erased.
   let drop = (g: Access, eid: Eid, was: Comp) =>
@@ -630,6 +641,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       token: row.lease_token as string,
       attempts: Number(row.attempts),
       expiry: Date.parse(String(row.lease_expiry)),
+      lost: row.resource && !opts.singleOwner
+        ? new AbortController()
+        : undefined,
       run: Promise.resolve(),
     }
     let tries = held.attempts
@@ -649,7 +663,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     // A success puts the count back at this attempt, the first: only a run
     // that has failed before has anything to write.
     let attempt: Attempt = {
-      leaving: loop?.signal,
+      leaving: held.lost && loop
+        ? AbortSignal.any([held.lost.signal, loop.signal])
+        : held.lost?.signal ?? loop?.signal,
       last: () => tries >= limit(s),
       defer: (delay, reason) => {
         if (!Number.isFinite(delay) || delay <= 0) {
@@ -823,8 +839,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         running.delete(eid)
         ran++
         ends.count(clock())
-        if (saturated && member && opts.defer) opts.nudge?.()
-        if (full || s?.effect?.fifo) nap?.abort()
+        let shared = s?.effect?.resource
+        if (member && (shared || saturated && opts.defer)) opts.nudge?.()
+        if (full || shared || s?.effect?.fifo) nap?.abort()
       })
     running.set(eid, held)
     return held.run
@@ -855,7 +872,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let due = async (g: Access, budget = page): Promise<Pass> => {
     let now = clock()
     let started: Promise<void>[] = []
-    let claims: { eid: Eid; row: Comp; mine: Comp }[] = []
+    type Claim = { eid: Eid; row: Comp; mine: Comp }
+    let claims: Claim[] = []
+    let limited: (Claim & { below: Below })[] = []
     let reserved = 0, progressed = false
     full = false
     let slots = ctx.slots().filter((s) => s.effect && s.run)
@@ -909,6 +928,14 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     if (!found.length && ![...first.values()].some(Boolean)) {
       return { started, more: false, progressed }
     }
+    let resources = slots.some((s) => s.effect?.resource)
+      ? await capacity(
+        g,
+        slots,
+        now,
+        opts.singleOwner ? running.values() : undefined,
+      )
+      : undefined
     let eligible = (row: Comp) =>
       (!row.waiting || row.waiting != waiting.get(String(row.handler))) &&
       !(Date.parse(String(row.next)) > now) &&
@@ -982,9 +1009,19 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let mine = {
         attempts: cut ? attempts : attempts + 1,
         ...row.next ? { next: null } : {},
+        ...row.resource ? { resource: null } : {},
         ...claim(),
       }
-      claims.push({ eid, row, mine })
+      let available = resources?.get(s.id)
+      if (available) available.left--
+      if (available?.below) {
+        limited.push({
+          eid,
+          row,
+          mine: { ...mine, resource: available.key },
+          below: available.below,
+        })
+      } else claims.push({ eid, row, mine })
       admitting++
       reserved++
     }
@@ -1006,6 +1043,10 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         let name = names[next % names.length]
         next = (next + 1) % names.length
         if (drained.has(name)) continue
+        if (!disabled.has(name) && (resources?.get(name)?.left ?? 1) <= 0) {
+          drained.add(name)
+          continue
+        }
         // One candidate, then the next handler's, not the rest of this backlog.
         if (first.has(name)) {
           drained.add(name)
@@ -1058,6 +1099,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         reserved--
         started.push(start(g, eid, { ...row, ...mine }))
       }
+      for (let c of limited) {
+        if (await swap(g, c.eid, c.row, c.mine, c.below)) begin(c)
+      }
       if (claims.length == 1) {
         let c = claims[0]
         if (await swap(g, c.eid, c.row, c.mine)) begin(c)
@@ -1107,11 +1151,17 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let now = clock()
     for (let [eid, held] of running) {
       if (held.expiry - now > hold / 2) continue
+      // Once a resource claim expires another run can take its slot, even
+      // when nobody takes this particular run. Do not revive that claim.
+      if (held.lost && (held.expiry <= now || held.lost.signal.aborted)) {
+        held.lost.abort()
+        continue
+      }
       let expiry = now + hold
       let was = { lease_token: held.token, attempts: held.attempts }
       if (await swap(g, eid, was, { lease_expiry: stamp(expiry) })) {
         held.expiry = expiry
-      }
+      } else held.lost?.abort()
     }
   }
 
@@ -1258,7 +1308,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let rows: Bundle[] = []
     for (let s of ctx.slots()) {
       if (s.kind != 'started' || !s.run) continue
-      let ours = immediate && !disabled.has(s.id) && limit(s) > 0 &&
+      let ours = immediate && !s.effect?.resource && !disabled.has(s.id) &&
+        limit(s) > 0 &&
         mine.length < page && room(mine.length)
       let eid = mint()
       let row: Comp = {
@@ -1374,7 +1425,20 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let at = Infinity
     let other: string[] = []
     let live = [...running.keys()]
+    let resources = slots.some((s) => s.effect?.resource)
+      ? await capacity(
+        g,
+        slots,
+        now,
+        opts.singleOwner ? running.values() : undefined,
+      )
+      : undefined
     for (let name of names) {
+      let room = resources?.get(name)
+      if (room && room.left <= 0) {
+        at = Math.min(at, room.expiry)
+        continue
+      }
       if (!handled(name)?.effect?.fifo) {
         other.push(name)
         continue
@@ -1484,7 +1548,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         let deferred = typeof opts.defer == 'function'
           ? opts.defer(s.id)
           : opts.defer
-        let ours = !deferred && !s.effect?.fifo && !!s.run &&
+        let ours = !deferred && !s.effect?.fifo && !s.effect?.resource &&
+          !!s.run &&
           mine.length < page &&
           room(mine.length)
         let row: Comp = {

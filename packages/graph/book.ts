@@ -12,7 +12,12 @@ import type { Vocab } from '@yaks/vocab'
 import { type Bundle, comps, dead, type Eid } from './bundle.ts'
 import { Refused } from './errors.ts'
 import { preconditions } from './guard.ts'
-import type { Storage } from './storage.ts'
+import { type And, and, limit } from '@yaks/query'
+import type { Storage, Tx } from './storage.ts'
+
+/** A condition on the transaction's snapshot. The batch writes nothing
+ * when the number of matches already reaches this count. */
+export type Below = { query: And; count: number }
 
 /** Write these entities in one storage transaction, each named with its
  * `$was` and only where it still holds what that says (./guard.ts): a bundle
@@ -23,6 +28,7 @@ export let book = (
   vocab: Vocab,
   bundles: Bundle[],
   reader = vocab,
+  below?: Below,
 ): Eid[] | Promise<Eid[]> => {
   for (let b of bundles) {
     for (let k of Object.keys(b)) {
@@ -37,7 +43,7 @@ export let book = (
   // What the guards read, and no more.
   let read = [...new Set(bundles.flatMap((b) => Object.keys(b.$was ?? {})))]
     .filter((c) => vocab.comp(c))
-  return storage.tx((tx) =>
+  let write = (tx: Tx) =>
     after(tx.get(eids, read), (found) => {
       let standing = new Set(
         found.filter((b) => !dead(b)).map((b) => b.entity.eid),
@@ -61,5 +67,14 @@ export let book = (
           ),
       )
     })
+  if (!below) return storage.tx(write)
+  let { query, count } = below
+  if (count <= 0) return []
+  let q = and(...query.clauses, limit(count))
+  return storage.tx((tx) =>
+    after(
+      tx.read(q, { unordered: true }, []),
+      (rows) => rows.length < count ? write(tx) : [],
+    )
   )
 }

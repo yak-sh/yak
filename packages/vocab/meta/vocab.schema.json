@@ -970,6 +970,16 @@
           "type": "object",
           "description": "Arguments for the owed effect. $name reads a value bound by the match."
         },
+        "resource": {
+          "description": "Maximum concurrent runs across all workers and handlers sharing this key.",
+          "type": "object",
+          "properties": {
+            "key": { "type": "string", "minLength": 1 },
+            "slots": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["key", "slots"],
+          "additionalProperties": false
+        },
         "fifo": {
           "type": "boolean",
           "description": "For commit-triggered effects, work only the oldest pending run."

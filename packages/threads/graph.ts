@@ -59,7 +59,7 @@ export let serve = (port: Port, graph: Access): PortLink =>
         case 'apply':
           return graph.apply(...args as [Bundle[], WriteOpts?])
         case 'book':
-          return graph.book(...args as [Bundle[]])
+          return graph.book(...args as Parameters<Access['book']>)
         case 'outside.read':
           return graph.outside.read(...args as [Taken, ReadOpts?])
         case 'outside.get':

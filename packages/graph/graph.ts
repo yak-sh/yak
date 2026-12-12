@@ -142,7 +142,7 @@ import {
   reached,
 } from './gather.ts'
 import { guard } from './guard.ts'
-import { book } from './book.ts'
+import { type Below, book } from './book.ts'
 import { mutate, rejoin } from './mutate.ts'
 import { unchanged } from './unchanged.ts'
 import { ordered } from './ordered.ts'
@@ -506,8 +506,13 @@ export type Graph = {
    * patched, and nothing is created. For rows nothing refers to and nothing
    * derives from, such as an effect's run (@yaks/effects pool.ts). A changed
    * `$was` throws {@link Stale}, as `apply()` does. → the eids written: one
-   * already gone is not. */
-  book: (bundles: Bundle[], reader?: Vocab) => Eid[] | Promise<Eid[]>
+   * already gone is not. With `below`, write only while the given query
+   * matches fewer than the given count, checked in that same transaction. */
+  book: (
+    bundles: Bundle[],
+    reader?: Vocab,
+    below?: Below,
+  ) => Eid[] | Promise<Eid[]>
   /** The graph's branches, where its host gives them ({@link
    * Options.branches}). A read or write naming one (`branch`) runs on that
    * branch's graph. */
@@ -2018,8 +2023,14 @@ export let graph = (opts: Options): Graph => {
     ...branchReads(main, on),
     apply,
     admit: (bundles, o) => apply(bundles, { ...o, check: true }, true),
-    book: (bundles, reader) =>
-      book(storage, vocab, keep(canonical.bundles(bundles)), reader),
+    book: (bundles, reader, below) =>
+      book(
+        storage,
+        vocab,
+        keep(canonical.bundles(bundles)),
+        reader,
+        below && { ...below, query: canonical.query(below.query) },
+      ),
     ...branches ? { branches } : {},
   }
   let views = namespaceViews(g)

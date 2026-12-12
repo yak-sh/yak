@@ -66,6 +66,8 @@ export type EffectDecl = {
   /** For commit-triggered effects, work only the oldest pending run, or the
    * one its handler's rank puts first (@yaks/effects `ranked`). */
   fifo?: boolean
+  /** Maximum concurrent claims on this resource across handlers and workers. */
+  resource?: { key: string; slots: number }
   /** what it does, in one line */
   description?: string
 }
@@ -83,6 +85,7 @@ export let effectsIn = (input: VocabDoc | VocabDoc[]): EffectDecl[] => {
   let docs = Array.isArray(input) ? input : [input]
   let out: EffectDecl[] = []
   let seen = new Set<string>()
+  let resources = new Map<string, number>()
   for (let doc of docs) {
     for (let [name, entry] of Object.entries(doc.$defs ?? {})) {
       if (entry?.effect !== true) continue
@@ -113,6 +116,24 @@ export let effectsIn = (input: VocabDoc | VocabDoc[]): EffectDecl[] => {
         !Array.isArray(entry.args)
       ) {
         decl.args = entry.args as Record<string, unknown>
+      }
+      if (entry.resource !== undefined) {
+        let { key, slots } = (entry.resource ?? {}) as NonNullable<
+          EffectDecl['resource']
+        >
+        if (
+          typeof key != 'string' || !key || !Number.isSafeInteger(slots) ||
+          slots < 1
+        ) {
+          throw new Error(
+            `effect '${name}' needs a resource key and positive integer slots`,
+          )
+        }
+        if (resources.has(key) && resources.get(key) != slots) {
+          throw new Error(`conflicting slot counts for resource '${key}'`)
+        }
+        resources.set(key, slots)
+        decl.resource = { key, slots }
       }
       if (entry.start === true) decl.start = true
       if (entry.fifo === true && !decl.start) decl.fifo = true

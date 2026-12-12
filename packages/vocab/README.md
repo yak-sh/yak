@@ -1016,8 +1016,8 @@ equal(effectsIn(doc), [{
 
 Effect declarations carry `created` and `removed` component lists, `changed`
 component or property lists, `match`, `start`, `active`, `target`, `eligible`,
-`option`, `tries`, `idempotent` and `fifo`. At least one of `created`,
-`changed`, `removed`, `match` or `start` must owe work.
+`option`, `tries`, `idempotent`, `resource` and `fifo`. At least one of
+`created`, `changed`, `removed`, `match` or `start` must owe work.
 [@yaks/effects](../effects/README.md) defines their execution;
 [@yaks/graph](../graph/README.md#rules) executes rules. These loaders read
 declarations without parsing queries or running either kind of work.

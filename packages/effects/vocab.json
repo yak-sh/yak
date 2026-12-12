@@ -13,6 +13,7 @@
       "wire": false,
       "index": [
         ["handler", "state", "at"],
+        ["resource", "lease_expiry"],
         [
           "handler",
           "state",
@@ -152,6 +153,12 @@
           "type": "string",
           "stamped": true,
           "description": "the code version its latest attempt started on, where the host names one: resumed under another, a deploy cut the attempt off and it runs again as the same attempt; under the same one, its process crashed and that spends an attempt"
+        },
+        "resource": {
+          "$id": "urn:uuid:e00c4b5a-8169-4bc6-8f9b-d3c34d38c56e",
+          "type": "string",
+          "stamped": true,
+          "description": "the shared resource occupied for the duration of this claim"
         },
         "lease_owner": {
           "$id": "urn:uuid:a60afb70-7a6d-4177-b555-a17a50262929",

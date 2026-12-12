@@ -233,6 +233,7 @@ export let released = (
               'lease_owner',
               'lease_token',
               'lease_expiry',
+              'resource',
             ])]
           ),
         ],

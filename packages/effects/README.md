@@ -406,6 +406,12 @@ await fx.stop()
 equal(fx.running(), [])
 ```
 
+An effect with `resource: { key: 'transcriber', slots: 2 }` waits in the pool
+until one of two slots is available. All handlers naming that key share those
+slots across workers on the graph. Use the same count for each. An active claim
+holds a slot until release or expiry. Waiting spends no attempt and leaves other
+handlers free to run. A single-owner host counts its running handlers locally.
+
 A worker joining the pool claims runs its own commits owe and starts them after
 commit. `defer: true` leaves those runs for `work`. A `defer` function receives
 the handler name and selects which runs wait for `work`. How many runs go at

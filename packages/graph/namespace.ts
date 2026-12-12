@@ -418,7 +418,12 @@ export let namespaceViews = (base: Graph): Graph['in'] => {
           ),
           show,
         ),
-      book: (bs) => base.book(keep(bs), vocab()),
+      book: (bs, _, below) =>
+        base.book(
+          keep(bs),
+          vocab(),
+          below && { ...below, query: into().query(below.query) },
+        ),
     }
     views.set(key, wrap)
     return wrap
