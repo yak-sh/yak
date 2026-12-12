@@ -1,0 +1,111 @@
+import { assertRejects } from '@std/assert'
+import { addressOf, gathered, objectBlobs } from '@yaks/blob'
+import { uploading } from '@yaks/blob/browser'
+import { png } from '@yaks/blob/png'
+import { sha256 } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
+import { referenceProbe } from '@yaks/platform/reference-probe'
+import { equal, test } from '@yaks/testing'
+import { blobPrefix } from './blob-key.ts'
+import { app, space } from './directory-fixture.ts'
+import type { Images } from './env.ts'
+import { modelInputs } from './model-inputs.ts'
+import { privateImages } from './private-images.ts'
+
+let context = { app: app(), space: space() }
+let scope = blobPrefix(context.space, context.app)
+let { bucket, artifacts, fetch } = referenceProbe(scope)
+let upload = uploading(async (path, init) =>
+  (await fetch('/pay/references/' + sha256('draft') + '/' + path, init)).json()
+)
+let photo = new Uint8Array(await png(1, 1, Uint8Array.of(0, 255, 0, 255)))
+let { attachment } = await upload(new Blob([photo], { type: 'image/png' }), {
+  parts: true,
+})
+let art = await png(1, 1, Uint8Array.of(255, 0, 0, 255))
+let address = await addressOf(art)
+await objectBlobs(bucket, scope).put(address, art)
+artifacts.set(address, { address, media_type: 'image/png', size: art.length })
+let compact = Uint8Array.from(
+  atob('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=='),
+  (c) => c.charCodeAt(0),
+)
+let entries = [address, attachment].map((artifact) => ({
+  entity: { eid: artifact },
+  attachment: { artifact, audience: 'model' },
+}))
+let read = (budget: number, approved = true, output = compact) => {
+  let images: Images = {
+    input: (stream) => ({
+      transform() {
+        return this
+      },
+      async output() {
+        equal(await gathered({ stream }), art)
+        return { response: () => new Response(output) }
+      },
+    }),
+  }
+  let get = (ids: string[]) =>
+    Promise.resolve(ids.map((eid) => ({
+      entity: { eid },
+      artifact: artifacts.get(eid)!,
+    })))
+  let model = Object.assign(() => Promise.reject(), {
+    reads: { 'image/png': 1024, 'image/webp': 1024 },
+  })
+  if (approved) {
+    privateImages({
+      provider: identityEid('provider', ['openai']),
+      model,
+      name: 'vision',
+    })
+  }
+  return modelInputs({
+    app: null,
+    context,
+    graph: { get },
+    env: { BLOBS: bucket, IMAGES: images },
+  }, budget)(entries, [], { session: 'proof', model, name: 'vision' })
+}
+let small = photo.length + compact.length
+
+test('only the oversized set gets a smaller copy of the art, preserving the private photo and order', async () => {
+  let items = await read(small)
+  equal([...items.keys()], [address, attachment])
+  for (
+    let [id, bytes, mediaType] of [
+      [address, compact, 'image/webp'],
+      [attachment, photo, 'image/png'],
+    ] as const
+  ) {
+    equal(items.get(id), [{
+      kind: 'image',
+      label: 'Reference image',
+      bytes,
+      mediaType,
+    }])
+  }
+  equal((await read(photo.length + art.length)).get(address), [
+    {
+      kind: 'image',
+      label: 'Reference image',
+      bytes: art,
+      mediaType: 'image/png',
+    },
+  ])
+})
+
+test('fitting a reference set still requires a private model and checks the result', async () => {
+  await assertRejects(
+    () => read(small, false),
+    Error,
+    'private photo processing',
+  )
+  await assertRejects(() => read(small - 1), Error, 'exceed')
+  await assertRejects(
+    () => read(small, true, Uint8Array.of(1)),
+    Error,
+    'Unsupported',
+  )
+})

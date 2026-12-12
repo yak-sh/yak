@@ -239,8 +239,11 @@ budget. Omit `sending.input` to use its default size.
 For reference-based generation or editing, use the same
 [image attachments](#image-input-vision-models) as a vision transcript. GPT
 Image accepts up to 16 PNG, JPEG or WebP references, at most 14 MiB each and 20
-MiB together through the app transcript. Generated output attachments remain for
-display until explicitly attached to a later request with `audience: 'model'`.
+MiB together through the app transcript. If the set exceeds 20 MiB, the store
+can send smaller WebP copies of large generated images to fit that limit. The
+stored images and private order photos stay unchanged. Generated output
+attachments remain for display until explicitly attached to a later request with
+`audience: 'model'`.
 
 Reference requests reserve a finite cost estimate from the same space budget.
 The provider's measured text, image input and output usage settles once, even if
