@@ -307,6 +307,10 @@ test('OpenAI keeps replies to anchor on, and marks when their prefix expires, wh
   ])
   assertEquals(await sent({}, { key: 'own' }), ['r1', true, 'r1', expires])
   assertEquals(
+    await sent({}, { key: 'own', store: false }),
+    [undefined, false, undefined, null],
+  )
+  assertEquals(
     await sent({}, { key: 'own', gateway: { account: 'a', id: 'g' } }),
     ['r1', true, 'r1', expires],
   )

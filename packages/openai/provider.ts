@@ -97,6 +97,8 @@ export type Options = {
   images?: ImageOptions | false
   /** offer hosted web search (default on, unless `HARNESS_WEB=0`) */
   web?: boolean
+  /** Disable Responses storage, including continuation by response ID. */
+  store?: false
   /** allow acknowledged Responses calls to be recovered after a disconnect */
   background?: boolean
   /** Reuse a Worker WebSocket for saved Responses continuations. */
@@ -227,16 +229,10 @@ export let providers = (
   let auth = authOf(lent, options)
   let textKey = () => options.textKey ?? options.key
   let imageKey = () => options.key
-  // OpenAI's own API keeps each reply (`store`), so the next request sends
-  // only what followed it and names it (`previous_response_id`): on a key,
-  // or through the AI Gateway to OpenAI. The Codex backend a ChatGPT grant
-  // reaches keeps nothing, and another endpoint (`base`) may not either, so
-  // through those the conversation is sent whole.
-  let store = options.base
-    ? false
-    : base
-    ? true
-    : !!(textKey() || fromEnv(auth.env))
+  // OpenAI can count input tokens whether or not responses are stored.
+  // A custom endpoint or ChatGPT grant offers neither capability here.
+  let count = !options.base && !!(base || textKey() || fromEnv(auth.env))
+  let store = count && options.store !== false
   // OpenAI's own API keeps a cached prefix for at least its documented
   // model's retention, so each reply records when its prefix expires, and a session
   // sends the instructions it cached until then. Nothing documents a lifetime
@@ -275,6 +271,7 @@ export let providers = (
           scope: lent.scope,
           hold: lent.hold,
           store,
+          count,
           retention,
         })
       ),
@@ -289,7 +286,7 @@ export let providers = (
       ...options.background ? { retrieve: true } : {},
       info: true,
       // OpenAI's own API counts a request's input, anchored history and all.
-      ...store ? { count: true as const } : {},
+      ...count ? { count: true as const } : {},
       reads,
     },
   )

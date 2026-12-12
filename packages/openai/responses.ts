@@ -47,6 +47,8 @@ export let OPENAI_COMP = 'openai'
 /** How the model is reached. */
 export type Options = Omit<ResponseOptions, 'credentials'> & RunOptions & {
   credential: () => Credential | Promise<Credential>
+  /** The endpoint supports input token counts even for stateless calls. */
+  count?: boolean
   /** Provider component used for acknowledgements, marks and private receipts. */
   provider?: string
   /** Retry a rejected credential once with a fresh bearer. */
@@ -401,8 +403,7 @@ export let responses = (opts: Options): Model => {
     converts: true as const,
     list,
     info,
-    // Only OpenAI's own API, which keeps replies, counts input.
-    ...opts.store
+    ...(opts.count ?? opts.store)
       ? { count: (req: Request) => client.count(wired(opts, req), req.signal) }
       : {},
     vocab: openaiDoc,
