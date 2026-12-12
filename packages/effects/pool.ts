@@ -763,6 +763,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           )
           attempt.perform = perform({
             clock: time,
+            leaving: attempt.leaving,
             wait,
             tries: limit(chosen),
             report: (err) =>

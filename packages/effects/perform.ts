@@ -53,6 +53,7 @@ export type Perform = <T>(action: Action<T>) => Promise<Outcome<T> | undefined>
 
 type Context = {
   clock: Clock
+  leaving?: AbortSignal
   wait: (count: number) => number
   tries: number
   report: (error: unknown) => void
@@ -112,7 +113,10 @@ let failure = (
 
 export let perform =
   (ctx: Context): Perform => async <T>(action: Action<T>) => {
-    let { previous, signal, timeout, backoff } = action
+    let { previous, timeout, backoff } = action
+    let signal = action.signal && ctx.leaving
+      ? AbortSignal.any([action.signal, ctx.leaving])
+      : action.signal ?? ctx.leaving
     let now = () => ctx.clock.now()
     let start = now()
     let due = Date.parse(previous?.next ?? '')
