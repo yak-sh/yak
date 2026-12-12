@@ -31,18 +31,18 @@ the editor’s `custom_books` list and notifies hello@printbound.net.
 [Making a picture book](../../.claude/skills/printbound-redraw/SKILL.md) covers
 writing, illustration, corrections and publishing a prepared edition.
 
-Photo orders require an OpenAI project with Zero Data Retention. The editor sets
-`OPENAI_ZDR_API_KEY` in the local vault or environment. Once configured, an
-editor enables photo checkout with `.custom_photos.ready=true` in the app store.
-The printer sandbox skips the editor setting. Both environments also check the
-platform’s private project before accepting uploads or opening payment. Astra
-uses that project when the conversation contains photos. The customer can view
-the originals in the private conversation. A signed-in editor can retrieve them
+Photo orders use the platform’s customer OpenAI project with data sharing off.
+An editor enables photo checkout with `.custom_photos.ready=true` in the app
+store. The printer sandbox skips the editor setting. Both environments check
+that the platform can process private photos before accepting uploads or opening
+payment. Astra and the editor use the same platform project for conversations
+and generations that contain or describe photos. The customer can view the
+originals in the private conversation. A signed-in editor can retrieve them
 through the paid brief until approval or refund queues deletion. Unused uploads
 expire after 30 days. Sending a photo in chat starts its own 30-day deadline.
 Reopening a draft with expired photos invites replacement. The saved
-conversation and any later order still use the private project because the story
-may describe what was in the photos.
+conversation and any later order still use the same platform route because the
+story may describe what was in the photos.
 
 The customer’s checkout link shows that preview. Requesting fixes puts the book
 back on the editor’s list for one revision. Only approval of the current edition

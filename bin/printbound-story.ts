@@ -1,4 +1,10 @@
-import { accountHome, type Item, type Model } from '@yaks/model'
+import {
+  accountHome,
+  type Item,
+  type Model,
+  type Reply,
+  type Request,
+} from '@yaks/model'
 import { subscription } from '@yaks/openai/provider'
 
 let direction =
@@ -6,11 +12,15 @@ let direction =
 let manuscript =
   'Return only the title and the words of the book, divided into numbered pages. Aim for 32 pages unless asked otherwise.'
 
-export let story = async (
-  write: Model,
+export type Calls<I = Item> = (
+  input: Omit<Request, 'items'> & { items: (I | Item)[] },
+) => Promise<Reply>
+
+export let story = async <I = Item>(
+  write: Calls<I>,
   idea: string,
   format = manuscript,
-  photos: Item[] = [],
+  photos: (Item | I)[] = [],
 ) => {
   if (!idea.trim()) throw Error('Give the writer a book idea.')
   let { items, cut } = await write({
@@ -25,7 +35,9 @@ export let story = async (
   let text = items.filter((i) => i.kind == 'assistant').map((i) => i.text).join(
     '\n\n',
   )
-  if (cut || !text.trim()) throw Error('The writer returned no complete story.')
+  if (cut || !text.trim()) {
+    throw Error('The writer returned no complete story.')
+  }
   return text
 }
 

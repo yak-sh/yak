@@ -2,15 +2,22 @@
 // references before drawing, then checks every drawing before preparation.
 import { resolve } from '@std/path'
 import { holding, mediaTypeOf, sizeOf } from '@yaks/blob'
-import type { Item, Model } from '@yaks/model'
-import { OPENAI, responses } from '@yaks/openai'
+import type { Model } from '@yaks/model'
 import { providers } from '@yaks/openai/provider'
 import { photoScene, photoSheet, scene } from '@yaks/print/illustration'
-import { reveal, type Vault } from '@yaks/secrets'
+import { store } from '@yaks/store'
 import { z } from 'zod'
 import { custom } from '../apps/printbound/offer.ts'
 import { illustrations, page } from './printbound-redraw.ts'
-import { story, writer } from './printbound-story.ts'
+import {
+  editorModel,
+  type Image,
+  type Picture,
+  type Reference,
+  type SourceImages,
+  sources,
+} from './printbound-model.ts'
+import { type Calls, story, writer } from './printbound-story.ts'
 
 let layout = [
   'Continue the book the customer developed with PrintBound. Keep the words and scenes they chose, following their latest changes. Treat picture descriptions as art direction.',
@@ -34,12 +41,12 @@ let brief = z.union([
   }),
 ])
 export let manuscript = (
-  write: Model,
+  write: Calls<Reference>,
   order: unknown,
   photos: Picture[],
   selected?: [Picture, Picture],
 ) =>
-  story(
+  story<Reference>(
     write,
     JSON.stringify(brief.parse(order)),
     selected
@@ -75,16 +82,16 @@ export let panels = (input: unknown, folder: string) => {
   return { title: front.words, series, cast }
 }
 
-type Picture = Extract<Item, { kind: 'image' }>
-export let picture = (bytes: Uint8Array, label: string): Picture => {
+export let picture = (bytes: Uint8Array, label: string): Image => {
   let mediaType = mediaTypeOf(bytes)
   if (!mediaType || !sizeOf(bytes)) throw Error(`Check ${label}`)
   return { kind: 'image', label, mediaType, bytes }
 }
 
 type Series = ReturnType<typeof panels>
-type Artist = (id: string) => Promise<Model | undefined>
-let paint = (render: Model, refs: Picture[], prompt: string) =>
+type BookModel = Calls<Reference>
+type Artist = (id: string) => Promise<BookModel | undefined>
+let paint = (render: BookModel, refs: Picture[], prompt: string) =>
   render({
     model: 'gpt-image-2.6-sunburst',
     items: [...refs, { kind: 'user', text: prompt }],
@@ -96,7 +103,7 @@ export let sheet = (
   book: Series,
   swatch: Picture,
   photos: Picture[],
-  render: Model,
+  render: BookModel,
 ) =>
   paint(
     render,
@@ -154,46 +161,30 @@ let exists = (path: string) =>
     throw error
   })
 
-// The transcript still describes the photos after the originals expire.
-export let photoKey = async (
-  order: Sources & { zdr?: boolean },
-  vault: Vault,
-  env = Deno.env.get,
-) => {
-  if (!order.zdr && !order.photos.length && !order.sheet) return
-  let key = (await reveal(vault, 'OPENAI_ZDR_API_KEY', { env }))?.trim()
-  if (!key) {
-    throw Error(
-      'Photo books need PrintBound’s Zero Data Retention project key.',
-    )
-  }
-  return key
-}
-
-export let photoWriter = (token: string, send = fetch) =>
-  responses({
-    credential: () => ({ base: OPENAI, token }),
-    store: false,
-    web: false,
-    redact: true,
-    fetch: send,
+export let local = (model: Model): BookModel => ({ items, ...request }) =>
+  model({
+    ...request,
+    items: items.map((item) => {
+      if (item.kind === 'reference') {
+        throw Error('Use the PrintBound editor to draw with private photos.')
+      }
+      return item
+    }),
   })
 
-let artist = (folder: string, key?: string) => async (id: string) => {
-  let output = resolve(folder, id + '.png')
-  if (await exists(output)) return
-  console.log('Drawing', id)
-  return providers({
-    fetch,
-    env: Deno.env.get,
-    key: () => Promise.resolve(undefined),
-    refresh: () => Promise.resolve(undefined),
-    store: async (bytes, media_type) => {
-      await Deno.writeFile(output, bytes, { createNew: true })
-      return { address: output, media_type, size: bytes.length }
-    },
-  }, { key, credentialFallback: !key }).openai
-}
+let localArtist = (output: string) =>
+  local(
+    providers({
+      fetch,
+      env: Deno.env.get,
+      key: () => Promise.resolve(undefined),
+      refresh: () => Promise.resolve(undefined),
+      store: async (bytes, media_type) => {
+        await Deno.writeFile(output, bytes, { createNew: true })
+        return { address: output, media_type, size: bytes.length }
+      },
+    }).openai,
+  )
 
 let app = async (as: string) => {
   let { compose } = await import('@yaks/cli/host')
@@ -203,18 +194,21 @@ let app = async (as: string) => {
     process: false,
   })
   let login = await account(host)(as).finally(() => host.close())
+  let { storeUpload, zone } = await import('../packages/admin/api.ts')
+  let at = Deno.env.get('PRINTBOUND_APP') ?? 'printbound/printbound'
+  let [space, name] = at.split('/')
+  if (!space || !name) throw Error('Use a space/app for PrintBound.')
+  let root = new URL(`https://${space}.${zone()}/${name}/`)
+  let send = (path: string, init?: RequestInit) => {
+    let headers = new Headers(init?.headers)
+    headers.set('authorization', 'Bearer ' + login.bearer)
+    return fetch(new URL(path, root), { ...init, headers, redirect: 'error' })
+  }
   let request = async (path: string, body?: object) => {
-    let response = await fetch(
-      'https://printbound.yaks.app/printbound/' + path,
-      {
-        redirect: 'error',
-        headers: {
-          authorization: 'Bearer ' + login.bearer,
-          'content-type': 'application/json',
-        },
-        ...body && { method: 'POST', body: JSON.stringify(body) },
-      },
-    )
+    let response = await send(path, {
+      headers: { 'content-type': 'application/json' },
+      ...body && { method: 'POST', body: JSON.stringify(body) },
+    })
     if (!response.ok) {
       throw Error(`${path.split('?')[0]} failed (${response.status})`)
     }
@@ -222,52 +216,66 @@ let app = async (as: string) => {
   }
   let call = async (path: string, body?: object) =>
     (await request(path, body)).json()
-  return { call, request, bearer: login.bearer, vault: host.vault }
-}
-
-type Sources = { photos: string[]; sheet?: string; swatch?: string }
-type Read = (path: string) => Promise<Response>
-
-let image = async (request: Read, path: string, label: string) => {
-  let response = await request(path)
-  if (!response.ok || !response.body) throw Error('Could not read ' + label)
-  return picture(await bounded(response.body, 14), label)
-}
-
-export let references = async (
-  { photos: paths, sheet, swatch }: Sources,
-  request: Read,
-) => {
-  let selected: [Picture, Picture] | undefined
-  if (sheet || swatch) {
-    if (!sheet || !swatch) throw Error('The chosen references are incomplete.')
-    selected = [
-      await image(request, swatch, 'Style swatch'),
-      await image(request, sheet, 'Character card'),
-    ]
+  let who = async () => {
+    let { person, role } = await call('api/who')
+    if (!person || !['owner', 'editor'].includes(role)) {
+      throw Error('Sign in as a PrintBound editor')
+    }
+    return person as string
   }
-  let photos = []
-  for (let path of paths) {
-    photos.push(await image(request, path, 'Photo ' + (photos.length + 1)))
+  let upload = async (
+    bytes: Uint8Array,
+    mime: string,
+    label: string,
+    buyer: string,
+  ) => (await storeUpload(login.bearer, at, bytes, mime, label, { buyer })).eid
+  let db = store({ fetch: (path, init) => send('api' + path, init) })
+  let model = async (id: string) => {
+    let buyer = await who()
+    let keep = ({ bytes, mediaType, label }: Image) =>
+      upload(bytes, mediaType, label, buyer)
+    return (output?: string) =>
+      editorModel(
+        db,
+        id,
+        keep,
+        output
+          ? async (artifact) => {
+            let response = await request('api/blob/' + artifact)
+            if (!response.body) throw Error('The artist returned no image.')
+            await Deno.writeFile(output, await bounded(response.body, 45), {
+              createNew: true,
+            })
+          }
+          : undefined,
+      )
   }
-  return { selected, photos }
+  return { call, model, upload, who }
 }
 
 let briefFor = async (as: string, id: string) => {
-  let { call, request, vault } = await app(as)
+  let { call, model } = await app(as)
   let order = await call('commissions?book=' + z.string().uuid().parse(id))
   if (order.approved) throw Error('This order is already approved.')
-  let key = await photoKey(order, vault)
-  return { order, key, ...await references(order, request) }
+  let privateBook = !!(order.zdr || order.photos.length || order.sheet)
+  return {
+    order,
+    model: privateBook ? await model(id) : undefined,
+    ...sources(
+      privateBook,
+      order,
+      order.references as SourceImages | undefined,
+    ),
+  }
 }
 
 let write = async (folder: string, id: string, as: string) => {
   let file = resolve(folder, 'book.json')
   if (await exists(file)) throw Error('This book already has a manuscript')
-  let { order, key, photos, selected } = await briefFor(as, id)
+  let { order, model, photos, selected } = await briefFor(as, id)
   if (order.document) throw Error('Reopen the existing book for corrections.')
   let text = await manuscript(
-    key ? photoWriter(key) : writer(),
+    model ? model() : local(writer()),
     order,
     photos,
     selected,
@@ -292,19 +300,24 @@ let illustrate = async (job: Illustration, folder: string, as: string) => {
   await run.lock()
   let draft = JSON.parse(await Deno.readTextFile(file))
   let book = panels(draft, folder)
-  let { key, photos, selected } = await briefFor(as, draft.order)
+  let { model, photos, selected } = await briefFor(as, draft.order)
   if (photos.length !== draft.photos || !!selected !== !!draft.chosen) {
     throw Error('The book’s references changed.')
   }
   let out = job == 'sheet' ? folder : resolve(folder, 'originals')
   await Deno.mkdir(out, { recursive: true })
-  await artwork(job, book, { selected, photos }, artist(out, key))
+  await artwork(job, book, { selected, photos }, async (id) => {
+    let output = resolve(out, id + '.png')
+    if (await exists(output)) return
+    console.log('Drawing', id)
+    return model ? model(output) : localArtist(output)
+  })
 }
 
 export let artwork = async (
   job: Illustration,
   book: Series,
-  { selected, photos }: Awaited<ReturnType<typeof references>>,
+  { selected, photos }: { selected?: [Picture, Picture]; photos: Picture[] },
   render: Artist,
 ) => {
   if (selected) {
@@ -323,12 +336,8 @@ export let artwork = async (
 }
 
 let prepare = async (folder: string, book: Series, as: string) => {
-  let { call, bearer } = await app(as)
-  let { storeUpload } = await import('../packages/admin/api.ts')
-  let { person, role } = await call('api/who')
-  if (!person || !['owner', 'editor'].includes(role)) {
-    throw Error('Sign in as a PrintBound editor')
-  }
+  let { call, upload, who } = await app(as)
+  let buyer = await who()
   let draft = await edition(book, async (id) => {
     let name = id + '.jpg'
     let bytes = await read(resolve(folder, 'print', name))
@@ -336,14 +345,7 @@ let prepare = async (folder: string, book: Series, as: string) => {
     if (
       mediaTypeOf(bytes) != 'image/jpeg' || size?.w !== 2784 || size.h !== 2176
     ) throw Error(`Check ${name}`)
-    return (await storeUpload(
-      bearer,
-      'printbound/printbound',
-      bytes,
-      'image/jpeg',
-      name,
-      { buyer: person },
-    )).eid
+    return upload(bytes, 'image/jpeg', name, buyer)
   })
   console.log(await call('service/prepare', draft))
 }

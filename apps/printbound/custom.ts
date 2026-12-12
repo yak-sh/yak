@@ -354,8 +354,14 @@ export let commissions = async (
   if (!row.print_commission?.paid) throw new InputError('Payment is pending.')
   if (document) return publish(ports, row, identifier(document))
   let { sheet, swatch, ...brief } = row.custom_book.brief
+  let references = !row.print_commission.document &&
+      (brief.photos.length || sheet && swatch) &&
+      ['paid', 'restored'].includes(await sale(ports.store, row) ?? '')
+    ? { photos: brief.photos, ...sheet && swatch && { sheet, swatch } }
+    : undefined
   return {
     ...brief,
+    ...references && { references },
     ...!row.print_commission.document && sheet && swatch && {
       sheet: `commissions?book=${id}&sheet=1`,
       swatch: `commissions?book=${id}&swatch=1`,

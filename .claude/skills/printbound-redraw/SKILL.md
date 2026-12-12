@@ -14,15 +14,13 @@ Work in a private directory per order. From the repo, list paid work and
 set `id` to the order named in PrintBound’s notification. Use the PrintBound
 editor’s saved yak account.
 
-For photo orders, keep a scoped `OPENAI_ZDR_API_KEY` in the editor’s local
-vault for a project with
-[Zero Data Retention](https://developers.openai.com/api/docs/guides/your-data)
-and training data sharing off. Set `.custom_photos.ready=true` in PrintBound
-only once that project is available for writing and drawing. The commands
-fetch the originals into memory for each step. Keep photos out of local files
-and chats. Photo conversations stay on this project after the originals
-expire. For books that never used photos, the writer uses Codex and the
-illustrator uses PrintBound’s scoped `OPENAI_API_KEY`.
+Photo orders use the platform’s customer OpenAI project for writing and
+illustration. Enable `.custom_photos.ready=true` in PrintBound once data sharing
+is off for that project. The editor commands send artifact references to the
+platform and the platform reads the originals for each call. Keep the photo
+files out of local folders and chats. Photo conversations stay on this route
+after the originals expire. For books that never used photos, the writer uses
+Codex and the illustrator uses PrintBound’s scoped `OPENAI_API_KEY`.
 
 ```sh
 export PRINTBOUND_EDITOR=jeff

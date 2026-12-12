@@ -58,7 +58,7 @@
     "custom_photos": {
       "component": true,
       "type": "object",
-      "description": "The editor has a private OpenAI project with Zero Data Retention for reference photos.",
+      "description": "Enable reference photos once data sharing is off for the platform’s customer OpenAI project.",
       "readers": "editor",
       "writers": "editor",
       "properties": { "ready": { "type": "boolean" } }

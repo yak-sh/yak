@@ -227,6 +227,14 @@ test('paid briefs are private and only the corrected edition goes to human revie
     }).then((r) => r.json())
   let work = await read()
   equal(work.zdr, true)
+  equal(
+    (await visit(at, { headers: { ...editor, 'x-yak-role': 'viewer' } }))
+      .status,
+    403,
+  )
+  ok(work.references.sheet)
+  ok(work.references.swatch)
+  equal(work.references.photos.length, 1)
   equal(work.conversation, [{ role: 'user', body: brief.idea }, {
     role: 'assistant',
     body: brief.answer,
@@ -265,7 +273,9 @@ test('paid briefs are private and only the corrected edition goes to human revie
   equal((await visit(source, { headers: editor })).status, 403)
   equal((await discard()).status, 200)
   equal((await retrieve()).status, 404)
-  equal((await read()).photos, [])
+  let approved = await read()
+  equal(approved.photos, [])
+  equal(approved.references, undefined)
   let [order] = await db.query<{ print_order: { document: string } }>(
     '.print_order',
   )

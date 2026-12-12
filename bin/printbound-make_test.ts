@@ -1,20 +1,18 @@
-import { assertRejects } from '@std/assert'
-import type { Model } from '@yaks/model'
-import { ramVault } from '@yaks/secrets'
 import { equal, ok, test, throws } from '@yaks/testing'
+import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { providers } from '@yaks/openai/provider'
 import {
   artwork,
   draw,
   edition,
+  local,
   manuscript,
   panels,
-  photoKey,
-  photoWriter,
   picture,
-  references,
   sheet,
 } from './printbound-make.ts'
+import { editorModel, type Reference, sources } from './printbound-model.ts'
+import type { Calls } from './printbound-story.ts'
 
 let png =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG7cAAAAASUVORK5CYII='
@@ -75,142 +73,123 @@ test('the paid writer gets the sample pages and revisions in order', async () =>
   })
 })
 
-test('the editor keeps photo conversations private after their originals expire', async () => {
-  let vault = ramVault()
-  let expired = { photos: [], zdr: true }
-  let ordinary = (name: string) =>
-    name === 'OPENAI_API_KEY' ? 'general' : undefined
-  equal(await photoKey({ photos: [] }, vault, ordinary), undefined)
-  for (
-    let order of [expired, { photos: ['photo'] }, {
+test('the editor cannot substitute a missing private original or chosen sheet', () => {
+  throws(() =>
+    sources(true, { photos: ['first', 'second'] }, {
+      photos: [mint()],
+    }), 'The book’s references are unavailable.')
+  throws(() =>
+    sources(true, { photos: [], sheet: 'chosen' }, {
       photos: [],
-      sheet: 'chosen',
-    }]
-  ) {
-    await assertRejects(() => photoKey(order, vault, ordinary))
-  }
-  equal(
-    await photoKey(
-      expired,
-      vault,
-      (name) => name === 'OPENAI_ZDR_API_KEY' ? 'private' : 'general',
-    ),
-    'private',
-  )
+      sheet: mint(),
+    }), 'The chosen references are incomplete.')
 })
 
-test('photo orders keep the writer on the private project without stored responses', async () => {
-  let key = await photoKey(
-    { photos: ['photo'] },
-    ramVault(),
-    (name) => name === 'OPENAI_ZDR_API_KEY' ? 'private' : 'general',
-  )
-  if (!key) throw Error('Missing the photo project key')
-  let writer = photoWriter(key, (url, init) => {
-    equal(String(url), 'https://api.openai.com/v1/responses')
-    equal(new Headers(init?.headers).get('authorization'), 'Bearer private')
-    let body = JSON.parse(String(init?.body))
-    equal(body.store, false)
-    ok(JSON.stringify(body.input).includes(png))
-    let events = [
-      {
-        type: 'response.output_item.done',
-        item: {
-          type: 'message',
-          content: [{ type: 'output_text', text: 'Story' }],
-        },
-      },
-      {
-        type: 'response.completed',
-        response: { id: 'book', model: body.model, status: 'completed' },
-      },
-    ]
-    return Promise.resolve(
-      new Response(
-        events.map((event) => 'data: ' + JSON.stringify(event) + '\n\n').join(
-          '',
-        ),
-      ),
-    )
-  })
-  equal(
-    await manuscript(writer, { recipient: 'Nell', details: 'A mitten.' }, [
-      sample('Photo 1'),
-    ]),
-    'Story',
-  )
-})
-
-test('unavailable private photos stop drawing instead of falling back to a partial set', async () => {
-  await assertRejects(
-    () =>
-      references({ photos: ['first', 'second'] }, (path) =>
-        Promise.resolve(
-          path === 'first'
-            ? new Response(sample(path).bytes.slice())
-            : new Response(null, { status: 403 }),
-        )),
-    Error,
-    'Could not read Photo 2',
-  )
-})
-
-test('the writer and final pages use the customer’s chosen revision and original photos', async () => {
+test('the paid writer and artist use the platform model with the chosen sheet and originals', async () => {
+  let book = mint(), swatch = mint(), sheet = mint(), photo = mint()
   let order = {
     conversation: [{ role: 'user', body: 'Keep the striped coat.' }],
     photos: ['photo'],
     swatch: 'sample',
     sheet: 'second sheet',
   }
-  let source = (path: string) =>
-    new Uint8Array([...sample(path).bytes, path.length])
-  let { selected, photos } = await references(
-    order,
-    (path) => Promise.resolve(new Response(source(path))),
-  )
-  if (!selected) throw Error('Missing the chosen sheet')
-  let saved: Uint8Array[][] = []
-  let render: Model = ({ model, items }) => {
-    saved.push(
-      items.filter((item) => item.kind == 'image').map((item) => item.bytes),
-    )
-    return Promise.resolve({
-      id: 'page',
-      model,
-      items: [{ kind: 'assistant', text: JSON.stringify(script) }],
-    })
+  let refs = sources(true, order, { photos: [photo], swatch, sheet })
+  if (!refs.selected) throw Error('Missing the chosen sheet')
+  let generated = mint()
+  let kept: string[] = []
+  let saved: Bundle[][] = []
+  let db = {
+    guarded: (rows: Bundle[]) => {
+      saved.push(rows)
+      return Promise.resolve(true)
+    },
+    query: <T>(q: string) => {
+      if (q.startsWith('.entity.eid=')) return Promise.resolve([])
+      ok(q.includes(`.output.source=${saved.at(-1)!.at(-1)!.entity.eid}`))
+      return Promise.resolve([{
+        content: { body: JSON.stringify(script) },
+        attachment: { artifact: generated },
+      }] as T[])
+    },
   }
-  let text = await manuscript(render, order, photos, selected)
-  let chosen = panels(JSON.parse(text), '/book')
-  let artist = (id: string) =>
-    Promise.resolve(id === '1' || id === 'card' ? render : undefined)
-  await artwork('sheet', chosen, { selected, photos }, artist)
-  await artwork('draw', chosen, { selected, photos }, artist)
-  equal(saved, [
-    [order.sheet, ...order.photos].map(source),
-    [order.swatch, order.sheet, ...order.photos].map(source),
-  ])
-  await assertRejects(
-    () =>
-      references(order, (path) =>
-        Promise.resolve(
-          path === order.sheet
-            ? new Response(null, { status: 403 })
-            : new Response(source(path)),
-        )),
-    Error,
-    'Character card',
+  let keep = () => Promise.reject(Error('The original must stay in the app'))
+  let written = await manuscript(
+    editorModel(db, book, keep),
+    order,
+    refs.photos,
+    refs.selected,
   )
+  let parsed = panels(JSON.parse(written), '/book')
+  let artist = (id: string) =>
+    Promise.resolve(
+      id === '1'
+        ? editorModel(db, book, keep, (id) => {
+          kept.push(id)
+          return Promise.resolve()
+        })
+        : undefined,
+    )
+  await artwork('sheet', parsed, refs, artist)
+  await artwork('draw', parsed, refs, artist)
+  equal(
+    saved.map((rows) =>
+      rows.flatMap((row) =>
+        row.attachment ? [(row.attachment as Comp).artifact] : []
+      )
+    ),
+    [
+      [sheet, photo],
+      [swatch, sheet, photo],
+    ],
+  )
+  let [writing, drawing] = saved.map((rows) => rows.at(-1)!)
+  equal(writing.using, {
+    provider: 'openai',
+    model: 'gpt-6.3-astra',
+    zdr: true,
+  })
+  equal(drawing.using, {
+    provider: 'openai',
+    model: 'gpt-image-2.6-sunburst',
+    zdr: true,
+  })
+  equal((drawing.sending as Comp).input, {
+    size: '2784x2176',
+    quality: 'max',
+    output_format: 'png',
+  })
+  equal(kept, [generated])
+})
+
+test('a photo conversation with expired originals still uses the private writer', async () => {
+  let order = {
+    conversation: [{ role: 'user', body: 'A kitten calls for a kite.' }],
+    photos: [],
+  }
+  let refs = sources(true, order)
+  let saved: Bundle[] = []
+  let write = editorModel(
+    {
+      guarded: (rows: Bundle[]) => {
+        saved = rows
+        return Promise.resolve(true)
+      },
+      query: <T>() =>
+        Promise.resolve([{ content: { body: JSON.stringify(script) } }] as T[]),
+    },
+    mint(),
+    () => Promise.reject(Error('No artwork to upload')),
+  )
+  await manuscript(write, order, refs.photos, refs.selected)
+  ok(saved.every((row) => !row.attachment))
+  equal((saved.at(-1)?.using as Comp).zdr, true)
 })
 
 test('the sheet, scenes and title draw from the same originals while the motif takes only the swatch', async () => {
   let style = sample('Style'), card = sample('Card')
-  let { photos } = await references(
-    { photos: ['cat', 'den'] },
-    (path) => Promise.resolve(new Response(sample(path).bytes.slice())),
-  )
+  let photos = [sample('cat'), sample('den')]
   let saved: string[] = []
-  let artist = (id: string): Model => ({ model, items, input }) => {
+  let artist = (id: string): Calls<Reference> => ({ model, items, input }) => {
     let expected = id == 'back'
       ? [style]
       : id == 'sheet'
@@ -246,38 +225,40 @@ test('one print-quality pass from the two fixed references, resuming past comple
     [sample('Style swatch'), sample('Character card')],
     (id) =>
       Promise.resolve(
-        id === '1' ? undefined : providers({
-          env: (name) => name === 'OPENAI_API_KEY' ? 'test' : undefined,
-          key: () => Promise.resolve(undefined),
-          refresh: () => Promise.resolve(undefined),
-          fetch: (url, init) => {
-            let body = JSON.parse(String(init?.body))
-            equal(String(url), 'https://api.openai.com/v1/images/edits')
-            equal([body.model, body.quality, body.size, body.n], [
-              'gpt-image-2.6-sunburst',
-              'max',
-              '2784x2176',
-              1,
-            ])
-            equal(body.images.length, id == 'back' ? 1 : 2)
-            ok(!body.prompt.includes(page.source))
-            if (id == 'front') ok(body.prompt.includes(script.front.words))
-            else if (id == 'back') ok(body.prompt.includes(script.back))
-            else ok(body.prompt.includes(script.pages[Number(id) - 1].words))
-            return Promise.resolve(Response.json({
-              data: [{ b64_json: png }],
-              usage: { output_tokens: 42 },
-            }))
-          },
-          store: (bytes, media_type) => {
-            saved.push(id)
-            return Promise.resolve({
-              address: id,
-              size: bytes.length,
-              media_type,
-            })
-          },
-        }).openai,
+        id === '1' ? undefined : local(
+          providers({
+            env: (name) => name === 'OPENAI_API_KEY' ? 'test' : undefined,
+            key: () => Promise.resolve(undefined),
+            refresh: () => Promise.resolve(undefined),
+            fetch: (url, init) => {
+              let body = JSON.parse(String(init?.body))
+              equal(String(url), 'https://api.openai.com/v1/images/edits')
+              equal([body.model, body.quality, body.size, body.n], [
+                'gpt-image-2.6-sunburst',
+                'max',
+                '2784x2176',
+                1,
+              ])
+              equal(body.images.length, id == 'back' ? 1 : 2)
+              ok(!body.prompt.includes(page.source))
+              if (id == 'front') ok(body.prompt.includes(script.front.words))
+              else if (id == 'back') ok(body.prompt.includes(script.back))
+              else ok(body.prompt.includes(script.pages[Number(id) - 1].words))
+              return Promise.resolve(Response.json({
+                data: [{ b64_json: png }],
+                usage: { output_tokens: 42 },
+              }))
+            },
+            store: (bytes, media_type) => {
+              saved.push(id)
+              return Promise.resolve({
+                address: id,
+                size: bytes.length,
+                media_type,
+              })
+            },
+          }).openai,
+        ),
       ),
   )
   equal(saved, [
