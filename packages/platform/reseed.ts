@@ -3,9 +3,15 @@
 // said, what this seed says, and what the store holds now. A value the seed
 // changed moves where the store still holds the previous seed's value; a
 // value a person changed since stays theirs, and is named so whoever released
-// can see what the seed did not carry. Pure: the host reads the live rows and
-// applies the patches.
-import type { Bundle } from '@yaks/graph'
+// can see what the seed did not carry. Sowing reads named references and live
+// rows for the merge. The release transaction applies its patches.
+import {
+  type Bundle,
+  type Graph,
+  isAlias,
+  minted,
+  substitute,
+} from '@yaks/graph'
 import { same } from '@yaks/fp'
 
 /** A seed row the release left as a person changed it: its eid and each
@@ -114,3 +120,50 @@ export let reseeded = (
 
 let pick = (v: Record<string, unknown>, keys: Record<string, unknown>) =>
   Object.fromEntries(Object.keys(keys).map((k) => [k, v[k]]))
+
+type SeedGraph = Pick<Graph, 'get' | 'named' | 'vocab'>
+
+// A seed can name a reference by name while the store holds its eid. Compare
+// them in the same form, leaving unresolved names for write admission.
+let addressed = (graph: SeedGraph, ...seeds: Bundle[][]) => {
+  let names = new Set<string>()
+  for (let row of seeds.flat()) {
+    for (let [component, values] of Object.entries(comps(row))) {
+      for (let [property, value] of Object.entries(values ?? {})) {
+        if (
+          typeof value == 'string' && !isAlias(value) && !minted(value) &&
+          graph.vocab.prop(component, property)?.category == 'ref'
+        ) names.add(value)
+      }
+    }
+  }
+  let at = graph.named([...names])
+  if (at instanceof Promise) {
+    throw new Error('a staged seed must read synchronously')
+  }
+  return seeds.map((seed) => substitute(seed, graph.vocab, at))
+}
+
+/** What a seed writes in its release transaction. On a first seeding,
+ * existing fixed rows stay theirs, including tombstones. A bare spine from
+ * a draft preview's branch still takes the release's seed. */
+export let sowing = (
+  graph: SeedGraph,
+  bundles: Bundle[],
+  previous?: Bundle[],
+): Reseeded => {
+  let ids = bundles.flatMap((row) => fixed(row) ?? [])
+  let held = graph.get(ids)
+  if (held instanceof Promise) {
+    throw new Error('a staged seed must read synchronously')
+  }
+  let live = new Map(held.map((row) => [row.entity.eid, row]))
+  if (!previous) {
+    return {
+      bundles: bundles.filter((row) => empty(comps(live.get(row.entity?.eid)))),
+      left: [],
+    }
+  }
+  let [was, next] = addressed(graph, previous, bundles)
+  return reseeded(was, next, live)
+}

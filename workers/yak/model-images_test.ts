@@ -1,12 +1,15 @@
 import { assertAlmostEquals, assertEquals } from '@std/assert'
 import { cleanup, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
+import { KERNEL } from '@yaks/platform/meta'
 import { objectBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { vale } from './models-probe.ts'
 import { blobPrefix } from './blob-key.ts'
+import { meta } from './speaks.ts'
 
 let imagePosts: { url: string; body: Record<string, unknown> }[] = []
 let referencePng =
@@ -77,7 +80,7 @@ let imageTurn = (
     entity: { eid: crypto.randomUUID() },
     entry: { session, seq: 3 },
     content: { body: 'Draw the next story page' },
-    using: { provider: 'openai', model: 'gpt-image-2.6-flare' },
+    using: { model: 'gpt-image' },
     sending: { input: { quality: 'low', size: '1024x1024' } },
   },
 ]
@@ -95,6 +98,7 @@ test(
     await imageApp.settled()
     assertEquals(imagePosts.length, 1)
     assertEquals(imagePosts[0].url.endsWith('/images/edits'), true)
+    assertEquals(imagePosts[0].body.model, 'gpt-image-2.6-sunburst')
     assertEquals(imagePosts[0].body.images, [{
       image_url: 'data:image/png;base64,' + referencePng,
     }, { image_url: 'data:image/png;base64,' + uploadPng }])
@@ -115,6 +119,24 @@ test(
       (await imageApp.spent()).meter!.models,
       (10 * 5 + 10_000 * 8 + 823 * 30) / 1e6,
     )
+    let next = 'gpt-image-2.7-sunburst'
+    let price = { input: 9, image_input: 2, output: 24 }
+    await meta(imageApp.env).apply([{
+      entity: { eid: identityEid('model', [next]) },
+      model: { name: next, vendor: 'openai' },
+      price,
+    }], KERNEL)
+    let newer = await imageApp.send(
+      '/apply',
+      imageTurn(crypto.randomUUID(), reference.address, upload.address),
+    )
+    assertEquals(newer.status, 200, await newer.text())
+    await imageApp.settled()
+    assertEquals(imagePosts[1].body.model, next)
+    assertAlmostEquals(
+      (await imageApp.spent()).meter!.models,
+      (10 * (5 + 9) + 10_000 * (8 + 2) + 823 * (30 + 24)) / 1e6,
+    )
     // Knowing another app's address cannot read its pixels. An artifact row
     // alone grants no access outside the executing app's scoped blob store.
     let missing = crypto.randomUUID()
@@ -126,7 +148,7 @@ test(
     let denied = await imageApp.send('/apply', rows)
     assertEquals(denied.status, 200, await denied.text())
     await imageApp.settled()
-    assertEquals(imagePosts.length, 1)
+    assertEquals(imagePosts.length, 2)
     assertEquals(
       (await imageApp.read(`.entry.session=${missing} .refusal`)).length,
       1,

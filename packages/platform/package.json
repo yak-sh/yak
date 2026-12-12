@@ -358,6 +358,7 @@
     "./operator-safety": "./operator-safety.ts",
     "./operator-words": "./operator-words.ts",
     "./operator-model": "./operator-model.ts",
+    "./app-models": "./app-models.ts",
     "./operator-images": "./operator-images.ts",
     "./operator-machine": "./operator-machine.ts",
     "./operator-decisions": "./operator-decisions.ts",

@@ -623,6 +623,10 @@ export let serving: Config = {
     '@yaks/openrouter',
     openai('OPENAI_API_KEY', false, 'OPENAI_MODELS_KEY'),
     vertex,
+    {
+      use: '@yaks/anthropic',
+      with: { key: { secret: 'ANTHROPIC_API_KEY' }, web: false },
+    },
   ],
 }
 

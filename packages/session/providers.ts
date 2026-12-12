@@ -173,7 +173,7 @@ export let providerResolver = (
       }
     }
     let wrapped: Model = Object.assign(async (req: Parameters<Model>[0]) => {
-      let listing = await describe()
+      let listing = req.listing ?? await describe()
       // Retention is read at dispatch, not at startup or completion. The
       // answer's explicit expiry wins; a row naming no retention leaves the
       // expiry to the provider's own mark, which knows its documented lifetime
@@ -209,7 +209,7 @@ export let providerResolver = (
           executor: {
             ...executor,
             submit: async (call, req) => {
-              listing = await describe()
+              listing = req.listing ?? await describe()
               // Metadata is free preparation; pricing must survive a Store restart
               // so settlement can weigh a provider that does not report dollars.
               if (listing) {

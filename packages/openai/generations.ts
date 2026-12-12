@@ -10,6 +10,7 @@ import {
   mediaRoom,
   type MediaStore,
   ModelError,
+  type Price,
   receivedMedia,
   recoveredMedia,
   type Reply,
@@ -25,12 +26,8 @@ import { dataUrl } from './media.ts'
 // (developers.openai.com, guides/image-generation#calculating-costs).
 let STEPS = { low: 16, medium: 24, high: 48, xhigh: 64, max: 96 }
 let SCALE: Record<string, number> = { low: 4.2, medium: 3.3 }
-let FAMILIES: Record<string, Record<string, number>> = {
-  'gpt-image-2.5': STEPS,
-  'gpt-image-2.6': STEPS,
-}
-// Dollars per million tokens, the same for both families (pricing page).
-let PRICE = { text: 5, image: 8, output: 30 }
+// The tariff for pinned models without a catalogue entry on the request.
+let PRICE: Price = { input: 5, image_input: 8, output: 30 }
 // The largest image either family makes: 8,294,400 pixels, square.
 let LARGEST = 2880
 let FORMATS = ['png', 'jpeg', 'webp']
@@ -45,11 +42,12 @@ let OPTIONS = [
   'complexity',
 ]
 
-let family = (model: string) =>
-  Object.keys(FAMILIES).find((f) => model == f || model.startsWith(f + '-'))
+let version = (model: string) =>
+  /^gpt-image-(\d+(?:\.\d+)*)(?:-|$)/.exec(model)?.[1]
 
 /** Whether `model` is a GPT Image model this adapter prices. */
-export let image = (model: string): boolean => !!family(model)
+export let image = (model: string): boolean =>
+  Number(version(model)?.split('.')[0]) >= 2
 
 /** What OpenAI's calculator says one image of `width` by `height` at
  * `quality` makes, in output tokens. */
@@ -59,13 +57,13 @@ export let imageTokens = (
   height: number,
   quality: string,
 ): number => {
-  let base = FAMILIES[family(model)!][quality]
+  let base = STEPS[quality as keyof typeof STEPS]
   let long = Math.max(width, height), short = Math.min(width, height)
   let s = base / (long / short), whole = Math.floor(s)
   let side = s - whole == 0.5 ? whole + whole % 2 : Math.round(s)
   let tiles = width >= height ? base * side : side * base
   let tokens = Math.ceil(tiles * (2e6 + width * height) / 4e6)
-  return family(model) == 'gpt-image-2.6'
+  return version(model) != '2.5'
     ? Math.round(tokens * (SCALE[quality] ?? 1))
     : tokens
 }
@@ -163,7 +161,7 @@ let settings = (req: Request): Record<string, unknown> => {
     )
   }
   let quality = input.quality ?? 'auto'
-  if (quality != 'auto' && !(String(quality) in FAMILIES[family(req.model)!])) {
+  if (quality != 'auto' && !Object.hasOwn(STEPS, String(quality))) {
     throw new ModelError(
       'bad_request',
       `No ${quality} quality for ${req.model}`,
@@ -197,9 +195,11 @@ export let imageQuote = (
     let { w, h } = sizeOf(item.bytes)!
     return sum + imageTokens(req.model, w, h, 'max')
   }, 0)
-  let dollars = (text * PRICE.text +
-    2 * imageTokens(req.model, width, height, quality) * PRICE.output +
-    input * PRICE.image) / 1e6
+  let price = req.listing?.price ?? PRICE
+  let dollars = (text * price.input +
+    2 * imageTokens(req.model, width, height, quality) *
+      (price.image_output ?? price.output) +
+    input * (price.image_input ?? price.input)) / 1e6
   return dollars <= remaining ? { dollars, tokens: 0 } : null
 }
 
@@ -210,7 +210,10 @@ type Usage = {
 
 /** What an Image API answer cost: its text and image input and all its
  * output, at the published rates. */
-export let imageCost = (usage: Usage | undefined): number => {
+export let imageCost = (
+  usage: Usage | undefined,
+  price: Price = PRICE,
+): number => {
   let { text_tokens = 0, image_tokens = 0 } = usage?.input_tokens_details ?? {}
   let output = usage?.output_tokens
   if (
@@ -220,8 +223,9 @@ export let imageCost = (usage: Usage | undefined): number => {
   ) {
     throw new ModelError('media_cost', 'The image answer reported no usage')
   }
-  return (text_tokens * PRICE.text + image_tokens * PRICE.image +
-    output! * PRICE.output) / 1e6
+  return (text_tokens * price.input +
+    image_tokens * (price.image_input ?? price.input) +
+    output! * (price.image_output ?? price.output)) / 1e6
 }
 
 /** How an image model is listed: image out, at its image rates. */
@@ -229,7 +233,7 @@ export let imageListed = (name: string): Listed => ({
   name,
   label: name,
   modalities: ['image'],
-  price: { input: PRICE.image, output: PRICE.output },
+  price: PRICE,
 })
 
 export type Generations = {
@@ -345,7 +349,7 @@ export let generations = (options: Generations) => {
       model: req.model,
       input: recorded(body, req),
       response: answer,
-      cost: imageCost(answer.usage),
+      cost: imageCost(answer.usage, req.listing?.price),
       costReported: false,
     }
     await receivedMedia(req, receipt, options.receipts)

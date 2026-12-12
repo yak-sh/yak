@@ -30,7 +30,12 @@ export let catalogue = (now: number): Listed[] => [
     context: 131_072,
     output: 65_536,
     modalities: ['image'],
-    price: { input: 1.50, output: 7.50, cached: 0.15 },
+    price: {
+      input: 1.50,
+      output: 7.50,
+      cached: 0.15,
+      image_output: IMAGE_OUTPUT_PRICE,
+    },
   },
 ]
 

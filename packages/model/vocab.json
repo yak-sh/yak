@@ -336,6 +336,16 @@
           "type": "number",
           "description": "dollars per million output tokens, reasoning included"
         },
+        "image_input": {
+          "$id": "urn:uuid:3d02c2fc-1b54-4777-bb96-79b549926f0c",
+          "type": "number",
+          "description": "dollars per million image input tokens, where distinct from the ordinary input rate"
+        },
+        "image_output": {
+          "$id": "urn:uuid:1c3d07fc-e465-48c6-b7d0-98e40b5c2499",
+          "type": "number",
+          "description": "dollars per million image output tokens, where distinct from the ordinary output rate"
+        },
         "cached": {
           "$id": "urn:uuid:d4021148-ecdb-4676-a1b3-9bcb51b8f48d",
           "type": "number",

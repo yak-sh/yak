@@ -298,6 +298,8 @@ export type Request = {
    * call is included in the final reply. */
   onCall?: (call: ToolCall) => void
   model: string
+  /** The host's catalogue entry when it resolves a family to a release. */
+  listing?: Listed
   /** The directory of the account a provider that runs a local CLI signs it
    * in with (`account{home}`, {@link accountHome}); the CLI's own account in
    * the host's environment where absent. Other providers ignore it. */

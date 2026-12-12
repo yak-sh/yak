@@ -1,7 +1,13 @@
 import type { Client } from '@yaks/client/replica'
-import { type Bundle, type Eid, isFieldOp, type Reduced } from '@yaks/graph'
+import {
+  type Bundle,
+  type Comp,
+  type Eid,
+  isFieldOp,
+  type Reduced,
+} from '@yaks/graph'
 import { composed, comps, dead } from '@yaks/graph/bundle'
-import { isAlias, mint } from '@yaks/graph/identity'
+import { isAlias, mint, minted } from '@yaks/graph/identity'
 import { type Clock, same } from '@yaks/fp'
 import { type Fetch, type Frame, type SyncOpts, WriteRefused } from '@yaks/sync'
 import { stringify } from '@yaks/vocab/wire'
@@ -18,6 +24,15 @@ type Engine = typeof import('./_client-replica.js')
 
 let replicaModule = (): Promise<Engine> =>
   import(new URL(CLIENT_MODULES.replica, import.meta.url).href)
+
+// The model catalogue belongs to the store. A name may first get its entity
+// there when the request is written, before any browser has a row for it.
+let modelNamed = ({ using }: Bundle) => {
+  let { model, provider } = (using as Comp | undefined) ?? {}
+  return [model, provider].some((value) =>
+    typeof value == 'string' && !minted(value)
+  )
+}
 
 type Options = {
   url: string
@@ -448,7 +463,7 @@ export let appClient = (opts: Options) => {
               optimistic: (key == null || !page.wire!.pending().some((entry) =>
                 entry.key === key
               )) &&
-                !bundles.some((b) => isAlias(b.entity.eid)),
+                !bundles.some((b) => isAlias(b.entity.eid) || modelNamed(b)),
             })
         ),
       )

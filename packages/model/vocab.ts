@@ -53,6 +53,8 @@ export type Usage = {
 export type Price = {
   input: number
   output: number
+  image_input?: number
+  image_output?: number
   cached?: number
   cache_write?: number
   cache_write_1h?: number

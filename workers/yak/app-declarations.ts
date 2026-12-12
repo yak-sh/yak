@@ -1,11 +1,10 @@
 // An app's declaration slots and serving pointer. The host supplies atomic
 // storage and graph binding; deciding what a request stages or selects is
 // independent of a Durable Object and its installation duties.
-import type { Actor, Bundle, Graph } from '@yaks/graph'
+import type { Actor, Bundle } from '@yaks/graph'
 import { json, readBody } from '@yaks/api'
 import { ACCEPTED } from '@yaks/platform/door'
 import { appDoc, grew, unlent, unmixed, unsaid } from './vocab.ts'
-import { type Left, reseeded } from '@yaks/platform/reseed'
 
 type Word = 'vocab' | 'uses' | 'tools'
 type Read = (key: string) => string | null
@@ -60,48 +59,6 @@ export let redeclared = (
   ))
   return grew(was, next, rows)
 }
-
-// The rows a store holds for these bundles' fixed eids, read synchronously:
-// a seed is staged and selected inside one transaction.
-let held = (graph: Graph, bundles: Bundle[]): Bundle[] => {
-  let ids = bundles.map((b) => b.entity?.eid)
-    .filter((id) => typeof id == 'string' && !id.startsWith('$'))
-  let rows = graph.get(ids)
-  if (rows instanceof Promise) {
-    throw new Error('a staged seed must read synchronously')
-  }
-  return rows
-}
-
-/** A fixed seed row already present, including a tombstone, stays its owner's.
- * A bare spine holds nothing and is nobody's: it is what main keeps of an
- * entity a draft preview's branch made (@yaks/sqlite branches), and the seed
- * the preview wrote there is the same row the release now seeds live. */
-let unseeded = (graph: Graph, bundles: Bundle[]): Bundle[] => {
-  let kept = new Set(
-    held(graph, bundles)
-      .filter((b) => Object.keys(b).some((c) => c != 'entity'))
-      .map((b) => b.entity.eid),
-  )
-  return bundles.filter((b) => !kept.has(b.entity?.eid))
-}
-
-/** What a seed writes: on a store's first seeding, every row it does not
- * already hold; on a store seeded before (`previous`, the seed it last took),
- * the rows the seed changed where the store still holds what the previous one
- * said, and the rows left because a person changed them since (T-6780). */
-export let sowing = (
-  graph: Graph,
-  bundles: Bundle[],
-  previous?: Bundle[],
-): { bundles: Bundle[]; left: Left[] } =>
-  previous
-    ? reseeded(
-      previous,
-      bundles,
-      new Map(held(graph, bundles).map((b) => [b.entity.eid, b])),
-    )
-    : { bundles: unseeded(graph, bundles), left: [] }
 
 /** The seed a store last took from `from` (an app seeding into this store, or
  * this store's own app where none is named), or undefined where it never took

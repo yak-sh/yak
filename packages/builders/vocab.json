@@ -478,9 +478,8 @@
         },
         "model": {
           "type": "string",
-          "description": "the model to build with instead of the configured one",
-          "short": "m",
-          "ref": "model"
+          "description": "the model to build with instead of the configured one. Hosted yaks apps also accept a family name such as astra or gpt-image",
+          "short": "m"
         },
         "template": {
           "type": "string",

@@ -139,7 +139,7 @@ let otherwise = async (graph: Graph, eid: string, kind: string) => {
  * entity; a read may still ask about a missing or deleted durable eid.
  */
 export let resolved = async (
-  tool: NamedTool,
+  tool: Pick<NamedTool, 'scope' | 'inputSchema' | 'readOnly'>,
   args: Args,
   graph: Graph,
 ): Promise<Args> => {

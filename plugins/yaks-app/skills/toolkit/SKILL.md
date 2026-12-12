@@ -331,8 +331,8 @@ part draws which control.
   from @yaks/maps, in the app's own colours, and place_find for where a place is
 - [memory](https://yaks.app/docs/memory.md): store_memory_save and
   store_memory_recall, the person's words verbatim
-- [models](https://yaks.app/docs/models.md): calling AI models from an app, with
-  the answers written as rows
+- [models](https://yaks.app/docs/models.md): calling AI models by family or
+  version from an app
 - [notes](https://yaks.app/docs/notes.md): NOTES.md, the notes an app keeps for
   the agents that work on it
 - [photos](https://yaks.app/docs/photos.md): folder uploads, face boxes,

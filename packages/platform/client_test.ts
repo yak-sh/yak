@@ -17,7 +17,7 @@ import * as engine from './_client-replica.js'
 import { appClient } from './app-client.ts'
 import { appOutbox } from './app-outbox.ts'
 import { wordsOf } from './client-words.ts'
-import { morph, store } from './client.js'
+import { modelFamilies, morph, store } from './client.js'
 
 test('a sandboxed page can recover its outbox without asking who is signed in', async () => {
   let globals = { origin: 'null', indexedDB: {} }
@@ -719,6 +719,45 @@ test('the store loads its uploads on demand and binds them to the app and owner'
     equal(requests[0].headers.get('x-yak-upload-owner'), 'photographer')
   } finally {
     app.close()
+  }
+})
+
+test('the app client sends a selected model family or a pinned version to the store', async () => {
+  let requested: string[] = []
+  let page = store(new URL('https://writing.test/journal/api/'), {
+    clock: clock(),
+    events: new EventTarget(),
+    fetch: async (url, init) => {
+      if (url.pathname.endsWith('/who')) {
+        return Response.json({ person: 'writer', writeOwner: true })
+      }
+      if (url.pathname.endsWith('/vocab.json')) {
+        return Response.json([{
+          $defs: {
+            model: { component: true, properties: {} },
+            using: {
+              component: true,
+              properties: { model: { type: 'string', ref: 'model' } },
+            },
+          },
+        }])
+      }
+      equal(url.pathname, '/journal/api/apply')
+      let { entities } = await new Request(url, init).json() as {
+        entities: { using: { model: string } }[]
+      }
+      requested.push(...entities.map(({ using }) => using.model))
+      return Response.json({ ok: true, aliases: {}, bundles: entities })
+    },
+  })
+  try {
+    let family = modelFamilies.find((name) => name == 'astra')
+    for (let model of [family, 'gpt-6.3-astra']) {
+      await page.apply({ entity: { eid: mint() }, using: { model } })
+    }
+    equal(requested, ['astra', 'gpt-6.3-astra'])
+  } finally {
+    page.close()
   }
 })
 

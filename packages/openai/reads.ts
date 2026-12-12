@@ -5,6 +5,8 @@
 // https://developers.openai.com/api/docs/models/o3-mini documents a text-only
 // Responses model: it receives those non-PDF inputs without PDF page images.
 
+import { image } from './generations.ts'
+
 /** Every non-PDF MIME type in the Responses file-input guide. */
 export let FILES: Record<string, number> = Object.fromEntries([
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -151,7 +153,7 @@ let images = Object.fromEntries(
 
 /** Responses file inputs, keeping text-only and specialized endpoints apart. */
 export let reads = (name: string): Record<string, number> => {
-  if (/^gpt-image-2\.[56](?:-|$)/.test(name)) return references
+  if (image(name)) return references
   let text =
     /^(gpt-(4o|4\.1|5|6)(?:[.-]|$)|o[134](?:-|$)|chatgpt-4o)/.test(name) &&
     !/^(o1-(mini|preview))/.test(name) &&

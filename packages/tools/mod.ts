@@ -24,7 +24,12 @@ export {
   type Finding,
   type Level,
 } from './check.ts'
-export { CallError, parsed, unreferenced } from './args.ts'
+export {
+  CallError,
+  parsed,
+  resolved as resolveReferences,
+  unreferenced,
+} from './args.ts'
 export { said, TOLD, told } from './said.ts'
 export { persist } from './persist.ts'
 export {

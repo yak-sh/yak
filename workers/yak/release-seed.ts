@@ -10,7 +10,7 @@ import { Pending, said } from '@yaks/api/log'
 import type { Left } from '@yaks/platform/reseed'
 
 /** What a store said it will do with a staged seed: the rows it writes and
- * the rows it leaves because a person changed them (app-declarations.ts
+ * the rows it leaves because a person changed them (@yaks/platform/reseed
  * `sowing`). */
 export type Heard = { planted?: string[]; left?: Left[] }
 

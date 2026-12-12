@@ -1,6 +1,6 @@
 ---
 name: models
-description: "AI Models (yaks.app). Calling AI models (LLMs) from an app with no API key: a page writes a transcript entry naming a model, the app's store calls the model, and the reply is written as rows in the same transcript for any subscribed page to receive. Instructions, typed questions answered as rows (a choice, a yes-or-no, a score), image generation with GPT Image and Nano Banana 3, audio from a connected model, builders over stored rows, a single synchronous call through ./api/ai/run or a worker's AI binding, speech spoken and heard through ./api/speech (a recording posted or kept at ./api/blob and heard whole, or a microphone heard live over a WebSocket, each with its speakers' turns), image input from an uploaded image, document extraction workflows, the commands a model may call, who may call a model, and model prices and how platform and connected models are paid for."
+description: "AI Models (yaks.app). Calling AI models (LLMs) from an app with no API key: a page writes a transcript entry naming a model, the app's store calls the model, and the reply is written as rows in the same transcript for any subscribed page to receive. Model family names select the latest available version. Instructions, typed questions answered as rows (a choice, a yes-or-no, a score), image generation with GPT Image and Nano Banana, audio from a connected model, builders over stored rows, a single synchronous call through ./api/ai/run or a worker's AI binding, speech spoken and heard through ./api/speech (a recording posted or kept at ./api/blob and heard whole, or a microphone heard live over a WebSocket, each with its speakers' turns), image input from an uploaded image, document extraction workflows, the commands a model may call, who may call a model, and model prices and how platform and connected models are paid for."
 ---
 
 # AI Models
@@ -29,10 +29,38 @@ page, or a worker.
 | Search by meaning                    | Use [`.near`](https://yaks.app/docs/querying#similarity-search-near) with an entity's embedding to find similar rows, or [document search](https://yaks.app/docs/files#searching-documents) with query text. For raw embedding vectors, use a [synchronous call](#synchronous-calls-with-apiairun). |
 | Transcribe a recording or microphone | [ElevenLabs or Deepgram](#speech-with-apispeech) through `./api/speech/hear` for recordings or `./api/speech/listen` for microphones, using the space budget, or a connected [OpenRouter](#openrouter-transcription-provideropenrouter) account for recordings.                                     |
 | Generate spoken audio                | [ElevenLabs](#elevenlabs-voices-provider-elevenlabs) through `./api/speech/speak` or the Operator’s `speech_new`. Uses the space budget or the connected account when selected.                                                                                                                     |
-| Generate an image                    | [GPT Image or Nano Banana 3](#image-generation) writes an attachment the app can display.                                                                                                                                                                                                           |
+| Generate an image                    | [GPT Image or Nano Banana](#image-generation) writes an attachment the app can display.                                                                                                                                                                                                             |
 | Upload a file                        | [`upload` or `POST ./api/blob`](https://yaks.app/docs/files#http-endpoints-for-uploads-apiblob). An agent with a local file can use a [space grant](https://yaks.app/docs/steps#the-two-tools).                                                                                                     |
 | Use an outside service               | [Connections and egress](https://yaks.app/docs/code#api-keys-and-connections) let pages, workers and agent scripts call a connected service.                                                                                                                                                        |
 | Run a workflow                       | [Workflow rules and recorded calls](https://yaks.app/docs/code#workflow-rules-and-calls) run in the store. The person's own agent can also [answer a builder step](https://yaks.app/docs/steps) using its own tools and subscription.                                                               |
+
+## Model families and exact versions
+
+A **model family** is a name that selects the latest available version when an
+app calls a model. Use the name in `using.model` when writing a transcript entry
+or a builder with `apply` from `./api/client.js`. The same field works with the
+app-scoped MCP tool `graph_apply`. Use `model` for an override in
+`store_builder_build`. When overriding a builder that specifies a different
+provider, pass the family’s `provider` as well.
+
+| Model family    | Provider    | Output |
+| --------------- | ----------- | ------ |
+| `astra`         | `openai`    | Text   |
+| `sol`           | `openai`    | Text   |
+| `claude-opus`   | `anthropic` | Text   |
+| `claude-sonnet` | `anthropic` | Text   |
+| `claude-fable`  | `anthropic` | Text   |
+| `gemini`        | `vertex-ai` | Text   |
+| `gpt-image`     | `openai`    | Image  |
+| `nano-banana`   | `vertex-ai` | Image  |
+
+The provider is optional for these names. When a newer priced model row is added
+to `yak/platform`, new turns using the same family name select that version. The
+selected version's price applies to the space budget. To pin a version, specify
+its exact model name, such as `gpt-6.3-astra` or `gpt-image-2.6-flare`.
+
+To populate a model picker, import `modelFamilies` from `./api/client.js`. The
+array contains the family names that `using.model` accepts.
 
 ## Transcripts, entries and turns
 
@@ -49,7 +77,7 @@ on the same entry sets what the model is sent:
         entity: { eid: '$said' },
         entry: { session: smith },
         content: { body: 'A stranger walks up to the forge.' },
-        using: { provider: 'workers-ai', model: '@cf/deepseek-ai/deepseek-v4.1-flash-1017' },
+        using: { model: 'astra' },
         sending: {
           instructions: 'You are the village smith: gruff, kind, brief.',
         },
@@ -57,11 +85,11 @@ on the same entry sets what the model is sent:
     ])
 
 `using` selects the model and holds only `provider`, `model` and `effort`.
-`using.model` is any model name its selected provider serves. Name the provider
-explicitly: `workers-ai` for Workers AI, `openrouter` for the app's connected
-OpenRouter account, `openai` for OpenAI, or `vertex-ai` for Google Cloud Vertex
-AI. Vertex AI serves `gemini-3.8-flash` and `gemini-3.5-flash-lite` for text.
-Without `using.provider`, the store uses the model's sole known provider; an
+`using.model` accepts a [model family](#model-families-and-exact-versions) or an
+exact model name. For an exact model, `using.provider` can select Workers AI
+(`workers-ai`), OpenAI (`openai`), Anthropic (`anthropic`), Google Cloud Vertex
+AI (`vertex-ai`), or the app's connected OpenRouter account (`openrouter`).
+Without `using.provider`, the store uses the model's sole known provider. An
 untried `@cf/` model or `typesafe/jev` resolves to `workers-ai`. An unknown or
 ambiguous selection receives a `refusal` entry and the transcript becomes
 `failed`.
@@ -159,20 +187,19 @@ questions about every few minutes keeps its window for the conversation itself.
 
 ## Image generation
 
-An app can make an image with one of OpenAI's GPT Image models, paid from the
-space's budget like any platform model: `gpt-image-2.6-sunburst` for detailed
-work, `gpt-image-2.6-flare` for fast iteration, and their 2.5 releases
-`gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`. The entry's text is the
-prompt. `sending.input` may set `size` (`auto` or `WIDTHxHEIGHT`, both edges
-multiples of 16), `quality` (`auto`, `low`, `medium`, `high`, `xhigh`, `max`),
-`background`, `output_format` (`png`, `jpeg` or `webp`), `output_compression`,
-`moderation` and `complexity`; anything else is refused.
+Use `gpt-image` for the latest OpenAI GPT Image model. To pin a release for
+detailed work or fast iteration, use a version such as `gpt-image-2.6-sunburst`
+or `gpt-image-2.6-flare`. The entry's text is the prompt. `sending.input` may
+set `size` (`auto` or `WIDTHxHEIGHT`, both edges multiples of 16), `quality`
+(`auto`, `low`, `medium`, `high`, `xhigh`, `max`), `background`, `output_format`
+(`png`, `jpeg` or `webp`), `output_compression`, `moderation` and `complexity`.
+The store refuses other fields.
 
     await apply({
       entity: { eid: '$picture' },
       entry: { session: easel },
       content: { body: 'A yak in gouache on a cream background' },
-      using: { provider: 'openai', model: 'gpt-image-2.6-flare' },
+      using: { model: 'gpt-image' },
       sending: { input: { size: '1024x1024', quality: 'low' } },
     })
 
@@ -180,10 +207,9 @@ The reply is an `entry` with `attachment.artifact` pointing to an `artifact`
 row, as with audio, and the page shows it from `./api/blob/<artifact-id>`. A
 prompt OpenAI declines receives a `refusal` entry.
 
-To generate with Google Cloud Vertex AI, set
-`using: { provider: 'vertex-ai', model: 'gemini-nano-banana-3' }` on the entry.
-Nano Banana 3 writes the same attachment and uses the same space budget. Omit
-`sending.input` to use its default size.
+Use `using: { model: 'nano-banana' }` for the latest Nano Banana model from
+Google Cloud Vertex AI. It writes the same attachment and uses the same space
+budget. Omit `sending.input` to use its default size.
 
 For reference-based generation or editing, use the same
 [image attachments](#image-input-vision-models) as a vision transcript. GPT
@@ -232,7 +258,7 @@ its answer becomes `built` rows:
       entity: { eid: '$summaries' },
       doc: { title: 'Summaries' },
       content: { body: 'Summarize $body.' },
-      using: { model: '<model-eid>' },
+      using: { model: 'astra' },
       builder: {
         query: '$note .note, doc.body=$body',
         to: modelToolEid(),

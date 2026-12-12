@@ -225,11 +225,12 @@ export let lending = async (
           let [model] = await at.graph.get([String((ask.ask as Comp).to)])
           // Frozen as the request can be billed, so the hold and the charge
           // weigh it alike.
-          let listed = model?.price as Price | undefined
+          let listed = req.listing?.price ?? model?.price as Price | undefined
           let price = listed && retained(listed, req.cacheRetention)
-          let context = (model?.model as Comp | undefined)?.context as
-            | number
-            | undefined
+          let context = req.listing?.context ??
+            (model?.model as Comp | undefined)?.context as
+              | number
+              | undefined
           let providerInfo = await freeze(at.env, at.app!, provider, req.model)
           // A request priced by the call is quoted by its model alone, as
           // an inline call is (meter.ts `accounted`).

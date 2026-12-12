@@ -29,6 +29,7 @@ import {
 import { PAGES, uriOf } from './guide.ts'
 import { PROMPTS } from './prompts.ts'
 import { digest } from '@yaks/graph/sha256'
+import { toolEid } from '@yaks/tools'
 import { facing, GUIDE, minted } from './mcp-probe.ts'
 
 // A write's answer without its last line, which names the draft it landed
@@ -52,6 +53,47 @@ let paths = (said: string) => {
 let jeff54 = unique('jeff54')
 let jeff_work54 = unique('jeff-work54')
 let maya54 = unique('maya54')
+
+test('the connector accepts a model family override on an app’s first build', async () => {
+  let k = await kernel()
+  let owner = await signIn(k)
+  let space = unique('model-family')
+  await owned(k, owner.person, space)
+  let agent = connector(k, owner.cookie)
+  let at = { space, app: 'stories' }
+  await agent.tool('app_new', { space, slug: at.app, title: 'Stories' })
+  await agent.tool('app_files', {
+    ...at,
+    op: 'write',
+    path: 'index.html',
+    content: '<h1>Stories</h1>',
+  })
+  await agent.tool('app_deploy', at)
+  let { rows } = await agent.answer('graph_apply', {
+    ...at,
+    bundles: [{
+      doc: { title: 'Story notes' },
+      content: { body: 'The village keeps the lanterns lit.' },
+    }, {
+      staged: {},
+      content: { body: 'Write a story from $notes.' },
+      builder: {
+        query: '$source .doc.title="Story notes", content.body=$notes',
+        to: toolEid('builder_model'),
+      },
+    }],
+  })
+  let builder = rows.find((row) => row.builder)?.entity.eid
+  assert(builder)
+  await agent.tool('store_builder_build', { ...at, builder, model: 'astra' })
+  let { rows: builds } = await agent.answer('graph_query', {
+    ...at,
+    query: `.build.builder=${builder}&*`,
+  })
+  assertEquals(builds.length, 1)
+  let { variant } = builds[0].build as { variant: string }
+  assertMatch(variant, /^shadow:/)
+})
 
 test('a platform vocabulary repair preserves the live app and its owner’s draft', async () => {
   let k = await kernel()

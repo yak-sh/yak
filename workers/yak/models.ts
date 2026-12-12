@@ -50,7 +50,8 @@ import { whoseOf } from './app-whose.ts'
 import { modelInputs } from './model-inputs.ts'
 import { bare, connection, served } from './providers.ts'
 import { names, planting } from './provider-names.ts'
-import { serving } from './config.ts'
+import { images, serving } from './config.ts'
+import { familyChoice } from '@yaks/platform/app-models'
 import { visitorKey } from '@yaks/workerd/rate'
 import { keyed } from './platform-keys.ts'
 
@@ -363,6 +364,23 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     )
   }
   let first = names(at.env, serving)[0]
+  let choose = familyChoice(at.graph, {
+    catalog: () =>
+      at.env.STORE
+        ? meta({ STORE: at.env.STORE }).query('.model&?price&.limit=1000', {
+          live: true,
+          trusted: true,
+        })
+        : Promise.resolve([]),
+    media: async (provider) => {
+      let model = lent[provider]
+      if (provider == 'vertex-ai') return await model?.list?.() ?? []
+      let names = images.find((entry) => entry.provider == provider)?.models ??
+        []
+      return (await Promise.all(names.map((name) => model?.info?.(name))))
+        .filter((info): info is Listed => !!info)
+    },
+  })
   let resolveModel = providerResolver(
     at.graph,
     lent,
@@ -372,11 +390,19 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
   return running(at.graph, {
     holder: app,
     model: lent[first],
-    resolveModel: async (using, model) => {
+    resolveModel: async (using, model, prior) => {
       // A turn may precede the app's first deploy. Provider identities are
       // needed to dispatch it; only a successful answer creates an offering.
       let rows = await planting(at.graph.read, { app, meta: at.meta, env })
       if (rows.length) await at.graph.apply(rows, { trusted: true })
+      let selection = await choose(using, model, prior)
+      if (selection) {
+        let { provider, row, listing } = selection
+        return {
+          ...await resolveModel({ ...using, provider }, row),
+          selection: { row, listing },
+        }
+      }
       // A model no row says the provider of is asked of the first.
       if (
         !using?.provider &&

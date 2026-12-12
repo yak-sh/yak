@@ -21,9 +21,9 @@ import {
   priorSeed,
   redeclared,
   selectDeclaration,
-  sowing,
   stageDeclaration,
 } from './app-declarations.ts'
+import { sowing } from '@yaks/platform/reseed'
 import { appWire, beside, wireVocab } from './app-store-probe.ts'
 import {
   announceRelease,

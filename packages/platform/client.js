@@ -29,6 +29,7 @@ import {
 import { morph as lay } from '@yaks/ui/navigate'
 export { draftEid }
 export { mint }
+export { modelFamilies } from './app-model-families.ts'
 let blobs = (
   base = import.meta.url,
 ) => /** @type {Promise<typeof import('./_client-blobs.js')>} */ (

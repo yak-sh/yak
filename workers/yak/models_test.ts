@@ -1094,6 +1094,111 @@ let direct = (
   options?: Parameters<typeof vale>[1],
 ) => vale(answer, { deploy: false, ...options })
 
+test('a family follows newly catalogued releases and charges their price, while a pinned transcript stays on its release', async () => {
+  let old = 'gpt-6.3-astra', next = 'gpt-6.10-astra'
+  let posted: string[] = []
+  let usage = { input_tokens: 100, output_tokens: 10, cache_write_tokens: 0 }
+  let v = await vale(() => ({}), {
+    env: {
+      OPENAI_MODELS_KEY: 'models-key',
+      VAULT: d1() as unknown as D1Like,
+      VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
+      MODEL_FETCH: async (input, init) => {
+        let req = new Request(input, init)
+        if (req.url.endsWith('/input_tokens')) {
+          return Response.json({ input_tokens: usage.input_tokens })
+        }
+        if (req.url.includes('qwen3-embedding')) {
+          return new Response(
+            'Text Embeddings • Qwen\nContext Window | 8,192 tokens\nUnit Pricing | $0 per M input tokens',
+          )
+        }
+        if (req.method == 'GET') {
+          return req.url.endsWith('/v1/models')
+            ? Response.json({ data: [{ id: old }] })
+            : new Response('1,050,000 context window')
+        }
+        let { model } = await req.json()
+        posted.push(model)
+        assertEquals(req.headers.get('authorization'), 'Bearer models-key')
+        return new Response(
+          [
+            {
+              type: 'response.output_item.done',
+              item: {
+                type: 'message',
+                content: [{ type: 'output_text', text: model }],
+              },
+            },
+            {
+              type: 'response.completed',
+              response: {
+                id: 'answer-' + posted.length,
+                model,
+                status: 'completed',
+                usage: {
+                  ...usage,
+                  input_tokens_details: {
+                    cache_write_tokens: usage.cache_write_tokens,
+                  },
+                },
+              },
+            },
+          ].map((event) => 'data: ' + JSON.stringify(event) + '\n\n').join(''),
+          {
+            headers: { 'content-type': 'text/event-stream' },
+          },
+        )
+      },
+    },
+  })
+  cleanup(v.close)
+  let session = crypto.randomUUID()
+  let asked = async (rows: Bundle[]) => {
+    let res = await v.send('/apply', rows)
+    assertEquals(res.status, 200, await res.text())
+    await v.settled()
+  }
+  let start = (id: string, model: string, provider?: string) => {
+    let rows = asking(id, model)
+    rows[1].using = { model, ...provider ? { provider } : {} }
+    rows[1].sending = { tokens: 32 }
+    return rows
+  }
+  await asked(start(session, 'astra'))
+  let price = { input: 12, output: 48 }
+  await appMeta(v.env).apply([{
+    entity: { eid: identityEid('model', [next]) },
+    model: {
+      name: next,
+      vendor: 'openai',
+      context: 1_050_000,
+      output: 128_000,
+    },
+    price,
+  }], KERNEL)
+  await asked([{
+    entity: { eid: crypto.randomUUID() },
+    entry: { session },
+    content: { body: 'Continue the discussion.' },
+  }])
+  await asked(start(crypto.randomUUID(), old, 'openai'))
+  assertEquals(posted, [old, next, old])
+  let asks = await v.read(`.entry.session=${session}&.ask&.order=entry.seq&*`)
+  assertEquals(asks.map((row) => (row.ask as Comp).to), [
+    identityEid('model', [old]),
+    identityEid('model', [next]),
+  ])
+  assertEquals(asks.map((row) => (row.cost as Comp)?.dollars), [
+    weigh(listPrice(old)!, usage),
+    weigh(price, usage),
+  ])
+  assertAlmostEquals(
+    (await v.spent()).meter!.models,
+    2 * weigh(listPrice(old)!, usage) + weigh(price, usage),
+  )
+})
+
 test('a model request and a Store alarm both use the platform vault', async () => {
   let model = 'gpt-6-luna'
   let posts: string[] = []

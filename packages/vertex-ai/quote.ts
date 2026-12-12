@@ -25,23 +25,28 @@ export let quote = (
   remaining: number,
   now: number,
 ): Affordable | null | undefined => {
-  if (req.model != NANO_BANANA) return
-  let info = catalogue(now).find((m) => m.name == NANO_BANANA)!
+  let info = req.listing ??
+    (req.model == NANO_BANANA
+      ? catalogue(now).find((m) => m.name == req.model)
+      : undefined)
+  if (!info?.modalities?.includes('image') || !info.price) return
+  let context = info.context ?? Infinity
   let items = [...req.items, ...req.turnContext ?? []]
   // Reference images use the standard 1,120 tokens per image at default media
   // resolution. Bound other input by bytes, including framed text and tools.
   let references = items.filter((item) => item.kind == 'image')
   let text = items.filter((item) => item.kind != 'image')
   let input = Math.min(
-    info.context!,
+    context,
     references.length * 1120 +
       promptBound(
         { instructions: req.instructions, items: text },
-        info.context!,
+        context,
         req.tools,
       ),
   )
   let tokens = imageTokens(req)
-  let dollars = (input * info.price!.input + tokens * IMAGE_OUTPUT_PRICE) / 1e6
+  let dollars = (input * info.price.input +
+    tokens * (info.price.image_output ?? IMAGE_OUTPUT_PRICE)) / 1e6
   return dollars <= remaining ? { dollars, tokens } : null
 }

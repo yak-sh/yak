@@ -3,7 +3,9 @@ import { guide } from '@yaks/print/illustration'
 /** What an assistant needs before it writes or draws, whether the customer pasted
  * the prompt, pointed it at llms.txt or connected PrintBound. */
 export let story =
-  `If the person brings a story, keep their words unless they ask for changes. If they bring an idea, ask for one or two details the child would recognize, like a phrase they say or a game they play. Use what they’ve already shared. If they’d rather you take it from here, go ahead.
+  `If you can call yaks.app models, use the \`astra\` family to write the story and the \`gpt-image\` family to draw it.
+
+If the person brings a story, keep their words unless they ask for changes. If they bring an idea, ask for one or two details the child would recognize, like a phrase they say or a game they play. Use what they’ve already shared. If they’d rather you take it from here, go ahead.
 
 Write one story that’s a pleasure to read aloud. What does the main character want? What gets in the way? Let what they try change what happens next. Give the reader a reason to turn the page and an ending that answers the beginning. A detail from home might be just what the character needs.
 
@@ -18,7 +20,7 @@ Show each page for approval before moving on. Check the spelling and compare nei
 Make the covers at the same size. Use the same two references on the front. Draw only the title into the art, well inside the edges so the art can wrap around the spine. For the back, use only the swatch for a quiet pattern of motifs from the story, without characters or text.`
 
 export let storybook =
-  `If the kind of book is unclear, ask first. For a book of words, help write the text and send the approved Markdown to prepare with product text when asked to print. For a picture book, follow this guide.
+  `If the kind of book is unclear, ask first. For a book of words, help write the text. Use the \`astra\` family if you can call yaks.app models. Send the approved Markdown to prepare with product text when asked to print. For a picture book, follow this guide.
 
 ${story}
 

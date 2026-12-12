@@ -72,6 +72,7 @@ import {
   type Item,
   type Limit,
   limitRows,
+  type Listed,
   message,
   metering,
   MODEL,
@@ -301,6 +302,8 @@ export type Served = {
   name: string
   provider?: Eid
   executor?: Executor
+  /** The priced release selected when `using.model` asks for a family. */
+  selection?: { row: Bundle; listing: Listed }
 }
 
 /** The measured work a transcript's host can associate with its inputs. */
@@ -402,7 +405,11 @@ export type Deps = {
   /** Hosted execution persists an ask and yields while its receipt is pending. */
   executor?: Executor
   /** Choose the provider that serves the model, and what it calls the model. */
-  resolveModel?: (using: Comp | undefined, model: Bundle) => Promise<Served>
+  resolveModel?: (
+    using: Comp | undefined,
+    model: Bundle,
+    prior?: Bundle,
+  ) => Promise<Served>
   /** The account a step whose provider runs a local CLI signs in with: the
    * `using` to ask and record, its `account` chosen where it names none
    * (./accounts.ts `accountUsing`), and that account's directory, sent as
@@ -2243,12 +2250,10 @@ export let react = async (
     }
     using = signed.using
   }
-  let modelEid = using?.model == null ? undefined : String(using.model)
-  if (modelEid) signer = { by: modelEid, via: session }
-  let [modelEntity] = modelEid ? await g.get([modelEid]) : []
-  let served = comp(modelEntity ?? {} as Bundle, MODEL)
-  let modelName = String(served?.name ?? '')
-  if (!modelName) {
+  let requestedModel = using?.model == null ? undefined : String(using.model)
+  if (requestedModel) signer = { by: requestedModel, via: session }
+  let [modelEntity] = requestedModel ? await g.get([requestedModel]) : []
+  if (!modelEntity || !comp(modelEntity, MODEL)?.name) {
     return append([
       line({ [REFUSAL]: { code: 'no_model' } }, 'no model in force'),
     ])
@@ -2256,10 +2261,31 @@ export let react = async (
   // The account the step signs in with, kept on its ask for the steps after.
   if (!subscription) signed = await deps.account?.(using)
   if (signed) using = signed.using
-  const resolved = original ??
-    (deps.resolveModel
-      ? await deps.resolveModel(using, modelEntity!)
-      : { model: deps.model, name: modelName })
+  let through = asked &&
+    entries.find((b) => b.entity.eid == comp(asked!, ASK)?.through)
+  let input = entries.findLast(given)
+  let prior = asked && (open.length || !input ||
+      seqOf(input) <= seqOf(through ?? asked))
+    ? asked
+    : undefined
+  let resolved: Served
+  try {
+    resolved = original ??
+      (deps.resolveModel
+        ? await deps.resolveModel(using, modelEntity, prior)
+        : { model: deps.model, name: String(comp(modelEntity, MODEL)?.name) })
+  } catch (error) {
+    if (!(error instanceof ModelError)) throw error
+    return append([line(failing(g, error), error.message)])
+  }
+  let release = resolved.selection?.row ?? modelEntity
+  let modelEid = release.entity.eid
+  let served = comp(release, MODEL)
+  let modelName = String(served?.name ?? '')
+  signer = { by: modelEid, via: session }
+  if (resolved.selection && resolved.provider) {
+    using = { ...using, provider: resolved.provider }
+  }
   const { model: providerModel, name: spelled } = resolved
   executor = resolved.executor ?? deps.executor
   if (
@@ -2542,6 +2568,7 @@ export let react = async (
     ...deps.web === false ? { web: false as const } : {},
     signal: deps.signal,
     model: spelled,
+    ...resolved.selection ? { listing: resolved.selection.listing } : {},
     ...signed?.home ? { account: signed.home } : {},
     ...sending?.input
       ? { input: sending.input as Record<string, unknown> }

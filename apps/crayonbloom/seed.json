@@ -215,7 +215,7 @@
     },
     "using": {
       "provider": "openai",
-      "model": "gpt-image-2.6-sunburst"
+      "model": "gpt-image"
     },
     "sending": {
       "input": {
@@ -243,7 +243,7 @@
     },
     "using": {
       "provider": "openai",
-      "model": "gpt-image-2.6-sunburst"
+      "model": "gpt-image"
     },
     "sending": {
       "input": {
@@ -271,7 +271,7 @@
     },
     "using": {
       "provider": "openai",
-      "model": "gpt-image-2.6-sunburst"
+      "model": "gpt-image"
     },
     "sending": {
       "input": {
@@ -299,7 +299,7 @@
     },
     "using": {
       "provider": "openai",
-      "model": "gpt-image-2.6-sunburst"
+      "model": "gpt-image"
     },
     "sending": {
       "input": {
@@ -327,7 +327,7 @@
     },
     "using": {
       "provider": "openai",
-      "model": "gpt-image-2.6-sunburst"
+      "model": "gpt-image"
     },
     "sending": {
       "input": {
@@ -354,8 +354,8 @@
       "body": "$prompt\n\nAnswer one output, slot \"story\", citing $b, whose components are {\"story_suggestion\": {\"character\": \"the main characters' consistent appearance\", \"pages\": [{\"prompt\": \"the scene to draw, with its camera angle and composition\", \"caption\": \"the page's sentence\"}]}}."
     },
     "using": {
-      "provider": "workers-ai",
-      "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017"
+      "provider": "openai",
+      "model": "astra"
     },
     "builder": {
       "query": "$b .story_request.prompt=$prompt, story_request.input=$input, story_request.ask=$ask",

@@ -4,6 +4,7 @@
 // host's other store configs to build on.
 import type { Config, Plug } from '@yaks/host/config'
 import type { FacetName } from '@yaks/host'
+import { modelFamilies } from './app-model-families.ts'
 
 /** The rows each read as the entity they name does (@yaks/member
  * `through`): a document's pages, and a heard recording's turns. */
@@ -205,9 +206,11 @@ export let appConfig: Config = {
     { use: '@yaks/face', facets: toolFacets },
     '@yaks/openai',
     '@yaks/openrouter',
+    { use: '@yaks/anthropic', facets: ['vocab'] },
     {
       use: '@yaks/builders',
       facets: toolFacets,
+      with: { modelSelectors: modelFamilies },
       words: [
         'builder',
         'staged',

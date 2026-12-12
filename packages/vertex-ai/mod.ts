@@ -16,7 +16,7 @@ import {
 import { jsonFrames } from '@yaks/model/sse'
 import { Stalled, stallMs, watched } from '@yaks/model/stall'
 import { authorizing } from './auth.ts'
-import { catalogue, mediaLimits, NANO_BANANA, PROVIDER } from './catalogue.ts'
+import { catalogue, mediaLimits, PROVIDER } from './catalogue.ts'
 import { prompt } from './prompt.ts'
 import {
   type Answer,
@@ -85,14 +85,14 @@ export let vertex = (options: Options): Model => {
   let store = { store: options.store, maxBytes: MAX_RESPONSE }
   let model: Model = async (req) => {
     req.signal?.throwIfAborted()
-    let info = models().find((model) => model.name == req.model)
+    let info = req.listing ?? models().find((model) => model.name == req.model)
     if (!info?.price) {
       throw new ModelError(
         'model',
         'Vertex AI has no listed model ' + req.model,
       )
     }
-    let image = req.model == NANO_BANANA
+    let image = info.modalities?.includes('image') ?? false
     let body = prompt(req, image)
     if (image) await mediaRoom(store)
     let { bearer, project } = await auth()

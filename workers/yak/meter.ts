@@ -356,7 +356,9 @@ export let accounted = (
       let own = model.quote?.(req, 0) !== undefined
       let [{ info, listed }, { visitor, person }] = await Promise.all([
         (async () => {
-          let info = own ? undefined : await model.info?.(req.model)
+          let info = own
+            ? undefined
+            : req.listing ?? await model.info?.(req.model)
           let listed = reached(
             'priced',
             info?.price ?? await price?.(req.model),

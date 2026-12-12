@@ -303,9 +303,11 @@ transcript (any entity wearing `session`) with `using{model}` and
 in the same transcript for any page subscribed to see. `questions` beside the
 entry are answered by the `typesafe/jev` model as `answer` rows (a choice, a
 yes-or-no, a score), and a command marked `"model": true` is one the model may
-call. A vision transcript can read an image the app uploaded. One call answered
-at once is a post to `./api/ai/run`, or `env.AI.run` in a worker. Platform
-models spend the space's monthly budget at the model's price.
+call. A vision transcript can read an image the app uploaded. Use a family name
+such as `astra` or `gpt-image` in `using.model` to select the latest available
+version. One call answered at once is a post to `./api/ai/run`, or `env.AI.run`
+in a worker. Platform models spend the space's monthly budget at the selected
+model's price.
 
 Deeper: <https://yaks.app/docs/models.md> — text and vision models, embeddings,
 speech, image generation, and the space's allowance.

@@ -1,5 +1,6 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import { test } from '@yaks/testing'
 import { client, connector, kernel, signIn, txt, vocabFile } from './probe.ts'
 
@@ -119,5 +120,55 @@ test('a moved seed brings unchanged rows up to date and leaves a person’s edit
   assertStringIncludes(
     reshelved,
     `seed left seed.json[1] (${edited}) as a person changed it: shelf_book.title`,
+  )
+})
+
+let choices = { app: 'choices' }
+let [offered, overridden] = [mint(), mint()]
+let initial = {
+  provider: 'workers-ai',
+  model: '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
+}
+let latest = { provider: 'openai', model: 'gpt-image' }
+let chosen = { provider: 'vertex-ai', model: 'gemini-3.8-flash' }
+let choosing = (using: typeof initial) => ({
+  path: 'seed.json',
+  content: JSON.stringify([offered, overridden].map((eid) => ({
+    entity: { eid },
+    using,
+  }))),
+})
+await agent.tool('app_new', { slug: choices.app, title: 'Choices' })
+await agent.tool('app_files', {
+  ...choices,
+  files: [page, choosing(initial)],
+})
+await agent.tool('app_deploy', choices)
+let models = client(
+  k,
+  `${shelfSpace.slug}.${k.host}`,
+  choices.app,
+  owner.cookie,
+)
+await models.applied([{ entity: { eid: overridden }, using: chosen }])
+await agent.tool('app_files', { ...choices, files: [choosing(latest)] })
+let reselected = await agent.tool('app_deploy', choices)
+
+test('a moved seed updates references by name and leaves a person’s selections', async () => {
+  let using = Object.fromEntries(
+    (await models.get('.using')).map((row) => [row.entity.eid, row.using]),
+  )
+  let address = (using: typeof initial) => ({
+    provider: identityEid('provider', [using.provider]),
+    model: identityEid('model', [using.model]),
+  })
+  assertEquals(using, {
+    [offered]: address(latest),
+    [overridden]: address(chosen),
+  })
+  assertStringIncludes(reselected, 'seed brought seed.json[0] up to date')
+  assertStringIncludes(
+    reselected,
+    `seed left seed.json[1] (${overridden}) as a person changed it:`,
   )
 })

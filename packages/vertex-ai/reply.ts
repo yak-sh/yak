@@ -50,7 +50,8 @@ let costing = (price: Price, counts: Counts, image: boolean) => {
       counts.candidatesTokenCount ?? 0
     : 0
   return weigh(price, usageOf(counts)!) +
-    imageTokens / 1e6 * (IMAGE_OUTPUT_PRICE - price.output)
+    imageTokens / 1e6 *
+      ((price.image_output ?? IMAGE_OUTPUT_PRICE) - price.output)
 }
 
 export let imageCost = (answer: Answer, price: Price): number => {

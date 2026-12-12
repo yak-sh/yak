@@ -12,6 +12,7 @@ import { signed } from '@yaks/graph/provenance'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { CallError } from '@yaks/tools/errors'
+import { resolveReferences } from '@yaks/tools'
 import { said } from '@yaks/tools/result'
 import type { Vocab } from '@yaks/vocab'
 import { held } from '@yaks/key'
@@ -24,6 +25,10 @@ import { choose } from './choice.ts'
 import { preserve } from './preserve.ts'
 
 let str = (v: unknown): string => v == null ? '' : String(v)
+
+let modelReference = {
+  inputSchema: { properties: { model: { ref: 'model' } } },
+}
 
 /** What `builder build` asks: the builder, and what to build it with. Ids may
  * be any form the graph resolves. */
@@ -141,7 +146,10 @@ export let build = async (
 
 export let runs = (
   host: { vocab: Vocab; remote?: Host['remote'] },
-  options: Omit<Options, 'vocab'> & { desk?: Desk } = {},
+  options: Omit<Options, 'vocab'> & {
+    desk?: Desk
+    modelSelectors?: readonly string[]
+  } = {},
 ): Runs => ({
   builder_model: modelTool(options.desk).run,
   builder_agent: agentTool().run,
@@ -173,6 +181,12 @@ export let runs = (
         as,
         via: who(call)?.via,
       })
+    }
+    // A family is selected when the transcript runs. Exact names still
+    // resolve against the store's model references before a build is written.
+    if (ask.model && !options.modelSelectors?.includes(ask.model)) {
+      let { model } = await resolveReferences(modelReference, ask, graph)
+      ask = { ...ask, model: String(model) }
     }
     let builds = await build(graph, host.vocab, ask, who(call), options)
     return [said(

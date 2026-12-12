@@ -37,6 +37,7 @@ export type FrozenModelRequest =
     Request,
     | 'call'
     | 'model'
+    | 'listing'
     | 'input'
     | 'modalities'
     | 'effort'
@@ -69,6 +70,7 @@ export let frozenRequest = (req: Request): FrozenModelRequest => {
   let {
     call,
     model,
+    listing,
     input,
     modalities,
     effort,
@@ -86,6 +88,7 @@ export let frozenRequest = (req: Request): FrozenModelRequest => {
   return JSON.parse(JSON.stringify({
     call,
     model,
+    listing,
     input,
     modalities,
     effort,
