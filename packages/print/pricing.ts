@@ -6,14 +6,20 @@ import { catalogued } from './layout.ts'
  * (any other) is its first copy's least price. `extra` prices each further copy of the same book: at least
  * its binding's floor, and never below Lulu's cost for that copy plus
  * `extra.margin` after Stripe's fee. Without `extra` the floors are per
- * copy. The sum is rounded up to .99 by default, truncated to dollars with
+ * copy. An extra copy priced above its floor also holds back `extra.reserve`
+of what it adds for refunds; at the floor the margin carries it. The sum is rounded up to .99 by default, truncated to dollars with
  * `wholeDollars`, or kept to the cent with `exact`; an extra copy's price
  * is rounded up, never down. */
 export type Pricing = {
   margin: number
   hardcover?: number
   paperback?: number
-  extra?: { margin: number; hardcover?: number; paperback?: number }
+  extra?: {
+    margin: number
+    reserve?: number
+    hardcover?: number
+    paperback?: number
+  }
   wholeDollars?: boolean
   exact?: boolean
 }
@@ -33,20 +39,25 @@ let floor = (
 
 /** One more copy of a book that costs `unit` to print: the least whole
  * price, in the seller's rounding, that leaves `extra.margin` once Lulu and
- * Stripe are paid, and at least its binding's floor. */
+ * Stripe are paid and `extra.reserve` is held on what it adds above its
+ * binding's floor, and at least that floor. */
 export let each = (terms: Pricing, unit: number, product: string): number => {
   let extra = terms.extra
   if (!extra) return price(terms, unit, product, 1)
   // Stripe keeps 2.9% of what the copy adds to a payment; its 30¢ and
   // Lulu's fulfillment fee come once a payment, out of the first copy or,
-  // when every copy is an extra one, out of the margin.
-  let least = Math.ceil((unit + extra.margin) / (1 - 0.029))
-  let rounded = terms.exact
+  // when every copy is an extra one, out of the margin. What the floor
+  // leaves short is grossed up by the fee and the reserve both.
+  let least = floor(extra, product)
+  let short = unit + extra.margin - least * (1 - 0.029)
+  if (short > 0) {
+    least += Math.ceil(short / (1 - 0.029 - (extra.reserve ?? 0)))
+  }
+  return terms.exact
     ? least
     : terms.wholeDollars
     ? Math.ceil(least / 100) * 100
     : ninetyNine(least)
-  return Math.max(rounded, floor(extra, product))
 }
 
 /** What Lulu charges to print one copy, from its `cost` for `quantity`

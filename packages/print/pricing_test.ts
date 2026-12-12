@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import { each, price, type Pricing } from './pricing.ts'
 
 let terms: Pricing = {
@@ -19,6 +19,16 @@ test('each further copy costs its floor, or Lulu and Stripe plus the margin', ()
       ['picture', 500, 1200],
     ] as const
   ) equal(each(terms, unit, product), cents, `${product} at ${unit}`)
+})
+
+test('a reserve raises only the part of an extra copy above its floor', () => {
+  let reserved = { ...terms, extra: { ...terms.extra!, reserve: 0.05 } }
+  equal(each(reserved, 1300, 'hardcover'), 2900)
+  for (let unit of [2600, 6130, 40000]) {
+    let cents = each(reserved, unit, 'hardcover')
+    let kept = cents * (1 - 0.029) - unit - 0.05 * (cents - 2900)
+    ok(kept >= 300 && kept < 400, `hardcover at ${unit}: ${cents}`)
+  }
 })
 
 test('an order is its first copy and each further copy', () => {

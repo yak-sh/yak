@@ -73,7 +73,7 @@ export let printbound: Venture = {
       'Stripe on the platform’s own account, read from the 2026-12-11 charge’s fee; printbound is a house space, so no platform fee (`yak admin house printbound`)',
   },
   reserve: {
-    rate: 0.05,
+    rate: pricing.extra.reserve,
     source:
       'assumed: 1 paid order so far, no refund, dispute or reprint (Stripe and the printbound store, 2026-12-12)',
   },
