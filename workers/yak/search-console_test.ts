@@ -93,6 +93,25 @@ globalThis.fetch = (input, init) => {
       }],
     })
   }
+  if (url.pathname == '/v1/urlInspection/index:inspect') {
+    return json({
+      inspectionResult: {
+        inspectionResultLink:
+          'https://search.google.com/search-console/inspect?id=1',
+        indexStatusResult: {
+          verdict: 'NEUTRAL',
+          coverageState: 'Discovered - currently not indexed',
+          robotsTxtState: 'ALLOWED',
+          indexingState: 'INDEXING_ALLOWED',
+          pageFetchState: 'SUCCESSFUL',
+          lastCrawlTime: '2026-12-01T08:00:00Z',
+          crawledAs: 'MOBILE',
+          googleCanonical: 'https://yak.sh/posts/one',
+          userCanonical: 'https://yak.sh/posts/one',
+        },
+      },
+    })
+  }
   if (r.method == 'PUT') return Promise.resolve(new Response(null))
   if (url.pathname.endsWith('/sitemaps')) return json({ sitemap: [SITEMAP] })
   if (url.pathname.includes('/sitemaps/')) return json(SITEMAP)
@@ -181,6 +200,36 @@ test('connected, it reads the properties, each page, and the sitemaps', async ()
   ])
 })
 
+test('it asks Google whether a page is indexed, and only reads', async () => {
+  assertEquals(
+    await tool('search_inspect', {
+      site: 'yak.sh',
+      url: 'https://yak.sh/posts/one',
+    }),
+    'https://yak.sh/posts/one — NEUTRAL: Discovered - currently not indexed, ' +
+      'crawled 2026-12-01T08:00:00Z as MOBILE, fetch SUCCESSFUL, ' +
+      'robots.txt ALLOWED, indexing INDEXING_ALLOWED, ' +
+      "Google's canonical https://yak.sh/posts/one, " +
+      'declared canonical https://yak.sh/posts/one, ' +
+      'https://search.google.com/search-console/inspect?id=1',
+  )
+  let inspect = asked.find((r) => r.url.includes('urlInspection'))!
+  assertEquals(
+    [inspect.method, inspect.url, await inspect.json()],
+    [
+      'POST',
+      'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect',
+      {
+        inspectionUrl: 'https://yak.sh/posts/one',
+        siteUrl: 'sc-domain:yak.sh',
+      },
+    ],
+  )
+  await assertRejects(() =>
+    tool('search_inspect', { site: 'yak.sh', url: 'posts/one' })
+  )
+})
+
 test('an API the platform has not enabled is named as the cause, with where it is enabled', async () => {
   off = true
   try {
@@ -188,6 +237,7 @@ test('an API the platform has not enabled is named as the cause, with where it i
       let [name, args] of [
         ['search_stats', { site: 'yaks.app' }],
         ['search_sitemap', { site: 'yaks.app' }],
+        ['search_inspect', { site: 'yaks.app', url: 'https://yaks.app/' }],
       ] as const
     ) {
       let refused = await assertRejects(() => tool(name, args))

@@ -1487,6 +1487,18 @@ search_stats:
     of each page, each query, or each page and query, over the last days.
     Leave site out for the properties their Google account holds. When Search
     Console is not connected, the answer gives the link where they connect it.
+search_inspect:
+  title: Ask Google whether a page is indexed
+  step:
+    doing: 'Asking Google about the page…'
+    done: 'Asked Google about the page'
+    icon: read
+  description: >-
+    Whether Google has indexed one page, from the person's own Google Search
+    Console URL Inspection: Google's verdict and coverage state, when it last
+    crawled the page, its robots.txt and indexing state, and the canonical
+    Google chose beside the one the page declares. It only reads; it never
+    asks Google to index anything.
 search_sitemap:
   title: Submit a sitemap to Google
   step:

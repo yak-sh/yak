@@ -1,8 +1,8 @@
 // A person's sites as Google Search sees them, through their own connection to
 // Google Search Console (@yaks/connections' `google-search-console`): the
 // properties they hold, the clicks, impressions, click-through rate and
-// position of each page or query, and the sitemaps Google reads, submitted
-// from here. It calls Google through the connection (operator-google.ts
+// position of each page or query, whether Google has indexed a page, and the
+// sitemaps Google reads, submitted from here. It calls Google through the connection (operator-google.ts
 // `askGoogle`), never handing the token on.
 import type { Bundle } from '@yaks/graph'
 import { known } from '@yaks/connections'
@@ -17,6 +17,8 @@ import { type Row } from './tool-words.ts'
 export let SEARCH_CONSOLE = 'google-search-console'
 
 let API = 'https://searchconsole.googleapis.com/webmasters/v3/sites'
+let INSPECT =
+  'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect'
 
 let said = (v: unknown) => typeof v == 'string' ? v.trim() : ''
 
@@ -99,6 +101,51 @@ export let sitemapLine = (s: Sitemap) =>
     `${s.errors ?? 0} errors`,
     `${s.warnings ?? 0} warnings`,
   ].join(', ')
+
+/** The URL Inspection request for one page of a property. */
+export let inspectBody = (site: string, url: string) => {
+  let u = url.trim()
+  if (!/^https?:\/\//.test(u)) {
+    throw refuse('arguments', 'url: give the full address of a page')
+  }
+  return { inspectionUrl: u, siteUrl: propertyOf(site) }
+}
+
+type Inspection = {
+  inspectionResult?: {
+    inspectionResultLink?: string
+    indexStatusResult?: {
+      verdict?: string
+      coverageState?: string
+      robotsTxtState?: string
+      indexingState?: string
+      pageFetchState?: string
+      lastCrawlTime?: string
+      crawledAs?: string
+      googleCanonical?: string
+      userCanonical?: string
+    }
+  }
+}
+
+/** Google's index verdict on a page, as a line. */
+export let inspectLine = (url: string, got: Inspection) => {
+  let r = got.inspectionResult?.indexStatusResult ?? {}
+  return [
+    `${url} — ${r.verdict ?? 'VERDICT_UNSPECIFIED'}: ${
+      r.coverageState ?? 'no coverage state'
+    }`,
+    r.lastCrawlTime
+      ? `crawled ${r.lastCrawlTime}${r.crawledAs ? ` as ${r.crawledAs}` : ''}`
+      : 'never crawled',
+    r.pageFetchState && `fetch ${r.pageFetchState}`,
+    r.robotsTxtState && `robots.txt ${r.robotsTxtState}`,
+    r.indexingState && `indexing ${r.indexingState}`,
+    `Google's canonical ${r.googleCanonical ?? 'none'}`,
+    `declared canonical ${r.userCanonical ?? 'none'}`,
+    got.inspectionResult?.inspectionResultLink,
+  ].filter(Boolean).join(', ')
+}
 
 // ---- where it meets the person's connection ----
 
@@ -189,6 +236,33 @@ export let searchConsoleTools: Row[] = [
             : 'Google has no search data for this yet.'),
         space,
       }
+    },
+  },
+  {
+    name: 'search_inspect',
+    readOnly: true,
+    openWorld: true,
+    input: {
+      type: 'object',
+      properties: {
+        space: SPACE,
+        site: str(PROPERTY),
+        url: str(
+          'the full address of a page in that property, such as ' +
+            'https://yaks.app/pricing',
+        ),
+      },
+      required: ['site', 'url'],
+    },
+    run: async (ctx, args: Args) => {
+      let { space } = await inSpace(ctx, args)
+      let connection = await connected(ctx, space)
+      let body = inspectBody(said(args.site), said(args.url))
+      let got = await askGoogle(ctx.env, connection, INSPECT, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      })
+      return { text: inspectLine(body.inspectionUrl, got), space }
     },
   },
   {
