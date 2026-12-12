@@ -86,5 +86,6 @@ names, photos, quotations and private details out of the summaries.
   seller's terms, and one paid order's steps from payment through the seller's
   review, submission, status and refund (fulfillment.md).
 - `./tax`: where the seller collects sales tax itself (Michigan, 6%, from the
-  day Lulu stops charging its tax there). Everywhere else Lulu's tax is part of
+  day Lulu stops charging its tax there, the seller's
+  `print_service.sales_tax_from`). Everywhere else Lulu's tax is part of
   printing, which the price is made from, and the buyer sees no tax line.

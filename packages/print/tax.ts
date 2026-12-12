@@ -14,9 +14,16 @@ export type Registration = { state: string; bps: number; from?: string }
 
 /** Yak Shaving LLC's one registration: Michigan, 6% statewide, delivery
  * charges stated apart left out of the base (Michigan Treasury, "Delivery
- * and Installation Charges", 2023 PA 20). `from` is the day Lulu applies
- * the Michigan resale exemption to the account: set it then. */
+ * and Installation Charges", 2023 PA 20). */
 export let REGISTRATIONS: Registration[] = [{ state: 'MI', bps: 600 }]
+
+/// registered(undefined) -> []
+/// registered('2027-01-04') -> [{ state: 'MI', bps: 600, from: '2027-01-04' }]
+/** The registrations the seller collects in from `from`, the day Lulu
+ * applied its resale exemption to the account (a seller's
+ * `print_service.sales_tax_from`), and none before that day is set. */
+export let registered = (from?: string): Registration[] =>
+  from ? REGISTRATIONS.map((r) => ({ ...r, from })) : []
 
 /// salesTax([{ state: 'MI', bps: 600, from: '2027-01-01' }], 'MI', '2027-01-02T10:00:00Z', 4900) -> 294
 /// salesTax([{ state: 'MI', bps: 600, from: '2027-01-01' }], 'MI', '2026-12-31T10:00:00Z', 4900) -> 0

@@ -300,3 +300,23 @@ test('a shared book’s receipt says what it is, shows its cover and says what h
     contact: 'hello@printbound.net',
   })
 })
+
+test('a seller charges sales tax where it is registered only once its settings name the day', async () => {
+  let ports = (settings: Record<string, unknown>) =>
+    runtime({
+      APP: {
+        fetch: () =>
+          Promise.resolve(Response.json([{ print_service: settings }])),
+      },
+    }, {
+      name: 'PrintBound',
+      base: new URL('https://print.example/'),
+      success: () => 'studio',
+      cancel: 'studio',
+    })
+  assertEquals((await ports(live)).registrations, [])
+  assertEquals(
+    (await ports({ ...live, sales_tax_from: '2027-01-04' })).registrations,
+    [{ state: 'MI', bps: 600, from: '2027-01-04' }],
+  )
+})

@@ -20,7 +20,7 @@ import { advance, type Draft, type PageSource, start } from './document.ts'
 import { type ServicePorts } from './service.ts'
 import { InputError } from './refusal.ts'
 import { price, type Pricing } from './pricing.ts'
-import { REGISTRATIONS } from './tax.ts'
+import { registered } from './tax.ts'
 import { checkoutRate } from './shared-checkout.ts'
 import { accepted } from './commission.ts'
 
@@ -69,6 +69,9 @@ type Settings = {
     /** The person who reads every paid order before it is printed; the
      * owner of the app's space when unset. */
     reviewer?: string
+    /** The day the seller starts charging sales tax where it is
+     * registered (./tax.ts); none while unset. */
+    sales_tax_from?: string
   }
 }
 type Sale = {
@@ -515,7 +518,7 @@ export let runtime = async (
     now,
     preview,
     pricing,
-    registrations: REGISTRATIONS,
+    registrations: registered(settings.sales_tax_from),
     contact: settings.contact,
     receipt: (manifest, shared): QuoteReceipt => {
       let spec = products[manifest.specification.id]
