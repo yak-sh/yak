@@ -193,3 +193,64 @@ test('retired namespaces are erased only by a person on the shared confirmation 
     globalThis.fetch = was
   }
 })
+
+test('each release publishes its classes to the same owner before binding them', async () => {
+  let was = globalThis.fetch
+  let tag: string | undefined
+  let room = { name: 'WORLD', class_name: 'Room' }
+  let uploaded: unknown[] = []
+  globalThis.fetch = (async (input: string | Request, init?: RequestInit) => {
+    let req = new Request(input as string, init)
+    let path = new URL(req.url).pathname
+    if (!path.includes('/workers/dispatch/')) return was(input as string, init)
+    let name = path.split('/').at(-1)!
+    let ok = (result: unknown) => Response.json({ success: true, result })
+    if (req.method == 'GET') {
+      assertEquals(name, script)
+      return tag
+        ? ok({ script: { migration_tag: tag } })
+        : new Response(null, { status: 404 })
+    }
+    let body = init!.body as FormData
+    let sent = JSON.parse(await (body.get('metadata') as File).text())
+    let source = await (body.get('worker.js') as File).text()
+    uploaded.push([name, source, sent.bindings, sent.migrations])
+    tag = sent.migrations?.new_tag ?? tag
+    return ok({ version_id: name })
+  }) as typeof fetch
+  try {
+    for (let release of ['first', 'second']) {
+      let deployed = await deployWorker(
+        env,
+        space,
+        { ...app, script: release },
+        read,
+        {
+          report: [],
+          refused: [],
+          config: {
+            durable_objects: { bindings: [room] },
+            migrations: history.slice(0, 1),
+          },
+        },
+      )
+      assertEquals(deployed.worker, release)
+    }
+    let source = files['worker.js']
+    let local = { type: 'durable_object_namespace', ...room }
+    let remote = {
+      ...local,
+      script_name: script,
+      dispatch_namespace: 'yak-apps',
+    }
+    let create = { new_tag: 'v1', steps: [{ new_sqlite_classes: ['Room'] }] }
+    assertEquals(uploaded, [
+      [script, source, [local], create],
+      ['first', source, [remote], undefined],
+      [script, source, [local], undefined],
+      ['second', source, [remote], undefined],
+    ])
+  } finally {
+    globalThis.fetch = was
+  }
+})

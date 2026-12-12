@@ -149,23 +149,36 @@ export let deployWorker = async (
   // is a release that built none, and its pages ask for no worker at all
   // (dispatch.ts `called`).
   let [secrets, modules] = await reading
-  let send = () =>
-    upload(
+  let settings = compiled ? { ...config, main: compiled.main } : config
+  let owner = scriptName(store)
+  // A release's binding points at the app's stable script. Publish its
+  // classes there first, even when only their code changed. Only that
+  // script owns migration history, storage and retirement requests.
+  let separate = target != store &&
+    (config.durable_objects?.bindings.length || config.migrations?.length)
+  let send = async () => {
+    let classes = separate
+      ? await upload(env, store, modules, settings, bound, undefined, secrets)
+      : undefined
+    let release = await upload(
       env,
       target,
       modules,
-      compiled ? { ...config, main: compiled.main } : config,
+      settings,
       bound,
-      target == store ? undefined : scriptName(store),
+      target == store ? undefined : owner,
       secrets,
     )
-  let uploaded = await (clock ? clock.time('worker_upload', send) : send())
-  worker = uploaded.worker || scriptName(target)
+    return { release, classes: classes ?? release }
+  }
+  let { release, classes } =
+    await (clock ? clock.time('worker_upload', send) : send())
+  worker = release.worker || scriptName(target)
   let retirement = await retirementRequested(
     env,
     app,
-    scriptName(target),
-    uploaded,
+    owner,
+    classes,
   ).catch((e) => {
     caught(e, { request: 'retire durable storage', app: app.slug })
     return null
@@ -174,6 +187,7 @@ export let deployWorker = async (
   // that late effect while its ids are still in hand, before recording a release.
   if (!(await meta(env).query(line`.entity.eid=${app.eid}&.app`)).length) {
     await drop(env, target, true)
+    if (separate) await drop(env, store, true)
     for (let binding of bound) await discard(env, binding)
     throw refuse(
       'conflict',

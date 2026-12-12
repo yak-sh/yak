@@ -860,9 +860,13 @@ them. Trash keeps them for restoration until the owner confirms a purge.
 
 Vectorize creation takes `dimensions` and `metric`, or `preset`, on its binding
 entry; these extend Wrangler's binding configuration because a new index needs
-an explicit shape. Durable Object migrations retain their declarations and are
-sent as pending steps after the deployed script's migration tag. A rollback that
-omits that tag refuses the worker upload instead of replaying migrations.
+an explicit shape.
+
+For Durable Objects, the app's stable script owns the classes and their data. A
+deployment updates that script first with the class code and any migrations
+after its current tag. The release script binds to those classes in the same
+dispatch namespace. Selecting an older release keeps the current Durable
+Objects. Uploading a migration history that omits the deployed tag fails.
 
 Before an app receives a new R2 binding, provisioning removes the bucket’s
 default incomplete multipart abort rule. Uploads and their parts have no
