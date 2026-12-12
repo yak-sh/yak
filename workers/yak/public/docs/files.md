@@ -6,19 +6,19 @@ guide:
   brief: private draft previews, files, releases, uploads, searchable PDFs and web pages, scanned documents, document questions and page citations
   description: >-
     Build and check a private draft with app_preview before app_deploy:
-    screenshots at phone and desktop widths, page console and errors,
-    isolated test data and a private preview URL. app_deploy's reload levels
-    and the yak-release event, with a notice keeping unsaved input;
-    app_files: what a write returns, the patch and fetch ops, version history
-    and restore, page URLs and 404 handling, icon.png and icon.svg for the
-    app's icon. A resumable file queue for a folder, drop, or picker; upload()
-    for one file and the ./api/blob URL its bytes are served from; MCP
-    uploads from ChatGPT or local files, inbound email fallback, attachment
-    and image rows, embedded file metadata, resumable multipart uploads, who
-    may upload, deleting an upload, vocab.json size and type limits, ?width=
-    image sizes, ?download of the original, ./api/blob/zip of many files, a
-    photo gallery without duplicate rows, and publish() for a public file at a
-    path of the app's URL, ahead of its worker, whatever its access.
+    screenshots at phone and desktop widths, page console and errors, isolated
+    test data and a private preview URL. app_deploy's reload levels and the
+    yak-release event, with a notice keeping unsaved input; app_files: what a
+    write returns, the patch and fetch ops, version history and restore, page
+    URLs and 404 handling, icon.png and icon.svg for the app's icon. A
+    resumable file queue for a folder, drop, or picker; upload() for one file
+    and the ./api/blob URL serving its bytes; MCP uploads from ChatGPT or
+    local files, inbound email fallback, attachment and image rows, embedded
+    file metadata, resumable multipart uploads, who may upload, deleting or
+    erasing an upload, vocab.json size and type limits, ?width= image sizes,
+    ?download of the original, ./api/blob/zip of many files, a photo gallery
+    without duplicate rows, and publish() for a public file at a path of the
+    app's URL, ahead of its worker, whatever its access.
 ---
 
 # Files and Uploads
@@ -27,9 +27,10 @@ An app's store cannot hold raw bytes: you cannot write a file into a component
 the way you write a title or a number. This page covers how you write the app's
 own files with `app_files`, then, for the files its visitors send, what `upload`
 accepts and returns, the URL they are served from, the two rows one upload
-writes, who may upload and who may read, how to delete an upload, how the app
-limits which files it accepts, downscaling a phone photo so it uploads quickly,
-and a photo gallery that does not show the same picture twice.
+writes, who may upload and who may read, how to delete an upload and how to
+erase one for good, how the app limits which files it accepts, downscaling a
+phone photo so it uploads quickly, and a photo gallery that does not show the
+same picture twice.
 
 ## Writing app files with `app_files`
 
@@ -1323,9 +1324,9 @@ files for `./api/blob/` addresses: delete or change what uses an upload when you
 delete it.
 
 Deleted uploads remain in recoverable trash and count toward the space's storage
-limit. Replacing a photo or video removes its old serving rows the same way; its
-original bytes remain recoverable until the person chooses to purge the app from
-trash.
+limit until they are erased (Erasing an upload, below). Replacing a photo or
+video removes its old serving rows the same way; its original bytes remain
+recoverable until they are erased or the person purges the app from trash.
 
 Whoever may delete an upload's row may delete the upload: an owner or editor any
 upload, and on an `open` app, anyone else only what they uploaded. A refused
@@ -1336,6 +1337,62 @@ Deleting the app (`app_delete`) puts it in the trash and keeps every byte, so
 `app_restore` brings its uploads back with everything else. The trash stays
 until the person confirms a permanent purge on the confirmation page. That purge
 has no undo.
+
+## Erasing an upload
+
+A delete can be undone; an erase cannot. Erase an upload when the app has
+promised that it is gone: an album that expired, a photo someone asked to have
+removed. `erase` takes the upload's eid (`file.eid`, or `f.attachment.blob` from
+a listing), or a list of them:
+
+    import { erase } from './api/client.js'
+
+    let { erased, files, bytes } = await erase(photos.map((p) => p.photo.blob))
+
+One call does all of this, whether the upload is still standing or already in
+the trash:
+
+- The upload's content row is deleted, with every attachment that names it, and
+  every saved copy of them leaves the trash and the store's history, so nothing
+  in the trash can bring them back.
+- Its bytes, and every size and poster made from them, leave the app's storage.
+  The answer's `bytes` is how much that freed, and the space's storage counts
+  them no more from its next hourly reading.
+- From then on its `./api/blob/` addresses answer `404 no_such_file`, as after a
+  delete.
+
+It answers `{erased, uploads, files, bytes}`: every entity erased, the uploads
+among them, how many there were, and the bytes freed. Erasing an upload that is
+already gone erases nothing more and frees 0 bytes, so a retried erase is safe.
+
+An eid that is not an upload is erased the same way: an app's own row, such as a
+guest's name on a photo, is deleted and leaves the trash and history for good.
+Erase your own rows that point at an upload in the same call, so nothing
+recoverable still names it:
+
+    await erase([p.entity.eid, p.photo.blob])   // the photo row and its upload
+
+Only an owner or editor may erase, and so may the app's own worker through
+`env.APP` ([Backend Code](./code.md)), which is how an app erases on a schedule.
+A visitor on an `open` app may delete what they uploaded but not erase it. From
+a worker, post the eids to `/trash/erase`:
+
+    let r = await env.APP.fetch('/trash/erase', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ eids }),
+    })
+
+To erase an album when it expires, give its row a `wake` at the expiry, and a
+command whose worker route reads the album's uploads and erases them
+([Scheduling](./wakes.md), "Scheduling a command"). Erase in batches of a few
+hundred eids per call for a large album.
+
+What erasing does not reach: a copy a browser already saved or a person
+downloaded, and `store_restore`, which for 30 days can bring back the rows
+(never the bytes) if someone restores the whole store to a moment before the
+erase. A restored row then names bytes that are gone, and its address answers as
+a missing file.
 
 ## Size and type limits, and downscaling images
 
@@ -1542,7 +1599,8 @@ The HTTP endpoints, under the app's own `/api/`:
   region by `&crop=`. There is no other format.
 - **No listing of the bucket.** `.attachment` is the listing of uploads, and
   bytes that no row names are not served at any address. Deleting an upload's
-  content row puts it in recoverable trash (Deleting an upload, above).
+  content row puts it in recoverable trash (Deleting an upload, above), and
+  erasing it removes the bytes for good (Erasing an upload, above).
 - **No `image` for anything but png, jpeg, gif and webp** — a pdf, an svg or a
   heic uploads, but has no size recorded.
 - **No progress events.** `upload` returns when it is done, so a page shows

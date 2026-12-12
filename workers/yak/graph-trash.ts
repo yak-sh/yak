@@ -1,6 +1,8 @@
 // Retained graph removals, through the Store's own authority boundary.
 // Directory callers are kernel code; app archives belong to named editors,
-// including in apps whose ordinary writes are open to visitors.
+// including in apps whose ordinary writes are open to visitors. An app's
+// editors may also erase what they name for good (`/trash/erase`), an
+// upload's bytes with it, through `drop`.
 import { type Graph, signed } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { purgeEntities, readTrash, restoring } from '@yaks/graph/trash'
@@ -8,6 +10,16 @@ import { json } from '@yaks/api'
 import { appReader, vouchOf, writer } from '@yaks/platform/app-authority'
 
 import { type Restored, trashPage } from '@yaks/platform/trash-wire'
+import type { Freed } from '@yaks/platform/upload-erase'
+
+/** The Store's trash doors (`trashDoor`). */
+export let TRASH_DOORS = [
+  '/trash',
+  '/trash/restore',
+  '/trash/erase',
+  '/trash/purge',
+  '/trash/purge-entities',
+]
 
 let eidsOf = (value: unknown): string[] => {
   if (
@@ -21,6 +33,7 @@ export let trashDoor = async (
   request: Request,
   graph: Graph,
   directory: boolean,
+  drop?: (shas: string[]) => Promise<number>,
 ): Promise<Response> => {
   let url = new URL(request.url)
   let kernel = request.headers.get('x-yak-kernel') == '1'
@@ -41,10 +54,7 @@ export let trashDoor = async (
     )
   }
   if (
-    request.method != 'POST' ||
-    !['/trash/restore', '/trash/purge', '/trash/purge-entities'].includes(
-      url.pathname,
-    ) ||
+    request.method != 'POST' || !TRASH_DOORS.includes(url.pathname) ||
     (url.pathname.startsWith('/trash/purge') && !kernel)
   ) return json({ error: 'NotFound', message: 'no such door' }, 404)
   let body = await request.json().catch(() => {
@@ -54,6 +64,20 @@ export let trashDoor = async (
     throw new Refused('trash takes a JSON object with id and eids')
   }
   let { id, eids } = body as { id?: unknown; eids?: unknown }
+  let as = (patches: Parameters<Graph['apply']>[0]) =>
+    graph.apply(
+      signed(patches, writer(request)),
+      kernel ? { trusted: true, stamp: false } : {},
+    )
+  if (url.pathname == '/trash/erase') {
+    if (!graph.storage.purgeTrash) {
+      throw new Refused('this store cannot erase')
+    }
+    let { erase } = await import('@yaks/platform/upload-erase')
+    let out = await erase(graph, eidsOf(eids), as)
+    let bytes = out.uploads.length && drop ? await drop(out.uploads) : 0
+    return json({ ...out, files: out.uploads.length, bytes } satisfies Freed)
+  }
   if (url.pathname == '/trash/purge-entities') {
     if (!graph.storage.purgeTrash) {
       throw new Refused('this store cannot purge trash')
@@ -79,11 +103,6 @@ export let trashDoor = async (
   let patches = await restoring(graph, entry, {
     notice: (text) => notices.push(text),
   })
-  let bundles = patches.length
-    ? await graph.apply(
-      signed(patches, writer(request)),
-      kernel ? { trusted: true, stamp: false } : {},
-    )
-    : []
+  let bundles = patches.length ? await as(patches) : []
   return json({ bundles, notices } satisfies Restored)
 }

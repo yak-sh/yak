@@ -274,14 +274,18 @@ export let kept = async (
   return saved
 }
 
-/** Where a picture's size is kept, under the uploads' `prefix` so erasing
- * them erases it too. */
+/** Where every size of one picture is kept, under the uploads' `prefix` so
+ * erasing them erases it too. */
+export let sizesPrefix = (prefix: string, sha: string) =>
+  `${prefix}.sizes/v1/${sha}/`
+
+/** Where a picture's size is kept ({@link sizesPrefix}). */
 export let sizeKey = (
   prefix: string,
   sha: string,
   width: number,
   crop?: Crop | null,
-) => `${prefix}.sizes/v1/${sha}/${width}${cropped(crop)}-q${quality}.webp`
+) => `${sizesPrefix(prefix, sha)}${width}${cropped(crop)}-q${quality}.webp`
 
 /** `source` at `width`, cropped first to `crop`: by the binding when it can
  * take the picture, else by Cloudflare's resizer at `remote`, which cannot

@@ -97,6 +97,29 @@ test('Directory reads, restores and purges through its Meta transport', async ()
   equal(await dir.trash([transported.eid]), [])
 })
 
+test('an editor erases for good, and the store drops the bytes it named', async () => {
+  let erased = await fixture()
+  let dropped: string[][] = []
+  let drop = (shas: string[]) => (dropped.push(shas), Promise.resolve(9))
+  let ask = (headers: Record<string, string>) =>
+    trashDoor(
+      post('erase', '', erased.eid, headers),
+      erased.g,
+      false,
+      drop,
+    )
+  equal((await ask({ ...owner, 'x-yak-role': 'viewer' })).status, 404)
+  let r = await ask({ ...owner, 'x-yak-role': 'editor' })
+  equal(await r.json(), {
+    erased: [erased.eid],
+    uploads: [],
+    files: 0,
+    bytes: 0,
+  })
+  equal(await erased.g.storage.trash!([erased.eid]), [])
+  equal(dropped, [])
+})
+
 let reached = await fixture()
 let visits: string[] = []
 let seat = (role: string | null, store = 'person/app'): Reach =>

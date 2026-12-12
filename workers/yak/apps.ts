@@ -2311,7 +2311,9 @@ export let storeApi = async (
     if ('failed' in r) return r.failed
     return Response.json({ ...r.read, person: who.person, role: who.role })
   }
-  if (path == '/trash' || path == '/trash/restore') {
+  // The app's trash, its editors' to read, restore from, and erase from for
+  // good (graph-trash.ts).
+  if (path == '/trash' || path == '/trash/restore' || path == '/trash/erase') {
     if (!who.person || !['owner', 'editor'].includes(who.role ?? '')) {
       return refused('not_a_writer')
     }

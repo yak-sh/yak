@@ -70,11 +70,12 @@ Save with `apply` so every open view of that data updates. Use `readOnce` for
 snapshots, `upload` for bytes, and `me` for who's looking. It exports more for
 particular jobs: `was` and `outbox` for writes, `digest` for a file's SHA-256,
 `drafts` and `draftEid` for typed input, `publish`, `unpublish` and
-`publicFiles` for public files, and `store(base)` for another app's store. Write
-every address in the app as a relative path from the page's own folder: the
-platform gives each page a `<base href>` at its folder under the app's address,
-so the same files work wherever the app is served or installed. A page in a
-folder reaches the client at `../api/client.js`.
+`publicFiles` for public files, `erase` to remove an upload for good, and
+`store(base)` for another app's store. Write every address in the app as a
+relative path from the page's own folder: the platform gives each page a
+`<base href>` at its folder under the app's address, so the same files work
+wherever the app is served or installed. A page in a folder reaches the client
+at `../api/client.js`.
 
     import { apply, subscribe } from './api/client.js'
 

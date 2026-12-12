@@ -1,5 +1,5 @@
 import { builtIn, roleLevel, roleRows } from '@yaks/member'
-import { trashDoor } from './graph-trash.ts'
+import { TRASH_DOORS, trashDoor } from './graph-trash.ts'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { formatted } from './query-text.ts'
 export { formatted } from './query-text.ts'
@@ -1046,10 +1046,7 @@ let routes = new Set([
   '/move',
   '/call',
   '/recover',
-  '/trash',
-  '/trash/restore',
-  '/trash/purge',
-  '/trash/purge-entities',
+  ...TRASH_DOORS,
   '/ws',
   '/person/ws',
   '/apply',
@@ -3314,6 +3311,25 @@ export class Store extends Durable {
     )
     if (owner) this.#directoryTransports.set(owner, transport)
     return transport
+  }
+
+  // An erased upload's bytes, out of the app's own prefix in the bucket
+  // (uploads.ts `blobKey`), answering how many that freed.
+  async #dropUploads(shas: string[]): Promise<number> {
+    let app = this.#get('app'), bucket = this.#bind.BLOBS
+    if (!app || !bucket) return 0
+    let held = await this.#directory().appAt(app)
+    if (!held) throw new Refused('The app is unavailable.')
+    let [{ dropUploads }, { r2Objects }, { blobPrefix }] = await Promise.all([
+      import('@yaks/platform/upload-erase'),
+      import('./lib/objects.ts'),
+      import('./blob-key.ts'),
+    ])
+    return await dropUploads(
+      r2Objects(bucket),
+      blobPrefix(held.space, held.app),
+      shas,
+    )
   }
 
   #directory() {
@@ -7098,14 +7114,14 @@ export class Store extends Durable {
       return await this.#uploadServable(request)
     }
     if (
-      ['/trash', '/trash/restore', '/trash/purge', '/trash/purge-entities']
-        .includes(path)
+      TRASH_DOORS.includes(path)
     ) {
       if (!kernel) await this.#auth(request)
       return trashDoor(
         request,
         kernel ? this.#kernelGraph(this.#graph) : this.#graph,
         this.#get('name') == PLATFORM_STORE,
+        (shas) => this.#dropUploads(shas),
       )
     }
     if (path == '/signup' && kernel) {

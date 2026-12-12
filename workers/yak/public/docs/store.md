@@ -143,6 +143,8 @@ exports include the same store methods.
   ([Realtime Sync and Persistence](./storage.md)).
 - `publish`, `unpublish` and `publicFiles`, which put a file on the public web
   at a path of the app's address ([Files and Uploads](./files.md)).
+- `erase(eids)`, which erases uploads and rows for good, bytes and all, with no
+  undo ([Files and Uploads](./files.md), "Erasing an upload").
 - `words()`, which resolves to the store's components by name: each declaration
   from its `vocab.json` and the platform's, such as
   `words().then((w) => w.order.properties)`.

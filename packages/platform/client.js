@@ -480,6 +480,16 @@ export let store = (base, {
     ask(`public/${encodedPath(path)}`, { method: 'DELETE' })
   // Every file this app published, by path.
   let publicFiles = () => ask('public')
+  // Erase entities for good, an editor's act with no undo: each is deleted,
+  // its saved copies leave the trash, and an upload's bytes leave the app's
+  // storage with every attachment naming it. → `{erased, uploads, files,
+  // bytes}`, the bytes freed.
+  let erase = (eids) =>
+    ask('trash/erase', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ eids: [eids].flat() }),
+    })
 
   // Older hosts still verify the outbox owner with a separate read.
   let checksWriteOwner = false
@@ -704,6 +714,7 @@ export let store = (base, {
     publish,
     unpublish,
     publicFiles,
+    erase,
     drafts: (opts) =>
       browserDrafts({ apply, me, subscribe }, String(base), opts),
     friends: friendsOver(
@@ -735,6 +746,7 @@ export let {
   apply,
   edit,
   drafts,
+  erase,
   friends,
   me,
   issue,
