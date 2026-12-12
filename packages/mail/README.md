@@ -571,6 +571,24 @@ input HTML and emits links only for absolute `http`, `https`, `mailto`, and
 `tel` URLs. Relative links remain text. To use another renderer, construct a
 `Message` with your own `html` and pass it to a sender directly.
 
+## What a person was sent
+
+Before anyone writes to somebody, they read what that person already got.
+`@yaks/mail/sent` reads it: `sentTo(sources, handles)` returns every letter and
+text the person was sent, from people, agents and automated mail alike, with
+what they said back, oldest first. It covers the last week, or reaches back to
+their tenth-last message when that is further (`{days, last}`). `handles` are
+eids, addresses or numbers in any mix, widened to every row wearing the same
+address or number. A source is anything that answers a query line, such as a
+graph or a store's door. A channel is data (`CHANNELS`): the component a message
+wears (`mail`, `text`) and where on a person its address lives (`email.address`,
+`phone.number`).
+
+`mail send`, `mail reply` and @yaks/phone's `text send` show it first. Their
+first call writes nothing and answers with the history and the draft. Call again
+with the history's `seen` mark (`seal`, read back by `markOf`) and the message
+is sent. A person with no history is sent to at once.
+
 ## Exports
 
 The root import `@yaks/mail` provides:
@@ -594,13 +612,15 @@ The root import `@yaks/mail` provides:
 Separate entry points provide `mailDoc` and `docs` from `@yaks/mail/vocab`,
 `plugins()` from `@yaks/mail/graph`, `effects()` and `post()` from
 `@yaks/mail/effects`, `routes()`, `PATH`, and `Posted` from `@yaks/mail/routes`,
-`service()` and `EVERY` from `@yaks/mail/service`, `runs()` plus thread helpers
-from `@yaks/mail/tools`, and from `@yaks/mail/answers` who a letter that arrived
-is from (`sender`, `automated`) and the first delivered reply in its thread
-(`answers`), which `yak admin errors` times. They are not root re-exports. Their
-`host` argument is the process that opened the graph, represented by the
-services each function needs; for example, `routes()` needs `{ graph }`, and
-`{ graph, config }` to ask the configured packages what an arrival means.
+`sentTo()`, `review()`, `seal()`, `seen()` and `markOf()` from
+`@yaks/mail/sent`, `service()` and `EVERY` from `@yaks/mail/service`, `runs()`
+plus thread helpers from `@yaks/mail/tools`, and from `@yaks/mail/answers` who a
+letter that arrived is from (`sender`, `automated`) and the first delivered
+reply in its thread (`answers`), which `yak admin errors` times. They are not
+root re-exports. Their `host` argument is the process that opened the graph,
+represented by the services each function needs; for example, `routes()` needs
+`{ graph }`, and `{ graph, config }` to ask the configured packages what an
+arrival means.
 
 ## What is deliberately not here
 

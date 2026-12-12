@@ -41,7 +41,7 @@ export let CHANNELS: Channel[] = [
 /** Where messages are kept: anything that answers a query line, such as a
  * graph or a store's door. Its vocabulary, where it says one, keeps a
  * channel it does not declare out of its reads. */
-export type Kept = {
+export type Source = {
   read: (q: Built) => Bundle[] | Promise<Bundle[]>
   vocab?: Vocab
 }
@@ -59,8 +59,10 @@ let some = (lines: Built[]) => lines.length ? joined(lines, '|') : undefined
 // The channels whose messages a store keeps (`by: 'message'`), or whose
 // addresses it keeps on people (`by: 'on'`): one without @yaks/phone has no
 // `text` to read.
-let declared = ({ vocab }: Kept, by: 'message' | 'on' = 'message'): Channel[] =>
-  vocab ? CHANNELS.filter((c) => vocab.comp(c[by])) : CHANNELS
+let declared = (
+  { vocab }: Source,
+  by: 'message' | 'on' = 'message',
+): Channel[] => vocab ? CHANNELS.filter((c) => vocab.comp(c[by])) : CHANNELS
 
 /** When a message was sent or arrived: its own `at`, else when it was
  * delivered, else when it was written. */
@@ -79,7 +81,7 @@ export type History = { rows: Bundle[]; reach: Reach }
  * numbers (starting `+`), in any mix, widened to every row wearing the same
  * address or number. */
 export let reachOf = async (
-  stores: Kept[],
+  stores: Source[],
   handles: string[],
 ): Promise<Reach> => {
   let given = uniq(handles.map(str))
@@ -124,13 +126,13 @@ export let fromThem = (b: Bundle, reach: Reach): boolean =>
  * {@link reachOf}).
  */
 export let sentTo = async (
-  stores: Kept | Kept[],
+  stores: Source | Source[],
   handles: string[],
   { now = new Date().toISOString(), days = 7, last = 10 }: Span = {},
 ): Promise<History> => {
   let all = [stores].flat()
   let reach = await reachOf(all, handles)
-  let read = async (k: Kept): Promise<Bundle[]> => {
+  let read = async (k: Source): Promise<Bundle[]> => {
     let channels = declared(k)
     let q = some([
       ...reach.eids.length

@@ -115,7 +115,10 @@ that name or the texter is `waiting()`.
 `phone{number}` and an `sms_consent`, named by id or by that number, by writing
 a text that asks to go, and refuses anyone else. The texter the config names
 sends it, from its own number. A reply arrives as a `text` from their number,
-and @yaks/session's `session_texted` knocks the session that texted them.
+and @yaks/session's `session_texted` knocks the session that texted them. Before
+it goes, its first call answers with everything the person was sent, letters and
+texts, with their replies (@yaks/mail's `sentTo`), and writes nothing; the call
+that hands back that history's `seen` mark sends.
 
 ## The owner's copy
 
