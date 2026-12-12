@@ -186,6 +186,18 @@ let localArtist = (output: string) =>
     }).openai,
   )
 
+export let editorCommand = (
+  request: (path: string, body: object) => Promise<Response>,
+) =>
+async (name: string, args: object) => {
+  let { ok, value } = await (await request('api/command', { name, args }))
+    .json()
+  if (!ok || typeof value?.answer !== 'string') {
+    throw Error(`PrintBound command ${name} did not return a result.`)
+  }
+  return JSON.parse(value.answer)
+}
+
 let app = async (as: string) => {
   let { compose } = await import('@yaks/cli/host')
   let { configPath, read } = await import('@yaks/cli/config')
@@ -214,10 +226,8 @@ let app = async (as: string) => {
     }
     return response
   }
-  let call = async (path: string, body?: object) =>
-    (await request(path, body)).json()
   let who = async () => {
-    let { person, role } = await call('api/who')
+    let { person, role } = await (await request('api/who')).json()
     if (!person || !['owner', 'editor'].includes(role)) {
       throw Error('Sign in as a PrintBound editor')
     }
@@ -250,12 +260,12 @@ let app = async (as: string) => {
           : undefined,
       )
   }
-  return { call, model, upload, who }
+  return { command: editorCommand(request), model, upload, who }
 }
 
 let briefFor = async (as: string, id: string) => {
-  let { call, model } = await app(as)
-  let order = await call('commissions?book=' + z.string().uuid().parse(id))
+  let { command, model } = await app(as)
+  let order = await command('custom_books', { id: z.string().uuid().parse(id) })
   if (order.approved) throw Error('This order is already approved.')
   let privateBook = !!(order.zdr || order.photos.length || order.sheet)
   return {
@@ -336,7 +346,7 @@ export let artwork = async (
 }
 
 let prepare = async (folder: string, book: Series, as: string) => {
-  let { call, upload, who } = await app(as)
+  let { command, upload, who } = await app(as)
   let buyer = await who()
   let draft = await edition(book, async (id) => {
     let name = id + '.jpg'
@@ -347,7 +357,7 @@ let prepare = async (folder: string, book: Series, as: string) => {
     ) throw Error(`Check ${name}`)
     return upload(bytes, 'image/jpeg', name, buyer)
   })
-  console.log(await call('service/prepare', draft))
+  console.log(await command('prepare', draft))
 }
 
 if (import.meta.main) {

@@ -5,6 +5,7 @@ import {
   artwork,
   draw,
   edition,
+  editorCommand,
   local,
   manuscript,
   panels,
@@ -71,6 +72,20 @@ test('the paid writer gets the sample pages and revisions in order', async () =>
   await checkBrief({ conversation }, {
     conversation: conversation.map((line) => ({ ...line, id: 'private' })),
   })
+})
+
+test('the paid editor sends the app command arguments and reads the worker’s answer', async () => {
+  let id = mint()
+  let brief = { photos: [], conversation: [{ role: 'user', body: 'A kite.' }] }
+  let command = editorCommand((path, body) => {
+    equal(path, 'api/command')
+    equal(body, { name: 'custom_books', args: { id } })
+    return Promise.resolve(Response.json({
+      ok: true,
+      value: { answer: JSON.stringify(brief) },
+    }))
+  })
+  equal(await command('custom_books', { id }), brief)
 })
 
 test('the editor cannot substitute a missing private original or chosen sheet', () => {
