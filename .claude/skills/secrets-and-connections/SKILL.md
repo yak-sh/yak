@@ -290,6 +290,32 @@ signal to give it a row instead.
   connections in the box's vault; `yak auth` lists them and signs in. Nothing on
   the box swaps a sentinel for an agent's own fetch yet (T-39537).
 
+## Our own products, as Shep
+
+Shep, the Task Graph operator, has his own yaks.app account,
+`shep@bot.yak.sh`, an editor of the `printbound`, `crayonbloom` and `yak`
+spaces. Agents on the box use PrintBound's and CrayonBloom's tools as him,
+never through Jeff's connector:
+
+- **MCP tools**: every Claude config on the box (`~/.claude.json`,
+  `~/.claude-teams-*`) and Codex's name `yaks-app-shep`, `printbound` and
+  `crayonbloom`, each `yak mcp --host <host> --as shep`. So a session sees
+  `mcp__printbound__quote`, `mcp__crayonbloom__make_coloring_book` and the
+  rest beside `yaks.app-agent`, which stays the platform admin.
+- **The CLI**: `yak mcp --host printbound.net --as shep` is the same server
+  over stdio. `yak commands app=printbound --as shep` lists the app's
+  commands, and `yak command quote --app printbound/printbound document=…
+  --as shep` runs one.
+
+Each product's `/mcp` is a yaks.app app door, whose sign-in is yaks.app's. A
+token granted for it opens that door alone, so it is a connection of its own,
+named by the address. A bot address signs in to one without a browser:
+`yak auth https://printbound.net/mcp --as shep@bot.yak.sh` walks yaks.app's
+code and consent pages and reads the code from the box's mail
+(packages/connections/yaks-app.ts). A new bot account starts the same way
+with `yak auth yaks.app --as <name>@bot.yak.sh`; a standing one goes in
+`PROTECTED` (workers/yak/idle-spaces.ts) so the idle sweep keeps its seats.
+
 ## yaks.app: calling out without holding the key
 
 An app never holds a key. It says what it needs with `connection_need`; the

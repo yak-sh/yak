@@ -467,7 +467,13 @@ yak admin key <connection eid> --fields '{"client_key":"op://Vault/Item/username
 ```
 
 An account’s credential is a connection in the CLI’s graph, never a token file;
-`yak auth --as <account>` signs one in without a browser.
+`yak auth --as <account>` signs one in without a browser. An app’s own MCP
+address is a connection of its own, since a token granted for it opens that door
+alone: `yak auth https://printbound.net/mcp --as <name>@bot.yak.sh` signs a bot
+in to it the same way. Shep, the Task Graph operator, holds `shep@bot.yak.sh`,
+seated in the spaces we run so agents use their apps as him (the
+`secrets-and-connections` skill); that is a seat for using an app, not for
+support.
 
 `deploys` joins uploads to deployments and reads each commit’s `BOUNDARIES` from
 `migrate.ts` (`MARKS` in older commits). Rollback retains every boundary main

@@ -6,9 +6,12 @@ import { isTestAddress } from '@yaks/platform/bots'
 import { platformSpace } from '@yaks/platform/names'
 
 // `checks` is the agents' own space for live checks, its Operator included
-// (checks@bot.yak.sh): a check runs there, never in a person's space.
+// (checks@bot.yak.sh): a check runs there, never in a person's space. `shep`
+// (shep@bot.yak.sh) is the Task Graph operator's own account, seated in the
+// spaces we run so it can use their apps.
 export let PROTECTED = new Set([
   'checks',
+  'shep',
   'admin',
   'yourname',
   'claude-review',
