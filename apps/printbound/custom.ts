@@ -14,6 +14,7 @@ import {
 } from '@yaks/print/shared-checkout'
 import { type Binding, identifier, type Store, store } from '@yaks/store'
 import { custom } from './offer.ts'
+import { illustration } from './characters.ts'
 
 export { custom }
 
@@ -21,6 +22,8 @@ type Brief =
   & {
     email: string
     photos: string[]
+    sheet?: string
+    swatch?: string
   }
   & (
     | { recipient: string; idea: string; details: string }
@@ -134,11 +137,18 @@ let sale = async (db: Store, row: Order) => {
 export let photo = async (app: Binding, id: string, index: string) => {
   let db = store(app), row = await book(db, id)
   let { source, brief } = row.custom_book
-  let file = /^\d+$/.test(index) && brief.photos[Number(index)]
+
   if (
-    !source || !file || row.print_commission?.document ||
+    !source || row.print_commission?.document ||
     !['paid', 'restored'].includes(await sale(db, row) ?? '')
   ) return
+  if (index === 'swatch' || index === 'sheet') {
+    let id = brief[index]
+    if (id) return illustration(app, id, index === 'swatch')
+    return
+  }
+  let file = /^\d+$/.test(index) && brief.photos[Number(index)]
+  if (!file) return
   let group = (await originals(db, source))[file]
   if (group) return readPhoto(app, group, file)
 }
@@ -324,9 +334,13 @@ export let commissions = async (
   let row = await book(ports.store, id)
   if (!row.print_commission?.paid) throw new InputError('Payment is pending.')
   if (document) return publish(ports, row, identifier(document))
-  let { brief } = row.custom_book
+  let { sheet, swatch, ...brief } = row.custom_book.brief
   return {
     ...brief,
+    ...!row.print_commission.document && sheet && swatch && {
+      sheet: `commissions?book=${id}&sheet=1`,
+      swatch: `commissions?book=${id}&swatch=1`,
+    },
     ...stage(row),
     photos: row.print_commission.document
       ? []

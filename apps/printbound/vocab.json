@@ -3,6 +3,18 @@
     "maxLength": 1073741824
   },
   "$defs": {
+    "author_sheet": {
+      "component": true,
+      "type": "object",
+      "description": "The original photos, painting example and story behind one character sheet in a private conversation.",
+      "readers": "editor",
+      "writers": "editor",
+      "properties": {
+        "swatch": { "type": "string" },
+        "photos": { "type": "array", "items": { "type": "string" } },
+        "prompt": { "type": "string" }
+      }
+    },
     "author_book": {
       "component": true,
       "type": "object",
@@ -13,6 +25,7 @@
         "owner": { "type": "string", "index": true },
         "via": { "type": "string", "index": true },
         "sources": { "type": "object" },
+        "swatch": { "type": "string" },
         "at": { "type": "string" }
       }
     },

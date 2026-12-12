@@ -30,7 +30,8 @@ export let commissionDoor = async (request: Request, env: Environment) => {
     !['owner', 'editor'].includes(h.get('x-yak-role') ?? '')
   ) return denied()
   let id = url.searchParams.get('book') ?? undefined
-  let index = url.searchParams.get('photo')
+  let index = ['sheet', 'swatch'].find((key) => url.searchParams.has(key)) ??
+    url.searchParams.get('photo')
   if (index !== null) {
     if (request.method !== 'GET' || !id) return denied()
     return await photo(env.APP, id, index) ?? denied()

@@ -1,9 +1,14 @@
-import { png, upload } from './photos_fixture.ts'
+import { selected } from '@yaks/builders'
+import { render } from '@yaks/builders/model'
+import { type Bundle } from '@yaks/graph'
+import seed from './seed.json' with { type: 'json' }
+import { drawingFixture, png, upload } from './photos_fixture.ts'
+import { digest } from '@yaks/blob/browser'
 import { referenceProbe } from '@yaks/platform/reference-probe'
 import { equal, ok, test } from '@yaks/testing'
 import { sequencing } from '../../packages/session/append.ts'
 import type { Author } from './author.ts'
-import { memory, released } from './storefront_fixture.ts'
+import { memory } from './storefront_fixture.ts'
 import manifest from './vocab.json' with { type: 'json' }
 import worker from './worker.ts'
 
@@ -31,18 +36,13 @@ let visit = async (ready = true) => {
     },
   }])
   let files = referenceProbe('book', ready)
-  let APP = {
-    fetch: (path: string, init?: RequestInit) =>
-      path.startsWith('/pay/references/')
-        ? files.fetch(path, init)
-        : binding.fetch(path, init),
-  }
+  let { APP, FILES, draw } = drawingFixture(db, binding, files)
   let read = async (path: string, init?: RequestInit) =>
     ok(
       await worker.fetch(new Request(new URL(path, base), init), {
         APP,
         STORE: binding,
-        FILES: released,
+        FILES,
       }),
     )
   let add = () => upload((path, init) => read(path.slice(1), init), headers)
@@ -64,7 +64,7 @@ let visit = async (ready = true) => {
             body: post ? body : undefined,
           },
         ),
-        { APP, STORE: binding, FILES: released },
+        { APP, STORE: binding, FILES },
       ),
     )
     let chat = await response.json() as Author
@@ -72,8 +72,14 @@ let visit = async (ready = true) => {
     equal(response.headers.get('cache-control'), 'private, no-store')
     return chat
   }
-  let answer = async (chat: Author, body: string) => {
+  let answer = async (
+    chat: Author,
+    body: string,
+    bytes: Uint8Array<ArrayBuffer> | null = png,
+    wait = false,
+  ) => {
     let source = chat.lines.at(-1)!.id
+    if (chat.drawing && !wait) await draw(source, bytes)
     await db.apply([{
       entity: { eid: crypto.randomUUID() },
       entry: { session: chat.book },
@@ -81,7 +87,7 @@ let visit = async (ready = true) => {
       content: { body },
     }])
   }
-  return { ask, answer, db, via, add, read, headers, files }
+  return { ask, answer, draw, g, db, via, add, read, headers, files }
 }
 
 test('Astra keeps a guest’s words, photos and revisions in the book they order', async () => {
@@ -136,6 +142,8 @@ test('Astra keeps a guest’s words, photos and revisions in the book they order
     source: book,
     brief: {
       email,
+      sheet: await digest(new Blob([png])),
+      swatch: await digest(new Blob([png])),
       photos: [photo],
       conversation: saved.lines.map(({ role, body }) => ({ role, body })),
     },
@@ -253,4 +261,82 @@ test('when the private provider is unavailable, words still work but uploads sta
   equal((await db.query(`.entity.eid=${first.lines[0].id}&.using`))[0].using, {
     model: 'astra',
   })
+})
+
+test('Astra shows each sheet only in its conversation and checkout uses the revised drawing', async () => {
+  let { ask, answer, draw, g, db, add, read, headers } = await visit()
+  let { references, attachment } = await add()
+  let first = await ask({
+    message: 'Pip, my cat, has a red scarf.',
+    references,
+  })
+  let { book } = first
+  equal(first.drawing, true)
+  let checkout = { book, action: 'checkout', email: 'reader@example.test' }
+  await answer(first, 'How does this look?', png, true)
+  equal((await ask(book)).drawing, true)
+  await ask(checkout, {}, 409)
+  await draw(first.lines[0].id)
+  let ready = await ask(book)
+  let link = ok(ready.lines[1].sheet)
+  equal(ready.ready, true)
+  equal(await (await read(link, { headers })).bytes(), png)
+  equal(
+    (await read(link, {
+      headers: { ...headers, 'x-yak-via': crypto.randomUUID() },
+    })).status,
+    404,
+  )
+  let revised = await ask({
+    book,
+    message: 'Change the scarf to blue.',
+    action: 'revise',
+  })
+  equal(revised.drawing, true)
+  let builder = seed.find((row) => row.builder)!
+  let jobs = await g.storage.tx((tx) =>
+    selected(tx, builder as Bundle, g.vocab)
+  )
+  equal(jobs.length, 2)
+  let binding =
+    ok(jobs.find((job) => job.binding.entities[0] === revised.lines.at(-1)!.id))
+      .binding
+  let prompt = render(builder.content!.body, binding)
+  ok(prompt.includes('Pip, my cat'))
+  ok(prompt.includes('Change the scarf to blue.'))
+  equal(prompt.match(/[a-f0-9]{64}/g), [
+    await digest(new Blob([png])),
+    attachment,
+  ])
+  let revision = new Uint8Array([...png, 1])
+  await answer(revised, 'Here is the blue scarf.', revision)
+  let saved = await ask(book)
+  equal(saved.lines[1].sheet, link)
+  let updated = ok(saved.lines[3].sheet)
+  equal(await (await read(updated, { headers })).bytes(), revision)
+  await ask(checkout)
+  let [order] = await db.query<{ custom_book: { brief: { sheet: string } } }>(
+    '.custom_book',
+  )
+  equal(order.custom_book.brief.sheet, await digest(new Blob([revision])))
+})
+
+test('a failed illustration can be retried from the original without resending photos', async () => {
+  let { ask, answer, add } = await visit()
+  let first = await ask({ references: (await add()).references })
+  await answer(first, 'Would you like to try again?', null)
+  let { book } = first
+  let failed = await ask(book)
+  equal(failed.pending, false)
+  equal(failed.sheetFailed, true)
+  equal(failed.ready, false)
+  ok(!failed.error?.includes('provider failure'))
+  await ask({ book, action: 'checkout', email: 'reader@example.test' }, {}, 422)
+  let retry = await ask({ book, action: 'revise' })
+  equal(retry.drawing, true)
+  await answer(retry, 'Here it is!')
+  let saved = await ask(book)
+  equal(saved.ready, true)
+  ok(saved.lines.at(-1)?.sheet)
+  equal(saved.lines[0].photos, first.lines[0].photos)
 })

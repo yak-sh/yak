@@ -67,5 +67,33 @@
   {
     "entity": { "eid": "4565ac83-2399-4414-a6da-f83619628fa0" },
     "email": { "address": "hello@printbound.net" }
+  },
+  {
+    "entity": {
+      "eid": "ed58d3f7-8a64-4838-a28e-c0fe26004dfd"
+    },
+    "doc": {
+      "title": "Draw the character sheet for a saved story"
+    },
+    "content": {
+      "body": "Style swatch ($swatch). Original photos ($photos).\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst",
+      "zdr": true
+    },
+    "sending": {
+      "input": {
+        "size": "2784x2176",
+        "quality": "max",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$turn .author_sheet.swatch=$swatch, author_sheet.photos=$photos, author_sheet.prompt=$prompt",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
   }
 ]

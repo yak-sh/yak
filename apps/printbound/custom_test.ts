@@ -4,11 +4,11 @@ import { products } from '@yaks/print/products'
 import { runtime } from '@yaks/print/runtime'
 import { receiveCheckout } from '@yaks/print/shared-checkout'
 import { appsDoc } from '@yaks/platform/app-vocab'
-import { png, upload } from './photos_fixture.ts'
+import { drawingFixture, png, upload } from './photos_fixture.ts'
 import { sequencing } from '../../packages/session/append.ts'
 import { referenceProbe } from '@yaks/platform/reference-probe'
 import { seller } from './request.ts'
-import { memory, released } from './storefront_fixture.ts'
+import { memory } from './storefront_fixture.ts'
 import vocab from './vocab.json' with { type: 'json' }
 import worker from './worker.ts'
 
@@ -31,13 +31,8 @@ let setup = async () => {
   })
   g.use({ name: 'entry allocation', hooks: { precondition: sequencing } })
   let files = referenceProbe()
-  let APP = {
-    fetch: (path: string, init?: RequestInit) =>
-      path.startsWith('/pay/references/')
-        ? files.fetch(path, init)
-        : binding.fetch(path, init),
-  }
-  let env = { APP, FILES: released, STORE: binding }
+  let { APP, FILES, draw } = drawingFixture(db, binding, files)
+  let env = { APP, FILES, STORE: binding }
   let editor = { 'x-yak-role': 'editor', 'x-yak-person': crypto.randomUUID() }
   let visit = async (path: string, init?: RequestInit) =>
     ok(await worker.fetch(ask(path, init), env))
@@ -89,6 +84,7 @@ let setup = async () => {
     output: { source: lines[0].id },
     content: { body: brief.answer },
   }])
+  await draw(lines[0].id)
   let order = () => post({ book, action: 'checkout', email: brief.email })
   let reply = await order()
   if (!reply.ok) throw Error(await reply.text())
@@ -234,6 +230,10 @@ test('paid briefs are private and only the corrected edition goes to human revie
     role: 'assistant',
     body: brief.answer,
   }])
+  for (let file of [work.sheet, work.swatch]) {
+    equal((await visit('/' + file)).status, 403)
+    equal(await (await visit('/' + file, { headers: editor })).bytes(), png)
+  }
   let photos = work.photos
   equal(photos, [at.slice(1) + '&photo=0'])
   let source = '/' + photos[0]
