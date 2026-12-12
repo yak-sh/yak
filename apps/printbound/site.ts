@@ -4,6 +4,7 @@
 // sent from (site/send.ts), are files the frame is set into.
 // The app is private, so a visitor has only what this door hands over.
 import { type ComponentChildren, h } from 'preact'
+import type { Binding } from '@yaks/store'
 import { address, root, signIn } from '@yaks/store/request'
 import { stylesheets } from './look/links.ts'
 import { draw, framed, type Framing, Head, pageFile } from './site/frame.ts'
@@ -127,14 +128,18 @@ let answers: Record<
     files: Files,
     base: string,
     request: Request,
+    app?: Binding,
   ) => Response | Promise<Response>
 > = {
   // Give the storefront the same compiled upload script as send-your-book.
-  '': (files, base) =>
-    filed(files, base, 'home.html', {
+  '': async (files, base, _, app) => {
+    let { photosReady } = await import('./custom.ts')
+    let photos = app && await photosReady(app).catch(() => false)
+    return filed(files, base, 'home.html', {
       homeHead: draw(base, h(HomeHead, { base })),
-      main: draw(base, h(Home, { base })),
-    }),
+      main: draw(base, h(Home, { base, photos })),
+    })
+  },
   studio: (files, base, request) =>
     filed(files, base, 'studio.html', {
       studio: true,
@@ -188,7 +193,7 @@ let answers: Record<
  * its pages or files. The request is one `relative` made (@yaks/store/request). */
 export let site = async (
   request: Request,
-  env: { FILES: Files },
+  env: { FILES: Files; APP?: Binding },
 ): Promise<Response | null> => {
   if (!['GET', 'HEAD'].includes(request.method)) return null
   // A doubled slash (`//terms`) names the same page.
@@ -199,7 +204,7 @@ export let site = async (
       ? 'studio'
       : path
   let answer = Object.hasOwn(answers, view)
-    ? await answers[view](env.FILES, root(request).href, request)
+    ? await answers[view](env.FILES, root(request).href, request, env.APP)
     : stylesheets.includes(path) || SHELVES.test(path) && !path.includes('..')
     ? await env.FILES.fetch('/' + path)
     : null

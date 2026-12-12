@@ -3,6 +3,8 @@ import { guide as illustration } from '@yaks/print/illustration'
 import { parseHTML } from 'linkedom'
 import { relative } from '@yaks/store/request'
 import { custom } from './offer.ts'
+import { memory } from './storefront_fixture.ts'
+import manifest from './vocab.json' with { type: 'json' }
 import { story, storybook } from './storybook.ts'
 import { GUIDES, site } from './site.ts'
 
@@ -103,6 +105,30 @@ test('the home page links its studio, guides, look and pictures from the address
       base + 'img/cover.webp',
     )
   }
+})
+
+test('the home page offers a photo start only when the editor and platform can use it', async () => {
+  let { db, binding } = memory(manifest)
+  let platform = true
+  let APP = {
+    fetch: (path: string, init?: RequestInit) =>
+      path === '/pay/references/ready'
+        ? Promise.resolve(new Response(null, { status: platform ? 200 : 503 }))
+        : binding.fetch(path, init),
+  }
+  let photoStart = async () => {
+    let response = await site(new Request(PLACES[1][0]), { ...env, APP })
+    let { document } = parseHTML(await response!.text())
+    return /photo/i.test(document.querySelector('.Hero')!.textContent!)
+  }
+  equal(await photoStart(), false)
+  await db.apply([{
+    entity: { eid: crypto.randomUUID() },
+    custom_photos: { ready: true },
+  }])
+  equal(await photoStart(), true)
+  platform = false
+  equal(await photoStart(), false)
 })
 
 test('the home page sends a book through the same door as send-your-book, the book first', async () => {

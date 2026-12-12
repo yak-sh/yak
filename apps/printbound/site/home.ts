@@ -24,7 +24,7 @@ let MAKE = 'Help me make a book with PrintBound.'
 
 let HEAD = 'PrintBound — Custom picture books and book printing'
 let DESCRIPTION =
-  `Chat with our AI to create a ${custom.pages}-page hardcover picture book from your words or photos for ${CUSTOM} plus shipping and tax. Or print a book from a PDF, ChatGPT or Claude.`
+  `Make your child, pet or grandparent the star of a ${custom.pages}-page hardcover picture book for ${CUSTOM} plus shipping and tax. Or print a book from a PDF, ChatGPT or Claude.`
 
 // What an engine reads of the page: no ratings or review counts until there
 // are some.
@@ -174,7 +174,9 @@ export let HomeHead: FunctionComponent<{ base: string }> = ({ base }) =>
     h('style', { dangerouslySetInnerHTML: { __html: garden } }),
   )
 
-export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
+export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
+  { base, photos },
+) => {
   let to = (path = '') => base + path
   let action = (path: string, name: string, accent = false) =>
     h(
@@ -183,7 +185,11 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
       glyph(path === '#pdf' ? 'upload' : 'book'),
       name,
     )
-  let make = action('make-your-book', 'Start my book', true)
+  let make = action(
+    'make-your-book',
+    photos ? 'Start with a photo' : 'Start my book',
+    true,
+  )
   let pdf = action('#pdf', 'Print a PDF')
   let guide = 'make-a-picture-book-in-chatgpt'
   let setup = 'print-from-chatgpt-or-claude'
@@ -231,7 +237,10 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             Hero.Sub,
             {},
-            `Chat with our AI to turn your words or photos into a ${custom.pages}-page hardcover picture book. A person checks every page before printing.`,
+            photos
+              ? `Add a photo of your child, pet or grandparent. We’ll draw them as the star of a ${custom.pages}-page hardcover picture book.`
+              : `Make your child, pet or grandparent the star of a ${custom.pages}-page hardcover picture book.`,
+            ' Write the story with our AI.',
           ),
           h(
             Hero.Note,
@@ -241,7 +250,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
             h(
               'span',
               {},
-              'Includes a full preview and one round of small fixes.',
+              'Includes a full preview and one round of small fixes. A person checks every page before printing.',
             ),
           ),
           h(Hero.Actions, {}, make, pdf),
@@ -312,7 +321,13 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
         'ol',
         {},
         [
-          ['pen', 'Write together', 'Read sample pages and revise the draft.'],
+          [
+            'pen',
+            'Write together',
+            photos
+              ? 'Adjust the character drawings and story in chat.'
+              : 'Read sample pages and revise the draft.',
+          ],
           [
             'book',
             'Check every page',
