@@ -113,7 +113,7 @@ export let Top: FunctionComponent<
           h(
             Button,
             { mod: 'go', href: to('#start') },
-            'Print your book',
+            'Print your own',
           ),
         ),
     ),
@@ -140,7 +140,7 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
         h(
           Foot.Tag,
           {},
-          'Books you make with AI, printed and mailed to you.',
+          'Custom picture books and books you bring us, printed and mailed to you.',
         ),
       ),
       h(
@@ -150,11 +150,12 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
         h('a', { href: to('#gifts') }, 'Gift ideas'),
         h('a', { href: to('#pricing') }, 'Pricing'),
         h('a', { href: to('studio') }, 'Your books'),
+        h('a', { href: to('make-your-book') }, 'Order a custom picture book'),
         h('a', { href: to('send-your-book') }, 'Send us a finished PDF'),
         h(
           'a',
           { href: to('make-a-picture-book-in-chatgpt') },
-          'Make a picture book',
+          'Make a picture book in ChatGPT',
         ),
         h('a', { href: to('print-your-chatgpt-book') }, 'Printing guide'),
         h(

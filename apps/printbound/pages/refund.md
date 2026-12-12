@@ -1,7 +1,7 @@
 ---
 title: Refund & Returns Policy
 eyebrow: Legal
-meta: Effective December 10, 2026 · PrintBound is run by Yak Shaving LLC, a Michigan limited liability company ("PrintBound", "we", "us").
+meta: Effective December 12, 2026 · PrintBound is run by Yak Shaving LLC, a Michigan limited liability company ("PrintBound", "we", "us").
 description: When PrintBound refunds or reprints a book, how to cancel an order, and how refunds are paid.
 head: Refund & Returns Policy — PrintBound
 ---
@@ -12,11 +12,15 @@ Every PrintBound book is printed for one person, so we can't take it back and
 sell it again. Instead, if something goes wrong with your book, we make it
 right.
 
-## Before you order.
+## Before we print.
 
 Once your book is being printed, we can't refund it because you changed your
-mind or found a typo or mistake in what you sent us. Look over every page in
-the preview before you pay.
+mind or found a typo or mistake in what you sent us. If you send a finished
+book, look over the preview before you pay.
+
+For a custom picture book, you pay before we make it. Check every page in
+your preview and send any small fixes together in one round before you
+approve it.
 
 ## When we refund or reprint.
 
@@ -36,16 +40,16 @@ send the book back unless we ask.
 
 ## Canceling an order.
 
-You can cancel an order yourself, from your order's page or in the studio. If
-your AI assistant placed the order, you can also ask it to cancel.
-Or email [hello@printbound.net](mailto:hello@printbound.net) with your order
-number.
+For any order, including a custom book, email
+[hello@printbound.net](mailto:hello@printbound.net) from the address you used
+to order. If you ordered in the studio or through an AI assistant, you can
+also cancel on your order's page or in the studio. If your assistant placed
+the order, you can ask it to cancel.
 
 Until we send your book to the printer, which we never do before checking it,
-canceling refunds you in full automatically. After that, we ask the printer to stop
+we refund you in full if you cancel. After that, we ask the printer to stop
 it. If it hasn't started printing, the order is canceled and refunded in full.
-If it has, it can't be canceled, but the refunds above still apply. Your
-order's page shows which happened.
+If it has, it can't be canceled, but the refunds above still apply.
 
 ## How you get your money back.
 
@@ -55,13 +59,12 @@ rights consumer-protection law gives you.
 
 ## When your book arrives.
 
-Before you pay, your quote shows each shipping option with its estimated
-delivery. It's an estimate, not a promise: when a book arrives is up to the
-printer and the carrier. Your order's page shows where it
-is, and its tracking once it ships.
+You choose shipping before you pay. For a custom book, we need time to make
+the book and for you to review it before we print it. Any delivery dates
+shown for finished books are estimates. We can't promise a delivery date.
 
 ## Questions.
 
 Email [hello@printbound.net](mailto:hello@printbound.net).
 
-_Last updated December 10, 2026._
+_Last updated December 12, 2026._

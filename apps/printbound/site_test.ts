@@ -2,6 +2,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { guide as illustration } from '@yaks/print/illustration'
 import { parseHTML } from 'linkedom'
 import { relative } from '@yaks/store/request'
+import { custom } from './offer.ts'
 import { story, storybook } from './storybook.ts'
 import { GUIDES, site } from './site.ts'
 
@@ -67,7 +68,17 @@ let css = (document: Document) =>
 test('the home page links its studio, guides, look and pictures from the address it is opened at', async () => {
   for (let place of PLACES) {
     let home = await page('', place), base = place[0]
-    ok(home.querySelector('h1')!.textContent!.includes('with AI'))
+    let hero = home.querySelector('.Hero')!
+    ok(hero.textContent!.includes(`$${custom.subtotal / 100}`))
+    ok(hero.textContent!.includes(`${custom.pages}-page`))
+    for (let path of ['make-your-book', '#pdf', '#chat']) {
+      ok(hero.querySelector(`a[href="${base}${path}"]`), path)
+    }
+    let offer = home.querySelector(`#pricing a[href="${base}make-your-book"]`)
+    equal(
+      offer!.closest('article')!.querySelector('strong')!.textContent,
+      `$${custom.subtotal / 100}`,
+    )
     equal(css(home), [base + 'look/spellbound.css'])
     let rules = home.querySelector('style')!.textContent!
     let kit = rules.indexOf('.Button {')

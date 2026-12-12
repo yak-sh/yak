@@ -8,12 +8,17 @@ head: Privacy Policy — PrintBound
 <!-- deno-fmt-ignore-file -->
 
 PrintBound is run by Yak Shaving LLC. We use the words, pictures and files you
-or your AI assistant send us only to make and print your book, and your name, email, phone number
-and address only to get it to you. Your books are private to you. We look at
-one only to check and print an order, or when you ask us for help with it.
+or your AI assistant send us only to make and print your book. We use your
+name, email, phone number and address only to handle your order. Our team
+sees your materials to make and check your book or help you with it.
+
+Keep your custom book's review link private. Anyone with that link can see
+your order, request fixes and approve the book.
 
 ## Who else sees your details.
 
+- **OpenAI** processes your story details and photos when you ask us to write
+  and illustrate a custom book.
 - **Stripe** takes your payment. We never see or keep your full card number.
 - **Our printer**, which prints and ships your book, gets its files and the
   address it ships to.
@@ -36,6 +41,6 @@ replies to your questions, aren't marketing.
 
 ## Children.
 
-An adult makes the book and places the order. Don't send us someone else's
+An adult places the order. Don't send us someone else's
 details or pictures of them without their permission, and a child's picture
 needs their parent's or guardian's permission.

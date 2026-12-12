@@ -2,6 +2,7 @@
  * garden.js adds the page turns, moving light and gift cover lettering. */
 import { Fragment, type FunctionComponent, h } from 'preact'
 import { Button } from '@yaks/ui/parts'
+import { custom } from '../offer.ts'
 import { Head } from './frame.ts'
 import { SendForm } from './send.ts'
 import { Band, Bookshot, Copy, Hero } from './parts.ts'
@@ -12,6 +13,7 @@ import garden from '../look/garden.css' with { type: 'text' }
 // and the hardcover floor): a hardcover of up to about 80 pages, and a
 // 32-page 6×9 softcover laid out from text, quoted live at $23.99.
 let HARDCOVER = '$49.99', SOFTCOVER = '$23.99'
+let CUSTOM = `$${custom.subtotal / 100}`
 
 // Where a person's assistant reaches PrintBound, as the setup guide gives it.
 let MCP = 'https://printbound.net/mcp'
@@ -20,9 +22,9 @@ let MCP = 'https://printbound.net/mcp'
 let SAY = 'Print my book with PrintBound.'
 let MAKE = 'Help me make a book with PrintBound.'
 
-let HEAD = 'PrintBound — Print the book you make with AI'
+let HEAD = 'PrintBound — Custom picture books and book printing'
 let DESCRIPTION =
-  `Print a book from ChatGPT, Claude or a finished PDF. Preview the pages and see your price before you order. Hardcover picture books from ${HARDCOVER}, paperbacks from ${SOFTCOVER}, plus shipping.`
+  `We make a ${custom.pages}-page hardcover picture book from your words or photos for ${CUSTOM} plus shipping and tax. Or print a book from a PDF, ChatGPT or Claude.`
 
 // What an engine reads of the page: no ratings or review counts until there
 // are some.
@@ -31,15 +33,14 @@ let data = (home: string) => ({
   '@type': 'Service',
   'name': 'PrintBound',
   'url': home,
-  'description':
-    'PrintBound prints the books people make with ChatGPT, Claude and other AI, and mails them. A person checks every book before it is printed.',
+  'description': DESCRIPTION,
   'image': home + 'og.png',
   'offers': {
     '@type': 'AggregateOffer',
     'lowPrice': SOFTCOVER.slice(1),
     'priceCurrency': 'USD',
     'description':
-      `Hardcover picture books from ${HARDCOVER}, and paperbacks from ${SOFTCOVER}, plus shipping and any sales tax. You see the exact price before you pay.`,
+      `Custom picture books ${CUSTOM}. Print your own hardcover from ${HARDCOVER} or paperback from ${SOFTCOVER}. Shipping and applicable tax are extra.`,
     'availableDeliveryMethod': 'https://schema.org/ParcelService',
     'eligibleRegion': { '@type': 'Country', 'name': 'US' },
   },
@@ -68,8 +69,12 @@ let PAGES = [
 
 let FAQ = [
   [
-    'Which AI can I use?',
-    'Connect PrintBound to ChatGPT, Claude or another AI that supports custom MCP connectors. If your plan doesn’t include connectors, you can still upload a PDF.',
+    'Do I need an AI account?',
+    'No. We can make a picture book from your words or photos, or you can upload a finished PDF. To print directly from a chat, connect PrintBound to ChatGPT, Claude or another AI that supports custom MCP connectors.',
+  ],
+  [
+    'When do I see my preview?',
+    'For a custom book, you pay first. We write and illustrate your story, then you can look through every page and send us one list of small fixes. If you bring a finished book, you see the preview before you pay.',
   ],
   [
     'Will pictures from ChatGPT look sharp in print?',
@@ -81,7 +86,7 @@ let FAQ = [
   ],
   [
     'What does shipping cost, and when will it arrive?',
-    'Shipping costs what our printer charges us. You choose from standard mail to Express, and before you pay you see each one’s price and estimated delivery. Delivery dates depend on the printer and carrier. We ship to the lower 48 US states, and add sales tax where it applies.',
+    'We ship to the lower 48 US states. You see shipping prices and any sales tax before you pay. For a custom book, allow time for us to make the book and for you to review it before printing. We can’t promise a delivery date.',
   ],
 ]
 
@@ -175,10 +180,10 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
     h(
       Button,
       { href: to(path), mod: accent ? 'go' : undefined },
-      glyph(path === '#pdf' ? 'upload' : path === '#chat' ? 'chat' : 'book'),
+      glyph(path === '#pdf' ? 'upload' : 'book'),
       name,
     )
-  let ask = action('#chat', 'Print from chat', true)
+  let make = action('make-your-book', 'Start my book', true)
   let pdf = action('#pdf', 'Print a PDF')
   let guide = 'make-a-picture-book-in-chatgpt'
   let setup = 'print-from-chatgpt-or-claude'
@@ -216,29 +221,31 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
         h(
           Hero.Copy,
           {},
-          h(Band.Eyebrow, {}, 'Custom book printing'),
+          h(Band.Eyebrow, {}, 'Custom picture books'),
           h(
             Hero.Title,
             { id: 'garden-title' },
-            'Print the book ',
-            h('br', {}),
-            'you made ',
-            h(Hero.Spark, {}, 'with AI.'),
+            'We make ',
+            h(Hero.Spark, {}, 'your book.'),
           ),
           h(
             Hero.Sub,
             {},
-            'Turn a story from ChatGPT, a memoir from Claude or a finished PDF into a book you can hold. See every page and the price before you pay.',
+            `We turn your words or photos into a ${custom.pages}-page hardcover picture book. We use AI to write and illustrate it. A person checks every page.`,
           ),
-          h(Hero.Actions, {}, ask, pdf),
           h(
             Hero.Note,
             {},
-            'Hardcover from ',
-            h('strong', {}, HARDCOVER),
-            ' · Paperback from ',
-            h('strong', {}, SOFTCOVER),
-            h('span', {}, 'Plus shipping and applicable tax.'),
+            h('strong', {}, CUSTOM),
+            ' plus shipping and tax. No AI account needed.',
+            h('span', {}, 'Includes a preview and one round of small fixes.'),
+          ),
+          h(Hero.Actions, {}, make, pdf),
+          h(
+            Hero.Note,
+            {},
+            'Using ChatGPT or Claude? ',
+            h('a', { href: to('#chat') }, 'Print from chat'),
           ),
         ),
         h(
@@ -301,12 +308,16 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
         'ol',
         {},
         [
-          ['pen', 'Bring your book', 'Start in your chat or use a PDF.'],
-          ['book', 'Check every page', 'See your preview and full price.'],
+          ['pen', 'Share your idea', 'Or bring a book from a chat or PDF.'],
+          [
+            'book',
+            'Check every page',
+            'Look through your book and approve it.',
+          ],
           [
             'parcel',
             'Get it in the mail',
-            'We check each book by hand before printing.',
+            'A person checks your book before printing.',
           ],
         ].map(([mark, name, detail]) =>
           h(
@@ -324,7 +335,11 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
       h(
         Band.Inner,
         {},
-        intro('Print your book', 'Where’s your book?', 'start-title'),
+        intro(
+          'Print your own book',
+          'Start with a chat or PDF.',
+          'start-title',
+        ),
         h(
           'div',
           { class: 'Routes' },
@@ -513,31 +528,47 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           'div',
           { class: 'Rates' },
           [[
-            HARDCOVER,
-            'Hardcover picture book',
+            CUSTOM,
+            'We make your book.',
             '9 × 7 in',
-            'Full color on coated paper, up to about 80 pages at the starting price.',
+            `We write and illustrate your ${custom.pages}-page hardcover. Includes a preview and one round of small fixes.`,
+            'make-your-book',
+            'Start my book',
+          ], [
+            HARDCOVER,
+            'Print your hardcover.',
+            '9 × 7 in',
+            'We print your finished pages in full color on coated paper. Up to about 80 pages at this price.',
+            '#pdf',
+            'Upload a PDF',
           ], [
             SOFTCOVER,
-            'Paperback',
+            'Print your paperback.',
             '6 × 9 in',
-            'Black and white for memoirs, stories and family recipes.',
-          ]].map(([price, kind, size, note]) =>
+            'We print your own stories, memoir or family recipes in black and white.',
+            '#chat',
+            'Print from chat',
+          ]].map(([price, kind, size, note, path, link]) =>
             h(
               'article',
               { key: kind },
               h('h3', {}, kind),
-              h('p', {}, h('span', {}, 'from '), h('strong', {}, price)),
+              h(
+                'p',
+                {},
+                path !== 'make-your-book' && 'from ',
+                h('strong', {}, price),
+              ),
               h('p', {}, size, ' · ', note),
+              arc(to(path), link),
             )
           ),
         ),
         h(
           Band.Note,
           {},
-          'Longer books cost more. Shipping to the lower 48 US states and any sales tax are shown before you pay. No subscription or setup fee.',
+          'All prices are for one copy, plus shipping and tax. We ship to the lower 48 US states. You see the total before you pay.',
         ),
-        h(Band.Actions, {}, action('#start', 'Print your book', true)),
       ),
     ),
     h(
@@ -615,7 +646,7 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
       h(
         Band.Inner,
         {},
-        h(Band.Title, { id: 'faq-title' }, 'Common questions'),
+        h(Band.Title, { id: 'faq-title' }, 'Common questions.'),
         ...FAQ.map(([question, answer]) =>
           h(
             'details',
@@ -631,12 +662,12 @@ export let Home: FunctionComponent<{ base: string }> = ({ base }) => {
           h(
             'p',
             {},
-            'We use your book only to print it. We never sell your data, and we delete your files whenever you ask. See our ',
+            'We use your words and pictures only to make and print your book. For a custom book, OpenAI processes the details and photos you share. We never sell your data. See our ',
             h('a', { href: to('privacy') }, 'Privacy Policy'),
             '.',
           ),
         ),
-        h(Band.Actions, {}, action('#start', 'Print your book', true)),
+        h(Band.Actions, {}, make, pdf),
       ),
     ),
     h(

@@ -12,6 +12,7 @@ __STORYBOOK__
 
 ## Guides and services
 
+- Have PrintBound write and illustrate a custom hardcover from your words or photos, with a preview and one round of small fixes. No AI account needed: __APP_BASE__make-your-book
 - Print from ChatGPT or Claude: __APP_BASE__print-from-chatgpt-or-claude
 - Book studio, to upload a finished PDF or paste text: __APP_BASE__studio
 - Send a finished book's PDF to be checked by hand: __APP_BASE__send-your-book

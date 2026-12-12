@@ -4,6 +4,9 @@
     <loc>__APP_BASE__</loc>
   </url>
   <url>
+    <loc>__APP_BASE__make-your-book</loc>
+  </url>
+  <url>
     <loc>__APP_BASE__send-your-book</loc>
   </url>
   <url>

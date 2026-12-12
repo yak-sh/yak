@@ -107,7 +107,7 @@ body:has(.Moon) .Mast .Button-go:is(:hover,:focus,:active) {
 }
 .Moon .Hero_Actions {
   justify-content: flex-start;
-  margin: 0 0 1.05rem;
+  margin: 1.3rem 0 .8rem;
   gap: .8rem;
   text-shadow: none;
 }
@@ -383,7 +383,7 @@ body:has(.Moon) .Mast .Button-go:is(:hover,:focus,:active) {
   .Moon .Hero_Actions {
     justify-content: center;
     gap: .55rem;
-    margin: 0 auto .85rem;
+    margin: 1rem auto .7rem;
   }
   .Moon .Hero_Actions .Button {
     padding: .8rem clamp(.75rem,3.5vw,1.3rem);
@@ -750,14 +750,21 @@ body:has(.Moon) .Mast .Button-go:is(:hover,:focus,:active) {
 }
 .Rates {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  max-width: 795px;
+  grid-template-columns: repeat(3,1fr);
+  max-width: 1060px;
   margin: 2.5rem auto;
   text-align: center;
   gap: 1rem;
 }
 .Rates article {
-  padding: 0 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 .85rem;
+}
+.Moon .Rates .Thread {
+  margin-top: auto;
+  padding-top: .35rem;
 }
 .Rates article + article {
   border-left: 1px solid #cebc9a;
@@ -870,20 +877,18 @@ body:has(.Moon) .Mast .Button-go:is(:hover,:focus,:active) {
   }
   .Moon .Rates {
     gap: .75rem;
+    grid-template-columns: 1fr;
   }
   .Rates article {
     padding: 0 .5rem;
-  }
-}
-@media (max-width:560px) {
-  .Rates {
-    grid-template-columns: 1fr;
   }
   .Rates article + article {
     border-left: 0;
     border-top: 1px solid #cebc9a;
     padding-top: 1.2rem;
   }
+}
+@media (max-width:560px) {
   .Album > div {
     gap: .45rem;
     margin-top: .6rem;

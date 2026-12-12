@@ -1,7 +1,7 @@
 ---
 title: Terms of Service
 eyebrow: Legal
-meta: Effective December 10, 2026 · PrintBound is run by Yak Shaving LLC, a Michigan limited liability company doing business as "PrintBound" ("PrintBound", "we", "us").
+meta: Effective December 12, 2026 · PrintBound is run by Yak Shaving LLC, a Michigan limited liability company doing business as "PrintBound" ("PrintBound", "we", "us").
 description: The terms for ordering a book from PrintBound: who owns what you send us, what we won't print, when we can turn down an order, and how to report a copyright problem.
 head: Terms of Service — PrintBound
 ---
@@ -12,9 +12,13 @@ head: Terms of Service — PrintBound
 > it. We won't print some things, and if we turn down your order, you get a full
 > refund.
 
-PrintBound prints and binds books you make, usually with an AI assistant, and
-mails them to you. Your assistant can send us the book, or you can upload it
-yourself. By placing an order, you agree to these Terms.
+PrintBound prints, binds and mails books. You can upload a finished book,
+send it through your AI assistant, or ask us to make a custom picture book
+from your words or photos. By placing an order, you agree to these Terms.
+
+**Custom picture books.** You pay before we start. We use OpenAI to write and
+illustrate the book. You get a preview and one round of small fixes. A person
+checks your book before it goes to the printer.
 
 [Who can order](#eligibility) · [Your content](#yourcontent) ·
 [What we won't print](#prohibited) · [Refusing or canceling](#refuse) ·
@@ -197,4 +201,4 @@ its conflict-of-laws rules. If any provision is found unenforceable, the rest
 remain in effect. Questions about these Terms? Email
 [hello@printbound.net](mailto:hello@printbound.net).
 
-_Last updated December 10, 2026._
+_Last updated December 12, 2026._
