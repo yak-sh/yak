@@ -1,11 +1,12 @@
 import { type UploadBundle, uploadedBytes, uploads } from '@yaks/client/uploads'
 import { mint } from '@yaks/graph'
 import { surface } from '@yaks/react/draw'
-import { Button, Check, Field, Form } from '@yaks/ui/parts'
+import { Attachments, Button, Check, Field, Form } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
 import { COUNT, PHOTO, type PhotoInput } from './photos.ts'
 
 export type PhotoPicker = {
+  add: (files: File[]) => void
   value: () => Promise<PhotoInput | undefined>
   reset: () => Promise<void>
   close: () => void
@@ -14,7 +15,6 @@ export type { PhotoInput }
 
 let permission =
   'I’m an adult and have the right to use these photos. I have express permission to draw each person pictured, including permission from a parent or guardian for each child.'
-let hint = `Up to ${COUNT} JPEG or PNG photos, ${PHOTO / 1e6} MB in total.`
 let status = (row: UploadBundle) =>
   row.upload_result
     ? 'Uploaded'
@@ -50,8 +50,18 @@ export let photoPicker = (
   base: string,
   key: string,
   browser: Browser = globalThis,
+  count: number = COUNT,
 ): PhotoPicker => {
   let face = surface(container)
+  let hint = `Up to ${count} JPEG or PNG ${count === 1 ? 'photo' : 'photos'}, ${
+    PHOTO / 1e6
+  } MB in total.`
+  let previews = new Map<string, string>()
+  let forget = (id: string) => {
+    let url = previews.get(id)
+    if (url) URL.revokeObjectURL(url)
+    previews.delete(id)
+  }
   let name = 'book-photos:' + base + ':' + key
   let agreed = false, ready = false, error = ''
   let life = new AbortController()
@@ -69,6 +79,8 @@ export let photoPicker = (
     }
     let queue = uploads({
       keepReceipts: true,
+      // A paste or drop can precede consent. Queue it on this device only.
+      online: () => agreed && globalThis.navigator?.onLine !== false,
       indexedDB: browser.indexedDB,
       scope: async (signal) => {
         group = (await request(browser.fetch, url + 'scope', { signal })).group
@@ -95,12 +107,13 @@ export let photoPicker = (
     }, failed)
   }
   let choose = async (files: File[]) => {
-    if (!agreed || !files.length) return
-    if (!state || !ready) return
-    let { queue, watch, draft } = state
+    if (!files.length) return
+    let { queue, watch, draft } = state ??= open(mint())
+    await queue.ready
+    ready = true
     let bytes = watch.value.reduce((sum, row) => sum + row.upload.bytes, 0)
     if (
-      files.length + watch.value.length > COUNT ||
+      files.length + watch.value.length > count ||
       bytes + files.reduce((sum, file) => sum + file.size, 0) > PHOTO ||
       files.some(
         (f) =>
@@ -109,7 +122,22 @@ export let photoPicker = (
       )
     ) throw new Error(hint)
     browser.localStorage.setItem(name, draft)
-    await queue.add(files)
+    let ids = await queue.add(files)
+    if (!signal.aborted) {
+      ids.forEach((id, i) => previews.set(id, URL.createObjectURL(files[i])))
+    }
+  }
+  let add = (files: File[]) => {
+    error = ''
+    let work = (pending ?? Promise.resolve()).then(() => choose(files)).catch(
+      failed,
+    )
+    pending = work
+    void work.then(() => {
+      if (pending === work) pending = undefined
+      draw()
+    })
+    draw()
   }
 
   let remove = async (row: UploadBundle) => {
@@ -125,6 +153,7 @@ export let photoPicker = (
       await send('blob/' + blob, { method: 'DELETE' })
     }
     await queue.cancel(row.entity.eid)
+    forget(row.entity.eid)
     error = ''
     draw()
   }
@@ -156,12 +185,19 @@ export let photoPicker = (
               agreed = (event.currentTarget as HTMLInputElement).checked
               error = ''
               if (agreed && !ready) start(state?.draft ?? mint())
+              if (agreed && state) {
+                for (let row of rows) {
+                  if (!row.upload_result && !row.upload_failed) {
+                    void state.queue.retry(row.entity.eid).catch(failed)
+                  }
+                }
+              }
               draw()
             },
           }),
           permission,
         ),
-        agreed && rows.length < COUNT &&
+        agreed && rows.length < count &&
           h(Field, {
             type: 'file',
             accept: 'image/jpeg,image/png',
@@ -173,22 +209,28 @@ export let photoPicker = (
               let input = event.currentTarget as HTMLInputElement
               let files = Array.from(input.files ?? [])
               input.value = ''
-              error = ''
-              pending = choose(files).catch(failed).finally(() => {
-                pending = undefined
-                draw()
-              })
-              draw()
+              add(files)
             },
           }),
         ...rows.map((row) =>
           h(
             Form.Line,
             { key: row.entity.eid },
+            previews.has(row.entity.eid) &&
+              h(
+                Attachments.Picture,
+                {},
+                h(Attachments.Image, {
+                  src: previews.get(row.entity.eid),
+                  alt: row.upload.name,
+                }),
+              ),
             h(
               'span',
               { 'role': 'status' },
-              row.upload.name + ' · ' + status(row),
+              row.upload.name + ' · ' + (!agreed && !row.upload_result
+                ? 'Waiting for permission'
+                : status(row)),
             ),
             row.upload_failed &&
               h(Button, {
@@ -214,6 +256,7 @@ export let photoPicker = (
   }
   draw()
   return {
+    add,
     value: async () => {
       await pending
       if (error && agreed) throw new Error(error)
@@ -263,6 +306,7 @@ export let photoPicker = (
         state = undefined
         ready = false
       }
+      previews.forEach((_, id) => forget(id))
       agreed = false
       error = ''
       draw()
@@ -271,6 +315,7 @@ export let photoPicker = (
       life.abort(
         new Error('The book was closed. Reopen it to continue the upload.'),
       )
+      previews.forEach((_, id) => forget(id))
       state?.queue.close()
       face.close()
     },

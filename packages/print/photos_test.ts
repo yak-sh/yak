@@ -95,6 +95,17 @@ test('a photo form keeps the receipt on reload, asks for consent and forgets it 
     equal(await page.value(), undefined)
     equal(draft, null)
     equal(methods, ['POST', 'PUT', 'POST'])
+    page.add([file])
+    await assertRejects(() => page.value(), Error, 'permission')
+    equal(methods, ['POST', 'PUT', 'POST'])
+    ok(root.querySelector('img[alt="cat.png"]'))
+    page.close()
+    page = open()
+    await assertRejects(() => page.value(), Error, 'permission')
+    equal(methods, ['POST', 'PUT', 'POST'])
+    check(true)
+    equal((await page.value())?.photos, [attachment])
+    equal(methods, ['POST', 'PUT', 'POST', 'POST'])
   } finally {
     page.close()
   }

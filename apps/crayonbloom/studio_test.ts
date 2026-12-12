@@ -370,6 +370,7 @@ let studio = async (
     after: time.after,
     photoPicker: picker ??
       (() => ({
+        add() {},
         value: () => Promise.resolve(),
         reset: () => Promise.resolve(),
         close() {},
@@ -792,6 +793,7 @@ test('saving photos waits for the upload, attaches to the saved book and only th
   let resets = 0
   let refused: Record<string, string> = { photos: 'Try again.' }
   let f = await studio(undefined, refused, false, () => ({
+    add() {},
     value: () => Promise.resolve(sent),
     reset: () => {
       resets++
