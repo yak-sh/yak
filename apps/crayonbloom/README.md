@@ -6,14 +6,15 @@ or order an 8.5 × 11 paperback on uncoated paper.
 
 ## Stories and illustrations
 
-[The builders](seed.json) select the models for story suggestions and artwork.
-The studio asks GPT-6.3 Astra for six scenes, each with a short sentence and
+[The builders](seed.json) select the latest priced OpenAI releases through the
+`astra` and `gpt-image` families. A retry keeps its original release. The studio
+currently asks GPT-6.3 Astra for six scenes, each with a short sentence and
 directions for the illustration. [The story request](story.ts) records the
 parent's idea and story as an input fingerprint. The studio applies the
 suggestion only if those inputs still match. A parent can also supply a story
 directly, with one paragraph per page.
 
-[The drawing workflow](atelier.ts) uses GPT Image 2.6 Sunburst and the
+[The drawing workflow](atelier.ts) currently uses GPT Image 2.6 Sunburst and the
 [shared illustration guide](../../packages/print/illustration.ts). Story scenes
 can draw independently once two references are ready.
 
