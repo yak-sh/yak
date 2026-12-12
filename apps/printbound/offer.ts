@@ -7,7 +7,7 @@ export let pricing = {
   margin: 2000,
   hardcover: 4900,
   paperback: 2300,
-  extra: { margin: 300, hardcover: 2500, paperback: 900 },
+  extra: { margin: 500, hardcover: 2500, paperback: 900 },
   wholeDollars: true,
 }
 

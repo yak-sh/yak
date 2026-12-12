@@ -71,6 +71,7 @@ test('Lulu quotes bind quantity, full shipping address and selected shipping lev
       total_tax: '2.00',
       total_cost_incl_tax: '34.00',
       shipping_cost: { total_cost_excl_tax: '4.00' },
+      fulfillment_cost: { total_cost_excl_tax: '0.75' },
     }, 201)
   })
   equal(await printer.quote(print), {
@@ -79,6 +80,7 @@ test('Lulu quotes bind quantity, full shipping address and selected shipping lev
     tax: 200,
     total: 3400,
     shipping: 400,
+    fee: 75,
   })
 })
 

@@ -21,7 +21,7 @@ import { token } from '@yaks/graph/sha256'
 import type { Store } from '@yaks/store'
 import { allowed } from '@yaks/store/caller'
 import { shipping } from './layout.ts'
-import { each, price, type Pricing } from './pricing.ts'
+import { each, price, type Pricing, unit } from './pricing.ts'
 import { leveled, levelQuotes, queue, type Quoting, settle } from './quotes.ts'
 import { priceCheckout, receiveCheckout } from './shared-checkout.ts'
 import type { Commission } from './commission.ts'
@@ -245,15 +245,16 @@ let priced = async (
     manifest,
     print,
     receipt: ports.receipt(manifest),
-    subtotal: (cost) =>
+    subtotal: (cost, fee) =>
       price(
         ports.pricing,
         cost,
         product,
         print.quantity,
         again
-          ? each(ports.pricing, Math.ceil(cost / print.quantity), product)
+          ? each(ports.pricing, unit(cost, fee, print.quantity), product)
           : undefined,
+        fee,
       ),
     expires: new Date(Date.parse(ports.now()) + 60 * 60_000).toISOString(),
   })

@@ -47,16 +47,23 @@ export let each = (terms: Pricing, unit: number, product: string): number => {
   return Math.max(rounded, floor(extra, product))
 }
 
+/** What Lulu charges to print one copy, from its `cost` for `quantity`
+ * copies, `fee` of it charged once an order. */
+export let unit = (cost: number, fee: number, quantity: number): number =>
+  Math.ceil((cost - fee) / quantity)
+
 /** An order's price before shipping and tax: its first copy, at `first`
  * when the seller fixed it (a shared link, a custom book) or else from
- * Lulu's cost plus the margin above the floor, and each further copy at
- * `each`. `cost` is Lulu's charge for all `quantity` copies. */
+ * Lulu's cost for it and the order's `fee` plus the margin above the floor,
+ * and each further copy at `each`. `cost` is Lulu's charge for all
+ * `quantity` copies, the fee included. */
 export let price = (
   terms: Pricing,
   cost: number,
   product: string,
   quantity: number,
   first?: number,
+  fee = 0,
 ): number => {
   if (!terms.extra && first === undefined) {
     let sum = cost + terms.margin
@@ -67,7 +74,8 @@ export let price = (
       : ninetyNine(sum)
     return Math.max(rounded, floor(terms, product) * quantity)
   }
-  let unit = Math.ceil(cost / quantity)
-  return (first ?? price({ ...terms, extra: undefined }, unit, product, 1)) +
-    (quantity - 1) * each(terms, unit, product)
+  let one = unit(cost, fee, quantity)
+  return (first ??
+    price({ ...terms, extra: undefined }, one + fee, product, 1)) +
+    (quantity - 1) * each(terms, one, product)
 }

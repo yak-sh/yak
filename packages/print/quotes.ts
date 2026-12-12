@@ -45,8 +45,9 @@ export type Sold = {
   print: Print
   /** What the buyer's receipt says of it. */
   receipt: QuoteReceipt
-  /** What the copies sell for, from what Lulu charges to print them. */
-  subtotal: (cost: number) => number
+  /** What the copies sell for, from what Lulu charges to print them,
+   * `fee` of it Lulu's once an order. */
+  subtotal: (cost: number, fee: number) => number
   expires: string
   /** The shared checkout its quotes are bought through. */
   checkout?: string
@@ -76,7 +77,7 @@ export let levelQuotes = async (
   return Promise.all(chosen.map(async ({ level, arrival }) => {
     let at = { ...print, shipping: level }
     let cost = await ports.printer.quote(at)
-    let items = sold.subtotal(cost.subtotal - cost.shipping)
+    let items = sold.subtotal(cost.subtotal - cost.shipping, cost.fee ?? 0)
     let a = at.address
     let quote: Fixed = {
       id: crypto.randomUUID(),

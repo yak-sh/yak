@@ -40,3 +40,12 @@ test('without extra-copy terms the floors are per copy and the margin per order'
   equal(price(old, 1860, 'hardcover', 2), 9998)
   equal(price(old, 8000, 'hardcover', 2), 10099)
 })
+
+test('a first copy carries Lulu’s once-an-order fee, whatever the number of copies', () => {
+  let alone = price(terms, 449 + 75, 'text', 1, undefined, 75)
+  equal(alone, 2500)
+  equal(
+    price(terms, 3 * 449 + 75, 'text', 3, undefined, 75),
+    alone + 2 * each(terms, 449, 'text'),
+  )
+})

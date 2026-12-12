@@ -239,8 +239,14 @@ let checkDelivery = async (
     )
     if (!level) return { blocked: true, note: unsupported }
     let cost = await printer.quote(print)
-    let expected =
-      price(pricing, cost.subtotal - cost.shipping, product, print.quantity) +
+    let expected = price(
+      pricing,
+      cost.subtotal - cost.shipping,
+      product,
+      print.quantity,
+      undefined,
+      cost.fee,
+    ) +
       cost.shipping + cost.tax
     let shortfall = expected - paid
     let blocked = shortfall > 300 || cost.total > paid

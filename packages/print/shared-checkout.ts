@@ -15,7 +15,7 @@ import {
   type Quoting,
   settle,
 } from './quotes.ts'
-import { each, price } from './pricing.ts'
+import { each, price, unit } from './pricing.ts'
 import { InputError } from './refusal.ts'
 import type { Prepared, ServicePorts, Summary, Who } from './service.ts'
 import { type Commission, commissionPaid, selection } from './commission.ts'
@@ -491,14 +491,15 @@ export let priceCheckout = async (
       manifest: offer.manifest,
       print,
       receipt: ports.receipt(offer.manifest, offer),
-      subtotal: (cost) =>
+      subtotal: (cost, fee) =>
         price(
           ports.pricing,
           cost,
           product,
           copies,
           offer.subtotal ??
-            each(ports.pricing, Math.ceil(cost / copies), product),
+            each(ports.pricing, unit(cost, fee, copies), product),
+          fee,
         ),
       expires: new Date(ends).toISOString(),
       checkout: id,

@@ -37,10 +37,12 @@ export type Receipt = {
 }
 export type Cost = {
   currency: string
+  /** The books, Lulu's once-an-order `fee` and shipping, before tax. */
   subtotal: number
   tax: number
   total: number
   shipping: number
+  fee?: number
 }
 /** Lulu's estimate of when a book sent at one shipping level arrives:
  * the earliest and latest delivery dates, as ISO dates. */
@@ -78,6 +80,7 @@ type Wire = {
   total_tax?: string
   total_cost_incl_tax?: string
   shipping_cost?: { total_cost_excl_tax?: string }
+  fulfillment_cost?: { total_cost_excl_tax?: string }
   name?: string
 }
 export class ProviderError extends Error {
@@ -305,6 +308,10 @@ export let lulu = (config: {
         tax: cents(body.total_tax),
         total: cents(body.total_cost_incl_tax),
         shipping: cents(body.shipping_cost?.total_cost_excl_tax),
+        // Without it the fee is priced with each copy, as it was.
+        fee: body.fulfillment_cost
+          ? cents(body.fulfillment_cost.total_cost_excl_tax)
+          : 0,
       }
       if (
         result.currency?.toUpperCase() !== input.currency.toUpperCase() ||
