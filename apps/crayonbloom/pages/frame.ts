@@ -46,14 +46,16 @@ export let page = (
         !robots && [
           h('meta', { property: 'og:site_name', content: 'CrayonBloom' }),
           h('meta', { property: 'og:title', content: title }),
-          description && h('meta', { property: 'og:description', content: description }),
+          description &&
+          h('meta', { property: 'og:description', content: description }),
           h('meta', {
             property: 'og:image',
             content: place.at('/art/coloring.png'),
           }),
           h('meta', {
             property: 'og:image:alt',
-            content: 'CrayonBloom. A capybara delivering birthday cards, half colored in.',
+            content:
+              'CrayonBloom. A capybara delivering birthday cards, half colored in.',
           }),
           h('meta', { name: 'twitter:card', content: 'summary_large_image' }),
           h('meta', {
