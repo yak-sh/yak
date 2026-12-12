@@ -432,7 +432,19 @@ test('a commission waits for its paid edition, then sends only the accepted book
       total_cents: q.total,
     },
   }])
-  equal((await printStep(live, q.id)).status, 'commissioned')
+  let commissioned = await printStep(live, q.id)
+  equal(commissioned.status, 'commissioned')
+  equal([
+    commissioned.title,
+    commissioned.quantity,
+    commissioned.shipping,
+    commissioned.payment,
+  ], [
+    'Custom picture book',
+    1,
+    level.shipping.name,
+    { total: level.total, currency: 'usd' },
+  ])
   equal(await g.read(whole('.print_order')), [])
   equal(await g.read(whole('.wake')), [])
   equal(review, [])
@@ -451,7 +463,13 @@ test('a commission waits for its paid edition, then sends only the accepted book
   equal(await g.read(whole('.print_order')), [])
   await completeCommission(live, id, document)
   await completeCommission(live, id, document)
-  equal((await printStep(live, q.id)).status, 'awaiting_review')
+  let accepted = await printStep(live, q.id)
+  equal(accepted.status, 'awaiting_review')
+  equal([accepted.title, accepted.shipping, accepted.payment], [
+    prepared.title,
+    commissioned.shipping,
+    commissioned.payment,
+  ])
   let order = await live.orders.read(q.id)
   equal(order.print_order.document, document)
   equal(order.print_order.print.address, shipping.address)

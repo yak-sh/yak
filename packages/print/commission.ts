@@ -74,7 +74,7 @@ export let commissionPaid = async (
   quote: Quote,
   sale: CollectedSale['order'],
 ): Promise<Summary> => {
-  if (!matches(id, quote, sale)) {
+  if (!quote.shipping || !matches(id, quote, sale)) {
     throw new Error('Payment disagrees with the custom book quote')
   }
   await ports.store.guarded([{
@@ -87,6 +87,10 @@ export let commissionPaid = async (
     quote: quote.id,
     document: id,
     revision: quote.revision,
+    title: quote.name,
+    quantity: quote.quantity,
+    shipping: quote.shipping.name,
+    payment: { total: quote.total, currency: quote.currency },
     status: 'commissioned',
     preview: false,
     tracking: [],
