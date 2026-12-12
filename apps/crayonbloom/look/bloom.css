@@ -876,8 +876,12 @@
   cursor: wait;
 }
 @media (min-width: 801px) {
-  .nudge { top: 13%; }
+  .nudge {
+    top: 13%;
+  }
 }
 @media (max-width: 800px) {
-  .nudge svg { transform: translate(39%,6%) rotate(-36deg); }
+  .nudge svg {
+    transform: translate(39%,6%) rotate(-36deg);
+  }
 }
