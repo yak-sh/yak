@@ -64,6 +64,8 @@ export let jobs: Record<string, Job> = {
       await allowed(env, now, met)
       await pointed(env, met)
       await met.settle(env, now.getTime())
+      let { expireReferences } = await import('@yaks/platform/reference-files')
+      await expireReferences(env.BLOBS, now.getTime())
     }),
   phone_release: async (env, row) => {
     let { finishRelease } = await import('./number-release.ts')

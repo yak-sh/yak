@@ -560,3 +560,45 @@ test('a complete supported book signs in one app call with bounded store reads a
   assert(reads.every((r) => r.values <= 128))
   assertEquals(reads.reduce((n, r) => n + r.values, 0), pages.length)
 })
+
+test('only the seller sees whether private image processing is available', async () => {
+  let path = 'pay/references/ready'
+  assertEquals((await files.ask(path, ANA)).status, 403)
+  assertEquals((await files.ask(path, ADA)).status, 503)
+})
+
+test('only the seller can upload and retrieve isolated order references', async () => {
+  let at = 'pay/references/' + sha256('book')
+  let image = Uint8Array.from(
+    atob(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    ),
+    (c) => c.charCodeAt(0),
+  )
+  let sha = sha256(image)
+  let path = at + '/blob/' + sha
+  let post = { method: 'POST', body: JSON.stringify({ bytes: image.length }) }
+  assertEquals((await files.ask(path, ANA, post)).status, 403)
+  let begun = await files.ask(path, ADA, post)
+  assertEquals(begun.status, 200)
+  assertEquals((await begun.json()).need, [1])
+  let sent = await files.ask(path + '/1', ADA, {
+    method: 'PUT',
+    body: image,
+    headers: { 'content-length': String(image.length) },
+  })
+  assertEquals(sent.status, 200, await sent.text())
+  let answer = await files.ask(path, ADA, post)
+  assertEquals(answer.status, 200)
+  let { attachment } = await answer.json()
+  let url = at + '/image/' + attachment
+  assertEquals((await files.ask(url, ANA)).status, 403)
+  let got = await files.ask(url, ADA)
+  assertEquals(got.status, 200)
+  assertEquals(new Uint8Array(await got.arrayBuffer()), image)
+  for (let id of [sha, attachment]) {
+    assertEquals((await files.ask('pay/artifacts/' + id, ADA)).status, 404)
+  }
+  assertEquals((await files.ask(at, ADA, { method: 'DELETE' })).status, 200)
+  assertEquals((await files.ask(url, ADA)).status, 404)
+})

@@ -10,6 +10,8 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { type Item, type Model, modelReads } from '@yaks/model'
 import type { Deps } from '@yaks/session'
+import { isReference, referenceBytes } from '@yaks/platform/reference-files'
+import { requirePrivateImages } from './private-images.ts'
 import { blobPrefix } from './blob-key.ts'
 import { directoryOf } from './directory.ts'
 import type { Stored } from './graph.ts'
@@ -30,7 +32,8 @@ export let modelInputs =
     let found = at.context ??
       (at.env.STORE ? await directoryOf(at.env.STORE).appAt(at.app!) : null)
     if (!found || !at.env.BLOBS) throw new Error('This app has no blob store')
-    let blobs = objectBlobs(at.env.BLOBS, blobPrefix(found.space, found.app))
+    let scope = blobPrefix(found.space, found.app)
+    let blobs = objectBlobs(at.env.BLOBS, scope)
     let rows = await at.graph.get(
       wanted.map((row) =>
         String(
@@ -72,7 +75,12 @@ export let modelInputs =
       if (total > 20 * 1024 * 1024) {
         throw new Refused('Reference images exceed 20 MiB')
       }
-      let bytes = await artifactBytes(blobs, artifact)
+      let id = source!.entity.eid
+      let photo = isReference(id, artifact.address)
+      if (photo) requirePrivateImages(current.model, current.name)
+      let bytes = photo
+        ? await referenceBytes(at.env.BLOBS, scope, id, artifact)
+        : await artifactBytes(blobs, artifact)
       if (!bytes) {
         throw new Refused('Reference image is unavailable in this app')
       }

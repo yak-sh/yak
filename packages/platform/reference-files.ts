@@ -3,6 +3,7 @@
 import {
   type Artifact,
   artifactBytes,
+  bodyOf,
   broken,
   type Bucket,
   bucketObjects,
@@ -26,11 +27,12 @@ type Ports = {
   scope: string
   find: (id: string) => Promise<Artifact | undefined>
   keep: (id: string, artifact: Artifact) => Promise<void>
+  ready?: () => Promise<boolean>
   images?: Images
 }
 let ROOT = '.references/'
 let LIFE = 30 * 24 * 60 * 60_000
-let LIMIT = 5_000_000
+let LIMIT = 8_000_000
 let digest = /^[a-f0-9]{64}$/
 let groupId = (scope: string, group: string) =>
   sha256(JSON.stringify([scope, group])).slice(0, 32)
@@ -163,25 +165,27 @@ let upload = async (
     key: prefix + sha,
     sha,
     ledger,
-    part: 8 * MiB,
+    part: 5 * MiB,
   })
   try {
     if (request.method == 'PUT' && n && request.body) {
       await up.put(
         Number(n),
         request.body,
-        Number(request.headers.get('content-length')),
+        bodyOf(request).size,
         request.headers.get('x-yak-state') ?? undefined,
       )
       return json({ n: Number(n) })
     }
     if (request.method != 'POST' || n) return missing()
-    let body = await request.json().catch(() => null)
+    let body = await request.json().catch(() => null) as
+      | { bytes?: number }
+      | null
     let bytes = Number(body?.bytes)
     if (!Number.isInteger(bytes) || bytes < 1) {
       return error(400, 'Choose a photo.')
     }
-    if (bytes > LIMIT) return error(413, 'Choose a photo up to 5 MB.')
+    if (bytes > LIMIT) return error(413, 'Choose a photo up to 8 MB.')
     let { part, need, whole } = await up.post(bytes)
     if (!whole) return json({ part, need })
     if (whole.bytes != bytes) return error(400, 'Photo size changed.')
@@ -216,7 +220,10 @@ let claim = async (
   group: string,
   key: string,
 ) => {
-  let { book, photos } = await request.json().catch(() => null) ?? {}
+  let { book, photos } = (await request.json().catch(() => null) ?? {}) as {
+    book: string
+    photos: string[]
+  }
   if (
     !minted(book) || !Array.isArray(photos) || !photos.length ||
     photos.length > 16 || new Set(photos).size != photos.length ||
@@ -226,18 +233,27 @@ let claim = async (
   ) {
     return error(400, 'Choose photos for this book.')
   }
+  // Reserve space in a model request for the style and character sheets.
+  let total = 0
   for (let id of photos) {
-    if (!(await serve(ports, id, 'HEAD')).ok) return missing()
+    let image = await serve(ports, id, 'HEAD')
+    if (!image.ok) return missing()
+    total += Number(image.headers.get('content-length'))
+    if (total > LIMIT) return error(413, 'Choose photos totaling up to 8 MB.')
   }
   let marker = sha256(JSON.stringify([book, photos.slice().sort()]))
   let bytes = new TextEncoder().encode(marker)
   await ports.bucket.put(key, bytes, {
     onlyIf: new Headers({ 'if-none-match': '*' }),
   })
-  let kept = await bucketObjects(ports.bucket).get(key)
-  return new TextDecoder().decode(kept) == marker
-    ? json({ book, photos })
-    : closed()
+  let objects = bucketObjects(ports.bucket)
+  let kept = await objects.get(key)
+  if (new TextDecoder().decode(kept) != marker) return closed()
+  let selected = new Set(photos.map((id) => folder(ports.scope, id)))
+  for (let dir of folders(await objects.list(directory(ports.scope, group)))) {
+    if (!selected.has(dir)) await remove(ports.bucket, objects, dir)
+  }
+  return json({ book, photos })
 }
 
 /** The seller authenticates the customer on each request and supplies the
@@ -245,6 +261,10 @@ let claim = async (
 export let referenceFiles =
   (ports: Ports): (request: Request, path: string) => Promise<Response> =>
   async (request, path) => {
+    if (path == '/pay/references/ready' && request.method == 'GET') {
+      let ready = await ports.ready?.() ?? false
+      return json({ ready }, ready ? 200 : 503)
+    }
     let matched =
       /^\/pay\/references\/([a-f0-9]{64})(?:\/(claim|blob|image)(?:\/([a-f0-9]{64})(?:\/([1-9][0-9]*))?)?)?$/
         .exec(path)

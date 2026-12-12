@@ -161,6 +161,17 @@ test('a part of the wrong size, or past the last, is refused', async () => {
   await assertRejects(() => up.put(4, body(22), 22), Wrong)
 })
 
+test('a streamed part has the size of its ticket even when no length header survives', async () => {
+  let { up } = await setup(file)
+  await up.post(file.length)
+  await assertRejects(
+    () => up.put(1, stream(file.slice(0, 63)), undefined),
+    Wrong,
+  )
+  await up.put(1, stream(file.slice(0, 64)), undefined)
+  equal((await up.post(file.length)).need, [2, 3])
+})
+
 test('an upload the bucket forgot begins again', async () => {
   let { up, send, multipart, key, begun, retained, ledger } = await setup(file)
   await up.post(file.length)

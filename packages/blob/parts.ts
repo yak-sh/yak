@@ -75,7 +75,7 @@ export type Parts = {
   put: (
     n: number,
     body: ReadableStream<Uint8Array>,
-    length: number,
+    length: number | undefined,
     from?: string,
   ) => Promise<void>
 }
@@ -267,7 +267,7 @@ export let parts = (
     put: async (
       n: number,
       body: ReadableStream<Uint8Array>,
-      length: number,
+      length: number | undefined,
       from = START,
     ): Promise<void> => {
       let held = await book()
@@ -278,7 +278,7 @@ export let parts = (
         throw new Wrong(`part ${n} is not one of parts 1 to ${last}`)
       }
       let size = n < last ? t.part : t.bytes - t.part * (last - 1)
-      if (length != size) {
+      if (length !== undefined && length != size) {
         throw new Wrong(`part ${n} is ${size} bytes, not ${length}`)
       }
       if (!/^[0-9a-f]{64}$/.test(from)) {
@@ -288,18 +288,24 @@ export let parts = (
       // stream the bucket reads through JavaScript, hashing as it passes,
       // sends a part at a third of the speed (T-124790).
       let hash = hasher(from)
-      let recovery = new Uint8Array(length), offset = 0
+      let recovery = new Uint8Array(size), offset = 0
       let [kept, read] = body.tee()
       let reader = read.getReader()
       let hashed = (async () => {
         for (let got; !(got = await reader.read()).done;) {
+          if (offset + got.value.byteLength > size) {
+            throw new Wrong(`part ${n} exceeds ${size} bytes`)
+          }
           hash.add(got.value)
           recovery.set(got.value, offset)
           offset += got.value.byteLength
         }
+        if (offset != size) {
+          throw new Wrong(`part ${n} ended at ${offset} of ${size} bytes`)
+        }
       })()
       hashed.catch(() => {})
-      let upload = fixed(kept, length)
+      let upload = fixed(kept, size)
       let sent
       try {
         sent = await bucket.resumeMultipartUpload(key, t.id)

@@ -17,7 +17,10 @@ import { r2Objects } from './lib/objects.ts'
 import { imageVariant } from '@yaks/platform/blob-images'
 import { uploaded } from './uploads.ts'
 import { Untaken, useOf } from '@yaks/blob/upload'
-import { bodyOf, type Put } from '@yaks/blob'
+import { type Artifact, bodyOf, type Put } from '@yaks/blob'
+import { referenceFiles } from '@yaks/platform/reference-files'
+import { keyed } from './platform-keys.ts'
+import { privateImagesReady } from './private-images.ts'
 import {
   backTo,
   giftPortal,
@@ -537,6 +540,23 @@ export let fundSettings = async (
 }
 
 export let saleDoor: Answer = async (at) => {
+  if (at.path.startsWith('/pay/references/')) {
+    if (!editor(at)) return at.json(403, 'not_an_editor')
+    let db = storeOf(at)
+    return referenceFiles({
+      bucket: at.env.BLOBS,
+      scope: blobPrefix(at.space, at.app),
+      images: at.env.IMAGES,
+      ready: async () => privateImagesReady(await keyed(at.env)),
+      find: async (id) => {
+        let [row] = await db.query(line`.entity.eid=${id} .artifact`)
+        return row?.artifact as Artifact | undefined
+      },
+      keep: async (eid, artifact) => {
+        await db.apply([{ entity: { eid }, artifact, sale_access: {} }])
+      },
+    })(at.req, at.path)
+  }
   if (at.path == '/pay/donations') {
     if (at.who.role != 'owner') return at.json(403, 'not_an_owner')
     if (!['GET', 'HEAD', 'POST'].includes(at.req.method)) {

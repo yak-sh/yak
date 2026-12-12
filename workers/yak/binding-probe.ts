@@ -61,7 +61,9 @@ export let bucket = () => {
   let put = async (
     k: string,
     v: ArrayBuffer | ArrayBufferView | string | ReadableStream<Uint8Array>,
+    opts?: { onlyIf: Headers },
   ) => {
+    if (opts?.onlyIf.get('if-none-match') == '*' && held.has(k)) return
     if (v instanceof ReadableStream) v = await new Response(v).arrayBuffer()
     let bytes = typeof v == 'string'
       ? new TextEncoder().encode(v)
