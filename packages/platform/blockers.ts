@@ -77,8 +77,10 @@ export type Of =
  * need), what it is of, what to do, the service's logo, the titles of the
  * apps it holds up, how it stands, what its button says (`go`) and the page
  * it opens (`href`; none for a step the button does itself, `needRequest`),
- * what the asker wrote for the person, the DNS records to add for a domain,
- * and the titles of the steps it waits on while it waits. */
+ * for a step done outside yaks.app the page it is done on (`link`), the
+ * step's own address (`address`, `blockersPath`), what the asker wrote for
+ * the person, the DNS records to add for a domain, and the titles of the
+ * steps it waits on while it waits. */
 export type Blocker = {
   request: string
   of: Of
@@ -88,6 +90,8 @@ export type Blocker = {
   state: Standing
   go: string
   href?: string
+  link?: string
+  address: string
   directions?: string
   records?: Rec[]
   after?: string[]
@@ -133,6 +137,7 @@ export type Need = {
   borrower?: string
   hostname?: string
   title?: string
+  link?: string
   done?: boolean
 }
 
@@ -273,6 +278,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     let base = {
       request: first.eid,
       of,
+      address: blockersPath(slug, first.eid),
       unblocks: holds(needs.flatMap((n) => n.app ? [live.get(n.app)!] : [])),
       ...said(needs.map((n) => n.directions)),
     }
@@ -331,6 +337,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       title: first.title?.trim() || 'Finish this step',
       state: first.done ? 'done' : 'unmarked',
       go: 'Mark done',
+      ...first.link ? { link: first.link } : {},
     }
   }
   let needing = [...groups.values()].map((needs) =>
@@ -349,6 +356,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       return [{
         request: c.eid,
         of: 'connection',
+        address: blockersPath(slug, c.eid),
         title: `${verb} ${face?.title ?? c.integration}`,
         ...face?.logo ? { logo: face.logo } : {},
         unblocks,
@@ -456,6 +464,7 @@ export let blockersRead = async (
       borrower: need.borrower,
       hostname: need.hostname,
       title: need.title,
+      link: need.link,
       directions: body(b),
       done: b.done ? true : undefined,
     })

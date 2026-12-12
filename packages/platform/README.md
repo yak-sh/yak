@@ -122,8 +122,14 @@ its bank debit capability (`seller.bankDebit`), `donation_loan` from the
 `donation_loan` row granting `borrower`, `domain` from the custom hostname
 `hostname` as it stands live: done once its ownership is verified and its
 certificate active. Where nothing can tell, as with a provider's application
-reviewed by email, the need is `of: 'marked'` with a `title`, and the person
+reviewed by email, the need is `of: 'marked'` with a `title` and the page it is
+done on as its `link`, which the step opens beside its Mark done, and the person
 marks it done from its pane; that `done{at, by}` mark is the record.
+
+Each step has an address of its own, the space's Dashboard with the Setup pane
+open on it: `https://yaks.app/<space slug>?blocker=<need eid>` (`blockersPath`).
+The step's name is that link, so a long press copies or shares it; send it to
+point a person at the step.
 
 A `payments` step begun and not done opens to what the provider is still waiting
 for (`seller.due`, in plain words, one item each), before the asker's
@@ -157,10 +163,11 @@ yaks.app:
       "space": "<space>",
       "of": "marked",
       "title": "Apply for nonprofit pricing",
+      "link": "https://support.stripe.com/questions/nonprofit-pricing-program",
       "requires": "$pay"
     },
     "directions": {
-      "body": "Sign in to the church's Stripe account, then open [the application](https://…)."
+      "body": "Sign in to the church's Stripe account first."
     }
   }
 ]

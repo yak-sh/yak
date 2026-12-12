@@ -68,6 +68,16 @@
           "items": {
             "type": "string"
           }
+        },
+        "link": {
+          "$id": "urn:uuid:21ffd5d6-73a6-49e8-b7f4-bd84c9a1d58e",
+          "type": "string",
+          "description": "for a step done outside yaks.app, the page it is done on"
+        },
+        "address": {
+          "$id": "urn:uuid:136ea54c-c3f1-4465-9ff2-eaa9bd9d1a36",
+          "type": "string",
+          "description": "the step's own address: the Dashboard with the Setup pane open on it"
         }
       },
       "required": [
@@ -76,7 +86,8 @@
         "request",
         "of",
         "title",
-        "go"
+        "go",
+        "address"
       ]
     },
     "need_request": {

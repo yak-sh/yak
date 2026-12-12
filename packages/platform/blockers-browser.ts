@@ -15,7 +15,8 @@ import { inPage } from '@yaks/ui/in-page'
  * What is open is in the address: opening the pane puts `?blockers` on it
  * and opening a step `?blocker=<request>` (./blockers.ts `blockersPath`),
  * replacing the address in place, so it can be copied and opened again to
- * the same view. A page opened at either opens the pane so.
+ * the same view. A page opened at either opens the pane so. Each step's name
+ * is a link to its own address, which a tap opens in place.
  *
  * @module
  */
@@ -184,8 +185,17 @@ export let bindBlockers = (
       win.history.replaceState(win.history.state, '', href)
     }
   }
-  // A press doing its step here: the rows say when it is done.
+  // A press doing its step here: the rows say when it is done. A tap on a
+  // step's name, its own address, opens the step in place, as a tap beside
+  // it does.
   let pressed = async (e: Event) => {
+    let name = (e.target as Element).closest<HTMLElement>('summary a[href]')
+    let step = name?.closest<HTMLDetailsElement>('details[data-blocker]')
+    if (step) {
+      e.preventDefault()
+      step.toggleAttribute('open')
+      return
+    }
     let go = (e.target as Element).closest<HTMLButtonElement>(`[${NEED}]`)
     if (!go || go.disabled) return
     go.disabled = true

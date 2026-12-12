@@ -8,7 +8,9 @@
  * item that copies or shares does so here.
  *
  * A right-click on a field, or on an item with nothing to offer, is left to
- * the browser.
+ * the browser, as is a finger held on a link within an item: the phone's own
+ * menu for a link (Copy, Open, Share) is what a long press on a link gives.
+ * An item that is itself a link (an app in the side) keeps its menu.
  *
  * @module
  */
@@ -42,6 +44,12 @@ let focusable = (item: HTMLElement) =>
 
 let open = (menu: HTMLElement) => menu.matches(':popover-open')
 
+// Whether `el` is in a link within `item`, not the item itself.
+let inLink = (el: Element, item: Element) => {
+  let link = el.closest('a[href]')
+  return !!link && link != item && item.contains(link)
+}
+
 // Hand `url` to the share sheet, or put it on the clipboard where there is
 // none (a desktop browser) or the sheet was refused.
 let share = async (url: string) => {
@@ -74,6 +82,9 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
   let held: { cancel: () => void; x: number; y: number } | undefined
   // A long press ends in a click the menu must not see as a press on the item.
   let swallow = false
+  // Whether the last press was a finger's, whose hold on a link is the
+  // browser's.
+  let finger = false
 
   // A link made whole against the page: a path, the page's own address's.
   let whole = (link: string) => new URL(link, doc.URL).href
@@ -129,7 +140,7 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
       return e.preventDefault()
     }
     let at = found(e.target)
-    if (!at) return
+    if (!at || finger && inLink(e.target as Element, at.item)) return
     e.preventDefault()
     // The browser's own answer to a long press or a menu key, after ours.
     if (shown?.menu == at.menu) return
@@ -146,9 +157,10 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
   doc.addEventListener('pointerdown', (e) => {
     letGo()
     swallow = false
-    if (e.pointerType != 'touch') return
+    finger = e.pointerType == 'touch'
+    if (!finger) return
     let at = found(e.target)
-    if (!at) return
+    if (!at || inLink(e.target as Element, at.item)) return
     let { clientX: x, clientY: y } = e
     held = {
       x,

@@ -4,12 +4,14 @@
  * and opens the `List` of them. Each step is one thing that can be completed
  * in isolation. A `Step` is a row that opens in place: its `Mark` (a logo)
  * level with the first line of its `Text`, which holds its `Name` (what to
- * do) over a `Note` of how it stands (a `State`) and what it holds up or
+ * do; a link to the step's own address where it has one, so a long press
+ * copies or shares it) over a `Note` of how it stands (a `State`) and what it holds up or
  * waits on (`Unblocks`), two lines at most, and a chevron saying it opens;
  * open, its `Detail` holds the asker's `Directions`, inset under the name
  * and smaller, any `Records` to type in somewhere else (a domain's DNS
  * records, each a `Pairs` of type, name and value, the name and value each a
- * `Copy`), and the `Button` that does the step, inside the step's own pane. Opening one step
+ * `Copy`), a `Button` to the page elsewhere where the step is done, and the
+ * `Button` that does the step, inside the step's own pane. Opening one step
  * shuts the others (their shared `name`), and a step opens and shuts with a
  * short slide.
  *
@@ -154,6 +156,7 @@ let step = (
   directions?: ReactNode[],
   fresh = false,
   records?: Entry[],
+  link?: string,
 ): ReactNode => {
   let line = h(
     Setup.Line,
@@ -162,7 +165,7 @@ let step = (
     h(
       Setup.Text,
       null,
-      h(Setup.Name, null, name),
+      h(Setup.Name, how == 'done' ? null : { href: '#' }, name),
       h(
         Setup.Note,
         null,
@@ -189,6 +192,7 @@ let step = (
           )
           : null,
         records ? h(Records, { of: records }) : null,
+        link ? h(Button, { href: link }, 'Open support.stripe.com') : null,
         how == 'waiting' ? null : h(Button, { mod: 'go', href: '#' }, go),
       ),
     ),
@@ -243,13 +247,20 @@ let ach = (open: boolean) =>
     'Open payment methods',
     ['Sign in to the church’s Stripe account first.'],
   )
-let waiting = (name: string) =>
+// Where Stripe takes a nonprofit's application.
+let program = 'https://support.stripe.com/questions/nonprofit-pricing-program'
+
+let waiting = (name: string, link?: string) =>
   step(
     name,
     'After Set up Stripe',
     ['info', 'Waiting', 'waiting'],
     false,
     'Mark done',
+    undefined,
+    false,
+    undefined,
+    link,
   )
 let pricing = (open: boolean) =>
   step(
@@ -262,6 +273,9 @@ let pricing = (open: boolean) =>
       'Name the group exemption GEN 6283 and the EIN 38-2339011.',
       'Attach both letters.',
     ],
+    false,
+    undefined,
+    program,
   )
 let gmail = step(
   'Reconnect Gmail',
@@ -284,7 +298,7 @@ export let specimens = (): Specimen[] => (group = 0, [
     card(true, [
       stripe(),
       waiting('Turn on ACH Direct Debit'),
-      waiting('Apply for nonprofit pricing'),
+      waiting('Apply for nonprofit pricing', program),
     ]),
   ],
   [

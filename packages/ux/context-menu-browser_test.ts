@@ -224,15 +224,58 @@ test('a press on an item does it and closes the menu', async () => {
 test('a finger held still on an item opens its menu, and its click is not a press', async () => {
   let { $, send, state, time } = page()
   let touch = { pointerType: 'touch', clientX: 50, clientY: 60 }
-  send($('a'), 'pointerdown', touch)
+  send($('li'), 'pointerdown', touch)
   await time.advance(499)
   equal(state().shown, false)
   await time.advance(1)
   equal(state(), { shown: true, focused: 'Open', at: ['50px', '60px'] })
   // Android's own contextmenu after the hold, and the lifted finger's click.
-  equal(send($('a'), 'contextmenu', touch), true)
-  equal(send($('a'), 'click'), true)
+  equal(send($('li'), 'contextmenu', touch), true)
+  equal(send($('li'), 'click'), true)
   equal(state().shown, true)
+})
+
+test('a finger held on a link within an item gets the phone’s menu for a link', async () => {
+  let { $, send, state, time } = page()
+  let touch = { pointerType: 'touch', clientX: 50, clientY: 60 }
+  send($('a'), 'pointerdown', touch)
+  await time.advance(600)
+  equal(send($('a'), 'contextmenu', touch), false)
+  equal(state().shown, false)
+  // A right-click on it is still the item's.
+  send($('a'), 'pointerdown', { pointerType: 'mouse' })
+  equal(send($('a'), 'contextmenu', { clientX: 5, clientY: 5 }), true)
+})
+
+test('an item that is itself a link keeps its menu under a held finger', async () => {
+  let { document, window, Event } = parseHTML(
+    `<html><body><a href="/recipes/" ${ITEM}="menu-recipes">Recipes</a>${
+      renderToString(
+        h(ActionMenu, {
+          id: 'menu-recipes',
+          label: 'Recipes',
+          actions: { open: { label: 'Open', href: '/recipes/' } },
+        }),
+      )
+    }</body></html>`,
+  )
+  Object.assign(window, { innerWidth: 1000, innerHeight: 800 })
+  let shown = false
+  Object.assign(document.getElementById('menu-recipes')!, {
+    matches: (s: string) => s == ':popover-open' && shown,
+    showPopover: () => void (shown = true),
+  })
+  let time = clock()
+  contextMenus(document as unknown as Document, time.after)
+  document.querySelector('a')!.dispatchEvent(
+    Object.assign(new Event('pointerdown', { bubbles: true }), {
+      pointerType: 'touch',
+      clientX: 5,
+      clientY: 5,
+    }),
+  )
+  await time.advance(500)
+  equal(shown, true)
 })
 
 test('a finger that moves or lifts early is not a hold', async () => {

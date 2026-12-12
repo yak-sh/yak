@@ -61,6 +61,7 @@ let gmail = (status: string, directions?: string) => ({
 })
 
 // Locust Grove's setup: payments, then three steps each requiring it.
+let program = 'https://www.stripe.com/nonprofit'
 let grove = [
   { eid: 'p', of: 'payments', app: 'give' },
   { eid: 'b', of: 'bank_debit', app: 'give', requires: 'p' },
@@ -69,6 +70,7 @@ let grove = [
     eid: 'm',
     of: 'marked',
     title: 'Apply for nonprofit pricing',
+    link: program,
     requires: 'p',
   },
 ]
@@ -360,6 +362,25 @@ test('a done step is checked and shut, a waiting one has no button', () => {
     'After Set up Stripe',
   )
   equal(waiting.querySelector('.Button'), null)
+  // The page a step outside yaks.app is done on shows while it waits.
+  equal(
+    doc.getElementById(stepId('m'))!.querySelector('.Button')!.textContent,
+    'Open stripe.com',
+  )
+})
+
+test('a step that opens is named by its own address, a done one is not', () => {
+  let doc = html(four, true)
+  let names = [...doc.querySelectorAll('.Setup_Name')].map((n) => [
+    n.textContent,
+    n.getAttribute('href'),
+  ])
+  equal(names, [
+    ['Set up Stripe', null],
+    ['Turn on ACH Direct Debit', '/grove?blocker=b'],
+    ['Grant Loved First donation access', '/grove?blocker=l'],
+    ['Apply for nonprofit pricing', '/grove?blocker=m'],
+  ])
 })
 
 test('a step’s button sits in its pane: a link where it is done, or a press', () => {
@@ -371,7 +392,10 @@ test('a step’s button sits in its pane: a link where it is done, or a press', 
   equal(go('b').getAttribute('target'), '_blank')
   equal(go('l').getAttribute(NEED), 'l')
   equal(go('l').textContent, 'Grant donation access')
-  equal(go('m').textContent, 'Mark done')
+  equal(go('m').textContent, 'Open stripe.com')
+  equal(go('m').getAttribute('href'), program)
+  equal(go('m').getAttribute('target'), '_blank')
+  equal(go('m').nextElementSibling!.textContent, 'Mark done')
   let pay = html(blockersOf(asked({ needs: grove })), true)
   equal(
     pay.querySelector('.Setup_Directions')?.textContent ?? null,
@@ -498,6 +522,16 @@ test('a press does its step through the tab’s graph', async () => {
   equal(p.g.wrote.map((w) => w[0].need_request), [{ space: 'S', need: 'l' }])
 })
 
+test('a tap on a step’s name opens it in place, not its page', () => {
+  let p = page('https://yaks.app/grove?blocker=b')
+  p.set(four)
+  let step = p.pane.querySelector(`#${stepId('l')}`)!
+  let { Event } = p.document.defaultView!
+  let tap = new Event('click', { bubbles: true, cancelable: true })
+  step.querySelector('.Setup_Name')!.dispatchEvent(tap)
+  equal([tap.defaultPrevented, step.hasAttribute('open')], [true, true])
+})
+
 test('an address naming a step opens it, and opening folds writes the address', () => {
   let p = page('https://yaks.app/grove/updates?blocker=m')
   p.set(four)
@@ -576,6 +610,7 @@ test('a domain is a step until it is live, written for its DNS provider', () => 
   equal(step, {
     request: 'd',
     of: 'domain',
+    address: '/grove?blocker=d',
     title: 'Add www.grove.org’s DNS records',
     unblocks: ['Give'],
     state: 'unpointed',

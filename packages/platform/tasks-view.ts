@@ -6,7 +6,7 @@ import { Form } from '@yaks/ui/Form'
 import { Rows } from '@yaks/ui/Rows'
 import { State } from '@yaks/ui/State'
 import { entityLink } from '@yaks/ux/entity-popup'
-import { ActionMenu, type Actions, menuOf } from '@yaks/ux/context-menu'
+import { type Actions, menuOf, MoreMenu } from '@yaks/ux/context-menu'
 import { markdown } from '@yaks/session/prose'
 import type { Bundle } from '@yaks/graph'
 import type { Choice } from '@yaks/task'
@@ -43,7 +43,8 @@ export let taskActions = (
 // The id of the menu of the task `eid`.
 let menuId = (eid: string) => `task-menu-${eid}`
 
-// One row: its link opens the task over the page, its menu what else.
+// One row: its link opens the task over the page, its menu (a right-click,
+// its ⋯) what else.
 let row = (space: string, item: TaskItem) => {
   let actions = taskActions(space, item)
   let menu = menuId(item.eid)
@@ -59,8 +60,14 @@ let row = (space: string, item: TaskItem) => {
         h(Rows.Open, entityLink(actions.open!.href!), item.title),
       ),
     ),
-    item.state ? h(State, null, item.state) : null,
-    h(ActionMenu, { id: menu, label: item.title, actions }),
+    h(
+      Rows.Actions,
+      null,
+      item.state ? h(State, null, item.state) : null,
+      // A long press on its link is the phone's menu for a link; its ⋯ is
+      // the row's own.
+      h(MoreMenu, { id: menu, label: `More for ${item.title}`, actions }),
+    ),
   )
 }
 

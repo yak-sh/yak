@@ -121,6 +121,12 @@ summary.Setup_Line::after {
 .Setup_Name {
   overflow-wrap: anywhere;
 }
+/* A step's name may be a link to the step itself, which a long press copies
+   or shares; it reads as the name. */
+a.Setup_Name {
+  color: inherit;
+  text-decoration: none;
+}
 .Setup_Note {
   display: flex;
   flex-wrap: wrap;

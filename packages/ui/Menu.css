@@ -222,11 +222,15 @@
 
 /* An item with a menu of its own (@yaks/ux/context-menu): a long press on a
    touch screen opens that menu, so it is not the browser's to select the
-   item's words or show its link's callout. */
+   item's words, nor, where the item is itself a link, to show the link's
+   callout. A link within the item keeps its callout: a long press on it is
+   the phone's menu for a link (Copy, Open, Share). */
 @media (pointer: coarse) {
   [data-context-menu] {
-    -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
+  }
+  a[data-context-menu] {
+    -webkit-touch-callout: none;
   }
 }

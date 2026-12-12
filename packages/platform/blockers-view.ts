@@ -6,8 +6,10 @@
  * on another sit shut below, saying what they wait on, so the person never
  * rereads the list to find their place. A step opens to the asker's
  * directions, any records to add elsewhere with their names and values to
- * copy, and its button, inside its own pane: a link to the page where
- * it is done, or a press that does it there (`NEED`). With nothing left to
+ * copy, a link to the page outside yaks.app where it is done, and its
+ * button, inside its own pane: a link to the page where it is done, or a
+ * press that does it there (`NEED`). Each step's name is a link to its own
+ * address, so a long press copies or shares it. With nothing left to
  * do there is no tab, unless the person just finished, when the pane says
  * the space is set up.
  *
@@ -73,18 +75,24 @@ export let stepId = (request: string) => `blocker-${request}`
 export let next = (all: Blocker[]): Blocker | undefined =>
   all.find((b) => b.state != 'done' && b.state != 'waiting')
 
-// Its button: a link to where it is done, leaving yaks.app in a new tab, or
-// a press doing it here.
+// A link leaving yaks.app opens in a new tab.
+let away = (href: string) =>
+  /^https?:/.test(href) ? { target: '_blank', rel: 'noopener noreferrer' } : {}
+
+// Its button: a link to where it is done, or a press doing it here.
 let action = (b: Blocker): ReactNode =>
   b.href
-    ? h(Button, {
-      mod: 'go',
-      href: b.href,
-      ...(/^https?:/.test(b.href)
-        ? { target: '_blank', rel: 'noopener noreferrer' }
-        : {}),
-    }, b.go)
+    ? h(Button, { mod: 'go', href: b.href, ...away(b.href) }, b.go)
     : h(Button, { mod: 'go', type: 'button', [NEED]: b.request }, b.go)
+
+// The page outside yaks.app a step is done on, named by its site; shown
+// while it waits too, as reading it does not do the step.
+let outside = (link: string): ReactNode =>
+  h(
+    Button,
+    { href: link, ...away(link) },
+    `Open ${URL.parse(link)?.host.replace(/^www\./, '') ?? link}`,
+  )
 
 let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
   let [tone, words] = STATES[b.state] ?? ['caution', b.state]
@@ -97,7 +105,9 @@ let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
     h(
       Setup.Text,
       null,
-      h(Setup.Name, null, b.title),
+      // A step that opens is named by its own address, a link a long press
+      // copies; a tap on it opens the step in place (./blockers-browser.ts).
+      h(Setup.Name, done ? null : { href: b.address }, b.title),
       h(
         Setup.Note,
         null,
@@ -131,6 +141,7 @@ let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
           ? h(Setup.Directions, null, h(Markdown, { source: b.directions }))
           : null,
         b.records?.length ? h(Records, { of: b.records }) : null,
+        b.link ? outside(b.link) : null,
         waiting ? null : action(b),
       ),
     ),
