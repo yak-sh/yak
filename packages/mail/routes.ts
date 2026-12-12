@@ -106,6 +106,7 @@ export let routes = (
           graph: host.graph,
           domain: options.domain,
           triage: options.triage,
+          publicAddresses: options.publicAddresses,
           readings: await (read ??= readings(host.config?.plugins)),
         })
         let bundles = await receive({ from, to, headers: head(headers) }, {

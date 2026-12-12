@@ -39,6 +39,7 @@ let vocab = loadVocab([
 
 let JEFF = '+12695550142'
 let OURS = '+12695550100'
+let OTHER = '+12695550101'
 
 let agent = (id: string, more = {}) => ({
   entity: { eid: id },
@@ -81,10 +82,10 @@ let box = async () => {
 }
 
 // A text that left for Jeff, written by `via`.
-let sent = (via: string): Bundle => ({
+let sent = (via: string, from = OURS): Bundle => ({
   entity: { eid: `to-jeff-${via}` },
   doc: { body: 'Deployed.' },
-  text: { to: JEFF, from: OURS },
+  text: { to: JEFF, from },
   deliver: { to: 'jeff', tried: '2026-11-06T00:00:00Z' },
   delivered: { at: '2026-11-06T00:00:01Z' },
   $actor: { by: 'taskmaster', via },
@@ -124,4 +125,13 @@ test('a text that asks to go knocks nobody', async () => {
   let g = await box()
   await g.apply([sent('worker')], { trusted: true })
   equal((await g.read('.knock')).length, 0)
+})
+
+test('an outbound text on a different line does not claim the reply', async () => {
+  let g = await box()
+  await g.apply([sent('worker', OTHER)], { trusted: true })
+  equal(await arrive(g), [{
+    target: 'operator',
+    body: `from Jeff (${JEFF}): thanks`,
+  }])
 })

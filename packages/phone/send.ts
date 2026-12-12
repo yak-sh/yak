@@ -15,6 +15,7 @@ import { line } from '@yaks/query'
 import type { Handler } from '@yaks/effects'
 import { Unsent } from '@yaks/host/senders'
 import { OPTED_OUT } from './recipients.js'
+import { returnPath } from './reply.ts'
 import { Blocked, consented, Denied, type Sender, stoppedBy } from './text.ts'
 
 /** How the effect is built. */
@@ -30,8 +31,12 @@ let comp = (b: Bundle | undefined, name: string) =>
 
 let get = async (tx: ReadTx, eid: string) => (await tx.get([eid]))[0]
 
-let stopped = async (tx: ReadTx, number: string) => {
-  let replies = await tx.read(line`.text.from=${number}&.order=text.at&?doc`)
+let stopped = async (tx: ReadTx, number: string, from?: string) => {
+  let replies = await tx.read(
+    from
+      ? line`.text.from=${number}&.text.to=${from}&.order=text.at&?doc`
+      : line`.text.from=${number}&.order=text.at&?doc`,
+  )
   return stoppedBy(replies.map((r) => String(comp(r, 'doc')?.body ?? '')))
 }
 
@@ -59,10 +64,14 @@ export let sending =
     let settle = (out: Record<string, Comp>) => write([{ entity, ...out }])
     let bounce = (reason: string) =>
       settle({ bounced: { at: now(), reason: reason.slice(0, 500) } })
-    let to = String(
-      comp(await get(tx, String(deliver.to ?? '')), 'phone')
-        ?.number ?? '',
-    )
+    let recipient = await get(tx, String(deliver.to ?? ''))
+    let path = said.reply_to == deliver.to ? returnPath(recipient) : undefined
+    if (
+      said.reply_to && (!path || said.from != path.from || said.via != path.via)
+    ) {
+      return await bounce('The incoming text no longer matches its reply.')
+    }
+    let to = path?.to ?? String(comp(recipient, 'phone')?.number ?? '')
     if (said.to && said.to != to) {
       return await bounce('The recipient no longer has this number on file.')
     }
@@ -70,10 +79,12 @@ export let sending =
       await bounce(`no phone number on file for ${deliver.to}`)
       throw new Error(`text ${entity.eid}: no number for ${deliver.to}`)
     }
-    // Nobody is texted before they agree; a text to someone who has not, or
-    // who replied STOP, comes to rest as a bounce, which is expected.
-    if (said.to && await stopped(tx, to)) return await bounce(OPTED_OUT)
-    if (!await consented(tx, String(deliver.to))) {
+    // Sending requires consent. One direct answer can use the incoming text
+    // itself, and a STOP on its line still leaves it bounced.
+    if (said.to && await stopped(tx, to, path?.from)) {
+      return await bounce(OPTED_OUT)
+    }
+    if (!path && !await consented(tx, String(deliver.to))) {
       return await bounce(
         said.to
           ? 'This number has not agreed to texts.'

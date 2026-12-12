@@ -37,7 +37,7 @@ import { CallError } from '@yaks/tools/errors'
 import { checked } from '@yaks/tools/check'
 import { said } from '@yaks/tools/result'
 import type { Runs } from '@yaks/graph/tools'
-import { wearer } from './arrive.ts'
+import { recipientOf } from './recipient.ts'
 import { post } from './effects.ts'
 import { DELIVER, EMAIL, MAIL } from './comp.ts'
 import type { Options } from './options.ts'
@@ -100,24 +100,6 @@ export let sides = (letter: Bundle): {
       from: prop(mail, 'to'),
     }
     : { arrived, far: prop(deliver, 'to'), from: prop(mail, 'from') }
-}
-
-// The far side's address as an entity, since `deliver.to` names a recipient
-// rather than a string: whoever already has that address, else a new `email`
-// row for it. That is what makes the address book grow by use instead of by
-// bookkeeping — and why writing to a stranger needs no step before it. An
-// empty address resolves to nobody, never to a blank row: an `email` entity
-// with no address is a recipient a letter can be aimed at and never reach.
-let recipientOf = async (
-  graph: Graph,
-  address: string,
-  domain?: string,
-): Promise<{ to: Eid; made: Bundle[] }> => {
-  if (!address) return { to: '', made: [] }
-  let known = await wearer(graph, address, domain)
-  return known
-    ? { to: known, made: [] }
-    : { to: '$to', made: [{ entity: { eid: '$to' }, [EMAIL]: { address } }] }
 }
 
 // Whom an argument means: a string with an `@` is an address, anything else is

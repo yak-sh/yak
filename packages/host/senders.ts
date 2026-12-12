@@ -23,11 +23,24 @@ export type Message = {
   text: string
   /** the same body as HTML */
   html: string
+  /** an automated reply, marked so mail clients can avoid answering it */
+  automatic?: boolean
   /** the Message-ID it answers, unbracketed, when it answers one */
   replyTo?: string
   /** the address replies go to, when different from the sender */
   replyAddress?: string
 }
+
+/** The extra headers a sender adds for threading and automatic replies. */
+export let mailHeaders = (m: Message): Record<string, string> | undefined =>
+  m.replyTo || m.automatic
+    ? {
+      ...(m.replyTo
+        ? { 'In-Reply-To': `<${m.replyTo}>`, References: `<${m.replyTo}>` }
+        : {}),
+      ...(m.automatic ? { 'Auto-Submitted': 'auto-replied' } : {}),
+    }
+    : undefined
 
 /** What a sender reports about a message it accepted. */
 export type Receipt = {

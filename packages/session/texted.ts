@@ -27,15 +27,16 @@ export let texted = async (g: G, eid: Eid): Promise<Bundle[]> => {
   let [row] = await g.get([eid])
   let text = comp(row, 'text')
   let from = str(text.from)
-  if (!row || row.deliver || !from) return []
+  let toNumber = str(text.to)
+  if (!row || row.deliver || !from || !toNumber) return []
   let knock = derivedEid(`session texted ${eid}`)
   if ((await g.get([knock], ['knock']))[0]?.knock) return []
   let [last] = await g.read(
-    line`.text.to=${from}&.delivered&.order=-delivered.at&.limit=1&.fields=created.via`,
+    line`.text.to=${from}&.text.from=${toNumber}&.delivered&.order=-delivered.at&.limit=1&.fields=created.via`,
   )
   let writer = str(comp(last, 'created').via)
   let [filed] = writer || !g.vocab.prop('filed', 'project') ? [] : await g.read(
-    line`.phone.number=${str(text.to)}&.filed.project&.fields=filed.project`,
+    line`.phone.number=${toNumber}&.filed.project&.fields=filed.project`,
   )
   let reader = writer || str(comp(filed, 'filed').project)
   let [to] = reader ? await targets(g, [reader], new Set()) : []

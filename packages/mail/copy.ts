@@ -57,10 +57,13 @@ export let copying = (options: Options = {}): Handlers => ({
     let mine = (a: unknown) => ours.has(fix(str(a)).toLowerCase())
     let arrival = await one(tx, event.entity.eid)
     let mail = comp(arrival, MAIL)
-    if (!arrival?.[MAIL] || arrival[DELIVER] || !str(mail.to)) return
+    if (!arrival?.[MAIL] || arrival[DELIVER] || mail.public || !str(mail.to)) {
+      return
+    }
     if (mine(mail.from) || mine(mail.reply_address)) return
     let answered = await one(tx, str(mail.reply_to))
-    if (!answered?.[DELIVER] || mine(comp(answered, MAIL).to)) return
+    let sent = comp(answered, MAIL)
+    if (!answered?.[DELIVER] || sent.public || mine(sent.to)) return
     if (await one(tx, copyEid(arrival.entity.eid))) return
     let [known] = await tx.read(
       and(eq(`${EMAIL}.address`, fix(owner)), limit(1)),

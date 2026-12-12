@@ -1,7 +1,7 @@
 // Resend at the same Sender boundary as the other transports. A sending-only
 // key suffices: no account management or read credential leaves with a letter.
 // The API's `id` is not the RFC Message-ID, so it never becomes a thread id.
-import { Undeliverable, Unsent } from '@yaks/host/senders'
+import { mailHeaders, Undeliverable, Unsent } from '@yaks/host/senders'
 import type { Message, Sender } from '@yaks/host/senders'
 import { type Fetch, root, said as error } from './api.ts'
 
@@ -25,14 +25,7 @@ let payload = (m: Message, tags: Record<string, string>) => ({
   subject: m.subject,
   text: m.text,
   html: m.html || (m.text ? '' : '<div></div>'),
-  ...(m.replyTo
-    ? {
-      headers: {
-        'In-Reply-To': `<${m.replyTo}>`,
-        References: `<${m.replyTo}>`,
-      },
-    }
-    : {}),
+  headers: mailHeaders(m),
 })
 
 // Whether Resend's message is about the letter's readers: it names the `to`

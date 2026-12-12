@@ -39,6 +39,9 @@ export type Options = {
    * entity, for letters posted to the door and letters pulled from an edge
    * alike. With none, such a letter is recorded with no target. */
   triage?: Eid
+  /** Addresses read by a dedicated consumer. Their letters are recorded
+   * without writer attribution or links into ordinary session inboxes. */
+  publicAddresses?: string[]
   /** where an entity a letter names opens: an address with `{id}` where its
    * id goes (`https://tasks.yak.sh/{id}`). Each entity a body names then reads
    * as its id linked there; with none, as its id alone. */

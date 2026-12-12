@@ -2706,6 +2706,9 @@ importers:
       '@yaks/machine':
         specifier: 0.2.36
         version: link:../machine
+      '@yaks/mail':
+        specifier: 0.2.36
+        version: link:../mail
       '@yaks/markdown':
         specifier: 0.2.36
         version: link:../markdown
@@ -2724,6 +2727,9 @@ importers:
       '@yaks/persona':
         specifier: 0.2.36
         version: link:../persona
+      '@yaks/phone':
+        specifier: 0.2.36
+        version: link:../phone
       '@yaks/process':
         specifier: 0.2.36
         version: link:../process
@@ -2791,6 +2797,9 @@ importers:
       '@yaks/model-cli':
         specifier: 0.2.33
         version: link:../model-cli
+      '@yaks/notify':
+        specifier: 0.2.36
+        version: link:../notify
       '@yaks/openai':
         specifier: 0.2.36
         version: link:../openai

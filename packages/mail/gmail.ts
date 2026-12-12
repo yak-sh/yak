@@ -34,6 +34,7 @@ export let gmailLetter = (m: Message, id?: string): string => {
     `Subject: ${word(line(m.subject))}`,
     ...(id ? [`Message-ID: <${id}>`] : []),
     ...(m.replyAddress ? [`Reply-To: ${line(m.replyAddress)}`] : []),
+    ...(m.automatic ? ['Auto-Submitted: auto-replied'] : []),
     ...(m.replyTo
       ? [
         `In-Reply-To: <${line(m.replyTo)}>`,

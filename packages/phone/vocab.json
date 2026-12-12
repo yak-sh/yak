@@ -168,6 +168,13 @@
             "+12695550100"
           ]
         },
+        "reply_to": {
+          "$id": "urn:uuid:f3a9b7f7-9af5-426f-9178-b73f30b891ec",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the inbound text a reply answers, fixing both numbers and the carrier for the reply"
+        },
         "at": {
           "$id": "urn:uuid:3942a3ed-a606-4d53-a841-b01f2875e1ab",
           "type": "string",

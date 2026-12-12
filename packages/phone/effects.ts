@@ -2,6 +2,7 @@
 // host, or by a provider plugin beside this one (./plugin.ts).
 import type { Handlers } from '@yaks/effects'
 import type { Host } from '@yaks/host'
+import type { Comp } from '@yaks/graph'
 import type { Options } from './options.ts'
 import { sending } from './send.ts'
 import { type Stash, stash } from './stash.ts'
@@ -13,7 +14,11 @@ export let effects = (
   let kept: Stash | undefined
   return {
     text_post: async (event, tx, write, attempt) => {
-      let via = options.sender?.via
+      let [row] = await tx.get([event.entity.eid], ['text'])
+      let text = row?.text as Comp | undefined
+      let via = text?.reply_to && typeof text.via == 'string'
+        ? text.via
+        : options.sender?.via
       let texter = via == 'stash'
         ? kept ??= stash()
         : via

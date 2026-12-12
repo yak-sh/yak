@@ -24,8 +24,9 @@
 // same letter twice, or a sweep that pulls a message it already pulled,
 // records it once: the second call returns no bundles at all.
 
-import type { Bundle, Eid, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
+import type { ReadTx } from '@yaks/graph/storage'
 import { and, type Clause, eq, limit } from '@yaks/query'
 import { canon, local as localOf } from './addr.ts'
 import { EMAIL, MAIL } from './comp.ts'
@@ -33,6 +34,7 @@ import {
   type Arrival,
   author,
   inbound,
+  isAutomatic,
   messageId,
   type Received,
   verdict,
@@ -45,7 +47,10 @@ export type Book = Pick<Graph, 'read' | 'address'>
 
 // One entity, or none. Everything this file asks is a single-row question, so
 // the shape is written once.
-let one = async (graph: Book, clause: Clause): Promise<Eid | null> =>
+let one = async (
+  graph: Pick<ReadTx, 'read'>,
+  clause: Clause,
+): Promise<Eid | null> =>
   (await graph.read(and(clause, limit(1))))[0]?.entity.eid ?? null
 
 /**
@@ -56,7 +61,7 @@ let one = async (graph: Book, clause: Clause): Promise<Eid | null> =>
  * form, so a lookup canonicalizes the same way before it queries.
  */
 export let wearer = (
-  graph: Book,
+  graph: Pick<ReadTx, 'read'>,
   address: string,
   domain?: string,
 ): Promise<Eid | null> =>
@@ -138,6 +143,8 @@ export type Arrivals = {
   domain?: string
   /** where a letter addressed to nobody here lands — the triage entity */
   triage?: Eid
+  /** Public addresses with dedicated consumers and no ordinary routing. */
+  publicAddresses?: string[]
   /** what other packages make of an arrival, asked in order; the first that
    * answers decides what is recorded */
   readings?: Reading[]
@@ -164,11 +171,30 @@ export type Arrivals = {
  * in turn, and the first that answers says what is recorded instead.
  */
 export let arrived = (
-  { graph, domain, triage, readings = [] }: Arrivals,
+  { graph, domain, triage, publicAddresses = [], readings = [] }: Arrivals,
 ): (m: Received, arrival?: Arrival) => Promise<Bundle[]> =>
 async (m, arrival = {}) => {
   let id = messageId(m)
   if (id && await known(graph, id)) return []
+  let canonical = domain ? canon(domain) : (address: string) => address
+  let to = canonical(m.to)
+  if (publicAddresses.includes(to)) {
+    let [letter] = inbound({ ...m, to }, {
+      at: arrival.at,
+      eid: arrival.eid,
+      text: arrival.text,
+      verified: arrival.vouched === true,
+    })
+    return [{
+      ...letter,
+      [MAIL]: {
+        ...letter[MAIL] as Comp,
+        public: true,
+        ...isAutomatic(m) ? { automatic: true } : {},
+      },
+      $actor: {},
+    }]
+  }
   let target = arrival.target ?? await routed(graph, m.to, domain) ?? triage
   let answers = m.headers.get('in-reply-to')
   let reply = arrival.reply ??
@@ -181,7 +207,6 @@ async (m, arrival = {}) => {
     ...(reply ? { reply } : {}),
   })
   let letter: Bundle = { ...bundles[0], $actor: by ? { by } : {} }
-  let canonical = domain ? canon(domain) : (address: string) => address
   for (let read of readings) {
     let said = await read({
       graph,

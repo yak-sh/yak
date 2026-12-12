@@ -19,7 +19,7 @@
 // 429 is the API declining to take it yet. Both reject as `Unsent`, so the
 // letter is tried again; anything else may have left, and is a bounce.
 
-import { Unsent } from '@yaks/host/senders'
+import { mailHeaders, Unsent } from '@yaks/host/senders'
 import type { Message, Receipt, Sender } from '@yaks/host/senders'
 
 /** The Email Sending payload, as the API takes it. */
@@ -40,7 +40,7 @@ export type Payload = {
   text: string
   /** the body as HTML */
   html: string
-  /** the threading headers, present only on a reply */
+  /** threading and automatic reply headers */
   headers?: Record<string, string>
 }
 
@@ -59,14 +59,7 @@ export let payload = (m: Message): Payload => ({
   // The builder requires nonempty text or HTML. A subject-only letter has
   // an empty visible body, not an invalid request (T-64121's real probe).
   html: m.html || (m.text ? '' : '<div></div>'),
-  ...(m.replyTo
-    ? {
-      headers: {
-        'In-Reply-To': `<${m.replyTo}>`,
-        References: `<${m.replyTo}>`,
-      },
-    }
-    : {}),
+  ...(m.replyTo || m.automatic ? { headers: mailHeaders(m) } : {}),
 })
 
 /** The part of `fetch` this file uses — satisfied by the web `fetch` and by a

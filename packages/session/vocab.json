@@ -1441,6 +1441,11 @@
       "target": ".text !deliver",
       "description": "Knock whoever a text that arrived answers: the session that last texted its number while that session can hear, else its project's operator, else the project. A text from a number no session texted is the project's that the number it reached is filed under."
     },
+    "session_public_mail": {
+      "effect": true,
+      "match": ".mail.public=true !deliver !notified",
+      "description": "Present public contact mail to the configured operator and answer from the inbox's approved description."
+    },
     "session_woken": {
       "effect": true,
       "created": [

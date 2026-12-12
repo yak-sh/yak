@@ -7,6 +7,7 @@
     "./addr": "./addr.ts",
     "./vocab": "./vocab.ts",
     "./answers": "./answers.ts",
+    "./public": "./public.ts",
     "./graph": "./graph.ts",
     "./tools": "./tools.ts",
     "./effects": "./effects.ts",
@@ -27,6 +28,9 @@
     ],
     "./effects": [
       "browser"
+    ],
+    "./public": [
+      "workers"
     ]
   },
   "license": "Apache-2.0",

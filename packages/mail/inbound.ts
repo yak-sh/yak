@@ -193,6 +193,14 @@ let introduces = (
 export let messageId = (m: Received): string =>
   (m.headers.get('message-id') ?? '').replace(/[<>]/g, '').trim()
 
+/** A reply would create backscatter for a bounce or an automatic message. */
+export let isAutomatic = (m: Received): boolean => {
+  let from = m.from.trim()
+  let submitted = m.headers.get('auto-submitted')?.split(';')[0].trim()
+  return !from || from == '<>' ||
+    !!submitted && submitted.toLowerCase() != 'no'
+}
+
 /**
  * A received message → the bundles that record it: one entity carrying the
  * envelope it arrived in (`mail`) and the words it carried

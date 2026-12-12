@@ -12,7 +12,22 @@ import { PROVENANCE } from '@yaks/graph/provenance'
 import type { Tx } from '@yaks/graph/storage'
 import { after, each } from '@yaks/fp'
 import { and, eq } from '@yaks/query'
+import { wearer } from './arrive.ts'
 import { DELIVER, EMAIL, RECIPIENT } from './comp.ts'
+
+/** The row a letter can name as its recipient, keeping new addresses on
+ * file in the same write as the letter. */
+export let recipientOf = async (
+  graph: Pick<Tx, 'read'>,
+  address: string,
+  domain?: string,
+): Promise<{ to: Eid; made: Bundle[] }> => {
+  if (!address) return { to: '', made: [] }
+  let known = await wearer(graph, address, domain)
+  return known
+    ? { to: known, made: [] }
+    : { to: '$to', made: [{ entity: { eid: '$to' }, [EMAIL]: { address } }] }
+}
 
 /** Whether a row is only an address: it wears `email` and nothing of an app's
  * own. */

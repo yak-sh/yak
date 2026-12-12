@@ -25,6 +25,7 @@ import { usingFor } from './default.ts'
 import { lend } from './agent.ts'
 import { here, type Opts } from './local.ts'
 import { hosted } from './store.ts'
+import { type PublicContact, publicContact } from './public-contact.ts'
 import { machines } from './session_machines.ts'
 import {
   exposed,
@@ -90,6 +91,7 @@ export let effects = (
   host: Host,
   options: Record<string, unknown> & Pick<Opts, 'env' | 'http'> & {
     isolation?: IsolationConfig
+    publicContact?: PublicContact
   } = {},
 ): Handlers => {
   // The providers the config names load before the first run is answered.
@@ -221,23 +223,43 @@ export let effects = (
       }], { trusted: true })
     }
   }
+  let sessions = running(
+    g,
+    lent.then((lent) => {
+      let runner = lend(lent)
+      return {
+        ...runner,
+        answers: async (using, session) => {
+          if (!await runner.answers?.(using, session)) return false
+          if (session) await opening(session)
+          return true
+        },
+        stopping: host.stopping,
+      }
+    }),
+    scoped,
+  )
+  let contact = options.publicContact
+  let receive = contact && publicContact(g, contact, async () => {
+    let provider = (await lent).providers?.[contact.model.provider]
+    if (!provider) {
+      throw new Error('The public inbox model provider is unavailable.')
+    }
+    return provider
+  })
+  if (receive) {
+    let texted = sessions.session_texted
+    sessions.session_texted = async (event, tx, write, attempt) => {
+      if (!await receive('text', event.entity.eid)) {
+        await texted?.(event, tx, write, attempt)
+      }
+    }
+    sessions.session_public_mail = async (event) => {
+      await receive('mail', event.entity.eid)
+    }
+  }
   return {
-    ...running(
-      g,
-      lent.then((lent) => {
-        let runner = lend(lent)
-        return {
-          ...runner,
-          answers: async (using, session) => {
-            if (!await runner.answers?.(using, session)) return false
-            if (session) await opening(session)
-            return true
-          },
-          stopping: host.stopping,
-        }
-      }),
-      scoped,
-    ),
+    ...sessions,
     ...starting(g, {
       beside: recall(host).beside,
       limit: typeof options.starts == 'number' ? options.starts : undefined,

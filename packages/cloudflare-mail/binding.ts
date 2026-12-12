@@ -1,7 +1,7 @@
 // Cloudflare's Workers binding at the portable Sender boundary. The binding
 // owns authorization; a rate-limit refusal knows no message was accepted.
 import type { Sender } from '@yaks/host/senders'
-import { Unsent } from '@yaks/host/senders'
+import { mailHeaders, Unsent } from '@yaks/host/senders'
 
 /** A sender or recipient, named or bare — the runtime's `EmailAddress`. */
 export type Address = string | { name: string; email: string }
@@ -39,14 +39,7 @@ export let bound = (mail?: Binding): Sender => ({
       subject: m.subject,
       text: m.text,
       html: m.html,
-      ...(m.replyTo
-        ? {
-          headers: {
-            'In-Reply-To': `<${m.replyTo}>`,
-            References: `<${m.replyTo}>`,
-          },
-        }
-        : {}),
+      ...(m.replyTo || m.automatic ? { headers: mailHeaders(m) } : {}),
     }).catch((err) => {
       throw limited(err)
         ? new Unsent(`not sent: ${(err as Error).message}`)

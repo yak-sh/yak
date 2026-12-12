@@ -3,6 +3,7 @@ import { assert, assertEquals } from '@std/assert'
 import { type Bundle, type Comp, type Eid, Refused } from '@yaks/graph'
 import { arrived, type Book, known, named, routed, wearer } from './arrive.ts'
 import type { Received } from './inbound.ts'
+import { publicReply, publicReplyEid, publicSender } from './public.ts'
 import { clubhouse, type Rig } from './testing.ts'
 
 let secretary = '00000000-0000-4000-8000-000000000001'
@@ -131,6 +132,55 @@ test('arrived: a stranger writes to the triage pile', async () => {
   assertEquals(comp(bundles[0], 'mail').target, pile)
   // Nobody checked is not a check that failed.
   assertEquals(comp(bundles[0], 'mail').verified, undefined)
+})
+
+test('public mail stays outside ordinary session routing and answers its authenticated author', async () => {
+  let { g } = club
+  let to = 'review@books.example'
+  let author = 'bo@elsewhere.com'
+  let receive = arrived({
+    graph: g,
+    domain,
+    triage: pile,
+    publicAddresses: [to],
+  })
+  let message = (extra: Record<string, string> = {}, from?: string) =>
+    got(
+      {
+        from: author,
+        'reply-to': 'different@elsewhere.com',
+        'in-reply-to': '<a1@x.example>',
+        ...extra,
+      },
+      'Review@Books.Example',
+      from,
+    )
+  let [letter] = await receive(message(), { vouched: true, target: ana })
+  assertEquals(comp(letter, 'mail').to, to)
+  assertEquals(comp(letter, 'mail').target, undefined)
+  assertEquals(comp(letter, 'mail').reply_to, undefined)
+  assertEquals(letter.$actor, {})
+  assertEquals(publicSender(letter), author)
+  let [recipient, reply] = await publicReply(g, letter, 'The short answer')
+  assertEquals(comp(recipient, 'email').address, author)
+  assertEquals(comp(reply, 'mail').from, to)
+  assertEquals(comp(reply, 'mail').reply_to, letter.entity.eid)
+  assertEquals(comp(reply, 'mail').automatic, true)
+  assertEquals(reply.entity.eid, publicReplyEid(letter))
+  assertEquals(comp(reply, 'deliver').to, recipient.entity.eid)
+
+  for (
+    let [got, vouched] of [
+      [message(), false],
+      [message({ 'auto-submitted': 'auto-generated' }), true],
+      [message({}, '<>'), true],
+      [message({ subject: 'Automatic reply: away' }), true],
+      [message({ from: 'mailer-daemon@elsewhere.com' }), true],
+    ] as const
+  ) {
+    let [letter] = await receive(got, { vouched })
+    assertEquals(await publicReply(g, letter, 'Do not send'), [])
+  }
 })
 
 // One owner-backed address book; each case writes a fresh arrival.

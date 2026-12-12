@@ -31,7 +31,7 @@ import type { Handler } from '@yaks/effects'
 import { BODY, DOC, TITLE } from '@yaks/doc'
 import { at } from './addr.ts'
 import { human } from '@yaks/id'
-import { eids, html, type Names, text } from './md.ts'
+import { eids, escape, html, type Names, text } from './md.ts'
 import { BOUNCED, DELIVER, DELIVERED, EMAIL, MAIL } from './comp.ts'
 import type { Message, Sender } from '@yaks/host/senders'
 import { Undeliverable, Unsent } from '@yaks/host/senders'
@@ -146,8 +146,11 @@ export let message = (
     to,
     ...(str(mail, 'cc') ? { cc: str(mail, 'cc') } : {}),
     subject: str(doc, TITLE),
-    text: text(body, names),
-    html: html(body, names),
+    text: mail?.public ? body : text(body, names),
+    html: mail?.public
+      ? `<div>${escape(body).replaceAll('\n', '<br>')}</div>`
+      : html(body, names),
+    ...(mail?.automatic ? { automatic: true } : {}),
     ...(replyTo ? { replyTo } : {}),
     ...(str(mail, 'reply_address')
       ? { replyAddress: str(mail, 'reply_address') }
@@ -302,7 +305,7 @@ export let sending =
         return after(
           Promise.all([
             answered ? threadOf(tx, answered) : '',
-            namesOf(tx, body, mentions),
+            mail.public ? undefined : namesOf(tx, body, mentions),
           ]),
           ([replyTo, names]) =>
             tried().then(
@@ -311,7 +314,7 @@ export let sending =
                   ? sender.send({
                     ...blind(
                       message(letter!, to, replyTo || undefined, names),
-                      bcc,
+                      mail.public ? [] : bcc,
                     ),
                     id: letter!.entity.eid,
                   })

@@ -37,6 +37,7 @@ let polling = async (
     ...(host.log ? { log: host.log } : {}),
     ...(options.domain ? { domain: options.domain } : {}),
     ...(options.triage ? { triage: options.triage } : {}),
+    publicAddresses: options.publicAddresses,
     ...(signal.aborted ? {} : { down: new Map() as Down }),
     readings: await readings(host.config?.plugins),
   }

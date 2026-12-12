@@ -1264,13 +1264,14 @@ from the project gives what is still waiting back to the operator.
 
 ## Texts back
 
-A text that arrives (@yaks/phone's `text`) from a number a session texted knocks
-that session while it can hear, else its project's operator, else the project,
-as a watcher's knock is routed. A text from a number no session texted goes the
-same way to the project the number it reached is filed under (`filed.project` on
-the entity wearing that `phone{number}`). `session_texted` knocks once per text
-([`texted_test.ts`](./texted_test.ts)), and the knock names the entity wearing
-the sender's number in `knock.from`, so a person's text is never a helper's.
+A text that arrives (@yaks/phone's `text`) back to the number a session texted
+from knocks that session while it can hear, else its project's operator, else
+the project, as a watcher's knock is routed. A text from a number no session
+texted goes the same way to the project the number it reached is filed under
+(`filed.project` on the entity wearing that `phone{number}`). `session_texted`
+knocks once per text ([`texted_test.ts`](./texted_test.ts)), and the knock names
+the entity wearing the sender's number in `knock.from`, so a person's text is
+never a helper's.
 
 ## Standing duties
 

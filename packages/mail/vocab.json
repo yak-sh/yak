@@ -77,6 +77,16 @@
           "type": "boolean",
           "description": "whether the sending domain signed for this letter (DKIM) — false is recorded, never dropped: a letter nobody signed for is still a letter, and the reader is the one who decides what to trust"
         },
+        "public": {
+          "$id": "urn:uuid:ac0d8099-32c6-4617-b97d-5bcf1eed471b",
+          "type": "boolean",
+          "description": "mail at an address reserved for public correspondence, handled by a dedicated consumer"
+        },
+        "automatic": {
+          "$id": "urn:uuid:195d1d1b-230d-470b-a9ee-196c06595c29",
+          "type": "boolean",
+          "description": "an automatic reply, or a public arrival that reported automatic submission or a null SMTP return path"
+        },
         "in_reply_to": {
           "$id": "urn:uuid:463d981f-1429-4310-a3f0-dbf6f4bc2ea4",
           "type": "string",
