@@ -24,9 +24,8 @@
 // place; two workers could, by one.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { Stale } from '@yaks/graph/errors'
+import { guarded, token } from '@yaks/graph/guard'
 import { derivedEid } from '@yaks/graph/identity'
-import { token } from '@yaks/graph/sha256'
 import type { Handlers } from '@yaks/effects'
 import { human } from '@yaks/id'
 import { effectsIn } from '@yaks/vocab'
@@ -75,17 +74,6 @@ export let busy = async (
     ))).map((b) => b.entity.eid),
   )
 
-// Whether a write guarded by `$was` landed: false where the graph has moved.
-let guarded = async (write: () => unknown): Promise<boolean> => {
-  try {
-    await write()
-    return true
-  } catch (error) {
-    if (error instanceof Stale) return false
-    throw error
-  }
-}
-
 // Whether a session has its `ended` mark, read alone: the rest of `session`
 // is derived from its whole log.
 let over = async (g: Pick<Graph, 'read'>, session: Eid): Promise<boolean> =>
@@ -120,7 +108,7 @@ export let start = async (
       [CLAIM]: null,
       $was: { [CLAIM]: { session: token(held) } },
     }
-    if (!await guarded(() => g.apply([free], { trusted: true }))) return
+    if (!await guarded(g, [free], { trusted: true })) return
   }
   let session = derivedEid(`session start ${comment}`)
   let by = str(comp(item, 'created').by)

@@ -31,8 +31,7 @@
 import { after } from '@yaks/fp'
 import type { Access, Bundle, Comp, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { Stale } from '@yaks/graph/errors'
-import { token } from '@yaks/graph/sha256'
+import { guarded, token } from '@yaks/graph/guard'
 import { and, eq, every, line, or } from '@yaks/query'
 import { finishedRun } from './cleanup.ts'
 
@@ -102,16 +101,7 @@ export let take = async (
 ): Promise<boolean> => {
   if (!contested(g)) return true
   let [taken] = await taking(g, [name], o)
-  if (!taken) return false
-  try {
-    await g.apply([taken])
-    return true
-  } catch (error) {
-    // Another process got there first, inside the transaction. That is the
-    // answer, not a failure.
-    if (error instanceof Stale) return false
-    throw error
-  }
+  return taken ? guarded(g, [taken]) : false
 }
 
 // The write that takes each of `names`, or `undefined` for one somebody else
@@ -169,17 +159,11 @@ export let drop = async (
   let eid = leaseEid(name)
   let held = await leaseOf(g, eid)
   if (!held?.holder || held.holder != o.holder) return
-  try {
-    await g.apply([{
-      entity: { eid },
-      [LEASE]: { holder: null, until: null },
-      $was: { [LEASE]: { holder: token(held.holder) } },
-    } as Bundle])
-  } catch (error) {
-    // Somebody took it over while we were finishing. Releasing a lease we no
-    // longer hold is a no-op, not an error.
-    if (!(error instanceof Stale)) throw error
-  }
+  await guarded(g, [{
+    entity: { eid },
+    [LEASE]: { holder: null, until: null },
+    $was: { [LEASE]: { holder: token(held.holder) } },
+  } as Bundle])
 }
 
 let relinquish = (b: Bundle, comp: string, props: string[]): Bundle => ({
@@ -343,13 +327,7 @@ let renew = async (
     let bundles = await taking(g, all.map((r) => r.name), ask)
     all.forEach((r, i) => bundles[i] || r.lost.abort())
     let taken = bundles.filter((b, i): b is Bundle => !!b && kept(all[i]))
-    if (!taken.length) return
-    try {
-      await g.apply(taken)
-      return
-    } catch (error) {
-      if (!(error instanceof Stale)) throw error
-    }
+    if (!taken.length || await guarded(g, taken)) return
   } catch (e) {
     return all.find(kept)?.report(e)
   }

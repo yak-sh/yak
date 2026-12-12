@@ -53,11 +53,10 @@ import { type Clock, system as systemClock } from '@yaks/fp'
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { type Built, line, sub } from '@yaks/query'
-import { Stale } from '@yaks/graph/errors'
+import { guarded, token } from '@yaks/graph/guard'
 import { enqueue, sleep } from '@yaks/effects'
 import type { Room } from '@yaks/machine/room'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
-import { token } from '@yaks/graph/sha256'
 import { human } from '@yaks/id'
 import {
   accounted,
@@ -1017,37 +1016,31 @@ let take = async (
   let p = (was[PROCESS] ?? {}) as Process
   // A run waiting on budget is dealt with once it runs again.
   let waited = await unwait(g, session)
-  try {
-    await g.apply([...waited, {
-      entity: { eid: session },
-      // Every claim writes over a value the last one left: a first run's
-      // `cwd`, a later run's `command`, which only a launch writes.
+  return guarded(g, [...waited, {
+    entity: { eid: session },
+    // Every claim writes over a value the last one left: a first run's
+    // `cwd`, a later run's `command`, which only a launch writes.
+    [PROCESS]: {
+      pid: null,
+      command: null,
+      cwd,
+      watcher: selfEid(),
+      request: selection.entity.eid,
+    },
+    [EXIT]: null,
+    session: { ended: null, ...fresh ? { id: null } : {} },
+    brief: null,
+    $was: {
+      [EXIT]: { code: token(was[EXIT]?.code) },
       [PROCESS]: {
-        pid: null,
-        command: null,
-        cwd,
-        watcher: selfEid(),
-        request: selection.entity.eid,
+        pid: token(p.pid),
+        command: token(p.command),
+        cwd: token(p.cwd),
+        watcher: token(p.watcher),
+        request: token(p.request),
       },
-      [EXIT]: null,
-      session: { ended: null, ...fresh ? { id: null } : {} },
-      brief: null,
-      $was: {
-        [EXIT]: { code: token(was[EXIT]?.code) },
-        [PROCESS]: {
-          pid: token(p.pid),
-          command: token(p.command),
-          cwd: token(p.cwd),
-          watcher: token(p.watcher),
-          request: token(p.request),
-        },
-      },
-    }, selection])
-    return true
-  } catch (e) {
-    if (e instanceof Stale) return false
-    throw e
-  }
+    },
+  }, selection])
 }
 
 /** Finish a managed turn and tell it about dependencies completed during
@@ -1150,17 +1143,11 @@ let finishReboot = async (g: Graph, session: string): Promise<boolean> => {
   if (watcher == 'reading') return false
   if (watcher == 'self') return true
   let p = proc(row)
-  try {
-    await g.apply([{
-      entity: { eid: session },
-      [PROCESS]: { watcher: selfEid() },
-      $was: { [PROCESS]: { pid: token(p?.pid), watcher: token(p?.watcher) } },
-    }])
-    return true
-  } catch (error) {
-    if (error instanceof Stale) return false
-    throw error
-  }
+  return guarded(g, [{
+    entity: { eid: session },
+    [PROCESS]: { watcher: selfEid() },
+    $was: { [PROCESS]: { pid: token(p?.pid), watcher: token(p?.watcher) } },
+  }])
 }
 
 /**
@@ -1197,16 +1184,12 @@ export let takeUp = async (g: Graph, o: Opts = {}): Promise<Run[]> => {
     if (watcher == 'self' || watcher == 'reading') continue
     // One write guarded on the watcher as read, so of two processes taking
     // the same run up, one reads it.
-    try {
-      await g.apply([{
-        entity: { eid: row.entity.eid },
-        [PROCESS]: { watcher: me },
-        $was: { [PROCESS]: { watcher: token(proc(row)?.watcher) } },
-      }])
-      mine.push(row)
-    } catch (e) {
-      if (!(e instanceof Stale)) throw e
-    }
+    let taken = await guarded(g, [{
+      entity: { eid: row.entity.eid },
+      [PROCESS]: { watcher: me },
+      $was: { [PROCESS]: { watcher: token(proc(row)?.watcher) } },
+    }])
+    if (taken) mine.push(row)
   }
   // Narrowing the store is the seam @yaks/process already offers: here
   // `running` returns only the runs taken up, so the shell's own child
@@ -1245,19 +1228,15 @@ let again = async (g: Graph, row: Bundle, o: Opts): Promise<void> => {
       return
     }
   }
-  try {
-    await g.apply([{
-      entity: { eid: session },
-      [EXIT]: {},
-      $was: {
-        [EXIT]: { code: token(undefined) },
-        [PROCESS]: { watcher: token(proc(row)?.watcher) },
-      },
-    }])
-  } catch (e) {
-    if (e instanceof Stale) return
-    throw e
-  }
+  let ended = await guarded(g, [{
+    entity: { eid: session },
+    [EXIT]: {},
+    $was: {
+      [EXIT]: { code: token(undefined) },
+      [PROCESS]: { watcher: token(proc(row)?.watcher) },
+    },
+  }])
+  if (!ended) return
   // Its transcript is ended the way any run's is, saying it never started.
   await readOn(g, session, o)
 }

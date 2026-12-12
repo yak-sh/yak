@@ -9,8 +9,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { Attempt, Event, Handlers } from '@yaks/effects'
 import { enqueue, held as lease, HOLD, holding } from '@yaks/effects'
 import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
-import { Stale } from '@yaks/graph/errors'
-import { token } from '@yaks/graph/sha256'
+import { guarded, token } from '@yaks/graph/guard'
 import { effectsIn } from '@yaks/vocab'
 import { actionable, exceptionOf } from '@yaks/tools/fault'
 import {
@@ -211,37 +210,33 @@ let admitted = async (g: Graph, session: Eid, r: Runner) => {
       !input.content || input.lines || input.output || input.call ||
       input.result
     ) return true
-    try {
-      await g.apply([{
-        entity: { eid: session },
-        // Expansion writers retain legacy state until the explicit cutover.
-        dispatch: { state: 'queued', order: await tail(g) },
-        $was: {
-          dispatch: { state: null, args: null, order: null },
-          spawned: {
-            parent: token(comp(self, 'spawned')?.parent),
-            call: token(comp(self, 'spawned')?.call),
-          },
+    let queued = await guarded(g, [{
+      entity: { eid: session },
+      // Expansion writers retain legacy state until the explicit cutover.
+      dispatch: { state: 'queued', order: await tail(g) },
+      $was: {
+        dispatch: { state: null, args: null, order: null },
+        spawned: {
+          parent: token(comp(self, 'spawned')?.parent),
+          call: token(comp(self, 'spawned')?.call),
         },
-      }, {
-        entity: input.entity,
-        $was: Object.fromEntries(
-          ['entry', 'content', 'using', 'lines', 'output', 'call', 'result']
-            .filter((name) => g.vocab.comps.includes(name))
-            .map((name) => [
-              name,
-              Object.fromEntries(
-                g.vocab.props(name)
-                  .filter((prop) => !g.vocab.prop(name, prop)?.computed)
-                  .map((prop) => [prop, token(comp(input, name)?.[prop])]),
-              ),
-            ]),
-        ),
-      }], { trusted: true })
-    } catch (error) {
-      if (error instanceof Stale) return false
-      throw error
-    }
+      },
+    }, {
+      entity: input.entity,
+      $was: Object.fromEntries(
+        ['entry', 'content', 'using', 'lines', 'output', 'call', 'result']
+          .filter((name) => g.vocab.comps.includes(name))
+          .map((name) => [
+            name,
+            Object.fromEntries(
+              g.vocab.props(name)
+                .filter((prop) => !g.vocab.prop(name, prop)?.computed)
+                .map((prop) => [prop, token(comp(input, name)?.[prop])]),
+            ),
+          ]),
+      ),
+    }], { trusted: true })
+    if (!queued) return false
     self = await one(g, session, admission)
     d = comp(self, 'dispatch')
   }
@@ -742,15 +737,11 @@ export let answer = async (
 // Let go of what `session` holds on `eid`. The guard protects a claim that
 // another writer handed to a different session after this read.
 let unclaim = async (g: Graph, eid: Eid, session: Eid): Promise<void> => {
-  try {
-    await g.apply([{
-      entity: { eid },
-      [CLAIM]: null,
-      $was: { [CLAIM]: { session: token(session) } },
-    }], { trusted: true })
-  } catch (err) {
-    if (!(err instanceof Stale)) throw err
-  }
+  await guarded(g, [{
+    entity: { eid },
+    [CLAIM]: null,
+    $was: { [CLAIM]: { session: token(session) } },
+  }], { trusted: true })
 }
 
 // A terminal entry or a held task finishing identifies the transcript whose

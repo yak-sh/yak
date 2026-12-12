@@ -483,6 +483,11 @@ equal(current, 'Edited')
 equal((await g.get(['b1']))[0].book, { title: 'Edited' })
 ```
 
+When only the outcome matters, `await guarded(g, batch, options)` from
+`@yaks/graph/guard` answers `true` if `apply` succeeds and `false` for `Stale`.
+Other errors still propagate. A successful batch may omit a patch that raced a
+deletion, just as with `apply`.
+
 ### Reference deletion
 
 The vocabulary's [death keyword](../vocab/README.md#routing-and-references)

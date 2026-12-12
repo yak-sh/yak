@@ -6,8 +6,7 @@
 // queues again for its place when the wait is over.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { Stale } from '@yaks/graph/errors'
-import { token } from '@yaks/graph/sha256'
+import { guarded, token } from '@yaks/graph/guard'
 import { absent, and, eq, list, or, present, want } from '@yaks/query'
 import type { ChildLimits } from './children.ts'
 import { changes } from './wait.ts'
@@ -67,45 +66,39 @@ export let swap = async (
   // keep writing the legacy shape; marks-only rows require both core marks.
   let marks = g.vocab.comps.includes('admitted') &&
     g.vocab.comps.includes('waiting')
-  try {
-    await g.apply([{
-      entity: { eid },
-      dispatch: next == 'settled' && d.state == null
-        ? null
-        : { ...patch, ...(d.state == null ? { state: null } : {}) },
-      ...(marks
-        ? next == 'active'
-          ? { admitted: {}, waiting: null }
-          : next == 'waiting'
-          ? { admitted: null, waiting: {} }
-          : next == 'queued' || next == 'settled'
-          ? { admitted: null, waiting: null }
-          : {}
-        : {}),
-      $was: {
-        dispatch: {
-          state: token(d.state ?? null),
-          order: token(d.order ?? null),
-          args: token(d.args ?? null),
-        },
-        ...marks
-          ? {
-            ...Object.fromEntries(['admitted', 'waiting'].map((name) => [
-              name,
-              Object.fromEntries(['at', 'by', 'via'].map((prop) => [
-                prop,
-                token((b[name] as Comp)?.[prop]),
-              ])),
-            ])),
-          }
-          : {},
+  return guarded(g, [{
+    entity: { eid },
+    dispatch: next == 'settled' && d.state == null
+      ? null
+      : { ...patch, ...(d.state == null ? { state: null } : {}) },
+    ...(marks
+      ? next == 'active'
+        ? { admitted: {}, waiting: null }
+        : next == 'waiting'
+        ? { admitted: null, waiting: {} }
+        : next == 'queued' || next == 'settled'
+        ? { admitted: null, waiting: null }
+        : {}
+      : {}),
+    $was: {
+      dispatch: {
+        state: token(d.state ?? null),
+        order: token(d.order ?? null),
+        args: token(d.args ?? null),
       },
-    }, ...together], { trusted: true })
-    return true
-  } catch (error) {
-    if (error instanceof Stale) return false
-    throw error
-  }
+      ...marks
+        ? {
+          ...Object.fromEntries(['admitted', 'waiting'].map((name) => [
+            name,
+            Object.fromEntries(['at', 'by', 'via'].map((prop) => [
+              prop,
+              token((b[name] as Comp)?.[prop]),
+            ])),
+          ])),
+        }
+        : {},
+    },
+  }, ...together], { trusted: true })
 }
 
 /** The children waiting for a place, oldest first. */

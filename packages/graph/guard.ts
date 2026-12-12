@@ -6,7 +6,7 @@
 // git's `--ff-only`.
 //
 // Two details matter, and both are the difference between a check that works
-// and one that only looks like it does. The batch is refused as A whole: a
+// and one that only looks like it does. The batch is refused as a whole: a
 // batch guarding two properties that loses one of them must apply neither, or
 // you end up with a title from one writer and a body from another. And every
 // property named must be declared — a check on a property that does not exist
@@ -23,6 +23,7 @@ import type { Vocab } from '@yaks/vocab'
 import { after } from '@yaks/fp'
 import type { Bundle, Comp } from './bundle.ts'
 import { dead, TOMBSTONE } from './bundle.ts'
+import type { Access, WriteOpts } from './graph.ts'
 import type { Tx } from './storage.ts'
 import { token } from './sha256.ts'
 import { labelQueries } from './query-values.ts'
@@ -30,6 +31,22 @@ import { namesBetween } from './namespace.ts'
 export { token } from './sha256.ts'
 import { Refused, Stale } from './errors.ts'
 export { Stale } from './errors.ts'
+
+/** Apply a batch, answering false only if a `$was` precondition has moved.
+ * All other errors propagate as they do from `apply`. */
+export let guarded = async (
+  g: Pick<Access, 'apply'>,
+  bundles: Bundle[],
+  opts?: WriteOpts,
+): Promise<boolean> => {
+  try {
+    await g.apply(bundles, opts)
+    return true
+  } catch (error) {
+    if (error instanceof Stale) return false
+    throw error
+  }
+}
 
 /**
  * The precondition phase: check every `$was` the batch carries against the

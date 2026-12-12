@@ -1,5 +1,5 @@
 import { expire } from '@yaks/effects'
-import { type Bundle, eidOf, type Graph, Stale, token } from '@yaks/graph'
+import { type Bundle, eidOf, type Graph, guarded, token } from '@yaks/graph'
 import { absent, and, eq, line } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
@@ -16,16 +16,6 @@ type Signup = {
   utm: string | null
   ip_hash: string | null
   user_agent: string | null
-}
-
-let guarded = async (g: Graph, batch: Bundle[]) => {
-  try {
-    await g.apply(batch)
-    return true
-  } catch (error) {
-    if (error instanceof Stale) return false
-    throw error
-  }
 }
 
 export let captureSignup = async (
