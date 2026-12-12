@@ -70,7 +70,6 @@ export let FILES = [
   'outbox.ts',
   'docs.ts',
   'install.ts',
-  'yak.tar.gz',
   'packages.ts',
   'idle.ts',
   'signin.ts',
@@ -107,7 +106,7 @@ let reply = (subject: string, words: string) =>
  * window is what the session is given. */
 let session = (persona: string) => '```session\n' + persona + '\n```'
 
-export let INSTALL = 'npm install -g https://yak.sh/yak.tar.gz'
+export let INSTALL = 'npm install -g @yaks/cli'
 export let ADD = 'npm install @yaks/doc @yaks/graph @yaks/ram @yaks/vocab'
 export let SHELL = `curl -fsSL ${INSTALLER} | sh`
 /** yak's own installer, asking jsr.io for the newest release, even one
@@ -155,11 +154,11 @@ export let SECTIONS: Section[] = [
     view: 'Part',
     title: 'Install the yak CLI',
     body: part(
-      'Use Node.js 22 or later on macOS or Linux (glibc 2.38 or later), on x64 or Arm64. The npm package includes Deno and SQLite. The first command downloads the CLI and its plugins from JSR.',
+      'Use Node.js 22 or later on macOS or Linux (glibc 2.38 or later), on x64 or Arm64. The npm package includes Deno and SQLite. The first run of `yak` downloads the CLI and its plugins from JSR.',
       '### Install with npm',
       sh(INSTALL),
       'Or use pnpm with its global bin directory on your PATH.',
-      sh('pnpm add -g https://yak.sh/yak.tar.gz'),
+      sh('pnpm add -g @yaks/cli'),
       '### Check the installation',
       sh('yak help'),
       'Run `yak init` to create a local graph. You can also use the packages directly without installing the CLI.',
@@ -539,7 +538,7 @@ let rows = (): Bundle[] => [
 
 // A binary file is not text, so it has no contents to keep, and reading it would
 // only fetch its bytes on every visit.
-let binary = (path: string) => /\.(png|jpg|webp|gz)$/.test(path)
+let binary = (path: string) => /\.(png|jpg|webp)$/.test(path)
 
 let file = (path: string) => ({
   entity: { eid: fileOf(SITE, path) },
