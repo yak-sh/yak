@@ -292,3 +292,18 @@ test('a failed reply can be dismissed and the same book continued', async () => 
   equal(p.posts[0].get('book'), book)
   ok(p.root.textContent!.includes('Achoo!'))
 })
+
+test('when every photo expires the old sheet stays in chat and the story can continue without it', async () => {
+  let old = drawn(1)
+  using p = await visit({
+    ...old,
+    lines: old.lines.map((line) => ({ ...line, photos: [] })),
+  })
+  ok(p.root.querySelector(`img[src="${base}sheet/1"]`))
+  ok(p.root.textContent!.includes('photos expired'))
+  equal(p.field('revise'), null)
+  ok(p.field('email'))
+  await p.type('Use the story alone.')
+  await p.send()
+  equal(p.posts[0].has('action'), false)
+})

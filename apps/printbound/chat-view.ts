@@ -129,7 +129,9 @@ export let Write = (
     entity: { eid: conversationAt(MAKE, book.book) },
   })
   let place = 'story:' + (book.book || 'new')
-  let sheet = book.lines.findLast((line) => line.sheet)?.sheet
+  let latest = book.lines.findLast((line) => line.sheet)?.sheet
+  let originals = book.lines.some((line) => line.photos.length)
+  let sheet = originals ? latest : undefined
   let revision = place + ':revision'
   let redraw = useDraft(revision, drafts)
   let busy = posting || book.pending
@@ -265,7 +267,13 @@ export let Write = (
         h('a', { href: book.checkout }, 'Return to your order'),
       available &&
         h('div', { ref: container, 'data-photos': '', inert: posting }),
-      !book.locked && book.sheetFailed && !book.pending &&
+      !book.locked && latest && !originals &&
+        h(
+          Form.Hint,
+          {},
+          'Your photos expired. Send them again to draw your characters, or continue with a new illustration from your story alone.',
+        ),
+      !book.locked && originals && book.sheetFailed && !book.pending &&
         h(
           Button,
           {
