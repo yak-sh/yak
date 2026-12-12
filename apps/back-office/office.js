@@ -32,7 +32,9 @@ import {
   taxes,
 } from './shop.js'
 
-let ORDERS = `.order&*&.order=-created.at&.limit=${MAX}`
+// `*` carries every component but the `created` stamp, which an order's date,
+// its month on the Sales tax page and a refund's date are read from.
+let ORDERS = `.order&*&?created&.order=-created.at&.limit=${MAX}`
 let PRODUCTS = `.product&?doc&.order=-created.at&.limit=${MAX}`
 
 // What the product form says of price, where a person would type dollars.
@@ -237,9 +239,9 @@ export let open = ({ root, shop, view, files, home, uuid }) => {
     let at = drawn
     if (!await editors()) return
     let [[row], products, refunds, words] = await Promise.all([
-      shop.query(`id=${eid}&*`),
+      shop.query(`id=${eid}&*&?created`),
       shop.query(PRODUCTS),
-      shop.query(`.refund_request.order=${eid}&*`),
+      shop.query(`.refund_request.order=${eid}&*&?created`),
       defs,
     ])
     if (at != drawn) return
