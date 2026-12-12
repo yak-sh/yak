@@ -51,6 +51,13 @@ export type Book = Row & {
   gallery_consent?: unknown
 }
 
+export type OnShelf =
+  & Pick<Book, 'entity' | 'book_print_review' | 'book_print_receipt'>
+  & {
+    doc: Pick<Book['doc'], 'title'>
+    coloring_book: Pick<Book['coloring_book'], 'prompt' | 'mode'>
+  }
+
 /** One page of a book: the scene to draw, and its artwork once drawn. */
 export type Leaf = Row & {
   coloring_page: {

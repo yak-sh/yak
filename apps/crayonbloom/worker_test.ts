@@ -114,6 +114,22 @@ test('an assistant makes a whole book in one call: a page a paragraph, drawing a
   ])
 })
 
+test('the editor gets saved words and drawing progress without carrying builder prompts', async () => {
+  let f = await fixture()
+  await f.answer('draw')
+  let { book, pages: [page] } = await f.answer('book?id=' + f.book)
+  equal(book.doc.title, 'Cookie dragon')
+  equal(book.page_drawing, true)
+  equal(page.coloring_page.prompt, 'Baking')
+  equal(page.page_drawing, true)
+  equal([book.drawing, page.drawing], [undefined, undefined])
+  equal(typeof (await f.drawing(f.page))?.input, 'string')
+  await f.answer('edit', { page: f.page, prompt: 'Mixing the dough' })
+  let edited = await f.answer('book?id=' + f.book)
+  equal(edited.pages[0].coloring_page.prompt, 'Mixing the dough')
+  equal(edited.pages[0].page_drawing, undefined)
+})
+
 test('a style is named in words, and the house style stands in for one not known', async () => {
   let f = await fixture()
   let styled = async (style?: string) => {

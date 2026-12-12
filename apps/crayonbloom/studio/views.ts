@@ -28,7 +28,7 @@ import { Bottom, type Place, Top } from '../pages/chrome.ts'
 import { Labeled, options, press } from './kit.ts'
 import { Leaves } from './leaves.ts'
 import { Print } from './print.ts'
-import type { Book, Leaf, Offered, Settings } from './rows.ts'
+import type { Book, Leaf, Offered, OnShelf, Settings } from './rows.ts'
 
 /** What the studio shows: the last draw of a screen, and the line it says
  * back. */
@@ -41,7 +41,7 @@ export type Studio = {
   /** a person is signed in, so there is no sign-in to offer */
   signed: boolean
   settings: Settings | null
-  shelf: Book[]
+  shelf: OnShelf[]
   /** the book being edited, once it has been saved */
   book: Book | null
   pages: Leaf[]
@@ -60,7 +60,7 @@ let Said = ({ text, negative }: Studio['notice']) =>
   )
 
 /** How a book stands on the shelf: its tone, and the words for it. */
-let stands = (book: Book): [string | undefined, string] =>
+let stands = (book: OnShelf): [string | undefined, string] =>
   book.book_print_receipt
     ? ['positive', 'Print receipt saved']
     : book.book_print_review

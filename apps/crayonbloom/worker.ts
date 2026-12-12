@@ -14,7 +14,7 @@ import { answer, approval, ask } from './approval.ts'
 import { styleNamed, summary } from './assistant.ts'
 import { publicPage } from './public.ts'
 import { legacyPage } from './legacy.ts'
-import type { Book } from './model.ts'
+import type { Book, Page } from './model.ts'
 import { styleLinks, stylesheets } from './look/links.ts'
 import { type Place, placed } from './pages/chrome.ts'
 import { galleryPage } from './pages/gallery.ts'
@@ -25,7 +25,30 @@ import { home } from './pages/home.ts'
 export type Env = Printing & { APP: Binding; STORE: Binding; FILES: Binding }
 let path = (request: Request) => new URL(request.url).pathname
 let reply = (value: unknown) =>
-  Response.json(value, { headers: { 'cache-control': 'private, no-store' } })
+  Response.json(value ?? { ok: true }, {
+    headers: { 'cache-control': 'private, no-store' },
+  })
+// The editor polls while pages draw. Keep builder instructions and
+// references in the store, sending the parent's own words and progress.
+let editor = (book: Book) => ({
+  entity: book.entity,
+  doc: book.doc,
+  coloring_book: book.coloring_book,
+  page_drawing: book.page_drawing,
+  page_failed: book.page_failed,
+  gallery_consent: book.gallery_consent,
+  book_print_preparation: book.book_print_preparation,
+  book_print_review: book.book_print_review,
+  book_print_quote: book.book_print_quote,
+  book_print_receipt: book.book_print_receipt,
+})
+let leaf = (page: Page) => ({
+  entity: page.entity,
+  coloring_page: page.coloring_page,
+  artwork: page.artwork,
+  page_drawing: page.page_drawing,
+  page_failed: page.page_failed,
+})
 let file = (env: Env, name: string) => env.FILES.fetch('/' + name)
 // The fonts, home page art, marks and studio script a visitor may read.
 let STATIC =
@@ -154,22 +177,33 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       return Response.redirect(base.toString(), 303)
     }
     if (action === 'settings') {
-      let styles = await db.query('.coloring_style&?coloring_style&?doc')
+      let styles = await db.query('.coloring_style&?doc')
       return reply({
         preview: runtime.preview,
-        styles,
+        styles: styles.map(({ entity, doc }) => ({ entity, doc })),
       })
     }
     if (action === 'collection') {
       return reply(await collection(db, engine).list(caller))
     }
-    if (action === 'shelf') return reply(await engine.shelf(caller))
+    if (action === 'shelf') {
+      return reply((await engine.shelf(caller)).map((book) => ({
+        entity: book.entity,
+        doc: { title: book.doc.title },
+        coloring_book: {
+          prompt: book.coloring_book.prompt,
+          mode: book.coloring_book.mode,
+        },
+        book_print_review: book.book_print_review && {},
+        book_print_receipt: book.book_print_receipt && {},
+      })))
+    }
     if (action === 'book') {
       let book = await engine.owned(url.searchParams.get('id'), caller)
       await press.quoting(book)
       return reply({
-        book: { ...book, approval: await approval(db, book) },
-        pages: await engine.pages(book),
+        book: { ...editor(book), approval: await approval(db, book) },
+        pages: (await engine.pages(book)).map(leaf),
       })
     }
     if (action === 'printable') {
@@ -197,7 +231,9 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     } catch {
       throw new Refusal('Send the form again.')
     }
-    if (action === 'save') return reply(await engine.save(value, caller))
+    if (action === 'save') {
+      return reply(editor(await engine.save(value, caller)))
+    }
     // A parent's assistant makes a whole book in one call: the idea, the
     // story it wrote with them (a page a paragraph), drawn at once.
     if (action === 'make') {
@@ -284,52 +320,62 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
         ),
       )
     }
-    let book = await engine.owned(value.id, caller),
-      pages = await engine.pages(book),
-      result: unknown
+    if (action === 'outline') {
+      return reply((await engine.outline(value.id, caller)).map(leaf))
+    }
+    if (
+      action === 'draw' || action === 'retry' || action === 'retry_character'
+    ) {
+      if (action === 'retry') await engine.retry(value.id, value.page, caller)
+      if (action === 'retry_character') {
+        await engine.retrySheet(value.id, caller)
+      }
+      let { book, pages, complete } = await engine.draw(value.id, caller)
+      return reply({ book: editor(book), pages: pages.map(leaf), complete })
+    }
+    if (action === 'edit') {
+      return reply(await engine.edit(value.id, value.page, value, caller))
+    }
+    if (action === 'move') {
+      return reply(
+        await engine.move(value.id, value.page, Number(value.delta), caller),
+      )
+    }
+    if (action === 'puzzle') {
+      return reply(
+        await engine.addPuzzle(value.id, String(value.activity), caller),
+      )
+    }
+    if (action === 'consent') {
+      return reply(
+        await engine.consent(value.id, value.agree === true, caller),
+      )
+    }
+    let book = await engine.owned(value.id, caller)
+    if (action === 'story') return reply(await story(db, runtime)(book))
+    if (action === 'approve') {
+      return reply(await answer(db, book, value.choice))
+    }
+    if (action === 'quoting') return reply(await press.quoting(book))
+    if (action === 'progress') return reply(await press.progress(book))
+    if (action === 'cancel') return reply(await press.cancel(book))
+    if (action === 'assemble') {
+      return reply(
+        await collection(db, engine).assemble(book, value.pages, caller),
+      )
+    }
+    let pages = await engine.pages(book)
     if (action === 'status') {
       await press.quoting(book)
-      result = summary(book, pages, link, await approval(db, book))
-    } else if (action === 'story') result = await story(db, runtime)(book)
-    else if (action === 'outline') {
-      result = await engine.outline(value.id, caller)
-    } else if (action === 'edit') {
-      result = await engine.edit(value.id, value.page, value, caller)
-    } else if (action === 'move') {
-      result = await engine.move(
-        value.id,
-        value.page,
-        Number(value.delta),
-        caller,
-      )
-    } else if (action === 'puzzle') {
-      result = await engine.addPuzzle(value.id, String(value.activity), caller)
-    } else if (action === 'retry_character') {
-      await engine.retrySheet(value.id, caller)
-      result = await engine.draw(value.id, caller)
-    } else if (action === 'retry') {
-      await engine.retry(value.id, value.page, caller)
-      result = await engine.draw(value.id, caller)
-    } else if (action === 'draw') result = await engine.draw(value.id, caller)
-    else if (action === 'prepare') result = await press.prepare(book, pages)
-    else if (action === 'preparation') {
-      result = await press.preparation(book, pages)
-    } else if (action === 'approve') {
-      result = await answer(db, book, value.choice)
-    } else if (action === 'quote') {
-      result = await press.quote(book, pages, value)
-    } else if (action === 'quoting') {
-      result = await press.quoting(book)
-    } else if (action === 'purchase') {
-      result = await press.purchase(book, pages)
-    } else if (action === 'progress') result = await press.progress(book)
-    else if (action === 'cancel') result = await press.cancel(book)
-    else if (action === 'consent') {
-      result = await engine.consent(value.id, value.agree === true, caller)
-    } else if (action === 'assemble') {
-      result = await collection(db, engine).assemble(book, value.pages, caller)
-    } else return new Response('Not found', { status: 404 })
-    return reply(result ?? { ok: true })
+      return reply(summary(book, pages, link, await approval(db, book)))
+    }
+    if (action === 'prepare') return reply(await press.prepare(book, pages))
+    if (action === 'preparation') {
+      return reply(await press.preparation(book, pages))
+    }
+    if (action === 'quote') return reply(await press.quote(book, pages, value))
+    if (action === 'purchase') return reply(await press.purchase(book, pages))
+    return new Response('Not found', { status: 404 })
   } catch (error) {
     if (!(error instanceof Refusal)) throw error
     // `{error: {message}}`, so a command's caller reads the refusal too.

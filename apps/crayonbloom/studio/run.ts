@@ -52,6 +52,7 @@ export let run = async (world: World): Promise<void> => {
     pageId: string | null = null,
     opening = 0,
     watching: (() => void) | undefined,
+    drafts: Promise<Recovering>,
     recovering: Recovering
   let state: Studio = {
     place: placed(
@@ -176,9 +177,19 @@ export let run = async (world: World): Promise<void> => {
       carry()
       save().catch(fail)
     }
-    settings ??= await request('settings')
+    let fresh = view === 'new' || view.startsWith('new/'),
+      id = view.startsWith('book/') ? view.slice(5) : null
+    let [desk, options, value] = await Promise.all([
+      drafts,
+      settings ?? request('settings'),
+      fresh
+        ? null
+        : request(id === null ? 'shelf' : 'book?id=' + encodeURIComponent(id)),
+    ])
     if (turn !== opening) return
-    if (view === 'new' || view.startsWith('new/')) {
+    recovering = desk
+    settings = options
+    if (fresh) {
       pageId = freshId()
       book = null
       pages = []
@@ -189,10 +200,7 @@ export let run = async (world: World): Promise<void> => {
       }
       return
     }
-    if (view.startsWith('book/')) {
-      let id = view.slice(5)
-      let value = await request('book?id=' + encodeURIComponent(id))
-      if (turn !== opening) return
+    if (id !== null) {
       pageId = id
       book = value.book as Book
       pages = value.pages
@@ -200,11 +208,9 @@ export let run = async (world: World): Promise<void> => {
       if (book.page_drawing || pages.some((p) => p.page_drawing)) watch(id)
       return
     }
-    let shelf = await request('shelf')
-    if (turn !== opening) return
     recovering.unbind()
     pageId = null
-    show({ screen: 'shelf', drawn: state.drawn + 1, settings, shelf })
+    show({ screen: 'shelf', drawn: state.drawn + 1, settings, shelf: value })
   }
   /** Read the book again shortly, and keep on while it is being drawn;
    * `begun` reads once more for a drawing only just asked for. */
@@ -411,7 +417,7 @@ export let run = async (world: World): Promise<void> => {
   })
   show({})
   try {
-    recovering = await world.recovery(request, fail)
+    drafts = world.recovery(request, fail)
     let initial: Promise<void> | undefined
     routes.start(({ path, search }) => {
       view = path.replace(/^studio\/?/, '')
