@@ -3,12 +3,14 @@ import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { providers } from '@yaks/openai/provider'
 import { wrapSize } from '@yaks/print/illustration'
 import { products } from '@yaks/print/products'
+import type { Spark } from '@yaks/print/spark'
 import {
   artwork,
   draw,
   edition,
   editorCommand,
   editorImage,
+  editorSpark,
   files,
   local,
   manuscript,
@@ -65,7 +67,17 @@ let artist =
     )
   }
 
+let chosen = 'A child searches for a lost mitten.'
+let spark: Spark = (args) => {
+  if (args.chosen) {
+    equal(args, { chosen })
+    return Promise.resolve({ premise: chosen })
+  }
+  return Promise.resolve({ cues: 'A gust of wind.' })
+}
+
 let checkBrief = async (idea: object, order = idea) => {
+  let turn = 0
   let photo = sample('Photo 1')
   let text = await manuscript(
     ({ model, items }) => {
@@ -77,9 +89,13 @@ let checkBrief = async (idea: object, order = idea) => {
       return Promise.resolve({
         id: 'book',
         model,
-        items: [{ kind: 'assistant', text: JSON.stringify(script) }],
+        items: [{
+          kind: 'assistant',
+          text: JSON.stringify(turn++ ? script : { chosen }),
+        }],
       })
     },
+    spark,
     { ...order, photos: ['private'], email: 'name@example.org' },
     [photo],
   )
@@ -116,6 +132,21 @@ test('the paid editor sends the app command arguments and reads the worker’s a
     }))
   })
   equal(await command('custom_books', { id }), brief)
+})
+
+test('the editor reopens a paid manuscript with the same cues and choice', async () => {
+  let folder = await workspace(), id = mint()
+  let calls = 0
+  let start = () =>
+    editorSpark(folder, id, (name, args) => {
+      equal(name, 'spark')
+      calls++
+      return spark(args)
+    })
+  let first = start(), again = start()
+  equal(await first({}), await again({}))
+  equal(await first({ chosen }), await again({ chosen }))
+  equal(calls, 2)
 })
 
 test('the editor follows the blob alias to the generated artwork', async () => {
@@ -179,14 +210,16 @@ test('the paid writer and artist use the platform model with the chosen sheet an
         )
       }
       ok(settled)
-      let [transcript] = saved.at(-1)!
-      ok(q.startsWith(`.entry.session=${transcript.entity.eid}&.output&`))
+      let turn = saved.findIndex(([row]) =>
+        q.startsWith(`.entry.session=${row.entity.eid}&.output&`)
+      )
+      ok(turn >= 0)
       return Promise.resolve(
         (q.includes('.attachment.artifact')
           ? [{ attachment: { artifact: generated } }]
           : [{ reasoning: {}, content: { body: 'Thinking about the book.' } }, {
             content: {
-              body: JSON.stringify(saved.length == 1 ? script : { fix: '' }),
+              body: JSON.stringify([{ chosen }, script][turn] ?? { fix: '' }),
             },
           }]) as T[],
       )
@@ -195,6 +228,7 @@ test('the paid writer and artist use the platform model with the chosen sheet an
   let keep = () => Promise.reject(Error('The original must stay in the app'))
   let written = await manuscript(
     editorModel(db, book, keep, undefined, wait),
+    spark,
     order,
     refs.photos,
     refs.selected,
@@ -202,13 +236,14 @@ test('the paid writer and artist use the platform model with the chosen sheet an
   equal(
     await manuscript(
       editorModel(db, book, keep, undefined, wait),
+      spark,
       order,
       refs.photos,
       refs.selected,
     ),
     written,
   )
-  equal(saved.length, 1)
+  equal(saved.length, 2)
   let folder = await workspace()
   let parsed = panels(JSON.parse(written), folder)
   let page = {
@@ -240,6 +275,7 @@ test('the paid writer and artist use the platform model with the chosen sheet an
     ),
     [
       [sheet, photo],
+      [sheet, photo],
       [swatch, sheet, photo],
       [swatch, sheet, places, photo],
       [swatch, sheet, places, photo, candidate],
@@ -247,14 +283,16 @@ test('the paid writer and artist use the platform model with the chosen sheet an
       [swatch, sheet, places, photo, candidate],
     ],
   )
-  let [writing, reference, drawing, review, cover, coverReview] = saved.map((
-    rows,
-  ) => rows.at(-1)!)
+  let [ideas, writing, reference, drawing, review, cover, coverReview] = saved
+    .map((
+      rows,
+    ) => rows.at(-1)!)
   equal(writing.using, {
     provider: 'openai',
     model: 'gpt-6.3-astra',
     zdr: true,
   })
+  equal(ideas.using, writing.using)
   equal(drawing.using, {
     provider: 'openai',
     model: 'gpt-image-2.6-sunburst',
@@ -283,7 +321,7 @@ test('a photo conversation with expired originals still uses the private writer'
     photos: [],
   }
   let refs = sources(true, order)
-  let saved: Bundle[] = []
+  let saved: Bundle[] = [], turn = 0
   let write = editorModel(
     {
       guarded: (rows: Bundle[]) => {
@@ -292,15 +330,19 @@ test('a photo conversation with expired originals still uses the private writer'
       },
       query: <T>(q: string) => {
         let result = q.startsWith('.entity.eid=')
-          ? (saved.length ? [{ session: { status: 'settled' } }] : [])
-          : [{ content: { body: JSON.stringify(script) } }]
+          ? (saved.length && q.includes(saved[0].entity.eid)
+            ? [{ session: { status: 'settled' } }]
+            : [])
+          : [{
+            content: { body: JSON.stringify(turn++ ? script : { chosen }) },
+          }]
         return Promise.resolve(result as T[])
       },
     },
     mint(),
     () => Promise.reject(Error('No artwork to upload')),
   )
-  await manuscript(write, order, refs.photos, refs.selected)
+  await manuscript(write, spark, order, refs.photos, refs.selected)
   ok(saved.every((row) => !row.attachment))
   equal((saved.at(-1)?.using as Comp).zdr, true)
 })

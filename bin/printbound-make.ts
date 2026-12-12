@@ -14,6 +14,7 @@ import {
   scenery,
   sceneryPhotos,
 } from '@yaks/print/illustration'
+import type { Spark } from '@yaks/print/spark'
 import { store } from '@yaks/store'
 import { z } from 'zod'
 import { custom } from '../apps/printbound/offer.ts'
@@ -53,12 +54,14 @@ let brief = z.union([
 ])
 export let manuscript = (
   write: Calls<Reference>,
+  spark: Spark,
   order: unknown,
   photos: Picture[],
   selected?: [Picture, Picture],
 ) =>
   story<Reference>(
     write,
+    spark,
     JSON.stringify(brief.parse(order)),
     selected
       ? layout +
@@ -388,6 +391,7 @@ let briefFor = async (as: string, id: string) => {
   let privateBook = !!(order.zdr || order.photos.length || order.sheet)
   return {
     order,
+    command,
     model: privateBook ? await model(id) : undefined,
     ...sources(
       privateBook,
@@ -397,13 +401,31 @@ let briefFor = async (as: string, id: string) => {
   }
 }
 
+// The private writer resumes by matching the request exactly. A new day's
+// cues or another selection would start a second generation on restart.
+export let editorSpark = (
+  folder: string,
+  id: string,
+  command: ReturnType<typeof editorCommand>,
+): Spark => {
+  let step = 0
+  return async (args) => {
+    let file = resolve(folder, `spark-${id}-${++step}.json`)
+    if (await exists(file)) return JSON.parse(await Deno.readTextFile(file))
+    let answer = await command('spark', args)
+    await Deno.writeTextFile(file, JSON.stringify(answer), { createNew: true })
+    return answer
+  }
+}
+
 let write = async (folder: string, id: string, as: string) => {
   let file = resolve(folder, 'book.json')
   if (await exists(file)) throw Error('This book already has a manuscript')
-  let { order, model, photos, selected } = await briefFor(as, id)
+  let { order, command, model, photos, selected } = await briefFor(as, id)
   if (order.document) throw Error('Reopen the existing book for corrections.')
   let text = await manuscript(
     model ? model() : local(writer()),
+    editorSpark(folder, id, command),
     order,
     photos,
     selected,

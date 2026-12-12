@@ -89,14 +89,22 @@ private review link. Customer approval sends the order to Jeff for review.
 yak command custom_books --app printbound/printbound --as "$PRINTBOUND_EDITOR" --id "$id" --document "$document"
 ```
 
-## From an idea
+## Sample books
 
-When the customer wants us to write the book, give their idea to our writer.
-Run from the repo with the operator's Codex sign-in.
+For a PrintBound or CrayonBloom sample, start from the repo with the
+operator's Codex sign-in. The writer queries earlier sample plots first,
+then uses fresh observations to find a story of its own. Paid books use
+`write` above so their premises stay in the app's private graph.
+
+To see the earlier ideas and today's cues before writing a sample by hand,
+run `deno run -A bin/local-spark.ts`. For a manuscript, the same lookup
+happens inside the writer.
 
 ```sh
-deno run --allow-read --allow-net=chatgpt.com --allow-env=HOME,CODEX_HOME \
-  bin/printbound-story.ts 'Make a picture book about Nell and a lost mitten.'
+deno run --allow-read --allow-write="$HOME/.yak/samples" --allow-ffi \
+  --allow-net=chatgpt.com,ollama.yak.sh,api.inaturalist.org \
+  --allow-env=HOME,CODEX_HOME,DENO_SQLITE_PATH,YAK_SQLITE_PATH \
+  bin/printbound-story.ts 'Nell taps out the rhythm of every passing bus. Write her a four-page picture book.'
 ```
 
 Read it aloud. Carry the title and each page's words into `book.json` below,
