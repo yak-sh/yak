@@ -41,7 +41,8 @@ export let summary = (
     pages: ordered(pages).map((p) => ({
       page: p.entity.eid,
       position: p.coloring_page.position,
-      caption: p.coloring_page.caption || p.coloring_page.prompt,
+      caption: p.coloring_page.caption,
+      prompt: p.coloring_page.prompt,
       state: p.page_failed
         ? `failed: ${p.page_failed.message}`
         : p.page_drawing

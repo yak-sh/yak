@@ -30,10 +30,13 @@ plot, send its summary as `chosen` instead. Keep names, photos and private
 details out of the summaries.
 
 [The drawing workflow](atelier.ts) currently uses GPT Image 2.6 Sunburst and the
-[shared illustration guide](../../packages/print/illustration.ts). Astra plans
-each scene’s place, light and visible objects in the editable scene prompt.
-Direct submissions and scenes written with Astra share the same drawing
-workflow. The illustrator gets the story in order and three references.
+[shared illustration guide](../../packages/print/illustration.ts). Each script
+page pairs the print words (`caption`) with an editable scene (`prompt`). The
+scene gives the illustrator the action, expressions, place, light and objects,
+including clues the words leave unsaid. The same scenes supply the book’s
+reference sheet and the individual drawings. Direct submissions and scenes
+written with Astra share the same drawing workflow. The illustrator gets the
+story in order and three references.
 
 1. The first book in a library style requests a **swatch**, a wordless
    lighthouse scene shared by books in that style. Only the library style and a
@@ -99,9 +102,10 @@ Shipping dates are estimates.
 ## Assistant commands
 
 The [commands](vocab.json) use the same [worker](worker.ts) as the studio. An
-assistant calls `make_coloring_book` with the story it wrote with the parent.
-Drawing starts immediately. `coloring_books` lists the shelf and
-`read_coloring_book` returns the pages and print status.
+assistant calls `make_coloring_book` with the script it wrote with the parent in
+`story`, an array of `{ caption, prompt }` pages. Drawing starts immediately.
+`coloring_books` lists the shelf and `read_coloring_book` returns the pages and
+print status.
 
 `prepare_print` starts layout and `preparation_status` reports progress. The
 parent reviews the prepared document in the studio. `approve_print` records

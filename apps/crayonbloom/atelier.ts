@@ -26,6 +26,7 @@ import {
   singlePrompt,
   swatchPrompt,
 } from './prompts.ts'
+import { layout, type Story, words } from './story.ts'
 import { profile } from './puzzles.ts'
 
 export type AtelierIO = {
@@ -380,10 +381,10 @@ export let atelier = (db: Store, io: AtelierIO) => {
       )).flat() as Book[]
       return all.filter((book) => allowed(book.coloring_book, caller))
     },
-    async save(value: Record<string, unknown>, caller: Who) {
+    async save(value: Record<string, unknown>, caller: Who, script?: Story) {
       let title = String(value.title ?? '').trim().slice(0, 120) ||
           'Untitled coloring book',
-        body = String(value.body ?? ''),
+        body = script ? words(script) : String(value.body ?? ''),
         settings = input(value)
       let draft = value.draft ? identifier(value.draft) : crypto.randomUUID()
       let [existing] = value.id
@@ -397,34 +398,47 @@ export let atelier = (db: Store, io: AtelierIO) => {
         throw new Refusal('Choose an age range.')
       }
       identifier(settings.style)
-      await db.apply([{
-        entity,
-        doc: { title, body },
-        coloring_book: {
-          ...settings,
-          ...principal(caller),
-          ...(old?.coloring_book.via ? { via: old.coloring_book.via } : {}),
+      await db.apply([
+        {
+          entity,
+          doc: { title, body },
+          coloring_book: {
+            ...settings,
+            ...principal(caller),
+            ...(old?.coloring_book.via ? { via: old.coloring_book.via } : {}),
+          },
+          ...(!old || script || old.doc.title !== title ||
+              old.doc.body !== body ||
+              JSON.stringify(input(old.coloring_book)) !==
+                JSON.stringify(settings)
+            ? {
+              book_print_preparation: null,
+              book_print_review: null,
+              book_print_quote: null,
+              story_request: null,
+            }
+            : {}),
+          ...(old
+            ? { $was: was(old, ['doc', 'coloring_book']) }
+            : { $was: { entity: { eid: null } } }),
         },
-        ...(!old || old.doc.title !== title || old.doc.body !== body ||
-            JSON.stringify(input(old.coloring_book)) !==
-              JSON.stringify(settings)
-          ? {
-            book_print_preparation: null,
-            book_print_review: null,
-            book_print_quote: null,
-            story_request: null,
-          }
-          : {}),
-        ...(old
-          ? { $was: was(old, ['doc', 'coloring_book']) }
-          : { $was: { entity: { eid: null } } }),
-      }])
+        ...script
+          ? layout(entity.eid, old ? await pages(old) : [], script)
+          : [],
+      ])
       return await owned(entity.eid, caller)
     },
     async outline(id: unknown, caller: Who) {
       let book = await owned(id, caller),
         previous = await pages(book),
         parts = storyPages(book.doc.body)
+      // A page can carry a visual beat with no words or several paragraphs.
+      // Re-splitting an unchanged script would lose those page boundaries.
+      let scenes = previous.filter((p) => !p.coloring_page.activity)
+      if (
+        book.coloring_book.mode === 'story' && scenes.length &&
+        words({ pages: scenes.map((p) => p.coloring_page) }) === book.doc.body
+      ) return previous
       if (!parts.length && !book.coloring_book.prompt.trim()) {
         throw new Refusal('Save the idea or story you want to draw first.')
       }
@@ -435,7 +449,9 @@ export let atelier = (db: Store, io: AtelierIO) => {
         coloring_page: {
           book: book.entity.eid,
           position: position + 1,
-          prompt: text,
+          prompt: previous[position]?.coloring_page.caption === text
+            ? previous[position].coloring_page.prompt
+            : text,
           caption: book.coloring_book.mode === 'story' ? text : '',
           activity: '',
           seed: previous[position]?.coloring_page.seed ?? position + 1,

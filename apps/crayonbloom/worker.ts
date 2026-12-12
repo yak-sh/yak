@@ -2,7 +2,7 @@ import { renderToString } from 'preact-render-to-string'
 import { collection } from './collection.ts'
 import { gallery } from './gallery.ts'
 import { bookFile } from './files.ts'
-import { story } from './story.ts'
+import { checked, type Story, story } from './story.ts'
 import { printable, printableRequest, sheet } from './printable.ts'
 import { photoDoor, photoScope, referenceReady } from '@yaks/print/photos'
 import { sparkDoor } from '@yaks/print/spark'
@@ -309,24 +309,22 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     if (action === 'save') {
       return reply(editor(await engine.save(value, caller)))
     }
-    // A parent's assistant makes a whole book in one call: the idea, the
-    // story it wrote with them (a page a paragraph), drawn at once.
     if (action === 'make') {
-      let story = Array.isArray(value.story)
-        ? value.story.map(String).join('\n\n')
-        : String(value.story ?? '')
-      let saved = await engine.save({
-        title: value.title,
-        prompt: value.idea,
-        body: story,
-        mode: 'story',
-        age: value.age,
-        style: await styleNamed(db, value.style),
-        character: value.character,
-        personalization: value.name,
-        dedication: value.dedication,
-      }, caller)
-      await engine.outline(saved.entity.eid, caller)
+      let script = checked({ pages: value.story as Story['pages'] })
+      let saved = await engine.save(
+        {
+          title: value.title,
+          prompt: value.idea,
+          mode: 'story',
+          age: value.age,
+          style: await styleNamed(db, value.style),
+          character: value.character,
+          personalization: value.name,
+          dedication: value.dedication,
+        },
+        caller,
+        script,
+      )
       let { book, pages } = await engine.draw(saved.entity.eid, caller)
       return reply(summary(book, pages, link, null))
     }

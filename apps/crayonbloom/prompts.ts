@@ -46,7 +46,7 @@ let emphasis = [
 
 export let plan = (pages: Page[]) =>
   pages.filter((p) => !p.coloring_page.activity).map(({ coloring_page: p }) =>
-    [p.prompt, p.caption !== p.prompt && p.caption].filter(Boolean).join(' ')
+    p.prompt
   ).join('\n')
 
 export let boardPrompt = (book: Book, story: string) =>

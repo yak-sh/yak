@@ -63,7 +63,7 @@ let fixture = async () => {
   // What a row asks its drawing builders to draw.
   let drawing = async (id: string) =>
     (await db.query(`.entity.eid=${id}&?drawing`))[0]?.drawing as
-      | { input: string; attempt: number }
+      | { input: string; attempt: number; prompt: string }
       | undefined
   let answer = async (action: string, body: Record<string, unknown> = {}) =>
     await (await post(action, body)).json()
@@ -86,23 +86,41 @@ test('redrawing the character sheet asks for a new attempt', async () => {
   equal((await f.drawing(f.book))?.attempt, 1)
 })
 
-test('an assistant makes a whole book in one call: a page a paragraph, drawing at once', async () => {
+test('an assistant sends the illustrator each scene and the parent the words alongside it', async () => {
   let f = await fixture()
+  let story = [
+    {
+      caption: 'Hold on!',
+      prompt:
+        'At dawn on the pier, the kite lifts a startled crab by one claw.',
+    },
+    {
+      caption: 'Off we go.',
+      prompt: 'The crab waves down to the boats from the tail of the kite.',
+    },
+  ]
   let made = await f.answer('make', {
     id: undefined,
     title: 'The Kite Day',
     idea: 'A kite that wants to see the sea',
-    story: ['The kite tugs at its string.', 'The wind carries it to the sea.'],
+    story,
     style: 'stained glass',
   })
   equal(made.title, 'The Kite Day')
-  equal(made.pages.map((p: { caption: string }) => p.caption), [
-    'The kite tugs at its string.',
-    'The wind carries it to the sea.',
-  ])
+  for (let [i, page] of story.entries()) {
+    let { caption, prompt, page: id } = made.pages[i]
+    equal({ caption, prompt }, page)
+    let drawing = await f.drawing(id)
+    equal(drawing?.prompt.includes(page.prompt), true)
+    equal(drawing?.prompt.includes(page.caption), false)
+  }
+  let saved = await f.answer('book?id=' + made.book)
+  equal(saved.book.doc.body, 'Hold on!\n\nOff we go.')
+  await f.answer('outline', { id: made.book })
   equal(made.studio, 'https://crayonbloom.test/studio/book/' + made.book)
   equal(typeof (await f.drawing(made.book))?.input, 'string')
   let read = await f.answer('status', { id: made.book })
+  equal(read.pages[1].prompt, story[1].prompt)
   equal(read.pages.map((p: { state: string }) => p.state), [
     'drawing',
     'drawing',
@@ -137,7 +155,7 @@ test('a style is named in words, and the house style stands in for one not known
       id: undefined,
       title: 'Kites',
       idea: 'Kites',
-      story: ['A kite.'],
+      story: [{ caption: 'A kite.', prompt: 'A kite drifting over the pier.' }],
       style,
     })
     return await f.style(book)

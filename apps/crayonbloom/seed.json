@@ -670,7 +670,7 @@
       "body": "Writes a story from the parent's saved idea when they ask for a suggestion; the studio lays it out as pages for them to edit."
     },
     "content": {
-      "body": "$prompt\n\nAnswer one output, slot \"story\", citing $b, whose components are {\"story_suggestion\": {\"character\": \"the main characters' consistent appearance\", \"pages\": [{\"prompt\": \"the scene to draw, with its camera angle and composition\", \"caption\": \"the page's sentence\"}]}}."
+      "body": "$prompt\n\nAnswer one output, slot \"story\", citing $b, whose components are {\"story_suggestion\": {\"character\": \"the main characters' consistent appearance\", \"pages\": [{\"prompt\": \"the scene to draw, with its camera angle and composition\", \"caption\": \"the words to print\"}]}}."
     },
     "using": {
       "provider": "openai",
@@ -693,7 +693,7 @@
       "title": "Develop the book with its author"
     },
     "content": {
-      "body": "$prompt\n\nAnswer one output, slot \"turn\", citing $t, whose components are {\"story_suggestion\":{\"reply\":\"your message\",\"character\":\"updated character brief or empty string\",\"pages\":[{\"prompt\":\"scene to draw\",\"caption\":\"sentence\"}]}}."
+      "body": "$prompt\n\nAnswer one output, slot \"turn\", citing $t, whose components are {\"story_suggestion\":{\"reply\":\"your message\",\"character\":\"updated character brief or empty string\",\"pages\":[{\"prompt\":\"scene to draw\",\"caption\":\"words to print\"}]}}."
     },
     "using": {
       "provider": "openai",
@@ -716,7 +716,7 @@
       "title": "Develop the book with its author from private references"
     },
     "content": {
-      "body": "$prompt\n\nThe author’s original photos in order: $photos. Answer one output, slot \"turn\", citing $t, whose components are {\"story_suggestion\":{\"reply\":\"your message\",\"character\":\"updated character brief or empty string\",\"pages\":[{\"prompt\":\"scene to draw\",\"caption\":\"sentence\"}]}}."
+      "body": "$prompt\n\nThe author’s original photos in order: $photos. Answer one output, slot \"turn\", citing $t, whose components are {\"story_suggestion\":{\"reply\":\"your message\",\"character\":\"updated character brief or empty string\",\"pages\":[{\"prompt\":\"scene to draw\",\"caption\":\"words to print\"}]}}."
     },
     "using": {
       "provider": "openai",

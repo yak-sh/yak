@@ -1,12 +1,12 @@
 // A story suggested from the parent's idea. The studio saves what it asks
 // as the book's `story_request`; the app's story builder (seed.json) writes
 // the model's suggestion as its take, and the next read lays it out as pages.
-import { continuity, scene } from '@yaks/print/illustration'
+import { script } from '@yaks/print/illustration'
 import { sparkGuide } from '@yaks/print/spark'
 import { type Bundle, sha256 } from '@yaks/graph'
 import { Refusal, type Store, was } from '@yaks/store'
 import type { Runtime } from './generation.ts'
-import { type Book, fingerprint } from './model.ts'
+import { type Book, fingerprint, ordered, type Page } from './model.ts'
 
 /** The story builder in seed.json. */
 export let STORY = '362cd6e3-f090-4742-9e96-4c87a0b08b9d'
@@ -20,16 +20,54 @@ export let checked = (value: Story): Story => {
     !Array.isArray(value.pages) || !value.pages.length ||
     value.pages.length > 48 ||
     value.pages.some((p: { prompt?: unknown; caption?: unknown }) =>
-      typeof p.prompt !== 'string' || !p.prompt.trim() ||
+      typeof p?.prompt !== 'string' || !p.prompt.trim() ||
       typeof p.caption !== 'string'
     )
   ) {
-    throw new Error(
-      'The story response did not contain usable pages. Your saved idea is kept.',
+    throw new Refusal(
+      'Give each page a scene to draw and the words to print.',
     )
   }
   return value
 }
+export let pageScript = `${script}
+Use prompt for the scene to color, including viewpoint and composition. Use caption for the words to print.`
+
+export let words = (story: Story) =>
+  story.pages.map((p) => p.caption).join('\n\n')
+
+export let layout = (book: string, pages: Page[], story: Story): Bundle[] => {
+  let scenes = pages.filter((p) => !p.coloring_page.activity)
+  let puzzles = pages.filter((p) => p.coloring_page.activity)
+  return [
+    ...story.pages.map(({ prompt, caption }, i) => ({
+      entity: scenes[i]?.entity ?? { eid: crypto.randomUUID() },
+      coloring_page: {
+        book,
+        position: i + 1,
+        prompt,
+        caption,
+        activity: '',
+        seed: scenes[i]?.coloring_page.seed ?? i + 1,
+      },
+      drawing: null,
+      scene_review: null,
+      photo_drawing: null,
+      ...scenes[i] ? { $was: was(scenes[i], ['coloring_page']) } : {},
+    })),
+    ...scenes.slice(story.pages.length).map((p) => ({
+      entity: p.entity,
+      $delete: true,
+      $was: was(p, ['coloring_page']),
+    })),
+    ...puzzles.map((p, i) => ({
+      entity: p.entity,
+      coloring_page: { position: story.pages.length + i + 1 },
+      $was: was(p, ['coloring_page']),
+    })),
+  ]
+}
+
 let prompt = (book: Book, style: Record<string, unknown>) =>
   `${sparkGuide}
 
@@ -39,7 +77,7 @@ Write an age-appropriate illustrated coloring-book story from this parent's own 
     book.book_photos
       ? 'Photos will supply the appearance of the subjects. Keep the parent’s description as given without inventing features. '
       : ''
-  }Make six varied scenes forming a complete story: for each page, a specific new visual scene with its camera angle and composition, and one short sentence of the story. ${scene} ${continuity} In the character brief, list each recurring character's fixed features, outfit and exceptions. Respect the parent's content and style. Do not infer personal details they did not supply.`
+  }Tell a complete story in six pages. ${pageScript} In the character brief, list each recurring character's fixed features, outfit and exceptions. Respect the parent's content and style. Do not infer personal details they did not supply.`
 let fixture = (book: Book): Story => ({
   character: book.coloring_book.character || book.coloring_book.prompt,
   pages: [1, 2, 3, 4].map((n) => ({
@@ -109,23 +147,11 @@ export let story = (db: Store, runtime: Runtime) => async (book: Book) => {
     }
   }
   let existing = await db.query(`.coloring_page.book=${book.entity.eid}`)
-  let updates: Bundle[] = result.pages.map((page, index) => ({
-    entity: { eid: crypto.randomUUID() },
-    coloring_page: {
-      book: book.entity.eid,
-      position: index + 1,
-      prompt: page.prompt,
-      caption: page.caption,
-      activity: '',
-      seed: index + 1,
-    },
-  }))
   await db.apply([
-    ...existing.map((row) => ({ entity: row.entity, $delete: true })),
-    ...updates,
+    ...layout(book.entity.eid, ordered(existing as Page[]), result),
     {
       entity: book.entity,
-      doc: { body: result.pages.map((p) => p.caption).join('\n\n') },
+      doc: { body: words(result) },
       coloring_book: {
         ...(book.coloring_book.character || !result.character
           ? {}
