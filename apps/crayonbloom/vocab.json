@@ -504,10 +504,30 @@
       "component": true,
       "type": "object"
     },
+    "spark": {
+      "tool": true,
+      "model": true,
+      "description": "Call with no arguments for fresh story ideas from the world. Send premises to choose and remember the most distinct one. If asked to retry, brainstorm new ones. Use chosen instead for a story the author already picked. Leave out names, places and private details.",
+      "floor": "person",
+      "input": {
+        "premises": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 8,
+          "items": { "type": "string" },
+          "description": "Different stories that fit this person, one anonymous sentence each."
+        },
+        "chosen": {
+          "type": "string",
+          "description": "The author’s own premise in one anonymous sentence."
+        }
+      },
+      "worker": "/service/spark"
+    },
     "make_coloring_book": {
       "tool": true,
       "floor": "person",
-      "description": "Make a child's coloring book from their idea: write the story with them first, one short paragraph a page (6 to 24 pages), and CrayonBloom draws every page as black-and-white line art to color. Drawing takes a few minutes; read it with read_coloring_book. The answer's studio address is where the parent sees and edits the pages.",
+      "description": "Make a child’s coloring book. Before inventing a story, call spark with no arguments. Let a detail from the family or their photos drive what happens. Use the fresh clues to imagine 4 to 8 different plots that fit. Send anonymous one-sentence premises in English to spark and develop the one it selects in the family’s language. If it asks you to retry, try new plots. For the family’s own story, keep it and send its anonymous premise as chosen instead. Leave names, photos and private details out of spark. Write with the family, one short paragraph per page (6 to 24 pages). CrayonBloom draws each page as black-and-white line art in a few minutes. Check progress with read_coloring_book. The parent can edit the pages at the returned studio address.",
       "input": {
         "title": {
           "type": "string",

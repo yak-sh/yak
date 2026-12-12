@@ -1,4 +1,5 @@
 import { selected } from '@yaks/builders'
+import { filled, parseTools } from '@yaks/tools/declared'
 import seed from './seed.json' with { type: 'json' }
 import { equal, test } from '@yaks/testing'
 import { uploading } from '@yaks/blob/browser'
@@ -180,6 +181,7 @@ let chatFixture = async () => {
           let rows = await g.storage.tx((tx) => selected(tx, builder, g.vocab))
           return rows.map((row) => ({
             zdr: !!builder.using?.zdr,
+            tools: builder.sending?.tools,
             photos: row.binding.vars.photos,
             prompt: String(row.binding.vars.prompt),
           }))
@@ -188,6 +190,58 @@ let chatFixture = async () => {
     )).flat()
   return { ...f, id, read, speak, reply, turns, idea }
 }
+
+test('Astra avoids repeating a plot another family chose through their own assistant', async () => {
+  let { app, upload, speak, turns } = await chatFixture()
+  await speak('Write a story about this cat.', (await upload()).references)
+  let [turn] = await turns()
+  let commands = parseTools(manifest)
+  let tool = turn.tools?.find((name) => commands[name]?.model)
+  if (!tool) throw Error('No story tool available for the photo conversation')
+  let APP = {
+    fetch(path: string, init?: RequestInit) {
+      if (path !== '/ai/run') return app.fetch(path, init)
+      let { input } = JSON.parse(String(init?.body))
+      let data = input.text.map((text: string) =>
+        text.includes('bus') ? [1, 0] : [0, 1]
+      )
+      return Promise.resolve(Response.json({ data }))
+    },
+  }
+  let call = async (
+    name: string,
+    args: Record<string, unknown>,
+    header: string,
+  ) => {
+    let command = filled(commands[name], args)
+    let response = await fetchApp(
+      new Request('https://checks.yaks.app/crayonbloom' + command.worker, {
+        method: 'POST',
+        headers: {
+          'x-yak-app': 'crayonbloom',
+          [header]: crypto.randomUUID(),
+        },
+        body: JSON.stringify(command.args),
+      }),
+      { APP, STORE: app, FILES: app },
+    )
+    equal(response.status, 200)
+    return await response.json()
+  }
+  let chosen = 'A cat rides a bus for the first time.'
+  equal(await call('spark', { chosen }, 'x-yak-person'), { premise: chosen })
+  equal(
+    await call(tool, {
+      premises: [
+        'A cat boards a bus.',
+        'A cat takes the bus to school.',
+        'A kitten learns to ride a bus.',
+        'A cat rings the bell on a bus.',
+      ],
+    }, 'x-yak-command-call'),
+    { retry: true },
+  )
+})
 
 test('a conversation keeps each private photo across visits and revises the sheet before drawing pages', async () => {
   let { app, db, id, request, post, upload, read, speak, reply, turns } =

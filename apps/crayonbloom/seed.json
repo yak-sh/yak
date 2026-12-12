@@ -676,6 +676,9 @@
       "provider": "openai",
       "model": "astra"
     },
+    "sending": {
+      "tools": ["spark"]
+    },
     "builder": {
       "query": "$b .story_request.prompt=$prompt, story_request.input=$input, story_request.ask=$ask",
       "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
@@ -695,6 +698,9 @@
     "using": {
       "provider": "openai",
       "model": "astra"
+    },
+    "sending": {
+      "tools": ["spark"]
     },
     "builder": {
       "query": "$t .story_turn.prompt=$prompt, !turn_photos",
@@ -716,6 +722,9 @@
       "provider": "openai",
       "model": "astra",
       "zdr": true
+    },
+    "sending": {
+      "tools": ["spark"]
     },
     "builder": {
       "query": "$t .story_turn.prompt=$prompt, turn_photos.photos=$photos",

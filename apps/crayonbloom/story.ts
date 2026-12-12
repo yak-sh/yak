@@ -2,6 +2,7 @@
 // as the book's `story_request`; the app's story builder (seed.json) writes
 // the model's suggestion as its take, and the next read lays it out as pages.
 import { continuity, scene } from '@yaks/print/illustration'
+import { sparkGuide } from '@yaks/print/spark'
 import { type Bundle, sha256 } from '@yaks/graph'
 import { Refusal, type Store, was } from '@yaks/store'
 import type { Runtime } from './generation.ts'
@@ -30,7 +31,9 @@ export let checked = (value: Story): Story => {
   return value
 }
 let prompt = (book: Book, style: Record<string, unknown>) =>
-  `Write an age-appropriate illustrated coloring-book story from this parent's own idea: ${book.coloring_book.prompt}. Age range: ${book.coloring_book.age}. Character information: ${book.coloring_book.character}. Personalization: ${book.coloring_book.personalization}. Art style: ${
+  `${sparkGuide}
+
+Write an age-appropriate illustrated coloring-book story from this parent's own idea: ${book.coloring_book.prompt}. Age range: ${book.coloring_book.age}. Character information: ${book.coloring_book.character}. Personalization: ${book.coloring_book.personalization}. Art style: ${
     style.prompt_modifier ?? ''
   }. Available visual motifs: ${style.motif_vocabulary ?? ''}. ${
     book.book_photos

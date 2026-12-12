@@ -5,6 +5,7 @@ import { bookFile } from './files.ts'
 import { story } from './story.ts'
 import { printable, printableRequest, sheet } from './printable.ts'
 import { photoDoor, photoScope, referenceReady } from '@yaks/print/photos'
+import { sparkDoor } from '@yaks/print/spark'
 import {
   changePhotos,
   checkPhotos,
@@ -106,6 +107,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
   let address = request.url
   request = relative(request)
   let url = new URL(request.url)
+  if (url.pathname === '/service/spark') return sparkDoor(request, env.APP)
   // The print steps the platform runs for this app (@yaks/print/rules.json).
   if (
     /^\/service\/(step|quote_step|prepare_step|reconcile)$/.test(url.pathname)

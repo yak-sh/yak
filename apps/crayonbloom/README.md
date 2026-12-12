@@ -20,6 +20,14 @@ on the project. A reply can update the book only while its inputs still match.
 The [story request](story.ts) also supports a single suggestion from a saved
 idea. Customers can enter their own stories directly, one paragraph per page.
 
+For a new story, Astra and the parent's assistant use the same
+[`spark` command](vocab.json). Call it without arguments for fresh ideas. Let
+something the family shared, such as a toy in a photo, change what the hero
+tries. Send four to eight different plots that fit as `premises`, one anonymous
+sentence in English each. Use the selected `premise`, or brainstorm again on
+`retry`. If the family chose the plot, send its summary as `chosen` instead.
+Keep names, photos and private details out of the summaries.
+
 [The drawing workflow](atelier.ts) currently uses GPT Image 2.6 Sunburst and the
 [shared illustration guide](../../packages/print/illustration.ts). Astra plans
 each scene’s place, light and visible objects in the editable scene prompt.
