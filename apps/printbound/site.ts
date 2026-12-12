@@ -7,7 +7,7 @@ import { h } from 'preact'
 import { address, root, signIn } from '@yaks/store/request'
 import { stylesheets } from './look/links.ts'
 import { draw, framed, type Framing, pageFile } from './site/frame.ts'
-import { Home } from './site/home.ts'
+import { Home, HomeHead } from './site/home.ts'
 import { Guide, read } from './site/doc.ts'
 import { SEND, Send } from './site/send.ts'
 import pictureBook from './pages/make-a-picture-book-in-chatgpt.md' with {
@@ -46,6 +46,7 @@ let KEPT: Record<string, string> = {
   'favicon.svg': 'favicon.svg',
   'icon.png': 'icon.png',
   'og.png': 'og.png',
+  'garden.js': 'garden.js',
   'copy.js': 'copy.js',
   'studio.ts': 'studio.ts',
   'send.ts': 'send.ts',
@@ -78,6 +79,8 @@ let filed = async (
 ) => {
   let file = await pageFile(files, name)
   if (file === null) return new Response('not found', { status: 404 })
+  // Keep generated pack URLs intact and anchor any unpacked home entries.
+  if (framing.homeHead) file = file.replaceAll('src="./', 'src="' + base)
   return new Response(framed(file, base, framing), {
     headers: framing.studio
       ? { ...HTML, 'cache-control': 'private, no-store' }
@@ -93,7 +96,11 @@ let answers: Record<
     request: Request,
   ) => Response | Promise<Response>
 > = {
-  '': (_files, base) => page(draw(base, h(Home, { base }))),
+  // Give the storefront the same compiled upload script as send-your-book.
+  '': (files, base) => filed(files, base, 'home.html', {
+    homeHead: draw(base, h(HomeHead, { base })),
+    main: draw(base, h(Home, { base })),
+  }),
   studio: (files, base, request) =>
     filed(files, base, 'studio.html', {
       studio: true,

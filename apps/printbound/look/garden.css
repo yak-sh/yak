@@ -1,0 +1,251 @@
+/* The moon garden. Only the storefront includes this sheet. */
+.Moon { --wide: 1200px; }
+.Moon [hidden] {display:none!important}
+.Moon :is(section,.Band_Inner)[id] {scroll-margin-top: calc(var(--mast) + 8px)}
+.Moon .Button {gap:.55rem;min-height:46px}
+.Moon .Button-go, body:has(.Moon) .Mast .Button-go:is(:hover,:focus,:active) {color:#211a08}
+.Moon .Mark {display:inline-block; flex:none;vertical-align:middle}
+.Moon button:not(.Button) {font:inherit;cursor:pointer;color:inherit;padding:0;appearance:none;background:none;border:0}
+.Moon .Hero {display:grid;align-items:center;padding:clamp(76px,7vw,125px) 0 clamp(145px,12vw,240px);min-height:clamp(568px,47vw,810px);--muted:#e6e8fa}
+.Moon .Hero::before {display:none}
+.Grove,.Grove img,.Sky {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.Grove {z-index:-2}
+.Grove img {object-fit:fill}
+.Grove::after {content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 30% 57%,#030b26a0,transparent 45%)}
+.Sky {z-index:2}
+.Moon .Hero_Inner {width: min(89%, 1220px);grid-template-columns:1.12fr 1fr;gap:4%;padding:0 2.5%;text-align:left}
+.Moon .Hero_Copy {min-width:0;text-shadow:0 2px 12px #03091f}
+.Moon .Hero_Copy >.Band_Eyebrow {justify-content:flex-start;font-size: .76rem;letter-spacing:.23em;gap:.8em}
+.Moon .Hero_Copy >.Band_Eyebrow::after {content:'';width:46px;height:1px;background:linear-gradient(90deg,#f8c673,transparent)}
+.Moon .Hero_Title {font-size:clamp(2rem,4.84vw,4.38rem);letter-spacing:-.035em;line-height:1.04;margin-bottom:1.3rem;text-wrap:initial}
+.Moon .Hero_Spark {display:inline-block;color:#ffd78f;white-space:nowrap}
+.Moon .Hero_Sub {font-size:clamp(1.05rem,1.55vw,1.26rem);line-height:1.48;max-width:43ch;margin:0 0 1.5rem}
+.Moon .Hero_Actions {justify-content:flex-start;margin:0 0 1.05rem;gap:.8rem;text-shadow:none}
+.Moon .Hero_Actions .Button {padding:.9rem 1.35rem}
+.Moon .Hero_Actions .Button:not(.Button-go){border:1px solid #fff6da91;color:#fff7e4;background:#0e193c99}
+.Moon .Hero_Actions .Button:not(.Button-go):hover {background:#25365d; border-color:#fff}
+.Moon .Hero_Note {font-size:1rem;line-height:1.45;margin:0;color:#f1efe7;text-shadow:0 1px 5px #02081f,0 1px 10px #02081f}
+.Moon .Hero_Note span {display:block;font-size:.875rem;color:#d4dcf1}
+.Moon .Hero_Note strong {color:#ffdb9b}
+.Moon .Hero .Bookshot {width:100%;margin:0;order:0;isolation:isolate}
+.Peek {display:grid;place-items:center;width:100%;gap:1.85rem;perspective:1400px;text-decoration:none;color:#ffdea3;-webkit-tap-highlight-color:transparent}
+.Float {width:90%;max-width:455px;display:block;transform-style:preserve-3d}
+.Moon .Bookshot_Book {display:block;width:100%;transform:rotateY(-17deg) rotateX(5deg) rotateZ(-3deg);transform-style:preserve-3d;
+  box-shadow:1px 0 #d6ab60,2px 0 #ffedc1,3px 0 #dfc181,4px 0 #ffedc1,5px 1px #e7c588,6px 1px #fff0c9,7px 1px #ceab72,8px 1px #fff1ce,10px 1px #090e2b,11px 2px 1px #c29148,0 20px 50px #0008,18px 27px 52px #0009;transition:transform .55s var(--ease)}
+.Moon .Bookshot_Book::after {inset:0;background:none;filter:none;box-shadow:0 0 48px 2px #dcad533f;transform:translateZ(-1px)}
+.Moon .Bookshot_Cover {position:relative;box-shadow:0 0 0 1px #ffe4a969}
+.Moon .Bookshot_Spine {background:linear-gradient(90deg,#01061d88, #cedcff3b 22%,transparent 39%,#01010b85 68%,#ffefcb44 77%,transparent)}
+.Ribbon {display:block;position:absolute;right:12%;top:98%;width:6.8%;height:17%;background:linear-gradient(90deg,#671222,#b42632 18%,#ec5252 65%,#88152e);clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);transform-origin:50% 0}
+.Foil {position:absolute;inset:0;overflow:hidden}
+.Foil::after {content:'';display:block;position:absolute;inset:0;background:linear-gradient(110deg,transparent 21%,#fffffc23 41%,#fcebbc45 47%,#ffffff16 55%,transparent 72%);transform:translateX(-100%)}
+.Moon .Peek:is(:focus-visible,:hover) .Bookshot_Book {transform:rotateY(-7deg) rotateX(2deg) rotateZ(-.8deg) scale(1.035)}
+.Look {display:inline-flex;gap:.58rem;align-items:center;color:#ffdfa6;font:600 1rem var(--display);text-shadow:0 2px 4px #030718,0 0 10px #000;background:#071432c9;padding:.56rem 1.2rem;border-radius:5rem;border:1px solid #f9d3945e;box-shadow:0 6px 28px #03081e4a}
+.Look .Mark-right,.Thread .Mark {transition:transform .25s var(--ease)}
+.Peek:hover .Look {border-color:#ffd896;color:white}
+.Peek:hover .Mark-right,.Thread:hover .Mark {transform:translateX(4px)}
+.Moon .Motion:not(.Button) {position:absolute;bottom:12px;right:18px;z-index:3;width:40px;height:40px;display:grid;place-items:center;color:#fff7da;background:#03091fb8;border:1px solid #fff3;border-radius:100%}
+.Motion .Mark-play,.Still .Motion .Mark-pause {display:none}
+.Still .Motion .Mark-play {display:block}
+.Moon .Motion:hover {border-color:#f8d080}
+@keyframes hoverbook {0%,100%{translate:0 -4px;rotate:-.35deg}50%{translate:0 7px;rotate:.35deg}}
+@keyframes shine {0%,68%{transform:translateX(-105%)}95%,100%{transform:translateX(105%)}}
+@keyframes ribbon {0%,100%{rotate:-3deg}50%{rotate:5deg}}
+@media(prefers-reduced-motion:no-preference) {
+  .Moon:not(.Still) .Float {animation:hoverbook 6s ease-in-out infinite}
+  .Moon:not(.Still) .Foil::after {animation:shine 9s -5.65s infinite}
+  .Moon:not(.Still) .Ribbon {animation:ribbon 3.5s ease-in-out infinite}
+}
+@media(min-width:801px) and (max-width:990px) {
+  .Moon .Hero_Actions .Button {padding:.8rem .9rem;font-size:.91rem}
+  .Moon .Hero_Note {font-size:.92rem}
+  .Moon .Hero_Inner {width:92%}
+  .Moon .Hero {padding:70px 0 122px;min-height:520px}
+}
+@media(max-width:800px) {
+  .Moon .Hero {padding:clamp(44px,10vw,67px) 0 clamp(113px,27vw,166px);min-height:0}
+  .Moon .Hero_Inner {display:flex;flex-direction:column;width:min(88%,520px);gap:1.15rem;padding:0;text-align:center}
+  .Moon .Hero .Bookshot {order:-1}
+  .Float {width: min(63vw,310px)}
+  .Moon .Bookshot_Book {transform:rotateY(-14deg) rotateX(4deg) rotateZ(-2deg)}
+  .Peek {gap:1.35rem}
+  .Look {font-size:.92rem;gap:.4rem;padding:.43rem .8rem;background:#060e29a8}
+  .Look .Mark {width:18px;height:18px}
+  .Moon .Hero_Copy >.Band_Eyebrow {display:none}
+  .Moon .Hero_Title {font-size:clamp(1.9rem,9.6vw,3.2rem);margin-bottom:.85rem;line-height:1.04}
+  .Moon .Hero_Sub {font-size:1.09rem;line-height:1.43;margin:0 auto 1.15rem;max-width:41ch;text-wrap:balance}
+  .Moon .Hero_Actions {justify-content:center;gap:.55rem;margin:0 auto .85rem}
+  .Moon .Hero_Actions .Button {padding:.8rem clamp(.75rem,3.5vw,1.3rem);font-size:.94rem;gap:.4rem}
+  .Moon .Hero_Note {font-size:clamp(.83rem,3.95vw,1rem)}
+  .Moon .Hero_Note span {font-size:.83rem}
+  .Grove::after {background:none}
+  .Moon .Motion:not(.Button){bottom:14px;right:14px}
+}
+@media(max-width:365px) {
+ .Moon .Hero_Actions .Mark {display:none}
+ .Moon .Hero_Actions .Button {font-size:.87rem}
+ .Moon .Hero_Inner {width:90%}
+}
+.Bind {background:var(--cream);border-bottom:1px solid var(--rule)}
+.Bind ol {display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:2rem;max-width:1170px;padding:2.1rem var(--pad);margin:auto;list-style:none}
+.Bind li {display:flex;align-items:center;gap:.9rem}
+.Seal {flex:none;display:grid;place-items:center;border-radius:50%;border:1px solid #caa773;color:var(--gold-ink);background:#f6ecd7;width:46px;aspect-ratio:1;outline:1px solid #ddbb8550;outline-offset:3px}
+.Seal .Mark {width:23px;height:23px;stroke-width:1.35}
+.Bind strong {display:block;font:600 1.13rem var(--display);margin-bottom:.22rem}
+.Bind li div span {display:block;font-size:.95rem;line-height:1.35;color:var(--muted)}
+@media(max-width:960px){.Bind ol{gap:1rem}.Bind li{flex-direction:column;text-align:center}}
+@media(max-width:620px){.Bind ol{grid-template-columns:auto;justify-content:center;gap:1.55rem;padding:2rem 1.4rem}.Bind li{flex-direction:row;text-align:left;gap:1rem}}
+.Moon .Band {padding:clamp(3rem,6.5vw,5.6rem) 0}
+.Moon .Band_Title {font-size:clamp(2rem,3.8vw,3.05rem);letter-spacing:-.035em}
+.Moon .Band_Eyebrow {margin-bottom:.85rem}
+.Moon #start {background:radial-gradient(ellipse at 50% 0%,#fffcf7,transparent 74%)}
+.Routes {max-width:570px;margin:auto;text-align:center}
+.Choices {display:flex;max-width:385px;margin:1.9rem auto;border-radius:999px;background:#e9deca;padding:5px}
+.Choices a {display:flex;justify-content:center;align-items:center;gap:.4rem;border-radius:999px;color:#282943;flex:1;font:600 1rem var(--display);text-decoration:none;padding:.77rem .35rem}
+.Choices a[aria-current] {background:#101937;color:#fce3b1;box-shadow:0 3px 8px #16132221}
+.Moon .Routes h3 {margin:0 0 .6rem;font-size:1.36rem}
+.Moon .Routes p:not(.Prompt_Label) {margin:.55rem auto 1.2rem;line-height:1.54;max-width:49ch}
+.Moon #pdf .Form {max-width:480px;margin:1rem auto;text-align:left}
+.Moon .Form-brief .Form_Hint {font-size:.93rem}
+.Moon .Form-brief .Field {min-height:44px}
+.Moon .Routes hr {width:60%;border:0;border-top:1px solid #ccbd9e;margin:1.8rem auto}
+.Moon .Prompt {border-radius:15px}
+.Moon .Prompt-say .Prompt_Text {font-size:clamp(1.08rem,4vw,1.3rem)}
+.Moon .Prompt_Label {font-size:.7rem;letter-spacing:.16em}
+.Moon .Prompt_Bar {padding:.58rem 1rem}
+.Moon .Prompt_Bar button {min-height:38px}
+.Moon .Thread {display:inline-flex;align-items:center;gap:.45rem;line-height:1.35;margin-top:1.1rem}
+.Moon summary {cursor:pointer;font-weight:600;line-height:1.4}
+.Moon summary::marker {color:var(--gold-ink)}
+.Moon .Routes section {scroll-margin-top:155px}
+/* Cloth, board and gold leaf. Personalization lives in the browser. */
+.Moon #make {background-color:#090f29;background-image:radial-gradient(ellipse at 70% 45%,#24346a,transparent 52%),radial-gradient(ellipse at 12% 110%,#36243999,transparent 50%)}
+#gifts {max-width:1050px;display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto auto;gap:1.3rem 4rem}
+.GiftWords .Band_Eyebrow {justify-content:flex-start}
+.GiftWords .Band_Title {text-align:left;margin-bottom:1rem}
+.GiftWords p:not(.Band_Eyebrow) {color:#d3d9ec;line-height:1.55}
+.Genres {display:flex;flex-wrap:wrap;gap:.55rem;margin:1.3rem 0}
+.Moon .Genres button {font-size:1rem;padding:.43rem .85rem;border-radius:999px;border:1px solid #ffffff61;min-height:41px}
+.Moon .Genres button[aria-pressed=true] {color:#151936;background:#fadd9f;border-color:#fadd9f}
+.Moon .Genres button:hover {border-color:#fadd9f}
+.GiftWords label {display:block;margin-bottom:.4rem;font:500 1rem var(--display)}
+#lettering {font:400 1.15rem var(--font);background:#050e25a1;color:#fffae5;width:100%;padding:.9rem 1rem;border:1px solid #fff6;border-radius:.55rem;caret-color:#ffda8b}
+#lettering::placeholder {color:#c9cfe4}
+.Keepsake {grid-area:1 / 2 / 3 / 3;align-self:center;display:grid;justify-items:center;gap:2rem;perspective:1200px;text-align:center}
+.Cloth {--cloth:#2b3b7b;--metal:#fbd893;position:relative;isolation:isolate;container-type:inline-size;width:min(73%,300px);aspect-ratio:.76;display:grid;padding:6% 5% 6% 8%;background-color:var(--cloth);background-image:linear-gradient(125deg,#ffffff14 22%,transparent 65%,#0002),repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#fff1 0 1px,transparent 1px 3px);transform:rotateY(-17deg) rotateZ(4deg);border-radius:5px 3px 3px 5px;box-shadow:1px 0 #352919,3px 0 #eee1c6,5px 1px #d8ac67,8px 1px #f2dcb3,10px 1px var(--cloth),20px 28px 46px #0008,inset 2px 2px 2px #fff2,inset 0 -3px 2px #0004}
+.Cloth[data-color=Pine] {--cloth:#145047}
+.Cloth[data-color=Wine] {--cloth:#812c43}
+.Cloth[data-color=Sea] {--cloth:#196085}
+.Cloth::before {content:'';position:absolute;inset:0 auto 0 0;width:9%;background:linear-gradient(90deg,#0006,#fff1 20%,transparent 49%,#0006 80%,#fff2 90%,transparent);border-radius:5px}
+.Stamp {color:var(--metal);box-shadow:0 0 0 1px var(--metal),inset 0 0 0 1px var(--metal);outline:1px solid var(--metal);outline-offset:5px;display:flex;align-items:center;flex-direction:column;justify-content:center;padding:3% 4%;gap:4cqi;text-shadow:0 1px 2px #000b}
+.Stamp span {font:500 9cqi var(--display)}
+.Stamp strong {font:500 var(--letters,20cqi)/1.08 var(--display);letter-spacing:-.04em;max-width:100%;overflow-wrap:anywhere;text-wrap:balance}
+.Stamp em {font:400 8cqi/1.12 var(--font);text-wrap:balance}
+.Stamp svg {width:49%;height:40cqi;filter:drop-shadow(0 1px 1px #0008)}
+.GiftCaption {font-size:.93rem;color:#d0d4e4}
+.Inspiration {min-width:0}
+.Inspiration summary,.Inspiration summary::marker {color:var(--gold-bright)}
+.Inspiration .Prompt {margin:1rem 0 0}
+.Moon #pricing .Band_Note {font-size:1.02rem;max-width:58ch}
+.Rates {display:grid;grid-template-columns:1fr 1fr;max-width:795px;margin:2.5rem auto;text-align:center;gap:1rem}
+.Rates article {padding:0 1.5rem}
+.Rates article + article {border-left:1px solid #cebc9a}
+.Rates h3 {margin:0;font-size:1.4rem}
+.Rates strong {font:500 2.4rem var(--display);color:var(--gold-ink);letter-spacing:-.035em}
+.Rates p {color:var(--muted);line-height:1.5;margin:.62rem auto;max-width:30ch}
+.Album {max-width:850px;margin:auto}
+.Album a {display:block;perspective:900px}
+.Album img {border-radius:4px;display:block;height:auto;width:100%;box-shadow:var(--shadow);transition:transform .32s var(--ease)}
+.Album a:hover img {transform:rotateY(-5deg) translateY(-4px)}
+.Album > div {display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1.3rem}
+.Moon #proof .Band_Actions {margin-top:1rem}
+#faq details {max-width:735px;margin:auto;border-bottom:1px solid var(--rule)}
+#faq summary {display:flex;justify-content:space-between;gap:1.3rem;align-items:center;list-style:none;padding:1.2rem .2rem;font:500 1.24rem/1.35 var(--display)}
+#faq summary::-webkit-details-marker {display:none}
+#faq summary::after {content:'+';color:#81531c;font-size:1.6rem}
+#faq details[open] summary::after {content:'−'}
+#faq details p {margin:0 1.5rem 1.4rem .2rem;color:var(--muted)}
+@media(max-width:800px) {
+  #gifts {display:flex;flex-direction:column;align-items:center;text-align:center;max-width:490px;gap:1.6rem}
+  .GiftWords .Band_Title {text-align:center}
+  .GiftWords .Band_Eyebrow,.Genres {justify-content:center}
+  .GiftWords p:not(.Band_Eyebrow) {margin:0 auto}
+  .Keepsake {width:100%;margin-top:.6rem;gap:1.45rem}
+  .Cloth {width:62%;padding:5% 5% 5% 7%}
+  .Inspiration {width:100%}
+  .Inspiration .Prompt {text-align:left}
+  .Moon .Rates {gap:.75rem}
+  .Rates article {padding:0 .5rem}
+}
+@media(max-width:560px){
+  .Rates {grid-template-columns:1fr}
+  .Rates article + article {border-left:0;border-top:1px solid #cebc9a;padding-top:1.2rem}
+  .Album > div {gap:.45rem;margin-top:.6rem}
+}
+
+/* Hinged leaves, one illustration at a time on narrow screens. */
+html:has(.Reader[open]) {overflow:hidden}
+.Reader {--accent:#ffd180;--link:#ffe2a7;--link-lift:white;--heading:#fcf0d8;background:transparent;color:#fcf0d8;border:0;padding:0 0 1rem;overflow:auto;width:min(95vw,1180px);max-width:none;max-height:96dvh;margin:auto;text-align:center}
+.Reader::backdrop {background:radial-gradient(ellipse at 50% 40%,#243669f5,#01071afa 80%);backdrop-filter:blur(5px)}
+.ReaderTop,.Controls {display:flex;align-items:center;justify-content:center;gap:1rem}
+.ReaderTop {justify-content:space-between;max-width:1080px;width:95%;margin:auto}
+.Moon #reader-title {font:500 clamp(1.08rem,3vw,1.85rem)/1.15 var(--display);color:#ffdf9c;margin:0;text-align:left}
+.Moon .Reader button:not(.Button) {flex:none;display:grid;place-items:center;width:46px;height:46px;border:1px solid #ffe3a686;border-radius:100%;color:#ffe5b6;background:#0c1533}
+.Moon .Reader button:hover:not(:disabled) {background:#343f68;border-color:#ffdb91}
+.Moon .Reader button:disabled {opacity:.32;cursor:default}
+.BookDesk {position:relative;display:grid;place-items:center;perspective:2200px;padding:2rem 0 2.1rem;touch-action:pan-y pinch-zoom;overflow:clip}
+.Leaves {position:relative;width:min(90vw,160dvh,1090px);aspect-ratio:2.586;transform-style:preserve-3d;isolation:auto;user-select:none;-webkit-user-select:none;cursor:pointer}
+.Leaf {position:absolute;inset:0 0 0 50%;transform-origin:left center;transform-style:preserve-3d}
+.Leaf.Turned {transform:rotateY(-180deg)}
+.Face {position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:1px 4px 4px 1px;background:#efe0be;box-shadow:1px 1px 0 #fff0d6,2px 2px 0 #c7ab78,3px 3px #f2dbad,4px 4px #c7a26f,5px 5px #151d33,6px 6px #aa8856,0 10px 28px #01041da6}
+.Face img {height:100%;width:100%;max-width:none;object-fit:cover;pointer-events:none}
+.Face .Panorama {width:200%;object-fit:fill}
+.RightPage {margin-left:-100%}
+.Face.Verso {transform:rotateY(180deg);border-radius:4px 1px 1px 4px;box-shadow:-1px 1px #faebca,-2px 2px #c7ab78,-3px 3px #f2dbad,-4px 4px #c7a26f,-5px 5px #151d33,-6px 6px #aa8856,0 10px 28px #01041da6}
+.Face::after {content:'';position:absolute;inset:0;background:linear-gradient(to right,#04072088,transparent 9%,#ffeec016 15%,transparent 30%,transparent 98%,#0306213b);pointer-events:none}
+.Verso::after {transform:scaleX(-1)}
+.Endpaper {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.9rem;background:radial-gradient(#fff8e8,#ecdcbb);color:#795020;outline:1px solid #c99b59;outline-offset:-14px;font:500 clamp(1rem,2.3vw,1.8rem) var(--display)}
+.Endpaper .Mark {width:42px;height:42px;stroke-width:.9}
+.Endpaper small {font:400 1rem var(--font);color:#494158}
+.Controls {margin:0 auto .85rem}
+.Controls span {width:9rem;font:500 1.04rem var(--display)}
+.Moon .Afterword {color:#ffe0a5;font-size:1rem}
+.Moon .Afterword:hover {color:white}
+.Reader.Single .Leaves {width:min(88vw,76dvh,595px);aspect-ratio:1.29}
+.Single .Leaf {left:0}
+.Single .Face {border-radius:3px 5px 5px 3px}
+.Single .BookDesk {perspective:1450px}
+@media(max-height:510px) {
+ .BookDesk {padding:.7rem 0 1rem}
+ .Leaves {width:min(86vw,145dvh)}
+ .Reader {padding:0}
+ .Controls {margin-bottom:.2rem}
+}
+@media(prefers-reduced-motion:reduce){
+ .Moon *,.Moon *::before,.Moon *::after{transition:none!important;animation:none!important}
+}
+.Moon.Still *,.Moon.Still *::after {animation:none!important;transition:none!important}
+.Moon .Resting :is(.Float,.Ribbon),.Moon .Resting .Foil::after {animation-play-state:paused}
+.Moon #gifts {scroll-margin-top:calc(var(--mast) + 2.5rem)}
+@media(max-width:800px) {
+  .Moon .Hero_Note {font-size:clamp(.78rem,3.75vw,1rem)}
+  .Moon .Hero_Note strong {white-space:nowrap}
+  .Moon .Hero_Note span {margin-top:.14rem}
+}
+/* Moving light on the board and foil. */
+.Stamp strong {position:relative}
+.Fleck {
+  width:10px;height:14px;position:absolute;pointer-events:none;z-index:1;
+  background:#ffecae;clip-path:polygon(50% 0,62% 39%,100% 50%,62% 61%,50% 100%,38% 61%,0 50%,38% 39%)
+}
+.Cloth {transition:transform .48s var(--ease)}
+.Cloth::after,.Foil::before {
+  content:'';position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse at var(--shine,50% 50%),#fff5c745,transparent 55%);
+  transition:opacity .4s
+}
+@media(prefers-reduced-motion:no-preference) {
+  .Moon:not(.Still) .Lit .Foil::before,.Moon:not(.Still) .Cloth.Lit::after {opacity:1}
+  .Moon:not(.Still) .Peek .Bookshot_Book.Lit {transform:rotateY(calc(-8deg + var(--ry))) rotateX(var(--rx)) rotateZ(-1deg) scale(1.03);transition-duration:.19s}
+  .Moon:not(.Still) .Cloth.Lit {transform:rotateY(calc(-12deg + var(--ry))) rotateX(var(--rx)) rotateZ(2deg);transition-duration:.19s}
+}
+.Moon .Afterword {display:inline-block;background:#0b1531;border-radius:40px;padding:.4rem 1rem;line-height:1.35}

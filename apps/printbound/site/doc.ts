@@ -99,5 +99,5 @@ export let Guide: FunctionComponent<
       h(Body, { dangerouslySetInnerHTML: { __html: html(doc.body, base) } }),
     ),
     doc.body.includes('```prompt') &&
-      h('script', { src: base + 'copy.js', defer: true }),
+      h('script', { type: 'module', src: base + 'copy.js' }),
   )

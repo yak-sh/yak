@@ -81,8 +81,8 @@ export let Top: FunctionComponent<
           Mast.Nav,
           { 'aria-label': 'Primary' },
           h(Mast.Link, { href: to('#how') }, 'How it works'),
-          h(Mast.Link, { href: to('#gifts') }, 'Gifts'),
-          h(Mast.Link, { href: to('#make') }, 'What you can print'),
+          h(Mast.Link, { href: to('#gifts') }, 'Gift ideas'),
+          h(Mast.Link, { href: to('#proof') }, 'Sample book'),
           h(Mast.Link, { href: to('#pricing') }, 'Pricing'),
           h(
             Mast.Link,
@@ -126,7 +126,7 @@ export let Bottom: FunctionComponent<{ base: string }> = ({ base }) => {
         Foot.Nav,
         { 'aria-label': 'Footer' },
         h('a', { href: to('#how') }, 'How it works'),
-        h('a', { href: to('#gifts') }, 'Gifts'),
+        h('a', { href: to('#gifts') }, 'Gift ideas'),
         h('a', { href: to('#pricing') }, 'Pricing'),
         h('a', { href: to('studio') }, 'Your books'),
         h('a', { href: to('send-your-book') }, 'Send us a finished PDF'),
@@ -168,18 +168,12 @@ export type About = {
   path: string
 }
 
-/** A whole page: its head, the bar, what it says, the foot. */
-export let Page: FunctionComponent<
-  About & { children?: ComponentChildren; data?: unknown }
-> = ({ base, head, description, path, data, children }) => {
-  let to = (path = '') => base + path
-  let image = to('og.png')
-  return h(
-    'html',
-    { lang: 'en' },
-    h(
-      'head',
-      {},
+// Both server-drawn pages and compiled HTML entries share metadata and fonts.
+export let Head: FunctionComponent<About & { data?: unknown }> =
+  ({ base, head, description, path, data }) => {
+    let to = (path = '') => base + path
+    let image = to('og.png')
+    return h(Fragment, {},
       h('meta', { charset: 'utf-8' }),
       h('meta', {
         name: 'viewport',
@@ -219,6 +213,20 @@ export let Page: FunctionComponent<
           dangerouslySetInnerHTML: { __html: JSON.stringify(data) },
         })
         : null,
+    )
+  }
+
+/** A whole page: its head, the bar, what it says, the foot. */
+export let Page: FunctionComponent<
+  About & { children?: ComponentChildren; data?: unknown }
+> = ({ base, head, description, path, data, children }) => {
+  return h(
+    'html',
+    { lang: 'en' },
+    h(
+      'head',
+      {},
+      h(Head, { base, head, description, path, data }),
     ),
     h(
       'body',
@@ -238,6 +246,7 @@ export type Framing = {
   title?: string
   studio?: boolean
   signIn?: string
+  homeHead?: string
   main?: string
 }
 
@@ -257,17 +266,20 @@ export let pageFile = async (
 export let framed = (
   file: string,
   base: string,
-  { title = '', studio, signIn, main = '' }: Framing = {},
+  { title = '', studio, signIn, main = '', homeHead = '' }: Framing = {},
 ): string => {
   let set = (mark: string, html: string) => (page: string) =>
     page.replace(mark, () => html)
   return [
+    set('<!--home-head-->', homeHead),
     set('<!--title-->', renderToString(h(Fragment, {}, title))),
     set(
       '<!--stylesheets-->',
       renderToString(styleLinks((path) => new URL(path, base).href)),
     ),
-    set('<!--mast-->', draw(base, h(Top, { base, studio, signIn }))),
+    set('<!--mast-->', draw(base, h(Fragment, {},
+      homeHead && h(Skip, { href: '#main' }, 'Skip to content'),
+      h(Top, { base, studio, signIn })))),
     set('<!--main-->', main),
     set('<!--foot-->', draw(base, h(Bottom, { base }))),
   ].reduce((page, fill) => fill(page), file)
