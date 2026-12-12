@@ -250,10 +250,11 @@ draws (`Door`, below): its `doc` title and body, its `form` settings but never
 `notify`, whether it is `open` now, and its questions. POST takes
 `{answers,
 signs}` in JSON, or a native post's fields (`posted`, `signsOf`),
-files a registration and answers 204; what it refuses it answers 400 in one
-sentence. A submission carrying an `idempotency-key` it has filed before is not
-filed again. A sending `screened` as a bot's is filed `held` and not
-`completed`.
+files a registration and answers 204. Invalid answers get a 400 response. A host
+can set `options.maxBytes` to limit either format. A larger submission gets a
+413 response with the same browser redirect behavior as other errors. A
+submission carrying an `idempotency-key` it has filed before is not filed again.
+A sending `screened` as a bot's is filed `held` and not `completed`.
 
 The host says who is asking (`host.who`, whose `by` is the registration's
 `submitter`), how the registration is written (`options.post`, the host's graph

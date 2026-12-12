@@ -13,6 +13,7 @@ import { line } from '@yaks/query'
 import type { Actor, Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid, mint } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
+import { submission, urlencoded } from '@yaks/api/body'
 import type { Handler, Route } from '@yaks/api/routed'
 import { IDEMPOTENCY } from '@yaks/api/log'
 import {
@@ -44,11 +45,6 @@ let NO_STORE = { 'cache-control': 'no-store' }
 let reply = (message: string, status: number) =>
   new Response(message, { status, headers: NO_STORE })
 let nothing = () => new Response(null, { status: 204, headers: NO_STORE })
-
-let plain = (req: Request) =>
-  req.method == 'POST' &&
-  req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ==
-    'application/x-www-form-urlencoded'
 
 // The form a path names, decoded strictly: an incomplete escape names none.
 let nameOf = (req: Request): string | null => {
@@ -104,7 +100,9 @@ export let native = (
 ): Handler =>
 async (req) => {
   let answer = await handle(req)
-  if (!plain(req) || answer.status >= 500) return answer
+  if (req.method != 'POST' || !urlencoded(req) || answer.status >= 500) {
+    return answer
+  }
   let text = answer.status == 204 ? '' : await answer.text()
   return back(
     address(req),
@@ -185,21 +183,17 @@ export let door = (host: Host, options: Options = {}): Handler => {
     let asked = async () =>
       ({ form: row.form, questions: await questions(eid) }) as unknown as Form
     let answers: unknown, signs: Signs = {}
-    if (plain(req)) {
-      let fields = new URLSearchParams(await req.text())
-      answers = posted(await asked(), fields)
-      signs = signsOf(fields)
-    } else {
-      try {
-        let sent = await req.json() as {
-          answers?: unknown
-          signs?: Signs
-        } | null
-        answers = sent?.answers
-        if (sent?.signs && typeof sent.signs == 'object') signs = sent.signs
-      } catch {
-        return reply('Submit an answers object.', 400)
-      }
+    let sent = await submission(req, options.maxBytes)
+    if ('error' in sent && sent.error == 'too_large') {
+      return reply('The form submission is too large.', 413)
+    }
+    if ('fields' in sent) {
+      answers = posted(await asked(), sent.fields)
+      signs = signsOf(sent.fields)
+    } else if ('json' in sent) {
+      answers = sent.json.answers
+      let hints = sent.json.signs
+      if (hints && typeof hints == 'object') signs = hints
     }
     if (!answers || typeof answers != 'object' || Array.isArray(answers)) {
       return reply('Submit an answers object.', 400)

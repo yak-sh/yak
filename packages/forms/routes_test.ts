@@ -186,3 +186,22 @@ test('a native post is sent back to its page, told what the door said', async ()
   }])
   equal((await filed()).length, 1)
 })
+
+test('a host can bound both submission formats without losing native feedback', async () => {
+  let { g, filed } = await fixture()
+  let [route] = routes({ graph: g }, { maxBytes: 8 })
+  let submit = (body: BodyInit) =>
+    route.handle(
+      new Request('https://a.test/api/form/tea', { method: 'POST', body }),
+    )
+  equal((await submit('{"answers":{"name":"Sam"}}')).status, 413)
+  let back = await submit(new URLSearchParams({ name: 'Lena' }))
+  let url = new URL(back.headers.get('location')!)
+  equal(
+    /too large/.test(JSON.parse(url.searchParams.get('yak-form')!).said),
+    true,
+  )
+  equal(await filed(), [])
+  await submit(new URLSearchParams({ name: 'Sam' }))
+  equal((await filed()).length, 1)
+})

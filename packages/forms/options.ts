@@ -7,6 +7,8 @@ import type { Bundle } from '@yaks/graph'
 /** The forms plugin's options, each with a default for a host that says
  * nothing. */
 export type Options = {
+  /** maximum bytes in a JSON or native form submission, if the host sets one */
+  maxBytes?: number
   /** the host's clock, which a form's opening and closing are read by;
    * `Date.now` by default */
   now?: () => number

@@ -26,7 +26,7 @@ export let readBody = (request: Request): Promise<string> =>
   receiveBody(request, () => request.text())
 
 /** An atomic write is read whole. Larger imports use the streaming wire. */
-export let WRITE_BYTES = 4 * 1024 * 1024
+export let WRITE_BYTES: number = 4 * 1024 * 1024
 
 /** Whether a request carries a newline-delimited bulk import. */
 export let poured = (request: Request): boolean =>
@@ -60,17 +60,13 @@ export let bodyChunks = async function* (
   }
 }
 
-/** Read one atomic JSON or binary batch, rejecting before buffering it whole
- * if it exceeds the limit. */
-export let writeBytes = async (
-  request: Request,
-): Promise<Uint8Array<ArrayBuffer>> => {
+let bounded = async (request: Request, limit: number) => {
   let parts: Uint8Array[] = []
   let length = 0
   for await (let bytes of bodyChunks(request)) {
     length += bytes.byteLength
-    if (length > WRITE_BYTES) throw writeSize()
-    parts.push(bytes)
+    if (length > limit) return null
+    if (bytes.byteLength) parts.push(bytes)
   }
   let out = new Uint8Array(length)
   let at = 0
@@ -79,4 +75,51 @@ export let writeBytes = async (
     at += bytes.byteLength
   }
   return out
+}
+
+/** Read one atomic JSON or binary batch, rejecting before buffering it whole
+ * if it exceeds the limit. */
+export let writeBytes = async (
+  request: Request,
+): Promise<Uint8Array<ArrayBuffer>> => {
+  let bytes = await bounded(request, WRITE_BYTES)
+  if (!bytes) throw writeSize()
+  return bytes
+}
+
+/** Whether a native form supplied the request's fields. */
+export let urlencoded = (request: Request): boolean =>
+  request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ==
+    'application/x-www-form-urlencoded'
+
+/** A submitted object, native fields in their original order, or a refusal. */
+export type Submission =
+  | { json: Record<string, unknown> }
+  | { fields: URLSearchParams }
+  | { error: 'bad_request' | 'too_large' }
+
+/** Read a native form or JSON object. An empty body has no fields. When
+ * supplied, the byte limit applies to both the declared and streamed size. */
+export let submission = async (
+  request: Request,
+  limit?: number,
+): Promise<Submission> => {
+  let text: string
+  if (limit == null) text = await readBody(request)
+  else {
+    if (Number(request.headers.get('content-length')) > limit) {
+      return { error: 'too_large' }
+    }
+    let bytes = await bounded(request, limit)
+    if (!bytes) return { error: 'too_large' }
+    text = new TextDecoder().decode(bytes)
+  }
+  if (urlencoded(request)) return { fields: new URLSearchParams(text) }
+  try {
+    let json = JSON.parse(text || '{}')
+    if (json && typeof json == 'object' && !Array.isArray(json)) return { json }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+  }
+  return { error: 'bad_request' }
 }

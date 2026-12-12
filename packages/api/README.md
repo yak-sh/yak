@@ -148,6 +148,17 @@ server failure.
 | `@yaks/api/refuse`  | `json`, `refusal`, `refuse`, `fault`, `faults`, `Reporter`, `Tags`, `FILED`, `Refusal`, `Unauthorized`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `@yaks/api/asset`   | `text`, `bytes`: a file a package ships, read through the module loader                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
+## Form and JSON submissions
+
+`submission(request, limit)` from `@yaks/api/body` reads either a JSON object
+(`{ json }`) or a URL-encoded form (`{ fields }`). The latter keeps repeated
+values in `fields.getAll(name)`. `urlencoded(request)` checks the media type
+without reading the body, so the handler can choose HTML or JSON for errors.
+
+The optional limit counts bytes. A larger declared length or a stream crossing
+the limit returns `{ error: 'too_large' }`. An empty JSON body yields an empty
+object. Invalid JSON and non-object values return `{ error: 'bad_request' }`.
+
 ## Query answers
 
 A query with `.fields` returns narrowed bundles and separate bundles for

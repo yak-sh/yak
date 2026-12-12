@@ -700,11 +700,12 @@ grouped approximately by function, **not** by dependency order.
   handler over a graph, serving `/apply`, `/query` and the `/ws` WebSocket
   endpoint. It authenticates the writer, and a subscription is a saved query
   whose results are pushed again whenever a committed transaction changes them.
-  It is also the plugin that makes a host answer HTTP at all: its `./routes`
-  builds that host's one handler out of every listed plugin's routes, and its
-  `serve` tool binds a port and answers with it — so `yak serve` is a plugin's
-  verb rather than a command of the CLI, and a config that does not list this
-  package has neither.
+  Its `./body` reader takes JSON objects and native form fields under one byte
+  limit. It is also the plugin that makes a host answer HTTP at all: its
+  `./routes` builds that host's one handler out of every listed plugin's routes,
+  and its `serve` tool binds a port and answers with it — so `yak serve` is a
+  plugin's verb rather than a command of the CLI, and a config that does not
+  list this package has neither.
 - **[@yaks/mcp](./mcp)** — the same graph exposed to an agent: an MCP server of
   five generic tools that accept and return bundles, served either as a portable
   `fetch` handler or over stdio, with one output schema on every tool: the

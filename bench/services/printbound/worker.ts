@@ -1,4 +1,4 @@
-import { bodyOf, holding } from '@yaks/blob'
+import { submission, urlencoded } from '@yaks/api/body'
 import type { Graph } from '@yaks/graph'
 import { secretKey } from '@yaks/secrets/signed'
 import { type Bindings, caught, within } from '@yaks/workerd/defects'
@@ -11,29 +11,6 @@ type Env = Bindings & Mail & {
   WAITLIST_DB: Graph
   WAITLIST_RATE_LIMITER?: Limiter
   WAITLIST_IP_KEY?: string
-}
-
-let urlencoded = (req: Request) =>
-  req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ===
-    'application/x-www-form-urlencoded'
-
-let submission = async (req: Request, limit: number) => {
-  let bytes = await holding(bodyOf(req), limit)
-  if (!(bytes instanceof Uint8Array)) {
-    await bytes.stream.cancel()
-    return { error: 'too_large' } as const
-  }
-  let text = new TextDecoder().decode(bytes)
-  if (urlencoded(req)) return { fields: new URLSearchParams(text) }
-  try {
-    let json = JSON.parse(text || '{}')
-    if (json && typeof json === 'object' && !Array.isArray(json)) {
-      return { json: json as Record<string, unknown> }
-    }
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error
-  }
-  return { error: 'bad_request' } as const
 }
 
 let report = (message: string) =>
@@ -72,10 +49,10 @@ let signup = async (req: Request, env: Env) => {
     return fail('rate_limited', 429)
   }
   let sent = await submission(req, 2048)
-  if (sent.error) {
+  if ('error' in sent) {
     return fail(sent.error, sent.error === 'too_large' ? 413 : 400)
   }
-  let body = sent.fields ? Object.fromEntries(sent.fields) : sent.json
+  let body = 'fields' in sent ? Object.fromEntries(sent.fields) : sent.json
   if (typeof body.hp === 'string' && body.hp.trim()) {
     return form ? joined() : Response.json({ ok: true })
   }
