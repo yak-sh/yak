@@ -358,6 +358,13 @@ export let run = async (world: World): Promise<void> => {
       carry()
       id = (await save()).entity.eid
     }
+    if (act === 'progress' || act === 'cancel') {
+      let receipt = await request(act, { id, order: button.dataset.order })
+      if (state.book && pageId === id && receipt?.id) {
+        show({ book: { ...state.book, book_print_receipt: { receipt } } })
+      }
+      return
+    }
     if (act === 'choose') {
       let gather = await request('collection')
       if (pageId === id) show({ gather })
@@ -476,7 +483,7 @@ export let run = async (world: World): Promise<void> => {
     if (!button) return
     if (button.dataset.act === 'review') return awaitDecision(opening, 0)
     button.disabled = true
-    unsaved()
+    if (!['progress', 'cancel'].includes(button.dataset.act!)) unsaved()
     try {
       await act(button)
     } catch (e) {

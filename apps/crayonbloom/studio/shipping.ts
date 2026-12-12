@@ -161,12 +161,16 @@ export let Shipping = ({ book }: { book: Book }) => {
   let priced = quote && !quote.pending && !('failed' in quote)
     ? quote
     : undefined
-  let bought = book.book_print_receipt?.receipt?.quote
+  let receipt = book.book_print_receipt?.receipt
+  let bought = receipt?.quote
   let used = priced && bought &&
     ('levels' in priced ? priced.levels : [priced]).some((level) =>
       level.id === bought
     )
-  let expired = priced && checkoutBy(priced.expires) <= Date.now()
+  let expired = priced &&
+    (checkoutBy(priced.expires) <= Date.now() ||
+      (used && receipt?.status === 'expired'))
+  let repeat = used && !!receipt?.payment
   let choose = priced && !used && !expired
   let form = h(Destination, { quote: priced })
   return h(
@@ -178,7 +182,7 @@ export let Shipping = ({ book }: { book: Book }) => {
       h(
         Card.Title,
         {},
-        used
+        repeat
           ? 'Order more copies'
           : choose
           ? 'Choose shipping'
@@ -194,10 +198,10 @@ export let Shipping = ({ book }: { book: Book }) => {
       : [
         quote && 'failed' in quote &&
         h(Notice, { mod: 'negative' }, quote.failed),
-        !used && expired &&
+        !repeat && expired &&
         h(Notice, {}, 'Check your address and get fresh shipping prices.'),
         choose && h(Options, { quote: priced! }),
-        used || choose
+        repeat || choose
           ? h(
             'details',
             {},

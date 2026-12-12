@@ -212,7 +212,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     }
     if (action === 'book') {
       let book = await engine.owned(url.searchParams.get('id'), caller)
-      await press.quoting(book)
+      await Promise.all([press.quoting(book), press.progress(book)])
       return reply({
         book: { ...editor(book), approval: await approval(db, book) },
         pages: (await engine.pages(book)).map(leaf),
@@ -362,7 +362,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     }
     if (action === 'quoting') return reply(await press.quoting(book))
     if (action === 'progress') return reply(await press.progress(book))
-    if (action === 'cancel') return reply(await press.cancel(book))
+    if (action === 'cancel') return reply(await press.cancel(book, value.order))
     if (action === 'assemble') {
       return reply(
         await collection(db, engine).assemble(book, value.pages, caller),
@@ -370,7 +370,7 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
     }
     let pages = await engine.pages(book)
     if (action === 'status') {
-      await press.quoting(book)
+      await Promise.all([press.quoting(book), press.progress(book)])
       return reply(summary(book, pages, link, await approval(db, book)))
     }
     if (action === 'prepare') return reply(await press.prepare(book, pages))

@@ -13,10 +13,18 @@ export type Edition = {
 
 /** A print order, as far as it has come. */
 export type Receipt = {
+  id?: string
+  title?: string
+  historical?: boolean
+  quantity?: number
+  shipping?: string
+  payment?: { total: number; currency: string }
+  cancellation?: string
+  canceling?: boolean
   preview?: boolean
   status: string
   checkout?: string
-  tracking?: string[]
+  tracking?: string[] | string
   quote?: string
 }
 

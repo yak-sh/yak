@@ -29,6 +29,7 @@ import { Tray } from '../look/parts/Tray.ts'
 import { Bottom, type Place, Top } from '../pages/chrome.ts'
 import { Labeled, options, press } from './kit.ts'
 import { Leaves } from './leaves.ts'
+import { Receipt } from './receipt.ts'
 import { Print } from './print.ts'
 import type { Book, Leaf, Offered, OnShelf, Settings } from './rows.ts'
 
@@ -415,6 +416,7 @@ export let Editor = (s: Studio) =>
       ),
     ),
     h(Said, s.notice),
+    h(Receipt, { receipt: s.book?.book_print_receipt?.receipt }),
     h(
       Fragment,
       { key: s.drawn },

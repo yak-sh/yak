@@ -4,6 +4,7 @@ import { memory } from '../printbound/storefront_fixture.ts'
 import manifest from './vocab.json' with { type: 'json' }
 import { type Book, fingerprint, type Page } from './model.ts'
 import { edition, printer, printing, seller } from './printing.ts'
+import { fetchApp } from './worker.ts'
 import { APPROVE } from './approve.ts'
 import { Refusal } from '@yaks/store'
 import { runtime } from '@yaks/print/runtime'
@@ -63,7 +64,7 @@ let fixture = async () => {
   await db.apply([book, page])
   let read = async () =>
     (await db.query(
-      `.entity.eid=${book.entity.eid}&?doc&?coloring_book&?book_print_preparation&?book_print_review&?book_print_quote`,
+      `.entity.eid=${book.entity.eid}&?doc&?coloring_book&?book_print_preparation&?book_print_review&?book_print_quote&?book_print_receipt`,
     ))[0] as Book
   return { db, binding, book, page, read }
 }
@@ -317,7 +318,10 @@ test('a preview book ships at the chosen rate for the latest address, with singl
     receipt.checkout,
     'https://fixture.test/studio/book/' + book.entity.eid + '?preview=1',
   )
+  let bought = await read()
+  await assertRejects(() => press.cancel(bought, prior.id), Refusal)
   let order = await ports.orders.read(express.id)
+  assertEquals(order.print_cancel, undefined)
   assertEquals(order.print_order.print.address, {
     ...address,
     street1: '2 Elm St',
@@ -326,7 +330,37 @@ test('a preview book ships at the chosen rate for the latest address, with singl
   })
   assertEquals(order.print_order.print.shipping, 'EXPRESS')
   assertEquals(order.print_order.print.quantity, 2)
-  assertEquals((await ports.payment(order))?.total, express.total)
+  let payment = await ports.payment(order)
+  assertEquals(payment?.total, express.total)
+  let returning = async () => {
+    let response = await fetchApp(
+      new Request('https://fixture.test/studio/book?id=' + book.entity.eid, {
+        headers: { 'x-yak-person': who.person! },
+      }),
+      { APP: binding, STORE: binding, FILES: binding },
+    )
+    assertEquals(response.status, 200)
+    return (await response.json()).book.book_print_receipt.receipt
+  }
+  assertEquals((await returning()).checkout, receipt.checkout)
+  await ports.orders.patch(express.id, { print_expired: { at: ports.now() } })
+  let expired = await returning()
+  assertEquals([expired.status, expired.checkout], ['expired', undefined])
+  // A payment that reached the store after expiry belongs to the ordered
+  // edition even if the parent has already started editing a new one.
+  await ports.orders.patch(express.id, { print_paid: payment })
+  await db.apply([{
+    entity: book.entity,
+    doc: { title: 'A new bridge' },
+    book_print_review: null,
+  }])
+  let paid = await returning()
+  assertEquals([paid.status, paid.checkout, paid.title, paid.payment], [
+    'awaiting_review',
+    undefined,
+    book.doc.title,
+    { total: express.total, currency: 'usd' },
+  ])
   assertEquals(
     (await ports.orders.read(String(single.id))).print_order.print.address
       .street1,

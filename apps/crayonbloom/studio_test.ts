@@ -330,6 +330,9 @@ let studio = async (
     if (init?.body) {
       let body = JSON.parse(String(init.body))
       posts.push({ name, value: body })
+      if (name == 'progress') {
+        value = (await loads.get(body.id)!.promise).book_print_receipt?.receipt
+      }
       if (name == 'save') {
         value = await (save?.promise ?? book(body.id ?? body.draft))
       }
@@ -712,3 +715,60 @@ test('leaving a waiting book stops checking it, and a failed preparation offers 
     ok(f.$('[data-act=prepare]'))
   })
 })
+
+test('the receipt survives an edited draft, with tracking but no further charge or cancellation after shipping', () => {
+  let tracking = 'https://shipping.test/parcel'
+  let receipt = {
+    status: 'shipped',
+    checkout: 'https://pay.test/',
+    title: 'Across the river',
+    quantity: 2,
+    shipping: 'Standard',
+    payment: { total: 1234, currency: 'usd' },
+    tracking: [tracking, 'javascript:void(0)'],
+  }
+  let card = drawn({
+    book: book('edited', { book_print_receipt: { receipt } }),
+  }).querySelector('[aria-label="Your print order"]')!
+  ok(card.textContent!.includes(receipt.title))
+  ok(card.textContent!.includes('$12.34'))
+  equal(texts(card, '[role=status]'), ['Shipped'])
+  equal([...card.querySelectorAll('a')].map((a) => a.getAttribute('href')), [
+    tracking,
+  ])
+  equal(card.querySelector('[data-act=cancel]'), null)
+})
+
+test('an older receipt with a single tracking address stays read-only', () => {
+  let tracking = 'https://shipping.test/older'
+  let receipt = { historical: true, status: 'in_production', tracking }
+  let card = drawn({
+    book: book('older', { book_print_receipt: { receipt } }),
+  }).querySelector('[aria-label="Your print order"]')!
+  equal(texts(card, '[role=status]'), ['Printing'])
+  equal(card.querySelector('a')?.getAttribute('href'), tracking)
+  equal(card.querySelector('button'), null)
+})
+
+let following = await studio()
+test('checking the order during an edit keeps the draft and saves it', () =>
+  following.amid(async () => {
+    let f = following
+    let id = crypto.randomUUID()
+    let order = (status: string) => ({
+      book_print_receipt: { receipt: { id, status } },
+    })
+    await f.opened('a', order('payment_pending'))
+    let title = f.$('[name=title]')
+    title.value = 'The next chapter'
+    await f.input(title)
+    f.replace('a', order('in_production'))
+    await f.press('[data-act=progress]')
+    equal(
+      f.$('[aria-label="Your print order"] [role=status]').textContent,
+      'Printing',
+    )
+    equal(f.$('[name=title]').value, 'The next chapter')
+    await f.time.advance(500)
+    equal(f.posts.at(-1)?.value.title, 'The next chapter')
+  }))

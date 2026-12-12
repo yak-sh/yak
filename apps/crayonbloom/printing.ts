@@ -297,20 +297,22 @@ export let printing = (
     async progress(book: Book) {
       let existing = book.book_print_receipt?.receipt
       if (!existing || existing.historical) return existing ?? null
-      let receipt = await service(book)('order_status', { order: existing.id })
-      await db.apply([{
-        entity: book.entity,
-        book_print_receipt: { receipt },
-      }])
+      let current = await service(book)('order_status', { order: existing.id })
+      let receipt =
+        current.status === 'payment_pending' && !current.canceling &&
+          existing.checkout
+          ? { ...current, checkout: existing.checkout }
+          : current
+      // Reading an old order must never overwrite a newer checkout.
+      book.book_print_receipt = { receipt }
       return receipt
     },
-    async cancel(book: Book) {
-      if (!book.book_print_receipt) {
-        throw new Refusal('This book has no print order.')
+    async cancel(book: Book, order?: unknown) {
+      let receipt = book.book_print_receipt?.receipt
+      if (!receipt || receipt.historical || (order && receipt.id !== order)) {
+        throw new Refusal('Reopen the book to check your latest print order.')
       }
-      return await service(book)('cancel', {
-        order: book.book_print_receipt.receipt.id,
-      })
+      return await service(book)('cancel', { order: receipt.id })
     },
     runtime,
   }
