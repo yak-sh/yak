@@ -3,6 +3,7 @@
   "version": "0.2.36",
   "exports": {
     ".": "./mod.ts",
+    "./service": "./service.ts",
     "./vocab": "./vocab.ts",
     "./ui": "./ui.ts"
   },
@@ -22,6 +23,7 @@
   "type": "module",
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@types/ws": "^8.18.2",
     "@yaks/testing": "0.2.36",
     "linkedom": "^0.18.12",
     "preact-render-to-string": "6.7.0",
@@ -34,7 +36,8 @@
     "@yaks/ui": "0.2.36",
     "@yaks/vocab": "0.2.36",
     "lucide": "1.31.0",
-    "preact": "10.29.7"
+    "preact": "10.29.7",
+    "ws": "^8.21.0"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0"

@@ -1247,6 +1247,8 @@ let HEEDING =
  * tools, each its provider's own where none is given. */
 export type Talking = {
   model?: string
+  /** Whether a refused duplex model may fall back to a previous model. */
+  fallback?: boolean
   voice?: string
   /** a multiple of the provider's pace (`paced`) */
   speed?: number
@@ -1688,7 +1690,9 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   // The talker's models after the one set up, newest first: a session
   // refused before it started, as by an account that may not use the newest
   // yet, is opened again on the next.
-  let older = t.models.slice(t.models.indexOf(set.model) + 1)
+  let older = o.fallback == false
+    ? []
+    : t.models.slice(t.models.indexOf(set.model) + 1)
   if (set.backend && !t.backends.includes(set.backend.model)) {
     throw new Error(
       `${o.provider.name}'s ${set.model} hands no work to ${set.backend.model}`,

@@ -5581,10 +5581,16 @@ importers:
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
+      ws:
+        specifier: ^8.21.0
+        version: 8.22.1
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
       '@yaks/testing':
         specifier: 0.2.36
         version: link:../testing

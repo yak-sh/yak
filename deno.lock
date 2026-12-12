@@ -5900,6 +5900,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@types/ws@^8.18.2",
             "npm:@yaks/fp@0.2.36",
             "npm:@yaks/model@0.2.36",
             "npm:@yaks/testing@0.2.36",
@@ -5910,7 +5911,8 @@
             "npm:preact-render-to-string@6.7.0",
             "npm:preact@10.29.7",
             "npm:react-dom@19.3.0",
-            "npm:react@19.3.0"
+            "npm:react@19.3.0",
+            "npm:ws@^8.21.0"
           ]
         }
       },
