@@ -14,9 +14,8 @@
 // path asks this before it sends (./tools.ts, @yaks/phone/tools, yaks.app's
 // Operator channels), so the writer sees it at the moment of writing.
 
-import type { Bundle, Comp, Eid, ReadTx } from '@yaks/graph'
-import { and, eq, every, list, or } from '@yaks/query'
-import type { Clause } from '@yaks/query'
+import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { type Built, joined, line, sub } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { DELIVER } from './comp.ts'
 
@@ -39,6 +38,14 @@ export let CHANNELS: Channel[] = [
   { noun: 'text', message: 'text', on: 'phone', prop: 'number' },
 ]
 
+/** Where messages are kept: anything that answers a query line, such as a
+ * graph or a store's door. Its vocabulary, where it says one, keeps a
+ * channel it does not declare out of its reads. */
+export type Kept = {
+  read: (q: Built) => Bundle[] | Promise<Bundle[]>
+  vocab?: Vocab
+}
+
 /** How far back a history reaches: everything in the last `days`, or the
  * last `last` messages sent to the person if those reach further. */
 export type Span = { now?: string; days?: number; last?: number }
@@ -47,10 +54,11 @@ let str = (v: unknown): string => v == null ? '' : String(v)
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
 let uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))]
+let some = (lines: Built[]) => lines.length ? joined(lines, '|') : undefined
 
-// The channels whose words this graph declares: a graph without @yaks/phone
-// has no `text` to read.
-let declared = (vocab: Vocab | undefined): Channel[] =>
+// The channels whose words a store declares: one without @yaks/phone has no
+// `text` to read.
+let declared = ({ vocab }: Kept): Channel[] =>
   vocab
     ? CHANNELS.filter((c) => vocab.comp(c.message) && vocab.comp(c.on))
     : CHANNELS
@@ -68,34 +76,38 @@ export type Reach = { eids: Eid[]; at: Map<Channel, string[]> }
 /** What a person was sent and said back, oldest first, and who they are. */
 export type History = { rows: Bundle[]; reach: Reach }
 
-/** Who `handles` name: eids, addresses (with an `@`) or numbers (starting
- * `+`), in any mix, widened to every row wearing the same address or
- * number. */
+/** Who `handles` name, in every store: eids, addresses (with an `@`) or
+ * numbers (starting `+`), in any mix, widened to every row wearing the same
+ * address or number. */
 export let reachOf = async (
-  graph: Pick<ReadTx, 'read' | 'get'> & { vocab?: Vocab },
+  stores: Kept[],
   handles: string[],
 ): Promise<Reach> => {
-  let channels = declared(graph.vocab)
   let given = uniq(handles.map(str))
-  let typed = (c: Channel) =>
-    given.filter((h) =>
-      c.prop == 'address' ? h.includes('@') : h.startsWith('+')
-    )
   let ids = given.filter((h) => !h.includes('@') && !h.startsWith('+'))
-  let rows = ids.length ? await graph.get(ids) : []
-  let at = new Map(channels.map((c) => [
-    c,
-    uniq([...typed(c), ...rows.map((b) => str(comp(b, c.on)?.[c.prop]))]),
-  ]))
-  let worn = channels.filter((c) => at.get(c)!.length)
-  let wearers = worn.length
-    ? await graph.read(and(
-      or(...worn.map((c) => eq(`${c.on}.${c.prop}`, list(...at.get(c)!)))),
-      every(),
-    ))
+  let rows = ids.length
+    ? (await Promise.all(stores.map((k) => k.read(line`.entity.eid=${ids}&*`))))
+      .flat()
     : []
+  let at = new Map(CHANNELS.map((c) => [
+    c,
+    uniq([
+      ...given.filter((h) =>
+        c.prop == 'address' ? h.includes('@') : h.startsWith('+')
+      ),
+      ...rows.map((b) => str(comp(b, c.on)?.[c.prop])),
+    ]),
+  ]))
+  let wearers = await Promise.all(stores.map((k) => {
+    let q = some(
+      declared(k).filter((c) => at.get(c)!.length).map((c) =>
+        line`.${sub(`${c.on}.${c.prop}` as Built)}=${at.get(c)!}`
+      ),
+    )
+    return q ? k.read(line`${sub(q)}&.fields=entity.eid`) : []
+  }))
   return {
-    eids: uniq([...rows, ...wearers].map((b) => b.entity.eid)),
+    eids: uniq([...rows, ...wearers.flat()].map((b) => b.entity.eid)),
     at,
   }
 }
@@ -107,30 +119,42 @@ export let fromThem = (b: Bundle, reach: Reach): boolean =>
   )
 
 /**
- * Everything a person was sent, and what they said back, oldest first: the
- * last week of it, or back to the tenth-last message sent to them if that is
- * further. `handles` name the person (see {@link reachOf}).
+ * Everything a person was sent, and what they said back, oldest first, from
+ * every store given: the last week of it, or back to the tenth-last message
+ * sent to them if that is further. `handles` name the person (see
+ * {@link reachOf}).
  */
 export let sentTo = async (
-  graph: Pick<ReadTx, 'read' | 'get'> & { vocab?: Vocab },
+  stores: Kept | Kept[],
   handles: string[],
   { now = new Date().toISOString(), days = 7, last = 10 }: Span = {},
 ): Promise<History> => {
-  let reach = await reachOf(graph, handles)
-  let clauses: Clause[] = []
-  if (reach.eids.length) clauses.push(eq(`${DELIVER}.to`, list(...reach.eids)))
-  for (let [c, addrs] of reach.at) {
-    if (!addrs.length) continue
-    clauses.push(
-      eq(`${c.message}.to`, list(...addrs)),
-      eq(`${c.message}.from`, list(...addrs)),
-    )
+  let all = [stores].flat()
+  let reach = await reachOf(all, handles)
+  let read = async (k: Kept): Promise<Bundle[]> => {
+    let channels = declared(k)
+    let q = some([
+      ...reach.eids.length
+        ? [line`.${sub(`${DELIVER}.to` as Built)}=${reach.eids}`]
+        : [],
+      ...channels.flatMap((c) => {
+        let addrs = reach.at.get(c)!
+        return addrs.length
+          ? [
+            line`.${sub(`${c.message}.to` as Built)}=${addrs}`,
+            line`.${sub(`${c.message}.from` as Built)}=${addrs}`,
+          ]
+          : []
+      }),
+    ])
+    if (!q) return []
+    return (await k.read(line`${sub(q)}&*`))
+      .filter((b) => channels.some((c) => comp(b, c.message)))
   }
-  if (!clauses.length) return { rows: [], reach }
-  let channels = declared(graph.vocab)
-  let found = (await graph.read(and(or(...clauses), every())))
-    .filter((b) => channels.some((c) => comp(b, c.message)))
-    .sort((a, b) => when(a).localeCompare(when(b)))
+  let byEid = new Map(
+    (await Promise.all(all.map(read))).flat().map((b) => [b.entity.eid, b]),
+  )
+  let found = [...byEid.values()].sort((a, b) => when(a).localeCompare(when(b)))
   let week = new Date(Date.parse(now) - days * 864e5).toISOString()
   let sent = found.filter((b) => !fromThem(b, reach))
   let from = sent.length <= last
