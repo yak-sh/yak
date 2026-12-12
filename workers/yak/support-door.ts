@@ -48,8 +48,12 @@ let reader = (dir: Directory, env: Env) => {
 
 // One thread whole with who its person is, by name and address, so an answer
 // copied to the platform's owner names them (@yaks/admin support-copy.ts).
-let shown = async (dir: Directory, env: Env, t: Thread) => ({
-  ...await reader(dir, env)(t),
+let shown = async (
+  dir: Directory,
+  show: (t: Thread) => Promise<object>,
+  t: Thread,
+) => ({
+  ...await show(t),
   who: t.person
     ? { name: await dir.nameAt(t.person), email: await dir.emailAt(t.person) }
     : null,
@@ -95,7 +99,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   }
   let t = await read(store, eid)
   if (!t) return no(404, 'no_thread', `no thread ${eid}`)
-  if (!form) return Response.json(await shown(dir, env, t))
+  if (!form) return Response.json(await shown(dir, show, t))
   let reply_to = said('reply_to')
   if (reply_to && !t.messages.some((m) => m.eid == reply_to)) {
     return no(400, 'no_message', `no message ${reply_to} in ${eid}`)
@@ -124,5 +128,5 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       ...who.via ? { via: who.via } : {},
     }),
   )
-  return Response.json(await shown(dir, env, (await read(store, t.eid))!))
+  return Response.json(await shown(dir, show, (await read(store, t.eid))!))
 }
