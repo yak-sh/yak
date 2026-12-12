@@ -13,11 +13,12 @@ changed brief starts a new character sheet. The customer sees it and can ask for
 changes before drawing any pages.
 
 The [builders](seed.json) send the current book and conversation to Astra. Photo
-conversations use the dedicated Zero Data Retention connection, even after the
-customer removes the photos. A reply can update the book only while the inputs
-it answered still match. The [story request](story.ts) also supports a single
-suggestion from a saved idea. Customers can enter their own stories directly,
-one paragraph per page.
+conversations run inline on the platform's OpenAI customer project, including
+after the customer removes the photos. The platform keeps the original bytes out
+of replayable requests and enables uploads only after data sharing is disabled
+on the project. A reply can update the book only while its inputs still match.
+The [story request](story.ts) also supports a single suggestion from a saved
+idea. Customers can enter their own stories directly, one paragraph per page.
 
 [The drawing workflow](atelier.ts) currently uses GPT Image 2.6 Sunburst and the
 [shared illustration guide](../../packages/print/illustration.ts). Story scenes
