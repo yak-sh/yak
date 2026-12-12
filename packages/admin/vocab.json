@@ -399,7 +399,7 @@
       "noun": "admin",
       "verb": "news",
       "title": "Tell a space what yaks.app changed for its apps",
-      "description": "Tell one space that a change to yaks.app bears on its apps, in a few plain lines: what yaks.app now does and what to use for which need. Its Operator is started on it, reads the guide, weighs each app named against the change and asks the space's owner before changing what an app serves. The same words wait for the agent the person connected (their ChatGPT or Claude), and ride once on the answer to its next write in the space. Use it when a platform change was made for, or bears on, a particular space's apps; the same words to the same space ask its Operator once. Answered only to the platform role.\\n\\n  yak admin news gathersnapper 'Uploads can now be erased for good: app_erase …' --app album --as admin@bot.yak.sh",
+      "description": "Tell one space that a change to yaks.app bears on its apps, in a few plain lines: what yaks.app now does and what to use for which need. Its Operator is started on it, reads the guide, weighs each app named against the change and keeps what it learns as the app's memory, for when the person next works on that app. The same words wait for the agent the person connected (their ChatGPT or Claude), and ride once on the answer to its next write in the space. Use it when a platform change was made for, or bears on, a particular space's apps; the same words to the same space ask its Operator once. Answered only to the platform role.\\n\\n  yak admin news gathersnapper 'Uploads can now be erased for good: app_erase …' --app album --as admin@bot.yak.sh",
       "input": {
         "space": {
           "type": "string",

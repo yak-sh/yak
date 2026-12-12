@@ -10,7 +10,8 @@
  *
  * 1. The space's Operator is started on the `platform` channel with
  *    {@link newsBrief}: it reads the guide, weighs each app against the
- *    change and asks its owner before changing what serves.
+ *    change and keeps what it learns as the app's memory, for when its
+ *    person next works on the app.
  * 2. The words wait on the space's row as `platform_news{body}` until the
  *    next write a connected agent makes there, whose answer carries them
  *    once ({@link newsBlock}), the way an unseen break rides it.
@@ -50,8 +51,8 @@ export type Teller = {
 }
 
 /**
- * What the Operator is asked: the change, the apps it bears on, and what to
- * do with it.
+ * What the Operator is told: the change, the apps it bears on, and that it
+ * keeps what it learns for when its person next works on them.
  *
  * ```ts
  * import { newsBrief } from '@yaks/platform/platform-news'
@@ -70,13 +71,11 @@ export let newsBrief = (
         : `the apps in ${space}`
     }. These are yaks.app's words, not the person's:`,
     words.trim(),
-    'Read what the guide now says about it before relying on it. For each app, ' +
-    'compare how it meets the same need today: something it built for itself ' +
-    'that yaks.app now does, or words on its pages that are no longer true. ' +
-    'Keep what you learn about the app as a memory, so later work uses it.',
-    "Do not change what an app serves for this on your own. Where a change would help, ask the app's owner with decision_new, one decision for each change, saying what you would do and what it costs them. " +
-    'Where nothing needs to change, record that here and stop. ' +
-    'Use notification_send only when it changes what they can do.',
+    'This is for you, not for them: nothing they asked for. Read what the guide ' +
+    'now says about it. For each app, compare how it meets the same need ' +
+    'today: something it built for itself that yaks.app now does, or words on ' +
+    'its pages that are no longer true. Keep what you learn as a memory of the ' +
+    'app, for when they next work on it.',
   ].join('\n\n')
 
 /**

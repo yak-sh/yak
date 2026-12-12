@@ -27,9 +27,9 @@ When a platform change you shipped was made for, or bears on, a particular
 space's apps, tell that space once it is live: `yak admin news <space> '<what
 yaks.app now does, and what to use for which need>' --app <slug> --as
 admin@bot.yak.sh` (@yaks/platform/platform-news). Its Operator is started on
-the `platform` channel and asks the owner before changing an app, and the
-words ride once on the next write of the agent the person connected. Write
-them for a builder who cannot read our tasks.
+the `platform` channel and keeps what it learns as the app's memory, for
+when the person next works on it, and the words ride once on the next write
+of the agent the person connected. Write them for a builder who cannot read our tasks.
 
 A new apex door the `yak admin` tools call is listed in
 packages/admin/forward.ts, and the root-owned forwarder that runs that file is
