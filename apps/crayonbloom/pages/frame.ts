@@ -26,7 +26,8 @@ export type Sheet = {
 
 /** A whole page, as HTML. */
 export let page = (
-  { place, title, description, robots, account, refresh, pageStyle, children }: Sheet,
+  { place, title, description, robots, account, refresh, pageStyle, children }:
+    Sheet,
 ): string =>
   '<!doctype html>' + renderToString(
     h(
@@ -62,7 +63,8 @@ export let page = (
           })
         ),
         styleLinks((path) => place.at('/' + path)),
-        pageStyle && h('style', { dangerouslySetInnerHTML: { __html: pageStyle } }),
+        pageStyle &&
+          h('style', { dangerouslySetInnerHTML: { __html: pageStyle } }),
         h('link', {
           rel: 'alternate',
           type: 'application/rss+xml',

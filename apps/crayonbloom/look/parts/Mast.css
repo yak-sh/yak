@@ -66,22 +66,49 @@
   background: var(--accent);
 }
 @media (max-width: 800px) {
-  .Mast { position: static; }
-  .Mast_Inner { position: relative; padding: 0.6rem 1rem; gap: .52rem; }
-  .Mast_Mark { width: 2.35rem; height: 2.35rem; }
-  .Mast_Letters { width: clamp(7.25rem, 37vw, 10rem); }
-  .Mast_Nav { width: 100%; justify-content: space-between; font-size: .92rem; gap: .4rem; }
+  .Mast {
+    position: static;
+  }
+  .Mast_Inner {
+    position: relative;
+    padding: 0.6rem 1rem;
+    gap: .52rem;
+  }
+  .Mast_Mark {
+    width: 2.35rem;
+    height: 2.35rem;
+  }
+  .Mast_Letters {
+    width: clamp(7.25rem, 37vw, 10rem);
+  }
+  .Mast_Nav {
+    width: 100%;
+    justify-content: space-between;
+    font-size: .92rem;
+    gap: .4rem;
+  }
   .Mast_Nav .Button {
-    position: absolute; top: .65rem; right: 1rem;
-    padding: .35rem .84rem; font-size: .94rem; min-height: 34px;
+    position: absolute;
+    top: .65rem;
+    right: 1rem;
+    padding: .35rem .84rem;
+    font-size: .94rem;
+    min-height: 34px;
   }
 }
 @media (max-width: 350px) {
-  .Mast_Nav .Button { padding-inline: .5rem; right: .6rem; }
-  .Mast_Brand { gap: 0; }
+  .Mast_Nav .Button {
+    padding-inline: .5rem;
+    right: .6rem;
+  }
+  .Mast_Brand {
+    gap: 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .Mast_Mark { transition: none; }
+  .Mast_Mark {
+    transition: none;
+  }
 }
 @media print {
   .Mast {
