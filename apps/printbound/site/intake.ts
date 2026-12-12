@@ -1,7 +1,6 @@
 import { Fragment, h } from 'preact'
 import {
   Button,
-  Check,
   ErrorNotice,
   Field,
   type FieldProps,
@@ -11,12 +10,8 @@ import { custom } from '../offer.ts'
 import { Reading } from './parts.ts'
 
 export let MAKE = 'make-your-book'
-export let PHOTO = 5_000_000, COUNT = 3
 export let limit = { recipient: 160, idea: 10000, details: 2000, email: 254 }
 export type Words = Partial<Record<keyof typeof limit, string>>
-
-export let photoConsent =
-  'I have permission to use these photos for this book, including permission from a parent or guardian for each child pictured.'
 
 type Props = {
   base: string
@@ -74,12 +69,11 @@ export let Intake = (props: Props) =>
 // A visitor with scripts turned off can still order with a written brief.
 let Brief = ({ base, words = {}, error }: Props) => {
   let field = (
-    name: keyof typeof limit | 'photos',
+    name: keyof typeof limit,
     title: string,
     hint: string,
     props: FieldProps,
   ) => {
-    let required = name !== 'idea' && name !== 'photos'
     return h(
       Form.Field,
       {},
@@ -87,14 +81,14 @@ let Brief = ({ base, words = {}, error }: Props) => {
         Form.Label,
         { for: name },
         title,
-        !required && h(Form.Optional, {}, ' (optional)'),
       ),
       h(Field, {
         name,
         id: name,
-        required,
+        required: true,
         'aria-describedby': name + '-hint',
-        ...name !== 'photos' && { maxlength: limit[name], value: words[name] },
+        maxlength: limit[name],
+        value: words[name],
         ...props,
       }),
       h(Form.Hint, { id: name + '-hint' }, hint),
@@ -109,6 +103,11 @@ let Brief = ({ base, words = {}, error }: Props) => {
       'data-replay-block': '',
     },
     error && h(ErrorNotice, {}, error),
+    h(
+      Form.Hint,
+      {},
+      'You can order with words alone here. Adding photos requires JavaScript.',
+    ),
     field(
       'recipient',
       'Who the book is for',
@@ -130,32 +129,12 @@ let Brief = ({ base, words = {}, error }: Props) => {
     field(
       'idea',
       'Your idea or story',
-      'A sentence is enough. You can also send a photo below instead.',
+      'A sentence is enough.',
       {
         lines: true,
         rows: 4,
         placeholder: 'A mitten goes missing on the walk to see Pops.',
       },
-    ),
-    field(
-      'photos',
-      'Photos to draw from',
-      `Up to ${COUNT} JPEG or PNG files, ${
-        PHOTO / 1e6
-      } MB each. Get permission from everyone pictured, including a parent or guardian for each child.`,
-      {
-        type: 'file',
-        accept: 'image/jpeg,image/png',
-        multiple: true,
-        size: PHOTO,
-        'data-count': COUNT,
-      },
-    ),
-    h(
-      Check,
-      {},
-      h(Check.Input, { type: 'checkbox', name: 'consent', value: 'yes' }),
-      'If you send photos, please confirm. ' + photoConsent,
     ),
     field('email', 'Your email', 'We’ll send the preview here.', {
       type: 'email',

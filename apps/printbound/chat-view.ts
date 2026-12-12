@@ -1,12 +1,10 @@
 import { Fragment, h, render } from 'preact'
-import { useLayoutEffect, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { type Bundle } from '@yaks/graph'
 import {
   Attachments,
   block,
   Button,
-  Check,
-  Composer,
   ErrorNotice,
   Field,
   Form,
@@ -15,7 +13,9 @@ import {
 } from '@yaks/ui/parts'
 import { Conversation, conversationAt, type Drafts } from '@yaks/ux'
 import type { Author } from './author.ts'
-import { COUNT, limit, MAKE, PHOTO, photoConsent } from './site/intake.ts'
+import { COUNT } from '@yaks/print/photos'
+import { type PhotoPicker, photoPicker } from '@yaks/print/photo-client'
+import { limit, MAKE } from './site/intake.ts'
 import { example, samplePages } from './samples.ts'
 
 let Chat:
@@ -94,41 +94,41 @@ let entry = (
   }
 }
 
-let Picked = ({ file, remove }: { file: File; remove: () => void }) => {
-  let [src, set] = useState<string>()
-  useLayoutEffect(() => {
-    let url = URL.createObjectURL(file)
-    set(url)
-    return () => URL.revokeObjectURL(url)
-  }, [file])
-  return h(
-    Attachments.Picture,
-    {},
-    h(Attachments.Image, { src, alt: file.name }),
-    h(Attachments.Remove, { label: 'Remove ' + file.name, onClick: remove }),
-  )
-}
-
 type Page = {
   base: string
   drafts: Drafts
+  picker?: typeof photoPicker
   open: Author
   ask: (form?: FormData) => Promise<Author>
   remember: (id: string) => void
   go: (href: string) => void
 }
 
-export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
+export let Write = (
+  { base, drafts, open, ask, remember, go, picker = photoPicker }: Page,
+) => {
   let [book, set] = useState(open)
   let [error, tell] = useState(open.error ?? '')
-  let [files, hold] = useState<File[]>([])
-  let [consent, confirm] = useState(false)
+  let photos = useRef<PhotoPicker>()
+  let container = useRef<HTMLDivElement>(null)
   let [posting, post] = useState(false)
   let [e, change] = useState<Bundle>({
     entity: { eid: conversationAt(MAKE, book.book) },
   })
   let place = 'story:' + (book.book || 'new')
   let busy = posting || book.pending
+  let remaining = COUNT -
+    book.lines.reduce((n, line) => n + line.photos.length, 0)
+  let available = book.photosReady && !book.locked && remaining > 0
+  useLayoutEffect(() => {
+    if (!available || !container.current) return
+    let mount = picker(container.current, base, place, undefined, remaining)
+    photos.current = mount
+    return () => {
+      photos.current = undefined
+      mount.close()
+    }
+  }, [available, place, remaining])
   useLayoutEffect(() => {
     if (!book.pending) return
     let timeout = setTimeout(() => {
@@ -146,30 +146,28 @@ export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
     return () => clearTimeout(timeout)
   }, [book])
 
-  let add = (picked: File[]) => {
-    let all = [...files, ...picked]
-    let used = book.lines.reduce((n, line) => n + line.photos.length, 0)
-    if (used + all.length > COUNT) {
-      return tell(`You can send up to ${COUNT} photos per book.`)
-    }
-    if (
-      picked.some((f) =>
-        f.size > PHOTO || !['image/jpeg', 'image/png'].includes(f.type)
-      )
-    ) return tell(`Choose JPEG or PNG files up to ${PHOTO / 1e6} MB each.`)
-    tell('')
-    confirm(false)
-    hold(all)
-  }
-
   let submit = async (body: FormData, text?: string) => {
     if (busy) return
     if (book.book) body.set('book', book.book)
     tell('')
     post(true)
     try {
+      let picker = photos.current
+      let references = await picker?.value()
+      if (text === undefined) {
+        if (drafts.text(place).trim() || references) {
+          return tell('Send or clear your last message before you order.')
+        }
+      } else {
+        if (!text.trim() && !references) {
+          return tell(
+            available ? 'Write a message or add a photo.' : 'Write a message.',
+          )
+        }
+        if (references) body.set('references', JSON.stringify(references))
+      }
       let updated = await ask(body)
-      if (updated.checkout) return go(updated.checkout)
+      if (text === undefined && updated.checkout) return go(updated.checkout)
       if (text !== undefined) {
         // A visitor can start typing the next message while this one goes.
         let pending = drafts.text(place)
@@ -178,7 +176,7 @@ export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
           if (pending !== text) drafts.type(next, pending)
           drafts.spend(place)
         }
-        hold([])
+        if (references) await picker?.reset()
       }
       remember(updated.book)
       set(updated)
@@ -190,23 +188,12 @@ export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
   }
   let send = (message: Bundle) => {
     let { body: text } = message.content as { body: string }
-    if (!text.trim() && !files.length) {
-      return tell('Write a message or add a photo.')
-    }
     let body = new FormData()
-    if (files.length && !consent) {
-      return tell('Confirm you have permission to send these photos.')
-    }
-    if (files.length) body.set('consent', 'yes')
     body.set('message', text)
-    for (let file of files) body.append('photos', file)
     void submit(body, text)
   }
   let checkout = (ev: Event) => {
     ev.preventDefault()
-    if (drafts.text(place).trim() || files.length) {
-      return tell('Send or clear your last message before you order.')
-    }
     let body = new FormData()
     body.set('action', 'checkout')
     body.set(
@@ -234,7 +221,9 @@ export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
               id: 'hello',
               role: 'assistant',
               body:
-                'Let’s make a picture book together. Who’s it for? Tell me one or two things you’d love to see in the story, or start with a photo. We can try out ideas and change the draft as we go.',
+                'Let’s make a picture book together. Who’s it for? Tell me one or two things you’d love to see in the story' +
+                (available ? ', or start with a photo.' : '.') +
+                ' We can try out ideas and change the draft as we go.',
               photos: [],
             }, base),
           ],
@@ -249,7 +238,9 @@ export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
       Fragment,
       {},
       error && h(ErrorNotice, { onDismiss: () => tell('') }, error),
-      h(Conversation.Box, {
+      book.locked && book.checkout &&
+        h('a', { href: book.checkout }, 'Return to your order'),
+      !book.locked && h(Conversation.Box, {
         mod: 'inline',
         place,
         drafts,
@@ -262,60 +253,19 @@ export let Write = ({ base, drafts, open, ask, remember, go }: Page) => {
         onSend: send,
         onStop: () => {},
         sending: busy,
-        onFiles: posting ? undefined : add,
-        top: !!files.length && h(
-          Check,
-          {},
-          h(Check.Input, {
-            type: 'checkbox',
-            name: 'consent',
-            value: 'yes',
-            checked: consent,
-            required: true,
-            disabled: posting,
-            onChange: (ev: Event) =>
-              confirm((ev.currentTarget as HTMLInputElement).checked),
-          }),
-          photoConsent,
-        ),
-        before: h(
-          Composer.Attach,
-          { title: 'Add photos' },
-          h(Composer.Name, {}, 'Add photos'),
-          h(Composer.File, {
-            name: 'photos',
-            type: 'file',
-            multiple: true,
-            accept: 'image/jpeg,image/png',
-            disabled: posting,
-            onChange: (ev: Event) => {
-              let input = ev.currentTarget as HTMLInputElement
-              add([...input.files ?? []])
-              input.value = ''
-            },
-          }),
-        ),
-        held: files.length
-          ? h(
-            Attachments,
-            { mod: 'held', 'aria-label': 'Photos to send' },
-            files.map((file, i) =>
-              h(Picked, {
-                file,
-                remove: () => {
-                  if (!posting) hold(files.filter((_, j) => i !== j))
-                },
-              })
-            ),
-          )
-          : null,
+        onFiles: !posting && available
+          ? (files) => photos.current?.add(files)
+          : undefined,
       }),
-      h(
-        Form.Hint,
-        {},
-        `Add up to ${COUNT} photos (JPEG or PNG, ${PHOTO / 1e6} MB each).`,
-      ),
-      book.ready && !book.pending &&
+      available &&
+        h('div', { ref: container, 'data-photos': '', inert: posting }),
+      !book.locked && !book.photosReady &&
+        h(
+          Form.Hint,
+          {},
+          'Photo uploads are unavailable right now. You can still make a book from words alone.',
+        ),
+      !book.locked && book.ready && !book.pending &&
         h(
           Form,
           { onSubmit: checkout },
@@ -377,8 +327,8 @@ export let Failed = ({ base }: { base: string }) =>
 
 export let start = async (
   root: Element,
-  { base, drafts, url, remember, go, fetch }:
-    & Pick<Page, 'base' | 'drafts' | 'go'>
+  { base, drafts, url, remember, go, fetch, picker }:
+    & Pick<Page, 'base' | 'drafts' | 'go' | 'picker'>
     & {
       url: URL
       remember: (url: URL) => void
@@ -408,5 +358,8 @@ export let start = async (
   let open = await ask()
   keep(open.book)
   root.replaceChildren()
-  render(h(Write, { base, drafts, open, ask, remember: keep, go }), root)
+  render(
+    h(Write, { base, drafts, open, ask, remember: keep, go, picker }),
+    root,
+  )
 }

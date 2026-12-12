@@ -4,6 +4,7 @@ import { parseHTML } from 'linkedom'
 import { render } from 'preact'
 import type { Author } from './author.ts'
 import { start } from './chat-view.ts'
+import type { photoPicker } from '@yaks/print/photo-client'
 import { site } from './site.ts'
 import { relative } from '@yaks/store/request'
 import { released } from './storefront_fixture.ts'
@@ -34,7 +35,7 @@ let draft: Author = {
   ],
 }
 
-let visit = async (initial: Author = empty) => {
+let visit = async (initial: Author = empty, picker?: typeof photoPicker) => {
   let page = await site(
     relative(new Request(address, { headers: { 'x-yak-app': 'printbound' } })),
     { FILES: released },
@@ -54,6 +55,7 @@ let visit = async (initial: Author = empty) => {
       url,
       base,
       drafts,
+      picker,
       remember: (url) => visits.push(url.href),
       go: (url) => visits.push(url),
       fetch: (target, init) => {
@@ -110,6 +112,8 @@ let visit = async (initial: Author = empty) => {
 test('a visitor develops a draft with Astra, comes back, changes the story and orders from that conversation', async () => {
   using p = await visit()
   equal(p.field('email'), null)
+  equal(p.root.querySelector('[data-photos]'), null)
+  ok(p.root.textContent!.includes('words alone'))
   await p.type('A lost mitten')
   await p.send()
   equal(p.posts[0].get('message'), 'A lost mitten')
@@ -133,21 +137,83 @@ test('a visitor develops a draft with Astra, comes back, changes the story and o
   equal(p.visits.at(-1), checkout)
 })
 
-test('a photo can start the story, only after consent', async () => {
-  using p = await visit()
+test('a photo can start the story after consent and the receipt stays until Astra accepts it', async () => {
+  let references = {
+    draft: crypto.randomUUID(),
+    photos: ['a'.repeat(64)],
+    consent: true as const,
+  }
+  let consent = false
+  let resets = 0
+  let pasted: File[] = []
+  using p = await visit({ ...empty, photosReady: true }, () => ({
+    add(files) {
+      pasted = files
+    },
+    value: () =>
+      consent
+        ? Promise.resolve(references)
+        : Promise.reject(new Error('Please confirm permission.')),
+    reset() {
+      resets++
+      return Promise.resolve()
+    },
+    close() {},
+  }))
   let photo = new File(['image'], 'nell.png', { type: 'image/png' })
-  let photos = p.field('photos')
-  Object.defineProperty(photos, 'files', { value: [photo] })
-  await p.fire(photos, 'change')
+  let message = p.field('message')
+  let paste = new message.ownerDocument.defaultView!.Event('paste', {
+    bubbles: true,
+    cancelable: true,
+  })
+  Object.assign(paste, { clipboardData: { files: [photo] } })
+  message.dispatchEvent(paste)
+  equal(pasted, [photo])
   await p.send()
   equal(p.posts.length, 0)
-  p.field('consent').checked = true
-  await p.fire(p.field('consent'), 'change')
+  ok(p.root.textContent!.includes('confirm permission'))
+  consent = true
+  await p.type('fail')
   await p.send()
-  equal(p.posts[0].get('consent'), 'yes')
-  equal((p.posts[0].get('photos') as File).name, photo.name)
-  equal(p.field('consent'), null)
+  equal(resets, 0)
+  await p.type('')
+  await p.send()
+  equal(resets, 1)
+  equal(Object.fromEntries(p.posts[1]), {
+    message: '',
+    references: JSON.stringify(references),
+  })
   equal(p.root.querySelector('img')!.getAttribute('src'), base + 'photo')
+})
+
+test('a new upload must be sent to Astra before checkout, and a paid book reopens at the order', async () => {
+  {
+    using p = await visit(
+      { ...draft, photosReady: true },
+      (_host, _base, _place, _browser, count) => {
+        equal(count, 2)
+        return {
+          add() {},
+          value: () =>
+            Promise.resolve({
+              draft: crypto.randomUUID(),
+              photos: ['b'.repeat(64)],
+              consent: true,
+            }),
+          close() {},
+          reset: () => Promise.resolve(),
+        }
+      },
+    )
+    await p.send('email')
+    equal(p.posts.length, 0)
+    ok(p.root.textContent!.includes('Send or clear'))
+  }
+  using p = await visit({ ...draft, photosReady: true, locked: true, checkout })
+  equal(p.field('message'), null)
+  equal(p.field('email'), null)
+  equal(p.root.querySelector('[data-photos]'), null)
+  ok(p.root.querySelector(`a[href="${checkout}"]`))
 })
 
 test('a refused message stays in the composer and never becomes an order', async () => {
