@@ -32,23 +32,42 @@ let binding = () => {
   return { ...store, send, ask, upload, image, claim }
 }
 
-test('photo metadata keeps the original size across HTTP without a response body', async () => {
+test('a cold photo HEAD keeps the original size when the transport fetches the body', async () => {
   let order = binding()
   let { attachment } = await order.upload(a)
-  await using server = Deno.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    onListen: () => {},
-  }, (request) =>
-    order.fetch(new URL(request.url).pathname, {
-      method: request.method,
-    }))
-  let photo = `http://127.0.0.1:${server.addr.port}${root}/image/${attachment}`
-  let response = await fetch(photo, { method: 'HEAD' })
-  equal(response.status, 200)
-  equal(response.headers.get('content-length'), String(a.size))
-  equal(response.headers.get('cache-control'), 'private, no-store')
-  equal(await response.text(), '')
+  let lengths = new WeakMap<ReadableStream, number>()
+  let previous = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'FixedLengthStream',
+  )
+  Object.defineProperty(globalThis, 'FixedLengthStream', {
+    configurable: true,
+    value: class extends TransformStream {
+      constructor(size: number) {
+        super()
+        lengths.set(this.readable, size)
+      }
+    },
+  })
+  try {
+    // The edge fills a cold HEAD with GET and derives its content length
+    // from the response body rather than holding the manually set header.
+    let get = await order.send('image/' + attachment)
+    let headers = new Headers(get.headers)
+    headers.delete('content-length')
+    let size = get.body && lengths.get(get.body)
+    if (size != null) headers.set('content-length', String(size))
+    await get.body?.cancel()
+    let head = new Response(null, { status: get.status, headers })
+    equal(head.status, 200)
+    equal(head.headers.get('content-length'), String(a.size))
+    equal(head.headers.get('cache-control'), 'private, no-store')
+    equal(await head.text(), '')
+  } finally {
+    if (previous) {
+      Object.defineProperty(globalThis, 'FixedLengthStream', previous)
+    } else Reflect.deleteProperty(globalThis, 'FixedLengthStream')
+  }
 })
 
 let order = binding()
