@@ -6147,6 +6147,7 @@
             "npm:@jsr/std__assert@1",
             "npm:@pdf-lib/fontkit@1.1.1",
             "npm:@yaks/client@0.2.39",
+            "npm:@yaks/embedding@0.2.39",
             "npm:@yaks/graph@0.2.39",
             "npm:@yaks/host@0.2.39",
             "npm:@yaks/id@0.2.39",

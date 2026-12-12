@@ -599,11 +599,10 @@ declared in the same deploy.
 
 ## Commands the app's models may call (`"model": true`)
 
-`"model": true` offers a command to the app's own models as a tool: when a
-transcript in the app's store asks a model for a turn (see
-[AI Models](/docs/models)), the commands marked this way are the tools it is
-offered, and no others. The model's call runs as the person who asked for the
-turn, limited to what that person could write on the page.
+Mark a command with `"model": true` to let the app's own models call it. For a
+`worker` command, also include its name in `sending.tools` on the turn or
+builder. See
+[Commands a model may call](/docs/models#commands-a-model-may-call).
 
     "set_mood": { "tool": true, "model": true,
                   "description": "Say how the smith feels",

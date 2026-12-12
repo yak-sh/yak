@@ -47,6 +47,29 @@ call to Lulu finds it missing.
 PrintBound answers every door, as its public API. CrayonBloom calls `commands`
 from its own studio and answers only the scheduled steps.
 
+## Story ideas
+
+Any app using `@yaks/print` can offer `spark` without setting up printing. Copy
+the `spark` command from
+[PrintBound’s vocabulary](../../apps/printbound/vocab.json) and route its POST
+to `sparkDoor(request, env.APP)` from `@yaks/print/spark`. For a model turn or
+builder, include `sparkGuide` in the writing instructions and name `spark` in
+`sending.tools`.
+
+1. Call `spark` with `{}` for today's iNaturalist sightings and three random
+   words. Only the date goes to iNaturalist. If sightings are unavailable, the
+   writer still gets the words.
+2. Give `premises` four to eight distinct plots that fit the person, each an
+   anonymous sentence in English. The app embeds them through Workers AI and
+   compares them with familiar stories and earlier choices. Write from the
+   returned `premise`. On `retry`, draw fresh cues and try new plots.
+3. If the author already chose the story, send the summary as `chosen` instead.
+   The app keeps that choice even if another story resembles it.
+
+The app stores the selected sentence and embedding in an editor-only
+`story_premise` row. The command returns only the caller’s own selection. Keep
+names, photos, quotations and private details out of the summaries.
+
 ## Inside
 
 - `./products` (layout.ts): Lulu's print packages as data (trim, bleed, binding,

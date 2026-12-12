@@ -1,6 +1,25 @@
 {
   "$id": "urn:uuid:68fcc93e-f9e5-48b9-b1af-417a8a1a4955",
   "$defs": {
+    "story_premise": {
+      "$id": "urn:uuid:6cdc0fd2-1998-4652-9558-2fa05259faf0",
+      "description": "An anonymous one-sentence plot kept by the app to compare new stories, with its Qwen3 embedding.",
+      "properties": {
+        "text": {
+          "$id": "urn:uuid:96385179-1ae6-417d-8b13-713f7d8c237d",
+          "type": "string"
+        },
+        "vector": {
+          "$id": "urn:uuid:30d4233e-2726-49f6-bd65-1ac4f6b3e25b",
+          "type": "array",
+          "items": { "type": "number" }
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
     "print_commission": {
       "$id": "urn:uuid:334820f6-3d5b-4212-be12-350c572d698f",
       "description": "The paid quote for a book made to order and the prepared edition its buyer accepted for review.",

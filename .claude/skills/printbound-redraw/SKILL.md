@@ -2,8 +2,8 @@
 name: printbound-redraw
 description: >
   Use for PrintBound’s paid custom books (custom_books), including the
-  customer’s one round of small fixes, and for writing picture books,
-  redrawing illustrations or correcting books from send-your-book.
+  customer’s one round of small fixes, PrintBound and CrayonBloom samples,
+  writing picture books, redrawing illustrations or correcting books from send-your-book.
 ---
 
 # Making a picture book
@@ -97,8 +97,10 @@ then uses fresh observations to find a story of its own. Paid books use
 `write` above so their premises stay in the app's private graph.
 
 To see the earlier ideas and today's cues before writing a sample by hand,
-run `deno run -A bin/local-spark.ts`. For a manuscript, the same lookup
-happens inside the writer.
+run `deno run -A bin/local-spark.ts`. Avoid those plots. Give the same command
+a JSON argument with four to eight anonymous sentences in `premises` to pick
+and remember one. For an existing sample, record its summary as `chosen`.
+The manuscript writer below handles both the lookup and the choice.
 
 ```sh
 deno run --allow-read --allow-write="$HOME/.yak/samples" --allow-ffi \

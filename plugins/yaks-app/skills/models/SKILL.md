@@ -706,14 +706,25 @@ has not been accepted for the platform.
 
 ## Commands a model may call
 
-A model may call the app's own commands (see [App Commands](/docs/tools)), but
-only the ones the app marks for it with `"model": true`. Those are the tools it
-is offered, and no others. A call runs as the person who asked for the turn,
-limited to exactly what they could write on the page themselves, and `$session`
-in its template is the transcript the turn is in, which no argument can change.
-What it writes is stamped `created.via` with that transcript, which a page's own
-write never is, so an app can check `created.via` on a row it should trust only
-when its model wrote it.
+Mark an [app command](/docs/tools) with `"model": true` to let a model use it.
+By default the model receives the marked `apply` and `query` commands. Set
+`sending.tools` on a turn or builder to list exactly which marked commands to
+offer. Include a `worker` command by name to let the model call app code.
+
+For example, a story builder with `"sending": { "tools": ["spark"] }` can call
+this command in the app's `vocab.json`.
+
+    "spark": { "tool": true, "model": true,
+               "description": "Suggest a fresh story idea.",
+               "worker": "/service/spark" }
+
+The worker receives a POST with the declared arguments. The caller is the person
+who asked for the turn, or the app for a builder the app runs. The command's
+access floor still applies. The model receives the worker's reply.
+
+In an `apply` or `query` template, `$session` identifies the transcript. An
+`apply` command writes with the caller's permissions and stamps the transcript
+in `created.via`.
 
 ## Who may call a model
 

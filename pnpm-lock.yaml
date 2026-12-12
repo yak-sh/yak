@@ -4772,6 +4772,9 @@ importers:
       '@yaks/client':
         specifier: 0.2.39
         version: link:../client
+      '@yaks/embedding':
+        specifier: 0.2.39
+        version: link:../embedding
       '@yaks/graph':
         specifier: 0.2.39
         version: link:../graph
