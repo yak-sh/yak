@@ -185,6 +185,7 @@ export let RELEASED: Release[] = [
     ],
   },
   ...repoApps('jeff', [
+    'bot',
     'yak-sh-v2',
     'housebook',
     'hypermerge',

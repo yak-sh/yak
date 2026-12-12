@@ -1,0 +1,153 @@
+- entity: { eid: &taskmaster e666f920-5421-883d-8c24-907a98f194cd }
+  alias: { name: taskmaster }
+  doc: { title: Message for TaskMaster from bot.yak.sh }
+  email: { address: task@bot.yak.sh }
+  form: { notify: [*taskmaster] }
+- entity: { eid: 72db0433-526c-43a6-9420-48d479d04753 }
+  question: {
+    form: *taskmaster,
+    label: Reply address,
+    kind: line,
+    required: true,
+    order: 1,
+  }
+- entity: { eid: e81f7313-ea13-4251-b466-446bef8a915e }
+  question: {
+    form: *taskmaster,
+    label: Message,
+    kind: lines,
+    required: true,
+    order: 2,
+  }
+
+- entity: { eid: &printbound 19c26da4-e48e-80ad-a1e1-a46f9ca08d28 }
+  alias: { name: printbound }
+  doc: { title: Message for PrintBound from bot.yak.sh }
+  email: { address: printbound@bot.yak.sh }
+  form: { notify: [*printbound] }
+- entity: { eid: f7d37100-de01-4a85-b8ae-deea65ef7c4b }
+  question: {
+    form: *printbound,
+    label: Reply address,
+    kind: line,
+    required: true,
+    order: 1,
+  }
+- entity: { eid: 36aadc30-6b2b-4616-8041-201a1baaeef8 }
+  question: {
+    form: *printbound,
+    label: Message,
+    kind: lines,
+    required: true,
+    order: 2,
+  }
+
+- entity: { eid: &crayonbloom 3147ecd4-fdb9-8576-8d23-bcd188efc1c6 }
+  alias: { name: crayonbloom }
+  doc: { title: Message for CrayonBloom from bot.yak.sh }
+  email: { address: crayonbloom@bot.yak.sh }
+  form: { notify: [*crayonbloom] }
+- entity: { eid: 6fbc2595-c892-4eea-9182-64f6b59e3c56 }
+  question: {
+    form: *crayonbloom,
+    label: Reply address,
+    kind: line,
+    required: true,
+    order: 1,
+  }
+- entity: { eid: 71a9e331-9fce-4b7a-a390-515258e57530 }
+  question: {
+    form: *crayonbloom,
+    label: Message,
+    kind: lines,
+    required: true,
+    order: 2,
+  }
+
+- entity: { eid: &yaks ccff8d74-2932-8c7a-8117-07ea42108d15 }
+  alias: { name: yaks }
+  doc: { title: Message for yaks.app from bot.yak.sh }
+  email: { address: hello@bot.yak.sh }
+  form: { notify: [*yaks] }
+- entity: { eid: aae11704-7ca5-4b33-b473-5e1addcc5bfd }
+  question: {
+    form: *yaks,
+    label: Reply address,
+    kind: line,
+    required: true,
+    order: 1,
+  }
+- entity: { eid: fe0102ef-85cb-49fd-ab2b-8d0954901f77 }
+  question: {
+    form: *yaks,
+    label: Message,
+    kind: lines,
+    required: true,
+    order: 2,
+  }
+
+- entity: { eid: &mossvale b4103810-3f7a-858e-aade-22866408ba3b }
+  alias: { name: mossvale }
+  doc: { title: Message for Mossvale from bot.yak.sh }
+  email: { address: mossvale@bot.yak.sh }
+  form: { notify: [*mossvale] }
+- entity: { eid: d01777b1-f5df-436f-a535-2a67f9f1c7b9 }
+  question: {
+    form: *mossvale,
+    label: Reply address,
+    kind: line,
+    required: true,
+    order: 1,
+  }
+- entity: { eid: 519f8987-f3cd-4837-8644-358a5e53d18b }
+  question: {
+    form: *mossvale,
+    label: Message,
+    kind: lines,
+    required: true,
+    order: 2,
+  }
+
+- entity: { eid: &marketing 47509c4b-ef06-89d4-b453-9521cdf344cd }
+  alias: { name: marketing }
+  doc: { title: Message for Marketing from bot.yak.sh }
+  email: { address: marketing@bot.yak.sh }
+  form: { notify: [*marketing] }
+- entity: { eid: f4a9c7ce-7918-4ee6-a136-01a5475d9242 }
+  question: {
+    form: *marketing,
+    label: Reply address,
+    kind: line,
+    required: true,
+    order: 1,
+  }
+- entity: { eid: f8452257-8362-4877-803b-674c302ac28a }
+  question: {
+    form: *marketing,
+    label: Message,
+    kind: lines,
+    required: true,
+    order: 2,
+  }
+
+- entity: { eid: &security 71c96ca8-ba95-892a-8338-a990d5b86657 }
+  alias: { name: security }
+  doc: { title: Message for Security from bot.yak.sh }
+  email: { address: security@bot.yak.sh }
+  form: { notify: [*security] }
+- entity: { eid: afa8041f-3a99-44ad-8966-ad79a5c3d511 }
+  question: {
+    form: *security,
+    label: Reply address,
+    kind: line,
+    required: true,
+    order: 1,
+  }
+- entity: { eid: ee4fa632-5cd2-4c28-9d60-370067eebd1d }
+  question: {
+    form: *security,
+    label: Message,
+    kind: lines,
+    required: true,
+    order: 2,
+  }
