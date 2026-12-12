@@ -169,52 +169,55 @@ export type About = {
 }
 
 // Both server-drawn pages and compiled HTML entries share metadata and fonts.
-export let Head: FunctionComponent<About & { data?: unknown }> =
-  ({ base, head, description, path, data }) => {
-    let to = (path = '') => base + path
-    let image = to('og.png')
-    return h(Fragment, {},
-      h('meta', { charset: 'utf-8' }),
-      h('meta', {
-        name: 'viewport',
-        content: 'width=device-width, initial-scale=1',
-      }),
-      h('title', {}, head),
-      description && h('meta', { name: 'description', content: description }),
-      h('link', { rel: 'canonical', href: to(path) }),
-      h('meta', { property: 'og:type', content: 'website' }),
-      h('meta', { property: 'og:site_name', content: 'PrintBound' }),
-      h('meta', { property: 'og:title', content: head }),
-      description &&
-        h('meta', { property: 'og:description', content: description }),
-      h('meta', { property: 'og:url', content: to(path) }),
-      h('meta', { property: 'og:image', content: image }),
-      h('meta', { name: 'twitter:card', content: 'summary_large_image' }),
-      h('meta', { name: 'twitter:image', content: image }),
-      h('meta', { name: 'theme-color', content: '#0d1330' }),
+export let Head: FunctionComponent<About & { data?: unknown }> = (
+  { base, head, description, path, data },
+) => {
+  let to = (path = '') => base + path
+  let image = to('og.png')
+  return h(
+    Fragment,
+    {},
+    h('meta', { charset: 'utf-8' }),
+    h('meta', {
+      name: 'viewport',
+      content: 'width=device-width, initial-scale=1',
+    }),
+    h('title', {}, head),
+    description && h('meta', { name: 'description', content: description }),
+    h('link', { rel: 'canonical', href: to(path) }),
+    h('meta', { property: 'og:type', content: 'website' }),
+    h('meta', { property: 'og:site_name', content: 'PrintBound' }),
+    h('meta', { property: 'og:title', content: head }),
+    description &&
+      h('meta', { property: 'og:description', content: description }),
+    h('meta', { property: 'og:url', content: to(path) }),
+    h('meta', { property: 'og:image', content: image }),
+    h('meta', { name: 'twitter:card', content: 'summary_large_image' }),
+    h('meta', { name: 'twitter:image', content: image }),
+    h('meta', { name: 'theme-color', content: '#0d1330' }),
+    h('link', {
+      rel: 'icon',
+      href: to('favicon.svg'),
+      type: 'image/svg+xml',
+    }),
+    ...['fraunces-latin', 'newsreader-latin'].map((font) =>
       h('link', {
-        rel: 'icon',
-        href: to('favicon.svg'),
-        type: 'image/svg+xml',
-      }),
-      ...['fraunces-latin', 'newsreader-latin'].map((font) =>
-        h('link', {
-          rel: 'preload',
-          href: to(`fonts/${font}.woff2`),
-          as: 'font',
-          type: 'font/woff2',
-          crossorigin: '',
-        })
-      ),
-      styleLinks(to),
-      data
-        ? h('script', {
-          type: 'application/ld+json',
-          dangerouslySetInnerHTML: { __html: JSON.stringify(data) },
-        })
-        : null,
-    )
-  }
+        rel: 'preload',
+        href: to(`fonts/${font}.woff2`),
+        as: 'font',
+        type: 'font/woff2',
+        crossorigin: '',
+      })
+    ),
+    styleLinks(to),
+    data
+      ? h('script', {
+        type: 'application/ld+json',
+        dangerouslySetInnerHTML: { __html: JSON.stringify(data) },
+      })
+      : null,
+  )
+}
 
 /** A whole page: its head, the bar, what it says, the foot. */
 export let Page: FunctionComponent<
@@ -277,9 +280,18 @@ export let framed = (
       '<!--stylesheets-->',
       renderToString(styleLinks((path) => new URL(path, base).href)),
     ),
-    set('<!--mast-->', draw(base, h(Fragment, {},
-      homeHead && h(Skip, { href: '#main' }, 'Skip to content'),
-      h(Top, { base, studio, signIn })))),
+    set(
+      '<!--mast-->',
+      draw(
+        base,
+        h(
+          Fragment,
+          {},
+          homeHead && h(Skip, { href: '#main' }, 'Skip to content'),
+          h(Top, { base, studio, signIn }),
+        ),
+      ),
+    ),
     set('<!--main-->', main),
     set('<!--foot-->', draw(base, h(Bottom, { base }))),
   ].reduce((page, fill) => fill(page), file)

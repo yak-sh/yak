@@ -915,4 +915,6 @@ a:hover {
 }
 
 /* In-page setup links should land with the step below the sticky mast. */
-.Reading :is(h2,h3)[id] { scroll-margin-top: calc(var(--mast) + 1rem); }
+.Reading :is(h2,h3)[id] {
+  scroll-margin-top: calc(var(--mast) + 1rem);
+}

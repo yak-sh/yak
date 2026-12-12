@@ -97,10 +97,11 @@ let answers: Record<
   ) => Response | Promise<Response>
 > = {
   // Give the storefront the same compiled upload script as send-your-book.
-  '': (files, base) => filed(files, base, 'home.html', {
-    homeHead: draw(base, h(HomeHead, { base })),
-    main: draw(base, h(Home, { base })),
-  }),
+  '': (files, base) =>
+    filed(files, base, 'home.html', {
+      homeHead: draw(base, h(HomeHead, { base })),
+      main: draw(base, h(Home, { base })),
+    }),
   studio: (files, base, request) =>
     filed(files, base, 'studio.html', {
       studio: true,
