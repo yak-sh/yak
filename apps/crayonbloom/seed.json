@@ -288,6 +288,62 @@
   },
   {
     "entity": {
+      "eid": "e4248740-3fc6-43b1-a402-d40dbbbb5279"
+    },
+    "doc": {
+      "title": "Draw an unrelated style swatch",
+      "body": "The first story in a style asks once for a wordless example shared across books. Its prompt comes from the style library alone."
+    },
+    "content": {
+      "body": "$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst"
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "medium",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$s .coloring_style, swatch.prompt=$prompt, swatch.attempt=$attempt",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "27ae7e94-beb7-4bf6-bc8a-09415f59649d"
+    },
+    "doc": {
+      "title": "Draw a story page from the swatch and character sheet",
+      "body": "Every scene draws independently from the same two references."
+    },
+    "content": {
+      "body": "Image 1 ($swatch) shows the linework. Image 2 ($sheet) is the character sheet.\n\n$prompt"
+    },
+    "using": {
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst"
+    },
+    "sending": {
+      "input": {
+        "size": "2400x3040",
+        "quality": "medium",
+        "output_format": "png"
+      }
+    },
+    "builder": {
+      "query": "$t .drawing.prompt=$prompt, drawing.input=$input, drawing.attempt=$attempt, drawing_sheet.input=$si, drawing_anchor.style=$style, coloring_page.book=$book; $b .entity.eid=$book, character_art.blob=$sheet, character_art.input=$si; $build .build.for=$style, build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279; $sample .built.build=$build, built.current=true, built.artifact=$swatch",
+      "to": "5663fa91-2d32-8dd0-82d1-95402b2e82c4",
+      "immediate": true
+    }
+  },
+  {
+    "entity": {
       "eid": "362cd6e3-f090-4742-9e96-4c87a0b08b9d"
     },
     "doc": {

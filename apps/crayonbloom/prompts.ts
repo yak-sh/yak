@@ -1,3 +1,4 @@
+import { references } from '@yaks/print/illustration'
 import text from './prompt-text.json' with { type: 'json' }
 import type { Book, Page, Style } from './model.ts'
 let age: Record<string, string> = {
@@ -10,12 +11,12 @@ let age: Record<string, string> = {
   '13+':
     'Sophisticated coloring page for ages 13+ with fine linework, dense patterns, and intricate detailed compositions',
 }
-let styleText = (style: Style, character = false) =>
-  [text.STYLE, style.prompt_modifier, character ? style.subject_portrayal : '']
+let styleText = (style: Style) =>
+  [text.STYLE, style.prompt_modifier, style.subject_portrayal]
     .filter(Boolean).join(' ')
 export let characterPrompt = (book: Book, style: Style) =>
   [
-    styleText(style, true),
+    styleText(style),
     `Reference sheet of the main recurring characters. ${
       book.coloring_book.character || book.coloring_book.prompt
     }. ${
@@ -26,30 +27,48 @@ export let characterPrompt = (book: Book, style: Style) =>
     } Show each character full-body, front view, neutral pose, clearly separated on one white page.`,
     text.SHEET_NO_TEXT,
   ].join('\n\n')
-export let pagePrompt = (
-  book: Book,
-  page: Page,
-  style: Style,
-  prior: boolean,
-) =>
-  [
-    styleText(style),
+let emphasis = [
+  'Show the action through weight and balance and where the character looks.',
+  'Catch the reaction in the eyes, brows and mouth, and a change of posture.',
+  'Show how the whole body moves, from the tilt of the head to the feet.',
+]
+
+export let pagePrompt = (book: Book, page: Page, style: Style) => {
+  let { character, prompt, personalization } = book.coloring_book
+  let { position, prompt: scene } = page.coloring_page
+  return [
+    text.STYLE,
     [
       text.PRINTED_PAGE,
       style.edge_direction,
       style.edge_direction ? text.UNLETTERED_PAGE : '',
     ].filter(Boolean).join(' '),
     age[book.coloring_book.age] ?? age['4-8'],
+    references,
     text.CHARACTER_SHEET_ANCHOR,
-    prior ? text.PRIOR_PAGE_ANCHOR : '',
-    `Draw a new scene: ${page.coloring_page.prompt}. Keep recurring characters true to Image 1.`,
+    `For the characters present, keep these details. ${character || prompt}`,
+    personalization && `The story’s star is named ${personalization}.`,
+    `Draw only this moment on page ${position}. ${scene}`,
+    'Let the action decide each expression and pose. Avoid the neutral stance or default smile on the sheet.',
+    emphasis[(position - 1) % emphasis.length],
     text.SUBORDINATE_DETAIL,
   ].filter(Boolean).join('\n\n')
+}
+
+let standalone = (style: Style, audience: string, scene: string) =>
+  [
+    styleText(style),
+    text.PRINTED_PAGE,
+    age[audience] ?? age['4-8'],
+    `Draw one self-contained coloring page for: ${scene}`,
+  ].join('\n\n')
 
 export let singlePrompt = (book: Book, page: Page, style: Style) =>
-  [
-    styleText(style, true),
-    text.PRINTED_PAGE,
-    age[book.coloring_book.age] ?? age['4-8'],
-    `Draw one self-contained coloring page for: ${page.coloring_page.prompt}`,
-  ].join('\n\n')
+  standalone(style, book.coloring_book.age, page.coloring_page.prompt)
+
+export let swatchPrompt = (style: Style) =>
+  standalone(
+    style,
+    '4-8',
+    'a lighthouse keeper tuning a radio in a lighthouse. Draw no words or letters.',
+  )

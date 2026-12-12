@@ -100,6 +100,7 @@ export let memory = (manifest: VocabDoc) => {
       type: 'object',
       properties: {
         builder: { type: 'string', ref: 'entity' },
+        variant: { type: 'string' },
         for: { type: 'string', ref: 'entity' },
         inputs: { type: 'string' },
         stale: { type: 'boolean' },

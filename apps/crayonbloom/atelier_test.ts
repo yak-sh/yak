@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
 import { type Bundle, sha256 } from '@yaks/graph'
+import { render } from '@yaks/builders/model'
 import { selected } from '@yaks/builders'
 import manifest from './vocab.json' with { type: 'json' }
 import seed from './seed.json' with { type: 'json' }
@@ -27,13 +28,16 @@ let input = {
   mode: 'story',
 }
 // The drawing builders in seed.json.
-let builders = (seed as Bundle[]).filter((row) =>
-  String((row.builder as { query?: string } | undefined)?.query)
-    .includes('.drawing.prompt')
-)
+let builders = (seed as Bundle[]).filter((row) => {
+  let query = String((row.builder as { query?: string } | undefined)?.query)
+  return query.includes('.drawing.prompt') || query.includes('swatch.prompt')
+})
+let swatch = builders.find((row) =>
+  String((row.builder as { query: string }).query).includes('swatch.prompt')
+)!
 let fixture = async (preview = false) => {
   let { db, g } = memory(manifest)
-  await db.apply([{
+  await db.apply([{ entity: swatch.entity }, {
     entity: { eid: style },
     doc: { title: 'Woodcut' },
     coloring_style: {
@@ -61,16 +65,32 @@ let fixture = async (preview = false) => {
       }
       : {},
   }
-  // What each drawing builder would draw now, by its title: the rows each
-  // build is for.
-  let asked = async () =>
-    Object.fromEntries(
-      await Promise.all(builders.map(async (builder) => [
-        (builder.doc as { title: string }).title,
-        (await g.storage.tx((tx) => selected(tx, builder, g.vocab)))
-          .map(({ binding }) => binding.entities[0]),
-      ])),
-    ) as Record<string, string[]>
+  // Resolve the templates and bindings the image model would see.
+  let requests = async () =>
+    (await Promise.all(builders.map(async (builder) => {
+      let matches = await g.storage.tx((tx) => selected(tx, builder, g.vocab))
+      return matches.map(({ binding }) => ({
+        target: binding.entities[0],
+        prompt: render((builder.content as { body: string }).body, binding),
+        attempt: binding.vars.attempt,
+      }))
+    }))).flat()
+  let asked = async () => (await requests()).map((r) => r.target)
+  let sample = async (failed = false) => {
+    let build = crypto.randomUUID(), artifact = sha256('style image')
+    await db.apply([
+      {
+        entity: { eid: build },
+        build: { for: style, builder: swatch.entity.eid, variant: 'main' },
+        ...failed ? { failed: { reason: 'timeout' } } : {},
+      },
+      ...failed ? [] : [{
+        entity: { eid: crypto.randomUUID() },
+        built: { build, artifact, current: true },
+      }],
+    ])
+    return artifact
+  }
   // The model's image for a row, written as the builders write a take; the
   // drawing_drawn rule asks the worker to keep it, as `keep` here does.
   let bytes = new Map<string, string>()
@@ -83,12 +103,12 @@ let fixture = async (preview = false) => {
       })
     },
   }
-  let drawn = async (target: string, inputs = 'now') => {
+  let drawn = async (target: string, inputs = 'now', stale = false) => {
     let art = sha256(target + inputs), build = crypto.randomUUID()
     let take = crypto.randomUUID()
     bytes.set(art, art)
     await db.apply([
-      { entity: { eid: build }, build: { for: target, inputs: 'now' } },
+      { entity: { eid: build }, build: { for: target, inputs: 'now', stale } },
       { entity: { eid: take }, built: { build, artifact: art, inputs } },
     ])
     let [call] = await db.query(`.call.source=${take}&?call`)
@@ -101,7 +121,17 @@ let fixture = async (preview = false) => {
       build: { for: target, inputs: 'now' },
       failed: { reason },
     }])
-  return { db, g, io, asked, drawn, failed, desk: atelier(db, io) }
+  return {
+    db,
+    g,
+    io,
+    asked,
+    requests,
+    sample,
+    drawn,
+    failed,
+    desk: atelier(db, io),
+  }
 }
 let ids = (rows: { entity: { eid: string } }[]) => rows.map((r) => r.entity.eid)
 
@@ -200,29 +230,96 @@ test('the personal shelf restores unopened guest books from vouched prior browse
   )
 })
 
-test('a story draws its character sheet, then its first page from the sheet, then every later page beside the first', async () => {
+test('every scene draws independently with the same style and card, including on retry', async () => {
   let f = await fixture(), book = await f.desk.save(input, alice)
   let pages = await f.desk.outline(book.entity.eid, alice)
   let { book: asked } = await f.desk.draw(book.entity.eid, alice)
   assertEquals(asked.page_drawing, true)
-  let titles = Object.keys(await f.asked())
-  let [plain, sheet, beside] = titles
-  assertEquals(await f.asked(), {
-    [plain]: [book.entity.eid],
-    [sheet]: [],
-    [beside]: [],
-  })
+  assertEquals(await f.asked(), [book.entity.eid, style])
   assertEquals(await f.drawn(book.entity.eid), { kept: true })
-  assertEquals((await f.asked())[sheet], [pages[0].entity.eid])
-  await f.drawn(pages[0].entity.eid)
-  assertEquals((await f.asked())[beside], ids(pages.slice(1)))
-  for (let page of pages.slice(1)) await f.drawn(page.entity.eid)
+  assertEquals(await f.asked(), [book.entity.eid, style])
+  let reference = await f.sample()
+  let card = (await f.desk.owned(book.entity.eid, alice)).character_art!.blob
+  let scenes = async () =>
+    (await f.requests()).filter((r) =>
+      pages.some((page) => page.entity.eid == r.target)
+    )
+  let drawn = await scenes()
+  assertEquals(drawn.length, pages.length)
+  for (let page of pages) {
+    let prompt = drawn.find((r) => r.target == page.entity.eid)!.prompt
+    assertEquals(prompt.match(/[a-f0-9]{64}/g), [reference, card])
+    assert(prompt.includes(input.character))
+    assert(prompt.includes(page.coloring_page.prompt))
+    await f.drawn(page.entity.eid)
+  }
   let done = await f.desk.draw(book.entity.eid, alice)
   assertEquals(done.complete, true)
   assertEquals(
     done.pages.map((p) => p.artwork?.input),
     done.pages.map((p) => fingerprint(done.book, p)),
   )
+  await f.desk.retry(book.entity.eid, pages[0].entity.eid, alice)
+  await f.desk.draw(book.entity.eid, alice)
+  assertEquals(await scenes(), drawn)
+})
+
+test('two books share a style example containing no customer details', async () => {
+  let f = await fixture()
+  for (let owner of [alice, bob]) {
+    let book = await f.desk.save(input, owner)
+    await f.desk.outline(book.entity.eid, owner)
+    await f.desk.draw(book.entity.eid, owner)
+  }
+  let samples = (await f.requests()).filter((r) => r.target == style)
+  assertEquals(samples.length, 1)
+  assertEquals(samples[0].attempt, 0)
+  assert(!samples[0].prompt.includes('Ada'))
+})
+
+test('a failed style example can be retried from a waiting page', async () => {
+  let f = await fixture(), book = await f.desk.save(input, alice)
+  await f.desk.outline(book.entity.eid, alice)
+  await f.desk.draw(book.entity.eid, alice)
+  await f.sample(true)
+  let [page] = await f.desk.pages(book)
+  assert(page.page_failed)
+  await f.desk.retry(book.entity.eid, page.entity.eid, alice)
+  await f.desk.draw(book.entity.eid, alice)
+  assertEquals((await f.requests()).find((r) => r.target == style)?.attempt, 1)
+})
+
+test('an older story keeps active drawings and can recover when its first page fails', async () => {
+  let f = await fixture(), book = await f.desk.save(input, alice)
+  let pages = await f.desk.outline(book.entity.eid, alice)
+  let first = pages[0], sheet = fingerprint(book)
+  await f.db.apply([
+    {
+      entity: book.entity,
+      character_art: { input: sheet, blob: sha256('original card') },
+    },
+    ...pages.map((page) => ({
+      entity: page.entity,
+      drawing: {
+        prompt: page.coloring_page.prompt,
+        input: fingerprint(book, page),
+        attempt: 0,
+      },
+      drawing_sheet: { input: sheet },
+      drawing_anchor: page === first
+        ? null
+        : { page: first.entity.eid, input: fingerprint(book, first) },
+    })),
+  ])
+  await f.desk.draw(book.entity.eid, alice)
+  assertEquals(await f.asked(), [first.entity.eid])
+  await f.failed(first.entity.eid, 'timeout')
+  let [, waiting] = await f.desk.pages(book)
+  assert(waiting.page_failed?.message.includes('Page 1'))
+  await f.desk.retry(book.entity.eid, first.entity.eid, alice)
+  await f.desk.draw(book.entity.eid, alice)
+  await f.sample()
+  assertEquals((await f.asked()).sort(), [style, ...ids(pages)].sort())
 })
 
 test('a take answering what a page said before an edit is kept as history only', async () => {
@@ -230,10 +327,13 @@ test('a take answering what a page said before an edit is kept as history only',
   let [page] = await f.desk.outline(book.entity.eid, alice)
   await f.desk.draw(book.entity.eid, alice)
   assertEquals(await f.drawn(page.entity.eid, 'before'), { superseded: true })
+  assertEquals(await f.drawn(page.entity.eid, 'now', true), {
+    superseded: true,
+  })
   assertEquals((await f.desk.pages(book))[0].artwork, undefined)
 })
 
-test("a failed drawing says so in the parent's words, the pages waiting on it say so, and a redraw asks for a new attempt", async () => {
+test("a failed drawing says so in the parent's words, other pages still draw, and a redraw asks for a new attempt", async () => {
   let f = await fixture(), book = await f.desk.save(input, alice)
   let pages = await f.desk.outline(book.entity.eid, alice)
   await f.desk.draw(book.entity.eid, alice)
@@ -247,10 +347,8 @@ test("a failed drawing says so in the parent's words, the pages waiting on it sa
     first.page_failed?.message,
     'This drawing did not finish. Redraw it; your other pages are kept.',
   )
-  assertEquals(
-    second.page_failed?.message,
-    'Page 1 could not be drawn; redraw it first.',
-  )
+  assertEquals(second.page_drawing, true)
+  assertEquals(second.page_failed, undefined)
   await f.desk.retry(book.entity.eid, pages[0].entity.eid, alice)
   let { pages: redrawn } = await f.desk.draw(book.entity.eid, alice)
   assertEquals(redrawn[0].drawing?.input, fingerprint(book, redrawn[0]))
@@ -261,8 +359,7 @@ test('a free page is drawn alone, without a character sheet', async () => {
     book = await f.desk.save({ ...input, mode: 'free' }, alice)
   let [page] = await f.desk.outline(book.entity.eid, alice)
   await f.desk.draw(book.entity.eid, alice)
-  let [plain] = Object.values(await f.asked())
-  assertEquals(plain, [page.entity.eid])
+  assertEquals(await f.asked(), [page.entity.eid])
 })
 
 test('reordering pages preserves their completed artwork and only changes print order', async () => {
@@ -303,5 +400,5 @@ test('a puzzle-only book completes without requesting a character image', async 
   let result = await f.desk.draw(row.entity.eid, alice)
   assertEquals(result.complete, true)
   assertEquals((result.book as Book).drawing, undefined)
-  assertEquals(Object.values(await f.asked()).flat(), [])
+  assertEquals(await f.asked(), [])
 })

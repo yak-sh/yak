@@ -1,6 +1,7 @@
 // A story suggested from the parent's idea. The studio saves what it asks
 // as the book's `story_request`; the app's story builder (seed.json) writes
 // the model's suggestion as its take, and the next read lays it out as pages.
+import { scene } from '@yaks/print/illustration'
 import { type Bundle, sha256 } from '@yaks/graph'
 import { Refusal, type Store, was } from '@yaks/store'
 import type { Runtime } from './generation.ts'
@@ -33,7 +34,7 @@ let prompt = (book: Book, style: Record<string, unknown>) =>
     style.prompt_modifier ?? ''
   }. Available visual motifs: ${
     style.motif_vocabulary ?? ''
-  }. Make six varied scenes forming a complete story: for each page, a specific new visual scene with its camera angle and composition, and one short sentence of the story. Give a consistent appearance reference brief for the main characters. Respect the parent's content and style. Do not infer personal details they did not supply.`
+  }. Make six varied scenes forming a complete story: for each page, a specific new visual scene with its camera angle and composition, and one short sentence of the story. ${scene} In the character brief, list each recurring character's fixed features, outfit and exceptions. Respect the parent's content and style. Do not infer personal details they did not supply.`
 let fixture = (book: Book): Story => ({
   character: book.coloring_book.character || book.coloring_book.prompt,
   pages: [1, 2, 3, 4].map((n) => ({

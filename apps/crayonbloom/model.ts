@@ -29,7 +29,7 @@ export type Book = Bundle & Drawn & {
   book_print_receipt?: { receipt: Record<string, unknown> }
 }
 export type Page = Bundle & Drawn & {
-  drawing_anchor?: { page: string; input: string }
+  drawing_anchor?: { style?: string; page?: string; input?: string }
   coloring_page: {
     book: string
     position: number

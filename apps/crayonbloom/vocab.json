@@ -102,7 +102,7 @@
       "type": "object"
     },
     "character_art": {
-      "description": "The selected character sheet used as the first image reference for every scene.",
+      "description": "The selected character sheet used as the identity reference for every scene.",
       "properties": {
         "blob": {
           "type": "string"
@@ -136,6 +136,19 @@
         }
       }
     },
+    "swatch": {
+      "component": true,
+      "type": "object",
+      "description": "A style’s wordless drawing example. Its builder keeps one image per style for all books.",
+      "properties": {
+        "prompt": {
+          "type": "string"
+        },
+        "attempt": {
+          "type": "number"
+        }
+      }
+    },
     "drawing_sheet": {
       "component": true,
       "type": "object",
@@ -149,8 +162,13 @@
     "drawing_anchor": {
       "component": true,
       "type": "object",
-      "description": "A page drawn beside the book's first drawn page, for appearance only, once that page's art for this input is drawn.",
+      "description": "A page’s style reference. Older drawings use the first page and its input instead.",
       "properties": {
+        "style": {
+          "type": "string",
+          "ref": "coloring_style",
+          "death": "detach"
+        },
         "page": {
           "type": "string",
           "ref": "coloring_page",
@@ -471,7 +489,7 @@
           "items": {
             "type": "string"
           },
-          "description": "The story, one paragraph a page, each a scene to draw"
+          "description": "The story, one paragraph a page. Vary how the characters move, what they look at and how they feel as the story unfolds."
         },
         "age": {
           "type": "string",
@@ -489,7 +507,7 @@
         },
         "character": {
           "type": "string",
-          "description": "How the main character looks, kept the same on every page"
+          "description": "Describe each recurring character’s fixed features and clothing. Spell out details that distinguish one character from another."
         },
         "name": {
           "type": "string",

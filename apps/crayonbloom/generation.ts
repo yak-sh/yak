@@ -77,8 +77,10 @@ export let keep = async (db: Store, app: Binding, take: string) => {
   let [build] = built?.artifact
     ? await db.query(`.entity.eid=${built.build}&?build`)
     : []
-  let made = build?.build as { for: string; inputs?: string } | undefined
-  if (!built?.artifact || !made || made.inputs !== built.inputs) {
+  let made = build?.build as
+    | { for: string; inputs?: string; stale?: boolean }
+    | undefined
+  if (!built?.artifact || !made || made.stale || made.inputs !== built.inputs) {
     return { superseded: true }
   }
   let [target] = await db.query(

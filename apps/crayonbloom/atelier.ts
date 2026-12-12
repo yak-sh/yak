@@ -13,7 +13,12 @@ import {
   storyPages,
   type Style,
 } from './model.ts'
-import { characterPrompt, pagePrompt, singlePrompt } from './prompts.ts'
+import {
+  characterPrompt,
+  pagePrompt,
+  singlePrompt,
+  swatchPrompt,
+} from './prompts.ts'
 import { profile } from './puzzles.ts'
 
 export type AtelierIO = {
@@ -45,6 +50,15 @@ let inputOf = (book: Book, row: Book | Page) =>
   'coloring_page' in row ? fingerprint(book, row as Page) : fingerprint(book)
 let artOf = (row: Book | Page) =>
   'coloring_page' in row ? (row as Page).artwork : (row as Book).character_art
+// This builder runs once per library style. A second parent using the same
+// style never puts their book or their character sheet in the shared drawing.
+let swatchFailed = async (db: Store, style: string) => {
+  let failed = await db.query(
+    `.build.for=${style}&.build.builder=e4248740-3fc6-43b1-a402-d40dbbbb5279&.build.variant=main&.failed&?build`,
+  )
+  return failed.some((row) => !(row.build as { stale?: boolean }).stale)
+}
+
 export let atelier = (db: Store, io: AtelierIO) => {
   let owned = async (id: unknown, caller: Who): Promise<Book> => {
     let [row] = await db.query(
@@ -101,11 +115,25 @@ export let atelier = (db: Store, io: AtelierIO) => {
       ) as Page[],
     )
     await stood(book, all)
+    let waiting = all.filter((p) => p.page_drawing)
+    let missing = waiting.some((p) => p.drawing_anchor?.style) &&
+      await swatchFailed(db, book.coloring_book.style)
     // A page waiting on art that could not be drawn says so.
-    for (let page of all.filter((p) => p.page_drawing)) {
+    for (let page of waiting) {
       let anchor = all.find((p) => p.entity.eid === page.drawing_anchor?.page)
+      // A retry changes the old first page's fingerprint. A dependent
+      // waiting for the previous input is now ready for a fresh draw.
+      if (
+        page.drawing_anchor?.input &&
+        (!anchor || fingerprint(book, anchor) !== page.drawing_anchor.input)
+      ) {
+        delete page.page_drawing
+        continue
+      }
       let waits = anchor?.page_failed
         ? `Page ${anchor.coloring_page.position} could not be drawn; redraw it first.`
+        : page.drawing_anchor?.style && missing
+        ? 'The style sample could not be drawn. Redraw this page to try again.'
         : page.drawing_sheet && book.page_failed
         ? 'The character sheet could not be drawn; retry it first.'
         : ''
@@ -121,17 +149,18 @@ export let atelier = (db: Store, io: AtelierIO) => {
     if (!page) throw new Refusal('That page is not available.', 403)
     return page
   }
-  let style = async (book: Book): Promise<Style> => {
+  let style = async (book: Book) => {
     let [row] = await db.query(
       `.entity.eid=${
         identifier(book.coloring_book.style)
-      }&?coloring_style&?doc`,
+      }&?coloring_style&?doc&?swatch`,
     )
     if (!row?.coloring_style) throw new Refusal('Choose an art style.')
-    return {
+    let look = {
       ...(row.coloring_style as Style),
       name: String((row.doc as { title: string }).title),
     }
+    return { look, swatch: row.swatch as { attempt: number } | undefined }
   }
   return {
     owned,
@@ -327,15 +356,14 @@ export let atelier = (db: Store, io: AtelierIO) => {
     },
     /** Ask for every page not yet drawn for what it says now: puzzles are
      * laid out here, and each drawing is saved where the app's drawing
-     * builders (seed.json) draw it, a story's pages once its character sheet
-     * is drawn and each later page beside the first. */
+     * builders (seed.json) draw it. Story pages wait for their two references. */
     async draw(id: unknown, caller: Who) {
       let book = await owned(id, caller), all = await pages(book)
       if (complete(book, all)) return { book, pages: all, complete: true }
-      let look = await style(book),
+      let { look, swatch } = await style(book),
         story = book.coloring_book.mode !== 'free',
-        scenes = all.filter((p) => !p.coloring_page.activity),
-        [first] = scenes,
+        pending = all.filter((p) => !current(book, p) && !p.page_drawing),
+        scenes = pending.filter((p) => !p.coloring_page.activity),
         sheet = fingerprint(book),
         changes: Bundle[] = []
       let ask = async (
@@ -357,7 +385,7 @@ export let atelier = (db: Store, io: AtelierIO) => {
           $was: was(row, [name]),
         })
       }
-      for (let page of all.filter((p) => !current(book, p))) {
+      for (let page of pending) {
         if (page.coloring_page.activity) {
           let art = await io.puzzle(
             page.coloring_page.activity,
@@ -371,21 +399,36 @@ export let atelier = (db: Store, io: AtelierIO) => {
             $was: was(page, ['coloring_page']),
           })
         } else if (!story) {
-          await ask(page, singlePrompt(book, page, look))
+          await ask(page, singlePrompt(book, page, look), {
+            drawing_sheet: null,
+            drawing_anchor: null,
+          })
         } else {
-          let anchored = page !== first
-          await ask(page, pagePrompt(book, page, look, anchored), {
+          await ask(page, pagePrompt(book, page, look), {
             drawing_sheet: { input: sheet },
-            drawing_anchor: anchored
-              ? { page: first.entity.eid, input: fingerprint(book, first) }
-              : null,
+            drawing_anchor: {
+              style: book.coloring_book.style,
+              page: null,
+              input: null,
+            },
           })
         }
       }
-      if (
-        story && scenes.some((p) => !current(book, p)) &&
-        book.character_art?.input !== sheet
-      ) await ask(book, characterPrompt(book, look))
+      if (story && scenes.length) {
+        let eid = book.coloring_book.style
+        if (!io.preview && (!swatch || await swatchFailed(db, eid))) {
+          changes.push({
+            entity: { eid },
+            swatch: {
+              prompt: swatchPrompt(look),
+              attempt: (swatch?.attempt ?? -1) + 1,
+            },
+          })
+        }
+        if (book.character_art?.input !== sheet && !book.page_drawing) {
+          await ask(book, characterPrompt(book, look))
+        }
+      }
       if (changes.length) await db.apply(changes)
       book = await owned(id, caller)
       all = await pages(book)

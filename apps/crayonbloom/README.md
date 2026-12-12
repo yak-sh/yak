@@ -62,13 +62,17 @@ The pictures and story suggestions are builders in `seed.json` (@yaks/builders),
 so the platform runs, retries and records every model call:
 
 - Pressing Draw saves a `drawing{prompt, input, attempt}` on the book and each
-  page not yet drawn for what it says now; puzzles are laid out at once. "Draw a
-  page or a character sheet" draws a book's sheet and a single page; "Draw a
-  story page from its character sheet" draws a story's first page once the sheet
-  for the same story is drawn (`drawing_sheet`); "Draw a story page beside the
-  first page" draws each later page once the first is drawn too
-  (`drawing_anchor`). Each template names its reference images, which the model
-  builder sends as pixels.
+  page still needed. Puzzles are laid out at once. Single pages draw alone.
+- Stories use the
+  [shared illustration guide](../../packages/print/illustration.ts). The first
+  story in each library style requests a wordless example
+  (`swatch{prompt, attempt}`) on that style. Only the library prompt goes into
+  this shared image. The book keeps its own character sheet. Every scene draws
+  independently from the style sample (`drawing_anchor.style`) and that sheet
+  (`drawing_sheet.input`), in that order. Redraws reuse both originals.
+- Older requests keep their first-page reference until they finish. Their two
+  builders select only pages without a style reference. Redrawing a page moves
+  it and any scenes still waiting for its old input onto the shared sample.
 - The `drawing_drawn` rule asks the `coloring_keep` command to keep each image a
   builder answers as the page's `artwork` or the book's `character_art`, for the
   book's customer. Whether a page is drawing or failed is read off its build;
@@ -77,8 +81,8 @@ so the platform runs, retries and records every model call:
   story" builder answers a `story_suggestion`, which the studio's next read lays
   out as pages, unless the parent edited the idea or story meanwhile.
 
-A store is seeded once, so an existing store gets a new builder row by
-`yak admin apply`.
+The two new builders have their own IDs. Older stories keep their existing
+builder bindings when an app release adds the new seed rows.
 
 ## Running it
 
