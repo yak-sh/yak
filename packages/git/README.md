@@ -231,11 +231,21 @@ answer for are `warn`, and a run with nothing to report still answers. It
 enforces nothing: a document whose code moved is work somebody has to do, not a
 transaction to reject.
 
+A landing says which citations it moved. Once its commits are pushed, the `land`
+tool asks the same question of every citation of a file those commits changed,
+and its answer ends with each one a landed commit moved: the document that
+cites, the place, and the commits. The agent that changed the code reads it
+there and updates the document. Nothing is written for it, so `check` stays the
+one account of what is stale, and a failure reading the citations goes to the
+host's `report` without touching the landing.
+
 `verify` writes `verified{}` and, for a file of a repository, a place in one or
 a symbol, `revision{commit}` for the commit the checkout is on; it refuses a
 file of another repository than the checkout's. For another entity it records
 `cites.hash` from the cited content. The mark is written empty because `at`,
-`by` and `via` are the graph's to stamp.
+`by` and `via` are the graph's to stamp. Verify a citation from the commit that
+landed: a revision on a branch a landing rebased reads the rebased copies of its
+own commits as later changes.
 
 Load the components beside the packages whose mechanisms and words they use:
 

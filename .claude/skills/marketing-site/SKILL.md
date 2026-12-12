@@ -215,7 +215,10 @@ something, open the code or the guide page that says it does (M-37958). Leave
 out what's planned and what's half true. A number on the page is read from the
 code, and a test holds the page to it (yaks.app: `workers/yak/site_test.ts`
 against `@yaks/platform/plans`). A number that nothing pins, such as a fee that is a
-setting, either comes from the code at serve time or stays off the page.
+setting, either comes from the code at serve time or stays off the page. As
+you check a claim, cite the code it rests on and verify the citation
+(`writing-documentation`, Cite what you checked), so a change to that code
+names the page.
 
 **Read it cold before it ships.** Give the page's text, first screen alone
 and then the rest, to readers who know nothing: small-model subagents told

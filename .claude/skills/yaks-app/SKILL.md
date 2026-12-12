@@ -36,6 +36,17 @@ packages/admin/forward.ts, and the root-owned forwarder that runs that file is
 not replaced by `yak land` or a restart: reinstall it as packages/admin/README.md
 says, or the tool answers `403 Choose a platform control door`.
 
+The guide (`workers/yak/public/docs/`) is the one account of what yaks.app can
+do: Operators, a person's own assistant and our reviewers learn the platform
+from it and nothing else. So a change that alters what yaks.app or a yaks app
+can do (a tool, an ability, a limit, a price, something it stops doing)
+changes the guide page that covers it in the same commit, including any line
+that says it can't. Grep `public/docs` for the feature's words, its tool names
+and "not supported" to find those lines, and cite the code behind each line
+you write or check (`writing-documentation`, Cite what you checked). When
+`yak land` answers with documents citing code the landing changed, update
+them before you finish.
+
 Every person's apps run here: their recipe boxes and trip plans, their sign-ins,
 the message they haven't sent yet. Every commit on main reaches all of them
 within minutes, and nothing stands in between. A change that is merely wrong on

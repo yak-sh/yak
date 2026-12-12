@@ -10,10 +10,11 @@ import { type Bundle, type Graph, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadTools } from '@yaks/graph/tools'
 import { docDoc } from '@yaks/doc'
-import { edgeDoc, edgeKeywords } from '@yaks/edge'
+import { edgeDoc, edgeEid, edgeKeywords, edges } from '@yaks/edge'
 import { fileDoc } from '@yaks/file/vocab'
+import { fileOf } from '@yaks/file'
 import { content, kernel, kernelDoc } from '@yaks/kernel'
-import { keyDoc, keyKeywords } from '@yaks/key'
+import { keyDoc, keyKeywords, keys } from '@yaks/key'
 import { machineDoc } from '@yaks/machine/vocab'
 import { loadVocab } from '@yaks/vocab'
 import { idKeywords } from '@yaks/id'
@@ -23,6 +24,7 @@ import { landing, runs } from './tools.ts'
 import { land, type Run } from './land.ts'
 import { runner, toolsDoc } from '@yaks/tools'
 import { faulted, toolEid } from '@yaks/tools/result'
+import { localFilesystem, locate, repositoryEid } from './host.ts'
 
 let tools = runs()
 let vocab = loadVocab(
@@ -370,4 +372,85 @@ test('a landing records each commit it landed, on the task its first line names,
     actor.via,
     actor.via,
   ])
+})
+
+// A throwaway repository holding `a.md` and `src/db.ts`, each with a commit of
+// its own, and a graph that knows this computer: what a landing reads.
+let checkout = async () => {
+  let dir = await Deno.realPath(await Deno.makeTempDir({ prefix: 'cites-' }))
+  let git = async (...args: string[]) =>
+    new TextDecoder().decode(
+      (await new Deno.Command('git', {
+        args: ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+        cwd: dir,
+      }).output()).stdout,
+    ).trim()
+  let commit = async (path: string, text: string) => {
+    await Deno.mkdir(`${dir}/src`, { recursive: true })
+    await Deno.writeTextFile(`${dir}/${path}`, text)
+    await git('add', path)
+    await git('commit', '-q', '-m', path)
+    return await git('rev-parse', 'HEAD')
+  }
+  await git('init', '-q', '-b', 'main')
+  let first = await commit('src/db.ts', 'let cap = 1\n')
+  let words = loadVocab(
+    [kernelDoc, docDoc, toolsDoc, edgeDoc, keyDoc, machineDoc, fileDoc, gitDoc],
+    [edgeKeywords, keyKeywords],
+  )
+  let g = graph({
+    vocab: words,
+    storage: ram(words),
+    plugins: [edges(words), keys(words)],
+  })
+  let found = (await locate(dir))!
+  let root = repositoryEid(found.common, (await localFilesystem(g)).entity.eid)
+  return { dir, g, root, first, commit }
+}
+
+test('a landing names each document citing code it moved, and the commit that moved it', async () => {
+  let { dir, g, root, first, commit } = await checkout()
+  try {
+    let { common } = (await locate(dir))!
+    let [page, code] = [fileOf(root, 'a.md'), fileOf(root, 'src/db.ts')]
+    await g.apply([
+      { entity: { eid: root }, repository: { common } },
+      { entity: { eid: page }, file: { path: 'a.md', root } },
+      { entity: { eid: code }, file: { path: 'src/db.ts', root } },
+      {
+        entity: { eid: edgeEid(page, 'cites', code) },
+        edge: { from: page, to: code },
+        cites: {},
+        verified: {},
+        revision: { commit: first },
+      },
+    ])
+    let landed = async (sha: string) => {
+      let tools = loadTools(gitDoc, {
+        ...runs(),
+        land: landing(() =>
+          Promise.resolve({
+            landed: sha,
+            root: dir,
+            commits: [{ sha, message: 'x' }],
+          })
+        ),
+      })
+      let asked = {
+        entity: { eid: crypto.randomUUID() },
+        call: { to: toolEid('land'), args: { cwd: dir } },
+        $actor: { by: crypto.randomUUID(), via: crypto.randomUUID() },
+      }
+      let [answer] = await runner(g, { tools }).call(asked)
+      return String((answer.content as Bundle)?.body ?? '')
+    }
+    let elsewhere = await landed(await commit('b.md', 'b\n'))
+    assert(!elsewhere.includes('cites'), elsewhere)
+    let sha = await commit('src/db.ts', 'let cap = 2\n')
+    let said = await landed(sha)
+    assert(said.includes('a.md ('), said)
+    assert(said.includes(`cites src/db.ts — moved by ${sha.slice(0, 7)}`), said)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
 })

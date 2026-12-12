@@ -116,6 +116,57 @@ let where = (
   return `${path}:${start}-${count(comp(to, LINES)?.end) ?? start}`
 }
 
+// The record a citation is made by, in one phrase: a file by its path beside
+// its id, so a guide page reads as the page it is.
+let maker = (from: Bundle, id: (b: Bundle) => string): string => {
+  let path = str(comp(from, FILE)?.path)
+  return path ? `${path} (${id(from)})` : id(from)
+}
+
+// The citations a landing moved: each one, of a file of this checkout's
+// repository, whose cited place a landed commit touched, read the way
+// `cites check` reads it. Only files the landed commits changed are asked
+// about, so a landing that touches nothing cited asks Git one question.
+let movedBy = async (
+  graph: Graph,
+  cwd: string,
+  shas: string[],
+): Promise<string[]> => {
+  if (!shas.length || !graph.vocab.comp(CITES)) return []
+  let checkout = await checkoutOf(graph, cwd)
+  if (!checkout) return []
+  let shown = await git(
+    ['show', '--name-only', '--format=', ...shas],
+    checkout.cwd,
+  )
+  let paths = new Set(
+    shown.out.split('\n').map((l) => l.trim()).filter(Boolean),
+  )
+  let cites = await citations(graph)
+  let at = await reach(graph, cites)
+  let id = human(graph.vocab)
+  let said: string[] = []
+  for (let cite of cites) {
+    let edge = comp(cite, 'edge')
+    let from = at.get(str(edge?.from))
+    let to = at.get(str(edge?.to))
+    let file = to && tracked(to, (eid) => at.get(eid))
+    if (!from || !to || !paths.has(str(comp(file, FILE)?.path))) continue
+    let got = await status(cite, to, { checkout, vocab: graph.vocab }, file)
+    if (got.state != 'moved') continue
+    let by = (got.changes ?? []).filter((c) =>
+      shas.some((s) => s.startsWith(c))
+    )
+    if (!by.length) continue
+    said.push(
+      `- ${maker(from, id)} cites ${where(to, file!, id)} — moved by ${
+        by.join(', ')
+      }`,
+    )
+  }
+  return said
+}
+
 // How a state reads in a report. A citation that moved is a measured fact, so
 // it fails; one nobody has checked, or one nothing could establish an answer
 // for, is a warning — the check could not vouch either way.
@@ -135,7 +186,14 @@ let verdict = (
 
 /** Landing with Git supplied at the effect boundary. Each commit that landed
  * is recorded as `commit{target, message}`, its eid the sha, created through
- * the caller's session; its target is the task its first line names. */
+ * the caller's session; its target is the task its first line names.
+ *
+ * Once it has landed, the answer names every citation the landed commits
+ * moved: the document that cites the code, the place, and the commits. The
+ * agent that changed the code reads it in the same answer and updates the
+ * document; `cites check` keeps reading it as moved until someone verifies
+ * it. It writes nothing and refuses nothing, and a failure reading the
+ * citations goes to `report` without touching the landing. */
 export let landing =
   (run: typeof land, report?: LandOps['report']) =>
   async (call: Bundle, graph?: Graph): Promise<Bundle[]> => {
@@ -166,10 +224,24 @@ export let landing =
     )
     let ids = [...new Set(named.filter((id): id is string => !!id))]
     let at = ids.length ? await graph!.address(ids) : new Map<string, string>()
+    let moved = graph
+      ? await movedBy(graph, cwd, outcome.commits.map((c) => c.sha)).catch(
+        (error) => (report?.(error, { tags: { step: 'cites' } }), []),
+      )
+      : []
+    let stale = moved.length
+      ? [
+        'These documents cite code this landing changed. Update each, land ' +
+        'it, then mark it checked with `yak cites verify --of=<id>`:',
+        ...moved,
+      ]
+      : []
     return [
       {
         entity: { eid: '$landed' },
-        content: { body: [...said, `landed ${outcome.landed}`].join('\n') },
+        content: {
+          body: [...said, `landed ${outcome.landed}`, ...stale].join('\n'),
+        },
         output: { source: call.entity.eid },
       },
       ...landed.map((c, i) => ({
