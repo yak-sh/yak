@@ -800,6 +800,23 @@ test('a component an entity is known to lack is written in one statement', async
   assertEquals(f.s.get(['hero'])[0].position, { x: 2 })
 })
 
+test('a table made in a transaction leaves what memory knows of its writes', async () => {
+  let f = await fixture()
+  let made = {
+    t: 'create table' as const,
+    name: 'scratch',
+    cols: [{ name: 'k', type: 'text', pk: true }],
+  }
+  let n = await writes(f.d, 'position', () =>
+    f.s.tx((tx) => {
+      tx.patch([{ entity: { eid: 'scout' }, player: { active: true } }])
+      f.d.query(made)
+      tx.patch([{ entity: { eid: 'scout' }, position: { x: 1 } }])
+    }))
+  assertEquals(n, 1)
+  assertEquals(f.s.get(['scout'])[0].position, { x: 1 })
+})
+
 test('drivers sharing a connection share what memory keeps of it', async () => {
   let d = mem()
   let other = { ...d, connection: d }
