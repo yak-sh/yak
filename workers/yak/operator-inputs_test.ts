@@ -2,7 +2,7 @@ import { resolvers } from '@yaks/fp'
 import { equal, test } from '@yaks/testing'
 import type { Model, Request } from '@yaks/model'
 import { showing } from './operator-inputs.ts'
-import { SHOWN, shownCost } from './operator-channels.ts'
+import { SHOWN, shownCost } from './shown.ts'
 
 // Requests of `bytes` each, answered when the test lets each go.
 let asked = () => {

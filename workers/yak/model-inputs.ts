@@ -21,6 +21,7 @@ import {
 } from '@yaks/platform/blob-images'
 import { isReference, referenceBytes } from '@yaks/platform/reference-files'
 import { requirePrivateImages } from './private-images.ts'
+import { SHOWN, shownCost } from './shown.ts'
 import { blobPrefix } from './blob-key.ts'
 import { directoryOf } from './directory.ts'
 import type { Stored } from './graph.ts'
@@ -29,10 +30,14 @@ type Source = Pick<Stored, 'env' | 'context' | 'app'> & {
   graph: Pick<Stored['graph'], 'get'>
 }
 
+// The largest original read. What a request holds of them is their cost
+// (shown.ts `shownCost`), at most the allowance its object shares.
 let MAX = 20 * MiB
-let tooLarge = () => new Refused('Reference images exceed 20 MiB')
+let tooLarge = () =>
+  new Refused('Reference images exceed what one model request can hold')
 
-// The stored artwork keeps its resolution. Only the model sees this copy.
+// The stored artwork and photos keep their resolution. Only the model sees
+// this copy, which the platform codec makes without keeping it.
 let preview = async (images: Images, bytes: Uint8Array, limit: number) => {
   let response = await transformImage(streamOf(bytes).stream, 2048, images)
   if (!response.ok) {
@@ -79,7 +84,7 @@ let sourceOf =
       throw new Refused('Missing, unsupported or oversized reference image')
     }
     let photo = isReference(id, artifact.address)
-    let scalable = !photo && artifact.size <= IMAGE_INPUT_LIMIT &&
+    let scalable = artifact.size <= IMAGE_INPUT_LIMIT &&
       ['image/png', 'image/jpeg', 'image/webp'].includes(artifact.media_type)
     let label = String(
       (row.content as Comp | undefined)?.body ?? attachment.name ??
@@ -89,7 +94,7 @@ let sourceOf =
   }
 
 export let modelInputs =
-  (at: Source, budget = MAX): NonNullable<Deps['contextItems']> =>
+  (at: Source, budget = SHOWN): NonNullable<Deps['contextItems']> =>
   async (
     window: Bundle[],
     _entries: Bundle[],
@@ -119,13 +124,13 @@ export let modelInputs =
     )
     let inputs = wanted.map(sourceOf(artifacts, reads))
     if (inputs.some((i) => i.photo)) requirePrivateImages(current.model)
-    let total = inputs.reduce((sum, i) => sum + i.artifact.size, 0)
+    let total = inputs.reduce((sum, i) => sum + shownCost(i.artifact.size), 0)
     let images = at.env.IMAGES
     let limit = reads['image/webp']
     let fixed = inputs.filter((i) => !i.scalable)
-    let spare = fixed.reduce((n, i) => n - i.artifact.size, budget)
+    let spare = fixed.reduce((n, i) => n - shownCost(i.artifact.size), budget)
     if (total > budget && (!images || !limit || spare <= 0)) throw tooLarge()
-    // Reserve room for every original photo even when it comes last.
+    // Reserve room for every image that can't be made smaller, even last.
     let share = spare / Math.max(1, inputs.length - fixed.length)
     let used = 0
     for (let { entry, label, id, artifact, photo, scalable } of inputs) {
@@ -142,12 +147,17 @@ export let modelInputs =
       ) {
         throw new Refused('Unsupported reference image')
       }
-      if (total > budget && images && scalable && bytes.length > share) {
-        bytes = await preview(images, bytes, Math.min(limit, budget - used))
-        total += bytes.length - artifact.size
+      if (
+        total > budget && images && scalable && shownCost(bytes.length) > share
+      ) {
+        // A file costs over five times its bytes (shownCost).
+        let room = Math.floor((budget - used) / 5)
+        let copy = await preview(images, bytes, Math.min(limit, room))
+        total += shownCost(copy.length) - shownCost(artifact.size)
+        bytes = copy
         mediaType = 'image/webp'
       }
-      used += bytes.length
+      used += shownCost(bytes.length)
       if (used > budget) throw tooLarge()
       out.set(entry, [{ kind: 'image', bytes, mediaType, label }])
     }

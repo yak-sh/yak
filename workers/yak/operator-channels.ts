@@ -28,6 +28,7 @@ import { attachmentKey } from '@yaks/platform/attachment-key'
 import { type Put, smallObject, stage } from '@yaks/blob'
 import { sleep, system } from '@yaks/fp'
 import { attachmentRows } from '@yaks/blob/attachment'
+import { SHOWN, shownCost } from './shown.ts'
 import { attachedOf, type File } from '@yaks/platform/operator-files'
 import { type Ctx, inApp } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -90,29 +91,6 @@ export let TROUBLE =
   'Something went wrong, and the Operator could not start on this. Your request is kept; send it again to try once more.'
 
 type Store = OperatorStore
-
-/** The memory every request to the Operator's model holds for the files it
- * shows as they are, together: one allowance for the whole object, whose
- * isolate holds 128 MB beside every other object in it, and an Operator runs
- * several steps at once (operator-store.ts `max`). A request waits for room
- * while others hold it (operator.ts `showing`). What a file costs is
- * {@link shownCost}. */
-export let SHOWN = 24 * 1024 * 1024
-
-/** The memory a file of `size` bytes holds while a request shows it: its
- * bytes, and three copies of their base64: the data a provider's request
- * shape carries (@yaks/openai media.ts `dataUrl`), the JSON text of the whole
- * request, and that text encoded as the body sent. Counting one copy let an
- * Operator show 10 MB of pictures at once, holding over 50 MB of a 128 MB
- * isolate in one model request.
- *
- * ```ts
- * import { assertEquals } from '@std/assert'
- * assertEquals(shownCost(3), 15)
- * assertEquals(shownCost(4), 28)
- * ```
- */
-export let shownCost = (size: number) => size + 3 * 4 * Math.ceil(size / 3)
 
 /** What a model is shown of a file as it is: the kinds it reads (@yaks/model
  * `Model.reads`), and whether it converts them again on every request

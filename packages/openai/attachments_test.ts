@@ -42,3 +42,18 @@ test('text-only Responses models take office files while vision adds image and P
   equal(await modelReads(model, 'text-embedding-3-small'), {})
   equal(await modelReads(model, 'gpt-4o-transcribe'), {})
 })
+
+test('an image larger than one encoding piece arrives as its whole base64', () => {
+  let bytes = Uint8Array.from({ length: 3 * 8192 * 2 + 2 }, (_, i) => i * 7)
+  let [frame] = input([{
+    kind: 'image',
+    bytes,
+    mediaType: 'image/png',
+    label: 'Sheet',
+  }]) as { content: { image_url?: string }[] }[]
+  equal(
+    frame.content[1].image_url,
+    'data:image/png;base64,' +
+      btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')),
+  )
+})

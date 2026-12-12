@@ -237,12 +237,9 @@ budget. Omit `sending.input` to use its default size.
 
 For reference-based generation or editing, use the same
 [image attachments](#image-input-vision-models) as a vision transcript. GPT
-Image accepts up to 16 PNG, JPEG or WebP references, at most 14 MiB each and 20
-MiB together through the app transcript. If the set exceeds 20 MiB, the store
-can send smaller WebP copies of large generated images to fit that limit. The
-stored images and private order photos stay unchanged. Generated output
-attachments remain for display until explicitly attached to a later request with
-`audience: 'model'`.
+Image accepts up to 16 PNG, JPEG or WebP references, at most 14 MiB each.
+Generated output attachments remain for display until explicitly attached to a
+later request with `audience: 'model'`.
 
 Reference requests reserve a finite cost estimate from the same space budget.
 The provider's measured text, image input and output usage settles once, even if
@@ -665,8 +662,14 @@ the prompt entry with `seq: 2` and `using{provider, model}` in the same batch:
 
 The store reads the bytes from the app that owns the transcript. A missing,
 unsupported or oversized image writes a `refusal` entry before the provider
-call. Use PNG, JPEG or WebP and preserve enough resolution to read the print. To
-read a stored image into typed rows for review, see
+call. A request holds its images several times over while it is sent, so the
+store fits each request's images to what one request can hold, about 4.8 MiB of
+image bytes. When a set is larger, the model gets smaller WebP copies of its
+largest images, at most 2048 pixels on a side. The stored images and order
+photos keep their resolution. Requests from the same app wait for each other
+when their images together would not fit. Use PNG, JPEG or WebP and preserve
+enough resolution to read the print. To read a stored image into typed rows for
+review, see
 [Document Processing Workflows](https://yaks.app/docs/code#document-processing-workflows).
 
 ### Inline images in synchronous calls

@@ -769,15 +769,12 @@ export let transport = (options: ResponseOptions): {
     let prepare = () => {
       let endpoint = endpointOf(auth)
       // The Codex endpoint rejects max_output_tokens; the public API accepts it.
-      let payload = JSON.stringify(
-        endpoint == CODEX
-          ? Object.fromEntries(
-            Object.entries(shaped).filter(([key]) =>
-              key != 'max_output_tokens'
-            ),
-          )
-          : shaped,
-      )
+      let sent = (endpoint == CODEX
+        ? Object.fromEntries(
+          Object.entries(shaped).filter(([key]) => key != 'max_output_tokens'),
+        )
+        : shaped) as ResponseRequest
+      let payload = JSON.stringify(sent)
       let headers = headersOf(auth)
       headers.set('accept', 'text/event-stream')
       headers.set('content-type', 'application/json')
@@ -785,7 +782,7 @@ export let transport = (options: ResponseOptions): {
       if (endpoint == CODEX && run.conversation) {
         headers.set('session_id', run.conversation)
       }
-      return { endpoint, payload, headers }
+      return { endpoint, sent, payload, headers }
     }
     let prepared = prepare()
     let hookFailed = false
@@ -804,7 +801,7 @@ export let transport = (options: ResponseOptions): {
         }
       }
       try {
-        if (!corrected) await run.submit?.(JSON.parse(payload))
+        if (!corrected) await run.submit?.(prepared.sent)
         run.signal?.throwIfAborted()
       } catch (error) {
         socket?.release(true)
@@ -915,7 +912,7 @@ export let transport = (options: ResponseOptions): {
               // Correct the payload once under the same submission claim.
               shaped = revised
               prepared = prepare()
-              run.omitRejectedReasoning(JSON.parse(prepared.payload))
+              run.omitRejectedReasoning(prepared.sent)
               corrected = true
               continue
             }

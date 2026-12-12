@@ -5,25 +5,14 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { smallObject } from '@yaks/blob'
 import { sleep } from '@yaks/fp'
-import {
-  type Item,
-  type Model,
-  modelReads,
-  type Request as Step,
-} from '@yaks/model'
-import { queryMemory } from '@yaks/durable-object'
+import { type Item, type Model, modelReads } from '@yaks/model'
 import type { Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { owns } from '@yaks/platform/operator-access'
 import { attachmentKey } from '@yaks/platform/attachment-key'
-import {
-  asIs,
-  fileText,
-  SHOWN,
-  type Shown,
-  shownCost,
-} from './operator-channels.ts'
+import { asIs, fileText, type Shown } from './operator-channels.ts'
+import { sharing, SHOWN, shownCost } from './shown.ts'
 import {
   attachmentId,
   type File,
@@ -66,40 +55,12 @@ let native = (file: File, bytes: Uint8Array): Item => ({
     : pictureOf(file),
 })
 
-// What a request's files cost while it is out (`shownCost`), all of them,
-// whoever put them there.
-let costOf = (req: Step) =>
-  [...req.items, ...req.turnContext ?? []].reduce(
-    (sum, item) =>
-      'bytes' in item ? sum + shownCost(item.bytes.byteLength) : sum,
-    0,
-  )
-
-/**
- * `models`, each asking its model while the request holds what its files cost
- * of one allowance ({@link SHOWN}) that every request through them shares: a
- * request waits for room while others hold it, the way the Builder's
- * conversation reads share theirs (build.ts). One costing more than the whole
- * allowance takes all of it, and so goes alone. A request with no files waits
- * for nothing.
- */
+/** `models`, each asking its model while the request holds what its files
+ * cost of one allowance they share (shown.ts `sharing`). */
 export let showing = (
   models: Record<string, Model>,
 ): Record<string, Model> => {
-  let files = {}
-  let allowance = queryMemory(() => files, (answer) => answer, {
-    page: SHOWN,
-    store: SHOWN,
-  })
-  let held = (model: Model): Model =>
-    Object.assign(async (req: Step) => {
-      let cost = Math.min(costOf(req), SHOWN)
-      if (!cost) return await model(req)
-      return await allowance.value((spend) => {
-        spend(cost)
-        return model(req)
-      }, { admission: cost, signal: req.signal })
-    }, model)
+  let held = sharing()
   return Object.fromEntries(
     Object.entries(models).map(([name, model]) => [name, held(model)]),
   )

@@ -11,6 +11,7 @@ import { app, space } from './directory-fixture.ts'
 import type { Images } from './env.ts'
 import { modelInputs } from './model-inputs.ts'
 import { privateImages } from './private-images.ts'
+import { shownCost } from './shown.ts'
 
 let context = { app: app(), space: space() }
 let scope = blobPrefix(context.space, context.app)
@@ -41,7 +42,7 @@ let read = (budget: number, approved = true, output = compact) => {
         return this
       },
       async output() {
-        equal(await gathered({ stream }), art)
+        await gathered({ stream })
         return { response: () => new Response(output) }
       },
     }),
@@ -68,43 +69,38 @@ let read = (budget: number, approved = true, output = compact) => {
     env: { BLOBS: bucket, IMAGES: images },
   }, budget)(entries, [], { session: 'proof', model, name: 'vision' })
 }
-let small = photo.length + compact.length
+let sent = async (budget: number) =>
+  [...(await read(budget)).entries()].map(([id, [item]]) => [
+    id,
+    item.kind == 'image' && item.bytes,
+    item.kind == 'image' && item.mediaType,
+  ])
+let whole = shownCost(photo.length), small = shownCost(compact.length)
 
-test('only the oversized set gets a smaller copy of the art, preserving the private photo and order', async () => {
-  let items = await read(small)
-  equal([...items.keys()], [address, attachment])
-  for (
-    let [id, bytes, mediaType] of [
-      [address, compact, 'image/webp'],
-      [attachment, photo, 'image/png'],
-    ] as const
-  ) {
-    equal(items.get(id), [{
-      kind: 'image',
-      label: 'Reference image',
-      bytes,
-      mediaType,
-    }])
-  }
-  equal((await read(photo.length + art.length)).get(address), [
-    {
-      kind: 'image',
-      label: 'Reference image',
-      bytes: art,
-      mediaType: 'image/png',
-    },
+test('a set past what a request can hold sends smaller copies of its largest images, in order', async () => {
+  equal(await sent(whole + shownCost(art.length)), [
+    [address, art, 'image/png'],
+    [attachment, photo, 'image/png'],
+  ])
+  equal(await sent(whole + small), [
+    [address, compact, 'image/webp'],
+    [attachment, photo, 'image/png'],
+  ])
+  equal(await sent(2 * small), [
+    [address, compact, 'image/webp'],
+    [attachment, compact, 'image/webp'],
   ])
 })
 
 test('fitting a reference set still requires a private model and checks the result', async () => {
   await assertRejects(
-    () => read(small, false),
+    () => read(whole + small, false),
     Error,
     'private photo processing',
   )
-  await assertRejects(() => read(small - 1), Error, 'exceed')
+  await assertRejects(() => read(2 * small - 1), Error, 'exceed')
   await assertRejects(
-    () => read(small, true, Uint8Array.of(1)),
+    () => read(whole + small, true, Uint8Array.of(1)),
     Error,
     'Unsupported',
   )

@@ -48,6 +48,7 @@ import type { Stored } from './graph.ts'
 import { lending } from './inference.ts'
 import { whoseOf } from './app-whose.ts'
 import { modelInputs } from './model-inputs.ts'
+import { sharing } from './shown.ts'
 import { bare, connection, served } from './providers.ts'
 import { names, planting } from './provider-names.ts'
 import { images, privateModels, serving } from './config.ts'
@@ -366,9 +367,11 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
       name,
       modelResults(at.graph),
     )
+  // Every build of the app runs its model calls in this store's isolate.
+  let held = sharing()
   let models: Record<string, Model> = {}
   for (let [name, model] of Object.entries(provided(at, env))) {
-    models[name] = metering(name, model)
+    models[name] = held(metering(name, model))
   }
   let first = names(at.env, serving)[0]
   let choose = familyChoice(at.graph, {
@@ -408,7 +411,8 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     let resolve = providerResolver(at.graph, {
       openai: metering('openai', openai),
     })
-    return privateImages(await resolve(using, row))
+    let chosen = await resolve(using, row)
+    return privateImages({ ...chosen, model: held(chosen.model) })
   }
   return running(at.graph, {
     holder: app,
