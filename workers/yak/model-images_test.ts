@@ -18,12 +18,25 @@ let imagePosts: { url: string; body: Record<string, unknown> }[] = []
 let referencePng =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG7cAAAAASUVORK5CYII='
 let referenceArt = Uint8Array.from(atob(referencePng), (c) => c.charCodeAt(0))
+let imageForm = async (url: string | URL | Request, init?: RequestInit) => {
+  let form = await new Request(url, init).formData()
+  let images = await Promise.all(
+    form.getAll('image[]').map(async (value) => {
+      if (!(value instanceof File)) {
+        throw Error('Expected an uploaded reference')
+      }
+      return new Uint8Array(await value.arrayBuffer()).toBase64()
+    }),
+  )
+  form.delete('image[]')
+  return { ...Object.fromEntries(form), images }
+}
 let imageApp = await vale(() => ({}), {
   env: {
     OPENAI_API_KEY: 'fixture-only',
     VAULT: d1() as unknown as D1Like,
     VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
-    MODEL_FETCH: (url, init) => {
+    MODEL_FETCH: async (url, init) => {
       if (!init?.body) {
         return Promise.resolve(
           new Response(
@@ -33,7 +46,7 @@ let imageApp = await vale(() => ({}), {
       }
       imagePosts.push({
         url: String(url),
-        body: JSON.parse(String(init?.body)),
+        body: await imageForm(url, init),
       })
       return Promise.resolve(Response.json({
         data: [{ b64_json: referencePng }],
@@ -102,9 +115,7 @@ test(
     assertEquals(imagePosts.length, 1)
     assertEquals(imagePosts[0].url.endsWith('/images/edits'), true)
     assertEquals(imagePosts[0].body.model, 'gpt-image-2.6-sunburst')
-    assertEquals(imagePosts[0].body.images, [{
-      image_url: 'data:image/png;base64,' + referencePng,
-    }, { image_url: 'data:image/png;base64,' + uploadPng }])
+    assertEquals(imagePosts[0].body.images, [referencePng, uploadPng])
     assertEquals(
       String(imagePosts[0].body.prompt).includes(
         'Character sheet: keep appearance',
@@ -209,12 +220,12 @@ let privatePhoto = async (fetch: typeof globalThis.fetch) => {
 
 test('private edits use the customer image project and never freeze the input', async () => {
   let posts: [string, string | null, unknown][] = []
-  let { app, photo, apply } = await privatePhoto((url, init) => {
+  let { app, photo, apply } = await privatePhoto(async (url, init) => {
     if (!init?.body) return Promise.resolve(new Response(''))
     posts.push([
       String(url),
       new Headers(init?.headers).get('authorization'),
-      JSON.parse(String(init.body)).images,
+      (await imageForm(url, init)).images,
     ])
     return Promise.resolve(Response.json({
       data: [{ b64_json: referencePng }],
@@ -242,7 +253,7 @@ test('private edits use the customer image project and never freeze the input', 
   assertEquals(posts, [[
     'https://api.openai.com/v1/images/edits',
     'Bearer customer-image-key',
-    [{ image_url: 'data:image/png;base64,' + uploadPng }],
+    [uploadPng],
   ]])
   assertEquals(entries.some((row) => !!row.output && !!row.attachment), true)
   let unsupported = await ask(true, 'anthropic')

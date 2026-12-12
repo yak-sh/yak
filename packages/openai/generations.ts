@@ -17,9 +17,8 @@ import {
   type Request,
   submitted,
 } from '@yaks/model'
-import { mediaTypeOf, sizeOf } from '@yaks/blob'
+import { encode, fixed, mediaTypeOf, sizeOf } from '@yaks/blob'
 import { CODEX, type Credential } from './credential.ts'
-import { dataUrl } from './media.ts'
 
 // Each family's output tokens per quality at a square of 2,000,000 pixels'
 // weight, and GPT Image 2.6's own scale on them: OpenAI's cost calculator
@@ -105,37 +104,56 @@ let imagePrompt = (req: Request, images: ReturnType<typeof references>) =>
     prompt(req),
   ].join('\n\n')
 
-let requestBody = (req: Request) => {
-  let images = references(req)
-  return {
-    model: req.model,
-    prompt: imagePrompt(req, images),
-    n: 1,
-    ...settings(req),
-    ...images.length
-      ? {
-        images: images.map((item) => ({
-          image_url: dataUrl(item),
-        })),
-      }
-      : {},
+let chunks = function* (parts: Uint8Array[]) {
+  let size = 64 * 1024
+  for (let part of parts) {
+    for (let at = 0; at < part.length; at += size) {
+      yield part.subarray(at, at + size)
+    }
   }
 }
 
-// What a receipt keeps of a request: everything but the reference pixels,
-// each said by its type and size. A 2400×3040 reference is megabytes of
-// base64, and a store keeping, writing and reading back copies of several
-// went over its memory (T-2685).
-let recorded = (body: ReturnType<typeof requestBody>, req: Request) =>
-  body.images
-    ? {
-      ...body,
-      images: references(req).map((item) => ({
-        media_type: item.mediaType,
-        bytes: item.bytes.length,
-      })),
-    }
-    : body
+// The Image Edits API accepts multiple binary image[] fields. Send views of
+// the original bytes so concurrent edits do not build full base64 bodies.
+let edits = (
+  fields: Record<string, unknown>,
+  images: ReturnType<typeof references>,
+) => {
+  let boundary = crypto.randomUUID()
+  let begin = (name: string) =>
+    `--${boundary}\r\nContent-Disposition: form-data; name="${name}"`
+  let parts = [
+    ...Object.entries(fields).flatMap(([name, value]) =>
+      value == null ? [] : [
+        encode(`${begin(name)}\r\n\r\n${String(value)}\r\n`),
+      ]
+    ),
+    ...images.flatMap(({ bytes, mediaType }, index) => [
+      encode(
+        `${begin('image[]')}; filename="reference-${index + 1}.${
+          mediaType.slice(6)
+        }"\r\n` +
+          `Content-Type: ${mediaType}\r\n\r\n`,
+      ),
+      bytes,
+      encode('\r\n'),
+    ]),
+    encode(`--${boundary}--\r\n`),
+  ]
+  let next = chunks(parts)
+  let source = new ReadableStream<Uint8Array>({
+    pull: (out) => {
+      let part = next.next()
+      if (part.done) out.close()
+      else out.enqueue(part.value)
+    },
+    cancel: () => void next.return(),
+  })
+  return {
+    ...fixed(source, parts.reduce((size, part) => size + part.length, 0)),
+    type: `multipart/form-data; boundary=${boundary}`,
+  }
+}
 
 // What a receipt keeps of an answer once its image is kept as an artifact the
 // reply names: the answer without its base64.
@@ -303,34 +321,45 @@ export let generations = (options: Generations) => {
         'Image models answer no typed questions',
       )
     }
-    let body = requestBody(req)
+    let images = references(req)
+    let body = {
+      model: req.model,
+      prompt: imagePrompt(req, images),
+      n: 1,
+      ...settings(req),
+    }
     let credential = await options.credential()
     if (credential.base == CODEX) {
       throw new ModelError('model', 'Image models need an OpenAI API key')
     }
     await mediaRoom(options.media)
     await submitted(req)
+    let upload = images.length ? edits(body, images) : undefined
+    let init = {
+      method: 'POST',
+      headers: {
+        ...options.headers,
+        ...credential.token
+          ? { authorization: 'Bearer ' + credential.token }
+          : {},
+        'content-type': upload?.type ?? 'application/json',
+      },
+      body: upload?.body ?? JSON.stringify(body),
+      ...upload ? { duplex: 'half' as const, redirect: 'manual' as const } : {},
+      signal: req.signal,
+    }
     let res: Response
     try {
       res = await (options.fetch ?? fetch)(
         credential.base +
-          (body.images ? '/images/edits' : '/images/generations'),
-        {
-          method: 'POST',
-          headers: {
-            ...options.headers,
-            ...credential.token
-              ? { authorization: 'Bearer ' + credential.token }
-              : {},
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify(body),
-          signal: req.signal,
-        },
+          (upload ? '/images/edits' : '/images/generations'),
+        init,
       )
     } catch (error) {
       if (req.signal?.aborted) throw error
       throw new ModelError('transport', 'OpenAI image connection failed')
+    } finally {
+      await upload?.cancel()
     }
     if (!res.ok) {
       throw new ModelError(
@@ -347,7 +376,15 @@ export let generations = (options: Generations) => {
       call: id,
       id,
       model: req.model,
-      input: recorded(body, req),
+      input: images.length
+        ? {
+          ...body,
+          images: images.map(({ bytes, mediaType }) => ({
+            media_type: mediaType,
+            bytes: bytes.length,
+          })),
+        }
+        : body,
       response: answer,
       cost: imageCost(answer.usage, req.listing?.price),
       costReported: false,

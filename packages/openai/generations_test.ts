@@ -28,6 +28,24 @@ let usage = {
   output_tokens: 823,
 }
 
+let posted = async (request: globalThis.Request) => {
+  if (!request.headers.get('content-type')?.startsWith('multipart/')) {
+    return request.body ? await request.json() : {}
+  }
+  let form = await request.formData()
+  let images = await Promise.all(
+    form.getAll('image[]').map(async (value) => {
+      assert(value instanceof File)
+      return {
+        type: value.type,
+        data: new Uint8Array(await value.arrayBuffer()).toBase64(),
+      }
+    }),
+  )
+  form.delete('image[]')
+  return { ...Object.fromEntries(form), images }
+}
+
 let harness = (
   answer: (request: globalThis.Request) => Response,
   room?: () => Promise<void>,
@@ -39,13 +57,13 @@ let harness = (
   // two saves left the earlier one.
   let saves: MediaReceipt[] = []
   let lent: Lent = {
-    fetch: (url, init) => {
+    fetch: async (url, init) => {
       let request = new globalThis.Request(url, init)
       sent.push({
         url: String(url),
-        body: init?.body ? JSON.parse(String(init.body)) : {},
+        body: await posted(request.clone()),
       })
-      return Promise.resolve(answer(request))
+      return answer(request)
     },
     key: () => Promise.resolve(undefined),
     refresh: () => Promise.resolve(undefined),
@@ -230,8 +248,12 @@ test('image references and their labels reach the edits door; recovery buys noth
   await h.model(req)
   assertEquals(h.sent[0].url, 'https://api.openai.com/v1/images/edits')
   assertEquals(h.sent[0].body.images, [{
-    image_url: 'data:image/png;base64,' + png,
-  }, { image_url: 'data:image/png;base64,' + png }])
+    type: 'image/png',
+    data: png,
+  }, { type: 'image/png', data: png }])
+  assertEquals(h.sent[0].body.n, '1')
+  assertEquals(h.sent[0].body.size, '1024x1024')
+  assertEquals(h.sent[0].body.quality, 'low')
   assertEquals(
     h.sent[0].body.prompt,
     'Reference image 1: Character sheet: preserve appearance\n\nReference image 2: Previous page: different composition\n\nA yak in gouache',

@@ -37,11 +37,16 @@ let exact: Exact = (length) => {
   return Fixed && new Fixed(length)
 }
 
+/** Give an outbound byte stream its known length where the runtime supports it. */
 export let fixed = (
   stream: ReadableStream<Uint8Array>,
   length: number,
   make = exact,
-) => {
+): {
+  body: ReadableStream<Uint8Array>
+  done: Promise<void>
+  cancel: (reason?: unknown) => Promise<void>
+} => {
   let input = owned(stream)
   let exact = make(length)
   if (!exact) return { ...input, done: Promise.resolve() }

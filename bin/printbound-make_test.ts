@@ -293,20 +293,24 @@ test('one print-quality pass from the two fixed references, resuming past comple
             env: (name) => name === 'OPENAI_API_KEY' ? 'test' : undefined,
             key: () => Promise.resolve(undefined),
             refresh: () => Promise.resolve(undefined),
-            fetch: (url, init) => {
-              let body = JSON.parse(String(init?.body))
+            fetch: async (url, init) => {
+              let body = await new Request(url, init).formData()
               equal(String(url), 'https://api.openai.com/v1/images/edits')
-              equal([body.model, body.quality, body.size, body.n], [
-                'gpt-image-2.6-sunburst',
-                'max',
-                '2784x2176',
-                1,
-              ])
-              equal(body.images.length, id == 'back' ? 1 : 2)
-              ok(!body.prompt.includes(page.source))
-              if (id == 'front') ok(body.prompt.includes(script.front.words))
-              else if (id == 'back') ok(body.prompt.includes(script.back))
-              else ok(body.prompt.includes(script.pages[Number(id) - 1].words))
+              equal(
+                ['model', 'quality', 'size', 'n'].map((key) => body.get(key)),
+                [
+                  'gpt-image-2.6-sunburst',
+                  'max',
+                  '2784x2176',
+                  '1',
+                ],
+              )
+              equal(body.getAll('image[]').length, id == 'back' ? 1 : 2)
+              let prompt = String(body.get('prompt'))
+              ok(!prompt.includes(page.source))
+              if (id == 'front') ok(prompt.includes(script.front.words))
+              else if (id == 'back') ok(prompt.includes(script.back))
+              else ok(prompt.includes(script.pages[Number(id) - 1].words))
               return Promise.resolve(Response.json({
                 data: [{ b64_json: png }],
                 usage: { output_tokens: 42 },
