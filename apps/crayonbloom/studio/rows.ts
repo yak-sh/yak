@@ -1,5 +1,6 @@
 /** The rows the studio's worker answers with, as its page reads them. */
 
+import type { Line } from '../model.ts'
 import type { Quote } from '../quote.ts'
 
 type Row = { entity: { eid: string } }
@@ -49,6 +50,8 @@ export type Book = Row & {
   book_print_quote?: { quote?: Quote }
   book_print_receipt?: { receipt?: Receipt }
   photos?: { count: number }
+  sheet?: string
+  chat?: { lines: Line[]; pending: boolean; error?: string }
   gallery_consent?: unknown
 }
 

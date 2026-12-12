@@ -20,6 +20,11 @@ import skinForm from './skin/Form.css' with { type: 'text' }
 import skinNotice from './skin/Notice.css' with { type: 'text' }
 import skinSurface from './skin/Surface.css' with { type: 'text' }
 import skinBase from './skin/base.css' with { type: 'text' }
+import kitAttachments from '@yaks/ui/Attachments.css' with { type: 'text' }
+import kitComposer from '@yaks/ui/Composer.css' with { type: 'text' }
+import kitDrop from '@yaks/ui/Drop.css' with { type: 'text' }
+import kitErrorNotice from '@yaks/ui/ErrorNotice.css' with { type: 'text' }
+import kitTranscript from '@yaks/ui/Transcript.css' with { type: 'text' }
 import kitIcon from '@yaks/ui/Icon.css' with { type: 'text' }
 import kitIconButton from '@yaks/ui/IconButton.css' with { type: 'text' }
 import kitLightbox from '@yaks/ui/Lightbox.css' with { type: 'text' }
@@ -91,6 +96,11 @@ let parts = {
   'look/parts/Tray.css': partsTray,
 }
 let viewer = {
+  [ui + 'Transcript.css']: kitTranscript,
+  [ui + 'ErrorNotice.css']: kitErrorNotice,
+  [ui + 'Drop.css']: kitDrop,
+  [ui + 'Composer.css']: kitComposer,
+  [ui + 'Attachments.css']: kitAttachments,
   [ui + 'Icon.css']: kitIcon,
   [ui + 'IconButton.css']: kitIconButton,
   [ui + 'Lightbox.css']: kitLightbox,

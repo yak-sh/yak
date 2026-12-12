@@ -7,7 +7,20 @@ import { block, type Part } from '@yaks/ui/parts'
 
 export let Desk:
   & Part
-  & Record<'Head' | 'Title' | 'Kind' | 'Step' | 'Pair' | 'Row', Part> = block(
+  & Record<
+    | 'Head'
+    | 'Title'
+    | 'Kind'
+    | 'Step'
+    | 'Pair'
+    | 'Row'
+    | 'Chat'
+    | 'History'
+    | 'Talk'
+    | 'Sheet'
+    | 'Upload',
+    Part
+  > = block(
     'main',
     'Desk',
     {
@@ -17,5 +30,10 @@ export let Desk:
       Step: 'span',
       Pair: 'div',
       Row: 'div',
+      Chat: 'div',
+      History: 'div',
+      Talk: 'div',
+      Sheet: 'div',
+      Upload: 'div',
     },
   )

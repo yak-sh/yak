@@ -4,6 +4,7 @@
  * (`api/_draft.js`) and never among the app's files, so it is loaded where
  * the page runs. */
 import type { browserDrafts } from '@yaks/draft/browser'
+import type { Drafts } from '@yaks/ux'
 import type { Bundle } from '@yaks/graph'
 
 /** One of the studio's doors, asked by name; given a value it is a write. */
@@ -15,6 +16,7 @@ export type Typed = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 
 /** The fields a draw has bound to their drafts, and how to let them go. */
 export type Recovering = {
+  drafts: Drafts
   /** keep what is typed in one field under `place` */
   field: (input: Typed, place: string) => void
   /** keep every named field of a form, each under `place:name` */
@@ -88,6 +90,7 @@ export let recovery = async (
     bound.push(desk.bind(input as HTMLInputElement, place))
   }
   return {
+    drafts: desk,
     field,
     bind: (form, place) => {
       for (

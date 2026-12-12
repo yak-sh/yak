@@ -101,3 +101,58 @@
     display: none;
   }
 }
+
+.Desk .Card-chat {
+  grid-template-columns: minmax(0, 1fr);
+}
+.Desk_Chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--gap);
+}
+.Desk_Talk,
+.Desk_Sheet,
+.Desk_Upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  width: 100%;
+  gap: 0.75rem;
+}
+.Desk_Talk {
+  max-width: 45rem;
+}
+.Desk_Sheet {
+  max-width: 19rem;
+}
+.Desk_History {
+  overflow-y: auto;
+  max-height: min(30rem, 44dvh);
+  padding: 0.2rem;
+  --mine: var(--mint);
+}
+.Desk_History .Transcript_Activity {
+  min-block-size: 0;
+}
+.Desk_History .Transcript_Origin {
+  font-family: var(--display);
+  color: var(--link);
+}
+.Desk_History .Transcript_Reply {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Desk_Talk .Composer_Status:empty {
+  display: none;
+}
+@media (min-width: 861px) {
+  .Desk_Chat:has(.Desk_Sheet) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+@media print {
+  .Card-chat {
+    display: none;
+  }
+}

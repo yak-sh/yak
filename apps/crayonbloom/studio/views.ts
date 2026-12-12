@@ -28,6 +28,7 @@ import { Lead } from '../look/parts/Lead.ts'
 import { Tray } from '../look/parts/Tray.ts'
 import { Bottom, type Place, Top } from '../pages/chrome.ts'
 import { Labeled, options, press } from './kit.ts'
+import { type Chat, Write } from './chat.ts'
 import { Leaves } from './leaves.ts'
 import { Receipt } from './receipt.ts'
 import { Print } from './print.ts'
@@ -52,6 +53,7 @@ export type Studio = {
   idea: string
   /** the finished pages offered for gathering, once asked for */
   gather: Offered[] | null
+  chat?: Chat
   preparing?: boolean
   notice: { text: string; negative?: boolean }
 }
@@ -84,7 +86,9 @@ export let Shelf = ({ place, settings, shelf, notice }: Studio) =>
       h(
         Lead.Lede,
         {},
-        'Pick up where you left off or start with your kid’s next idea.',
+        settings?.photos
+          ? 'Pick up your conversation or add photos of who’s in the next book.'
+          : 'Pick up where you left off or start with your kid’s next idea.',
       ),
       settings?.preview && h(
         Notice,
@@ -139,7 +143,9 @@ export let Shelf = ({ place, settings, shelf, notice }: Studio) =>
         h(
           'p',
           {},
-          'Start a new book with a sentence, like “A mouse takes a rocket to the moon.” We’ll save your idea here.',
+          settings?.photos
+            ? 'Start a new book with a photo of your kid, a pet or a grandparent. Astra will help you turn the photo into a coloring adventure.'
+            : 'Start a new book with a sentence, like “A mouse takes a rocket to the moon.” We’ll save your idea here.',
         ),
       ),
   )
@@ -155,34 +161,6 @@ let AGES: [string, string][] = [
   ['8-12', 'Ages 8–12'],
   ['13+', 'Ages 13 and up'],
 ]
-
-let Photos = ({ book, available }: { book: Book | null; available: boolean }) =>
-  h(
-    Tray,
-    { mod: 'ruled' },
-    book?.photos && h(
-      Tray.Note,
-      {},
-      book.photos.count
-        ? `${book.photos.count} photo${
-          book.photos.count === 1 ? '' : 's'
-        } saved for this book. New photos replace this set.`
-        : 'We deleted the photos after approval. Add them again if you want to redraw.',
-    ),
-    available && h('div', { 'data-photos': true }),
-    h(
-      Desk.Row,
-      {},
-      available &&
-        press('photos', book?.photos?.count ? 'Replace photos' : 'Save photos'),
-      book?.photos &&
-        press(
-          'remove_photos',
-          book.photos.count ? 'Remove photos' : 'Remove photo references',
-          { mod: 'quiet' },
-        ),
-    ),
-  )
 
 /** The idea a book is made from. Its hidden `body` carries the story, which
  * is written in the card beside it, into the same save. */
@@ -290,8 +268,6 @@ let Idea = ({ settings, book, idea, pages }: Studio) => {
       ),
       h(Form.Hint, {}, 'Your idea and story save as you type.'),
     ),
-    (settings?.photos || book?.photos) &&
-      h(Photos, { book, available: !!settings?.photos }),
   )
 }
 
@@ -353,6 +329,7 @@ let Story = ({ book, gather, pages, preparing }: Studio) => {
       ),
       press('draw', pages.length ? 'Draw saved pages' : 'Draw pages', {
         mod: pages.length || book?.doc.body ? 'go' : undefined,
+        disabled: book?.chat?.pending || !!book?.page_drawing,
       }),
     ),
     book?.page_failed && [
@@ -447,6 +424,13 @@ export let Editor = (s: Studio) =>
     ),
     h(Said, s.notice),
     h(Receipt, { receipt: s.book?.book_print_receipt?.receipt }),
+    s.chat &&
+      h(Write, {
+        key: s.chat.place,
+        chat: s.chat,
+        place: s.place,
+        book: s.book,
+      }),
     h(
       Fragment,
       { key: s.drawn },

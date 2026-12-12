@@ -12,6 +12,7 @@ import { h, render } from 'preact'
 import { placed } from '../pages/chrome.ts'
 import type { Ask, Recovering, Typed } from '../recovery.ts'
 import type { Book, Leaf, Settings } from './rows.ts'
+import type { Chat } from './chat.ts'
 import { Page, type Studio } from './views.ts'
 import type { photoPicker } from '@yaks/print/photo-client'
 import type { router } from '@yaks/client/router'
@@ -44,6 +45,7 @@ let said = (error: unknown) => (error as Error).message || String(error)
 export let run = async (world: World): Promise<void> => {
   let { document, location, routes, fetch, FormData, after = later } = world
   let app = document.querySelector('#app')!
+  app.replaceChildren()
   let $ = <T extends Element = HTMLElement>(selector: string) =>
     app.querySelector<T>(selector)
   let book: Book | null = null,
@@ -58,7 +60,6 @@ export let run = async (world: World): Promise<void> => {
     drafts: Promise<Recovering>,
     photos: {
       picker: ReturnType<typeof photoPicker>
-      host: HTMLElement
       place: string
     } | undefined,
     recovering: Recovering
@@ -151,11 +152,50 @@ export let run = async (world: World): Promise<void> => {
     queued = saved
     return saved
   }
+  let talking = (place: string): Chat => ({
+    place,
+    drafts: recovering.drafts,
+    add: settings?.photos ? (files) => photos?.picker.add(files) : undefined,
+    send: (text) => void send(text),
+  })
+  let send = async (message: string) => {
+    let id = pageId, chat = state.chat, picker = photos?.picker
+    if (!id || !chat || chat.sending || state.book?.chat?.pending) return
+    show({ chat: { ...chat, sending: true, error: undefined } })
+    try {
+      let references = await picker?.value()
+      if (pageId !== id) return
+      if (!references && !message.trim()) {
+        throw new Error(
+          chat.add ? 'Add a photo or write a message.' : 'Write a message.',
+        )
+      }
+      if (saving || !book) {
+        unsaved()
+        carry()
+        await save()
+      } else await queued
+      let saved: Book = await request('chat', { id, message, references })
+      if (chat.drafts.text(chat.place) === message) {
+        chat.drafts.spend(chat.place)
+      }
+      if (references) await picker?.reset()
+      if (pageId !== id) return
+      book = saved
+      show({ book, chat: talking(chat.place), notice: { text: '' } })
+      watch(id)
+    } catch (e) {
+      if (pageId === id) show({ chat: { ...chat, error: said(e) } })
+    }
+  }
   /** Draw the book as it is saved, an unsaved one starting from `idea`. */
   let draw = (idea = '') => {
     recovering.unbind()
+    let place = 'book:' + pageId
+    let topic = place + ':chat'
     show({
       screen: 'book',
+      chat: state.chat?.place === topic ? state.chat : talking(topic),
       drawn: state.drawn + 1,
       settings,
       book,
@@ -163,23 +203,17 @@ export let run = async (world: World): Promise<void> => {
       idea,
       gather: null,
     })
-    let place = 'book:' + pageId
-    // Polling redraws the form. Keep the same picker and upload queue until
-    // the parent opens a different book.
-    let container = $('[data-photos]')
     if (photos?.place !== place) {
       photos?.picker.close()
       photos = undefined
-      if (container) {
-        let host = document.createElement('div')
+      let host = $<HTMLElement>('[data-photos]')
+      if (host) {
         photos = {
-          host,
           place,
           picker: world.photoPicker(host, state.place.at('/'), place),
         }
       }
     }
-    if (photos) container?.append(photos.host)
     recovering.bind($('[data-source]')!, place)
     recovering.field($<Typed>('[data-story-text]')!, place + ':body')
     for (let form of app.querySelectorAll<HTMLElement>('form[data-page]')) {
@@ -237,14 +271,23 @@ export let run = async (world: World): Promise<void> => {
       if (!book.approval) awaitDecision(turn)
       if (book.book_print_preparation) follow(id, 'preparation')
       else if (book.book_print_quote?.quote?.pending) follow(id, 'quoting')
-      if (book.page_drawing || pages.some((p) => p.page_drawing)) watch(id)
+      if (
+        book.chat?.pending || book.page_drawing ||
+        pages.some((p) => p.page_drawing)
+      ) watch(id)
       return
     }
     recovering.unbind()
     photos?.picker.close()
     photos = undefined
     pageId = null
-    show({ screen: 'shelf', drawn: state.drawn + 1, settings, shelf: value })
+    show({
+      screen: 'shelf',
+      chat: undefined,
+      drawn: state.drawn + 1,
+      settings,
+      shelf: value,
+    })
   }
   // The preview can arrive before its decision. Update only the print
   // controls, keeping the current page's fields and unsaved edits.
@@ -290,26 +333,32 @@ export let run = async (world: World): Promise<void> => {
     watching?.()
     watching = after(1500, async () => {
       if (pageId !== id) return
+      let current = watching
       try {
         let value = await request('book?id=' + id)
-        let active = value.book.page_drawing ||
+        if (pageId !== id || watching !== current) return
+        let active = value.book.chat?.pending || value.book.page_drawing ||
           value.pages.some((p: Leaf) => p.page_drawing)
         // Preserve edits in the current form while background artwork finishes.
         if (
-          !saving && !document.activeElement?.matches('input,textarea,select')
+          !saving && !state.chat?.sending &&
+          (!document.activeElement?.matches('input,textarea,select') ||
+            document.activeElement.closest('[data-chat]'))
         ) {
           book = value.book
           pages = value.pages
           draw()
+        } else if (state.book) {
+          let { chat, sheet, page_drawing, page_failed } = value.book
+          show({
+            book: { ...state.book, chat, sheet, page_drawing, page_failed },
+          })
         }
-        if (active || begun) watch(id, false)
-        else {
-          tell(
-            'Saved artwork progress is ready. Reopen this book to review it.',
-          )
-        }
+        if (active || begun) watch(id)
       } catch (e) {
+        if (pageId !== id || watching !== current) return
         fail(e)
+        if (state.book?.chat?.pending) watch(id)
       }
     })
   }
@@ -384,6 +433,11 @@ export let run = async (world: World): Promise<void> => {
       if (required) throw new Error('Choose photos to save for this book.')
       return
     }
+    if (!required && pageId === id && book?.photos?.count) {
+      throw new Error(
+        'Send the new photos in chat to add them or choose Replace photos to change the set.',
+      )
+    }
     let saved = await request('photos', { id, references })
     await picker!.reset()
     if (pageId === id) {
@@ -457,7 +511,9 @@ export let run = async (world: World): Promise<void> => {
       }
     }
     await open()
-    if (act === 'draw' && pageId === id) watch(id, true)
+    if ((act === 'draw' || act === 'retry_sheet') && pageId === id) {
+      watch(id, true)
+    }
   }
 
   app.addEventListener('input', (event) => {
@@ -485,8 +541,9 @@ export let run = async (world: World): Promise<void> => {
   })
   app.addEventListener('submit', async (event) => {
     event.preventDefault()
-    unsaved()
     let form = event.target as HTMLFormElement
+    if (form.matches('[data-chat]')) return
+    unsaved()
     let submit = (event as SubmitEvent).submitter as HTMLButtonElement | null
     if (submit) submit.disabled = true
     try {

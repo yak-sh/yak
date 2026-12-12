@@ -1,6 +1,7 @@
-import { clock, equal, ok, test } from '@yaks/testing'
+import { clock, equal, ok, test, tick } from '@yaks/testing'
 import { photoPicker } from '@yaks/print/photo-client'
 import { parseHTML } from 'linkedom'
+import { heldDrafts } from '@yaks/ux'
 import { lightboxes } from '@yaks/ux/lightbox-browser'
 import { h } from 'preact'
 import { renderToString } from 'preact-render-to-string'
@@ -201,7 +202,10 @@ test('a parent compares the rates for their address and can change it without st
   ok(choices[0].closest('label')!.textContent!.includes('20.00'))
   ok(choices[1].closest('label')!.textContent!.includes('30.00'))
   ok(card.querySelector('[data-checkout]')!.textContent!.includes('Dec 15'))
-  equal(card.querySelector('[name=street1]')!.getAttribute('value'), '1 Elm St')
+  equal(
+    card.querySelector('[name=street1]')!.getAttribute('value'),
+    '1 Elm St',
+  )
   equal(card.querySelector('[name=quantity]')!.getAttribute('value'), '2')
   equal(show('rush').querySelector('[data-checkout]'), null)
 })
@@ -333,6 +337,7 @@ let studio = async (
     if (init?.body) {
       let body = JSON.parse(String(init.body))
       posts.push({ name, value: body })
+      if (name == 'chat') value = await loads.get(body.id)!.promise
       if (name == 'progress') {
         value = (await loads.get(body.id)!.promise).book_print_receipt?.receipt
       }
@@ -398,6 +403,7 @@ let studio = async (
     },
     recovery: () =>
       Promise.resolve({
+        drafts: heldDrafts(),
         bind(form: Element, name: string) {
           if (form.matches('[data-source]')) place = name
         },
@@ -414,6 +420,11 @@ let studio = async (
     returnToTab: () =>
       document.dispatchEvent(new window.Event('visibilitychange')),
     posts,
+    fire: async (selector: string, type: string, props = {}) => {
+      let event = new window.Event(type, { bubbles: true, cancelable: true })
+      app.querySelector(selector)!.dispatchEvent(Object.assign(event, props))
+      await tick()
+    },
     location,
     $: <T extends Element = HTMLInputElement>(selector: string) =>
       app.querySelector<T>(selector)!,
@@ -713,7 +724,9 @@ test('reopening a book follows an existing price request without resubmitting th
 })
 
 test('leaving a waiting book stops checking it, and a failed preparation offers a retry', async () => {
-  let f = await studio(undefined, { preparation: 'Resume the saved document.' })
+  let f = await studio(undefined, {
+    preparation: 'Resume the saved document.',
+  })
   await f.amid(async () => {
     await f.opened('a', preparingBook)
     await f.opened('b')
@@ -838,5 +851,89 @@ test('polling for art preserves the photo picker and opening another book clears
     ok(picker() === first)
     await f.opened('b')
     ok(picker() !== first)
+  })
+})
+
+test('a photo starts the chat, a reply brings the character sheet and a later visit keeps the conversation and draft', async () => {
+  let sent = {
+    draft: crypto.randomUUID(),
+    photos: ['a'.repeat(64)],
+    consent: true as const,
+  }
+  let held: File[] = []
+  let refused: Record<string, string> = { chat: 'Try again.' }
+  let f = await studio(undefined, refused, false, () => ({
+    add(files) {
+      held.push(...files)
+    },
+    value: () => Promise.resolve(held.length ? sent : undefined),
+    reset: () => {
+      held = []
+      return Promise.resolve()
+    },
+    close() {},
+  }))
+  let line = {
+    id: 'first',
+    role: 'user' as const,
+    body: 'Here are my photos.',
+    photos: ['/studio/photo?id=private'],
+  }
+  let reply = {
+    id: 'next',
+    role: 'assistant' as const,
+    body: 'Which markings should we change?',
+    photos: [],
+  }
+  let answered = {
+    chat: { lines: [line, reply], pending: false },
+    sheet: 'drawing',
+    photos: { count: 1 },
+  }
+  await f.amid(async () => {
+    let message = () => f.$('[name=message]')
+    let write = async (text: string) => {
+      message().value = text
+      await f.fire('[name=message]', 'input')
+    }
+    let send = () => f.fire('[data-chat]', 'submit')
+    ok(f.$('[role=log]').textContent!.includes('Add photos'))
+    let photo = new File(['cat'], 'cat.png', { type: 'image/png' })
+    await f.fire('[name=message]', 'paste', {
+      clipboardData: { files: [photo] },
+    })
+    equal(held.length, 1)
+    await send()
+    equal(held.length, 1)
+    ok(f.$('.Desk_Talk').textContent!.includes('Try again.'))
+    delete refused.chat
+    f.replace(ONE, { chat: { lines: [line], pending: true } })
+    await send()
+    equal(held.length, 0)
+    equal(f.posts.at(-1), {
+      name: 'chat',
+      value: { id: ONE, message: '', references: sent },
+    })
+    equal(f.$('[role=log] img').getAttribute('src'), line.photos[0])
+    let field = message()
+    await write('Keep the white socks.')
+    f.replace(ONE, answered)
+    await f.time.advance(1600)
+    ok(f.$('[role=log]').textContent!.includes(reply.body))
+    equal(
+      f.$('.Desk_Sheet img').getAttribute('src'),
+      '/studio/file?id=' + ONE + '&blob=drawing&width=640',
+    )
+    ok(message() === field)
+    await f.opened('other')
+    equal(message().value, '')
+    await f.opened(ONE, answered)
+    equal(message().value, 'Keep the white socks.')
+    await send()
+    equal(f.posts.at(-1), {
+      name: 'chat',
+      value: { id: ONE, message: 'Keep the white socks.' },
+    })
+    equal(message().value, '')
   })
 })
