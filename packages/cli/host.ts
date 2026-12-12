@@ -339,6 +339,9 @@ export type ComposeOpts = {
   /** What each plugin is given beside its configured options (@yaks/host
    * `Binding.options`): what only the caller can lend it. */
   options?: Binding['options']
+  /** Initialize a writer before serving requests or starting duties. A failure
+   * closes the host, including plugin resources, and rejects composition. */
+  start?: (host: Host) => void | Promise<void>
 }
 
 // The mode a process opens its graph in, as its environment says.
@@ -531,6 +534,7 @@ let composed = async (
     unhooked()
     globalThis.removeEventListener('unhandledrejection', stray)
   }
+  let closeHost: Served['close'] | undefined
   try {
     // An existing graph can refuse before any plugin runtime is imported.
     // Keep its connection; absent graphs wait for a valid assembly before
@@ -1333,12 +1337,25 @@ let composed = async (
           await shut()
         })(),
     }
+    if (opts.start && !opts.readOnly) {
+      part?.('start')
+      closeHost = lifecycle.close
+      await opts.start(host)
+    }
     // Spreading Host would invoke its lazy tools/runner getters here.
     return Object.defineProperties({}, {
       ...Object.getOwnPropertyDescriptors(host),
       ...Object.getOwnPropertyDescriptors(lifecycle),
     }) as Served
   } catch (error) {
+    if (closeHost) {
+      try {
+        await report(error, { tags: { step: 'start host' } })
+      } finally {
+        await closeHost(1)
+      }
+      throw error
+    }
     try {
       await report(error, { tags: { step: 'compose host' } })
       await cleanup('close capture', () => captureControl?.close())

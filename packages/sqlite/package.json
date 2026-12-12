@@ -15,6 +15,7 @@
     "./read-db": "./read-db.ts",
     "./budget": "./budget.ts",
     "./physical": "./physical.ts",
+    "./import": "./import.ts",
     "./migration": "./migration.ts",
     "./follow": "./follow.ts",
     "./meta": "./meta.ts",

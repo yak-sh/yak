@@ -22,6 +22,42 @@
       "description": "Check that each entity’s archetype pointer matches the components it actually has. An entity is a stored record; its components are named groups of fields, and its archetype pointer identifies the set of component types present. Direct database writes that bypass the graph can leave these pointers stale, causing reads and query planning to use the wrong component set. Takes no arguments. Returns a report in content.body, with warning or failure findings when present; it does not repair the records or configuration.",
       "input": {},
       "readOnly": true
+    },
+    "import_progress": {
+      "$id": "urn:uuid:1c25ce71-4ff5-4d81-b0dc-3843b37a6a33",
+      "component": true,
+      "wire": false,
+      "journal": false,
+      "type": "object",
+      "description": "How many ordered groups of a stopped source committed with their graph writes.",
+      "properties": {
+        "source": {
+          "$id": "urn:uuid:4500dc3e-616d-4541-b510-35fd73a2a8e9",
+          "type": "string"
+        },
+        "groups": {
+          "$id": "urn:uuid:594a5d3c-e119-4d64-990c-3358ca193252",
+          "type": "integer"
+        }
+      }
+    },
+    "imported": {
+      "$id": "urn:uuid:e2c9e943-d09e-4b11-99fe-c99f64d6c420",
+      "component": true,
+      "wire": false,
+      "journal": false,
+      "type": "object",
+      "description": "The source and its table counts at cutover. The graph no longer needs the source file.",
+      "properties": {
+        "source": {
+          "$id": "urn:uuid:329c7d57-ff6c-4b7c-a55e-3cd4b86d71ee",
+          "type": "string"
+        },
+        "counts": {
+          "$id": "urn:uuid:0b7f30e0-6c38-45ef-860b-2e598f60aa69",
+          "type": "object"
+        }
+      }
     }
   }
 }

@@ -128,3 +128,16 @@ test('opening a graph does not validate tools nobody offered or ran', () => {
   equal(offered, true)
   ok(readsAfterOffer > readsAtOpen)
 })
+
+test('writer startup runs before composition returns and closes a host on failure', async () => {
+  let stopping: AbortSignal | undefined
+  await throws(() =>
+    compose(config(), ['graph'], undefined, {
+      start: async (host) => {
+        stopping = host.stopping
+        await host.graph.read('')
+        throw new Error('import interrupted')
+      },
+    }), 'import interrupted')
+  equal(stopping?.aborted, true)
+})

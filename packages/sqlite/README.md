@@ -112,6 +112,7 @@ try {
 | `@yaks/sqlite/reader`     | Committed reads of an installed database                                                                                               |
 | `@yaks/sqlite/read-store` | Read-only storage with index, diagnostic and revision capabilities                                                                     |
 | `@yaks/sqlite/physical`   | Inspection of installed tables, columns and schema objects                                                                             |
+| `@yaks/sqlite/import`     | Read-only source and resumable group imports into a separate graph                                                                     |
 | `@yaks/sqlite/migration`  | Migration readiness, monitoring and explicit installation control                                                                      |
 | `@yaks/sqlite/meta`       | The store's own key/value and the plugins its data requires, without loading storage                                                   |
 | `@yaks/sqlite/survey`     | `survey` and `surveyed`: what a writer found of the file's schema, kept until the schema moves ([below](#following-a-composed-schema)) |
@@ -1274,6 +1275,29 @@ the host's `daily` and `chores` beside them, until the signal aborts; on the box
 the process serving the effects role runs it under the `@yaks/sqlite/schema`
 lease, with a daily @yaks/fts `heal` that refills a drifted text index in
 windows, and @yaks/fts `pieces` as a chore. A database in memory owes nothing.
+
+## Grouped imports
+
+Stop the source writer and leave the source unchanged across restarts. Give the
+destination graph `importDoc` from `@yaks/sqlite/import`. A CLI host can pass
+`docs: [importDoc]` and call `importGroups` in the `start` option of `compose`.
+A failing startup closes the host before it can serve requests.
+
+`importGroups(graph, path, { name, table, key, before, map, count })` opens the
+source read-only. Reserve `derivedEid(name)` for this import. The optional
+`before(source)` supplies shared records once. Each `map(source, row)` returns
+one batch of trusted graph patches for a parent row, ordered by its unique,
+non-null `key`. Preserve timestamps with `$at`. Read indexed children with
+`source.rows(table, match)`. For an unindexed table,
+`source.group(table, column, value)` keeps the whole table in memory, grouped by
+that column.
+
+Each batch commits with `import_progress{source, groups}`. Restarting skips
+committed groups. Completion replaces the checkpoint with
+`imported{source, counts}`, including the parent row count and any additional
+tables named in `count`. Subsequent starts skip the source file entirely. A
+missing source or table is allowed on first use. A partial import still needs
+its source.
 
 ## Preannounced migrations
 
