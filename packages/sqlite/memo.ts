@@ -494,6 +494,14 @@ let opened = (): Connection => ({
   schema: -1,
 })
 
+// All the rules and patches in a transaction can reuse its identity lookups.
+// Trim once at the boundary, walking the oldest keys with one iterator.
+let trimSpines = (c: Connection) => {
+  if (c.spines.size <= SPINES) return
+  let oldest = c.spines.keys()
+  while (c.spines.size > SPINES) c.spines.delete(oldest.next().value!)
+}
+
 // Have `driver` tell the connection `c` each statement and transaction it runs.
 let tell = (driver: Driver, c: Connection) => {
   // What a rolled-back transaction had kept of spines and answers may be gone
@@ -515,6 +523,7 @@ let tell = (driver: Driver, c: Connection) => {
   }
   let ended = (committed: boolean) => {
     if (!committed) undone()
+    trimSpines(c)
     for (let k of c.kept) {
       if (committed && !c.blind) k.commit()
       k.after.clear()
@@ -672,7 +681,6 @@ export let spined = (driver: Driver): Spines => {
     c.spines.delete(eid)
     c.spines.set(eid, spine)
     if (c.depth) c.since.add(eid)
-    if (c.spines.size > SPINES) c.spines.delete(c.spines.keys().next().value!)
   }
   return {
     get: (eids, read) => {
@@ -688,10 +696,14 @@ export let spined = (driver: Driver): Spines => {
           out.set(eid, spine)
           keep(eid, { ...spine })
         }
+        if (!c.depth) trimSpines(c)
       }
       return out
     },
-    learn: (eid, spine) => keep(eid, { ...spine }),
+    learn: (eid, spine) => {
+      keep(eid, { ...spine })
+      if (!c.depth) trimSpines(c)
+    },
   }
 }
 

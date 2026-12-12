@@ -20,7 +20,7 @@ import { club } from '../member/testing.ts'
 import { grant, ids, setMode } from '../member/testing.ts'
 import { kitchen, mem, preparedStore, RECIPE } from './testing.ts'
 import { get, read } from './read.ts'
-import { basis, local, memoized } from './memo.ts'
+import { basis, local, memoized, spined } from './memo.ts'
 import { parse } from '@yaks/query'
 
 let vocab = loadVocab([{
@@ -515,6 +515,28 @@ test('a transaction asks about a spine once, however many patches name it', asyn
   assertEquals(await selects(f, write('mob')), 1)
   assertEquals(await selects(f, write('mob')), 0)
   assertEquals(f.s.get(['mob'])[0].position, { x: 2 })
+})
+
+test('later rules and patches reuse all the identities a bulk write resolved', async () => {
+  let { d, s } = await fixture()
+  let ids = Array.from({ length: 10_000 }, (_, i) => String(i))
+  let reads = 0
+  let resolve = () =>
+    spined(d).get(ids, (missing) => {
+      reads += missing.length
+      return new Map(missing.map((eid) => [
+        eid,
+        { id: Number(eid) + 1, dead: false, num: null },
+      ]))
+    })
+  await s.tx(() => {
+    resolve()
+    resolve()
+  })
+  assertEquals(reads, ids.length)
+  // The connection only retains a bounded subset after the write.
+  resolve()
+  assert(reads > ids.length)
 })
 
 test('a removal lets go of the spines it buried, and of no other', async () => {
