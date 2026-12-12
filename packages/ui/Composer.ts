@@ -59,7 +59,7 @@ let sending = (F: FunctionComponent<FieldProps>) => (p: FieldProps) =>
 let Attach: Part = ({ children, ...p }) =>
   h('label', p, h(Icon, { of: paperclip }), children)
 
-// The form is a sill: ruled off while what scrolls is under it (Surface.Sill).
+// The form is a sill, its edge visible while messages scroll under it.
 let footed: Part = (p) => h(Form, { ...p, class: 'Surface_Foot Surface_Bar' })
 
 /** A message field, attachments and controls for sending it. */
@@ -228,6 +228,34 @@ export let specimens = (): Specimen[] => [
       ),
       h(Composer.Field, { placeholder: 'to (an id: T-12)' }),
       h(Composer.Send, { type: 'button', mod: 'add' }, '+ edge'),
+    ),
+  ],
+  [
+    'Composer, over scrolling messages',
+    h(
+      'div',
+      {
+        style: {
+          height: '11rem',
+          overflow: 'auto',
+          scrollTimeline: '--under block',
+          timelineScope: '--under',
+        },
+      },
+      h('p', {}, 'Scroll to the newest message to see the fade disappear.'),
+      h('p', {}, long),
+      h('p', {}, 'One last message.'),
+      h(
+        Composer.Form,
+        { style: { position: 'sticky', bottom: 0, paddingBlock: '.5rem' } },
+        h(
+          Composer,
+          {},
+          attach(),
+          h(Composer.Field, { lines: true, placeholder: 'Write a message' }),
+          h(Composer.Send, { type: 'button' }, 'Send'),
+        ),
+      ),
     ),
   ],
   [

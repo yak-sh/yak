@@ -205,11 +205,9 @@
   display: none;
 }
 
-/* The form is a bar what scrolls passes under: it lies on the paper of the
-   page (the floor's fill, its grain too), ruled off above as a surface's foot
-   (Surface.Foot). The paint is a layer behind the form's own. A page may hold
-   the form in place (sticky), so its position is only a default. Inline, the
-   form is part of what it sits in, with neither. */
+/* A sticky form lies on the page's paper. As messages scroll under it,
+   Surface.Sill fades in a gradient behind the figure. Inline, the form
+   shares the paper of what holds it. */
 :where(.Composer_Form) {
   position: relative;
 }
@@ -224,6 +222,13 @@
   z-index: -1;
   background: var(--floor-fill, var(--bg-fill, var(--bg)));
   pointer-events: none;
+}
+.Composer_Form.Surface_Foot::after {
+  inset: auto 0 100%;
+  height: 2.5rem;
+  z-index: -1;
+  background: linear-gradient(transparent, var(--floor, var(--bg)));
+  filter: none;
 }
 .Composer_Form-inline::before,
 .Composer_Form-inline.Surface_Foot::after {

@@ -228,7 +228,7 @@
 .Transcript_Jump {
   position: sticky;
   inset-block-end: calc(var(--transcript-foot, 0px) + .5rem);
-  z-index: 1;
+  z-index: 2; /* Above the sticky form's fade. */
   display: flex;
   align-items: end;
   block-size: 0;
