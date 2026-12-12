@@ -1,0 +1,28 @@
+// OpenAI documents these two releases for image edits on a ZDR project.
+// https://developers.openai.com/api/docs/guides/your-data#v1images
+import { Refused } from '@yaks/graph/errors'
+import { type Model, ModelError } from '@yaks/model'
+import type { Served } from '@yaks/session'
+
+let releases = new Set(['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare'])
+
+// Only the provider resolved on the dedicated credential, without an executor
+// that freezes input bytes, may read an order's private references.
+let approved = new WeakSet<Model>()
+
+export let privateImages = (resolved: Served): Served => {
+  if (!releases.has(resolved.name) || resolved.executor || !resolved.provider) {
+    throw new ModelError(
+      'provider',
+      'Choose an image model with Zero Data Retention.',
+    )
+  }
+  approved.add(resolved.model)
+  return resolved
+}
+
+export let requirePrivateImages = (model: Model, name: string) => {
+  if (!approved.has(model) || !releases.has(name)) {
+    throw new Refused('Private reference images require Zero Data Retention.')
+  }
+}

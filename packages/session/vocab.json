@@ -939,6 +939,11 @@
       "type": "object",
       "description": "provider, model, effort and account: on an input it sets or switches them, on an ask it records what was served, and on a provider's row its model is what a request naming that provider alone runs",
       "properties": {
+        "zdr": {
+          "$id": "urn:uuid:44fd9f70-486b-4a1e-bc55-09e4f521d5f7",
+          "type": "boolean",
+          "description": "Require a provider project configured for Zero Data Retention."
+        },
         "grade": {
           "$id": "urn:uuid:c742e9dc-b8ba-4d67-bb35-a2a7b113b245",
           "type": "string",
