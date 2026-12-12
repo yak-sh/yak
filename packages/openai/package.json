@@ -7,7 +7,8 @@
     "./vocab": "./vocab.ts",
     "./provider": "./provider.ts",
     "./batches": "./batches.ts",
-    "./project-keys": "./project-keys.ts"
+    "./project-keys": "./project-keys.ts",
+    "./organization": "./organization.ts"
   },
   "runs": {
     ".": [
