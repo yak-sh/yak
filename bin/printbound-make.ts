@@ -16,7 +16,7 @@ import {
   scenery,
   sceneryPhotos,
 } from '@yaks/print/illustration'
-import { cuts, png, raster } from '@yaks/print/mockup'
+import { cuts, jpg, raster } from '@yaks/print/mockup'
 import type { Product } from '@yaks/print/products'
 import type { Spark } from '@yaks/print/spark'
 import { store } from '@yaks/store'
@@ -212,7 +212,7 @@ let inspect = async (
 /** A drawn wrap as its reviewer sees it: with the book's cuts marked. */
 let marked = (drawn: Image, product: Product, pages: number) =>
   picture(
-    png(cuts(raster(drawn.bytes), product, pages)),
+    jpg(cuts(raster(drawn.bytes), product, pages), 85),
     'Finished cover, marked where it is cut',
   )
 

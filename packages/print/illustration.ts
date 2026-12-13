@@ -60,7 +60,9 @@ export let wrapPrompt = (
       spec.width / 72
     } × ${
       spec.height / 72
-    } inches. The outer ${spec.bleed} pt on all sides is bleed. Keep a further ${box.safe} pt clear of characters, faces and lettering inside the trim and away from both folds.`,
+    } inches. Keep characters, faces and lettering at least ${
+      spec.bleed + box.safe
+    } pt inside every edge of the picture and ${box.safe} pt from both folds.`,
     `From the left edge the back is on the left, the ${box.spine} pt spine runs from x=${
       x(left)
     } to ${x(box.front)} pt (${percent(left)} to ${

@@ -18,6 +18,7 @@ test('the wrap request locates the folds for the padded book and paper', () => {
       '1350 × 522 pt',
       '88 pages',
       '9 × 7 inches',
+      '63 pt inside',
       '36 pt spine',
       '657 to 693',
       references,
@@ -31,7 +32,7 @@ test('the wrap request locates the folds for the padded book and paper', () => {
       '22 pt spine',
       '621 to 643',
       '8.5 × 11 inches',
-      '9 pt',
+      '45 pt inside',
     ]
   ) ok(soft.includes(detail))
   for (let spec of [hardcover, coloring, products.picture]) {
