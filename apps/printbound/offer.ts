@@ -2,8 +2,8 @@ import { each } from '@yaks/print/pricing'
 
 // The first copy of a book carries its making; each further copy, in the
 // same order or a later one, sells near what Lulu charges to print it. A
-// custom book's making is our own work, priced apart from its copies. The
-// extra-copy margin is what keeps a 32-page hardcover's extra copy at the
+// custom book's price is our making with its first copy. The extra-copy
+// margin is what keeps a 32-page hardcover's extra copy at the
 // advertised floor where Lulu charges its tax, which is our printing cost.
 export let pricing = {
   margin: 2000,
@@ -28,13 +28,13 @@ export let printPrices = (copy: string) =>
     .replaceAll('__PAPERBACK_PRICE__', money(pricing.paperback))
     .replaceAll('__EXTRA_HARDCOVER_PRICE__', money(extra('hardcover')))
     .replaceAll('__EXTRA_PAPERBACK_PRICE__', money(extra('text')))
-    .replaceAll('__MAKING_PRICE__', money(custom.making))
+    .replaceAll('__CUSTOM_PRICE__', money(custom.subtotal))
 
-/** A custom book: our making, and its first copy at the extra-copy price. */
+/** A custom book: our making with its first copy. Each further copy sells
+ * at the extra-copy price. */
 export let custom = {
   title: 'Custom 32-page picture book',
   product: 'hardcover',
   pages: 32,
-  making: 9900,
-  subtotal: 9900 + extra('hardcover'),
+  subtotal: 9900,
 }

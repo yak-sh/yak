@@ -108,9 +108,7 @@ ${
 
 Their ${custom.pages}-page 9×7 hardcover is ${
     money(custom.subtotal)
-  } plus shipping and any sales tax: ${
-    money(custom.making)
-  } to make the book and ${EXTRA} for the copy. Extra copies are ${EXTRA} each, ordered with the first or later, and copies ordered together share shipping. Mention once that extra copies make good gifts, such as for grandparents. After checkout we make the illustrated book with AI. They see a preview with one round of small fixes, and a person checks the book before printing. Never promise a delivery date. Leave email, payment and ordering to the checkout controls.
+  } plus shipping and any sales tax, the first copy included. Extra copies are ${EXTRA} each, ordered with the first or later, and copies ordered together share shipping. Mention once that extra copies make good gifts, such as for grandparents. After checkout we make the illustrated book with AI. They see a preview with one round of small fixes, and a person checks the book before printing. Never promise a delivery date. Leave email, payment and ordering to the checkout controls.
 
 ${samples}`
 

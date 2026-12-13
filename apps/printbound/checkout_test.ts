@@ -382,7 +382,9 @@ test('the buyer’s address is priced live, and Stripe opens at the level chosen
   equal(here.hash, '#buy')
   let dom = parseHTML(await (await ask(here.href)).text()).document
   let text = dom.body.textContent ?? ''
-  ok(text.includes('Shipping to Neal Reader, 800 Lincoln St, Denver, CO 80203'))
+  ok(
+    text.includes('Shipping to Neal Reader, 800 Lincoln St, Denver, CO 80203'),
+  )
   ok(text.includes('Standard · $56.19'))
   ok(text.includes('Estimated delivery Fri, Dec 18 to Tue, Dec 22'))
   ok(text.includes('Express (fastest) · $86.24'))
@@ -500,25 +502,25 @@ test('a link closes when its book moves to an edition not yet shared', async () 
   equal((await ask(image)).status, 404)
 })
 
-test('a custom checkout sells the making and a first copy before the book exists and quotes shipping without dates', async () => {
+test('a custom checkout sells the making with its first copy before the book exists and quotes shipping without dates', async () => {
   let { ask, share, levels, status } = setup(true)
   let at = 'checkout?book=' + share
   let page = async (here: string) =>
     parseHTML(await (await ask(here)).text()).document
   let form = await page(at)
-  equal(form.querySelector('[data-bar-total]')?.textContent, '$124')
+  equal(form.querySelector('[data-bar-total]')?.textContent, '$99')
   ok(form.querySelector('form#where'))
   ok(!form.querySelector('.Proof_Image'))
   ok(!form.body.textContent?.includes('Private'))
   let priced = (await ask(at, posted(address))).headers.get('location')!
   let prices = await page(priced)
-  equal(prices.querySelector('[data-bar-total]')?.textContent, '$131.19')
+  equal(prices.querySelector('[data-bar-total]')?.textContent, '$106.19')
   ok(!prices.body.textContent?.includes('Dec 18'))
   let pay = await ask(priced, posted({ quote: levels[0].id }))
   equal(pay.headers.get('location'), stripe)
   status.payment = 'paid'
   let received = await page(at + '&returned=1')
-  ok(received.body.textContent?.includes('$131.19'))
+  ok(received.body.textContent?.includes('$106.19'))
   ok(received.body.textContent?.includes('preview'))
   ok(!received.body.textContent?.includes('Dec 16'))
   ok(!received.querySelector('form'))

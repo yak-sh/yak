@@ -12,6 +12,7 @@ import type { Author } from './author.ts'
 import { memory } from './storefront_fixture.ts'
 import manifest from './vocab.json' with { type: 'json' }
 import worker from './worker.ts'
+import { custom } from './offer.ts'
 
 let base = 'https://checks.yaks.app/book/'
 let photo = 'c'.repeat(64)
@@ -155,7 +156,10 @@ test('Astra keeps a guest’s words, photos and revisions in the book they order
       conversation: saved.lines.map(({ role, body }) => ({ role, body })),
     },
   })
-  equal((order.print_checkout as { subtotal: number }).subtotal, 12400)
+  equal(
+    (order.print_checkout as { subtotal: number }).subtotal,
+    custom.subtotal,
+  )
 })
 
 test('a book belongs to the browser that started it and its claimed account', async () => {

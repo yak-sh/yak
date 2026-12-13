@@ -10,7 +10,7 @@ import { SHOTS } from './shots.ts'
 import garden from '../look/garden.css' with { type: 'text' }
 
 let HARDCOVER = money(pricing.hardcover), SOFTCOVER = money(pricing.paperback)
-let CUSTOM = money(custom.subtotal), MAKING = money(custom.making)
+let CUSTOM = money(custom.subtotal)
 let EXTRA = money(extra('hardcover')), EXTRA_PAPERBACK = money(extra('text'))
 
 // Where a person's assistant reaches PrintBound, as the setup guide gives it.
@@ -550,7 +550,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             'We make your book.',
             '9 × 7 in',
             `Write with our AI. We illustrate your ${custom.pages}-page hardcover and include a preview and one round of small fixes.`,
-            `${MAKING} to make your book plus ${EXTRA} a copy, so extra copies are ${EXTRA} each.`,
+            `${CUSTOM} includes your first copy. Extra copies are ${EXTRA} each.`,
             'make-your-book',
             'Start my book',
             SHOTS.hardcover,

@@ -33,9 +33,7 @@ export let Intake = (props: Props) =>
         {},
         money(custom.subtotal) + ' plus shipping and any sales tax. ',
       ),
-      `One ${custom.pages}-page, full-color 9×7 hardcover: ${
-        money(custom.making)
-      } to make your book plus ${EXTRA} a copy. Extra copies are ${EXTRA} each, and copies ordered together share shipping. We ship to the lower 48 US states.`,
+      `One ${custom.pages}-page, full-color 9×7 hardcover, made for you. Extra copies are ${EXTRA} each, and copies ordered together share shipping. We ship to the lower 48 US states.`,
     ),
     props.error ? h(Brief, props) : h(
       Fragment,

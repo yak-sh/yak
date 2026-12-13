@@ -3,6 +3,7 @@ import { parseHTML } from 'linkedom'
 import worker from './worker.ts'
 import { memory, released } from './storefront_fixture.ts'
 import manifest from './vocab.json' with { type: 'json' }
+import { custom } from './offer.ts'
 
 let base = 'https://checks.yaks.app/book/'
 let brief = {
@@ -75,7 +76,7 @@ test('a guest can order a custom book from words at the advertised price', async
     base + 'checkout?book=' + order.entity.eid,
   )
   equal(order.custom_book.brief, { ...brief, photos: [] })
-  equal(order.print_checkout.subtotal, 12400)
+  equal(order.print_checkout.subtotal, custom.subtotal)
   ok(
     doc.querySelector('main')!.textContent!.includes(
       '$' + order.print_checkout.subtotal / 100,

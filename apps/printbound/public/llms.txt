@@ -16,7 +16,7 @@ __STORYBOOK__
 
 ## Guides and services
 
-- Write a story with PrintBound’s AI and read sample pages before ordering. A custom illustrated hardcover is __MAKING_PRICE__ to make plus __EXTRA_HARDCOVER_PRICE__ a copy, and includes a preview and one round of small fixes. No AI account needed. __APP_BASE__make-your-book
+- Write a story with PrintBound’s AI and read sample pages before ordering. A custom illustrated hardcover is __CUSTOM_PRICE__ with its first copy, then __EXTRA_HARDCOVER_PRICE__ for each extra copy, and includes a preview and one round of small fixes. No AI account needed. __APP_BASE__make-your-book
 - Print from ChatGPT or Claude: __APP_BASE__print-from-chatgpt-or-claude
 - Book studio, to upload a finished PDF or paste text: __APP_BASE__studio
 - Send a finished book's PDF to be checked by hand: __APP_BASE__send-your-book
