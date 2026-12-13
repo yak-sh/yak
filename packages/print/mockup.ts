@@ -22,7 +22,9 @@ export type Shot = {
   frame?: Frame
   /** The picture's width in pixels; its height follows the frame. */
   width?: number
-  /** The backdrop's colour, RGB. */
+  /** A lit backdrop of this colour, RGB, behind the book. Without one the
+   * picture is transparent: only the book and its shadow have pixels, the
+   * shadow as partial alpha over whatever it is laid on. */
   backdrop?: V3
 }
 
@@ -455,14 +457,15 @@ export let sheet = (art: Raster, product: Product, pages: number): Raster => {
 }
 
 /** A photograph-like picture of the book printed from `wrap`, the cover of
- * `shot.product` around `shot.pages` pages as `sheet` reads it. The same wrap and shot
- * give the same pixels every time; no image model is involved. */
+ * `shot.product` around `shot.pages` pages as `sheet` reads it, on a
+ * transparent ground unless the shot asks for a backdrop. The same wrap and
+ * shot give the same pixels every time; no image model is involved. */
 export let mockup = (wrap: Raster, shot: Shot): Raster => {
   let { product, pages, view = 'standing', frame = 'square' } = shot
   wrap = sheet(wrap, product, pages)
   let width = Math.round(shot.width ?? 1080)
   let height = Math.round(width * frames[frame])
-  let bg = shot.backdrop ?? [238, 233, 224]
+  let bg = shot.backdrop
   let first = book(wrap, product, pages)
   let { place, turn, target, eye, light } = stage(view, first.size)
   let f = unit(sub(target, eye))
@@ -591,13 +594,13 @@ export let mockup = (wrap: Raster, shot: Shot): Raster => {
       (m[a + mw] * (1 - fx) + m[a + mw + 1] * fx) * fy
     return 1 - .2 * at(cast) - .3 * at(near) - .18 * at(wide)
   }
+  // Each pixel: the book's samples over the floor. On a backdrop the floor
+  // is lit and shaded; without one it is black at the shadow's strength, so
+  // laid over any colour it darkens it as the backdrop's shade would.
   let out = new Uint8Array(width * height * 4)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       let i = y * width + x
-      let dx = x / width - .5, dy = (y - height * .42) / width
-      let lit = 1.03 - .22 * (dx * dx + dy * dy)
-      let shade = shadow(x, y)
       let sum = [0, 0, 0], hits = 0
       for (let j = 0; j < SS; j++) {
         for (let k = 0; k < SS; k++) {
@@ -607,7 +610,17 @@ export let mockup = (wrap: Raster, shot: Shot): Raster => {
           for (let c = 0; c < 3; c++) sum[c] += color[s * 3 + c]
         }
       }
-      let a = hits / (SS * SS), grain = (hash(i) - .5) * 4
+      let a = hits / (SS * SS), shade = shadow(x, y)
+      if (!bg) {
+        let alpha = a + (1 - shade) * (1 - a)
+        for (let c = 0; c < 3; c++) {
+          out[i * 4 + c] = hits ? clamp(sum[c] / hits * a / alpha, 0, 255) : 0
+        }
+        out[i * 4 + 3] = clamp(Math.round(alpha * 255), 0, 255)
+        continue
+      }
+      let dx = x / width - .5, dy = (y - height * .42) / width
+      let lit = 1.03 - .22 * (dx * dx + dy * dy), grain = (hash(i) - .5) * 4
       for (let c = 0; c < 3; c++) {
         let back = bg[c] * lit * shade
         let front = hits ? sum[c] / hits : 0

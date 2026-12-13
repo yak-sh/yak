@@ -33,18 +33,33 @@ test('a front alone wraps the spine with its own art, mirrored at its edge', () 
   equal(at(wrap, Math.round((g.front - g.spine / 2) * k), mid), [220, 0, 0])
 })
 
-test('a shot of a front is a JPEG of the book at its width', async () => {
-  let front = png(halves(90, 70))
-  let [made] = await shots([{
-    file: 'img/book.jpg',
+let shoot = (shot: { file: string; backdrop?: [number, number, number] }) =>
+  shots([{
     product: 'hardcover',
     pages: 32,
     front: 'cover.png',
     width: 120,
-  }])((path) => {
-    equal(path, 'cover.png')
-    return Promise.resolve(front)
-  })
-  equal(made.path, 'img/book.jpg')
+    ...shot,
+  }])(
+    (path) => {
+      equal(path, 'cover.png')
+      return Promise.resolve(png(halves(90, 70)))
+    },
+  )
+
+test('a shot of a front is a transparent PNG of the book at its width', async () => {
+  let [made] = await shoot({ file: 'img/book.png' })
+  equal(made.path, 'img/book.png')
+  equal(
+    [...made.bytes.subarray(1, 4)].map((c) => String.fromCharCode(c)).join(''),
+    'PNG',
+  )
+  let img = await raster(made.bytes)
+  equal([img.width, img.data[3]], [120, 0])
+})
+
+test('a shot on a backdrop is a JPEG', async () => {
+  let [made] = await shoot({ file: 'img/book.jpg', backdrop: [255, 255, 255] })
+  equal([made.bytes[0], made.bytes[1]], [0xff, 0xd8])
   equal((await raster(made.bytes)).width, 120)
 })

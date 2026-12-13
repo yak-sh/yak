@@ -7,6 +7,7 @@ import {
   jpg,
   mirror,
   mockup,
+  png,
   type Raster,
   raster,
   type Shot as Look,
@@ -19,7 +20,7 @@ export type Shot = Omit<Look, 'product'> & {
   file: string
   /** The product's name in `products`. */
   product: string
-  /** JPEG quality, 1 to 100. */
+  /** JPEG quality, 1 to 100, for a shot on a backdrop. */
   quality?: number
 } & ({ wrap: string } | { front: string })
 
@@ -64,8 +65,8 @@ export let around = (
 /** A file a shot makes: its path among the app's files, and its bytes. */
 export type Made = { path: string; bytes: Uint8Array }
 
-/** The files `list` makes, each a JPEG of its book, its covers read by
- * `read`. */
+/** The files `list` makes, each its book as a transparent PNG, or a JPEG
+ * when the shot asks for a backdrop, its covers read by `read`. */
 export let shots =
   (list: Shot[], read: Read = raster) => (have: Have): Promise<Made[]> =>
     Promise.all(list.map(async (shot) => {
@@ -75,5 +76,6 @@ export let shots =
         ? await read(await have(shot.wrap))
         : around(await read(await have(shot.front)), product, shot.pages)
       let img = mockup(wrap, { ...shot, product })
-      return { path: shot.file, bytes: jpg(img, shot.quality ?? 86) }
+      let bytes = shot.backdrop ? jpg(img, shot.quality ?? 86) : png(img)
+      return { path: shot.file, bytes }
     }))

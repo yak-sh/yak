@@ -7,14 +7,10 @@ import { custom } from '../offer.ts'
 
 export let SHOTS = {
   hardcover: {
-    file: 'img/hardcover.jpg',
+    file: 'img/hardcover.png',
     product: 'hardcover',
     pages: custom.pages,
     front: 'img/cover.webp',
-    width: 720,
-    // Brighter than white, so even the backdrop's dim corners print white:
-    // the card multiplies the picture over the band (look/garden.css), and
-    // only the book and its shadow show.
-    backdrop: [285, 285, 285],
+    width: 520,
   },
 } satisfies Record<string, Shot>

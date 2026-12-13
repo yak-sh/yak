@@ -44,38 +44,63 @@ for (let id of ['hardcover', 'picture', 'booklet']) {
   for (let view of ['standing', 'lying'] as View[]) {
     test(`a ${id} ${view} shows its front, never its back`, () => {
       let wrap = painted(id, 32)
-      let img = mockup(wrap, {
+      let shot = {
         product: products[id],
         pages: 32,
         view,
-        frame: 'portrait',
+        frame: 'portrait' as const,
         width: 120,
-      })
+        backdrop: [238, 233, 224] as [number, number, number],
+      }
+      let img = mockup(wrap, shot)
       equal([img.width, img.height], [120, 150])
       ok(count(img, red) > 120 * 150 / 8)
       equal(count(img, green), 0)
       if (view == 'standing' && products[id].binding != 'saddle') {
         ok(count(img, blue) > 0)
       }
-      equal(
-        mockup(wrap, {
-          product: products[id],
-          pages: 32,
-          view,
-          frame: 'portrait',
-          width: 120,
-        }).data,
-        img.data,
-      )
+      equal(mockup(wrap, shot).data, img.data)
     })
   }
 }
+
+let alphas = (img: { data: Uint8Array }) =>
+  img.data.filter((_, i) => i % 4 == 3)
+
+for (let view of ['standing', 'lying'] as View[]) {
+  test(`a ${view} mockup is the book and its shadow on nothing`, () => {
+    let img = mockup(painted('hardcover', 32), {
+      product: products.hardcover,
+      pages: 32,
+      view,
+      width: 120,
+    })
+    let a = alphas(img)
+    equal([a[0], a[a.length - 1]], [0, 0])
+    ok(a.filter((v) => v == 255).length > 120 * 120 / 8)
+    // The shadow: soft, so partly see-through, and shading, never a colour.
+    let soft = [...a.keys()].filter((i) => a[i] > 0 && a[i] < 255)
+    ok(soft.length > 120 * 2)
+    ok(soft.some((i) => img.data[i * 4] + img.data[i * 4 + 2] == 0))
+  })
+}
+
+test('a mockup on a backdrop has no transparent pixel', () => {
+  let img = mockup(painted('hardcover', 32), {
+    product: products.hardcover,
+    pages: 32,
+    width: 64,
+    backdrop: [238, 233, 224],
+  })
+  ok(alphas(img).every((v) => v == 255))
+})
 
 test('a mockup round-trips through JPEG', async () => {
   let img = mockup(painted('hardcover', 32), {
     product: products.hardcover,
     pages: 32,
     width: 64,
+    backdrop: [238, 233, 224],
   })
   let back = await raster(jpg(img))
   equal([back.width, back.height], [64, 64])
