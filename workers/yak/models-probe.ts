@@ -187,11 +187,13 @@ export let vale = async (
 
 /** The hosted executor run in this process against `env`'s kernel
  * (inference.ts `hosting`), its private requests and receipts kept in the
- * app's own bucket: `dispatched` holds what it was handed, `workflows` its
- * runs, and `quiet` waits until neither it nor the stores have work left. */
+ * app's own bucket and its provider calls sent on `send`: `dispatched` holds
+ * what it was handed, `workflows` its runs, and `quiet` waits until neither
+ * it nor the stores have work left. */
 export let executing = (
   env: Env,
   settled: () => Promise<unknown>,
+  send?: typeof fetch,
 ) => {
   let dispatched: Inference[] = []
   let workflows: Promise<unknown>[] = []
@@ -199,6 +201,7 @@ export let executing = (
   let executor: ExecutorEnv = {
     RECEIPTS: env.MODEL_RECEIPTS,
     KERNEL: hosting(env),
+    MODEL_FETCH: send,
     INFERENCES: {
       create: ({ id, params }) => {
         if (dispatched.some((sent) => sent.call === id)) {

@@ -62,6 +62,9 @@ export type Env = {
   RECEIPTS: Pick<Bucket, 'head' | 'get' | 'put' | 'delete'>
   KERNEL?: Kernel
   VERSION_METADATA?: { id: string; tag?: string; timestamp?: string }
+  /** The transport provider calls go out on, as the kernel's `MODEL_FETCH`:
+   * the runtime's own where unset. */
+  MODEL_FETCH?: typeof fetch
 }
 
 /** A provider plugin the executor composes: its `./provider` facet and the
@@ -210,6 +213,7 @@ export let host = (env: Env, plugins: readonly Plugin[]): InferenceHost => {
         granted(
           await kernel(env).grants(job),
           new Request(input, init),
+          env.MODEL_FETCH,
         )
       return served(plugins, record.provider, {
         fetch: send,

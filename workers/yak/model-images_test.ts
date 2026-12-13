@@ -182,11 +182,7 @@ let privatePhoto = async (fetch: typeof globalThis.fetch) => {
     },
   })
   cleanup(app.close)
-  // The executor sends on the runtime's own fetch, as the Worker does.
-  let original = globalThis.fetch
-  globalThis.fetch = fetch
-  cleanup(() => void (globalThis.fetch = original))
-  let { dispatched, quiet } = executing(app.env, app.settled)
+  let { dispatched, quiet } = executing(app.env, app.settled, fetch)
   let space = (await app.dir.space('ada'))!
   let files = referenceFiles({
     bucket: app.env.BLOBS,
