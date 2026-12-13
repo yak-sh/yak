@@ -29,6 +29,21 @@ export let WRANGLER = [
   ),
 ]
 
+/** What Workers Builds pins to the Worker it builds. Inherited by another
+ * Worker's wrangler, a deploy goes up under the built Worker's name and a
+ * check of its tag fails, so every other Worker's wrangler runs without them
+ * ({@link withoutPins}; bin/build-yak drops them for staging the same way). */
+export let PINNED = ['WRANGLER_CI_OVERRIDE_NAME', 'WRANGLER_CI_MATCH_TAG']
+
+/// withoutPins(['wrangler']) -> ['env', '-u', 'WRANGLER_CI_OVERRIDE_NAME', '-u', 'WRANGLER_CI_MATCH_TAG', 'wrangler']
+/** `wrangler` run without {@link PINNED}: for any Worker but the one a
+ * Workers Builds build is of. */
+export let withoutPins = (wrangler: string[] = WRANGLER): string[] => [
+  'env',
+  ...PINNED.flatMap((v) => ['-u', v]),
+  ...wrangler,
+]
+
 export let command = (args: string[]) => {
   for (let i = 0; i < args.length; i++) {
     if (args[i] == '--env' || args[i] == '-e') i++

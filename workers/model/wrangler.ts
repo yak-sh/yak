@@ -1,7 +1,7 @@
 #!/usr/bin/env -S deno run -A
 // Each executor release keeps its Worker and Workflow names. A changed bundle
 // gets another release, leaving accepted calls on the Worker that accepted them.
-import { WRANGLER, WRANGLER_VERSION } from '@yaks/cloudflare/wrangler'
+import { withoutPins, WRANGLER_VERSION } from '@yaks/cloudflare/wrangler'
 import { installed } from '@yaks/cli/dependencies'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'smol-toml'
@@ -15,9 +15,13 @@ export let ready = async () => {
   await installed()
 }
 
+// The kernel's Workers Builds build publishes this release too, so wrangler
+// runs here without that build's pins: with them, a deploy goes up as a
+// version of the kernel, `yak`, not of this release.
+let [cmd, ...wrangler] = withoutPins()
 let execute = (args: string[], piped = false) =>
-  new Deno.Command(WRANGLER[0], {
-    args: [...WRANGLER.slice(1), ...args],
+  new Deno.Command(cmd, {
+    args: [...wrangler, ...args],
     cwd: root,
     stdin: piped ? 'null' : 'inherit',
     stdout: piped ? 'piped' : 'inherit',

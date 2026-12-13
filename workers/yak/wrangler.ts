@@ -33,6 +33,7 @@ import {
   retried,
   type StepResult,
   versionMessage,
+  withoutPins,
   WRANGLER,
   WRANGLER_VERSION,
 } from '@yaks/cloudflare/wrangler'
@@ -1157,7 +1158,7 @@ export let prepareSibling = async (
   root = dir,
   query = (argv: string[]) =>
     spawnCommand('env', {
-      args: [...PINNED.flatMap((v) => ['-u', v]), ...wrangler, ...argv],
+      args: [...withoutPins(wrangler).slice(1), ...argv],
       cwd: root,
       stdout: 'piped',
       stderr: 'piped',
@@ -1446,12 +1447,6 @@ let settled = async <T>(lanes: Promise<T>[]) => {
   }
   return done.map((result) => (result as PromiseFulfilledResult<T>).value)
 }
-
-// What Workers Builds pins to this Worker. Inherited by another Worker's
-// deploy, the first deploys it under this Worker's name and the second fails
-// its tag check, so each sibling's deploy runs without them (bin/build-yak drops
-// them for staging the same way).
-export let PINNED = ['WRANGLER_CI_OVERRIDE_NAME', 'WRANGLER_CI_MATCH_TAG']
 
 // Every process under `pid`, children before parents. Through pgrep(1):
 // reading /proc is something Deno grants only to --allow-all.
@@ -1890,9 +1885,7 @@ if (import.meta.main) {
         argv.includes('-c') ? argv[argv.indexOf('-c') + 1] : 'wrangler.toml'
       }: starting at ${((performance.now() - started) / 1000).toFixed(3)}s`,
     )
-    let [cmd, ...args] = unpinned
-      ? ['env', ...PINNED.flatMap((v) => ['-u', v]), ...wrangler]
-      : wrangler
+    let [cmd, ...args] = unpinned ? withoutPins(wrangler) : wrangler
     let capture = deploying(argv) ||
       command(argv) == 'versions' && argv.includes('upload')
     // Every other command talks to the person at the terminal as wrangler
