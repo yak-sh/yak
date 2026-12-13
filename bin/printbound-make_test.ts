@@ -1,7 +1,7 @@
 import { cleanup, equal, ok, test, throws } from '@yaks/testing'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { providers } from '@yaks/openai/provider'
-import { wrapSize } from '@yaks/print/illustration'
+import { inspectWrap, wrapSize } from '@yaks/print/illustration'
 import { products } from '@yaks/print/products'
 import type { Spark } from '@yaks/print/spark'
 import { sizeOf } from '@yaks/blob'
@@ -493,6 +493,30 @@ test('a drifted scene gets a fresh full-quality drawing from its originals, then
   equal(prompts.length, 2)
   ok(!prompts[0].includes(fix))
   ok(prompts[1].includes(fix) && prompts[1].includes(prompts[0]))
+})
+
+test('the cover is reviewed with its cuts marked and the pages without', async () => {
+  let seen: [string, string][] = []
+  let check: Calls<Reference> = (req) => {
+    let last = req.items.at(-2)!, text = req.items.at(-1)!
+    seen.push([
+      last.kind == 'image' ? last.label : '',
+      'text' in text ? text.text : '',
+    ])
+    return verdict()(req)
+  }
+  let cover = { ...book, series: [book.series[0], book.series.at(-1)!] }
+  await draw(
+    cover,
+    [sample('Style'), sample('Cast'), sample('Places')],
+    artist(() => verdict()),
+    check,
+  )
+  equal(seen.map(([label]) => label), [
+    '1',
+    'Finished cover, marked where it is cut',
+  ])
+  ok(!seen[0][1].includes(inspectWrap) && seen[1][1].includes(inspectWrap))
 })
 
 test('an interrupted review keeps the candidate and repeated drift stays out of originals', async () => {

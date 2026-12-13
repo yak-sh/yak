@@ -9,7 +9,7 @@ import {
   wrapPrompt,
   wrapSize,
 } from '@yaks/print/illustration'
-import { products } from '@yaks/print/products'
+import { count as padded, products } from '@yaks/print/products'
 import { z } from 'zod'
 import { custom } from '../apps/printbound/offer.ts'
 
@@ -120,6 +120,8 @@ export let illustrations = (input: unknown, folder: string) => {
     return {
       id,
       size: cover ? wrapSize(spec, count) : pageSize,
+      // The cover's book, so its review sees where the printer cuts it.
+      ...cover && { wrap: { product: spec, pages: padded(spec, count) } },
       page: draw(
         [swatch, card, ...places, ...source],
         ...world ? [anchored, world] : [],

@@ -109,9 +109,15 @@ export const inspectScene: string = [
   'Judge whether the moment reads correctly. Poses, expressions, framing, inconsequential background details and exact positioning are artistic choices. Accept variations and partly hidden details unless they contradict the story.',
 ].join('\n\n')
 
-export let review = (prompt: string): string =>
+/** What a cover's reviewer is told of the marks on the wrap it checks
+ * (`cuts`, in ./mockup.ts). */
+export const inspectWrap: string =
+  'The LAST image is a flat wraparound cover with marks added for this check only. Red outlines are the back, spine and front as the finished book shows them; art outside them wraps out of sight. The blue box is the front’s safe area. Flag any letter of the title or any face outside the blue box, and say how to place them in words for an artist who never sees the marks.'
+
+export let review = (prompt: string, wrap = false): string =>
   [
     inspectScene,
+    ...wrap ? [inspectWrap] : [],
     'Return only JSON {"fix":""} if consistent. For a clear visible error, put a concise, concrete direction for a fresh drawing in fix. Include only corrections supported by the brief and references.',
     prompt,
   ].join('\n\n')

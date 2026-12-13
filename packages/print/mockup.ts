@@ -128,10 +128,41 @@ let groove = (hinge: number, width: number) => (u: number) => {
     .08 * Math.exp(-(((x - 4) / 3) ** 2))
 }
 
+/** A rectangle on the wrap in pt: x0, y0, x1, y1. */
+export type Cut = [number, number, number, number]
+
+/** Where the book's printed surfaces are cut from the wrap of `product`
+ * around `pages` pages, in pt: each board's face, from its spine fold out to
+ * its overhang, and the spine between them, a folded book's half round
+ * included. Everything outside wraps out of sight. */
+export let panels = (
+  product: Product,
+  pages: number,
+): { back: Cut; spine: Cut; front: Cut } => {
+  let g = geometry(product, pages), { over, fold } = bindings[product.binding]
+  let w = product.width,
+    top = g.edge - over,
+    bottom = g.edge + product.height + over
+  let mid = g.back + w, arc = Math.PI * thickness(product, pages) / 2
+  return {
+    back: [g.back - over, top, mid, bottom],
+    spine: fold
+      ? [mid - arc / 2, top, mid + arc / 2, bottom]
+      : [mid, top, g.front, bottom],
+    front: [g.front, top, g.front + w + over, bottom],
+  }
+}
+
+/** The book's thickness in pt: a bound book's spine, or a folded book's
+ * sheets. */
+let thickness = (product: Product, pages: number) =>
+  bindings[product.binding].fold
+    ? Math.max(2, pages / product.ppi * 72)
+    : geometry(product, pages).spine
+
 /** The book as faces in pt, its spine along x = 0, standing on y = 0, its
  * back cover at z = 0 and its front at z = its thickness. Every printed surface is cut
- * from the wrap by the print file's own geometry, the cover's turn-ins
- * included, so it shows what the printer will print. */
+ * from the wrap where `panels` says, so it shows what the printer will print. */
 let book = (wrap: Raster, product: Product, pages: number) => {
   let g = geometry(product, pages)
   let kind = bindings[product.binding]
@@ -139,9 +170,10 @@ let book = (wrap: Raster, product: Product, pages: number) => {
   let gloss = sheen[finish(product)], stock = stocks[paper(product)]
   let w = product.width, h = product.height
   let W = w + over, H = h + 2 * over
-  let T = kind.fold ? Math.max(2, pages / product.ppi * 72) : g.spine
+  let T = thickness(product, pages)
   let kx = wrap.width / g.width, ky = wrap.height / g.height
-  let top = g.edge - over, bottom = top + H
+  let { back, spine, front } = panels(product, pages)
+  let [, top, , bottom] = front
   let cut = (x0: number, y0: number, x1: number, y1: number) =>
     texture(wrap, [x0 * kx, y0 * ky, x1 * kx, y1 * ky])
   let hinge = groove(kind.hinge, W)
@@ -150,7 +182,7 @@ let book = (wrap: Raster, product: Product, pages: number) => {
   // Each cover board: its printed face, the edges the wrap turns over, and
   // its inside. `at` is where a point `x` pt from the spine sits on the wrap.
   for (let side of [1, -1]) {
-    let at = (x: number) => side > 0 ? g.front + x : g.back + w - x
+    let at = (x: number) => side > 0 ? front[0] + x : back[2] - x
     let z = side > 0 ? T : 0, inward: V3 = [0, 0, -side * b]
     let across: V3 = [W, 0, 0], down: V3 = [0, -H, 0]
     faces.push(
@@ -190,7 +222,7 @@ let book = (wrap: Raster, product: Product, pages: number) => {
   // The spine: flat for a bound book, a half round for a folded one.
   let r = kind.fold ? T / 2 : 0
   if (kind.fold) {
-    let mid = g.back + w, arc = Math.PI * r, n = 12
+    let arc = spine[2] - spine[0], n = 12
     let point = (i: number): V3 => {
       let a = Math.PI * i / n
       return [-r * Math.sin(a), H, r * (1 - Math.cos(a))]
@@ -204,9 +236,9 @@ let book = (wrap: Raster, product: Product, pages: number) => {
           [0, -H, 0],
           [-Math.sin(a), 0, -Math.cos(a)],
           cut(
-            mid - arc / 2 + arc * i / n,
+            spine[0] + arc * i / n,
             top,
-            mid - arc / 2 + arc * (i + 1) / n,
+            spine[0] + arc * (i + 1) / n,
             bottom,
           ),
           gloss,
@@ -232,7 +264,7 @@ let book = (wrap: Raster, product: Product, pages: number) => {
         [0, 0, T],
         [0, -H, 0],
         [-1, 0, 0],
-        cut(g.back + w, top, g.front, bottom),
+        cut(...spine),
         gloss,
       ),
     )
@@ -586,3 +618,33 @@ export let jpg = (img: Raster, quality = 90): Uint8Array =>
 /** A raster as a PNG. */
 export let png = (img: Raster): Uint8Array =>
   enpng({ ...img, channels: 4, depth: 8 })
+
+/** `wrap` with the book's surfaces marked where `mockup` and the printer cut
+ * them: each face and the spine outlined in red, and the front's safe area,
+ * where the title and faces belong, in blue. */
+export let cuts = (wrap: Raster, product: Product, pages: number): Raster => {
+  let g = geometry(product, pages), k = wrap.width / g.width
+  let { width, height } = wrap, data = wrap.data.slice()
+  let line = Math.max(2, Math.round(width / 800))
+  let box = ([x0, y0, x1, y1]: Cut, rgb: V3) => {
+    let [a, b, c, d] = [x0, y0, x1, y1].map((v) => Math.round(v * k))
+    let paint = (x: number, y: number) => {
+      if (x >= 0 && x < width && y >= 0 && y < height) {
+        data.set([...rgb, 255], (y * width + x) * 4)
+      }
+    }
+    for (let t = 0; t < line; t++) {
+      for (let x = a; x <= c; x++) paint(x, b + t), paint(x, d - t)
+      for (let y = b; y <= d; y++) paint(a + t, y), paint(c - t, y)
+    }
+  }
+  for (let cut of Object.values(panels(product, pages))) box(cut, [230, 20, 20])
+  let { safe, front, edge } = g
+  box([
+    front + safe,
+    edge + safe,
+    front + product.width - safe,
+    edge + product.height - safe,
+  ], [0, 150, 255])
+  return { width, height, data }
+}

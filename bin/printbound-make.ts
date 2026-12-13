@@ -16,6 +16,8 @@ import {
   scenery,
   sceneryPhotos,
 } from '@yaks/print/illustration'
+import { cuts, png, raster } from '@yaks/print/mockup'
+import type { Product } from '@yaks/print/products'
 import type { Spark } from '@yaks/print/spark'
 import { store } from '@yaks/store'
 import { z } from 'zod'
@@ -108,7 +110,7 @@ type Artist = (id: string) => Promise<
   {
     start?: number
     paint: (attempt: number) => Promise<BookModel | undefined>
-    read: (attempt: number) => Promise<Picture>
+    read: (attempt: number) => Promise<Image>
     accept: (attempt: number) => Promise<void>
   } | undefined
 >
@@ -193,10 +195,11 @@ let inspect = async (
   model: BookModel,
   images: Picture[],
   prompt: string,
+  wrap = false,
 ) => {
   let { items, cut } = await model({
     model: 'gpt-6.3-astra',
-    items: [...images, { kind: 'user', text: review(prompt) }],
+    items: [...images, { kind: 'user', text: review(prompt, wrap) }],
     tools: [],
   })
   let text = items.filter((i) => i.kind == 'assistant').map((i) => i.text).join(
@@ -206,6 +209,13 @@ let inspect = async (
   return z.object({ fix: z.string().trim() }).parse(JSON.parse(text)).fix
 }
 
+/** A drawn wrap as its reviewer sees it: with the book's cuts marked. */
+let marked = (drawn: Image, product: Product, pages: number) =>
+  picture(
+    png(cuts(raster(drawn.bytes), product, pages)),
+    'Finished cover, marked where it is cut',
+  )
+
 export let draw = async (
   book: Series,
   refs: [Picture, Picture, Picture, ...Picture[]],
@@ -213,7 +223,7 @@ export let draw = async (
   check: BookModel,
   look = FULL,
 ) => {
-  for (let { id, page, size } of book.series) {
+  for (let { id, page, size, wrap } of book.series) {
     let panel = await artist(id)
     if (!panel) continue
     let prompt = refs.length > 3
@@ -231,7 +241,13 @@ export let draw = async (
           look,
         )
       }
-      fix = await inspect(check, [...refs, await panel.read(n)], prompt)
+      let drawn = await panel.read(n)
+      fix = await inspect(
+        check,
+        [...refs, wrap ? marked(drawn, wrap.product, wrap.pages) : drawn],
+        prompt,
+        !!wrap,
+      )
       if (!fix) {
         await panel.accept(n)
         break

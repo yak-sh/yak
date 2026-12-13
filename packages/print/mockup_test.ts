@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import { geometry, products } from './layout.ts'
-import { jpg, mockup, raster, type View } from './mockup.ts'
+import { cuts, jpg, mockup, panels, raster, type View } from './mockup.ts'
 
 // A wrap painted by panel at 1 px per pt: back green, spine blue, front red.
 let painted = (id: string, pages: number) => {
@@ -71,3 +71,25 @@ test('a mockup round-trips through JPEG', () => {
   let back = raster(jpg(img))
   equal([back.width, back.height], [64, 64])
 })
+
+for (let id of ['hardcover', 'picture', 'booklet']) {
+  test(`a ${id}'s cuts outline its front and the front's safe area`, () => {
+    let product = products[id], g = geometry(product, 32)
+    let wrap = painted(id, 32), marked = cuts(wrap, product, 32)
+    let at = (x: number, y: number) => {
+      let i = (Math.round(y) * wrap.width + Math.round(x)) * 4
+      return [...marked.data.subarray(i, i + 3)]
+    }
+    let [x0, y0, x1] = panels(product, 32).front,
+      mid = g.edge + product.height / 2
+    equal(at(x0 + 1, mid), [230, 20, 20])
+    equal(at(x1 - 1, mid), [230, 20, 20])
+    equal(at((x0 + x1) / 2, y0 + 1), [230, 20, 20])
+    equal(at(g.front + g.safe, mid), [0, 150, 255])
+    equal(at(g.front + product.width / 2, mid), [220, 0, 0])
+    equal(
+      wrap.data[(Math.round(mid) * wrap.width + Math.round(x0 + 1)) * 4],
+      220,
+    )
+  })
+}
