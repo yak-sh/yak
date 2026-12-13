@@ -12,10 +12,11 @@
 // ({id, error}), and ends with the files it made ({made}) or its failure
 // ({error}).
 import * as fs from '@yaks/file/io'
+import { checkout } from './checkout.ts'
 import { command } from '@yaks/process/command'
 import * as systemProcess from '@yaks/process/system'
 import { dirname, join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
 
 /** A file a make makes: its path among the app's files, and its bytes. */
 export type Made = { path: string; bytes: Uint8Array }
@@ -127,9 +128,12 @@ export let drive = async (
   throw new Error('on-release.ts ended without saying what it made')
 }
 
-// The repo this code runs from: its deno.json, and its .scratch/ where a
-// release's files see the repo's packages.
-let ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
+// The checkout this code came from, not the private copy a long-lived service
+// runs (@yaks/cli runtime), which keeps the packages as the service started:
+// its deno.json, its .scratch/ where a release's files see its packages, and
+// this file as it is there.
+let ROOT = checkout
+let SELF = join(ROOT, 'packages/admin/make.ts')
 
 /** Run `make` (an app's on-release.ts path among `files`) in a new Deno process,
  * over `files` written out as they are released. */
@@ -159,7 +163,7 @@ export let making: Making = async (make, files, have) => {
         '--config',
         join(ROOT, 'deno.json'),
         '--node-modules-dir=manual',
-        fileURLToPath(import.meta.url),
+        SELF,
         join(dir, make),
       ],
       stdin: 'piped',
