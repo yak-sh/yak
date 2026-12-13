@@ -6,7 +6,7 @@ import { start } from './document.ts'
 import { fixture } from './document_fixture.ts'
 import { references, wrapPrompt, wrapSize } from './illustration.ts'
 import { inspect, preflight } from './inspection.ts'
-import { geometry, products } from './layout.ts'
+import { geometry, products, shown } from './layout.ts'
 import { renewal } from './preparation-renewal.ts'
 
 let { hardcover, coloring } = products
@@ -15,12 +15,11 @@ test('the wrap request locates the folds for the padded book and paper', () => {
   let hard = wrapPrompt(hardcover, 85, title)
   for (
     let detail of [
-      '1458 × 630 pt',
+      '1350 × 522 pt',
       '88 pages',
       '9 × 7 inches',
-      '63 pt',
       '36 pt spine',
-      '711 to 747',
+      '657 to 693',
       references,
       '"ABC"',
     ]
@@ -95,7 +94,7 @@ test('an undersized cover cannot be enlarged to pass as a full wrap', async () =
 })
 
 test('the image model’s native wrap resolution applies only to the generated sheet', () => {
-  let image = { width: 3840, height: 1680, dpi: 192, color: '/DeviceRGB' }
+  let image = { width: 3840, height: 1504, dpi: 207, color: '/DeviceRGB' }
   let page = {
     number: 1,
     width: 666,
@@ -118,4 +117,29 @@ test('a resumed preparation renews access to the same wrap only', () => {
   equal(renewal(state, { wrap: next }).draft.wrap, next)
   throws(() => renewal(state, { wrap: next.replace('bell', 'flower') }))
   throws(() => start(hardcover, { ...draft, front: 'another' }))
+})
+
+test('a hardcover wrap drawn for what the book shows is reflected over its turn-ins', async () => {
+  // Red left, blue right, over what the 36 dpi book shows.
+  let spec = { ...hardcover, width: 105, height: 81, dpi: 36 }
+  let area = shown(spec, 32), box = geometry(spec, 32)
+  let width = Math.ceil(area.width / 2), height = Math.ceil(area.height / 2)
+  let art = new Uint8Array(width * height * 3)
+  for (let i = 0; i < width * height; i++) {
+    art.set(i % width < width / 2 ? [255, 0, 0] : [0, 0, 255], i * 3)
+  }
+  f.blobs.set('shown', encode({ width, height, channels: 3, data: art }))
+  let pdf = await cover(spec, { ...draft, wrap: 'shown' }, 32, f.io.read)
+  let shot = decode((await f.io.preview(pdf, 1)).image)
+  let k = shot.width / box.width
+  let at = (x: number, y: number) => {
+    let i = (Math.round(y * k) * shot.width + Math.round(x * k)) * shot.channels
+    return [...shot.data.subarray(i, i + 3)]
+  }
+  for (
+    let [x, y] of [[4, 4], [area.x / 2, box.height / 2], [box.width / 4, 2]]
+  ) {
+    equal(at(x, y), [255, 0, 0])
+  }
+  equal(at(box.width - 4, box.height - 4), [0, 0, 255])
 })

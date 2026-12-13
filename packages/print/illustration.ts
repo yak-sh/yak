@@ -1,4 +1,4 @@
-import { canvas, count, geometry, type Product } from './layout.ts'
+import { canvas, count, geometry, type Product, shown } from './layout.ts'
 
 /** Keep the style swatch independent of each book’s private references. */
 export const style: string =
@@ -30,45 +30,40 @@ export const references: string =
   'Take only the drawing style from image 1. Leave its subjects, props, time of day and lighting out. Use image 2 for identity, age, proportions and clothing. Give each character the pose and expression called for in this scene.'
 
 export let wrapSize = (spec: Product, pages: number): string => {
-  let { width, height } = canvas(spec, geometry(spec, count(spec, pages)))
+  let { width, height } = canvas(spec, shown(spec, count(spec, pages)))
   return `${width}x${height}`
 }
 
-/** All measurements refer to the flat sheet, including the turn-ins. */
+/** All measurements refer to the canvas: the part of the wrap the book
+ * shows (`shown`), bleed included and turn-ins and flaps left out. */
 export let wrapPrompt = (
   spec: Product,
   pages: number,
   title: string,
 ): string => {
-  let n = count(spec, pages), box = geometry(spec, n)
-  let percent = (x: number) => (100 * x / box.width).toFixed(2) + '%'
+  let n = count(spec, pages), box = geometry(spec, n), area = shown(spec, n)
+  // A point on the sheet, in pt from the canvas's left edge and as its share.
+  let x = (pt: number) => pt - area.x
+  let percent = (pt: number) => (100 * x(pt) / area.width).toFixed(2) + '%'
   let left = box.front - box.spine
-  let margin = Math.ceil((box.edge + box.safe) / box.height * 100)
-  let clearance = Math.ceil((box.front + box.safe) / box.width * 100)
+  let margin = Math.ceil((spec.bleed + box.safe) / area.height * 100)
+  let clearance = Math.ceil(x(box.front + box.safe) / area.width * 100)
   let middle = percent(box.front + spec.width / 2)
   return [
     `Draw one continuous panoramic illustration at ${
       wrapSize(spec, n)
     } pixels for a flat wraparound book cover. Paint to all four edges. Carry the same setting, light and perspective across the whole width without seams, panels, stripes, guides or a book mockup.`,
     `Zoom out for a wide establishing shot. Draw only the characters in this scene, each exactly once. Multiple views on the sheet depict the same individual. Group the action and lettering together on the FAR RIGHT, centered around ${middle} of the image width. Make the group small enough to float in ample scenery on every side. Keep the first ${clearance}% of the panorama entirely free of figures and lettering. Even tails, paws and flourishes must stay well to the right of center.`,
-    `Reserve a sweeping canopy of sky or scenery above the action. Leave the entire upper ${
-      spec.binding == 'casewrap' ? 'third' : 'sixth'
-    } as uninterrupted background above even the title. Keep generous foreground below. The top ${margin}% and bottom ${margin}% of the entire picture must contain ONLY background. Show a broad expanse of scenery above the highest letter and below the lowest foot. Give the right edge the same breathing room. Keep the painting continuous through these margins.`,
+    `Reserve a sweeping canopy of sky or scenery above the action. Leave the entire upper sixth as uninterrupted background above even the title. Keep generous foreground below. The top ${margin}% and bottom ${margin}% of the entire picture must contain ONLY background. Show a broad expanse of scenery above the highest letter and below the lowest foot. Give the right edge the same breathing room. Keep the painting continuous through these margins.`,
     references,
-    `The printed sheet is ${box.width} × ${box.height} pt for ${n} pages on ${spec.ppi} pages-per-inch paper. Each board trims to ${
+    `The picture is ${area.width} × ${area.height} pt of the cover for ${n} pages on ${spec.ppi} pages-per-inch paper. Each board trims to ${
       spec.width / 72
     } × ${
       spec.height / 72
-    } inches. The outer ${box.edge} pt on all sides is bleed${
-      spec.binding == 'casewrap' ? ' and turn-in' : ''
-    }. Keep a further ${box.safe} pt clear of characters, faces and lettering inside the trim and away from both folds.`,
-    `${
-      box.flap
-        ? `This is a dust jacket: the ${box.flap} pt beyond each board, after the bleed, folds inside the book as a flap. Carry quiet background across both flaps. `
-        : ''
-    }From the left edge the back is on the left, the ${box.spine} pt spine runs from x=${left} to ${box.front} pt (${
-      percent(left)
-    } to ${
+    } inches. The outer ${spec.bleed} pt on all sides is bleed. Keep a further ${box.safe} pt clear of characters, faces and lettering inside the trim and away from both folds.`,
+    `From the left edge the back is on the left, the ${box.spine} pt spine runs from x=${
+      x(left)
+    } to ${x(box.front)} pt (${percent(left)} to ${
       percent(box.front)
     }), and the front is on the right. Run quiet background through the spine and hinges. The printer will add the spine title and back imprint separately.`,
     'Let the scenery on the left become a quiet decorative motif from the story, without characters or words. Keep the lower right of this back clear for the imprint.',

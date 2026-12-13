@@ -1,6 +1,6 @@
 import { decode as unpng, encode as enpng } from 'fast-png'
 import jpeg from 'jpeg-js'
-import { finish, geometry, paper, type Product } from './layout.ts'
+import { finish, geometry, paper, type Product, shown } from './layout.ts'
 
 /** An image as rows of RGBA bytes. */
 export type Raster = { width: number; height: number; data: Uint8Array }
@@ -421,11 +421,44 @@ let shrink = (img: Raster, n: number): Raster => {
 /** Samples per pixel along each side, for smooth edges. */
 let SS = 3
 
-/** A photograph-like picture of the book printed from `wrap`, the full cover
- * sheet of `shot.product` around `shot.pages` pages. The same wrap and shot
+/// mirror(-2, 5) -> 1
+/// mirror(6, 5) -> 3
+/** Index `i` folded back into [0, n) at each edge, as a mirror would. */
+export let mirror = (i: number, n: number): number => {
+  let k = ((i % (2 * n)) + 2 * n) % (2 * n)
+  return k < n ? k : 2 * n - 1 - k
+}
+
+/** The whole sheet of a wrap of `product` around `pages` pages: art drawn
+ * for what the book shows (`shown`) fills it and is reflected over the folds
+ * to the sheet's edges; art shaped like the whole sheet is that already. */
+export let sheet = (art: Raster, product: Product, pages: number): Raster => {
+  let g = geometry(product, pages), area = shown(product, pages)
+  let shape = (w: number, h: number) =>
+    Math.abs(Math.log(art.width / art.height * h / w))
+  if (shape(g.width, g.height) <= shape(area.width, area.height)) return art
+  // Pixels per pt: the art covers the area, its excess cropped evenly.
+  let k = Math.max(art.width / area.width, art.height / area.height)
+  let ox = area.x * k - (art.width - area.width * k) / 2
+  let oy = area.y * k - (art.height - area.height * k) / 2
+  let width = Math.round(g.width * k), height = Math.round(g.height * k)
+  let data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    let sy = mirror(Math.floor(y - oy), art.height)
+    for (let x = 0; x < width; x++) {
+      let i = (sy * art.width + mirror(Math.floor(x - ox), art.width)) * 4
+      data.set(art.data.subarray(i, i + 4), (y * width + x) * 4)
+    }
+  }
+  return { width, height, data }
+}
+
+/** A photograph-like picture of the book printed from `wrap`, the cover of
+ * `shot.product` around `shot.pages` pages as `sheet` reads it. The same wrap and shot
  * give the same pixels every time; no image model is involved. */
 export let mockup = (wrap: Raster, shot: Shot): Raster => {
   let { product, pages, view = 'standing', frame = 'square' } = shot
+  wrap = sheet(wrap, product, pages)
   let width = Math.round(shot.width ?? 1080)
   let height = Math.round(width * frames[frame])
   let bg = shot.backdrop ?? [238, 233, 224]
@@ -623,6 +656,7 @@ export let png = (img: Raster): Uint8Array =>
  * them: each face and the spine outlined in red, and the front's safe area,
  * where the title and faces belong, in blue. */
 export let cuts = (wrap: Raster, product: Product, pages: number): Raster => {
+  wrap = sheet(wrap, product, pages)
   let g = geometry(product, pages), k = wrap.width / g.width
   let { width, height } = wrap, data = wrap.data.slice()
   let line = Math.max(2, Math.round(width / 800))

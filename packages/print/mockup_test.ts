@@ -1,6 +1,14 @@
 import { equal, ok, test } from '@yaks/testing'
-import { geometry, products } from './layout.ts'
-import { cuts, jpg, mockup, panels, raster, type View } from './mockup.ts'
+import { geometry, products, shown } from './layout.ts'
+import {
+  cuts,
+  jpg,
+  mockup,
+  panels,
+  raster,
+  sheet,
+  type View,
+} from './mockup.ts'
 
 // A wrap painted by panel at 1 px per pt: back green, spine blue, front red.
 let painted = (id: string, pages: number) => {
@@ -93,3 +101,21 @@ for (let id of ['hardcover', 'picture', 'booklet']) {
     )
   })
 }
+
+test('a wrap drawn for what a hardcover shows is reflected over its turn-ins', () => {
+  let product = products.hardcover, g = geometry(product, 32)
+  let area = shown(product, 32), whole = painted('hardcover', 32)
+  equal(sheet(whole, product, 32), whole)
+  // The whole wrap's shown part: back green, spine blue, front red.
+  let width = Math.round(area.width), height = Math.round(area.height)
+  let data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    let at = ((y + Math.round(area.y)) * whole.width + Math.round(area.x)) * 4
+    data.set(whole.data.subarray(at, at + width * 4), y * width * 4)
+  }
+  let made = sheet({ width, height, data }, product, 32)
+  equal([made.width, made.height], [Math.round(g.width), Math.round(g.height)])
+  // The turn-ins mirror the boards beside them: green left, red right.
+  ok(green(...made.data.subarray(0, 3)))
+  ok(red(...made.data.subarray(made.data.length - 4, made.data.length - 1)))
+})

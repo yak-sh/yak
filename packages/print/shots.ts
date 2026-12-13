@@ -5,6 +5,7 @@
 import { geometry, type Product, products } from './layout.ts'
 import {
   jpg,
+  mirror,
   mockup,
   type Raster,
   raster,
@@ -28,14 +29,6 @@ export type Have = (path: string) => Promise<Uint8Array>
 /** A cover's pixels from its bytes: `raster` reads PNG and JPEG; an app
  * whose covers are in another format brings its own. */
 export type Read = (bytes: Uint8Array) => Raster | Promise<Raster>
-
-/// mirror(-2, 5) -> 1
-/// mirror(6, 5) -> 3
-/** Index `i` folded back into [0, n) at each edge, as a mirror would. */
-export let mirror = (i: number, n: number): number => {
-  let k = ((i % (2 * n)) + 2 * n) % (2 * n)
-  return k < n ? k : 2 * n - 1 - k
-}
 
 /** A wrap for `product` around `pages` pages made from the front's art
  * alone: the art fills the front to its trim, cropped to fit, and runs on,

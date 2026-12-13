@@ -317,11 +317,28 @@ export let fit = (
   }
 }
 
+/// shown(products.hardcover, 32) -> { x: 54, y: 54, width: 1332, height: 522 }
+/// shown(products.picture, 32).x -> 0
+/** The part of the wrap of `spec` around `pages` pages that the finished
+ * book shows, in pt: its back, spine and front with their bleed, short of a
+ * hardcover's turn-ins and a dust jacket's flaps, which fold out of sight. A
+ * wrap is drawn for this alone, and reflected over the folds to the sheet's
+ * edges, so nothing drawn can fold out of sight. */
+export let shown = (spec: Product, pages: number): Box => {
+  let g = geometry(spec, pages), fold = g.edge - spec.bleed
+  return {
+    x: fold + g.flap,
+    y: fold,
+    width: g.width - 2 * (fold + g.flap),
+    height: g.height - 2 * fold,
+  }
+}
+
 /** GPT Image draws on a 16px grid, up to 3840px per side and 8,294,400px.
  * Coloring books share a canvas across the studio's page counts. */
 export let canvas = (
   spec: Product,
-  box: Geometry,
+  box: { width: number; height: number },
 ): { width: number; height: number } => {
   if (spec.coloring) return { width: 3552, height: 2304 }
   let ratio = box.width / box.height
@@ -331,10 +348,11 @@ export let canvas = (
   return { width, height }
 }
 
-/** A single generated sheet prints at the resolution of the full canvas.
- * Keep the source pixels intact. Interior and supplied PDF limits stand. */
-export let wrapFloor = (spec: Product, box: Geometry): number => {
-  let { width, height } = canvas(spec, box)
+/** A generated wrap prints at the resolution of its canvas over what the
+ * book shows. Keep the source pixels intact. Interior and supplied PDF limits
+ * stand. */
+export let wrapFloor = (spec: Product, pages: number): number => {
+  let box = shown(spec, pages), { width, height } = canvas(spec, box)
   return Math.min(
     floor(spec),
     Math.floor(72 * Math.min(width / box.width, height / box.height)),

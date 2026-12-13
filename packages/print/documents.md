@@ -31,17 +31,25 @@ For a generated cover, give `wrap` with the ordered interior images. Call
 `wrapPrompt(product, pages, title)` and `wrapSize(product, pages)` from
 `@yaks/print/illustration` with the interior count before padding. Attach the
 style swatch, character sheet and any original photos in that order. The single
-image spans the back, spine and front. The artist letters the front title.
-Preparation centers the image on the full sheet, scales it uniformly to fill the
-sheet, clips any excess and adds the spine title and the PrintBound imprint.
+image spans the back, spine and front as the finished book shows them (`shown`):
+a hardcover's turn-ins and a dust jacket's flaps are left out, so nothing the
+artist draws can fold out of sight. The artist letters the front title.
+Preparation fills that part of the sheet with the image at a uniform scale,
+reflects it over the folds to the sheet's edges, and adds the spine title and
+the PrintBound imprint. An image shaped like the whole sheet fills the sheet
+instead.
 
 GPT Image's
 [canvas limits](https://developers.openai.com/api/docs/guides/image-generation)
-give a 32-page landscape hardcover a 3840 × 1680 cover at 192 dpi. The 32-page
-coloring paperback uses 3552 × 2304 at about 204 dpi. Preparation checks
+give a 32-page landscape hardcover a 3840 × 1504 cover at about 207 dpi. The
+32-page coloring paperback uses 3552 × 2304 at about 204 dpi. Preparation checks
 generated wraps at their canvas resolution. Interior art keeps its product
 resolution. Separate `lettered` front and back images from older books still use
 the panel layout with reflected edges.
+
+`mockup()` renders either kind of wrap as a printed book, and `cuts()` draws
+where it is cut on the wrap: each face the book shows in red and the front's
+safe area in blue. The cover's reviewer checks a drawn wrap marked that way.
 
 `layout.ts` owns binding padding, trim, bleed, perfect-bound spines and casewrap
 board bands. `inspection.ts` uses pdf-lib's object and stream parser, walks font

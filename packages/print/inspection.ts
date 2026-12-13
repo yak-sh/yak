@@ -316,7 +316,7 @@ export let preflight = (
         cover,
         wrap.width,
         wrap.height,
-        generated ? wrapFloor(spec, wrap) : floor(spec),
+        generated ? wrapFloor(spec, interior.length) : floor(spec),
       ],
     ] satisfies [Inspected[], number, number, number][]
   ) {

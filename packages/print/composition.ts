@@ -30,6 +30,7 @@ import {
   geometry,
   placed,
   type Product,
+  shown,
   wrapFloor,
 } from './layout.ts'
 
@@ -354,6 +355,10 @@ let image = async (
   }
 }
 
+/** Art drawn into `box`, filling it when `bleed`, else whole inside it. Given
+ * `outer`, art shaped for `box` fills it and is reflected across each of its
+ * edges out to `outer`, as a wrap drawn for what the book shows continues
+ * over the folds; art shaped for `outer` fills that instead. */
 let picture = async (
   page: PDFPage,
   spec: Product,
@@ -361,6 +366,7 @@ let picture = async (
   box: Box,
   bleed = false,
   coloring = spec.coloring,
+  outer?: Box,
 ) => {
   let isPdf = new TextDecoder().decode(bytes.subarray(0, 5)) == '%PDF-'
   let input = isPdf
@@ -387,9 +393,14 @@ let picture = async (
         bleed,
       })
     )
+  let shape = (b: Box) =>
+    Math.abs(Math.log(art.width / art.height * b.height / b.width))
+  let reflected = !!outer && shape(box) < shape(outer)
+  if (outer && !reflected) box = outer
+  let clipped = reflected ? outer! : box
   page.pushOperators(
     pushGraphicsState(),
-    rectangle(box.x, box.y, box.width, box.height),
+    rectangle(clipped.x, clipped.y, clipped.width, clipped.height),
     clip(),
     endPath(),
   )
@@ -405,6 +416,20 @@ let picture = async (
     )
   }
   art.draw(page, size)
+  if (reflected) {
+    for (let i of [-1, 0, 1]) {
+      for (let j of [-1, 0, 1]) {
+        if (!i && !j) continue
+        // A negative extent reflects the art across the edge it starts at.
+        art.draw(page, {
+          x: i > 0 ? size.x + 2 * size.width : size.x,
+          y: j > 0 ? size.y + 2 * size.height : size.y,
+          width: i ? -size.width : size.width,
+          height: j ? -size.height : size.height,
+        })
+      }
+    }
+  }
   page.pushOperators(popGraphicsState())
   await art.embed()
 }
@@ -732,13 +757,15 @@ export let cover = async (
   let pdf = await fresh(), box = geometry(spec, pages)
   let page = pdf.addPage([box.width, box.height])
   if (draft.wrap) {
+    let area = shown(spec, pages)
     await picture(
       page,
-      { ...spec, floor: wrapFloor(spec, box) },
+      { ...spec, floor: wrapFloor(spec, pages) },
       await read(draft.wrap),
-      { x: 0, y: 0, width: box.width, height: box.height },
+      { ...area, y: box.height - area.y - area.height },
       true,
       false,
+      whole(page),
     )
     let font = await face(pdf, draft, read)
     for (let run of lettering(spec, box, draft.title, font, 'PrintBound', 0)) {
