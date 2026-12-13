@@ -488,6 +488,9 @@ grouped approximately by function, **not** by dependency order.
 
 - **[@yaks/model-cli](./model-cli)** — Native harness models through the local,
   subscription-signed-in Grok Build and Google Antigravity CLIs.
+- **[@yaks/draw](./draw)** — An agent's own pictures through one door,
+  `image_draw`: small unless proofing, held to the session's drawing budget,
+  each kept as a `drawing` row with its `cost`, on the box's key or the mock.
 - **[@yaks/mock](./mock)** — A free, instant model provider: a fixed text reply
   and a placeholder picture at the asked size, for tests and for running a whole
   book end to end without spending.

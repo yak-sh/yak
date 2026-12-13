@@ -289,6 +289,10 @@ signal to give it a row instead.
 - **On the box**, the harness's sign-ins (OpenAI, OpenRouter, MCP servers) are
   connections in the box's vault; `yak auth` lists them and signs in. Nothing on
   the box swaps a sentinel for an agent's own fetch yet (T-39537).
+- **An agent's own pictures** draw through `image_draw` (@yaks/draw), on the
+  box's `OPENAI_DRAW_KEY`, held to the session's budget with each drawing's
+  cost kept in the graph. Never mint an OpenAI project key with
+  `OPENAI_ADMIN_KEY` or read a key out of 1Password to draw for yourself.
 
 ## Our own products, as Shep
 

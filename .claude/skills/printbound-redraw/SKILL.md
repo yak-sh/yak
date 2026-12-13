@@ -20,7 +20,8 @@ is off for that project. The editor commands send artifact references to the
 platform and the platform reads the originals for each call. Keep the photo
 files out of local folders and chats. Photo conversations stay on this route
 after the originals expire. For books that never used photos, the writer uses
-Codex and the illustrator uses PrintBound’s scoped `OPENAI_API_KEY`.
+Codex and the illustrator draws on the box's `OPENAI_DRAW_KEY` (@yaks/draw),
+which `printbound-make` reads from the box's vault itself.
 
 ```sh
 export PRINTBOUND_EDITOR=jeff
@@ -200,13 +201,29 @@ or leave it at `hardcover`.
 }
 ```
 
-The command only prints the requests. Inspect the references, draw the swatch
-once and save it at the given path. Draw the `world` request as `world.png`.
-Draw each page and the wrap at the requested `size` with GPT Image 2.6
-Sunburst at max quality. Keep the first drawing in `originals/<id>.png`.
-Check the pages side by side and
-read every word against the source. Look for expressions that repeat, features
-that change owners and objects that came along from the swatch.
+The command only prints the requests. Draw each one with `image_draw`
+(@yaks/draw): a page's `page.prompt`, its `size`, and its
+`page.referenced_image_paths` as `references`. Never mint an OpenAI key or
+read one out of 1Password to draw: the tool draws on the box's own key, says
+what each drawing cost and what the session has spent, and keeps the spend in
+the graph. Try the style small (the default) and proof a few pages with
+`proof`; draw the customer's book with `proof` and a `budget` for the whole
+order. Inspect the references, draw the swatch once and save it at the given
+path. Draw the `world` request as `world.png`. Keep the first drawing in
+`originals/<id>.png`.
+
+```sh
+yak image draw --prompt @"$book/10.prompt" --size 2400x3040 \
+  --references "$book/swatch.png" --references "$book/card.png" \
+  --out "$book/tiny/10.png"
+yak image draw --prompt @"$book/10.prompt" --size 2400x3040 --proof \
+  --budget 40 --references "$book/swatch.png" --references "$book/card.png" \
+  --out "$book/originals/10.png"
+```
+
+Check the pages side by side and read every word against the source. Look for
+expressions that repeat, features that change owners and objects that came
+along from the swatch.
 
 ## Local corrections
 

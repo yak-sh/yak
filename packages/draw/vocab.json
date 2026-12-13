@@ -1,0 +1,94 @@
+{
+  "$id": "urn:uuid:894fbd1e-cb52-4664-872e-913454cc28af",
+  "title": "draw",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "$defs": {
+    "drawing": {
+      "$id": "urn:uuid:b1f291c7-e80e-43db-93cb-77a9699ec955",
+      "component": true,
+      "type": "object",
+      "description": "a picture an agent drew for itself through `image_draw`, beside the `cost` it spent; a session's drawings are those it wrote (`created.via`)",
+      "properties": {
+        "prompt": {
+          "$id": "urn:uuid:005df143-1009-4a88-8370-2e0326307426",
+          "type": "string",
+          "description": "what was asked for"
+        },
+        "model": {
+          "$id": "urn:uuid:1dc642a2-86da-4c5c-a3ed-7c6146f63929",
+          "type": "string",
+          "description": "the image model that drew it"
+        },
+        "quality": {
+          "$id": "urn:uuid:43548616-fb42-495b-b7bc-4210f482bb0f",
+          "type": "string",
+          "description": "`low` for a small drawing, `max` for one drawn to proof the quality"
+        },
+        "size": {
+          "$id": "urn:uuid:c22f94ba-8105-44ce-af63-a0e0e9454fc7",
+          "type": "string",
+          "description": "WIDTHxHEIGHT as drawn"
+        },
+        "file": {
+          "$id": "urn:uuid:90c7b5ad-a451-4f07-af67-624e2df6fac2",
+          "type": "string",
+          "description": "the absolute path the picture was written to"
+        },
+        "mock": {
+          "$id": "urn:uuid:c8c16394-a3da-42c0-9e09-295c119494a1",
+          "type": "boolean",
+          "description": "drawn by the free mock model, a placeholder"
+        }
+      }
+    },
+    "image_draw": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": false,
+      "noun": "image",
+      "verb": "draw",
+      "title": "Draw a picture",
+      "description": "Draw one picture for your own work, the one way an agent on this box calls a paid image model: small and cheap (low quality, 1024 px on the long side) unless `proof`, held to this session's drawing budget ($5 unless `budget` names more), and kept as a `drawing` row with its `cost`, so each answer says what the drawing cost and what the session has spent. Jeff: \"Use tiny images if you want the whole book. Use few images if you want to proof the quality\". A session proofs at most three at full quality on the default budget; a customer's book names its budget. `mock` draws a free placeholder to check a flow end to end. Never mint an OpenAI key for your own pictures.\n\n  yak image draw --prompt 'a lighthouse keeper at dawn' --out /home/yaks/.printbound/42/tiny/10.png --size 2400x3040\n  yak image draw --prompt '…' --out /abs/10.png --size 2400x3040 --proof --references /abs/swatch.png /abs/card.png\n  yak image draw --prompt '…' --out /abs/10.png --mock",
+      "input": {
+        "prompt": {
+          "type": "string",
+          "description": "what to draw"
+        },
+        "out": {
+          "type": "string",
+          "description": "the absolute path to write the PNG to; never one that exists"
+        },
+        "size": {
+          "type": "string",
+          "description": "WIDTHxHEIGHT the picture is meant for, `2400x3040` (default 1024x1024); drawn at most 1024 px on the long side unless proof"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "absolute paths of reference pictures (PNG, JPEG or WebP): a style swatch, a character card, the page being redrawn"
+        },
+        "proof": {
+          "type": "boolean",
+          "description": "draw at full quality and the full size, to proof a few"
+        },
+        "mock": {
+          "type": "boolean",
+          "description": "draw a free placeholder on the mock model"
+        },
+        "budget": {
+          "type": "number",
+          "description": "the dollars this session may spend on drawings, where a customer's book needs more than the default $5"
+        }
+      },
+      "required": [
+        "prompt",
+        "out"
+      ],
+      "openWorld": true
+    }
+  }
+}

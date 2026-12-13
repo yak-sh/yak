@@ -4288,6 +4288,22 @@
           ]
         }
       },
+      "packages/draw": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@yaks/blob@0.2.41",
+            "npm:@yaks/file@0.2.41",
+            "npm:@yaks/graph@0.2.41",
+            "npm:@yaks/mock@0.2.41",
+            "npm:@yaks/model@0.2.41",
+            "npm:@yaks/openai@0.2.41",
+            "npm:@yaks/query@0.2.41",
+            "npm:@yaks/secrets@0.2.41",
+            "npm:@yaks/testing@0.2.41",
+            "npm:@yaks/vocab@0.2.41"
+          ]
+        }
+      },
       "packages/dreaming": {
         "packageJson": {
           "dependencies": [

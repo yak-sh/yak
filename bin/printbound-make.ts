@@ -5,6 +5,7 @@ import { addressOf, holding, mediaTypeOf, sizeOf } from '@yaks/blob'
 import { derivedEid } from '@yaks/graph'
 import type { Model } from '@yaks/model'
 import { budget, type Held } from '@yaks/model/budget'
+import { KEY, PROOF, tiny } from '@yaks/draw'
 import { mock } from '@yaks/mock'
 import { providers } from '@yaks/openai/provider'
 import {
@@ -112,17 +113,6 @@ type Artist = (id: string) => Promise<
   } | undefined
 >
 
-/// tiny('2784x2176') -> '1024x800'
-/// tiny('640x480') -> '640x480'
-/** A picture's size shrunk to at most `long` pixels on its longer side, each
- * side a multiple of 16 as the image models take it. */
-export let tiny = (size: string, long = 1024) => {
-  let [w, h] = size.split('x').map(Number)
-  let k = Math.min(1, long / Math.max(w, h))
-  let side = (n: number) => Math.max(16, Math.round(n * k / 16) * 16)
-  return `${side(w)}x${side(h)}`
-}
-
 /** How a run draws: where in the book's folder its pictures go, and at what
  * quality and size. A whole book is checked tiny or on the mock model; full
  * quality is for the customer's book and for proofing a few panels. */
@@ -134,9 +124,6 @@ export type Look = {
 export let FULL: Look = { dir: '', quality: 'max', size: (s) => s }
 export let TINY: Look = { dir: 'tiny', quality: 'low', size: (s) => tiny(s) }
 export let MOCK: Look = { dir: 'mock', quality: 'max', size: (s) => s }
-
-/** The most panels a sample draws at full quality in one run. */
-export let PROOF = 3
 
 /** How a sample draws `only` these panels: the whole book tiny, or a few
  * panels at full quality to proof it. */
@@ -297,18 +284,29 @@ export let local = (model: Model): BookModel => ({ items, ...request }) =>
     }),
   })
 
+// The box's drawing key (@yaks/draw), read from its vault at each drawing, so
+// no run needs a key of its own.
+let drawKey = async () => {
+  let { homedir } = await import('node:os')
+  let { fileVault } = await import('@yaks/cli/vault')
+  let { reveal } = await import('@yaks/secrets')
+  let key = await reveal(fileVault(resolve(homedir(), '.yak/secrets')), KEY)
+  if (!key) throw Error(`The box's vault has no ${KEY}.`)
+  return key
+}
+
 export let localArtist = (output: string) =>
-  local(
+  local(async (req) =>
     providers({
       fetch,
-      env: Deno.env.get,
+      env: () => undefined,
       key: () => Promise.resolve(undefined),
       refresh: () => Promise.resolve(undefined),
       store: async (bytes, media_type) => {
         await Deno.writeFile(output, bytes, { createNew: true })
         return { address: output, media_type, size: bytes.length }
       },
-    }).openai,
+    }, { key: await drawKey(), credentialFallback: false }).openai(req)
   )
 
 // A candidate only becomes an original after review. Resume a pending review

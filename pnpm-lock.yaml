@@ -1859,6 +1859,40 @@ importers:
         specifier: 19.3.0
         version: 19.3.0
 
+  packages/draw:
+    dependencies:
+      '@yaks/blob':
+        specifier: 0.2.41
+        version: link:../blob
+      '@yaks/file':
+        specifier: 0.2.41
+        version: link:../file
+      '@yaks/graph':
+        specifier: 0.2.41
+        version: link:../graph
+      '@yaks/mock':
+        specifier: 0.2.41
+        version: link:../mock
+      '@yaks/model':
+        specifier: 0.2.41
+        version: link:../model
+      '@yaks/openai':
+        specifier: 0.2.41
+        version: link:../openai
+      '@yaks/query':
+        specifier: 0.2.41
+        version: link:../query
+      '@yaks/secrets':
+        specifier: 0.2.41
+        version: link:../secrets
+      '@yaks/vocab':
+        specifier: 0.2.41
+        version: link:../vocab
+    devDependencies:
+      '@yaks/testing':
+        specifier: 0.2.41
+        version: link:../testing
+
   packages/dreaming:
     dependencies:
       '@yaks/sql':

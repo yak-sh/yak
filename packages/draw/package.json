@@ -1,0 +1,26 @@
+{
+  "name": "@yaks/draw",
+  "version": "0.2.41",
+  "type": "module",
+  "exports": {
+    ".": "./draw.ts",
+    "./vocab": "./vocab.ts",
+    "./tools": "./tools.ts"
+  },
+  "license": "Apache-2.0",
+  "description": "An agent's own pictures through one door: drawn small unless proofing, held to the session's drawing budget, each kept as a drawing row with its cost, on the box's own key or on the free mock.",
+  "dependencies": {
+    "@yaks/blob": "0.2.41",
+    "@yaks/file": "0.2.41",
+    "@yaks/graph": "0.2.41",
+    "@yaks/mock": "0.2.41",
+    "@yaks/model": "0.2.41",
+    "@yaks/openai": "0.2.41",
+    "@yaks/query": "0.2.41",
+    "@yaks/secrets": "0.2.41",
+    "@yaks/vocab": "0.2.41"
+  },
+  "devDependencies": {
+    "@yaks/testing": "0.2.41"
+  }
+}

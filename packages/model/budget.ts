@@ -10,6 +10,8 @@ import { listPrice } from './prices.ts'
 export type Budget = {
   /** the most dollars the calls may spend */
   dollars: number
+  /** what was spent before these calls, as by a session's earlier runs */
+  spent?: number
   /** told after each call: its model, its dollars (undefined where neither
    * the reply nor the price says) and the budget's spent total */
   say?: (line: string) => void
@@ -23,6 +25,9 @@ let money = (n: number) => '$' + n.toFixed(2)
 export type Held = <Req extends { model: string }, R extends Reply>(
   call: (req: Req) => Promise<R>,
 ) => (req: Req) => Promise<R>
+
+/** A budget's hold, and what it has spent so far. */
+export type Budgeted = Held & { spent: () => number }
 
 /**
  * A budget the calls it holds share: each is refused with a `ModelError`
@@ -44,19 +49,19 @@ export type Held = <Req extends { model: string }, R extends Reply>(
  *   'gpt-image-2.6-sunburst: $0.30 (budget $0.30 of $0.50)',
  *   'gpt-image-2.6-sunburst: $0.30 (budget $0.60 of $0.50)',
  * ])
+ * equal(held.spent(), 0.6)
  * await draw({ model: 'gpt-image-2.6-sunburst' }).catch((e) => said.push(e.code))
  * equal(said.at(-1), 'limit')
  * ```
  */
 export let budget = (
-  { dollars, say = console.log, price = listPrice }: Budget,
-): Held => {
-  let spent = 0
-  return (call) => async (req) => {
+  { dollars, spent = 0, say = console.log, price = listPrice }: Budget,
+): Budgeted => {
+  let held: Held = (call) => async (req) => {
     if (spent >= dollars) {
       throw new ModelError(
         'limit',
-        `This run spent ${money(spent)} of its ${
+        `Spent ${money(spent)} of a ${
           money(dollars)
         } budget. Use a mock model or a few small images, or give it a larger budget.`,
       )
@@ -71,4 +76,5 @@ export let budget = (
     )
     return reply
   }
+  return Object.assign(held, { spent: () => spent })
 }
