@@ -449,3 +449,13 @@ test('a page of transcript entries and knocks seeks both by their target', () =>
   assertEquals(eids, ['row-4001', 'row-3998'])
   assert(steps < 5_000, `${steps} VM instructions for two matching rows`)
 })
+
+// A short transcript tail and the backlinks to one knock may never fill a
+// page, even though both can be sought without walking the creation index.
+test('a page of a transcript tail or backlinks seeks both arms', () => {
+  let line = '(.entry.link=row-5 .entry.seq>3990)|.refs=row-1' +
+    ' .order=-created.at .limit=12 .fields=entry.seq,knock.target,created.at'
+  let { eids, steps } = read(line, { stable: true })
+  assertEquals(eids, ['row-3998', 'row-2001', 'row-20', 'row-1000'])
+  assert(steps < 5_000, `${steps} VM instructions for four matching rows`)
+})

@@ -5847,8 +5847,10 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
           !!gram(ctx, c))
       : c.kind == 'or'
       ? c.clauses.every(seeks)
+      : c.kind == 'refs'
+      ? c.op == '=' && !!c.value
       : c.kind == 'and' && c.clauses.some(seeks)
-  if (filters.some(seeks)) return
+  if (filters.some((c) => c.kind != 'refs' && seeks(c))) return
   // Each alternative can start from its own component or seek. A global
   // order walk can scan all history for a page that these arms never fill.
   let rooted = (c: Clause): boolean =>
