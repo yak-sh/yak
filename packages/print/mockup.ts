@@ -1,5 +1,6 @@
-import { decode as unpng, encode as enpng } from 'fast-png'
+import { encode as enpng } from 'fast-png'
 import jpeg from 'jpeg-js'
+import { decoded } from './artwork.ts'
 import { finish, geometry, paper, type Product, shown } from './layout.ts'
 
 /** An image as rows of RGBA bytes. */
@@ -619,7 +620,7 @@ export let mockup = (wrap: Raster, shot: Shot): Raster => {
 }
 
 /** A PNG's or JPEG's pixels. */
-export let raster = (bytes: Uint8Array): Raster => {
+export let raster = async (bytes: Uint8Array): Promise<Raster> => {
   if (bytes[0] == 0xff && bytes[1] == 0xd8) {
     let { width, height, data } = jpeg.decode(bytes, {
       useTArray: true,
@@ -628,7 +629,7 @@ export let raster = (bytes: Uint8Array): Raster => {
     })
     return { width, height, data }
   }
-  let png = unpng(bytes)
+  let png = await decoded(bytes)
   let n = png.channels, max = 2 ** png.depth - 1
   let data = new Uint8Array(png.width * png.height * 4)
   for (let i = 0; i < png.width * png.height; i++) {

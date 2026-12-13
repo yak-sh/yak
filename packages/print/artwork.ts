@@ -1,4 +1,4 @@
-import { decode } from 'fast-png'
+import { decode, type DecodedPng } from 'fast-png'
 
 /** zlib through the runtime's own streams, native where fast-png and pdf-lib
  * inflate and deflate in JavaScript: a 2400x3040 page spent most of an app
@@ -103,20 +103,24 @@ let unfiltered = (
   return out
 }
 
-/** 8-bit samples: the usual PNG through native zlib, any other through
- * fast-png. */
-let decoded = async (bytes: Uint8Array) => {
+/** A PNG's samples: the usual 8-bit PNG through native zlib, any other
+ * through fast-png, whose own streaming inflate loses all but 16 MiB of a
+ * large image held in one zlib chunk. */
+export let decoded = async (
+  bytes: Uint8Array,
+): Promise<
+  Pick<
+    DecodedPng,
+    'width' | 'height' | 'channels' | 'depth' | 'palette' | 'data'
+  >
+> => {
   let png = parsed(bytes), channels = png && CHANNELS[png.color]
   if (png && channels && png.depth == 8 && !png.interlace && !png.transparent) {
     let { width, height } = png
     let data = unfiltered(await inflated(png.data), width, height, channels)
-    return { width, height, channels, data }
+    return { width, height, channels, depth: 8, data }
   }
-  let image = decode(bytes)
-  if (image.depth != 8 || image.palette) {
-    throw new Error('Artwork must be an 8-bit non-indexed PNG')
-  }
-  return { ...image, data: image.data as Uint8Array }
+  return decode(bytes)
 }
 
 export let pixels = async (
@@ -125,6 +129,9 @@ export let pixels = async (
   box?: { width: number; height: number; dpi: number; bleed: boolean },
 ) => {
   let image = await decoded(bytes)
+  if (image.depth != 8 || image.palette) {
+    throw new Error('Artwork must be an 8-bit non-indexed PNG')
+  }
   let scale = box
     ? Math.min(
       1,

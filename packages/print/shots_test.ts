@@ -46,5 +46,5 @@ test('a shot of a front is a JPEG of the book at its width', async () => {
     return Promise.resolve(front)
   })
   equal(made.path, 'img/book.jpg')
-  equal(raster(made.bytes).width, 120)
+  equal((await raster(made.bytes)).width, 120)
 })

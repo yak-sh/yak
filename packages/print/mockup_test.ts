@@ -1,3 +1,4 @@
+import { encode } from 'fast-png'
 import { equal, ok, test } from '@yaks/testing'
 import { geometry, products, shown } from './layout.ts'
 import {
@@ -70,13 +71,13 @@ for (let id of ['hardcover', 'picture', 'booklet']) {
   }
 }
 
-test('a mockup round-trips through JPEG', () => {
+test('a mockup round-trips through JPEG', async () => {
   let img = mockup(painted('hardcover', 32), {
     product: products.hardcover,
     pages: 32,
     width: 64,
   })
-  let back = raster(jpg(img))
+  let back = await raster(jpg(img))
   equal([back.width, back.height], [64, 64])
 })
 
@@ -118,4 +119,12 @@ test('a wrap drawn for what a hardcover shows is reflected over its turn-ins', (
   // The turn-ins mirror the boards beside them: green left, red right.
   ok(green(...made.data.subarray(0, 3)))
   ok(red(...made.data.subarray(made.data.length - 4, made.data.length - 1)))
+})
+
+test('a PNG whose pixels inflate past 16 MiB in one chunk reads whole', async () => {
+  let width = 2400, height = 2400
+  let data = new Uint8Array(width * height * 3).fill(90)
+  let read = await raster(encode({ width, height, channels: 3, data }))
+  equal([read.width, read.height], [width, height])
+  equal([...read.data.subarray(read.data.length - 4)], [90, 90, 90, 255])
 })

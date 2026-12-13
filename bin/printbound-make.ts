@@ -210,9 +210,9 @@ let inspect = async (
 }
 
 /** A drawn wrap as its reviewer sees it: with the book's cuts marked. */
-let marked = (drawn: Image, product: Product, pages: number) =>
+let marked = async (drawn: Image, product: Product, pages: number) =>
   picture(
-    jpg(cuts(raster(drawn.bytes), product, pages), 85),
+    jpg(cuts(await raster(drawn.bytes), product, pages), 85),
     'Finished cover, marked where it is cut',
   )
 
@@ -244,7 +244,7 @@ export let draw = async (
       let drawn = await panel.read(n)
       fix = await inspect(
         check,
-        [...refs, wrap ? marked(drawn, wrap.product, wrap.pages) : drawn],
+        [...refs, wrap ? await marked(drawn, wrap.product, wrap.pages) : drawn],
         prompt,
         !!wrap,
       )
