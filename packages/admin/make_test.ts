@@ -1,4 +1,4 @@
-// The two sides of a make.ts run, joined by pipes in this process as the
+// The two sides of an on-release.ts run, joined by pipes in this process as the
 // runner's process joins them by stdin and stdout.
 import { assertEquals, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'

@@ -1,13 +1,13 @@
-// What an app makes as it is released (push.ts): its `make.ts`, run in a
+// What an app makes as it is released (push.ts): its `on-release.ts`, run in a
 // process of its own for each release, over the files that release sends.
 // A module imported into the box's long-running service would stay as it was
 // first loaded, and the next release would make its files with the old code;
-// a fresh process reads the app's make.ts, and the packages it imports, as
+// a fresh process reads the app's on-release.ts, and the packages it imports, as
 // they are now.
 //
 // The release's files are written to a directory under the repo's .scratch/,
 // where its packages resolve, and this file is run there with the app's
-// make.ts named. The two speak in lines of JSON: the child asks for a file it
+// on-release.ts named. The two speak in lines of JSON: the child asks for a file it
 // needs ({id, need}) and is answered with its bytes ({id, base64}) or why not
 // ({id, error}), and ends with the files it made ({made}) or its failure
 // ({error}).
@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 /** A file a make makes: its path among the app's files, and its bytes. */
 export type Made = { path: string; bytes: Uint8Array }
 
-/** An app's make.ts default export: the files it makes, given the bytes of
+/** An app's on-release.ts default export: the files it makes, given the bytes of
  * any file of the app by path. */
 export type Make = (have: (path: string) => Promise<Uint8Array>) => Promise<
   Made[]
@@ -122,16 +122,16 @@ export let drive = async (
     } else if (m.made) {
       return (m.made as { path: string; base64: string }[])
         .map((f) => ({ path: f.path, bytes: decodeBase64(f.base64) }))
-    } else if (m.error != null) throw new Error(`make.ts: ${m.error}`)
+    } else if (m.error != null) throw new Error(`on-release.ts: ${m.error}`)
   }
-  throw new Error('make.ts ended without saying what it made')
+  throw new Error('on-release.ts ended without saying what it made')
 }
 
 // The repo this code runs from: its deno.json, and its .scratch/ where a
 // release's files see the repo's packages.
 let ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 
-/** Run `make` (an app's make.ts path among `files`) in a new Deno process,
+/** Run `make` (an app's on-release.ts path among `files`) in a new Deno process,
  * over `files` written out as they are released. */
 export let making: Making = async (make, files, have) => {
   await fs.mkdir(join(ROOT, '.scratch'), { recursive: true })

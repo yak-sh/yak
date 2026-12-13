@@ -29,13 +29,14 @@
 // holds, so the next release takes it again; only a checkout that has the
 // bytes changes it. The app's own `icon.png` is kept in git like code.
 //
-// An app that has a `make.ts` makes files when it is released (./make.ts): its
+// An app that has an `on-release.ts` makes files when it is released
+// (./make.ts): its
 // default export is given each of the app's files by path, from the release
 // or, for a picture git does not keep, the copy the app holds, and what it
 // returns is released with the app's files, so a picture derived from the
 // app's own (a storefront's product shots) is made once per release, never on
-// a request. `make.ts` runs on the box that releases and is not the app's, so
-// it is not sent.
+// a request. `on-release.ts` runs on the box that releases and is not the
+// app's, so it is not sent.
 //
 // The one file the app holds that git need not is the package-lock.json the
 // compile writes beside a package.json (workers/yak esbuild.ts): it pins what
@@ -52,7 +53,7 @@ import { merge } from './merge.ts'
 import { decodeBase64, encodeBase64, type Making } from './make.ts'
 
 /** Where an app keeps what it makes as it is released (./make.ts). */
-export let MAKE = 'make.ts'
+export let ON_RELEASE = 'on-release.ts'
 
 /** One file as app_files takes it. */
 export type File = { path: string; content: string } | {
@@ -137,8 +138,8 @@ export type PushOptions = {
    * platform change, whatever checkout or account sent them. */
   sent?: Sent
   remember?: (version: number) => void | Promise<void>
-  /** What runs an app's make.ts (./make.ts `making`); without it, an app's
-   * make.ts makes nothing. */
+  /** What runs an app's on-release.ts (./make.ts `making`); without it, an
+   * app's on-release.ts makes nothing. */
   make?: Making
   wait?: number
   poll?: number
@@ -447,7 +448,7 @@ let heldBytes = async (ask: Ask, at: Record<string, string>, path: string) => {
   return out
 }
 
-// `local` with what its make.ts makes from it, each made file in place of
+// `local` with what its on-release.ts makes from it, each made file in place of
 // any file of its path.
 let made = async (
   ask: Ask,
@@ -456,7 +457,7 @@ let made = async (
   making: Making,
 ) => {
   let by = new Map(local.map((f) => [f.path, f]))
-  let files = await making(MAKE, local, async (path) => {
+  let files = await making(ON_RELEASE, local, async (path) => {
     let f = by.get(path)
     return f ? bytesOf(f) : await heldBytes(ask, at, path)
   })
@@ -541,10 +542,10 @@ let pushing = async (
     ? opts.base
     : held.version
   if (base != opts.base) await opts.remember?.(base)
-  if (opts.make && local.some((f) => f.path == MAKE)) {
+  if (opts.make && local.some((f) => f.path == ON_RELEASE)) {
     local = await made(ask, at, local, opts.make)
   }
-  local = local.filter((f) => f.path != MAKE)
+  local = local.filter((f) => f.path != ON_RELEASE)
   opts.progress?.({ phase: 'hash', state: 'start', count: local.length })
   let hashes = await Promise.all(local.map(shaOf))
   let checkout = opts.checkout

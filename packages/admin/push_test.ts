@@ -357,7 +357,7 @@ test('a push leaves the app holding exactly the directory, released once', async
   assertEquals(said[0], 'wrote 1 file, deleted old.js')
 })
 
-test('a release adds what its make.ts makes from its files and the pictures it holds', async () => {
+test('a release adds what its on-release.ts makes from its files and the pictures it holds', async () => {
   let shop = new Map([[
     'cover.png',
     fileOf('cover.png', new Uint8Array([1, 2])),
@@ -371,14 +371,16 @@ test('a release adds what its make.ts makes from its files and the pictures it h
       bytes: new Uint8Array([...await have('cover.png'), ...await have('a')]),
     }]
   }
-  await push(p.ask, [file('a'), file('make.ts')], { app: 'shop' }, { make })
-  assertEquals(ran, [['make.ts', ['a', 'make.ts']]])
-  assertEquals(p.held('shop'), ['a', 'cover.png', 'shot.png'])
+  await push(p.ask, [file('a'), file('make.ts'), file('on-release.ts')], {
+    app: 'shop',
+  }, { make })
+  assertEquals(ran, [['on-release.ts', ['a', 'make.ts', 'on-release.ts']]])
+  assertEquals(p.held('shop'), ['a', 'cover.png', 'make.ts', 'shot.png'])
   assertEquals(
     shop.get('shot.png'),
     fileOf('shot.png', new Uint8Array([1, 2, 97])),
   )
-  await push(p.ask, [file('a')], { app: 'shop' }, { make })
+  await push(p.ask, [file('a'), file('make.ts')], { app: 'shop' }, { make })
   assertEquals(ran.length, 1)
 })
 
