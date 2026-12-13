@@ -17,6 +17,7 @@
  * @module
  */
 import type { Bundle } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
 import { type Line, line } from '@yaks/query'
 import {
   asserted,
@@ -178,8 +179,23 @@ export let signedIn = async (
   }
 }
 
+/** The write that keeps `made` as `person`'s new passkey. It only ever
+ * makes the row, never writes over one: a credential id already kept, for
+ * anyone, refuses the write with `Stale` as it lands, concurrent enrollments
+ * too, and leaves the kept row as it was (WebAuthn L3 §7.1). */
+export let enrollment = (
+  made: Passkey,
+  person: string,
+  agent?: string,
+): Bundle => ({
+  entity: { eid: '$passkey' },
+  passkey: { ...made, person, ...agent ? { agent } : {} },
+  $was: { passkey: { '': null } },
+})
+
 /** Keep the new passkey `said` answers for `person`, made in the browser
- * `agent` names; null once kept, else why not. */
+ * `agent` names; null once kept, else why not. A credential id already kept
+ * is not added, with the same answer whoever holds it. */
 export let added = async (
   env: Host,
   secret: string,
@@ -194,13 +210,10 @@ export let added = async (
   if (!h || h.person != person || !answer) return NOT_ADDED
   try {
     let made = await enrolled(answer, relying(env), h.challenge)
-    await store.apply([{
-      entity: { eid: '$passkey' },
-      passkey: { ...made, person, ...agent ? { agent } : {} },
-    }])
+    await store.apply([enrollment(made, person, agent)])
     return null
   } catch (e) {
-    if (e instanceof PasskeyError) return NOT_ADDED
+    if (e instanceof PasskeyError || e instanceof Stale) return NOT_ADDED
     throw e
   }
 }

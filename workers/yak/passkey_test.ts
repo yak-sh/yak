@@ -9,7 +9,8 @@ import { mint } from '@yaks/graph'
 import { authenticator } from '@yaks/passkey/testing'
 import { KERNEL } from '@yaks/platform/meta'
 import { managePath } from '@yaks/platform/routes'
-import { NOT_SIGNED_IN, UNKNOWN } from '@yaks/platform/passkeys'
+import { enrollment, NOT_SIGNED_IN, UNKNOWN } from '@yaks/platform/passkeys'
+import { Stale } from '@yaks/graph/errors'
 import { COOKIE, cookieValue, verify } from '@yaks/platform/token'
 import { platform, signedInAs } from './testing.ts'
 import { meta } from './speaks.ts'
@@ -136,6 +137,42 @@ test('only a signed-in person adds a passkey, and removes only their own', async
   assertEquals(gone.status, 303)
   assertEquals(await s.keys(), [])
   assertEquals((await s.signIn()).status, 400)
+})
+
+test('a kept credential id is never written over, by anyone, even at once', async () => {
+  let s = await setup()
+  await s.add()
+  let [kept] = await s.keys()
+  let other = mint()
+  await meta(s.p.env).apply([{ entity: { eid: other }, person: {} }], KERNEL)
+  let inert = (credential: string, key: string) => ({
+    credential,
+    key,
+    alg: -8,
+    signs: 0,
+  })
+  let keep = (credential: string, key: string, person = other) =>
+    meta(s.p.env).apply([enrollment(inert(credential, key), person)], KERNEL)
+  let refused = async (p: Promise<unknown>) =>
+    assert((await p.then(() => null, (e) => e)) instanceof Stale)
+  let credential = (kept.passkey as { credential: string }).credential
+
+  await refused(keep(credential, 'theirs'))
+  await refused(keep(credential, 'again', s.person))
+  assertEquals(await s.keys(), [kept])
+  assertEquals(await s.whoIs(await s.signIn()), s.person)
+
+  let raced = await Promise.allSettled([
+    keep('fixture', 'first'),
+    keep('fixture', 'second'),
+  ])
+  assertEquals(raced.map((r) => r.status).sort(), ['fulfilled', 'rejected'])
+  let rows = await meta(s.p.env).query(line`.passkey.credential=fixture`)
+  assertEquals(rows.length, 1)
+  let [won] = raced.flatMap((r, i) =>
+    r.status == 'fulfilled' ? [['first', 'second'][i]] : []
+  )
+  assertEquals((rows[0].passkey as { key: string }).key, won)
 })
 
 test('the sign-in card offers passkeys by button and in the address autofill', async () => {
