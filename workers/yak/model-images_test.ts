@@ -9,8 +9,7 @@ import { objectBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
-import { vale } from './models-probe.ts'
-import { RELEASE } from './inference.ts'
+import { executing, vale } from './models-probe.ts'
 import { blobPrefix } from './blob-key.ts'
 import { meta } from './speaks.ts'
 
@@ -183,12 +182,11 @@ let privatePhoto = async (fetch: typeof globalThis.fetch) => {
     },
   })
   cleanup(app.close)
-  app.env.MODEL_RECEIPTS = app.env.BLOBS
-  app.env.MODEL = {
-    version: () => Promise.resolve({ executor: RELEASE, id: 'live' }),
-    submit: () =>
-      Promise.reject(Error('Private references reached hosted execution')),
-  }
+  // The executor sends on the runtime's own fetch, as the Worker does.
+  let original = globalThis.fetch
+  globalThis.fetch = fetch
+  cleanup(() => void (globalThis.fetch = original))
+  let { dispatched, quiet } = executing(app.env, app.settled)
   let space = (await app.dir.space('ada'))!
   let files = referenceFiles({
     bucket: app.env.BLOBS,
@@ -213,19 +211,34 @@ let privatePhoto = async (fetch: typeof globalThis.fetch) => {
   let apply = async (rows: Bundle[]) => {
     let response = await app.send('/apply', rows)
     assertEquals(response.status, 200, await response.text())
-    await app.settled()
+    await quiet()
   }
-  return { app, photo, apply }
+  // What each hosted call froze: its photos by their source, never their
+  // bytes.
+  let frozen = () =>
+    Promise.all(dispatched.map(async (job) => {
+      let object = await app.env.MODEL_RECEIPTS!.get(job.request)
+      let text = new TextDecoder().decode(await object!.arrayBuffer())
+      assertEquals(text.includes(uploadPng), false)
+      return JSON.parse(text).request.items.filter(
+        (item: { kind: string }) => item.kind == 'image',
+      ).map((item: { source?: string; bytes?: string }) => [
+        !!item.source,
+        item.bytes,
+      ])
+    }))
+  return { app, photo, apply, frozen }
 }
 
-test('private edits use the customer image project and never freeze the input', async () => {
+test('private edits run hosted on the customer image project, reading the photo again rather than freezing it', async () => {
   let posts: [string, string | null, unknown][] = []
-  let { app, photo, apply } = await privatePhoto(async (url, init) => {
-    if (!init?.body) return Promise.resolve(new Response(''))
+  let { app, photo, apply, frozen } = await privatePhoto(async (url, init) => {
+    let req = new Request(url, init)
+    if (req.method == 'GET') return Promise.resolve(new Response(''))
     posts.push([
-      String(url),
-      new Headers(init?.headers).get('authorization'),
-      (await imageForm(url, init)).images,
+      req.url,
+      req.headers.get('authorization'),
+      (await imageForm(req)).images,
     ])
     return Promise.resolve(Response.json({
       data: [{ b64_json: referencePng }],
@@ -249,7 +262,7 @@ test('private edits use the customer image project and never freeze the input', 
   assertEquals(ordinary.some((row) => !!row.refusal), true)
   assertEquals(posts.length, 0)
   let entries = await ask()
-  assertEquals(entries.some((row) => !!row.inference), false)
+  assertEquals(await frozen(), [[[true, undefined]]])
   assertEquals(posts, [[
     'https://api.openai.com/v1/images/edits',
     'Bearer customer-image-key',
@@ -271,9 +284,9 @@ test('private edits use the customer image project and never freeze the input', 
   assertEquals(posts.length, 1)
 })
 
-test('Astra rereads private originals using the customer model project without stored Responses or hosted copies', async () => {
+test('Astra rereads private originals using the customer model project without stored Responses or frozen copies', async () => {
   let requests: Request[] = [], counts: Request[] = []
-  let { app, photo, apply } = await privatePhoto((input, init) => {
+  let { app, photo, apply, frozen } = await privatePhoto((input, init) => {
     let req = new Request(input, init)
     if (req.method == 'GET') return Promise.resolve(new Response(''))
     if (req.url.endsWith('/input_tokens')) {
@@ -322,10 +335,8 @@ test('Astra rereads private originals using the customer model project without s
   await apply([turn('Add a bridge.')])
   let asks = await app.read(`.entry.session=${session} .ask&*`)
   assertEquals(asks.length, 2)
-  assertEquals(
-    asks.every((row) => !row.inference && !!row.cost),
-    true,
-  )
+  assertEquals(asks.every((row) => !!row.cost), true)
+  assertEquals(await frozen(), [[[true, undefined]], [[true, undefined]]])
   assertEquals(requests.length, 2)
   assertEquals(counts.length, 2)
   for (let req of [...requests, ...counts]) {

@@ -12,10 +12,7 @@ export let privateImagesReady = (env: object): boolean =>
 let approved = new WeakSet<Model>()
 
 export let privateImages = (resolved: Served): Served => {
-  if (
-    resolved.provider !== identityEid('provider', ['openai']) ||
-    resolved.executor
-  ) {
+  if (resolved.provider !== identityEid('provider', ['openai'])) {
     throw new ModelError('provider', 'Private photo processing uses OpenAI.')
   }
   approved.add(resolved.model)

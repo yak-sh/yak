@@ -411,7 +411,15 @@ export let classes: Record<string, Deferred> = {
   // doing work.
   ModelHost: entered(
     WorkerEntrypoint,
-    ['submitted', 'claim', 'checkpoint', 'grants', 'delivered', 'report'],
+    [
+      'submitted',
+      'claim',
+      'checkpoint',
+      'grants',
+      'read',
+      'delivered',
+      'report',
+    ],
     async (_ctx, env) => {
       let host = await hosting(env)
       return {
@@ -419,6 +427,7 @@ export let classes: Record<string, Deferred> = {
         claim: (job: Inference) => host.claim(job),
         checkpoint: (job: Inference, mark: Mark) => host.checkpoint(job, mark),
         grants: (job: Inference) => host.grants(job),
+        read: (job: Inference, source: string) => host.read(job, source),
         delivered: (job: Inference) => host.delivered(job),
         report: (
           job: Inference,

@@ -1,5 +1,7 @@
 // Resolve explicitly model-facing references from the executing app's bytes.
 // A digest from another app grants no access outside this app's blob prefix.
+// Each names its source, so a hosted call reads it again as it runs (`reread`)
+// and its frozen request keeps none of its bytes.
 import {
   type Artifact,
   artifactBytes,
@@ -53,6 +55,43 @@ let preview = async (images: Images, bytes: Uint8Array, limit: number) => {
     throw new Refused('Unsupported reference image')
   }
   return copy
+}
+
+// An input's original in the app's files: an order's photo under its own
+// expiry, anything else by its digest.
+let original = (
+  bucket: NonNullable<Source['env']['BLOBS']>,
+  scope: string,
+  id: string,
+  artifact: Artifact,
+) =>
+  isReference(id, artifact.address)
+    ? referenceBytes(bucket, scope, id, artifact)
+    : artifactBytes(objectBlobs(bucket, scope), artifact)
+
+/** Where an input's bytes are read again: the file, the size a smaller copy
+ * of it was made to fit, if one was, and the media type sent. */
+type Held = { id: string; artifact: Artifact; fit?: number; type: string }
+
+/** An input's bytes read again from its source (`modelInputs`), as sent:
+ * missing once its original has expired or been erased. */
+export let reread = async (
+  env: Pick<Source['env'], 'BLOBS' | 'IMAGES'>,
+  scope: string,
+  source: string,
+): Promise<Uint8Array> => {
+  let { id, artifact, fit, type } = JSON.parse(source) as Held
+  if (!env.BLOBS) throw new Error('This app has no blob store')
+  let bytes = await original(env.BLOBS, scope, id, artifact)
+  if (!bytes) throw new Refused('Reference image is unavailable in this app')
+  if (fit) {
+    if (!env.IMAGES) throw tooLarge()
+    bytes = await preview(env.IMAGES, bytes, fit)
+  }
+  if (mediaTypeOf(bytes) !== type) {
+    throw new Refused('Unsupported reference image')
+  }
+  return bytes
 }
 
 let sourceOf =
@@ -110,7 +149,6 @@ export let modelInputs =
       (at.env.STORE ? await directoryOf(at.env.STORE).appAt(at.app!) : null)
     if (!found || !at.env.BLOBS) throw new Error('This app has no blob store')
     let scope = blobPrefix(found.space, found.app)
-    let blobs = objectBlobs(at.env.BLOBS, scope)
     let rows = await at.graph.get(
       wanted.map((row) =>
         String(
@@ -133,10 +171,9 @@ export let modelInputs =
     // Reserve room for every image that can't be made smaller, even last.
     let share = spare / Math.max(1, inputs.length - fixed.length)
     let used = 0
-    for (let { entry, label, id, artifact, photo, scalable } of inputs) {
-      let bytes = photo
-        ? await referenceBytes(at.env.BLOBS, scope, id, artifact)
-        : await artifactBytes(blobs, artifact)
+    for (let { entry, label, id, artifact, scalable } of inputs) {
+      let bytes = await original(at.env.BLOBS, scope, id, artifact)
+      let fit: number | undefined
       if (!bytes) {
         throw new Refused('Reference image is unavailable in this app')
       }
@@ -152,14 +189,17 @@ export let modelInputs =
       ) {
         // A file costs over five times its bytes (shownCost).
         let room = Math.floor((budget - used) / 5)
-        let copy = await preview(images, bytes, Math.min(limit, room))
+        fit = Math.min(limit, room)
+        let copy = await preview(images, bytes, fit)
         total += shownCost(copy.length) - shownCost(artifact.size)
         bytes = copy
         mediaType = 'image/webp'
       }
       used += shownCost(bytes.length)
       if (used > budget) throw tooLarge()
-      out.set(entry, [{ kind: 'image', bytes, mediaType, label }])
+      let held: Held = { id, artifact, ...fit ? { fit } : {}, type: mediaType }
+      let source = JSON.stringify(held)
+      out.set(entry, [{ kind: 'image', bytes, mediaType, label, source }])
     }
     return out
   }

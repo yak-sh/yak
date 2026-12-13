@@ -21,14 +21,15 @@ export type Executor = {
 
 // The items that carry bytes, frozen as base64. As arrays of numbers, the
 // form older requests keep, two 5 MB reference images took 117 MiB of heap to
-// freeze: more than the Store that freezes them has.
+// freeze: more than the Store that freezes them has. One frozen by its
+// source keeps that and its size instead, and is read again as it thaws.
 type Media = 'image' | 'document'
-type FrozenItem = Exclude<Request['items'][number], { kind: Media }> | {
-  kind: Media
-  bytes: string | number[]
-  mediaType: string
-  label: string
-}
+type Bare<T> = T extends unknown ? Omit<T, 'bytes' | 'source'> : never
+type Bytes = Bare<Extract<Request['items'][number], { kind: Media }>>
+type FrozenItem =
+  | Exclude<Request['items'][number], { kind: Media }>
+  | Bytes & { bytes: string | number[] }
+  | Bytes & { source: string; size: number }
 
 /** JSON input to an executor. Functions and process-local cancellation never
  * enter the private frozen object. */
@@ -54,20 +55,47 @@ export type FrozenModelRequest =
   >
   & { items: FrozenItem[]; turnContext?: FrozenItem[] }
 
-let freeze = (item: Request['items'][number]): FrozenItem =>
-  'bytes' in item ? { ...item, bytes: toBase64(item.bytes) } : item
+/** Reads a frozen item's bytes again from its source. */
+export type Reread = (source: string) => Promise<Uint8Array>
 
-let thaw = (item: FrozenItem): Request['items'][number] =>
-  'bytes' in item
-    ? {
-      ...item,
-      bytes: typeof item.bytes == 'string'
-        ? fromBase64(item.bytes)
-        : Uint8Array.from(item.bytes),
+let freeze = (sources: boolean) => (item: Request['items'][number]) => {
+  if (!('bytes' in item)) return item
+  let { bytes, source, ...rest } = item
+  return sources && source
+    ? { ...rest, source, size: bytes.length }
+    : { ...rest, bytes: toBase64(bytes) }
+}
+
+let thaw =
+  (reread?: Reread) =>
+  async (item: FrozenItem): Promise<Request['items'][number]> => {
+    if ('bytes' in item) {
+      return {
+        ...item,
+        bytes: typeof item.bytes == 'string'
+          ? fromBase64(item.bytes)
+          : Uint8Array.from(item.bytes),
+      }
     }
-    : item
+    if (!('size' in item)) return item
+    if (!reread) {
+      throw new ModelError('inference_request', 'Nothing reads its sources')
+    }
+    let { size: _, ...rest } = item
+    return {
+      ...rest,
+      bytes: await reread(item.source),
+    } as Request['items'][number]
+  }
 
-export let frozenRequest = (req: Request): FrozenModelRequest => {
+/** The request as JSON. With `sources`, an item naming its source keeps that
+ * and its size in place of its bytes, so the frozen request holds none of
+ * them and its executor reads them again (`thawedRequest`) under the
+ * originals' own expiry and erasure. */
+export let frozenRequest = (
+  req: Request,
+  { sources = false } = {},
+): FrozenModelRequest => {
   let {
     call,
     model,
@@ -104,18 +132,37 @@ export let frozenRequest = (req: Request): FrozenModelRequest => {
     sites,
     cachePrefix,
     cacheRetention,
-    ...turnContext ? { turnContext: turnContext.map(freeze) } : {},
-    items: req.items.map(freeze),
+    ...turnContext ? { turnContext: turnContext.map(freeze(sources)) } : {},
+    items: req.items.map(freeze(sources)),
   }))
 }
 
-export let thawedRequest = (
+/** The request a frozen one holds, each item frozen by its source read again
+ * by `reread`. */
+export let thawedRequest = async (
   { turnContext, ...req }: FrozenModelRequest,
-): Request => ({
+  reread?: Reread,
+): Promise<Request> => ({
   ...req,
-  ...turnContext ? { turnContext: turnContext.map(thaw) } : {},
-  items: req.items.map(thaw),
+  ...turnContext
+    ? { turnContext: await Promise.all(turnContext.map(thaw(reread))) }
+    : {},
+  items: await Promise.all(req.items.map(thaw(reread))),
 })
+
+/** The bytes a frozen request's sources hold: what its executor will read
+ * again, beside the request itself. */
+export let sourcedBytes = (req: FrozenModelRequest): number =>
+  [...req.items, ...req.turnContext ?? []].reduce(
+    (sum, item) => sum + ('size' in item ? item.size : 0),
+    0,
+  )
+
+/** Whether `source` is one a frozen request's items name. */
+export let sourcedBy = (req: FrozenModelRequest, source: string): boolean =>
+  [...req.items, ...req.turnContext ?? []].some((item) =>
+    'source' in item && 'size' in item && item.source === source
+  )
 
 /** The ask's pinned executor and private object references. */
 export type Inference = {

@@ -12,6 +12,10 @@ import { monthOf } from '@yaks/platform/meter'
 import { embeds, preparedPlatform } from './testing.ts'
 import * as apps from './apps.ts'
 import { as as signedIn, visit } from './serving-probe.ts'
+import type { Inference } from '@yaks/model'
+import { type Env as ExecutorEnv, run, submit } from '../model/worker.ts'
+import { plugins } from '../model/config.ts'
+import { hosting, RELEASE } from './inference.ts'
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 let MONTH = 0.2
 
@@ -179,4 +183,53 @@ export let vale = async (
     settled: p.settled,
     close: p[Symbol.asyncDispose],
   }
+}
+
+/** The hosted executor run in this process against `env`'s kernel
+ * (inference.ts `hosting`), its private requests and receipts kept in the
+ * app's own bucket: `dispatched` holds what it was handed, `workflows` its
+ * runs, and `quiet` waits until neither it nor the stores have work left. */
+export let executing = (
+  env: Env,
+  settled: () => Promise<unknown>,
+) => {
+  let dispatched: Inference[] = []
+  let workflows: Promise<unknown>[] = []
+  env.MODEL_RECEIPTS = env.BLOBS
+  let executor: ExecutorEnv = {
+    RECEIPTS: env.MODEL_RECEIPTS,
+    KERNEL: hosting(env),
+    INFERENCES: {
+      create: ({ id, params }) => {
+        if (dispatched.some((sent) => sent.call === id)) {
+          return Promise.reject(Error('exists'))
+        }
+        assertEquals(id, params.call)
+        dispatched.push(params)
+        workflows.push(
+          run(executor, params, { do: (_name, _c, work) => work() }, plugins),
+        )
+        return Promise.resolve()
+      },
+      get: (id) =>
+        Promise.resolve({
+          status: () =>
+            dispatched.some((sent) => sent.call === id)
+              ? Promise.resolve({ status: 'running' })
+              : Promise.reject(Error('missing')),
+        }),
+    },
+  }
+  env.MODEL = {
+    version: () => Promise.resolve({ executor: RELEASE, id: 'live' }),
+    submit: (job) => submit(executor, job),
+  }
+  let quiet = async () => {
+    for (let runs = -1; runs != workflows.length;) {
+      runs = workflows.length
+      await Promise.all(workflows)
+      await settled()
+    }
+  }
+  return { dispatched, workflows, quiet }
 }

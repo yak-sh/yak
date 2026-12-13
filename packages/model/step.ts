@@ -158,9 +158,9 @@ async (request) => {
         })
       }
       beat()
-      Promise.resolve().then(() =>
+      Promise.resolve().then(async () =>
         serve({
-          ...thawedRequest(step),
+          ...await thawedRequest(step),
           signal: stop.signal,
           onFirst: () => tell({ first: true }),
           onText: (text) => tell({ text }),

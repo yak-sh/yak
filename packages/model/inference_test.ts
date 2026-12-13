@@ -8,6 +8,8 @@ import {
   type InferenceHost,
   type InferenceReceipt,
   inferenceReply,
+  sourcedBy,
+  sourcedBytes,
   thawedRequest,
 } from './inference.ts'
 import {
@@ -222,13 +224,37 @@ let dot = {
   label: 'dot',
 }
 
-test('a frozen request keeps an image as compact text and thaws its bytes', () => {
+test('a frozen request keeps an image as compact text and thaws its bytes', async () => {
   let frozen = frozenRequest({ model: 'm', items: [dot], tools: [] })
   equal(frozen.items, [{ ...dot, bytes: 'AAH+/w==' }])
-  equal(thawedRequest(frozen).items, [dot])
+  equal((await thawedRequest(frozen)).items, [dot])
 })
 
-test('a request frozen with its bytes as numbers still thaws', () => {
+test('a request frozen with its bytes as numbers still thaws', async () => {
   let older = { model: 'm', items: [{ ...dot, bytes: [0, 1, 254, 255] }] }
-  equal(thawedRequest(older as never).items, [dot])
+  equal((await thawedRequest(older as never)).items, [dot])
+})
+
+test('a request frozen by its sources holds none of their bytes and reads them again', async () => {
+  let sourced = { ...dot, source: 'photo-1' }
+  let req = { model: 'm', items: [sourced], turnContext: [dot], tools: [] }
+  let frozen = frozenRequest(req, { sources: true })
+  let { bytes: _, ...bare } = dot
+  equal(frozen.items, [{ ...bare, source: 'photo-1', size: 4 }])
+  equal(frozen.turnContext, [{ ...dot, bytes: 'AAH+/w==' }])
+  equal(sourcedBytes(frozen), 4)
+  equal([sourcedBy(frozen, 'photo-1'), sourcedBy(frozen, 'other')], [
+    true,
+    false,
+  ])
+  let read: string[] = []
+  let thawed = await thawedRequest(frozen, (source) => {
+    read.push(source)
+    return Promise.resolve(dot.bytes)
+  })
+  equal([thawed.items, thawed.turnContext, read], [[sourced], [dot], [
+    'photo-1',
+  ]])
+  await throws(() => thawedRequest(frozen), 'Nothing reads its sources')
+  equal(frozenRequest(req).items, [{ ...dot, bytes: 'AAH+/w==' }])
 })

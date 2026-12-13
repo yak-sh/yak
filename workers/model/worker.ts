@@ -16,11 +16,12 @@ import {
   type Model,
   ModelError,
   type ProviderFacet,
+  sourcedBytes,
   thawedRequest,
 } from '@yaks/model'
 
 // The release name wrangler.toml gives this Worker and its Workflow.
-export let RELEASE = 'yak-model-v3'
+export let RELEASE = 'yak-model-v4'
 
 /** Only references appear in Workflow parameters or results. */
 export type WorkflowBinding = {
@@ -47,6 +48,9 @@ export type Kernel = {
   >
   checkpoint: (job: Inference, mark: Mark) => Promise<void>
   grants: (job: Inference) => Promise<Grant[]>
+  /** The bytes of a source the job's frozen request names, read again from
+   * the app's own files. */
+  read: (job: Inference, source: string) => Promise<Uint8Array>
   delivered: (job: Inference) => Promise<void>
   report: (
     job: Inference,
@@ -64,8 +68,9 @@ export type Env = {
  * options its config gives it. */
 export type Plugin = { facet: ProviderFacet; with?: Record<string, unknown> }
 
-/** Frozen private input contains sentinels, never provider credentials. Image
- * bytes use arrays so JSON preserves them across a Workflow restart. The
+/** Frozen private input contains sentinels, never provider credentials. An
+ * image is kept by its source, read again through the kernel as the call runs,
+ * or as base64 where it names none. The
  * provider is named as it serves (`provider.name`), lent `key` as its key and
  * given `with` over its configured options. */
 export type FrozenRequest = {
@@ -197,7 +202,7 @@ export let host = (env: Env, plugins: readonly Plugin[]): InferenceHost => {
     },
     request: async (job) => {
       let { request } = await frozen(env, job)
-      return thawedRequest(request)
+      return thawedRequest(request, (source) => kernel(env).read(job, source))
     },
     model: async (job): Promise<Model> => {
       let record = await frozen(env, job)
@@ -237,12 +242,16 @@ export let admission = (room: number) => {
   }
 }
 
-// An isolate holds an image call's references several times over: the frozen
-// request, its bytes, the provider's request body and its answer. Two calls
-// with two 5 MB references each overran its 128 MB (yak-model-v2, 15:14:34Z
-// Dec 10). Calls are admitted by their frozen request's size, a heavy one
-// alone; text calls, kilobytes each, run side by side.
+// An isolate holds an image call's references several times over: their
+// bytes, the provider's request body and its answer. Two calls with two 5 MB
+// references each overran its 128 MB (yak-model-v2, 15:14:34Z Dec 10). Calls
+// are admitted by their frozen request's size and the bytes its sources hold,
+// a heavy one alone; text calls, kilobytes each, run side by side.
 let admit = admission(8 * 1024 * 1024)
+let weight = async (env: Env, job: Inference) => {
+  let size = (await env.RECEIPTS.head(job.request))?.size ?? 0
+  return size && size + sourcedBytes((await frozen(env, job)).request)
+}
 
 /** Retry generation only through infer's durable submission guard. Completion
  * and reporting retry independently and return no payload to Workflow storage. */
@@ -262,10 +271,7 @@ export let run = async (
       'generation',
       { ...retry, timeout: 30 * 60 * 1000 },
       async () =>
-        admit(
-          (await env.RECEIPTS.head(job.request))?.size ?? 0,
-          () => infer(job, host(env, plugins)),
-        ),
+        admit(await weight(env, job), () => infer(job, host(env, plugins))),
     )
   } catch (error) {
     // Exhausted recovery must wake the original ask with a final outcome.

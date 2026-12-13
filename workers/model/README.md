@@ -77,10 +77,14 @@ a sentinel standing in for each of the platform's credentials), and a
 `config.ts` lists the provider plugins it composes, each a `./provider` facet
 (@yaks/model `ProviderFacet`), and the first serving the call's `name` makes its
 model, lent the call's grants as `fetch`, its media receipts and the executor's
-artifact store. The kernel never replaces that object on retry.
-`ModelExecutor.submit` creates or finds the Workflow whose instance id is the
-ask eid. `version` returns its executor release and Worker version metadata. The
-service has no public fetch door.
+artifact store. The kernel never replaces that object on retry. An image or
+document the store can read again is frozen as its `source` and `size`, never
+its bytes (`frozenRequest` with `sources`): the executor reads each through the
+kernel's `read` as the call runs, so an order's photos are never kept here and
+expire or are erased on their own terms. A call is admitted by its frozen
+request's size plus its sources' bytes. `ModelExecutor.submit` creates or finds
+the Workflow whose instance id is the ask eid. `version` returns its executor
+release and Worker version metadata. The service has no public fetch door.
 
 `Kernel` in `worker.ts` defines the `ModelHost` service contract. `submitted`
 reads the ask's submission mark; `claim` atomically writes it only if absent;
@@ -88,8 +92,9 @@ reads the ask's submission mark; `claim` atomically writes it only if absent;
 `{claimed: boolean}` or `{refused: {code, reason}}`; the executor translates a
 refusal into its local `ModelError`, keeping expected budget refusals separate
 from transport failures across RPC. `grants` authorizes credentials for that ask
-at each outbound call. The executor swaps the grants in-process with
-`@yaks/egress`, so the provider stream stays outside the kernel.
+at each outbound call. `read` answers the bytes of a source the ask's frozen
+request names, from its app's own files. The executor swaps the grants
+in-process with `@yaks/egress`, so the provider stream stays outside the kernel.
 
 The bucket keeps the complete `InferenceReceipt` at the receipt reference,
 provider evidence at `inference/<executor>/<ask>/media`, and generated artifacts

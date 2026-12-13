@@ -46,18 +46,11 @@ import { within } from '@yaks/workerd/defects'
 import { as as signedIn, visit } from './serving-probe.ts'
 import { cleanup, test, until } from '@yaks/testing'
 import { hosting, RELEASE } from './inference.ts'
-import { vale } from './models-probe.ts'
+import { executing, vale } from './models-probe.ts'
 import { COOKIE, seal } from '@yaks/platform/token'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import type { Frame } from '@yaks/api'
 import { frozen, granted } from './providers.ts'
-import {
-  type Env as ExecutorEnv,
-  run as infer,
-  submit,
-} from '../model/worker.ts'
-import { plugins } from '../model/config.ts'
-import type { Inference } from '@yaks/model'
 
 // The fixture space's month, set by the platform, and no starter: each case
 // counts against figures it states.
@@ -83,8 +76,6 @@ let SEED = 'bytedance-seed/seed-audio-1-0'
 // executor running each submission in this process: `dispatched` holds what
 // it was handed, `workflows` its runs.
 let hosted = async (dormancy = false) => {
-  let dispatched: Inference[] = []
-  let workflows: Promise<unknown>[] = []
   let key = 'probe-openrouter-key'
   let vaultKey = btoa(String.fromCharCode(...new Uint8Array(32).fill(4)))
   let v = await vale(() => ({ response: 'workers-only' }), {
@@ -92,40 +83,7 @@ let hosted = async (dormancy = false) => {
     models: MONTH - 0.125,
     dormancy,
   })
-  v.env.MODEL_RECEIPTS = v.env.BLOBS
-  let executorEnv: ExecutorEnv = {
-    RECEIPTS: v.env.MODEL_RECEIPTS,
-    KERNEL: hosting(v.env),
-    INFERENCES: {
-      create: ({ id, params }) => {
-        if (dispatched.some((sent) => sent.call === id)) {
-          return Promise.reject(Error('exists'))
-        }
-        assertEquals(id, params.call)
-        dispatched.push(params)
-        workflows.push(
-          infer(
-            executorEnv,
-            params,
-            { do: (_name, _config, run) => run() },
-            plugins,
-          ),
-        )
-        return Promise.resolve()
-      },
-      get: (id) =>
-        Promise.resolve({
-          status: () =>
-            dispatched.some((sent) => sent.call === id)
-              ? Promise.resolve({ status: 'running' })
-              : Promise.reject(Error('missing')),
-        }),
-    },
-  }
-  v.env.MODEL = {
-    version: () => Promise.resolve({ executor: RELEASE, id: 'live' }),
-    submit: (job) => submit(executorEnv, job),
-  }
+  let { dispatched, workflows, quiet } = executing(v.env, v.settled)
   let c = ctxOf(v.env, { person: ADA, role: 'owner' })
   let space = (await v.dir.space('ada'))!
   let integrations = await install(
@@ -158,15 +116,6 @@ let hosted = async (dormancy = false) => {
     ])).status,
     200,
   )
-  // Until neither the stores nor the executor have anything left running, so
-  // a read finds an answer instead of polling for it.
-  let quiet = async () => {
-    for (let runs = -1; runs != workflows.length;) {
-      runs = workflows.length
-      await Promise.all(workflows)
-      await v.settled()
-    }
-  }
   await quiet()
   return { v, key, space, build, call, dispatched, workflows, quiet }
 }

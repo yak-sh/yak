@@ -841,7 +841,10 @@ distinguish it from an interrupted inline call before the request is frozen.
 private object references on the original ask. Its receipt reference is absent
 until delivery can resume. Requests and receipts contain conversation data and
 must stay private. `frozenRequest` removes process callbacks and serializes
-image and document bytes; `thawedRequest` restores the model request.
+image and document bytes; `thawedRequest` restores the model request. Frozen
+with `sources`, an item naming its `source` keeps that and its size in place of
+its bytes, and `thawedRequest` reads them again through the reader it is given,
+so the private object never holds them.
 
 ```ts
 import { frozenRequest, thawedRequest } from '@yaks/model'
@@ -858,7 +861,7 @@ const request = frozenRequest({
   }],
   onText: () => {},
 })
-const restored = thawedRequest(JSON.parse(JSON.stringify(request)))
+const restored = await thawedRequest(JSON.parse(JSON.stringify(request)))
 equal(restored.items[0], {
   kind: 'image',
   bytes: new Uint8Array([1, 2]),
@@ -866,6 +869,23 @@ equal(restored.items[0], {
   label: 'input',
 })
 equal(restored.onText, undefined)
+
+const photo = { ...restored.items[0], source: 'photo-1' } as const
+const sourced = frozenRequest({ ...restored, items: [photo] }, {
+  sources: true,
+})
+equal(sourced.items[0], {
+  kind: 'image',
+  mediaType: 'image/png',
+  label: 'input',
+  source: 'photo-1',
+  size: 2,
+})
+const read = await thawedRequest(
+  sourced,
+  () => Promise.resolve(new Uint8Array([1, 2])),
+)
+equal(read.items[0], photo)
 ```
 
 `infer(job, host)` saves an `InferenceReceipt` before returning its reference.

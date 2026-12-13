@@ -211,6 +211,23 @@ test('a frozen call is served by the plugin serving its provider, lent its key a
   )
 })
 
+test('a frozen call reads its sourced images again through the kernel', async () => {
+  let { env, objects } = fixture()
+  let image = { kind: 'image' as const, mediaType: 'image/png', label: 'photo' }
+  let record = JSON.parse(objects.get(job.request)!) as FrozenRequest
+  record.request.items = [{ ...image, source: 'original', size: 3 }]
+  objects.set(job.request, JSON.stringify(record))
+  let asked: unknown[] = []
+  env.KERNEL!.read = (call, source) => {
+    asked.push([call.call, source])
+    return Promise.resolve(Uint8Array.of(1, 2, 3))
+  }
+  equal((await host(env, []).request(job)).items, [
+    { ...image, source: 'original', bytes: Uint8Array.of(1, 2, 3) },
+  ])
+  equal(asked, [[job.call, 'original']])
+})
+
 test('a bundle hashes the same wherever wrangler wrote it', async () => {
   let bundle = async (dir: string, js = 'run()') => {
     let at = await Deno.makeTempDir()

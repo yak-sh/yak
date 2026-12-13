@@ -94,6 +94,9 @@ export {
   type InferenceHost,
   type InferenceReceipt,
   inferenceReply,
+  type Reread,
+  sourcedBy,
+  sourcedBytes,
   thawedRequest,
 } from './inference.ts'
 export {
@@ -233,10 +236,19 @@ export let models = (): Plugin => ({
   hooks: { normalize: requesting },
 })
 
-/** One line of a conversation as a model sees it. */
+/** One line of a conversation as a model sees it. An image's or document's
+ * `source`, where its host gives one, names where the host reads its bytes
+ * again, so a request frozen for an executor keeps that in their place
+ * (`frozenRequest`). */
 export type Item =
   & (
-    | { kind: 'image'; bytes: Uint8Array; mediaType: string; label: string }
+    | {
+      kind: 'image'
+      bytes: Uint8Array
+      mediaType: string
+      label: string
+      source?: string
+    }
     /** a document the model reads as it is, such as a PDF; a provider that
      * reads none refuses the request */
     | {
@@ -246,6 +258,7 @@ export type Item =
       label: string
       /** Original filename, including its extension, separate from display text. */
       filename?: string
+      source?: string
     }
     | { kind: 'instruction'; text: string }
     | { kind: 'user'; text: string }

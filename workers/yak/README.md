@@ -80,8 +80,10 @@ the release `workers/model/wrangler.toml` names when it serves nothing yet, and
 adds its `MODEL` service binding only once that release has one fully serving
 version. If publishing or deployment inspection fails, hosted calls run inline.
 Staging and local probes run inline. `MODEL_RECEIPTS` reads the executor's
-private request and receipt bucket. Kernel builds never replace a published
-executor release.
+private request and receipt bucket. A frozen request names each model-facing
+image by its source rather than holding its bytes, and the executor reads it
+through the kernel's `ModelHost.read` as it runs. Kernel builds never replace a
+published executor release.
 
 `MAPS` is the `yak-maps` bucket every app's maps draw from (@yaks/maps,
 maps.ts): the Protomaps planet archive and its label fonts, served read only at
@@ -578,8 +580,13 @@ Order photos use the same `OPENAI_API_KEY` and `OPENAI_MODELS_KEY` as customer
 image and model calls. Before enabling uploads, confirm data sharing is off for
 both projects in
 [OpenAI's Data controls](https://platform.openai.com/settings/organization/data-controls).
-Photo requests run inline against OpenAI, with Responses storage and web search
-disabled. The existing `using.zdr` field selects that route.
+Photo requests go to OpenAI on those projects, with Responses storage and web
+search disabled, through the hosted executor where it is bound, so a kernel
+deploy doesn't cut one off (inference.ts `lending`, `confidential`). The
+executor is given no photo bytes: the frozen request names each original, and
+the kernel's `read` reads it again from the app's files as the call runs, so a
+photo past its expiry or erased is gone for a call still waiting too
+(model-inputs.ts `reread`). The existing `using.zdr` field selects that route.
 
 When nobody holds the key and the platform cannot issue it, request the key with
 `connection_need` on that space and app.

@@ -9,7 +9,7 @@ import { equal, test } from '@yaks/testing'
 import { blobPrefix } from './blob-key.ts'
 import { app, space } from './directory-fixture.ts'
 import type { Images } from './env.ts'
-import { modelInputs } from './model-inputs.ts'
+import { modelInputs, reread } from './model-inputs.ts'
 import { privateImages } from './private-images.ts'
 import { shownCost } from './shown.ts'
 
@@ -35,18 +35,19 @@ let entries = [address, attachment].map((artifact) => ({
   entity: { eid: artifact },
   attachment: { artifact, audience: 'model' },
 }))
+let codec = (output = compact): Images => ({
+  input: (stream) => ({
+    transform() {
+      return this
+    },
+    async output() {
+      await gathered({ stream })
+      return { response: () => new Response(output) }
+    },
+  }),
+})
 let read = (budget: number, approved = true, output = compact) => {
-  let images: Images = {
-    input: (stream) => ({
-      transform() {
-        return this
-      },
-      async output() {
-        await gathered({ stream })
-        return { response: () => new Response(output) }
-      },
-    }),
-  }
+  let images = codec(output)
   let get = (ids: string[]) =>
     Promise.resolve(ids.map((eid) => ({
       entity: { eid },
@@ -103,5 +104,27 @@ test('fitting a reference set still requires a private model and checks the resu
     () => read(whole + small, true, Uint8Array.of(1)),
     Error,
     'Unsupported',
+  )
+})
+
+test('each input is read again from its source as it was sent, until its original is erased', async () => {
+  let env = { BLOBS: bucket, IMAGES: codec() }
+  let budgets = [whole + shownCost(art.length), whole + small, 2 * small]
+  for (let budget of budgets) {
+    for (let [, [item]] of await read(budget)) {
+      if (item.kind != 'image') throw new Error('an image was sent')
+      equal(await reread(env, scope, item.source!), item.bytes)
+    }
+  }
+  let sources = [...(await read(2 * small)).values()].map(([item]) =>
+    item.kind == 'image' ? item.source! : ''
+  )
+  let kept = await bucket.list({ prefix: '.references/' })
+  await bucket.delete(kept.objects.map((o) => o.key))
+  equal(await reread(env, scope, sources[0]), compact)
+  await assertRejects(
+    () => reread(env, scope, sources[1]),
+    Error,
+    'unavailable',
   )
 })

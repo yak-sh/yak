@@ -1,5 +1,6 @@
 // The kernel lends hosted execution and authenticates each callback against
-// the original ask. Private inputs contain app identity and credential sentinels.
+// the original ask. Private inputs contain app identity and credential
+// sentinels, and name the app's files a call reads rather than hold them.
 import { line } from '@yaks/query'
 import { type Bucket, objectBlobs, stored } from '@yaks/blob'
 import { type Grant, grants as authorized } from '@yaks/egress'
@@ -22,6 +23,7 @@ import {
   type Price,
   requestBound,
   retained,
+  sourcedBy,
   submitCall,
 } from '@yaks/model'
 import { capture } from '@yaks/tracker/report'
@@ -44,7 +46,8 @@ import { reservation, reserved } from './model-spend.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { frozen as freeze, granted } from './providers.ts'
 import { names } from './provider-names.ts'
-import { serving } from './config.ts'
+import { privateModels, serving } from './config.ts'
+import { reread } from './model-inputs.ts'
 
 export { RELEASE }
 type PrivateRequest = FrozenRequest & {
@@ -53,7 +56,14 @@ type PrivateRequest = FrozenRequest & {
   context?: number
   /** The model's own quote for a call priced by the call, such as an image */
   quote?: Affordable
+  /** The provider's own count of the input, where the call is held to it
+   * rather than to its bound */
+  input?: number
+  /** Sent on the customer projects' credentials, as order photos are */
+  confidential?: true
 }
+let configOf = (frozen: Pick<PrivateRequest, 'confidential'>) =>
+  frozen.confidential ? privateModels : serving
 type Bindings = Partial<Env>
 let identity = (call: string, executor = RELEASE): Inference => ({
   call,
@@ -155,23 +165,29 @@ let quoted = (
   price: Price | undefined,
   context: number | undefined,
   remaining: number,
+  input?: number,
 ) =>
   price && context != null &&
     !(price.output > 0 && req.tokens != null && req.tokens <= 0) &&
     !req.modalities?.some((m) => m != 'text')
-    ? affordable(price, requestBound(req, context), remaining, req.tokens)
+    ? affordable(
+      price,
+      input ?? requestBound(req, context),
+      remaining,
+      req.tokens,
+    )
     : null
 
 /** What a frozen call holds against `remaining`: its model's own quote for a
- * call priced by the call, else its token bound. */
+ * call priced by the call, else its counted input or its token bound. */
 let weighed = (
-  frozen: Pick<PrivateRequest, 'request' | 'price' | 'quote'>,
+  frozen: Pick<PrivateRequest, 'request' | 'price' | 'quote' | 'input'>,
   context: number | undefined,
   remaining: number,
 ) =>
   frozen.quote
     ? frozen.quote.dollars <= remaining ? frozen.quote : null
-    : quoted(frozen.request, frozen.price, context, remaining)
+    : quoted(frozen.request, frozen.price, context, remaining, frozen.input)
 
 let matching = (
   hold: Awaited<ReturnType<typeof reservation>>,
@@ -194,15 +210,19 @@ let matching = (
 let hosted = serves(plugins)
 
 /** Missing or not-yet-live bindings preserve inline dispatch. Accepted asks
- * resume from their pinned receipt even while new dispatch is unavailable. */
+ * resume from their pinned receipt even while new dispatch is unavailable. A
+ * `confidential` call is sent on the customer projects' credentials
+ * (config.ts `privateModels`). */
 export let lending = async (
   at: Stored,
   provider: string,
   lent?: Model,
+  { confidential = false } = {},
 ): Promise<Executor | undefined> => {
+  let config = confidential ? privateModels : serving
   if (
     at.context?.app.scope == 'store' ||
-    !names(at.env, serving).includes(provider) ||
+    !names(at.env, config).includes(provider) ||
     !hosted.includes(provider) || !at.app ||
     !at.env.MODEL_RECEIPTS
   ) return
@@ -237,43 +257,72 @@ export let lending = async (
             (model?.model as Comp | undefined)?.context as
               | number
               | undefined
-          let providerInfo = await freeze(at.env, at.app!, provider, req.model)
+          let providerInfo = await freeze(
+            at.env,
+            at.app!,
+            provider,
+            req.model,
+            config,
+          )
           // A request priced by the call is quoted by its model alone, as
           // an inline call is (meter.ts `accounted`).
           let own = lent?.quote?.(req, 0) !== undefined
-          let weigh = (remaining: number) =>
-            own
-              ? lent!.quote!(req, remaining) ?? null
-              : quoted(req, price, context, remaining)
           let prior = await reservation({ STORE: at.env.STORE! }, call)
-          let quote = prior
-            ? weigh(matching(prior, found.space.eid).dollars)
-            : (await reserved(
-              { STORE: at.env.STORE! },
-              found.space,
-              weigh,
-              call,
-              {
-                source: provider,
-                person: (await whoseOf(at, req.conversation)).person,
-                ...expiring(),
-              },
-            )).value
-          if (!quote) {
-            throw new ModelError(
-              'limit',
-              'This call cannot fit its reserved model budget',
-            )
+          // Held at `input` tokens, the request's bound where none is given.
+          let holding = async (input?: number) => {
+            let weigh = (remaining: number) =>
+              own
+                ? lent!.quote!(req, remaining) ?? null
+                : quoted(req, price, context, remaining, input)
+            let quote = prior
+              ? weigh(matching(prior, found.space.eid).dollars)
+              : (await reserved(
+                { STORE: at.env.STORE! },
+                found.space,
+                weigh,
+                call,
+                {
+                  source: provider,
+                  person: (await whoseOf(at, req.conversation)).person,
+                  ...expiring(),
+                },
+              )).value
+            if (!quote) {
+              throw new ModelError(
+                'limit',
+                'This call cannot fit its reserved model budget',
+              )
+            }
+            return quote
+          }
+          // A space that can't afford the bound (the whole window, for a
+          // request carrying an image) is held to the provider's own count,
+          // as an inline call is (meter.ts `inputOf`), and the executor's
+          // claim weighs that count again.
+          let countable = !own && !!lent?.count && !!context
+          let input: number | undefined
+          let quote: Affordable
+          try {
+            quote = await holding()
+          } catch (error) {
+            if (!countable || !(error instanceof ModelError)) throw error
+            if (error.code != 'limit') throw error
+            input = Math.min(context!, await lent!.count!(req))
+            quote = await holding(input)
           }
           let frozen: PrivateRequest = {
             call,
             executor: job.executor,
             app: at.app!,
             provider: providerInfo,
-            request: frozenRequest({ ...req, call, tokens: quote.tokens }),
+            request: frozenRequest({ ...req, call, tokens: quote.tokens }, {
+              sources: true,
+            }),
             price,
             context,
+            ...input == null ? {} : { input },
             ...own ? { quote } : {},
+            ...confidential ? { confidential: true as const } : {},
           }
           await bucket(at.env).put(job.request, JSON.stringify(frozen))
         }
@@ -419,7 +468,14 @@ export let hosting = (env: Bindings): Kernel => ({
         level: 'owner',
       }, [key])
       : []
-    return [...own, ...await granted(env, name)]
+    return [...own, ...await granted(env, name, configOf(frozen))]
+  },
+  read: async (job, source) => {
+    let { frozen, found } = await authenticated(env, job)
+    if (!sourcedBy(frozen.request, source)) {
+      throw new ModelError('inference_request')
+    }
+    return reread(env, blobPrefix(found.space, found.app), source)
   },
   delivered: async (job) => {
     let { frozen, found, graph, ask, receipt } = await completed(env, job)

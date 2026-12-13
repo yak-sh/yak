@@ -397,9 +397,12 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     undefined,
     (provider) => lending(at, provider, models[provider]),
   )
-  // A hosted executor freezes request bytes for replay. A private request
-  // runs inline, reading the originals anew on retry. Give this provider
-  // the customer projects' credentials and OpenAI's direct endpoint.
+  // A private request is lent the hosted executor as any other is, so a
+  // kernel deploy doesn't cut it off. Its frozen request names the originals
+  // and holds none of their bytes: the executor reads them again as the call
+  // runs, under each photo's own expiry and erasure (model-inputs.ts
+  // `reread`). Give this provider the customer projects' credentials and
+  // OpenAI's direct endpoint.
   let confidential = async (using: Comp | undefined, row: Bundle) => {
     if (!privateImagesReady(env)) {
       throw new ModelError(
@@ -408,9 +411,13 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
       )
     }
     let { openai } = served(env, lent(at), privateModels)
-    let resolve = providerResolver(at.graph, {
-      openai: metering('openai', openai),
-    })
+    let model = metering('openai', openai)
+    let resolve = providerResolver(
+      at.graph,
+      { openai: model },
+      undefined,
+      (provider) => lending(at, provider, model, { confidential: true }),
+    )
     let chosen = await resolve(using, row)
     return privateImages({ ...chosen, model: held(chosen.model) })
   }
