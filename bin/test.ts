@@ -200,15 +200,19 @@ export let runtime = (shared: string = denoDir()) => ({
 // deno-lint-ignore no-control-regex -- ESC starts the reporter's color codes
 let ansi = /\x1b\[[0-9;]*m/g
 
-/** The active step, when it began by the runtime's own and wall clocks,
- * how many tests ended, and each that failed. */
+/** A test, and the file it is in once the runtime has said. */
+export type Named = { name: string; file?: string }
+
+/** The active step and its file, when it began by the runtime's own and wall
+ * clocks, how many tests ended, and each that failed. */
 export type Progress = {
   name: string
+  file?: string
   at: number
   wall: number
   phase: 'loading' | 'testing'
   count: number
-  failed: string[]
+  failed: Named[]
 }
 
 export let observe = async (
@@ -226,6 +230,10 @@ export let observe = async (
   }
   let read = (line: string, done = false) => {
     line = line.replace(ansi, '')
+    let from = line.match(
+      /^(?:running \d+ tests? from|loading) (?:\.\/)?(\S+\.[jt]sx?)$/,
+    )
+    if (done && from) progress.file = from[1]
     let test = line.match(/^(.+?) \.\.\./)
     if (
       !test && done &&
@@ -250,7 +258,9 @@ export let observe = async (
     if (done && running && result) {
       touch()
       progress.count++
-      if (result[1] == 'FAILED') progress.failed.push(progress.name)
+      if (result[1] == 'FAILED') {
+        progress.failed.push({ name: progress.name, file: progress.file })
+      }
       running = false
     }
   }
@@ -318,8 +328,8 @@ export let reported = (out: string) =>
   /^(?:ok|FAILED) \| \d+ passed \|/m.test(out.replace(ansi, ''))
 
 /// died({ name: 'b', count: 9, failed: [] }) -> ' during b, after 9 tests'
-/// died({ name: 'c', count: 1, failed: ['a'] }) -> ' during c, after 1 test; failed before it: a'
-/// died({ name: 'd', count: 9, failed: ['a', 'b'] }) -> ' during d, after 9 tests; failed before it: a; b'
+/// died({ name: 'c', count: 1, failed: [{ name: 'a' }] }) -> ' during c, after 1 test; failed before it: a'
+/// died({ name: 'd', count: 9, failed: [{ name: 'a' }, { name: 'b' }] }) -> ' during d, after 9 tests; failed before it: a; b'
 /**
  * What a runtime that ended before its closing report was doing, from what
  * it said as it ran: the test or file it was on, how many tests had ended,
@@ -330,8 +340,26 @@ export let died = (
   { name, count, failed }: Pick<Progress, 'name' | 'count' | 'failed'>,
 ) =>
   ` during ${name}, after ${count} test${count == 1 ? '' : 's'}${
-    failed.length ? `; failed before it: ${failed.join('; ')}` : ''
+    failed.length
+      ? `; failed before it: ${failed.map((f) => f.name).join('; ')}`
+      : ''
   }`
+
+/// named({ name: 'c', file: 'w/c_test.ts', failed: [{ name: 'a', file: 'w/a_test.ts' }, { name: 'b' }] })
+///   -> '\nERRORS\n\na => ./w/a_test.ts\n\nb\n\nc => ./w/c_test.ts\n'
+/** The failures of a runtime that ended before its closing report, in that
+ * report's own words: each test that failed, then the one it ended on, each
+ * by its file where the runtime said it. A reader of the run's log
+ * (bench/ci.ts `failing`) then knows what failed and where, as from a report
+ * that came. */
+export let named = (
+  { name, file, failed }: Pick<Progress, 'name' | 'file' | 'failed'>,
+) =>
+  `\nERRORS\n\n${
+    [...failed, { name, file }]
+      .map((f) => f.file ? `${f.name} => ./${f.file}` : f.name)
+      .join('\n\n')
+  }\n`
 
 /// failures('a ... ok (1ms)\n\nERRORS\n\nb => ./a_test.ts\nError: no\n\n\nFAILED | 1 passed | 1 failed (2ms)\n', '') -> 'ERRORS\n\nb => ./a_test.ts\nError: no\n\n'
 /// failures('', 'error: Module not found\n', 'test deno: 1') -> 'test deno: 1\nerror: Module not found\n'
@@ -697,11 +725,12 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     return {
       now,
       name: 'loading tests',
+      file: undefined as string | undefined,
       at: now(),
       wall: performance.now(),
       phase: 'loading' as Progress['phase'],
       count: 0,
-      failed: [] as string[],
+      failed: [] as Named[],
       said: 0,
       reported: Date.now(),
       done: false,
@@ -736,13 +765,15 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     let ok = status?.success ?? false
     // A runtime that died (out of memory, say) never listed its failures.
     let [out, err] = recent(i)
+    let cut = !ok && !reported(out)
     let why = `test ${runs[i].name}: ${
       status ? status.signal ?? status.code : 'still running'
-    }${ok || reported(out) ? '' : died(progress[i])}`
+    }${cut ? died(progress[i]) : ''}`
     if (verbose) {
       report(Deno.stdout, bytes(heard[i].out))
       report(Deno.stderr, bytes(heard[i].err))
     } else if (!ok && !reportedPart) red(out, err, why)
+    if (cut) report(Deno.stdout, new TextEncoder().encode(named(progress[i])))
     if (!ok) failed.push(why)
   }
   // The closing word on a long run: which platforms were red, after every one
@@ -828,6 +859,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
         p.wall = performance.now()
         p.phase = 'loading'
         p.name = `loading ${files[0]}`
+        p.file = files[0]
         let [ended] = await Promise.all([
           child.status,
           observe(kept(child.stdout, out), p, p.now),

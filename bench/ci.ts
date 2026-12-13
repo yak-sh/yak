@@ -240,9 +240,12 @@ let LINE = /^[^\t]*\t([^\t]*)\t\S+ ?(.*)$/
 ///   -> [{ name: 'tests' }]
 /// failing('g\tbuild\tT ##[error]Process completed with exit code 1.')
 ///   -> [{ name: 'build' }]
+/// failing('g\ttests\tT test deno: timed out after 31s on loading w/a_test.ts\ng\ttests\tT ERRORS\ng\ttests\tT loading w/a_test.ts => ./w/a_test.ts\ng\ttests\tT ##[error]Process completed with exit code 1.')
+///   -> [{ name: 'loading w/a_test.ts', file: 'w/a_test.ts' }]
 /** What failed in a run, from its failed steps' log: each test the runner's
- * errors name, each check the checks' closing line names, else each step that
- * failed. */
+ * errors name (a runtime ended for hanging names the test it hung on, and
+ * each that failed before it: bin/test.ts `named`), each check the checks'
+ * closing line names, else each step that failed. */
 export let failing = (log: string): Failed[] => {
   let tests = new Map<string, Failed>(), steps = new Set<string>()
   for (let line of log.split('\n')) {

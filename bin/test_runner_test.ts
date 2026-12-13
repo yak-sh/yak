@@ -42,7 +42,7 @@ test('colored test results count as completed', async () => {
     wall: 0,
     phase: 'loading' as Progress['phase'],
     count: 0,
-    failed: [] as string[],
+    failed: [] as Progress['failed'],
   }
   await observe(colored, progress)
   assertEquals(progress.name, 'one')
@@ -71,11 +71,11 @@ test('test results after console output count once and only while a test runs', 
     wall: 0,
     phase: 'loading' as Progress['phase'],
     count: 0,
-    failed: [] as string[],
+    failed: [] as Progress['failed'],
   }
   await observe(reported, progress)
   assertEquals(progress.name, 'third')
   assert(progress.at > 0)
   assertEquals(progress.count, 3)
-  assertEquals(progress.failed, ['third'])
+  assertEquals(progress.failed, [{ name: 'third', file: undefined }])
 })

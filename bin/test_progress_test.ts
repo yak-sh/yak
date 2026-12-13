@@ -50,3 +50,15 @@ test('a hung cleanup is named separately from the test that passed', async () =>
   equal(late(p, 350), true)
   equal([p.name, p.count], ['settling a_test.ts ends', 1])
 })
+
+test('a failed test is named with the file the runtime said it ran', async () => {
+  let p = progress()
+  await says(
+    'running 2 tests from ./w/a_test.ts\nfirst ... FAILED (1ms)\n',
+    p,
+    10,
+  )
+  await says('running 1 test from ./w/b_test.tsx\nsecond ... ', p, 20)
+  equal(p.failed, [{ name: 'first', file: 'w/a_test.ts' }])
+  equal([p.name, p.file], ['second', 'w/b_test.tsx'])
+})
