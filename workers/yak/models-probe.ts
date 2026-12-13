@@ -50,14 +50,6 @@ export let vale = async (
     'a probe secret',
     {
       AI,
-      MODEL_FETCH: (url) =>
-        Promise.resolve(
-          new Response(
-            String(url).includes('qwen3-embedding')
-              ? 'Text Embeddings • Qwen\nContext Window | 8,192 tokens\nUnit Pricing | $0 per M input tokens'
-              : 'Context Window | 100,000 tokens\nUnit Pricing | $0.15 per M input tokens, $0.5 per M output tokens, $0.03 per M cached input tokens',
-          ),
-        ),
       ...env,
     } as Partial<Env>,
   )

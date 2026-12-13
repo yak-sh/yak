@@ -47,6 +47,25 @@ export let modelPage = (input: number, output: number, context = WINDOW) =>
   )
 
 /**
+ * Cloudflare's model catalogue (developers.cloudflare.com), where a provider
+ * reads each model's window and prices: the embedding model's page free, and
+ * every other at a small model's prices. A test never reaches the site
+ * itself; a request anywhere else goes to `beyond`.
+ */
+export let catalogue =
+  (beyond: typeof fetch = fetch): typeof fetch => (input, init) => {
+    let url = new URL(input instanceof Request ? input.url : input)
+    if (url.host != 'developers.cloudflare.com') return beyond(input, init)
+    return Promise.resolve(
+      new Response(
+        url.pathname.includes('embedding')
+          ? 'Text Embeddings • Qwen\nContext Window | 8,192 tokens\nUnit Pricing | $0 per M input tokens'
+          : 'Context Window | 100,000 tokens\nUnit Pricing | $0.15 per M input tokens, $0.5 per M output tokens, $0.03 per M cached input tokens',
+      ),
+    )
+  }
+
+/**
  * Workers AI, scripted: the binding answering the turns it was given, in its
  * own shape (`{response, tool_calls, usage}`), and `space`'s model with
  * vectors. Past the end of the script it says nothing, which ends a loop.

@@ -21,6 +21,7 @@ import { durable as raw } from '../../packages/durable-object/testing.ts'
 import type { Limiter } from '@yaks/workerd/rate'
 import { digest } from '@yaks/graph/sha256'
 import { readAsset } from './site-assets-probe.ts'
+import { catalogue } from '../../packages/workers-ai/testing.ts'
 
 let sameBytes = (a: Uint8Array, b: Uint8Array) => {
   if (a.length != b.length) return false
@@ -443,6 +444,8 @@ export let bindings = (secret: string, vars: Vars = {}) => {
           (await import('./reach-door.ts')).pageGraph(env).fetch(r),
       }),
     },
+    // Cloudflare's model catalogue, which a test never reaches.
+    MODEL_FETCH: catalogue(),
     ...vars,
   } as unknown as Env
   // These bindings finish their work inside each request; no background
