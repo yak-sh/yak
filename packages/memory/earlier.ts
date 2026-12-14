@@ -415,15 +415,15 @@ export async function decided(
     sub(has('quarantined') ? line` !quarantined` : line``)
   }`
   let ask = (within: Built, limit: number) => meaning(words, { within, limit })
-  // Each kind is its own screen: on the box, `.created.at<` beside
-  // `(.decision .decided | .design)` took 2.8 s to read, each half alone
-  // under 0.2 s (T-7665).
+  let settled = [
+    ...has('decision') && has('decided') ? [line`.decision .decided`] : [],
+    ...has('design') ? [line`.design`] : [],
+  ]
   let hits = (await Promise.all([
     memories && has('memory') ? ask(line`(${sub(at)}) .memory`, 6) : [],
-    has('decision') && has('decided')
-      ? ask(line`(${sub(at)}) .decision .decided`, 2)
+    settled.length
+      ? ask(line`(${sub(at)}) (${sub(joined(settled, '|'))})`, 3)
       : [],
-    has('design') ? ask(line`(${sub(at)}) .design`, 2) : [],
   ])).flat()
   let ids = hits.filter((h) => h.similarity >= floor)
     .sort((a, b) => b.similarity - a.similarity).map((h) => h.entity)

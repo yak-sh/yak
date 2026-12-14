@@ -2297,6 +2297,14 @@ let byKey = (
   return or(...keyed)
 }
 
+// Whether the clauses bound a property of `comp` by a range.
+let ranges = (comp: string | undefined, cs: Clause[]): boolean =>
+  !!comp &&
+  flattened(cs).some((c) =>
+    c.kind == 'pred' && !c.not && !c.where && c.path.length == 2 &&
+    c.path[0] == comp && ['<', '<=', '>', '>='].includes(opOf(c))
+  )
+
 let union = (ctx: Ctx, alts: Clause[]): Cond => {
   let arms = backlinks(alts).flatMap((x) => {
     // NULL and empty text are distinct index points. Their boolean OR after
@@ -2335,7 +2343,16 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
         }
       }
       let where = clause(branch, x)
-      branch.present ??= presence(branch, [x])
+      // The statement's spine is what every arm requires. Where that is the
+      // component of a range carried into the arm, the range's own index
+      // already reads its rows, and the arm keeps no road but the range:
+      // `.created.at<…` beside `(.decision .decided | .design)` read every
+      // creation stamp the box held, 2.8 s for 615 rows (T-7674). The arm's
+      // own rarest component is then the other road, taken while it is
+      // narrower than the range.
+      branch.present = ranges(branch.present, [x])
+        ? presence(branch, [x]) ?? branch.present
+        : branch.present ?? presence(branch, [x])
       return { branch, where, joins: joinsOf(branch), x }
     })
   })
