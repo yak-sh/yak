@@ -326,27 +326,32 @@ and leaves only with a report, or as the context the person's Operator reads
 with what they ask (`yaks.report-context`). An occurrence whose tags name its
 person (`user_id`) and `space` keeps them as `reached{person, space}`, and
 `./met` reads what one person met by it, so support starts from what they
-pressed and what they were shown instead of asking them. An error logged to the
-console goes with its stack and its `cause` chain, as a server's reporter keeps
-them. A fetch of the page's own origin that never had an answer (the server
-away, the person leaving) is no break, and a caller leaving its rejection
-uncaught, handing it to `reportError` or logging it, as itself or as another
-error's cause, does not make it one. While the page's client waits out a dropped
-connection it raises `yak-reconnecting` (`detail` true, then false), and the
-page shows "Reconnecting…" meanwhile. `broken(body, refusal)` in `./report`
-reads either door's body, the reporter's, the browser's Reporting API's, or a
-native shell's (the reporter's, naming itself as `type` and adding `tags` its
-door may keep), into breaks, leaving out an answer `refusal` calls a no somebody
-meant (default: a 4xx) and a fetch of the page's own origin that had no answer,
-which the reporter woven into a tab opened before T-124729 still sends.
-`door(filing)` is the report door both serve: it answers 429 while `flooding`
-(`flood(rate)` counts a key's passes a minute), and files each admitted break
-with the release its page named, else the one `serving` says. The yaks.app
-report doors classify the sender with `@yaks/platform/report-audience` before
-intake. They count automated reports, including marked checks, by class in
-Workers Logs (`Automated page reports`) without creating app or platform bugs.
-The platform admits other captured failures into the tracker; the box hands them
-to the host's reporter, which spools them like any other.
+pressed and what they were shown instead of asking them. A server that files a
+failure where it caught it and answers the page in words can name that
+occurrence in `x-yak-filed` (@yaks/workerd/defects `caughtAs`): the page sends
+its trail for it, the report door hands it to `Filing.trail` instead of filing
+anew (`report.ts` `trail`), and intake adds those breadcrumbs to the occurrence,
+whichever arrives first. An error logged to the console goes with its stack and
+its `cause` chain, as a server's reporter keeps them. A fetch of the page's own
+origin that never had an answer (the server away, the person leaving) is no
+break, and a caller leaving its rejection uncaught, handing it to `reportError`
+or logging it, as itself or as another error's cause, does not make it one.
+While the page's client waits out a dropped connection it raises
+`yak-reconnecting` (`detail` true, then false), and the page shows
+"Reconnecting…" meanwhile. `broken(body, refusal)` in `./report` reads either
+door's body, the reporter's, the browser's Reporting API's, or a native shell's
+(the reporter's, naming itself as `type` and adding `tags` its door may keep),
+into breaks, leaving out an answer `refusal` calls a no somebody meant (default:
+a 4xx) and a fetch of the page's own origin that had no answer, which the
+reporter woven into a tab opened before T-124729 still sends. `door(filing)` is
+the report door both serve: it answers 429 while `flooding` (`flood(rate)`
+counts a key's passes a minute), and files each admitted break with the release
+its page named, else the one `serving` says. The yaks.app report doors classify
+the sender with `@yaks/platform/report-audience` before intake. They count
+automated reports, including marked checks, by class in Workers Logs
+(`Automated page reports`) without creating app or platform bugs. The platform
+admits other captured failures into the tracker; the box hands them to the
+host's reporter, which spools them like any other.
 
 [@yaks/tools](../tools/README.md) declares `exception{type, value}` for what was
 thrown in an answer or transcript entry. Tracker extends it with `stack`,

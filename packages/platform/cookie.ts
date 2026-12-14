@@ -22,6 +22,9 @@ export type Said = {
   say: string
   no?: boolean
   undoTrash?: { space: string; app: string }
+  /** the occurrence a failure `say` tells of was filed as, which a script's
+   * answer names (@yaks/api `FILED`) so the page's trail joins it */
+  filed?: string
 }
 
 /** The cookie a press's answer rides in across the one navigation after it,

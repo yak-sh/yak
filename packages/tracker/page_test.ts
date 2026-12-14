@@ -4,6 +4,7 @@
 // the server and what it sent to the report door are read.
 import { clock, equal, test } from '@yaks/testing'
 import { broken, thrown } from './report.ts'
+import { mint } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
 
 let at = 'https://ada.yaks.app/cookbook/'
@@ -379,6 +380,22 @@ test('a module that cannot be asked about is not reported', async () =>
   equal(await module({}), { asked: [entry], said: [] }))
 
 let release = `${at}api/release?version=5`
+
+test('a no that names the occurrence its server filed sends the trail there', async () => {
+  let eid = mint()
+  let p = page({
+    [release]: Promise.resolve(
+      new Response('{"say":"The sign-in could not start.","no":true}', {
+        status: 400,
+        headers: { 'x-yak-filed': eid },
+      }),
+    ),
+  })
+  await p.win.fetch(release)
+  let sent = await p.bodies()
+  equal(sent.map((b) => [b.status, b.filed]), [[400, eid]])
+  equal(broken(JSON.stringify(sent[0])).map((b) => b.filed), [eid])
+})
 
 test('a fetch the server fails is reported', async () =>
   equal(await call(release, { [release]: 500 }), {

@@ -5,7 +5,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { equal, ok, test } from '@yaks/testing'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { capture } from '@yaks/tracker/report'
+import { capture, trail } from '@yaks/tracker/report'
 import { options, platform, store, vocab } from './core.ts'
 import { batch, consume } from './queue.ts'
 import { settling } from './object.ts'
@@ -377,4 +377,28 @@ test("a space's tracker on the release before settle waits for it, unreported", 
   await platformed.drain()
   equal(reports, [])
   equal((await owned.graph.read('.error !archived')).length, 1)
+})
+
+test('a page trail and the occurrence it joins, in one batch either way, are kept together', async () => {
+  let items = [{
+    at: '2026-12-14T00:00:00Z',
+    category: 'press',
+    message: 'Connect',
+  }]
+  let message = (body: unknown) => ({ body, ack() {}, retry() {} })
+  for (let trailFirst of [true, false]) {
+    let g = fixture(), rows = records()
+    let bodies = [trail(occurrence, items), rows]
+    await consume(
+      (trailFirst ? bodies : bodies.toReversed()).map(message),
+      (scope) => {
+        equal(scope, platform)
+        return g
+      },
+      async () => {},
+      async () => {},
+    )
+    let [row] = await g.graph.get([occurrence])
+    equal([!!row.error, (row.breadcrumbs as Comp)?.items], [true, items])
+  }
 })

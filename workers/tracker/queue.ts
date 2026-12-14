@@ -52,6 +52,11 @@ let packs = <T>(
   return out
 }
 let uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// A platform page's trail for an occurrence a door of ours filed
+// (@yaks/tracker/report `trail`).
+let trailing = (row: Bundle) =>
+  Object.keys(row).every((k) => k == 'entity' || k == 'breadcrumbs') &&
+  !!row.breadcrumbs
 export let batch = (body: unknown): { scope: string; rows: Bundle[] } => {
   if (!Array.isArray(body) || !body.length || body.length > 100) {
     throw Error('tracker queue expects 1..100 bundles')
@@ -92,7 +97,9 @@ export let batch = (body: unknown): { scope: string; rows: Bundle[] } => {
       scopes.add(space)
     } else if (row.error) {
       scopes.add(typeof space == 'string' ? space : platform)
-    } else if (timing == INTERACTION || timing == OPEN || row.turn_part) {
+    } else if (
+      timing == INTERACTION || timing == OPEN || row.turn_part || trailing(row)
+    ) {
       scopes.add(platform)
     } else if (!errors) {
       throw Error(
@@ -181,13 +188,13 @@ export let consume = async (
       let rows = new Map<string, Bundle>()
       for (let item of items) {
         // Intake chooses the last bundle within one capture, and the first
-        // delivered capture wins across messages, as separate RPCs did.
+        // delivered capture wins across messages, as separate RPCs did, each
+        // adding what the ones before lacked: a page's trail and the
+        // occurrence it joins arrive apart, in either order.
         let unique = new Map(item.rows.map((row) => [row.entity.eid, row]))
         for (let [eid, row] of unique) {
           let held = rows.get(eid)
-          if (!held || Object.keys(held).every((name) => name == 'entity')) {
-            rows.set(eid, row)
-          }
+          rows.set(eid, held ? { ...row, ...held } : row)
         }
       }
       await destination(scope).ingest([...rows.values()])

@@ -11,11 +11,13 @@ import {
   capture,
   coalesce,
   type Coalesced,
+  type Crumb,
   disconnected,
   normalize,
   type origin,
   queue,
   refused as refusal,
+  trail,
   type WindowClock,
 } from '@yaks/tracker/report'
 import { Pending } from '@yaks/api/log'
@@ -122,8 +124,14 @@ export let refused = (error: unknown): boolean =>
 
 /** A caught failure is still ours when the catch answers a fallback. */
 export let caught = (error: unknown, tags: Tags): void => {
-  if (!refused(error)) defect(error, tags)
+  caughtAs(error, tags)
 }
+
+/** {@link caught}, answering the eid of the occurrence it filed, for an
+ * answer that says the failure to name it (@yaks/api `FILED`), so the page's
+ * trail joins it ({@link trailed}). */
+export let caughtAs = (error: unknown, tags: Tags): string | undefined =>
+  refused(error) ? undefined : filed(error, tags)?.entity.eid
 
 /** {@link caught} as a callback, for a package that hears a failure it
  * answers anyway: a rate limiter that threw (@yaks/workerd/rate `within`). */
@@ -331,6 +339,29 @@ export let deliverDefect = async (
   await sink(captured(invocation, error, tags, details, sink, details.eid))
 }
 
+// The invocation's delivery, one per queue binding, which holds a repeat in
+// its window (@yaks/tracker/report `coalesce`) and passes all else on.
+let sinkOf = ({ env, clock }: Invocation): Coalesced => {
+  let sink = reporters.get(env.ERRORS!)
+  if (!sink) {
+    sink = delivery(env, clock)
+    reporters.set(env.ERRORS!, sink)
+  }
+  return sink
+}
+
+// Rows on their way, which the invocation keeps alive and its entry awaits.
+let sent = (
+  invocation: Invocation,
+  rows: Bundle[],
+  sink = sinkOf(invocation),
+) => {
+  let pending = Promise.resolve(sink(rows))
+  invocation.retain?.(pending)
+  invocation.pending.add(pending)
+  void pending.then(() => invocation.pending.delete(pending))
+}
+
 /** {@link defect}, answering the occurrence it sent, whose fault
  * (@yaks/tracker `faultOf`) is the one its bug is filed under, or nothing
  * where it sent none. */
@@ -348,18 +379,20 @@ export let filed = (
     if (invocation.seen.has(error)) return
     invocation.seen.add(error)
   }
-  let { env } = invocation
-  let sink = reporters.get(env.ERRORS!)
-  if (!sink) {
-    sink = delivery(env, invocation.clock)
-    reporters.set(env.ERRORS!, sink)
-  }
+  let sink = sinkOf(invocation)
   let rows = captured(invocation, error, tags, details, sink)
-  let pending = Promise.resolve(sink(rows))
-  invocation.retain?.(pending)
-  invocation.pending.add(pending)
-  void pending.then(() => invocation.pending.delete(pending))
+  sent(invocation, rows, sink)
   return rows.find((row) => row.error)
+}
+
+/** Sends a page's trail (@yaks/tracker/report `trail`) to the occurrence
+ * a server filed and its answer named, which joins it there (@yaks/tracker
+ * intake `ingest`). */
+export let trailed = (occurrence: string, breadcrumbs: Crumb[]): void => {
+  let invocation = context.getStore()
+  if (invocation?.env.ERRORS) {
+    sent(invocation, trail(occurrence, breadcrumbs))
+  }
 }
 
 /** A tool failure's tags: the tool, and the space and app its call names. */

@@ -1,6 +1,6 @@
 import { equal, ok, test, throws } from '@yaks/testing'
 import { CallError } from '@yaks/tools'
-import { type Bundle, Refused } from '@yaks/graph'
+import { type Bundle, mint, Refused } from '@yaks/graph'
 import {
   broken,
   capture,
@@ -336,4 +336,28 @@ test("a report door files what an agent's check of a page sends, though a verifi
   await post(page('meta'), 'agent-check')
   await post('https://box.test/vale/', 'agent-check')
   equal(filed, [page('agent-check')])
+})
+
+test("a break naming its server's occurrence joins its trail there, never filed anew", async () => {
+  let filed: string[] = [], joined: unknown[] = [], eid = mint()
+  let breadcrumbs = [{
+    at: '2026-12-14',
+    category: 'press',
+    message: 'Connect',
+  }]
+  let report = door({
+    file: (b) => void filed.push(b.message),
+    trail: (b) => void joined.push([b.filed, b.breadcrumbs]),
+  })
+  await report(
+    new Request('https://box.test/api/report', {
+      method: 'POST',
+      body: JSON.stringify([
+        { message: '400 /manage', status: 400, filed: eid, breadcrumbs },
+        { message: '400 /manage', status: 400, filed: eid },
+        { message: '500 /manage', status: 500, filed: 'not an eid' },
+      ]),
+    }),
+  )
+  equal([filed, joined], [[], [[eid, breadcrumbs]]])
 })

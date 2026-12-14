@@ -3,6 +3,7 @@
 
 import type { Bundle, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
+import { PROVENANCE } from '@yaks/graph/provenance'
 
 export type Record = {
   rows: Bundle[]
@@ -23,14 +24,37 @@ export let ingest = async (
   let unique = [...new Map(rows.map((row) => [row.entity.eid, row])).values()]
   // References can mint bare entity spines before a queued record arrives.
   // A redelivery must preserve grouping's receipt, including one in trash.
-  let known = new Set(
+  let held = new Map(
     (await g.get(unique.map((row) => row.entity.eid)))
-      .filter((row) => Object.keys(row).some((name) => name != 'entity'))
-      .map((row) => row.entity.eid),
+      .map((row) => [row.entity.eid, row]),
   )
-  let fresh = unique.filter((row) => !known.has(row.entity.eid))
+  let fresh = unique.flatMap((row) => {
+    let was = held.get(row.entity.eid)
+    let adding = kept(was) ? trailOf(row) : row
+    // A trail, once kept, stays: whichever arrived first, the occurrence or
+    // the page's trail for it (./report `trail`), the other adds to it.
+    if (was?.breadcrumbs && adding?.breadcrumbs) {
+      let { breadcrumbs: _, ...rest } = adding
+      adding = rest
+    }
+    return adding && Object.keys(adding).some((name) => name != 'entity')
+      ? [adding]
+      : []
+  })
   if (fresh.length) await g.apply(fresh, { trusted: true })
 }
+
+// Whether an occurrence is on file: anything beyond its spine, the stamps a
+// write leaves and a trail.
+let SPINE = new Set(['entity', 'breadcrumbs', ...PROVENANCE])
+let kept = (row?: Bundle) =>
+  !!row && Object.keys(row).some((name) => !SPINE.has(name))
+
+// What a row adds to an occurrence already on file: its trail alone.
+let trailOf = (row: Bundle): Bundle | undefined =>
+  row.breadcrumbs
+    ? { entity: row.entity, breadcrumbs: row.breadcrumbs }
+    : undefined
 
 /** Passes over a source, each failure contained to its own record, then throws
  * what failed. A record the graph refuses is set aside (`refuse`); one that

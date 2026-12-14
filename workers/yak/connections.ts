@@ -152,7 +152,7 @@ import {
   signInAt,
 } from '@yaks/platform/routes'
 import { telling } from '@yaks/platform/cookie'
-import { background, caught } from '@yaks/workerd/defects'
+import { background, caught, caughtAs } from '@yaks/workerd/defects'
 import { apart, reached } from '@yaks/workerd/hops'
 import { opened, seal } from '@yaks/platform/token'
 import { mail } from './mail.ts'
@@ -1169,9 +1169,17 @@ export type Said = {
   say: string
   no: boolean
   upload?: import('@yaks/blob/browser').Uploaded
+  /** the occurrence a failure of ours was filed as (manage.ts `refusal`) */
+  filed?: string
 }
 
-let no = (say: string): Said => ({ say, no: true })
+// Why a press did not work, and the occurrence it was filed as when the
+// failure was ours.
+let no = (say: string, filed?: string): Said => ({
+  say,
+  no: true,
+  ...filed ? { filed } : {},
+})
 
 /**
  * What the person acting for a space holds of a connection, and of one app's
@@ -1605,8 +1613,10 @@ export let connecting = async (
       if (said != null) return { say: said, no: false }
     } catch (e) {
       if (e instanceof CallError) return no(e.message)
-      caught(e, pressOf(form))
-      return no('The server connection could not be changed. Try again.')
+      return no(
+        'The server connection could not be changed. Try again.',
+        caughtAs(e, pressOf(form)),
+      )
     }
   }
   try {
@@ -1943,9 +1953,9 @@ export let connecting = async (
         e.answered != 429
       ? 'The sign-in could not start. We’ve been told and are fixing it.'
       : 'The connection could not be changed. Try again.'
-    // Which press it was and what the page said, so support reads both.
-    caught(e, { ...pressOf(form), shown: said })
-    return no(said)
+    // Which press it was and what the page said, so support reads both, and
+    // the page's trail joins it there.
+    return no(said, caughtAs(e, { ...pressOf(form), shown: said }))
   }
 }
 

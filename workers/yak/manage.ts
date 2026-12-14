@@ -95,6 +95,7 @@ import {
 import { warmApp, warmApps } from './app-warm.ts'
 import { reached } from '@yaks/workerd/hops'
 import { background, caught, within as tagged } from '@yaks/workerd/defects'
+import { FILED } from '@yaks/api/refuse'
 import { codeAhead } from './referral.ts'
 import { within } from '@yaks/fp'
 import { waitingCounts } from '@yaks/platform/update-waiting'
@@ -150,9 +151,17 @@ let answered = (
     : telling(Response.json({ ...said, to }), said, MANAGE)
 
 // A refusal: to a page's script, in a word; to a plain form, the page drawn
-// again saying why, with what was typed still in it.
-let refusal = (req: Request, said: Said, draw: () => Promise<Response>) =>
-  scripted(req) ? Response.json(said, { status: 400 }) : draw()
+// again saying why, with what was typed still in it. A failure of ours it
+// tells of is named as the occurrence filed for it, so the page's reporter
+// sends its trail there (@yaks/tracker/page).
+let refusal = (req: Request, said: Said, draw: () => Promise<Response>) => {
+  if (!scripted(req)) return draw()
+  let { filed, ...told } = said
+  return Response.json(told, {
+    status: 400,
+    headers: filed ? { [FILED]: filed } : {},
+  })
+}
 
 // What the press before this page carried to it, said once.
 let saying = (req: Request, said?: Said) =>

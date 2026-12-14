@@ -384,6 +384,13 @@
     return {}
   }
 
+  // What an answer says of its failure being on file (`x-yak-filed`): the
+  // occurrence the server filed, where it names one, else only that it did.
+  let filedBy = (r) => {
+    let named = r.headers.get('x-yak-filed')
+    return named == null ? false : named == '1' || named
+  }
+
   // A miss is answered with its handling, settled once it is said or let go.
   let error = (e) => {
     let el = missed(e)
@@ -708,8 +715,10 @@
           status: r.status,
           answer: why.slice(0, 2000),
           // The server reported this answer itself where it caught it
-          // (report.ts `FILED`); the door files it no second time.
-          filed: r.headers.has('x-yak-filed'),
+          // (report.ts `FILED`); the door files it no second time. Where the
+          // answer names the occurrence it filed, a no it said or not, the
+          // trail sent with this joins that one.
+          filed: filedBy(r),
           mechanism: 'wrapper',
           tags,
         }

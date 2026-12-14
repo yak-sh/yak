@@ -3,10 +3,12 @@
 
 import type { Actor, Bundle } from '@yaks/graph'
 import { status, unheard } from '@yaks/graph/errors'
+import { minted } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
 import { comp, type Crumb, type Level, str } from './model.ts'
 import { faultOf, rerunOf } from './fault.ts'
 export { faultOf, normalize } from './fault.ts'
+export type { Crumb } from './model.ts'
 
 let PAGE_ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 let PAGE_REQUEST = new RegExp(`^${PAGE_ID}$`)
@@ -442,6 +444,10 @@ export type Break = {
   /** what its sender says of itself, which its door decides whether to keep:
    * a native shell's variant and the update it runs */
   tags?: Record<string, string>
+  /** the occurrence the server filed where it failed, as its answer named it
+   * (@yaks/api `FILED`): this break is that failure as the page met it, and
+   * its trail joins that occurrence ({@link trail}) instead of filing anew */
+  filed?: string
 }
 type Mechanism = NonNullable<Context['mechanism']>
 let MECHANISMS = new Set<unknown>([
@@ -634,11 +640,17 @@ export let broken = (
   return reports.flatMap((r): Break[] => {
     if (!r || typeof r != 'object') return []
     let b = (r.body ?? r) as Record<string, unknown>
+    // An answer that named the occurrence its server filed, a no it said or
+    // not, is on file: what the page sends is only its trail, for that one.
+    let filed = typeof b.filed == 'string' && minted(b.filed)
+      ? b.filed
+      : undefined
+    if (filed && !crumbs(b.breadcrumbs)) return []
     // The reporter sends the answer's status beside its bytes (./page); a
     // report with no status at all is a script error or an unhandled
     // rejection, and those are breaks.
-    if (refusal(String(b.answer ?? ''), Number(b.status))) return []
-    if (b.filed === true || unanswered(b)) return []
+    if (!filed && refusal(String(b.answer ?? ''), Number(b.status))) return []
+    if ((b.filed && !filed) || unanswered(b)) return []
     let message = saying(b)
     if (!message) return []
     // The page it broke on, which the reporter names apart from `url`, the
@@ -675,9 +687,36 @@ export let broken = (
       ...b.page != null && typeof b.url == 'string' && b.url
         ? { file: b.url }
         : {},
+      ...filed ? { filed } : {},
     }]
   })
 }
+
+/** A page's trail joining the occurrence its server filed ({@link Break}
+ * `filed`): the breadcrumbs alone, kept only where that occurrence has none
+ * (./intake `ingest`).
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { mint } from '@yaks/graph'
+ * import { trail } from '@yaks/tracker/report'
+ *
+ * let at = '2026-12-14T00:00:00Z', eid = mint()
+ * equal(trail(eid, [
+ *   { at, category: 'press', message: 'Connect in #gmail-mailbox' },
+ * ]), [{
+ *   entity: { eid },
+ *   breadcrumbs: {
+ *     items: [{ at, category: 'press', message: 'Connect in #gmail-mailbox' }],
+ *   },
+ * }])
+ * ```
+ */
+export let trail = (occurrence: string, breadcrumbs: Crumb[]): Bundle[] =>
+  scrub([{
+    entity: { eid: occurrence },
+    breadcrumbs: { items: breadcrumbs.slice(-CRUMBS) },
+  }])
 
 /**
  * The breaks a report door was sent ({@link broken}), each carrying the
@@ -751,6 +790,9 @@ let unwatched = (request: Request): boolean =>
 export type Filing = {
   /** files one break, which carries the release its page ran */
   file: (broke: Break, index: number) => unknown
+  /** joins a break's trail to the occurrence its server filed (`filed`); a
+   * door without it lets such a break go, since it is on file */
+  trail?: (broke: Break & { filed: string }) => unknown
   /** a no somebody answered on purpose (default {@link meant}) */
   refusal?: (answer: string, status: number) => boolean
   /** whether whoever this door files for has sent too many this minute
@@ -839,6 +881,10 @@ export let door =
       ? await filing.serving?.() ?? null
       : null
     for (let [index, b] of breaks.entries()) {
+      if (b.filed) {
+        await filing.trail?.(b as Break & { filed: string })
+        continue
+      }
       await filing.file(
         { ...b, version: b.version ?? version },
         indexes?.[index] ?? index,

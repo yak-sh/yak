@@ -2102,9 +2102,21 @@ let brokered = async () => {
 test("a sign-in Nango won't start is said plainly, and is reported as ours", async () => {
   using s = await brokered()
   s.nango.refuses = true
-  assertEquals(await s.post({ do: 'add', integration: 'gmail' }), {
+  let reported: Bundle[][] = []
+  let ERRORS = {
+    send: (rows: Bundle[]) => Promise.resolve(void reported.push(rows)),
+  }
+  let said = await within(
+    { ERRORS },
+    {},
+    () => s.post({ do: 'add', integration: 'gmail' }),
+  )
+  // The answer names the occurrence it was filed as, for the page's trail.
+  let [[occurrence]] = reported
+  assertEquals(said, {
     say: 'The sign-in could not start. We’ve been told and are fixing it.',
     no: true,
+    filed: occurrence.entity.eid,
   })
   assertEquals(theirs(new BrokerError(400, 'Nango refused')), false)
 })

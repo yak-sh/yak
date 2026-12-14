@@ -17,7 +17,7 @@
 // variant), is tagged as it says, and names the commit it was published from. A repeat of a break is one more occurrence of its bug
 // in the tracker, which groups it (@yaks/tracker `faultKey`) and notifies once.
 import { type Break, door, flood, pageAttempt } from '@yaks/tracker/report'
-import { caught, defect } from '@yaks/workerd/defects'
+import { caught, defect, trailed } from '@yaks/workerd/defects'
 import { apex, type Host } from '@yaks/platform/host'
 import { refusal } from './unseen.ts'
 import { reportInteractions } from '@yaks/platform/interaction-report'
@@ -101,7 +101,8 @@ let timingOf = ({ mechanism, tags }: Break) => {
 /** File what a platform page, or the iOS shell, says broke, by the rules
  * every page's report door keeps (@yaks/tracker/report `door`), a no one of
  * our doors meant being no break (unseen.ts `refusal`). What no page of ours
- * sent, or our scripts did not throw, is not ours (`ours`). */
+ * sent, or our scripts did not throw, is not ours (`ours`). A failure a door
+ * of ours already filed, and named in its answer, gets the page's trail. */
 export let answer = (
   req: Request,
   env: Host & Pick<Env, 'SESSION_SECRET'>,
@@ -133,6 +134,13 @@ export let answer = (
         commit: commit ?? broke.deployment,
         page: { mechanism, breadcrumbs, version: broke.version ?? undefined },
       })
+    },
+    // A failure a door of ours filed and its answer named: the page's trail
+    // joins that occurrence, which has none of its own.
+    trail: ({ filed, breadcrumbs }) => {
+      if (page && breadcrumbs && !over('platform')) {
+        trailed(filed, breadcrumbs)
+      }
     },
   })(req)
 }
