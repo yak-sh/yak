@@ -128,7 +128,7 @@ test('a meaning that fails rejects the recall, and leaves no read unheard', asyn
     meaning: () => (failed++, Promise.reject(new Error('no model'))),
   })
   equal(await asked.then(() => '', (e: Error) => e.message), 'no model')
-  equal(failed, 3)
+  equal(failed, 4)
 })
 
 let lexicalReads = 0
@@ -220,7 +220,7 @@ test('the nearest memories and answered decisions ride beside the words, by id a
   )
   equal(asked.some((w) => w.includes('!quarantined')), true)
 })
-test('memory and decision ranking start while the author name is being read', async () => {
+test('memory, decision and design ranking start while the author name is being read', async () => {
   let name = Promise.withResolvers<Bundle[]>()
   let searches: string[] = []
   let recalled = earlier({
@@ -247,10 +247,11 @@ test('memory and decision ranking start while the author name is being read', as
   let started = searches.slice()
   name.resolve([{ entity: { eid: 'person' }, doc: { title: 'Ada' } }])
   let note = await recalled
-  equal(started.length, 2)
+  equal(started.length, 3)
   equal(started.some((s) => s.includes('.memory')), true)
   equal(started.some((s) => s.includes('.decision')), true)
-  equal(searches[2].includes('Ada'), true)
+  equal(started.some((s) => s.includes('.design')), true)
+  equal(searches[3].includes('Ada'), true)
   equal(note.includes('Attachments are immutable files'), true)
 })
 
@@ -321,7 +322,11 @@ let bears = (
     before: '2026-02-01T00:00:00Z',
     meaning: (_, opts) =>
       Promise.resolve(
-        (opts?.within?.includes('.decision') ? ['d'] : ['own', 'told', 'input'])
+        (opts?.within?.includes('.design')
+          ? []
+          : opts?.within?.includes('.decision')
+          ? ['d']
+          : ['own', 'told', 'input'])
           .map((entity) => ({
             entity,
             similarity: sims[entity] ?? 0,
