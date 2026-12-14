@@ -609,10 +609,8 @@ test('one refused push still reaches other browsers, and all refused pushes fall
   ]])
   assertEquals(!!partial.row.delivered, true)
   assertEquals(outageRefused.sort(), ['/laptop', '/phone'])
-  assertEquals(outageText, [{
-    to: ANA,
-    text: `Both push services are down.\n\n${textSigned(space)}`,
-  }])
+  // Ana's first text, the report alert, was signed; this later one is not.
+  assertEquals(outageText, [{ to: ANA, text: 'Both push services are down.' }])
   assertEquals([!!outage.row.delivered, outage.row.bounced], [true, undefined])
 })
 test('an outage recording a push loss still lets the Update fall back', () => {
