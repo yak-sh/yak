@@ -28,7 +28,7 @@ export let INTERNAL = 'hello@bot.yak.sh'
 // and its answers to him): Shep's address on the box, the one he writes
 // to himself, so what he says through an Operator reaches Shep as his
 // letters do, and not the support desk everyone else's feedback goes to.
-export let OWNER = 'task@bot.yak.sh'
+export let OWNER = 'shep@bot.yak.sh'
 
 /** A platform letter's words and envelope: who it reads as from (`name`,
  * else the platform's), where an answer goes (`reply`, else nowhere but the

@@ -161,7 +161,7 @@ test("a person's letter goes to the public address, the owner's to Shep, a test 
   }
   equal(await to('ann@example.com'), { address: 'hello@yaks.app' })
   equal(await to('ann@example.com', 'editor'), { address: 'hello@yaks.app' })
-  equal(await to('jeff@example.com', 'owner'), { address: 'task@bot.yak.sh' })
+  equal(await to('jeff@example.com', 'owner'), { address: 'shep@bot.yak.sh' })
   equal(await to('admin@bot.yak.sh', 'owner'), { address: 'hello@yaks.app' })
   equal(await to('checks@bot.yak.sh'), { address: 'hello@bot.yak.sh' })
 })
@@ -175,7 +175,7 @@ test('an answer to the owner is relayed to Shep once, with its words', () => {
     { ...m, words: 'Use subscription_set.' },
     'm',
   )
-  equal(address.email, { address: 'task@bot.yak.sh' })
+  equal(address.email, { address: 'shep@bot.yak.sh' })
   equal(relayed({}, t, m, 'm')[1].entity.eid, mail.entity.eid)
   equal((mail.doc as { title: string }).title, 'answered: Subscribe to queries')
   assertStringIncludes(
