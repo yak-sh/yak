@@ -245,7 +245,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
   if (phone && phone.own) {
     let { heldDoor } = await import('./number-door.ts')
     let { lineDoor } = await import('./operator-line.ts')
-    return await heldDoor(req, env, via, phone.own) ??
+    return await heldDoor(req, env, via, phone.own, phone) ??
       lineDoor(req, env, via, phone.own)
   }
   // What the platform takes from a sale (sell.ts `fees`, T-34554), read and

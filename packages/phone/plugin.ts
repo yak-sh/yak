@@ -27,6 +27,7 @@ import {
   sender,
   verified,
 } from './provider.ts'
+import type { Sender } from './text.ts'
 import type { Caller, Line } from './call.ts'
 import type { Numbers } from './numbers.ts'
 import type { Texter } from '@yaks/host/senders'
@@ -57,6 +58,9 @@ export type Phone = Texter & {
   /** the number it texts from when a text names none: its options', else
    * the one the provider picks, where it can say */
   from: () => Promise<string | undefined>
+  /** the pictures a text that arrived on its account carried, where the
+   * provider's word of it names none (`Sender.media`); none otherwise */
+  media: Required<Sender>['media']
   /** the same phone with `more` laid over its options, such as a number of
    * its own */
   over: (more: Partial<Lent>) => Phone
@@ -83,6 +87,7 @@ let phone = (via: string, provider: Provider, options: () => Lent): Phone => {
     transport,
     send: (text) => made().send(text),
     from: () => made().from?.() ?? Promise.resolve(undefined),
+    media: (id) => made().media?.(id) ?? Promise.resolve([]),
     waiting: () =>
       missing().length
         ? `waiting for credentials: a ${via} sender needs ${
@@ -213,7 +218,10 @@ export let routes =
           return new Response('not ours', { status: 403 })
         }
         try {
-          let arrival = called(url.searchParams)
+          let arrival = await called(
+            url.searchParams,
+            lent(via, provider, options),
+          )
           if (arrival) await keep(host.graph, via, { arrival })
           return new Response('ok', {
             headers: { 'content-type': 'text/plain' },

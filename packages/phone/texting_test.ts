@@ -289,17 +289,19 @@ let called: Provider = {
     },
     callback: 'id={ID}&from={FROM}&message={MESSAGE}',
     called: (q) =>
-      q.get('id')
-        ? {
-          id: q.get('id')!,
-          from: q.get('from')!,
-          to: OURS,
-          text: q.get('message') ?? '',
-          at: '2026-11-04T00:00:00Z',
-          rcs: false,
-          media: [],
-        }
-        : null,
+      Promise.resolve(
+        q.get('id')
+          ? {
+            id: q.get('id')!,
+            from: q.get('from')!,
+            to: OURS,
+            text: q.get('message') ?? '',
+            at: '2026-11-04T00:00:00Z',
+            rcs: false,
+            media: [],
+          }
+          : null,
+      ),
     said: { unopened: '', untexting: '' },
   },
 }

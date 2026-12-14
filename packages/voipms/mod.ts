@@ -18,6 +18,7 @@ import {
   type Offer,
   type Provider,
   type Receipt,
+  type Sender,
   type Text,
 } from '@yaks/phone'
 
@@ -26,6 +27,7 @@ import {
   type Call,
   type Params,
   requester,
+  type Said,
   TimedOut,
   VOIPMS,
   type Voipms,
@@ -89,15 +91,37 @@ let point = async (call: Call, at: string, url?: string, before?: string) => {
 }
 
 /** What a voip.ms {@link Account} asks for: its numbers, a text sent, the
- * texts it sent, and where a number's texts go. */
+ * texts it sent, the pictures a text brought, and where a number's texts
+ * go. */
 export let TEXTING = [
   'getDIDsInfo',
   'sendSMS',
   'sendMMS',
   'getSMS',
   'getMMS',
+  'getMediaMMS',
   'setSMS',
 ]
+
+/**
+ * The pictures and files voip.ms holds for the text `id`, each at its URL,
+ * its type left to the file: `getMediaMMS` lists them as an array, or as an
+ * object numbering them from 1, at addresses that may be relative to
+ * voip.ms. A text that carried none it answers as no MMS.
+ */
+let mediaOf = async (call: Call, id: string): Promise<Arrival['media']> => {
+  let { media } = await call('getMediaMMS', { id, media_as_array: '1' })
+    .catch((error) => {
+      if (/\b(invalid|no)_mms\b/.test(String(error))) return {} as Said
+      throw error
+    })
+  let listed = media && typeof media == 'object' ? Object.values(media) : []
+  return listed.flatMap((url) =>
+    typeof url == 'string' && url.trim()
+      ? [{ url: new URL(url.trim(), 'https://voip.ms/').href, type: '' }]
+      : []
+  )
+}
 
 /**
  * The id voip.ms gives a text `did` sent `dst` in exactly these words since
@@ -197,6 +221,7 @@ export let voipms = (
     lines,
     from,
     point: (at, url, before) => point(call, at, url, before),
+    media: (id) => mediaOf(call, id),
     send: async ({ to, text, from: given }: Text): Promise<Receipt> => {
       if (text.length > VOIPMS.mms) {
         throw new Blocked(VOIPMS.blocked.sms_toolong, 'sms_toolong')
@@ -230,22 +255,29 @@ export let voipms = (
 /**
  * What a voip.ms SMS URL callback says, from the query {@link VOIPMS}.callback
  * asks for, once the host has found its own secret in the URL, arriving `at`;
- * null when it names no message.
+ * null when it names no message. The callback names no pictures, so the
+ * `account` holding the number is asked for the text's (`media`); without
+ * one, it has none. Every callback a number was ever pointed with carries
+ * the {ID} that asks.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { called } from '@yaks/voipms'
- * let arrival = called(new URLSearchParams(
+ * let arrival = await called(new URLSearchParams(
  *   'id=77&from=2695550142&to=2695550100&message=Tuesday%20works',
- * ))
+ * ), {
+ *   media: (id) => Promise.resolve([{ url: `https://voip.ms/${id}.jpg`, type: '' }]),
+ * })
  * equal(arrival?.from, '+12695550142')
  * equal(arrival?.text, 'Tuesday works')
+ * equal(arrival?.media.map((m) => m.url), ['https://voip.ms/77.jpg'])
  * ```
  */
-export let called = (
+export let called = async (
   query: URLSearchParams,
+  account?: Pick<Sender, 'media'>,
   at: string = new Date().toISOString(),
-): Arrival | null => {
+): Promise<Arrival | null> => {
   let id = query.get('id')
   if (!id) return null
   return {
@@ -255,7 +287,7 @@ export let called = (
     text: query.get('message') ?? '',
     at,
     rcs: false,
-    media: [],
+    media: await account?.media?.(id) ?? [],
   }
 }
 
@@ -571,7 +603,7 @@ let opened = (
  * import { equal, ok } from '@yaks/testing'
  * import { connected } from '@yaks/voipms'
  * let line = connected({ via: 'voipms', user: 'u', key: 'k', methods: [] })
- * equal(Object.keys(line).sort(), ['from', 'lines', 'point', 'send'])
+ * equal(Object.keys(line).sort(), ['from', 'lines', 'media', 'point', 'send'])
  * ok(!('release' in line))
  * ```
  */

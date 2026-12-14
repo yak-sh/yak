@@ -193,24 +193,23 @@ export let phonedIn = async (env: Env, number: string) => {
   return person
 }
 
-// A missing picture never takes the words or the other pictures with it.
+// A missing picture never takes the words or the other pictures with it. A
+// picture's type is its provider's word, else the file's own (voip.ms names
+// none).
 export let pictures = async (env: Env, space: Space, arrival: Arrival) => {
   let { keepFile } = await import('./operator-channels.ts')
   let files = [], missing = []
+  let named = (i: number, type: string) =>
+    `text-${i + 1}.${type.split(';')[0].split('/')[1] || 'bin'}`
   for (let [i, m] of arrival.media.entries()) {
-    let name = `text-${i + 1}.${m.type.split('/')[1] ?? 'bin'}`
+    let name = named(i, m.type)
     try {
       let got = await fetch(m.url)
       if (!got.ok) throw new Error(`Text media answered ${got.status}`)
-      files.push(
-        await keepFile(
-          env,
-          space,
-          name,
-          m.type || 'application/octet-stream',
-          bodyOf(got),
-        ),
-      )
+      let type = m.type || got.headers.get('content-type')?.split(';')[0] ||
+        'application/octet-stream'
+      name = named(i, type)
+      files.push(await keepFile(env, space, name, type, bodyOf(got)))
     } catch (error) {
       defect(error, {
         request: 'operator-texts.pictures',

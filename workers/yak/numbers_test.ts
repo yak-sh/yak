@@ -583,6 +583,8 @@ let voipmsApi = endpoints(globalThis).open((req) => {
       return ok()
     case 'sendSMS':
       return ok({ sms: 7 })
+    case 'getMediaMMS':
+      return Response.json({ status: 'invalid_mms' })
     case 'getCDR':
       return ok({ cdr: vms.cdr })
   }
@@ -749,13 +751,23 @@ test('a space buys a local voip.ms number by area code at its price and our marg
     // HELP is answered from the number itself.
     let callback = new URL(vms.held.get('2692015487')!.callback!)
     let path = callback.pathname
-    let reach = (to: string, text: string) =>
-      k.at(
+    let ids: string[] = []
+    let reach = (to: string, text: string) => {
+      ids.push(crypto.randomUUID())
+      return k.at(
         'yaks.app',
-        `${path}?id=${crypto.randomUUID()}&from=2695550142&to=${to}&message=${text}`,
+        `${path}?id=${ids.at(-1)}&from=2695550142&to=${to}&message=${text}`,
       )
+    }
     assertEquals((await reach('2695559999', 'HELP')).status, 403)
     assertEquals((await reach('2692015487', 'HELP')).status, 200)
+    // Its callback names no pictures: the platform's account is asked for
+    // each text's.
+    assertEquals(
+      vms.asked.filter((q) => q.get('method') == 'getMediaMMS')
+        .map((q) => [q.get('api_username'), q.get('id')]),
+      ids.map((id) => ['us@example.com', id]),
+    )
     let sent = vms.asked.find((q) => q.get('method') == 'sendSMS')
     assertEquals(
       [sent?.get('did'), sent?.get('dst')],

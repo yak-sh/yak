@@ -302,6 +302,8 @@ await dir.apply({
 }, owner)
 let answered = await texted('77', '2695550142', 'Tuesday at 3 works for us.')
 await service.drain()
+// voip.ms's callback names no pictures, which their own account is asked for.
+let pictured = of('getMediaMMS').map((q) => q.get('id'))
 // A text as the Operator sends it: shown what Dr Alvarez was sent, then
 // sent with the seen mark (@yaks/platform/operator-sent).
 let send = async () => {
@@ -713,6 +715,7 @@ test('a helper is listed as one, and the step that started it opens its conversa
 
 test("a text back is answered in its writer's own conversation, with only their permissions, and told to the person it was sent for; anyone else's stays theirs", async () => {
   assertEquals([answered.status, await answered.text()], [200, 'ok'])
+  assertEquals(pictured, ['77'])
   assertEquals([stranger.status, await stranger.text()], [200, 'ok'])
   assert(writer && writer != person && writer != victim)
   assertEquals(await dir.phoneAt(writer), null)
@@ -855,7 +858,13 @@ test("disconnecting a person's own voip.ms account puts back its callbacks and a
     key: 'pw',
     methods: integration?.methods,
   })
-  assertEquals(Object.keys(account).sort(), ['from', 'lines', 'point', 'send'])
+  assertEquals(Object.keys(account).sort(), [
+    'from',
+    'lines',
+    'media',
+    'point',
+    'send',
+  ])
   // The key the test above changed, as voip.ms takes it.
   let name = String((connection.secret as Record<string, unknown>).name)
   await c.graph.apply([{

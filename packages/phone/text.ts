@@ -35,8 +35,13 @@ export type { Text, TextReceipt as Receipt } from '@yaks/host/senders'
  * here; {@link Denied} when the provider refused the credentials; any other
  * rejection is a failure. `from`, where the provider can say it, answers the
  * number its texts go from when a text names none: the number people text to
- * reach whoever sends through it. */
-export type Sender = Texter & { from?: () => Promise<string> }
+ * reach whoever sends through it. `media`, where a provider's word of a text
+ * that arrived names none of its pictures (voip.ms's callback), looks them
+ * up by the provider's id for the text: none for a text that carried none. */
+export type Sender = Texter & {
+  from?: () => Promise<string>
+  media?: (id: string) => Promise<Arrival['media']>
+}
 
 /** A text that arrived. */
 export type Arrival = {
@@ -54,7 +59,8 @@ export type Arrival = {
   at: string
   /** whether it came as RCS, so an answer goes back the same way */
   rcs: boolean
-  /** pictures and files sent with it (MMS), each at a provider URL */
+  /** pictures and files sent with it (MMS), each at a provider URL, its
+   * `type` empty where the provider names none and the file says it */
   media: { url: string; type: string }[]
   /** said in a group text: everyone else in it, besides its sender and the
    * number it reached; absent for one said to that number alone */

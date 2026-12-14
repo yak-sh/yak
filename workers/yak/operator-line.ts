@@ -900,7 +900,12 @@ export let lineDoor = async (
   // without reading the text or creating a sender or conversation.
   if (!line) return ok()
   if (!held.number) return new Response('not ours', { status: 403 })
-  let arrival = own.called(url.searchParams)
+  // The person's own account holds the number, and says what it brought.
+  let arrival = await own.called(
+    url.searchParams,
+    await accountOf(ctxOf(env), own, via, held.connection, held.number) ??
+      undefined,
+  )
   let owner = String(comp(line, CONNECTION).owner ?? '')
   if (!arrival || echo(arrival) || !owner) return ok()
   if (held.number != arrival.to) {

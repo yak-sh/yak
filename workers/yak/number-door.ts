@@ -2,7 +2,7 @@
 // for a provider that calls a URL with each one, as voip.ms does: the URL it
 // is given, and the door that hears it. Its own module, apart from the
 // number tools, so the kernel's door loads it alone.
-import type { Own } from '@yaks/phone'
+import type { Own, Sender } from '@yaks/phone'
 import { apex } from '@yaks/platform/host'
 import type { Env } from './env.ts'
 import { opened, seal } from '@yaks/platform/token'
@@ -29,7 +29,9 @@ export let callbackOf = async (
  * `GET /<via>/<ticket>`, where a number a space bought sends its texts when
  * its provider calls a URL (`callbackOf`): a text that reached the number
  * the ticket names is kept as any text to it is (operator-texts.ts
- * `arrived`). Nobody signs the call, so the ticket is what says it is ours;
+ * `arrived`), its pictures asked of the `account` that holds it, the
+ * platform's.
+ * Nobody signs the call, so the ticket is what says it is ours;
  * only the provider holds it. Null for a ticket that is not one, which may
  * be a person's own number's (operator-line.ts `lineDoor`).
  */
@@ -38,12 +40,13 @@ export let heldDoor = async (
   env: Env,
   via: string,
   own: Own,
+  account: Pick<Sender, 'media'>,
 ): Promise<Response | null> => {
   let url = new URL(req.url)
   let ticket = decodeURIComponent(url.pathname.slice(`/${via}/`.length))
   let held = await opened<{ number?: string }>('held', ticket, secretOf(env))
   if (!held?.number) return null
-  let arrival = own.called(url.searchParams)
+  let arrival = await own.called(url.searchParams, account)
   if (arrival && arrival.to != held.number) {
     return new Response('not this number', { status: 403 })
   }

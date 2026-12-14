@@ -5,8 +5,14 @@ account. `user` is the sign-in email and `key` its API password. `lines()` lists
 account numbers, each with whether it texts, its description on the account
 (`label`) and its SMS URL callback; `point(number, url?)` updates the SMS
 callback, or turns it off without a `url`, while preserving the account's other
-forwarding settings. `called(query)` translates the callback to an `Arrival`
-after the host authenticates its URL.
+forwarding settings. `called(query, account)` translates the callback to an
+`Arrival` after the host authenticates its URL. The callback names no pictures
+(its variables are `{ID}`, `{FROM}`, `{TO}`, `{MESSAGE}` and `{TIMESTAMP}`), so
+the account holding the number is asked for them by the text's `{ID}`:
+`media(id)`, voip.ms's `getMediaMMS`, which answers `invalid_mms` for a text
+without any. Every callback a number was ever pointed with carries the `{ID}`,
+so no number needs pointing again. The pictures come without a type; the file
+says it when it is fetched.
 
 A text goes at most once. voip.ms often takes a text and answers after the
 call's 15 seconds are up. The text is then never handed over again: whether it
@@ -73,9 +79,9 @@ kept in (`username`, `password`), their `Account`, the callback's query and
 makes sub-accounts, and only the config's own credentials open it.
 `connected(options)` is a person's own account's client, the `own.account` a
 host opens with their credentials: an `Account` (`lines`, `from`, `point`,
-`send`) whose requests ask for only the `methods` the integration lists
-(@yaks/connections `voipms.json`: reading numbers, texts, and `setSMS`), and
-none when it lists none. It holds no way to cancel, release or reroute a number,
-so a number a person connected from their own account is never cancelled by
-yaks.app. Ending yaks.app's use of it puts back its SMS URL callback and asks
-voip.ms nothing else.
+`media`, `send`) whose requests ask for only the `methods` the integration lists
+(@yaks/connections `voipms.json`: reading numbers, texts and the pictures texted
+to them, and `setSMS`), and none when it lists none. It holds no way to cancel,
+release or reroute a number, so a number a person connected from their own
+account is never cancelled by yaks.app. Ending yaks.app's use of it puts back
+its SMS URL callback and asks voip.ms nothing else.

@@ -13,7 +13,8 @@ export let VOIPMS = {
   mms: 2048,
   /** the variables its SMS URL callback fills in, as a query a host appends
    * to its own address. Its {TIMESTAMP} names no time zone, so a text is
-   * kept as arriving when the callback came. */
+   * kept as arriving when the callback came. None names a text's pictures,
+   * which `getMediaMMS` gives by its {ID}. */
   callback: 'id={ID}&from={FROM}&to={TO}&message={MESSAGE}',
   /** the server a number bought here rings, by voip.ms's number for it:
    * Chicago */
@@ -57,7 +58,10 @@ export type Voipms = {
   fetch?: typeof fetch
 }
 
-type Said = Record<string, unknown> & { status?: string; message?: string }
+export type Said = Record<string, unknown> & {
+  status?: string
+  message?: string
+}
 export type Params = Record<string, string>
 export type Call = (method: string, params?: Params) => Promise<Said>
 

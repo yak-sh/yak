@@ -2,7 +2,7 @@ import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { Unsent } from '@yaks/host/senders'
 import { Blocked, Denied } from '@yaks/phone'
-import { connected, numbers, TEXTING, voipms } from './mod.ts'
+import { called, connected, numbers, TEXTING, voipms } from './mod.ts'
 import { requester } from './request.ts'
 
 // An account whose API answers every call with `said`, keeping what it was
@@ -624,7 +624,13 @@ test("a person's own account asks voip.ms for only its integration's methods, an
   let own = (methods?: string[]) =>
     connected({ via: 'voipms', user: 'u', key: 'k', methods, fetch })
   let line = own(['getDIDsInfo', 'setSMS'])
-  assertEquals(Object.keys(line).sort(), ['from', 'lines', 'point', 'send'])
+  assertEquals(Object.keys(line).sort(), [
+    'from',
+    'lines',
+    'media',
+    'point',
+    'send',
+  ])
   await line.point('+12695550100', 'https://yaks.app/voipms/t')
   await assertRejects(
     () => line.send({ to: '+12695550142', text: 'Hi', from: '+12695550100' }),
@@ -647,4 +653,30 @@ test('a client made from a method list sends voip.ms no other', async () => {
     await assertRejects(() => call(m, { did: '2695550100' }), Error, m)
   }
   assertEquals(sent, 0)
+})
+
+test("a callback's text brings the pictures voip.ms holds for its id, and a text without any brings none", async () => {
+  let text = (id: string) =>
+    new URLSearchParams(`id=${id}&from=2695550142&to=2695550100&message=`)
+  let held: Record<string, object> = {
+    listed: { status: 'success', media: ['https://voip.ms/media.php?map=a'] },
+    numbered: { status: 'success', media: { 1: '/media.php?map=b', 2: '' } },
+    words: { status: 'invalid_mms' },
+  }
+  let { line, asked } = account(() =>
+    Response.json(held[asked.at(-1)!.get('id')!])
+  )
+  let urls = async (id: string, by = line) =>
+    (await called(text(id), by))?.media.map((m) => [m.url, m.type])
+  assertEquals(await urls('listed'), [['https://voip.ms/media.php?map=a', '']])
+  assertEquals(await urls('numbered'), [[
+    'https://voip.ms/media.php?map=b',
+    '',
+  ]])
+  assertEquals(await urls('words'), [])
+  assertEquals(
+    asked.map((q) => [q.get('method'), q.get('id'), q.get('media_as_array')]),
+    ['listed', 'numbered', 'words'].map((id) => ['getMediaMMS', id, '1']),
+  )
+  assertEquals((await called(text('listed')))?.media, [])
 })

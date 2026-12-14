@@ -114,3 +114,16 @@ test('a connected-line reply keeps the words and later files when one media fetc
   equal(reply.files.map((file) => file.name), ['text-2.plain'])
   equal(damaged.blobs.held.size, 1)
 })
+
+let untyped = fixture()
+await lineArrived(untyped.env, [mine], {
+  ...arrival,
+  id: 'reply-with-untyped-picture',
+  media: [{ type: '', url: 'data:image/jpeg;base64,aW1hZ2U=' }],
+}, sender)
+test("a picture whose provider names no type, as voip.ms's, is kept as the type its file answers with", () => {
+  let [reply] = untyped.replies
+  equal(reply.files.map((file) => [file.name, file.mime]), [
+    ['text-1.jpeg', 'image/jpeg'],
+  ])
+})

@@ -53,8 +53,13 @@ export type Own = {
    * the host's own address */
   callback: string
   /** what a callback said, from its query, once the host has found its own
-   * secret in the URL; null when it names no text */
-  called: (query: URLSearchParams, at?: string) => Arrival | null
+   * secret in the URL; null when it names no text. `account` is the one
+   * holding the number it reached, which it asks what the callback leaves
+   * out: a text's pictures (`Sender.media`). */
+  called: (
+    query: URLSearchParams,
+    account?: Pick<Sender, 'media'>,
+  ) => Promise<Arrival | null>
   /** what a person is told, in the provider's words, when their settings
    * open no account and when none of its numbers texts */
   said: { unopened: string; untexting: string }
@@ -106,6 +111,7 @@ export let sender = (options: Transport, transport: Provider): Sender => {
   let own = from ? () => Promise.resolve(from) : built.from
   return {
     ...(own ? { from: own } : {}),
+    ...(built.media ? { media: built.media } : {}),
     send: async (text) => {
       let by = text.from ?? from
       let receipt = await built.send({ ...text, ...(by ? { from: by } : {}) })
