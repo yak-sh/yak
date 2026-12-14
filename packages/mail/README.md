@@ -206,6 +206,13 @@ the first address by `mail_copy`: sent from the address it arrived at, threaded
 on the letter it answers, and beginning with who wrote it. A reply from a `bcc`
 address itself is not copied.
 
+`"internal": ["bot.example", "app.example"]` names the domains on the graph's
+own side: its own, and a platform its agents check by mail. A letter only to
+addresses there is internal mail, so it leaves without the Bcc, and an answer to
+it, or one from an address there, is not copied: a test account's letters with
+the platform it checks stay in the graph. Mail with anybody else still reaches
+the owner.
+
 A provider whose send response carries no RFC Message-ID, as Resend's does not,
 returns an empty receipt rather than an API id as `mail.message_id`. Its plugin
 can take the provider's signed delivery receipt on a route of its own and fill

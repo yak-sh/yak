@@ -29,7 +29,7 @@ import { token } from '@yaks/graph/sha256'
 import { after } from '@yaks/fp'
 import type { Handler } from '@yaks/effects'
 import { BODY, DOC, TITLE } from '@yaks/doc'
-import { at } from './addr.ts'
+import { at, within } from './addr.ts'
 import { human } from '@yaks/id'
 import { eids, escape, html, type Names, text } from './md.ts'
 import { BOUNCED, DELIVER, DELIVERED, EMAIL, MAIL } from './comp.ts'
@@ -54,6 +54,9 @@ export type Post = {
   /** whom every letter it sends is Bcc'd to, unless the letter is already
    * theirs: one to or copied to that address goes out as written */
   bcc?: string[]
+  /** domains whose addresses are this graph's own side: a letter to nobody
+   * else is internal mail, and goes out without the `bcc` */
+  internal?: string[]
 }
 
 let clock = () => new Date().toISOString()
@@ -163,8 +166,10 @@ export let message = (
 }
 
 /** The Bcc a message leaves with: each address in `bcc`, unless the message
- * already goes to it. A letter to one of them goes to nobody else blind, so
- * a letter to Jeff is not doubled and he is not copied on his own mail.
+ * already goes to it or goes only to `internal` domains. A letter to one of
+ * them goes to nobody else blind, so a letter to Jeff is not doubled and he is
+ * not copied on his own mail; nor on the graph's mail with its own side, such
+ * as a test account's with the platform it checks.
  *
  * ```ts
  * import { blind } from '@yaks/mail'
@@ -174,11 +179,18 @@ export let message = (
  * equal(blind(m, ['jeff@yak.sh']).bcc, ['jeff@yak.sh'])
  * equal(blind({ ...m, to: 'Jeff@yak.sh' }, ['jeff@yak.sh']).bcc, undefined)
  * equal(blind({ ...m, cc: 'jeff@yak.sh' }, ['jeff@yak.sh']).bcc, undefined)
+ * equal(blind(m, ['jeff@yak.sh'], ['y']).bcc, undefined)
+ * equal(blind({ ...m, cc: 'c@z' }, ['jeff@yak.sh'], ['y']).bcc, ['jeff@yak.sh'])
  * ```
  */
-export let blind = (m: Message, bcc: string[] = []): Message => {
+export let blind = (
+  m: Message,
+  bcc: string[] = [],
+  internal: string[] = [],
+): Message => {
   let named = [m.to, m.cc ?? []].flat().map((a) => a.toLowerCase())
   if (bcc.some((a) => named.includes(a.toLowerCase()))) return m
+  if (named.every(within(internal))) return m
   return bcc.length ? { ...m, bcc } : m
 }
 
@@ -227,7 +239,7 @@ export let blind = (m: Message, bcc: string[] = []): Message => {
  * graph is only the record.
  */
 export let sending =
-  ({ sender, now = clock, local, mentions, bcc }: Post): Handler =>
+  ({ sender, now = clock, local, mentions, bcc, internal }: Post): Handler =>
   (event, tx, write) =>
     after(letterOf(tx, event.entity), (letter) => {
       // Not a letter, not a request to send one, or one already handed over.
@@ -319,6 +331,7 @@ export let sending =
                     ...blind(
                       message(letter!, to, replyTo || undefined, names),
                       mail.public ? [] : bcc,
+                      internal,
                     ),
                     id: letter!.entity.eid,
                   })

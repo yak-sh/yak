@@ -85,6 +85,7 @@ export let effects = (
         ...(options.local && options.domain ? { local: options.domain } : {}),
         ...(options.mentions ? { mentions: options.mentions } : {}),
         ...(options.bcc?.length ? { bcc: options.bcc } : {}),
+        ...(options.internal?.length ? { internal: options.internal } : {}),
       })
       : waiting(reason!)
     return run(event, tx, write, attempt)

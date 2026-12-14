@@ -1,6 +1,9 @@
 // The other half of the owner's Bcc. Every letter the graph sends somebody
 // else leaves Bcc'd to the addresses in the `bcc` option (./send.ts `blind`),
-// so the owner holds each conversation his agents start. The answer comes back
+// so the owner holds each conversation his agents start. Mail with the
+// graph's own side (the `internal` domains) is nobody's but the graph's: a
+// test account's letters to the platform it checks are never Bcc'd, and their
+// answers never copied. The answer comes back
 // here, not to him, so `mail_copy` sends him a copy of it: a letter from the
 // address it arrived at, threaded on the letter it answers, whose Message-ID
 // his Bcc'd copy carries, so his mail client files it in the same thread.
@@ -17,7 +20,7 @@ import type { Handlers } from '@yaks/effects'
 import { identityEid } from '@yaks/graph/identity'
 import { and, eq, limit } from '@yaks/query'
 import { BODY, DOC, TITLE } from '@yaks/doc'
-import { canon } from './addr.ts'
+import { canon, within } from './addr.ts'
 import { DELIVER, EMAIL, MAIL } from './comp.ts'
 import type { Options } from './options.ts'
 
@@ -47,23 +50,27 @@ export let copyOf = (arrival: Bundle, answered: Bundle, to: Eid): Bundle => {
 }
 
 /** `mail_copy`: an arrival answering a letter this graph sent somebody other
- * than the `bcc` addresses is copied to the first of them. */
+ * than the `bcc` addresses, outside the `internal` domains, is copied to the
+ * first of them. */
 export let copying = (options: Options = {}): Handlers => ({
   mail_copy: async (event, tx, write) => {
     let [owner] = options.bcc ?? []
     if (!owner) return
     let fix = options.domain ? canon(options.domain) : (a: string) => a
-    let ours = new Set((options.bcc ?? []).map((a) => fix(a).toLowerCase()))
-    let mine = (a: unknown) => ours.has(fix(str(a)).toLowerCase())
+    let owners = new Set((options.bcc ?? []).map((a) => fix(a).toLowerCase()))
+    let inside = within(options.internal ?? [])
+    // The owner's own, or the graph's own side: no conversation to copy.
+    let ours = (a: unknown) =>
+      owners.has(fix(str(a)).toLowerCase()) || inside(str(a))
     let arrival = await one(tx, event.entity.eid)
     let mail = comp(arrival, MAIL)
     if (!arrival?.[MAIL] || arrival[DELIVER] || mail.public || !str(mail.to)) {
       return
     }
-    if (mine(mail.from) || mine(mail.reply_address)) return
+    if (ours(mail.from) || ours(mail.reply_address)) return
     let answered = await one(tx, str(mail.reply_to))
     let sent = comp(answered, MAIL)
-    if (!answered?.[DELIVER] || sent.public || mine(sent.to)) return
+    if (!answered?.[DELIVER] || sent.public || ours(sent.to)) return
     if (await one(tx, copyEid(arrival.entity.eid))) return
     let [known] = await tx.read(
       and(eq(`${EMAIL}.address`, fix(owner)), limit(1)),

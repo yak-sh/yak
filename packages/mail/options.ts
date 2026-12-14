@@ -50,6 +50,11 @@ export type Options = {
    * each reply to one (./copy.ts): the owner, who then holds every
    * conversation the graph's agents have by mail */
   bcc?: string[]
+  /** domains whose addresses are this graph's own side, not outsiders: its
+   * own domain, and a platform its agents check by mail. Mail between the
+   * graph and one is internal, so `bcc` is neither Bcc'd on it nor copied on
+   * its answers: a test account's letters stay in the graph. */
+  internal?: string[]
   /** the transport outbound letters go through; with none, none are sent */
   sender?: Transport
   /** where letters arrive, and who may post one to this graph */

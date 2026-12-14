@@ -95,6 +95,20 @@ export let at = (domain: string): (address: string) => boolean => {
 }
 
 /**
+ * Whether an address is at any of `domains`.
+ *
+ * ```ts
+ * import { within } from '@yaks/mail'
+ * within(['bot.example', 'app.example'])('Desk@App.Example') // true
+ * within(['bot.example'])('ana@elsewhere.com')               // false
+ * ```
+ */
+export let within = (domains: string[]): (address: string) => boolean => {
+  let all = domains.map(at)
+  return (address) => all.some((is) => is(address))
+}
+
+/**
  * The canonical, deliverable form of an address at `domain`: the local part
  * lowercased with its underscores dropped, at the domain as configured. An
  * address at any other domain is returned as it was given — canonicalizing

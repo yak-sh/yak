@@ -398,7 +398,7 @@
       "created": ["mail"],
       "target": ".mail !deliver",
       "option": "bcc",
-      "description": "Send the first bcc address a copy of a letter that arrived answering one this graph sent somebody else, threaded on the letter it answers, so the owner Bcc'd on what goes out also holds what comes back."
+      "description": "Send the first bcc address a copy of a letter that arrived answering one this graph sent somebody else, outside its internal domains, threaded on the letter it answers, so the owner Bcc'd on what goes out also holds what comes back."
     },
     "mail_answered": {
       "effect": true,
