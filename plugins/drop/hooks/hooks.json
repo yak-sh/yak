@@ -1,0 +1,4 @@
+{
+  "description": "Drops what yak archived from the session's context when its prompt cache expires, and before Claude Code's own compaction.",
+  "modules": ["./register.js"]
+}

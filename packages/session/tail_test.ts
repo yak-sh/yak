@@ -365,6 +365,31 @@ test('a compacted summary survives a prose-only import', () =>
     assertEquals(c(rows[1], 'created')?.by, undefined)
   }))
 
+test('what a compaction kept and wrote again under its first date is read once', () =>
+  file(async (g, log, path) => {
+    let at = (minute: number, line: object) => ({
+      ...line,
+      timestamp: `2026-12-14T10:0${minute}:00.000Z`,
+    })
+    log(
+      at(1, typed('look into it')),
+      at(2, reply({ type: 'text', text: 'Looked.' })),
+      at(3, { type: 'system', subtype: 'compact_boundary' }),
+      at(1, typed('look into it')),
+      at(2, reply({ type: 'text', text: 'Looked.' })),
+      at(4, typed('and now?')),
+    )
+    await pull(g, await tail(g, path, { session: ids.run1 }), claude)
+    let rows = await g.read(
+      line`.entry.session=${ids.run1}&.order=entry.seq&*`,
+    )
+    assertEquals(rows.map((b) => c(b, 'content')?.body), [
+      'look into it',
+      'Looked.',
+      'and now?',
+    ])
+  }))
+
 test('two logs of one session each keep their own entries and their own place', async () => {
   let { g, path, free } = separate
   try {

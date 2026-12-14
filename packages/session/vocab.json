@@ -1294,6 +1294,26 @@
       },
       "readOnly": true
     },
+    "session_drop": {
+      "tool": true,
+      "surfaces": [
+        "cli"
+      ],
+      "noun": "session",
+      "verb": "drop",
+      "title": "Leave out what a session no longer needs",
+      "description": "Mark archived{} what the session's next request leaves out, as a native runner does when a request starts after its provider's cache expired: lines it marked droppable{}, and, where the session or its persona wears drops{}, each of its earlier calls with their answers and each worker's report that came before the request its newest reply answered. A person's words and the session's replies stay; every row stays readable by id. For a harness that keeps the conversation itself (Claude Code, plugins/drop): returns JSON in content.body and output.value, {dropped, calls}, where calls are the harness's own ids (call.id) of every archived call of the session, which it leaves out with their results.",
+      "input": {
+        "session": {
+          "type": "string",
+          "ref": "session",
+          "description": "the session; pass its id or registered name"
+        }
+      },
+      "required": [
+        "session"
+      ]
+    },
     "session_compaction": {
       "tool": true,
       "surfaces": [

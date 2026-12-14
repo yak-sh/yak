@@ -1,0 +1,12 @@
+{
+  "name": "drop",
+  "version": "0.1.0",
+  "description": "A Claude Code session's context kept by yak's own policy: what yak archived leaves when the prompt cache expires and before Claude's own compaction.",
+  "author": {
+    "name": "yak",
+    "url": "https://github.com/yak-sh/yak"
+  },
+  "homepage": "https://github.com/yak-sh/yak/tree/main/plugins/drop",
+  "repository": "https://github.com/yak-sh/yak",
+  "license": "Apache-2.0"
+}

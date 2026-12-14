@@ -61,6 +61,10 @@ export type Said = {
    * prints a reply in pieces: a run of parts of one `key` is one entry, at
    * the line of its first, and any other line ends the run (./tail.ts) */
   part?: { key: string; entry: Comps }
+  /** a compaction's boundary: the lines after it that are dated before it are
+   * those the harness kept, written again, which were read already
+   * (./tail.ts `fresh`) */
+  compacted?: true
 }
 
 /** A harness's line format. */
@@ -384,8 +388,10 @@ let line: Reader = (e) => {
   let limits = e.type == 'rate_limit_event'
     ? metered(obj(e.rate_limit_info))
     : []
+  let compacted = e.type == 'system' && e.subtype == 'compact_boundary'
   return {
     entries,
+    ...(compacted ? { compacted } : {}),
     ...(about ? { about } : {}),
     ...(at ? { at } : {}),
     ...(fixed.length ? { fixed } : {}),

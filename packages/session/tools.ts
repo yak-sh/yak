@@ -97,6 +97,7 @@ let hooks = () => import('./hooks.ts')
 let resume = () => import('./resume.ts')
 let cache = () => import('./cache.ts')
 let compaction = () => import('./compaction.ts')
+let dropping = () => import('./dropping.ts')
 let personas = () => import('@yaks/persona')
 let help = () => import('./help.ts')
 
@@ -291,6 +292,14 @@ export let runs = (
       session: typeof args.session == 'string' ? args.session : undefined,
     })
     return [valued(call, value)]
+  },
+
+  session_drop: async (call, graph): Promise<Bundle[]> => {
+    let session = str(argsOf(call).session)
+    let { drop, archivedCalls, repliedIn } = await dropping()
+    let dropped = await drop(graph, session, await repliedIn(graph, session))
+    let calls = await archivedCalls(graph, session)
+    return [valued(call, { dropped, calls })]
   },
 
   claim_take: async (call, graph): Promise<Bundle[]> => {

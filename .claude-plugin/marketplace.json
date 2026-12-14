@@ -11,6 +11,12 @@
       "source": "./plugins/yak",
       "description": "Claude Code sessions as sessions in your yak graph, and /yak:continue to carry a conversation to another model.",
       "category": "productivity"
+    },
+    {
+      "name": "drop",
+      "source": "./plugins/drop",
+      "description": "A Claude Code session's context kept by yak's own policy: what yak archived leaves when the prompt cache expires, and before Claude's own compaction.",
+      "category": "productivity"
     }
   ]
 }

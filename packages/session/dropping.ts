@@ -1,0 +1,129 @@
+// What leaves a session's next request, and when: the runner's half of a drop.
+// A native runner calls `drop` at the two moments a drop costs least (./react.ts);
+// a harness that runs its own loop, such as Claude Code, asks for the same at
+// its own cold moment through `session_drop` (./tools.ts) and leaves out the
+// calls it answers (plugins/drop).
+import type { Comp, Eid, Graph } from '@yaks/graph'
+import {
+  absent,
+  and,
+  eq,
+  fields,
+  limit,
+  lt,
+  or,
+  order,
+  present,
+} from '@yaks/query'
+import { ASK, CALL, ENTRY, OUTPUT } from './native.ts'
+import { answered } from './pruning.ts'
+import { kinded, seqOf, sourceOf } from './state.ts'
+
+// What a session that drops may leave out is among its own lines of these
+// kinds (./pruning.ts `answered`).
+let DROPPED = [CALL, 'result', 'tool_progress', 'delivery', 'attention']
+
+/** Whether a session drops: `drops` on its own row, else on the persona it
+ * wears. Data, so every runner turns it on one way; a host whose personas
+ * wear bases kept elsewhere reads those too (./react.ts `Deps.drops`). */
+export let dropping = async (g: Graph, session: Eid): Promise<boolean> => {
+  if (!g.vocab.comp('drops')) return false
+  let [row] = await g.get([session], ['session', 'drops'])
+  if (row?.drops) return true
+  let persona = (row?.session as Comp | undefined)?.persona
+  let [worn] = persona == null ? [] : await g.get([String(persona)], ['drops'])
+  return !!worn?.drops
+}
+
+/** Leave out of a session's next request what it said it no longer needs
+ * (`droppable{}`, ./drop.ts) and, where it drops, what it has replied past:
+ * each of its own calls with their answers and each worker's report that came
+ * before `before`, the seq of the request its newest reply answered
+ * (./pruning.ts `replied`, {@link repliedIn}; none where it projects them
+ * instead, ./react.ts `Deps.elideCold`). Each is marked `archived{}`: no model
+ * is asked, every row stays where `result_query` and the graph read it, and a
+ * fork's inherited lines are its parent's to drop. Answers how many it
+ * marked. */
+export let drop = async (
+  g: Graph,
+  session: Eid,
+  before: number | undefined,
+  drops: (session: Eid) => boolean | Promise<boolean> = (s) => dropping(g, s),
+): Promise<number> => {
+  if (!g.vocab.comp('archived')) return 0
+  let own = eq(`${ENTRY}.session`, session)
+  let marked = g.vocab.comp('droppable')
+    ? await g.read(and(own, present('droppable'), absent('archived')))
+    : []
+  let kinds = DROPPED.filter((n) => g.vocab.comp(n)).map((n) => present(n))
+  let past = before != null && await drops(session)
+    ? answered(await g.read(and(own, absent('archived'), or(...kinds))), before)
+    : []
+  let gone = [...new Set([...marked, ...past].map((b) => b.entity.eid))]
+  if (gone.length) {
+    await g.apply(
+      gone.map((eid) => ({
+        entity: { eid },
+        archived: {},
+        $actor: { via: session },
+      })),
+      { trusted: true },
+    )
+  }
+  return gone.length
+}
+
+/** The seq of the request a session's newest reply answered, read from the
+ * graph rather than a transcript in hand: ./pruning.ts `replied`, for a door
+ * that holds no transcript. Two reads of one row each, however long the
+ * session. */
+export let repliedIn = async (
+  g: Graph,
+  session: Eid,
+): Promise<number | undefined> => {
+  let own = eq(`${ENTRY}.session`, session)
+  let [reply] = await g.read(and(
+    own,
+    present(OUTPUT),
+    // An output of no other kind, as ./state.ts `kindOf` reads one, that is
+    // no notice: a reply.
+    ...[...kinded(), 'notice'].filter((n) => g.vocab.comp(n)).map((n) =>
+      absent(n)
+    ),
+    order(`-${ENTRY}.seq`),
+    limit(1),
+  ))
+  if (!reply) return undefined
+  let source = sourceOf(reply)
+  let [ask] = source && source != session
+    ? await g.get([source], [ENTRY])
+    : await g.read(and(
+      own,
+      present(ASK),
+      lt(`${ENTRY}.seq`, seqOf(reply)),
+      order(`-${ENTRY}.seq`),
+      limit(1),
+    ))
+  return ask && seqOf(ask)
+}
+
+/** The harness's own ids of a session's archived calls (`call.id`): what a
+ * harness holding the conversation itself leaves out, each call with its
+ * result. */
+export let archivedCalls = async (
+  g: Graph,
+  session: Eid,
+): Promise<string[]> =>
+  g.vocab.comp('archived')
+    ? (await g.read(
+      and(
+        eq(`${ENTRY}.session`, session),
+        present('archived'),
+        present(CALL),
+        fields('call.id'),
+      ),
+    )).flatMap((b) => {
+      let id = (b.call as Comp | undefined)?.id
+      return id == null ? [] : [String(id)]
+    })
+    : []

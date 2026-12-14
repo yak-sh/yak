@@ -65,16 +65,23 @@ let callOf = (b: Bundle): string | undefined => {
 
 /** The seq of the request a session's newest reply answered: what came before
  * it is what that reply was written with in view. None before it has said
- * anything of its own; reasoning and notices are not replies. */
+ * anything of its own; reasoning and notices are not replies. A reply read
+ * from another harness's log names its session, not its request: its request
+ * is the session's newest before it. */
 export let replied = (
   entries: Bundle[],
   session: string,
 ): number | undefined => {
-  let reply = ordered(entries).findLast((b) =>
-    kindOf(b) == 'output' && !b.notice && !b.reasoning &&
-    (b.entry as Comp | undefined)?.session == session
+  let lines = ordered(entries)
+  let own = (b: Bundle) => (b.entry as Comp | undefined)?.session == session
+  let at = lines.findLastIndex((b) =>
+    kindOf(b) == 'output' && !b.notice && !b.reasoning && own(b)
   )
-  let ask = reply && entries.find((b) => b.entity.eid == sourceOf(reply))
+  if (at < 0) return undefined
+  let reply = lines[at]
+  let ask = sourceOf(reply) == session
+    ? lines.slice(0, at).findLast((b) => kindOf(b) == 'ask' && own(b))
+    : lines.find((b) => b.entity.eid == sourceOf(reply))
   return ask && seqOf(ask)
 }
 

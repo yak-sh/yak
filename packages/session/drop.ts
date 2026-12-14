@@ -3,7 +3,7 @@
 // screenshot, a long listing it has read), or a worker's report. It marks them
 // `droppable{}`, and does not choose the moment: the runner archives them where
 // a drop costs least, as it does what a session that drops has replied past
-// (./react.ts `drop`). The model states the intent; the runner picks the
+// (./dropping.ts `drop`). The model states the intent; the runner picks the
 // moment. The row stays, readable by its id, and the person's words, the
 // model's own replies and a call still running are never among them.
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'

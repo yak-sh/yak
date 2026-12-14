@@ -1,7 +1,7 @@
 import { compactAsk, summarizing } from './compact_ask.ts'
+import { drop } from './dropping.ts'
 import { catalog, loading, schemas } from './deferred.ts'
 import {
-  answered,
   checkpointOf,
   elide,
   elidedBefore,
@@ -10,7 +10,7 @@ import {
   replied,
   summarized,
 } from './pruning.ts'
-import { absent, and, eq, line as query, or, present } from '@yaks/query'
+import { line as query } from '@yaks/query'
 import { entryStatus, reach } from './reach.ts'
 import { actionable, exceptionOf } from '@yaks/tools/fault'
 import {
@@ -1025,60 +1025,6 @@ let compaction = async (o: {
     least,
   })
   return { chunk, results }
-}
-
-// What a session that drops may leave out is among its own lines of these
-// kinds (./pruning.ts `answered`).
-let DROPPED = [CALL, 'result', 'tool_progress', 'delivery', 'attention']
-
-// Whether a session drops: `drops` on its own row, else on the persona it
-// wears. Data, so every runner turns it on one way; a host whose personas
-// wear bases kept elsewhere reads those too (`Deps.drops`).
-let dropping = async (g: Graph, session: Eid): Promise<boolean> => {
-  if (!g.vocab.comp('drops')) return false
-  let [row] = await g.get([session], ['session', 'drops'])
-  if (row?.drops) return true
-  let persona = comp(row ?? {} as Bundle, 'session')?.persona
-  let [worn] = persona == null ? [] : await g.get([String(persona)], ['drops'])
-  return !!worn?.drops
-}
-
-/** Leave out of a session's next request what it said it no longer needs
- * (`droppable{}`, ./drop.ts) and, where it drops and does not project them
- * instead (`projects`, `Deps.elideCold`), what it has replied past: each of
- * its own earlier calls with their answers and each worker's report
- * (./pruning.ts `answered`). Each is marked `archived{}`: no model is asked,
- * every row stays where `result_query` and the graph read it, and a fork's
- * inherited lines are its parent's to drop. Answers how many it marked. */
-let drop = async (
-  g: Graph,
-  session: Eid,
-  entries: Bundle[],
-  drops: Deps['drops'] = (s) => dropping(g, s),
-  projects = false,
-): Promise<number> => {
-  if (!g.vocab.comp('archived')) return 0
-  let own = eq('entry.session', session)
-  let marked = g.vocab.comp('droppable')
-    ? await g.read(and(own, present('droppable'), absent('archived')))
-    : []
-  let before = projects ? undefined : replied(entries, session)
-  let kinds = DROPPED.filter((n) => g.vocab.comp(n)).map((n) => present(n))
-  let past = before != null && await drops(session)
-    ? answered(await g.read(and(own, absent('archived'), or(...kinds))), before)
-    : []
-  let gone = [...new Set([...marked, ...past].map((b) => b.entity.eid))]
-  if (gone.length) {
-    await g.apply(
-      gone.map((eid) => ({
-        entity: { eid },
-        archived: {},
-        $actor: { via: session },
-      })),
-      { trusted: true },
-    )
-  }
-  return gone.length
 }
 
 // A task's current specification is graph data, never a summary of what a
@@ -2329,7 +2275,12 @@ export let react = async (
   // latter instead. The step is then taken again on what is left.
   if (
     !dropped && !(unfinished && executor) && cold(entries, session) &&
-    await drop(g, session, entries, deps.drops, deps.elideCold)
+    await drop(
+      g,
+      session,
+      deps.elideCold ? undefined : replied(entries, session),
+      deps.drops,
+    )
   ) return react(g, session, deps, undefined, true)
   let checkpoint = checkpointOf(entries)
   const sameModel = asked && !coldTurn &&
@@ -2668,7 +2619,9 @@ export let react = async (
   // session marked leaves (its own drops and summaries), and nothing is
   // summarized for it.
   if (summarizing && !summarizer) {
-    if (!dropped && await drop(g, session, entries, deps.drops)) {
+    if (
+      !dropped && await drop(g, session, replied(entries, session), deps.drops)
+    ) {
       return react(g, session, deps, undefined, true)
     }
     summarizing = undefined
@@ -2679,7 +2632,10 @@ export let react = async (
   // marked, and what it has replied past where it drops, first and pays one
   // cache write; the summary follows only if what is left still fills the
   // share.
-  if (summarizing && !dropped && await drop(g, session, entries, deps.drops)) {
+  if (
+    summarizing && !dropped &&
+    await drop(g, session, replied(entries, session), deps.drops)
+  ) {
     return react(g, session, deps, undefined, true)
   }
   if (summarizing && !checkpoint) {

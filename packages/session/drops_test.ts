@@ -58,6 +58,11 @@ test('what came before the request the newest reply answered is dropped: calls w
   equal(ids(answered(turn, 6)), ['l3', 'l4', 'l5'])
 })
 
+test('a reply read from another harness\u2019s log answered the session\u2019s newest request before it', () => {
+  let read = turn.map((b) => b.output ? { ...b, output: { source: 's' } } : b)
+  equal(replied(read, 's'), 6)
+})
+
 test('what a worker wrote through the bus is its report; a person\u2019s words through it stay', () => {
   let heard = [
     line(1, { attention: { worker: 'w' }, content: { body: 'knock: done' } }),
@@ -432,4 +437,44 @@ test('a fork that has asked nothing leaves out what its parent stopped sending',
     'l7',
     'l8',
   ])
+})
+
+// A transcript another harness ran, as its importer wrote it: replies name the
+// session, calls carry the harness's own ids.
+let harnessRan = async (wears: object) => {
+  let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+  let at = (seq: number, eid: string, comps: object) => ({
+    entity: { eid },
+    entry: { session: 'h', seq },
+    ...comps,
+  })
+  await g.apply([
+    { entity: { eid: 'h' }, session: {}, ...wears },
+    at(1, 'ask1', { ask: {} }),
+    at(2, 'read', { call: { id: 'toolu_read' } }),
+    at(3, 'read-result', { result: { call: 'read' } }),
+    at(4, 'ask2', { ask: {} }),
+    at(5, 'reply', {
+      output: { source: 'h' },
+      content: { body: 'It reads fine.' },
+    }),
+    at(6, 'more', { content: { body: 'Jeff: and now?' } }),
+    at(7, 'ask3', { ask: {} }),
+    at(8, 'open', { call: { id: 'toolu_open' } }),
+  ])
+  let { drop, repliedIn, archivedCalls } = await import('./dropping.ts')
+  equal(await repliedIn(g, 'h'), 4)
+  let dropped = await drop(g, 'h', await repliedIn(g, 'h'))
+  return { dropped, calls: await archivedCalls(g, 'h') }
+}
+
+test('a harness that keeps its own conversation is told the ids of the calls it has replied past', async () => {
+  equal(await harnessRan({ drops: {} }), {
+    dropped: 2,
+    calls: ['toolu_read'],
+  })
+})
+
+test('a harness whose session does not drop keeps every call', async () => {
+  equal(await harnessRan({}), { dropped: 0, calls: [] })
 })

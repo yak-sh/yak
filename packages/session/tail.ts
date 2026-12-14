@@ -96,6 +96,9 @@ export type Tail = {
   at: number
   /** when the newest line that says so was written */
   time?: string
+  /** when the compaction the lines read now follow was written, while they
+   * repeat lines it kept (`fresh`) */
+  since?: string
   /** the model the newest line that says so named as answering */
   model?: string
   rest: string
@@ -104,7 +107,12 @@ export type Tail = {
    * log's first line */
   walk?: Walk
   /** a resumed walk, followed in slices before any new entries are read */
-  replay?: { line: number; lines: AsyncGenerator<string>; part?: Open }
+  replay?: {
+    line: number
+    lines: AsyncGenerator<string>
+    part?: Open
+    since?: string
+  }
   /** the run of parts read so far and not yet ended (./readers.ts
    * `Said.part`), which no `consumed` passes */
   part?: Open
@@ -147,6 +155,19 @@ type Line = { bundles: Bundle[]; at?: string }
 // reports limits and says no time of its own (Claude's `rate_limit_event`)
 // was written after the newest line that said one, and a limit on one model
 // is on the model the log last said answers it. `last` keeps both.
+// After a compaction a harness writes again the lines it kept, each under the
+// date it was first written: a line dated before the boundary that comes
+// before it repeats one already read, and says nothing new. The first line
+// dated after the boundary ends the run of them.
+let fresh = (said: Said, s: { since?: string }): Said => {
+  if (said.compacted) s.since = said.at
+  else if (s.since && said.at) {
+    if (Date.parse(said.at) < Date.parse(s.since)) return { entries: [] }
+    s.since = undefined
+  }
+  return said
+}
+
 let timed = (said: Said, last: { time?: string; model?: string }): Said => {
   last.time = said.at ?? last.time
   last.model = said.model ?? last.model
@@ -465,7 +486,7 @@ let follow = async (t: Tail, read: Reader, o: Pull): Promise<boolean> => {
     let line = ++replay.line
     let event = parsed(raw.value)
     if (!event) continue
-    let said = read(event)
+    let said = fresh(read(event), replay)
     for (let f of said.fixed ?? []) fix(t.walk, f)
     for (let [one, at] of pieced(replay, said, line)) {
       walked(
@@ -601,7 +622,7 @@ export let pull = async (
       let line = ++t.line
       let event = parsed(raw)
       if (!event) continue
-      let said = timed(read(event), t)
+      let said = timed(fresh(read(event), t), t)
       if (t.walk) { for (let f of said.fixed ?? []) fix(t.walk, f) }
       for (let [one, at] of pieced(t, said, line)) await take(one, at, line)
       text += raw.length
@@ -726,7 +747,7 @@ export let recount = async (
   let key = own ? o.session : `${o.session} ${path}`
   let w = walker()
   let line = 0, wrote = 0, placed = false
-  let last: { time?: string; model?: string } = {}
+  let last: { time?: string; model?: string; since?: string } = {}
   let run: (Line & { line: number; said: Said; made: Bundle[] })[] = []
   let size = 0
   let flush = async () => {
@@ -782,7 +803,7 @@ export let recount = async (
     line++
     let event = parsed(raw)
     if (!event) continue
-    let said = timed(read(event), last)
+    let said = timed(fresh(read(event), last), last)
     for (let f of said.fixed ?? []) fix(w, f)
     let made = imported(said, {
       session: o.session,
