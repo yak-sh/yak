@@ -385,8 +385,8 @@ let load = async (
   let asked = 0, probes = 0
   let down = network == 'down'
   let failed = new Set<string>()
-  // Each read of the conversation.
-  let talks = 0, received = 0
+  // Each read of the conversation, and the addresses asked.
+  let talks = 0, received = 0, reads: string[] = []
   let conversation = (answer: Response) => {
     let json = answer.json.bind(answer)
     answer.json = async () => {
@@ -403,6 +403,7 @@ let load = async (
       new URL(url, base).pathname,
     )
     if (door?.[2] == 'ws') probes++
+    if (url.includes('?talk=')) reads.push(url)
     if (door && down) throw new TypeError('Network unreachable')
     if (url.includes('?talk=') && slow) {
       let answer = await serve(url, init, as)
@@ -679,6 +680,7 @@ let load = async (
     },
     pass,
     talks: () => talks,
+    reads,
     received: async () => {
       await until(() => received == talks)
       await tick()
@@ -1393,6 +1395,11 @@ test('archive and restore while disconnected refresh the conversation once on re
           ?.hasAttribute('data-entry-restore')
       await until(() => restores() == archived)
       assertEquals(page.talks(), 1)
+      // read from where the page began (operator-host_test.ts)
+      assertEquals(
+        new URL(page.reads[0], base).searchParams.get('from'),
+        page.document.querySelector('[data-task]')!.getAttribute('data-from'),
+      )
       assertEquals(restores(), archived)
     } finally {
       page.leave()
@@ -1945,80 +1952,6 @@ test('a connected page reassures while offline, then clears its reassurance when
     page.leave()
   }
 })
-
-// A refresh keeps the range this page opened with even after enough new
-// steps would move the latest-entry window past its oldest words.
-let growingStore = await operatorStore(p.states.get(`builder ${eid}`)!.storage)
-let growing = crypto.randomUUID()
-let oldWords = ['Book the pavilion', 'And the north shelter']
-let growingEntry = (text: string, output = false) => ({
-  entity: { eid: crypto.randomUUID() },
-  entry: { session: growing },
-  content: { body: text },
-  ...output ? { output: {} } : {},
-})
-await growingStore.g.apply([
-  {
-    entity: { eid: growing },
-    session: {},
-    operator_session: { space: eid, person },
-  },
-  growingEntry('An earlier step', true),
-  ...oldWords.map((text) => growingEntry(text)),
-  ...Array.from({ length: 298 }, (_, i) => growingEntry(`Step ${i}`, true)),
-], { trusted: true })
-
-test(
-  'a growing conversation keeps its oldest displayed words in order across refresh and reconnect',
-  async () => {
-    let page = await load(storage(), false, growing)
-    let reported: string[] = []
-    let was = globalThis.reportError
-    globalThis.reportError = (e: unknown) => void reported.push(String(e))
-    let words = () =>
-      [...page.document.querySelectorAll('.Transcript_Bubble')]
-        .map((r) => r.textContent)
-    // The page draws the newest lines, and brings the earlier ones itself
-    // while they don't fill its pane, which a page no browser lays out never
-    // is, until there are none.
-    let earlier = () => {
-      let talk = page.document.querySelector('[data-task]')
-      return !talk || talk.hasAttribute('data-more') ||
-        talk.hasAttribute('data-earlier')
-    }
-    let all = async () => {
-      // Seven reads of up to 301 entries, each drawn whole.
-      await until(() => !earlier(), {
-        label: 'every earlier line brought',
-        timeout: 10_000,
-      })
-      await page.received()
-    }
-    try {
-      await all()
-      assertEquals(words(), oldWords)
-      await growingStore.g.apply([
-        growingEntry('A later step', true),
-        growingEntry('The newest request'),
-      ], { trusted: true })
-      await page.hear({ ready: true, standing: 'changed' })
-      await until(() => words().includes('The newest request'))
-      await all()
-      assertEquals(words(), [...oldWords, 'The newest request'])
-      let talks = page.talks()
-      await page.hear({ ready: true, standing: 'reconnected' })
-      await until(() => page.talks() > talks)
-      await page.received()
-      await all()
-      assertEquals(words(), [...oldWords, 'The newest request'])
-      assertEquals(reported, [])
-    } finally {
-      globalThis.reportError = was
-      page.leave()
-    }
-  },
-  { tags: ['window'] },
-)
 
 test('a line’s own menu copies its words and its link, and quotes it after the draft in the box', async () => {
   let entryActions = await load(storage(), false, park)
