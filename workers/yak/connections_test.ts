@@ -14,6 +14,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import {
+  BrokerError,
   brokerKey,
   CONNECTION,
   envOf,
@@ -63,7 +64,7 @@ import { desk } from './desk-pages.ts'
 import { signedOut, type Who } from './session.ts'
 import { vaultOf } from '@yaks/platform/vault'
 import { retainedCredentials, trashedCredential } from './credential-trash.ts'
-import { within } from '@yaks/workerd/defects'
+import { refused as theirs, within } from '@yaks/workerd/defects'
 import { logoDoor } from './catalog.ts'
 import { tallying } from '@yaks/workerd/hops'
 import type { Env } from './env.ts'
@@ -2028,6 +2029,9 @@ let brokered = async () => {
     tags: {} as Record<string, string>,
     approved: '',
     forgot: [] as string[],
+    // Whether Nango refuses to start a session, as it does for an
+    // integration it has no configuration of.
+    refuses: false,
   }
   let real = globalThis.fetch
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -2035,6 +2039,11 @@ let brokered = async () => {
     let u = new URL(r.url)
     if (u.host != 'api.nango.dev') return real(r)
     if (r.method == 'POST' && u.pathname == '/connect/sessions') {
+      if (nango.refuses) {
+        return Response.json({ error: { code: 'invalid_body' } }, {
+          status: 400,
+        })
+      }
       nango.tags = (await r.json()).tags
       return Response.json({
         data: { connect_link: 'https://connect.nango.dev/?session_token=s' },
@@ -2092,6 +2101,16 @@ let brokered = async () => {
     [Symbol.dispose]: () => (globalThis.fetch = real),
   }
 }
+
+test("a sign-in Nango won't start is said plainly, and is reported as ours", async () => {
+  using s = await brokered()
+  s.nango.refuses = true
+  assertEquals(await s.post({ do: 'add', integration: 'gmail' }), {
+    say: 'The sign-in could not start. We’ve been told and are fixing it.',
+    no: true,
+  })
+  assertEquals(theirs(new BrokerError(400, 'Nango refused')), false)
+})
 
 test("a Gmail connect approved at Nango by an account not the beginner's attaches nothing until that account confirms", async () => {
   using s = await brokered()

@@ -157,7 +157,7 @@ export let bindConnections = (
   graph: Pick<Client, 'watch' | 'mutate'>,
   win:
     & Pick<Window, 'location' | 'history' | 'addEventListener'>
-    & Partial<Pick<Window, 'removeEventListener'>> = globalThis,
+    & Partial<Pick<Window, 'removeEventListener' | 'open'>> = globalThis,
 ): () => void => {
   let view = JSON.parse(root.dataset.connectionsView!) as ConnectionsView
   overlays(root.ownerDocument)
@@ -271,9 +271,10 @@ export let bindConnections = (
     draw()
   }
   // A press of one of the page's buttons, the fields its form sent: what
-  // the page says of it, or, for a sign-in, the person sent to the service.
-  // What the door refuses is thrown as what the page says.
-  let press = async (body: FormData): Promise<string> => {
+  // the page says of it, or, for a sign-in, the person sent to the service,
+  // in `tab` where it leaves in a tab of its own. What the door refuses is
+  // thrown as what the page says.
+  let press = async (body: FormData, tab?: Window): Promise<string> => {
     let answer: Bundle[]
     try {
       answer = await graph.mutate([{
@@ -297,7 +298,7 @@ export let bindConnections = (
         acted.say ?? 'The connection could not be changed. Try again.',
       )
     }
-    if (acted?.go) win.location.assign(acted.go)
+    if (acted?.go) (tab ?? win).location.assign(acted.go)
     return acted?.say ?? ''
   }
   let here = () => new URL(win.location.href)
@@ -374,12 +375,18 @@ export let bindConnections = (
     let by = event.submitter as HTMLButtonElement | null
     let target = by?.getAttribute('formtarget') ?? form.getAttribute('target')
     let to = new URL(form.getAttribute('action') ?? '', win.location.href)
+    let apart = target == '_blank'
     if (
       form.method != 'post' || form.enctype == 'multipart/form-data' ||
-      (target && target != '_self') ||
+      (target && target != '_self' && !apart) ||
       to.pathname != win.location.pathname
     ) return
     event.preventDefault()
+    // A sign-in that leaves in a tab of its own has the tab opened now, while
+    // the press still allows it, and sent on once the door answers; a refusal
+    // closes it and is said here, beside the button.
+    let tab = apart ? win.open?.('', '_blank') ?? undefined : undefined
+    if (tab) tab.opener = null
     let body = new FormData(form, by)
     // A form an item's menu sends may be out of sight: what came of it is said
     // at the head of the dialog it is in, where that is open and has one, or
@@ -393,8 +400,9 @@ export let bindConnections = (
     tell(said, '')
     by?.setAttribute('aria-busy', 'true')
     try {
-      tell(said, await press(body))
+      tell(said, await press(body, tab))
     } catch (error) {
+      tab?.close()
       let words = error instanceof CallError ? error.message : actionFailure(
         error,
         'The connection could not be changed. Try again.',

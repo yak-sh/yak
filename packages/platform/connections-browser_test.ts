@@ -312,6 +312,78 @@ test('a refusal is said where the press was made, and a sign-in goes to the serv
   equal(away.went, ['https://service.test/authorize'])
 })
 
+test('a sign-in that leaves in a tab of its own opens it at the press, and a refusal closes it and is said beside the button', async () => {
+  let mailbox = {
+    ...shown('mailbox', 'needed'),
+    face: { ...face('mailbox', 'Gmail mailbox'), broker: 'nango' },
+    keyed: false,
+  }
+  let c = connections({ list: [mailbox] })
+  let refused = () =>
+    Promise.reject(
+      new WriteRefused([], {
+        error: 'arguments',
+        message: 'The sign-in could not start.',
+      } as never),
+    )
+  let gone = (b: Bundle[]) =>
+    Promise.resolve([
+      actedRow(b[0].entity.eid, { go: 'https://connect.nango.test/' }),
+    ])
+  // Connect pressed in the open dialog, as a browser sends it, with a tab
+  // the page may open while the press allows it.
+  let connect = async (answer: (b: Bundle[]) => Promise<Bundle[]>) => {
+    let b = bound({ c, answer, at: '#mailbox' })
+    let tab = { went: [] as string[], closed: false, opener: {} as unknown }
+    Object.assign(b.win, {
+      open: () => ({
+        location: { assign: (to: string) => tab.went.push(to) },
+        close: () => (tab.closed = true),
+        set opener(to: unknown) {
+          tab.opener = to
+        },
+      }),
+    })
+    let by = b.root.querySelector(
+      'dialog .Modal_Body:not([hidden]) button[name=do][value=signin]',
+    )!
+    let form = by.closest('form')!
+    equal(form.getAttribute('target'), '_blank')
+    Object.assign(form, { method: 'post' })
+    let native = globalThis.FormData
+    globalThis.FormData = class extends native {
+      constructor() {
+        super()
+        this.set('do', 'signin')
+      }
+    } as typeof FormData
+    let submit = new (b.root.ownerDocument.defaultView!.Event)('submit', {
+      bubbles: true,
+      cancelable: true,
+    })
+    try {
+      form.dispatchEvent(Object.assign(submit, { submitter: by }))
+    } finally {
+      globalThis.FormData = native
+    }
+    await new Promise((done) => setTimeout(done))
+    let said = form.closest('.Modal_Body')!
+      .querySelector('[data-error-text]')?.textContent ?? ''
+    return { tab, went: b.went, said, prevented: submit.defaultPrevented }
+  }
+  let left = await connect(gone)
+  equal(left.prevented, true)
+  equal(left.tab, {
+    went: ['https://connect.nango.test/'],
+    closed: false,
+    opener: null,
+  })
+  equal(left.went, [])
+  let no = await connect(refused)
+  equal([no.tab.went, no.tab.closed], [[], true])
+  equal(no.said, 'The sign-in could not start.')
+})
+
 test('a refusal of a press from a menu is said where the person is looking, and stays until dismissed', async () => {
   let refused = (b: Bundle[]) =>
     Promise.reject(

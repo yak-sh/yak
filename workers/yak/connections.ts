@@ -65,6 +65,7 @@ import {
   begin,
   bindingOf,
   borrowed,
+  BrokerError,
   carry,
   catalogued,
   chatConnections,
@@ -1872,7 +1873,13 @@ export let connecting = async (
   } catch (e) {
     if (e instanceof CallError) return no(e.message)
     caught(e, { request: 'POST /manage/connections' })
-    return no('The connection could not be changed. Try again.')
+    // A broker that would not start a sign-in is ours to set up, and pressing
+    // again asks it the same.
+    return no(
+      e instanceof BrokerError && e.answered < 500 && e.answered != 429
+        ? 'The sign-in could not start. We’ve been told and are fixing it.'
+        : 'The connection could not be changed. Try again.',
+    )
   }
 }
 

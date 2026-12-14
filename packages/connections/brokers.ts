@@ -27,18 +27,20 @@ export type Grant = {
   account?: string
 }
 
-/** A broker's refusal. `refused` is the broker saying the grant is gone or
- * revoked, which means connect again; anything else is a failure on the wire
- * or of our own key. */
+/** A broker's refusal, `answered` the status it answered us with: ours to
+ * fix, never the caller's (so not named `status`, which says what we answer
+ * with, @yaks/tracker `refused`). `refused` is the broker saying the grant is
+ * gone or revoked, which means connect again; anything else is a failure on
+ * the wire or of our own key. */
 export class BrokerError extends Error {
-  status: number
+  answered: number
   refused: boolean
-  constructor(status: number, message: string) {
+  constructor(answered: number, message: string) {
     super(message)
     this.name = 'BrokerError'
-    this.status = status
-    this.refused = status >= 400 && status < 500 &&
-      ![401, 403, 429].includes(status)
+    this.answered = answered
+    this.refused = answered >= 400 && answered < 500 &&
+      ![401, 403, 429].includes(answered)
   }
 }
 
@@ -329,7 +331,7 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
         await ask(at)
         return
       } catch (e) {
-        if (!(e instanceof BrokerError && e.status == 404)) throw e
+        if (!(e instanceof BrokerError && e.answered == 404)) throw e
       }
       // A sign-in goes through Nango's own app with the service; a client
       // of the person's own, or a key, is given when they connect.
@@ -441,7 +443,7 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
           method: 'DELETE',
         })
       } catch (e) {
-        if (!(e instanceof BrokerError && e.status == 404)) throw e
+        if (!(e instanceof BrokerError && e.answered == 404)) throw e
       }
     },
   }
