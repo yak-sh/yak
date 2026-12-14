@@ -3,7 +3,7 @@ import type { Binding } from '@yaks/cloudflare-mail'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
-import { directoryOf, META } from './directory.ts'
+import { directoryOf, META, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { conversationOf } from './operator-host.ts'
@@ -266,11 +266,29 @@ let secondText = texts.splice(0)
 await texting(ABROAD, SAY)
 // A number the platform is retiring still hears replies, and signs nobody up.
 await texting(BO, SAY, 'bo-1', '+18665550111')
+// A number yaks.app holds is a space's or an app's line: what it texts the
+// platform's number answers the platform's own text, and signs nobody up.
+let HELD = '+12695550199'
+await stamp(env, {
+  entities: [{
+    entity: { eid: crypto.randomUUID() },
+    phone_line: {
+      number: HELD,
+      via: 'telnyx',
+      space: (await dir.space(META.space))!.eid,
+    },
+  }],
+})
+await texting(HELD, SAY, 'held-1')
 
 test('a stranger who texts is left unread until signing up by text is switched on, and a number abroad, or a text to a number the platform does not send from, signs nobody up', async () => {
   assertEquals([unread.person ?? null, unread.texts], [null, 0])
   assertEquals(await dir.phoned(ABROAD), null)
   assertEquals(await dir.phoned(BO), null)
+})
+
+test('a text from a number yaks.app holds signs nobody up', async () => {
+  assertEquals(await dir.phoned(HELD), null)
 })
 
 test('a text from a number nobody wears makes a person wearing it, their consent in their words, and their own space', () => {

@@ -147,13 +147,15 @@ export let signsUp = (text: string, known: boolean, stopped: boolean) =>
  * the app's number and kept beside it, before the app's code or any Operator
  * sees it. Any other text from a number the app does not know, or one that
  * asks to JOIN something by name, goes on to sign-up (operator-signup.ts),
- * unless the number said STOP.
+ * unless the number said STOP. One nothing may answer, the platform's own
+ * text (operator-texts.ts `arrived`), is only kept.
  */
 export let appArrived = async (
   env: Env,
   to: { space: Space; app: App },
   arrival: Arrival,
   sender?: string,
+  answered = true,
 ) => {
   let graph = metaOf(appStore(env.STORE, to.space, to.app, env), KERNEL)
   let from = arrival.from
@@ -191,6 +193,7 @@ export let appArrived = async (
       stopped,
     ),
   ], KERNEL)
+  if (!answered) return
   if (!word) {
     if (!signsUp(arrival.text, people.length > 0, stopped)) return
     // A stranger, or anyone asking to join, is signing up (the Operator's

@@ -121,14 +121,19 @@ let guarded = (
 
 /** Whether `number` is the platform's own: the one it sends from, or one it
  * is retiring (`PHONE_SENDER`'s `retiring`), which still answers what is
- * texted to it. */
+ * texted to it. Where no phone is chosen, no number is. */
 export let platformAt = async (
   env: Env,
   number: string,
   platform?: Phone,
-) =>
-  !!env.PHONE_SENDER?.retiring?.includes(number) ||
-  number == await (platform ?? await phoneOf(env)).from()
+) => {
+  let sender = env.PHONE_SENDER
+  if (sender?.retiring?.includes(number) || sender?.number == number) {
+    return true
+  }
+  let phone = platform ?? await phoneAt(env)
+  return !!phone && number == await phone.from()
+}
 
 /** {@link phoneAt}, which a text cannot go without. */
 export let phoneOf = async (env: Env, chosen?: Transport): Promise<Phone> => {

@@ -237,6 +237,9 @@ let signedUp = async (env: Env, arrival: Arrival, person?: string) => {
   if (env.TEXT_SIGNUP != 'on' || arrival.rcs || !number) return null
   if (!arrival.text.trim()) return null
   if (arrival.to != await (await phoneOf(env)).from()) return null
+  // A number yaks.app holds is a space's or an app's line, never a person:
+  // what it sends the platform is an answer to the platform's own text.
+  if (await directoryOf(env.STORE).heldLine(number)) return null
   let { textedIn } = await import('./identity.ts')
   return (await textedIn(env, number, arrival.text.trim(), arrival.at, person))
     .person
@@ -251,7 +254,10 @@ let signedUp = async (env: Env, arrival: Arrival, person?: string) => {
  * their space's Operator, which answers by text. A text from a number
  * nobody with a space wears signs its sender up when that is switched on
  * (`signedUp`), and is not read otherwise. Neither is a text a number sent
- * itself (@yaks/phone `echo`), which an answer would only repeat.
+ * itself (@yaks/phone `echo`), which an answer would only repeat, nor one
+ * the platform's own number sent to a number yaks.app holds (a sign-in code,
+ * an alert): an app keeps it, and nothing answers it, since the answer would
+ * go back to the platform's number and sign the line up as a person.
  */
 export let arrived = async (
   env: Env,
@@ -261,15 +267,18 @@ export let arrived = async (
   let dir = directoryOf(env.STORE)
   let held = arrival.rcs ? null : await dir.heldLine(arrival.to)
   if (held && (held.line.trashed || held.space.trashed)) return
+  let platform = !arrival.rcs && await platformAt(env, arrival.from)
   if (held?.line.pool) {
+    if (platform) return
     let { poolArrived } = await import('./text-pool.ts')
     return await poolArrived(env, arrival)
   }
   let line = arrival.rcs ? null : await dir.lined(arrival.to)
   if (line) {
     let { appArrived } = await import('./app-texts.ts')
-    return await appArrived(env, line, arrival)
+    return await appArrived(env, line, arrival, undefined, !platform)
   }
+  if (platform) return
   let own = await dir.textSpace(arrival.to)
   if (own) {
     let { spaceArrived } = await import('./operator-signup.ts')
