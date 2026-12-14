@@ -508,7 +508,10 @@ A space can hold phone numbers of its own: `number_find` lists numbers and their
 prices (local ones by area code, state and city, or near the person; toll-free
 ones on request), `number_buy` buys the one the person chooses from the space's
 budget, and `number_assign` puts it on the space, where its Operator texts from
-it, or on one of its apps. Only an owner may buy, assign, verify or release one.
+it, or on one of its apps. On the space, a member who writes there texts the
+Operator as themselves, and anyone else is answered by the space's guest helper,
+with only their own permissions. Only an owner may buy, assign, verify or
+release one.
 
 A number costs the provider's charge up front, rounded up to the cent, and the
 provider's monthly charge plus $1 each month: a voip.ms number with a $1.10
