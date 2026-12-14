@@ -162,6 +162,8 @@ let connectionPage = (open?: string) =>
         apps: [],
         saving: '',
         failed: '',
+        mailbox: null,
+        mailable: false,
         instructions: '',
       }],
       services: [],

@@ -83,16 +83,6 @@ let listing = (name: string, more: Partial<Listing> = {}): Listing => ({
 })
 
 let built: Integration[] = [
-  // A space's own mailbox signs in through the same listing, and is never
-  // offered or stood in for it.
-  {
-    name: 'gmail-mailbox',
-    title: 'Gmail mailbox',
-    hosts: ['gmail.googleapis.com'],
-    broker: { name: 'nango', integration: 'google-mail' },
-    reserved: true,
-    built: true,
-  },
   {
     name: 'gmail',
     title: 'Gmail',

@@ -44,6 +44,8 @@ export let shown = (
   saving: '',
   instructions: '',
   failed: '',
+  mailbox: null,
+  mailable: false,
 })
 
 export let offered = (name: string): Offered => ({

@@ -30,7 +30,6 @@ export { type Field, fieldsOf, KEY }
 import anthropic from './anthropic.json' with { type: 'json' }
 import canva from './canva.json' with { type: 'json' }
 import gmail from './gmail.json' with { type: 'json' }
-import gmailMailbox from './gmail-mailbox.json' with { type: 'json' }
 import discord from './discord.json' with { type: 'json' }
 import discordAccount from './discord-account.json' with { type: 'json' }
 import discordBot from './discord-bot.json' with { type: 'json' }
@@ -135,10 +134,6 @@ export type Integration = {
     integration: string
     managed?: boolean
   }
-  /** kept for its space's own service, as a space's Gmail mailbox is: never
-   * attached to an app or called through, and connected only as the account
-   * that service names */
-  reserved?: boolean
   /** the API hosts its credential may be sent to, and no others */
   hosts: string[]
   /** A credential was saved through this custom integration. */
@@ -196,7 +191,6 @@ let SEEDS: Integration[] = [
   elevenlabs,
   { ...facebook, connects: 'signin' as const },
   gmail,
-  gmailMailbox,
   googleCalendar,
   googleDrive,
   googleSearchConsole,
@@ -285,7 +279,7 @@ export let standIn = <I extends Integration>(
 ): I | undefined =>
   built.find((i) => i.built && i.name == name) ??
     built.find((i) =>
-      i.built && !i.reserved && i.broker?.integration == name &&
+      i.built && i.broker?.integration == name &&
       (!broker || i.broker.name == broker)
     )
 
@@ -338,7 +332,6 @@ let CARRIED = [
   'example',
   'mcp',
   'testing',
-  'reserved',
 ] satisfies (keyof Integration)[]
 let CATALOGUED = [
   ...CARRIED.map((p) => `${INTEGRATION}.${p}`),

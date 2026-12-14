@@ -41,7 +41,8 @@ import { meta } from './speaks.ts'
 
 /** The integrations a person's calendar, mail and files connect through. */
 export let CALENDAR = 'google-calendar'
-export let GMAIL = 'gmail'
+import { GMAIL } from '@yaks/mail/gmail'
+export { GMAIL }
 export let DRIVE = 'google-drive'
 
 /** The Gmail scopes that change mail, drafting and labelling it; any one in

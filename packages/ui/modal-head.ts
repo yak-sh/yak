@@ -11,7 +11,7 @@ export let headStyle = {
 }
 export let titleStyle = {
   minWidth: '0',
-  margin: '0',
+  marginBlock: '0',
   whiteSpace: 'normal',
   overflowWrap: 'anywhere',
 }

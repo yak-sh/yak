@@ -667,12 +667,6 @@ let asked = async (
     )
   }
   let u = { binding, direct: !!a.direct, each: a.each, separate: a.separate }
-  if (a.app && i?.reserved) {
-    throw new CallError(
-      'connection',
-      `${name} is reserved for its space service`,
-    )
-  }
   // Said again of one that stands, it is its owner's change to make.
   let retold = [
     ...i && Object.keys(about).length ? await set(read, a) : [],
@@ -996,12 +990,6 @@ export let attach = async (
   }
   let integration = String(grant.integration)
   let i = await known(read, integration)
-  if (i?.reserved) {
-    throw new CallError(
-      'connection',
-      `${integration} is reserved for its space service`,
-    )
-  }
   let uses = await appUses(read, { app: a.app, integration })
   let current = uses.find((m) => m.connection.entity.eid == a.connection)?.link
   let selected = a.binding == null ? undefined : boundAs(uses, a.binding)
@@ -1707,12 +1695,6 @@ export let settle = async (
   }
   let grant = await broker.grant(integration, found.id)
   let account = await grantAccount(c, i, grant)
-  // A space's own service connects only as the account it named: any other
-  // account's grant is let go, never held for that account to confirm.
-  if (i.reserved && account && account != found.began) {
-    await broker.forget(integration, found.id)
-    return []
-  }
   if (!account || account != found.began) {
     if (found.id == waiting?.id && !account) return []
     if (waiting && found.id != waiting.id) {

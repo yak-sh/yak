@@ -94,7 +94,7 @@ on an app's mailbox, never on a person's own: "check my email" with no app named
 means the person's own email account, which is somewhere else entirely.
 
 **The platform sets `mail.from`.** Leave `mail: {}` empty. The app sends from
-its own address, or from the primary address of its connected Gmail mailbox. Set
+its own address, or from the primary address of the space's Gmail mailbox. Set
 `mail.name` to include a display name. An app with a domain that sends mail may
 name one of its addresses there as `mail.from` (`hello@example.org`); any other
 `mail.from` is replaced by the app's own address.
@@ -108,13 +108,19 @@ Each email goes to one recipient. There is no cc or bcc: a note to forty people
 is forty emails, one entity each, which also makes "who was sent it, and when" a
 query afterwards.
 
-## Google Workspace mailboxes
+## A space's Gmail mailbox
 
-A space owner can choose a dedicated Gmail account and a receiving app with
-`space_gmail_mailbox(space, app, address)`. The owner then presses **Connect**
-on the space's **Connections** page and signs in as that account, through the
-same Google sign-in as any Gmail connection; nothing is set up first. Gmail
-handles delivery on the domain's existing mail records.
+A space can send and receive its mail as one of its Gmail accounts, such as a
+Google Workspace address. An owner connects Gmail on the space's **Connections**
+page, signed in as that account, and presses **Use as mailbox** on its card,
+which then says it is the space's mailbox. Mail to it arrives in the space's
+home app, or its first app. Nothing is set up first, and Gmail handles delivery
+on the domain's existing mail records.
+
+`space_gmail_mailbox(space, app, address)` chooses the account and receiving app
+by address, before or after it is connected. One not yet connected waits on the
+Connections page for an owner to press **Connect** and sign in as that address;
+only that address becomes the mailbox.
 
 After the first successful poll, the receiving app and every member's Operator
 send through Gmail. The primary account is the default sender. A space owner can

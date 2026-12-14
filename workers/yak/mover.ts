@@ -87,6 +87,7 @@ import {
 } from '@yaks/platform/directory-index-move'
 import { checkNewcomerRule } from './check-newcomer-move.ts'
 import { releaserRule } from './releaser-move.ts'
+import { gmailMailboxRule } from './gmail-mailbox-move.ts'
 export type MoveContext = { store: string; app?: string; space?: string }
 
 export type Rule = {
@@ -231,6 +232,7 @@ export let RULES: Rule[] = [
   draftRule,
   checkNewcomerRule,
   releaserRule,
+  gmailMailboxRule,
   {
     ...directoryIndexMove,
     stores: [PLATFORM_STORE],

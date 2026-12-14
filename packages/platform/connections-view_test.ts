@@ -232,3 +232,51 @@ test('an inspected page’s card menus only open their items', () => {
     'Open: /inspect/ada?detail=weather',
   ])
 })
+
+test('every connection card says which account it is and whose, and which is the space’s mailbox', () => {
+  let gmail = (eid: string, over: Partial<ReturnType<typeof shown>>) => ({
+    ...shown('gmail'),
+    eid,
+    keyed: false,
+    ...over,
+  })
+  let root = page(
+    {
+      ...connectionsViewOf(),
+      space: { eid: SPACE, slug: 'grove', title: 'Grove' },
+    },
+    connections({
+      list: [
+        gmail('box', {
+          status: 'needed',
+          mailbox: { address: 'menno@grove.test', ready: false, app: 'Home' },
+        }),
+        gmail('office', {
+          account: 'office@grove.test',
+          mailbox: { address: 'office@grove.test', ready: true, app: 'Home' },
+        }),
+        gmail('mine', { own: true, account: 'ada@mail.test', mailable: false }),
+        gmail('old', { mailable: false }),
+        shown('weather'),
+      ],
+    }),
+  )
+  let card = (eid: string) =>
+    [...root.querySelectorAll('.Card-button')].find((c) =>
+      c.getAttribute('href')?.endsWith(encodeURIComponent(eid))
+    )!
+  let lines = (eid: string) =>
+    [...card(eid).querySelectorAll('.Card_Sub')].map((p) => p.textContent)
+  equal(lines('box'), [
+    'Waiting for menno@grove.test · Grove’s',
+    'Chosen as Grove’s mailbox. Connect it so the Operator and apps can send and receive email as menno@grove.test.',
+  ])
+  equal(lines('office')[0], 'office@grove.test · Grove’s')
+  equal(
+    lines('office')[1],
+    'Grove’s mailbox: the Operator and apps send and receive email as this address.',
+  )
+  equal(lines('mine')[0], 'ada@mail.test · Yours')
+  equal(lines('old')[0], 'Grove’s · sign in again to show which account')
+  equal(lines('weather')[0], 'Grove’s')
+})

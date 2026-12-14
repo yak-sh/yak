@@ -11,7 +11,7 @@ import { fromBase64url, toBase64url } from '@yaks/fp'
 import { mailboxId, mailboxQuery } from '@yaks/platform/gmail-mailbox'
 import { line } from '@yaks/query'
 import { counting } from '../../packages/d1/testing.ts'
-import { connecting } from './connections.ts'
+import { connecting, connectionsOf } from './connections.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { rfc822 } from './probe.ts'
@@ -185,6 +185,8 @@ let connected = async () => {
     'https://connect.nango.dev/test',
   )
   assertEquals(signIn?.end_user_email, primary)
+  let waiting = await tool('space_gmail_mailbox', { space: slug })
+  assertStringIncludes(waiting.text, `Connect ${primary}`)
   granted = true
   let at = Date.now()
   let tick = async () => {
@@ -194,11 +196,6 @@ let connected = async () => {
     }], KERNEL)
     await k.settled()
   }
-  settledAs = 'other@workspace.example'
-  await tick()
-  let waiting = await tool('space_gmail_mailbox', { space: slug })
-  assertStringIncludes(waiting.text, `Connect ${primary}`)
-  settledAs = primary
   await tick()
   let status = await tool('space_gmail_mailbox', { space: slug })
   assertStringIncludes(status.text!, 'Receiving mail since')
@@ -486,4 +483,55 @@ test('a Gmail reply is filed and reaches the member whose Operator wrote', async
   )
   assertEquals(told.length, 1)
   assertEquals(await operator.g.read(line`.notification.to=${m.person}&*`), [])
+})
+
+test('the Connections page stops using a Gmail account as the mailbox, and chooses it again', async () => {
+  await using m = await connected()
+  let { env, space, slug, person, primary, tool } = m
+  let [row] = await meta(env).query(mailboxQuery(space.eid), { trusted: true })
+  let chosen = (row.gmail_mailbox as { connection: string }).connection
+  let press = async (act: string) => {
+    let form = new FormData()
+    form.set('do', act)
+    form.set('connection', chosen)
+    return await connecting(
+      new Request(`https://yaks.app/manage/${slug}/connections`),
+      env,
+      space,
+      { person, role: 'owner' },
+      form,
+    )
+  }
+  let page = async () =>
+    (await connectionsOf(env, space, person)).list
+      .find((c) => c.eid == chosen)!
+  assertEquals((await page()).mailbox?.ready, true)
+  await press('unmailbox')
+  assertStringIncludes(
+    (await tool('space_gmail_mailbox', {})).text!,
+    'no Gmail mailbox',
+  )
+  assertEquals((await page()).mailbox, null)
+  assertEquals((await page()).mailable, true)
+  assertEquals(
+    await press('mailbox'),
+    {
+      say: `Workspace Mail’s mail now comes and goes as ${primary}.`,
+      no: false,
+    },
+  )
+  assertEquals((await page()).mailbox, {
+    address: primary,
+    ready: true,
+    app: 'Office',
+  })
+  // Chosen by address, the account already connected is the mailbox.
+  await tool('space_gmail_mailbox', { address: primary, app: 'office' })
+  let [again] = await meta(env).query(mailboxQuery(space.eid), {
+    trusted: true,
+  })
+  assertEquals(
+    (again.gmail_mailbox as { connection: string }).connection,
+    chosen,
+  )
 })

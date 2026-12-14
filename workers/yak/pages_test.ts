@@ -218,6 +218,8 @@ test('connections: the space’s ask of each person offers nothing to connect, a
           saving: '',
           instructions: '',
           failed: '',
+          mailbox: null,
+          mailable: false,
         }],
         services: [],
         built: [],
@@ -266,6 +268,8 @@ test('connections: first a grid of cards, theirs on their own space and then the
     saving: '',
     instructions: '',
     failed: '',
+    mailbox: null,
+    mailable: false,
   })
   let drawn = (enable?: string[], own = true, open?: string) =>
     desk({
@@ -410,6 +414,8 @@ let added = (status: 'needed' | 'connected', listed = false) => ({
   saving: '',
   instructions: '',
   failed: '',
+  mailbox: null,
+  mailable: false,
 })
 let listing = (
   status: 'needed' | 'connected',
@@ -907,7 +913,12 @@ test('an OAuth card opens its dialog for maintenance or a needed reconnect', asy
   assertEquals(keyed.button(keyed.dialog), null)
   for (let { tile } of [full, short, broken, keyed, needed]) {
     assertEquals(tile.querySelector('button, form, summary, a, input'), null)
-    assert(tile.querySelectorAll('.Card_Sub').length <= 1)
+    // Whose account it is, then one line.
+    assertEquals(
+      tile.querySelector('.Connection_Account')?.textContent,
+      'Yak Barn · Ada Studio’s',
+    )
+    assert(tile.querySelectorAll('.Card_Sub').length <= 2)
   }
 })
 

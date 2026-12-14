@@ -66,16 +66,24 @@
   font-weight: 800;
   line-height: 1.3;
 }
+/* A status that wraps under the title starts its line without the dot
+   between them: the status reaches back over the dot's room, which the
+   title holds for it on one line and the name clips at a line's start. */
 .Card_Name {
+  --card-sep: calc(0.5em + 0.5rem);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.5rem;
   min-width: 0;
+  overflow-x: clip;
   overflow-wrap: anywhere;
 }
 .Card_Name > .Card_Title {
   flex: 0 1 auto;
+}
+.Card_Name > .Card_Title:has(+ .Card_Status) {
+  margin-inline-end: var(--card-sep);
 }
 .Card_Status {
   display: inline-flex;
@@ -83,8 +91,14 @@
   gap: 0.5rem;
   min-width: 0;
 }
+.Card_Name > .Card_Status {
+  margin-inline-start: calc(-1 * var(--card-sep));
+}
 .Card_Sep {
+  flex: none;
+  width: 0.5em;
   color: var(--dim);
+  text-align: center;
 }
 .Card_Link {
   color: inherit;

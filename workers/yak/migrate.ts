@@ -373,6 +373,8 @@ export let BOUNDARIES = [
   'yak/store/trial-comp/1',
   // Every message between friends says when it was sent (mover.ts, T-5735).
   'yak/store/knock-at/1',
+  // A space's mailbox is one of its Gmail connections (gmail-mailbox-move.ts).
+  'yak/store/gmail-mailbox-connection/1',
 ]
 
 /** The column the interruption contract emptied before `attempt.state` and

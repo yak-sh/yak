@@ -9,6 +9,12 @@ import {
 import { type Built, line, sub } from '@yaks/query'
 import { decodedPath } from './request-path.ts'
 import { CallError } from '@yaks/tools/errors'
+import { GMAIL } from '@yaks/mail/gmail'
+import {
+  gmailMailboxOf,
+  mailboxQuery,
+  mailboxReady,
+} from '@yaks/platform/gmail-mailbox'
 import { friendPermissions } from '@yaks/platform/app-friends'
 import {
   type Borrowed,
@@ -163,7 +169,6 @@ import {
   instructionsOf,
   offersOf,
 } from './catalog.ts'
-import { GMAIL_MAILBOX } from '@yaks/mail/gmail'
 
 /** Where a service sends a person back after they sign in there. */
 export let CALLBACK = '/connections/callback'
@@ -658,6 +663,10 @@ export let connectionsAsked = async (
       // The MCP servers the person keeps, of which the page shows those in
       // this space (@yaks/connections/mcp `reachedIn`).
       servers ? mcpRows(read, person) : { servers: [], permissions: [] },
+      // Which of its Gmail connections the space chose as its mailbox.
+      read(
+        by ? line`.gmail_mailbox.space${sub(by)}&*` : mailboxQuery(await eid),
+      ),
     ],
   )
 }
@@ -692,11 +701,21 @@ export let connectionsOf = async (
   let read = readOn(dir)
   let month = monthOf(Date.now())
   // Only what those answers name outside this space is asked after.
-  let [here, walked, ahead, listing, theirs, built, byName, own, mcpRead] =
-    reached(
-      'connections_read',
-      await connectionsAsked(env, space, person, { ...at, dir }),
-    )
+  let [
+    here,
+    walked,
+    ahead,
+    listing,
+    theirs,
+    built,
+    byName,
+    own,
+    mcpRead,
+    boxes,
+  ] = reached(
+    'connections_read',
+    await connectionsAsked(env, space, person, { ...at, dir }),
+  )
   // A service a built integration stands in for is added as that one.
   let wanted = at.add && standIn(built, at.add, BROKER) || byName
   let mcp = at.mcp?.(mcpRead)
@@ -849,6 +868,9 @@ export let connectionsOf = async (
         : names.get(owners[app]) ?? 'another space',
     }
   }
+  let box = gmailMailboxOf(
+    boxes.find((b) => gmailMailboxOf(b)?.space == here.eid),
+  )
   let shown = await Promise.all(
     all.filter((b) => b[CONNECTION]).map(async (b): Promise<Shown> => {
       let c = comp(b, CONNECTION)
@@ -889,6 +911,15 @@ export let connectionsOf = async (
                 : 'the key could not be saved'),
           )
           : '',
+        mailbox: box?.connection == b.entity.eid
+          ? {
+            address: box.address,
+            ready: mailboxReady(box, c),
+            app: named.get(box.app) ?? '',
+          }
+          : null,
+        mailable: c.owner == here.eid && c.integration == GMAIL &&
+          c.status == 'connected' && !!c.account,
       }
     }),
   )
@@ -1440,22 +1471,11 @@ let signingIn = async (
   again = false,
   binding?: string,
 ): Promise<Response> => {
-  let expected: string | undefined
-  if (
-    typeof connection == 'string' && integrationOf(
-        (await c.graph.read(line`.entity.eid=${connection}&.connection`))[0],
-      ) == GMAIL_MAILBOX
-  ) {
-    let { mailboxFor } = await import('./gmail-mailbox.ts')
-    let box = await mailboxFor(env, space.eid)
-    if (!box || box.connection != connection) {
-      throw new CallError(
-        'connection',
-        'Choose the space’s Gmail mailbox first.',
-      )
-    }
-    expected = box.address
-  }
+  // The space's mailbox signs in as the address the space chose for it.
+  let box = typeof connection == 'string'
+    ? await (await import('./gmail-mailbox.ts')).mailboxFor(env, space.eid)
+    : undefined
+  let expected = box?.connection == connection ? box.address : undefined
   let { url: to, attempt } = await begin(
     c,
     connection,
@@ -1805,8 +1825,23 @@ export let connecting = async (
         no: false,
       }
     }
+    if (act == 'mailbox' || act == 'unmailbox') {
+      let { chooseMailbox } = await import('./gmail-mailbox.ts')
+      return await chooseMailbox(
+        env,
+        dirOf(env),
+        space,
+        act == 'mailbox' ? eid : undefined,
+      )
+    }
     if (act == 'disconnect') {
-      return { say: await ended(env, eid), no: false }
+      // A mailbox whose account is disconnected is no longer the mailbox.
+      let { chooseMailbox, mailboxFor } = await import('./gmail-mailbox.ts')
+      let say = await ended(env, eid)
+      if ((await mailboxFor(env, space.eid))?.connection == eid) {
+        await chooseMailbox(env, dirOf(env), space)
+      }
+      return { say, no: false }
     }
     let integration = integrationOf(b)
     let signing = act == 'signin' || act == 'reconnect'

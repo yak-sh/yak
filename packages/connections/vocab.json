@@ -252,11 +252,6 @@
           ],
           "description": "how the service signs the webhooks it sends (@yaks/hook's Scheme)"
         },
-        "reserved": {
-          "$id": "urn:uuid:b57d072e-31e1-449e-b5c9-01746250e044",
-          "type": "boolean",
-          "description": "kept for its space's own service, as a space's Gmail mailbox is: never attached to an app or called through, and connected only as the account that service names"
-        },
         "testing": {
           "$id": "urn:uuid:a0c68929-fef4-4552-8fa6-e03e1f339e98",
           "type": "boolean",

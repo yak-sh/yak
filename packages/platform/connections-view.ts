@@ -362,6 +362,9 @@ let acting = (
 let pressed = (a: Action, quiet = true) =>
   h(Button, { mod: !quiet && 'go', ...actionProps(a) }, a.label)
 
+// The acts that sign in at the service.
+let SIGNING = ['signin', 'reconnect']
+
 // Whether a sign-in leaves for its service in a tab of its own.
 let away = (face: Pick<Face, 'broker'>) =>
   face.broker ? { target: '_blank' } : {}
@@ -376,6 +379,12 @@ export let connectionActions = (
   let is = standing(c)
   return {
     open: { label: 'Open', href: open },
+    mailbox: c.mailable && !c.mailbox?.ready
+      ? acting(key, 'mailbox', 'Use as mailbox')
+      : undefined,
+    unmailbox: c.mailbox
+      ? acting(key, 'unmailbox', 'Stop using as mailbox')
+      : undefined,
     signin: is.connecting ? acting(key, 'signin', 'Connect') : undefined,
     reconnect: is.again
       ? acting(key, 'reconnect', is.needs ? 'Reconnect' : 'Sign in again')
@@ -459,6 +468,7 @@ let connection = (
   env: Host,
   actions: Actions,
   menu: string,
+  space = 'the space',
 ) => {
   let is = standing(c)
   let { ask } = is
@@ -485,10 +495,36 @@ let connection = (
         id: a.submits,
         class: 'Card_Form',
         hidden: !shown || undefined,
-        ...a.sends?.[1] == 'disconnect' ? {} : away(c.face),
+        // Only a sign-in leaves for the service.
+        ...SIGNING.includes(a.sends?.[1] ?? '') ? away(c.face) : {},
       })
       : null
-  let { signin, reconnect, disconnect } = actions
+  let { signin, reconnect, disconnect, mailbox, unmailbox } = actions
+  let as = c.title || c.account
+  let mailing = c.mailbox || mailbox
+    ? h(
+      Section,
+      { className: 'Connection_Section', 'aria-labelledby': id('mailbox') },
+      h(
+        Section.Title,
+        { as: 'h3', id: id('mailbox') },
+        `${space}’s mailbox`,
+      ),
+      h(
+        Section.Sub,
+        null,
+        c.mailbox?.ready
+          ? `Letters from ${space}’s Operator and apps are sent from ${c.mailbox.address}, and email to it arrives in ${
+            c.mailbox.app || 'the space'
+          }.`
+          : c.mailbox
+          ? `Chosen as ${space}’s mailbox. Connect as ${c.mailbox.address} so the Operator and apps can send and receive email as it.`
+          : `Use ${as} as ${space}’s mailbox: letters from the Operator and apps are sent from it, and email to it is received here.`,
+      ),
+      sending(mailbox, true),
+      sending(unmailbox, true),
+    )
+    : null
   let open = c.status != 'connected' || !!c.failed
   // A key is pasted here for a keyed connection this deploy can keep one for.
   let keying = !ask && on && c.keyed
@@ -824,7 +860,6 @@ let connection = (
     icon,
     tucked ? null : sending(disconnect, true),
   ]
-  let as = c.title || c.account
   let usage = h(
     Section,
     { className: 'Connection_Section', 'aria-labelledby': id('apps') },
@@ -861,6 +896,7 @@ let connection = (
       as && c.status == 'connected'
         ? h(Section.Sub, null, 'Connected as ', h('strong', null, as))
         : null,
+      mailing,
       keying && open ? howTo(c.face, true) : null,
       paste,
       usage,
@@ -981,11 +1017,38 @@ let borrowing = (
   )
 }
 
+// Whose a connection is and which account, in a line: the address it is
+// connected as, or the one the space's mailbox waits for, then yours or the
+// space's.
+let accountOf = (c: Shown, space: string): Kids => {
+  let whose = c.own ? 'Yours' : `${space}’s`
+  let as = c.title || c.account
+  let named = as ? [h('strong', { key: 'as' }, as), ' · ', whose] : null
+  return c.mailbox && !c.mailbox.ready
+    ? [
+      'Waiting for ',
+      h('strong', { key: 'as' }, c.mailbox.address),
+      ' · ',
+      whose,
+    ]
+    : named ??
+      (c.status == 'connected' && !c.keyed
+        ? `${whose} · sign in again to show which account`
+        : whose)
+}
+
+// What a space's mailbox does, in words its people follow.
+let mailboxLine = (c: Shown, space: string) =>
+  c.mailbox?.ready
+    ? `${space}’s mailbox: the Operator and apps send and receive email as this address.`
+    : `Chosen as ${space}’s mailbox. Connect it so the Operator and apps can send and receive email as ${c.mailbox?.address}.`
+
 // The id of the menu of the item at `key`.
 let menuId = (key: string) => `menu-${encodeURIComponent(key)}`
 
 // A card opens its dialog, `actions.open`, and its menu (a right-click, a
-// long press) offers the rest. It carries just the name, status and one line.
+// long press) offers the rest. It carries just the name, status, whose
+// account it is, and one line.
 let card = (
   env: Host,
   face: Pick<Face, 'name' | 'title' | 'logo' | 'image'>,
@@ -993,6 +1056,7 @@ let card = (
   key: string,
   actions: Actions,
   stands?: Kids,
+  account?: Kids,
 ) =>
   h(
     Fragment,
@@ -1001,6 +1065,9 @@ let card = (
       Card,
       { mod: 'button', ...actionProps(actions.open!), ...menuOf(menuId(key)) },
       heading(face.title, { mark: logo(face, env), status: stands }),
+      account
+        ? h(Card.Sub, { className: 'Connection_Account' }, account)
+        : null,
       line ? h(Card.Sub, null, line) : null,
     ),
     h(Offered, { id: menuId(key), label: face.title, actions }),
@@ -1629,6 +1696,8 @@ export let connectionsView = (
   let { env } = view
   let inspection = view.inspection
   let at = { space: view.space.slug, spaces: view.spaces }
+  let current = at.spaces?.find((s) => s.slug == at.space)
+  let spaceName = view.space.title || current?.title || at.space
   let host = spaceHost(env, at.space)
   let context = new URL(
     enabling(inspection ?? managePath('connections', at.space), c.enable),
@@ -1818,6 +1887,8 @@ export let connectionsView = (
         }.`
         : one.lacking.length && reconnects(one)
         ? widerAccess(one)
+        : one.mailbox
+        ? mailboxLine(one, spaceName)
         : one.apps.length
         ? `For ${one.apps.map((a) => a.title).join(', ')}`
         : one.face.tagline,
@@ -1835,6 +1906,7 @@ export let connectionsView = (
           ? 'positive'
           : 'negative',
       ),
+      one.each && !one.own ? undefined : accountOf(one, spaceName),
     )
   let grid = (cards: Kids[]) => cards.length ? h(Cards, null, cards) : null
   let group = (title: Kids, ...kids: Kids[]) =>
@@ -1949,9 +2021,7 @@ export let connectionsView = (
     : null
   // The selected service says which space it goes to, in the space switcher
   // that offers the others.
-  let current = at.spaces?.find((s) => s.slug == at.space)
   let owned = (at.spaces ?? []).filter((s) => s.owner)
-  let spaceName = view.space.title || current?.title || at.space
   let to = (pending: boolean, other?: (slug: string) => string) => [
     h(
       Card.Sub,
@@ -1987,6 +2057,7 @@ export let connectionsView = (
       env,
       ofConnection(one),
       menuId(keyOf(one)),
+      spaceName,
     )
   let serverTile = (s: McpPage['servers'][number]) =>
     card(

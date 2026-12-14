@@ -9,7 +9,8 @@ import {
   Unsent,
 } from '@yaks/host/senders'
 
-export let GMAIL_MAILBOX = 'gmail-mailbox'
+/** The integration a Gmail account connects through. */
+export let GMAIL = 'gmail'
 
 let API = 'https://gmail.googleapis.com/gmail/v1/users/me'
 let utf8 = (text: string) => new TextEncoder().encode(text)

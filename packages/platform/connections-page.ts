@@ -155,6 +155,12 @@ export type Shown = {
   instructions: string
   /** why its key could not be saved: the text beside its `exception` */
   failed: string
+  /** where it is the space's chosen mailbox (./gmail-mailbox.ts): the address
+   * chosen, whether it is connected as that address, and the app mail to it
+   * arrives in */
+  mailbox: { address: string; ready: boolean; app: string } | null
+  /** a Gmail account the space connected that it may choose as its mailbox */
+  mailable: boolean
 }
 
 /** A connection an app here borrows from the space that lends it, as the

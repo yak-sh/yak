@@ -169,6 +169,34 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
+    'Card-button, Head, Sub: a connection, its account and whose',
+    h(
+      Card,
+      { mod: 'button', href: '#' },
+      heading('Gmail', {
+        mark: h(Mark, { 'aria-hidden': true }, '✉'),
+        status: h(State, { mod: 'positive' }, 'Connected'),
+      }),
+      h(Sub, null, h('strong', null, 'office@example.org'), ' · Grove’s'),
+      h(Sub, null, 'Grove’s mailbox: apps send and receive email as it.'),
+    ),
+  ],
+  [
+    'Card, a head too narrow for its status',
+    h(
+      'div',
+      { style: { maxWidth: '13rem' } },
+      h(
+        Card,
+        {},
+        heading('Gmail mailbox', {
+          mark: h(Mark, { 'aria-hidden': true }, '✉'),
+          status: h(State, { mod: 'negative' }, 'Needs connecting'),
+        }),
+      ),
+    ),
+  ],
+  [
     'Card-button',
     h(
       Card,
