@@ -23,6 +23,7 @@ import {
 } from './probe.ts'
 import type { Listed } from './tools.ts'
 import { renamed } from './space_rename_fixture.ts'
+import { stamp } from './directory.ts'
 
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { settingsEid } from '@yaks/platform/space-pages'
@@ -1142,4 +1143,26 @@ test('trashing a bot-owned space with an app commits and returns without queryin
   } finally {
     await k.stop()
   }
+})
+
+test('app_list says where the admin’s own machine answers them, and nowhere else', async () => {
+  let k = await fresh()
+  let [{ space }] = (await k.dir.listing(k.owner.person)).seats
+  await stamp(k.env, {
+    entities: [{
+      entity: { eid: space.eid },
+      tunnel: {
+        id: crypto.randomUUID(),
+        service: crypto.randomUUID(),
+        adopted: true,
+      },
+    }],
+  })
+  let machines = async (cookie: string) =>
+    ((await connector(k, cookie).answer('app_list')).value as {
+      spaces: Listed[]
+    }).spaces.filter((s) => s.machine).map((s) => s.slug)
+  assertEquals(await machines(k.owner.cookie), [space.slug])
+  let { cookie } = await signIn(k)
+  assertEquals(await machines(cookie), [])
 })

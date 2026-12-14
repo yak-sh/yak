@@ -4721,6 +4721,10 @@ export type Listed = {
   members?: Someone[]
   invited?: Someone[]
   standing: ReturnType<typeof standingOf>
+  // The caller's own machine answers their Operator turns here: the space's
+  // tunnel reaches it and they are the admin who owns it (operator.ts
+  // `machineFor`), so a client can offer the agent standing there.
+  machine?: true
 }
 
 let TRACE_NEXT = { type: 'integer', minimum: 0, maximum: 100 }
@@ -8257,6 +8261,9 @@ let OURS: Row[] = [
       // somebody has to act on besides; the app asked about in full.
       let lines: string[] = []
       let spaces: Listed[] = []
+      let tunneled = (s: (typeof seats)[number]) =>
+        s.role == 'owner' && !!s.space.tunnel && !s.space.tunnelTrashed
+      let chief = seats.some(tunneled) && await admin(ctx)
       for (let { space, role } of seats) {
         let mine = every.filter((a) => a.space == space.eid)
         let them = gathered.get(space.eid)
@@ -8338,6 +8345,7 @@ let OURS: Row[] = [
             }
             : {},
           standing: standingOf(space, alive, now, ctx.env, hold),
+          ...chief && tunneled({ space, role }) ? { machine: true } : {},
         })
         let home = apps.find((a) => a.home)
         lines.push(

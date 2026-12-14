@@ -638,13 +638,14 @@ let Box = (
 
 // --- The tab ---------------------------------------------------------------
 
-/** The space's Operator, and for its owner, the agent on their machine. */
+/** The space's Operator, and where their own machine answers them there
+ * (`Space.machine`), the agent on it. */
 export let Operator = (
   { space, name }: { space: Space; name: string },
 ) => {
   let room = roomOf(space)
   let [which, setWhich] = useState<Which>(() =>
-    space.role == 'owner' &&
+    space.machine &&
       localStorage.getItem(`yaks:which:${space.slug}`) == 'machine'
       ? 'machine'
       : 'operator'
@@ -671,7 +672,7 @@ export let Operator = (
   }
   return (
     <View style={styles.page} ref={page as never} onLayout={placed}>
-      {space.role == 'owner'
+      {space.machine
         ? (
           <View style={styles.switch}>
             {([['operator', name], ['machine', 'Your machine']] as const).map((

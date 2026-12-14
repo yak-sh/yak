@@ -15,7 +15,14 @@ export let variant: Variant & { key: string } =
 export type App = { slug: string; title: string; url: string; access: string }
 
 /** A space and its apps. */
-export type Space = { slug: string; title: string; role: string; apps: App[] }
+export type Space = {
+  slug: string
+  title: string
+  role: string
+  apps: App[]
+  /** the person's own machine answers them here (`app_list`) */
+  machine?: boolean
+}
 
 /** Nobody is signed in on this phone, or the session ran out. */
 export class SignedOut extends Error {}
@@ -103,13 +110,15 @@ export let brandOf = async (slug: string): Promise<Brand | null> => {
   }
 }
 
-/** What a conversation on the person's own machine asks for: the machine
- * alone, never a hosted model in its place (`machine-only`), which answers
- * each whole turn with the agent standing there (on the box, Shep's native
- * session; @yaks/harness `operator`). The model is named because the
- * conversation tools take a provider only with one; it is the one the
- * platform asks a machine for (workers/yak/config.ts `agents.machine`). */
-let MACHINE = { provider: 'machine-only', model: 'gpt-6.2-sol' }
+/** What a conversation on the person's own machine asks for: the provider
+ * `machine`, which asks the machine for each whole turn, answered by the agent
+ * standing there (on the box, Shep's native session; @yaks/harness
+ * `operator`), and is refused where no machine of theirs answers. The model
+ * is named because the conversation tools take a provider only with one; it
+ * is the one the platform asks a machine for (workers/yak/config.ts
+ * `agents.machine`). `machine-only` would not do: it runs the Operator's own
+ * loop on the machine's models, never handing the turn over. */
+let MACHINE = { provider: 'machine', model: 'gpt-6.2-sol' }
 
 /** A conversation the person and their machine's agent hold in `space`,
  * begun with `prompt` under the id `request`, which a retry repeats. */
