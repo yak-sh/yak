@@ -1542,3 +1542,46 @@ test('a reply said while newer words wait is told at once, and the turn carries 
     kinds: ['input', 'ask', 'input', 'output', 'ask', 'output'],
   })
 })
+
+// A line said beside a call is no reply: its turn waits on the call, and
+// only the reply that ends the turn is told (T-7587). The call streams, so
+// its answer lands before the step that asked it ends, as the Operator's do.
+let beside = await (async () => {
+  let told: string[] = []
+  let asks = 0
+  let call = { kind: 'call' as const, id: 'c1', name: 'echo', args: '{}' }
+  let model: Model = async (req) => {
+    if (++asks > 1) return { id: `r${asks}`, model: req.model, items: done }
+    req.onCall?.(call)
+    await until(async () =>
+      (await transcript(p.g, 'beside')).some((b) => b.result)
+    )
+    return {
+      id: `r${asks}`,
+      model: req.model,
+      items: [{ kind: 'assistant', text: "I'll check." }, call],
+    }
+  }
+  let p = proc(store(), 'w1', model, {
+    streaming: true,
+    tools: [{
+      name: 'echo',
+      description: 'say it back',
+      parameters: { type: 'object', properties: {} },
+      run: () => 'echoed',
+    }],
+    replied: (session) => Promise.resolve(void told.push(`replied ${session}`)),
+    ended: (session) => Promise.resolve(void told.push(`ended ${session}`)),
+  })
+  await p.g.apply([
+    { entity: { eid: toolEid('echo') }, tool: { name: 'echo' } },
+    ...ask('beside'),
+  ])
+  await p.fx.work(p.g)
+  await p.fx.idle()
+  return told
+})()
+
+test('a line said beside a call is not told as a reply; the turn ends on its reply', () => {
+  assertEquals(beside, ['ended beside'])
+})

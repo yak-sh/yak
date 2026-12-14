@@ -50,7 +50,7 @@ import {
   type TranscriptStatus,
 } from './state.ts'
 import { UnknownSession } from './unknown.ts'
-import { said } from './answer.ts'
+import { replies, said } from './answer.ts'
 import { cleanEnd, requested, rouse, unlinked, waits, wake } from './wake.ts'
 import { watch } from './watch.ts'
 import { text } from './texted.ts'
@@ -399,9 +399,24 @@ let readied = async (
 }
 
 // A step that said a reply while newer words wait: its turn carries on, and
-// what the reply answers goes back now (`Runner.replied`).
-let carried = async (session: Eid, s: Step, r: Runner) => {
-  if (s.status == 'pending' && s.added.some(said)) await r.replied?.(session)
+// what the reply answers goes back now (`Runner.replied`). Prose said beside
+// a call is no reply: the turn is pending on its call, and its reply is yet
+// to come (./answer.ts `replies`). A call the model streamed was written as
+// it spoke, before the step's own lines, so it is read where it stands.
+let carried = async (g: Graph, session: Eid, s: Step, r: Runner) => {
+  if (s.status != 'pending') return
+  let words = s.added.filter(said)
+  if (!words.length) return
+  let asks = [
+    ...new Set(words.flatMap((b) => {
+      let source = comp(b, 'output')?.source
+      return source ? [String(source)] : []
+    })),
+  ]
+  let calls = asks.length
+    ? await g.read(line`.call.source=${asks}&.fields=call`)
+    : []
+  if (words.some(replies([...calls, ...s.added]))) await r.replied?.(session)
 }
 
 // The steps a held transcript takes: until one does nothing, or it ends.
@@ -431,7 +446,7 @@ let turns = async (g: Graph, session: Eid, r: Runner): Promise<Seen> => {
       if (await currentStatus(g, session) == 'pending') continue
       break
     }
-    await carried(session, s, r)
+    await carried(g, session, s, r)
     if (s.did == 'nothing') {
       return { ...await newest(g, session), waiting: s.waiting }
     }
@@ -635,7 +650,7 @@ let advance = (
       let s = pass.took = await step(g, session, { ...r, stopping }, read)
       await r.each?.(s, session)
       if (ENDED.includes(s.status)) await end()
-      else await carried(session, s, r)
+      else await carried(g, session, s, r)
     })
   }).finally(async () => {
     if (here.get(session) == pass) here.delete(session)

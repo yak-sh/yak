@@ -14,3 +14,8 @@ their own words and picks none of the choices ("make it blue instead"), name no
 choice (on their machine, send answered: true), and their words are the answer.
 Then do what the answer asks. Only their own words answer a decision: never
 answer one they did not.
+
+An approval you asked them for is answered the same way. Their yes by chat or
+email is their tap: record it with decision_relay naming Approve, and the act
+runs; tell them it is done. A text can't answer an approval, since anyone can
+send from their number: tell them to tap its link instead.

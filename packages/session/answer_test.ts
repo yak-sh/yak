@@ -74,6 +74,21 @@ await g.apply([
     { content: { body: 'Matt wants a guide.' }, reasoning: {}, output: {} },
     reply('Replied to Matt in #founders.'),
   ),
+  // A turn that says a line beside its call before its reply (T-7587).
+  { entity: { eid: 'interim' }, session: {} },
+  ...lines(
+    'interim',
+    words('Post the notice'),
+    { ask: { through: 'interim-1' } },
+    { ...reply('Tap Approve.'), output: { source: 'interim-2' } },
+    words('Yes, post it.'),
+    { ask: { through: 'interim-4' } },
+    { ...reply("I'll check."), output: { source: 'interim-5' } },
+    { call: { name: 'read_open', source: 'interim-5' } },
+    { result: { call: 'interim-7' }, content: { body: 'The read' } },
+    { ask: { through: 'interim-8' } },
+    { ...reply('Posted.'), output: { source: 'interim-9' } },
+  ),
   { entity: { eid: 'stopped' }, session: {} },
   ...lines(
     'stopped',
@@ -97,6 +112,14 @@ test("a conversation's turn answers the words its helper's report stands for", a
 test("a helper's turn answers nobody's words: its report is its parent's", async () => {
   let answer = await answerOf(g, 'helper')
   assertEquals([answer.text, answer.given], ['It is fine.', []])
+})
+
+test('a line said beside a call is no answer: the turn answers its words with its reply', async () => {
+  let answer = await answerOf(g, 'interim')
+  assertEquals(
+    [answer.text, answer.given.map((b) => b.entity.eid)],
+    ['Posted.', ['interim-4']],
+  )
 })
 
 test('a stopped turn answers its words with the stop, and is no fault', async () => {

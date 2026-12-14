@@ -373,7 +373,7 @@ export let decisionRelay = (
     icon: 'edit',
   },
   description:
-    'Answer one of the person\'s open decisions with one of their own messages in this conversation, as theirs: use it whenever what they said to you answers a decision waiting on them ("go with the gothic one"), so it closes and leaves their Updates. You choose only which decision, which message and which listed choice it picks, and supply no words. Only their own words answer: never a decision they did not answer, and never your guess at what they want.',
+    'Answer one of the person\'s open decisions with one of their own messages in this conversation, as theirs: use it whenever what they said to you answers a decision waiting on them ("go with the gothic one"), so it closes and leaves their Updates. You choose only which decision, which message and which listed choice it picks, and supply no words. Only their own words answer: never a decision they did not answer, and never your guess at what they want. An approval you asked is answered the same way, and their words by chat or email are their tap: Approve carries out its act and Decline declines it. Words by text cannot answer an approval; its link does.',
   parameters: {
     type: 'object',
     properties: {
@@ -459,8 +459,19 @@ export let decisionRelay = (
         }. For an answer in their own words, leave choice out.`,
       )
     }
-    if (row.operator_approval || row.approval_ask) {
-      let { checkApproval } = await import('./operator-approvals.ts')
+    // Their answer to an approval is their tap: its act runs on Approve
+    // (operator-approvals.ts `answered`), so only words that prove them
+    // answer it, and the system writes it, as it writes their press
+    // (@yaks/platform/operator-graph `answering`).
+    let approval = !!(row.operator_approval || row.approval_ask)
+    if (approval) {
+      let { checkApproval, vouching } = await import('./operator-approvals.ts')
+      if (!vouching(line!)) {
+        throw refuse(
+          'access',
+          `${named} is an approval, and words only a phone number vouches for (a text, a call) are no proof they are theirs: anyone can send from their number. Tell them to tap Approve on its link, or answer you by chat or email.`,
+        )
+      }
       await checkApproval(
         work,
         row,
@@ -484,7 +495,7 @@ export let decisionRelay = (
           cites: {},
           $actor: actor,
         },
-      ])
+      ], { trusted: approval })
     } catch (e) {
       if (e instanceof Stale && e.eid == eid) {
         let [current] = await work.g.get([eid])

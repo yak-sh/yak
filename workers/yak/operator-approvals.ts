@@ -37,7 +37,10 @@
 // counts (operator-private.ts). Anywhere else (a room they are not linked
 // in, a letter) the Operator gives the link in its answer, as a Markdown
 // link with words, and only a browser signed in as the person opens it, so
-// nobody else in a room can press it.
+// nobody else in a room can press it. Their own answer in words, by chat or
+// a letter their domain vouches for, is their press too: decision_relay
+// records it (operator-relay.ts), and its act runs on Approve (`vouching`).
+// A text's is not, since anyone can send from their number.
 //
 // The link seals the row's eid and a digest of the act, so it is bound to
 // that one call and its arguments:
@@ -96,6 +99,7 @@ import {
   type Routed,
 } from './operator-route.ts'
 import { directoryOf } from './directory.ts'
+import { RELAYED } from './operator-channels.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
 import { settledBy } from '@yaks/platform/operator-updates'
@@ -244,6 +248,15 @@ export let steering = (
 ) =>
   !!turn.texted || !!turn.relayed || !context ||
   steered(context.entries, turn.person)
+
+/** Whether a line of the person's own words answers an approval as their tap
+ * does (operator-relay.ts `decisionRelay`): words `steering` lets ask for its
+ * act unasked, which came signed in or by a letter their domain vouches for.
+ * Words a number alone vouches for (`unverified`: a text, a call the
+ * carriers did not vouch for), relayed or heard do not: its tap answers it. */
+export let vouching = (line: Bundle) =>
+  !line.unverified && !line.heard &&
+  !RELAYED.has(String((line.channel as Comp | undefined)?.name ?? ''))
 
 /** The privileged acts, yaks.app's own tools, each as what it does with
  * these arguments, in the person's words; nothing where these arguments
@@ -626,8 +639,12 @@ async ({ tool, args, say, need }) => {
     secretOf(env),
   )
   let link = `https://${apex(env)}${APPROVE}?t=${t}`
-  let only = 'Nothing else carries it out: not a later message asking for ' +
-    'it, in any channel, nor another call of this tool.'
+  // Their own answer by chat or a letter is their tap (`vouching`); a text
+  // anyone could send from their number is not.
+  let only = 'Their own answer in their words, by chat or email, also ' +
+    'approves or declines it as the tap does: record it with ' +
+    'decision_relay, and its act runs on Approve. Nothing else carries it ' +
+    'out: not a text, not someone else’s words, nor another call of this tool.'
   if (!at.chat && !at.number && await toRoom(env, store, space, at, eid, say)) {
     return `Nothing has happened yet. It waits for them to approve it ` +
       `("${say}"): a message in the room that only they can open, with ` +

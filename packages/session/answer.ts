@@ -34,6 +34,35 @@ export let given = (b: Bundle): boolean => kindOf(b) == 'input' && !b.notice
 export let said = (b: Bundle): boolean =>
   kindOf(b) == 'output' && !!b.content && !b.notice
 
+/**
+ * The replies among `entries` that end their model's step: words it said with
+ * no call beside them. Prose a model gives beside a tool call ("I'll check
+ * the site") is its turn under way, on the way to the reply that answers.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { replies } from './answer.ts'
+ * let at = (eid: string, b: object) => ({ entity: { eid }, ...b })
+ * let lines = [
+ *   at('a', { content: { body: 'Post it' } }),
+ *   at('i', { content: { body: "I'll check." }, output: { source: 'k' } }),
+ *   at('c', { call: { name: 'read_open', source: 'k' } }),
+ *   at('r', { content: { body: 'Posted.' }, output: { source: 'k2' } }),
+ * ]
+ * equal(lines.filter(replies(lines)).map((b) => b.entity.eid), ['r'])
+ * ```
+ */
+export let replies = (entries: Bundle[]): (b: Bundle) => boolean => {
+  let calling = new Set(entries.flatMap((b) => {
+    let source = comp(b, 'call')?.source
+    return source ? [String(source)] : []
+  }))
+  return (b) => {
+    let source = comp(b, 'output')?.source
+    return said(b) && !(source && calling.has(String(source)))
+  }
+}
+
 // Where the reply at `i` stopped hearing, as an end to slice before: past the
 // last line its ask was sent (`ask{through}`, as ./state.ts reads a turn's
 // status), since words given while it was being written are the next
@@ -94,10 +123,11 @@ export let origins = (
   calls: Map<string, string>,
   whole = true,
 ): Bundle[] | undefined => {
-  let from = entries.findLastIndex((b, i) => i < end && said(b))
+  let reply = replies(entries)
+  let from = entries.findLastIndex((b, i) => i < end && reply(b))
   if (from < 0 && !whole) return
   let start = from < 0 ? 0 : heardTo(entries, from, whole)
-  let stop = end < entries.length && said(entries[end])
+  let stop = end < entries.length && reply(entries[end])
     ? heardTo(entries, end, whole)
     : end
   if (start == undefined || stop == undefined) return
@@ -138,7 +168,7 @@ let turnAt = (
       ? { mark: undefined, given: [], through: entries.length }
       : undefined
   }
-  let reply = entries.findLastIndex(said)
+  let reply = entries.findLastIndex(replies(entries))
   let end = reply > newest || replied && reply >= 0 ? reply : entries.length
   let heard = end < entries.length ? heardTo(entries, end, whole) : end
   let found = origins(entries, end, calls, whole)
@@ -422,7 +452,7 @@ export let answerOf = async (
   })
   if (helper) {
     let lines = replied
-      ? entries.slice(0, entries.findLastIndex(said) + 1)
+      ? entries.slice(0, entries.findLastIndex(replies(entries)) + 1)
       : entries
     return { ...replyOf(turnOf(lines), naming), given: [] }
   }

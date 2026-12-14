@@ -23,10 +23,12 @@ const ANSWERS = [
   'cancelled',
 ]
 
-/** Only a trusted write (the system's, and a person's own press through
- * it) writes an escalation or changes who can answer or spend an approval.
- * A caller's write, from a turn's graph_apply or a member's tool, is refused
- * whole. An act runs only when the people it was routed to press it. */
+/** Only a trusted write (the system's, and a person's own press or own
+ * words through it) writes an escalation or changes who can answer or spend
+ * an approval. A caller's write, from a turn's graph_apply or a member's
+ * tool, is refused whole. An act runs only when the people it was routed to
+ * answer it: their press, or their words by chat or email, which yaks.app's
+ * decision_relay writes as the system once it has checked they are theirs. */
 export let answering = (): Plugin => ({
   name: 'operator-answering',
   authorize: (bundles, tx, _err, context) => {
