@@ -59,7 +59,7 @@ import { type Level, type Mode, mode, reads } from '@yaks/member'
 import { appReads } from './app-authority.ts'
 import { decoded } from './files.ts'
 import { type Host, spaceHost, url } from './host.ts'
-import { PLATFORM_STORE } from './names.ts'
+import { PLATFORM_STORE, RESERVED } from './names.ts'
 import { MEMBER } from './refused.ts'
 import { MANAGE, movedFor, OURS, route, spaced } from './routes.ts'
 
@@ -297,8 +297,14 @@ let stop = async <R extends Reading>(
       ? { to: 'nothing', ...at }
       : { to: 'binned', app, ...at }
   }
-  if (r.app && !app) {
-    let was = await looks.former(space, r.app)
+  // No app may take a reserved slug (./names.ts `RESERVED`), so none left
+  // one or was given away from one, and the directory is not asked where it
+  // went. On a domain an app is mounted at, `/api/…` and `/checkout` are that
+  // app's own paths, and every store read its worker makes would otherwise
+  // wait on two reads that can only answer nothing.
+  let moved = r.app != null && !app && !RESERVED.has(r.app)
+  if (moved) {
+    let was = await looks.former(space, r.app!)
     // A socket cannot follow the move: its browser drops the handshake, and
     // the page left open at the old slug asks again forever. The app answers
     // it where it stands; once, so a move that leads nowhere is still sent.
@@ -319,12 +325,12 @@ let stop = async <R extends Reading>(
       }
     }
   }
-  if (!app && r.app && reading(method)) {
-    let moved = await looks.transferred?.(space, r.app)
-    if (moved) {
+  if (moved && reading(method)) {
+    let given = await looks.transferred?.(space, r.app!)
+    if (given) {
       return {
         to: 'sent',
-        href: `https://${spaceHost(env, moved.space)}/${moved.slug}${
+        href: `https://${spaceHost(env, given.space)}/${given.slug}${
           r.path || '/'
         }${search}`,
         status: 302,

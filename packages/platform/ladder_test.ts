@@ -189,6 +189,19 @@ test('rung: the home app answers every path no app claims', async () => {
   ])
 })
 
+test('rung: a reserved first segment is never looked for as a moved app', async () => {
+  // `former` and `formerly` are not told, so asking either throws.
+  let home = { home: site }
+  for (let method of ['GET', 'POST']) {
+    for (let path of ['/api/query', '/checkout']) {
+      assertEquals(await stop(path, home, { method, mount: '/' }), [
+        'app',
+        { app: 'site', path, front: true, bare: '/' },
+      ])
+    }
+  }
+})
+
 test('rung: the home app’s own address is the bare hostname', async () => {
   let at = { app: site, home: site }
   assertEquals(await stop('/site/', at, { search: '?q' }), [
