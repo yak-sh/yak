@@ -1,10 +1,16 @@
 // Published app assets keep their release bytes through later deploys and a
 // rollback, while the page and ordinary file paths follow the live release.
-import { test } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import { digest } from '@yaks/graph/sha256'
 import { parseHTML } from 'linkedom'
-import { connector, kernel, seed } from './probe.ts'
+import { connector, type Kernel, kernel, meta, seed } from './probe.ts'
+
+// The route this isolate remembers under `key`, read by `read` when it holds
+// none.
+let remembered =
+  (k: Kernel, key: string) => (read: Parameters<Kernel['routes']['read']>[2]) =>
+    k.routes.read(key, Date.now, read, (r) => r.space?.eid ?? null, () => {})
 
 test('a page uses release assets whose bytes survive deploy and rollback', async () => {
   let k = await kernel()
@@ -370,14 +376,44 @@ test('a file a release added answers where the route before it is remembered', a
     assertEquals((await at(await script())).status, 200)
     // The route as this isolate remembers it, put back once the release is
     // made, as if another isolate had made it.
-    let key = JSON.stringify([space, 'page', person])
-    let remember = (read: Parameters<typeof k.routes.read>[2]) =>
-      k.routes.read(key, Date.now, read, (r) => r.space?.eid ?? null, () => {})
+    let remember = remembered(k, JSON.stringify([space, 'page', person]))
     let { value: before } = await remember(() => Promise.reject())
     await ship('two')
     await remember(() => Promise.resolve(before))
     let got = await at(await script())
     assertEquals([got.status, await got.text()], [200, "export let v = 'two'"])
+  } finally {
+    await k.stop()
+  }
+})
+
+// A write to the directory through any door forgets the routes it may move,
+// so an app its owner closes through graph_apply refuses the next visitor
+// whose route this isolate remembered.
+test('an app closed through graph_apply refuses a visitor its route was remembered for', async () => {
+  let k = await kernel()
+  try {
+    let space = 'routeclosed'
+    let { eids } = await seed(k, [{ slug: space, apps: ['page'] }])
+    // A signed-out query the store refuses as malformed: 400 is the app
+    // answering a visitor at all.
+    let visit = async () => {
+      let got = await k.at(`${space}.yaks.app`, '/page/api/query?.book')
+      await got.body?.cancel()
+      return got.status
+    }
+    let remember = remembered(k, JSON.stringify([space, 'page', null]))
+    let held = () =>
+      remember(() => Promise.reject()).then(() => true, () => false)
+    await until(async () => {
+      assertEquals(await visit(), 400)
+      return held()
+    }, { label: "the visitor's route remembered" })
+    await meta(k).apply([{
+      entity: { eid: eids[`${space}/page`] },
+      app: { access: 'private' },
+    }])
+    assertEquals(await visit(), 401)
   } finally {
     await k.stop()
   }
