@@ -19,7 +19,9 @@ import { styleLinks } from '../look/links.ts'
 import { Foot, Mast, Wordmark } from './parts.ts'
 
 /** PrintBound's name, linking home where it is given somewhere to go. */
-export let Name: FunctionComponent<{ base: string; href?: string; size?: number }> = (
+export let Name: FunctionComponent<
+  { base: string; href?: string; size?: number }
+> = (
   { base, href, size = 66 },
 ) =>
   h(
@@ -300,4 +302,3 @@ export let framed = (
     set('<!--foot-->', draw(base, h(Bottom, { base }))),
   ].reduce((page, fill) => fill(page), file)
 }
-
