@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle, Graph } from '@yaks/graph'
-import { bearing, earlier, ownWords } from './earlier.ts'
+import { bearing, decided, earlier, ownWords, titleOf } from './earlier.ts'
 
 let input: Bundle = {
   entity: { eid: 'input' },
@@ -374,4 +374,46 @@ test('with no meaning index, or past its wait, nothing bears', async () => {
   })
   equal(await ids(slow), [])
   await new Promise((done) => setTimeout(done, 45))
+})
+
+test('a design is ranked beside the decisions, nearest first, with its verdict or as proposed', async () => {
+  let designs: Bundle[] = [{
+    entity: { eid: 'p', num: 503, prefix: 'D' },
+    design: {},
+    proposed: {},
+    doc: { title: 'Printing a book through Lulu' },
+  }, {
+    entity: { eid: 'n', num: 4, prefix: 'D' },
+    design: {},
+    proposed: {},
+    decided: { verdict: 'declined' },
+    doc: { title: 'Print in house' },
+  }]
+  let rows = await decided(
+    {
+      ...g,
+      get: (ids: string[]) =>
+        Promise.resolve(
+          [...kept, ...designs].filter((b) => ids.includes(b.entity.eid)),
+        ),
+    } as unknown as Graph,
+    'print the book',
+    '2026-02-01T00:00:00Z',
+    (_, opts) =>
+      Promise.resolve(
+        opts?.within?.includes('.memory')
+          ? [{ entity: 'm', similarity: .8, excerpt: '' }]
+          : opts?.within?.includes('.design')
+          ? [
+            { entity: 'n', similarity: .76, excerpt: '' },
+            { entity: 'p', similarity: .9, excerpt: '' },
+          ]
+          : [],
+      ),
+  )
+  equal(rows.map(titleOf), [
+    'Printing a book through Lulu → proposed',
+    'Attachments are immutable files',
+    'Print in house → declined',
+  ])
 })

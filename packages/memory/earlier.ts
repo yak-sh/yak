@@ -5,10 +5,10 @@
  *
  * - {@link earlier} is keyed on the person's own words: a prompt, a comment or
  *   a letter of theirs, answered with their nearest earlier words and the
- *   nearest memories and decisions, as lines.
+ *   nearest memories, decisions and designs, as lines.
  * - {@link bearing} is keyed on what an agent just wrote (a task, a comment, a
- *   memory): the person's earlier words and the decisions already answered
- *   that are near it, as rows, for the answer to the write (./graph.ts).
+ *   memory): the person's earlier words and the decisions and designs that
+ *   are near it, as rows, for the answer to the write (./graph.ts).
  *
  * @module
  */
@@ -132,7 +132,7 @@ type Asked = {
   /** a filter line the person's own inputs are kept to, such as those the
    * agent answering does not already have in front of it */
   among?: Built
-  /** the similarity a memory or decision must reach to be listed (default
+  /** the similarity a memory, decision or design must reach to be listed (default
    * {@link FLOOR}) */
   floor?: number
   /** the similarity one of the person's earlier words must reach to be
@@ -308,12 +308,12 @@ export async function earlier(g: Graph, options: Asked): Promise<string> {
   let source = { person, name: '', words, before, among: options.among }
   let held: Bundle[] = [], related: Bundle[] = [], grounded: Bundle[] = []
   // Start the authored premise read before the broader ranking brings in
-  // attributed quotations, memories and decisions.
+  // attributed quotations, memories, decisions and designs.
   let focused =
     (subject
       ? premise(g, theirs(g, source), subject, source)
       : Promise.resolve([])).then((rows) => grounded = rows)
-  // Ranking memories and decisions needs the words, not the person's name.
+  // Ranking memories, decisions and designs needs the words, not the person's name.
   // Start it beside the name lookup so a hosted embedder can begin while
   // the earlier-words search is still preparing its filter.
   let keeping = decided(g, words, before, meaning, options.floor)
@@ -356,15 +356,17 @@ export let clip = (words: string): string => {
     : flat
 }
 
-/** What a memory or a decision is called in a line: its title, or its words
- * where it has none, and the choice a decision was answered with. */
+/** What a memory, a decision or a design is called in a line: its title, or
+ * its words where it has none, and how it was decided: the choice a decision
+ * was answered with, a design's verdict, or that a design is still proposed. */
 export let titleOf = (b: Bundle): string => {
   let doc = part(b, 'doc')
   let title = String(
     doc.title || doc.body || part(b, 'content').body || '',
   )
-  let choice = part(b, 'decided').choice
-  return clip(choice ? `${title} → ${choice}` : title)
+  let { choice, verdict } = part(b, 'decided')
+  let outcome = choice ?? verdict ?? (b.design && !b.decided && 'proposed')
+  return clip(outcome ? `${title} → ${outcome}` : title)
 }
 
 /** How near in meaning a memory or decision must be to a person's words to be
@@ -392,10 +394,13 @@ export let QUOTED = .65
  * beside every write. */
 export let SAID = Infinity
 
-/** The memories and answered decisions nearest the words in meaning: what was
- * already kept or settled on the subject, at least `floor` similar. A
- * quarantined memory is not offered; without a meaning index there is nothing
- * to rank by, so nothing. `memories: false` answers the decisions alone. */
+/** The memories, answered decisions and designs nearest the words in
+ * meaning, nearest first: what was already kept, settled or proposed on the
+ * subject, at least `floor` similar. A design is offered whether it is
+ * proposed, approved or declined: a declined one is a decision not to. A
+ * quarantined row is not offered; without a meaning index there is nothing to
+ * rank by, so nothing. `memories: false` answers the decisions and designs
+ * alone. */
 export async function decided(
   g: Graph,
   words: string,
@@ -405,32 +410,29 @@ export async function decided(
   memories = true,
 ): Promise<Bundle[]> {
   if (!meaning || !words.trim()) return []
-  let at = line`.created.at<${before}`
+  let has = (c: string) => !!g.vocab.comp(c)
+  let at = line`.created.at<${before}${
+    sub(has('quarantined') ? line` !quarantined` : line``)
+  }`
   let ask = (within: Built, limit: number) => meaning(words, { within, limit })
-  let [kept, decisions] = await Promise.all([
-    memories && g.vocab.comp('memory')
-      ? ask(
-        line`(${sub(at)}) .memory${
-          sub(g.vocab.comp('quarantined') ? line` !quarantined` : line``)
-        }`,
-        6,
-      )
+  let settled = [
+    ...has('decision') && has('decided') ? [line`.decision .decided`] : [],
+    ...has('design') ? [line`.design`] : [],
+  ]
+  let hits = (await Promise.all([
+    memories && has('memory') ? ask(line`(${sub(at)}) .memory`, 6) : [],
+    settled.length
+      ? ask(line`(${sub(at)}) (${sub(joined(settled, '|'))})`, 3)
       : [],
-    g.vocab.comp('decision') && g.vocab.comp('decided')
-      ? ask(line`(${sub(at)}) .decision .decided`, 2)
-      : [],
-  ])
-  let ids = [...kept, ...decisions].filter((h) => h.similarity >= floor)
-    .map((h) => h.entity)
+  ])).flat()
+  let ids = hits.filter((h) => h.similarity >= floor)
+    .sort((a, b) => b.similarity - a.similarity).map((h) => h.entity)
   if (!ids.length) return []
-  let rows = await g.get(ids, [
-    'doc',
-    'content',
-    'created',
-    'memory',
-    'decision',
-    'decided',
-  ])
+  let rows = await g.get(
+    ids,
+    ['doc', 'content', 'created', 'memory', 'decision', 'decided', 'design']
+      .filter(has),
+  )
   return ids.flatMap((eid) => rows.filter((b) => b.entity.eid == eid))
 }
 
@@ -446,18 +448,18 @@ let holds = (held: Held | undefined) => (b: Bundle): boolean => {
 }
 
 /** What bears on something an agent wrote: the person's earlier words near
- * it, and the decisions answered before it. */
+ * it, and the decisions and designs before it. */
 export type Bearing = { said: Said[]; decided: Bundle[] }
 
-/** How many of the person's words, and how many decisions, one written thing
- * is answered with. */
+/** How many of the person's words, and how many decisions and designs, one
+ * written thing is answered with. */
 export let FEW = { said: 3, decided: 2 }
 
 /**
  * What a person said and decided before that bears on `words`, the text of
  * something an agent just wrote: their nearest earlier words at least `floor`
- * similar (default {@link SAID}), and the nearest answered decisions at least
- * that and {@link FLOOR} similar. What the writing session already `held` is left out.
+ * similar (default {@link SAID}), and the nearest answered decisions and
+ * designs at least that and {@link FLOOR} similar. What the writing session already `held` is left out.
  * There is no ranking by words here: without a meaning index, or past `wait`
  * milliseconds, nothing bears.
  */
