@@ -990,6 +990,17 @@ test('a Discord mention from a guest is heard, and answered in its room', async 
     'messages?before=10&limit=30',
     'messages',
   ])
+  // The words are kept as the room's messages, with what was read back.
+  let kept = await r.store.g.read(
+    line`.chat_message.room=${
+      roomEid('discord', BARN)
+    }&.fields=chat_message.message_id`,
+  )
+  assertEquals(
+    kept.map((b) => (b.chat_message as { message_id: string }).message_id)
+      .sort(),
+    ['10', '9'],
+  )
 })
 
 // Two people talk with one Operator in a room, each in their own thread
