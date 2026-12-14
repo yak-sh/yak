@@ -779,34 +779,37 @@ test('a space buys a local voip.ms number by area code at its price and our marg
     )
 
     // On a number approved only for texts to people who know it, a
-    // stranger's text is told to the space's owner, and nobody answers it.
-    let texts = vms.asked.filter((q) => q.get('method') == 'sendSMS').length
+    // stranger's text signs nobody up: the space's guest helper answers it
+    // from the number, and the owner is not told of it.
+    let toThem = () =>
+      vms.asked.filter((q) =>
+        q.get('method') == 'sendSMS' && q.get('dst') == '2695550142'
+      )
+    let texts = toThem().length
     assertEquals(
-      (await reach('2692015487', 'Your%20code%20is%20123')).status,
+      (await reach('2692015487', 'When%20is%20the%20meeting%3F')).status,
       200,
     )
+    let answered = await until(() => toThem()[texts], {
+      label: 'the guest helper answering the text',
+    })
+    assertEquals(answered.get('did'), '2692015487')
     let home = (await k.dir.space(slug))!
     let [owner] = await k.dir.owners(home)
-    let updates = async () =>
-      (await (await k.builder(home.eid).fetch(
-        new Request('https://builder/operator/updates', {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-yak-person': owner,
-            'x-space-eid': home.eid,
-          },
-          body: '{}',
-        }),
-      )).json()).updates as { words: string; subject?: string }[]
-    let told = await until(
-      async () => (await updates()).find((u) => u.words == 'Your code is 123'),
-      { label: 'the owner told of the text' },
-    )
-    assertEquals(told.subject, 'Text to (269) 201-5487 from (269) 555-0142')
+    let updates = (await (await k.builder(home.eid).fetch(
+      new Request('https://builder/operator/updates', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-yak-person': owner,
+          'x-space-eid': home.eid,
+        },
+        body: '{}',
+      }),
+    )).json()).updates as { words: string }[]
     assertEquals(
-      vms.asked.filter((q) => q.get('method') == 'sendSMS').length,
-      texts,
+      updates.filter((u) => u.words.includes('When is the meeting')),
+      [],
     )
 
     await tool('number_assign', { number: LOCAL, campaign: 'CX1' })

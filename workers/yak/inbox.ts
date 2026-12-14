@@ -45,7 +45,8 @@
 //   which is the receiving server's DKIM verdict. An unsigned letter is
 //   recorded with `verified: false`, never dropped. Only a letter its From
 //   domain vouches for (`vouched`, the receiving server's DMARC verdict) signs
-//   anybody up or asks an Operator as a member.
+//   anybody up, asks an Operator as a member, or is answered by a space's
+//   guest helper (`guestMail`).
 //
 //   The provider reads the letter: its subject, body and attachments, and
 //   both verdicts, which are its receiving server's and never a header the
@@ -193,13 +194,14 @@ export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
   if (!box) throw new Refused(`no mailbox for ${mail.to}`)
   let { space } = box
   let shared = box.custom && !box.app
-  if (!shared) {
+  if (!box.app && !shared) {
     let requested = await operatorMail(mail, env, box)
     if (requested) return requested
   }
   let app = box.app ?? await dir.home(space)
   if (!app) {
-    let requested = shared && await operatorMail(mail, env, box)
+    let requested = (shared && await operatorMail(mail, env, box)) ||
+      await guestMail(mail, env, space)
     if (requested) return requested
     throw new Refused(
       `${space.slug} has no front page. Write to ${
@@ -208,24 +210,24 @@ export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
     )
   }
   let id = await deposited(env, { space, app }, mail, { kept: true })
-  if (shared) {
-    let requested = await operatorMail(mail, env, box, false).catch((why) => {
+  if (box.app) return id
+  let requested = shared
+    ? await operatorMail(mail, env, box, false).catch((why) => {
       if (why instanceof Refused) return null
       throw why
     })
-    if (!requested) {
-      let [owner] = await dir.owners(space)
-      if (owner) {
-        let { recordUpdate } = await import('./build-door.ts')
-        await recordUpdate(env, space.eid, {
-          id,
-          to: owner,
-          subject: 'New inbox email',
-          words: `Mail to ${mail.to} is in the ${app.slug} inbox.`,
-          about: id,
-        })
-      }
-    }
+    : null
+  requested ??= await guestMail(mail, env, space, false)
+  let [owner] = shared && !requested ? await dir.owners(space) : []
+  if (owner) {
+    let { recordUpdate } = await import('./build-door.ts')
+    await recordUpdate(env, space.eid, {
+      id,
+      to: owner,
+      subject: 'New inbox email',
+      words: `Mail to ${mail.to} is in the ${app.slug} inbox.`,
+      about: id,
+    })
   }
   return id
 }
@@ -369,7 +371,8 @@ let signingUp = async (
 
 // App addresses keep receiving app mail. A member writing the space itself
 // asks its operator, and so does a reply to a letter the Operator wrote for
-// one; other arrivals remain ordinary app mail.
+// one; anyone else's letter to the space is filed in its front page and
+// answered by its guest helper (`guestMail`).
 let operatorMail = async (
   mail: Incoming,
   env: Env,
@@ -392,6 +395,34 @@ let operatorMail = async (
   return await asked(mail, env, space, '/operator/receive', {
     'x-yak-person': person,
   }, { verified: true, count })
+}
+
+// A letter to the space itself from someone who does not write in it, a
+// viewer or a stranger, answering nothing the Operator sent: answered by the
+// space's guest helper in its thread, in the writer's own conversation, as
+// the platform's person at their address, with only their permissions
+// (operator.ts `outside`), on the `letter` channel a reply to the Operator's
+// letter comes on. Only a letter its From domain vouches for (DMARC) and no
+// machine wrote is answered; anything else is only filed. `count` is false
+// for a letter already counted where it was filed.
+let guestMail = async (
+  mail: Incoming,
+  env: Env,
+  space: Space,
+  count = true,
+): Promise<string | null> => {
+  let from = author(mail).trim().toLowerCase()
+  if (!mail.vouched || machine(mail, from)) return null
+  let { personOf } = await import('./signin.ts')
+  return await asked(
+    mail,
+    env,
+    space,
+    '/operator/guest',
+    { 'x-yak-kernel': '1', 'x-yak-person': await personOf(meta(env), from) },
+    { verified: true, count },
+    { channel: 'letter' },
+  )
 }
 
 // Whether a machine wrote the letter (an auto-responder, a bounce), which
@@ -503,7 +534,12 @@ let asked = async (
     heard?: boolean
     count?: boolean
   },
-  extra: { address?: string; thread?: string[]; signup?: boolean } = {},
+  extra: {
+    address?: string
+    thread?: string[]
+    signup?: boolean
+    channel?: string
+  } = {},
 ): Promise<string> => {
   let { keepFile, requestId } = await import('./operator-channels.ts')
   let head = mail.headers
@@ -541,7 +577,7 @@ let asked = async (
       body: JSON.stringify({
         say: said,
         request: {
-          channel: 'email',
+          channel: extra.channel ?? 'email',
           address: extra.address ?? author(mail).trim().toLowerCase(),
           reply_to: messageId(mail),
           files,

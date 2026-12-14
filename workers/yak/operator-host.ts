@@ -2528,6 +2528,12 @@ let drafts = (bundles: Bundle[], person: string) =>
  * permissions (D-151808), and the person it was sent for is told what they
  * said: in their Updates, and as a note in their conversation that starts no
  * turn. A reply with no writer named, a machine's, is only told.
+ *
+ * Words from anyone else who holds no writer's seat, brought by the kernel,
+ * are taken in the same way, in the sender's own conversation: a sign-up by
+ * text (`/operator/signup`), and on `/operator/guest` a viewer's or a
+ * stranger's letter or text to the space's own address or number and a group
+ * text, on the channel the kernel names (operator-channels.ts `ANSWERING`).
  */
 export let operatorReply = async (
   operator: Pick<Operator, 'store'>,
@@ -2573,19 +2579,20 @@ export let operatorReply = async (
     return Response.json({ stopped: await textStopped(store.g, arrival) })
   }
   let { letterOf, receive, textOf } = await channels()
-  if (path == '/operator/signup') {
+  if (path == '/operator/signup' || path == '/operator/guest') {
     if (!sender) {
-      return Response.json({ message: 'No text sender.' }, { status: 403 })
+      return Response.json({ message: 'No sender.' }, { status: 403 })
     }
     let options = args.options as Receiving
     let [old] = options?.id ? await store.g.get([options.id]) : []
+    let request = args.request as Request
     let id = await receive(
       store,
       {
-        ...args.request as Request,
+        ...request,
         space,
         person: sender,
-        channel: 'signup',
+        channel: path == '/operator/signup' ? 'signup' : request.channel,
         administrative: false,
       },
       String(args.say ?? ''),

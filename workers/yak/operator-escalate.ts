@@ -62,8 +62,12 @@ import type { Directory } from './directory.ts'
 type Store = OperatorStore
 let part = <T>(b: Bundle | undefined, name: string) => b?.[name] as T
 
-/** The channels a reply to the Operator's letter or text comes on. */
-export let REPLIES = ['letter', 'texted']
+/** Whether a request is a reply to the Operator's letter or text: one on the
+ * channel an outsider's letter or text comes on, naming what it answers
+ * (operator-channels.ts `ANSWERING`). */
+let replying = (request?: Request) =>
+  (request?.channel == 'letter' || request?.channel == 'texted') &&
+  !!request.about
 
 // The row `id` names, read in full, and its request.
 let named = async (store: Store, id: string) => {
@@ -83,11 +87,10 @@ let noReply = async (store: Store, person: string, id: unknown) => {
   let rows = await store.g.read(
     q`.operator_request.person=${person} ?created .order=-created.at .limit=50`,
   )
-  let ids = rows.filter((r) =>
-    REPLIES.includes(String(part<Request>(r, 'operator_request').channel))
-  ).slice(0, 5).map((r) =>
-    `${kindOf(part<Request>(r, 'operator_request'))} ${short(r.entity.eid)}`
-  )
+  let ids = rows.filter((r) => replying(part<Request>(r, 'operator_request')))
+    .slice(0, 5).map((r) =>
+      `${kindOf(part<Request>(r, 'operator_request'))} ${short(r.entity.eid)}`
+    )
   return `There is no reply ${id} of yours. A reply's id is the one its ` +
     'words come with in this conversation ("Their reply is letter …, the ' +
     'id to name for it"). ' +
@@ -432,10 +435,7 @@ export let escalate = (
     }
     let { row, request } = await named(store, String(args.reply))
     // Only a reply of this conversation's own, to what was sent for someone.
-    if (
-      !request || request.person != person ||
-      !REPLIES.includes(request.channel)
-    ) {
+    if (!request || request.person != person || !replying(request)) {
       throw refuse('missing', await noReply(store, person, args.reply))
     }
     let [sent] = request.about ? await store.g.get([request.about]) : []

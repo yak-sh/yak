@@ -11,7 +11,7 @@ import {
 import type { Item, Request } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
-import { operatorModel, operatorService } from './operator-testing.ts'
+import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator.ts'
 import { mailSend, owedRows, receive } from './operator-channels.ts'
 import { markOf } from '@yaks/mail/sent'
@@ -93,6 +93,8 @@ let service = operatorService(
       ? reply('Glad it works.')
       : said(req, /By email from bea/)
       ? reply('It is a list Jeff keeps; you could read it.')
+      : said(req, /By email from vic/)
+      ? reply('The hall opens at nine.')
       : said(req, /Asked Dr Alvarez/)
       ? reply('I asked Dr Alvarez; I will tell you what they say.')
       : last?.kind == 'result'
@@ -452,4 +454,59 @@ test("a member's reply to the Operator's letter is heard as their words, without
   assertStringIncludes(heard.text, 'Sounds good, thanks.')
   assertEquals(heard.text.includes('Tuesday at 3 works for us.'), false)
   assertEquals(heard.text.includes('wrote:'), false)
+})
+
+// A viewer of the space writes to its address, answering nothing the
+// Operator sent: the guest helper answers in the letter's thread, in their
+// own conversation with only their permissions. Unvouched, the letter finds
+// nobody, since this space has no front page to file it in.
+let vic = crypto.randomUUID()
+await dir.apply({
+  entities: [
+    { entity: { eid: vic }, person: {}, email: { address: 'vic@example.com' } },
+    {
+      entity: { eid: crypto.randomUUID() },
+      member: { person: vic, space: eid, role: 'viewer' },
+    },
+  ],
+}, owner)
+let cold = async (vouched: boolean) => ({
+  ...await reading(
+    answer('vic', 'none', 'Vic <vic@example.com>', 'When does the hall open?'),
+    env,
+  ),
+  vouched,
+  headers: new Headers({
+    From: 'Vic <vic@example.com>',
+    Subject: 'Hall hours',
+    'Message-ID': `<vic-${vouched}>`,
+  }),
+})
+let vicAsked = asked.length
+let unvouched = await arrived(await cold(false), env).catch((e) => e)
+let vicRequest = await arrived(await cold(true), env)
+await service.drain()
+let [vicRow] = await store.g.get([vicRequest])
+let vicTurns = asked.slice(vicAsked)
+
+test("a viewer's letter to the space, answering nothing, is answered by its guest helper in its thread", () => {
+  assert(unvouched instanceof Refused)
+  assertStringIncludes(unvouched.message, 'no front page')
+  assertEquals(vicTurns.length, 1)
+  let { channel, person, about } = vicRow.operator_request as Record<
+    string,
+    unknown
+  >
+  assertEquals([channel, person, about], ['letter', vic, undefined])
+  assertStringIncludes(
+    JSON.stringify(vicTurns[0].items),
+    "to the space's address",
+  )
+  let tools = callable(vicTurns[0])
+  assert(!tools.includes('graph_apply'))
+  assert(!tools.includes('mail_send'))
+  let back = letters.findLast((l) => l.to == 'vic@example.com')!
+  assertEquals(back.subject, 'Re: Hall hours')
+  assertEquals(back.headers?.['In-Reply-To'], '<vic-true>')
+  assertStringIncludes(back.text!, 'The hall opens at nine.')
 })

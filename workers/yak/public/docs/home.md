@@ -281,6 +281,20 @@ rows from an agent's side, `store_mail_send` sends from the same address, and
 when somebody emails a space with no front page, the refusal names the space so
 the sender knows to write to `<space>.<app>@yaks.app` instead.
 
+The space's Operator reads this address too. A letter from a member who writes
+in the space (an owner or an editor), from their own address and vouched for by
+its domain (DMARC), is a request to the Operator, which answers it in its
+thread; it is not stored in the front page. A letter from anyone else, a viewer
+or a stranger, is stored as above, and where its domain vouches for it and no
+machine wrote it (an auto-reply, a bounce), the space's guest helper also
+answers it in its thread: the Operator talking with them in their own
+conversation with only their permissions, from what anyone may read of the
+space's apps and what the web says. It changes nothing, and raises what needs
+one of the space's people in their Updates. With no front page, such a letter is
+answered without being stored, and any other is refused. At the space's own
+mailbox on its subdomain (`clerk@<space>.yaks.app`) a member's letter is stored
+too. A letter the Operator answers is counted once.
+
 ## What a front page does not do
 
 - **It does not take over another app's paths by default.** Step 2 is the rule;

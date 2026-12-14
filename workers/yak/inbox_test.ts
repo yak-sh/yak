@@ -221,6 +221,66 @@ test('a letter lands in the app its address named', async () => {
   }
 })
 
+// A letter to the space from someone who does not write in it is filed in
+// the front page as any letter is, and, where its domain vouches for it
+// (DMARC) and no machine wrote it, answered in its thread by the space's
+// guest helper, from the space's address; anything else is only filed.
+test("a stranger's vouched letter to the space is filed in its front page and answered by its guest helper", async () => {
+  let k = await kernel()
+  let slug = unique('town')
+  let them = await seed(k, [{ slug, apps: ['notices'] }])
+  try {
+    await connector(k, them.cookie)
+      .tool('app_set', { space: slug, app: 'notices', home: true })
+    let write = async (from: string, subject: string, head = {}) =>
+      assertEquals(
+        (await arrives(k, {
+          from,
+          to: `${slug}@yaks.app`,
+          raw: rfc822({ From: from, Subject: subject, ...head }, 'Hello?'),
+        })).status,
+        200,
+      )
+    let vouched = (domain: string) => ({
+      'Authentication-Results':
+        `mx.cloudflare.net; dmarc=pass header.from=${domain}; dkim=pass`,
+    })
+    await write(
+      'cal@township.example',
+      'When is the meeting?',
+      vouched('township.example'),
+    )
+    await write('bob@spoof.example', 'Unvouched question')
+    await write('noreply@robots.example', 'Out of office', {
+      ...vouched('robots.example'),
+      'Auto-Submitted': 'auto-replied',
+    })
+    let notices = client(k, `${slug}.yaks.app`, 'notices', them.cookie)
+    let filed = await until(async () => {
+      let rows = await notices.get('.mail&?doc') as unknown as Row[]
+      return rows.length == 3 ? rows.map((r) => r.doc.title).sort() : null
+    }, { timeout: 15_000, label: 'all three letters filed' })
+    assertEquals(filed, [
+      'Out of office',
+      'Unvouched question',
+      'When is the meeting?',
+    ])
+    let [answer] = await until(
+      () =>
+        letters(k, 'cal@township.example').length
+          ? letters(k, 'cal@township.example')
+          : null,
+      { timeout: 15_000, label: 'the guest helper answering Cal' },
+    )
+    assertEquals(answer.subject, 'Re: When is the meeting?')
+    assertEquals(answer.from, `${slug}@yaks.app`)
+    assertEquals(letters(k, 'bob@spoof.example'), [])
+    assertEquals(letters(k, 'noreply@robots.example'), [])
+  } finally {
+    await k.stop()
+  }
+})
+
 // D-415: an address at a space's subdomain lands where the subdomain's pages
 // do, and a reply leaves from the address the letter was written to.
 test("a letter to a space's subdomain lands where its pages do", async () => {

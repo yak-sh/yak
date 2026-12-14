@@ -433,10 +433,13 @@ export class Builder extends Durable {
           spacedAt((await this.#stored()).store, named)
         }
         // A reply to the Operator's letter is the kernel's to bring (inbox.ts),
-        // and is asked by no person.
+        // and is asked by no person; so are the words of anyone who holds no
+        // writer's seat to ask with (`/operator/guest`, operator-host.ts
+        // `operatorReply`).
         if (
           url.pathname == '/operator/machines' ||
           url.pathname == '/operator/signup' ||
+          url.pathname == '/operator/guest' ||
           url.pathname == '/operator/inbound' ||
           url.pathname == '/operator/control' ||
           url.pathname == '/operator/receipt' ||

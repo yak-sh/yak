@@ -1449,12 +1449,13 @@ number_assign:
     app's texts go from it and replies reach the app's store. It moves off
     wherever it was before. Texts still go only to people who agreed to them.
     campaign records the 10DLC campaign its texts to many people are
-    registered under, once the carriers approved it. On the space, a number
-    approved only for texts to people who know it is a personal line: a text
-    from anyone without a seat is told to the space's owners in their Updates
-    and the way they chose to be alerted, and nobody answers it. With a
-    campaign or toll-free verification, such a text signs them up with the
-    Operator instead. In yaks.app's own space, pool puts the number in the
+    registered under, once the carriers approved it. On the space, a text from
+    someone who does not write in it (a viewer, a stranger) is answered by the
+    space's guest helper, with only their permissions, and changes nothing.
+    With a campaign or toll-free verification, a stranger's text signs them
+    up with the Operator instead where the space holds a form; a number
+    approved only for texts to people who know it is a personal line, which
+    signs nobody up. In yaks.app's own space, pool puts the number in the
     shared pool instead: the apps of every paid space that have no number of
     their own text from it. Only an owner may assign.
 number_release:

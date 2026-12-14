@@ -52,9 +52,10 @@ export type Approval = {
  * Whether a number texts many people, or has asked carriers to: its 10DLC
  * campaign is registered, or its toll-free verification filed. Such a number
  * is a space's public line, where a stranger's text signs them up with the
- * Operator; any other texts only people who know it, a personal line, where
- * a stranger's text is told to the space's owners and answered by nobody
- * (workers/yak/operator-signup.ts `spaceArrived`).
+ * Operator when the space holds a form; any other texts only people who know
+ * it, a personal line, which signs nobody up. Elsewhere the space's guest
+ * helper answers a stranger's text (workers/yak/operator-signup.ts
+ * `textRoute`).
  *
  * ```ts
  * import { equal } from '@yaks/testing'

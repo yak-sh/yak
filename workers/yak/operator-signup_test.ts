@@ -88,6 +88,10 @@ handleChannels(operator, env, {
     texts.push(`${request.address}: ${answer.text}`)
     return Promise.resolve({})
   },
+  texted: (request, answer) => {
+    texts.push(`${request.address}: ${answer.text}`)
+    return Promise.resolve({})
+  },
 })
 env.BUILDER = {
   idFromName: (name) => name,
@@ -150,17 +154,35 @@ let tools = (i: number) => seen[i].tools.map((t) => t.name).sort()
 let offered = (i: number) => callable(seen[i])
 let FORMS = signupTools(env, space, '', '').map((t) => t.name).sort()
 
-test('a text to a space is answered by keyword, kept quiet after STOP, and otherwise is a seated person’s own or a sign-up', () => {
-  let routes = [null, 'stop', 'start', 'help'].map((word) =>
-    [null, 'viewer', 'editor', 'owner'].map((role) =>
-      [false, true].map((stopped) =>
-        textRoute(word, stopped, role as Role | null)
-      )
-    )
-  )
-  equal(routes, [
-    [['signup', 'quiet'], ...Array(3).fill(['own', 'quiet'])],
-    ...Array(3).fill(Array(4).fill(['control', 'control'])),
+test('a text to a space is answered by keyword, kept quiet after STOP, and otherwise is a writer’s own, a sign-up, or the guest helper’s', () => {
+  let route = (
+    word: string | null,
+    stopped: boolean,
+    role: Role | null,
+    line = {},
+  ) => textRoute(word, stopped, role, line)
+  equal([
+    route('help', true, 'owner'),
+    route('stop', false, null, { signs: true }),
+    route(null, true, 'owner'),
+    route(null, false, 'owner', { group: true }),
+    route(null, false, null, { group: true, signs: true }),
+    route(null, false, 'editor'),
+    route(null, false, 'viewer', { signs: true, scoped: true }),
+    route(null, false, null, { signs: true, scoped: true }),
+    route(null, false, null, { scoped: true }),
+    route(null, false, null),
+  ], [
+    'control',
+    'control',
+    'quiet',
+    'group',
+    'group',
+    'own',
+    'guest',
+    'signup',
+    'told',
+    'guest',
   ])
 })
 
@@ -310,9 +332,10 @@ script = [
 await spaceArrived(env, space, arrival('+12695550144', 'What is on Sunday?'))
 await drain(store)
 let viewerRoot = (await store.g.get([rootOf(spaceId, viewer)]))[0]
+let viewerTurns = seen.length, viewerText = texts.at(-1)
 
 test("a viewer's text reads only their reach and offers sign-up without writer tools or private Operator context", () => {
-  equal(seen.length, 6)
+  equal(viewerTurns, 6)
   let transcript = JSON.stringify(seen.slice(3))
   ok(transcript.includes('Sunday service at ten'))
   ok(transcript.includes('Sunday school'))
@@ -326,13 +349,55 @@ test("a viewer's text reads only their reach and offers sign-up without writer t
   equal(registrations[0].phone, '+12695550144')
   ok(viewerRoot?.operator_session)
   equal(
-    texts.at(-1),
+    viewerText,
     '+12695550144: Sunday service is at ten. You can sign up for Sunday school.',
   )
 })
 
-// A space that holds no form, such as a person's own whose number someone
-// else also texts from: a stranger's text there is a message to its owners.
+// A resident texts the space's own number, approved only for texts to people
+// who know it, so it signs nobody up: the guest helper answers them in their
+// own conversation, from what anyone may read, the forms beside it, and
+// raises what needs the space's people.
+script = [
+  call('graph_query', { q: '.doc' }),
+  [{ kind: 'assistant', text: 'Sunday service is at ten.' }],
+]
+await spaceArrived(
+  env,
+  space,
+  arrival('+12695550145', 'When is the service?'),
+  undefined,
+  { personal: true },
+)
+await drain(store)
+let resident = (await dir.phoned('+12695550145'))!
+let residentAsked = (await store.g.read('.operator_request')).filter((b) =>
+  (b.operator_request as { person: string }).person == resident
+)
+let residentTurns = seen.length
+
+test("a stranger's text to the space's own number is answered by its guest helper, with only their permissions", () => {
+  equal(residentTurns, 8)
+  equal(
+    residentAsked.map((r) =>
+      (r.operator_request as { channel: string }).channel
+    ),
+    ['texted'],
+  )
+  let turn = JSON.stringify(seen[6])
+  ok(turn.includes("to the space's number"))
+  ok(turn.includes('not a member of church'))
+  ok(!turn.includes('Private Operator memory'))
+  for (let name of ['escalate', ...FORMS]) ok(tools(6).includes(name))
+  for (let name of ['graph_apply', 'unrelated', 'text_send', 'memory_recall']) {
+    ok(!offered(6).includes(name))
+  }
+  equal(texts.at(-1), '+12695550145: Sunday service is at ten.')
+})
+
+// A space that holds no form: a stranger's text to its own number is the
+// guest helper's, and one to a line connected from someone's own account,
+// whose sender may be its owner, is told to the space's owners.
 let bare = platform('signup-formless')
 let bareSpace = crypto.randomUUID(), bareOwner = crypto.randomUUID()
 await bare.dir.apply({
@@ -356,17 +421,26 @@ bare.env.BUILDER = {
     },
   }),
 } as Env['BUILDER']
-await spaceArrived(
-  bare.env,
-  (await bare.dir.at(bareSpace))!,
-  { ...arrival('+12695478045', 'Looks good'), to: '+12692347774' },
-)
+let bareAt = (await bare.dir.at(bareSpace))!
+let bareText = (text: string, sender?: string) =>
+  spaceArrived(
+    bare.env,
+    bareAt,
+    { ...arrival('+12695478045', text), to: '+12692347774' },
+    sender,
+  )
+await bareText('Is the hall open?')
+await bareText('Looks good', crypto.randomUUID())
 
-test("a stranger's text to a space with no form is told to its owners, never a sign-up", () => {
+test("in a space with no form, a stranger's text to its own number is the guest helper's, and one to a connected line is told to its owners", () => {
   equal(bareAsked.map(([path]) => path), [
+    '/operator/control',
+    '/operator/guest',
     '/operator/control',
     '/operator/tell',
   ])
-  equal(bareAsked[1][1].to, bareOwner)
-  equal(bareAsked[1][1].words, 'Looks good')
+  let guest = bareAsked[1][1].request as { channel: string; address: string }
+  equal([guest.channel, guest.address], ['texted', '+12695478045'])
+  equal(bareAsked[3][1].to, bareOwner)
+  equal(bareAsked[3][1].words, 'Looks good')
 })

@@ -13,6 +13,7 @@ import { builderOf, SPACE } from './build-door.ts'
 import { requestId } from './operator-channels.ts'
 import { phonedIn, textedOperator } from './operator-texts.ts'
 import { reachOf } from './operator-reach.ts'
+import { writes } from '@yaks/member'
 
 let consentAt = (arrival: Pick<Arrival, 'from' | 'to'>) =>
   derivedEid(JSON.stringify(['text-consent', arrival.from, arrival.to]))
@@ -236,26 +237,45 @@ export let controlText = async (
  * text to an app's own number never gets here: it is that app's
  * (operator-texts.ts `arrived`, app-texts.ts). Here a carrier keyword (STOP,
  * START, HELP) is answered in the campaign's words, from anyone; nothing else
- * from a number that said STOP reaches a model; someone with a seat in the
- * space, viewer or writer, writes in their own conversation with its
- * Operator, which has their reach (a viewer's with the sign-up tools beside
- * it, operator.ts `roster`); anyone else signs up, with only the form tools,
- * where the space holds a form (`spaceArrived`).
+ * from a number that said STOP reaches a model; a group text is the group's
+ * conversation (`group`, operator-texts.ts `textedOperator`); someone who
+ * writes in the space writes in their own conversation with its Operator,
+ * which has their reach (`own`). A stranger signs up, with only the form
+ * tools, where the line `signs` people up: its campaign or verification
+ * stands and the space holds a form. On a line connected from someone's own
+ * account, whose senders are known only by a number scoped to it (`scoped`,
+ * operator-line.ts `lineSender`) and may be its owner, a stranger's text is
+ * told to the space's owners (`told`). Anyone else, a viewer or a stranger,
+ * is answered by the space's guest helper in their own conversation, with
+ * only their permissions (`guest`, operator.ts `outside`), the sign-up tools
+ * beside it where the space holds a form (operator.ts `roster`).
  */
 export let textRoute = (
   word: string | null,
   stopped: boolean,
   role: Role | null,
-): 'control' | 'quiet' | 'own' | 'signup' =>
-  word ? 'control' : stopped ? 'quiet' : role ? 'own' : 'signup'
+  { group = false, signs = false, scoped = false } = {},
+): 'control' | 'quiet' | 'group' | 'own' | 'signup' | 'told' | 'guest' =>
+  word
+    ? 'control'
+    : stopped
+    ? 'quiet'
+    : group
+    ? 'group'
+    : writes(role)
+    ? 'own'
+    : role
+    ? 'guest'
+    : signs
+    ? 'signup'
+    : scoped
+    ? 'told'
+    : 'guest'
 
 /** A text to a space's own number or inbound line, sent where `textRoute`
- * says. A text from someone without a seat is told to the space's owners
- * (`personalArrived`) instead of signing them up on a `personal` number, one
- * approved only for texts to people who know it (@yaks/platform/numbers
- * `many`), and in a space that holds no form, where there is nothing to sign
- * up for: it is someone's message to the space, often an answer to a text
- * sent from the number by whoever else uses it. */
+ * says. `sender` is a connected line's scoped sender (operator-line.ts
+ * `lineSender`), and a `personal` number one approved only for texts to people
+ * who know it (@yaks/platform/numbers `many`), which signs nobody up. */
 export let spaceArrived = async (
   env: Env,
   space: Space,
@@ -271,20 +291,19 @@ export let spaceArrived = async (
   let { role } = person
     ? await reachOf(directoryOf(env.STORE), space, person)
     : { role: null }
-  let route = textRoute(word, stopped, role)
+  let group = !!arrival.group?.length
+  let signs = !!person && !role && !group && !personal &&
+    (await formApps(env, space)).length > 0
+  let route = textRoute(word, stopped, role, {
+    group,
+    signs,
+    scoped: sender != null,
+  })
   if (route == 'quiet') return
-  if (route == 'signup' && personal) {
-    return await personalArrived(env, space, arrival)
+  if (route == 'control') {
+    return await controlReply(env, space, arrival, word as Keyword)
   }
-  // Anyone in a group text is heard in the group's conversation, where they
-  // have only what the space lets anyone do (operator-texts.ts
-  // `textedOperator`); nobody signs up there.
-  if (route == 'own' || route == 'signup' && arrival.group?.length) {
-    return await textedOperator(env, space, person, arrival)
-  }
-  if (route == 'signup' && !(await formApps(env, space)).length) {
-    return await personalArrived(env, space, arrival)
-  }
+  if (route == 'told') return await ownersTold(env, space, arrival)
   if (route == 'signup') {
     if (await signupArrived(env, space, arrival, person)) {
       let { countedTexts } = await import('./meter.ts')
@@ -293,19 +312,20 @@ export let spaceArrived = async (
     }
     return
   }
-  await controlReply(env, space, arrival, word as Keyword)
+  await textedOperator(env, space, person, arrival, { guest: route != 'own' })
 }
 
 /**
- * A text from someone without a seat to a space's personal number, or to a
- * space that holds no form:
- * kept with the line's texts (`controlText`), and told to each of the
- * space's owners in their Updates and the way they chose to be alerted
- * (operator-alerts.ts `alert`), once however often its provider brings it.
- * Nobody answers it, and it counts against the space's budget as any text
- * that arrives does.
+ * A stranger's text to a line connected from someone's own account, in a
+ * space with nothing to sign up for: kept with the line's texts
+ * (`controlText`), and told to each of the space's owners in their Updates
+ * and the way they chose to be alerted (operator-alerts.ts `alert`), once
+ * however often its provider brings it. Nobody answers it, since its sender,
+ * known only by a number scoped to the line, may be the line's owner or
+ * someone writing to them, and it counts against the space's budget as any
+ * text that arrives does.
  */
-export let personalArrived = async (
+export let ownersTold = async (
   env: Env,
   space: Space,
   arrival: Arrival & { via: string },

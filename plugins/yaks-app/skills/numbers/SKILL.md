@@ -97,11 +97,23 @@ US carriers decide what a number may text, and block the rest:
 `number_status` says what each number is approved for. Use a number for those
 uses alone.
 
-On the space, a number approved only for texts to people who know it is a
-personal line: a text to it from anyone without a seat in the space is told to
-the space's owners in their Updates and the way they chose to be alerted, and
-nobody answers it. Once its campaign or verification stands it is the space's
-public line, and such a text signs the person up with the Operator.
+On the space, a text to its number from someone who does not write in the space
+(a viewer, or a stranger such as a resident with a question) is answered by the
+space's guest helper, the Operator talking with them in their own conversation
+with only their permissions: it reads what anyone may read of the space's apps,
+searches and reads the web, and answers by text from the number. It changes
+nothing. What needs one of the space's people it raises in their Updates, and it
+tells the sender it passed it on. A number approved only for texts to people who
+know it is a personal line, and is answered this way. Once its campaign or
+verification stands it is the space's public line, and where the space holds a
+form, a stranger's text signs them up for it with the Operator instead. A member
+who writes in the space texts the Operator as themselves. STOP, START and HELP
+are answered in the number's own words, whoever sends them.
+
+A number connected from a person's own voip.ms account knows its senders only by
+their number, and any of them may be its owner, so a text there that is no group
+text and signs nobody up is told to the space's owners in their Updates and the
+way they chose to be alerted, and nobody answers it.
 
 ## Texting from an app's number
 

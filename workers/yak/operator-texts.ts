@@ -335,7 +335,7 @@ export let arrived = async (
   // often it is posted.
   let signup = Date.parse(texting.at) == Date.parse(arrival.at) &&
     texting.consent == arrival.text.trim()
-  await textedOperator(env, space, person, arrival, signup)
+  await textedOperator(env, space, person, arrival, { signup })
 }
 
 /**
@@ -349,13 +349,19 @@ export let arrived = async (
  * there has only what the space lets anyone do, whoever in it is a member.
  * The words are kept as `person`'s, said whether they name the Operator, and
  * answered to everyone in the group (@yaks/session/turn).
+ *
+ * A `guest`'s, someone who does not write in the space (a viewer, a
+ * stranger), are a `texted` request in their own conversation, with only
+ * their permissions: the space's guest helper answers them (operator.ts
+ * `outside`). The kernel brings those and a group's (`/operator/guest`),
+ * since neither speaker holds a writer's seat to ask with.
  */
 export let textedOperator = async (
   env: Env,
   space: Space,
   person: string,
   arrival: Arrival & { via: string },
-  signup = false,
+  { signup = false, guest = false } = {},
 ) => {
   let { requestId } = await import('./operator-channels.ts')
   let { builderOf, SPACE } = await import('./build-door.ts')
@@ -368,18 +374,26 @@ export let textedOperator = async (
       thread(arrival).join(','),
     )
     : null
+  let kernel = !!room || guest
   let response = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/receive', {
+    new Request(`https://builder/operator/${kernel ? 'guest' : 'receive'}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         'x-yak-person': room ?? person,
+        ...kernel ? { 'x-yak-kernel': '1' } : {},
         [SPACE]: space.eid,
       },
       body: JSON.stringify({
         say,
         request: {
-          channel: group ? 'group' : arrival.rcs ? 'rcs' : 'text',
+          channel: group
+            ? 'group'
+            : arrival.rcs
+            ? 'rcs'
+            : guest
+            ? 'texted'
+            : 'text',
           address: arrival.from,
           reply_to: arrival.to,
           via: arrival.via,

@@ -1032,7 +1032,8 @@ export let owes = async (store: Store, eid: string) => {
 export let letterFor = (eid: string) => derivedEid('operator-letter|' + eid)
 
 /** The channels answered by a letter in the thread of the one the words came
- * as: a member's letter to the space, and a reply to the Operator's letter. */
+ * as: a member's letter to the space, and the letter of someone who does not
+ * write in it, to the space or in reply to the Operator's letter. */
 export let LETTERED = new Set(['email', 'letter'])
 
 /**
@@ -1198,17 +1199,25 @@ let BY: Record<
       ? 'On the phone, your voice on the call asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting; text them a link with text_send if they need one): '
       : 'By phone, spoken aloud (they hear your reply read out: answer in a sentence or two of plain speech, with no lists, links or formatting; text them a link with text_send if they need one): ',
   letter: (request, id, sent) =>
-    `By email from ${request.address}, replying to the letter you wrote them${
-      sent ? ` (letter ${short(sent.entity.eid)})` : ''
-    }${said(sent)}. Their reply is letter ${
-      short(id)
-    }, the id to name for it. ${invited(sent)}${STRANGER}by email: `,
+    !request.about
+      ? `By email from ${request.address}, to the space's address (letter ${
+        short(id)
+      }). ${GUEST}by email: `
+      : `By email from ${request.address}, replying to the letter you wrote them${
+        sent ? ` (letter ${short(sent.entity.eid)})` : ''
+      }${said(sent)}. Their reply is letter ${
+        short(id)
+      }, the id to name for it. ${invited(sent)}${STRANGER}by email: `,
   texted: (request, id, sent) =>
-    `By text from ${request.address}, replying to the text you sent them${
-      sent ? ` (text ${short(sent.entity.eid)})` : ''
-    }${said(sent)}. Their reply is text ${
-      short(id)
-    }, the id to name for it. ${STRANGER}by text, from the number they texted: `,
+    !request.about
+      ? `By text from ${request.address}, to the space's number (text ${
+        short(id)
+      }). ${GUEST}by text, from the number they texted: `
+      : `By text from ${request.address}, replying to the text you sent them${
+        sent ? ` (text ${short(sent.entity.eid)})` : ''
+      }${said(sent)}. Their reply is text ${
+        short(id)
+      }, the id to name for it. ${STRANGER}by text, from the number they texted: `,
   wake: (_, __, wake) => {
     let every = part<{ every?: string } | undefined>(wake, 'wake')?.every
     return `Your wake-up ${wake ? short(wake.entity.eid) : '(gone)'} fired${
@@ -1319,8 +1328,17 @@ let FIXED =
 // in their own conversation, with only their permissions (D-151808); the
 // person it was sent for is told what they said (operator-host.ts
 // `operatorReply`).
+let ONCE =
+  'Each answer you give goes to them as a letter or text of its own: answer once, with all you can say, and never only to say you are still looking. Your answer goes back to them '
 let STRANGER =
-  "You are talking with them now, in their own conversation and with only their permissions, so nothing of the person you sent it for is yours to read here: answer from what you sent and what they wrote. That person already has their words, in their Updates and in their conversation with you, so there is nothing to pass along: whatever of theirs you cannot answer, tell them that person has their question and can answer it. Only what needs that person's own choice or what is theirs (a time to pick, their calendar) you raise with escalate, naming their reply. Each answer you give goes to them as a letter or text of its own: answer once, with all you can say, and never only to say you are still looking. Your answer goes back to them "
+  "You are talking with them now, in their own conversation and with only their permissions, so nothing of the person you sent it for is yours to read here: answer from what you sent and what they wrote. That person already has their words, in their Updates and in their conversation with you, so there is nothing to pass along: whatever of theirs you cannot answer, tell them that person has their question and can answer it. Only what needs that person's own choice or what is theirs (a time to pick, their calendar) you raise with escalate, naming their reply. " +
+  ONCE
+// Someone who does not write in the space, writing to its own address or
+// number, answering nothing it sent: the guest helper answers them
+// (operator.ts `outside`).
+let GUEST =
+  "They wrote to the space itself: answer from what the space shows anyone and what your tools find, and say which of the space's people to ask for anything more. " +
+  ONCE
 // What an invitation the Operator wrote invites its reader to, which their
 // own permissions cannot see (`operator_invite`, invite.ts `send`).
 let invited = (sent?: Bundle) => {
@@ -1683,10 +1701,13 @@ export let attachmentTools = (env: Env) => (ctx: Ctx, files: File[]): Tool[] =>
     }]
     : []
 
-// The channels someone who does not write in the space arrives on: their
-// answer to a letter or text the Operator sent them, and a group text, whose
-// conversation is the guest's who stands for the group. Their conversation
-// has only their permissions (operator.ts `roster`).
+// The channels someone who does not write in the space arrives on: a letter
+// or a text of theirs (`letter`, `texted`), answering one the Operator sent
+// them, which it names (`about`), or written to the space's own address or
+// number (inbox.ts `guestMail`, operator-signup.ts `textRoute`); a sign-up by
+// text; and a group text, whose conversation is the guest's who stands for
+// the group. Their conversation has only their permissions (operator.ts
+// `roster`), and the space's guest helper answers it (operator.ts `outside`).
 export let ANSWERING = new Set(['letter', 'texted', 'signup', 'group'])
 
 /** The channels whose words are the Operator's or the platform's own, never
