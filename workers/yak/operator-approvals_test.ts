@@ -1088,3 +1088,20 @@ test('a connection the owner gives an app runs unasked, and its answer notes who
     'ran\n\nNote: People invited to this app alone can now call out through the connection esv from bible.',
   )
 })
+
+test("the platform's admin settles a decision the Operator filed for someone, and it leaves their Updates", async () => {
+  let question = 'Build township-draft for a test account?'
+  let eid = crypto.randomUUID()
+  await store.g.apply([{
+    entity: { eid },
+    task: { status: 'open' },
+    doc: { title: question },
+    decision: { question, choices: [{ label: 'Yes' }, { label: 'No' }] },
+    filed: { assignee: person, project: place },
+  }], { trusted: true })
+  equal((await needing()).includes(question), true)
+  let admin = { person: crypto.randomUUID(), administrative: true }
+  let { settled } = await settle(store.g, [eid], 'A test left it.', admin)
+  equal(settled.map((o) => [o.kind, o.say]), [['decision', question]])
+  equal((await needing()).includes(question), false)
+})

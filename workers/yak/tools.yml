@@ -2351,14 +2351,14 @@ operator_settle:
     icon: check
   description: >-
     Close what this space's Operator asked of people that nobody answered, such
-    as one a test left behind: an approval of an act, or an escalation of what
-    someone outside the space asked for. Each leaves the Updates of everyone it
-    was asked of, nothing it asked for runs, and opening it says your note.
-    Call without ids to list what waits that you may settle, each with its eid,
-    kind, what it asks and who may answer it. Then pass ids and note, a
-    sentence saying why each no longer waits. You settle what was asked of you;
-    the platform's admin anything. To have it done after all, ask the Operator
-    again.
+    as one a test left behind: an approval of an act, an escalation of what
+    someone outside the space asked for, or a decision it filed for someone.
+    Each leaves the Updates of everyone it was asked of, nothing it asked for
+    runs, and opening it says your note. Call without ids to list what waits
+    that you may settle, each with its eid, kind, what it asks and who may
+    answer it. Then pass ids and note, a sentence saying why each no longer
+    waits. You settle what was asked of you; the platform's admin anything. To
+    have it done after all, ask the Operator again.
 operator_stop:
   title: Stop an operator conversation
   step:

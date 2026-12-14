@@ -3344,10 +3344,10 @@ export let operatorRequest = async (
     }
     return Response.json({ removed: await remove(store, ids) })
   }
-  // What the Operator asked of people and nobody answered (approvals and
-  // escalations): with none named, what the person may settle (all of it,
-  // for the platform's admin); named, each settled with the note, so it
-  // leaves everyone's Updates and nothing it asked runs.
+  // What the Operator asked of people and nobody answered (approvals,
+  // escalations and its decisions): with none named, what the person may
+  // settle (all of it, for the platform's admin); named, each settled with
+  // the note, so it leaves everyone's Updates and nothing it asked runs.
   if (path == '/operator/settle') {
     let who = { person, administrative: access.administrative === true }
     let named = Array.isArray(args.ids) ? args.ids.map(String) : []

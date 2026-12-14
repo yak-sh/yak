@@ -1,6 +1,7 @@
 // Settling what an Operator asked of people and nobody answered: an
-// approval of an act (./operator-approval-card.ts), or an escalation a
-// stranger's conversation raised (yaks.app's operator-escalate.ts). Each is
+// approval of an act (./operator-approval-card.ts), an escalation a
+// stranger's conversation raised (yaks.app's operator-escalate.ts), or a
+// decision it filed for someone (decision_new). Each is
 // closed with why (`cancelled.reason`), so it leaves everyone's Updates and
 // nothing it would have done runs; a later press of an approval says why
 // (`SETTLED`). The Operator settles its own approvals (yaks.app's
@@ -45,7 +46,7 @@ export let settling = async (
  * answer it, and its eid to settle it by. */
 export type Open = {
   eid: string
-  kind: 'approval' | 'escalation'
+  kind: 'approval' | 'escalation' | 'decision'
   say: string
   approvers: string[]
   at?: string
@@ -105,7 +106,29 @@ let waitingIn = async (g: Reader) => {
           Promise.resolve(closing(copies, reason, by)),
       }
     })
-  return [...approvals, ...escalations]
+  // A decision of its own: not an approval's, nor an escalation's.
+  let decisions = (await g.read(line`.decision&*`))
+    .filter((b) =>
+      !b.operator_approval && !b.approval_ask && !b.operator_escalation &&
+      !b.decided && !b.cancelled &&
+      (b.task as { status?: string } | undefined)?.status != 'done'
+    )
+    .map((b) => {
+      let at = atOf(b)
+      return {
+        open: {
+          eid: b.entity.eid,
+          kind: 'decision' as const,
+          say: String((b.decision as { question?: string }).question ?? ''),
+          approvers: [assignee(b)],
+          ...at ? { at } : {},
+        },
+        ids: [b.entity.eid],
+        rows: (reason: string, by: string) =>
+          Promise.resolve(closing([b], reason, by)),
+      }
+    })
+  return [...approvals, ...escalations, ...decisions]
 }
 
 let mayAnswer = (who: Who, open: Open) =>
