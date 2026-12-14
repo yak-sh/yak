@@ -154,12 +154,13 @@
 
 /* ---- The bar: the yak at the head of the pill ----------------------------
    One raised pill, the yak first and the tabs after it. Tucked, the tabs
-   fold away and the pill closes round the yak. */
+   fold away and the pill closes round the yak into a circle: each tab
+   keeps its space from the one before as a margin that folds with it, so
+   no gap is left beside the yak. */
 
 .Sidecar_Bar {
   display: flex;
   align-items: center;
-  gap: 2px;
   max-width: calc(100vw - 2 * var(--sidecar-edge));
   padding: 3px;
   border-radius: 999px;
@@ -168,7 +169,6 @@
 .Sidecar_Pill {
   display: flex;
   align-items: center;
-  gap: 2px;
   min-width: 0;
 }
 .Sidecar[data-tucked] .Sidecar_Pill {
@@ -188,7 +188,7 @@
   min-width: 44px;
   max-width: 9rem;
   min-height: 44px;
-  margin: 0;
+  margin: 0 0 0 2px;
   padding: 0 .65rem;
   border: 0;
   border-radius: 999px;
@@ -206,6 +206,8 @@
     min-width var(--motion-slow) var(--ease-out) calc(var(--i, 0) * 2 *
     var(--motion-stagger)),
     padding var(--motion-slow) var(--ease-out) calc(var(--i, 0) * 2 *
+    var(--motion-stagger)),
+    margin var(--motion-slow) var(--ease-out) calc(var(--i, 0) * 2 *
     var(--motion-stagger)),
     opacity var(--motion) linear calc(var(--i, 0) * 2 * var(--motion-stagger)),
     scale var(--motion-slow) var(--ease-spring) calc(var(--i, 0) * 2 *
@@ -234,6 +236,7 @@
 .Sidecar[data-editing] .Sidecar_Item {
   max-width: 0;
   min-width: 0;
+  margin-left: 0;
   padding-inline: 0;
   opacity: 0;
   scale: .4;
@@ -338,6 +341,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: .5rem;
+  margin-left: 2px;
   max-width: min(30rem, 100vw - 2 * var(--sidecar-edge) - var(--sidecar-yak) -
     1rem);
   padding: .25rem .25rem .25rem .85rem;
