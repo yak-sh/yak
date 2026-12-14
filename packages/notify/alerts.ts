@@ -302,12 +302,13 @@ export type Note = Told & {
 
 /** How a host sends an alert each way. `push` says whether any browser took
  * it and throws `Unpushed` when the push service refused; `chat` says
- * whether the person's account there took `words`; `text` sends `words` or
- * throws; `email` gives back the rows that write the letter carrying it. */
+ * whether the person's account there took `words`; `text` says whether it
+ * sent `words`, false where no phone can text yet, and throws where sending
+ * failed; `email` gives back the rows that write the letter carrying it. */
 export type Senders<D> = {
   push(to: Subscription[], note: Note): Promise<boolean>
   chat(to: D, words: string, note: Note): Promise<boolean>
-  text(to: string, words: string, note: Note): Promise<void>
+  text(to: string, words: string, note: Note): Promise<boolean>
   email(to: string, note: Note): Promise<Bundle[]>
 }
 
@@ -326,8 +327,9 @@ let said = ({ subject, words }: Note) =>
   subject ? `${subject}\n\n${words}` : words
 
 /** An alert sent along `route`: the way that took it, or the rows writing
- * the letter that carries it. When every browser allowed is gone, or the
- * chat platform will not take it, it goes the way they are reached next. */
+ * the letter that carries it. When every browser allowed is gone, the chat
+ * platform will not take it, or no phone can text yet, it goes the way they
+ * are reached next. */
 export let tell = async <D>(
   host: Teller<D>,
   route: Route<D>,
@@ -363,12 +365,16 @@ export let tell = async <D>(
   }
   if (route.by == 'text') {
     let words = said(note)
-    await host.text(
+    let sent = await host.text(
       route.to,
       note.answer ? `${words}\n\nAnswer it here: ${note.answer}` : words,
       note,
     )
-    return route.by
+    if (sent) return route.by
+    return again(
+      'text',
+      'No phone can text them now, and they have no other way.',
+    )
   }
   return host.email(route.to, note)
 }
@@ -385,7 +391,7 @@ export let tell = async <D>(
  * let host: Teller<never> = {
  *   push: async () => false,
  *   chat: async () => false,
- *   text: async () => {},
+ *   text: async () => true,
  *   email: async () => [],
  *   next: async () => ({ by: 'text', to: '+12695550142' }),
  *   owed: () => false,
@@ -399,6 +405,9 @@ export let tell = async <D>(
  * equal(sent.delivered, { at: '2000', channel: 'text' })
  * let [gone] = await delivered({ ...host, next: async () => null }, push, note)
  * equal(gone.bounced, { reason: 'No browser they allowed takes notifications now.' })
+ * let mute = { ...host, text: async () => false, next: async () => null }
+ * let [unsent] = await delivered(mute, { by: 'text', to: '+12695550142' }, note)
+ * equal(unsent.bounced, { reason: 'No phone can text them now, and they have no other way.' })
  * ```
  */
 export let delivered = async <D>(

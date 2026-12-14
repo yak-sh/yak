@@ -145,10 +145,14 @@ export let signingIn = (env: Env, number: string, text: string) => {
 }
 
 /** Send a platform text that nothing waits on: a carrier's block is
- * expected until the campaign is approved, and anything else is reported. */
+ * expected until the campaign is approved, a phone still waiting for its
+ * credentials (staging holds no Telnyx keys) texts nobody, and anything else
+ * is reported. */
 export let tell = async (env: Env, text: Text, why: string, via?: string) => {
   try {
-    await (await phoneOf(env, via ? { via } : undefined)).send(text)
+    let phone = await phoneOf(env, via ? { via } : undefined)
+    if (phone.waiting?.()) return
+    await phone.send(text)
   } catch (error) {
     if (!(error instanceof Blocked)) caught(error, { request: why })
   }

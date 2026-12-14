@@ -30,7 +30,7 @@ import {
 import type { Sender } from './text.ts'
 import type { Caller, Line } from './call.ts'
 import type { Numbers } from './numbers.ts'
-import type { Texter } from '@yaks/host/senders'
+import { type Texter, Unsent } from '@yaks/host/senders'
 
 /** The webhook door: where the provider posts, and the key that verifies it. */
 export type Door = {
@@ -82,18 +82,27 @@ export type Phone = Texter & {
 let phone = (via: string, provider: Provider, options: () => Lent): Phone => {
   let transport = (): Transport => ({ ...options(), via })
   let missing = () => provider.needs?.filter((key) => !transport()[key]) ?? []
-  let made = () => sender(transport(), provider)
+  let waiting = () =>
+    missing().length
+      ? `waiting for credentials: a ${via} sender needs ${missing().join(', ')}`
+      : undefined
+  // Until its options carry what the provider needs, a text handed to it
+  // never left: `Unsent`, as @yaks/host/senders `afresh` says it, and it
+  // has no number of its own to name.
+  let made = () => {
+    let why = waiting()
+    if (why) throw new Unsent(why, 60_000)
+    return sender(transport(), provider)
+  }
   return {
     transport,
-    send: (text) => made().send(text),
-    from: () => made().from?.() ?? Promise.resolve(undefined),
-    media: (id) => made().media?.(id) ?? Promise.resolve([]),
-    waiting: () =>
-      missing().length
-        ? `waiting for credentials: a ${via} sender needs ${
-          missing().join(', ')
-        }`
-        : undefined,
+    send: async (text) => await made().send(text),
+    from: () =>
+      waiting()
+        ? Promise.resolve(undefined)
+        : made().from?.() ?? Promise.resolve(undefined),
+    media: async (id) => await made().media?.(id) ?? [],
+    waiting,
     over: (more) => phone(via, provider, () => ({ ...options(), ...more })),
     hear: async (request) => {
       let key = options().door?.key

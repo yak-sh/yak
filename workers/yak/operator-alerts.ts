@@ -221,9 +221,15 @@ let senders = (
       return false
     }
   },
+  // A phone still waiting for its credentials (staging holds no Telnyx
+  // keys) texts nobody, and the alert goes the next way.
   text: async (to, words) => {
+    let { phoneAt } = await import('./phones.ts')
+    let phone = await phoneAt(env, space.sender)
+    if (!phone || phone.waiting?.()) return false
     let { textPerson } = await import('./operator-texts.ts')
     await textPerson(env, space, to, words, person, store)
+    return true
   },
   email: async (to, { id, row, words, subject, answer, updates, asks }) => {
     let { letterFor, letterRows } = await import('./operator-channels.ts')
