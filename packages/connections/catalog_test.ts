@@ -18,7 +18,7 @@ import {
   isSvg,
   kinds,
 } from './catalog.ts'
-import { install, type Integration } from './integrations.ts'
+import { install, type Integration, standIn } from './integrations.ts'
 import { integrationEid } from './identity.ts'
 
 let provider = (name: string, auth_mode: string, more = {}) => ({
@@ -83,6 +83,16 @@ let listing = (name: string, more: Partial<Listing> = {}): Listing => ({
 })
 
 let built: Integration[] = [
+  // A space's own mailbox signs in through the same listing, and is never
+  // offered or stood in for it.
+  {
+    name: 'gmail-mailbox',
+    title: 'Gmail mailbox',
+    hosts: ['gmail.googleapis.com'],
+    broker: { name: 'nango', integration: 'google-mail' },
+    reserved: true,
+    built: true,
+  },
   {
     name: 'gmail',
     title: 'Gmail',
@@ -129,6 +139,7 @@ test('the catalog is direct first: a built integration stands in for its listing
     'openai',
     'voipms',
   ])
+  assertEquals(standIn(built, 'google-mail')?.name, 'gmail')
   let at = Object.fromEntries(all.map((o) => [o.name, o]))
   // The built one takes its listing's kinds, and a logo only where it has none.
   assertEquals(at.gmail.categories, ['communication'])

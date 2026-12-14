@@ -153,13 +153,17 @@ verified for that scope. Gmail stands in for Nango's own listing of Gmail
 (`standIn`): the catalog, the integration directory and a connections page
 opened at `#google-mail` all offer `gmail` instead. A gmail connection made
 earlier, directly as the `google` client asking for `gmail.send`, keeps using
-its existing grant until reconnected. `google-calendar` and `google-drive` are
-brokered by Nango's managed Google apps the same way (M-20): Calendar's fixed
-grant is `calendar`, every calendar read and written, and Drive's is `drive`,
-every file read, made and shared. Each sends its token to `www.googleapis.com`
-alone. A calendar connection made earlier, directly as the `google` client
-asking for `calendar.events` and `calendar.calendarlist.readonly`, keeps signing
-in that way until it is connected again. `google-search-console` is built on the
+its existing grant until reconnected. `gmail-mailbox`, a space's own mailbox,
+signs in through the same Nango app with the same scope, so any space connects
+one with no setup. It is `reserved`: never attached to an app, called through or
+offered in the catalog, and a grant for any account but the one its space chose
+is let go at the broker. `google-calendar` and `google-drive` are brokered by
+Nango's managed Google apps the same way (M-20): Calendar's fixed grant is
+`calendar`, every calendar read and written, and Drive's is `drive`, every file
+read, made and shared. Each sends its token to `www.googleapis.com` alone. A
+calendar connection made earlier, directly as the `google` client asking for
+`calendar.events` and `calendar.calendarlist.readonly`, keeps signing in that
+way until it is connected again. `google-search-console` is built on the
 `google` client: it asks for `webmasters`, which reads a site's search numbers
 and submits its sitemaps, asks for offline access, sends its token to
 `searchconsole.googleapis.com` alone, and is `testing: true` while Google's app

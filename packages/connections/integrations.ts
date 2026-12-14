@@ -134,8 +134,11 @@ export type Integration = {
     name: string
     integration: string
     managed?: boolean
-    scoped?: boolean
   }
+  /** kept for its space's own service, as a space's Gmail mailbox is: never
+   * attached to an app or called through, and connected only as the account
+   * that service names */
+  reserved?: boolean
   /** the API hosts its credential may be sent to, and no others */
   hosts: string[]
   /** A credential was saved through this custom integration. */
@@ -282,7 +285,7 @@ export let standIn = <I extends Integration>(
 ): I | undefined =>
   built.find((i) => i.built && i.name == name) ??
     built.find((i) =>
-      i.built && i.broker?.integration == name &&
+      i.built && !i.reserved && i.broker?.integration == name &&
       (!broker || i.broker.name == broker)
     )
 
@@ -335,6 +338,7 @@ let CARRIED = [
   'example',
   'mcp',
   'testing',
+  'reserved',
 ] satisfies (keyof Integration)[]
 let CATALOGUED = [
   ...CARRIED.map((p) => `${INTEGRATION}.${p}`),

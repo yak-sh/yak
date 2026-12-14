@@ -111,8 +111,9 @@ query afterwards.
 ## Google Workspace mailboxes
 
 A space owner can choose a dedicated Gmail account and a receiving app with
-`space_gmail_mailbox(space, app, address)`. The space needs a scoped Google
-OAuth configuration before the owner can sign in from **Connections**. Gmail
+`space_gmail_mailbox(space, app, address)`. The owner then presses **Connect**
+on the space's **Connections** page and signs in as that account, through the
+same Google sign-in as any Gmail connection; nothing is set up first. Gmail
 handles delivery on the domain's existing mail records.
 
 After the first successful poll, the receiving app and every member's Operator

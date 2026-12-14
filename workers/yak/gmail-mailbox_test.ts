@@ -40,12 +40,10 @@ let connected = async () => {
   let vault = counting()
   let primary = 'mailbox@workspace.example'
   let alias = 'office@workspace.example'
-  let scopes = [
-    'https://www.googleapis.com/auth/gmail.modify',
-    'https://www.googleapis.com/auth/gmail.send',
-  ]
+  let scopes = ['https://mail.google.com/']
   let signIn: Record<string, string> | undefined
-  let config: string
+  // Every space signs in through Nango's own verified Gmail app.
+  let config = 'google-mail'
   let granted = false
   let settledAs = primary
   let send: string[] = []
@@ -148,7 +146,6 @@ let connected = async () => {
   let slug = 'workspace-mail'
   let owner = { 'x-yak-person': person, 'x-yak-role': 'owner' }
   let eid = await dir.mint(person, slug, 'Workspace Mail', owner)
-  config = `gmail-mailbox-${eid}`
   let space = (await dir.at(eid))!
   let tool = (name: string, args: Record<string, unknown>) =>
     call({ env, dir, person }, name, { space: slug, ...args })

@@ -97,7 +97,8 @@ export let offerOf = (l: Listing, broker: string): Offer => {
 }
 
 /** The catalog: the built integrations a person may be offered unasked (none
- * in its service's testing mode), each featured, and every listing of
+ * in its service's testing mode or reserved for a space's own service), each
+ * featured, and every listing of
  * `broker` that no built one stands in for and that names its hosts, featured
  * where the broker features it, by title. A built integration takes the kinds
  * of the listing it stands in for. */
@@ -125,7 +126,7 @@ export let catalogue = (
   }))
   let described = new Set(pending.map((i) => i.name))
   return [
-    ...built.filter((i) => !i.testing).map((i): Offer => {
+    ...built.filter((i) => !i.testing && !i.reserved).map((i): Offer => {
       let l = standing(i)
       return {
         ...i,
