@@ -25,7 +25,7 @@ import type { Env } from './env.ts'
 import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { OperatorStore } from '@yaks/platform/operator-store'
-import { SEEN, unread } from '@yaks/platform/operator-sent'
+import { ended, introduced, SEEN, unread } from '@yaks/platform/operator-sent'
 import { caught, defect } from '@yaks/workerd/defects'
 import { mint } from './signin.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -486,7 +486,7 @@ export let textSend = (
   title: 'Send a text',
   step: { doing: 'Texting %{person}…', done: 'Texted %{person}', icon: 'send' },
   description:
-    'Send a text message to the person you are working for, at the mobile number they agreed to be texted at. Use it when they asked to be texted; to tell them something away from the page, use notification_send, which reaches them the way they chose. Keep it short; it is signed with your name. Their reply reaches you as a new request. If they give a new mobile number, use contact_add first to show the inline consent form. Refused until they agree.',
+    'Send a text message to the person you are working for, at the mobile number they agreed to be texted at. Use it when they asked to be texted; to tell them something away from the page, use notification_send, which reaches them the way they chose. Keep it short; your first text to them is signed with your name, and later ones go unsigned, so never sign it yourself. Their reply reaches you as a new request. If they give a new mobile number, use contact_add first to show the inline consent form. Refused until they agree.',
   parameters: {
     type: 'object',
     properties: {
@@ -531,8 +531,8 @@ export let textSend = (
 })
 
 /** A text from `space`'s Operator to `person` at `number`, a number they
- * agreed to: signed with its name, its links signing them in, paid from the
- * space's budget, and kept in its store as a `text`, so the next message to
+ * agreed to: signed with its name when it is the first text there, its links
+ * signing them in, paid from the space's budget, and kept in its store as a `text`, so the next message to
  * them is written knowing it (@yaks/mail/sent). */
 export let textPerson = async (
   env: Env,
@@ -546,7 +546,10 @@ export let textPerson = async (
   let phone = charged(env, space, await phoneOf(env, space.sender), person)
   let receipt = await phone.send({
     to: number,
-    text: `${await signingIn(env, number, text)}\n\n${textSigned(space)}`,
+    text: ended(
+      await signingIn(env, number, text),
+      !await introduced(store.g, number) && textSigned(space),
+    ),
   })
   let at = new Date().toISOString()
   await store.g.apply([{

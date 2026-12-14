@@ -39,7 +39,14 @@ import {
   type ToolContext,
 } from '@yaks/session'
 import { sendable, Unsent } from '@yaks/mail'
-import { heardFirst, SEEN, unread } from '@yaks/platform/operator-sent'
+import {
+  ended,
+  heardFirst,
+  introduced,
+  SEEN,
+  unread,
+} from '@yaks/platform/operator-sent'
+import type { Source } from '@yaks/mail/sent'
 import { Blocked, Denied } from '@yaks/phone'
 import { appStore } from './directory.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
@@ -1397,7 +1404,10 @@ let said = (sent?: Bundle) => {
 
 let re = (subject: string) => /^re:/i.test(subject) ? subject : 'Re: ' + subject
 
-export let channels = (env: Env): Record<string, Channel> => {
+/** How the Operator answers on each channel, signing a text only when `g`,
+ * its store, holds none that reached the number before (operator-sent.ts
+ * `introduced`). */
+export let channels = (env: Env, g: Source): Record<string, Channel> => {
   let texted = async (
     request: Request,
     answer: Answer,
@@ -1414,14 +1424,15 @@ export let channels = (env: Env): Record<string, Channel> => {
       back.from ?? '',
       request.via,
     )
-    let end = (paid ? textSigned(space) : `— ${space.title || space.slug}`) +
-      (request.signup ? `\n${DISCLOSURE}` : '')
+    let signed = !await introduced(g, request.address!) &&
+      (paid ? textSigned(space) : `— ${space.title || space.slug}`)
+    let disclosed = !!request.signup && DISCLOSURE
     // A group reads the answer whole only when nobody in it is withheld;
     // else its sender alone does.
     let group = request.withheld?.length ? [] : request.group ?? []
     let text = (words: string) => ({
       to: request.address!,
-      text: `${words}\n\n${end}`,
+      text: ended(words, signed, disclosed),
       ...(back.from ? { from: back.from } : {}),
       ...(back.agent ? { agent: back.agent } : {}),
       ...(group.length ? { group } : {}),
@@ -1485,7 +1496,10 @@ export let channels = (env: Env): Record<string, Channel> => {
       let space = await directoryOf(env.STORE).at(request.space)
       if (!space) throw new Error('Operator reply has no space')
       let { answerText } = await import('./operator-line.ts')
-      return answerText(env, space, request, answer.text, sent)
+      return answerText(env, space, request, answer.text, {
+        sent,
+        introduced: await introduced(g, request.address!),
+      })
     },
     // A text goes back from the number it reached, an RCS one from the agent,
     // signed with the Operator's name and the brand carriers ask a text to say.
@@ -1493,7 +1507,9 @@ export let channels = (env: Env): Record<string, Channel> => {
       let space = await directoryOf(env.STORE).at(request.space)
       if (!space) throw new Error('Operator sign-up has no space')
       let { answerText } = await import('./operator-line.ts')
-      return answerText(env, space, request, answer.text)
+      return answerText(env, space, request, answer.text, {
+        introduced: await introduced(g, request.address!),
+      })
     },
     text: (request, answer) =>
       texted(request, answer, { from: request.reply_to }),
@@ -1883,7 +1899,7 @@ let buildSlot = async (env: Env, g: Graph, row: Bundle, request: Request) => {
 export let handleChannels = (
   operator: Operator,
   env: Env,
-  adapters = channels(env),
+  adapters = channels(env, operator.store.g),
 ) => {
   let { g, fx } = operator.store
   // A group request, with whom in it the number it reached may not text

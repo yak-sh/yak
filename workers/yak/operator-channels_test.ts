@@ -541,19 +541,19 @@ let sendText = async (text: string) => {
   return seen ? await textOnce({ text, seen }) : shown
 }
 
-// The Operator texts first, from the toll-free number, signed with its name.
+// The Operator texts from the toll-free number; its answer above was its first
+// text to Ana and was signed, so this one is not.
 let unagreed = await sendText('Hi').catch((e: Error) => e.message)
 await choose({ number: ANA, agreed: 'yes' })
 texted.splice(0)
 await sendText('Your agenda is up.')
 let first = texted.splice(0)
-test('the Operator texts the person it works for only at the number they agreed to, signed with its name', () => {
+test('the Operator texts the person it works for only at the number they agreed to, signing only its first text there', () => {
   assertStringIncludes(String(unagreed), 'not agreed to texts')
-  assertEquals(first, [{
-    from: FREE,
-    to: ANA,
-    text: `Your agenda is up.\n\n${textSigned(f.space)}`,
-  }])
+  assertEquals([answered[0].text, first], [
+    `Which date and time?\n\n${textSigned(f.space)}`,
+    [{ from: FREE, to: ANA, text: 'Your agenda is up.' }],
+  ])
 })
 
 // What Ana said and was sent is kept as texts, her words and the Operator's

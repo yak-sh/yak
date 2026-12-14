@@ -93,7 +93,7 @@ let spaces = await k.dir.seats(person, 'owner')
 // first, then the link twice.
 let mine = spaces[0].space
 let PAGE = `https://yaks.app/${mine.slug}`
-await channels(env).text(
+await channels(env, { read: () => [] }).text(
   {
     space: mine.eid,
     person,
@@ -131,7 +131,7 @@ let session = await verify(
 let twice = await go(link)
 
 // The same words answered in a group text, which everyone in it reads.
-await channels(env).group(
+await channels(env, { read: () => [] }).group(
   {
     space: mine.eid,
     person,

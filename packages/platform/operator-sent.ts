@@ -7,7 +7,15 @@
 
 import type { Bundle } from '@yaks/graph'
 import { short } from '@yaks/id'
-import { type History, review, seen, sentTo, told } from '@yaks/mail/sent'
+import { line as q } from '@yaks/query'
+import {
+  type History,
+  review,
+  seen,
+  sentTo,
+  type Source,
+  told,
+} from '@yaks/mail/sent'
 import type { OperatorStore } from './operator-store.ts'
 
 let id = (b: Bundle) => short(b.entity.eid)
@@ -48,3 +56,15 @@ export let heardFirst = async (store: OperatorStore, handles: string[]) => {
     }\n\n`
     : ''
 }
+
+/** Whether a text of the Operator's store already reached `number`. Only its
+ * first text there is signed: after it, the person knows who is texting
+ * ("no need to say 'Ayla, yaks.app' as I have already saved that information
+ * into my phone"). */
+export let introduced = async (g: Source, number: string) =>
+  (await g.read(q`.text.to=${number}&.delivered .limit=1`)).length > 0
+
+/** `words`, then whatever ends them (a sign-off, a disclosure), each set off
+ * on its own; none, and the words alone. */
+export let ended = (words: string, ...ends: (string | false)[]) =>
+  [words, ends.filter(Boolean).join('\n')].filter(Boolean).join('\n\n')

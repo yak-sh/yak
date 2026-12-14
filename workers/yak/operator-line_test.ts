@@ -730,10 +730,8 @@ test("a text back is answered in its writer's own conversation, with only their 
   assert(!JSON.stringify(offered).includes('your conversations'))
   assertEquals(answeredBack.get('did'), '2695550111')
   assertEquals(answeredBack.get('dst'), '2695550142')
-  assertEquals(
-    answeredBack.get('message'),
-    `Thank you; I will tell Jeff.\n\n${textedFor(space, 'Jeff Peterson')}`,
-  )
+  // The Operator's text to this number was signed; its answer is not.
+  assertEquals(answeredBack.get('message'), 'Thank you; I will tell Jeff.')
   assertStringIncludes(root.html, 'A reply to a text')
   assertStringIncludes(root.html, '+12695550142 replied')
   assertStringIncludes(root.html, 'Tuesday at 3 works for us.')
