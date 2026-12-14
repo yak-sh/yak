@@ -432,7 +432,10 @@ let peopleRows = async (
   if (!space) return []
   let walk = walkTo(space.slug, space.eid)
   if (holdersSpace(line)) {
-    let [people, apps] = await Promise.all([dir.people(walk), dir.live(space)])
+    let [people, apps] = await Promise.all([
+      dir.people(walk, person),
+      dir.live(space),
+    ])
     let roles = await Promise.all(
       apps.filter((app) => !app.trashed).map(async (app) => {
         try {

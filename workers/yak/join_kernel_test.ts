@@ -3,6 +3,7 @@
 // press Join; nobody else is offered anything.
 import { equal, ok, test } from '@yaks/testing'
 import { connector, kernel, reviewed, unique } from './probe.ts'
+import { updatesOf } from './updates.ts'
 
 let k = await kernel()
 let owner = await k.account()
@@ -107,6 +108,27 @@ test('a row taken away stops its person joining', async () => {
   let asked = await press(cy.cookie)
   await asked.body?.cancel()
   equal(asked.status, 403)
+})
+
+test('a person who joins is in the space’s Updates, and a bot never is', async () => {
+  let space = (await k.dir.space(owner.email.split('@')[0]))!
+  let joins = async (who: Awaited<ReturnType<typeof k.account>>) => {
+    await listing(who.email)
+    let pressed = await press(who.cookie)
+    await pressed.body?.cancel()
+    equal(pressed.status, 303)
+  }
+  let fay = await k.account(`${unique('fay')}@example.com`)
+  let probe = await person()
+  await joins(fay)
+  await joins(probe)
+  let { updates } = await updatesOf(k.env, space, {
+    person: owner.person,
+    role: 'owner',
+  })
+  let said = updates.map((u) => u.words)
+  ok(said.includes(`${fay.name} joined Directory.`), String(said))
+  ok(!said.some((w) => w.includes(probe.name)), String(said))
 })
 
 test('an address at the domain joins without a row', async () => {

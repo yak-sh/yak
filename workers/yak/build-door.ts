@@ -531,8 +531,18 @@ export let tell = async (
   }
 }
 
-/** Store an Update, surfacing delivery errors to a caller that retries. */
+/** Store an Update, surfacing delivery errors to a caller that retries. What
+ * a bot did (@yaks/platform/bots `seenBy`), told to everyone in the space, is
+ * told to nobody: people never see a bot join, leave or change anything. */
 export let recordUpdate = async (env: Env, space: string, telling: Telling) => {
+  if (telling.to == space && telling.by && telling.by != space) {
+    let [{ directory, fetch }, { bound }] = await Promise.all([
+      import('./directory.ts'),
+      import('./env.ts'),
+    ])
+    let dir = directory(bound(env.DIRECTORY, fetch, env))
+    if ((await dir.bots([telling.by])).size) return
+  }
   let response = await builderOf(env, space)(() =>
     new Request('https://builder/operator/tell', {
       method: 'POST',

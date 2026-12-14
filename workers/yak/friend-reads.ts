@@ -1,5 +1,7 @@
 // The directory reads behind an app's friends and their shared whereabouts.
 import {
+  othersOf,
+  seenSides,
   sidesOf,
   type Stand,
   type Standing,
@@ -10,8 +12,13 @@ import type { Directory } from './directory.ts'
 import { nameOf } from './names.ts'
 
 // Every friend side `person` is at either end of, and the people at their
-// ends, in one read.
-let sidesRead = (dir: Directory, person: string) => dir.read(sidesOf(person))
+// ends, in one read, as `person` sees them (`seenSides`).
+let sidesRead = async (dir: Directory, person: string) => {
+  let rows = await dir.read(sidesOf(person))
+  let others = othersOf(person, rows)
+  if (!others.length) return rows
+  return seenSides(person, rows, await dir.bots([person, ...others]))
+}
 
 // Where everyone stands with `person`, unnamed.
 export let standingsOf = async (dir: Directory, person: string) =>

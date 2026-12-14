@@ -458,7 +458,8 @@ export let narrowed = (
     },
     // A listing is its seats here, which no one read of the whole directory
     // says, so they are asked first and the rest in one read over them.
-    listing: async (person: string) => dir.listingIn(await self.seats(person)),
+    listing: async (person: string) =>
+      dir.listingIn(await self.seats(person), person),
     spaces: async (person: string, role?: Role) => [
       ...(await dir.spaces(person, role)).filter(matches),
       ...(await also(role)).map((r) => r.space),

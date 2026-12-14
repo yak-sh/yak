@@ -1016,7 +1016,7 @@ let rowsAhead = (
   }
   if (view == 'people') {
     return [
-      dir.people(walk),
+      dir.people(walk, person),
       dir.admits(walk),
       standingWith(dir, person),
       dir.inviteRoster(person, walk.eid),

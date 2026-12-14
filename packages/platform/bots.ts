@@ -104,3 +104,24 @@ export let testIs = (r?: Account): boolean =>
   isTestAddress(r?.email?.address ?? '') ||
   isTestNumber(r?.phone?.number ?? '') || !!r?.test ||
   ![undefined, null, 'browser'].includes(r?.newcomer?.client)
+
+/** Which accounts `viewer` sees, given the bots (`testIs`) among them: every
+ * account, but a bot only to another bot. A bot is invisible to people
+ * everywhere: no member, friend, presence, count or Update shows one to a
+ * person, and nothing announces it to everyone (no `viewer`). A bot still
+ * works as an account, and bots see each other, so a check in a space of bots
+ * sees what a person would.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { seenBy } from './bots.ts'
+ * let bots = new Set(['probe', 'checks'])
+ * let all = ['ann', 'probe', 'checks']
+ * equal(all.filter(seenBy(bots, 'ann')), ['ann'])
+ * equal(all.filter(seenBy(bots, 'probe')), all)
+ * equal(all.filter(seenBy(bots)), ['ann'])
+ * ```
+ */
+export let seenBy =
+  (bots: ReadonlySet<string>, viewer?: string) => (other: string): boolean =>
+    !bots.has(other) || (!!viewer && bots.has(viewer))

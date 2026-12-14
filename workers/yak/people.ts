@@ -4,7 +4,8 @@
 // friend can't get in" has the same first step on both (T-123886). It is the
 // owner's alone: an invitation names an address the owner typed, and that is
 // nobody else's to read.
-import { type Directory, type Held, type Listing, walkTo } from './directory.ts'
+import { type Directory, type Held, type Listing } from './directory.ts'
+import { seenBy } from '@yaks/platform/bots'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import type { Host } from '@yaks/platform/host'
 import type { Bundle } from '@yaks/graph'
@@ -26,22 +27,6 @@ export type People = {
 
 // Owners first, then whoever writes, then whoever reads.
 let RANK = ['owner', 'editor', 'viewer']
-
-/** Who is in this space and in its apps among `apps`, in one directory read
- * by the walk to its address (directory.ts `walkTo`), which the page asked
- * ahead of learning the space (apps.ts `foresee`). */
-export let peopleIn = async (
-  dir: Directory,
-  space: Space,
-  apps: App[],
-): Promise<People> => {
-  let [people] = peopleOf(
-    await dir.people(walkTo(space.slug, space.eid)),
-    [space],
-    apps,
-  )
-  return people
-}
 
 /** Every place held or offered, each with what to call its person, in the
  * order the People page lists them: owners first, then whoever writes, then
@@ -178,7 +163,8 @@ export let aloud = (
  * `member` rows): every seat for an owner, and anyone else's own alone, as
  * the People page shows the space's people to its owner only. Each seat's
  * person is named `{eid, name}`, as a store's door names a person for the
- * people who read it. What the Operator's member_list answers, and what a
+ * people who read it, a bot's seat only to another bot (@yaks/platform/bots
+ * `seenBy`). What the Operator's member_list answers, and what a
  * subscription to it watches (operator.ts `watching`).
  */
 export let seatsAs = async (
@@ -196,8 +182,14 @@ export let seatsAs = async (
   )))
   let seats = rows.filter((r) => r.member)
   let seat = (r: Bundle) => r.member as { person: string; role: Role }
-  let names = await dir.persons([...new Set(seats.map((r) => seat(r).person))])
-  return seats.map((r) => ({
+  let names = await dir.persons([
+    ...new Set([person, ...seats.map((r) => seat(r).person)]),
+  ])
+  let seen = seenBy(
+    new Set([...names].flatMap(([eid, p]) => p.bot ? [eid] : [])),
+    person,
+  )
+  return seats.filter((r) => seen(seat(r).person)).map((r) => ({
     entity: { eid: r.entity.eid },
     member: {
       space: space.eid,

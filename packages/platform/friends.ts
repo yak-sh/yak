@@ -15,6 +15,7 @@ import { Refused } from '@yaks/graph/errors'
 import { edgeEid } from '@yaks/edge'
 import { after, each } from '@yaks/fp'
 import { type Line, line, sub } from '@yaks/query'
+import { seenBy } from './bots.ts'
 
 /** The relationship role a friend's side carries. */
 export let FRIEND = 'friend'
@@ -79,8 +80,52 @@ export let suggestion = (a: string, b: string): Bundle[] => [
 /** The one read of every friend side a person is at either end of, with
  * each person at either end as a row of their own (their `doc{title}` and
  * `email{address}`), so the people it names come back with it. */
-export let sidesOf = (person: string) =>
+export let sidesOf = (person: string): Line =>
   line`.relationship.role=${FRIEND}&(.edge.from=${person}|.edge.to=${person})&.fields=edge,relationship,decided,proposed,created,updated,edge.from.doc.title,edge.from.email.address,edge.to.doc.title,edge.to.email.address`
+
+/** Everyone at the far end of the sides `sidesOf` read for `person`. */
+export let othersOf = (person: string, rows: Bundle[]): string[] => [
+  ...new Set(rows.flatMap((r) => {
+    let edge = part(r, 'edge')
+    if (!edge) return []
+    let from = id(edge.from), to = id(edge.to)
+    return [from == person ? to : from]
+  })),
+]
+
+/** The rows `sidesOf` read, as `person` sees them, given the bots among the
+ * people at their ends (./bots.ts `seenBy`): a side whose far end is a bot,
+ * and that bot's row, are left out for a person, so a bot is nobody's
+ * friend, request or suggestion to people.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { friendSide, othersOf, seenSides } from './friends.ts'
+ * let rows = [
+ *   { entity: { eid: 'probe' }, doc: { title: 'Probe' } },
+ *   { entity: { eid: 'bo' }, doc: { title: 'Bo' } },
+ *   friendSide('probe', 'ann'),
+ *   friendSide('bo', 'ann'),
+ * ]
+ * let bots = new Set(['probe'])
+ * equal(othersOf('ann', rows), ['probe', 'bo'])
+ * equal(seenSides('ann', rows, bots).length, 2)
+ * equal(seenSides('probe', rows, bots).length, 4)
+ * ```
+ */
+export let seenSides = (
+  person: string,
+  rows: Bundle[],
+  bots: ReadonlySet<string>,
+): Bundle[] => {
+  let seen = seenBy(bots, person)
+  return rows.filter((r) => {
+    let edge = part(r, 'edge')
+    if (!edge) return seen(r.entity.eid)
+    let from = id(edge.from), to = id(edge.to)
+    return seen(from == person ? to : from)
+  })
+}
 
 /** Where each other person stands with `person`, by eid, from the friend
  * sides at either end of them. Whoever stands nowhere (turned down, never

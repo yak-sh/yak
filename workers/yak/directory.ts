@@ -161,7 +161,7 @@ import {
   SLUG,
   storeName,
 } from '@yaks/platform/names'
-import { ADMIN, isFleetAddress, testIs } from '@yaks/platform/bots'
+import { ADMIN, isFleetAddress, seenBy, testIs } from '@yaks/platform/bots'
 import {
   ambient,
   apart,
@@ -2495,8 +2495,15 @@ let heldOf = (rows: ReadRow[]) =>
  * (`stepper`). */
 export type Stepper = { who: string | null; campaign: string; test: boolean }
 
-/** What to call a person, where their letters go and the number they gave. */
-export type Known = { name: string; email: string; phone: string | null }
+/** What to call a person, where their letters go, the number they gave, and
+ * whether they are a bot (@yaks/platform/bots `testIs`), whom people never
+ * see (`seenIn`). */
+export type Known = {
+  name: string
+  email: string
+  phone: string | null
+  bot: boolean
+}
 
 // Each person among the rows with an address, by eid (`persons`).
 let personsOf = (rows: Row[]): Map<string, Known> =>
@@ -2508,11 +2515,29 @@ let personsOf = (rows: Row[]): Map<string, Known> =>
             name: nameOf(row.doc?.title, row.email.address),
             email: row.email.address,
             phone: row.phone?.number ?? null,
+            bot: testIs(row),
           }] as const,
         ]
         : []
     ),
   )
+
+/** Who in a space's people `viewer` sees (@yaks/platform/bots `seenBy`):
+ * everyone holding or offered a place, but a bot only to another bot. */
+export let seenIn = <L extends Pick<Listing, 'held' | 'persons'>>(
+  listing: L,
+  viewer: string,
+): L => {
+  let bots = new Set(
+    [...listing.persons].flatMap(([eid, p]) => p.bot ? [eid] : []),
+  )
+  let seen = seenBy(bots, viewer)
+  return {
+    ...listing,
+    held: listing.held.filter((h) => seen(h.person)),
+    persons: new Map([...listing.persons].filter(([eid]) => seen(eid))),
+  }
+}
 
 /** A person's whole listing (tools.ts `app_list`): their seats, the meta
  * space's left out as `seats` leaves it; every app in those spaces and what is
@@ -2547,7 +2572,9 @@ let placed = (at: Built, offers = true) => {
   return [
     ...places.map(([held, to]) => line`(.${held}.${sub(to)})`),
     ...places.map(([held, to]) =>
-      line`(.${held}s_person.${held}.${sub(to)}&.email&?doc&?phone)`
+      line`(.${held}s_person.${held}.${
+        sub(to)
+      }&.email&?doc&?phone&?test&?newcomer)`
     ),
   ]
 }
@@ -2556,10 +2583,14 @@ let placed = (at: Built, offers = true) => {
 // person's spaces is kept, and who is in a space, and what to call them, only
 // where they own it, since that is the owner's alone (people.ts).
 let listed = (rows: ReadRow[], person: string): Listing =>
-  listedIn(rows, seatsOf(rows, person).filter((s) => !platformSpace(s.space)))
+  listedIn(
+    rows,
+    seatsOf(rows, person).filter((s) => !platformSpace(s.space)),
+    person,
+  )
 
-// The same over seats already known (`listingIn`).
-let listedIn = (rows: ReadRow[], seats: Seat[]): Listing => {
+// The same over seats already known (`listingIn`), as `viewer` sees it.
+let listedIn = (rows: ReadRow[], seats: Seat[], viewer: string): Listing => {
   let spaces = new Set(seats.map((s) => s.space.eid))
   let apps = rows.filter((r) => r.app && spaces.has(idOf(r.app.space)))
     .map(appOf)
@@ -2574,6 +2605,10 @@ let listedIn = (rows: ReadRow[], seats: Seat[]): Listing => {
   let held = heldOf(rows).filter((h) => theirs.has(h.on))
   let named = new Set(held.map((h) => h.person))
   let platform = rows.find((row) => platformSpace(row.space))
+  let people = seenIn({
+    held,
+    persons: new Map([...personsOf(rows)].filter(([eid]) => named.has(eid))),
+  }, viewer)
   return {
     ...platform ? { fee: platform.fee?.bps ?? 0 } : {},
     freeMonthly: freeBudgetOf(platform),
@@ -2585,8 +2620,7 @@ let listedIn = (rows: ReadRow[], seats: Seat[]): Listing => {
         let app = (row.binding as { app?: Id } | undefined)?.app
         return app != null && eids.has(idOf(app))
       }),
-    held,
-    persons: new Map([...personsOf(rows)].filter(([eid]) => named.has(eid))),
+    ...people,
   }
 }
 
@@ -3570,7 +3604,7 @@ export let directoryRows = (rows: {
     // directory's seats are not what any one read of the whole directory
     // says (grants.ts `narrowed`), so it learns them first and asks the rest
     // here, never app by app or kind by kind in turn.
-    listingIn: async (seats: Seat[]): Promise<Listing> => {
+    listingIn: async (seats: Seat[], viewer: string): Promise<Listing> => {
       let spaces = seats.map((s) => s.space.eid)
       let owned = seats.filter((s) => s.role == 'owner').map((s) => s.space.eid)
       let rows = await query(
@@ -3586,7 +3620,7 @@ export let directoryRows = (rows: {
           ...owned.length ? placed(line`=${owned}`) : [],
         ], '|'),
       )
-      return listedIn(rows, seats)
+      return listedIn(rows, seats, viewer)
     },
     // A subdomain the space has left, still pointing at it (T-34658) — what
     // `former` is to an app, one level up. Asked only after `space` has
@@ -4972,16 +5006,20 @@ export let directoryRows = (rows: {
     // invitation standing, and what to call each of those people, in one read
     // however many there are (people.ts gives it its shape, keeping what is
     // of the space it draws). Fresh, because the page showing it is the page
-    // an invitation was just sent again from.
+    // an invitation was just sent again from. Shown to a `viewer`, it
+    // leaves out whom they never see (`seenIn`); the platform's own reads
+    // name no viewer and read every place.
     people: async (
       spaces: string[] | { path: Built },
+      viewer?: string,
     ): Promise<Pick<Listing, 'held' | 'persons'>> => {
       if (Array.isArray(spaces) && !spaces.length) {
         return { held: [], persons: new Map() }
       }
       let at = 'path' in spaces ? spaces.path : line`=${spaces}`
       let rows = await query(chain(placed(at), '|'))
-      return { held: heldOf(rows), persons: personsOf(rows) }
+      let all = { held: heldOf(rows), persons: personsOf(rows) }
+      return viewer == undefined ? all : seenIn(all, viewer)
     },
     // Invitation choices from other spaces the caller owns. Read seats and
     // possible matches together so a People page can ask alongside its space.
@@ -5014,7 +5052,14 @@ export let directoryRows = (rows: {
           .map((h) => h.person),
       )
       eligible.delete(person)
-      return new Map([...personsOf(rows)].filter(([id]) => eligible.has(id)))
+      let persons = personsOf(rows)
+      let seen = seenBy(
+        new Set([...persons].flatMap(([id, p]) => p.bot ? [id] : [])),
+        person,
+      )
+      return new Map(
+        [...persons].filter(([id]) => eligible.has(id) && seen(id)),
+      )
     },
     // Public handles from each person's own space, read together.
     personHandles: async (people: string[]): Promise<Map<string, string>> => {
@@ -5384,6 +5429,18 @@ export let directoryRows = (rows: {
     // error or a funnel step of theirs is tagged with.
     tested: async (person: string) =>
       testIs(await one(line`.entity.eid=${person}`)),
+    // Which of these people are bots (`testIs`), in one read: accounts people
+    // never see (@yaks/platform/bots `seenBy`). A space or app eid among them
+    // is nobody's account, so never one.
+    bots: async (people: string[]): Promise<Set<string>> => {
+      let ids = [...new Set(people.filter(Boolean))]
+      if (!ids.length) return new Set()
+      return new Set(
+        (await query(line`.entity.eid=${ids}`))
+          .filter((r) => r.person && testIs(r))
+          .map((r) => r.entity.eid),
+      )
+    },
     // Whom a funnel step this person takes away from any request is for, and
     // the campaign it counts under (funnel.ts `step`): their address, the
     // campaign a newcomer came to the box by (identity.ts `begun`), and
