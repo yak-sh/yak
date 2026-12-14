@@ -6,7 +6,8 @@
  * (`actionProps`) are drawn from the same declaration, so they cannot drift.
  *
  * An item opens its menu (`menuOf`) by a right-click, a long press on a touch
- * screen, the menu key or Shift+F10 while it holds the focus, and its ⋯
+ * screen anywhere but its words and links (those stay the phone's to select
+ * and share), the menu key or Shift+F10 while it holds the focus, and its ⋯
  * (`Menu.More`). The menu is @yaks/ui's `Menu.Context`, a popover: Escape and
  * a press elsewhere close it, the arrow keys walk its items, and the focus
  * goes back to the item. The page's script binds it all once

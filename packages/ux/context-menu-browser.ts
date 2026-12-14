@@ -8,9 +8,11 @@
  * item that copies or shares does so here.
  *
  * A right-click on a field, or on an item with nothing to offer, is left to
- * the browser, as is a finger held on a link within an item: the phone's own
- * menu for a link (Copy, Open, Share) is what a long press on a link gives.
- * An item that is itself a link (an app in the side) keeps its menu.
+ * the browser. So is a finger held on a link within an item, which gives the
+ * phone's own menu for a link (Copy, Open, Share), and a finger held on an
+ * item's words, which selects them: there the menu opens from the ⋯, or a
+ * finger held on the item's chrome (its icon, its margins). An item that is
+ * itself a link or a button (an app in the side) keeps its menu throughout.
  *
  * @module
  */
@@ -44,10 +46,18 @@ let focusable = (item: HTMLElement) =>
 
 let open = (menu: HTMLElement) => menu.matches(':popover-open')
 
-// Whether `el` is in a link within `item`, not the item itself.
-let inLink = (el: Element, item: Element) => {
-  let link = el.closest('a[href]')
-  return !!link && link != item && item.contains(link)
+// Whether a finger held on `el` is the browser's rather than `item`'s: on a
+// link within the item, or on words outside a control, which it selects.
+let CONTROL = 'a[href], button, summary'
+let browsers = (el: Element, item: Element) => {
+  let control = el.closest(CONTROL)
+  if (control) {
+    return control != item && item.contains(control) &&
+      control.matches('a[href]')
+  }
+  return [...el.childNodes].some((n) =>
+    n.nodeType == 3 && !!n.textContent?.trim()
+  )
 }
 
 // Hand `url` to the share sheet, or put it on the clipboard where there is
@@ -140,7 +150,7 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
       return e.preventDefault()
     }
     let at = found(e.target)
-    if (!at || finger && inLink(e.target as Element, at.item)) return
+    if (!at || finger && browsers(e.target as Element, at.item)) return
     e.preventDefault()
     // The browser's own answer to a long press or a menu key, after ours.
     if (shown?.menu == at.menu) return
@@ -160,7 +170,7 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
     finger = e.pointerType == 'touch'
     if (!finger) return
     let at = found(e.target)
-    if (!at || inLink(e.target as Element, at.item)) return
+    if (!at || browsers(e.target as Element, at.item)) return
     let { clientX: x, clientY: y } = e
     held = {
       x,

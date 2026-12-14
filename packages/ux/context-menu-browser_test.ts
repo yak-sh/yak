@@ -22,6 +22,7 @@ let page = () => {
     'li',
     menuOf(id),
     h('a', { href: '/recipes/' }, 'Recipes'),
+    h('p', null, 'Soup for a ', h('em', null, 'cold'), ' night'),
     h('input', { name: 'note' }),
     h(MoreButton, { id, label: 'More for Recipes' }),
     h(ActionMenu, { id, label: 'Recipes', actions }),
@@ -245,6 +246,20 @@ test('a finger held on a link within an item gets the phone’s menu for a link'
   // A right-click on it is still the item's.
   send($('a'), 'pointerdown', { pointerType: 'mouse' })
   equal(send($('a'), 'contextmenu', { clientX: 5, clientY: 5 }), true)
+})
+
+test('a finger held on an item’s words selects them, and its chrome opens the menu', async () => {
+  let { $, send, state, time } = page()
+  let touch = { pointerType: 'touch', clientX: 50, clientY: 60 }
+  for (let words of ['p', 'em']) {
+    send($(words), 'pointerdown', touch)
+    await time.advance(600)
+    equal(send($(words), 'contextmenu', touch), false)
+    equal(state().shown, false)
+  }
+  // The ⋯ still opens it, and a right-click on the words is still the item's.
+  send($('p'), 'pointerdown', { pointerType: 'mouse' })
+  equal(send($('p'), 'contextmenu', { clientX: 5, clientY: 5 }), true)
 })
 
 test('an item that is itself a link keeps its menu under a held finger', async () => {
