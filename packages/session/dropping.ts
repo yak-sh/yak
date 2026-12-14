@@ -2,8 +2,8 @@
 // A native runner calls `drop` at the two moments a drop costs least (./react.ts);
 // a harness that runs its own loop, such as Claude Code, asks for the same at
 // its own cold moment through `session_drop` (./tools.ts) and leaves out the
-// calls it answers (plugins/drop).
-import type { Comp, Eid, Graph } from '@yaks/graph'
+// calls and the summarized stretches it answers (plugins/drop).
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import {
   absent,
   and,
@@ -107,23 +107,33 @@ export let repliedIn = async (
   return ask && seqOf(ask)
 }
 
-/** The harness's own ids of a session's archived calls (`call.id`): what a
- * harness holding the conversation itself leaves out, each call with its
- * result. */
-export let archivedCalls = async (
+// The harness's own id of each call among `bs` (`call.id`).
+let harnessIds = (bs: Bundle[]): string[] =>
+  bs.flatMap((b) => {
+    let id = (b.call as Comp | undefined)?.id
+    return id == null ? [] : [String(id)]
+  })
+
+/** What a harness holding the conversation itself leaves out of it, by its
+ * own ids for calls (`call.id`): each of the session's archived calls, which
+ * leaves with its result, and each `summarize` call whose summary stands in
+ * for lines now archived, whose stretch leaves with them while the call
+ * stays (./summarize.ts). */
+export let archivedOf = async (
   g: Graph,
   session: Eid,
-): Promise<string[]> =>
-  g.vocab.comp('archived')
-    ? (await g.read(
-      and(
-        eq(`${ENTRY}.session`, session),
-        present('archived'),
-        present(CALL),
-        fields('call.id'),
-      ),
-    )).flatMap((b) => {
-      let id = (b.call as Comp | undefined)?.id
-      return id == null ? [] : [String(id)]
-    })
+): Promise<{ calls: string[]; summaries: string[] }> => {
+  if (!g.vocab.comp('archived')) return { calls: [], summaries: [] }
+  let gone = and(eq(`${ENTRY}.session`, session), present('archived'))
+  let calls = await g.read(and(gone, present(CALL), fields('call.id')))
+  let summed = g.vocab.comp('summarized')
+    ? await g.read(and(gone, present('summarized'), fields('summarized.call')))
     : []
+  let by = [
+    ...new Set(summed.map((b) => String((b.summarized as Comp).call))),
+  ]
+  return {
+    calls: harnessIds(calls),
+    summaries: by.length ? harnessIds(await g.get(by, [CALL])) : [],
+  }
+}

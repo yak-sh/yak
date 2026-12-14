@@ -1302,7 +1302,7 @@
       "noun": "session",
       "verb": "drop",
       "title": "Leave out what a session no longer needs",
-      "description": "Mark archived{} what the session's next request leaves out, as a native runner does when a request starts after its provider's cache expired: lines it marked droppable{}, and, where the session or its persona wears drops{}, each of its earlier calls with their answers and each worker's report that came before the request its newest reply answered. A person's words and the session's replies stay; every row stays readable by id. For a harness that keeps the conversation itself (Claude Code, plugins/drop): returns JSON in content.body and output.value, {dropped, calls}, where calls are the harness's own ids (call.id) of every archived call of the session, which it leaves out with their results.",
+      "description": "Mark archived{} what the session's next request leaves out, as a native runner does when a request starts after its provider's cache expired: lines it marked droppable{}, and, where the session or its persona wears drops{}, each of its earlier calls with their answers and each worker's report that came before the request its newest reply answered. A person's words and the session's replies stay; every row stays readable by id. For a harness that keeps the conversation itself (Claude Code, plugins/drop): returns JSON in content.body and output.value, {dropped, calls, summaries}, where calls are the harness's own ids (call.id) of every archived call of the session, which it leaves out with their results, and summaries those of each summarize call whose stretch is archived, which it leaves out while the summarize call stays.",
       "input": {
         "session": {
           "type": "string",
@@ -1312,6 +1312,45 @@
       },
       "required": [
         "session"
+      ]
+    },
+    "session_manage": {
+      "tool": true,
+      "surfaces": [
+        "cli"
+      ],
+      "noun": "session",
+      "verb": "manage",
+      "title": "Run one of the tools a session manages its context with",
+      "description": "Run drop, summarize or expand, the tools a native session manages its own context with, as the session did, for a harness that runs its own loop (Claude Code, plugins/drop). The session's transcript is read to its end first, so the call the harness is running is a line of it. Ids the arguments name are the harness's own (call.id) or line ids, as for a native session. Returns what the tool says in content.body; what drop and summarize mark leaves at the session's next drop (session_drop).\n\n  yak session manage --session \"$CLAUDE_CODE_SESSION_ID\" --call toolu_01X --tool drop --args '{\"ids\":[\"toolu_01Y\"]}'",
+      "input": {
+        "session": {
+          "type": "string",
+          "ref": "session",
+          "description": "the session; pass its id or registered name"
+        },
+        "call": {
+          "type": "string",
+          "description": "the harness's own id for the call being run"
+        },
+        "tool": {
+          "type": "string",
+          "enum": [
+            "drop",
+            "summarize",
+            "expand"
+          ],
+          "description": "which context tool"
+        },
+        "args": {
+          "type": "object",
+          "description": "the tool's arguments, as the model gave them; a JSON object"
+        }
+      },
+      "required": [
+        "session",
+        "call",
+        "tool"
       ]
     },
     "session_compaction": {

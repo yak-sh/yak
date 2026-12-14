@@ -13,12 +13,23 @@
 //    first; Claude's summary is written only if what is left still fills the
 //    window, and then over what is left.
 //
-// What leaves is yak's to say (`yak session drop`): calls the session marked
+// What leaves is yak's to say (`yak session drop`): what the session marked
 // droppable, and, where it or its persona wears drops{}, each call with its
 // results that came before the request its newest reply answered. A person's
-// words and the session's replies always stay. A session yak does not know
-// keeps all of its context.
-import { due, GRACE, kept, stands } from './policy.js'
+// words and the session's replies stay, but in a stretch the session's own
+// summary stands in for. A session yak does not know keeps all of its context.
+//
+// The session marks them with the tools a native session has (`drop`,
+// `summarize`, `expand`, ./tools.js), which yak runs for it as it runs them
+// for a native one (`yak session manage`). A native session names a call by
+// the id its result carries; Claude Code shows the model no id, so each result
+// here ends with its call's label, the id's last characters, and a label the
+// model names is the call's id again before yak reads it.
+import { due, GRACE, kept, labelled, named, spoken, stands } from './policy.js'
+import { TOOLS } from './tools.js'
+
+// How the model calls this mod's tools.
+let PREFIX = 'mcp__drop__'
 
 let timer
 // The expiry the last drop answered, so one expiry drops once.
@@ -27,8 +38,9 @@ let done
 // compaction that applies it.
 let pending
 
-/** The harness's ids of the calls yak archived for this session; none when
- * yak does not answer. */
+/** What yak archived for this session, by the harness's ids: the calls that
+ * leave and the summaries whose stretches leave; none when yak does not
+ * answer. */
 async function archived($) {
   let session = await $.session.id()
   try {
@@ -41,12 +53,51 @@ async function archived($) {
     ], {
       timeoutMs: 60_000,
     })
-    if (r.exitCode == 0) return new Set(JSON.parse(r.stdout).calls ?? [])
+    if (r.exitCode == 0) {
+      let { calls, summaries } = JSON.parse(r.stdout)
+      return { calls: new Set(calls), summaries: new Set(summaries) }
+    }
     $.ui.log(`yak session drop: ${r.stderr.trim()}`, { to: 'debug' })
   } catch (e) {
     $.ui.log(`yak session drop: ${e}`, { to: 'debug' })
   }
-  return new Set()
+  return { calls: new Set() }
+}
+
+/** Run one of the context tools for the model, as yak runs it for a native
+ * session (`yak session manage`), on the calls named by their labels. */
+async function manage($, e) {
+  if (e.agentId != null) {
+    return { deny: "these tools keep the main conversation's context" }
+  }
+  let name = e.tool.slice(PREFIX.length)
+  // The model's arguments sit beside the engine's own fields on `e`.
+  let given = Object.keys(
+    TOOLS.find((t) => t.name == name).inputSchema.properties,
+  )
+  let input = Object.fromEntries(
+    given.flatMap((k) => k in e ? [[k, e[k]]] : []),
+  )
+  let messages = await $.session.messages()
+  let r = await $.process.run([
+    'yak',
+    'session',
+    'manage',
+    '--session',
+    await $.session.id(),
+    '--call',
+    e.tool_use_id,
+    '--tool',
+    name,
+    '--args',
+    JSON.stringify(named(input, messages)),
+  ], { timeoutMs: 120_000 })
+  // A refusal is said where an answer is; a failure, beside it.
+  let said = spoken(
+    r.stdout.trim() || r.stderr.trim() || 'yak said nothing',
+    messages,
+  )
+  return r.exitCode == 0 ? { result: said } : { deny: said }
 }
 
 /** Leave out what yak archived, between turns. Answers how many messages
@@ -101,7 +152,32 @@ export function register(on) {
       name: 'drop',
       description: 'Leave out of the context what yak archived, now',
     })
+    for (let tool of TOOLS) {
+      await $.tool.register({ ...tool, isDeferred: false })
+    }
     return next(e)
+  })
+
+  on('tool.run', { tool: TOOLS.map((t) => PREFIX + t.name) }, manage)
+
+  // Each result the model reads names its call, which is how the model names
+  // the call to these tools.
+  on('session.append', { door: 'tool-result' }, (_$, e, next) => {
+    if (e.agentId != null) return next(e)
+    let content = e.message.content.map((b) =>
+      b.type == 'tool_result'
+        ? {
+          ...b,
+          content: [
+            ...typeof b.content == 'string'
+              ? [{ type: 'text', text: b.content }]
+              : b.content ?? [],
+            { type: 'text', text: '\n' + labelled(b.tool_use_id) },
+          ],
+        }
+        : b
+    )
+    return next({ ...e, message: { ...e.message, content } })
   })
 
   // A compaction waits for the turn the command holds to end.

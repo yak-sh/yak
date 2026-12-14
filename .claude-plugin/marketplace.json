@@ -15,7 +15,7 @@
     {
       "name": "drop",
       "source": "./plugins/drop",
-      "description": "A Claude Code session's context kept by yak's own policy: what yak archived leaves when the prompt cache expires, and before Claude's own compaction.",
+      "description": "A Claude Code session's context kept by yak's own policy and its own drop, summarize and expand tools: what yak archived leaves when the prompt cache expires, and before Claude's own compaction.",
       "category": "productivity"
     }
   ]

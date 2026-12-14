@@ -68,6 +68,7 @@ test('every session tool is declared and implemented', () => {
     'session_drop',
     'session_handup',
     'session_listen',
+    'session_manage',
     'session_open',
     'session_wrap',
   ])

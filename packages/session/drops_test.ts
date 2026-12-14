@@ -462,19 +462,20 @@ let harnessRan = async (wears: object) => {
     at(7, 'ask3', { ask: {} }),
     at(8, 'open', { call: { id: 'toolu_open' } }),
   ])
-  let { drop, repliedIn, archivedCalls } = await import('./dropping.ts')
+  let { drop, repliedIn, archivedOf } = await import('./dropping.ts')
   equal(await repliedIn(g, 'h'), 4)
   let dropped = await drop(g, 'h', await repliedIn(g, 'h'))
-  return { dropped, calls: await archivedCalls(g, 'h') }
+  return { dropped, ...await archivedOf(g, 'h') }
 }
 
 test('a harness that keeps its own conversation is told the ids of the calls it has replied past', async () => {
   equal(await harnessRan({ drops: {} }), {
     dropped: 2,
     calls: ['toolu_read'],
+    summaries: [],
   })
 })
 
 test('a harness whose session does not drop keeps every call', async () => {
-  equal(await harnessRan({}), { dropped: 0, calls: [] })
+  equal(await harnessRan({}), { dropped: 0, calls: [], summaries: [] })
 })

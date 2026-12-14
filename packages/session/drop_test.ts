@@ -24,6 +24,8 @@ import { settle } from './run.ts'
 import { transcript } from './transcript.ts'
 import { dropTool } from './drop.ts'
 import { expandTool, summarizeTool } from './summarize.ts'
+import { contextCall } from './context-management.ts'
+import { archivedOf, drop } from './dropping.ts'
 import { kindOf } from './state.ts'
 
 let fakeDoc: VocabDoc = {
@@ -394,4 +396,38 @@ test('with no summarizer, a request past the limit while warm still leaves the s
 test('with no summarizer and room under the limit, a warm request keeps the summarized lines', async () => {
   let { sent, archived } = await summarized(WARM, undefined, false)
   equal([sent.at(-1), archived], [true, []])
+})
+
+// A harness that runs its own loop calls the same tools by its own call ids,
+// and is told by them what leaves once its drop comes.
+let harness = async (tool: string, args: Record<string, unknown>) => {
+  let w = world()
+  await w.apply([
+    { entity: { eid: 's' }, session: {} },
+    { entity: { eid: 'other' }, session: {} },
+    ...lines,
+    line('sum', 13, { call: { id: 'c9', name: tool } }),
+  ])
+  let said = await contextCall(w, 's', 'c9', tool, args)
+  await drop(w, 's', undefined)
+  return { said, left: await archivedOf(w, 's') }
+}
+
+test("a harness's summary leaves with its stretch, named by the summarize call; a drop by its calls", async () => {
+  let summed = await harness('summarize', { from: 'c1', summary: 'it' })
+  equal(summed.said.startsWith('Summarizing 7 lines.'), true)
+  equal(summed.left, { calls: ['c1', 'c2'], summaries: ['c9'] })
+  let dropped = await harness('drop', { ids: ['c2'] })
+  equal(dropped.left, { calls: ['c2'], summaries: [] })
+})
+
+test('a harness is refused a tool that is no context tool, and a call not read yet', async () => {
+  let w = world()
+  await w.apply([
+    { entity: { eid: 's' }, session: {} },
+    { entity: { eid: 'other' }, session: {} },
+    ...lines,
+  ])
+  await throws(() => contextCall(w, 's', 'c1', 'fork', {}), 'no context tool')
+  await throws(() => contextCall(w, 's', 'c8', 'drop', {}), 'no call')
 })

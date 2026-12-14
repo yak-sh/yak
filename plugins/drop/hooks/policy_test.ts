@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { due, kept, stands } from './policy.js'
+import { due, kept, labelled, named, spoken, stands } from './policy.js'
 
 let use = (id: string) => ({ tool_use_id: id })
 type Said = {
@@ -24,7 +24,7 @@ let talk = [
 ]
 
 test('an archived call leaves with its result; words stay, a mixed message without the call', () => {
-  equal(kept(talk, new Set(['t1', 't2'])), [
+  equal(kept(talk, { calls: new Set(['t1', 't2']) }), [
     talk[0],
     { text: 'Looking.', toolUses: [] },
     talk[5],
@@ -32,7 +32,7 @@ test('an archived call leaves with its result; words stay, a mixed message witho
 })
 
 test('nothing archived that the session holds leaves the very list', () => {
-  equal(kept(talk, new Set(['t9'])) === talk, true)
+  equal(kept(talk, { calls: new Set(['t9']) }) === talk, true)
 })
 
 test('a cache is due a minute after it expired, once per expiry', () => {
@@ -49,4 +49,69 @@ test('what is left stands in place of a summary within half the window', () => {
   equal(stands(all, half, { tokens: 150_000, window: 200_000 }), true)
   equal(stands(all, all, { tokens: 150_000, window: 200_000 }), false)
   equal(stands(all, half, { window: 200_000 }), false)
+})
+
+let CONTINUED = 'This session is being continued from a previous conversation.'
+let long = [
+  said(CONTINUED),
+  said('Jeff: look into it'),
+  said('', ['toolu_01aaaaaa']),
+  said('', [], ['toolu_01aaaaaa']),
+  said(''),
+  said('Found it.', ['toolu_01bbbbbb']),
+  said('', [], ['toolu_01bbbbbb']),
+  said('It is fixed.'),
+  said('Jeff: and now?'),
+]
+// What is left once a summarize call with `input` and the `calls` yak
+// archived leave: each message as its words, else its calls' ids.
+let summed = (input: Record<string, string>, calls: string[] = []) =>
+  kept<Said>([...long, {
+    text: '',
+    toolUses: [
+      { tool_use_id: 'toolu_01ssssss', input } as { tool_use_id: string },
+    ],
+  }], { calls: new Set(calls), summaries: new Set(['toolu_01ssssss']) })
+    .map((m) =>
+      m.text ||
+      [...m.toolUses, ...m.toolResults ?? []].map((u) => u.tool_use_id).join()
+    )
+
+test('a call is labelled by the end of its id, and named by that or its id', () => {
+  equal(labelled('toolu_01aaaaaa'), '(call aaaaaa)')
+  equal(named({ ids: ['aaaaaa', 'toolu_01bbbbbb', 'l9'], n: 2 }, long), {
+    ids: ['toolu_01aaaaaa', 'toolu_01bbbbbb', 'l9'],
+    n: 2,
+  })
+  equal(spoken('Dropping toolu_01aaaaaa.', long), 'Dropping aaaaaa.')
+})
+
+test('a summary takes the words from its call through the newest result, and the calls yak archived', () => {
+  equal(summed({ from: 'bbbbbb', summary: 's' }, ['toolu_01bbbbbb']), [
+    CONTINUED,
+    'Jeff: look into it',
+    'toolu_01aaaaaa',
+    'toolu_01aaaaaa',
+    '',
+    'It is fixed.',
+    'Jeff: and now?',
+    'toolu_01ssssss',
+  ])
+})
+
+test('without a start, a summary starts after Claude’s own and takes its thinking; a call yak kept stays', () => {
+  equal(summed({ through: 'bbbbbb', summary: 's' }), [
+    CONTINUED,
+    'toolu_01aaaaaa',
+    'toolu_01aaaaaa',
+    'toolu_01bbbbbb',
+    'toolu_01bbbbbb',
+    'It is fixed.',
+    'Jeff: and now?',
+    'toolu_01ssssss',
+  ])
+})
+
+test('a summary whose end is gone already leaves every word', () => {
+  equal(summed({ from: 'zzzzzz', summary: 's' }).length, long.length + 1)
 })

@@ -1,7 +1,8 @@
-import type { Graph } from '@yaks/graph'
+import type { Comp, Eid, Graph } from '@yaks/graph'
 import { dropTool } from './drop.ts'
-import type { Deps, Tool } from './react.ts'
+import { type Deps, type Tool, ToolError } from './react.ts'
 import { expandTool, summarizeTool } from './summarize.ts'
+import { transcript } from './transcript.ts'
 
 type Idle = NonNullable<Deps['compactIdle']>
 
@@ -24,3 +25,25 @@ export let contextTools = (g: Graph): Tool[] => [
   summarizeTool(g),
   expandTool(),
 ]
+
+/** Run one of the {@link contextTools} as `session` did, for a harness that
+ * runs its own loop and names the call by its own id for it (`call.id`):
+ * Claude Code, through plugins/drop (`session_manage`). The call must be read
+ * into the session's transcript already. Answers what the tool says. */
+export let contextCall = async (
+  g: Graph,
+  session: Eid,
+  id: string,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<string> => {
+  let tool = contextTools(g).find((t) => t.name == name)
+  if (!tool) throw new ToolError('tool', `${name} is no context tool`)
+  let entries = await transcript(g, session)
+  let call = entries.find((b) =>
+    String((b.call as Comp | undefined)?.id ?? '') == id
+  )
+  if (!call) throw new ToolError('call', `${id} is no call of this session`)
+  let said = await tool.run(args, { session, call, entries })
+  return typeof said == 'string' ? said : said.text
+}

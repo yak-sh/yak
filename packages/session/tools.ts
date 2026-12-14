@@ -98,6 +98,8 @@ let resume = () => import('./resume.ts')
 let cache = () => import('./cache.ts')
 let compaction = () => import('./compaction.ts')
 let dropping = () => import('./dropping.ts')
+let managing = () => import('./context-management.ts')
+let service = () => import('./service.ts')
 let personas = () => import('@yaks/persona')
 let help = () => import('./help.ts')
 
@@ -296,10 +298,30 @@ export let runs = (
 
   session_drop: async (call, graph): Promise<Bundle[]> => {
     let session = str(argsOf(call).session)
-    let { drop, archivedCalls, repliedIn } = await dropping()
+    let { drop, archivedOf, repliedIn } = await dropping()
     let dropped = await drop(graph, session, await repliedIn(graph, session))
-    let calls = await archivedCalls(graph, session)
-    return [valued(call, { dropped, calls })]
+    return [valued(call, { dropped, ...await archivedOf(graph, session) })]
+  },
+
+  // The harness writes the call before it runs it, and the duty may not have
+  // read it yet: the transcript is read to its end first.
+  session_manage: async (call, graph): Promise<Bundle[]> => {
+    let args = argsOf(call)
+    let session = str(args.session)
+    await (await service()).caught(graph, session)
+    let given = args.args
+    let body = await (await managing()).contextCall(
+      graph,
+      session,
+      str(args.call),
+      str(args.tool),
+      given && typeof given == 'object' ? given as Record<string, unknown> : {},
+    )
+    return [{
+      entity: { eid: '$said' },
+      content: { body },
+      output: { source: call.entity.eid },
+    }]
   },
 
   claim_take: async (call, graph): Promise<Bundle[]> => {
