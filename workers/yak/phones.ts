@@ -72,6 +72,21 @@ export let phoneAddress = async (env: Env, chosen?: Transport) => {
   }
 }
 
+/** The numbers a space's Operator is texted at (the space's own, else the
+ * platform's) and called at (the platform's, when it takes calls). */
+export let spaceNumbers = async (
+  env: Env,
+  space: { sender?: Transport },
+): Promise<{ text?: string; call?: string }> => {
+  let [texts, calls] = await Promise.all([
+    phoneAddress(env, space.sender),
+    phoneAddress(env),
+  ])
+  let text = texts?.number
+  let call = calls?.calling ? calls.number : undefined
+  return { ...text ? { text } : {}, ...call ? { call } : {} }
+}
+
 type Lines = Pick<Directory, 'heldLine' | 'textSpace' | 'lined'>
 
 /**

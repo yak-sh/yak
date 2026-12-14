@@ -190,19 +190,21 @@ test('the conversation shows the context the Operator and each helper were given
   for (let [d, m] of [[operator, SOL], [helper, OTHER]] as const) {
     let all = layers(d)
     assertEquals(
-      [all[0], ...all.slice(-2)].map(named),
+      [all[0], ...all.slice(-3)].map(named),
       [
         'yaks.app Operator',
         'Reads',
+        'Its spaces, apps and connections',
         `${first(m).tools.length} tools`,
       ],
     )
     for (let l of [d, ...all]) assertEquals(l.hasAttribute('open'), false)
     // Every layer is its part of what the model received, in order: each
-    // document under its heading, drawn as written unless drawn above.
+    // document under its heading, drawn as written unless drawn above; what
+    // the host added after them has no heading, and the tools come last.
     let said = first(m).instructions!
     let at = 0
-    for (let l of all.slice(0, -1)) {
+    for (let l of all.slice(0, -2)) {
       let found = said.indexOf(` ${named(l)}\n`, at)
       assert(found >= at, named(l))
       at = found

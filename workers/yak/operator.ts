@@ -15,7 +15,7 @@ import {
 import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
 import { RECALL_SOURCE } from '@yaks/platform/operator-recall'
 import { recallParts } from '@yaks/memory/earlier'
-import { url as hostUrl } from '@yaks/platform/host'
+import { mailFrom, url as hostUrl } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -415,6 +415,20 @@ let told = (
       ctx.beyond.map((r) => `${r.space.slug} (${r.role})`).join(', ')
     }. Name the space, or the app as space/app, to work in one of them.`
     : ''
+
+// The line that tells the Operator how people reach it (@yaks/platform/
+// operator-reach), empty when its numbers cannot be read.
+let reachOf = async (env: Env, space: Space) => {
+  let [{ reachTold }, { spaceNumbers }] = await Promise.all([
+    import('@yaks/platform/operator-reach'),
+    import('./phones.ts'),
+  ])
+  let numbers = await spaceNumbers(env, space).catch((e) => {
+    caught(e, { request: 'operator reach numbers', space: space.slug })
+    return {}
+  })
+  return reachTold({ email: mailFrom(space.slug, null, env), ...numbers })
+}
 
 // The conversation and model serving this turn are known only after routing.
 // They follow the transcript with the other turn context.
@@ -3892,22 +3906,28 @@ export let operating = (
       let topic = topicOf(row)
       let ctx = await context
       // Someone who does not write in the space is told none of its work.
+      // Its own ways in, so a number or address someone names as the
+      // space's is known for its own.
+      let reach = reachOf(env, space)
+      reach.catch(() => {})
       if (!writes(ctx.role)) {
         return reached(
           'instructions',
-          [outside(space, ctx.role), await servers].filter(Boolean)
-            .join('\n\n'),
+          [outside(space, ctx.role), await reach, await servers].filter(
+            Boolean,
+          ).join('\n\n'),
         )
       }
-      let [map, connected, accounts, said] = await Promise.all([
+      let [map, connected, accounts, said, ways] = await Promise.all([
         topic ? oracleContext(ctx, g, topic) : '',
         integrationsTold(env, here, space),
         googleTold(env, here, space),
         servers,
+        reach,
       ])
       return reached(
         'instructions',
-        [map, told(ctx, space), connected, accounts, said].filter(
+        [map, told(ctx, space), ways, connected, accounts, said].filter(
           Boolean,
         ).join('\n\n'),
       )

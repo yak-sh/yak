@@ -14,7 +14,7 @@ import { enabling, managePath } from '@yaks/platform/routes'
 import { mailFrom } from '@yaks/platform/host'
 import { shown } from '@yaks/phone'
 import type { chatRows } from './connections.ts'
-import { phoneAddress } from './phones.ts'
+import { spaceNumbers } from './phones.ts'
 import { caught } from '@yaks/workerd/defects'
 import type { Place, Unset } from './chat.ts'
 
@@ -31,7 +31,7 @@ export type Ways = {
 }
 
 /** How `space`'s Operator is reached, read for its page: each number from
- * configuration (phones.ts `phoneAddress`), its chat platforms from its chat
+ * configuration (phones.ts `spaceNumbers`), its chat platforms from its chat
  * connections `rows`, which its page read in its one directory trip
  * (manage.ts `beside`). A platform that cannot be read leaves the rest. */
 export let waysOf = async (
@@ -40,20 +40,16 @@ export let waysOf = async (
   owner: boolean,
   rows: Awaited<ReturnType<typeof chatRows>>,
 ): Promise<Ways> => {
-  let [texts, calls, chat] = await Promise.all([
-    phoneAddress(env, space.sender),
-    phoneAddress(env),
+  let [numbers, chat] = await Promise.all([
+    spaceNumbers(env, space),
     import('./chat.ts').then((c) => c.reached(env, rows)).catch((e) => {
       caught(e, { request: 'operator reach chat' })
       return { places: [], unset: [] }
     }),
   ])
-  let text = texts?.number
-  let call = calls?.calling ? calls.number : undefined
   return {
     email: mailFrom(space.slug, null, env),
-    ...text ? { text } : {},
-    ...call ? { call } : {},
+    ...numbers,
     places: chat.places,
     unset: owner ? chat.unset : [],
   }
