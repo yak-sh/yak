@@ -25,6 +25,7 @@ import { rootOf } from '@yaks/platform/operator-root'
 import { stores } from './app-store-probe.ts'
 import { appVocab } from './vocab.ts'
 import { declared } from './directory-fixture.ts'
+import { url } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Role } from '@yaks/platform/directory-types'
 
@@ -50,14 +51,29 @@ await dir.apply({
       // Its store holds a form (@yaks/forms `form_held`).
       forms: {},
     },
+    {
+      entity: { eid: '$bulletin' },
+      app: {
+        slug: 'bulletin',
+        space: spaceId,
+        store: 'church/bulletin',
+        version: 1,
+        access: 'public',
+      },
+      doc: { title: 'Bulletin' },
+    },
   ],
 }, { 'x-yak-person': member, 'x-yak-role': 'owner' })
 let space = (await dir.at(spaceId))!
 let app = (await dir.app(space, 'notices'))!
+let board = (await dir.app(space, 'bulletin'))!
 await declared(env, space, app)
-let at = stores(env, appVocab(), {
-  app: { eid: app.eid, mode: 'private', manifest: {} },
-})
+await declared(env, space, board)
+let at = stores(env, appVocab(), (name) => ({
+  app: name == board.store
+    ? { eid: board.eid, mode: 'public', manifest: {} }
+    : { eid: app.eid, mode: 'private', manifest: {} },
+}))
 let store = operatorMemory()
 let seen: ModelRequest[] = [], replies: string[] = [], texts: string[] = []
 let script: Item[][] | undefined
@@ -293,6 +309,13 @@ await at('church/notices').graph.apply(
   }], { by: member }),
   { trusted: true },
 )
+await at(board.store!).graph.apply(
+  signed([{
+    entity: { eid: crypto.randomUUID() },
+    doc: { title: 'Choir practice Thursday at seven' },
+  }], { by: member }),
+  { trusted: true },
+)
 await store.g.apply([
   {
     entity: { eid: crypto.randomUUID() },
@@ -356,8 +379,9 @@ test("a viewer's text reads only their reach and offers sign-up without writer t
 
 // A resident texts the space's own number, approved only for texts to people
 // who know it, so it signs nobody up: the guest helper answers them in their
-// own conversation, from what anyone may read, the forms beside it, and
-// raises what needs the space's people.
+// own conversation, from the space's apps anyone may read, which it is told
+// of and queries, the forms beside it, and raises what needs the space's
+// people.
 script = [
   call('graph_query', { q: '.doc' }),
   [{ kind: 'assistant', text: 'Sunday service is at ten.' }],
@@ -387,7 +411,12 @@ test("a stranger's text to the space's own number is answered by its guest helpe
   let turn = JSON.stringify(seen[6])
   ok(turn.includes("to the space's number"))
   ok(turn.includes('not a member of church'))
+  ok(turn.includes(`${url(space, board, env)} — Bulletin`))
+  ok(!turn.includes(url(space, app, env)))
   ok(!turn.includes('Private Operator memory'))
+  let read = JSON.stringify(seen[7])
+  ok(read.includes('Choir practice Thursday at seven'))
+  ok(!read.includes('Sunday service at ten'))
   for (let name of ['escalate', ...FORMS]) ok(tools(6).includes(name))
   for (let name of ['graph_apply', 'unrelated', 'text_send', 'memory_recall']) {
     ok(!offered(6).includes(name))

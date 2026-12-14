@@ -222,17 +222,19 @@ export let listed = async (
 ): Promise<Listed[]> => {
   let all: Reached[] = reach ?? await reachable(ctx)
   if (scope) all = all.filter(({ space }) => space.eid == scope.space)
-  let names = all.map(({ space, app, who }) =>
-    who?.guest ? '' : named(space, app)
-  )
+  // A guest's or a visitor's line is what the app holds alone, kept with no
+  // caller's roster: its notes and commands are for those who sit in its
+  // space.
+  let apart = all.map(({ who }) => !!who && (who.guest || !who.role))
+  let names = all.map(({ space, app }, i) => apart[i] ? '' : named(space, app))
   let missed = names.some((n) => n && !heldLines.has(n))
   let roster = missed && ctx.person ? await kept(ctx.env, ctx.person) : {}
   // A line kept before lines said what an app does, or the shapes of its
   // kinds, is read again, once.
   let read = new Set<number>()
   let lines = await Promise.all(
-    all.map(async ({ space, app, who }, i) => {
-      if (who?.guest) {
+    all.map(async ({ space, app }, i) => {
+      if (apart[i]) {
         return {
           ...await kindsAt(ctx, space, app),
           commands: [],
@@ -294,6 +296,15 @@ let many = (word: string) =>
 export let holds = (kinds: string[]) =>
   `holds ${(kinds.length ? kinds : ['doc']).map(many).join(', ')}`
 
+/** An app in a line: its address, its title and what it holds. */
+export let described = (
+  e: Pick<Listed, 'space' | 'app' | 'kinds'>,
+  env: Host = {},
+) =>
+  `${url(e.space, e.app, env)} — ${e.app.title || e.app.slug}, ${
+    holds(e.kinds)
+  }`
+
 /** The line an app with notes gets on the roster, in place of them. */
 export let HAS_NOTES = 'Keeps notes of its own, which about hands over.'
 
@@ -301,10 +312,7 @@ export let HAS_NOTES = 'Keeps notes of its own, which about hands over.'
 // saying it has some. The roster is the half that rides on the instructions,
 // so what an app's person wrote appears only where something asked for it.
 let entry = (e: Listed & { said?: string }, notes: boolean, env: Host) =>
-  `## ${e.space.slug}/${e.app.slug}\n` +
-  `${url(e.space, e.app, env)} — ${e.app.title || e.app.slug}, ${
-    holds(e.kinds)
-  }.` +
+  `## ${e.space.slug}/${e.app.slug}\n${described(e, env)}.` +
   `${e.commands.length ? ` Commands: ${e.commands.join(', ')}.` : ''}` +
   `${notes ? e.said ? `\n\n${e.said}` : '' : e.noted ? ` ${HAS_NOTES}` : ''}`
 

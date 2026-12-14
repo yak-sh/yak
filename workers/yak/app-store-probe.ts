@@ -244,18 +244,21 @@ export let wireVocab = (words: Vocab) => {
   return held
 }
 
-/** Keep each app's API rows apart, with the fixture's directory unchanged. */
+/** Keep each app's API rows apart, with the fixture's directory unchanged.
+ * A composition may be given per store, by its name. */
 export let stores = (
   env: Env,
   words = vocab,
-  composition: Composition = {},
+  composition: Composition | ((name: string) => Composition) = {},
 ) => {
+  let of = (name: string) =>
+    typeof composition == 'function' ? composition(name) : composition
   words = wireVocab(words)
   let directory = env.STORE
   let held = new Map<string, ReturnType<typeof appWire>>()
   let at = (name: string) => {
     let found = held.get(name)
-    if (!found) held.set(name, found = appWire(words, name, composition))
+    if (!found) held.set(name, found = appWire(words, name, of(name)))
     return found
   }
   env.STORE = {

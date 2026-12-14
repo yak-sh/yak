@@ -33,7 +33,7 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { CallError } from '@yaks/tools/errors'
-import { closestApps } from '@yaks/platform/names'
+import { closestApps, platformSpace } from '@yaks/platform/names'
 import { based } from '@yaks/platform/woven'
 import { acting } from './apps.ts'
 import { commandAt, toolsOf } from './app-command.ts'
@@ -108,14 +108,33 @@ type Reached = Awaited<ReturnType<typeof reachable>>[number]
 // app the agent goes on filing things in after the person threw it away.
 // Naming one is the way back to it — `app_restore` and `space_restore`, and
 // any tool that names the app explicitly, resolve it by name (`inApp`).
-export let inReach = async (ctx: Ctx): Promise<Reach[]> =>
-  (await ctx.dir.reachable(ctx.person, true)).flatMap(
-    ({ space, app, role, guest }) => {
-      let who = asCaller(ctx, role)
-      if (guest) who.guest = true
-      return reads(mode(app.access), who.role) ? [{ space, app, who }] : []
-    },
-  )
+//
+// An Operator knows the space it works in, which a bare call does not (see
+// the top of this file), so someone with no seat there also reaches that
+// space's apps anyone may read, as a visitor to their pages does (`visiting`).
+export let inReach = async (ctx: Ctx): Promise<Reach[]> => {
+  let held = await ctx.dir.reachable(ctx.person, true)
+  let mine = held.flatMap(({ space, app, role, guest }) => {
+    let who = asCaller(ctx, role)
+    if (guest) who.guest = true
+    return reads(mode(app.access), who.role) ? [{ space, app, who }] : []
+  })
+  return [...mine, ...await visiting(ctx, held)]
+}
+
+// The public and open apps of the space an Operator works in, for whoever
+// holds no seat there, with no role: the store answers them as it answers a
+// stranger at the app's page. A seat already reaches every app of its space.
+let visiting = async (ctx: Ctx, held: Reached[]): Promise<Reach[]> => {
+  let eid = ctx.operatorScope?.space
+  if (!eid || held.some((r) => r.space.eid == eid && !r.guest)) return []
+  let space = await ctx.dir.at(eid)
+  if (!space || space.trashed || platformSpace(space)) return []
+  let had = new Set(held.map((r) => r.app.eid))
+  return (await ctx.dir.live([space]))
+    .filter((app) => !had.has(app.eid) && reads(mode(app.access), null))
+    .map((app) => ({ space, app, who: asCaller(ctx, null) }))
+}
 
 // The apps a call means: all the caller can reach, or the one it named —
 // `recipes`, or `yourname/recipes` where two spaces spell one slug.

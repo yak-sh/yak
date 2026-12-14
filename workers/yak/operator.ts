@@ -15,7 +15,7 @@ import {
 import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
 import { RECALL_SOURCE } from '@yaks/platform/operator-recall'
 import { recallParts } from '@yaks/memory/earlier'
-import { mailFrom, url as hostUrl } from '@yaks/platform/host'
+import { type Host, mailFrom, url as hostUrl } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -155,6 +155,8 @@ import { conversant, type Reader, seenBy } from '@yaks/platform/operator-access'
 import { NAMING } from './operator-conversations.ts'
 import { writes } from '@yaks/member'
 import { inReach } from './declared.ts'
+import type { Reach } from './reach.ts'
+import { described, type Listed as Readable, listed } from './standing.ts'
 import { connected, reaching } from './agent.ts'
 import { coded } from './agent-code.ts'
 import { connectedCatalogue, connectedTools } from './connected-mcp.ts'
@@ -456,11 +458,36 @@ let servedIn = async (g: Graph, session: string) => {
 }
 
 // What the Operator is told when the person it is talking with has no seat
-// in its space to write with: it has only their permissions.
-let outside = (space: Space, role: Role | null = null) =>
+// in its space to write with: it has only their permissions. Someone with no
+// seat at all is answered by the space's helper for visitors, which reads the
+// apps of the space anyone may read (declared.ts `visiting`), named here so
+// that it looks there first.
+let outside = (
+  space: Space,
+  role: Role | null = null,
+  apps: Readable[] = [],
+  env: Host = {},
+) =>
   role
     ? `Your role in ${space.slug} is ${role}: read only the apps and rows this person can read through your tools. You cannot change them or read the space's private Operator memories, tasks or other people's conversations. You may also help this person sign up through the sign-up tools when they are offered; ask the question returned by next and record only answers they gave.`
-    : `The person you are talking with is not a member of ${space.slug}: you have only their permissions, so you see none of the space's apps, rows, conversations or memories, and you can do for them only what they could do themselves. You are a helper with a guest's tools (web search and pages, feedback, the space's public parts, and your answer), not the Operator that works for the space's people. Answer what they ask from what they tell you and what those tools find. What needs one of the space's people (their answer, their choice, their data or their permissions), raise with escalate: who asked and what they want, in a line or two of your own words, and tell them you passed it on.`
+    : `The person you are talking with is not a member of ${space.slug}. You are the space's helper for them, not the Operator that works for its people: you act with only their permissions, so its private apps, conversations and memories are closed to you. Your goal is to answer what they ask, looking it up for them.${
+      apps.length
+        ? ` What ${space.slug} publishes is its own word, so start there: anyone may read these apps of it, and so may you, with your read tools (graph_query, graph_show, search) and on their pages.\n${
+          apps.map((e) => `- ${described(e, env)}`).join('\n')
+        }\n`
+        : ' '
+    }The web and what they tell you fill in the rest. What none of that answers, or what needs one of the space's people (their answer, their choice, their data or their permissions), raise with escalate: who asked and what they want, in a line or two of your own words, and tell them you passed it on.`
+
+// The apps of the space a visitor's helper reads, with what each holds.
+let visible = async (here: Ctx, reach: Promise<Reach[]>, space: Space) =>
+  await listed(
+    here,
+    (await reach).filter((r) => r.space.eid == space.eid),
+    { space: space.eid },
+  ).catch((e) => {
+    caught(e, { request: 'operator visible apps', space: space.slug })
+    return []
+  })
 
 // What the Operator reads of itself: its own store, where each conversation
 // and every entry in it, its forks and helpers, its memories, its persona and
@@ -3892,7 +3919,7 @@ export let operating = (
         workFor(session),
         g.read(q`.entity.eid=${session}&.fields=session.topic`),
       ])
-      let { space: at, here, ctx: context, held: work } = working
+      let { space: at, here, ctx: context, held: work, apps } = working
       // Reply channels carry no personal server instructions.
       let servers =
         work?.signup || !proven(await channelAt(store, session, work))
@@ -3902,7 +3929,10 @@ export let operating = (
           )
       servers.catch(() => {})
       let space = await at
-      if (work?.signup) return outside(space) + '\n\n' + SIGNUP
+      if (work?.signup) {
+        let seen = await visible(here, apps, space)
+        return outside(space, null, seen, env) + '\n\n' + SIGNUP
+      }
       let topic = topicOf(row)
       let ctx = await context
       // Someone who does not write in the space is told none of its work.
@@ -3913,7 +3943,16 @@ export let operating = (
       if (!writes(ctx.role)) {
         return reached(
           'instructions',
-          [outside(space, ctx.role), await reach, await servers].filter(
+          [
+            outside(
+              space,
+              ctx.role,
+              ctx.role ? [] : await visible(here, apps, space),
+              env,
+            ),
+            await reach,
+            await servers,
+          ].filter(
             Boolean,
           ).join('\n\n'),
         )
