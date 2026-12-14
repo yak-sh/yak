@@ -17,15 +17,15 @@ appId: host.exp.Exponent
 - extendedWaitUntil:
     visible: Checks
     timeout: 600000
-- waitForAnimationToEnd:
-    timeout: 10000
-- runFlow:
-    when:
-      visible: Continue
-    commands:
-      - tapOn:
-          text: Continue
-          optional: true
+# The developer menu can rise after the shell has drawn, so it is waited
+# for, not only looked for.
+- extendedWaitUntil:
+    visible: Continue
+    timeout: 60000
+    optional: true
+- tapOn:
+    text: Continue
+    optional: true
 # Continue leaves the developer menu open; a tap above its sheet closes it.
 - runFlow:
     when:
