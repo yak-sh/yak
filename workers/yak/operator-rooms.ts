@@ -12,6 +12,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
 import {
+  type Basics,
   chain,
   type Control,
   kept,
@@ -56,6 +57,27 @@ export let LEAD = 30
 
 type Store = Pick<OperatorStore, 'g'>
 type Where = { via: string; connection?: string; room: string; server?: string }
+type Held = Where & { connection: string }
+
+/** How the Operator reads a room back through the bot that heard it: its
+ * messages said before a page's `before`, oldest first, one message alone,
+ * what anyone there sees with `people` talking, and the room's name. Each
+ * reads only in a server the bot's connection serves. */
+export type Reader = {
+  recent: (at: Where, page: Page) => Promise<Said[]>
+  message: (at: Where, id: string) => Promise<Said | undefined>
+  basics: (at: Held, people: string[]) => Promise<Basics | undefined>
+  name: (at: Held) => Promise<string | undefined>
+}
+
+/** A room read by its connection's bot, through the platform's API (chat.ts
+ * `recent`, `message`, `basicsOf`, `roomName`). */
+export let readerOf = (env: Env): Reader => ({
+  recent: (at, page) => recent(env, at.via, at, page),
+  message: (at, id) => message(env, at.via, at, id),
+  basics: (at, people) => basicsOf(env, at.via, at, people),
+  name: (at) => roomName(env, at.via, at),
+})
 
 // A DM may still be in the transcript after the person unlinks Discord.
 // Reading or sending in the live room needs the current link to its author.
@@ -111,6 +133,7 @@ let told = async (
 /** Where words were said in a room, and the person whose turn reads them:
  * their thread is "this thread" (`marksOf`). */
 type Heard = Omit<Where, 'room' | 'server'> & {
+  read: Reader
   speakers?: Speakers
   person?: string
 }
@@ -223,9 +246,9 @@ let answered = async ({ g }: Store, via: string, room: string) =>
 // A room's messages said before `page.before`, kept in the store but for
 // the Operator's own answers, which it holds already; and which of them are
 // its own.
-let readBack = async (env: Env, store: Store, at: Where, page: Page) => {
+let readBack = async (read: Reader, store: Store, at: Where, page: Page) => {
   let [said, mine] = await Promise.all([
-    recent(env, at.via, at, page),
+    read.recent(at, page),
     answered(store, at.via, at.room),
   ])
   let rows = said.filter((s) => !mine.includes(s.id))
@@ -259,14 +282,13 @@ let authors = (said: Said[]) => [...new Set(said.map((s) => s.author.id))]
  * its failure reported.
  */
 export let leading = async (
-  env: Env,
   store: Store,
   at: Heard & { connection: string },
   said: Said,
 ): Promise<Lead | undefined> => {
   try {
     let { said: before, mine } = await readBack(
-      env,
+      at.read,
       store,
       {
         via: at.via,
@@ -332,7 +354,6 @@ let keptAs = async ({ g }: Store, via: string, room: string, id: string) => {
  * whole leads with what was read, its failure reported.
  */
 export let replying = async (
-  env: Env,
   store: Store,
   at: Heard,
   said: Said,
@@ -349,7 +370,7 @@ export let replying = async (
     let held = await keptAs(store, at.via, said.room, id)
     if (held?.mine) mine.add(id)
     if (held) return held.said
-    let read = await message(env, at.via, where, id).catch((error) => {
+    let read = await at.read.message(where, id).catch((error) => {
       caught(error, { request: `${at.via} message`, connection: at.connection })
       return undefined
     })
@@ -471,7 +492,7 @@ export let roomAt = <R extends { eid: string; room: string }>(
  * `connection`. A direct room has no name, and a room that could not be
  * read is kept without one, its failure reported. */
 export let named = async (
-  env: Env,
+  read: Reader,
   g: Store['g'],
   room: Bundle,
   connection: string,
@@ -480,7 +501,8 @@ export let named = async (
   if (!c.server) return room
   let [held] = await g.get([room.entity.eid], ['chat_room'])
   if (comp(held ?? undefined, 'chat_room').name) return room
-  let name = await roomName(env, String(c.via), {
+  let name = await read.name({
+    via: String(c.via),
     connection,
     room: String(c.id),
     server: String(c.server),
@@ -592,7 +614,7 @@ let roomOf = async (g: Store['g'], eid: string): Promise<Room | undefined> => {
 // where it keeps it, else by the room's bot; one that cannot be read is
 // refused with why.
 let one = async (
-  env: Env,
+  read: Reader,
   store: Store,
   at: Where,
   id: string,
@@ -600,7 +622,7 @@ let one = async (
   person?: string,
 ) => {
   let held = await keptAs(store, at.via, at.room, id)
-  let said = held?.said ?? await message(env, at.via, at, id).catch((e) => {
+  let said = held?.said ?? await read.message(at, id).catch((e) => {
     throw refuse(
       'missing',
       `Message ${id} could not be read in this room: ${
@@ -631,6 +653,7 @@ let one = async (
 export let chatRead = (
   env: Env,
   store: Store,
+  read: Reader,
   speakers?: Speakers,
 ): Tool => ({
   name: 'chat_read',
@@ -675,12 +698,19 @@ export let chatRead = (
     await directAccess(env, store, at, person)
     if (args.message) {
       return {
-        text: await one(env, store, at, String(args.message), speakers, person),
+        text: await one(
+          read,
+          store,
+          at,
+          String(args.message),
+          speakers,
+          person,
+        ),
         with: { heard: {} },
       }
     }
     let limit = Math.min(100, Math.max(1, Number(args.limit) || 50))
-    let { said, mine } = await readBack(env, store, at, {
+    let { said, mine } = await readBack(read, store, at, {
       before: String(args.before ?? at.message),
       limit,
     })
@@ -975,7 +1005,6 @@ export let roomApi = async (
  * nothing, its failure reported.
  */
 export let basics = async (
-  env: Env,
   at: Heard & { connection: string },
   said: Said,
   people: string[],
@@ -983,7 +1012,8 @@ export let basics = async (
   let p = PLATFORMS.get(at.via)
   if (!p?.basics || !said.server) return
   try {
-    let b = await basicsOf(env, at.via, {
+    let b = await at.read.basics({
+      via: at.via,
       connection: at.connection,
       room: said.room,
       server: said.server,

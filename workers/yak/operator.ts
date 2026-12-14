@@ -258,6 +258,7 @@ import {
   chatSend,
   peopleIn,
   privateIn,
+  readerOf,
   roomsOf,
   spaceRooms,
 } from './operator-rooms.ts'
@@ -3152,7 +3153,9 @@ export let operating = (
     // the asker's (chat-voice.ts).
     let voiced = rooms.some((r) => r.server && PLATFORMS.get(r.via)?.voice)
     let chat = [
-      ...rooms.length ? [chatRead(env, store, speakersOf(env, space))] : [],
+      ...rooms.length
+        ? [chatRead(env, store, readerOf(env), speakersOf(env, space))]
+        : [],
       // An owner says which rooms are private (operator-route.ts).
       ...rooms.some((r) => r.server) && acts && ctx.role == 'owner'
         ? [chatRoomSet(store)]

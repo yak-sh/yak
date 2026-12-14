@@ -77,6 +77,7 @@ import {
   type Lead,
   leading,
   named,
+  readerOf,
   replying,
   type Speakers,
 } from './operator-rooms.ts'
@@ -452,7 +453,21 @@ let FROM: Record<string, (request: Request) => string | undefined> = {
 }
 
 /** What proves the writer of words that came by a channel is who their name
- * says, or that nothing does (T-2079). */
+ * says, or that nothing does (T-2079): on a chat platform, the account they
+ * wrote from, where it is linked to them.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * equal(
+ *   proofOf({ channel: 'discord', linked: true }),
+ *   'verified by their linked Discord account',
+ * )
+ * equal(
+ *   proofOf({ channel: 'discord' }),
+ *   'unverified: a Discord account linked to nobody here',
+ * )
+ * ```
+ */
 export let proofOf = (
   request: Pick<Request, 'channel' | 'attested' | 'linked' | 'via'>,
 ) => {
@@ -835,24 +850,25 @@ export let chatHeard = async (
       entity: { eid: derivedEid(`chat-edit|${message.entity.eid}`) },
     }
     : message
-  let place = connection ? await named(env, g, room, connection) : {
+  let read = readerOf(env)
+  let place = connection ? await named(read, g, room, connection) : {
     ...room,
     chat_room: { ...part<Comp>(room, 'chat_room'), platform_bot: true },
   }
   await g.apply([place, author], {
     trusted: true,
   })
-  let at = { via, connection, speakers: speakersOf(env, space), person }
+  let at = { via, connection, read, speakers: speakersOf(env, space), person }
   // Words said to it open with the room's basics, an entry of their own,
   // then the chain they reply to and what was said since its last answer.
   let leads: Lead[] = []
   if (!had?.entry || again) {
-    let chain = await replying(env, operator.store, at, said)
+    let chain = await replying(operator.store, at, said)
     let since = connection && !writer && said.server && said.addressed
-      ? await leading(env, operator.store, { ...at, connection }, said)
+      ? await leading(operator.store, { ...at, connection }, said)
       : undefined
     let room = connection && said.addressed
-      ? await basics(env, { ...at, connection }, said, [
+      ? await basics({ ...at, connection }, said, [
         ...chain?.people ?? [],
         ...since?.people ?? [],
       ])
