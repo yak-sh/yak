@@ -126,7 +126,8 @@ let mediaOf = async (call: Call, id: string): Promise<Arrival['media']> => {
 /**
  * The id voip.ms gives a text `did` sent `dst` in exactly these words since
  * `since`, as its sent texts list them (`getSMS`, or `getMMS` for a long one,
- * in UTC); null when it lists none, and an error when it cannot say.
+ * each under `sms`, in UTC); null when it lists none, and an error when it
+ * cannot say.
  */
 let sentSince = async (
   call: Call,
@@ -148,7 +149,7 @@ let sentSince = async (
     if (/no_(sms|mms)\b/.test(String(error))) return {}
     throw error
   })
-  let list = (said[sms ? 'sms' : 'mms'] ?? []) as Record<string, unknown>[]
+  let list = (said.sms ?? []) as Record<string, unknown>[]
   let hit = list.find((t) =>
     String(t.message) == message &&
     Date.parse(String(t.date).replace(' ', 'T') + 'Z') >= since - 60_000

@@ -349,8 +349,12 @@ test('a method voip.ms is slow to answer is Unsent, but a text it may have taken
 })
 
 // voip.ms takes the text and answers late; its sent texts say whether the
-// text went, and only those since it was asked count.
-let late = (listed: (since: string) => Record<string, string>[]) => {
+// text went, and only those since it was asked count. It lists sent SMS and
+// MMS alike under `sms`.
+let late = (
+  listed: (since: string) => Record<string, string>[],
+  text = 'Join',
+) => {
   let time = clock(Date.parse('2026-11-26T23:12:02Z'))
   let asked: string[] = []
   let at = (ms: number) =>
@@ -362,7 +366,7 @@ let late = (listed: (since: string) => Record<string, string>[]) => {
     fetch: (url, init) => {
       let q = new URL(String(url)).searchParams
       asked.push(q.get('method')!)
-      if (q.get('method') == 'getSMS') {
+      if (/^get(SMS|MMS)$/.test(q.get('method')!)) {
         let sms = listed(at(0))
         return Promise.resolve(Response.json(
           sms.length ? { status: 'success', sms } : { status: 'no_sms' },
@@ -374,7 +378,7 @@ let late = (listed: (since: string) => Record<string, string>[]) => {
       )
     },
   }, time)
-  let sent = line.send({ to: '+12695550142', text: 'Join' })
+  let sent = line.send({ to: '+12695550142', text })
     .then((r) => r, (e: Error) => e.message)
   return { sent, time, asked, at }
 }
@@ -404,6 +408,12 @@ test('a text voip.ms answers late is delivered when it lists it as sent, and nev
   let second = late((now) => later++ ? [row('9002', now)] : [])
   await pass(second.time, 60_000)
   assertEquals(await second.sent, { id: '9002' })
+
+  let long = 'x'.repeat(161)
+  let mms = late((now) => [row('9003', now, long)], long)
+  await pass(mms.time, 60_000)
+  assertEquals(await mms.sent, { id: '9003' })
+  assertEquals(mms.asked, ['sendMMS', 'getMMS'])
 })
 
 test("pointing a number's texts where they already go asks voip.ms nothing more", async () => {
