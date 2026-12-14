@@ -701,6 +701,7 @@ let OWN_WORDS = new Set([
   'guide',
   'about',
   'operator_remove',
+  'operator_settle',
   'operator_stop',
   'operator_retry',
   'library_add',

@@ -105,6 +105,7 @@ import { RELAYED } from './operator-channels.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
 import { settledBy } from '@yaks/platform/operator-updates'
+import { settling, unanswered } from '@yaks/platform/operator-settle'
 import { opened, seal } from '@yaks/platform/token'
 import { refuse, text } from '@yaks/tools/arguments'
 import { needed } from './tools.ts'
@@ -524,30 +525,6 @@ export let waiting = async (
   ]
 }
 
-/** The rows settling the open approval `row` unanswered, and the decisions
- * asking others about it, for `reason` (`SETTLED`): each cancelled, so it
- * leaves everyone's Updates, and a press of it says why. */
-export let settling = async (
-  store: Pick<Store, 'g'>,
-  space: string,
-  row: Bundle,
-  reason: string,
-): Promise<Bundle[]> => {
-  let asks = (await store.g.read(
-    line`.approval_ask.approval=${row.entity.eid}&*`,
-  )).filter((b) => !b.decided && !b.cancelled)
-  return [row, ...asks].map((b) => ({
-    entity: { eid: b.entity.eid },
-    cancelled: { reason },
-    $actor: { by: space },
-    $was: { cancelled: { '': null } },
-  }))
-}
-
-/** Whether `row`, an approval nobody answered, is open. */
-let unanswered = (row: Bundle) =>
-  !row.verified && !row.declined && !row.cancelled && !row.decided
-
 // The open approvals of conversation `top` asking the act `row` asks anew:
 // moved on from, they are settled (`SETTLED.again`).
 let againOf = async (
@@ -568,7 +545,7 @@ let againOf = async (
   )
   return (await Promise.all(
     older.filter((_, i) => ours[i]).map((b) =>
-      settling(store, space, b, SETTLED.again)
+      settling(store.g, space, b, SETTLED.again)
     ),
   )).flat()
 }
@@ -1017,7 +994,7 @@ export let approvals = (
       ? await settledBy(store.g, a)
       : undefined
     if (why) {
-      await store.g.apply(await settling(store, space, row, why), {
+      await store.g.apply(await settling(store.g, space, row, why), {
         trusted: true,
       })
       return { state: 'used', ...about, was: 'settled', said: why }

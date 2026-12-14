@@ -377,6 +377,26 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
     run: (ctx, args) => ask(ctx, args, '/operator/remove'),
   },
   {
+    name: 'operator_settle',
+    destructive: true,
+    input: {
+      type: 'object',
+      properties: {
+        space: SPACE,
+        ids: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'The approvals to settle, by eid, as a call without ids lists them. Leave out to list them.',
+        },
+        note: str(
+          'Why each no longer waits, said to whoever opens it. Needed with ids.',
+        ),
+      },
+    },
+    run: (ctx, args) => ask(ctx, args, '/operator/settle'),
+  },
+  {
     name: 'operator_stop',
     destructive: true,
     input: {

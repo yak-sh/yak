@@ -2343,6 +2343,21 @@ library_remove:
     until an owner confirms a purge. store_restore to a moment before removal
     also brings the document back within the store's history window. To replace a document with a newer copy, library_add with
     replaces instead.
+operator_settle:
+  title: Settle approvals nobody answered
+  step:
+    doing: 'Settling approvals…'
+    done: 'Settled approvals'
+    icon: check
+  description: >-
+    Close approvals this space's Operator asked for that nobody answered, such
+    as one a test left behind: each leaves the Updates of everyone it was asked
+    of, nothing it would have done runs, and opening it says your note. Call
+    without ids to list the approvals waiting that you may settle, each with its
+    eid, what it asks, who asked and who may answer it. Then pass ids and note,
+    a sentence saying why each no longer waits. You settle those asked of you;
+    the platform's admin anyone's. To have the act done after all, ask the
+    Operator for it again.
 operator_stop:
   title: Stop an operator conversation
   step:

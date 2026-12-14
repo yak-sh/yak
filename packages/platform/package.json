@@ -425,6 +425,7 @@
     "./operator-metadata": "./operator-metadata.ts",
     "./operator-spending": "./operator-spending.ts",
     "./operator-remove": "./operator-remove.ts",
+    "./operator-settle": "./operator-settle.ts",
     "./operator-files": "./operator-files.ts",
     "./attachment-key": "./attachment-key.ts",
     "./operator-file-marks": "./operator-file-marks.ts",

@@ -28,6 +28,7 @@ import {
 } from './operator-approvals.ts'
 import { seenBy } from '@yaks/platform/operator-access'
 import { approvalCard } from '@yaks/platform/operator-approval-card'
+import { openApprovals, settle } from '@yaks/platform/operator-settle'
 import type { Member } from './operator-route.ts'
 import { updatesOf } from '@yaks/platform/operator-updates'
 import { updating } from './operator-updates.ts'
@@ -546,6 +547,37 @@ test('asked for the same act again, the older approval is settled: it leaves Upd
   ;[first] = await store.g.get([first.entity.eid])
   let card = renderToString(approvalCard(first))
   equal([card.includes(SETTLED.again), card.includes('Approve')], [true, false])
+})
+
+test("the platform's admin settles an approval asked of someone else with a note: it leaves Updates, runs nothing, and a press says the note", async () => {
+  await asking({ chat: true }).run({ email: 'test@x.com' })
+  let row = await newest()
+  let say = 'Add test@x.com to the space as an editor?'
+  let stranger = { person: crypto.randomUUID() }
+  let admin = { person: crypto.randomUUID(), administrative: true }
+  let listed = async (who: typeof stranger) =>
+    (await openApprovals(store.g, who)).some((o) => o.eid == row.entity.eid)
+  equal(
+    [await listed(stranger), await listed(admin), await listed({ person })],
+    [false, true, true],
+  )
+  let note = 'A test left this behind. Nothing was done.'
+  equal(
+    (await settle(store.g, place, [row.entity.eid], note, stranger)).unknown,
+    [row.entity.eid],
+  )
+  equal((await needing()).includes(say), true)
+  let { settled } = await settle(store.g, place, [row.entity.eid], note, admin)
+  equal(settled.map((o) => o.say), ['Add test@x.com to the space as an editor'])
+  equal([(await needing()).includes(say), await listed(admin)], [false, false])
+  ran.length = 0
+  let digest = digestOf(row.operator_approval as Approval)
+  let got = await press(row.entity.eid, digest, {
+    own: true,
+    press: true,
+    who: person,
+  })
+  equal([got.state, got.said, ran], ['used', note, []])
 })
 
 test('an approval whose run stopped before it was answered leaves Updates, and a press says so', async () => {
