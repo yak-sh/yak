@@ -32,8 +32,10 @@ import {
   isDevice,
   type LostSubscription,
   pushAll,
+  receipts,
   type Target,
   targetEid,
+  type Ticket,
   Unpushed,
   type Vapid,
 } from '@yaks/push'
@@ -418,6 +420,63 @@ let lost = async (
   }
 }
 
+/** A phone message Expo took, kept on the directory until its receipt is
+ * read (`receipted`). */
+export type PushTicket = {
+  person: string
+  sender: string
+  token: string
+  id: string
+  at: string
+}
+
+let ticketed = (person: string, sender: string) => (t: Ticket): Bundle => ({
+  entity: { eid: mint() },
+  push_ticket: { person, sender, ...t, at: new Date().toISOString() },
+})
+
+/** How long after Expo took a message its receipt is read, and read again
+ * while Expo has none yet; Expo keeps a receipt for a day. */
+export let RECEIPT = 15 * 60_000
+let KEPT = 24 * 60 * 60_000
+
+/**
+ * The `push_receipts` effect: what Apple or Google said of a message Expo
+ * took. A phone without the app's token is gone, its person told as a
+ * browser's loss is (`lost`); any other refusal is reported. Answers how long
+ * to wait before reading it again while it is too soon or Expo has no receipt
+ * yet, and nothing once it is read.
+ */
+export let receipted = async (
+  env: Env,
+  dir: Directory,
+  ticket: PushTicket,
+  now = Date.now(),
+  send?: (request: Request) => Promise<Response>,
+): Promise<number | undefined> => {
+  let age = now - Date.parse(ticket.at)
+  if (age < RECEIPT) return RECEIPT - age
+  let receipt = (await receipts([ticket.id], send)).get(ticket.id)
+  if (receipt == 'ok') return
+  if (receipt == undefined) {
+    if (age < KEPT) return RECEIPT
+    caught(new Error(`Expo kept no receipt for push ticket ${ticket.id}`), {
+      request: 'push receipt',
+    })
+    return
+  }
+  if (receipt instanceof Unpushed) {
+    caught(receipt, { request: 'push receipt' })
+    return
+  }
+  let space = await dir.at(ticket.sender)
+  if (!space) return
+  await lost(env, dir, ticket.person, space, {
+    subscription: { token: ticket.token },
+    status: receipt,
+  })
+}
+
 /** Whether `payload` reached any of `browsers`, phone apps among them.
  * Record a subscription's permanent loss and keep one the service refused
  * temporarily. Refusals come back when none took it, or when refreshing
@@ -435,14 +494,21 @@ export let pushed = async (
 ) => {
   let vapid = vapidOf(env)
   if (!vapid) throw refuse('push', 'Browser notifications are not switched on.')
-  let { sent, losses = [], refused } = await pushAll(browsers, payload, vapid)
-  await Promise.all(
-    losses.map((b) =>
+  let { sent, losses = [], refused, tickets = [] } = await pushAll(
+    browsers,
+    payload,
+    vapid,
+  )
+  await Promise.all([
+    ...losses.map((b) =>
       lost(env, dir, person, space, b).catch((error) =>
         caught(error, { request: 'recording a push subscription loss' })
       )
     ),
-  )
+    tickets.length &&
+    dir.apply({ entities: tickets.map(ticketed(person, space.eid)) }, KERNEL)
+      .catch((error) => caught(error, { request: 'keeping push tickets' })),
+  ])
   if (refused && (every || !sent.length)) throw refused
   return sent.length > 0
 }

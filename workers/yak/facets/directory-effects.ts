@@ -36,6 +36,7 @@ import {
 import { letterRows } from '../mail.ts'
 import { vaultOf } from '@yaks/platform/vault'
 import { ctxOf } from '../connections.ts'
+import type { PushTicket } from '../operator-alerts.ts'
 
 /** What the directory is born holding: a schedule for each sweep. */
 export let schedules: Wake[] = [{
@@ -194,6 +195,20 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       await at.graph.apply([...forward(wrap, now), toolkit(now)])
     },
     collect_mcp_orphans: () => retireOrphans(at.graph),
+    // A phone message Expo took, until its receipt is read (operator-alerts.ts
+    // `receipted`): waited for, then let go.
+    push_receipts: async ({ entity }, tx, write, attempt) => {
+      let [row] = await tx.get([entity.eid], ['push_ticket'])
+      let ticket = row?.push_ticket as PushTicket | undefined
+      if (!ticket) return
+      let { receipted } = await import('../operator-alerts.ts')
+      let wait = await receipted(at.env as Env, dir(), ticket)
+      if (wait) {
+        if (!attempt?.defer) throw new Error('push_receipts waits only pooled')
+        return await attempt.defer(wait, "Waiting for Expo's receipt")
+      }
+      await write([{ entity, $delete: true }])
+    },
     erase_mcp_credentials: async ({ entity }, tx, write) => {
       let [row] = await tx.get([entity.eid], ['mcp_retirement'])
       let on = row?.mcp_retirement as Retirement | undefined

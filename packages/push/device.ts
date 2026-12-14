@@ -105,45 +105,53 @@ export let nativeOf = (payload: string): NativeMessage | null => {
   }
 }
 
-type Ticket = {
+type Answer = {
   status?: string
+  id?: string
   message?: string
   details?: { error?: string }
 }
 
-/**
- * Push `payload` (a browser's, read by `nativeOf`) to `device` through Expo:
- * `sent` once Expo took it or there was nothing to show, 410 when Expo says
- * the phone no longer has the app's token (`DeviceNotRegistered`), and
- * `Unpushed` for any other refusal, with `retry` where waiting helps.
- */
-export let sendDevice = async (
-  device: Device,
-  payload: string,
-  send: (request: Request) => Promise<Response> = (r) => fetch(r),
-): Promise<'sent' | 410> => {
-  let message = nativeOf(payload)
-  if (!message) return 'sent'
-  let { data, ...shown } = message
+/** A message Expo took for `token`: the id its receipt is read by
+ * ({@link receipts}), once Expo has heard from Apple or Google. */
+export type Ticket = { token: string; id: string }
+
+/** Expo's door the receipts of messages it took are read at. */
+export const RECEIPTS = 'https://exp.host/--/api/v2/push/getReceipts'
+
+let parsed = <T>(text: string): T | Record<string, never> => {
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    return {}
+  }
+}
+
+// What Expo's error for one message means: the phone without the app's token
+// is gone (410); a refusal of this message or of our credentials is no
+// outage, and a rate limit, or no answer at all, waits.
+let refusal = (answer: Answer | undefined, why: string) => {
+  let error = answer?.details?.error
+  if (error == 'DeviceNotRegistered') return 410
+  return new Unpushed(
+    error == 'MessageRateExceeded' ? 429 : error ? 400 : 502,
+    `${error ?? 'no ticket'}: ${answer?.message ?? why}`.slice(0, 200),
+  )
+}
+
+let posted = async (
+  url: string,
+  body: unknown,
+  send: (request: Request) => Promise<Response>,
+) => {
   let response = await send(
-    new Request(EXPO, {
+    new Request(url, {
       method: 'POST',
       headers: {
         accept: 'application/json',
         'content-type': 'application/json',
       },
-      body: JSON.stringify({
-        to: device.token,
-        ...shown,
-        ...shown.title
-          ? {
-            sound: 'default',
-            priority: 'high',
-            ...data?.tag ? { collapseId: data.tag.slice(0, 64) } : {},
-          }
-          : {},
-        ...data ? { data } : {},
-      }),
+      body: JSON.stringify(body),
     }),
   )
   let why = await response.text().catch(() => '')
@@ -155,21 +163,84 @@ export let sendDevice = async (
       later > 0 ? later * 1000 : 1000,
     )
   }
-  let got = (() => {
-    try {
-      return JSON.parse(why) as { data?: Ticket | Ticket[] }
-    } catch {
-      return {}
-    }
-  })()
+  return why
+}
+
+/**
+ * Push `payload` (a browser's, read by `nativeOf`) to `device` through Expo:
+ * its {@link Ticket} once Expo took it, `sent` when there was nothing to show,
+ * 410 when Expo says the phone no longer has the app's token
+ * (`DeviceNotRegistered`), and `Unpushed` for any other refusal, with `retry`
+ * where waiting helps. Apple or Google can still refuse a message Expo took;
+ * its receipt says so.
+ */
+export let sendDevice = async (
+  device: Device,
+  payload: string,
+  send: (request: Request) => Promise<Response> = (r) => fetch(r),
+): Promise<Ticket | 'sent' | 410> => {
+  let message = nativeOf(payload)
+  if (!message) return 'sent'
+  let { data, ...shown } = message
+  let why = await posted(EXPO, {
+    to: device.token,
+    ...shown,
+    ...shown.title
+      ? {
+        sound: 'default',
+        priority: 'high',
+        ...data?.tag ? { collapseId: data.tag.slice(0, 64) } : {},
+      }
+      : {},
+    ...data ? { data } : {},
+  }, send)
+  let got = parsed<{ data?: Answer | Answer[] }>(why)
   let ticket = Array.isArray(got.data) ? got.data[0] : got.data
-  if (ticket?.status == 'ok') return 'sent'
-  let error = ticket?.details?.error
-  if (error == 'DeviceNotRegistered') return 410
-  throw new Unpushed(
-    // A refusal of this message or of our credentials is no outage: the
-    // alert goes the next way. A rate limit, or no ticket at all, waits.
-    error == 'MessageRateExceeded' ? 429 : error ? 400 : 502,
-    `${error ?? 'no ticket'}: ${ticket?.message ?? why}`.slice(0, 200),
-  )
+  if (ticket?.status == 'ok') {
+    return ticket.id ? { token: device.token, id: ticket.id } : 'sent'
+  }
+  let refused = refusal(ticket, why)
+  if (refused == 410) return refused
+  throw refused
+}
+
+/** What a receipt said of one ticket: Apple or Google took it (`ok`), the
+ * phone no longer has the app's token (410), or another refusal. */
+export type Receipt = 'ok' | 410 | Unpushed
+
+// Expo reads at most this many receipts at once.
+let BATCH = 1000
+
+/**
+ * The receipts Expo holds for `ids`, by id. A ticket with none is not yet
+ * heard from, or older than the day Expo keeps one. Expo failing to answer
+ * throws `Unpushed`, with `retry` where waiting helps.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { receipts } from '@yaks/push'
+ * let expo = () =>
+ *   Promise.resolve(Response.json({
+ *     data: {
+ *       a: { status: 'ok' },
+ *       b: { status: 'error', details: { error: 'DeviceNotRegistered' } },
+ *     },
+ *   }))
+ * let heard = await receipts(['a', 'b', 'c'], expo)
+ * equal([heard.get('a'), heard.get('b'), heard.has('c')], ['ok', 410, false])
+ * ```
+ */
+export let receipts = async (
+  ids: string[],
+  send: (request: Request) => Promise<Response> = (r) => fetch(r),
+): Promise<Map<string, Receipt>> => {
+  let heard = new Map<string, Receipt>()
+  for (let i = 0; i < ids.length; i += BATCH) {
+    let why = await posted(RECEIPTS, { ids: ids.slice(i, i + BATCH) }, send)
+    let got = parsed<{ data?: Record<string, Answer> }>(why).data ?? {}
+    for (let [id, answer] of Object.entries(got)) {
+      heard.set(id, answer?.status == 'ok' ? 'ok' : refusal(answer, why))
+    }
+  }
+  return heard
 }

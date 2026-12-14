@@ -6,7 +6,13 @@
 // `Device`, pushed through Expo's push service (./device.ts); `pushAll` sends
 // one message to both.
 import { identityEid } from '@yaks/graph/identity'
-import { type Device, deviceEid, isDevice, sendDevice } from './device.ts'
+import {
+  type Device,
+  deviceEid,
+  isDevice,
+  sendDevice,
+  type Ticket,
+} from './device.ts'
 import { Unpushed } from './unpushed.ts'
 
 export {
@@ -16,6 +22,10 @@ export {
   isDevice,
   type NativeMessage,
   nativeOf,
+  type Receipt,
+  RECEIPTS,
+  receipts,
+  type Ticket,
 } from './device.ts'
 export { Unpushed } from './unpushed.ts'
 
@@ -296,18 +306,21 @@ export let push = async (
   await sending(sub, payload, vapid, send) == 'sent' ? 'sent' : 'gone'
 
 /** How one message pushed to several browsers went: those that took it,
- * those whose subscription is gone, and the first refusal of any other. */
+ * those whose subscription is gone, the first refusal of any other, and the
+ * ticket of each phone's message Expo took, whose receipt says whether Apple
+ * or Google did ({@link receipts}). */
 export type Spread = {
   sent: Target[]
   gone: Target[]
   losses?: LostSubscription[]
   refused?: Unpushed | Error
+  tickets?: Ticket[]
 }
 
 /** Push a shared or per-target payload to `browsers` at once (`push`), a
  * phone app's token through its own service (./device.ts `sendDevice`): which
- * took it, which are gone, and the first refusal, which a host retries or
- * falls back from when none took it. */
+ * took it, which are gone, the first refusal, which a host retries or falls
+ * back from when none took it, and the tickets of phones' messages. */
 export let pushAll = async (
   browsers: Target[],
   payload: string | ((browser: Target) => string),
@@ -323,19 +336,23 @@ export let pushAll = async (
     }),
   )
   let failed = outcomes.find((o) => o.status == 'rejected')
+  let tickets = outcomes.flatMap((o) =>
+    o.status == 'fulfilled' && typeof o.value == 'object' ? [o.value] : []
+  )
   let losses = browsers.flatMap((subscription, i) => {
     let o = outcomes[i]
-    return o.status == 'fulfilled' && o.value != 'sent'
+    return o.status == 'fulfilled' && typeof o.value == 'number'
       ? [{ subscription, status: o.value }]
       : []
   })
   return {
     sent: browsers.filter((_, i) => {
       let o = outcomes[i]
-      return o.status == 'fulfilled' && o.value == 'sent'
+      return o.status == 'fulfilled' && typeof o.value != 'number'
     }),
     gone: losses.map(({ subscription }) => subscription),
     ...losses.length ? { losses } : {},
     ...failed ? { refused: failed.reason } : {},
+    ...tickets.length ? { tickets } : {},
   }
 }

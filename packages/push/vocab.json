@@ -94,6 +94,50 @@
         }
       },
       "required": ["person", "at", "status"]
+    },
+    "push_ticket": {
+      "$id": "urn:uuid:aa479145-2995-41b4-be1e-839fe631097e",
+      "component": true,
+      "type": "object",
+      "description": "A message Expo took for a phone, kept until its receipt says whether Apple or Google took it too (push_receipts).",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:77e00bf8-d248-4320-864f-197a7588dfef",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "whose phone it went to"
+        },
+        "sender": {
+          "$id": "urn:uuid:c21a49b7-a90b-4445-a002-38bdcdf96f5e",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "who sent it, named when its person is told the phone stopped taking notifications"
+        },
+        "token": {
+          "$id": "urn:uuid:2ebbb961-006a-491d-bc8c-ecc127c0fed3",
+          "type": "string",
+          "description": "the phone app's Expo push token it went to"
+        },
+        "id": {
+          "$id": "urn:uuid:705227ea-b213-4b7d-b4af-e834d4afbdc0",
+          "type": "string",
+          "description": "the ticket Expo answered with, its receipt's id"
+        },
+        "at": {
+          "$id": "urn:uuid:15d34ba4-6498-4034-8a36-856797b67902",
+          "type": "string",
+          "format": "date-time",
+          "description": "when Expo took it"
+        }
+      },
+      "required": ["person", "sender", "token", "id", "at"]
+    },
+    "push_receipts": {
+      "effect": true,
+      "created": ["push_ticket"],
+      "description": "Read a phone message's receipt a little after Expo took it: a phone without the app's token is gone and its person told, any other refusal reported."
     }
   }
 }

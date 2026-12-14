@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { EXPO, pushAll, Unpushed, vapidKey } from './mod.ts'
+import { EXPO, pushAll, RECEIPTS, receipts, Unpushed, vapidKey } from './mod.ts'
 import { closing, said } from './notice.ts'
 import { browser } from './testing.ts'
 
@@ -32,6 +32,7 @@ test('one push reaches browsers and phones, a phone through Expo as the notifica
     expo(ok),
   )
   equal(spread.sent.length, 2)
+  equal(spread.tickets, [{ token: phone.token, id: 't1' }])
   let sent = await heard.splice(0).find((r) => r.url == EXPO)!.json()
   equal(sent, {
     to: phone.token,
@@ -77,4 +78,41 @@ test('a phone without the app is gone; other refusals keep why, and outages retr
   let down = await pushAll([phone], said(notice), vapid, expo({}, 503))
   equal((down.refused as Unpushed).retry, { after: 1000 })
   heard.splice(0)
+})
+
+test('a receipt says what Apple or Google did with a message Expo took', async () => {
+  let asked: unknown[] = []
+  let expoReceipts = async (request: Request) => {
+    equal(request.url, RECEIPTS)
+    asked.push(await request.json())
+    return Response.json({
+      data: {
+        ok: { status: 'ok' },
+        dead: { status: 'error', details: { error: 'DeviceNotRegistered' } },
+        bad: {
+          status: 'error',
+          message: 'no credentials',
+          details: { error: 'InvalidCredentials' },
+        },
+      },
+    })
+  }
+  let heard = await receipts(['ok', 'dead', 'bad', 'later'], expoReceipts)
+  equal(asked, [{ ids: ['ok', 'dead', 'bad', 'later'] }])
+  equal([heard.get('ok'), heard.get('dead'), heard.has('later')], [
+    'ok',
+    410,
+    false,
+  ])
+  let bad = heard.get('bad') as Unpushed
+  equal([bad.status, bad.message, bad.retry], [
+    400,
+    'The push service answered 400: InvalidCredentials: no credentials',
+    undefined,
+  ])
+  let down = await receipts(
+    ['ok'],
+    () => Promise.resolve(new Response('', { status: 503 })),
+  ).catch((e) => e as Unpushed)
+  equal((down as Unpushed).retry, { after: 1000 })
 })

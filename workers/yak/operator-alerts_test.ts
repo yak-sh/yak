@@ -12,7 +12,13 @@ import { operatorContext } from './operator.ts'
 import { letterFor, receive, textSigned } from './operator-channels.ts'
 import { notification, updatesOf } from '@yaks/platform/operator-updates'
 import { updating } from './operator-updates.ts'
-import { notificationSend, pushed } from './operator-alerts.ts'
+import {
+  notificationSend,
+  pushed,
+  type PushTicket,
+  RECEIPT,
+  receipted,
+} from './operator-alerts.ts'
 import { alertsRow, pushRow, routeFor } from '@yaks/notify/alerts'
 import { consentEid, sending, type Text } from '@yaks/phone'
 import { rootAt } from '@yaks/platform/operator-root'
@@ -20,7 +26,13 @@ import { chatPage, operatorAnswer, operatorBody } from './operator-page.ts'
 import { reachedApply } from './reached-writes.ts'
 import { endpoints } from './endpoints.ts'
 import { PER_SEGMENT } from './text-spend.ts'
-import { EXPO, subscriptionEid, targetEid, vapidKey } from '@yaks/push'
+import {
+  EXPO,
+  RECEIPTS,
+  subscriptionEid,
+  targetEid,
+  vapidKey,
+} from '@yaks/push'
 import { browser } from '@yaks/push/testing'
 import { chatPath } from '@yaks/platform/routes'
 
@@ -693,8 +705,9 @@ test('someone on Discord alone is written to there, else reached the usual way',
 })
 
 // A phone app the person allowed (the iOS shell, native/push.ts) is pushed
-// through Expo, beside their browsers, and dropped once Expo says the phone
-// no longer has it. Every other push service here takes what it is sent.
+// through Expo, beside their browsers, and dropped once Expo, or the receipt
+// of a message it took, says the phone no longer has it. Every other push
+// service here takes what it is sent.
 test('a phone app is pushed what the Operator tells them, and its loss is told', async () => {
   let token = 'ExponentPushToken[ana-phone]'
   let expo: Record<string, unknown>[] = []
@@ -722,6 +735,31 @@ test('a phone app is pushed what the Operator tells them, and its loss is told',
     assertStringIncludes(String(message.body), 'Shep finished the build.')
     assertStringIncludes(String((message.data as { url: string }).url), '/ana')
     take(letters)
+    // Expo took it, and Apple's answer is in its receipt, read a little on.
+    let [kept] = await dir.read(line`.push_ticket.person=${person}`)
+    let taken = kept.push_ticket as PushTicket
+    assertEquals([taken.token, taken.id, taken.sender], [token, 'r1', eid])
+    let receipt: object | undefined
+    let asked: unknown[] = []
+    let expoReceipts = async (request: Request) => {
+      assertEquals(request.url, RECEIPTS)
+      asked.push(await request.json())
+      return Response.json({ data: receipt ? { r1: receipt } : {} })
+    }
+    let read = (after: number) =>
+      receipted(env, dir, taken, Date.parse(taken.at) + after, expoReceipts)
+    assertEquals(await read(RECEIPT - 1000), 1000)
+    assertEquals([await read(RECEIPT), asked], [RECEIPT, [{ ids: ['r1'] }]])
+    receipt = { status: 'ok' }
+    assertEquals([await read(RECEIPT), (await phones()).length], [undefined, 1])
+    receipt = { status: 'error', details: { error: 'DeviceNotRegistered' } }
+    assertEquals(await read(RECEIPT), undefined)
+    assertEquals(await phones(), [])
+    assertEquals(
+      take(letters).map((l) => l.subject),
+      ['Notifications stopped on one phone'],
+    )
+    await page('push', { token, app: 'yaks-app 1.0.0' })
     ticket = { status: 'error', details: { error: 'DeviceNotRegistered' } }
     await told('The phone is gone.')
     assertEquals(await phones(), [])

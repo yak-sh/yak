@@ -120,12 +120,19 @@ export let directoryConfig: Config = {
     // Where a place is, as a geocoder answered it once for every space
     // (places.ts, @yaks/maps/lookup).
     { use: '@yaks/maps', facets: ['vocab'], words: ['geocode'] },
-    // The browsers and phone apps a person allowed notifications on
+    // The browsers and phone apps a person allowed notifications on, and
+    // each phone message Expo took until its receipt is read
     // (operator-alerts.ts).
     {
       use: '@yaks/push',
       facets: ['vocab'],
-      words: ['push_subscription', 'push_device', 'push_loss'],
+      words: [
+        'push_subscription',
+        'push_device',
+        'push_loss',
+        'push_ticket',
+        'push_receipts',
+      ],
     },
     // The passkeys a person signs in with (@yaks/platform/passkeys).
     { use: '@yaks/passkey', facets: ['vocab'], words: ['passkey'] },

@@ -23,6 +23,10 @@ the subscription names carries the message to the browser.
   version said it. Its eid is derived from `token` (`deviceEid`), so the app
   saying it again on its next launch is the same row. A loss replaces it with
   `push_loss`, as a browser's does.
+- `push_ticket{person, sender, token, id, at}` is a message Expo took for a
+  phone, kept until its receipt is read: whose phone, who sent it (named when
+  the person is told the phone stopped), its token, the ticket's `id` and when
+  Expo took it. Its creation owes `push_receipts`, which a host handles.
 
 ## Sending
 
@@ -66,6 +70,15 @@ cannot take a notification away from afar. Expo answering `DeviceNotRegistered`
 is the device `gone` (410); any other refusal throws `Unpushed`, waiting where a
 rate limit or an outage says to. `isDevice(value)` says whether a value an app
 posted is a token a message can go to, and `targetEid` is the row of either.
+
+Expo taking a message is not Apple or Google taking it: their refusal comes only
+in Expo's receipt for the message. `pushAll` answers the `tickets`
+(`{token, id}`) of the phones' messages Expo took, and `receipts(ids, send?)`
+reads them from Expo (`RECEIPTS`) once Expo has heard: `ok`, 410 for a phone
+that no longer has the app's token, or an `Unpushed` refusal. A ticket with no
+receipt yet is absent; Expo keeps one for a day. A host keeps each ticket as
+`push_ticket{person, sender, token, id, at}`, whose creation owes the
+`push_receipts` effect that reads it a little later.
 
 ## Notifications
 
