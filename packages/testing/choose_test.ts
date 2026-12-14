@@ -305,6 +305,36 @@ test('a file read for itself stays in the run; one read in a set, or a listing a
   }
 })
 
+test('a file many files read is read by what they share, and competes', async () => {
+  let files = Array.from({ length: 8 }, (_, i) => `kernel${i}_test.ts`)
+  let s = await importing(files, files)
+  let dir = await Deno.makeTempDir()
+  try {
+    let reads = `${dir}/reads.json`
+    let pick = async (readers: number) => {
+      note(
+        Object.fromEntries(
+          files.map((f, i) => [f, i < readers ? ['public/report.js'] : []]),
+        ),
+        reads,
+      )
+      return (await choose(files, {
+        changed: ['public/report.js'],
+        all: true,
+        observed: true,
+        reads,
+        budget: 0,
+        cost: () => 1,
+        inspect: () => Promise.resolve(s),
+      })).run
+    }
+    equal(await pick(7), files.slice(0, 7))
+    equal(await pick(8), [])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
 test('an edit inside one declaration of a shared module keeps only the direct tests naming it', async () => {
   let files = ['page_test.ts', 'other_test.ts']
   let s = await importing(files)

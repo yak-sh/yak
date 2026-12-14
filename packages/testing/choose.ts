@@ -59,21 +59,39 @@ export let within = (
   return files.filter((f) => kept.has(f))
 }
 
-/** How many files of one directory and extension a file reads before it
- * reads them as a set. */
+/** How many files of one extension a file reads before it reads them as a
+ * set, and how many files read one path before they read it as common
+ * ground. */
 export let SET = 8
 
 /// alone(['ui/a.css', 'b.json'], 'ui/a.css') -> true
 /// alone(['ui/0.css', 'ui/1.css', 'ui/2.css', 'ui/3.css', 'ui/4.css', 'ui/5.css', 'ui/6.css', 'ui/7.css'], 'ui/0.css') -> false
 /// alone(['ui/0.css', 'ui/1.ts', 'ui/2.ts', 'ui/3.ts', 'ui/4.ts', 'ui/5.ts', 'ui/6.ts', 'ui/7.ts'], 'ui/0.css') -> true
+/// alone(['a/0.ts', 'a/1.ts', 'b/2.ts', 'b/3.ts', 'c/4.ts', 'c/5.ts', 'd/6.ts', 'd/7.ts'], 'a/0.ts') -> false
 /** Whether `reads` takes `path` for itself, as a test reads its fixture:
- * fewer than `SET` files of its directory and extension. A file reading more
- * read them as a set (a bundle's module graph, a kit's stylesheets), and a
+ * fewer than `SET` files of its extension. A file reading more read them as a
+ * set (a bundle's module graph across packages, a kit's stylesheets), and a
  * change to one of them is as far from it as an import behind an index. */
 export let alone = (reads: string[], path: string): boolean => {
-  let dir = dirname(path), ext = extname(path)
-  return reads.filter((p) => dirname(p) == dir && extname(p) == ext).length <
-    SET
+  let ext = extname(path)
+  return reads.filter((p) => extname(p) == ext).length < SET
+}
+
+/// readers({ 'a_test.ts': ['x.js', 'x.js'], 'b_test.ts': ['x.js', 'y.js'] })('x.js') -> 2
+/// readers({})('x.js') -> 0
+/** How many files read each path. A fixture is read by its own few tests; a
+ * path or listing `SET` or more read (a served asset, the lockfile, the
+ * packages directory) is read by what they share, as every kernel reads the
+ * page reporter it serves, and a change to it is as far from each as an
+ * import behind an index. */
+export let readers = (
+  read: Record<string, string[]>,
+): (path: string) => number => {
+  let count = new Map<string, number>()
+  for (let paths of Object.values(read)) {
+    for (let p of new Set(paths)) count.set(p, (count.get(p) ?? 0) + 1)
+  }
+  return (path) => count.get(path) ?? 0
 }
 
 let ranked = (
@@ -96,7 +114,8 @@ let ranked = (
  * changes, files that read the changed file for itself (`alone`), and files
  * that list the directory of a path the change adds or removes (`listed`,
  * every changed path unless given): editing a file leaves its listing as it
- * was. A file that read the changed one as part of a set ranks nearest instead.
+ * was. A file that read the changed one as part of a set, or that read a
+ * file or listing `SET` or more files read (`readers`), ranks nearest instead.
  * Nearby and named consumers compete for the remaining time by expected cost.
  * A change to shared runtime dependencies also keeps a sample of their files.
  * A narrowed run with no `budget` (main's CI) keeps every file it reaches.
@@ -253,12 +272,14 @@ export let choose = async (
       let dependency = s.distance(changed)
       let far = s.distance(changed, owner)
       let touched = new Set(changed)
+      let count = readers(read)
       let directories = new Set((listed ?? []).map((file) => dirname(file)))
       let required = new Set(
         candidates.filter((f) =>
           touched.has(f) || direct(root(f)) <= 1 || named.get(f) == 0 ||
           reads(f)?.some((p, _, all) =>
-            dependency(p) == 0 && alone(all, p) || directories.has(p)
+            count(p) < SET &&
+            (dependency(p) == 0 && alone(all, p) || directories.has(p))
           )
         ),
       )
