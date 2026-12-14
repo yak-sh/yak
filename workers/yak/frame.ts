@@ -132,14 +132,17 @@ export let FRAMED = 'Framed'
 /** What opens the side where it is folded away: a phone's Menu, its icon
  * shown and its word heard, so the bar's title has the room, wearing the
  * person's Updates waiting across their spaces where the side counts them,
- * since the side's own badges are out of sight behind it. */
+ * since the side's own badges are out of sight behind it. The count is worn
+ * on the button's corner, taking no room of the bar's: it comes after the
+ * page (operator-page.ts streams it without), and the title beside it stays
+ * where it was first drawn. */
 let menu = (updates?: Across) =>
   h(
     Button,
     { className: 'Frame_Menu', href: '#menu', 'data-pane': '' },
     h(Icon, { of: icons.menu }),
     h('span', { className: 'Frame_MenuWord' }, 'Menu'),
-    updates ? acrossBadge(updates) : null,
+    updates ? acrossBadge(updates, undefined, 'corner') : null,
   )
 
 // The title bar's toggle keeps the desktop choice on the person's row.

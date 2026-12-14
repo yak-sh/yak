@@ -18,6 +18,11 @@
 :is(.Surface, .Surface_Raised, .Surface_Press, .Card, .Button, .Menu)::after {
   content: '';
 }
+/* A badge a surface wears lies over its outline, which ::after draws after
+   everything the surface holds. */
+:where(.Surface, .Surface_Raised, .Surface_Press, .Card, .Button, .Menu, .Menu_Summary, .Empty, .Drop_Zone, a.Chip) > .Badge {
+  z-index: 1;
+}
 :is(.Surface, .Surface_Raised, .Surface_Press) {
   border: 1px solid transparent;
   border-radius: var(--radius);

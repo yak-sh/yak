@@ -102,12 +102,14 @@ export type Across = { slug?: string; count?: number; plus?: number }
 export let acrossBadge = (
   { slug = '', count, plus }: Across,
   cls?: string,
+  mod?: 'corner',
 ) => {
   let n = count == undefined ? 0 : count + (plus ?? 0)
   return h(
     Badge,
     {
       className: cls,
+      mod,
       hidden: !n || undefined,
       'data-across': slug,
       'data-count': plus == undefined ? undefined : count,

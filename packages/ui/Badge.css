@@ -34,6 +34,14 @@
 .Badge[hidden] {
   display: none;
 }
+/* Worn on the top right corner of what holds it (a button, a card), taking
+   none of its room; Surface.css lays it over the holder's outline. */
+.Badge-corner {
+  position: absolute;
+  top: -.25rem;
+  right: -.25rem;
+  min-width: 1.1rem;
+}
 /* How many there are: the number alone, in the muted colour, no pill. */
 .Badge-quiet {
   background: none;
