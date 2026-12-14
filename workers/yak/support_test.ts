@@ -11,7 +11,6 @@ import {
   read,
   relayed,
   saying,
-  signer,
   type Thread,
 } from './support.ts'
 import {
@@ -145,29 +144,6 @@ test('the same call opens the same thread and owes the same letter', () => {
   equal(more[0].comment, { target: 'thread' })
   equal(more[1], { entity: { eid: 'thread' }, completed: null }, 'reopens')
   equal((more[3].mail as { target: string }).target, more[0].entity.eid)
-})
-
-test("a person's letter goes to the feedback address, a test account's too, and the owner's to Shep", async () => {
-  let dir = (email: string, seat: 'owner' | 'editor' | null = null) => ({
-    nameAt: () => Promise.resolve('Ann'),
-    emailAt: () => Promise.resolve(email),
-    platform: () => Promise.resolve({ eid: 'yak' } as never),
-    sitting: () => Promise.resolve(new Map(seat ? [['yak', seat]] : [])),
-  })
-  let to = async (email: string, seat?: 'owner' | 'editor') => {
-    let me = await signer(dir(email, seat), 'p')
-    let [, address] = opening({ words: 'x' }, where, { ...letter, ...me })
-    return address.email
-  }
-  equal(await to('ann@example.com'), { address: 'feedback@bot.yak.sh' })
-  equal(await to('ann@example.com', 'editor'), {
-    address: 'feedback@bot.yak.sh',
-  })
-  equal(await to('jeff@example.com', 'owner'), { address: 'shep@bot.yak.sh' })
-  equal(await to('admin@bot.yak.sh', 'owner'), {
-    address: 'feedback@bot.yak.sh',
-  })
-  equal(await to('checks@bot.yak.sh'), { address: 'feedback@bot.yak.sh' })
 })
 
 test('an answer to the owner is relayed to Shep once, with its words', () => {

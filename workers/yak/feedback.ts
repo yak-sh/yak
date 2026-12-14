@@ -162,7 +162,6 @@ let support = (ctx: Ctx, args: Args): Support<Thread> => {
           ...yak ? [`yak ${yak}`] : [],
           `yaks.app ${VERSION} · ${at}`,
         ],
-        ...me.to ? { to: me.to } : {},
       }, await headers())
       return { thread: (await read(store, eid))!, where }
     },

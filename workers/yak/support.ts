@@ -109,10 +109,13 @@ export type Thread = {
   messages: Message[]
 }
 
-/** The letter a message owes Shep: its subject, the lines under the
- * words, and where it goes when that is not the feedback address
- * (mail-config.ts `FEEDBACK`): `to`. */
-export type Letter = { subject: string; lines: string[]; to?: string }
+/** The letter a message owes Shep: its subject and the lines under the
+ * words. Every one goes to the feedback address (mail-config.ts
+ * `FEEDBACK`), which only the box reads and hands to Shep's own session:
+ * a person's, a test account's (@yaks/platform/bots) and the platform
+ * owner's alike, so the fleet's own checks travel the same way and reach
+ * no person's inbox. */
+export type Letter = { subject: string; lines: string[] }
 
 export let appAddress = (space: Pick<Space, 'slug'>, app: Pick<App, 'slug'>) =>
   `${space.slug}/${app.slug}`
@@ -184,7 +187,7 @@ let letterRows = (
     `thread \`${thread}\``,
     `answer: \`yak admin support ${thread} '<reply>' [--fix <id>] [--complete]\``,
   ]
-  return toPlatform(letter.to ?? FEEDBACK, derived('letter', about), {
+  return toPlatform(FEEDBACK, derived('letter', about), {
     subject: letter.subject,
     body: `${words.trim()}\n\n—\n${lines.join('\n')}`,
     about,
@@ -646,23 +649,16 @@ export let lately = async (store: Meta, person: string): Promise<number> => {
   }
 }
 
-/** Who said it, on the letter, and where the letter goes. A person's goes to
- * the feedback address (mail-config.ts `FEEDBACK`), which only the box reads
- * and hands to Shep's own session, a test account's (@yaks/platform/bots)
- * included, so the fleet's own checks travel the same way and reach no
- * person's inbox. The platform's owner's goes to Shep ({@link owns}), as his
- * own letters do. Nobody signed in is said plainly, so a reader knows there
- * is no address to answer. */
+/** Who said it, on the letter. Nobody signed in is said plainly, so a
+ * reader knows there is no address to answer. */
 export let signer = async (
-  dir: Pick<Directory, 'nameAt' | 'emailAt' | 'platform' | 'sitting'>,
+  dir: Pick<Directory, 'nameAt' | 'emailAt'>,
   person: string | null | undefined,
 ) => {
   let by = person ? await dir.nameAt(person) : null
   let email = person ? await dir.emailAt(person) : null
-  let to = await owns(dir, person, email) ? OWNER : null
   return {
     email,
-    ...to ? { to } : {},
     from: person
       ? `${by ?? 'someone'}${email ? ` <${email}>` : ''}`
       : 'someone, signed out',
@@ -708,7 +704,6 @@ export let adding = async (
           : [],
         `yaks.app ${VERSION} · ${new Date().toISOString()}`,
       ],
-      ...me.to ? { to: me.to } : {},
     },
     headers,
   )

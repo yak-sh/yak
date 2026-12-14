@@ -24,16 +24,16 @@ export let REPLY_TO = replyTo()
 export let INTERNAL = 'hello@bot.yak.sh'
 
 // FEEDBACK is where the platform relays what a person said (the feedback
-// tool, a support thread's page), test accounts' included: an address only
-// the box pulls, which it marks `relay` (@yaks/session), so each person's
-// words reach Shep's own session and not the helper that takes the
-// platform's alerts. Only words go here; alerts go to INTERNAL.
+// tool, a support thread's page), its owner's and test accounts' included:
+// an address only the box pulls, which it marks `relay` (@yaks/session), so
+// each person's words reach Shep's own session and not the helper that takes
+// the platform's alerts. Only words go here; alerts go to INTERNAL.
 export let FEEDBACK = 'feedback@bot.yak.sh'
 
-// OWNER is where the platform relays its owner's own words (the feedback tool,
-// and its answers to him): Shep's address on the box, the one he writes
-// to himself, so what he says through an Operator reaches Shep as his
-// letters do, and not the support desk everyone else's feedback goes to.
+// OWNER is Shep's address on the box, the one he writes to himself: the
+// platform's answers in a thread its owner opened are relayed there
+// (support.ts `relayed`), so they reach Shep even when another session
+// answers and closes the thread.
 export let OWNER = 'shep@bot.yak.sh'
 
 /** A platform letter's words and envelope: who it reads as from (`name`,
