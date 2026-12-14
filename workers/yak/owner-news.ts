@@ -1,0 +1,69 @@
+// yaks.app's owners told of people (@yaks/platform/owner-news): a sign-up,
+// a friend invited, an invitation accepted, each one Update for every owner
+// of the `yak` space, in that space's Updates (build-door.ts `tell`), which
+// reaches them the way they chose (operator-alerts.ts). The people it is
+// about are read first, and news of a bot account is nobody's: nothing is
+// told. Nor is an owner told what they did themselves. A failure is
+// reported, and never fails what it tells of.
+import { and, eq, every, list, stringify } from '@yaks/query'
+import { anybodys, type News, type Row } from '@yaks/platform/owner-news'
+import { isFleetAddress } from '@yaks/platform/bots'
+import { caught } from '@yaks/workerd/defects'
+import type { Telling } from '@yaks/platform/operator-updates'
+import type { Space } from '@yaks/platform/directory-types'
+import { directoryOf } from './directory.ts'
+import type { Env } from './env.ts'
+import { meta } from './speaks.ts'
+import { tell } from './build-door.ts'
+
+/** How an Update reaches a space: `tell`, unless a test says otherwise. */
+export type Tell = (
+  env: Env,
+  space: Pick<Space, 'eid' | 'slug'>,
+  telling: Telling,
+) => Promise<unknown>
+
+let rowsOf = async (env: Env, eids: string[]) =>
+  new Map(
+    (await meta(env).query(
+      stringify(and(eq('entity.eid', list(...new Set(eids))), every())),
+    ) as Row[]).map((r) => [r.entity.eid, r]),
+  )
+
+/**
+ * Tell yaks.app's owners the news `of` makes of `people`'s rows, when every
+ * one of them is a person, and `whom` (an address the news names, of nobody
+ * yet) is not the fleet's. `of` answers null for nothing to tell.
+ */
+export let hear = async (
+  env: Env,
+  people: string[],
+  of: (rows: Map<string, Row>) => News | null | Promise<News | null>,
+  { whom, send = tell }: { whom?: string; send?: Tell } = {},
+) => {
+  try {
+    if (whom && isFleetAddress(whom)) return
+    let rows = await rowsOf(env, people)
+    if (!anybodys(people.map((p) => rows.get(p)))) return
+    let news = await of(rows)
+    if (!news) return
+    let dir = directoryOf(env.STORE)
+    let platform = await dir.platform()
+    if (!platform) return
+    let owners = (await dir.owners(platform)).filter((o) => !people.includes(o))
+    let theirs = await rowsOf(env, owners)
+    for (let owner of owners) {
+      // The admin's account, an agent's, is told nothing.
+      if (!anybodys([theirs.get(owner)])) continue
+      await send(env, platform, {
+        to: owner,
+        subject: news.subject,
+        words: news.words,
+        by: platform.eid,
+        id: `owner-news|${news.id}|${owner}`,
+      })
+    }
+  } catch (e) {
+    caught(e, { request: 'owner news' })
+  }
+}

@@ -41,6 +41,7 @@
     "./budget": "./budget.ts",
     "./funnel": "./funnel.ts",
     "./firsts": "./firsts.ts",
+    "./owner-news": "./owner-news.ts",
     "./graves": "./graves.ts",
     "./mover": "./mover.ts",
     "./comp": "./comp.ts",

@@ -22,6 +22,9 @@ import { idOf, type Row, testIs } from './directory.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
+import { hear, type Tell } from './owner-news.ts'
+import type { Env as Whole } from './env.ts'
+import { joined, namedOf, type Row as NewsRow } from '@yaks/platform/owner-news'
 
 type Env = { STORE: Namespace }
 
@@ -62,10 +65,25 @@ let rowsOf = async (env: Env, eids: string[]) =>
  * and test accounts and agents' checks (@yaks/platform/bots `testIs`) are not people:
  * both are left out.
  */
-export let arrivals = async (env: Env, since: string): Promise<SignUp[]> => {
-  let people = (await meta(env).query(
-    line`.person&.arrived.at>=${since}&?email&?phone&?doc&?newcomer`,
-  ) as Row[]).filter((r) => (r.email || r.phone) && !testIs(r))
+export let arrivals = async (env: Env, since: string): Promise<SignUp[]> =>
+  signUpsOf(
+    env,
+    (await meta(env).query(
+      line`.person&.arrived.at>=${since}&?email&?phone&?doc&?newcomer&?test`,
+    ) as Row[]).filter((r) => (r.email || r.phone) && !testIs(r)),
+  )
+
+/** Tell yaks.app's owners that `person` signed up, and where they came from
+ * (owner-news.ts): nothing for a test account. */
+export let heardJoin = (env: Whole, person: string, send?: Tell) =>
+  hear(env, [person], async (rows) => {
+    let row = rows.get(person)! as Row
+    let [came] = row.arrived ? await signUpsOf(env, [row]) : []
+    return joined(person, namedOf(row as NewsRow), came ?? null)
+  }, { send })
+
+// Each of `people`, who signed up, with where they came from, oldest first.
+let signUpsOf = async (env: Env, people: Row[]): Promise<SignUp[]> => {
   let eids = people.map((r) => r.entity.eid)
   let referrals = eids.length
     ? await meta(env).query(

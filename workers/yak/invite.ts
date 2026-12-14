@@ -46,6 +46,8 @@ import { INVITE } from '@yaks/platform/names'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import { tell } from './build-door.ts'
+import { hear } from './owner-news.ts'
+import * as news from '@yaks/platform/owner-news'
 import { apart } from '@yaks/workerd/hops'
 import { remembered } from './arrival.ts'
 import { credit } from './referral.ts'
@@ -171,6 +173,17 @@ export let send = async (
       $was: { invite: { to: token(app ? app.eid : space.eid) } },
     }],
   })
+  background(apart(() =>
+    hear(env, [o.by], (rows) =>
+      news.invited(
+        o.invite,
+        news.namedOf(rows.get(o.by)!),
+        o.email,
+        `to ${
+          app ? app.title || app.slug : space.title || space.slug
+        } by letter`,
+      ), { whom: o.email })
+  ))
   return true
 }
 
@@ -400,6 +413,21 @@ let seated = async (
     )
   }
   background(apart(() => announce(env, dir, invite, place, notify)))
+  let by = invite.by
+  if (by) {
+    let { space, app } = place
+    background(
+      apart(() =>
+        hear(env, [invite.person, by], (rows) =>
+          news.accepted(
+            invite.eid,
+            news.namedOf(rows.get(invite.person)!),
+            news.namedOf(rows.get(by)!),
+            `to ${app ? app.title || app.slug : space.title || space.slug}`,
+          ))
+      ),
+    )
+  }
 }
 
 /**

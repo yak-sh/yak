@@ -137,16 +137,25 @@ export let doorSays = (door: string, page?: string): string =>
  * )
  * ```
  */
-export let cameLine = (p: FunnelPerson): string => {
-  let said = [
+export let cameLine = (p: FunnelPerson): string =>
+  `  ${p.at.slice(0, 16).replace('T', ' ')} ${p.who}: ${cameSays(p)}`
+
+/// cameSays({ door: 'invitation', invited: 'ann@example.com' }) -> 'invitation, invited by ann@example.com'
+/** Where one person came from, without who or when: their door and whatever
+ * else brought them. */
+export let cameSays = (
+  p: Pick<
+    FunnelPerson,
+    'door' | 'page' | 'campaign' | 'slug' | 'assistant' | 'invited'
+  >,
+): string =>
+  [
     doorSays(p.door, p.page),
     p.campaign && `campaign ${p.campaign}`,
     p.slug && `badge of ${p.slug}`,
     p.assistant && `assistant ${p.assistant}`,
     p.invited && `invited by ${p.invited}`,
-  ].filter(Boolean)
-  return `  ${p.at.slice(0, 16).replace('T', ' ')} ${p.who}: ${said.join(', ')}`
-}
+  ].filter(Boolean).join(', ')
 
 export type Funnel = {
   /** Where the window starts, as an ISO time; it runs to now. */

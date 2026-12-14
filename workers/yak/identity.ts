@@ -272,7 +272,7 @@ import {
   inviteAt,
   referred,
 } from './arrival.ts'
-import { welcomed } from './arrivals.ts'
+import { heardJoin, welcomed } from './arrivals.ts'
 import { classed } from '@yaks/platform/visitor'
 import * as ads from './ads.ts'
 import { Blocked, consentEid, shown } from '@yaks/phone'
@@ -1020,7 +1020,10 @@ export let joined = async (
   )
   await invitedBy(env, person, wordsBy(said))
   // Somebody with a space of their own is writing in, not signing up.
-  if (!back) await arrivedBy(env, person, 'email')
+  if (!back) {
+    await arrivedBy(env, person, 'email')
+    await heardJoin(env, person)
+  }
   return { person, space: await settle(env, person) }
 }
 
@@ -1061,6 +1064,7 @@ export let textedIn = async (
   ], KERNEL)
   await invitedBy(env, person, wordsBy(consent))
   await arrivedBy(env, person, 'text')
+  await heardJoin(env, person)
   return { person, space: await settle(env, person) }
 }
 
@@ -1155,14 +1159,17 @@ let landed = async (
     if (proved.first) {
       step(env, 'signup', req, { who: proved.who })
       ads.after(env, 'signup', req)
-      if (!recorded) {
-        background(
-          apart(() => cameIn(req, env, person, q, inviter)).then(
-            () => {},
-            (e) => caught(e, { request: 'arrived' }),
-          ),
-        )
-      }
+      // Where they came from is kept first, for yaks.app's owners to hear
+      // (arrivals.ts `heardJoin`).
+      background(
+        apart(async () => {
+          if (!recorded) await cameIn(req, env, person, q, inviter)
+          await heardJoin(env, person)
+        }).then(
+          () => {},
+          (e) => caught(e, { request: 'arrived' }),
+        ),
+      )
     }
   }
   if (!held && (!session || claim)) {

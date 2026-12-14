@@ -31,6 +31,10 @@ import { vouched } from './session.ts'
 import { asCaller, type Ctx } from './tool.ts'
 import { EID, flag, refuse, str, text } from '@yaks/tools/arguments'
 import type { Update } from '@yaks/platform/operator-updates'
+import { accepted, called, invited, namedOf } from '@yaks/platform/owner-news'
+import { background } from '@yaks/workerd/defects'
+import { apart } from '@yaks/workerd/hops'
+import { hear } from './owner-news.ts'
 import type { Row as ToolRow } from './tool-words.ts'
 
 export type { Befriended, Seen, Shared }
@@ -199,11 +203,41 @@ export let recipientOf = (
     ? text(args.email, 'email')
     : Promise.reject(refuse('arguments', 'Choose a friend or give an email.'))
 
-let answer = (dir: Directory, who: Who, asked: FriendRequest) =>
-  dir.stamp(
+// A person's answer, and, for a yes, yaks.app's owners told who asked whom
+// to be friends, or who accepted (owner-news.ts).
+let answer = async (
+  env: Env,
+  dir: Directory,
+  who: Who,
+  asked: FriendRequest,
+) => {
+  await dir.stamp(
     { entities: [{ entity: { eid: '$friend' }, $friend: asked }] },
     vouched(who),
   )
+  if (asked.verdict == 'approved') {
+    background(apart(() => heard(env, dir, asked)))
+  }
+}
+
+let heard = async (
+  env: Env,
+  dir: Directory,
+  { person, other }: FriendRequest,
+) => {
+  let [theirs] = await dir.read(
+    line`.entity.eid=${
+      side(other, person)
+    }&.relationship.role=friend&.decided.verdict=approved`,
+  )
+  await hear(env, [person, other], (rows) => {
+    let me = namedOf(rows.get(person)!), them = namedOf(rows.get(other)!)
+    let id = side(person, other)
+    return theirs
+      ? accepted(id, me, them, 'to be friends')
+      : invited(id, me, called(them), 'to be friends')
+  })
+}
 
 // The other person a call names: by `person`, an eid from friend_list, or by
 // their sign-in `email`.
@@ -240,7 +274,7 @@ let said = async (
   if (other == ctx.person) {
     throw refuse('arguments', 'Choose someone other than yourself.')
   }
-  await answer(dir, asCaller(ctx, null), {
+  await answer(ctx.env, dir, asCaller(ctx, null), {
     person: ctx.person,
     other,
     verdict,
@@ -700,7 +734,7 @@ export let answerFriend = async (
     throw refuse('arguments', 'Choose an answer from the request.')
   }
   let dir = open(env)
-  await answer(dir, who, {
+  await answer(env, dir, who, {
     person: who.person,
     other,
     verdict: verdict as Verdict,
