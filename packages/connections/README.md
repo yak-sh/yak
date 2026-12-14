@@ -475,9 +475,10 @@ one the person brings an OAuth client for (`client`), or a key (`key`), whose
 `fields` come from Nango's credential schema. The key guide is a link to a known
 key page or to the provider's connection guide in the catalog. A sign-in is
 listed only for a provider Nango has an OAuth app of its own with, which its
-guide's list says (`managedIn`; its API tells only its dashboard): Nango refuses
-to make any other ready. A way to connect that hands back no access token is
-left out.
+guide's list says (`managedIn`, read from the snippet the guide imports it from
+where it does, `listedIn`; its API tells only its dashboard): Nango refuses to
+make any other ready. A way to connect that hands back no access token is left
+out.
 
 - `catalogue(built, listings, broker)` merges them, direct first: a built
   integration stands in for the listing of the same name or the one its broker

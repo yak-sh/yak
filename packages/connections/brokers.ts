@@ -202,18 +202,24 @@ export let exampleLogo = (name: string): string | undefined =>
 // Where Nango says which providers it has an OAuth app of its own with: its
 // guide's list, the one place it publishes them (its API says so only to its
 // dashboard).
-let MANAGED =
-  'https://raw.githubusercontent.com/NangoHQ/nango/master/docs/guides/auth/overview.mdx'
+let DOCS = 'https://raw.githubusercontent.com/NangoHQ/nango/master/docs'
+let MANAGED = `${DOCS}/guides/auth/overview.mdx`
+let ANCHOR = 'apis-with-a-nango-managed-oauth-app'
 
 /** The providers Nango's guide lists as having an OAuth app of Nango's own:
- * the last part of each link in its list of them. */
+ * the last part of each integration's link in its list of them, written in
+ * Markdown or as a component's `href`. */
 /// managedIn('<a id="apis-with-a-nango-managed-oauth-app"></a>\n- [Gmail](/api-integrations/google-mail)\n- [Box](/integrations/all/box)\n</Accordion>\n- [Other](/x/other)') -> new Set(['google-mail', 'box'])
+/// managedIn('<a id="apis-with-a-nango-managed-oauth-app"></a>\n<Accordion title="List (2)">\n- [Box](/api-integrations/box.mdx)\n<a href="/api-integrations/hubspot/">HubSpot</a>\n</Accordion>') -> new Set(['box', 'hubspot'])
 export let managedIn = (guide: string): Set<string> => {
-  let list = guide.split('apis-with-a-nango-managed-oauth-app')[1]
+  let list = guide.split(ANCHOR)[1]
     ?.split('</Accordion>')[0] ?? ''
   return new Set(
-    [...list.matchAll(/\]\(([^)\s]+)\)/g)]
-      .map((m) => m[1].replace(/\/$/, '').split('/').at(-1)!),
+    [...list.matchAll(/(?:\]\(|href=["'])([^)"'\s]*integrations\/[^)"'\s]+)/g)]
+      .map((m) =>
+        m[1].replace(/[#?].*$/, '').replace(/\/$/, '').replace(/\.mdx?$/, '')
+          .split('/').at(-1)!
+      ),
   )
 }
 
@@ -232,12 +238,33 @@ let strs = (v: unknown): string[] =>
     ? v.split(/[\s,]+/).filter(Boolean)
     : []
 
-// Nango's managed providers, from its guide; a guide that can't be read
-// fails the catalog, so the list kept before stands.
+/** The snippet Nango's guide draws its list of managed apps from, by its
+ * path in Nango's docs, where the guide imports the list rather than writing
+ * it out; none where the list is written in the guide itself. */
+/// listedIn('<a id="apis-with-a-nango-managed-oauth-app"></a>\n\nimport ManagedOAuthApps from "/snippets/generated/managed-oauth-apps.mdx"\n\n<ManagedOAuthApps />') -> '/snippets/generated/managed-oauth-apps.mdx'
+/// listedIn('<a id="apis-with-a-nango-managed-oauth-app"></a>\n- [Gmail](/api-integrations/google-mail)') -> undefined
+export let listedIn = (guide: string): string | undefined =>
+  guide.split(ANCHOR)[1]
+    ?.match(/^\s*import\s+\w+\s+from\s+["']([^"']+\.mdx)["']/m)?.[1]
+
+// Nango's managed providers, from its guide, and from the snippet it imports
+// its list from where it does; a guide that can't be read fails the catalog,
+// so the list kept before stands.
 let guide = async (fetcher: Fetch) => {
-  let res = await fetcher(MANAGED, { signal: AbortSignal.timeout(30_000) })
-  if (!res.ok) throw new Error(`Nango's guide answered ${res.status}`)
-  let managed = managedIn(await res.text())
+  let read = async (at: string) => {
+    let res = await fetcher(at, { signal: AbortSignal.timeout(30_000) })
+    if (!res.ok) throw new Error(`Nango's guide answered ${res.status}`)
+    return res.text()
+  }
+  let text = await read(MANAGED)
+  let snippet = listedIn(text)
+  if (snippet) {
+    let at = snippet.startsWith('/')
+      ? DOCS + snippet
+      : new URL(snippet, MANAGED).href
+    text = `<a id="${ANCHOR}"></a>\n${await read(at)}`
+  }
+  let managed = managedIn(text)
   if (!managed.size) throw new Error("Nango's guide lists no managed app")
   return managed
 }

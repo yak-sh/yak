@@ -74,3 +74,40 @@ test('a refusal is not retried and a timed-out sign-in creation is not replayed'
   )
   assertEquals(asked, ['GET', 'POST'])
 })
+
+test("Nango's catalog reads its managed apps from the snippet its guide imports them from", async () => {
+  let asked: string[] = []
+  let n = nango('nk', (url) => {
+    let at = String(url)
+    asked.push(at.replace(/^https:\/\/[^/]+/, ''))
+    if (at.endsWith('/providers')) {
+      return Promise.resolve(Response.json({
+        data: [
+          { name: 'hubspot', display_name: 'HubSpot', auth_mode: 'OAUTH2' },
+          { name: 'other', display_name: 'Other', auth_mode: 'OAUTH2' },
+        ],
+      }))
+    }
+    if (at.endsWith('/guides/auth/overview.mdx')) {
+      return Promise.resolve(
+        new Response(
+          '<a id="apis-with-a-nango-managed-oauth-app"></a>\n\n' +
+            'import ManagedOAuthApps from "/snippets/generated/managed-oauth-apps.mdx"\n\n' +
+            '<ManagedOAuthApps />\n',
+        ),
+      )
+    }
+    return Promise.resolve(
+      new Response(
+        '<Accordion title="List of APIs with a Nango-managed OAuth app (1)">\n' +
+          '- [HubSpot](/api-integrations/hubspot)\n</Accordion>\n',
+      ),
+    )
+  })
+  assertEquals((await n.catalog()).map((l) => l.name), ['hubspot'])
+  assertEquals(asked.sort(), [
+    '/NangoHQ/nango/master/docs/guides/auth/overview.mdx',
+    '/NangoHQ/nango/master/docs/snippets/generated/managed-oauth-apps.mdx',
+    '/providers',
+  ])
+})
