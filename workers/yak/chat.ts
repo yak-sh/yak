@@ -1354,6 +1354,7 @@ export let arrived = async (
  * let space = { operator: 'Ember' }
  * equal(calledBy({ ...said, text: 'ember, you there?' }, space).addressed, 'mention')
  * equal(calledBy({ ...said, text: 'remember this' }, space).addressed, undefined)
+ * equal(calledBy({ ...said, text: 'embers are hot' }, space).addressed, undefined)
  * ```
  */
 export let calledBy = (said: Said, space: Pick<Space, 'operator'>): Said =>
