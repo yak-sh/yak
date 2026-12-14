@@ -37,6 +37,28 @@ export let label = (/** @type {string} */ id) => id.slice(-6)
  * name their calls (@yaks/session ./project.ts). */
 export let labelled = (/** @type {string} */ id) => `(call ${label(id)})`
 
+/**
+ * A block of a message the model reads, a result ended with its call's label.
+ * A result that names tools (a tool search's `tool_reference` blocks) may hold
+ * nothing else, the API refuses it with other content, so it stays unlabelled.
+ *
+ * @param {{ type: string, tool_use_id?: string,
+ *   content?: string | ({ type: string } & Record<string, unknown>)[] }} b
+ */
+export let tagged = (b) => {
+  if (b.type != 'tool_result' || b.tool_use_id == null) return b
+  let content = typeof b.content == 'string'
+    ? [{ type: 'text', text: b.content }]
+    : b.content ?? []
+  return content.some((c) => c.type == 'tool_reference') ? b : {
+    ...b,
+    content: [...content, {
+      type: 'text',
+      text: '\n' + labelled(b.tool_use_id),
+    }],
+  }
+}
+
 // Each call of `messages`, by its label and by its own id.
 let callsOf = (/** @type {readonly Message[]} */ messages) =>
   new Map(

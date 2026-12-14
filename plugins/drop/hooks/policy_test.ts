@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { due, kept, labelled, named, spoken, stands } from './policy.js'
+import { due, kept, labelled, named, spoken, stands, tagged } from './policy.js'
 
 let use = (id: string) => ({ tool_use_id: id })
 type Said = {
@@ -114,4 +114,21 @@ test('without a start, a summary starts after Claude’s own and takes its think
 
 test('a summary whose end is gone already leaves every word', () => {
   equal(summed({ from: 'zzzzzz', summary: 's' }).length, long.length + 1)
+})
+
+test('a result ends with its call’s label, but one naming tools holds nothing else', () => {
+  let label = { type: 'text', text: '\n(call aaaaaa)' }
+  let result = (
+    content?: string | { type: string; [k: string]: string }[],
+  ) => ({
+    type: 'tool_result',
+    tool_use_id: 'toolu_01aaaaaa',
+    content,
+  })
+  equal(tagged(result('ok')).content, [{ type: 'text', text: 'ok' }, label])
+  equal(tagged(result(undefined)).content, [label])
+  let tools = result([{ type: 'tool_reference', tool_name: 'SendMessage' }])
+  equal(tagged(tools) === tools, true)
+  let text = { type: 'text', text: 'hi' }
+  equal(tagged(text) === text, true)
 })

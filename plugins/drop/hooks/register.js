@@ -25,7 +25,7 @@
 // the id its result carries; Claude Code shows the model no id, so each result
 // here ends with its call's label, the id's last characters, and a label the
 // model names is the call's id again before yak reads it.
-import { due, GRACE, kept, labelled, named, spoken, stands } from './policy.js'
+import { due, GRACE, kept, named, spoken, stands, tagged } from './policy.js'
 import { TOOLS } from './tools.js'
 
 // How the model calls this mod's tools.
@@ -164,19 +164,7 @@ export function register(on) {
   // the call to these tools.
   on('session.append', { door: 'tool-result' }, (_$, e, next) => {
     if (e.agentId != null) return next(e)
-    let content = e.message.content.map((b) =>
-      b.type == 'tool_result'
-        ? {
-          ...b,
-          content: [
-            ...typeof b.content == 'string'
-              ? [{ type: 'text', text: b.content }]
-              : b.content ?? [],
-            { type: 'text', text: '\n' + labelled(b.tool_use_id) },
-          ],
-        }
-        : b
-    )
+    let content = e.message.content.map(tagged)
     return next({ ...e, message: { ...e.message, content } })
   })
 
