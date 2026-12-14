@@ -28,16 +28,17 @@ const exported = (name) => {
     : exports?.[sub ? `./${sub}` : '.']
   return typeof to == 'string' ? path.join(dir, to) : null
 }
-const own = [
-  'preact',
-  '@preact/signals',
-  'react',
-  'react-native',
-  'lucide',
-  'sucrase',
-  'marked',
-]
 const here = path.join(__dirname, 'index.ts')
+// The package a bare import names: `@scope/name` or `name`.
+const packageOf = (name) =>
+  name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/')
+// Whether the shell holds this package itself (its own node_modules), as it
+// does Preact and its signals, React and React Native: then it is the shell's
+// one copy wherever it is imported from, and a file in packages/ needs no
+// install of its own beside it.
+const own = (name) =>
+  !name.startsWith('.') && !path.isAbsolute(name) &&
+  fs.existsSync(path.join(__dirname, 'node_modules', packageOf(name)))
 
 // What the shell gives in place of a package's file: @yaks/api/asset reads a
 // file through the module loader, which a React Native bundle lacks.
@@ -63,7 +64,7 @@ config.resolver.resolveRequest = (context, name, platform) => {
     }
     name = compat[name] ?? name
   }
-  if (own.some((p) => name == p || name.startsWith(p + '/'))) {
+  if (own(name)) {
     return context.resolveRequest(
       { ...context, originModulePath: here },
       name,
