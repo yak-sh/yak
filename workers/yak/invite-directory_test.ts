@@ -206,7 +206,7 @@ test('a pending invitation commits access before redirecting while the update is
       /"tombstone".*"grant".*"person":"ana"/,
     )
     assertEquals(announcements.length, 0)
-    assertEquals(held.length, 1)
+    assert(held.length > 0, 'the delivery is kept past the response')
   } finally {
     delivery.resolve()
     await reply

@@ -162,7 +162,9 @@ test('a letter Resend received files once in the app its address named, attachme
   }
 })
 
-test('a space’s custom alias reaches the home inbox and the Operator’s Updates', async () => {
+// A letter its domain vouches for is the guest helper's to answer (inbox.ts
+// `guestMail`); one nobody answers is the owner's Update.
+test('a space’s custom alias reaches the home inbox, and an unanswered letter the Operator’s Updates', async () => {
   let slug = unique('shared-mail')
   let app = 'front'
   let them = await seed(k, [{ slug, apps: [app] }])
@@ -179,6 +181,7 @@ test('a space’s custom alias reaches the home inbox and the Operator’s Updat
     to: [to],
     subject: 'Question for the office',
     text: 'Is this the right address?',
+    authentication: { spf: 'pass', dkim: 'pass', dmarc: 'fail' },
   })
   let [letter] = await client(k, `${slug}.yaks.app`, app, them.cookie)
     .get('.mail&?doc') as unknown as {

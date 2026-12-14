@@ -1,7 +1,7 @@
 // The desk on the platform in memory, from the app's own vocab.json and
 // seed.json, against a mock OBS with a mock obs-ptz camera: phones write cues,
 // the desk plays them into OBS in order and marks each aired or missed.
-import { equal, test } from '@yaks/testing'
+import { equal, test, until } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
 import { appStore } from '../../workers/yak/directory.ts'
@@ -108,8 +108,7 @@ test('the desk plays each pressed cue into OBS and marks it', async () => {
 
   // A cut made at OBS itself reaches every page, and lights no button.
   obs.cut('Projector')
-  await new Promise((done) => setTimeout(done, 20))
-  equal(d.scene(), 'Projector')
+  await until(() => d.scene() == 'Projector', { label: 'the cut at OBS' })
   let shots = await query('.shot')
   equal(onAir(cues, shots, 'Camera'), SHOT.wide)
   equal(onAir(cues, shots, 'Projector'), null)

@@ -74,9 +74,13 @@ test("a Plus plan space's first letter sets its subdomain up for mail, and a fre
       recordsOf(name),
     )
     assertEquals(await mailOf(eids[plus]), { name, via: 'resend' })
-    // Writing the records asked the provider to check them.
+    // Writing the records asked the provider to check them. Other spaces
+    // set up mail of their own meanwhile (the `yak` space telling its owners
+    // of the plan bought), so only this domain's calls count.
+    let id = [...k.mailDomains.held.values()].find((d) => d.name == name)!.id
     assertEquals(
-      k.mailDomains.calls.filter((c) => c.endsWith('/verify')).length,
+      k.mailDomains.calls.filter((c) => c == `POST /domains/${id}/verify`)
+        .length,
       1,
     )
 
