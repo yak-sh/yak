@@ -4,6 +4,9 @@
 #
 #   gh workflow run ios-shell --ref <branch>
 #
+# When GitHub has no macOS arm64 runner to give (the run fails with "not
+# acquired"), ask for an Intel one: `-f runner=macos-15-intel`.
+#
 # A hosted runner, as macos.yml's: GitHub's standard runners cost nothing for
 # a public repository, and it never touches the box. CHECKS_SIGNIN_LINK is a
 # standing sign-in link for checks@bot.yak.sh, minted for a year from the
@@ -16,10 +19,14 @@ name: ios-shell
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: the macOS runner label
+        default: macos-latest
 
 jobs:
   simulator:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
