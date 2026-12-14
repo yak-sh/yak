@@ -56,15 +56,16 @@ await installer.tool('graph_apply', {
   ],
 })
 await installer.tool('app_deploy', { app: 'notes' })
+let before = await rows()
+// A second copy in the same space reads and writes the first's notebooks
+// (One word, one home), and its seed writes none of them.
 let second = await installer.tool('app_install', { name, as: 'second' })
+let home = await rows()
 let seeded = await rows('second')
-let added = seeded.find((r: { entity: { eid: string } }) =>
-  r.entity.eid != first && r.entity.eid != fixed
-)
 await installer.tool('graph_apply', {
   app: 'second',
   entities: [{
-    entity: { eid: added.entity.eid },
+    entity: { eid: first },
     notebook: { title: 'Edited through second copy' },
   }],
 })
@@ -126,29 +127,22 @@ let builders = (as: typeof publisher) =>
 let usings = [await builders(publisher), await builders(installer)]
 await k.stop()
 
-test('a second install seeds its component home and preserves the first copy’s edits', () => {
-  assertStringIncludes(second, 'seeded 2 entities')
-  assertEquals(seeded.length, 3)
-  assertEquals(
-    seeded.find((r: { entity: { eid: string } }) => r.entity.eid == first)
-      .notebook.title,
-    'My notebook',
-  )
-  assertEquals(added.notebook.title, 'Sample notebook')
-  assertEquals(
-    seeded.find((r: { entity: { eid: string } }) => r.entity.eid == fixed)
-      .notebook.title,
-    'My fixed notebook',
-  )
+let titles = (rows: { notebook: { title: string } }[]) =>
+  rows.map((r) => r.notebook.title).sort()
+
+test('a second install seeds nothing into the app whose words it uses', () => {
+  assertStringIncludes(second, 'seed left 2 entities to notes')
+  assertEquals(second.includes('\nseeded '), false)
+  assertEquals(home, before)
+  assertEquals(titles(seeded), ['My fixed notebook', 'My notebook'])
 })
 
-test('borrowed seed rows remain writable through either copy and are seeded once', () => {
-  assertEquals(after.length, 3)
+test('shared rows are writable through either copy and a redeploy seeds none', () => {
   assertEquals(after, again)
-  assertEquals(
-    after.map((r: { notebook: { title: string } }) => r.notebook.title).sort(),
-    ['Edited through second copy', 'My fixed notebook', 'My notebook'],
-  )
+  assertEquals(titles(after), [
+    'Edited through second copy',
+    'My fixed notebook',
+  ])
 })
 
 test('a seed of embedded text deploys', () => {

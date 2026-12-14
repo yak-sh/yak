@@ -1,6 +1,9 @@
-// A seed follows the same component homes as an ordinary write. Each part
-// waits with its candidate declaration until the directory records the release.
-import { draftStore } from './directory.ts'
+// A seed furnishes its own app's store and no other (T-7587). A copy that
+// uses another app's words (One word, one home) reads and writes that app's
+// rows, and those rows are already there: a seed written into them would land
+// sample data in a live app. So a seed's row that wears a word another app
+// homes is that app's kind of row, and the seed leaves it whole, rather than
+// write half of it here and half there. What it left, the release says.
 import type { App } from '@yaks/platform/directory-types'
 import type { Door } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
@@ -8,6 +11,7 @@ import type { Reach } from './reach.ts'
 import { type Applying, at, type Sown } from './seed.ts'
 import { Pending, said } from '@yaks/api/log'
 import type { Left } from '@yaks/platform/reseed'
+import type { Bundle } from '@yaks/graph'
 
 /** What a store said it will do with a staged seed: the rows it writes and
  * the rows it leaves because a person changed them (@yaks/platform/reseed
@@ -37,57 +41,99 @@ export let applying = (
 export let seedPath = (file: string, from?: string) =>
   '/seed?' + new URLSearchParams({ vocab: file, ...from ? { from } : {} })
 
+/** Rows a seed left to an app whose words they wear: the app, the rows'
+ * eids, and the words. */
+export type Lent = { home: string; eids: string[]; words: string[] }
+
+/** The seed's batch routed as any write is, to learn which rows wear another
+ * app's words, and only the rest written to the draft. `lent` hears, once the
+ * seed is written, the rows each other app keeps. */
 export let seeding = (
   env: Env,
   named: Reach,
+  homes: App[],
   draft: Door,
-  homes: { app: App; release: string }[],
   head: Record<string, string>,
   file: string,
   heard?: (said: Heard) => void,
+  lent?: (left: Lent) => void,
 ): Applying => {
-  let doors = new Map(homes.map(({ app, release }) => [
-    app.eid,
-    draftStore(env.STORE, named.space, app, release, env),
-  ]))
-  doors.set(named.app.eid, draft)
-  let reach = [
-    ...homes.map(({ app, release }) => ({
-      ...named,
-      app: { ...app, declaration: release },
-    })),
-    named,
-  ]
+  let reach = [...homes.map((app) => ({ ...named, app })), named]
+  let eid = (b: Bundle) => b.entity?.eid
   return async (bundles, check) => {
     let { routed } = await import('./reach.ts')
     let { parts } = await routed(env, reach, named, bundles)
-    let answers = await Promise.all(parts.map(({ r, entities }) =>
-      applying(
-        doors.get(r.app.eid)!,
-        head,
-        seedPath(file, named.app.eid),
-        heard,
-      )(entities, check)
-    ))
-    return answers.find((no) => no != null) ?? null
+    let theirs = parts.filter(({ r }) => r.app.eid != named.app.eid)
+    let away = new Set(theirs.flatMap(({ entities }) => entities.map(eid)))
+    let mine = parts.find(({ r }) => r.app.eid == named.app.eid)?.entities
+      .filter((b) => !away.has(eid(b))) ?? []
+    let no = mine.length
+      ? await applying(draft, head, seedPath(file, named.app.eid), heard)(
+        mine,
+        check,
+      )
+      : null
+    if (no == null && !check) {
+      for (let { r, entities } of theirs) {
+        lent?.({
+          home: r.app.slug,
+          eids: entities.map((b) => eid(b)!),
+          words: [...new Set(entities.flatMap(worn))].sort(),
+        })
+      }
+    }
+    return no
   }
 }
 
-/** A first seeding, as the release answer says it.
+let worn = (b: Bundle) =>
+  Object.keys(b).filter((k) => k != 'entity' && !k.startsWith('$'))
+
+let entities = (n: number) => `${n} ${n == 1 ? 'entity' : 'entities'}`
+
+/** A first seeding, as the release answer says it: the rows written here,
+ * those `lent` left aside.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * let bundle = { entity: { eid: '$a' } }
- * equal(sownSaid([{ file: 'seed.json', index: 0, bundle }]), '\nseeded 1 entity from seed.json')
+ * let sowed = ['$a', '$b'].map((eid, index) => ({ file: 'seed.json', index, bundle: { entity: { eid } } }))
+ * equal(sownSaid(sowed), '\nseeded 2 entities from seed.json')
+ * let notes = { home: 'notes', eids: ['a'], words: ['note'] }
+ * let tags = { home: 'tags', eids: ['a'], words: ['tag'] }
+ * equal(sownSaid(sowed, [notes, tags]), '\nseeded 1 entity from seed.json')
+ * equal(sownSaid(sowed, [{ ...notes, eids: ['a', 'b'] }]), '')
  * equal(sownSaid([]), '')
  * ```
  */
-export let sownSaid = (sowed: Sown[]) =>
-  sowed.length
-    ? `\nseeded ${sowed.length} ${
-      sowed.length == 1 ? 'entity' : 'entities'
-    } from ${[...new Set(sowed.map((s) => s.file))].join(', ')}`
+export let sownSaid = (sowed: Sown[], lent: Lent[] = []) => {
+  let n = sowed.length - new Set(lent.flatMap((l) => l.eids)).size
+  return n > 0
+    ? `\nseeded ${entities(n)} from ${
+      [...new Set(sowed.map((s) => s.file))].join(', ')
+    }`
     : ''
+}
+
+/** The rows a seed left to the apps whose words they wear, as the release
+ * answer says them.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * equal(
+ *   lentSaid([{ home: 'township', eids: ['a', 'b', 'c', 'd'], words: ['board', 'site'] }]),
+ *   "\nseed left 4 entities to township, whose board, site they wear: " +
+ *     "a seed writes only this app's own store",
+ * )
+ * equal(lentSaid([]), '')
+ * ```
+ */
+export let lentSaid = (lent: Lent[]) =>
+  lent.map(({ home, eids, words }) =>
+    `\nseed left ${entities(eids.length)} to ${home}, whose ${
+      words.join(', ')
+    } ` +
+    "they wear: a seed writes only this app's own store"
+  ).join('')
 
 /** A later release's seed, as the release answer says it: the rows it
  * brought up to date and those it left because a person changed them, each

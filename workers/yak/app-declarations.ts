@@ -60,9 +60,10 @@ export let redeclared = (
   return grew(was, next, rows)
 }
 
-/** The seed a store last took from `from` (an app seeding into this store, or
- * this store's own app where none is named), or undefined where it never took
- * one. A store seeded before its seed was kept reads as an empty one. */
+/** The seed a store last took from `from` (its own app, named where the seed
+ * was routed beside words another app homes, release-seed.ts), or undefined
+ * where it never took one. A store seeded before its seed was kept reads as an
+ * empty one. */
 export let priorSeed = (
   read: Read,
   from: string | null | undefined,

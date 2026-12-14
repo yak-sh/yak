@@ -381,6 +381,8 @@ import { vocabAt } from './reach.ts'
 import {
   applying,
   type Heard,
+  type Lent,
+  lentSaid,
   resownSaid,
   seeding,
   seedPath,
@@ -2086,7 +2088,6 @@ let published = async (
     let slug of new Set([
       ...Object.keys(split.grows),
       ...Object.keys(retired),
-      ...(willSeed ? Object.values(uses) : []),
     ])
   ) {
     let home = await ctx.dir.app(space, slug)
@@ -2214,6 +2215,7 @@ let published = async (
   // directory moves the release pointer; until then the serving rows stay put.
   let sowed: Sown[] = []
   let resown: Required<Heard> = { planted: [], left: [] }
+  let lent: Lent[] = []
   let seedTook = c.since()
   if (willSeed) {
     let head = await byCaller(ctx, who)
@@ -2225,7 +2227,21 @@ let published = async (
     if (Object.keys(uses).length) {
       await declare
       let named = { space, app: { ...app, declaration: pointer }, who }
-      apply = seeding(ctx.env, named, draft, staged, head, vocabFile, heard)
+      let homes = (await Promise.all(
+        [...new Set(Object.values(uses))].map((slug) =>
+          ctx.dir.app(space, slug)
+        ),
+      )).filter((home): home is App => !!home)
+      apply = seeding(
+        ctx.env,
+        named,
+        homes,
+        draft,
+        head,
+        vocabFile,
+        heard,
+        (one) => lent.push(one),
+      )
     }
     sowed = await sow(
       await texts(blobs, prefix, own(keys).filter(seedy)),
@@ -2521,8 +2537,10 @@ let published = async (
         // another app homes is documented there, so only this app's own count.
         unwritten(split.mine, vocabFile).map((one) => `\n${one}`).join('') +
         // The data the app came with, said once; a later release whose seed
-        // moved says what it brought up to date and what it left.
-        (reseeding ? resownSaid(sowed, resown) : sownSaid(sowed)) +
+        // moved says what it brought up to date and what it left. Rows that
+        // wear another app's words are that app's, and the seed left them.
+        (reseeding ? resownSaid(sowed, resown) : sownSaid(sowed, lent)) +
+        lentSaid(lent) +
         // A word another app in the space already homes: this app writes it,
         // and the answer says where its rows land (T-32728).
         livesIn(uses).map((one) => `\n${one}`).join('') +

@@ -890,6 +890,12 @@ How seeding behaves:
 - `app_install` gives the copy its own store, so the seed runs again there. That
   is how a published app installed in somebody else's space starts with its seed
   data.
+- A seed writes only its own app's store. Where the app uses a word another app
+  in the space already holds, a seed row wearing that word is that app's kind of
+  row, which it already has: the seed leaves the row out, and the answer says so
+  (`seed left 4 entities to township, whose board, page, posting, site they
+  wear`).
+  A second copy of an app in the same space seeds nothing of the first's.
 - A bundle the store refuses refuses the whole deploy, and nothing is written.
   The refusal names the file and the entry, then explains what was wrong:
   `seed/02-menu.json[7] was refused: unknown property: recipe.serving`. A file
