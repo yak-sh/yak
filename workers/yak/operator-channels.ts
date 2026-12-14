@@ -490,9 +490,10 @@ let writerOf = (request: Pick<Request, 'person' | 'writer'>) =>
   request.writer ?? request.person
 
 /** Who wrote words, as the Operator reads them before the words: their
- * name, whether that is verified and how ({@link proofOf}), and their role
- * in the space, or that they are not a member. The Operator weighs what they
- * ask by that role (plugins/yaks-app/persona/conversation.md). */
+ * name, whether that is verified and how ({@link proofOf}), and the role they
+ * act at in the space (an owner, for the platform's admin), or that they are
+ * not a member. The Operator weighs what they ask by that role
+ * (plugins/yaks-app/persona/conversation.md). */
 export let speaker = (
   name: string,
   proof: string,
@@ -2042,7 +2043,7 @@ export let handleChannels = (
             space,
             marked,
             writerOf(marked) == person
-              ? { role: access.role ?? null, title: access.title ?? null }
+              ? { role, title: access.title ?? null }
               : undefined,
           )
           intake.push(`at_intake_speaker;dur=${Date.now() - began}`)

@@ -25,7 +25,8 @@ A change to an app that is already live, from a fix to a whole redesign, is a
 draft of that app: write it with app_files on that app, show the person its
 draft's link while the live app keeps serving, and release it with app_deploy
 when they are happy. app_new is for a new thing, never a new version of one the
-space has.
+space has. A draft changes nothing anyone sees until it is released, so make one
+for anyone who may edit the app, at once, without asking anyone.
 
 A new app is made, not drafted. Once its first draft works (app_preview at phone
 and desktop widths shows it), release it with app_deploy as its first version

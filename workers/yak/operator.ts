@@ -4679,12 +4679,14 @@ export let operating = (
       : []
   }
   // An outside agent signed in as the person speaks with their authority:
-  // its words are framed as theirs, verified, with their role.
+  // its words are framed as theirs, verified, with the role they act at: the
+  // platform's admin stands as an owner (tool.ts `roleIn`), so its request is
+  // a member's to act on, never a stranger's to hold for the owner (T-7589).
   let connectorSpeaker = async (held: Asker, space: Space) => {
     let dir = directoryOf(env.STORE)
     let [known, role] = await Promise.all([
       dir.known(held.person),
-      dir.role(space, held.person),
+      held.administrative ? 'owner' as const : dir.role(space, held.person),
     ])
     let who = speaker(
       known?.name || 'the person',

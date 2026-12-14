@@ -107,6 +107,18 @@ let stoppedNotice = (await transcript(store.g, main.session)).find((b) =>
   (b.delivery as Comp | undefined)?.child == stopping.session
 )
 
+// The platform's admin, with no seat in the space, chats into it as its owner.
+await chatted(
+  operator,
+  {
+    person: crypto.randomUUID(),
+    administrative: true,
+  },
+  space,
+  { say: 'Draft a new look for the site.' },
+)
+let adminAsk = asked.at(-1)!
+
 test('an outside chat inherits the main context and continues privately with caller permissions', () => {
   assertEquals((chat.spawned as Comp).parent, main.session)
   assertEquals((chat.spawned as Comp).quiet, CHAT_QUIET)
@@ -118,6 +130,11 @@ test('an outside chat inherits the main context and continues privately with cal
   assertStringIncludes(
     JSON.stringify(firstAsk.items),
     '(verified: signed in; owner of home). Through an outside agent signed in as them: Check my notes.',
+  )
+  // The platform's admin stands as an owner, so its words are a member's.
+  assertStringIncludes(
+    JSON.stringify(adminAsk.items),
+    '; owner of home). Through an outside agent signed in as them: Draft a new look for the site.',
   )
   assertEquals(second.session, first.session)
   assertEquals(during, original)
