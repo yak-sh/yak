@@ -908,10 +908,11 @@ let roomOperator = async (script: Turn[] = []) => {
   return fixture
 }
 
-// A guest names the Operator in a room it does not hear in full: the door
-// takes their words into their own conversation, after what was said there
-// since its last answer, read back by the bot that heard the room, which
-// names the room. The Operator's answer is a message to post in the same
+// A guest names the Operator in a room it does not hear in full, replying
+// to a message there: the door takes their words into their own
+// conversation, after the chain they reply to and what was said there since
+// its last answer, read back by the bot that heard the room, which names
+// the room. The Operator's answer is a message to post in the same
 // room, answering it, through that bot. Brought again, it is the same message.
 test('a Discord mention from a guest is heard, and answered in its room', async () => {
   let o = await roomOperator([{ text: 'It opens at nine.' }])
@@ -928,6 +929,7 @@ test('a Discord mention from a guest is heard, and answered in its room', async 
     text: 'when does the barn open?',
     at: '2026-11-20T05:40:00.000Z',
     addressed: 'mention',
+    reply_to: '9',
   }
   let post = async () => {
     let answer = await o.object.fetch(
@@ -962,7 +964,7 @@ test('a Discord mention from a guest is heard, and answered in its room', async 
     '(unverified: a Discord account linked to nobody here; not a member of ada)'
   assertStringIncludes(
     asked[0],
-    `On Discord in #barn (room ${BARN}, message 10), naming you, from Ann ${stranger}: when does the barn open?`,
+    `On Discord in #barn (room ${BARN}, message 10, replying to 9), naming you, from Ann ${stranger}: when does the barn open?`,
   )
   assertStringIncludes(asked[0], `(message 9) Bo ${stranger}: I'll bring pie`)
   // A guest keeps the general tools, and nothing that changes or sends.
@@ -1123,14 +1125,15 @@ test('words edited to name the Operator are answered once; other edits are not h
   assertEquals(r.model().length, 1)
 })
 
-// Matt asks in a room, Ada answers him there with a reply, and later, in her
-// chat on the page, asks the Operator to take up his request: every Discord
-// line names its room and message, and the web turn answers Matt where he
-// asked, as a reply to his message, and tells Ada so in her chat (T-2120).
+// Matt, linked to nobody, asks in a room, so his words reach a guest's
+// helper, never Ada's conversation. Ada, in her chat on the page, asks the
+// Operator to take up his request: the web turn answers Matt where he
+// asked, in any room of the space, as a reply to his message, and tells Ada
+// so in her chat (T-2120, T-2337).
 test('a web turn told to handle a Discord request answers it in its room, replying to its message', async () => {
   let room = roomEid('discord', BARN)
   let o = await roomOperator([
-    { text: 'I will look into it.' },
+    { text: 'I passed it on.' },
     {
       calls: [{
         name: 'chat_send',
@@ -1139,11 +1142,11 @@ test('a web turn told to handle a Discord request answers it in its room, replyi
     },
     { text: 'Replied to Matt in #barn.' },
   ])
-  let r = await roomed(o, [
-    { id: '9', name: 'Matt', content: 'what should we bring?' },
-  ])
+  let r = await roomed(o, [])
   try {
-    await r.says('10', 'try now', ADA, '9')
+    await r.says('9', 'what should we bring?', undefined, undefined, {
+      author: { id: 'Matt', name: 'Matt' },
+    })
     let web = await o.object.fetch(
       new Request('https://builder/operator/receive', {
         method: 'POST',
@@ -1159,11 +1162,7 @@ test('a web turn told to handle a Discord request answers it in its room, replyi
   } finally {
     r.restore()
   }
-  let [heard, web] = r.model()
-  assertStringIncludes(
-    heard,
-    `On Discord in #barn (room ${BARN}, message 10, replying to 9), naming you, from`,
-  )
+  let [, web] = r.model()
   assert(offers(web, 'chat_send'))
   let posted = await r.store.g.read(
     line`.chat_message.connection=${r.connection}&.deliver&*`,
@@ -1176,57 +1175,17 @@ test('a web turn told to handle a Discord request answers it in its room, replyi
     ]).sort(),
     [
       ['Bring folding chairs.', '9', room],
-      ['I will look into it.', '10', room],
+      ['I passed it on.', '9', room],
     ],
   )
-  let said = await r.store.g.read(line`.output&.content&*`)
+  let said = await r.store.g.read(
+    line`.entry.session=${
+      rootOf(o.space.eid, ADA)
+    }&.output&.content&.order=entry.seq&.fields=content.body`,
+  )
   assertEquals(
     said.map((b) => (b.content as { body: string }).body).at(-1),
     'Replied to Matt in #barn.',
-  )
-})
-
-// Ann, linked to nobody, asks in a room, so her words reach a guest's helper,
-// never Ada's conversation; Ada, in her chat on the page, still answers Ann
-// there, in any room of the space (T-2337).
-test("a member's web turn answers in a room only another conversation was addressed in", async () => {
-  let o = await roomOperator([
-    { text: 'I passed it on.' },
-    {
-      calls: [{
-        name: 'chat_send',
-        arguments: { room: BARN, message: '9', text: 'Bring folding chairs.' },
-      }],
-    },
-    { text: 'Replied to Ann in #barn.' },
-  ])
-  let r = await roomed(o, [])
-  try {
-    await r.says('9', 'what should we bring?')
-    let web = await o.object.fetch(
-      new Request('https://builder/operator/receive', {
-        method: 'POST',
-        headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
-        body: JSON.stringify({
-          say: "answer Ann's question in Discord",
-          request: { channel: 'chat' },
-        }),
-      }),
-    )
-    await web.body?.cancel()
-    while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
-  } finally {
-    r.restore()
-  }
-  assert(offers(r.model().at(-1)!, 'chat_send'))
-  let posted = await r.store.g.read(
-    line`.chat_message.connection=${r.connection}&.deliver&*`,
-  )
-  assert(
-    posted.some((b) =>
-      (b.doc as { body: string }).body == 'Bring folding chairs.' &&
-      (b.chat_message as { reply_to?: string }).reply_to == '9'
-    ),
   )
 })
 
