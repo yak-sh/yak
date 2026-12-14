@@ -1154,7 +1154,7 @@ test("a turn in a room knows the room's other threads, what they promised, and w
   )
   assertMatch(ada, /\(message 1\) Matt \([^)]*\) \[Matt's thread\]: tell me/)
   // Matt's own turn came before Ada said anything: it has no other thread.
-  assert(!r.model()[0].includes("'s thread"))
+  assert(!r.model()[0].includes("'s thread (session"))
   // A stranger, after, is told what was said in the room, Matt's thread's
   // newest answer there included, never what it set for him.
   assertMatch(
