@@ -201,7 +201,11 @@ app_new:
   description: >-
     Before creating an app, read the yaks app standard (guide, page: culture).
 
-    Create a new app, served at <space>.yaks.app/<slug>/. Pass its slug and
+    Create a new app, for a new thing, served at <space>.yaks.app/<slug>/.
+    A change to an app that is already live, a redesign or makeover included,
+    is a draft of that app, not a new app: write it with app_files on that
+    app, show it with app_preview's link while the live app keeps serving, and
+    release it with app_deploy when the person is happy. Pass its slug and
     its title (its name). Creating it does not choose a front page for
     the space; an owner can do that with app_set(home: true). It stages a
     full-screen UI kit starter with a toolbar. Build on it with app_files.
@@ -220,11 +224,11 @@ app_new:
     version, so hand the person the link app_deploy answers, not this one.
     A new app is made, not drafted: once app_preview shows its first draft
     works, release it with app_deploy as its first version and hand the
-    person its address, never the draft's link. Drafts are for changes to
-    an app that is live and for options.
+    person its address, never the draft's link.
     A slug that already holds a live app makes nothing: the answer names that app
-    and a free slug beside it, and the new app is built there. Never delete,
-    trash, move or replace an existing app to rebuild it. An app already in
+    and a free slug beside it, and the new app is built there. An existing app
+    is rebuilt in a draft of its own, never deleted, trashed, moved or
+    replaced by a second app. An app already in
     the trash releases its slug immediately, so a new app may use that slug.
     Write the new app's copy, the words its pages show, in a copy.json
     beside index.html and mark each element with data-copy, so the person
@@ -276,6 +280,9 @@ app_files:
           icon: restore
   description: >-
     Write, read and change an app's code, configuration and interface assets.
+    Every change to an app, from one line to a whole redesign, is made here
+    as a draft of it: the live app keeps serving while the draft is checked
+    with app_preview, and app_deploy releases it.
     Before the first release, omit draft to use this conversation's only
     current draft or the app's only current draft. If several are open and
     this conversation does not hold exactly one, the refusal gives each draft's
@@ -1178,7 +1185,8 @@ app_delete:
     Move an app to recoverable trash. Its address stops answering, its tools
     and pages leave the roster and it stops being the front page. All files,
     versions and saved data remain. Its slug is free immediately for a new app.
-    Never trash or replace someone's app to rebuild it: edit the existing app.
+    Never trash or replace someone's app to rebuild it: a rebuild is a draft
+    of the existing app (app_files), released with app_deploy.
     app_restore brings it back at any time; permanent erasure requires the
     owner's separate confirmation through app_erase. A platform admin may
     trash any app. Returns its trash eid and restore instructions.

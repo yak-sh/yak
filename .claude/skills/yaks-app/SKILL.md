@@ -255,9 +255,10 @@ package each area goes to; the move for your area is the one to do or to follow.
   icon.svg as the icon.png a home screen reads (`raster.ts`). It is its own
   Worker because resvg is 2.4 MB of WebAssembly, which every isolate of the
   kernel, each waking Store included, would compile on start.
-- **Drafts**: a new app is made, not drafted: its first version is released at
-  its own address. A draft (a change to a live app, or one of Several
-  directions) is handed as its link, `/<app>/~<code>/`: a random code naming a
+- **Drafts**: a change to a live app, a makeover included, is a draft of that
+  app, never a new app beside it; a new app is made, not drafted: its first
+  version is released at its own address. A draft (a change to a live app, or
+  one of Several directions) is handed as its link, `/<app>/~<code>/`: a random code naming a
   directory `preview_link{code, app, space, person, draft, until, screen}` row,
   opened with no sign-in (a TV, another device) until it expires, revoked by
   deleting the row (preview.ts `issued`). An old `_preview/<ticket>` link keeps

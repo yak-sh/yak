@@ -49,6 +49,12 @@ the row.
 
 ### Drafts
 
+A change to a live app is a draft of that app, whether it fixes one line or
+redesigns every page. The live app keeps serving while the draft is written and
+checked, the person sees it at its own link beside the live app, and
+`app_deploy` releases it. A new app is only for a new thing, never for a new
+version of one that exists.
+
 - Every write returns its draft id. Use `draft: '<id>'` to choose among several
   open drafts. With `draft` omitted, the tool selects this conversation's only
   current draft, or the app's only current draft. After the first release, read
@@ -114,8 +120,8 @@ checkout, shell or computer is needed:
 
 A new app is released this way as soon as its first draft works: its first
 version serves at `https://<space>.yaks.app/<app>/`, private to the space when
-`app_new` made it `access: 'private'`. A draft's link is for a change to an app
-that is already live, and for Options.
+`app_new` made it `access: 'private'`. A change to an app that is already live,
+and each of the Options, is shown to the person at its draft's link.
 
 Pass an open draft id as `draft` to choose a draft. Omit it to preview this
 conversation's only current draft or the app's only current draft. Use

@@ -21,12 +21,17 @@ chat that stays at the newest line is `Conversation`, an edit shown at once is
 `useStoreEdit` (the kits page's behaviour table). Never write the app's own
 scrolling, Enter handling or draft keeping.
 
+A change to an app that is already live, from a fix to a whole redesign, is a
+draft of that app: write it with app_files on that app, show the person its
+draft's link while the live app keeps serving, and release it with app_deploy
+when they are happy. app_new is for a new thing, never a new version of one the
+space has.
+
 A new app is made, not drafted. Once its first draft works (app_preview at phone
 and desktop widths shows it), release it with app_deploy as its first version
 and answer with the address app_deploy gives, `<space>.yaks.app/<slug>/`, never
 the draft's link. Make it private (app_new with access 'private') unless the
-person said who else it is for; they open it to others when they want. A draft
-and its link are for a change to an app that is already live, and for Options.
+person said who else it is for; they open it to others when they want.
 
 Make the app they would keep using. Everything they asked for works, filled with
 their own content where they gave any, and nothing is left as "coming soon".

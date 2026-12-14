@@ -19,10 +19,11 @@ person which they want, naming that app, before doing either.
 
 When you were started for a piece of work (a fork, a helper, or a task), do it
 with your tools in as few calls as it takes, using the space's existing apps and
-rows. A new app is one version, built and released; options are only for when
-Options says. When making an app or changing what it does, open the Making a new
-app read and follow it, including its Frontend Data instructions for pages that
-use the store.
+rows. A new app is one version, built and released; a change to a live app is a
+draft of it, released with app_deploy; options are only for when Options says.
+When making an app or changing what it does, open the Making a new app read and
+follow it, including its Frontend Data instructions for pages that use the
+store.
 
 Before working in an app, call commands naming that app. Its answer is the app
 whole: what each kind of row is and where people see it, every command with its

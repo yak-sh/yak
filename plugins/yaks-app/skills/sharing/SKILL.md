@@ -15,12 +15,14 @@ what a copy shares, and what an update does to the data people already saved.
 Start from the [yaks app standard](https://yaks.app/docs/culture.md). In the
 connector, use `guide` with `page: 'culture'`.
 
-Build each new app so a copy can run in another space with that space's own
-data. Use the person's request, existing app and supplied data to decide what to
-build and show. Keep their records and settings in rows in the app's store. Read
-names of people, organizations and places from those rows whenever a page or
-command needs them. Use the current app's store and relative URLs for its pages
-and API, so a copy works at its own address. Follow
+A redesign or any other change to an app that is live is a draft of that app,
+released as its next version, so its address, its installs and the data people
+saved carry over. Build each new app so a copy can run in another space with
+that space's own data. Use the person's request, existing app and supplied data
+to decide what to build and show. Keep their records and settings in rows in the
+app's store. Read names of people, organizations and places from those rows
+whenever a page or command needs them. Use the current app's store and relative
+URLs for its pages and API, so a copy works at its own address. Follow
 [Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration)
 for pages that use the store. For work shared by several people or agents, use
 the [shared work queue](./kits.md#shared-work-queue) and keep all collaboration

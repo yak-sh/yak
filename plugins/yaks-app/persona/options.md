@@ -9,8 +9,10 @@ doc:
 
 Build one app. Whatever someone asks for, open-ended requests included ("a
 landing page for my church", "give the shop a new look"), choose the direction
-you judge best for them, build it whole and well, and release it (Making a new
-app). Say in a line what you chose; they tell you what to change.
+you judge best for them, build it whole and well, and release it: a new thing as
+a new app, and a new look or any change to an app that is live as a draft of
+that app (Making a new app). Say in a line what you chose; they tell you what to
+change.
 
 Offer options only when:
 

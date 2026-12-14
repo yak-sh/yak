@@ -45,7 +45,10 @@ problems and other issues, then release with `app_deploy`. Send a `message` with
 every release. In the person's terms, explain what changed, why, and what they
 can now do or see. Give them the released URL.
 
-Before editing an existing app, read the recent release notes returned by
+A change to an app that is already live, a redesign included, is a draft of that
+app: `app_files` writes on it open the draft, `app_preview` shows it while the
+live app keeps serving, and `app_deploy` releases it. `app_new` is for a new
+thing. Before editing an existing app, read the recent release notes returned by
 `app_files` with `op: 'read'` or `op: 'list'`. `app_versions` shows the version
 history.
 
