@@ -1,7 +1,9 @@
 # The shell once through on an iOS simulator, in Expo Go, as checks
-# (.github/workflows/ios-shell.yml runs it): the sign-in card, the Operator,
-# the apps list and Packing List's native view, a screenshot of each. A check
-# by hand, run when the shell changes, not a test of the suite.
+# (.github/workflows/ios-shell.yml runs it): the sign-in card, the ask to
+# notify, the Operator with a draft typed and scrolled back, the apps list and
+# Packing List's native view, a screenshot of each. It runs as the Checks
+# variant, which opens the checks space alone. A check by hand, run when the
+# shell changes, not a test of the suite.
 #
 # SIGNIN is a standing sign-in link for checks@bot.yak.sh, as Expo Go opens it
 # (exp://…/--/login/link?t=…).
@@ -12,7 +14,7 @@ appId: host.exp.Exponent
 # The app's name is on its sign-in card, and on the developer menu Expo Go
 # shows over it once on its first launch.
 - extendedWaitUntil:
-    visible: yaks.app
+    visible: Checks
     timeout: 300000
 - waitForAnimationToEnd:
     timeout: 10000
@@ -54,19 +56,38 @@ appId: host.exp.Exponent
 - takeScreenshot: 2-code
 - openLink: ${SIGNIN}
 - runFlow: open.yaml
+# Signed in, the shell asks iOS to let it notify (push.ts), once.
+- extendedWaitUntil:
+    visible: Allow
+    timeout: 60000
+    optional: true
+- takeScreenshot: 3-push
+- tapOn:
+    text: Allow
+    optional: true
 - extendedWaitUntil:
     visible: Apps
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 15000
-- takeScreenshot: 3-operator
+- takeScreenshot: 4-operator
+# Words typed in the box are the draft, kept as they are typed; scrolling
+# back reads earlier lines.
+- tapOn: Message.*
+- inputText: A draft typed on the simulator
+- takeScreenshot: 5-draft
+- hideKeyboard
+- swipe:
+    direction: DOWN
+    duration: 400
+- takeScreenshot: 6-scrolled
 - tapOn: Apps
 # A row is read as one element: its title, then its access.
 - extendedWaitUntil:
     visible: Packing List.*
     timeout: 30000
-- takeScreenshot: 4-apps
+- takeScreenshot: 7-apps
 - tapOn: Packing List.*
 - waitForAnimationToEnd:
     timeout: 20000
-- takeScreenshot: 5-packing-list
+- takeScreenshot: 8-packing-list

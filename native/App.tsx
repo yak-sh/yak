@@ -245,10 +245,18 @@ let Opened = ({ app }: { app: AppRow }) => {
 // What a tab has open over it: an app, or one of the space's pages.
 type Open = { app: AppRow } | { url: string } | null
 
+// Where the slug of the space opened last is kept.
+let OPENED = 'yaks:opened'
+
 let Shell = ({ all }: { all: Space[] }) => {
-  let [space, setSpace] = useState(
-    all.find((s) => s.role == 'owner') ?? all[0],
+  // The space opened last, else where their own machine answers them, else
+  // the first they own.
+  let [space, setSpace] = useState(() =>
+    all.find((s) => s.slug == localStorage.getItem(OPENED)) ??
+      all.find((s) => s.machine) ??
+      all.find((s) => s.role == 'owner') ?? all[0]
   )
+  useEffect(() => localStorage.setItem(OPENED, space.slug), [space.slug])
   let [tab, setTab] = useState<Tab>('operator')
   let [open, setOpen] = useState<Open>(null)
   // The space's brand as read last, until it is read again.

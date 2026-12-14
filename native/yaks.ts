@@ -89,9 +89,12 @@ export let tool = async <T>(name: string, args: object = {}): Promise<T> => {
   return said.find((b) => b.output)!.output!.value
 }
 
-/** Every space the person is in, with its apps. */
+/** Every space the person is in, with its apps, but those in the trash,
+ * where nothing answers until the space is brought back. */
 export let spaces = async () =>
-  (await tool<{ spaces: Space[] }>('app_list')).spaces
+  (await tool<{ spaces: (Space & { trashed?: object | null })[] }>(
+    'app_list',
+  )).spaces.filter((s) => !s.trashed)
 
 /** A space's brand: its name, its Operator's, and its icon, as its Operator
  * page installs on a phone (its web manifest). */
