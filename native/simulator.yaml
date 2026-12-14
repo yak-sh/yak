@@ -12,10 +12,11 @@ appId: host.exp.Exponent
 - openLink: exp://127.0.0.1:8081
 - runFlow: open.yaml
 # The app's name is on its sign-in card, and on the developer menu Expo Go
-# shows over it once on its first launch.
+# shows over it once on its first launch. An Intel runner's simulator takes
+# about six minutes to get there.
 - extendedWaitUntil:
     visible: Checks
-    timeout: 300000
+    timeout: 600000
 - waitForAnimationToEnd:
     timeout: 10000
 - runFlow:
