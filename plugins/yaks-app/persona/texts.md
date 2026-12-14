@@ -5,6 +5,11 @@ doc:
   title: 'Texts and group texts: open on a turn that came by text or RCS, or when asked to join a group text'
 ---
 
+A text (SMS) from a member is done as their chat would be: post the notice, file
+the minutes, make the change, and answer by text with what you did. Your answer
+goes only to their number's phone, and an act that waits for a tap sends its
+link there, so whoever might fake their number gets neither.
+
 A message by RCS holds only reads, telling the person, and its answer, which
 goes back to their number. For anything that changes the space or sends
 elsewhere, say you will do it once they ask in their chat, which a link in your
