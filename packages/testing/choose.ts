@@ -20,7 +20,7 @@ import {
 import type { Examples } from './examples.ts'
 import { tested } from './find.ts'
 import { plan, sweep } from './load.ts'
-import { naming } from './names.ts'
+import { cases, naming } from './names.ts'
 
 /** What a run chose: the key of each runtime consumer of the change, those it runs,
  * whether those import any of `paths` (true when the graph could not say),
@@ -32,6 +32,9 @@ export type Chosen = {
   affected: string[]
   sources: string[]
   beyond: number
+  /** The tests to run of a file that runs only some: those naming edited
+   * code. */
+  cases: Map<string, string[]>
   reaches: (paths: string[]) => boolean
   read: (file: string) => string[] | undefined
 }
@@ -116,6 +119,8 @@ let ranked = (
  * every changed path unless given): editing a file leaves its listing as it
  * was. A file that read the changed one as part of a set, or that read a
  * file or listing `SET` or more files read (`readers`), ranks nearest instead.
+ * A test module kept only for naming edited code runs just the tests saying
+ * it (`cases`, ./names.ts), where it can tell them apart.
  * Nearby and named consumers compete for the remaining time by expected cost.
  * A change to shared runtime dependencies also keeps a sample of their files.
  * A narrowed run with no `budget` (main's CI) keeps every file it reaches.
@@ -173,6 +178,7 @@ export let choose = async (
       affected: [],
       sources: [],
       beyond: 0,
+      cases: new Map(),
       reaches: () => false,
       read: () => undefined,
     }
@@ -207,6 +213,7 @@ export let choose = async (
         affected: files,
         sources,
         beyond: 0,
+        cases: new Map(),
         reaches: () => true,
         read: () => undefined,
       }
@@ -258,12 +265,16 @@ export let choose = async (
     }
     let root = (f: string) => plans.get(f) ?? f
     let kept = new Set<string>()
+    let some = new Map<string, string[]>()
     let beyond = 0
     if (changed && budget != null) {
       let info = edits ? await s.info(candidates.map(root)) : undefined
-      let named = info && edits
+      let { near: named, words } = info && edits
         ? naming(info, candidates, edits, source, root)
-        : new Map<string, number>()
+        : {
+          near: new Map<string, number>(),
+          words: new Map<string, Set<string>>(),
+        }
       // A module edited only inside its declarations reaches the tests
       // naming them (`named`); any other change reaches every importer.
       let direct = s.distance(
@@ -274,15 +285,22 @@ export let choose = async (
       let touched = new Set(changed)
       let count = readers(read)
       let directories = new Set((listed ?? []).map((file) => dirname(file)))
+      let whole = (f: string) =>
+        touched.has(f) || direct(root(f)) <= 1 ||
+        reads(f)?.some((p, _, all) =>
+          count(p) < SET &&
+          (dependency(p) == 0 && alone(all, p) || directories.has(p))
+        )
       let required = new Set(
-        candidates.filter((f) =>
-          touched.has(f) || direct(root(f)) <= 1 || named.get(f) == 0 ||
-          reads(f)?.some((p, _, all) =>
-            count(p) < SET &&
-            (dependency(p) == 0 && alone(all, p) || directories.has(p))
-          )
-        ),
+        candidates.filter((f) => named.get(f) == 0 || whole(f)),
       )
+      // A test module kept only for naming edited code runs the tests that
+      // say it, where it can tell them apart.
+      for (let f of required) {
+        if (named.get(f) != 0 || !tested(f) || whole(f)) continue
+        let said = cases(source(f) ?? '', words.get(f) ?? [])
+        if (said) some.set(f, said)
+      }
       let rank = (f: string) =>
         named.has(f) ? -1 / (1 + named.get(f)!) : (reads(f) ?? []).reduce(
           (nearest, path) => Math.min(nearest, dependency(path)),
@@ -327,6 +345,7 @@ export let choose = async (
       affected: reached,
       sources: typed,
       beyond,
+      cases: new Map([...some].filter(([f]) => kept.has(f))),
       reaches: (paths) => s.reaches(roots, paths),
       read: (f) => observed && known[f] == keys.get(f) ? read[f] : undefined,
     }

@@ -48,7 +48,9 @@ Run `deno task test` without paths on your finished change, then land with
 declaration (directly or through a re-export), and direct consumers of a
 changed file whose edit reaches beyond its declarations (an import, a
 top-level statement, a non-code file) stay in the run even when they exceed
-the test budget. An edit inside one function of a shared fixture keeps the
+the test budget. A test file kept only for importing an edited declaration
+runs just its cases that say it, directly or through the file's own helpers.
+An edit inside one function of a shared fixture keeps the
 tests naming it, and its other importers compete for the budget. Farther
 consumers share the remaining budget, with declaration matches and changed packages
 first. The command also checks the changed files. A package-only run can miss

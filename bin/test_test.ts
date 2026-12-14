@@ -84,6 +84,7 @@ let planned = async (
         affected: files,
         sources: ['a.ts'],
         beyond: 0,
+        cases: new Map(),
         reaches: () => false,
         read: () => undefined,
       })
@@ -131,6 +132,7 @@ test("--reached selects with no budget; a change's own run keeps it", async () =
           affected: files,
           sources: [],
           beyond: 0,
+          cases: new Map(),
           reaches: () => false,
           read: () => undefined,
         })
@@ -183,6 +185,7 @@ let named = async (args: string[]) => {
         affected: files,
         sources: [],
         beyond: 0,
+        cases: new Map(),
         reaches: () => false,
         read: () => undefined,
       })
@@ -251,6 +254,7 @@ test('source planning and selection consume one command snapshot', async () => {
         affected: files,
         sources: [],
         beyond: 0,
+        cases: new Map(),
         reaches: () => false,
         read: () => undefined,
       }
@@ -286,6 +290,7 @@ test('selection receives the example snapshot from the same discovery', async ()
         affected: files,
         sources: [],
         beyond: 0,
+        cases: new Map(),
         reaches: () => false,
         read: () => undefined,
       })

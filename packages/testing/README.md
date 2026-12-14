@@ -370,13 +370,19 @@ so a file unchanged is not read again. What each file took to load and run in
 file's `cost`. `--all` bypasses the record; a run filtered by tag records no
 passes. `--keys` names a JSON file holding the key of each file given, from a
 caller that chose them already (`choose` from `@yaks/testing/choose`): every
-file given runs.
+file given runs. `--cases` names a JSON file holding, for a file that runs only
+some of its tests, their names; such a file records no pass.
 
 `choose` always keeps changed files, tests importing edited declarations, direct
 consumers of other changes, and tests that read the changed file or list its
-directory. A private helper is part of the declarations that use it. Calling
-another exported declaration adds a step within or across modules. Tests of
-those callers rank after direct consumers, up to `STEPS` steps (`naming` in
+directory, unless `SET` or more files read it: a path that many read (a served
+asset, the lockfile) is read by what they share, and its readers compete for the
+budget. A test module kept only for importing edited declarations runs just the
+tests whose bodies say them, directly or through the module's own declarations
+(`cases` in `names.ts`); setup the whole module runs says them, and it runs
+whole. A private helper is part of the declarations that use it. Calling another
+exported declaration adds a step within or across modules. Tests of those
+callers rank after direct consumers, up to `STEPS` steps (`naming` in
 `names.ts`). Other files rank by **distance**, the number of imports from a
 changed module to the file or a recorded read. Distance stops at a module that
 loads more than `WIDE` others. Such a module composes a platform, so nearly

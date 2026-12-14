@@ -116,6 +116,18 @@ export let apart = () => {
   }
 }
 
+/// among([{ name: 'a' }, { name: 'b' }], ['b']) -> [{ name: 'b' }]
+/// among([{ name: 'a' }], ['a', 'c']) -> undefined
+/** Of a file's tests, those `names` names (./choose.ts `cases`); none to
+ * pick from when one named is not declared, and the file runs whole. */
+export let among = <T extends { name: string }>(
+  tests: T[],
+  names: string[],
+): T[] | undefined =>
+  names.every((n) => tests.some((t) => t.name == n))
+    ? tests.filter((t) => names.includes(t.name))
+    : undefined
+
 /** Runs one test, failing it once `timeout` passes without an end. */
 export let one = async (
   test: Test,

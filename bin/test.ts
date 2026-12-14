@@ -633,7 +633,7 @@ export let prepare = async (
     let runtimeChanges = changed?.filter((path) =>
       !path.endsWith('.toml') || declarations?.[path]?.length !== 0
     )
-    let { keys, run, beyond } = await effects.chosen(
+    let { keys, run, beyond, cases } = await effects.chosen(
       files,
       all,
       [sqlite],
@@ -646,7 +646,7 @@ export let prepare = async (
       entries,
     )
     if (!inspected) snapshot.resolve(undefined)
-    return { flags, paths, tags, files, keys, run, beyond, ok }
+    return { flags, paths, tags, files, keys, run, beyond, cases, ok }
   } catch (error) {
     snapshot.reject(error)
     await ok
@@ -897,15 +897,18 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   let b = await budget()
   let from = Deno.args.find((a) => a.startsWith('--from='))?.slice(7)
   if (from) Deno.exit(await say(b, await read(from), Deno.args))
-  let { flags, paths, tags, files, keys, run, beyond, ok } = await prepare(
-    Deno.args,
-    sqlite,
-  )
+  let { flags, paths, tags, files, keys, run, beyond, cases, ok } =
+    await prepare(Deno.args, sqlite)
   let whole = !paths.length && !tags.length && flags.includes('--all')
   let long = whole ? undefined : ahead(run, expected(b.tests, took()), paths)
   if (long) console.error(long)
   let keyed = await Deno.makeTempFile({ prefix: 'test-keys-', suffix: '.json' })
   await Deno.writeTextFile(keyed, JSON.stringify(Object.fromEntries(keys)))
+  let picked = await Deno.makeTempFile({
+    prefix: 'test-cases-',
+    suffix: '.json',
+  })
+  await Deno.writeTextFile(picked, JSON.stringify(Object.fromEntries(cases)))
   let suite: Suite = async (more) => {
     if (!run.length) return { code: 0 }
     let bulk: TestCommand = {
@@ -917,6 +920,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
         '--bulk',
         ...flags,
         `--keys=${keyed}`,
+        `--cases=${picked}`,
         ...more,
         ...run,
       ],

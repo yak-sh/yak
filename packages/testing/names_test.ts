@@ -18,8 +18,18 @@ let checkout = (files: Record<string, string>) => {
     redirects: {},
   }
   let tests = Object.keys(files).filter((f) => f.endsWith('_test.ts'))
-  return (edited: Record<string, string[]>) =>
-    Object.fromEntries(naming(info, tests, edited, (p) => files[p]))
+  let named = (edited: Record<string, string[]>) =>
+    naming(info, tests, edited, (p) => files[p])
+  return Object.assign(
+    (edited: Record<string, string[]>) =>
+      Object.fromEntries(named(edited).near),
+    {
+      words: (edited: Record<string, string[]>) =>
+        Object.fromEntries(
+          [...named(edited).words].map(([f, w]) => [f, [...w].sort()]),
+        ),
+    },
+  )
 }
 let near = checkout({
   'a.ts': 'export let f = () => 1\nexport let h = () => 2',
@@ -66,4 +76,18 @@ test('a file naming a declaration that says an edited one is a step from it', ()
     'g_test.ts': "import { g } from './b.ts'",
   })
   equal(stepped({ 'a.ts': ['f'] }), { 'g_test.ts': 1 })
+})
+
+test('a file naming edited code says it by its own words, and by its declarations saying them', () => {
+  let said = checkout({
+    'a.ts': 'export let f = () => 1\nexport let h = () => 2',
+    'f_test.ts':
+      "import { f as eff, h } from './a.ts'\nlet twice = () =>\n  eff() + eff()\nlet other = () => h()",
+    'whole_test.ts': "import * as a from './a.ts'\na.f()",
+  })
+  equal(said.words({ 'a.ts': ['f'] }), {
+    'f_test.ts': ['eff', 'twice'],
+    'whole_test.ts': ['a.f'],
+  })
+  equal(said.words({ 'a.ts': ['*'] }), {})
 })

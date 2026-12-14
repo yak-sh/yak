@@ -28,6 +28,67 @@ export let declared = (text: string): (string | undefined)[] => {
   })
 }
 
+/** A pattern finding `word` said as a whole name, not as part of another
+ * or as a property read off something else. */
+let spoken = (word: string) =>
+  new RegExp(`(?<![\\w$.])${word.replace(/[$.]/g, '\\$&')}(?![\\w$])`)
+
+// A test declared at the top level, and its name as one plain literal.
+let CASE = /^(?:Deno\.)?test\(\s*(?:'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`)\s*,/
+// A line that is all comment.
+let REMARK = /^\s*(?:\/\/|\/\*|\*)/
+
+/// let text = "import { a } from './a.ts'\nlet h = () =>\n  a()\ntest('one', () => h())\ntest(\n  'two',\n  () => a(),\n)\n// a\ntest('three', () => 1)"
+/// cases(text, ['a']) -> ['one', 'two']
+/// cases(text, ['b']) -> undefined
+/// cases("import { a } from './a.ts'\nawait a()\ntest('one', () => 1)", ['a']) -> undefined
+/// cases("import { a } from './a.ts'\nfor (let n of [1]) test(`${n}`, () => a())", ['a']) -> undefined
+/**
+ * The tests of a module that say any of `words` (./names.ts `naming`), each
+ * by its name: those calling edited code, directly or through the module's
+ * own declarations that say it. Nothing to pick from (undefined) when a
+ * statement that is neither a declaration nor a test says one, as setup the
+ * module runs for every test does, when a test saying one has no plain name,
+ * or when no test says one: then the whole module stands for the change.
+ */
+export let cases = (
+  text: string,
+  words: Iterable<string>,
+): string[] | undefined => {
+  let lines = text.split('\n')
+  // Each top-level statement: its first line, and every line it holds.
+  let units: string[][] = []
+  for (let l of lines) {
+    if (l && !/^\s/.test(l) && !GOING_ON.test(l)) units.push([l])
+    else units.at(-1)?.push(l)
+  }
+  let said = new Set(words)
+  let saying = (unit: string[]) =>
+    [...said].some((w) =>
+      unit.some((l) => !REMARK.test(l) && spoken(w).test(l))
+    )
+  // A declaration saying a word is a word too, until none is left to add.
+  for (let grew = true; grew;) {
+    grew = false
+    for (let unit of units) {
+      let name = DECLARED.exec(unit[0])?.[1]
+      if (name && !said.has(name) && saying(unit)) {
+        said.add(name)
+        grew = true
+      }
+    }
+  }
+  let picked: string[] = []
+  for (let unit of units) {
+    if (/^(?:import|export)\b[^=]*\bfrom\b/.test(unit.join(' '))) continue
+    if (DECLARED.test(unit[0]) || !saying(unit)) continue
+    let named = CASE.exec(unit.join('\n'))
+    if (!named) return
+    picked.push(named[1] ?? named[2] ?? named[3])
+  }
+  return picked.length ? picked : undefined
+}
+
 /** What a module imports or re-exports from one specifier: each name by the
  * name it has there and the one it is given here, every name (`*`), or the
  * whole module under one name (`as`). */
@@ -95,7 +156,9 @@ export const STEPS = 2
  * module, as does a re-export of a module with edited top-level code; and so on
  * to `steps`. A file naming none is left out. Each file is read for the root it stands for
  * (`root`, an example page's plan module), and modules as `info` resolved
- * them.
+ * them. Beside each distance (`near`), the `words` a file at distance 0 says
+ * edited code by: what it imports it as, and its own declarations saying
+ * those.
  */
 export let naming = (
   info: Info,
@@ -104,7 +167,7 @@ export let naming = (
   read: (path: string) => string | undefined,
   root: (file: string) => string = (f) => f,
   steps: number = STEPS,
-): Map<string, number> => {
+): { near: Map<string, number>; words: Map<string, Set<string>> } => {
   let { url, rel } = location()
   // What each module's specifiers resolve to, and who imports each module.
   let resolved = new Map<string, Map<string, string>>()
@@ -147,9 +210,7 @@ export let naming = (
   let saying = (module: string, word: string) => {
     if (!owners.has(module)) owners.set(module, declared(text(module)))
     let of = owners.get(module)!, said = new Set<string>()
-    let re = new RegExp(
-      `(?<![\\w$.])${word.replace(/[$.]/g, '\\$&')}(?![\\w$])`,
-    )
+    let re = spoken(word)
     text(module).split('\n').forEach((l, i) => {
       if (of[i] && re.test(l)) said.add(of[i]!)
     })
@@ -157,6 +218,9 @@ export let naming = (
   }
   let roots = new Map(files.map((f) => [url(root(f)), f]))
   let near = new Map<string, number>()
+  let words = new Map<string, Set<string>>()
+  let says = (f: string, word: string) =>
+    (words.get(f) ?? words.set(f, new Set()).get(f)!).add(word)
   let seen = new Map<string, number>()
   // Revisit a declaration only when reached by a shorter path.
   let go = Object.entries(edited).flatMap(([m, names]) =>
@@ -166,6 +230,8 @@ export let naming = (
     let { m, n, step } = go[at]
     if ((seen.get(`${m}#${n}`) ?? Infinity) <= step) continue
     seen.set(`${m}#${n}`, step)
+    let mine = roots.get(m)
+    if (mine != undefined && step == 0 && n != '*') says(mine, n)
     let next = (module: string, word: string) => {
       for (let d of saying(module, word)) {
         if (d == n && module == m) continue
@@ -186,19 +252,22 @@ export let naming = (
           }
           continue
         }
-        let words = i.names.filter(([from]) => from == n).map(([, as]) => as)
+        let as = i.names.filter(([from]) => from == n).map(([, as]) => as)
         if (i.exported) {
-          if (i.all) words.push(n)
-          for (let w of words) go.push({ m: e, n: w, step })
+          if (i.all) as.push(n)
+          for (let w of as) go.push({ m: e, n: w, step })
           continue
         }
-        if (i.as && text(e).includes(`${i.as}.${n}`)) words.push(`${i.as}.${n}`)
-        if (!words.length) continue
+        if (i.as && text(e).includes(`${i.as}.${n}`)) as.push(`${i.as}.${n}`)
+        if (!as.length) continue
         let f = roots.get(e)
-        if (f != undefined) near.set(f, Math.min(near.get(f) ?? Infinity, step))
-        for (let w of words) next(e, w)
+        if (f != undefined) {
+          near.set(f, Math.min(near.get(f) ?? Infinity, step))
+          if (step == 0) { for (let w of as) says(f, w) }
+        }
+        for (let w of as) next(e, w)
       }
     }
   }
-  return near
+  return { near, words }
 }

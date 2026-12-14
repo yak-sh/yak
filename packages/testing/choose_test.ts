@@ -335,6 +335,31 @@ test('a file many files read is read by what they share, and competes', async ()
   }
 })
 
+test('a file kept only for naming edited code runs the tests that say it', async () => {
+  let files = ['page_test.ts', 'a_test.ts']
+  let s = await importing(files)
+  let source = (f: string) =>
+    ({
+      'page_test.ts': [
+        "import { page, other } from './a.ts'",
+        "test('shows the page', () => page())",
+        "test('shows the other', () => other())",
+      ].join('\n'),
+      'a_test.ts': "import { page } from './a.ts'\nawait page()",
+    })[f]
+  let { run, cases } = await choose(files, {
+    changed: ['a.ts'],
+    all: true,
+    budget: 0,
+    cost: () => 1,
+    edits: { 'a.ts': ['page'] },
+    source,
+    inspect: () => Promise.resolve(s),
+  })
+  equal(run, files)
+  equal(Object.fromEntries(cases), { 'page_test.ts': ['shows the page'] })
+})
+
 test('an edit inside one declaration of a shared module keeps only the direct tests naming it', async () => {
   let files = ['page_test.ts', 'other_test.ts']
   let s = await importing(files)

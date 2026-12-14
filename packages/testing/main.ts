@@ -5,7 +5,7 @@ import * as system from '@yaks/process/system'
 // this one runtime a file at a time, each file's tests run as it loads.
 //
 //   main.ts [--tag=t]... [--platform=p] [--all] [--also=path]... [--keys=file]
-//     [--timeout=ms] [--times=dir] [--rest=file] [--full=bytes] [--part=n]
+//     [--cases=file] [--timeout=ms] [--times=dir] [--rest=file] [--full=bytes] [--part=n]
 //     [--verbose] path...
 //
 // A path is a test module (`*_test.ts`), a page whose examples run (a module
@@ -15,7 +15,9 @@ import * as system from '@yaks/process/system'
 // (./deps.ts), is left out unless `--all` is given; `--also` names what every
 // file depends on beside its own graph. `--keys` names a JSON file holding
 // the key of each file given, from a caller that chose them already
-// (./choose.ts): every file given runs. The runner observes file reads and
+// (./choose.ts): every file given runs. `--cases` names a JSON file holding,
+// for a file that runs only some of its tests, their names (./choose.ts
+// `cases`); such a file is not kept as passed, nor timed whole. The runner observes file reads and
 // module-loading boundaries as it runs
 // (./reads.ts), and keeps a pass by that too.
 //
@@ -40,7 +42,7 @@ import { FACTS, note, proof, remember, survey, tally } from './deps.ts'
 import { discover, tested } from './find.ts'
 import { examples } from './load.ts'
 import { observe } from './reads.ts'
-import { type Outcome, release, summary, timed } from './run.ts'
+import { among, type Outcome, release, summary, timed } from './run.ts'
 import { collect, from, type Test, test } from './suite.ts'
 import { tick } from './wait.ts'
 
@@ -49,7 +51,7 @@ system.env.delete('DENO_AUDIT_PERMISSIONS')
 let observation = observe()
 
 let FLAGS =
-  /^--(tag|platform|also|keys|timeout|times|rest|part|full)=(.*)$|^--(all|verbose)$/
+  /^--(tag|platform|also|keys|cases|timeout|times|rest|part|full)=(.*)$|^--(all|verbose)$/
 let odd = system.args.find((a) => a.startsWith('--') && !FLAGS.test(a))
 if (odd) {
   console.error(`main.ts: the runner has no flag ${odd}`)
@@ -70,6 +72,10 @@ let all = system.args.includes('--all')
 let verbose = system.args.includes('--verbose')
 let paths = system.args.filter((a) => !a.startsWith('--'))
 let given = flag('keys').at(-1)
+let listed = flag('cases').at(-1)
+let some: Record<string, string[]> = listed
+  ? JSON.parse(await io.readTextFile(listed))
+  : {}
 let rest = flag('rest').at(-1)
 let part = flag('part').at(-1)
 let GIB = 1024 ** 3
@@ -153,7 +159,10 @@ let load = async (path: string) => {
       throw error
     })
   }
-  return collected.splice(at).filter(picked)
+  let tests = collected.splice(at).filter(picked)
+  let only = some[path] && among(tests, some[path])
+  if (!only) delete some[path]
+  return only || tests
 }
 // Examples load before test modules, while the runtime's import graph is small.
 let { outcomes, loading, loads, took, rest: unreached } = await drive(
@@ -167,15 +176,17 @@ outcomes.push(...releases, ...await release(timeout, verbose))
 console.log('recording test results')
 
 // A file passed when every test it declared ran and passed; a run that
-// picked by tag ran only some. Its pass is kept by its proof: its key, and
+// picked by tag ran only some, as did a file given its cases. Its pass is kept by its proof: its key, and
 // what it read as it ran, as that is now.
 let failed = new Set(outcomes.filter((o) => !o.ok).map((o) => o.test.file))
 let passing = tags.length
   ? []
   : [...modules, ...pages].filter((p) =>
-    p in took && !failed.has(p) && key.has(p)
+    p in took && !failed.has(p) && key.has(p) && !(p in some)
   )
-tally(took)
+tally(
+  Object.fromEntries(Object.entries(took).filter(([p]) => !(p in some))),
+)
 let seen = observation.reads()
 observation.close()
 let read = (p: string) => seen && (seen.get(p) ?? [])
