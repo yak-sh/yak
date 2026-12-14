@@ -131,10 +131,10 @@ test('an outside chat inherits the main context and continues privately with cal
     JSON.stringify(firstAsk.items),
     '(verified: signed in; owner of home). Through an outside agent signed in as them: Check my notes.',
   )
-  // The platform's admin stands as an owner, so its words are a member's.
+  // The platform's admin, whom no seat names, is said as what it is.
   assertStringIncludes(
     JSON.stringify(adminAsk.items),
-    '; owner of home). Through an outside agent signed in as them: Draft a new look for the site.',
+    "(verified: signed in; yaks.app's platform admin, acting as an owner of home). Through an outside agent signed in as them: Draft a new look for the site.",
   )
   assertEquals(second.session, first.session)
   assertEquals(during, original)

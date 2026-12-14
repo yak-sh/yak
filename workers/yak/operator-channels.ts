@@ -491,19 +491,42 @@ let chatPlatformOf = (request: Pick<Request, 'channel' | 'via'>) =>
 let writerOf = (request: Pick<Request, 'person' | 'writer'>) =>
   request.writer ?? request.person
 
+/** Where someone stands in a space: their seat's role, or none, and
+ * whether they are the platform's admin, who acts as an owner of every space
+ * without a seat in it (tool.ts `roleIn`). */
+export type Standing = { role: Role | null; administrative?: boolean }
+
 /** Who wrote words, as the Operator reads them before the words: their
- * name, whether that is verified and how ({@link proofOf}), and the role they
- * act at in the space (an owner, for the platform's admin), or that they are
- * not a member. The Operator weighs what they ask by that role
- * (plugins/yaks-app/persona/conversation.md). */
+ * name, whether that is verified and how ({@link proofOf}), and where they
+ * stand in the space ({@link Standing}): the platform's admin said in plain
+ * words, since no seat of the space names them, a member by their role, or
+ * that they are not a member. The Operator weighs what they ask by that
+ * (plugins/yaks-app/persona/conversation.md).
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let at = (standing: Standing) =>
+ *   speaker('Ada', 'verified: signed in', standing, { slug: 'clerk' })
+ * assertEquals(
+ *   at({ role: 'owner', administrative: true }),
+ *   "Ada (verified: signed in; yaks.app's platform admin, acting as an owner of clerk)",
+ * )
+ * assertEquals(at({ role: 'editor' }), 'Ada (verified: signed in; editor of clerk)')
+ * assertEquals(at({ role: null }), 'Ada (verified: signed in; not a member of clerk)')
+ * ```
+ */
 export let speaker = (
   name: string,
   proof: string,
-  role: Role | null,
+  { role, administrative }: Standing,
   space: Pick<Space, 'slug'>,
 ) =>
   `${name} (${proof}; ${
-    role ? `${role} of ${space.slug}` : `not a member of ${space.slug}`
+    administrative
+      ? `yaks.app's platform admin, acting as an owner of ${space.slug}`
+      : role
+      ? `${role} of ${space.slug}`
+      : `not a member of ${space.slug}`
   })`
 
 /** The speaker of a request's words ({@link speaker}), read from the
@@ -513,22 +536,21 @@ export let speakerOf = async (
   env: Env,
   space: Space,
   request: Request,
-  seated?: { role: Role | null; title: string | null },
+  seated?: Standing & { title: string | null },
 ) => {
   if (OWN.has(request.channel) || UNASKED.has(request.channel)) return ''
-  let called = seated?.title, role = seated?.role
-  if (!seated) {
-    let dir = directoryOf(env.STORE)
-    let who = writerOf(request)
-    let [name, seat] = await Promise.all([
-      dir.nameAt(who),
-      dir.role(space, who),
-    ])
-    called = name
-    role = seat
-  }
+  let dir = directoryOf(env.STORE)
+  let who = writerOf(request)
+  let [called, role] = seated
+    ? [seated.title, seated.role]
+    : await Promise.all([dir.nameAt(who), dir.role(space, who)])
   let name = called || request.address || 'someone'
-  return speaker(name, proofOf(request), role ?? null, space)
+  return speaker(
+    name,
+    proofOf(request),
+    { role, administrative: seated?.administrative },
+    space,
+  )
 }
 
 /** Who wrote each of a chat room's messages, by their account's id on the
@@ -553,7 +575,7 @@ export let speakersOf =
             speaker(
               known?.name || name,
               proofOf({ channel: via, linked: !!person }),
-              role ?? null,
+              { role: role ?? null },
               space,
             ),
           ] as const
@@ -2070,7 +2092,11 @@ export let handleChannels = (
             space,
             marked,
             writerOf(marked) == person
-              ? { role, title: access.title ?? null }
+              ? {
+                role,
+                administrative: access.administrative,
+                title: access.title ?? null,
+              }
               : undefined,
           )
           intake.push(`at_intake_speaker;dur=${Date.now() - began}`)
