@@ -348,6 +348,17 @@ let named = (error: unknown) => {
   return typeof fault == 'string' ? fault : undefined
 }
 
+// Whom it reached, as its tags name them (people.ts), kept where a query
+// finds them: support reads what one person met (`metBy`).
+let reachedOf = (tags: Context['tags']) => {
+  let person = tags?.user_id, space = tags?.space
+  let reached = {
+    ...typeof person == 'string' && person ? { person } : {},
+    ...typeof space == 'string' && space ? { space } : {},
+  }
+  return reached.person ? { reached } : {}
+}
+
 export let capture = (error: unknown, context: Context): Bundle[] => {
   let shown = described(error)
   let fault = context.fault ?? named(error)
@@ -373,9 +384,10 @@ export let capture = (error: unknown, context: Context): Bundle[] => {
     ...context.during ? { during: context.during } : {},
     ...context.breadcrumbs
       ? {
-        breadcrumbs: { items: context.breadcrumbs.slice(-20) },
+        breadcrumbs: { items: context.breadcrumbs.slice(-CRUMBS) },
       }
       : {},
+    ...reachedOf(context.tags),
   }
   return scrub([row, ...context.request ? [context.request] : []])
 }
@@ -463,9 +475,13 @@ let sourceOf = (url: unknown) =>
   URL.parse(String(url))?.searchParams.get('utm_source')?.slice(0, 200) ||
   undefined
 
+// The trail a page keeps (page.js `crumb`): what it asked, what the person
+// pressed and what it showed them, latest last.
+let CRUMBS = 30
+
 let crumbs = (sent: unknown): Crumb[] | undefined => {
   if (!Array.isArray(sent)) return undefined
-  let kept = sent.slice(-20).flatMap((c) =>
+  let kept = sent.slice(-CRUMBS).flatMap((c) =>
     c && typeof c == 'object' && typeof c.at == 'string' &&
       typeof c.category == 'string' && typeof c.message == 'string'
       ? [{

@@ -8,7 +8,12 @@
       "journal": false,
       "type": "object",
       "description": "A sample of a mistake with an occurrence count, minted by the reporter so resends land once.",
-      "index": [["level", "at"]],
+      "index": [
+        [
+          "level",
+          "at"
+        ]
+      ],
       "properties": {
         "hits": {
           "$id": "urn:uuid:a4b561c7-7622-4519-9b33-8a7ad95c1055",
@@ -163,12 +168,12 @@
       "component": true,
       "journal": false,
       "type": "object",
-      "description": "The last twenty page navigations, API calls and console errors.",
+      "description": "The page's trail before the report, latest last: navigations, API calls, console errors, what the person pressed and what the page showed them (page.js `crumb`).",
       "properties": {
         "items": {
           "$id": "urn:uuid:c876d482-d861-481d-bdc5-412bda81bd97",
           "type": "array",
-          "maxItems": 20,
+          "maxItems": 30,
           "stamped": true,
           "items": {
             "type": "object",
@@ -186,6 +191,33 @@
           }
         }
       }
+    },
+    "reached": {
+      "$id": "urn:uuid:7ddee2f6-d5c8-4d2b-a1ed-f7e6c853f061",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "Whom an occurrence reached, from its reporter's user_id and space tags, so support reads what one person met in one space instead of asking them.",
+      "index": [
+        [
+          "person"
+        ]
+      ],
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:28bbe826-12f1-4eae-be85-a67ac8c39ac0",
+          "type": "string",
+          "stamped": true,
+          "description": "The person it reached, by their eid in the platform's directory."
+        },
+        "space": {
+          "$id": "urn:uuid:b4ec67e5-1cbb-43d8-b855-9bbd2e35a94a",
+          "type": "string",
+          "stamped": true,
+          "description": "The space it happened in, by its slug or eid as the reporter named it."
+        }
+      },
+      "embed": false
     },
     "exception": {
       "component": true,
@@ -683,8 +715,12 @@
         }
       },
       "readOnly": true,
-      "required": ["turn"],
-      "positional": ["turn"]
+      "required": [
+        "turn"
+      ],
+      "positional": [
+        "turn"
+      ]
     },
     "tracker_retry": {
       "tool": true,

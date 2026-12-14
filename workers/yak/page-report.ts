@@ -37,6 +37,13 @@ let over = flood(60)
 
 let ADDRESS = /\bhttps?:\/\/[^\s()<>"']+/g
 
+/// spaceOf('https://yaks.app/manage/yoder/connections#gmail-mailbox') -> 'yoder'
+/// spaceOf('/login') -> undefined
+/** The space a platform page manages, as its address names it. */
+export let spaceOf = (page: string): string | undefined =>
+  URL.parse(page, 'https://yaks.app')?.pathname.match(/^\/manage\/([^/]+)/)
+    ?.[1]
+
 let onApex = (at: string, env: Host) => {
   try {
     return new URL(at).hostname == apex(env)
@@ -95,23 +102,33 @@ let timingOf = ({ mechanism, tags }: Break) => {
  * every page's report door keeps (@yaks/tracker/report `door`), a no one of
  * our doors meant being no break (unseen.ts `refusal`). What no page of ours
  * sent, or our scripts did not throw, is not ours (`ours`). */
-export let answer = (req: Request, env: Host): Promise<Response> => {
+export let answer = (
+  req: Request,
+  env: Host & Pick<Env, 'SESSION_SECRET'>,
+): Promise<Response> => {
   let page = fromOurs(req, env)
+  let viewer: Promise<string | null> | undefined
   return door({
     refusal,
     ...reportAudience(req, 'platform'),
-    file: (broke) => {
+    file: async (broke) => {
       let said = shell(broke)
       if (!(said || page && ours(broke, env)) || over('platform')) return
       let { request, message, stack, cause, mechanism, breadcrumbs, agent } =
         broke
       let { commit, ...tags } = said ?? {}
+      let at = request.slice(request.indexOf(' ') + 1)
+      // Whom it reached, and the space whose page it was, so support reads
+      // what a person met by either (@yaks/tracker people.ts).
+      let person = await (viewer ??= sessionPerson(req, env))
       defect(Object.assign(Error(message), { stack, cause }), {
         ...tags,
         ...timingOf(broke),
         request,
-        page: request.slice(request.indexOf(' ') + 1),
+        page: at,
         agent,
+        user_id: person,
+        space: spaceOf(at),
       }, {
         commit: commit ?? broke.deployment,
         page: { mechanism, breadcrumbs, version: broke.version ?? undefined },

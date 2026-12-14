@@ -21,7 +21,7 @@ every row it captures, so no bug title, occurrence, letter or digest quotes one.
 | `./vocab`      | Tracker words, RAM computations and SQL-derived expressions                                         |
 | `./report`     | Capture, transport, `coalesce` and a page's reports                                                 |
 | `./instrument` | A class whose construction and every method run inside a given reporting boundary                   |
-| `./page`       | Classic browser capture script and twenty breadcrumbs                                               |
+| `./page`       | Classic browser capture script and the page's trail of thirty breadcrumbs                           |
 | `./effects`    | `error_group`, `error_frames`, `bug_settle`, `bug_digest`                                           |
 | `./views`      | Bug pages, list rows, error frames and the Bugs destination                                         |
 | `./tools`      | `bug_list`, `bug_show`, `bug_resolve`, `bug_archive`, `bug_reopen`, `tracker_retry`, `tracker_drop` |
@@ -32,6 +32,7 @@ every row it captures, so no bug title, occurrence, letter or digest quotes one.
 | `./digest`     | The daily digest of bugs: its letter, its wake and its sending                                      |
 | `./chart`      | The digest's chart as a PNG, drawn from its address's query string                                  |
 | `./errors`     | The admin_errors report: unresolved bugs, newest first, and their time to fix                       |
+| `./met`        | What one person met: the occurrences that reached them, with the trail before each                  |
 | `./everywhere` | One read of every tracker on yaks.app: the platform's and each space's it lists                     |
 | `./graph`      | The precondition refusing an unexplained resolution                                                 |
 | `./resolution` | A resolution's explanation: its check and how it reads                                              |
@@ -316,27 +317,36 @@ serves (workers/yak/page-script.ts) and into the box's web page (@yaks/web). It
 reads its door off its tag's `data-yak-at` and the page's release off
 `data-yak-version`, and posts each uncaught error, unhandled rejection, failed
 fetch and `console.error` to `<at>api/report`, tagged with the `mechanism` that
-caught it and the breadcrumbs before it. An error logged to the console goes
-with its stack and its `cause` chain, as a server's reporter keeps them. A fetch
-of the page's own origin that never had an answer (the server away, the person
-leaving) is no break, and a caller leaving its rejection uncaught, handing it to
-`reportError` or logging it, as itself or as another error's cause, does not
-make it one. While the page's client waits out a dropped connection it raises
-`yak-reconnecting` (`detail` true, then false), and the page shows
-"Reconnecting…" meanwhile. `broken(body, refusal)` in `./report` reads either
-door's body, the reporter's, the browser's Reporting API's, or a native shell's
-(the reporter's, naming itself as `type` and adding `tags` its door may keep),
-into breaks, leaving out an answer `refusal` calls a no somebody meant (default:
-a 4xx) and a fetch of the page's own origin that had no answer, which the
-reporter woven into a tab opened before T-124729 still sends. `door(filing)` is
-the report door both serve: it answers 429 while `flooding` (`flood(rate)`
-counts a key's passes a minute), and files each admitted break with the release
-its page named, else the one `serving` says. The yaks.app report doors classify
-the sender with `@yaks/platform/report-audience` before intake. They count
-automated reports, including marked checks, by class in Workers Logs
-(`Automated page reports`) without creating app or platform bugs. The platform
-admits other captured failures into the tracker; the box hands them to the
-host's reporter, which spools them like any other.
+caught it and the breadcrumbs before it. The breadcrumbs are the page's trail:
+its navigations, its fetches and console errors, each press of a button, link or
+other control (its words and the nearest id around it, never a field's value or
+anything typed), and each change to the words of an alert or status line
+(`role=alert`, `alertdialog`, `status`, `output`). The trail stays in the page
+and leaves only with a report, or as the context the person's Operator reads
+with what they ask (`yaks.report-context`). An occurrence whose tags name its
+person (`user_id`) and `space` keeps them as `reached{person, space}`, and
+`./met` reads what one person met by it, so support starts from what they
+pressed and what they were shown instead of asking them. An error logged to the
+console goes with its stack and its `cause` chain, as a server's reporter keeps
+them. A fetch of the page's own origin that never had an answer (the server
+away, the person leaving) is no break, and a caller leaving its rejection
+uncaught, handing it to `reportError` or logging it, as itself or as another
+error's cause, does not make it one. While the page's client waits out a dropped
+connection it raises `yak-reconnecting` (`detail` true, then false), and the
+page shows "Reconnecting…" meanwhile. `broken(body, refusal)` in `./report`
+reads either door's body, the reporter's, the browser's Reporting API's, or a
+native shell's (the reporter's, naming itself as `type` and adding `tags` its
+door may keep), into breaks, leaving out an answer `refusal` calls a no somebody
+meant (default: a 4xx) and a fetch of the page's own origin that had no answer,
+which the reporter woven into a tab opened before T-124729 still sends.
+`door(filing)` is the report door both serve: it answers 429 while `flooding`
+(`flood(rate)` counts a key's passes a minute), and files each admitted break
+with the release its page named, else the one `serving` says. The yaks.app
+report doors classify the sender with `@yaks/platform/report-audience` before
+intake. They count automated reports, including marked checks, by class in
+Workers Logs (`Automated page reports`) without creating app or platform bugs.
+The platform admits other captured failures into the tracker; the box hands them
+to the host's reporter, which spools them like any other.
 
 [@yaks/tools](../tools/README.md) declares `exception{type, value}` for what was
 thrown in an answer or transcript entry. Tracker extends it with `stack`,

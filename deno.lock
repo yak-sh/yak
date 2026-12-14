@@ -6312,6 +6312,7 @@
             "npm:@yaks/ux@0.2.41",
             "npm:@yaks/vocab@0.2.41",
             "npm:@yaks/wake@0.2.41",
+            "npm:linkedom@~0.18.12",
             "npm:preact-render-to-string@6.7.0",
             "npm:preact@10.29.7",
             "npm:react-dom@19.3.0",

@@ -134,7 +134,7 @@ test('capture preserves provenance, scrubs request secrets and bounds breadcrumb
       },
     },
     tags: { arguments: ['secret'], step: 'read' },
-    breadcrumbs: Array.from({ length: 25 }, (_, i) => ({
+    breadcrumbs: Array.from({ length: 35 }, (_, i) => ({
       at: String(i),
       category: 'fetch',
       message: '/api/query',
@@ -145,7 +145,7 @@ test('capture preserves provenance, scrubs request secrets and bounds breadcrumb
   equal(comp(rows[0], 'error').tags, { step: 'read' })
   equal(comp(rows[1], 'request').url, 'https://host/path')
   ok(!comp(rows[1], 'request').headers && !comp(rows[1], 'request').body)
-  equal((comp(rows[0], 'breadcrumbs').items as unknown[]).length, 20)
+  equal((comp(rows[0], 'breadcrumbs').items as unknown[]).length, 30)
 })
 
 test('capture keeps every credential an address carries out of each component', () => {

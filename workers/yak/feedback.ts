@@ -35,6 +35,25 @@ import {
 } from './tool.ts'
 import { text } from '@yaks/tools/arguments'
 import type { Row } from './tool-words.ts'
+import { metIn } from './app-errors.ts'
+import { metLines } from '@yaks/tracker/met'
+import type { Bundle } from '@yaks/graph'
+import type { Space } from '@yaks/platform/directory-types'
+
+// What the person met lately (@yaks/tracker/met), so whoever answers starts
+// from what they pressed and what we showed them, never asking; null where
+// nobody is signed in or the tracker did not answer, which leaves the report
+// as it came.
+let metLately = async (
+  ctx: Ctx,
+  space: Space | null,
+): Promise<Bundle[] | null> => {
+  if (!ctx.person) return null
+  return await metIn(ctx.env, ctx.person, space).catch((error) => {
+    caught(error, { tool: 'feedback', request: 'read what they met' })
+    return null
+  })
+}
 
 let location = async (ctx: Ctx, args: Args) => {
   if (!ctx.person) return { space: null, app: null }
@@ -88,6 +107,7 @@ let receipt = (secret: string) => ({
 
 let support = (ctx: Ctx, args: Args): Support<Thread> => {
   let { dir, env, person } = ctx
+  let met: Bundle[] | null = null
   let store = meta(env)
   let headers = async () => ({
     ...vouched(asCaller(ctx, null)),
@@ -138,6 +158,7 @@ let support = (ctx: Ctx, args: Args): Support<Thread> => {
     },
     open: async (words, yak) => {
       let { space, app } = await location(ctx, args)
+      met = await metLately(ctx, space)
       let at = new Date().toISOString()
       let me = await signer(dir, person)
       let where = app && space
@@ -161,12 +182,17 @@ let support = (ctx: Ctx, args: Args): Support<Thread> => {
             : [],
           ...yak ? [`yak ${yak}`] : [],
           `yaks.app ${VERSION} · ${at}`,
+          ...!met
+            ? []
+            : met.length
+            ? ['what reached them in the last day:', ...metLines(met)]
+            : ['nothing failed for them in the last day'],
         ],
       }, await headers())
       return { thread: (await read(store, eid))!, where }
     },
     answer: (thread, lead, receipt) => ({
-      text: `${lead}\n\n${transcript(thread, person)}` +
+      text: `${lead}\n\n${transcript(thread, person)}` + seen(met) +
         (receipt
           ? `\n\nKeep this private receipt to read replies with yak feedback --thread '${receipt}'`
           : person
@@ -177,6 +203,17 @@ let support = (ctx: Ctx, args: Args): Support<Thread> => {
       value: { ...valueOf(thread, env), ...receipt ? { receipt } : {} },
     }),
   }
+}
+
+// What the person did and saw before failures that reached them, for their
+// agent: support has the rest.
+let seen = (met: Bundle[] | null) => {
+  let lines = metLines(met ?? [], true)
+  return lines.length
+    ? `\n\nWhat yaks.app recorded of what you did and saw in the last day:\n${
+      lines.join('\n')
+    }`
+    : ''
 }
 
 /** Hosted feedback uses the platform's existing support store and mail. */

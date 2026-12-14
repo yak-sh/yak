@@ -4,6 +4,7 @@
 // the server and what it sent to the report door are read.
 import { clock, equal, test } from '@yaks/testing'
 import { broken, thrown } from './report.ts'
+import { parseHTML } from 'linkedom'
 
 let at = 'https://ada.yaks.app/cookbook/'
 let file = `${at}api/assets/80230632-aacf-41d8-8e97-f2477f05e38c/styles.css?v=5`
@@ -37,10 +38,16 @@ type Script = { src: string; type?: string; crossOrigin?: string }
 
 type Files = Record<string, number | string | Promise<Response>>
 
+// A page with markup of its own: its root, and the change the test hands
+// every MutationObserver the reporter made (`changed`).
+type Change = { target: Node | null; addedNodes?: Node[] }
+type Dom = { root: Element; changed?: (records: Change[]) => void }
+
 let page = (
   files: Files,
   scripts: Script[] = [],
   builtins: { Array: unknown } = { Array },
+  dom?: Dom,
 ) => {
   let asked: string[] = []
   let sent: Blob[] = []
@@ -75,16 +82,37 @@ let page = (
     origin: string
     fetch: typeof server
     console: { error: (...args: unknown[]) => void }
+    MutationObserver?: unknown
   } = {
     origin: new URL(at).origin,
     fetch: server,
     console: { error: () => {} },
+    ...dom
+      ? {
+        MutationObserver: class {
+          constructor(on: (records: unknown[]) => void) {
+            let before = dom!.changed
+            dom!.changed = (records) => {
+              before?.(records)
+              on(records.map((r) => ({
+                addedNodes: [],
+                removedNodes: [],
+                ...r,
+              })))
+            }
+          }
+          observe() {}
+        },
+      }
+      : {},
   }
   let scope = {
     document: {
       currentScript: { dataset: { yakAt: '/cookbook/', yakVersion: '5' } },
       baseURI: at,
       scripts,
+      documentElement: dom?.root,
+      addEventListener() {},
       readyState: 'complete',
       body: {
         innerText: 'A cookbook with plenty on the page. '.repeat(4),
@@ -689,4 +717,57 @@ test('any other uncaught rejection is filed', async () => {
   let p = page({})
   p.heard.get('unhandledrejection')!({ reason: Error('boom') })
   equal(await p.said(), ['unhandled rejection: boom'])
+})
+
+// A Connections page: a card's Connect beside a field holding what was typed,
+// and the line the card says what came of a press in.
+let connections = () => {
+  let { document } = parseHTML(
+    `<html><body><section id="gmail-mailbox"><form>` +
+      `<input name="note" value="my private words">` +
+      `<button>Connect</button><p role="alert"></p></form></section>` +
+      `</body></html>`,
+  )
+  let dom: Dom = { root: document.documentElement }
+  let p = page({}, [], { Array }, dom)
+  let alert = document.querySelector('[role=alert]')!
+  return { p, document, dom, alert }
+}
+
+test('a press and what the page then showed go with the next report, and nothing typed does', async () => {
+  let { p, document, dom, alert } = connections()
+  p.heard.get('click')!({ target: document.querySelector('button') })
+  p.heard.get('click')!({ target: document.querySelector('input') })
+  alert.textContent = 'The sign-in could not start.'
+  dom.changed!([{ target: alert.firstChild }])
+  dom.changed!([{ target: alert.firstChild }])
+  let report = Reflect.get(p.win, Symbol.for('yaks.report-caught'))
+  report(new Error('broker refused'), 'connections press')
+  let [body] = await p.bodies()
+  equal(
+    body.breadcrumbs.filter((c: { category: string }) =>
+      c.category != 'navigation'
+    ).map((c: { category: string; message: string }) =>
+      `${c.category}: ${c.message}`
+    ),
+    [
+      'press: Connect in #gmail-mailbox',
+      'shown: The sign-in could not start.',
+    ],
+  )
+})
+
+test('what the person pressed and was shown is the context the Operator reads', () => {
+  let { p, document, dom, alert } = connections()
+  p.heard.get('click')!({ target: document.querySelector('button') })
+  let added = document.createElement('p')
+  added.setAttribute('role', 'status')
+  added.textContent = 'Connected.'
+  alert.after(added)
+  dom.changed!([{ target: alert.parentElement, addedNodes: [added] }])
+  let context = Reflect.get(p.win, Symbol.for('yaks.report-context'))
+  equal(context().map((c: { message: string }) => c.message), [
+    'Connect in #gmail-mailbox',
+    'Connected.',
+  ])
 })

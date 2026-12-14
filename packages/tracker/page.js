@@ -14,14 +14,18 @@
   let sent = 0
   let stalled = 0
   let crumbs = []
+  // What the person did and what the page said back, kept here and sent only
+  // with a report: a break, a failure the page shows, or what the person
+  // asks us with the page open (operator-page-context.ts). Support reads it
+  // there instead of asking them what they pressed or saw.
   let crumb = (category, message) => {
     crumbs.push({ at: new Date().toISOString(), category, message })
-    crumbs = crumbs.slice(-20)
+    crumbs = crumbs.slice(-30)
   }
   globalThis[Symbol.for('yaks.report-context')] = () =>
-    crumbs.filter(({ category }) =>
-      category == 'console' || category == 'fetch'
-    ).map(({ category, message }) => ({
+    crumbs.filter(({ category }) => category != 'navigation').map((
+      { category, message },
+    ) => ({
       category,
       message: message
         .replace(/(https?:\/\/[^?\s]+)\?\S+/g, '$1')
@@ -35,6 +39,76 @@
   crumb('navigation', location.pathname)
   addEventListener('popstate', () => crumb('navigation', location.pathname))
   addEventListener('hashchange', () => crumb('navigation', location.pathname))
+
+  // A press: the control's own words and the nearest id around it, which
+  // says which of several alike it was ("Connect in #gmail-mailbox"), and a
+  // link's path. Never a field's value or anything typed.
+  let wordsOf = (el) =>
+    (el.getAttribute('aria-label') || el.textContent || el.title ||
+      el.getAttribute('name') || el.tagName.toLowerCase())
+      .replace(/\s+/g, ' ').trim().slice(0, 60)
+  let PRESSABLE = 'button, a[href], summary, [role=button], [role=link], ' +
+    '[role=menuitem], [role=tab], [role=option], [role=switch], ' +
+    'input[type=submit], input[type=button], input[type=checkbox], ' +
+    'input[type=radio]'
+  let pressed = (e) => {
+    try {
+      let el = e.target?.closest?.(PRESSABLE)
+      if (!el) return
+      let input = el.tagName == 'INPUT'
+      let said = input && el.type != 'submit' && el.type != 'button'
+        ? wordsOf(el.labels?.[0] ?? el)
+        : input
+        ? el.value.slice(0, 60)
+        : wordsOf(el)
+      let around = el.parentElement?.closest('[id]')?.id
+      let to = el.tagName == 'A' && at(el.getAttribute('href'))
+      crumb(
+        'press',
+        [
+          said,
+          around && `in #${around}`,
+          to && to.origin == location.origin && `to ${to.pathname}`,
+        ].filter(Boolean).join(' '),
+      )
+    } catch { /* a reporter that throws is worse than one that misses */ }
+  }
+  addEventListener('click', pressed, true)
+
+  // What the page told the person: the words of an alert or a status line
+  // (role=alert, as ErrorNotice's text is), each time they change. Other live
+  // regions hold the person's own content, which stays out.
+  let LIVE = '[role=alert], [role=alertdialog], [role=status], output'
+  let shownBy = new WeakMap()
+  let shown = (region) => {
+    let text = (region.textContent || '').replace(/\s+/g, ' ').trim()
+    if (!text || shownBy.get(region) == text) return
+    shownBy.set(region, text)
+    crumb('shown', text.slice(0, 160))
+  }
+  let showing = (records) => {
+    try {
+      let regions = new Set()
+      for (let r of records.slice(0, 200)) {
+        let el = r.target.nodeType == 1 ? r.target : r.target.parentElement
+        let region = el?.closest(LIVE)
+        if (region) regions.add(region)
+        for (let n of r.addedNodes) {
+          if (n.nodeType != 1) continue
+          if (n.matches(LIVE)) regions.add(n)
+          for (let inner of n.querySelectorAll(LIVE)) regions.add(inner)
+        }
+      }
+      regions.forEach(shown)
+    } catch { /* a reporter that throws is worse than one that misses */ }
+  }
+  if (globalThis.MutationObserver && document.documentElement) {
+    new globalThis.MutationObserver(showing).observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    })
+  }
 
   // Pages are written in ES2023, the language of the oldest browsers they
   // support, Safari 16 and Chrome 110 (check-platform.ts `LIBS`), and

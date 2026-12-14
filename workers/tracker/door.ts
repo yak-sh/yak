@@ -74,6 +74,7 @@ async (request: Request): Promise<Response> => {
         'exception',
         'during',
         'breadcrumbs',
+        'reached',
         'request',
       ]
       if (

@@ -69,10 +69,10 @@ let safe = (el: Element | null) =>
 
 type Crumbs = { category: string; message: string }[]
 let crumbKey = Symbol.for('yaks.report-context')
-let errorsOf = (win: Window) => {
+let trailOf = (win: Window) => {
   let host = win as Window & { [crumbKey]?: () => Crumbs }
   return (host[crumbKey]?.() ?? [])
-    .slice(-4)
+    .slice(-12)
     .map(({ category, message }) => `${category}: ${message}`)
 }
 
@@ -135,7 +135,7 @@ export let snapshotOf = (doc: Document, key: string) => {
         ...(surroundings ? { surroundings } : {}),
         pointer: pointer?.isConnected ? pathOf(pointer) : '',
         focus: focus?.isConnected ? pathOf(focus) : '',
-        errors: errorsOf(win),
+        trail: trailOf(win),
         recentPages: recent(),
       }
     },

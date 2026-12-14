@@ -113,7 +113,14 @@ let news = (b: Bundle) =>
     : !APART.some((k) => k in b) && !Object.keys(b).every((k) =>
       STAMPS.has(k) || k[0] == '$' || BOOKKEEPING.has(k)
     )
-let OCCURRENCE = ['error', 'exception', 'during', 'breadcrumbs', 'request']
+let OCCURRENCE = [
+  'error',
+  'exception',
+  'during',
+  'breadcrumbs',
+  'reached',
+  'request',
+]
 let moving = (b: Bundle): string | undefined => {
   if (b.bug || !OCCURRENCE.some((k) => k in b)) return b.entity.eid
   let bug = (b.error as Comp | undefined)?.bug

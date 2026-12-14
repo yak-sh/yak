@@ -6526,6 +6526,9 @@ importers:
       '@yaks/text':
         specifier: 0.2.41
         version: link:../text
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)

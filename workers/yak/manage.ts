@@ -93,7 +93,7 @@ import {
 } from './side.ts'
 import { warmApp, warmApps } from './app-warm.ts'
 import { reached } from '@yaks/workerd/hops'
-import { background, caught } from '@yaks/workerd/defects'
+import { background, caught, within as tagged } from '@yaks/workerd/defects'
 import { codeAhead } from './referral.ts'
 import { within } from '@yaks/fp'
 import { waitingCounts } from '@yaks/platform/update-waiting'
@@ -855,7 +855,15 @@ export let manage = async (
           : desk(req, env, dir, space, who, view, { status, donation }),
     )
   }
-  if (req.method == 'POST') return saved(req, env, dir, space, who, view, c)
+  // What a press here fails at reached this person in this space, so support
+  // finds it by either (@yaks/tracker people.ts).
+  if (req.method == 'POST') {
+    return tagged(
+      {},
+      { user_id: who.person ?? undefined, space: space.slug },
+      () => saved(req, env, dir, space, who, view, c),
+    )
+  }
   if (req.method != 'GET' && req.method != 'HEAD') return nothingHere(env)
   if (view == 'billing' && url.searchParams.has('domain')) {
     return redirect(

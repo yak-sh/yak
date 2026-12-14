@@ -1605,7 +1605,7 @@ export let connecting = async (
       if (said != null) return { say: said, no: false }
     } catch (e) {
       if (e instanceof CallError) return no(e.message)
-      caught(e, { request: 'POST /manage/connections' })
+      caught(e, pressOf(form))
       return no('The server connection could not be changed. Try again.')
     }
   }
@@ -1937,14 +1937,27 @@ export let connecting = async (
     }
   } catch (e) {
     if (e instanceof CallError) return no(e.message)
-    caught(e, { request: 'POST /manage/connections' })
     // A broker that would not start a sign-in is ours to set up, and pressing
     // again asks it the same.
-    return no(
-      e instanceof BrokerError && e.answered < 500 && e.answered != 429
-        ? 'The sign-in could not start. We’ve been told and are fixing it.'
-        : 'The connection could not be changed. Try again.',
-    )
+    let said = e instanceof BrokerError && e.answered < 500 &&
+        e.answered != 429
+      ? 'The sign-in could not start. We’ve been told and are fixing it.'
+      : 'The connection could not be changed. Try again.'
+    // Which press it was and what the page said, so support reads both.
+    caught(e, { ...pressOf(form), shown: said })
+    return no(said)
+  }
+}
+
+// What a press on the connections page asked: its button and the connection
+// or service it names, never a field's value.
+let pressOf = (form: FormData) => {
+  let field = (k: string) => String(form.get(k) ?? '').trim() || undefined
+  return {
+    request: 'POST /manage/connections',
+    press: field('do'),
+    connection: field('connection'),
+    integration: field('integration')?.slice(0, 60),
   }
 }
 

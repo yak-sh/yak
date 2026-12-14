@@ -7,6 +7,8 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
 import { elapsed, recall, writing } from '@yaks/workerd/hops'
+import { platform } from '@yaks/tracker/remote'
+import { metBy } from '@yaks/tracker/met'
 
 /** One decoded tracker request. The transport owns credentials, HTTP and its deadline. */
 export type Send = (path: string, init: RequestInit) => Promise<unknown>
@@ -16,7 +18,7 @@ export type Send = (path: string, init: RequestInit) => Promise<unknown>
 // there, so a read begun early (unseen.ts `foresee`) answers a later one.
 let request = (
   env: Env,
-  space: Space,
+  space: Scope,
   who: Who,
   path: string,
   init: RequestInit = {},
@@ -38,14 +40,14 @@ let held = new Map<string, { secret: string; exp: number; token: string }>()
  * carries. */
 export let ticket = async (
   env: Env,
-  space: Space,
+  scope: string,
   who: Who,
   ingest = false,
 ) => {
   let secret = env.TRACKER_SECRET
   if (!secret) throw Error('tracker is unavailable')
   let access = {
-    scope: space.eid,
+    scope,
     person: who.person || 'kernel',
     admin: true,
     ...ingest ? { ingest: true } : {},
@@ -79,15 +81,19 @@ let readable = (path: string) => {
   }
 }
 
+// A tracker's scope: a space's own, by its eid, or the platform's.
+type Scope = { eid: string; slug: string }
+let PLATFORM: Scope = { eid: platform, slug: platform }
+
 let sent = async (
   env: Env,
-  space: Space,
+  space: Scope,
   who: Who,
   path: string,
   init: RequestInit,
 ): Promise<unknown> => {
   if (!env.TRACKER) throw Error('tracker is unavailable')
-  let token = await ticket(env, space, who, init.method == 'POST')
+  let token = await ticket(env, space.eid, who, init.method == 'POST')
   let url = new URL(`https://tracker.internal${path}`)
   url.searchParams.set('scope', space.eid)
   let tracker = env.TRACKER
@@ -218,3 +224,30 @@ export let errorsAt = (
     return marked
   },
 })
+
+/** What `person` met lately (@yaks/tracker/met): on the platform's own pages
+ * and doors, and in `space` when one is named, newest first. Support and the
+ * person's agent read it instead of asking them what they pressed or saw. */
+export let metIn = async (
+  env: Env,
+  person: string,
+  space: Space | null,
+  send?: Send,
+): Promise<Bundle[]> => {
+  let who: Who = { person, role: null }
+  let ask = (scope: Scope) =>
+    request(
+      env,
+      scope,
+      who,
+      `/query?q=${encodeURIComponent(metBy(person))}`,
+      undefined,
+      send,
+    ) as Promise<Bundle[]>
+  let rows = (await Promise.all([
+    ask(PLATFORM),
+    ...space ? [ask(space)] : [],
+  ])).flat()
+  let at = (b: Bundle) => String((b.error as { at?: string })?.at ?? '')
+  return rows.sort((a, b) => at(b).localeCompare(at(a))).slice(0, 12)
+}

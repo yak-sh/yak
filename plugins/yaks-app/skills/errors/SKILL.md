@@ -495,6 +495,13 @@ you name one, its version, the platform's release, the time, and the run and
 call it was said from are attached automatically. Repeating them only adds text
 the reader already has.
 
+yaks.app also keeps what a person pressed and what its pages showed them, and
+sends that record with every failure that reaches them. The thread carries what
+reached them in the last day, and the answer gives you their part of it: what
+they pressed and what they were shown. So send the report as they gave it.
+Asking the person what they saw or did makes them tell us what we already know;
+ask them only what they wanted.
+
 Called with `text`, it opens a **support thread** in the platform's own store
 and answers with its `thread` id and a `link` to it, as words and as data. The
 people who run yaks.app are told by email and answer in the thread itself. The

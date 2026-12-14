@@ -58,7 +58,9 @@ export type PageContext = {
   surroundings?: string
   pointer?: string
   focus?: string
-  errors?: string[]
+  /** What the person pressed and the page showed them, its failed asks and
+   * console errors, latest last (@yaks/tracker page.js `crumb`). */
+  trail?: string[]
   recentPages?: string[]
   screenshot?: string
   sameAs?: string
@@ -155,7 +157,8 @@ export let pageContext = (
   let scroll = box(value.scroll)
   let width = int(viewport.width), height = int(viewport.height)
   let headings = words(value.headings, 4, 100)
-  let errors = words(value.errors, 4, 140)
+  // A page loaded before the trail was named sends it as `errors`.
+  let trail = words(value.trail ?? value.errors, 12, 170)
   let recentPages = words(value.recentPages, 4, 140)
   let section = text('section', 200)
   let selection = text('selection', 800)
@@ -189,7 +192,7 @@ export let pageContext = (
       : {},
     ...value.scroll ? { scroll: { x: int(scroll.x), y: int(scroll.y) } } : {},
     ...headings.length ? { headings } : {},
-    ...errors.length ? { errors } : {},
+    ...trail.length ? { trail } : {},
     ...recentPages.length ? { recentPages } : {},
     ...screenshot ? { screenshot } : {},
 
