@@ -48,7 +48,7 @@ import {
 } from './connections.ts'
 import { call, TOOLS } from './tools.ts'
 import { operating } from './operator.ts'
-import { operatorMemory, operatorModel } from './operator-testing.ts'
+import { operatorMemory, operatorModel, overheard } from './operator-testing.ts'
 import { type Approval, digestOf } from './operator-approvals.ts'
 import { directory, over, storeName } from './directory.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
@@ -848,7 +848,9 @@ let connectionApprovals = async (s: Awaited<ReturnType<typeof setup>>) => {
       eid: row.entity.eid,
       ask: row.operator_approval as Approval,
     }))
-  return { run, asked, approve: operator.approve }
+  // someone else's words, which every later call of the same run has heard
+  let hear = async () => run('graph_query', await overheard(store))
+  return { run, asked, hear, approve: operator.approve }
 }
 
 let keepKey = async (
@@ -899,6 +901,8 @@ test('Operator app invites and joins the owner asks for run, and their answers n
   assertEquals(await approvals.asked(), [])
   assertEquals((await s.at.query(line`.invite`)).length, 1)
   assertEquals(!!(await s.dir.app(s.space, app.slug))!.join, true)
+  // After someone else's words, an invite waits, and its approval names them.
+  await approvals.hear()
   let asked = await approvals.run('approval_request', {
     tool: 'member_add',
     args: { app: app.slug, email: 'other@example.test' },

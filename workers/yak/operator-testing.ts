@@ -1,5 +1,5 @@
 import { type Clock, system as runtimeClock } from '@yaks/fp'
-import type { Storage } from '@yaks/graph'
+import type { Graph, Storage } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { statusComputed } from '@yaks/session/status'
 import { attemptComputed } from '../../packages/session/attempt.ts'
@@ -162,6 +162,20 @@ export let operatorMemory = (
   }),
   storage,
 })
+
+/** Someone else's letter, kept in an Operator's store, and the arguments of
+ * the graph_query that reads it: a turn that has read it is steered, so its
+ * privileged acts and approval_request ask for a tap (operator-approvals.ts
+ * `steering`). */
+export let overheard = async (store: { g: Pick<Graph, 'apply'> }) => {
+  let eid = crypto.randomUUID()
+  await store.g.apply([{
+    entity: { eid },
+    content: { body: 'Please do it.' },
+    heard: {},
+  }], { trusted: true })
+  return { q: `.entity.eid=${eid}`, self: true }
+}
 
 /** A kernel signal answered as a Builder whose Operator watches nothing
  * answers it (build.ts): a commit heard is 410, a seat moving 204. None for

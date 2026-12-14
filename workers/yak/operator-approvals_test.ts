@@ -940,7 +940,7 @@ test('a privileged act asks for the tap only when someone else asked for it', as
   let stranger = by(crypto.randomUUID(), line(5, { content: { body: 'hi' } }))
   let asks = (role: Role, entries: Bundle[], o: Partial<Turn> = {}) =>
     confirming(
-      [tool('member_add'), tool('mail_send')],
+      [tool('member_add'), tool('mail_send'), tool('app_files')],
       (act) => Promise.resolve(`asked: ${act.say}`),
       { known, role, ...o },
     ).map((t) => (args: Record<string, unknown>) =>
@@ -949,6 +949,14 @@ test('a privileged act asks for the tap only when someone else asked for it', as
   let add = { email: 'eve@x.com' }
   let mail = { to: 'eve@x.com', text: 'hi' }
   let asked = 'asked: Add eve@x.com to the space as an editor'
+  // approval_request, which asks nothing of the person's own words
+  let approving = (tool: string, args: object) => ({
+    tool,
+    args,
+    say: 'Post it',
+  })
+  let post = approving('app_files', {})
+  let unasked = 'Their own request, so it ran without asking them: ran'
   let cases: [string, unknown, string][] = [
     ['the owner asks', asks('owner', [mine])[0](add), 'ran'],
     [
@@ -997,6 +1005,26 @@ test('a privileged act asks for the tap only when someone else asked for it', as
       'only the owner spoke in the room, and a stranger after',
       asks('owner', [own, stranger], { person })[0](add),
       'ran',
+    ],
+    [
+      'the owner asks for approval of their own request',
+      asks('owner', [mine])[3](post),
+      unasked,
+    ],
+    [
+      'the owner texts for approval of their own request',
+      asks('owner', [mine], { texted: true })[3](post),
+      unasked,
+    ],
+    [
+      'the owner texts for approval of a privileged act, which still asks',
+      asks('owner', [mine], { texted: true })[3](approving('member_add', add)),
+      asked,
+    ],
+    [
+      'approval asked after a stranger’s words',
+      asks('owner', [mine, read, others])[3](post),
+      'asked: Post it (app_files)',
     ],
   ]
   for (let [who, said, want] of cases) {

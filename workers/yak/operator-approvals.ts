@@ -18,9 +18,11 @@
 // runs, and its answer notes what it opened to whom (`note`). Steered, a
 // call writes the act as an `operator_approval` row and asks "Do X?" with a
 // link instead of running; `approval_request` does the same for any act the
-// Operator finds odd for that person. An act beyond the person's role waits
-// for someone whose role allows it, whoever asked (operator-route.ts). An
-// outside service's tools, `api_call` among them, run as asked: what they do
+// Operator finds odd, where someone else's words may be asking for it. On
+// the person's own words, by text too, it asks nothing: the call runs as its
+// tool would, a privileged act on a text still waiting for its tap. An act
+// beyond the person's role waits for someone whose role allows it, whoever
+// asked (operator-route.ts). An outside service's tools, `api_call` among them, run as asked: what they do
 // is the service's, under the person's own connection.
 //
 // The row is also a line of the person's conversation, which the web draws
@@ -685,7 +687,7 @@ async ({ tool, args, say, need }) => {
  * else's words may be asking for them (`steering`): each such call asks
  * instead of running, one the person asked for runs and notes what it
  * opened, and `approval_request` asks for any other the Operator judges
- * odd. */
+ * odd there, and runs one the person asked for as its tool would. */
 export let confirming = (
   tools: Tool[],
   ask: Ask,
@@ -742,31 +744,47 @@ export let confirming = (
       ? { ...said, text: said.text + note }
       : String(said) + note
   }
+  // Whether the person's role does not allow a tool's act.
+  let beyond = (t: Tool) => {
+    let need = needOf(t)
+    return !!turn.role && !!need && need != 'self' && !allows(turn.role, need)
+  }
+  // Whether a call of a tool waits for a tap, and on what act, or runs: an
+  // act beyond the person's role waits for someone's whose role allows it,
+  // rather than being refused, and a privileged act waits where someone
+  // else's words may be asking for it (`steering`).
+  let going = async (
+    t: Tool,
+    args: Args,
+    context?: ToolContext,
+  ): Promise<
+    { act: Escalation; connections: string[] } | {
+      run: () => ReturnType<Tool['run']>
+    }
+  > => {
+    let connections = await connectionsFor(t.name, args)
+    let act = await ESCALATING[t.name]?.(args, turn, connections)
+    if (beyond(t)) return { act: act ?? t.title ?? t.name, connections }
+    if (!act) return { run: () => t.run(args, context) }
+    return steering(turn, context)
+      ? { act, connections }
+      : { run: () => unasked(t, args, act, connections, context) }
+  }
+  let carried = async (t: Tool, args: Args, context?: ToolContext) => {
+    let goes = await going(t, args, context)
+    return 'run' in goes
+      ? goes.run()
+      : request(t, args, goes.act, goes.connections)
+  }
   return [
-    ...tools.map((t) => {
-      let says = ESCALATING[t.name]
-      let need = needOf(t)
-      // An act the person's role does not allow waits for someone's whose
-      // does, rather than being refused.
-      let beyond = !!turn.role && !!need && need != 'self' &&
-        !allows(turn.role, need)
-      return says || beyond
+    ...tools.map((t) =>
+      ESCALATING[t.name] || beyond(t)
         ? {
           ...t,
-          run: async (args: Args, context?: ToolContext) => {
-            let connections = await connectionsFor(t.name, args)
-            let act = await says?.(args, turn, connections)
-            if (beyond) {
-              return request(t, args, act ?? t.title ?? t.name, connections)
-            }
-            if (!act) return t.run(args, context)
-            return steering(turn, context)
-              ? request(t, args, act, connections)
-              : unasked(t, args, act, connections, context)
-          },
+          run: (args: Args, context?: ToolContext) => carried(t, args, context),
         }
         : t
-    }),
+    ),
     {
       name: 'approval_request',
       title: 'Ask them to approve',
@@ -790,13 +808,28 @@ export let confirming = (
         },
         required: ['tool', 'args', 'say'],
       },
-      run: async (args) => {
+      run: async (args, context) => {
         let name = String(args.tool ?? '')
         let t = named.get(name)
         if (!t || t.withheld) {
           throw refuse('arguments', `This turn holds no tool called ${name}.`)
         }
         let call = (args.args ?? {}) as Args
+        // The person's own words, with nobody else's in the turn, ask for
+        // nothing to approve (Jeff, on minutes held for an approval: "No
+        // \"approved\""): the call runs as the tool itself runs it, asking
+        // only where that tool would.
+        if (!steering({ ...turn, texted: false }, context)) {
+          let goes = await going(t, call, context)
+          if (!('run' in goes)) {
+            return request(t, call, goes.act, goes.connections)
+          }
+          let done = await goes.run()
+          let own = 'Their own request, so it ran without asking them: '
+          return typeof done == 'object'
+            ? { ...done, text: own + done.text }
+            : own + String(done)
+        }
         let connections = await connectionsFor(name, call)
         // What the tap approves is said from the act itself, never only in
         // the Operator's words, which someone else's may have chosen: a

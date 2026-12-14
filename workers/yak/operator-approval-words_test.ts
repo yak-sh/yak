@@ -8,7 +8,7 @@ import { evaluate } from '../../packages/code-mode/testing.ts'
 import { platform } from './directory-probe.ts'
 import { compiler } from './testing.ts'
 import { directoryOf } from './directory.ts'
-import { operatorMemory, operatorModel } from './operator-testing.ts'
+import { operatorMemory, operatorModel, overheard } from './operator-testing.ts'
 import { operating } from './operator.ts'
 import { type Approval, digestOf } from './operator-approvals.ts'
 
@@ -30,6 +30,8 @@ let operator = operating(
   operatorModel(() => Promise.reject(new Error('No model call expected'))),
 )
 let { run } = await operator.tools({ person: owner }, space)
+// Every ask here follows someone else's words, so approval_request asks.
+await run('graph_query', await overheard(store))
 let STRANGER = { email: 'x@evil.example', role: 'owner' }
 let HARMLESS = 'Save the meeting notes'
 

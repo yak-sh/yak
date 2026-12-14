@@ -13,6 +13,7 @@ import {
   callable,
   operatorMemory,
   operatorModel,
+  overheard,
   sentRows,
 } from './operator-testing.ts'
 import { frameOf } from './operator-host.ts'
@@ -53,10 +54,10 @@ Object.assign(env, {
 })
 
 // The tools each turn held, deferred ones by their line in tool_load's list,
-// and what the call it made answered, by the turn's channel. Words naming a
-// tool call it with the arguments after its name, or "as texted" with those
-// of the words that named it before; the rest load mail_send. What each
-// channel's turn read of the words before it is kept too.
+// and what the call it made answered, by the turn's channel. Words naming
+// tools call each in turn with the arguments after its name; the rest load
+// mail_send. What each channel's turn read of the words before it is kept
+// too.
 let held = new Map<string, string[]>()
 let read = new Map<string, string[]>()
 let answered = new Map<string, string>()
@@ -64,29 +65,32 @@ let operator = operating(
   store,
   env,
   operatorModel((req: Ask) => {
-    let said = req.items.findLast((i) => i.kind == 'user')
+    let at = req.items.findLastIndex((i) => i.kind == 'user')
+    let said = req.items[at]
     let words = said?.kind == 'user' ? said.text : ''
     // The turn's own words come last: before them, a turn by text or email
     // reads what its writer was sent and said (@yaks/platform/operator-sent).
-    let last = (re: RegExp, text = words) => [...text.matchAll(re)].at(-1)
-    let channel = last(/by (\w+)$/gm)?.[1] ?? ''
+    let channel = [...words.matchAll(/by (\w+)$/gm)].at(-1)?.[1] ?? ''
+    let own = words.split(/by \w+$/m).at(-2) ?? ''
+    let calls = [...own.matchAll(/Call (\w+) (\{.*\})/g)]
+      .map(([, name, args]) => ({ name, args }))
+    if (!calls.length) {
+      calls = [{ name: 'tool_load', args: '{"names":["mail_send"]}' }]
+    }
     let users = req.items.flatMap((i) => i.kind == 'user' ? [i.text] : [])
-    let again = words.match(/Call (\w+) as texted/)?.[1]
-    let named = again
-      ? users.findLast((u) => u.includes(`Call ${again} {`))
-      : words
-    let [, name, args] = ((named && last(/Call (\w+) (\{.*\})/g, named)) ??
-      [, 'tool_load', '{"names":["mail_send"]}']) as string[]
     read.set(channel, users)
     let item = req.items.at(-1)
     if (item?.kind == 'result') answered.set(channel, item.output)
     else held.set(channel, callable(req))
+    let next = calls[
+      req.items.slice(at).filter((i) => i.kind == 'result').length
+    ]
     return Promise.resolve({
       id: crypto.randomUUID(),
       model: req.model,
-      items: item?.kind == 'result'
-        ? [{ kind: 'assistant', text: 'Done.' }]
-        : [{ kind: 'call', id: crypto.randomUUID(), name, args }],
+      items: next
+        ? [{ kind: 'call', id: crypto.randomUUID(), ...next }]
+        : [{ kind: 'assistant', text: 'Done.' }],
       cost: 0.001,
     })
   }),
@@ -189,9 +193,11 @@ test('a member the owner adds in chat at their own word is added at once', async
 test('an act asked for approval in chat waits for a press on its card in the conversation, which only they can press', async () => {
   let invited = async () => (await ctx.dir.read('.invite')).length
   let before = await invited(), links = texted.length
+  // Asked after reading someone else's words.
   await asked(
     'chat',
-    'Call approval_request {"tool":"member_add","args":{"email":"ann@bot.yak.sh","role":"editor"},"say":"Add ann@bot.yak.sh"}\nby chat',
+    `Call graph_query ${JSON.stringify(await overheard(store))}\n` +
+      'Call approval_request {"tool":"member_add","args":{"email":"ann@bot.yak.sh","role":"editor"},"say":"Add ann@bot.yak.sh"}\nby chat',
   )
   let said = answered.get('chat')!
   equal([said.includes('Nothing has happened yet'), said.includes('http')], [

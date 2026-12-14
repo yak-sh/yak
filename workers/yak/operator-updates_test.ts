@@ -10,7 +10,12 @@ import { inputOf } from '@yaks/session/intake'
 import type { Comp } from '@yaks/graph'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
-import { callable, operatorModel, operatorService } from './operator-testing.ts'
+import {
+  callable,
+  operatorModel,
+  operatorService,
+  overheard,
+} from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { line } from '@yaks/query'
@@ -782,7 +787,9 @@ test('a run nobody watches that fails on yaks.app tells its person so, plainly, 
 
 test('a generic answer to an approval resumes once, after its approved call', async () => {
   let title = 'Report back about the lamps'
+  // Asked after reading someone else's words.
   script.push(
+    call('graph_query', await overheard(store)),
     call('approval_request', { tool: 'task_new', args: { title }, say: title }),
     said('Please approve this.'),
   )

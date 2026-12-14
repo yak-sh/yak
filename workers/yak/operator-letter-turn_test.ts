@@ -9,7 +9,12 @@ import { line } from '@yaks/query'
 import { mailFrom } from '@yaks/platform/host'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
-import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
+import {
+  operatorModel,
+  operatorService,
+  overheard,
+  promptOf,
+} from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { arrived, reading } from './inbox.ts'
 import type { Inbound } from './env.ts'
@@ -57,26 +62,29 @@ let idOf = (r: Request, title: string) =>
   promptOf(r).match(new RegExp(`- (\\S+): ${title}`))?.[1]
 
 // Each turn on a notice says a line beside its call, then its answer: asked
-// to post one, it asks their approval; told yes, it records their answer.
+// to post one, it reads the notice someone else wrote, then asks their
+// approval; told yes, it records their answer.
 let turn = (r: Request): Item[] => {
   let [, yes, notice] = theirs(r).match(/(Yes, )?[Pp]ost (\w+) notice/) ?? []
-  if (r.items.at(-1)?.kind == 'result') {
-    return [said(yes ? 'Done.' : 'Tap Approve on it.')]
-  }
+  let results = r.items.slice(r.items.findLastIndex((i) => i.kind == 'user'))
+    .filter((i) => i.kind == 'result').length
   let title = `Post ${notice}`
   return !notice ? [said('Done.')] : yes
-    ? [
+    ? results ? [said('Done.')] : [
       said('Recording your answer.'),
       call('decision_relay', { decision: idOf(r, title), choice: 'Approve' }),
     ]
     : [
-      said("I'll check the site first."),
-      call('approval_request', {
-        tool: 'task_new',
-        args: { title },
-        say: title,
-      }),
-    ]
+      [said("I'll check the notice first."), call('graph_query', written)],
+      [
+        call('approval_request', {
+          tool: 'task_new',
+          args: { title },
+          say: title,
+        }),
+      ],
+      [said('Tap Approve on it.')],
+    ][results]
 }
 let service = operatorService(
   env,
@@ -92,6 +100,7 @@ let service = operatorService(
 )
 env.BUILDER = service.binding
 let { store } = service
+let written = await overheard(store)
 
 // A letter from Ada that her domain vouches for, to the space's address.
 let to = mailFrom('hall', null, env)
