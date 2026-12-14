@@ -14,6 +14,10 @@ import type { Lines, OpenedFold } from '@yaks/platform/operator-draw'
 import { mountTalk } from '@yaks/platform/operator-conversation-browser'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
+import { threadsItem } from './operator-threads.ts'
+import { wakeTools } from './operator-schedules.ts'
+import { kept, messageEid, roomEid, type Said } from '@yaks/chat'
+import { intake } from '@yaks/session/intake'
 
 let store = operatorMemory()
 let [
@@ -284,4 +288,136 @@ test('opening a chat reads it alone whole, and another in its run is fetched as 
 test('another space member cannot read the conversation holding the sub-thread', () => {
   assertEquals(denied?.status, 404)
   assertEquals(deniedBody.includes('Tuesday'), false)
+})
+
+// Other people's threads in a room (operator-threads.ts `threadsItem`), on a
+// store as the room's words and answers leave it: Matt asked in the barn and
+// was answered twice, and his thread set a wake-up while answering him; Ada
+// asked there after him, Bo talking between them to nobody; Cy asked two
+// days ago and holds nothing open; and Kit asked alone in the loft.
+let rooms = operatorMemory()
+let NOW = Date.parse('2026-11-21T18:30:00Z')
+let [matts, adas, cys, kits] = Array.from(
+  { length: 4 },
+  () => crypto.randomUUID(),
+)
+let heardIn = async (
+  session: string,
+  room: string,
+  id: string,
+  name: string,
+  text: string,
+  at: string,
+) => {
+  let said: Said = {
+    id,
+    room,
+    server: 's1',
+    author: { id: name, name },
+    text,
+    at,
+  }
+  await rooms.g.apply([
+    ...kept('discord', said, 'c1'),
+    ...intake({
+      session,
+      body: text,
+      by: session,
+      item: messageEid('discord', id),
+      channel: { name: 'discord' },
+    }),
+  ], { trusted: true })
+}
+let answered = (id: string, reply_to: string, body: string, at: string) =>
+  rooms.g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    chat_message: {
+      via: 'discord',
+      connection: 'c1',
+      message_id: id,
+      reply_to,
+    },
+    doc: { body },
+    deliver: { to: roomEid('discord', 'barn'), tried: at },
+    delivered: { at },
+  }], { trusted: true })
+await rooms.g.apply(
+  [matts, adas, cys, kits].flatMap((eid) => {
+    let person = crypto.randomUUID()
+    return [{ entity: { eid: person }, person: {} }, {
+      entity: { eid },
+      session: {},
+      operator_session: { space, person, conversation: true },
+    }]
+  }),
+  { trusted: true },
+)
+await heardIn(cys, 'barn', '0', 'Cy', 'anyone here?', '2026-11-19T18:00:00Z')
+await heardIn(
+  matts,
+  'barn',
+  '1',
+  'Matt',
+  "tell me when the explainer's owner changes",
+  '2026-11-21T18:03:00Z',
+)
+let wake = wakeTools(rooms, () => false).find((t) => t.name == 'wake_set')!
+await wake.run(
+  { say: "Tell Matt when the explainer's owner changes.", at: '1h' },
+  {
+    session: matts,
+    call: { entity: { eid: crypto.randomUUID() } },
+    entries: [],
+  },
+)
+await answered(
+  'r1',
+  '1',
+  "I'll tell you when its owner changes.",
+  '2026-11-21T18:04:00Z',
+)
+await answered(
+  'r2',
+  '1',
+  "<@Matt>, the explainer's owner is now Bo.",
+  '2026-11-21T18:20:00Z',
+)
+await rooms.g.apply(
+  kept('discord', {
+    id: '1a',
+    room: 'barn',
+    server: 's1',
+    author: { id: 'Bo', name: 'Bo' },
+    text: 'pie, anyone?',
+    at: '2026-11-21T18:05:00Z',
+  }, 'c1'),
+  { trusted: true },
+)
+await heardIn(
+  adas,
+  'barn',
+  '2',
+  'Ada',
+  'make Bo the owner',
+  '2026-11-21T18:10:00Z',
+)
+await heardIn(kits, 'loft', '3', 'Kit', 'hello?', '2026-11-21T18:12:00Z')
+let told = (session: string, member: boolean) =>
+  threadsItem(rooms, session, member, NOW)
+
+test('a turn in a room is told each other thread there that is open, its newest answer, and to a member what it promised', async () => {
+  let ada = await told(adas, true)
+  assertStringIncludes(
+    ada!,
+    `In room barn on discord:\n- Matt's thread (session ${matts}): last said 2026-11-21 18:03 “tell me when the explainer's owner changes”; you answered “<@Matt>, the explainer's owner is now Bo.”; open: woken: Tell Matt when the explainer's owner changes.`,
+  )
+  assertEquals(ada!.includes('Cy'), false)
+  assertEquals(ada!.includes("Ada's thread"), false)
+  let guest = await told(adas, false)
+  assertStringIncludes(guest!, `- Matt's thread (session ${matts})`)
+  assertEquals(guest!.includes('open:'), false)
+})
+
+test('a thread alone in its room is told of no other', async () => {
+  assertEquals(await told(kits, true), undefined)
 })

@@ -1004,11 +1004,12 @@ test('a Discord mention from a guest is heard, and answered in its room', async 
 })
 
 // Two people talk with one Operator in a room, each in their own thread
-// (T-2356): Matt's thread promised to tell him when the explainer's owner
-// changes, and Ada's turn, asked to change it, is told so, both in its line
+// (T-2356): Ada's turn, after Matt's, is told of his thread, both in its line
 // of other threads and in the room's messages, each marked with its thread.
-// It wakes Matt's thread with a note, which tells Matt in the room.
-test("a turn in a room knows the room's other threads, what they promised, and wakes one", async () => {
+// It wakes Matt's thread with a note, which tells Matt in the room. Which
+// threads a turn is told of, and what of each, is operator-threads_test.ts's;
+// how a room's messages are marked, operator-rooms_test.ts's.
+test("a turn in a room knows the room's other threads, and wakes one", async () => {
   let note = {
     name: 'session_send',
     arguments: {
@@ -1016,16 +1017,6 @@ test("a turn in a room knows the room's other threads, what they promised, and w
     } as Record<string, unknown>,
   }
   let o = await roomOperator([
-    {
-      calls: [{
-        name: 'subscription_set',
-        arguments: {
-          query: '.task',
-          mine: true,
-          say: "Tell Matt when the explainer's owner changes.",
-        },
-      }],
-    },
     { text: "I'll tell you when its owner changes." },
     { calls: [note] },
     { text: 'Done.' },
@@ -1039,7 +1030,6 @@ test("a turn in a room knows the room's other threads, what they promised, and w
       }],
     },
     { text: 'Told Matt.' },
-    { text: 'Hello.' },
   ])
   let MATT = 'a0000000-0000-4000-8000-00000000a77e'
   let matts = rootOf(o.space.eid, MATT)
@@ -1065,33 +1055,19 @@ test("a turn in a room knows the room's other threads, what they promised, and w
       author: { id: 'Ada', name: 'Ada' },
       at: now,
     })
-    await r.says('3', 'hello?', undefined, undefined, {
-      author: { id: 'Kit', name: 'Kit' },
-      at: now,
-    })
   } finally {
     r.restore()
   }
-  let asked = r.model()
-  let [, , ada] = asked
-  let woken = asked.find((m) => m.includes('A note from your thread'))!
-  let kit = asked.find((m) => m.includes('hello?'))!
+  let [matt, ada, , woken] = r.model()
   assertStringIncludes(
     ada,
     `- Matt's thread (session ${matts}): last said ${
       now.slice(0, 16).replace('T', ' ')
-    } “tell me when the explainer's owner changes”; you answered “I'll tell you when its owner changes.”; open: subscribed: Tell Matt when the explainer's owner changes.`,
+    } “tell me when the explainer's owner changes”; you answered “I'll tell you when its owner changes.”`,
   )
   assertMatch(ada, /\(message 1\) Matt \([^)]*\) \[Matt's thread\]: tell me/)
   // Matt's own turn came before Ada said anything: it has no other thread.
-  assert(!r.model()[0].includes("'s thread (session"))
-  // A stranger, after, is told what was said in the room, Matt's thread's
-  // newest answer there included, never what it set for him.
-  assertMatch(
-    kit,
-    /- Matt's thread \(session [^)]+\): .*; you answered “<@Matt>, the explainer's owner is now Bo.”/,
-  )
-  assert(!kit.includes('open: subscribed'))
+  assert(!matt.includes("'s thread (session"))
   // Matt's thread is woken with Ada's note, as her thread's words, and tells
   // Matt in the room, replying to what he asked.
   assertStringIncludes(
