@@ -11,13 +11,15 @@ test('host operations answer through MCP without a CLI plugin', async () => {
     { process: false },
   )
   let calls: [string, string[]][] = []
+  let config = await Deno.makeTempFile({ suffix: '.json' })
+  await Deno.writeTextFile(config, '{"plugins": []}')
   ok(
     host.anatomy().tools.some((t) =>
       t.name == 'restart' && t.package == '@yaks/cli'
     ),
   )
   let tools = operations(host, {
-    config: '/box/yak.json',
+    config,
     runtimeDir: '/unused',
     run: (command, args) => {
       calls.push([command, args])
@@ -39,6 +41,14 @@ test('host operations answer through MCP without a CLI plugin', async () => {
       arguments: { words: ['restart'] },
     })
     ok(text(detail).includes('ready replacements'))
+    // A role the box has none of is refused at once, queueing nothing.
+    let unknown = await client.callTool({
+      name: 'restart',
+      arguments: { replace: ['serve'] },
+    })
+    equal(unknown.isError, true)
+    ok(text(unknown).includes('the roles are yak-work'))
+    equal(calls, [])
     let restarted = await client.callTool({
       name: 'restart',
       arguments: { replace: ['web'] },
@@ -51,7 +61,7 @@ test('host operations answer through MCP without a CLI plugin', async () => {
     equal(args.slice(-7), [
       new URL('./yak.ts', import.meta.url).href,
       '--config',
-      '/box/yak.json',
+      config,
       'restart',
       '--handover',
       '--replace',
@@ -60,5 +70,6 @@ test('host operations answer through MCP without a CLI plugin', async () => {
   } finally {
     await client.close()
     await host.close()
+    await Deno.remove(config)
   }
 })

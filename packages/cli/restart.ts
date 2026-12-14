@@ -3,6 +3,8 @@ import { command as launchCommand } from '@yaks/process/command'
 import * as system from '@yaks/process/system'
 import { codeFile, stale as codeStale } from './code.ts'
 import { launching } from './release.ts'
+import { read } from './config.ts'
+import { CallError } from '@yaks/tools/errors'
 import { FLAGS, runtimeSource, runtimeTree } from './runtime.ts'
 // Ready-first handover for the box's processes, queued from the checkout's
 // `yak` ({@link queue}). A role whose running units run the code and config a
@@ -143,6 +145,12 @@ export let queue = async (
   { config, replace }: { config?: string; replace?: string[] } = {},
   execute: Run = run,
 ): Promise<string> => {
+  // A name the handover would refuse is refused here, where its caller hears
+  // it, rather than in the background, where it is a failed unit.
+  replaced(
+    rolesOf({ processes: config ? read(config).processes : undefined }),
+    replace,
+  )
   let source = (path: string) =>
     runtimeSource(new URL(path, import.meta.url).href)
   let launch = [
@@ -391,31 +399,48 @@ export let beforeStop = async (
   }
 }
 
+/** The roles a handover rolls: those given, else the config's processes, else
+ * the box's. */
+let rolesOf = (
+  options: Pick<RestartOptions, 'roles' | 'processes'>,
+): Role[] =>
+  options.roles ?? options.processes?.map((p) => ({
+    unit: p.unit,
+    old: [`${p.unit}@*.service`],
+    optional: p.optional,
+  })) ?? ROLES
+
+/// replaced(ROLES, ['web', 'yak-work']) ~> new Set(['yak-web', 'yak-work'])
+/// replaced(ROLES) ~> new Set()
+/** The units `replace` names among `roles`, by unit or shorthand (`web`), or
+ * a refusal naming the roles there are for a name that is none of them. */
+export let replaced = (roles: Role[], replace: string[] = []): Set<string> => {
+  let units = new Set(roles.map((role) => role.unit))
+  let asked = new Set(
+    replace.map((name) =>
+      !units.has(name) && units.has(`yak-${name}`) ? `yak-${name}` : name
+    ),
+  )
+  let unknown = [...asked].filter((name) => !units.has(name))
+  if (unknown.length) {
+    throw new CallError(
+      'arguments',
+      `No role ${unknown.join(', ')} to replace; the roles are ${
+        roles.map((r) => r.unit).join(', ')
+      }`,
+    )
+  }
+  return asked
+}
+
 /** Hand every role whose code changed over through user systemd, and say
  * what was done: each replacement, how long it took to be ready, the units it
  * replaces and why, and the units kept. A failure rejects; optional roles are
  * rolled only when active. */
 let handover = async (options: RestartOptions): Promise<string> => {
   let call = systemctl(options)
-  let roles = options.roles ?? options.processes?.map((p) => ({
-    unit: p.unit,
-    old: [`${p.unit}@*.service`],
-    optional: p.optional,
-  })) ?? ROLES
-  let units = new Set(roles.map((role) => role.unit))
-  let asked = new Set(
-    options.replace?.map((name) =>
-      !units.has(name) && units.has(`yak-${name}`) ? `yak-${name}` : name
-    ),
-  )
-  let unknown = [...asked].filter((name) => !units.has(name))
-  if (unknown.length) {
-    throw new Error(
-      `No role ${unknown.join(', ')} to replace; the roles are ${
-        roles.map((r) => r.unit).join(', ')
-      }`,
-    )
-  }
+  let roles = rolesOf(options)
+  let asked = replaced(roles, options.replace)
   // Snapshot every role first: no candidate can be mistaken for an old unit.
   let listed = await call(
     'list-units',
