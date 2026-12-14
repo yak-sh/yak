@@ -9,11 +9,13 @@ import {
   basics,
   chatRead,
   leading,
+  marksOf,
   named,
   type Reader,
   replying,
 } from './operator-rooms.ts'
 import { operatorStore } from './operator-store.ts'
+import { intake } from '@yaks/session/intake'
 import { state } from './testing.ts'
 import type { Env } from './env.ts'
 
@@ -232,4 +234,44 @@ test('chat_read reads a room addressed in the conversation before a message, its
   })
   equal(asked, [{ before: '9', limit: 2 }])
   ok((await keptIn(room)).includes('7'))
+})
+
+test("a room's messages are marked with the thread that took each, an answer with the one it replies to, and talk nobody took is unmarked", async () => {
+  let room = 'r-marks'
+  let [matt, ada] = [crypto.randomUUID(), crypto.randomUUID()]
+  let said = [
+    spoken(room, 'm1', 'Matt', 'tell me when it changes'),
+    spoken(room, 'm2', 'Ann', 'pie?'),
+    spoken(room, 'm3', 'Ada', 'make Bo the owner'),
+    spoken(room, 'm4', 'Operator', 'I will.', 'm1'),
+  ]
+  let took = (person: string, s: Said) => {
+    let session = crypto.randomUUID()
+    return [
+      { entity: { eid: person }, person: {} },
+      {
+        entity: { eid: session },
+        session: {},
+        operator_session: { person, conversation: true },
+      },
+      ...kept(via, s, connection),
+      ...intake({
+        session,
+        body: s.text,
+        by: person,
+        item: messageEid(via, s.id),
+      }),
+    ]
+  }
+  await store.g.apply([
+    ...took(matt, said[0]),
+    ...kept(via, said[1], connection),
+    ...took(ada, said[2]),
+  ], { trusted: true })
+  let marks = await marksOf(store, via, said, new Set(['m4']), ada)
+  equal(Object.fromEntries(marks), {
+    m1: "Matt's thread",
+    m3: 'this thread',
+    m4: "Matt's thread",
+  })
 })

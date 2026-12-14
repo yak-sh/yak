@@ -138,10 +138,21 @@ type Heard = Omit<Where, 'room' | 'server'> & {
   person?: string
 }
 
+// The rows of `eids` in their order, each holding `comps`, and none where
+// the graph holds no such entity: its `get` leaves those out.
+let rowsAt = async (
+  g: Pick<Graph, 'get'>,
+  eids: string[],
+  comps: string[],
+): Promise<(Bundle | undefined)[]> => {
+  let found = new Map((await g.get(eids, comps)).map((b) => [b.entity.eid, b]))
+  return eids.map((eid) => found.get(eid))
+}
+
 // Which conversation took each of `eids`, chat messages: the session of the
 // input each became (@yaks/session/intake `inputOf`), and its person.
 export let takenBy = async (g: Graph, eids: string[]) => {
-  let inputs = await g.get(eids.map(inputOf), ['entry'])
+  let inputs = await rowsAt(g, eids.map(inputOf), ['entry'])
   let sessions = [
     ...new Set(
       inputs.flatMap((b) => {
@@ -150,18 +161,18 @@ export let takenBy = async (g: Graph, eids: string[]) => {
       }),
     ),
   ]
-  let rows = await g.get(sessions, ['operator_session'])
+  let rows = await rowsAt(g, sessions, ['operator_session'])
   let person = new Map(
     sessions.map((
       s,
       i,
     ) => [
       s,
-      String(comp(rows[i] ?? undefined, 'operator_session').person ?? ''),
+      String(comp(rows[i], 'operator_session').person ?? ''),
     ]),
   )
   return new Map(eids.flatMap((eid, i) => {
-    let session = comp(inputs[i] ?? undefined, 'entry').session
+    let session = comp(inputs[i], 'entry').session
     return session
       ? [[eid, {
         session: String(session),
@@ -173,14 +184,14 @@ export let takenBy = async (g: Graph, eids: string[]) => {
 
 // The name each of `accounts` goes by on its platform.
 export let namesOf = async (g: Graph, accounts: string[]) => {
-  let rows = await g.get(accounts, ['chat_account'])
+  let rows = await rowsAt(g, accounts, ['chat_account'])
   return new Map(
     accounts.map((
       a,
       i,
     ) => [
       a,
-      String(comp(rows[i] ?? undefined, 'chat_account').name ?? 'someone'),
+      String(comp(rows[i], 'chat_account').name ?? 'someone'),
     ]),
   )
 }
@@ -205,7 +216,7 @@ export let marksOf = async (
   let eids = ids.map((id) => messageEid(via, id))
   let [taken, rows] = await Promise.all([
     takenBy(g, eids),
-    g.get(eids, ['chat_message']),
+    rowsAt(g, eids, ['chat_message']),
   ])
   let names = await namesOf(
     g,
@@ -215,7 +226,7 @@ export let marksOf = async (
     let t = taken.get(eids[i])
     if (!t) return []
     let name = names.get(
-      String(comp(rows[i] ?? undefined, 'chat_message').author ?? ''),
+      String(comp(rows[i], 'chat_message').author ?? ''),
     )
     return [
       [
@@ -450,9 +461,9 @@ let roomsIn = async (
     })
   }
   if (!rooms.size) return []
-  let held = await g.get([...rooms.keys()], ['chat_room'])
+  let held = await rowsAt(g, [...rooms.keys()], ['chat_room'])
   return [...rooms.values()].flatMap((r, i) => {
-    let c = comp(held[i] ?? undefined, 'chat_room')
+    let c = comp(held[i], 'chat_room')
     return c.id &&
         (c.server ? r.connection : direct && (r.connection || c.platform_bot))
       ? [{
@@ -528,14 +539,15 @@ export let roomsBy = async (
     PLATFORMS.has(String(comp(b, 'channel').name)) && comp(b, 'intake').item
   )
   if (!chat.length) return { rooms: {}, roomNames: {} }
-  let items = await g.get(
+  let items = await rowsAt(
+    g,
     chat.map((b) => String(comp(b, 'intake').item)),
     ['chat_message'],
   )
   let newest = new Map<string, string>()
   let from = new Map<string, string>()
   chat.forEach((b, i) => {
-    let room = comp(items[i] ?? undefined, 'chat_message').room
+    let room = comp(items[i], 'chat_message').room
     if (!room) return
     newest.set(String(room), b.entity.eid)
     from.set(b.entity.eid, String(room))
@@ -575,9 +587,9 @@ let roomOf = async (g: Store['g'], eid: string): Promise<Room | undefined> => {
     ...new Set(heard.map((b) => String(comp(b, 'chat_message').author))),
   ]
   let names = new Map(
-    (await g.get(authors, ['chat_account'])).map((b, i) => [
+    (await rowsAt(g, authors, ['chat_account'])).map((b, i) => [
       authors[i],
-      String(comp(b ?? undefined, 'chat_account').name ?? 'someone'),
+      String(comp(b, 'chat_account').name ?? 'someone'),
     ]),
   )
   let body = (b: Bundle) => String(comp(b, 'doc').body ?? '')
