@@ -86,6 +86,7 @@ import {
   appsFor,
   dashboardApps,
   listedApps,
+  passkeysIn,
   personRows,
   pickable,
   sideApps,
@@ -960,8 +961,11 @@ let foresee = (
     // Agents lists the person's grants (grant-rows.ts `listing`), read after
     // identity.ts loads: asked here, they travel in the page's first trip.
     ...view == 'agents' ? [dir.grants(person)] : [],
-    // Profile's linked chat accounts (side.ts `personRows`, CHAT_LINKS).
-    ...view == 'profile' ? [dir.ownConnections(person)] : [],
+    // Profile's linked chat accounts (side.ts `personRows`, CHAT_LINKS),
+    // and the passkeys they sign in with (PASSKEYS).
+    ...view == 'profile'
+      ? [dir.ownConnections(person), passkeysIn(dir, person)]
+      : [],
     // The invite's code is on the person row. Its referral counts need their
     // own read, in the same trip as that row and the seats.
     ...view == 'invite' ? [dir.referrals(person)] : [],
@@ -1039,6 +1043,7 @@ let rowsAhead = (
       dir.alerts(person),
       dir.emailAt(person),
       dir.pushes(person),
+      dir.pushLosses(person, 1),
     ]
   }
   if (view != 'connections') return []

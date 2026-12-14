@@ -178,6 +178,11 @@ export let sideApps = (apps: App[]) =>
     generatedIcon,
   }))
 
+/** The passkeys `person` signs in with, read through `dir` so the read
+ * travels with whatever else the moment asks (manage.ts `foresee`). */
+export let passkeysIn = (dir: Directory, person: string) =>
+  passkeysOf({ query: (q) => dir.read(q) }, person)
+
 /** The rows `line` asks of the person: their account, browsers, linked chat
  * accounts (whose platforms `env`'s vault says), passkeys, friends, messages with them,
  * what others shared with them, their invite (which says the number `env`
@@ -204,11 +209,7 @@ export let personRows = async (
   if (line == SIGNED_IN) {
     return signedInRows(await dir.browserSessions(person))
   }
-  if (line == PASSKEYS) {
-    return ownPasskeyRows(
-      await passkeysOf({ query: (q) => dir.read(q) }, person),
-    )
-  }
+  if (line == PASSKEYS) return ownPasskeyRows(await passkeysIn(dir, person))
   if (line == CHAT_LINKS) {
     let [{ ownLinks }, rows] = await Promise.all([
       import('./chat.ts'),

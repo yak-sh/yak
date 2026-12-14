@@ -374,9 +374,9 @@ test('a page arrives with its contents filled, beside it only once it has a few 
     shown: true,
     entries: ['Logo', 'General', 'Face recognition', 'Delete this space'],
   })
-  assertEquals(await arrives(profile), {
+  assertEquals(await arrives(managePath('billing', slug)), {
     shown: false,
-    entries: ['Profile', 'Signed-in browsers'],
+    entries: ['Plan', 'This month'],
   })
 })
 
