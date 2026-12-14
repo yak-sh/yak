@@ -32,6 +32,9 @@ let fake: Model = async (req) => {
   }
 }
 
+// It reads a PNG as it is, and a PDF only as its text.
+fake.reads = { 'image/png': 1024 }
+
 let h = await harness()
 let a = await local({ h, providers: { openai: fake } })
 let by = crypto.randomUUID(), persona = crypto.randomUUID()
@@ -50,7 +53,7 @@ let turn = turns(h.g, { by }, {
   project,
   provider: 'openai',
   model: 'gpt-6-astra',
-})
+}, { blobs: h.artifacts })
 let said = (...words: string[]) =>
   words.map((text) => ({ kind: 'user' as const, text }))
 let step = (conversation: string, call: string, ...words: string[]) =>
@@ -96,6 +99,79 @@ let later = await carryOn(
 let lines = (await transcript(h.g, carrying('c3'))).flatMap((b) =>
   b.content ? [[(b.content as { body: string }).body, !!b.output]] : []
 )
+// A photo and a PDF that came with the words, and then a photo alone.
+let png = Uint8Array.from([
+  0x89,
+  0x50,
+  0x4e,
+  0x47,
+  0x0d,
+  0x0a,
+  0x1a,
+  0x0a,
+  0,
+  0,
+  0,
+  0x0d,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  1,
+  8,
+  6,
+  0,
+  0,
+  0,
+  0x1f,
+  0x15,
+  0xc4,
+  0x89,
+])
+let photo: Item = {
+  kind: 'image',
+  bytes: png,
+  mediaType: 'image/png',
+  label: 'From the attached document:\nAttached: Photo.png',
+  filename: 'Photo.png',
+} as Item
+let pdf: Item = {
+  kind: 'document',
+  bytes: new TextEncoder().encode('%PDF-1.4'),
+  mediaType: 'application/pdf',
+  label: 'Attached: Notes.pdf',
+  filename: 'Notes.pdf',
+}
+let withFiles = await turn({
+  model: 'any',
+  call: 'ask-6',
+  conversation: 'c4',
+  items: [...said('What is this?'), photo, pdf],
+  tools: [],
+})
+let seen = asked.at(-1)!.items.filter((i) => i.kind != 'instruction')
+  .slice(-3)
+let alone = await turn({
+  model: 'any',
+  call: 'ask-7',
+  conversation: 'c4',
+  items: [
+    ...said('What is this?'),
+    { kind: 'assistant', text: 'heard 1' },
+    photo,
+  ],
+  tools: [],
+})
+let sentLines = (await transcript(h.g, carrying('c4'))).flatMap((b) =>
+  b.content && !b.output ? [(b.content as { body: string }).body] : []
+)
 
 let owner = crypto.randomUUID()
 await h.g.apply([{ entity: { eid: owner }, person: {} }])
@@ -107,7 +183,7 @@ let locus = await begin(h.g, 'Before opening chat', {
 })
 await a.idle(locus)
 let relay = await standIn(h.g, 'tunnel', crypto.randomUUID(), by, owner)
-let askLocus = turns(h.g, relay, { session: locus }, owner)
+let askLocus = turns(h.g, relay, { session: locus }, { person: owner })
 let chat = (conversation: string, call: string, text: string) => ({
   model: 'any',
   conversation,
@@ -124,7 +200,9 @@ let chatAgain = await askLocus(
   chat('operator chat', 'chat request', 'From chat'),
 )
 let stranger = await standIn(h.g, 'tunnel', crypto.randomUUID(), by)
-let denied = await turns(h.g, stranger, { session: locus }, owner)(phone)
+let denied = await turns(h.g, stranger, { session: locus }, { person: owner })(
+  phone,
+)
   .catch((error) => error.code)
 let chatDuringKnock = chat(
   'operator chat',
@@ -189,4 +267,16 @@ test('a chat request returns its own reply while newer words are answered', () =
   equal(texts(firstWithKnock), ['heard 4'])
   equal(texts(retriedWithKnock), ['heard 4'])
   equal(asked.filter((r) => r.conversation == locus).length, 5)
+})
+
+test('files that come with a turn reach its session beside the words', () => {
+  equal(texts(withFiles), ['heard 2'])
+  equal(seen.map((i) => i.kind), ['user', 'image', 'user'])
+  equal((seen[1] as { bytes: Uint8Array }).bytes, png)
+  equal(
+    (seen[2] as { text: string }).text.split(' (')[0],
+    'From the system:\nAttached: Notes.pdf',
+  )
+  equal(texts(alone), ['heard 3'])
+  equal(sentLines, ['What is this?', ''])
 })

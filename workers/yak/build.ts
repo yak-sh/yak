@@ -879,7 +879,7 @@ export class Builder extends Durable {
       return Response.json(await spawnHelper(operator, held, space, args))
     }
     if (new URL(request.url).pathname == '/operator/talk') {
-      let { converse } = await import('./operator-conversations.ts')
+      let { converse, keptFrom } = await import('./operator-conversations.ts')
       return Response.json(
         await converse(
           operator,
@@ -887,6 +887,7 @@ export class Builder extends Durable {
           space,
           String(args.tool),
           args.args as Record<string, unknown>,
+          keptFrom(space, args.kept),
         ),
       )
     }

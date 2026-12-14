@@ -38,7 +38,7 @@ import {
 import { BROWSER_ZONE } from '@yaks/platform/local-time'
 import { colors, Draw, Host } from './kit.tsx'
 import { report } from './report.ts'
-import { APEX, begin, carry, Refused, type Space } from './yaks.ts'
+import { APEX, MACHINE_MODEL, type Space } from './yaks.ts'
 import { following, type Read } from './live.ts'
 import {
   type Carried,
@@ -122,40 +122,43 @@ let answered = async (r: Response): Promise<Posted> => {
 
 let zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-// A message to the space's Operator, posted as the web page's box posts it,
-// under its own request id, with its files.
-let toOperator = async (space: Space, l: Letter): Promise<Posted> => {
+// A message posted to the space's chat page as the web page's box posts it,
+// under its own request id, with its files, and the fields `more` names.
+let post = (space: Space, l: Letter, more: Record<string, string> = {}) => {
   let form = new FormData()
   form.append('request', l.request)
   form.append('say', l.say)
+  for (let [name, value] of Object.entries(more)) form.append(name, value)
   for (let f of l.files) {
     // React Native's FormData sends a file it is given by its address.
     form.append('file', { uri: f.uri, name: f.name, type: f.type } as never)
   }
-  return answered(
-    await fetch(chatOf(space), {
-      method: 'POST',
-      body: form,
-      headers: { accept: 'application/json', [BROWSER_ZONE]: zone() },
-    }),
-  )
+  return fetch(chatOf(space), {
+    method: 'POST',
+    body: form,
+    headers: { accept: 'application/json', [BROWSER_ZONE]: zone() },
+  })
 }
 
-// A message to the agent on the person's machine: the first begins the
-// conversation, and the rest carry it on.
+// A message to the space's Operator.
+let toOperator = async (space: Space, l: Letter) =>
+  answered(await post(space, l))
+
+// A message to the agent on the person's machine, with its files: the first
+// begins the conversation, whose session the page answers, and the rest
+// carry it on.
 let toMachine = async (space: Space, l: Letter): Promise<Posted> => {
-  try {
-    let session = localStorage.getItem(machineKey(space))
-    if (session) await carry(space.slug, session, l.say, l.request)
-    else {
-      let begun = await begin(space.slug, l.say, l.request)
-      localStorage.setItem(machineKey(space), begun.session)
-    }
-    return { taken: true }
-  } catch (e) {
-    if (e instanceof Refused) return { refused: e.message }
-    throw e
+  let session = localStorage.getItem(machineKey(space))
+  let r = await post(space, l, {
+    to: 'machine',
+    model: MACHINE_MODEL,
+    ...session ? { session } : {},
+  })
+  if (r.ok && !session) {
+    let begun = await r.json() as { session: string }
+    localStorage.setItem(machineKey(space), begun.session)
   }
+  return answered(r)
 }
 
 // Each space's messages waiting to go, kept on the phone, and posted for as
@@ -452,7 +455,6 @@ let Talk = (
         mine={mine}
         keep={`yaks:draft:${space.slug}:${which}`}
         placeholder={placeholder}
-        files={which == 'operator'}
         send={(say, carried, request) => {
           room.box.add({
             request,
@@ -516,11 +518,10 @@ let Waiting = (
 // this conversation, kept in the Operator's store once the conversation says
 // whose it is and where (`mine`), and on the phone alone before then.
 let Box = (
-  { mine, keep, placeholder, files: takes, send }: {
+  { mine, keep, placeholder, send }: {
     mine: Mine | null
     keep: string
     placeholder: string
-    files: boolean
     send: (say: string, files: Carried[], request: string) => void
   },
 ) => {
@@ -609,13 +610,9 @@ let Box = (
         )
         : null}
       <View style={styles.row}>
-        {takes
-          ? (
-            <Pressable onPress={attach} style={styles.plus} hitSlop={8}>
-              <Text style={styles.plusText}>＋</Text>
-            </Pressable>
-          )
-          : null}
+        <Pressable onPress={attach} style={styles.plus} hitSlop={8}>
+          <Text style={styles.plusText}>＋</Text>
+        </Pressable>
         <TextInput
           style={styles.field}
           value={words}

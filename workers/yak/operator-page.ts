@@ -789,6 +789,37 @@ export let operatorAnswer = async (
     }
     stage('read')
     let request = String(form.get('request') || crypto.randomUUID())
+    // Words for the agent on the person's own machine (provider `machine`,
+    // each turn handed to it whole), with the files kept for them: the first
+    // begins their conversation, and the rest carry it on
+    // (operator-conversations.ts `converse`).
+    if (form.get('to') == 'machine') {
+      let session = String(form.get('session') ?? '')
+      let say = String(form.get('say') ?? '')
+      if (files.length && !say.trim()) {
+        return Response.json(
+          { message: 'Write a few words to go with the files.' },
+          { status: 400 },
+        )
+      }
+      try {
+        return Response.json(
+          await operatorDoor(env, space, who, 'talk', {
+            tool: session ? 'conversation_send' : 'conversation_start',
+            args: {
+              provider: 'machine',
+              model: String(form.get('model') ?? ''),
+              request,
+              ...session ? { session, text: say } : { prompt: say },
+            },
+            kept: files,
+          }),
+        )
+      } catch (e) {
+        if (!(e instanceof CallError)) throw e
+        return Response.json({ message: e.message }, { status: 400 })
+      }
+    }
     // The app open beside the chat, which the words are about, and the page
     // of yaks.app they were written on, which its box names (operator-box.ts `Ask`).
     let app = panel ? panel.app ?? '' : String(form.get('app') ?? '')

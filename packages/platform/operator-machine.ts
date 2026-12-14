@@ -52,7 +52,8 @@ export type Leg = { model: Model; name: string; hosted?: boolean }
 /**
  * What a machine is sent for the turn a step begins (@yaks/model/step
  * `TURN`, `turnWords`): the step's newest words, the user items after the
- * conversation's last reply, call or result, after what was said before them,
+ * conversation's last reply, call or result with the pictures and documents
+ * sent with them, after what was said before them,
  * each saying who it is from. What was said is the step's words and replies;
  * a call stands where it was made, without its arguments or what it answered.
  * Nothing else of the Operator's own goes, since the machine's agent answers

@@ -18,7 +18,7 @@ import { HEARD } from '@yaks/platform/door'
 import type { Env } from './env.ts'
 import { operatorPost } from './metered.ts'
 import { operating, type Operator, type Options } from './operator.ts'
-import { chat, converse, ended } from './operator-conversations.ts'
+import { chat, converse, ended, keptFrom } from './operator-conversations.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import {
   operatorFrames,
@@ -287,7 +287,14 @@ export let operatorService = (
         }
         if (path == '/operator/talk') {
           return Response.json(
-            await converse(operator, asker, space, args.tool, args.args),
+            await converse(
+              operator,
+              asker,
+              space,
+              args.tool,
+              args.args,
+              keptFrom(space, args.kept),
+            ),
           )
         }
         return Response.json(

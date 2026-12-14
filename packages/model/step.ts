@@ -63,10 +63,14 @@ export const PATH = '/model/step'
  * comes back, on the same wire as a step. */
 export const TURN = '/operator/turn'
 
+// The items of a person's newest words: what they wrote, and their files.
+let SAID: Item['kind'][] = ['user', 'image', 'document']
+
 /**
  * A turn's items as what was said before it (`earlier`, through the
  * conversation's last reply, call or result) and its newest words (`words`,
- * the user items after it), the same at both ends of {@link TURN}.
+ * the user items after it and the images and documents that came with them),
+ * the same at both ends of {@link TURN}.
  *
  * ```ts
  * import { turnWords } from '@yaks/model/step'
@@ -74,10 +78,15 @@ export const TURN = '/operator/turn'
  * equal(turnWords([
  *   { kind: 'user', text: 'Hi' },
  *   { kind: 'assistant', text: 'Hello' },
- *   { kind: 'user', text: 'What is open?' },
+ *   { kind: 'user', text: 'What is this?' },
+ *   { kind: 'image', bytes: new Uint8Array(), mediaType: 'image/png', label: 'Photo.png' },
+ *   { kind: 'instruction', text: 'Skills: …' },
  * ]), {
  *   earlier: [{ kind: 'user', text: 'Hi' }, { kind: 'assistant', text: 'Hello' }],
- *   words: [{ kind: 'user', text: 'What is open?' }],
+ *   words: [
+ *     { kind: 'user', text: 'What is this?' },
+ *     { kind: 'image', bytes: new Uint8Array(), mediaType: 'image/png', label: 'Photo.png' },
+ *   ],
  * })
  * ```
  */
@@ -87,7 +96,7 @@ export let turnWords = (items: Item[]): { earlier: Item[]; words: Item[] } => {
   )
   return {
     earlier: items.slice(0, last + 1),
-    words: items.slice(last + 1).filter((i) => i.kind == 'user'),
+    words: items.slice(last + 1).filter((i) => SAID.includes(i.kind)),
   }
 }
 

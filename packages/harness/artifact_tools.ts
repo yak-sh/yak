@@ -2,10 +2,11 @@
  * entity named by its bytes' address, the bytes in the graph's byte store. */
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
-import type { Item } from '@yaks/model'
+import { type Item, type Model, modelReads } from '@yaks/model'
 import { type Tool, ToolError } from '@yaks/session'
 import { artifactBytes, type Blobs, mediaTypeOf, sizeOf } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
+import { attachedTo } from '@yaks/blob/attachment'
 import type { WorkspaceFile } from './session_machines.ts'
 
 const MAX = 20 * 1024 * 1024
@@ -185,6 +186,59 @@ export let imageContext = async (
       label: 'Image requested by tool call ' +
         String((call?.call as Comp)?.id) + ': ' + eid,
     }])
+  }
+  return items
+}
+
+/** The files a person sent with their words (@yaks/blob/attachment), shown
+ * beside the input they came with: each as it is where the model reads its
+ * type at its size (@yaks/model `reads`), newest first while they fit in 20
+ * MiB, and otherwise named by its artifact, so the agent knows it was sent. */
+export let sentContext = async (
+  g: Graph,
+  window: Bundle[],
+  current: { model: Model; name: string },
+  blobs?: Blobs,
+): Promise<Map<string, Item[]>> => {
+  let items = new Map<string, Item[]>()
+  let inputs = window.map((b) => b.entity.eid)
+  let sent = await attachedTo(g, inputs)
+  if (!sent.size) return items
+  let reads = await modelReads(current.model, current.name)
+  let room = MAX
+  for (let input of inputs.toReversed()) {
+    let files = sent.get(input)
+    if (!files) continue
+    items.set(
+      input,
+      await Promise.all(files.map(async (file): Promise<Item> => {
+        let named =
+          `${file.name} (${file.media_type}, artifact ${file.address})`
+        let size = file.size ?? Infinity
+        let bytes = blobs && size <= (reads[file.media_type] ?? -1) &&
+            size <= room
+          ? await artifactBytes(blobs, file).catch(() => undefined)
+          : undefined
+        if (!bytes) {
+          return {
+            kind: 'user',
+            from: 'the system',
+            text: `Attached: ${named}, which is not shown here.`,
+          }
+        }
+        room -= bytes.length
+        let label = 'Attached: ' + named
+        return file.media_type.startsWith('image/')
+          ? { kind: 'image', bytes, mediaType: file.media_type, label }
+          : {
+            kind: 'document',
+            bytes,
+            mediaType: file.media_type,
+            label,
+            filename: file.name,
+          }
+      })),
+    )
   }
   return items
 }

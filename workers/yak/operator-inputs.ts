@@ -67,12 +67,14 @@ export let showing = (
 }
 
 /** Original files a person already sent: a digest grants no access to
- * someone else's conversation, even in the same space. */
+ * someone else's conversation, even in the same space. Files they send with
+ * these words (`kept`, as the chat page keeps them) are theirs already. */
 export let attached = (
   store: Store,
   held: { person: string },
   space: Space,
   ids: unknown,
+  kept: File[] = [],
 ): Promise<File[]> => {
   if (ids == null) return Promise.resolve([])
   if (
@@ -85,6 +87,8 @@ export let attached = (
     )
   }
   return Promise.all(ids.map(async (sha) => {
+    let sent = kept.find((file) => attachmentId(file) == sha)
+    if (sent) return sent
     let rows = await store.g.read(line`.attachment.artifact=${sha}&*`)
     let owned = await Promise.all(
       rows.map(async (row) =>

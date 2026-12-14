@@ -18,7 +18,9 @@
 // them again, and the session, which holds them, reads only its newest
 // words. Those are written as the session's next input, named by the step's
 // own id, so a step asked again writes nothing new and waits for the same
-// reply. This process
+// reply. The files that came with them are kept in this machine's byte store
+// and attached to that input (@yaks/blob/attachment), so its agent sees them
+// beside the words (./artifact_tools.ts `sentContext`). This process
 // only writes and waits: the runner answers the session wherever the effects
 // role is served (./effects.ts), as it answers every native session.
 //
@@ -30,6 +32,9 @@
 import type { Actor, Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Item, type Model, ModelError } from '@yaks/model'
+import type { Blobs } from '@yaks/blob'
+import type { Attached } from '@yaks/blob/attachment'
+import { artifactStore } from '@yaks/blob/identify'
 import { turnWords } from '@yaks/model/step'
 import {
   answerFor,
@@ -87,7 +92,7 @@ export let turns = (
   g: Graph,
   actor: Actor,
   options: Turns,
-  person?: string,
+  { person, blobs }: { person?: string; blobs?: Blobs } = {},
 ): Model => {
   let address = async (said: string, kind: string) =>
     (await g.address([said], kind)).get(said) ?? said
@@ -96,12 +101,17 @@ export let turns = (
     let { earlier, words } = turnWords(req.items)
     let body = words.flatMap((i) => i.kind == 'user' ? [i.text] : [])
       .join('\n\n')
-    if (!conversation || !body.trim() || !actor.by) {
+    let sent = words.filter((i) => i.kind == 'image' || i.kind == 'document')
+    if (!conversation || !(body.trim() || sent.length) || !actor.by) {
       throw new ModelError(
         'arguments',
         'A turn is words, by somebody, in a named conversation',
       )
     }
+    if (sent.length && !blobs) {
+      throw new ModelError('provider', 'This machine keeps no files')
+    }
+    let files = await Promise.all(sent.map((i) => kept(blobs!, i)))
     let session: Eid
     let using
     if ('session' in options) {
@@ -125,7 +135,8 @@ export let turns = (
           persona: await address(options.persona, 'persona'),
           project: await address(options.project, 'project'),
           using,
-          title: body.split('\n', 1)[0].slice(0, 160),
+          title: (body.trim() ? body : files[0].name).split('\n', 1)[0]
+            .slice(0, 160),
           lines: saidBefore(session, earlier),
         })
       }
@@ -134,6 +145,7 @@ export let turns = (
       session,
       body,
       by: actor.by,
+      files,
       ...req.call
         ? {
           id: 'session' in options
@@ -169,6 +181,25 @@ export let turns = (
       if (done) break
     }
     throw new ModelError('unreachable', 'the turn ended before its reply')
+  }
+}
+
+// A file that came with a turn's words, kept in `blobs` as the attachment
+// its input names: by its own name where the host said one, else its label.
+let kept = async (
+  blobs: Blobs,
+  item: Extract<Item, { kind: 'image' | 'document' }>,
+): Promise<Attached> => {
+  let { address, media_type, size } = await artifactStore(blobs)(
+    item.bytes,
+    item.mediaType,
+  )
+  let named = 'filename' in item && item.filename
+  return {
+    name: named || item.label.split('\n').at(-1)!,
+    media_type,
+    address,
+    size,
   }
 }
 

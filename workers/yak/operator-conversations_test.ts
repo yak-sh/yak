@@ -4,6 +4,8 @@ import { equal, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { agentEid } from '@yaks/platform/instrument'
+import { attachmentKey } from '@yaks/platform/attachment-key'
+import { addressOf } from '@yaks/blob'
 import { platform } from './directory-rows-probe.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 
@@ -26,7 +28,12 @@ let service = operatorService(p.env, { person, space, role: 'owner' }, {
 })
 // An agent holding the person's credential is named by the kernel
 // (build-door.ts `operatorDoor`); the person at their own page is not.
-let talk = async (tool: string, args: object, actor?: string) =>
+let talk = async (
+  tool: string,
+  args: object,
+  actor?: string,
+  kept?: object[],
+) =>
   await (await service.binding.get(space).fetch(
     new Request('https://builder/operator/talk', {
       method: 'POST',
@@ -36,7 +43,7 @@ let talk = async (tool: string, args: object, actor?: string) =>
         'x-yak-person': person,
         ...actor ? { 'x-yak-actor': actor } : {},
       },
-      body: JSON.stringify({ tool, args }),
+      body: JSON.stringify({ tool, args, kept }),
     }),
   )).json()
 
@@ -146,4 +153,33 @@ service.store.g.read = reading
 test('carrying on a long conversation answers without reading its whole history', () => {
   equal([run.status, run.text], ['settled', 'Heard.'])
   equal(most < history, true)
+})
+
+// Files the chat page kept for words to the person's machine go with them,
+// by the names they were sent with, though nobody had sent them before.
+let note = new TextEncoder().encode('Remember the milk.')
+let sha = await addressOf(note)
+let at = await p.dir.at(space)
+await p.env.BLOBS.put(attachmentKey(at!, sha), note)
+let withFile = await talk(
+  'conversation_send',
+  { session: started.session, text: 'See the note.', request: 'r9' },
+  undefined,
+  [{ name: 'Notes.txt', mime: 'text/plain', key: 'any/' + sha, size: 18 }],
+)
+await service.drain()
+let attachedTo = await service.store.g.read(
+  line`.attachment.artifact=${sha} .fields=attachment.name,attachment.message`,
+)
+
+test('files kept with words go beside them, by the names they were sent with', () => {
+  equal(typeof withFile.input, 'string')
+  equal(
+    attachedTo.map((b) => (b.attachment as { name: string }).name),
+    ['Notes.txt'],
+  )
+  equal(
+    (attachedTo[0].attachment as { message: string }).message,
+    withFile.input,
+  )
 })

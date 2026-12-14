@@ -20,7 +20,7 @@ import { authorize } from './mcp_authorize.ts'
 import type { MCPAuthAction, MCPAuthReply } from './mcp_auth.ts'
 import { mcpTools } from './mcp.ts'
 import { streamingEnabled } from './streaming.ts'
-import { imageContext, registered } from './artifact_tools.ts'
+import { imageContext, registered, sentContext } from './artifact_tools.ts'
 import { diagnostics, type FailureContext } from './diagnostics.ts'
 import { homeAt, machines } from './session_machines.ts'
 import { homeAt as checkoutHome } from './workspace.ts'
@@ -219,8 +219,11 @@ export let here = async (
         ),
       }
     },
-    context: (window, entries) =>
-      imageContext(h.g, window, entries, h.artifacts),
+    context: async (window, entries, current) =>
+      new Map([
+        ...await sentContext(h.g, window, current, h.artifacts),
+        ...await imageContext(h.g, window, entries, h.artifacts),
+      ]),
     requestItems: (_, _entries, current) => skillItems(h.g, current),
     report,
     release: async () => {

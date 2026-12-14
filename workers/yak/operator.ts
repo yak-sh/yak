@@ -2658,6 +2658,15 @@ export let operating = (
   )
   let turns = async (session: string | undefined, req: Step) =>
     !!session && !!turnOf(req) && await topOf(g, session) == session
+  // A file goes to the machine as it is where the hosted model a step falls
+  // to reads it so: the box's own providers read the same pictures and PDFs,
+  // and the agent carrying the person's conversation is shown them beside
+  // their words (@yaks/harness/turns).
+  let machineReads = async () => {
+    let hosted = await current()
+    let model = models[hosted.provider]
+    return model ? await modelReads(model, hosted.model) : {}
+  }
   // A turn nobody asked for at that moment has no hosted leg, so it waits
   // for the machine (`unasked`, `away`).
   models[MACHINE] = Object.assign(
@@ -2674,18 +2683,24 @@ export let operating = (
         { model: models[hosted.provider], name: hosted.model, hosted: true },
       ]
     }, fell),
-    { result: resultOf(env, modelResults(g), implementations) },
+    {
+      result: resultOf(env, modelResults(g), implementations),
+      reads: machineReads,
+    },
   )
   let locally = accounting(implementations[MACHINE_ONLY], MACHINE_ONLY, true)
-  models[MACHINE_ONLY] = falling(
-    (req) =>
-      namesFor(req.model, agents.machine)
-        .map((name) => ({
-          model: locally,
-          name,
-        })),
-    undefined,
-    { wait: false },
+  models[MACHINE_ONLY] = Object.assign(
+    falling(
+      (req) =>
+        namesFor(req.model, agents.machine)
+          .map((name) => ({
+            model: locally,
+            name,
+          })),
+      undefined,
+      { wait: false },
+    ),
+    { reads: machineReads },
   )
   // The base persona as plugins/yaks-app/persona says it, kept in the
   // directory once per wake; one that could not be written is reported and
@@ -4761,7 +4776,7 @@ export let operating = (
     )
     return fromWhom(who, 'Through an outside agent signed in as them: ')
   }
-  let chats: Operator['chats'] = async (held, space) => {
+  let chats: Operator['chats'] = async (held, space, kept) => {
     // The space is the project it talks in, and the person its owner.
     await readying(held, space)
     return {
@@ -4783,6 +4798,7 @@ export let operating = (
           held,
           space,
           words.files?.map((f) => f.address),
+          kept,
         )
         // The agent's words are its own, said for the person (M-31958).
         let said = { ...words, by: held.actor ?? words.by }
@@ -5152,8 +5168,9 @@ export type Operator = {
     run: (name: string, args: Record<string, unknown>) => Promise<string>
   }>
   /** How an outside agent's conversation with the Operator for `held` in
-   * `space` goes (@yaks/harness `conversations`). */
-  chats: (held: Asker, space: Space) => Promise<Conversing>
+   * `space` goes (@yaks/harness `conversations`), with the files `kept` for
+   * these words as the chat page keeps them (operator-inputs.ts `attached`). */
+  chats: (held: Asker, space: Space, kept?: File[]) => Promise<Conversing>
   /** The model that answers words given naming `model` (and `provider`),
    * else the Operator's own, with the rows any words given need written: one
    * its provider does not list is refused. */

@@ -16,6 +16,9 @@ import {
 } from '@yaks/session'
 import { changes } from '@yaks/session/wait'
 import type { Space } from '@yaks/platform/directory-types'
+import { attachedOf, type File } from '@yaks/platform/operator-files'
+import { attachmentRows } from '@yaks/blob/attachment'
+import { attachmentKey } from '@yaks/platform/attachment-key'
 import { type Args } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Operator } from './operator.ts'
@@ -33,25 +36,61 @@ let comp = (b: Bundle | undefined, name: string) =>
 let TALKS = new Set(['conversation_start', 'conversation_send'])
 
 /** A conversation tool that talks, run as `held` in `space`'s Operator store, answering
- * its value. */
+ * its value. Files the chat page `kept` for these words go with them: each
+ * kept as the store's artifact and attached beside the input. */
 export let converse = async (
   operator: Pick<Operator, 'store' | 'chats'>,
   held: Asker,
   space: Space,
   tool: string,
   args: Args,
+  kept: File[] = [],
 ): Promise<Record<string, unknown>> => {
   if (!TALKS.has(tool)) {
     throw refuse('arguments', `There is no conversation tool ${tool}.`)
   }
-  let run = conversations(await operator.chats(held, space))[tool]!
+  let sent = kept.map(attachedOf)
+  if (sent.length) {
+    await operator.store.g.apply(
+      attachmentRows('', sent).filter((b) => b.artifact),
+      { trusted: true },
+    )
+  }
+  let attachments = [
+    ...Array.isArray(args.attachments) ? args.attachments : [],
+    ...sent.map((f) => f.address),
+  ]
+  let run = conversations(await operator.chats(held, space, kept))[tool]!
   let [said] = await run({
     entity: { eid: crypto.randomUUID() },
-    call: { to: tool, args: { ...args, project: space.eid } },
+    call: {
+      to: tool,
+      args: {
+        ...args,
+        ...attachments.length ? { attachments } : {},
+        project: space.eid,
+      },
+    },
     $actor: { by: held.actor ?? held.person },
   }, operator.store.g) as Bundle[]
   return JSON.parse(String(comp(said, 'content')?.body))
 }
+
+/** The files the chat page kept for a conversation's words, as its door
+ * names them (operator-page.ts): each a digest the space's bucket keeps,
+ * with its name, type and size. */
+export let keptFrom = (space: Space, value: unknown): File[] =>
+  (Array.isArray(value) ? value : []).flatMap((v) => {
+    let f = (v ?? {}) as Record<string, unknown>
+    let sha = String(f.key ?? '').split('/').at(-1) ?? ''
+    if (!/^[a-f0-9]{64}$/.test(sha)) return []
+    return [{
+      name: String(f.name ?? sha),
+      mime: String(f.mime ?? 'application/octet-stream'),
+      key: attachmentKey(space, sha),
+      ...typeof f.size == 'number' ? { size: f.size } : {},
+    }]
+  })
 
 let ENDED = new Set(['settled', 'failed', 'stopped'])
 

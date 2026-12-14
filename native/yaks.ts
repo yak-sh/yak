@@ -113,37 +113,12 @@ export let brandOf = async (slug: string): Promise<Brand | null> => {
   }
 }
 
-/** What a conversation on the person's own machine asks for: the provider
- * `machine`, which asks the machine for each whole turn, answered by the agent
- * standing there (on the box, Shep's native session; @yaks/harness
+/** The model a conversation on the person's own machine names beside the
+ * provider `machine`, which asks the machine for each whole turn, answered by
+ * the agent standing there (on the box, Shep's native session; @yaks/harness
  * `operator`), and is refused where no machine of theirs answers. The model
  * is named because the conversation tools take a provider only with one; it
  * is the one the platform asks a machine for (workers/yak/config.ts
  * `agents.machine`). `machine-only` would not do: it runs the Operator's own
  * loop on the machine's models, never handing the turn over. */
-let MACHINE = { provider: 'machine', model: 'gpt-6.2-sol' }
-
-/** A conversation the person and their machine's agent hold in `space`,
- * begun with `prompt` under the id `request`, which a retry repeats. */
-export let begin = (space: string, prompt: string, request: string) =>
-  tool<{ session: string }>('conversation_start', {
-    project: space,
-    prompt,
-    request,
-    ...MACHINE,
-  })
-
-/** More words in that conversation, under the id `request`. */
-export let carry = (
-  space: string,
-  session: string,
-  text: string,
-  request: string,
-) =>
-  tool<{ session: string }>('conversation_send', {
-    project: space,
-    session,
-    text,
-    request,
-    ...MACHINE,
-  })
+export let MACHINE_MODEL = 'gpt-6.2-sol'

@@ -171,7 +171,7 @@ test('the letter is their first words to the Operator, marked as signing up, and
   assertEquals(said?.kind, 'user')
   assertMatch(
     said?.kind == 'user' ? said.text : '',
-    /By email, signing up \(letter \S+\): Hi yaks\.app, sign me up!/,
+    /By email, signing up \(letter \S+;[^)]*\): Hi yaks\.app, sign me up!/,
   )
   assertStringIncludes(html, 'sign me up!')
   assertEquals(reply.to, 'dana@example.com')
@@ -187,7 +187,7 @@ test('a second letter from them reaches the same space, with no second person', 
   assertEquals(rest, { person, spaces: 1, letters: 1 })
   assertMatch(
     heard?.kind == 'user' ? heard.text : '',
-    /By email \(letter \S+\): Hi yaks\.app, sign me up!/,
+    /By email \(letter \S+;[^)]*\): Hi yaks\.app, sign me up!/,
   )
 })
 
