@@ -77,6 +77,8 @@ let ten = (n: string) => n.slice(2)
 
 // voip.ms as the account answers it: the numbers it holds, every text asked
 // of sendSMS and sendMMS, and a day's limit that runs out after `allowed`.
+// Anything else it is asked, such as the pictures a text came with, it
+// answers with none, and that is no text sent.
 let asked: { method: string; did: string; dst: string; message: string }[] = []
 let faults: Record<string, string> = {}
 let allowed = Infinity
@@ -91,6 +93,9 @@ let voipms = (url: URL) => {
       status: 'success',
       dids: [{ did: ten(LINE), description: 'Texting', sms_enabled: '1' }],
     })
+  }
+  if (!method.startsWith('send')) {
+    return Response.json({ status: 'success', media: [] })
   }
   asked.push({
     method,
