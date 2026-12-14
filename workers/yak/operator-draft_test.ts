@@ -1909,50 +1909,6 @@ test('a conversation’s row taken away leaves the page as it stands, and its ne
   assertEquals(doing, 'thinking')
 })
 
-// However long the conversation, the page graph holds one row of it beside
-// the entries its steps drew, each step's frame replacing the last's.
-test('a long conversation is one row in the page graph, whatever its steps', async () => {
-  let page = await load(storage(), false, park)
-  let task = page.document.querySelector('[data-task]')!.getAttribute(
-    'data-task',
-  )!
-  await page.answered()
-  let steps = 200
-  for (let i = 0; i < steps; i++) {
-    let id = crypto.randomUUID()
-    await page.hear({
-      operator: {
-        task,
-        lines: {
-          lines: [{ id, uses: [id] }],
-          entries: [{
-            entity: { eid: id },
-            entry: { session: task, seq: 2000 + i },
-            created: { at: new Date().toISOString() },
-            output: {},
-            content: { body: `Step ${i} of the long run` },
-          }],
-          helpers: [],
-          offers: {},
-          tools: {},
-        },
-        now: '',
-      },
-    })
-  }
-  let [graph] = [...page.view.tab.graphs.values()] as unknown as {
-    graph: { read: (q: string) => Promise<{ operatorTalk?: Told }[]> }
-  }[]
-  let rows = await graph.graph.read('.operatorTalk&*')
-  let entries = await graph.graph.read('.entry&*')
-  let bytes = (b: unknown) => new TextEncoder().encode(JSON.stringify(b)).length
-  page.leave()
-  assertEquals(rows.length, 1)
-  assertEquals(rows[0].operatorTalk?.n, steps)
-  assert(bytes(rows) < 2_000, `its row is the last step's: ${bytes(rows)} B`)
-  assert(entries.length >= steps, 'each step’s entries, which it draws')
-})
-
 // Drafts are read only as the store's socket answers: one it cannot open is
 // tried again, and a page is never asked to read them on a timer.
 test('a page whose store cannot be reached says its draft is kept, and asks for it no other way', async () => {

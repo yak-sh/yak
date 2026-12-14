@@ -193,6 +193,42 @@ test("a step's lines are drawn from the entries its frame sends, as the server d
   equal(p.talk.working(), false)
 })
 
+// The page graph keeps each step's entries beside the conversation's one
+// row (packages/platform/operator-talk_test.ts), and draws every line from
+// them, however many steps came.
+test("each step's entries stay in the page graph, every line drawn from them", async () => {
+  using p = page([asked])
+  let steps = Array.from(
+    { length: 12 },
+    (_, i) =>
+      entry(`step-${i}`, 10 + i, {
+        output: {},
+        content: { body: `Step ${i}.` },
+      }),
+  )
+  for (let b of steps) {
+    let id = b.entity.eid
+    p.talk.heard({
+      task: 'task-1',
+      lines: {
+        lines: [{ id, uses: [id] }],
+        entries: [b],
+        helpers: [],
+        offers: {},
+        tools: {},
+      },
+      now: '',
+    })
+  }
+  let held = await pageGraph(docs, 'ada').graph.read('.entry&*')
+  equal(
+    steps.every((b) => held.some((h) => h.entity.eid == b.entity.eid)),
+    true,
+  )
+  let text = p.box.textContent!
+  equal(steps.filter((_, i) => !text.includes(`Step ${i}.`)), [])
+})
+
 test('recognized voice text updates one caller bubble and the final line takes its place', () => {
   using p = page([asked])
   let c = {
