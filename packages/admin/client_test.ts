@@ -44,7 +44,6 @@ await host.graph.apply([
       owner: 'owner',
       integration: 'yaks.app',
       account: 'admin@bot.yak.sh',
-      status: 'connected',
     },
   },
 ])

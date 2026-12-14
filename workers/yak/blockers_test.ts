@@ -9,9 +9,9 @@ import { directory, fetch as directoryFetch } from './directory.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { personRows } from './side.ts'
-import { platform } from './testing.ts'
+import { heldConnection, heldEid, platform, vaulted } from './testing.ts'
 
-let p = platform('blockers')
+let p = platform('blockers', vaulted())
 let dir = directory({ fetch: (r) => directoryFetch(r, p.env) })
 let ann = crypto.randomUUID(), bob = crypto.randomUUID()
 let space = await ownedBy(dir, ann, 'grove')
@@ -29,7 +29,7 @@ let made = await dir.apply({
   })),
 })
 let [give, mail] = made.map((b) => b.entity.eid)
-let gmail = crypto.randomUUID()
+let gmail = heldEid('connection:gmail')
 let paying = crypto.randomUUID(), pricing = crypto.randomUUID()
 await meta(p.env).apply([
   {
@@ -49,7 +49,8 @@ await meta(p.env).apply([
   },
   {
     entity: { eid: gmail },
-    connection: { integration: 'gmail', owner: space.eid, status: 'needed' },
+    connection: { integration: 'gmail', owner: space.eid },
+    secret: { name: 'connection:gmail' },
   },
   link(mail, 'uses', gmail),
 ], KERNEL)
@@ -71,7 +72,10 @@ test('an owner sees each open request as a step, and nobody else does', async ()
 
 test('a step is done once what fulfils it arrives, or a person marks it', async () => {
   await meta(p.env).apply([
-    { entity: { eid: gmail }, connection: { status: 'connected' } },
+    heldConnection(
+      { integration: 'gmail', owner: space.eid },
+      'connection:gmail',
+    ),
   ], KERNEL)
   equal((await seen(ann)).map(([title]) => title), [
     'Set up Stripe',

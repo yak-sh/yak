@@ -32,7 +32,6 @@ let box = async () => {
         owner: 'owner',
         integration: 'yaks.app',
         account,
-        status: 'connected',
       },
     }])
   await host.graph.apply([

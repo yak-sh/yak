@@ -47,11 +47,9 @@ try {
     let [b] = await host.graph.apply(
       await need(host.graph.read, { owner, integration: name }),
     )
-    let connection = (b.connection as Comp) ?? {},
-      nameOf = String((b.secret as Comp).name)
+    let nameOf = String((b.secret as Comp).name)
     await host.graph.apply([{
       entity: { eid: b.entity.eid },
-      connection: { ...connection, status: 'connected' },
       secret: { name: nameOf, value },
     }])
     moved++

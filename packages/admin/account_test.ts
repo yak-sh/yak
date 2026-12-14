@@ -41,7 +41,6 @@ let held = async (address: string, session?: string) => {
       connection: {
         owner,
         integration: 'yaks.app',
-        status: 'connected',
         account: address,
       },
       secret: {

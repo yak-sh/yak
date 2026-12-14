@@ -4,6 +4,7 @@ import {
   credential,
   type Ctx,
   fieldsOf,
+  holds,
   keyed,
   keysOf,
   known,
@@ -132,14 +133,10 @@ export let importCredential = (
       let row = await target(c, app.entity.eid, owner, binding, integration)
       let connection = row.entity.eid
       let worker = source.mint ? undefined : source.worker(binding)
-      let status = comp(row, CONNECTION).status
-      if (
-        status !== 'needed' && status !== 'connected' && status !== 'broken'
-      ) {
-        throw new Error('Unknown platform connection status')
-      }
+      let held = holds(row)
       let serving = async () => (await keysOf(c, app.entity.eid))[binding]
-      let current = status == 'connected'
+      // A key the service refused is imported again from its source.
+      let current = held && !row.refused
         ? await credential(c, connection)
         : undefined
       if (current) {
@@ -169,10 +166,7 @@ export let importCredential = (
           'The Worker has no key for this provider binding',
         )
       }
-      await connect(c, connection, {
-        key,
-        expect: status,
-      })
+      await connect(c, connection, { key, unheld: !held })
       if (await serving() != key) {
         throw new CallError(
           'pending',

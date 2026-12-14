@@ -19,20 +19,21 @@ export let face = (name: string, title = name): Face => ({
   fields: [{ name: 'key', label: 'Key' }],
 })
 
-/** A connection through `name`, connected unless `status` says. */
+/** A connection through `name`: holding a credential its service took,
+ * unless `stands` says it holds none or the service refused it. */
 export let shown = (
   name: string,
-  status: Shown['status'] = 'connected',
+  stands: 'held' | 'unheld' | 'refused' = 'held',
 ): Shown => ({
   eid: `c-${name}`,
   integration: name,
   face: face(name),
   own: false,
   each: false,
-  status,
+  held: stands != 'unheld',
   standing: {
-    state: status == 'connected' ? 'connected' : 'unconnected',
-    reason: '',
+    state: stands == 'held' ? 'connected' : 'unconnected',
+    reason: stands == 'refused' ? 'Token revoked.' : '',
   },
   account: '',
   title: '',

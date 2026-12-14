@@ -34,7 +34,7 @@ let legacy = async (g: Graph, env: Env, cursor: string) => {
     ...writers.map((b) => (b.member as Comp | undefined)?.person),
   ].filter(Boolean).map(String)
   return dir.query(
-    line`.connection.owner=${ids}&.connection.status=connected&.connection.account~="+"${
+    line`.connection.owner=${ids}&.secret.value&.connection.account~="+"${
       sub(cursor ? line`&.entity.eid>${cursor}` : line``)
     }&.order=entity.eid&.limit=1&.fields=entity.eid`,
   )

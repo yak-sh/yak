@@ -179,7 +179,7 @@ let refused = await page('jeff@example.com', 'wrong') as Said
 let connected = await page('jeff@example.com', 'pw') as Said
 let pointedOnSave = of('setSMS').length
 let [connection] = await ctxOf(env).graph.read(
-  `.connection.integration=voipms&.connection.status=connected&*`,
+  `.connection.integration=voipms&.secret.value&!refused&*`,
 )
 let numbers = await numbersOf(env, connection.entity.eid)
 
@@ -769,7 +769,7 @@ test("a text back from one of the fleet's numbers is a test account's, and a str
 test('a voip.ms key kept as its email and password joined by a colon is read as its fields, and kept as them', async () => {
   let c = ctxOf(env)
   let [line] = await c.graph.read(
-    `.connection.integration=voipms&.connection.status=connected&*`,
+    `.connection.integration=voipms&.secret.value&!refused&*`,
   )
   let name = String((line.secret as Record<string, unknown>).name)
   await c.graph.apply([{
@@ -803,7 +803,10 @@ test('a fresh text to the chosen voip.ms inbound number reaches only sign-up too
 
 test("a keyword's answer on a space's line is the number's words exactly, unsigned", () => {
   assertEquals(helpBack.get('did'), '2695550111')
-  assertEquals(helpBack.get('message'), replies(space.title || space.slug).help)
+  assertEquals(
+    helpBack.get('message'),
+    replies(space.title || space.slug).help,
+  )
 })
 
 test('a legacy voip.ms account-number connection answers without own_number rows', () => {
@@ -887,7 +890,7 @@ test('disconnect revokes a voip.ms credential during an outage and drops texts s
   assertEquals((await page('jeff@example.com', 'pw') as Said).no, false)
   let c = ctxOf(env)
   let [row] = await c.graph.read(
-    '.connection.integration=voipms&.connection.status=connected&*',
+    '.connection.integration=voipms&.secret.value&!refused&*',
   )
   await setting({ number: '+12695550111', inbound: true })
   let callback = dids.find((d) => d.did == '2695550111')!.sms_url_callback

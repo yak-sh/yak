@@ -53,10 +53,13 @@ let asked = (over: Partial<Asked> = {}): Asked => ({
 let titles = (a: Asked) => blockersOf(a).map((b) => [b.title, b.unblocks])
 let states = (a: Asked) => blockersOf(a).map((b) => [b.title, b.state])
 
-let gmail = (status: string, directions?: string) => ({
+// Gmail's connection: holding no credential, one its service refused, or one
+// it took.
+let gmail = (stands: 'unheld' | 'refused' | 'held', directions?: string) => ({
   eid: 'c',
   integration: 'gmail',
-  status,
+  held: stands != 'unheld',
+  refused: stands == 'refused',
   ...directions ? { directions } : {},
 })
 
@@ -78,17 +81,17 @@ let ready = { ready: true, submitted: true }
 
 test('a needed or broken connection an app uses for everyone blocks it', () => {
   let uses = [{ app: 'mail', connection: 'c' }]
-  equal(titles(asked({ connections: [gmail('needed')], uses })), [
+  equal(titles(asked({ connections: [gmail('unheld')], uses })), [
     ['Connect Gmail', ['Mail']],
   ])
-  equal(titles(asked({ connections: [gmail('broken')], uses })), [
+  equal(titles(asked({ connections: [gmail('refused')], uses })), [
     ['Reconnect Gmail', ['Mail']],
   ])
-  equal(titles(asked({ connections: [gmail('connected')], uses })), [])
+  equal(titles(asked({ connections: [gmail('held')], uses })), [])
 })
 
 test('a connection nothing uses, each person connects or only a trashed app uses blocks nothing', () => {
-  let connections = [gmail('needed')]
+  let connections = [gmail('unheld')]
   for (
     let uses of [
       [],
@@ -136,7 +139,7 @@ test('each step is done from where its truth lives, and only then', () => {
 test('a step requiring an undone one waits on it, below the steps to do now', () => {
   let all = blockersOf(asked({
     needs: grove,
-    connections: [gmail('needed')],
+    connections: [gmail('unheld')],
     uses: [{ app: 'mail', connection: 'c' }],
   }))
   equal(all.map((b) => [b.title, b.state, b.after]), [
@@ -217,7 +220,7 @@ test('asks for one setup by several apps are one step, each marked need its own'
 
 test('rows round-trip in order, per person and space', () => {
   let all = blockersOf(asked({
-    connections: [gmail('needed', 'Use the church account.')],
+    connections: [gmail('unheld', 'Use the church account.')],
     uses: [{ app: 'mail', connection: 'c' }],
     needs: grove,
   }))
@@ -232,7 +235,8 @@ test('the read asks the space’s connections, links, needs and grants, then log
   let rows: Record<string, Bundle[]> = {
     connection: [{
       entity: { eid: 'c' },
-      connection: { integration: 'gmail', status: 'needed' },
+      connection: { integration: 'gmail' },
+      secret: { name: 'connection:c' },
       directions: { body: 'Sign in as the church.' },
     }],
     edge: [{
@@ -409,7 +413,11 @@ test('a step’s button sits in its pane: a link where it is done, or a press', 
 })
 
 test('every step done just now says the space is set up', () => {
-  let doc = html(four.map((b) => ({ ...b, state: 'done' })), undefined, 'Grove')
+  let doc = html(
+    four.map((b) => ({ ...b, state: 'done' })),
+    undefined,
+    'Grove',
+  )
   equal(doc.querySelector('.Setup_Title')!.textContent, 'Grove is set up')
   equal(doc.querySelector('.Setup')!.className.includes('Setup-done'), true)
 })
@@ -463,7 +471,7 @@ let toggle = (el: Element, open: boolean) => {
 
 let undone = blockersOf(asked({
   needs: grove,
-  connections: [gmail('needed')],
+  connections: [gmail('unheld')],
   uses: [{ app: 'mail', connection: 'c' }],
 }))
 let opened = (p: ReturnType<typeof page>) =>
@@ -480,7 +488,7 @@ test('a step done while shown ticks, and the next one opens by itself', () => {
   p.set(blockersOf(asked({
     needs: grove,
     seller: ready,
-    connections: [gmail('needed')],
+    connections: [gmail('unheld')],
     uses: [{ app: 'mail', connection: 'c' }],
   })))
   equal(ticked(p), ['p'])
@@ -642,7 +650,10 @@ test('a domain’s records sit in its pane, each name and value to copy', () => 
     ),
     ['www', 'origin.saas.yaks.app'],
   )
-  equal(pane.querySelector('.Setup_State, .State')!.textContent, 'Not live yet')
+  equal(
+    pane.querySelector('.Setup_State, .State')!.textContent,
+    'Not live yet',
+  )
   equal(
     pane.querySelector('.Setup_Detail > .Button')!.getAttribute('target'),
     '_blank',

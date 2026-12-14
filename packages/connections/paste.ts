@@ -6,7 +6,6 @@
 
 import type { Bundle } from '@yaks/graph'
 import type { Field } from './field.ts'
-import { CONNECTION } from './identity.ts'
 
 /** What a person gave: the one key, or each field by name. */
 export type Pasted = { key: string } | { fields: Record<string, string> }
@@ -38,8 +37,7 @@ export let keptOf = (
 }
 
 /** The write keeping `given` as connection `b`'s credential, through the
- * integration `name` that asks for `fields`: its secret's value, and its
- * status connected. */
+ * integration `name` that asks for `fields`: its secret's value. */
 export let pasted = (
   b: Bundle,
   name: string,
@@ -51,5 +49,4 @@ export let pasted = (
     name: String((b.secret as { name?: string } | undefined)?.name),
     value: keptOf(name, fields, given),
   },
-  [CONNECTION]: { status: 'connected' },
 })

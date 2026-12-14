@@ -13,7 +13,6 @@ test("a person's own connection shows under Yours on their own space's page", as
     connection: {
       integration: `mcp:${crypto.randomUUID()}`,
       owner: ada.person,
-      status: 'needed',
     },
     secret: { name: `connection:${crypto.randomUUID()}` },
   }])

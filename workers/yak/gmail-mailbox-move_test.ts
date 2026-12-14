@@ -25,11 +25,10 @@ let connection = (
   eid: string,
   owner: string,
   integration: string,
-  status = 'needed',
   account?: string,
 ) => ({
   entity: { eid },
-  connection: { owner, integration, status, ...account ? { account } : {} },
+  connection: { owner, integration, ...account ? { account } : {} },
 })
 let box = (space: string, connection: string, address: string) => ({
   entity: { eid: `box-${space}` },
@@ -44,10 +43,10 @@ await g.apply([
     entity: { eid: integrationEid('gmail-mailbox') },
     integration: { name: 'gmail-mailbox', hosts: ['gmail.googleapis.com'] },
   },
-  connection('yoder-gmail', 'yoder', 'gmail', 'connected', 'matt@x.test'),
+  connection('yoder-gmail', 'yoder', 'gmail', 'matt@x.test'),
   connection('yoder-box', 'yoder', 'gmail-mailbox'),
   box('yoder', 'yoder-box', 'matt@x.test'),
-  connection('grove-gmail', 'grove', 'gmail', 'connected'),
+  connection('grove-gmail', 'grove', 'gmail'),
   connection('grove-box', 'grove', 'gmail-mailbox'),
   box('grove', 'grove-box', 'menno@x.test'),
 ], { trusted: true, stamp: false })

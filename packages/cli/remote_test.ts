@@ -55,7 +55,6 @@ test('host delivery reads its configured owner and vault for HTTP and MCP', asyn
           connection: {
             owner,
             integration,
-            status: 'connected',
             account: 'selected@example.test',
           },
           secret: { name, value: 'fixture-handle' },

@@ -8,7 +8,7 @@ import { test } from '@yaks/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { accountEid, messageEid, roomEid, type Said } from '@yaks/chat'
-import { registration, seeds } from '@yaks/connections'
+import { holds, registration, seeds } from '@yaks/connections'
 import { integrationLogo } from '@yaks/platform/routes'
 import { link } from '@yaks/edge'
 import type { Bundle } from '@yaks/graph'
@@ -16,7 +16,13 @@ import { type Line, line } from '@yaks/query'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { platform } from './directory-rows-probe.ts'
-import { ai, modelPage, platform as hosted } from './testing.ts'
+import {
+  ai,
+  heldConnection,
+  heldEid,
+  modelPage,
+  platform as hosted,
+} from './testing.ts'
 import { appStore, directory, over } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
@@ -166,18 +172,12 @@ let spaces = async () => {
   ], KERNEL)
   let [ada, bo] = [(await dir.space('ada'))!, (await dir.space('bo'))!]
   let held = async (space: { eid: string }, account: string) =>
-    (await at.apply([{
-      entity: { eid: crypto.randomUUID() },
-      connection: {
-        integration: 'discord',
-        owner: space.eid,
-        account,
-        status: 'connected',
-      },
-    }], KERNEL))[0].entity.eid
+    (await at.apply([
+      heldConnection({ integration: 'discord', owner: space.eid, account }),
+    ], KERNEL))[0].entity.eid
   let status = async (eid: string) => {
     let [c] = await at.query(line`.entity.eid=${eid}&.connection&*`)
-    return c ? (c.connection as { status: string }).status : 'gone'
+    return c ? holds(c) ? 'connected' : 'needed' : 'gone'
   }
   return { p, ada, bo, held, status }
 }
@@ -333,15 +333,8 @@ test('platform DMs reach the chosen Operator and a message sent before linking i
     { length: 4 },
     () => crypto.randomUUID(),
   )
-  let linkAccount = (owner: string, account: string) => ({
-    entity: { eid: crypto.randomUUID() },
-    connection: {
-      integration: 'discord-account',
-      owner,
-      account,
-      status: 'connected',
-    },
-  })
+  let linkAccount = (owner: string, account: string) =>
+    heldConnection({ integration: 'discord-account', owner, account })
   await at.apply([
     registration('discord', { id: 'app', secret: 's', bot: 'BOT' }),
     { entity: { eid: person }, person: {} },
@@ -480,16 +473,13 @@ test('an app that uses the connection hears its server, and answers only into it
     entity: { eid: `$${slug}` },
     app: { slug, space: space.eid, version: 0, access: 'public' },
   })
-  let ours = crypto.randomUUID(), another = crypto.randomUUID()
-  let connection = (eid: string, owner: string) => ({
-    entity: { eid },
-    connection: {
-      integration: 'discord',
-      owner,
-      account: 'barn',
-      status: 'connected',
-    },
-  })
+  let ours = heldEid('connection:ours'),
+    another = heldEid('connection:another')
+  let connection = (eid: string, owner: string) =>
+    heldConnection(
+      { integration: 'discord', owner, account: 'barn' },
+      eid == ours ? 'connection:ours' : 'connection:another',
+    )
   await at.apply([app('notes'), app('quiet')], KERNEL)
   let notes = (await dir.app(space, 'notes'))!
   let quiet = (await dir.app(space, 'quiet'))!
@@ -581,11 +571,12 @@ test("a person is written to directly at the account they linked, by their space
     VAULT_KEY: KEY,
   })
   let space = crypto.randomUUID(), ann = crypto.randomUUID()
-  let bot = crypto.randomUUID()
-  let connection = (integration: string, owner: string, account: string) => ({
-    entity: { eid: integration == 'discord' ? bot : crypto.randomUUID() },
-    connection: { integration, owner, account, status: 'connected' },
-  })
+  let bot = heldEid('connection:bot')
+  let connection = (integration: string, owner: string, account: string) =>
+    heldConnection(
+      { integration, owner, account },
+      integration == 'discord' ? 'connection:bot' : undefined,
+    )
   await meta(p.env).apply([
     registration('discord', { id: 'app', secret: 's', bot: 'BOT' }),
     connection('discord', space, 'barn'),
@@ -630,15 +621,8 @@ test('a linked Discord account is its person’s, and a space’s link is nobody
     VAULT_KEY: KEY,
   })
   let ann = crypto.randomUUID(), barn = crypto.randomUUID()
-  let link = (owner: string, account: string) => ({
-    entity: { eid: crypto.randomUUID() },
-    connection: {
-      integration: 'discord-account',
-      owner,
-      account,
-      status: 'connected',
-    },
-  })
+  let link = (owner: string, account: string) =>
+    heldConnection({ integration: 'discord-account', owner, account })
   await meta(p.env).apply([
     { entity: { eid: ann }, person: {} },
     { entity: { eid: barn }, space: { slug: 'barn', store: 'barn' } },
@@ -669,15 +653,11 @@ test('a room reply resolves explicit mentions by Discord or linked name', async 
       doc: { title: 'Matthew' },
       email: { address: 'matt@example.com' },
     },
-    {
-      entity: { eid: crypto.randomUUID() },
-      connection: {
-        integration: 'discord-account',
-        owner: matt,
-        account: '700',
-        status: 'connected',
-      },
-    },
+    heldConnection({
+      integration: 'discord-account',
+      owner: matt,
+      account: '700',
+    }),
   ], KERNEL)
   let store = operatorMemory()
   let room = roomEid('discord', 'general')
@@ -722,20 +702,19 @@ test("a room is read back by its connection's bot, only in the servers it serves
     VAULT: d1() as unknown as D1Like,
     VAULT_KEY: KEY,
   })
-  let ours = crypto.randomUUID(), gone = crypto.randomUUID()
-  let connection = (eid: string, status: string) => ({
-    entity: { eid },
-    connection: {
-      integration: 'discord',
-      owner: crypto.randomUUID(),
-      account: 'barn',
-      status,
-    },
-  })
+  // `gone` holds no credential: an ask, never connected.
+  let ours = heldEid('connection:ours'), gone = crypto.randomUUID()
+  let connection = { integration: 'discord', account: 'barn' }
   await meta(p.env).apply([
     registration('discord', { id: 'app', secret: 's', bot: 'BOT' }),
-    connection(ours, 'connected'),
-    connection(gone, 'broken'),
+    heldConnection(
+      { ...connection, owner: crypto.randomUUID() },
+      'connection:ours',
+    ),
+    {
+      entity: { eid: gone },
+      connection: { ...connection, owner: crypto.randomUUID() },
+    },
   ], KERNEL)
   let asked: string[] = []
   let was = globalThis.fetch
@@ -783,14 +762,16 @@ test("yaks.app's bot goes by its space's Operator's name in the server it was ad
     },
   ], KERNEL)
   let space = (await dir.space('ada'))!
-  let ours = crypto.randomUUID(), gone = crypto.randomUUID()
-  let connection = (eid: string, account: string, status: string) => ({
-    entity: { eid },
-    connection: { integration: 'discord', owner: space.eid, account, status },
+  // `gone` holds no credential: an ask, never connected.
+  let ours = heldEid('connection:ours'), gone = crypto.randomUUID()
+  let connection = (account: string) => ({
+    integration: 'discord',
+    owner: space.eid,
+    account,
   })
   await at.apply([
-    connection(ours, 'barn', 'connected'),
-    connection(gone, 'mill', 'broken'),
+    heldConnection(connection('barn'), 'connection:ours'),
+    { entity: { eid: gone }, connection: connection('mill') },
   ], KERNEL)
   let asked: string[] = []
   let was = globalThis.fetch
@@ -841,16 +822,12 @@ test('Profile offers each person their own Discord link, and names the accounts 
   assertEquals(await links(ann), [])
   await meta(p.env).apply([
     registration('discord', { id: 'app', secret: 's', bot: 'BOT' }),
-    {
-      entity: { eid: crypto.randomUUID() },
-      connection: {
-        integration: 'discord-account',
-        owner: ann,
-        account: '4242',
-        title: 'Ann',
-        status: 'connected',
-      },
-    },
+    heldConnection({
+      integration: 'discord-account',
+      owner: ann,
+      account: '4242',
+      title: 'Ann',
+    }),
   ], KERNEL)
   let offer = { platform: 'Discord', integration: 'discord-account' }
   assertEquals(await links(ann), [{ ...offer, accounts: ['Ann'] }])

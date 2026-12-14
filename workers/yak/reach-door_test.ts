@@ -605,11 +605,11 @@ test('a tab reads its space’s Connections and presses its buttons through the 
   let weather = crypto.randomUUID()
   await meta(k).apply([{
     entity: { eid: weather },
-    connection: { owner: own, integration: 'weather', status: 'connected' },
+    connection: { owner: own, integration: 'weather' },
   }])
   equal(
-    pageOf(await rowsOf(ada, line))?.list.map((c) => [c.eid, c.status]),
-    [[weather, 'connected']],
+    pageOf(await rowsOf(ada, line))?.list.map((c) => [c.eid, c.held]),
+    [[weather, false]],
   )
   let ended = await press(ada, { do: 'disconnect', connection: weather })
   equal(ended.status, 200, JSON.stringify(ended.body))
@@ -630,7 +630,7 @@ test('a tab reads its space’s Connections and presses its buttons through the 
   let rain = crypto.randomUUID()
   await meta(k).apply([{
     entity: { eid: rain },
-    connection: { owner: own, integration: 'rain', status: 'connected' },
+    connection: { owner: own, integration: 'rain' },
   }])
   equal(pageOf(await rowsOf(admin, line))?.list.map((c) => c.eid), [rain])
   let pressed = await press(admin, { do: 'disconnect', connection: rain })
@@ -1511,7 +1511,6 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
           connection: {
             owner: home.eid,
             integration: 'weather',
-            status: 'connected',
           },
         }],
       })

@@ -1,26 +1,41 @@
 // A connection's public face, shared by browser and terminal: its integration,
-// account and status, followed by the apps whose uses links the host holds.
+// account and how it stands (./answers.ts), followed by the apps whose uses
+// links the host holds.
 import { parse } from '@yaks/query/core'
 import { define, type H, type Registry, type RenderContext } from '@yaks/render'
 import type { Shown } from '@yaks/render/views'
 import { integrationEid } from './identity.ts'
+import { standing } from './answers.ts'
 import type { Bundle } from '@yaks/render'
 
-type Connection = { integration: string; account?: string; status: string }
+type Connection = { integration: string; account?: string }
 let connection = (b: Bundle) => b.connection as Connection
 let needs = (b: Bundle) => [integrationEid(connection(b).integration)]
-let match = parse('.connection .connection.integration .connection.status')
+// Every connection wears its secret's name, which also outranks the secret's
+// own views.
+let match = parse('.connection .connection.integration .secret.name')
+
+let words = {
+  connected: 'Connected',
+  connecting: 'Connecting…',
+  untried: 'Not Tried Yet',
+  unconnected: 'Not Connected',
+}
 
 let title = <Node>(b: Bundle, h: H<Node>, ctx: RenderContext<Node>): Node => {
   let s = ctx as RenderContext<Node> & Shown<Node>
   let c = connection(b)
   let integration = s.get?.(integrationEid(c.integration))?.integration as
-    | { title?: string }
+    | { title?: string; check?: string; userinfo?: string }
     | undefined
   return h(
     'span',
     null,
-    [integration?.title || c.integration, c.account, c.status]
+    [
+      integration?.title || c.integration,
+      c.account,
+      words[standing(b, integration).state],
+    ]
       .filter(Boolean).join(' · '),
   )
 }

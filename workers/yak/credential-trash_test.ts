@@ -22,7 +22,7 @@ let setup = async (refused = false) => {
   let space = { eid: 'space', slug: 'ada' } as Space
   let row = (eid: string, owner = 'space'): Bundle => ({
     entity: { eid },
-    connection: { owner, integration: 'Weather', status: 'connected' },
+    connection: { owner, integration: 'Weather' },
     secret: { name: eid, value: `secret:${eid}` },
   })
   let live = [row('live'), row('moved', 'other')]
@@ -153,7 +153,6 @@ past.push({
     connection: {
       owner: 'space',
       integration: 'Before sign-in',
-      status: 'needed',
     },
     secret: { name: 'gone' },
   }],
@@ -207,7 +206,11 @@ test('credential ownership is recovered beyond the first twenty archived transac
     paged.space,
     'person',
   )
-  assertEquals(found.map((one) => one.eid).sort(), ['gone', 'live', 'personal'])
+  assertEquals(found.map((one) => one.eid).sort(), [
+    'gone',
+    'live',
+    'personal',
+  ])
   assertEquals(found.find((one) => one.eid == 'gone')?.integration, 'Newest')
   assertEquals(pages.length, 3)
   assert(

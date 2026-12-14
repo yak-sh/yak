@@ -86,6 +86,7 @@ import {
   fieldsOf,
   find,
   type Given,
+  holds,
   INTEGRATION,
   type Integration,
   integrationEid,
@@ -110,12 +111,12 @@ import {
   PUBLISHED,
   type Read,
   recall,
+  REFUSED,
   set,
   settle,
   signsInWith,
   standIn,
   standing,
-  type Status,
   USES,
   using,
   visitorPolicy,
@@ -283,8 +284,7 @@ export let ctxOf = (
 // integration: a needed one counts once it is given.
 let holding = (rows: Bundle[], owner: string) =>
   rows.filter((b) =>
-    b[CONNECTION] && comp(b, CONNECTION).owner == owner &&
-    comp(b, CONNECTION).status != 'needed'
+    b[CONNECTION] && comp(b, CONNECTION).owner == owner && holds(b)
   ).length
 
 // How many connections `space` holds with a key or a grant.
@@ -293,7 +293,9 @@ let heldBy = async (
   space: string,
 ): Promise<number> =>
   holding(
-    await readOf(env)(line`.${CONNECTION}.owner=${space}&.${CONNECTION}`),
+    await readOf(env)(
+      line`.${CONNECTION}.owner=${space}&.${CONNECTION}&?${SECRET}`,
+    ),
     space,
   )
 
@@ -328,7 +330,7 @@ export let settling = async (
     read(line`.${CONNECTION}.owner=${held}${sub(only)}${sub(named)}&*`)
   let needed = held.length
     ? (await Promise.all([
-      due(line`&.${CONNECTION}.status=needed`),
+      due(line`&!${SECRET}.value`),
       due(line`&.reconnecting`),
       due(line`&.${APPROVING}`),
     ])).flat()
@@ -351,8 +353,7 @@ let settled = async (
   let c = ctxOf(env)
   let needed = rows.filter((b) =>
     b[CONNECTION] &&
-    (comp(b, CONNECTION).status == 'needed' || b.reconnecting ||
-      b[APPROVING])
+    (!holds(b) || b.reconnecting || b[APPROVING])
   )
   let made = await Promise.all(needed.map(async (b) => {
     let i = await named(integrationOf(b))
@@ -361,7 +362,9 @@ let settled = async (
       let out = await settle(c, b.entity.eid)
       let held = out.find((o) => APPROVING in o)
       if (held) {
-        if (held[APPROVING]) await askApprover(env, b, i, comp(held, APPROVING))
+        if (held[APPROVING]) {
+          await askApprover(env, b, i, comp(held, APPROVING))
+        }
         return 1
       }
       if (!out.length) return 0
@@ -769,7 +772,9 @@ export let connectionsOf = async (
     : undefined
   configured?.catch(() => {})
   let offered = async (i: Integration) => {
-    if (taken.has(i.name) || i.testing && !enable.includes(i.name)) return false
+    if (taken.has(i.name) || i.testing && !enable.includes(i.name)) {
+      return false
+    }
     if (connectable(i) || !vault) return connectable(i)
     if (!(await configured)?.integrations.has(i.name)) return false
     return !i.chat_grant || !!await signsInWith(vault, read, i)
@@ -887,7 +892,7 @@ export let connectionsOf = async (
         face,
         own: c.owner == person,
         each: to.some((l) => comp(l, USES).each),
-        status: (c.status ?? 'needed') as Status,
+        held: holds(b),
         standing: standing(b, i),
         account: String(c.account ?? ''),
         title: String(c.title ?? ''),
@@ -899,7 +904,7 @@ export let connectionsOf = async (
         listed: !!i?.built ||
           listed.has(integrationEid(String(c.integration))),
         scopes: strs(c.scopes).length ? strs(c.scopes) : i?.scopes ?? [],
-        lacking: i && c.status == 'connected' ? lacking(i, strs(c.scopes)) : [],
+        lacking: i && holds(b) ? lacking(i, strs(c.scopes)) : [],
         apps: to.map((link) => usingOf(link, i)),
         binding: bindingOf(String(c.integration)),
         available: (c.owner == here.eid ? available : [])
@@ -917,12 +922,12 @@ export let connectionsOf = async (
         mailbox: box?.connection == b.entity.eid
           ? {
             address: box.address,
-            ready: mailboxReady(box, c),
+            ready: mailboxReady(box, b),
             app: named.get(box.app) ?? '',
           }
           : null,
         mailable: c.owner == here.eid && c.integration == GMAIL &&
-          c.status == 'connected' && !!c.account,
+          holds(b) && !b[REFUSED] && !!c.account,
       }
     }),
   )
@@ -1121,9 +1126,9 @@ export let lending = async (
 // sealed it. Do not replace a working loan when sealing was given up on.
 let ready = async (env: Env, connection: string) => {
   let [b] = await readOf(env)(
-    line`.entity.eid=${connection}&.${CONNECTION}&?failed&?exception&?content&?${PROVISIONAL}`,
+    line`.entity.eid=${connection}&.${CONNECTION}&?${SECRET}&?failed&?exception&?content&?${PROVISIONAL}`,
   )
-  if (!b || comp(b, CONNECTION).status != 'connected') {
+  if (!holds(b)) {
     throw new Error('The connection was not saved.')
   }
   let why = comp(b, 'failed').reason ??
@@ -1381,9 +1386,21 @@ export let addingAt = (env: Env, space: string, i: Integration) =>
     i.testing ? [i.name] : [],
   )
 
+// The connections of `owners` among `held`, in their order, and for each
+// owner one its service has not refused before one it has.
+let ranked = (held: Bundle[], owners: string[]) =>
+  held
+    .filter((b) => owners.includes(String(comp(b, CONNECTION).owner)))
+    .sort((a, b) =>
+      owners.indexOf(String(comp(a, CONNECTION).owner)) -
+        owners.indexOf(String(comp(b, CONNECTION).owner)) ||
+      Number(!!a[REFUSED]) - Number(!!b[REFUSED])
+    )
+
 /** A person's own connected connection through each integration, held for
  * them by an agent working in `space` (the Operator), by the integration's
- * name: theirs, or else that space's when they own it. One read of every
+ * name: theirs, or else that space's when they own it, one its service has
+ * not refused first. One read of every
  * connection both owners hold, which a request asks once (lib/hops.ts
  * `recall`). */
 export let ownConnections = async (
@@ -1397,24 +1414,21 @@ export let ownConnections = async (
       line`.${CONNECTION}.owner=${[
         ctx.person,
         space.eid,
-      ]}&.${CONNECTION}.status=${'connected'}&*`,
+      ]}&.${SECRET}.value&*`,
     ),
   ])
   let owners = role == 'owner' ? [ctx.person, space.eid] : [ctx.person]
   let first = new Map<string, Bundle>()
-  for (let owner of owners) {
-    for (let b of rows) {
-      let c = comp(b, CONNECTION)
-      let name = String(c.integration)
-      if (c.owner == owner && !first.has(name)) first.set(name, b)
-    }
+  for (let b of ranked(rows, owners)) {
+    let name = String(comp(b, CONNECTION).integration)
+    if (!first.has(name)) first.set(name, b)
   }
   return first
 }
 
 /** A person's own connected connection through `integration`, held for them by
  * an agent working in `space` (the Operator): theirs, or else that space's when
- * they own it. */
+ * they own it, one its service has not refused first. */
 export let ownConnection = async (
   env: Env,
   ctx: Pick<Asking, 'person' | 'dir'>,
@@ -1428,15 +1442,11 @@ export let ownConnection = async (
     meta(env).query(
       line`.${CONNECTION}.owner=${
         [ctx.person, space.eid].filter(Boolean)
-      }&.${CONNECTION}.integration=${integration}&.${CONNECTION}.status=connected&*`,
+      }&.${CONNECTION}.integration=${integration}&.${SECRET}.value&*`,
     ),
   ])
   let owners = role == 'owner' ? [ctx.person, space.eid] : [ctx.person]
-  for (let owner of owners) {
-    let b = held.find((b) => comp(b, CONNECTION).owner == owner)
-    if (b) return b
-  }
-  return undefined
+  return ranked(held, owners)[0]
 }
 
 // A chat integration is heard on as soon as it is connected (chat.ts): by
@@ -1960,8 +1970,7 @@ export let finishConnection = async (env: Env, saved: Bundle[], app?: {
   eid: string
   binding?: string
 }) => {
-  let eid = saved.find((b) => comp(b, CONNECTION).status == 'connected')?.entity
-    .eid
+  let eid = saved.find((b) => b[CONNECTION] && holds(b))?.entity.eid
   if (!eid) throw new Error('The service did not return a connected account.')
   await ready(env, eid)
   if (app) await attached(env, app.who, app.space, app.eid, eid, app.binding)
@@ -2279,7 +2288,9 @@ let approving = async (req: Request, env: Env): Promise<Response> => {
     })
   }
   if (chose == 'connect') {
-    if (!(await approve(c, asked.connection, asked.id)).length) return nothing()
+    if (!(await approve(c, asked.connection, asked.id)).length) {
+      return nothing()
+    }
     await ready(env, asked.connection)
     await rebound(env, await usersOf(env, asked.connection))
     return page(env, {
@@ -2327,10 +2338,7 @@ export let linkOwn = async (
   }
   let [begun] = (await c.graph.read(
     line`.${CONNECTION}.owner=${who.person}&*`,
-  )).filter((b) =>
-    comp(b, CONNECTION).integration == integration &&
-    comp(b, CONNECTION).status == 'needed'
-  )
+  )).filter((b) => comp(b, CONNECTION).integration == integration && !holds(b))
   let eid = begun?.entity.eid ??
     (await c.graph.apply(
       await need(c.graph.read, { owner: who.person, integration }),
@@ -2389,7 +2397,8 @@ export let own: Answer = async (
       face: await faceOf(integration, i, await instructionsOf(env, i)),
       keyed: keyed(i),
       on: !keyed(i) || vaulted(env),
-      status: (comp(mine, CONNECTION).status ?? 'needed') as Status,
+      held: holds(mine),
+      refused: !!mine?.[REFUSED],
       back,
       ...said,
     }, env)

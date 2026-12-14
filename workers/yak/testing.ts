@@ -1,4 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { secretEid } from '@yaks/secrets'
+import type { D1Like } from '@yaks/d1'
+import { d1 } from '../../packages/d1/testing.ts'
 import { type Clock, system } from '@yaks/fp'
 import { durable } from './store-state-probe.ts'
 export { durable } from './store-state-probe.ts'
@@ -26,6 +29,28 @@ let vectors = { model: MODEL, dimensions: DIM }
 export let embeds = <A extends Parameters<typeof workersAi.embeds>[0]>(a: A) =>
   workersAi.embeds(a, vectors)
 export let ai = (script: workersAi.Turn[]) => workersAi.ai(script, vectors)
+
+/** A connection holding a credential, as a fixture writes one: `connection`,
+ * and its secret with a value (@yaks/connections `holds`). The secret's name
+ * is its identity, so the eid is derived from it (`heldEid`). */
+export let heldConnection = (
+  connection: Record<string, unknown>,
+  name = `connection:${crypto.randomUUID()}`,
+) => ({
+  entity: { eid: secretEid(name) },
+  connection,
+  secret: { name, value: 'fixture credential' },
+})
+
+/** The eid of the connection `heldConnection` writes under `name`. */
+export let heldEid = (name: string) => secretEid(name)
+
+/** A vault for a platform whose tests keep credentials (`heldConnection`):
+ * its database and key, as `platform`'s vars. */
+export let vaulted = (): Partial<Env> => ({
+  VAULT: d1() as unknown as D1Like,
+  VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
+})
 
 // The platform in memory: the kernel's own bindings, stood up under Deno so a
 // test can drive the code that runs in production with nothing stubbed between

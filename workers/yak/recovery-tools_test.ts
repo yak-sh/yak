@@ -317,7 +317,6 @@ test('directory query retries read the requested release, person and service fie
     connection: {
       owner: them.person,
       integration: `app-${app}`,
-      status: 'connected',
       scopes: ['quote'],
     },
   }])
@@ -373,7 +372,10 @@ test('querying a refusal report by call or connector session gives a retry for i
   equal(byCall.map((r) => [r.entity.eid, r.tool_refusal]), [
     [occurrencesOf[0].entity.eid, { source }],
   ])
-  let { rows: visible } = await directoryRetry(`${filter}&._privacy`, 'send q:')
+  let { rows: visible } = await directoryRetry(
+    `${filter}&._privacy`,
+    'send q:',
+  )
   equal(visible.map((r) => r.entity.eid).sort(), expected)
   let { tools } = await admin.call('tools/list')
   let { description } = tools.find((t: { name: string }) =>
@@ -734,7 +736,9 @@ test('graph_query returns a runnable correction for a misspelled projected prope
   ) as Error
   let retry = /Try q: ("[^"]+")/.exec(message)?.[1]
   ok(retry, message)
-  equal((await ask(JSON.parse(retry!))).rows.map((row) => row.doc), [recipeDoc])
+  equal((await ask(JSON.parse(retry!))).rows.map((row) => row.doc), [
+    recipeDoc,
+  ])
 })
 
 test('graph_query reads a standalone handle within its app and filters', async () => {

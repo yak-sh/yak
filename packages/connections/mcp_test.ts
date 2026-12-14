@@ -14,6 +14,7 @@ import {
   connect,
   connectionsDoc,
   disconnect,
+  holds,
   install,
   known,
   opens,
@@ -426,9 +427,12 @@ test('MCP OAuth asks for the current person to sign in once and revoked grants n
   assertEquals(registrations, 1)
   assertEquals(f.calls.filter((c) => c.method == 'tools/call'), [])
   let [now] = await host.graph.read(
-    line`.entity.eid=${held.entity.eid}&.connection`,
+    line`.entity.eid=${held.entity.eid}&.connection&*`,
   )
-  assertEquals((now.connection as { status: string }).status, 'broken')
+  assertEquals(
+    (now.refused as { reason: string }).reason,
+    'The server asked for its sign-in again.',
+  )
   await disconnect(host, held.entity.eid)
   let stranger = remoteCommands(other, host, { fetch: fetcher })
   assertEquals(await stranger.list(), [])
@@ -476,10 +480,8 @@ for (
     let name = `mcp:${made.server}`
     assertEquals((await known(host.graph.read, name))?.token, undefined)
     assertEquals(
-      ((await pick(host.graph.read, person, name))?.connection as {
-        status: string
-      }).status,
-      'needed',
+      holds(await pick(host.graph.read, person, name)),
+      false,
     )
     await remote.give(made.server, 'k-1')
     assertEquals((await remote.list()).map((c) => c.name), ['publish_mockup'])

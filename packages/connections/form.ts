@@ -104,16 +104,20 @@ export let givenOf = (
 /** A connection a person is asked to paste a key for, as a live page draws
  * it: what it is for, how to get the key (`howTo`, drawn by the host), the
  * box, anything the host adds under it (`children`), and what came of
- * saving. A connection whose last key the service refused (`broken`) asks
- * again; once connected, only what came of saving stays, and no box. `save`
+ * saving. A connection whose key the service refused (`refused`, its reason)
+ * asks again; once it holds one (`held`) the service has not refused, only
+ * what came of saving stays, and no box. `save`
  * keeps what was given and resolves once the write is answered; what the page
  * says after is its own. */
 export let KeyForm = (
-  { id, title, fields, status, howTo, save, children }: {
+  { id, title, fields, held, refused, howTo, save, children }: {
     id: string
     title: Kids
     fields: Field[]
-    status: string
+    /** whether the connection holds a key (@yaks/connections `holds`) */
+    held: boolean
+    /** the service's reason, where it refused the key held */
+    refused?: string
     howTo?: Kids
     save: (given: Pasted) => Promise<unknown>
     /** more the host draws inside the form, under the box */
@@ -122,7 +126,7 @@ export let KeyForm = (
 ): JSX.Element | null => {
   let [said, say] = useState('')
   let [busy, setBusy] = useState(false)
-  let connected = status == 'connected'
+  let connected = held && refused == null
   if (connected && !said) return null
   let submit = async (ev: Event) => {
     ev.preventDefault()
@@ -154,11 +158,17 @@ export let KeyForm = (
       h(
         Section.Note,
         {},
-        connected ? 'connected' : status == 'broken' ? 'refused' : 'needed',
+        connected ? 'connected' : refused != null ? 'refused' : 'needed',
       ),
     ),
-    status == 'broken'
-      ? h(Section.Sub, {}, 'The service refused the last key. Paste a new one.')
+    refused != null
+      ? h(
+        Section.Sub,
+        {},
+        `The service refused the last key${
+          refused ? `: ${refused.replace(/\.$/, '')}` : ''
+        }. Paste a new one.`,
+      )
       : null,
     connected ? null : howTo,
     connected ? null : h(

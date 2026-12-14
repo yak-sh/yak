@@ -27,11 +27,14 @@ import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
 import {
   ai,
+  heldConnection,
+  heldEid,
   modelPage,
   platform,
   preparedPlatform,
   state,
   type Turn,
+  vaulted,
 } from './testing.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { clock, test, until } from '@yaks/testing'
@@ -560,7 +563,9 @@ test('speculative wakes share a space window, and owed work still gets its wake'
           wakes.push(String(id))
           return Promise.resolve(new Response(null, { status: 204 }))
         }
-        return Promise.resolve(new Response('ok', { headers: { [OWED]: '1' } }))
+        return Promise.resolve(
+          new Response('ok', { headers: { [OWED]: '1' } }),
+        )
       },
     }),
   }
@@ -895,18 +900,14 @@ let roomed = async (
     at?: string
   }[],
 ) => {
-  let connection = crypto.randomUUID()
+  let name = `connection:${crypto.randomUUID()}`
+  let connection = heldEid(name)
   await meta(o.env).apply([
     registration('discord', { id: 'app', secret: 's', bot: 'BOT' }),
-    {
-      entity: { eid: connection },
-      connection: {
-        integration: 'discord',
-        owner: o.space.eid,
-        account: SERVER,
-        status: 'connected',
-      },
-    },
+    heldConnection(
+      { integration: 'discord', owner: o.space.eid, account: SERVER },
+      name,
+    ),
   ], KERNEL)
   let store = await operatorStore(o.ctx.storage)
   let messages = () =>
@@ -996,10 +997,7 @@ let roomed = async (
       ),
   }
 }
-let VAULTED = {
-  VAULT: d1() as unknown as D1Like,
-  VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
-}
+let VAULTED = vaulted()
 
 // These cases check the Builder's chat behavior. The directory serves the
 // same graph operations in RAM, and the Builder keeps its own SQLite store.
@@ -1569,18 +1567,16 @@ test("a member's own earlier messages in a room are theirs, and anyone else's ar
 // `more.edited`, of the message said last).
 let hearing = async (o: Awaited<ReturnType<typeof seeded>>) => {
   o.bound()
-  let connection = crypto.randomUUID()
+  let name = `connection:${crypto.randomUUID()}`
+  let connection = heldEid(name)
   let [SERVER, BARN, ELSEWHERE] = ['81384788765712384', '1310777', '1310888']
   await dirOf(o.env).apply({
-    entities: [{
-      entity: { eid: connection },
-      connection: {
-        integration: 'discord',
-        owner: o.space.eid,
-        account: SERVER,
-        status: 'connected',
-      },
-    }],
+    entities: [
+      heldConnection(
+        { integration: 'discord', owner: o.space.eid, account: SERVER },
+        name,
+      ),
+    ],
   }, { 'x-yak-kernel': '1' })
   // Chosen on the Operator's settings page, as its owner.
   let choose = async (room: string) => {
@@ -1626,7 +1622,10 @@ let hearing = async (o: Awaited<ReturnType<typeof seeded>>) => {
 // Unaddressed words in any other room are not its, nor once the choice is
 // taken back.
 test('in the room a space chose, the Operator hears everyone and answers only what is for it', async () => {
-  let o = await seeded([{ text: 'It opens at nine.' }, { text: PASS }])
+  let o = await seeded(
+    [{ text: 'It opens at nine.' }, { text: PASS }],
+    VAULTED,
+  )
   o.bound()
   let { connection, BARN, ELSEWHERE, choose, say } = await hearing(o)
   await say(BARN, 'Ann', 'does anyone know when the barn opens?')
@@ -1666,7 +1665,10 @@ test('in the room a space chose, the Operator hears everyone and answers only wh
 // message it took but did not answer (operator-channels.ts `chatHeard`): it
 // answers once, and never a message it answered already.
 test('in a room heard in full, an edit that adds a mention to a message it passed is answered once', async () => {
-  let o = await seeded([{ text: PASS }, { text: 'Bo is.' }, { text: 'Nine.' }])
+  let o = await seeded(
+    [{ text: PASS }, { text: 'Bo is.' }, { text: 'Nine.' }],
+    VAULTED,
+  )
   let { connection, BARN, say } = await hearing(o)
   let mention = { addressed: 'mention' as const, edited: true }
   await say(BARN, 'Ann', 'who is bringing pie?')
@@ -1688,7 +1690,7 @@ test('in a room heard in full, an edit that adds a mention to a message it passe
 // its name typed without a mention is said to it, as a mention is, and
 // answered; words that only contain it inside another word are not.
 test('in a room it does not hear, a message naming the Operator by name is answered', async () => {
-  let o = await seeded([{ text: 'Joining now.' }])
+  let o = await seeded([{ text: 'Joining now.' }], VAULTED)
   let { connection, ELSEWHERE, say } = await hearing(o)
   let name = o.space.operator
   await say(ELSEWHERE, 'Ann', `${name.toLowerCase()}s are hot`)
@@ -1712,33 +1714,26 @@ test("in a room heard in full, a member's words keep that member's tools, and a 
     { calls: [{ name: 'member_add', arguments: { email: 'jo@x.example' } }] },
     { text: 'Added.' },
     { text: PASS },
-  ], { MAIL: { send: () => Promise.resolve({ messageId: 'sent' }) } })
+  ], {
+    ...VAULTED,
+    MAIL: { send: () => Promise.resolve({ messageId: 'sent' }) },
+  })
   o.bound()
-  let [connection, SERVER, BARN] = [
-    crypto.randomUUID(),
-    '81384788765712384',
-    '1310777',
-  ]
+  let name = `connection:${crypto.randomUUID()}`
+  let [SERVER, BARN] = ['81384788765712384', '1310777']
   await meta(o.env).apply([
     {
-      entity: { eid: connection },
-      connection: {
-        integration: 'discord',
-        owner: o.space.eid,
-        account: SERVER,
-        status: 'connected',
-      },
+      ...heldConnection(
+        { integration: 'discord', owner: o.space.eid, account: SERVER },
+        name,
+      ),
       chat_hears: { room: roomEid('discord', BARN), server: SERVER, id: BARN },
     },
-    {
-      entity: { eid: crypto.randomUUID() },
-      connection: {
-        integration: 'discord-account',
-        owner: ADA,
-        account: 'ann-id',
-        status: 'connected',
-      },
-    },
+    heldConnection({
+      integration: 'discord-account',
+      owner: ADA,
+      account: 'ann-id',
+    }),
   ], KERNEL)
   let n = 0
   let say = async (id: string, name: string, text: string) => {
@@ -1838,15 +1833,13 @@ test("a voice room's stream reaches its call under a guest who holds no seat", a
 // her, and its way to ask the Operator as whoever spoke last.
 let voiced = async (o: Awaited<ReturnType<typeof seeded>>) => {
   let r = await roomed(o, [])
-  await meta(o.env).apply([{
-    entity: { eid: crypto.randomUUID() },
-    connection: {
+  await meta(o.env).apply([
+    heldConnection({
       integration: 'discord-account',
       owner: ADA,
       account: 'ann',
-      status: 'connected',
-    },
-  }], KERNEL)
+    }),
+  ], KERNEL)
   let room = {
     via: 'discord',
     connection: r.connection,

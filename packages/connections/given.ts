@@ -8,9 +8,9 @@
 // there is the host's. A grant refreshed behind a connection that works is
 // sealed the same way, and is not checked again.
 //
-// A key the service refuses is the person's to give again: the connection is
-// marked `broken`, so the task's paste box shows once more, and the run ends
-// without failing. A keeper that cannot keep it fails the run, which the pool
+// A key the service refuses is the person's to give again: the check marks the
+// connection `refused`, so the task's paste box shows once more, and the run
+// ends without failing. A keeper that cannot keep it fails the run, which the pool
 // retries and reports, and the task stays open.
 
 import type { Handler } from '@yaks/effects'
@@ -20,7 +20,7 @@ import { line } from '@yaks/query'
 import { reveal, type Vault } from '@yaks/secrets'
 import { type Ctx, probe } from './connections.ts'
 import { keyed, known } from './integrations.ts'
-import { unheard } from './answers.ts'
+import { holds, unheard } from './answers.ts'
 import { ANSWERED, ASKS, CONNECTION, REFUSED } from './identity.ts'
 
 /** What it needs of the host: its graph, its vault, and the keepers it lends. */
@@ -43,12 +43,13 @@ let keeperOf = (host: Host, place: Place): Keeper => {
   return keeper
 }
 
-/** Whether the service takes the credential, by the integration's check; one
- * with no check is taken as given. */
+/** Whether the service takes the credential just given, by the integration's
+ * check; one with no check is taken as given. */
 let works = async (host: Host, eid: Eid): Promise<boolean> => {
   let res = await probe(
     { graph: host.graph, vault: host.vault, fetch: host.fetch },
     eid,
+    true,
   )
   if (!res || res.ok) return true
   if (res.status == 401 || res.status == 403) return false
@@ -61,7 +62,7 @@ export let given = (host: Host): Handler => async (event, _tx, write) => {
   let read = host.graph.read
   let [b] = await read(line`.entity.eid=${eid}&.${CONNECTION}&*`)
   let c = comp(b, CONNECTION)
-  if (c.status != 'connected') return
+  if (!holds(b)) return
   let keep = (c.keep ?? []) as Place[]
   let asks = await read(line`.edge.to=${eid}&.${ASKS}&.edge`)
   let i = await known(read, String(c.integration))
@@ -72,10 +73,7 @@ export let given = (host: Host): Handler => async (event, _tx, write) => {
     let shed = unheard(b)
     if (shed) await write([shed])
   }
-  if (!await works(host, eid)) {
-    await write([{ entity: { eid }, [CONNECTION]: { status: 'broken' } }])
-    return
-  }
+  if (!await works(host, eid)) return
   if (keep.length) {
     let name = String(comp(b, 'secret').name)
     let value = await reveal(host.vault, name, { env: () => undefined })

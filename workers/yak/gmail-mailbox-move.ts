@@ -2,7 +2,12 @@
 // `gmail-mailbox` integration is gone, and each connection made through it
 // moves onto `gmail`, or onto the space's Gmail connection already connected as
 // the address its mailbox chose.
-import { CONNECTION, INTEGRATION, integrationEid } from '@yaks/connections'
+import {
+  CONNECTION,
+  holds,
+  INTEGRATION,
+  integrationEid,
+} from '@yaks/connections'
 import type { Bundle, Comp } from '@yaks/graph'
 import { GMAIL } from '@yaks/mail/gmail'
 import { type Line, line } from '@yaks/query'
@@ -33,10 +38,7 @@ export let gmailMailboxMove = (
         String(c.owner)
       }&.${CONNECTION}.integration=${GMAIL}&*`,
     ).filter((b) => connectionOf(b).account == address)
-      .toSorted((a, b) =>
-        +(connectionOf(b).status == 'connected') -
-        +(connectionOf(a).status == 'connected')
-      )
+      .toSorted((a, b) => +holds(b) - +holds(a))
     : []
   return same
     ? [

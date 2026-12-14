@@ -11,6 +11,7 @@ import { registration } from '@yaks/connections'
 import { line } from '@yaks/query'
 import { d1 } from '../../packages/d1/testing.ts'
 import { platform, signedInAs } from './testing.ts'
+import { holds } from '@yaks/connections'
 import { directoryOf } from './directory.ts'
 import {
   CALLBACK,
@@ -89,10 +90,9 @@ let back = async (went: Response, who: typeof me, person: string) => {
 // Each person's Discord accounts, as [account, title].
 let linked = async (person: string) =>
   (await ctxOf(env).graph.read(line`.connection.owner=${person}&*`))
+    .filter((b) => holds(b))
     .map((b) => b.connection as Record<string, string>)
-    .filter((c) =>
-      c.integration == 'discord-account' && c.status == 'connected'
-    )
+    .filter((c) => c.integration == 'discord-account')
     .map((c) => [c.account, c.title])
 
 let addServer = async () => {

@@ -8,27 +8,31 @@ import { render } from '@yaks/react/draw'
 import { stage } from '../react/test-dom.ts'
 import { KeyForm, type Pasted } from './form.ts'
 
-let drawn = (status: string) => {
+type Stands = { held: boolean; refused?: string }
+let needed: Stands = { held: false }
+let connected: Stands = { held: true }
+
+let drawn = (stands: Stands) => {
   let { root, free } = stage()
   cleanup(free)
   let saved: Pasted[] = []
-  let draw = (status: string) =>
+  let draw = (stands: Stands) =>
     render(
       h(KeyForm, {
         id: 'c',
         title: 'Key for Cloudflare',
         fields: [{ name: 'key', label: 'Key' }],
-        status,
+        ...stands,
         save: (given) => (saved.push(given), Promise.resolve()),
       }),
       root,
     )
-  draw(status)
+  draw(stands)
   return { root, saved, draw }
 }
 
-let submitted = async (status: string, key: string) => {
-  let drawing = drawn(status)
+let submitted = async (stands: Stands, key: string) => {
+  let drawing = drawn(stands)
   let { root, saved } = drawing
   root.querySelector('input')!.value = key
   let form = root.querySelector('form')!
@@ -46,18 +50,18 @@ let submitted = async (status: string, key: string) => {
 
 test('a needed key is pasted into a masked box and handed to save', async () => {
   assertEquals(
-    drawn('needed').root.querySelector('input')!.getAttribute('type'),
+    drawn(needed).root.querySelector('input')!.getAttribute('type'),
     'password',
   )
-  assertEquals((await submitted('needed', 'cfut_live')).saved, [{
+  assertEquals((await submitted(needed, 'cfut_live')).saved, [{
     key: 'cfut_live',
   }])
 })
 
 test('a saved key, once connected, says so and offers no box', async () => {
-  let { root, draw } = await submitted('needed', 'cfut_live')
+  let { root, draw } = await submitted(needed, 'cfut_live')
   await until(() => root.textContent!.includes('Saved.'), { label: 'said' })
-  draw('connected')
+  draw(connected)
   assertEquals(root.querySelector('input'), null)
   assertEquals(root.textContent!.includes('connected'), true)
   assertEquals(root.textContent!.includes('Saved.'), true)
@@ -65,8 +69,9 @@ test('a saved key, once connected, says so and offers no box', async () => {
 
 test('a refused key is asked for again, and a connected one asks nothing', () => {
   assertEquals(
-    drawn('broken').root.textContent?.includes('refused the last key'),
+    drawn({ held: true, refused: 'Invalid token.' }).root.textContent
+      ?.includes('refused the last key: Invalid token. Paste'),
     true,
   )
-  assertEquals(drawn('connected').root.innerHTML, '')
+  assertEquals(drawn(connected).root.innerHTML, '')
 })

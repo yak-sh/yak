@@ -1020,7 +1020,7 @@ test('an installed app is the installer own copy, data and all', async () => {
     assertEquals(await asked(), [ballots])
     assertStringIncludes(
       await hers.tool('connection_list', {}),
-      ': needed; tally reads it as env.BALLOTS (a sentinel)',
+      ': unconnected; tally reads it as env.BALLOTS (a sentinel)',
     )
 
     // The code came; the data did not. Her store is empty and her page is

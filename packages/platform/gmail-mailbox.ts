@@ -3,6 +3,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { GMAIL, type GmailCursor } from '@yaks/mail/gmail'
 import { line } from '@yaks/query'
+import { holds } from '@yaks/connections/answers'
 import { idOf } from './listing.ts'
 
 export let GMAIL_POLL = 'gmail_poll'
@@ -36,7 +37,6 @@ export let gmailMailboxOf = (b?: Bundle): GmailMailbox | undefined => {
 type Held = {
   owner?: unknown
   integration?: unknown
-  status?: unknown
   account?: unknown
 }
 
@@ -45,10 +45,14 @@ type Held = {
 export let mailboxBelongs = (box: GmailMailbox, c: Held): boolean =>
   c.owner == box.space && c.integration == GMAIL
 
-/** Whether a connection is connected as the address the mailbox chose: only
- * then does it send and receive as the space's mailbox. */
-export let mailboxReady = (box: GmailMailbox, c: Held): boolean =>
-  mailboxBelongs(box, c) && c.status == 'connected' && c.account == box.address
+/** Whether a connection, read with its secret and marks, is connected as the
+ * address the mailbox chose, holding a grant Google has not refused: only then
+ * does it send and receive as the space's mailbox. */
+export let mailboxReady = (box: GmailMailbox, b: Bundle): boolean => {
+  let c = (b.connection ?? {}) as Held
+  return mailboxBelongs(box, c) && holds(b) && !b.refused &&
+    c.account == box.address
+}
 
 export let gmailCursorOf = (b?: Bundle) =>
   b?.gmail_cursor as GmailCursor | undefined

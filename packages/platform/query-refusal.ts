@@ -113,7 +113,7 @@ export let queryProperty = (
       message:
         'App service grants are connection rows. Read the connection by its eid with .fields=connection. ' +
         'If the eid names the service app, find its grants with ' +
-        `.connection.integration=${service}&.fields=connection.status,connection.scopes.`,
+        `.connection.integration=${service}&.fields=connection.scopes. A grant connects the operations its scopes name.`,
     }
   }
   if (
@@ -271,7 +271,10 @@ export let queryRefusal = async (
   ) {
     let space = equality(line, 'space.slug')
     if (space) {
-      let app = stringify({ ...space, path: ['app', 'space', 'space', 'slug'] })
+      let app = stringify({
+        ...space,
+        path: ['app', 'space', 'space', 'slug'],
+      })
       let retry = `${app}&.fields=app.slug,app.access&.limit=20`
       return {
         ...explain(

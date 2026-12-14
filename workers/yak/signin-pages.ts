@@ -6,7 +6,7 @@
 import { Button, Card, Field, Form, Loading, Rows } from '@yaks/ui/parts'
 import { SENT } from '@yaks/ux/sending'
 import { createElement as h, Fragment } from 'react'
-import type { Face, Shown } from '@yaks/platform/connections-page'
+import type { Face } from '@yaks/platform/connections-page'
 import { tile } from './render/mod.ts'
 import { Sky } from '@yaks/platform/home/sky'
 import { Idle } from '@yaks/platform/mascot'
@@ -754,7 +754,10 @@ export let askConnect = (at: {
   keyed: boolean
   /** whether a key can be kept here at all */
   on: boolean
-  status: Shown['status']
+  /** whether this person's connection holds a credential */
+  held: boolean
+  /** whether its service refused the credential it holds */
+  refused: boolean
   /** the app's own address, to go back to */
   back: string
   say?: string
@@ -772,9 +775,9 @@ export let askConnect = (at: {
       null,
       heading(at.face.title, {
         mark: logo(at.face, env),
-        status: at.status == 'needed'
+        status: !at.held
           ? null
-          : at.status == 'broken'
+          : at.refused
           ? status('Yours needs reconnecting', 'negative')
           : status('Yours is connected', 'positive'),
         actions: at.on && !at.keyed
@@ -783,13 +786,13 @@ export let askConnect = (at: {
             { method: 'post' },
             signingIn(
               at.face,
-              at.status == 'needed' ? 'Connect' : 'Connect again',
+              at.held ? 'Connect again' : 'Connect',
             ),
           )
           : null,
       }),
       about(at.face),
-      howTo(at.face, at.status != 'connected'),
+      howTo(at.face, !at.held || at.refused),
       said(at.say, at.no),
       !at.on
         ? h(Card.Sub, null, 'Saving connection keys is currently unavailable.')

@@ -2059,7 +2059,8 @@ app_secret_list:
   description: >-
     The names the app's worker reads as env.NAME from a connected key.
     Values are never returned, by this tool or any other. connection_list
-    says the same with each connection's service and status. Documentation:
+    says the same with each connection's service and how it stands.
+    Documentation:
     https://yaks.app/docs/code.
 app_secret_remove:
   title: Remove a worker secret

@@ -79,7 +79,7 @@ export let serviceAuthority = async (
     eid: a.connection,
   })
   let c = held?.source.connection as Comp | undefined
-  return !!c && c.status == 'connected' &&
+  return !!c &&
     c.integration == serviceName(a.service) && Array.isArray(c.scopes) &&
     c.scopes.includes(a.operation)
 }
@@ -99,16 +99,9 @@ export let grantService = async (
   }
   return [{
     entity: { eid: a.connection },
-    connection: {
-      scopes: [...new Set(a.operations)],
-      status: a.operations.length ? 'connected' : 'needed',
-    },
+    connection: { scopes: [...new Set(a.operations)] },
     $was: {
-      connection: {
-        owner: token(c.owner),
-        scopes: token(c.scopes),
-        status: token(c.status),
-      },
+      connection: { owner: token(c.owner), scopes: token(c.scopes) },
     },
   }]
 }

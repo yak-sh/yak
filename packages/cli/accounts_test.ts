@@ -210,7 +210,6 @@ let memoryAccounts = () => {
         connection: {
           owner,
           integration: 'yaks.app',
-          status: 'connected',
           account,
         },
         secret: { name: nameOf(account), value: 'handle' },

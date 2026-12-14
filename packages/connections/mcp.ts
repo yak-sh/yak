@@ -41,6 +41,7 @@ import {
 } from '@yaks/mcp-client/servers'
 import { connect, credential, type Ctx, need, pick } from './connections.ts'
 import { integrationEid } from './identity.ts'
+import { holds, refusedFor } from './answers.ts'
 import { registration } from './clients.ts'
 import { keyed, known } from './integrations.ts'
 import { mcpIntegration as integration } from './mcp-retirement.ts'
@@ -130,8 +131,10 @@ export type Configured = {
   needs?: 'sign-in' | 'key'
 }
 /** One server a person keeps, as their connections page shows it. `status`
- * is its connection's (`connection`), `open` where it asked for no
- * credential yet, and `machine` for one reached through a tunnel. */
+ * is how its connection (`connection`) stands: `needed` while it holds no
+ * credential, `broken` where the server refused the one it holds, else
+ * `connected`; `open` where it asked for no credential yet, and `machine` for
+ * one reached through a tunnel. */
 export type Shown = {
   id: string
   name: string
@@ -143,7 +146,13 @@ export type Shown = {
   trashed: boolean
   /** whether it serves everyone the space's Operator works with */
   everyone: boolean
-  status: 'open' | 'machine' | 'needed' | 'connected' | 'broken' | 'unavailable'
+  status:
+    | 'open'
+    | 'machine'
+    | 'needed'
+    | 'connected'
+    | 'broken'
+    | 'unavailable'
   alternative?: { name: string; title: string }
   connection?: string
   /** whether its credential is a key the person gives, rather than a
@@ -492,7 +501,7 @@ export let hostKey = async (
     let i = await known(c.graph.read, name)
     if (!i?.hosts.includes(host)) continue
     let held = await pick(c.graph.read, String(s.owner), name)
-    if (comp(held, 'connection').status != 'connected') continue
+    if (!holds(held)) continue
     let key = await credential(c, held!.entity.eid)
     if (key) {
       return {
@@ -552,7 +561,9 @@ export let remoteCommands = (
     )).filter((r) =>
       !r.trashed && comp(r, 'mcp_server').owner != person && sharedIn(r)
     )
-    let by = [...new Set(found.map((r) => String(comp(r, 'mcp_server').owner)))]
+    let by = [
+      ...new Set(found.map((r) => String(comp(r, 'mcp_server').owner))),
+    ]
     let seats = await Promise.all(by.map((p) => host.seat?.(p) ?? null))
     let owning = new Set(by.filter((_, i) => seats[i] == 'owns'))
     return found.filter((r) => owning.has(String(comp(r, 'mcp_server').owner)))
@@ -704,23 +715,21 @@ export let remoteCommands = (
       }])
     }
     let held = await holding(s)
-    if (
-      held &&
-      (comp(held, 'connection').status == 'connected' || challenge.scope)
-    ) {
+    let refused = holds(held)
+      ? refusedFor(held!, 'The server asked for its sign-in again.')
+      : undefined
+    if (held && (refused || challenge.scope)) {
       let scopes = comp(held, 'connection').scopes as string[] ?? []
       await writingFor(s, [{
+        ...refused,
         entity: held.entity,
-        connection: {
-          ...comp(held, 'connection').status == 'connected'
-            ? { status: 'broken' }
-            : {},
-          ...challenge.scope
-            ? {
+        ...challenge.scope
+          ? {
+            connection: {
               scopes: [...new Set([...scopes, ...challenge.scope.split(' ')])],
-            }
-            : {},
-        },
+            },
+          }
+          : {},
       }])
     }
     let page = typeof host.signIn == 'string'
@@ -768,7 +777,7 @@ export let remoteCommands = (
           'This MCP credential belongs to another connection.',
         )
       }
-      if (!held || comp(held, 'connection').status != 'connected') return null
+      if (!held || !holds(held)) return null
       return await credential(host, held.entity.eid) ?? null
     }
     let owner = whose(s)
@@ -1135,7 +1144,7 @@ export let remoteCommands = (
   let waiting = async (s: GraphServer) => {
     let name = integration(s.id)
     let held = await pick(host.graph.read, whose(s), name)
-    if (!held || comp(held, 'connection').status == 'connected') return
+    if (!held || holds(held) && !held.refused) return
     let i = await known(host.graph.read, name)
     return i && !keyed(i) ? 'sign-in' as const : 'key' as const
   }
@@ -1332,8 +1341,13 @@ export let remoteCommands = (
             pick(host.graph.read, person, name),
             known(host.graph.read, name),
           ])
-          let status = (comp(held, 'connection').status as Shown['status']) ??
-            'open'
+          let status: Shown['status'] = !held
+            ? 'open'
+            : !holds(held)
+            ? 'needed'
+            : held.refused
+            ? 'broken'
+            : 'connected'
           let alternative = !c.machine && status != 'connected' &&
             !c.header && (!i || !keyed(i)) && mcpAlternative(String(c.url))
           return {

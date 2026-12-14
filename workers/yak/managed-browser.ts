@@ -22,6 +22,7 @@ import {
   extensionSite,
 } from '@yaks/platform/managed-browser-sites'
 import {
+  holds,
   type Integration,
   integrationEid,
   known,
@@ -130,8 +131,7 @@ let callerStands = async (env: Env, lease: Lease) => {
 type Member = Pick<Lease, 'space' | 'person'>
 
 let ready = (row: Bundle | undefined): row is Bundle =>
-  !!row && !row.provisional && !row.failed &&
-  comp(row, 'connection').status == 'connected' && !!comp(row, 'secret').name
+  !!row && !row.provisional && !row.failed && holds(row)
 
 export let browserRevision = (connection: string, who: Member) =>
   identityEid('browser_sign_in', [connection, who.space, who.person])
@@ -182,7 +182,7 @@ export let browserLogin = async (env: Env, connection: string, who: Member) => {
 
 export let browserLogins = async (env: Env, who: Member) => {
   let rows = await meta(env).query(
-    line`.connection.owner=${who.space}&.connection.status=connected&?secret&?provisional&?failed`,
+    line`.connection.owner=${who.space}&.secret.value&?provisional&?failed`,
     { live: true },
   )
   let personal = await connectionRow(env, connectionId(who.person, who.space))
@@ -499,7 +499,10 @@ export let viewerRef = (env: Env, lease: ViewerReference): Promise<string> => {
 }
 
 let no = (status: number, error: string) =>
-  Response.json({ error }, { status, headers: { 'cache-control': 'no-store' } })
+  Response.json({ error }, {
+    status,
+    headers: { 'cache-control': 'no-store' },
+  })
 
 let view = async (req: Request, env: Env) => {
   let expected = `https://${apex(env)}`
@@ -586,11 +589,7 @@ let movedLogin = async (env: Env, source: Bundle, old: LegacyLogin) => {
     await stamp(env, {
       entities: [...integration, {
         ...pasted(row, PILOT_ID, pilotFields, { fields }),
-        connection: {
-          integration: PILOT_ID,
-          owner: old.person,
-          status: 'connected',
-        },
+        connection: { integration: PILOT_ID, owner: old.person },
       }],
     })
     current = await connectionRow(env, id)

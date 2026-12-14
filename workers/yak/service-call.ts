@@ -263,13 +263,16 @@ export let listServiceCommands = async (
 ): Promise<Command[]> => {
   let out: Command[] = []
   let connections = await read(ctx.env)(
-    line`.connection.owner=${ctx.person}&.connection.status=connected`,
+    line`.connection.owner=${ctx.person}&.connection.scopes`,
   )
+  // A service connection holds no credential: the operations its person
+  // granted are what connect it.
   for (let connection of connections) {
     let c = connection.connection as Comp | undefined
-    if (!c || typeof c.integration != 'string' || !Array.isArray(c.scopes)) {
-      continue
-    }
+    if (
+      !c || typeof c.integration != 'string' || !Array.isArray(c.scopes) ||
+      !c.scopes.length
+    ) continue
     let offer = await known(read(ctx.env), c.integration)
     if (!offer?.service) continue
     let target = await ctx.dir.appAt(offer.service.app)

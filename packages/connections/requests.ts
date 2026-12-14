@@ -14,6 +14,7 @@ import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { call, type Ctx } from './connections.ts'
 import { CONNECTION } from './identity.ts'
+import { holds } from './answers.ts'
 import { type Integration, known, type Read } from './integrations.ts'
 
 /** One command a source offers, as a pool of tools lists it. */
@@ -71,7 +72,9 @@ export let requestable = (i: Integration | undefined): i is Integration =>
 
 // A connected source held by one of `owners`, with its integration, or why
 // it cannot be sent through. Whose it is comes first, so a connection of
-// somebody else's says nothing more of itself.
+// somebody else's says nothing more of itself. One its service refused is
+// still sent through: a refusal may be for one call's scope alone, and only
+// a call that works clears the mark.
 let usable = async (
   read: Read,
   b: Bundle | undefined,
@@ -82,9 +85,9 @@ let usable = async (
   if (!owners.includes(String(c.owner))) {
     return 'it belongs to neither you nor a space you own'
   }
-  if (c.status != 'connected') {
-    return `it is ${c.status ?? 'not connected'}: connect it again on its ` +
-      "space's connections page"
+  if (!holds(b)) {
+    return "it holds no credential yet: connect it on its space's " +
+      'connections page'
   }
   if (typeof c.integration != 'string') return 'it names no integration'
   if (c.integration.startsWith('mcp:')) {
@@ -153,7 +156,7 @@ export let requests = async (
   let held = await read(
     only
       ? line`.entity.eid=${only}&.${CONNECTION}&*`
-      : line`.${CONNECTION}.owner=${owners}&.${CONNECTION}.status=${'connected'}&*`,
+      : line`.${CONNECTION}.owner=${owners}&.secret.value&*`,
   )
   let found = await Promise.all(held.map((b) => offered(read, b, owners)))
   return held.flatMap((b, n) => found[n] ? [described(b, found[n]!)] : [])
@@ -172,7 +175,8 @@ let methodOf = (i: Integration, url: string) => {
     return 'GET'
   }
   let path = at.pathname.slice(prefix.length)
-  return i.api.reads.find((r) => r.endsWith(' ' + path))?.split(' ')[0] ?? 'GET'
+  return i.api.reads.find((r) => r.endsWith(' ' + path))?.split(' ')[0] ??
+    'GET'
 }
 
 let asked = (i: Integration, args: Record<string, unknown>): Request => {

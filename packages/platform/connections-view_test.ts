@@ -57,7 +57,7 @@ test('a pending connection opens its own detail when the catalog also describes 
     undefined,
     connections({
       open: 'weather',
-      list: [{ ...shown('weather', 'needed'), keyed: false }],
+      list: [{ ...shown('weather', 'unheld'), keyed: false }],
       asked: { ...offered('weather'), available: false },
     }),
   )
@@ -178,7 +178,7 @@ test('each cardâ€™s menu offers what can be done with its item, a press sending 
   let root = page(
     undefined,
     connections({
-      list: [shown('weather'), { ...shown('cal', 'broken'), keyed: false }],
+      list: [shown('weather'), { ...shown('cal', 'refused'), keyed: false }],
       mcp: {
         servers: [notes, { ...notes, id: 't', name: 'Old', trashed: true }],
       },
@@ -248,7 +248,8 @@ test('every connection card says which account it is and whose, and which is the
     connections({
       list: [
         gmail('box', {
-          status: 'needed',
+          held: false,
+          standing: { state: 'unconnected', reason: '' },
           mailbox: { address: 'menno@grove.test', ready: false, app: 'Home' },
         }),
         gmail('office', {
@@ -291,7 +292,7 @@ test('a card says Connected only once a call through it worked, and the serviceâ
     stands('fresh', { state: 'connecting', reason: '' }),
     stands('kept', { state: 'untried', reason: '' }),
     stands('turned', { state: 'unconnected', reason: 'Invalid token.' }),
-    shown('asked', 'needed'),
+    shown('asked', 'unheld'),
   ]
   let root = page(undefined, connections({ list, open: 'c-turned' }))
   let state = (name: string) =>

@@ -108,7 +108,7 @@ import {
   USES,
 } from './identity.ts'
 import { through } from './graph.ts'
-import { marksFor, probeOf, refusedFor } from './answers.ts'
+import { holds, marksFor, probeOf, refusedFor } from './answers.ts'
 import { pasted } from './paste.ts'
 import { loginFields } from './field.ts'
 import { clientOf } from './clients.ts'
@@ -127,10 +127,6 @@ export class AccountError extends CallError {
     this.name = 'AccountError'
   }
 }
-
-/** needed: no credential yet; connected: one is kept; broken: the service
- * refused it. */
-export type Status = 'needed' | 'connected' | 'broken'
 
 /** What an app, or a person, asks for, and for a custom integration what a
  * person reads about it: its owner's to say, when it is made or later. */
@@ -208,7 +204,11 @@ export type Resolved = {
 /** How a connection's credential arrives: a pasted key, each field its
  * integration names, or the return from the service's sign-in page with the
  * attempt `begin` gave. */
-export type Given = { key: string; expect?: Status } | {
+export type Given = {
+  key: string
+  /** kept only where the connection still holds no credential */
+  unheld?: boolean
+} | {
   fields: Record<string, string>
 } | {
   attempt: Attempt
@@ -240,6 +240,10 @@ let strs = (v: unknown): string[] => Array.isArray(v) ? v.map(String) : []
 // integration is compared here, after the read. A line answers the components
 // it names, so one that needs the rest of an entity asks for them (`*`).
 let ALL = line`&*`
+// The connections holding a credential, and the asks for one (./answers.ts
+// `holds`).
+let HELD = line`&.secret.value`
+let UNHELD = line`&!secret.value`
 
 let nameOf = (b: Bundle): string => String(comp(b, SECRET).name)
 let integrated = (b: Bundle): string => String(comp(b, CONNECTION).integration)
@@ -265,7 +269,6 @@ let fresh = (
       integration,
       owner,
       ...scopes.length ? { scopes } : {},
-      status: 'needed',
     },
     [SECRET]: { name },
   }
@@ -330,7 +333,9 @@ let appUses = async (
     .filter((l) => !comp(l, USES).each == !a.each)
   if (!out.length) return []
   let found = await read(
-    line`.entity.eid=${out.map((l) => far(l, 'from'))}&.${CONNECTION}`,
+    line`.entity.eid=${out.map((l) => far(l, 'from'))}&.${CONNECTION}${
+      sub(ALL)
+    }`,
   )
   return found.flatMap((b) => {
     let c = comp(b, CONNECTION)
@@ -433,17 +438,19 @@ let linked = (
   },
 })
 
-// The asks `owner` has standing through an integration for these scopes:
-// shared connections needing a credential, grouped by binding for separate asks.
+// The connections `owner` has through an integration for these scopes: the
+// ones holding a credential, or the asks for one.
 let withScopes = async (
   read: Read,
   owner: Eid,
   integration: string,
   scopes: string[],
-  status: Status,
+  held = false,
 ): Promise<Bundle[]> =>
   (await read(
-    line`.${CONNECTION}.owner=${owner}&.${CONNECTION}.integration=${integration}&.${CONNECTION}.status=${status}`,
+    line`.${CONNECTION}.owner=${owner}&.${CONNECTION}.integration=${integration}${
+      sub(held ? HELD : UNHELD)
+    }`,
   )).filter((b) => same(strs(comp(b, CONNECTION).scopes), scopes))
 
 let inGroup = async (
@@ -458,7 +465,8 @@ let inGroup = async (
       .map((l) => comp(l, USES))
     return binding == null
       ? uses.every((u) => !u.each && !u.separate)
-      : uses.length > 0 && uses.every((u) => u.separate && u.binding == binding)
+      : uses.length > 0 &&
+        uses.every((u) => u.separate && u.binding == binding)
   })
 }
 
@@ -471,7 +479,7 @@ let asksOf = async (
 ): Promise<Bundle[]> =>
   inGroup(
     read,
-    await withScopes(read, owner, integration, scopes, 'needed'),
+    await withScopes(read, owner, integration, scopes),
     binding,
   )
 
@@ -490,7 +498,7 @@ let firstAsk = async (
 
 let stillNeeded = (b: Bundle): Bundle => {
   let held = stillHeld(b)
-  held.$was![CONNECTION] = { status: token('needed') }
+  held.$was![SECRET] = { value: null }
   return held
 }
 
@@ -525,7 +533,6 @@ let answered = async (read: Read, b: Bundle, to: Eid): Promise<Bundle[]> => {
     String(c.owner),
     String(c.integration),
     strs(c.scopes),
-    'needed',
   )).filter((o) => o.entity.eid != b.entity.eid && o.entity.eid != to)
   if (!needed.length) return []
   let asks = await inGroup(read, needed, await separately(read, b.entity.eid))
@@ -726,7 +733,7 @@ let asked = async (
     ? undefined
     : (await inGroup(
       read,
-      await withScopes(read, a.owner, name, a.scopes ?? [], 'connected'),
+      await withScopes(read, a.owner, name, a.scopes ?? [], true),
     ))[0]
   let standing = saved ?? (a.each ? undefined : (await asksOf(
     read,
@@ -804,13 +811,16 @@ export let carry = async (
   let out = await links(read, 'from', [a.source, a.app])
   if (!out.length) return []
   let to = await read(
-    line`.entity.eid=${out.map((l) => far(l, 'from'))}&.${CONNECTION}`,
+    line`.entity.eid=${out.map((l) => far(l, 'from'))}&.${CONNECTION}${
+      sub(ALL)
+    }`,
   )
   // One ask for each integration and mode, with a binding for separate asks.
   let had = new Set<string>()
   let asks = new Map<string, Need | Bundle>()
   for (let l of out) {
-    let c = comp(to.find((b) => b.entity.eid == far(l, 'from')), CONNECTION)
+    let from = to.find((b) => b.entity.eid == far(l, 'from'))
+    let c = comp(from, CONNECTION)
     let u = comp(l, USES)
     // A link naming no binding is a person's grant of their own source
     // (./sources.ts), not something the app's code asks for.
@@ -824,7 +834,7 @@ export let carry = async (
     if (comp(l, EDGE).from == a.app) {
       if (!each || c.owner == a.owner) had.add(key)
     } else if (
-      lendable(u) && typeof u.lends == 'number' && c.status == 'connected'
+      lendable(u) && typeof u.lends == 'number' && holds(from)
     ) {
       asks.set(key, borrowing(a.app, l, a.source))
     } else if (typeof c.integration == 'string') {
@@ -986,7 +996,7 @@ export let attach = async (
 ): Promise<Bundle[]> => {
   let target = await held(read, a.connection)
   let grant = comp(target, CONNECTION)
-  if (grant.owner != a.owner || grant.status != 'connected') {
+  if (grant.owner != a.owner || !holds(target)) {
     throw new Error('Choose a connected connection owned by this space')
   }
   let integration = String(grant.integration)
@@ -1043,7 +1053,8 @@ export let attach = async (
   if (typeof binding != 'string' || !NAME.test(binding)) {
     throw new Error('The binding must be a name code can read')
   }
-  if (old && comp(old.connection, CONNECTION).status == 'needed') {
+  let asking = !!old && !holds(old.connection)
+  if (old && asking) {
     if (i?.token) {
       let wanted = strs(comp(old.connection, CONNECTION).scopes)
       let granted = strs(grant.scopes)
@@ -1062,7 +1073,6 @@ export let attach = async (
       entity: { eid: a.connection },
       $was: {
         [CONNECTION]: {
-          status: token(grant.status),
           owner: token(grant.owner),
           integration: token(grant.integration),
         },
@@ -1071,11 +1081,11 @@ export let attach = async (
     ...previous
       ? [{ entity: { eid: edgeEid(a.app, USES, previous) }, tombstone: {} }]
       : [],
-    ...previous && alone && comp(old?.connection, CONNECTION).status == 'needed'
+    ...previous && alone && asking
       ? [{
         entity: { eid: previous },
         tombstone: {},
-        $was: { [CONNECTION]: { status: token('needed') } },
+        $was: { [SECRET]: { value: null } },
       }]
       : [],
     linked(a.app, a.connection, {
@@ -1102,9 +1112,7 @@ export let chatConnections = async (
   let at = typeof owner == 'string' ? line`=${owner}` : owner.path
   let [rows, integrations, eid] = await Promise.all([
     read(
-      line`.${CONNECTION}.owner${sub(at)}&.${CONNECTION}.status=connected${
-        sub(ALL)
-      }`,
+      line`.${CONNECTION}.owner${sub(at)}${sub(HELD)}${sub(ALL)}`,
     ),
     installed(read),
     typeof owner == 'string' ? owner : owner.eid,
@@ -1175,9 +1183,9 @@ let connectedUses = async (read: Read, app: Eid, person: Eid | null) => {
   let out = await links(read, 'from', app)
   if (!out.length) return []
   let found = await read(
-    line`.entity.eid=${
-      out.map((l) => far(l, 'from'))
-    }&.${CONNECTION}.status=${'connected' satisfies Status}${sub(ALL)}`,
+    line`.entity.eid=${out.map((l) => far(l, 'from'))}&.${CONNECTION}${
+      sub(HELD)
+    }${sub(ALL)}`,
   )
   return found.map((connection) => ({
     connection,
@@ -1582,7 +1590,10 @@ export let begin = async (
         : undefined,
     )
     if (again) {
-      await c.graph.apply([{ entity: { eid: connection }, [RECONNECTING]: {} }])
+      await c.graph.apply([{
+        entity: { eid: connection },
+        [RECONNECTING]: {},
+      }])
     }
     return { url }
   }
@@ -1670,7 +1681,7 @@ export let settle = async (
   let b = await held(c.graph.read, connection)
   let again = b[RECONNECTING] as Comp | undefined
   let waiting = b[APPROVING] as Comp | undefined
-  let connected = comp(b, CONNECTION).status == 'connected' && !again
+  let connected = holds(b) && !again
   if (connected && !waiting) return []
   let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
   if (!i?.broker) return []
@@ -1907,8 +1918,7 @@ export let HOLD = 86_400_000
 // A needed connection given its key or grant is one more its owner holds,
 // which the host may refuse (`admit`).
 let admitting = async (c: Ctx, b: Bundle) => {
-  let { owner, status } = comp(b, CONNECTION)
-  if (status == 'needed') await c.admit?.(String(owner))
+  if (!holds(b)) await c.admit?.(String(comp(b, CONNECTION).owner))
 }
 
 /** Exchange an installation begun at a provider. The grant is still unowned. */
@@ -1957,10 +1967,7 @@ export let connect = async (
   account?: string,
 ): Promise<Bundle[]> => {
   let b = await signing(c.graph.read, connection)
-  let now = {
-    status: 'connected' satisfies Status,
-    ...account ? { account } : {},
-  }
+  let now = account ? { account } : {}
   if ('key' in given || 'fields' in given) {
     if (typeof connection != 'string') {
       throw new Error('A key needs a connection')
@@ -1975,13 +1982,12 @@ export let connect = async (
       admitting(c, b),
     ])
     let held = stillHeld(b)
-    let expect = 'key' in given ? given.expect : undefined
-    if (expect) held.$was![CONNECTION] = { status: token(expect) }
+    if ('key' in given && given.unheld) held.$was![SECRET] = { value: null }
     return c.graph.apply([
       {
         ...pasted(b, name, fieldsOf(i), given),
         ...held,
-        [CONNECTION]: now,
+        ...account ? { [CONNECTION]: now } : {},
       },
       ...i.owner && !i.credentialed
         ? [{
@@ -2035,7 +2041,7 @@ export let connect = async (
   } catch (e) {
     if (
       saved || !(e instanceof Stale) ||
-      e.comp != 'tombstone' && !(e.comp == CONNECTION && e.prop == 'status')
+      e.comp != 'tombstone' && !(e.comp == SECRET && e.prop == 'value')
     ) throw e
     return await write()
   }
@@ -2062,8 +2068,7 @@ let forAccount = async (
       .filter((l) => comp(l, USES).separate).map((l) => far(l, 'from')),
   )
   let shared = rows.filter((b) => !reserved.has(b.entity.eid))
-  return shared.find((b) => comp(b, CONNECTION).status == 'connected') ??
-    shared[0]
+  return shared.find(holds) ?? shared[0]
 }
 
 let keepGrant = async (
@@ -2089,9 +2094,9 @@ let keepGrant = async (
       strs(grant.scopes),
     )
     : undefined
-  let pending = comp(ask, CONNECTION).status == 'needed' ? ask : undefined
+  let pending = ask && !holds(ask) ? ask : undefined
   // A different account never overwrites what the person already holds.
-  let different = grant.status == 'connected' && grant.account && account &&
+  let different = holds(b) && grant.account && account &&
     String(grant.account).toLowerCase() != account.toLowerCase()
   let target = kept ?? pending ??
     (different || !saved
@@ -2103,7 +2108,7 @@ let keepGrant = async (
       )
       : b)
   if (!kept) await admitting(c, target)
-  let transient = saved && kept && grant.status != 'connected'
+  let transient = saved && kept && !holds(b)
   let out = transient
     ? await movedUses(c.graph.read, [connection], target.entity.eid)
     : []
@@ -2118,7 +2123,6 @@ let keepGrant = async (
       [CONNECTION]: {
         ...comp(target, CONNECTION),
         ...made,
-        status: 'connected',
         ...account ? { account } : {},
       },
       ...target[RECONNECTING] ? { [RECONNECTING]: null } : {},
@@ -2159,11 +2163,11 @@ let linking = async (
   let ask = existing
     ? undefined
     : await firstAsk(c.graph.read, person, name, [])
-  let pending = comp(ask, CONNECTION).status == 'needed' ? ask : undefined
+  let pending = ask && !holds(ask) ? ask : undefined
   let target = existing ?? pending ??
     fresh(person, name, i.scopes ?? [], who.account)
-  let previous = existing && comp(existing, CONNECTION).status == 'connected'
-    ? await reveal(c.vault, nameOf(existing))
+  let previous = holds(existing)
+    ? await reveal(c.vault, nameOf(existing!))
     : undefined
   let renewable = previous && (JSON.parse(previous) as Tokens).refresh_token
   return [
@@ -2175,7 +2179,6 @@ let linking = async (
         : { [SECRET]: { name: nameOf(target), value: JSON.stringify(own) } },
       [CONNECTION]: {
         ...comp(target, CONNECTION),
-        status: 'connected',
         account: who.account,
         ...who.title ? { title: who.title } : {},
       },
@@ -2259,11 +2262,8 @@ let marking = async (
       e instanceof OAuthError && !e.code.startsWith('http_') ||
       e instanceof BrokerError && e.refused
     ) {
-      await c.graph.apply([{
-        ...stillHeld(connection),
-        ...refusedFor(connection, e.message),
-        [CONNECTION]: { status: 'broken' satisfies Status },
-      }])
+      let marks = refusedFor(connection, e.message)
+      if (marks) await c.graph.apply([{ ...stillHeld(connection), ...marks }])
     }
     throw e
   }
@@ -2311,7 +2311,7 @@ export let botOf = async (
   let [b] = await c.graph.read(
     line`.entity.eid=${connection}&.${CONNECTION}${sub(ALL)}`,
   )
-  if (comp(b, CONNECTION).status != 'connected') return undefined
+  if (!holds(b)) return undefined
   let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
   return botFrom(c, b, i)
 }
@@ -2322,7 +2322,7 @@ export let botFrom = async (
   b: Bundle,
   i: Integration | undefined,
 ): Promise<string | undefined> => {
-  if (comp(b, CONNECTION).status != 'connected' || !i?.chat) return undefined
+  if (!holds(b) || !i?.chat) return undefined
   if (keyed(i)) return keyOf(c, b, i)
   if (i.chat_grant) {
     return marking(c, b, (await signIn(c, b)).token)
@@ -2484,10 +2484,14 @@ export let call = async (
 
 /** Whether a connection's credential works, by its integration's check
  * (./answers.ts `probeOf`), marking what the service said on it: undefined
- * where the integration names no check. */
+ * where the integration names no check. A refused access token is refreshed
+ * and tried again unless `fresh` says the credential was just given: a new
+ * grant refused is refused, and refreshing it would give a new credential the
+ * check runs for again. */
 export let probe = async (
   c: Ctx,
   connection: Eid,
+  fresh = false,
 ): Promise<Response | undefined> => {
   let b = await held(c.graph.read, connection)
   let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
@@ -2498,19 +2502,21 @@ export let probe = async (
     b,
     i,
     new Request(check.url, { method: check.method }),
+    !fresh,
   )
   await res.body?.cancel()
   return res
 }
 
 // A request sent with the connection's credential as the bearer, once more
-// with a refreshed token where the service refused the one it holds, and its
-// answer marked on the connection.
+// with a refreshed token where the service refused the one it holds (unless
+// `renew` is false), and its answer marked on the connection.
 let sent = async (
   c: Ctx,
   b: Bundle,
   i: Integration,
   req: Request,
+  renew = true,
 ): Promise<Response> => {
   let connection = b.entity.eid
   let bearer = await credential(c, connection)
@@ -2529,7 +2535,7 @@ let sent = async (
     })
   }
   let res = await send(bearer)
-  if (res.status == 401 && !keyed(i)) {
+  if (renew && res.status == 401 && !keyed(i)) {
     let fresh = await refresh(c, connection, bearer)
     if (fresh && fresh != bearer) {
       await res.body?.cancel()

@@ -557,7 +557,7 @@ test('a sign-in finished at Nango is connected on the next read of the page', as
   )
   let page = await connectionsOf(env, there, person)
   assertEquals(
-    page.list.filter((c) => c.integration == 'gmail').map((c) => c.status),
-    ['connected'],
+    page.list.filter((c) => c.integration == 'gmail').map((c) => c.held),
+    [true],
   )
 })

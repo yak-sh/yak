@@ -34,7 +34,7 @@ test('the hosted connection list defaults to the selected space', async () => {
   ])
   let connections = [eids[space], person, eids[other]].map((owner) => ({
     entity: { eid: crypto.randomUUID() },
-    connection: { integration: 'openai', owner, status: 'needed' },
+    connection: { integration: 'openai', owner },
   }))
   await meta(k).apply(connections)
   let [shared, personal] = connections.map((row) => row.entity.eid)

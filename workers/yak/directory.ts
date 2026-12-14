@@ -3054,7 +3054,11 @@ export let directoryRows = (rows: {
   /** how many entities a `.count` line matches, which only a reader that
    * says a number asks */
   count?: (q: Line) => Promise<number>
-  pageQuery?: (q: Line, space: string, app: string | null) => Promise<ReadRow[]>
+  pageQuery?: (
+    q: Line,
+    space: string,
+    app: string | null,
+  ) => Promise<ReadRow[]>
   apply: (
     entities: Bundle[],
     headers: Record<string, string>,
@@ -3231,7 +3235,9 @@ export let directoryRows = (rows: {
     // an eid its author chose (T-32455), answered as applied.
     apply: write,
     trash: (eids?: string[], page?: TrashPage): Promise<Trash[]> => {
-      if (!rows.trash) throw new Refused('this directory has no retained trash')
+      if (!rows.trash) {
+        throw new Refused('this directory has no retained trash')
+      }
       return rows.trash(eids, page)
     },
     restoreTrash: (
@@ -3320,7 +3326,7 @@ export let directoryRows = (rows: {
     ownConnections: async (person: string): Promise<Bundle[]> =>
       unnamed(
         (await query(
-          line`.connection.owner=${person}&.connection.status=connected&*`,
+          line`.connection.owner=${person}&.secret.value&*`,
         )).map(({ policy: _, ...row }) => row),
       ).map((row) => row as Bundle),
     browserSessions: async (person: string): Promise<BrowserSession[]> =>
@@ -3811,7 +3817,8 @@ export let directoryRows = (rows: {
       return row ? appOf(row) : null
     },
     findApp: async (space: Space, name: string, retained = false) => {
-      let current = await self.app(space, name) ?? await self.appId(name, space)
+      let current = await self.app(space, name) ??
+        await self.appId(name, space)
       if (current || !retained) return current
       let trash = (await self.apps(space)).filter((app) =>
         app.trashed && app.slug == name
@@ -4714,7 +4721,13 @@ export let directoryRows = (rows: {
         if (!r.deploy || !at || !by) return []
         let release = { app: idOf(r.deploy.app)!, version: r.deploy.version }
         if (by == space) {
-          return [{ ...release, at: at.at, by, name: operator, operator: true }]
+          return [{
+            ...release,
+            at: at.at,
+            by,
+            name: operator,
+            operator: true,
+          }]
         }
         let name = agents.get(by)
         return name ? [{ ...release, at: at.at, by, name }] : []
@@ -5603,7 +5616,9 @@ export let directoryRows = (rows: {
     // dashboard lists as shared with them (apps.ts `shared`). Fresh, because
     // that page is often opened right after the click that accepted one.
     granted: async (person: string): Promise<Granted[]> => {
-      let held = grantNames(await theirs(person, line`.grant.person=${person}`))
+      let held = grantNames(
+        await theirs(person, line`.grant.person=${person}`),
+      )
       if (!held.size) return []
       // Bare `.entity.eid=`, as in `seated`: the rows are read whole.
       let apps = (await query(line`.entity.eid=${[...held.keys()]}`))

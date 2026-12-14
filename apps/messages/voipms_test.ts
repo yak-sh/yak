@@ -120,7 +120,10 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
   }, (e) => void (env = e))
   try {
     let space = `church${crypto.randomUUID().slice(0, 8)}`
-    let them = await seed(k, [{ slug: space, apps: ['directory', 'messages'] }])
+    let them = await seed(k, [{
+      slug: space,
+      apps: ['directory', 'messages'],
+    }])
     let agent = connector(k, them.cookie)
     let at = (app: string) => ({ space, app })
     await agent.tool('app_files', {
@@ -296,7 +299,10 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
           encodeURIComponent(text)
         }`,
       )
-      assertEquals([r.status, r.status == 200 ? '' : await r.text()], [200, ''])
+      assertEquals([r.status, r.status == 200 ? '' : await r.text()], [
+        200,
+        '',
+      ])
       await k.settled()
       m = await picture()
     }
@@ -363,7 +369,10 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
     asked.length = 0
     await textIn('yes-bo', BO, 'Yes')
     assertEquals(asked.map((a) => a.message), [said.start])
-    assertEquals(recipients(m, general).to.map((p) => p.eid).includes(bo), true)
+    assertEquals(
+      recipients(m, general).to.map((p) => p.eid).includes(bo),
+      true,
+    )
 
     // JOIN from a number nobody here has is answered at once, in the words
     // the church's campaign registered beside its number, and kept as
@@ -432,7 +441,7 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
 let connectionOf = async (env: Env) => {
   let { ctxOf } = await import('../../workers/yak/connections.ts')
   let [line] = await ctxOf(env).graph.read(
-    `.connection.integration=voipms&.connection.status=connected&*`,
+    `.connection.integration=voipms&.secret.value&*`,
   )
   return line.entity.eid
 }

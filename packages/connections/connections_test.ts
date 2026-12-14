@@ -18,6 +18,7 @@ import {
   token,
 } from '@yaks/graph'
 import { loadTools } from '@yaks/graph/tools'
+import { holds } from './answers.ts'
 import { ram } from '@yaks/ram'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { platformDoc } from '@yaks/platform/vocab'
@@ -238,7 +239,10 @@ test('attachment requires the space connection and sufficient OAuth scopes', asy
   let connected = await needs({ app: undefined, scopes: ['events'] })
   await g.apply([{
     entity: { eid: connected },
-    connection: { status: 'connected' },
+    secret: {
+      name: String(of(await at(g, connected), 'secret').name),
+      value: 'k',
+    },
   }])
   await assertRejects(() =>
     attach(g.read, {
@@ -276,6 +280,11 @@ let at = async (g: { read: Ctx['graph']['read'] }, eid: string) =>
   (await g.read(line`.entity.eid=${eid}`))[0] as Bundle | undefined
 
 let of = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
+
+// How a connection stands, as the marks and credential it holds say:
+// holding none, holding one its service refused, or holding one.
+let stood = (b: Bundle | undefined) =>
+  !holds(b) ? 'unheld' : b?.refused ? 'refused' : 'held'
 
 // The names a vault keeps secrets under; the setup's OAuth client is always one.
 let kept = (vault: ReturnType<typeof ramVault>) =>
@@ -407,7 +416,6 @@ test(
       integration: 'calendar',
       owner: 'space',
       scopes: ['events.read'],
-      status: 'needed',
     })
     assertEquals(of(b, 'secret').value, undefined)
     assertEquals(await resolve(c, 'app', 'calendar'), undefined)
@@ -444,7 +452,7 @@ test(
     await g.apply([
       {
         entity: { eid: stray },
-        connection: { integration: 'texts', owner: 'space', status: 'needed' },
+        connection: { integration: 'texts', owner: 'space' },
         secret: { name },
       },
       { ...link('other', 'uses', stray), uses: { binding: 'SMS' } },
@@ -497,7 +505,7 @@ test('separate asks reuse their binding and connecting one leaves the others pen
   assertEquals(await envOf(c, 'app'), { SECOND: 'second-key' })
   let replacement = await ask('FIRST')
   assert(replacement != first && replacement != second)
-  assertEquals(of(await at(g, replacement), 'connection').status, 'needed')
+  assertEquals(stood(await at(g, replacement)), 'unheld')
 })
 
 let separateCopy = await setup()
@@ -907,7 +915,7 @@ test(
     let b = await at(g, eid)
     let name = String(of(b, 'secret').name)
     assertEquals(of(b, 'secret').value, '[set]')
-    assertEquals(of(b, 'connection').status, 'connected')
+    assertEquals(stood(b), 'held')
     assertEquals(of(b, 'connection').account, 'shop@example.com')
     assertEquals(await reveal(vault, name), 'sk-live')
     assertEquals(await resolve(c, 'app', 'texts'), {
@@ -958,7 +966,7 @@ test(
     })
     let b = await at(g, eid)
     assertEquals(seen[0].get('code'), 'C')
-    assertEquals(of(b, 'connection').status, 'connected')
+    assertEquals(stood(b), 'held')
     assertEquals(
       JSON.parse((await reveal(vault, String(of(b, 'secret').name)))!),
       { access_token: 'A1', refresh_token: 'R1', expires_at: NOW + 3_600_000 },
@@ -1057,7 +1065,7 @@ test(
 )
 
 test(
-  'refresh: a new token behind the same handle; a refused grant is broken, a failed wire is not',
+  'refresh: a new token behind the same handle; a refused grant is marked refused, a failed wire is not',
   async () => {
     let { g, c, needs } = await setup(
       [200, { access_token: 'A2' }],
@@ -1074,9 +1082,9 @@ test(
     assertEquals(await refresh(c, eid, 'A1'), 'A2')
     assertEquals(of(await at(g, eid), 'secret').value, handle)
     await assertRejects(() => refresh(c, eid, 'A2'))
-    assertEquals(of(await at(g, eid), 'connection').status, 'needed')
+    assertEquals(stood(await at(g, eid)), 'held')
     await assertRejects(() => refresh(c, eid, 'A2'))
-    assertEquals(of(await at(g, eid), 'connection').status, 'broken')
+    assertEquals(stood(await at(g, eid)), 'refused')
   },
 )
 
@@ -1129,7 +1137,7 @@ test(
     assertEquals(await at(g, used), undefined)
     assertEquals(kept(vault), CLIENTS)
     let [now] = await g.read('.connection')
-    assertEquals(of(now, 'connection').status, 'needed')
+    assertEquals(stood(now), 'unheld')
     assertEquals(
       (await list(g.read, 'space')).map((b) =>
         b.edge ?? b.connection ?? of(b, 'integration').name
@@ -1214,20 +1222,20 @@ await copied.needs({ integration: 'openrouter' })
 let asked = (bundles: Bundle[]) =>
   bundles.filter((b) => b.connection).map((b) => {
     let l = bundles.find((l) => of(l, 'edge').to == b.entity.eid)
-    let { integration, owner, status, scopes } = of(b, 'connection')
-    return [integration, owner, status, scopes, of(l, 'edge').from, l?.uses]
+    let { integration, owner, scopes } = of(b, 'connection')
+    return [integration, owner, stood(b), scopes, of(l, 'edge').from, l?.uses]
   }).sort()
 
 test(
   'carry: a copy asks its own space for each connection its app uses, by the same name, as directly, and for each person',
   async () => {
     assertEquals(asked(await copying.copy()), [
-      ['calendar', 'ann', 'needed', ['events.read'], 'other', {
+      ['calendar', 'ann', 'unheld', ['events.read'], 'other', {
         binding: 'CALENDAR',
         each: true,
       }],
-      ['texts', 'ann', 'needed', undefined, 'other', { binding: 'SMS' }],
-      ['weather', 'ann', 'needed', undefined, 'other', {
+      ['texts', 'ann', 'unheld', undefined, 'other', { binding: 'SMS' }],
+      ['weather', 'ann', 'unheld', undefined, 'other', {
         binding: 'WEATHER',
         direct: true,
       }],
@@ -1237,7 +1245,7 @@ test(
 
 test('carry: a copy already asking is asked again only for what its app gained', async () => {
   assertEquals(asked(await copied.copy()), [
-    ['openrouter', 'ann', 'needed', undefined, 'other', {
+    ['openrouter', 'ann', 'unheld', undefined, 'other', {
       binding: 'OPENROUTER',
     }],
   ])
@@ -1278,11 +1286,8 @@ let loanLink = (app: string, connection = loans.texts) =>
   edgeEid(app, 'uses', connection)
 let needing = (bundles: Bundle[]) =>
   bundles.filter((b) => b.edge && b.uses).map((l) => {
-    let c = of(
-      bundles.find((b) => b.entity.eid == of(l, 'edge').to),
-      'connection',
-    )
-    return [of(l, 'edge').from, c.owner, c.status, l.uses]
+    let b = bundles.find((b) => b.entity.eid == of(l, 'edge').to)
+    return [of(l, 'edge').from, of(b, 'connection').owner, stood(b), l.uses]
   }).sort()
 
 test('carry: a connected lend gives a new copy its capped sentinel link', async () => {
@@ -1318,7 +1323,7 @@ test('carry: an unconnected lend asks for a key in the copy’s own space', asyn
   assertEquals(asks.find((a) => a[0] == 'rain'), [
     'rain',
     'ann',
-    'needed',
+    'unheld',
     undefined,
     'other',
     { binding: 'RAIN' },
@@ -1362,7 +1367,7 @@ test('recall: one copy asks in its own space and the other loan stands', async (
     connection: loans.texts,
     app: 'other',
   }, owners)
-  assertEquals(needing(out), [['other', 'ann', 'needed', { binding: 'SMS' }]])
+  assertEquals(needing(out), [['other', 'ann', 'unheld', { binding: 'SMS' }]])
   assert(out.some((b) => b.entity.eid == loanLink('other') && b.tombstone))
   assert(!out.some((b) => b.entity.eid == loanLink('third')))
 })
@@ -1374,8 +1379,8 @@ test('lend: clearing the cap recalls every copy to its own space', async () => {
     cap: null,
   }, owners)
   assertEquals(needing(out), [
-    ['other', 'ann', 'needed', { binding: 'SMS' }],
-    ['third', 'bob', 'needed', { binding: 'SMS' }],
+    ['other', 'ann', 'unheld', { binding: 'SMS' }],
+    ['third', 'bob', 'unheld', { binding: 'SMS' }],
   ])
   assertEquals(out[0], {
     entity: { eid: loanLink('app') },
@@ -1447,8 +1452,8 @@ test('disconnect: the lender and remaining borrower ask in their own spaces', as
     owners,
   )
   assertEquals(needing(out), [
-    ['app', 'space', 'needed', { binding: 'SMS', anyone: true, lends: 5 }],
-    ['third', 'bob', 'needed', { binding: 'SMS' }],
+    ['app', 'space', 'unheld', { binding: 'SMS', anyone: true, lends: 5 }],
+    ['third', 'bob', 'unheld', { binding: 'SMS' }],
   ])
   assert(
     !out.some((b) => b.entity.eid == ownedKey || of(b, 'edge').from == 'other'),
@@ -1537,9 +1542,9 @@ test('lend: recall reaches old and new connections without recalling another int
     cap: null,
   }, owned)
   assertEquals(needing(out), [
-    ['fourth', 'ann', 'needed', { binding: 'SMS' }],
-    ['other', 'ann', 'needed', { binding: 'SMS' }],
-    ['third', 'bob', 'needed', { binding: 'SMS' }],
+    ['fourth', 'ann', 'unheld', { binding: 'SMS' }],
+    ['other', 'ann', 'unheld', { binding: 'SMS' }],
+    ['third', 'bob', 'unheld', { binding: 'SMS' }],
   ])
   for (let app of ['other', 'fourth']) {
     assert(!out.some((b) => b.entity.eid == edgeEid(app, 'uses', rain)))
@@ -1646,7 +1651,7 @@ test(
       listed.map((b) =>
         Object.keys(b.connection ?? b.edge ?? b.integration ?? {})
       ),
-      [['integration', 'owner', 'status'], ['from', 'to'], [
+      [['integration', 'owner'], ['from', 'to'], [
         'name',
         'hosts',
         'owner',
@@ -1695,7 +1700,7 @@ test('signing in patches the grant without replaying read decorations, and respe
               kind: 'connection',
               created: { at: '2020-01-01' },
               $was: {
-                connection: { status: token(of(b, 'connection').status) },
+                secret: { value: token(of(b, 'secret').value ?? null) },
               },
             }
             : b
@@ -1705,7 +1710,8 @@ test('signing in patches the grant without replaying read decorations, and respe
     if (stale) {
       let fetcher = c.fetch!
       c.fetch = async (input, init) => {
-        await g.apply([{ entity: { eid }, connection: { status: 'broken' } }])
+        let name = String(of(await at(g, eid), 'secret').name)
+        await g.apply([{ entity: { eid }, secret: { name, value: 'theirs' } }])
         return fetcher(input, init)
       }
     }
@@ -1716,7 +1722,7 @@ test('signing in patches the grant without replaying read decorations, and respe
       })
     if (stale) {
       await assertRejects(finish, Stale)
-      assertEquals(of(await at(g, eid), 'connection').status, 'broken')
+      assertEquals(await credential(c, eid), 'theirs')
     } else {
       await finish()
       assertEquals(await credential(c, eid), 'A')
@@ -2045,7 +2051,7 @@ test('a brokered sign-in is settled at its broker, and its token is the broker�
   })
   await settle(c, eid)
   let b = await at(g, eid)
-  assertEquals(of(b, 'connection').status, 'connected')
+  assertEquals(stood(b), 'held')
   assertEquals(of(b, 'connection').broker, 'nango')
   assertEquals(of(b, 'connection').account, 'ann@example.com')
   assertEquals(of(b, 'connection').scopes, [
@@ -2150,7 +2156,7 @@ test('signing in again asks for every scope its integration now asks for, and ke
   assertEquals((await g.read('.connection.owner=space')).length, 1)
 })
 
-test('a connection its broker no longer holds is broken', async () => {
+test('a connection its broker no longer holds is refused', async () => {
   let { g, c, needs } = await setup()
   await g.apply([...await install(g.read, [MAIL]), brokerKey('nango', 'nk')], {
     trusted: true,
@@ -2186,7 +2192,7 @@ test('a connection its broker no longer holds is broken', async () => {
   assertEquals(await credential(c, eid), 'T1')
   gone = true
   await assertRejects(() => credential(c, eid), Error, 'invalid_credentials')
-  assertEquals(of(await at(g, eid), 'connection').status, 'broken')
+  assertEquals(stood(await at(g, eid)), 'refused')
 })
 
 test("a broker's grant from another account than the beginner's is held for that account, and forgotten after a day", async () => {
@@ -2220,7 +2226,7 @@ test("a broker's grant from another account than the beginner's is held for that
   // Read again, it is the same hold: nothing new, nobody asked twice.
   assertEquals(await settle(c, eid), [])
   assertEquals(await approve(c, eid, 'n2'), [])
-  assertEquals(of(await at(g, eid), 'connection').status, 'needed')
+  assertEquals(stood(await at(g, eid)), 'unheld')
   c.now = () => Date.now() + 86_400_001
   await settle(c, eid)
   assertEquals((await at(g, eid))!.approving, undefined)
@@ -2272,7 +2278,7 @@ test("a broker's grant without identity scopes is named by the service's own pro
   about = [200, { user: { email: 'Ann@example.com' } }]
   await settle(c, eid)
   let b = await at(g, eid)
-  assertEquals(of(b, 'connection').status, 'connected')
+  assertEquals(stood(b), 'held')
   assertEquals(of(b, 'connection').account, 'ann@example.com')
   assertEquals(b!.approving, undefined)
 })
@@ -2360,8 +2366,11 @@ test('Facebook broker sign-in requests Page scopes and checks the approving acco
     url: 'https://connect.example/start',
   })
   await settle(c, eid)
-  let held = of(await at(g, eid), 'connection')
-  assertEquals([held.status, held.account], ['connected', 'ann@example.com'])
+  let held = await at(g, eid)
+  assertEquals([stood(held), of(held, 'connection').account], [
+    'held',
+    'ann@example.com',
+  ])
 })
 
 test("a chat connection's bot: the platform's, added to the server its account names, or the space's own", async () => {
@@ -2413,7 +2422,7 @@ test('a Discord account is named by its user id, read from userinfo, and called 
 
 // Adding the platform's Discord bot as `ann`, to the server `guild`, with
 // Discord answering who signed in with `me`: the server's connection, and
-// every Discord account `ann` then holds, as `[account, title, status]`.
+// every Discord account `ann` then holds, as `[account, title, stood]`.
 let addBot = async (
   guild: string,
   me: [number, unknown],
@@ -2440,10 +2449,15 @@ let addBot = async (
   let accounts = (await g.read(line`.connection.owner=ann&*`))
     .filter((b) => of(b, 'connection').integration == 'discord-account')
     .map((b) => {
-      let { account, title, status } = of(b, 'connection')
-      return [account, title, status]
+      let { account, title } = of(b, 'connection')
+      return [account, title, stood(b)]
     })
-  return { ...s, server: of(await at(g, server), 'connection'), accounts }
+  let row = await at(g, server)
+  return {
+    ...s,
+    server: { account: of(row, 'connection').account, stood: stood(row) },
+    accounts,
+  }
 }
 
 test('adding the Discord bot links the Discord account of whoever added it, in the same sign-in', async () => {
@@ -2451,11 +2465,11 @@ test('adding the Discord bot links the Discord account of whoever added it, in t
     '81384788765712384',
     [200, { id: '4242', global_name: 'Ann' }],
   )
-  assertEquals([server.account, server.status], [
+  assertEquals([server.account, server.stood], [
     '81384788765712384',
-    'connected',
+    'held',
   ])
-  assertEquals(accounts, [['4242', 'Ann', 'connected']])
+  assertEquals(accounts, [['4242', 'Ann', 'held']])
   let own = vault.all().map(([, s]) => s.value).find((v) =>
     v?.includes('A1') && !v.includes('R1')
   )
@@ -2475,7 +2489,7 @@ test('a person who already linked their Discord account keeps the one link', asy
       )
     },
   )
-  assertEquals(accounts, [['4242', 'Ann K', 'connected']])
+  assertEquals(accounts, [['4242', 'Ann K', 'held']])
 })
 
 test('adding the Discord bot preserves the person’s own renewable grant', async () => {
@@ -2506,6 +2520,6 @@ test('adding the Discord bot preserves the person’s own renewable grant', asyn
 
 test('a Discord that will not say who added its bot still connects the server', async () => {
   let { server, accounts } = await addBot('1', [500, {}])
-  assertEquals(server.status, 'connected')
+  assertEquals(server.stood, 'held')
   assertEquals(accounts, [])
 })

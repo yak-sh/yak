@@ -205,12 +205,20 @@ export let personChanges = (bundles: Bundle[]) => {
   let movedOwner = linked.some((b) =>
     !b.connection || 'owner' in (b.connection as object)
   )
+  // How a connection stands is its credential and the marks its calls left
+  // (@yaks/connections `standing`), each written apart from the connection.
   let connections = reachability ||
     relevant.some((b) =>
       blind(b) ||
-      ['connection', 'uses', 'mcp_server', 'app_permission'].some((key) =>
-        key in b
-      )
+      [
+        'connection',
+        'secret',
+        'answered',
+        'refused',
+        'uses',
+        'mcp_server',
+        'app_permission',
+      ].some((key) => key in b)
     )
   let homed = bundles.filter((b) => 'home' in b).map((b) => b.entity.eid)
   // Model reservations and settlements move the paying space's month.
@@ -239,7 +247,7 @@ export let personChanges = (bundles: Bundle[]) => {
       ...new Set(
         relevant.filter((b) =>
           'connection' in b || 'secret' in b || 'provisional' in b ||
-          'failed' in b
+          'failed' in b || 'answered' in b || 'refused' in b
         ).map((b) => b.entity.eid),
       ),
     ],

@@ -59,7 +59,6 @@ let box = async (options: Parameters<typeof runs>[1] = {}) => {
         owner: 'owner',
         integration: 'yaks.app',
         account: address,
-        status: 'connected',
       },
       secret: {
         name: `connection:${address}`,
@@ -611,7 +610,10 @@ test('store calls use checks for a test copy and honor an explicit account', asy
         return Response.json({ result: { structuredContent: { result: [] } } })
       },
       async () => {
-        await ask('admin_query', { where: 'checks/recipes', filters: ['.doc'] })
+        await ask('admin_query', {
+          where: 'checks/recipes',
+          filters: ['.doc'],
+        })
         await ask('admin_apply', { where: 'checks/recipes', bundles: [] })
         await ask('admin_apply', { where: 'grove/recipes', bundles: [] })
         await ask('admin_apply', {

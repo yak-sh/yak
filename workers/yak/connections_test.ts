@@ -137,13 +137,13 @@ test(
     assertEquals(
       [
         one.integration,
-        one.status,
+        one.held,
         one.keyed,
         one.hosts,
         one.saving,
         one.failed,
       ],
-      ['Weather', 'connected', true, ['api.weather.test'], '', ''],
+      ['Weather', true, true, ['api.weather.test'], '', ''],
     )
     let [b] = await s.at.query(line`.entity.eid=${one.eid}&.secret`)
     let handle = (b.secret as { value: string }).value
@@ -197,7 +197,7 @@ test('a free space connects three services, refuses a fourth and keeps more it h
   await plan('free')
   assertEquals((await add(5)).no, true)
   let page = await s.shown()
-  assertEquals(page.list.map((c) => c.status), Array(4).fill('connected'))
+  assertEquals(page.list.map((c) => c.held), Array(4).fill(true))
   assertEquals(page.plan?.held, 4)
 })
 
@@ -312,8 +312,8 @@ test(
     assertEquals(
       (await s.shown(['google-search-console'])).list
         .filter((c) => c.integration == 'google-search-console')
-        .map((c) => c.status),
-      ['connected'],
+        .map((c) => c.held),
+      [true],
     )
   },
 )
@@ -337,7 +337,7 @@ test(
     }
     let connected = async () =>
       (await s.shown([google])).list
-        .filter((c) => c.integration == google && c.status == 'connected')
+        .filter((c) => c.integration == google && c.held)
         .length
     let answered = (state: string | null, answer: string, cookie?: string) =>
       returned(s.p.env, state, {
@@ -463,11 +463,7 @@ test(
     let s = await setup()
     let conn = (eid: string, extra: object) => ({
       entity: { eid },
-      connection: {
-        integration: 'Weather',
-        owner: s.space.eid,
-        status: 'needed',
-      },
+      connection: { integration: 'Weather', owner: s.space.eid },
       ...extra,
     })
     await s.at.apply([
@@ -490,11 +486,7 @@ test('a connection elsewhere is not this page to change', async () => {
   let eid = crypto.randomUUID()
   await s.at.apply([{
     entity: { eid },
-    connection: {
-      integration: 'Weather',
-      owner: crypto.randomUUID(),
-      status: 'needed',
-    },
+    connection: { integration: 'Weather', owner: crypto.randomUUID() },
   }], KERNEL)
   assertEquals(
     await s.post({ do: 'disconnect', connection: eid }),
@@ -611,7 +603,7 @@ test('the owner can attach a connected space key to a live app from the page', a
     }),
   )
   let before = await s.shown()
-  let connected = before.list.find((c) => c.status == 'connected')!
+  let connected = before.list.find((c) => c.held)!
   assertEquals(connected.available, [{ app: app.eid, title: 'Notes' }])
   let page = await (await desk({
     space: s.space.slug,
@@ -935,7 +927,10 @@ test('Operator updates a sandboxed copy with a space connection at the owner’s
       ...source,
       message: 'Release the app with its connected services.',
     })
-    await call(publisher, 'app_publish', { ...source, name: 'publisher-notes' })
+    await call(publisher, 'app_publish', {
+      ...source,
+      name: 'publisher-notes',
+    })
   }
   await release('First')
   for (let app of ['linked', 'unlinked']) {
@@ -1213,8 +1208,8 @@ test(
     )
     let [mine] = await his()
     assertEquals(
-      [mine.integration, mine.status, mine.each, mine.apps.map((a) => a.title)],
-      ['Weather', 'connected', true, ['Notes']],
+      [mine.integration, mine.held, mine.each, mine.apps.map((a) => a.title)],
+      ['Weather', true, true, ['Notes']],
     )
     assertEquals((await vaultOf(s.p.env).read(mine.eid))?.value, 'bob-key')
     // His own is read by the name the app asks by, and handed to him alone.
@@ -1225,11 +1220,7 @@ test(
       [['SKY'], []],
     )
     let [asked] = (await s.shown()).list
-    assertEquals([asked.each, asked.own, asked.status], [
-      true,
-      false,
-      'needed',
-    ])
+    assertEquals([asked.each, asked.own, asked.held], [true, false, false])
     assertEquals(
       await s.post({ do: 'key', connection: asked.eid, key: 'k' }),
       { say: 'Each person connects their own, from the app.', no: true },
@@ -1276,7 +1267,7 @@ test(
     })
     assertEquals(to(back), [303, 'https://ada.yaks.app/notes/'])
     let [mine] = await his()
-    assertEquals([mine.integration, mine.status], ['Cal', 'connected'])
+    assertEquals([mine.integration, mine.held], ['Cal', true])
   },
 )
 
@@ -1608,7 +1599,7 @@ test('connection_list reads the directory in one trip, whatever the space holds'
     },
     {
       entity: { eid: '$theirs' },
-      connection: { integration: 'openai', owner: '$away', status: 'needed' },
+      connection: { integration: 'openai', owner: '$away' },
     },
   ], KERNEL)
   let held: [string[], number] = [[
@@ -1772,7 +1763,9 @@ test('the catalog offers what its broker lists, a search finds it, and Connect m
     assert(featured.includes('hubspot'))
     assertEquals(featured.includes('abyssale'), false)
     assertEquals(featured.includes('google-mail'), false)
-    assert(page.catalog!.kinds.some((k) => k.name == 'crm' && k.label == 'CRM'))
+    assert(
+      page.catalog!.kinds.some((k) => k.name == 'crm' && k.label == 'CRM'),
+    )
     assertEquals(page.catalog!.found, [])
     // The broker is asked once, and the list kept for the next page.
     assertEquals(asked.filter((a) => a.endsWith('/providers')).length, 1)
@@ -1907,7 +1900,11 @@ await recoverable.post({
   key: 'sk-before',
 })
 let recoveredEid = (await recoverable.shown()).list[0].eid
-await recoverable.post({ do: 'key', connection: recoveredEid, key: 'sk-after' })
+await recoverable.post({
+  do: 'key',
+  connection: recoveredEid,
+  key: 'sk-after',
+})
 await recoverable.post({ do: 'disconnect', connection: recoveredEid })
 let recoveredVersion = (await vaultOf(recoverable.p.env).trash()).findLast((
   one,
@@ -1932,8 +1929,8 @@ test('the Connections page restores a chosen old key after its connection was re
     ),
   )
   assertEquals(
-    (await s.shown()).list.find((one) => one.eid == recoveredEid)?.status,
-    'connected',
+    (await s.shown()).list.find((one) => one.eid == recoveredEid)?.held,
+    true,
   )
 })
 
@@ -2126,10 +2123,7 @@ test("a Gmail connect approved at Nango by an account not the beginner's attache
   // takes any part. The beginner then opens their Connections page.
   s.nango.approved = 'bob@example.com'
   let held = await s.gmail()
-  assertEquals([held?.status, held?.account || undefined], [
-    'needed',
-    undefined,
-  ])
+  assertEquals([held?.held, held?.account || undefined], [false, undefined])
   assertStringIncludes(held!.saving, 'bob@example.com')
   // Bob, and only Bob, is written to once, with a link that asks him.
   let [letter, ...more] = await s.mailed()
@@ -2140,12 +2134,12 @@ test("a Gmail connect approved at Nango by an account not the beginner's attache
   let link = /https:\S+/.exec(letter)![0]
   assertEquals(await s.answer(link), 'Connect Gmail?')
   assertStringIncludes(await s.lead(link), `connected to the space ${named},`)
-  assertEquals((await s.gmail())?.status, 'needed')
+  assertEquals((await s.gmail())?.held, false)
   // Declining forgets his grant at Nango, and the link opens nothing more.
   assertEquals(await s.answer(link, 'decline'), 'Not connected')
   assertEquals(s.nango.forgot, ['n-bob@example.com'])
   assertEquals(await s.answer(link, 'connect'), 'Nothing to confirm')
-  assertEquals((await s.gmail())?.status, 'needed')
+  assertEquals((await s.gmail())?.held, false)
 })
 
 test('a Gmail connect held for its approver connects once that account confirms', async () => {
@@ -2156,8 +2150,8 @@ test('a Gmail connect held for its approver connects once that account confirms'
   let [letter] = await s.mailed()
   let link = /https:\S+/.exec(letter)![0]
   assertEquals(await s.answer(link, 'connect'), 'Connected')
-  assertEquals([(await s.gmail())?.status, (await s.gmail())?.account], [
-    'connected',
+  assertEquals([(await s.gmail())?.held, (await s.gmail())?.account], [
+    true,
     'bob@example.com',
   ])
   assertEquals(s.nango.forgot, [])
@@ -2181,15 +2175,15 @@ test('a Gmail connect held for its approver past its day connects nothing by the
   }], KERNEL)
   assertEquals(await s.answer(link), 'Nothing to confirm')
   assertEquals(await s.answer(link, 'connect'), 'Nothing to confirm')
-  assertEquals((await s.gmail())?.status, 'needed')
+  assertEquals((await s.gmail())?.held, false)
 })
 
 test("a Gmail connect approved by the beginner's own address connects at once, and asks nobody", async () => {
   using s = await brokered()
   await s.post({ do: 'add', integration: 'gmail' })
   s.nango.approved = 'ada@example.com'
-  assertEquals([(await s.gmail())?.status, (await s.gmail())?.account], [
-    'connected',
+  assertEquals([(await s.gmail())?.held, (await s.gmail())?.account], [
+    true,
     'ada@example.com',
   ])
   assertEquals(await s.mailed(), [])
@@ -2200,7 +2194,7 @@ test('confirmed credential purge forgets the grant kept by a disconnected Gmail 
   await s.post({ do: 'add', integration: 'gmail' })
   s.nango.approved = 'ada@example.com'
   let connection = (await s.gmail())!
-  assertEquals(connection.status, 'connected')
+  assertEquals(connection.held, true)
   await s.post({ do: 'disconnect', connection: connection.eid })
   await s.p.settled()
   assertEquals(s.nango.forgot, [])
@@ -2238,7 +2232,9 @@ test('the connection owner can upload and replace their custom service icon', as
     let [i] = await s.at.query(
       line`.entity.eid=${integrationEid('Weather private')}&.integration`,
     )
-    let url = integrationLogo(i.integration as { name: string; image: string })!
+    let url = integrationLogo(
+      i.integration as { name: string; image: string },
+    )!
     assertEquals(done.upload?.url, url)
     assertEquals(done.upload?.bytes, new Blob([svg]).size)
     let res = await logoDoor(s.p.env, new URL(url).pathname)

@@ -15,27 +15,27 @@ import { setupOf } from './speech.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import { drain } from './operator-store.ts'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
+import { heldConnection, vaulted } from './testing.ts'
 import { operating } from './operator.ts'
 
 let fixture = async () => {
   let { env, dir } = platform('voice-room', {
+    ...vaulted(),
     MAIL: { send: () => Promise.resolve({ messageId: 'sent' }) },
   })
   let owner = crypto.randomUUID()
   let space = (await dir.at(await owned({ dir, person: owner }, 'barn')))!
-  await meta(env).apply([{
-    entity: { eid: owner },
-    person: {},
-    doc: { title: 'Ann' },
-  }, {
-    entity: { eid: crypto.randomUUID() },
-    connection: {
-      integration: 'discord-account',
-      owner,
-      account: 'ann',
-      status: 'connected',
-    },
-  }], KERNEL)
+  await meta(env).apply(
+    [
+      {
+        entity: { eid: owner },
+        person: {},
+        doc: { title: 'Ann' },
+      },
+      heldConnection({ integration: 'discord-account', owner, account: 'ann' }),
+    ],
+    KERNEL,
+  )
   let room = {
     via: 'discord',
     connection: crypto.randomUUID(),

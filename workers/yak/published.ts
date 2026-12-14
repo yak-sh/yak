@@ -17,6 +17,7 @@ import { line } from '@yaks/query'
 import {
   connect,
   CONNECTION,
+  holds,
   INTEGRATION,
   known,
   need,
@@ -482,7 +483,7 @@ let CONNECTIONS: Row[] = [
       let [l] = await read(
         line`.entity.eid=${edgeEid(app.eid, USES, eid)}&.${USES}&*`,
       )
-      let status = comp(b, CONNECTION).status
+      let connected = holds(b) && !b.refused
       let original = comp(l, USES)
       let integration = await known(read, integrationOf(b))
       let policy = visitorPolicy(integration)
@@ -505,13 +506,13 @@ let CONNECTIONS: Row[] = [
             './api/fetch?url=…; only they call out through it.' + how,
         }
       }
-      if (status == 'connected') {
+      if (connected) {
         await rebind(ctx.env, space, app)
       }
       return {
         space,
         text: `${space.slug}/${app.slug} ${said(u, 'worker.js')}. ` +
-          (status == 'connected'
+          (connected
             ? `It is connected, and env.${u.binding} answers now.`
             : `It is not connected yet: the person pastes the key or signs ` +
               `in at ${
@@ -528,7 +529,7 @@ let CONNECTIONS: Row[] = [
             : policy == 'never'
             ? ' Only app members may use this integration.'
             : ' Only app members may use this connection until its owner allows visitors under Advanced.') +
-          (status == 'connected' ? '' : how),
+          (connected ? '' : how),
       }
     },
   },
@@ -569,11 +570,12 @@ let CONNECTIONS: Row[] = [
             ? ''
             : `; lends to installed copies at ${u.lends} calls per month each`)
         )
-        return `${c.integration} (${c.eid}): ${c.status}${
-          c.account ? ` as ${c.account}` : ''
-        }${uses.length ? `; ${uses.join('; ')}` : ''}${
-          c.status == 'connected' ? '' : howTo(c.instructions)
-        }`
+        let { state, reason } = c.standing
+        return `${c.integration} (${c.eid}): ${state}${
+          reason ? ` (${reason})` : ''
+        }${c.account ? ` as ${c.account}` : ''}${
+          uses.length ? `; ${uses.join('; ')}` : ''
+        }${c.held && state != 'unconnected' ? '' : howTo(c.instructions)}`
       })
       for (let loan of view.borrowed) {
         rows.push(

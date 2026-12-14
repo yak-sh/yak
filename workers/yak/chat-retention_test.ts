@@ -8,7 +8,7 @@ import { platform as rows } from './directory-rows-probe.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { platform } from './testing.ts'
+import { heldConnection, platform, vaulted } from './testing.ts'
 
 let WEEK = 7 * 86_400_000
 let START = Date.parse('2026-11-24T14:23:00.000Z')
@@ -30,20 +30,20 @@ let row = (said: Said, until?: string) => ({
 test('pending DMs expire from the directory without a recoverable copy', async () => {
   let now = START
   let time = { ...clock(START), now: () => now }
-  let p = platform('chat retention', { CLOCK: time, WIRE: undefined })
+  let p = platform('chat retention', {
+    ...vaulted(),
+    CLOCK: time,
+    WIRE: undefined,
+  })
   let at = meta(p.env)
   let person = crypto.randomUUID()
   await at.apply([
     { entity: { eid: person }, person: {} },
-    {
-      entity: { eid: '$linked' },
-      connection: {
-        integration: 'discord-account',
-        owner: person,
-        account: 'seatless',
-        status: 'connected',
-      },
-    },
+    heldConnection({
+      integration: 'discord-account',
+      owner: person,
+      account: 'seatless',
+    }),
   ], KERNEL)
   let messages = [message('one', 'unlinked'), message('two', 'seatless')]
   for (let said of messages) await arrived(p.env, discord, said)
@@ -79,7 +79,7 @@ test('pending DMs expire from the directory without a recoverable copy', async (
 test('DM admission keeps the last available slot for one concurrent arrival', async () => {
   let time = clock(START)
   let heard: string[] = []
-  let p = rows('chat cap', { CLOCK: time }, {
+  let p = rows('chat cap', { ...vaulted(), CLOCK: time }, {
     handlers: () => ({
       chat_dm_arrived: ({ entity }) => void heard.push(entity.eid),
     }),
@@ -116,15 +116,11 @@ test('DM admission keeps the last available slot for one concurrent arrival', as
       entity: { eid: '$seat' },
       member: { person, space, role: 'owner' },
     },
-    {
-      entity: { eid: '$connection' },
-      connection: {
-        owner: person,
-        integration: 'discord-account',
-        account: 'fixture',
-        status: 'connected',
-      },
-    },
+    heldConnection({
+      owner: person,
+      integration: 'discord-account',
+      account: 'fixture',
+    }),
   ], KERNEL)
   let seated = message('seated', 'fixture')
   await arrived(p.env, discord, seated)
@@ -138,7 +134,10 @@ test('a copied directory rehearses dating only its legacy held DMs', async () =>
     WIRE: undefined,
   })
   let at = meta(source.env)
-  let old = [message('legacy-old', 'fixture'), message('legacy-new', 'fixture')]
+  let old = [
+    message('legacy-old', 'fixture'),
+    message('legacy-new', 'fixture'),
+  ]
   let kept = row(
     message('dated', 'fixture'),
     new Date(START + WEEK).toISOString(),
@@ -149,7 +148,9 @@ test('a copied directory rehearses dating only its legacy held DMs', async () =>
   let store = copy.object(PLATFORM_OBJECT, open)
   let headers = { ...KERNEL, 'x-store': PLATFORM_STORE }
   let request = (path: string) =>
-    store.fetch(new Request(`http://store${path}`, { method: 'POST', headers }))
+    store.fetch(
+      new Request(`http://store${path}`, { method: 'POST', headers }),
+    )
   let response = await request('/move?rehearse=1')
   assertEquals(response.status, 200)
   let { rules } = await response.json()

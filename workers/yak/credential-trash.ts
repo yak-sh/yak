@@ -96,10 +96,7 @@ export let restoreCredential = (
     await dir.apply({
       entities: [{
         entity: { eid: one.eid },
-        connection: {
-          ...one.deleted ? one.row.connection as Comp : {},
-          status: 'connected',
-        },
+        ...one.deleted ? { connection: one.row.connection as Comp } : {},
         secret: {
           ...comp(one.row, 'secret'),
           value: saved.value ?? saved.op ?? '',

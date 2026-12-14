@@ -44,6 +44,7 @@
  * @module
  */
 import type { Bundle } from '@yaks/graph'
+import { holds } from '@yaks/connections/answers'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Built, line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
@@ -119,7 +120,10 @@ export type Pointing = {
 export type Held = {
   eid: string
   integration: string
-  status: string
+  /** it holds a credential (@yaks/connections `holds`) */
+  held: boolean
+  /** its service refused the credential it holds */
+  refused: boolean
   directions?: string
 }
 
@@ -252,7 +256,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     ]),
   )
   // An app called what the space is says nothing the card does not.
-  let holds = (titles: string[]) =>
+  let holdsUp = (titles: string[]) =>
     unique(titles).filter((t) => t != asked.space.title)
   let { slug } = asked.space
   let seller = asked.seller
@@ -279,7 +283,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       request: first.eid,
       of,
       address: blockersPath(slug, first.eid),
-      unblocks: holds(needs.flatMap((n) => n.app ? [live.get(n.app)!] : [])),
+      unblocks: holdsUp(needs.flatMap((n) => n.app ? [live.get(n.app)!] : [])),
       ...said(needs.map((n) => n.directions)),
     }
     if (of == 'payments') {
@@ -322,7 +326,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
         : undefined
       return {
         ...base,
-        unblocks: d.app && live.has(d.app) ? holds([live.get(d.app)!]) : [],
+        unblocks: d.app && live.has(d.app) ? holdsUp([live.get(d.app)!]) : [],
         title: `Add ${d.name}’s DNS records`,
         state: d.live ? 'done' : 'unpointed',
         directions: [still, d.directions, base.directions].filter(Boolean)
@@ -344,15 +348,15 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     step(needs[0].of as Of, needs)
   )
   let connecting = asked.connections
-    .filter((c) => c.status == 'needed' || c.status == 'broken')
+    .filter((c) => !c.held || c.refused)
     .flatMap((c): Blocker[] => {
       let using = asked.uses.filter((u) =>
         u.connection == c.eid && !u.each && live.has(u.app)
       ).map((u) => live.get(u.app)!)
       if (!using.length) return []
-      let unblocks = holds(using)
+      let unblocks = holdsUp(using)
       let face = asked.integrations.get(c.integration)
-      let verb = c.status == 'broken' ? 'Reconnect' : 'Connect'
+      let verb = c.held ? 'Reconnect' : 'Connect'
       return [{
         request: c.eid,
         of: 'connection',
@@ -360,7 +364,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
         title: `${verb} ${face?.title ?? c.integration}`,
         ...face?.logo ? { logo: face.logo } : {},
         unblocks,
-        state: c.status as Standing,
+        state: c.held ? 'broken' : 'needed',
         go: verb,
         href: `${managePath('connections', slug)}#${encodeURIComponent(c.eid)}`,
         ...said([c.directions]),
@@ -443,7 +447,7 @@ export let blockersRead = async (
 ): Promise<Blocker[]> => {
   let [roster, held, links, asks, loans] = await Promise.all([
     apps,
-    read(line`.connection.owner=${space.eid}&?directions`),
+    read(line`.connection.owner=${space.eid}&?directions&?secret&?refused`),
     read(line`.edge.from.app.space=${space.eid}&.uses`),
     read(line`.need.space=${space.eid}&?directions&?done`),
     read(line`.donation_loan.lender=${space.eid}`),
@@ -451,7 +455,8 @@ export let blockersRead = async (
   let connections = held.map((b): Held => ({
     eid: b.entity.eid,
     integration: String(comp<Held>(b, 'connection').integration),
-    status: String(comp<Held>(b, 'connection').status),
+    held: holds(b),
+    refused: !!b.refused,
     ...body(b) ? { directions: body(b) } : {},
   }))
   let needs = asks.map((b): Need => {
@@ -469,9 +474,7 @@ export let blockersRead = async (
       done: b.done ? true : undefined,
     })
   })
-  let open = connections.filter((c) =>
-    c.status == 'needed' || c.status == 'broken'
-  )
+  let open = connections.filter((c) => !c.held || c.refused)
   let names = [...new Set(open.map((c) => c.integration))]
   let named = [...new Set(needs.flatMap((n) => n.borrower ?? []))]
   let hostnames = [

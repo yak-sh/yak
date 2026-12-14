@@ -38,9 +38,6 @@ import connectionsJson from './vocab/connections.vocab.json' with {
 
 export { KEY, type KeyField }
 
-/** How a connection stands. */
-export type Status = 'needed' | 'connected' | 'broken'
-
 /** A service as a page draws it: what a person calls it, a line about it,
  * its site, its logo and how to get its key, each empty where its integration
  * says none. */
@@ -124,7 +121,9 @@ export type Shown = {
   /** each person who uses its apps connects their own; the space's is only
    * the ask */
   each: boolean
-  status: Status
+  /** it holds a credential (@yaks/connections `holds`), rather than asking
+   * for one */
+  held: boolean
   /** how it stands with its service: whether a call through it worked, is
    * about to be tried, or was refused and why (@yaks/connections
    * `standing`) */

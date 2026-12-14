@@ -137,7 +137,7 @@ let connectionPage = (open?: string) =>
         integration: 'Weather',
         own: false,
         each: false,
-        status: 'connected',
+        held: true,
         standing: { state: 'connected', reason: '' },
         account: '',
         title: '',

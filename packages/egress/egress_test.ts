@@ -149,7 +149,6 @@ let calendar = await needs('calendar')
 let [held] = await g.read(line`.entity.eid=${calendar}`)
 await g.apply([{
   entity: { eid: calendar },
-  connection: { status: 'connected' },
   secret: {
     name: (held.secret as Comp).name,
     value: JSON.stringify({ access_token: 'A0', refresh_token: 'R1' }),

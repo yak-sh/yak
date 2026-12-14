@@ -106,12 +106,12 @@ test('an Operator finds an unconnected catalog service by its integration detail
 })
 
 test('the requested connection appears on the person’s Connections page while its app code can be built', () => {
-  assertEquals(wanted.status, 'needed')
+  assertEquals(wanted.held, false)
   assertEquals(wanted.apps.map((a) => a.slug), ['videos'])
   assertEquals(wanted.face.details, integration.details)
   assertEquals(wanted.keyed, false)
   assertStringIncludes(connections, integration.name)
-  assertStringIncludes(connections, 'needed')
+  assertStringIncludes(connections, ': unconnected;')
   assertStringIncludes(files, source.trim())
 })
 

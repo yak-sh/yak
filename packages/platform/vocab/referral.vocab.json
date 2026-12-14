@@ -252,9 +252,9 @@
         "connection"
       ],
       "changed": [
-        "connection.status"
+        "secret.value"
       ],
-      "target": ".connection.status=connected&.connection.owner.person",
+      "target": ".connection.owner.person&.secret.value",
       "description": "re-read what a chat account's guest raised as its person's once they link it, so a request within their role goes on without waiting for anyone",
       "$comment": "A person's own chat account linked: what its guest raised before is re-read as theirs in each space they sit in (chat.ts `linkedNow`)."
     },

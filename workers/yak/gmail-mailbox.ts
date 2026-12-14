@@ -1,7 +1,14 @@
 // Host bindings for the directory's Gmail mailbox and the mail transports. A
 // space's mailbox is one of its Gmail connections, chosen by address: only the
 // connection connected as that address sends and receives as the mailbox.
-import { call, CONNECTION, type Ctx, need, settle } from '@yaks/connections'
+import {
+  call,
+  CONNECTION,
+  type Ctx,
+  holds,
+  need,
+  settle,
+} from '@yaks/connections'
 import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -77,9 +84,11 @@ export let operatorFrom = async (
   return { from, connection: box.connection }
 }
 
-let connection = async ({ graph }: Ctx, eid: string) => {
+// The connection with its secret and marks, which say whether it holds a
+// grant Google has not refused.
+let connection = async ({ graph }: Ctx, eid: string): Promise<Bundle> => {
   let [row] = await graph.read(line`.entity.eid=${eid}&.connection&*`)
-  return comp(row, CONNECTION)
+  return row ?? { entity: { eid } }
 }
 
 let belongs = mailboxBelongs
@@ -122,8 +131,8 @@ export let pollMailbox = async (
     target.space.eid != box.space
   ) return
   let held = await connection(ctx, box.connection)
-  if (!belongs(box, held)) return
-  if (held.status == 'needed') {
+  if (!belongs(box, comp(held, CONNECTION))) return
+  if (!holds(held)) {
     await settle(ctx, box.connection)
     held = await connection(ctx, box.connection)
   }
@@ -233,10 +242,7 @@ export let gmailMailboxTool: Omit<Tool, 'title' | 'description'> = {
     let held = (await c.graph.read(
       line`.${CONNECTION}.owner=${space.eid}&.${CONNECTION}.integration=${GMAIL}&*`,
     )).filter((b) => comp(b, CONNECTION).account == address)
-      .toSorted((a, b) =>
-        +(comp(b, CONNECTION).status == 'connected') -
-        +(comp(a, CONNECTION).status == 'connected')
-      )
+      .toSorted((a, b) => +holds(b) - +holds(a))
     let rows = held.length
       ? []
       : await need(c.graph.read, { owner: space.eid, integration: GMAIL })
@@ -267,18 +273,16 @@ export let chooseMailbox = async (
   connection?: string,
 ): Promise<{ say: string; no: boolean }> => {
   let old = await mailboxFor(env, space.eid)
-  let held = connection
-    ? comp(
-      (await ctxOf(env).graph.read(
-        line`.entity.eid=${connection}&.${CONNECTION}`,
-      ))[0],
-      CONNECTION,
-    )
+  let row = connection
+    ? (await ctxOf(env).graph.read(
+      line`.entity.eid=${connection}&.${CONNECTION}&*`,
+    ))[0]
     : undefined
+  let held = row ? comp(row, CONNECTION) : undefined
   let address = String(held?.account ?? '')
   if (
     held && (held.owner != space.eid || held.integration != GMAIL ||
-      held.status != 'connected' || !address)
+      !holds(row) || row!.refused || !address)
   ) {
     return {
       say: 'Choose a connected Gmail account of this space’s.',

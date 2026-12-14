@@ -40,7 +40,7 @@ let setup = async (direct = false, owner = 'space') => {
     })),
     {
       entity: { eid: 'key' },
-      connection: { owner, integration: 'key', status: 'connected' },
+      connection: { owner, integration: 'key' },
     },
     {
       entity: { eid: 'seat' },
@@ -138,7 +138,7 @@ test('an editor can request a new direct connection and rename a sentinel bindin
   await fresh.apply([
     {
       entity: { eid: 'new-key' },
-      connection: { owner: 'space', integration: 'new', status: 'needed' },
+      connection: { owner: 'space', integration: 'new' },
     },
     {
       ...link('app', 'uses', 'new-key'),

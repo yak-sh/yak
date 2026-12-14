@@ -430,16 +430,6 @@
           },
           "description": "what it was granted, or what the app that needs it asked for"
         },
-        "status": {
-          "$id": "urn:uuid:eb228eb0-0a60-4e29-a8c1-62303cbaa8a5",
-          "type": "string",
-          "enum": [
-            "needed",
-            "connected",
-            "broken"
-          ],
-          "description": "needed: no credential yet; connected: one is kept; broken: the service refused it"
-        },
         "broker": {
           "$id": "urn:uuid:48393555-9e98-4eab-a827-13be1b11f659",
           "type": "string",
@@ -769,7 +759,7 @@
       "noun": "connection",
       "verb": "list",
       "title": "List connections",
-      "description": "The connections a space or a person owns, each with its integration, account, scopes and status (needed, connected or broken), the links from each app that uses one, and the integrations they go through, with each one's instructions for getting its key. A handle is shown where a credential is kept; the credential itself never is. Returns bundles: JSON objects with entity ids and component fields.",
+      "description": "The connections a space or a person owns, each with its integration, account and scopes, whether it holds a credential (its secret has a value) and the service's last answer to it (answered, or refused with its reason), the links from each app that uses one, and the integrations they go through, with each one's instructions for getting its key. A handle is shown where a credential is kept; the credential itself never is. Returns bundles: JSON objects with entity ids and component fields.",
       "input": {
         "owner": {
           "type": "string",
@@ -795,7 +785,7 @@
       "removed": [
         "provisional"
       ],
-      "target": ".connection.status=connected",
+      "target": ".connection&.secret.value",
       "description": "once a connection's new credential is sealed in the vault: hand it to each keeper its keep names, call its integration's check, and complete each task that asks for it. A keeper that fails or a check that refuses the key leaves the run failed and the task open"
     },
     "connection_hold_lapse": {
@@ -903,8 +893,7 @@
         {
           "connection": {
             "integration": "github",
-            "owner": "e5f6a7b8-c9d0-4e1f-a2b3-c4d5e6f7a8b9",
-            "status": "needed"
+            "owner": "e5f6a7b8-c9d0-4e1f-a2b3-c4d5e6f7a8b9"
           },
           "secret": {
             "name": "github"

@@ -13,6 +13,7 @@ import { effectDoc, effects as pool } from '@yaks/effects'
 import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
 import { ramVault, secrets, secretsDoc } from '@yaks/secrets'
 import { brokerKey } from './brokers.ts'
+import { holds } from './answers.ts'
 import {
   approve,
   connectionsDoc,
@@ -123,9 +124,9 @@ let held = async (owner: 'space' | 'person' = 'space') => {
   )
   let row = async () => (await g.read(line`.entity.eid=${eid}&*`))[0]
   let mark = async () => (await row()).approving
-  let status = async () => ((await row()).connection as Comp).status
+  let holding = async () => holds(await row())
   let work = () => worker.work(g, undefined, 1)
-  return { g, c, eid, time, worker, work, vault, broker, mark, status }
+  return { g, c, eid, time, worker, work, vault, broker, mark, holding }
 }
 
 test('a held grant nobody reads is forgotten at the broker a day after it was held', async () => {
@@ -178,19 +179,19 @@ test('a hold written before its lapse was owed lapses once a process starts', as
 })
 
 test('the mailed link pressed after the day connects nothing, and forgets the grant', async () => {
-  let { c, eid, time, broker, mark, status } = await held()
+  let { c, eid, time, broker, mark, holding } = await held()
   await time.advance(DAY)
   assertEquals(await approve(c, eid, 'n1'), [])
-  assertEquals(await status(), 'needed')
+  assertEquals(await holding(), false)
   assert(broker.asked.includes(FORGOT))
   assertEquals(await mark(), undefined)
 })
 
 test('a hold answered within the day connects', async () => {
-  let { c, eid, time, status } = await held()
+  let { c, eid, time, holding } = await held()
   await time.advance(DAY - 1)
   assert((await approve(c, eid, 'n1')).length)
-  assertEquals(await status(), 'connected')
+  assertEquals(await holding(), true)
 })
 
 // A connection that goes for good takes what the broker holds for it: the

@@ -16,7 +16,7 @@ import { bundle } from './registry.ts'
 import { useQueryResult } from './useQuery.ts'
 import { useEntity } from './subscriptions.ts'
 
-type Connection = { integration?: string; status?: string }
+type Connection = { integration?: string }
 type Integration = {
   title?: string
   fields?: Field[]
@@ -25,15 +25,20 @@ type Integration = {
 }
 
 let Asked = ({ eid }: { eid: string }) => {
-  useEntity(eid, 'connection.integration,connection.status,secret.name')
-  let c = ent(eid).connection as Connection | undefined
+  useEntity(
+    eid,
+    'connection.integration,secret.name,secret.value,refused.reason',
+  )
+  let e = ent(eid)
+  let c = e.connection as Connection | undefined
+  let refused = e.refused as { reason?: string } | undefined
   let name = c?.integration
   let at = name ? integrationEid(name) : undefined
   useEntity(
     at,
     'integration.title,integration.fields,integration.example,integration.instructions',
   )
-  if (!name || !c?.status) return null
+  if (!name) return null
   let i = ent(at!).integration as Integration | undefined
   let fields = fieldsOf(i)
   return (
@@ -41,7 +46,8 @@ let Asked = ({ eid }: { eid: string }) => {
       id={eid}
       title={`Key for ${i?.title || name}`}
       fields={fields}
-      status={c.status}
+      held={!!(e.secret as { value?: string } | undefined)?.value}
+      refused={refused ? refused.reason ?? '' : undefined}
       howTo={i?.instructions && <Markdown source={i.instructions} />}
       save={(given) => saveKey(pasted(bundle(ent(eid)), name, fields, given))}
     />

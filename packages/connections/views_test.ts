@@ -22,33 +22,38 @@ let registry = define([
   ...generic.renderers,
 ])
 
-test('a connection draws its integration, account, status and using apps', async () => {
+test('a connection draws its integration, account, standing and using apps', async () => {
   let openai = '88a02620-b31f-821a-82ee-3365eeb6ae5b'
   equal(integrationEid('openai'), openai)
   let app = { entity: { eid: 'app' }, doc: { title: 'Trip planner' } }
   for (
-    let [integration, account, status, used, expected] of [
+    let [integration, account, marks, used, expected] of [
       [
         'openai',
         'jeff@yak.sh',
-        'connected',
+        { answered: {} },
         false,
-        'OpenAI · jeff@yak.sh · connected',
+        'OpenAI · jeff@yak.sh · Connected',
       ],
-      ['unknown', null, 'needed', false, 'unknown · needed'],
+      ['unknown', null, { unheld: true }, false, 'unknown · Not Connected'],
       [
         'openai',
         null,
-        'broken',
+        { refused: { reason: 'Revoked.' } },
         true,
-        'OpenAI · broken · used by Trip planner',
+        'OpenAI · Not Connected · used by Trip planner',
       ],
     ] as const
   ) {
+    let { unheld, ...said } = marks as typeof marks & { unheld?: true }
     let b = {
       entity: { eid: 'connection' },
-      connection: { integration, account, status },
-      secret: { name: 'PRIVATE_KEY', value: 'PRIVATE_VALUE' },
+      connection: { integration, account },
+      secret: {
+        name: 'PRIVATE_KEY',
+        ...unheld ? {} : { value: 'PRIVATE_VALUE' },
+      },
+      ...said,
       doc: { title: 'Secret title', body: 'PRIVATE_BODY' },
     }
     let service = {

@@ -71,6 +71,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'
 import type { chatRows } from './connections.ts'
 import type { Integration } from '@yaks/connections'
+import { holds } from '@yaks/connections/answers'
 import {
   accountLink,
   integrationLogo,
@@ -210,7 +211,7 @@ export let appChatters = (
           let { usedBy, installed, ctxOf } = await need()
           let b = await usedBy(env, space, app, connection) ?? undefined
           let c = comp(b, CONNECTION)
-          if (c.status != 'connected') return []
+          if (!holds(b)) return []
           let i = (await installed(ctxOf(env).graph.read))
             .find((i) => i.name == c.integration)
           return i?.chat == p.name ? serves(b) : []
@@ -324,8 +325,11 @@ export let apiRead = async (
       `${p.title}'s API reads only ${api.reads.join(', ')}, under ${api.base}.`,
     )
   }
-  let [c] = await read(env, line`.entity.eid=${at.connection}&.${CONNECTION}&*`)
-  let held = comp(c, CONNECTION).status == 'connected' ? serves(c) : []
+  let [c] = await read(
+    env,
+    line`.entity.eid=${at.connection}&.${CONNECTION}&*`,
+  )
+  let held = holds(c) ? serves(c) : []
   if (!held.length) {
     throw new CallError(
       'access',
@@ -372,7 +376,9 @@ let roomSpeaker = async (
   p: Platform,
   at: { connection?: string; room: string; server?: string },
 ) => {
-  if (at.connection) return heldBy(env, p, { ...at, connection: at.connection })
+  if (at.connection) {
+    return heldBy(env, p, { ...at, connection: at.connection })
+  }
   if (at.server) throw new Error('A server room needs its chat connection')
   return { token: await speaker(env, p), server: undefined }
 }
@@ -384,8 +390,11 @@ let heldBy = async (
   p: Platform,
   at: { connection: string; room: string; server?: string },
 ) => {
-  let [c] = await read(env, line`.entity.eid=${at.connection}&.${CONNECTION}&*`)
-  let held = comp(c, CONNECTION).status == 'connected' ? serves(c) : []
+  let [c] = await read(
+    env,
+    line`.entity.eid=${at.connection}&.${CONNECTION}&*`,
+  )
+  let held = holds(c) ? serves(c) : []
   let token = held.length ? await speaker(env, p, at.connection) : ''
   let server = await within(
     at,
@@ -548,7 +557,7 @@ export let connected = async (env: Env, connection: string) => {
 export let renamed = async (env: Env, space: string) => {
   let held = await read(
     env,
-    line`.${CONNECTION}.owner=${space}&.${CONNECTION}.status=connected&*`,
+    line`.${CONNECTION}.owner=${space}&.secret.value&*`,
   )
   await Promise.all(held.map((c) => naming(env, c)))
 }
@@ -560,8 +569,8 @@ export let renamed = async (env: Env, space: string) => {
 // it everywhere else. A server that refuses it is reported and the others
 // are still named.
 let naming = async (env: Env, c: Bundle | undefined, servers = serves(c)) => {
-  let { integration, owner, status } = comp(c, CONNECTION)
-  if (!c || status != 'connected' || !servers.length) return
+  let { integration, owner } = comp(c, CONNECTION)
+  if (!c || !holds(c) || !servers.length) return
   let { caught, ctxOf, directoryOf, installed } = await need()
   let via = (await installed(ctxOf(env).graph.read))
     .find((i) => i.name == integration)?.chat
@@ -634,8 +643,8 @@ let titled = async (env: Env, c: Bundle, servers = serves(c)) => {
   let names = comp(c, SERVES).names as Record<string, string> | undefined ??
     {}
   let missing = servers.filter((id) => !names[id])
-  let { integration, status } = comp(c, CONNECTION)
-  if (!missing.length || status != 'connected') return
+  let { integration } = comp(c, CONNECTION)
+  if (!missing.length || !holds(c)) return
   let { caught, ctxOf, installed, KERNEL, meta } = await need()
   let via = (await installed(ctxOf(env).graph.read))
     .find((i) => i.name == integration)?.chat
@@ -669,7 +678,7 @@ let through = async (env: Env, via: string, where: string) => {
   let names = new Set((await ours(env, via)).map((i) => i.name))
   return (await read(
     env,
-    `${where}&${line`.${CONNECTION}.status=connected`}&*`,
+    `${where}&${line`.secret.value`}&*`,
   )).filter((b) => names.has(String(comp(b, CONNECTION).integration)))
 }
 
@@ -702,7 +711,7 @@ export let linkedAccounts = (
   if (!integration || !ids.length) return new Map<string, string>()
   return after(
     read(
-      line`.${CONNECTION}.integration=${integration}&.${CONNECTION}.account=${ids}&.${CONNECTION}.status=connected&.${CONNECTION}.owner.person&*`,
+      line`.${CONNECTION}.integration=${integration}&.${CONNECTION}.account=${ids}&.secret.value&.${CONNECTION}.owner.person&*`,
     ),
     (rows) => {
       let found = new Map<string, string>()
@@ -746,7 +755,7 @@ export let directTo = async (
     line`.${CONNECTION}.owner=${[
       person,
       space,
-    ]}&.${CONNECTION}.status=connected&*`,
+    ]}&.secret.value&*`,
   )
   let bot = rows.find((b) =>
     comp(b, CONNECTION).owner == space &&
@@ -1182,7 +1191,7 @@ export let linkedNow = async (env: Env, graph: Graph, connection: string) => {
   let platform = [...PLATFORMS.values()].find((p) =>
     p.user && p.user == c.integration
   )
-  if (!platform || c.status != 'connected' || !c.owner || !c.account) return
+  if (!platform || !holds(row ?? undefined) || !c.owner || !c.account) return
   let person = String(c.owner)
   let queued = await read(
     env,
@@ -1292,7 +1301,7 @@ export let arrived = async (
   let heard = bot.connection
     ? await read(
       env,
-      line`.entity.eid=${bot.connection}&.${CONNECTION}.status=connected&*`,
+      line`.entity.eid=${bot.connection}&.${CONNECTION}&.secret.value&*`,
     )
     : said.server
     ? await serving(env, platform.name, said.server)
@@ -1436,7 +1445,7 @@ let answerOf = async (
     let [c] = bot.connection
       ? await read(
         env,
-        line`.entity.eid=${bot.connection}&.${CONNECTION}.status=connected&*`,
+        line`.entity.eid=${bot.connection}&.${CONNECTION}&.secret.value&*`,
       )
       : await serving(env, platform.name, press.server!)
     space = c ? await dir.at(String(comp(c, CONNECTION).owner)) : null

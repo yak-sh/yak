@@ -211,7 +211,7 @@ export let grantable = async (
   let held = said.kind == 'mcp'
     ? await read(line`.${MCP}.owner=${person}&*`)
     : await read(
-      line`.${CONNECTION}.owner=${person}&.${CONNECTION}.status=${'connected'}&*`,
+      line`.${CONNECTION}.owner=${person}&.secret.value&*`,
     )
   let by = await integrations(read, held)
   let out: Grantable[] = []

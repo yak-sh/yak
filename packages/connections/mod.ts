@@ -95,7 +95,7 @@ export {
   REFUSED,
   USES,
 } from './identity.ts'
-export { probeOf, type Standing, standing } from './answers.ts'
+export { holds, probeOf, type Standing, standing } from './answers.ts'
 export { connectionHistory } from './history.ts'
 export { through } from './graph.ts'
 export { configuredConnections, configuredSignIns } from './sign-in.ts'
@@ -177,7 +177,6 @@ export {
   type Resolved,
   settle,
   signsInWith,
-  type Status,
   toAccount,
   used,
   using,

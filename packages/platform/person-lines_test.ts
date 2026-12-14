@@ -124,7 +124,11 @@ test("model spending refreshes only the paying space's payment views", () => {
 
 test('credential changes refresh Connections and the linked account views', () => {
   let changes = personChanges([
-    { entity: { eid: 'key' }, connection: { status: 'connected' } },
+    {
+      entity: { eid: 'key' },
+      connection: { account: 'ada@mail.test' },
+      secret: { name: 'connection:key', value: '[set]' },
+    },
   ])
   let scope = { owners: new Set(['ada']), person: 'ada' }
   equal(
@@ -186,4 +190,22 @@ test('a step marked done or a donation grant moves the space’s blockers', () =
       },
     ]
   ) equal(personChanges([b]).affects(blockers('one'), new Set()), true)
+})
+
+test('a key given, or refused by its service, moves Connections and blockers', () => {
+  for (
+    let b of [
+      {
+        entity: { eid: 'k' },
+        secret: { name: 'connection:k', value: '[set]' },
+      },
+      { entity: { eid: 'k' }, refused: { reason: 'Revoked.' }, answered: null },
+      { entity: { eid: 'k' }, answered: {}, refused: null },
+    ]
+  ) {
+    let changes = personChanges([b])
+    equal(changes.affects(blockers('one'), new Set()), true)
+    equal(changes.affects(connectionsMoved('one'), new Set()), true)
+    equal(changes.credentials, ['k'])
+  }
 })

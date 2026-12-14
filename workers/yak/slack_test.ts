@@ -1,6 +1,6 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
-import { registration } from '@yaks/connections'
+import { holds, registration } from '@yaks/connections'
 import type { Comp } from '@yaks/graph'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
@@ -149,7 +149,7 @@ test('Slack OAuth lets a workspace mention and DM its Operator, receive threaded
     )
     assertEquals((await atApex(callback, p.env))?.status, 303)
     let [row] = await ctxOf(p.env).graph.read(
-      '.connection.integration=slack&.connection.status=connected&*',
+      '.connection.integration=slack&.secret.value&*',
     )
     let connection = row.connection as Comp
     assertEquals(connection.account, 'TCHECKS')
@@ -379,11 +379,7 @@ test('a Slack-started install waits for an entitled owner to confirm a destinati
     let [row, extra] = await saved()
     assertEquals(extra, undefined)
     let c = row.connection as Comp
-    assertEquals([c.owner, c.status, c.account], [
-      checks,
-      'connected',
-      'TCHECKS',
-    ])
+    assertEquals([c.owner, holds(row), c.account], [checks, true, 'TCHECKS'])
   } finally {
     globalThis.fetch = fetch
   }

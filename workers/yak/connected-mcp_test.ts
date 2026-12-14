@@ -143,7 +143,9 @@ test('Operator steps reuse the connected MCP client and send each call as its ow
     via: () => next,
   }, clients)
   assertEquals(first.tools.map((tool) => tool.name), ['tasks__publish_mockup'])
-  assertEquals(second.tools.map((tool) => tool.name), ['tasks__publish_mockup'])
+  assertEquals(second.tools.map((tool) => tool.name), [
+    'tasks__publish_mockup',
+  ])
   assertEquals(await first.instructions, await second.instructions)
   let tally: Tally = new Map()
   traced(tally)
@@ -347,7 +349,10 @@ test('a server’s words reach the Operator as its own: who wrote them, who conn
       true,
     )
     assertEquals(tool.description!.includes('d'.repeat(DESCRIBED)), false)
-    assertEquals(tool.description!.includes(`Cut at ${DESCRIBED} of the`), true)
+    assertEquals(
+      tool.description!.includes(`Cut at ${DESCRIBED} of the`),
+      true,
+    )
     assertEquals(tool.title, `tasks: ${'t'.repeat(TITLED)}…`)
   } finally {
     box.say(undefined)
@@ -569,7 +574,11 @@ for (
       answering = isError ? failedBox : box
       try {
         for (let say of ['Ask my server', 'Thanks']) {
-          await receive(work, { space: eid, person: ada, channel: 'chat' }, say)
+          await receive(
+            work,
+            { space: eid, person: ada, channel: 'chat' },
+            say,
+          )
           await drain(work)
         }
       } finally {
@@ -616,7 +625,7 @@ let savedFor = (server: string, owner: string, value = 'fixture key') => {
       integration: { name, owner },
     }, {
       ...key,
-      connection: { owner, integration: name, status: 'connected' },
+      connection: { owner, integration: name },
     }],
   }
 }
@@ -762,7 +771,10 @@ test('space trash restores MCP credentials and permanent erasure only removes cr
   )
   let { read } = ctxOf(notices.env).graph
   await notices.settled()
-  assertEquals(await read(line`.entity.eid=${[...books.ids, ...mine.ids]}`), [])
+  assertEquals(
+    await read(line`.entity.eid=${[...books.ids, ...mine.ids]}`),
+    [],
+  )
   assertEquals(
     (await read(line`.entity.eid=${[...art.ids, ...away.ids, use.entity.eid]}`))
       .length,

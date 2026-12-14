@@ -26,7 +26,7 @@ let made = (name: string) => ({
 })
 let through = (name: string, owner: string, n: number) => ({
   entity: { eid: `${name}-${owner}` },
-  connection: { integration: name, owner, status: 'needed' },
+  connection: { integration: name, owner },
   created: at(n),
 })
 await g.apply([

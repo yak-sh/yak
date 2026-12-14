@@ -256,6 +256,10 @@ let STANDING: Record<
 let standsAs = (c: Pick<Shown, 'standing'>) =>
   status(...STANDING[c.standing.state])
 
+// A connection holding a credential its service has not refused.
+let usable = (c: Pick<Shown, 'held' | 'standing'>) =>
+  c.held && c.standing.state != 'unconnected'
+
 // A button a connection's form sends: quiet unless it is the card's one
 // next step.
 let press = (value: string, label: string, quiet = true) =>
@@ -329,8 +333,7 @@ let widerAccess = (c: Shown) => {
 // was refused, signs in again in place: the same connection, the apps using
 // it, and a new grant.
 let reconnects = (c: Shown) =>
-  !c.keyed && !c.failed && !(c.each && !c.own) &&
-  (c.status == 'connected' || c.status == 'broken')
+  !c.keyed && !c.failed && !(c.each && !c.own) && c.held
 
 // Where a connection stands, which says what can be done with it: `ask`, the
 // space's side of an app that asks each person to connect their own;
@@ -342,10 +345,9 @@ let standing = (c: Shown) => {
   return {
     ask,
     again,
-    needs: again && (c.status == 'broken' || !!c.lacking.length),
-    waiting: c.status == 'needed' && !!c.apps.length && !c.each,
-    connecting: !ask && !c.keyed && !again &&
-      (c.status != 'connected' || !!c.failed),
+    needs: again && (!usable(c) || !!c.lacking.length),
+    waiting: !c.held && !!c.apps.length && !c.each,
+    connecting: !ask && !c.keyed && !again && (!usable(c) || !!c.failed),
   }
 }
 
@@ -401,7 +403,7 @@ export let connectionActions = (
       ? acting(
         key,
         'disconnect',
-        c.status == 'needed' ? 'Remove' : 'Disconnect',
+        c.held ? 'Disconnect' : 'Remove',
         { danger: true },
       )
       : undefined,
@@ -533,7 +535,7 @@ let connection = (
       sending(unmailbox, true),
     )
     : null
-  let open = c.status != 'connected' || !!c.failed
+  let open = !usable(c) || !!c.failed
   // A key is pasted here for a keyed connection this deploy can keep one for.
   let keying = !ask && on && c.keyed
   let login = siteLogin(c.face)
@@ -576,12 +578,12 @@ let connection = (
     : null
   let stands = ask ? status('Each person connects their own') : login
     ? status(
-      c.status == 'needed'
+      !c.held
         ? 'Needs sign-in details'
-        : c.status == 'connected'
+        : usable(c)
         ? 'Sign-in details saved'
         : 'Needs new sign-in details',
-      c.status == 'connected' ? 'positive' : 'negative',
+      usable(c) ? 'positive' : 'negative',
     )
     : standsAs(c)
   let notice = c.failed
@@ -665,7 +667,7 @@ let connection = (
       rows.map((a) => using(a, !!only)),
     )
     : h(Card.Sub, null, 'No apps use the connection yet.')
-  let attaching = c.status == 'connected' && !c.own && c.available.length > 0
+  let attaching = usable(c) && !c.own && c.available.length > 0
   let attach = attaching
     ? form(
       labeled(
@@ -793,7 +795,7 @@ let connection = (
   // month each copy may make, saved again to change it, and the button that
   // stops lending and takes every loan back. Only a shared sentinel the app
   // holds is lent, never the key itself.
-  let lendable = c.status == 'connected' && !c.own && !c.each
+  let lendable = usable(c) && !c.own && !c.each
   let lend = (a: Using) => {
     let field = `${id('lend')}-${a.app}`
     let stop = `${field}-stop`
@@ -903,7 +905,7 @@ let connection = (
       resources(c.face),
       connect,
       notice,
-      as && c.status == 'connected'
+      as && usable(c)
         ? h(Section.Sub, null, 'Connected as ', h('strong', null, as))
         : null,
       mailing,
@@ -1042,7 +1044,7 @@ let accountOf = (c: Shown, space: string): Kids => {
       whose,
     ]
     : named ??
-      (c.status == 'connected' && !c.keyed
+      (usable(c) && !c.keyed
         ? `${whose} · sign in again to show which account`
         : whose)
 }
@@ -1084,7 +1086,12 @@ let card = (
   )
 
 let serviceKey = (name: string) => `service:${name}`
-let serviceFace = (name: string) => ({ name, title: name, logo: '', image: '' })
+let serviceFace = (name: string) => ({
+  name,
+  title: name,
+  logo: '',
+  image: '',
+})
 let serviceLine = (s: Service) => [
   'Signed in with your yaks.app account ',
   h(Time, { at: new Date(s.connectedAt * 1000).toISOString() }),
@@ -1859,7 +1866,7 @@ export let connectionsView = (
   let mine = (b: Borrowed) =>
     c.list.find((one) =>
       !one.own && one.integration == b.integration &&
-      one.status == 'connected' && !one.failed && !one.each
+      usable(one) && !one.failed && !one.each
     )
   let servers = c.mcp?.servers ?? []
   let integrations = integrationsOf(c)
@@ -1867,7 +1874,7 @@ export let connectionsView = (
   // space's side of an ask each person answers with their own.
   let working = (one: Shown) =>
     !one.failed && one.standing.state != 'unconnected'
-  let started = (one: Shown) => one.status == 'needed' && !one.own && !one.each
+  let started = (one: Shown) => !one.held && !one.own && !one.each
   let asks = integrations.filter((one) => started(one) && one.apps.length)
   let pending = integrations.filter((one) => started(one) && !one.apps.length)
   // Within a group, one that needs reconnecting comes before the connected.
@@ -2057,7 +2064,7 @@ export let connectionsView = (
       c.on,
       action,
       close,
-      one.own ? null : to(one.status == 'needed'),
+      one.own ? null : to(!one.held),
       env,
       ofConnection(one),
       menuId(keyOf(one)),

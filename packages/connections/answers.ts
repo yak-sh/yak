@@ -13,9 +13,15 @@
 //   integration has no check to try it with.
 // - unconnected: it holds no credential, or the service refused the one it
 //   holds, with the service's reason.
+//
+// Whether it holds a credential is whether its secret has a value: an ask
+// for one is a connection whose secret names where it will be kept and holds
+// nothing yet.
 
 import type { Bundle, Comp } from '@yaks/graph'
-import { ANSWERED, CONNECTION, REFUSED } from './identity.ts'
+import { ANSWERED, REFUSED } from './identity.ts'
+
+let SECRET = 'secret'
 import type { Integration } from './integrations.ts'
 
 /** How a connection stands with its service, and the service's reason where
@@ -56,7 +62,24 @@ export let probeOf = (
 }
 
 /**
- * How a connection stands, from its status and the marks its calls left.
+ * Whether a connection holds a credential: its secret has a value. Read with
+ * the connection's `secret`, which a query keeps to these with `.secret.value`
+ * and to the asks with `!secret.value`.
+ *
+ * ```ts
+ * import { holds } from './answers.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(holds({ entity: { eid: 'c' }, secret: { value: '[set]' } }), true)
+ * equal(holds({ entity: { eid: 'c' }, secret: { name: 'connection:c' } }), false)
+ * equal(holds(undefined), false)
+ * ```
+ */
+export let holds = (b: Bundle | undefined): boolean => !!comp(b, SECRET).value
+
+/**
+ * How a connection stands, from the credential it holds and the marks its
+ * calls left.
  *
  * ```ts
  * import { standing } from './answers.ts'
@@ -64,7 +87,8 @@ export let probeOf = (
  *
  * let held = (more = {}) => ({
  *   entity: { eid: 'c' },
- *   connection: { status: 'connected' },
+ *   connection: { integration: 'example' },
+ *   secret: { name: 'connection:c', value: '[set]' },
  *   ...more,
  * })
  * let checked = { userinfo: 'https://api.example.com/me' }
@@ -77,7 +101,7 @@ export let probeOf = (
  *   reason: 'Token revoked.',
  * })
  * equal(
- *   standing({ entity: { eid: 'c' }, connection: { status: 'needed' } }).state,
+ *   standing(held({ secret: { name: 'connection:c' } })).state,
  *   'unconnected',
  * )
  * ```
@@ -86,11 +110,10 @@ export let standing = (
   b: Bundle,
   i?: Pick<Integration, 'check' | 'userinfo'>,
 ): Standing => {
-  let status = comp(b, CONNECTION).status ?? 'needed'
   let reason = String(comp(b, REFUSED).reason ?? '')
   let stands = (state: Standing['state']) => ({ state, reason })
-  if (status == 'needed') return { state: 'unconnected', reason: '' }
-  if (status == 'broken' || b[REFUSED]) return stands('unconnected')
+  if (!holds(b)) return { state: 'unconnected', reason: '' }
+  if (b[REFUSED]) return stands('unconnected')
   if (b[ANSWERED]) return stands('connected')
   return stands(probeOf(i) ? 'connecting' : 'untried')
 }

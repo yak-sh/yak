@@ -5,6 +5,7 @@
   "exports": {
     ".": "./mod.ts",
     "./identity": "./identity.ts",
+    "./answers": "./answers.ts",
     "./integrations": "./integrations.ts",
     "./vocab": "./vocab.ts",
     "./tools": "./tools.ts",
@@ -20,6 +21,9 @@
     "./mcp-retirement": "./mcp-retirement.ts"
   },
   "runs": {
+    "./answers": [
+      "browser"
+    ],
     "./vocab": [
       "browser"
     ],

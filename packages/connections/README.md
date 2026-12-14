@@ -7,11 +7,12 @@ holding the credential it uses. No key or token is ever graph data: a connection
 is also a [@yaks/secrets](../secrets) secret, so the graph holds a handle, the
 vault holds the credential, and code that calls out is handed a sentinel.
 
-Its `./views` facet draws connections as integration title, account and status,
-and names the apps whose `uses` links the host holds. An unknown integration
-title falls back to its name. Neither the secret's key nor its value is drawn.
-The CLI composes these views for commands such as `yak connection list Alex`;
-browser hosts use the same views for tiles and connection pages.
+Its `./views` facet draws connections as integration title, account and how each
+stands (`standing`), and names the apps whose `uses` links the host holds. An
+unknown integration title falls back to its name. Neither the secret's key nor
+its value is drawn. The CLI composes these views for commands such as
+`yak connection list Alex`; browser hosts use the same views for tiles and
+connection pages.
 
 A host draws the page where a person connects and runs the OAuth callback with
 these verbs, and [@yaks/egress](../egress) swaps sentinels on the way out with
@@ -72,23 +73,25 @@ them.
   method and an https address on one of its `hosts`: Cloudflare's
   `GET
   …/user/tokens/verify`. Its owner may change it, as with `instructions`.
-- `connection{integration, owner, account, title, scopes, status, broker, keep}`
-  names its integration, the space or person that `owner`s it (and is deleted
-  with them), the outside account and what people call it where the account is
-  an id, the scopes asked for or granted, and `status`: `needed` (no credential
-  yet), `connected`, or `broken` (the service refused it). The same entity wears
+- `connection{integration, owner, account, title, scopes, broker, keep}` names
+  its integration, the space or person that `owner`s it (and is deleted with
+  them), the outside account and what people call it where the account is an id,
+  and the scopes asked for or granted. The same entity wears
   `secret{name, value}`: its name is `connection:` and a random id, and the
-  entity id is derived from it. Its value is the handle of a pasted key, of its
-  several fields kept as a JSON object by name, or of the OAuth tokens kept as a
-  JSON record. `broker` names the broker it was made through; its record then
-  holds the broker's id for it, what the broker calls its integration, and the
-  current access token. A connection signed in to again at its broker wears the
-  mark `reconnecting{at, by}` until `settle` takes the new grant. `keep` lists
-  where else a pasted key goes once it is given, besides the vault: each
-  `{via, at}`, a keeper the host lends by that name (@yaks/host/keepers) and the
-  keeper's own place for the key. This package names no keeper; the box's `yak`
-  host lends `1password` (`<vault>/<item>[/<field>]`), and @yaks/admin lends
-  `worker` (`<script>/<NAME>`, a Worker secret).
+  entity id is derived from it. A connection holds a credential once its secret
+  has a value (`holds`; `.secret.value` in a query); one without is a needed
+  connection, an ask for one (`!secret.value`). Its value is the handle of a
+  pasted key, of its several fields kept as a JSON object by name, or of the
+  OAuth tokens kept as a JSON record. `broker` names the broker it was made
+  through; its record then holds the broker's id for it, what the broker calls
+  its integration, and the current access token. A connection signed in to again
+  at its broker wears the mark `reconnecting{at, by}` until `settle` takes the
+  new grant. `keep` lists where else a pasted key goes once it is given, besides
+  the vault: each `{via, at}`, a keeper the host lends by that name
+  (@yaks/host/keepers) and the keeper's own place for the key. This package
+  names no keeper; the box's `yak` host lends `1password`
+  (`<vault>/<item>[/<field>]`), and @yaks/admin lends `worker`
+  (`<script>/<NAME>`, a Worker secret).
 - `answered{at}` and `refused{at, reason}` are the marks the newest call through
   a connection leaves (./answers.ts): its service took the credential, or turned
   it away (a 401 or 403, or a grant it would not refresh) and said why. `call`,
@@ -98,11 +101,14 @@ them.
   `standing` computes from them how a connection stands, which its card says:
   Connected once a call worked, Connecting… while a new credential waits on its
   check, Not Tried Yet where there is no check and no call yet, and Not
-  Connected with no credential or the service's refusal.
+  Connected with no credential or the service's refusal. Nothing else says how a
+  connection stands: a reconnect button, a blocker and a key box read the same
+  credential and marks.
 - `asks` is the relation on an @yaks/edge link from a task to the connection it
   asks a person for. The task shows the box the key is pasted in while the
-  connection is `needed` or `broken`, and is completed once a key is given,
-  checked and kept (see A key asked of a person, below).
+  connection holds no key or its service refused the one it holds, and is
+  completed once a key is given, checked and kept (see A key asked of a person,
+  below).
 - `uses{anyone, each, binding, direct, cap}` is the relation on an
   [@yaks/edge](../edge) link from an app to the connection it calls out through.
   Only a caller holding a level on the app may call out through it, unless
@@ -356,7 +362,7 @@ its vault, and the redirect):
   access token, refreshed first when it is about to expire.
 - `refresh(ctx, connection, stale)` gets a new access token behind the same
   handle once the service has refused `stale`. A grant the service refuses, here
-  or in `credential`, marks the connection `broken`. A failure on the wire does
+  or in `credential`, marks the connection `refused`. A failure on the wire does
   not.
 - `call(ctx, connection, request)` sends a request for the one who holds the
   connection, as their host's own code does for them (yaks.app's Operator), with
@@ -428,8 +434,9 @@ key, configure the same integrations in the destination and inventory the people
 whose grants stay behind. Preserve those grants. Nango-managed OAuth apps retain
 Nango's callback URL; a custom callback requires an OAuth app of your own.
 yaks.app settles brokered sign-ins when it reads connections. The Connections
-page and `connection_list` return the status held in the directory and check the
-broker in the background. The status updates after the broker confirms sign-in.
+page and `connection_list` return the connections as the directory holds them
+and check the broker in the background. A brokered sign-in holds its grant once
+the broker confirms it.
 
 - `begin` on a brokered integration answers the broker's sign-in link and no
   attempt: the sign-in returns to the broker, not to us.
@@ -452,7 +459,7 @@ broker in the background. The status updates after the broker confirms sign-in.
   effect `connection_holds` owes the same run for every hold already standing.
 - `credential` answers the kept token while it is good for a minute more, and
   otherwise the broker's. `refresh` asks the broker for a new one. A broker that
-  says the grant is gone marks the connection `broken`.
+  says the grant is gone marks the connection `refused`.
 - `disconnect` forgets a grant held for its approver through the same cleanup as
   expiry; a broker that does not answer stops nothing. It retains the attached
   grant for restoration. Calls through the trashed connection are refused.
@@ -553,7 +560,7 @@ The key never enters the task, a comment, or an agent's context.
    @yaks/secrets seals the value out of the write into the vault.
 2. Once it is sealed, the effect `connection_given` calls the integration's
    `check` with it. A key the service refuses (401 or 403) marks the connection
-   `broken`, and the box asks again.
+   `refused`, with the service's reason, and the box asks again.
 3. A key that works is handed to each keeper `keep` names, and every open task
    that `asks` for the connection is completed. A keeper that cannot keep it
    fails the run, which the pool retries and reports, and the task stays open.

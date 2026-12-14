@@ -2,7 +2,7 @@ import { test } from '@yaks/testing'
 import { pageRow } from '@yaks/platform/connections-page'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { fieldsOf, KEY, keyed, seeds, type Status } from '@yaks/connections'
+import { fieldsOf, KEY, keyed, seeds } from '@yaks/connections'
 import { type DeskPage, lost, spaceBinned, spaceIndex } from './pages.ts'
 import { askCode, askConnect, askEmail } from './signin-pages.ts'
 import { desk } from './desk-pages.ts'
@@ -28,10 +28,16 @@ let named = (title: string) => ({
   theirs: false,
   fields: [KEY],
 })
-// How a connection of `status` stands, as a page reads it of its marks.
-let stands = (status: string): Shown['standing'] => ({
-  state: status == 'connected' ? 'connected' : 'unconnected',
-  reason: '',
+// Whether a connection holds a credential, and how it stands, as a page reads
+// them of its secret and marks: holding one its service took, holding none,
+// or holding one its service refused.
+type Held = 'held' | 'unheld' | 'refused'
+let stands = (held: Held): Pick<Shown, 'held' | 'standing'> => ({
+  held: held != 'unheld',
+  standing: {
+    state: held == 'held' ? 'connected' : 'unconnected',
+    reason: held == 'refused' ? 'Token revoked.' : '',
+  },
 })
 let CAL = {
   name: 'cal',
@@ -196,8 +202,7 @@ test('connections: the space’s ask of each person offers nothing to connect, a
           face: named('Weather'),
           own,
           each: true,
-          status: 'needed',
-          standing: stands('needed'),
+          ...stands('unheld'),
           account: '',
           title: '',
           lacking: [],
@@ -253,14 +258,13 @@ test('connections: the space’s ask of each person offers nothing to connect, a
 })
 
 test('connections: first a grid of cards, theirs on their own space and then the space’s, each opening the rest behind its button', async () => {
-  let shown = (integration: string, own = false, status = 'connected') => ({
+  let shown = (integration: string, own = false, held: Held = 'held') => ({
     eid: integration,
     integration,
     face: named(integration),
     own,
     each: false,
-    status: status as Status,
-    standing: stands(status),
+    ...stands(held),
     account: '',
     title: '',
     lacking: [],
@@ -271,7 +275,7 @@ test('connections: first a grid of cards, theirs on their own space and then the
     scopes: [],
     available: [],
     binding: integration.toUpperCase(),
-    apps: status == 'needed' ? [used()] : [],
+    apps: held == 'unheld' ? [used()] : [],
     saving: '',
     instructions: '',
     failed: '',
@@ -289,10 +293,10 @@ test('connections: first a grid of cards, theirs on their own space and then the
           ...own ? [shown('Mail', true)] : [],
           shown('Weather'),
           // One that stopped working leads its group.
-          shown('Fax', false, 'broken'),
-          shown('Maps', false, 'needed'),
+          shown('Fax', false, 'refused'),
+          shown('Maps', false, 'unheld'),
           // Begun on this page and not finished: nobody's ask.
-          { ...shown('Discord', false, 'needed'), apps: [] },
+          { ...shown('Discord', false, 'unheld'), apps: [] },
         ],
         services: [],
         built: [{ name: 'openrouter', keyed: true, face: named('OpenRouter') }],
@@ -395,14 +399,13 @@ test('connections: first a grid of cards, theirs on their own space and then the
 // it: the instructions already drawn (theirs.ts), and what they were written as.
 let HOW =
   '<p>Sign up at <a href="https://weather.test" rel="nofollow ugc">weather.test</a>.</p>'
-let added = (status: 'needed' | 'connected', listed = false) => ({
+let added = (held: Held, listed = false) => ({
   eid: 'w',
   integration: 'Weather',
   face: { ...named('Weather'), instructions: HOW },
   own: false,
   each: false,
-  status,
-  standing: stands(status),
+  ...stands(held),
   account: '',
   title: '',
   lacking: [],
@@ -426,7 +429,7 @@ let added = (status: 'needed' | 'connected', listed = false) => ({
   mailable: false,
 })
 let listing = (
-  status: 'needed' | 'connected',
+  held: Held,
   listed = false,
   asked?: Connections['asked'],
 ) =>
@@ -436,7 +439,7 @@ let listing = (
     drawn: [pageRow('space', '', {
       on: true,
       borrowed: [],
-      list: [added(status, listed)],
+      list: [added(held, listed)],
       services: [],
       built: [],
       asked,
@@ -446,7 +449,7 @@ let listing = (
 
 // The page as a document, its service connected, and listed or not.
 let listed = async (listed = false) =>
-  parseHTML(await listing('connected', listed)).document
+  parseHTML(await listing('held', listed)).document
 // What the button a form sends with `value` says.
 let pressed = (root: ParentNode, value: string) =>
   root.querySelector(`button[value="${value}"]`)?.textContent
@@ -457,10 +460,10 @@ let fold = (within: ParentNode, title: string) =>
   )!
 
 test('connections: the key instructions and fields are visible before app access', async () => {
-  let card = async (status: 'needed' | 'connected') =>
-    parseHTML(await listing(status)).document
+  let card = async (held: Held) =>
+    parseHTML(await listing(held)).document
       .querySelector('[data-connection="w"]')!
-  let needed = await card('needed')
+  let needed = await card('unheld')
   let fields = fold(needed, 'Enter your API key')
   assert(fields.hasAttribute('open'))
   assertStringIncludes(
@@ -483,7 +486,7 @@ test('connections: the key instructions and fields are visible before app access
   assertEquals(how(advanced), undefined)
   assertEquals(advanced.textContent!.includes('api.weather.test'), false)
   assert(
-    !fold(await card('connected'), 'Replace the API key').hasAttribute('open'),
+    !fold(await card('held'), 'Replace the API key').hasAttribute('open'),
   )
 })
 
@@ -530,7 +533,7 @@ test('connections: a service the space added is listed in the integration direct
 })
 
 test('connections: a page opened to add one from the directory offers it first, saying how to get its key', async () => {
-  let html = await listing('connected', false, {
+  let html = await listing('held', false, {
     name: 'ESV',
     keyed: true,
     face: {
@@ -625,7 +628,7 @@ let buttons = async (
 test('connections: a site login can be saved and stays available only to app members', async () => {
   let { card } = await buttons('data-connection=', {
     list: [{
-      ...added('needed'),
+      ...added('unheld'),
       face: {
         ...named('Archive'),
         visitors: 'never',
@@ -696,7 +699,7 @@ test('connections: retained credentials offer restore and a separate confirmatio
 test('connections: a lent connection names each copy borrowing it, recalls one, and changes or stops the lend', async () => {
   let { text, pressed } = await buttons('data-connection=', {
     list: [{
-      ...added('connected'),
+      ...added('held'),
       apps: [
         used({ app: 'copy', calls: 3, cap: 5, borrower: 'Sam' }),
         used({ lends: 5 }),
@@ -746,7 +749,7 @@ test('connections: a borrowed connection says whose it is, and gives way to a ke
     ['Connect your own', 'own', 'copy', undefined],
     open,
   ])
-  assertEquals(await replaced(lent, [added('connected')]), [
+  assertEquals(await replaced(lent, [added('held')]), [
     ['Use your own', 'attach', 'copy', undefined],
     open,
   ])
@@ -754,8 +757,8 @@ test('connections: a borrowed connection says whose it is, and gives way to a ke
 
 test('connection dialogs have one card with the title and close in its head', async () => {
   let cases: Partial<Connections>[] = [
-    ...(['connected', 'needed'] as const).map((status) => ({
-      list: [{ ...added(status), face: CAL }],
+    ...(['held', 'unheld'] as const).map((held) => ({
+      list: [{ ...added(held), face: CAL }],
       open: 'w',
     })),
     {
@@ -799,7 +802,7 @@ test('connection dialogs have one card with the title and close in its head', as
     )
     assert(head.querySelector('.Card_Mark'))
     if (!over.asked) assert(head.querySelector('.State'))
-    if (over.list?.[0].status == 'connected') {
+    if (over.list?.[0].held) {
       let acts = fold(body, 'Advanced')
       assertEquals(pressed(acts, 'disconnect'), 'Disconnect')
       assertEquals(pressed(head, 'disconnect'), undefined)
@@ -816,7 +819,7 @@ test('connection dialogs have one card with the title and close in its head', as
 test('an OAuth card opens its dialog for maintenance or a needed reconnect', async () => {
   let drawn = async (over: Partial<Shown>) => {
     let one = {
-      ...added('connected'),
+      ...added('held'),
       keyed: false,
       account: '81384788765712384',
       title: 'Yak Barn',
@@ -881,13 +884,13 @@ test('an OAuth card opens its dialog for maintenance or a needed reconnect', asy
   assert(short.button(short.dialog)!.className.includes('go'))
 
   // A refused one signs in again the same way, in place of Connect.
-  let broken = await drawn({ status: 'broken' })
+  let broken = await drawn(stands('refused'))
   assertEquals(broken.button(broken.dialog)?.textContent, 'Reconnect')
   assert(broken.button(broken.dialog)!.className.includes('go'))
   assertEquals(broken.dialog.querySelector('button[value="signin"]'), null)
 
   let needed = await drawn({
-    status: 'needed',
+    ...stands('unheld'),
     apps: [used({ title: 'Ada Website' })],
   })
   let connect = needed.dialog.querySelector('button[value="signin"]')!
@@ -903,7 +906,10 @@ test('an OAuth card opens its dialog for maintenance or a needed reconnect', asy
     connect.closest('.Form_Line')!.previousElementSibling!.textContent!,
     'Website · Documentation',
   )
-  assertStringIncludes(advanced.textContent!, 'Uses the regional forecast API.')
+  assertStringIncludes(
+    advanced.textContent!,
+    'Uses the regional forecast API.',
+  )
   assert(!advanced.textContent!.includes('Look up the forecast for a place.'))
   assert(!advanced.querySelector('a[href="https://weather.example/docs"]'))
   assertEquals(
@@ -936,7 +942,8 @@ test('askConnect: how to get the key, above the box it is pasted in', async () =
     face: { ...CAL, instructions: HOW },
     keyed: true,
     on: true,
-    status: 'needed',
+    held: false,
+    refused: false,
     back: 'https://ada.yaks.fyi/notes/',
   }, env).text()
   let at = html.indexOf(HOW)
@@ -958,7 +965,8 @@ test('askConnect: every built key service says its steps as sentences, and shows
         },
         keyed: true,
         on: true,
-        status: 'needed',
+        held: false,
+        refused: false,
         back: 'https://ada.yaks.fyi/notes/',
       }, env).text(),
     )
@@ -989,7 +997,8 @@ test('askConnect: the app, the service, the one form, and the way back', async (
     face: CAL,
     keyed: false,
     on: true,
-    status: 'connected',
+    held: true,
+    refused: false,
     back: 'https://ada.yaks.fyi/notes/',
   }, env).text()
   for (
@@ -1004,6 +1013,32 @@ test('askConnect: the app, the service, the one form, and the way back', async (
     faced(parseHTML(html).document.querySelector('.Card')!),
     drawn,
   )
+})
+
+test('askConnect: whether yours is held and refused says how it stands, and how to connect it', async () => {
+  let asked = async (held: boolean, refused = false) => {
+    let { document } = parseHTML(
+      await askConnect({
+        app: 'Notes',
+        face: CAL,
+        keyed: false,
+        on: true,
+        held,
+        refused,
+        back: 'https://ada.yaks.fyi/notes/',
+      }, env).text(),
+    )
+    return [
+      document.querySelector('.Card_Head .State')?.textContent,
+      document.querySelector('.Card_Head button')?.textContent,
+    ]
+  }
+  assertEquals(await asked(false), [undefined, 'Connect'])
+  assertEquals(await asked(true), ['Yours is connected', 'Connect again'])
+  assertEquals(await asked(true, true), [
+    'Yours needs reconnecting',
+    'Connect again',
+  ])
 })
 
 test('connections: a built integration is offered by its face, and a site is linked only at https', async () => {

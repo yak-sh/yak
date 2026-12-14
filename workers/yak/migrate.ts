@@ -375,6 +375,9 @@ export let BOUNDARIES = [
   'yak/store/knock-at/1',
   // A space's mailbox is one of its Gmail connections (gmail-mailbox-move.ts).
   'yak/store/gmail-mailbox-connection/1',
+  // How a connection stands is computed, never stored
+  // (connection-status-move.ts).
+  'yak/store/connection-status/1',
 ]
 
 /** The column the interruption contract emptied before `attempt.state` and

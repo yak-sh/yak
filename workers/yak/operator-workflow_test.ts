@@ -285,7 +285,7 @@ test('Jeff’s exact request builds against an unconnected requested catalog ser
   let youtube = requested.list.find((connection) =>
     connection.integration == integration.name
   )!
-  equal(youtube.status, 'needed')
+  equal(youtube.held, false)
   ok(youtube.apps.some((app) => app.slug == 'church'))
   equal(empty, [])
   equal((schedule.wake as Comp).every, '0 9 * * 6 America/Detroit')

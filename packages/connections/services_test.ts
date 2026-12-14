@@ -11,7 +11,12 @@ import { listing } from './integrations.ts'
 import { publishService } from './services.ts'
 
 test('service publication updates one identity and withdrawal preserves customer connections', async () => {
-  let vocab = loadVocab([kernelDoc, provenanceDoc, platformDoc, connectionsDoc])
+  let vocab = loadVocab([
+    kernelDoc,
+    provenanceDoc,
+    platformDoc,
+    connectionsDoc,
+  ])
   let g = graph({ vocab, storage: ram(vocab) })
   let app = mint(), owner = mint(), customer = mint(), order = mint()
   let offer = {
@@ -29,7 +34,7 @@ test('service publication updates one identity and withdrawal preserves customer
     connection: {
       owner: customer,
       integration: found.name,
-      status: 'connected',
+      scopes: ['print'],
     },
   }])
   await g.apply(
@@ -62,7 +67,6 @@ test('service authority is person and operation scoped and revocation reaches de
     connection: {
       owner: person,
       integration: serviceName(service),
-      status: 'needed',
     },
   }, {
     entity: { eid: edgeEid(app, 'uses', connection) },

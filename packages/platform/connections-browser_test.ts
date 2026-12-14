@@ -140,7 +140,7 @@ let ok = (b: Bundle[]) =>
 
 test('a connection changed elsewhere is drawn again as its row moves', () => {
   let { root, held } = bound({
-    c: connections({ list: [shown('weather', 'broken')] }),
+    c: connections({ list: [shown('weather', 'refused')] }),
   })
   let state = () => root.querySelector('.Card .State')?.textContent ?? null
   equal(state(), 'Not Connected')
@@ -314,7 +314,7 @@ test('a refusal is said where the press was made, and a sign-in goes to the serv
 
 test('a sign-in that leaves in a tab of its own opens it at the press, and a refusal closes it and is said beside the button', async () => {
   let mailbox = {
-    ...shown('mailbox', 'needed'),
+    ...shown('mailbox', 'unheld'),
     face: { ...face('mailbox', 'Gmail mailbox'), broker: 'nango' },
     keyed: false,
   }
@@ -524,7 +524,7 @@ test('an MCP card opens the shared dialog, where tools can be loaded and closed'
   let id = 'slides'
   let c = connections({
     list: [{
-      ...shown('mcp:slides', 'needed'),
+      ...shown('mcp:slides', 'unheld'),
       eid: 'c-slides',
       keyed: false,
     }],

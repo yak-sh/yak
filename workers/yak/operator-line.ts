@@ -42,6 +42,7 @@ import {
   type Ctx as Connections,
   known,
 } from '@yaks/connections'
+import { refusedFor } from '@yaks/connections/answers'
 import {
   type Account,
   type Attempt,
@@ -262,7 +263,7 @@ let named = (n: { number: string; label?: string }) =>
  * After the key of a connection to `via` is saved: check it opens the
  * account and keep every number it holds beside the connection, changing
  * none of them. What it answers is what the connections page says; a key the
- * provider refuses marks the connection broken. Undefined where no phone
+ * provider refuses marks the connection refused. Undefined where no phone
  * connects a person's number through `via`.
  */
 export let lined = async (
@@ -275,10 +276,7 @@ export let lined = async (
   let c = ctxOf(env)
   let account = await accountOf(c, own, via, connection)
   let broken = async (say: string) => {
-    await c.graph.apply([{
-      entity: { eid: connection },
-      [CONNECTION]: { status: 'broken' },
-    }])
+    await c.graph.apply([refusedFor({ entity: { eid: connection } }, say)!])
     return { say, no: true }
   }
   if (!account) return broken(own.said.unopened)
@@ -566,10 +564,9 @@ export let phoneSend = (
     } catch (error) {
       if (error instanceof Blocked) throw refuse('blocked', error.message)
       if (error instanceof Denied && line && !space.sender) {
-        await ctxOf(env).graph.apply([{
-          entity: { eid: line!.entity.eid },
-          [CONNECTION]: { status: 'broken' },
-        }])
+        await ctxOf(env).graph.apply([
+          refusedFor({ entity: { eid: line!.entity.eid } }, error.message)!,
+        ])
         throw refuse('connection', error.message)
       }
       throw error
@@ -853,7 +850,9 @@ export let phoneNumbers = (
       used = await chosen(store.g, held.line)
       numbers = await numbersOf(env, connection)
     }
-    let worded = await Promise.all(numbers.map((n) => repliesOf(env, n.number)))
+    let worded = await Promise.all(
+      numbers.map((n) => repliesOf(env, n.number)),
+    )
     return JSON.stringify(numbers.map((n, i) => {
       let u = used.find((u) => u.number == n.number)
       return {
