@@ -12,7 +12,7 @@ import { ledger, mint } from './grants.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { closed, untrashAccount } from './erase.ts'
-import { BOT } from '@yaks/platform/bots'
+import { BOT, NUMBERS } from '@yaks/platform/bots'
 import { managePath } from '@yaks/platform/routes'
 
 let env!: Env
@@ -98,4 +98,23 @@ test("a newcomer's row is not erased by its eid", () => {
     kept,
     `${newcomer} is not an expendable test account: only those are erased here`,
   )
+})
+
+// A row the platform made for one of the fleet's numbers is a test account's,
+// and one with anybody else's number is a person's (T-7587).
+let phoned = async (number: string) => {
+  let eid = await bare({ phone: { number } })
+  return await closed(env, dir, eid, owner).then(
+    async () => !!(await meta(env).query(line`.entity.eid=${eid}`))[0].trashed,
+    (e: Error) => e.message.replace(eid, 'it'),
+  )
+}
+let fleet = await phoned([...NUMBERS][0])
+let theirs = await phoned('+12695550123')
+
+test("a fleet number's row is retained in trash, a person's is refused", () => {
+  assertEquals([fleet, theirs], [
+    true,
+    'it is not an expendable test account: only those are erased here',
+  ])
 })

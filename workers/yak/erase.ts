@@ -14,7 +14,7 @@ import { token } from '@yaks/graph/sha256'
 import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import { sandboxed } from '@yaks/platform/installs'
 import { componentsOf } from './vocab.ts'
-import { isTestAddress } from '@yaks/platform/bots'
+import { isTestAddress, isTestNumber } from '@yaks/platform/bots'
 import {
   CENSUS,
   censusOf,
@@ -1090,7 +1090,9 @@ export type Closing = {
 // An account is named by its address, or by its eid when its row has none: a
 // person a credential wrote back after their erase is a bare `person{}`
 // (T-147822). Such a row is nobody who signs in, so it is as expendable as a
-// test account, unless it has a number or is a newcomer still building.
+// test account, unless it is a newcomer still building or has a number that
+// is a person's. One of the fleet's numbers is no person's: what the platform
+// made for it, as for a fleet address, is a test account (T-7587).
 let accountRow = async (env: Env, named: string) => {
   let [row] = await meta(env).query(
     minted(named)
@@ -1104,7 +1106,12 @@ let account = async (env: Env, named: string) => {
   let row = await accountRow(env, named)
   if (!row) return null
   let address = row.email?.address
-  let spent = address ? expendable(address) : !row.phone && !row.newcomer
+  let number = row.phone?.number
+  let spent = address
+    ? expendable(address)
+    : number
+    ? isTestNumber(number)
+    : !row.newcomer
   if (!spent) {
     throw refuse(
       'access',
