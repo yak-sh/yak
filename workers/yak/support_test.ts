@@ -130,24 +130,24 @@ let letter = { subject: 'feedback: x', lines: ['someone'] }
 
 test('the same call opens the same thread and owes the same letter', () => {
   let said = { words: 'The board scrolls', call: 'call-1' }
-  let once = opening({}, said, where, letter)
-  equal(opening({}, said, where, letter), once)
+  let once = opening(said, where, letter)
+  equal(opening(said, where, letter), once)
   equal(once.length, 3)
   equal(once[2].mail, { from: 'hello@bot.yak.sh', target: once[0].entity.eid })
   equal(once[2].deliver, { to: once[1].entity.eid })
-  ok(opening({}, { words: 'x' }, where, null).length == 1)
+  ok(opening({ words: 'x' }, where, null).length == 1)
   ok(
-    opening({}, { words: 'x' }, where, null)[0].entity.eid !=
-      opening({}, { words: 'x' }, where, null)[0].entity.eid,
+    opening({ words: 'x' }, where, null)[0].entity.eid !=
+      opening({ words: 'x' }, where, null)[0].entity.eid,
   )
-  let more = saying({}, 'thread', { words: 'And', call: 'call-2' }, letter)
-  equal(saying({}, 'thread', { words: 'And', call: 'call-2' }, letter), more)
+  let more = saying('thread', { words: 'And', call: 'call-2' }, letter)
+  equal(saying('thread', { words: 'And', call: 'call-2' }, letter), more)
   equal(more[0].comment, { target: 'thread' })
   equal(more[1], { entity: { eid: 'thread' }, completed: null }, 'reopens')
   equal((more[3].mail as { target: string }).target, more[0].entity.eid)
 })
 
-test("a person's letter goes to the public address, the owner's to Shep, a test account's to the box's alone", async () => {
+test("a person's letter goes to the feedback address, a test account's too, and the owner's to Shep", async () => {
   let dir = (email: string, seat: 'owner' | 'editor' | null = null) => ({
     nameAt: () => Promise.resolve('Ann'),
     emailAt: () => Promise.resolve(email),
@@ -156,14 +156,18 @@ test("a person's letter goes to the public address, the owner's to Shep, a test 
   })
   let to = async (email: string, seat?: 'owner' | 'editor') => {
     let me = await signer(dir(email, seat), 'p')
-    let [, address] = opening({}, { words: 'x' }, where, { ...letter, ...me })
+    let [, address] = opening({ words: 'x' }, where, { ...letter, ...me })
     return address.email
   }
-  equal(await to('ann@example.com'), { address: 'hello@yaks.app' })
-  equal(await to('ann@example.com', 'editor'), { address: 'hello@yaks.app' })
+  equal(await to('ann@example.com'), { address: 'feedback@bot.yak.sh' })
+  equal(await to('ann@example.com', 'editor'), {
+    address: 'feedback@bot.yak.sh',
+  })
   equal(await to('jeff@example.com', 'owner'), { address: 'shep@bot.yak.sh' })
-  equal(await to('admin@bot.yak.sh', 'owner'), { address: 'hello@yaks.app' })
-  equal(await to('checks@bot.yak.sh'), { address: 'hello@bot.yak.sh' })
+  equal(await to('admin@bot.yak.sh', 'owner'), {
+    address: 'feedback@bot.yak.sh',
+  })
+  equal(await to('checks@bot.yak.sh'), { address: 'feedback@bot.yak.sh' })
 })
 
 test('an answer to the owner is relayed to Shep once, with its words', () => {
@@ -688,7 +692,7 @@ test('the words stand through a mail outage, and the letter goes once after it',
     { timeout: 10_000 },
   )
   equal(sent.entity.eid, held.entity.eid)
-  equal(letters(at, 'hello@yaks.app').length, 1)
+  equal(letters(at, 'feedback@bot.yak.sh').length, 1)
 })
 
 test('signed-out feedback never looks up a supplied space or app', async () => {

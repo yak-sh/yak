@@ -143,7 +143,7 @@ let support = (ctx: Ctx, args: Args): Support<Thread> => {
       let where = app && space
         ? `${space.slug}/${app.slug}${app.version ? ` v${app.version}` : ''}`
         : space?.slug ?? ''
-      let eid = await open(store, env, { words, ...evidence }, {
+      let eid = await open(store, { words, ...evidence }, {
         app: app?.eid ?? null,
         space: space?.eid ?? null,
         version: app?.version ?? null,

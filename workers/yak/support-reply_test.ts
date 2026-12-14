@@ -59,7 +59,6 @@ let root = rootOf(space, person)
 let words = 'Fixed: the board wraps on a phone now.'
 let thread = await open(
   kept,
-  env,
   { words: 'The board scrolls sideways.', person, session: root },
   { space, release: 'r', at: new Date().toISOString() },
   null,

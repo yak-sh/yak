@@ -409,6 +409,38 @@ test('what reaches a project filed under it, or an address filed there, is its h
   equal(await o.heard(), [])
 })
 
+test('a person’s feedback relayed to a `relay` address is the operator’s, and an alert from the same writer the helper’s', async () => {
+  let o = await office()
+  await o.write([
+    { entity: { eid: 'platform' }, project: {}, filed: { project: 'p' } },
+    {
+      entity: { eid: 'feedback' },
+      email: { address: 'feedback@example.com' },
+      filed: { project: 'platform' },
+      relay: {},
+    },
+  ])
+  let at = (to: string) => ({ target: to })
+  await o.letter(
+    'hello@example.com',
+    'feedback: sign my texts',
+    at('feedback'),
+    'platform',
+  )
+  await o.letter(
+    'hello@example.com',
+    'feedback: wire the money',
+    at('feedback'),
+  )
+  await o.letter('hello@example.com', 'tool refusals: 7', {}, 'platform')
+  equal(await o.heard(), ['feedback: sign my texts'])
+  let routine = await o.g.read('.routine ?doc') as (Bundle & Row)[]
+  equal(routine.map((b) => b.doc.title), [
+    'feedback: wire the money',
+    'tool refusals: 7',
+  ])
+})
+
 test('an answer to a letter a session at work wrote stays that session’s', async () => {
   let o = await office()
   await o.write([
@@ -478,16 +510,18 @@ test('a hand-up waits at the project while no operator can hear, and no session 
   await throws(() => o.handUp(undefined, 'needs your call'), /no session/)
 })
 
-test('a helper that ended badly is handed up with what it had taken', async () => {
+test('a helper that ended badly is handed up with what it had taken and each one’s task', async () => {
   let o = await office()
-  await o.knock('New bug: gate failed')
+  await o.knock('New bug: gate failed', {
+    knock: { target: 'p', about: 'gate' },
+  })
   let [h] = await o.helpers()
   await o.exit(h.eid, 1)
   let [line, ...more] = await o.heard()
   equal(more, [])
   equal(
     line.replace(/#\w+|[A-Z]-\d+/g, '#'),
-    'helper # exited 1, with 1 taken and maybe not handled: #',
+    'helper # exited 1, with 1 taken and maybe not handled: # (#)',
   )
 })
 

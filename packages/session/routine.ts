@@ -23,10 +23,15 @@
 //   that merely says it is from a person is routine. A watcher's knock
 //   telling of the owner's comment or answer, his text and his mail all name
 //   him so.
-// - a hand-up: the knock was written through a session wearing `helping`, or
+// - a person's words relayed: a letter at an address wearing `relay`, such as
+//   the one yaks.app sends each person's feedback to, written by a writer
+//   @yaks/mail vouched for. Bugs and alerts arrive elsewhere and stay routine.
+// - a hand-up: the knock was written through a session wearing `helping`,
 //   through one opened on a topic (@yaks/topic's `session.topic`, read by
-//   name). The session that stays on a topic is no helper, and a hand-up is
-//   all of its writing that reaches another session.
+//   name), or through a lander (@yaks/harness's `lands`, read by name), which
+//   lands a helper's or a fixer's work in its place. The session that stays
+//   on a topic is no helper, and a hand-up is all of its writing that reaches
+//   another session.
 // - a task update a worker knocks its parent with. A run's exit report
 //   carries a comment on the task.
 //
@@ -46,6 +51,10 @@ export let HELPER = 'helper'
 export let HELPING = 'helping'
 /** On a knock or a letter: a helper's to take. */
 export let ROUTINE = 'routine'
+/** On an address: what arrives there relays a person's words. */
+export let RELAY = 'relay'
+// On a session: a lander (@yaks/harness), which hands up as a helper does.
+let LANDS = 'lands'
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
@@ -155,7 +164,7 @@ let routed = async (bundles: Bundle[], items: Bundle[], tx: Tx) => {
   let sessions = unique(knocks.map(via))
   let senders = new Map(
     (sessions.length
-      ? await tx.get(sessions, [HELPING, SESSION, 'spawned'])
+      ? await tx.get(sessions, [HELPING, SESSION, 'spawned', LANDS])
       : [])
       .map((b) => [b.entity.eid, b]),
   )
@@ -178,13 +187,18 @@ let routed = async (bundles: Bundle[], items: Bundle[], tx: Tx) => {
   let inherited = new Set(receipts.filter((b) => standing.has(target(b))))
   let direct = (b: Bundle) => {
     let sender = senders.get(via(b))
-    return sender?.[HELPING] || comp(sender, SESSION).topic ||
+    return sender?.[HELPING] || sender?.[LANDS] ||
+      comp(sender, SESSION).topic ||
       tasks.has(update(b)) || inherited.has(b)
   }
   let theirs = await answering(tx, letters)
+  let relays = await wearing(tx, unique(letters.map(target)), RELAY)
+  let relayed = (b: Bundle) => relays.has(target(b)) && !!from(b)
   let routine = new Set([
     ...knocks.filter((b) => !people.has(from(b)) && !direct(b)),
-    ...letters.filter((b) => !people.has(from(b)) && !theirs.has(b)),
+    ...letters.filter((b) =>
+      !people.has(from(b)) && !theirs.has(b) && !relayed(b)
+    ),
   ])
   return bundles.map((b) =>
     routine.has(b)

@@ -10,8 +10,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { replyTo } from '@yaks/platform/host'
 export let FROM = 'hello@bot.yak.sh'
 
-// REPLY_TO is the public address: what people write to the platform, and
-// what a person said that the platform relays to it (the feedback tool). The
+// REPLY_TO is the public address: what people write to the platform. The
 // box's @yaks/mail pulls it into the yaks.app project, and its owner gets a
 // copy of every letter (holdco services/inbox-worker `OWNER_COPY_DOMAINS`).
 export let REPLY_TO = replyTo()
@@ -23,6 +22,13 @@ export let REPLY_TO = replyTo()
 // copy), so the letter is filed as a task on that project's board (@yaks/mail
 // `mail_task`). Internal mail never goes to REPLY_TO.
 export let INTERNAL = 'hello@bot.yak.sh'
+
+// FEEDBACK is where the platform relays what a person said (the feedback
+// tool, a support thread's page), test accounts' included: an address only
+// the box pulls, which it marks `relay` (@yaks/session), so each person's
+// words reach Shep's own session and not the helper that takes the
+// platform's alerts. Only words go here; alerts go to INTERNAL.
+export let FEEDBACK = 'feedback@bot.yak.sh'
 
 // OWNER is where the platform relays its owner's own words (the feedback tool,
 // and its answers to him): Shep's address on the box, the one he writes

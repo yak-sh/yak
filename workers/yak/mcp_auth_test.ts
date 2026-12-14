@@ -1,5 +1,6 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
 import { test } from '@yaks/testing'
+import { FEEDBACK } from './mail-config.ts'
 import {
   assert,
   assertEquals,
@@ -645,7 +646,7 @@ test('signed out: the gallery, the guide, and one public app', async () => {
       text: 'The gallery could say how many people installed each one.',
     })
     assertStringIncludes(sent, 'people who run yaks.app')
-    let mailed = await letter(k, 'hello@yaks.app', 'how many people installed')
+    let mailed = await letter(k, FEEDBACK, 'how many people installed')
     assertStringIncludes(mailed.body, 'someone, signed out')
 
     // Everything else is the challenge, exactly as it was: a tool of the

@@ -157,6 +157,47 @@ test('a settled lander is over at once, unless it holds open work', async () => 
   }
 })
 
+test('a lander whose first turn is refused hands its task up to the operator, once', async () => {
+  let o = await office()
+  try {
+    await o.g.apply([
+      { entity: { eid: 'shep' }, persona: { home: 'p' } },
+      { entity: { eid: 'p' }, helper: { persona: 'shep', grade: 'mid' } },
+      {
+        entity: { eid: 'operator' },
+        session: { id: 'operator', persona: 'shep', operator: true },
+      },
+      { entity: { eid: 'landing' }, session: { persona: 'shep' } },
+      { entity: { eid: 'task' }, task: {}, doc: { title: 'Gmail mailbox' } },
+      { entity: { eid: 'task' }, claim: { session: 'landing' } },
+      {
+        entity: { eid: 'in' },
+        entry: { session: 'landing' },
+        content: { body: 'Land it.' },
+      },
+      {
+        entity: { eid: 'refused' },
+        entry: { session: 'landing' },
+        refusal: { code: 'subscription_capacity' },
+        content: { body: 'No subscription has verified room under pace.' },
+      },
+    ], { trusted: true })
+    for (let n = 0; n < 2; n++) {
+      await (await o.scope('landing', o.runner)).ended!('landing')
+    }
+    let knocks = await o.g.read('.knock.target=operator ?knock ?doc')
+    equal(knocks.map((k) => [k.knock, (k.doc as Comp).body]), [[
+      { target: 'operator', about: 'task' },
+      `${human(o.g.vocab)((await o.g.get(['task']))[0])}: lander failed; ` +
+      'the task has no owner. Its last words: No subscription has verified ' +
+      'room under pace.',
+    ]])
+    equal(await o.g.read('.knock.target=operator&.routine'), [])
+  } finally {
+    await o.host.close()
+  }
+})
+
 test('an exposed session holds its sandbox, submit_patch and the named reads, nothing else of the host', async () => {
   let o = await office()
   try {

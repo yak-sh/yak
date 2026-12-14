@@ -14,6 +14,7 @@
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
+import { signed } from '@yaks/graph/provenance'
 import { sha256, token } from '@yaks/graph/sha256'
 import * as io from '@yaks/file/io'
 import { machineTools } from '@yaks/machine/tools'
@@ -28,7 +29,13 @@ import {
   type SandboxRequest,
 } from '@yaks/sandbox'
 import { type Layer, WORKSPACE } from '@yaks/sandbox/bubblewrap'
-import { currentStatus, openOf, type Runner, type Tool } from '@yaks/session'
+import {
+  currentStatus,
+  handed,
+  openOf,
+  type Runner,
+  type Tool,
+} from '@yaks/session'
 
 /** The host tools an exposed session is offered where the isolation names
  * none: reads, among them the box's read-only reads of yaks.app's Workers
@@ -104,6 +111,43 @@ export let exposed = async (g: Graph, session: Eid): Promise<boolean> => {
   return !!at
 }
 
+// A lander whose transcript failed, its first turn refused for budget
+// included, hands up the task it holds with its last words, so the work it
+// took from a helper or a fixer still reaches the operator. Named for the
+// lander, so a run again hands up once.
+let failed = async (g: Graph, s: Eid) => {
+  let [task] = g.vocab.comp('claim')
+    ? await g.read(
+      line`.claim.session=${s}&.task&!completed&!cancelled&.limit=1`,
+    )
+    : []
+  let [last] = await g.read(
+    line`.entry.session=${s}&.order=-entry.seq&.limit=1&?content`,
+  )
+  let words = String(comp(last, 'content')?.body ?? '').replace(/\s+/g, ' ')
+    .trim().slice(0, 200)
+  let knock = await handed(
+    g,
+    s,
+    task?.entity.eid ?? s,
+    `lander failed${task ? '; the task has no owner' : ''}` +
+      (words ? `. Its last words: ${words}` : ''),
+  )
+  if (!knock) return
+  try {
+    await g.apply(
+      signed([{
+        ...knock,
+        entity: { eid: derivedEid(`lander failed ${s}`) },
+        $was: { knock: { target: null } },
+      }], { via: s }),
+      { trusted: true },
+    )
+  } catch (error) {
+    if (!(error instanceof Stale)) throw error
+  }
+}
+
 // A lander is over once it settles holding no open task and owing no call, not
 // after the quiet that ends a session with no process (@yaks/session/ended):
 // until then it watches every task it was told of, and each note on one wakes
@@ -119,7 +163,9 @@ let resting = async (
     ...runner,
     ended: async (s) => {
       await runner.ended?.(s)
-      if (await currentStatus(g, s) != 'settled') return
+      let status = await currentStatus(g, s)
+      if (status == 'failed') await failed(g, s)
+      if (status != 'settled') return
       if ((await openOf(g, s)).some((b) => comp(b, 'entry')?.session == s)) {
         return
       }

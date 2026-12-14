@@ -1186,7 +1186,13 @@ wearing `persona`, whose context holds only what was waiting.
 | Addressed to the operator                                                                                                                                                            | The operator's own, never routine                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | a knock at the project, at a project filed under it at any depth, or at a session a person opened (`session.operator`) wearing a persona homed there                                 | a person's act or words: `knock.from`, else the knock's writer, wears `person`; a letter's `mail.from` is a person's `email.address` |
-| a letter that arrived for one of those projects or for an address filed under one, unless it answers a letter another session wrote that is not over (that session hears the answer) | a hand-up: a knock written through a helper's session, or through a session opened on a topic (`session.topic`)                      |
+| a letter that arrived for one of those projects or for an address filed under one, unless it answers a letter another session wrote that is not over (that session hears the answer) | a hand-up: a knock written through a helper's session, a lander (`lands`), or a session opened on a topic (`session.topic`)          |
+|                                                                                                                                                                                      | a person's words relayed: a letter at an address wearing `relay`, from a writer @yaks/mail vouched for                               |
+
+yaks.app sends each person's feedback, test accounts' included, to
+`feedback@bot.yak.sh`, an address the box files under the yaks.app project and
+marks `relay`, so feedback reaches the operator's own session while the
+platform's alerts and bug letters, which arrive elsewhere, stay the helper's.
 
 The rule runs in the write that leaves the knock or letter (`routing`, a
 `precondition` hook in [`routine.ts`](./routine.ts)) and marks a routine one
@@ -1229,15 +1235,15 @@ message each other or the operator, and what needs a person is a decision or a
 task assigned to them, not a hand-up. The same line from any other session is an
 ordinary knock at the operator, and so routine.
 
-Two more hand-ups are written for a helper, each naming what it had taken: a
-helper that exited with anything but 0 or whose transcript failed, and one the
-next routine item asks to stop before starting another, because its transcript
-gained no entry for 5 minutes (`QUIET`) or it was still going after 30
-(`LIMIT`). That hand-up carries the helper's last words. A run that has said its
-last words can linger for good on a background command it started, and
-everything behind it would wait. A helper's own ending knocks nobody
-(`reported`), and a run it started that ends after it knocks the operator, where
-it is routine again.
+Two more hand-ups are written for a helper, each naming what it had taken and
+the task each item concerns (`K-4 (T-9)`): a helper that exited with anything
+but 0 or whose transcript failed, and one the next routine item asks to stop
+before starting another, because its transcript gained no entry for 5 minutes
+(`QUIET`) or it was still going after 30 (`LIMIT`). That hand-up carries the
+helper's last words. A run that has said its last words can linger for good on a
+background command it started, and everything behind it would wait. A helper's
+own ending knocks nobody (`reported`), and a run it started that ends after it
+knocks the operator, where it is routine again.
 
 A run's ending and a task's mark are routine to read, not to hear of. When a
 helper exits, each task it took an exited run's report or a mark for reaches the

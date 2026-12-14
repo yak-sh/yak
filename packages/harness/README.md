@@ -252,7 +252,12 @@ new lander takes the claim in the same write as the handoff. Landers record
 their reason when rejecting a patch and release the claim if they are done
 working on the task. A lander that settles holding no open task and owing no
 call is ended at once, so notes on tasks it was told of do not wake it; what is
-said to it by name reopens it.
+said to it by name reopens it. A lander whose transcript fails, its first turn
+refused for budget included, hands up the task it holds to the operator of the
+project its persona is homed in, with its last words, once
+(`T-5: lander failed; the task has no owner. Its last words: …`): the work a
+helper or a fixer handed it never waits on nobody. Its hand-ups are hand-ups as
+a helper's are (@yaks/session's routing).
 
 The sandbox is disposed when the transcript ends or hands off its patch. Its
 instructions are the runner's with a note on where it works. An exposed fixer

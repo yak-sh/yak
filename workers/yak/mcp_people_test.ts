@@ -1,5 +1,6 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
 import { test } from '@yaks/testing'
+import { FEEDBACK } from './mail-config.ts'
 import {
   assert,
   assertEquals,
@@ -166,17 +167,18 @@ test('feedback reaches the platform, in the words it was said in', async () => {
     let thread = (said.value as { thread: string }).thread
 
     // The letter: the words first, the context under a rule beneath them.
-    let sent = await letter(k, 'hello@yaks.app', 'app_rename')
+    let sent = await letter(k, FEEDBACK, 'app_rename')
     assertStringIncludes(sent.subject, 'feedback: She said renaming')
     assert(sent.body.startsWith(words), sent.body)
     assertStringIncludes(sent.body, `${them.name} <${them.email}>`)
     assertStringIncludes(sent.body, `${kitchen43}/recipes v1`)
     assertStringIncludes(sent.body, `https://${kitchen43}.yaks.app/recipes/`)
     assertStringIncludes(sent.body, `yaks.app ${VERSION}`)
-    // To the platform's address alone, which the box files in the yaks.app
-    // project; two addresses would put one letter in whichever project's copy
-    // arrived first. Its answer goes in the thread it names.
-    assertEquals(sent.to, ['hello@yaks.app'])
+    // To the feedback address alone, which the box files in the yaks.app
+    // project and hands to Shep's own session; two addresses would put one
+    // letter in whichever project's copy arrived first. Its answer goes in
+    // the thread it names.
+    assertEquals(sent.to, [FEEDBACK])
     assertStringIncludes(sent.body, `thread ${thread}`)
     assertStringIncludes(sent.body, `yak admin support ${thread} '<reply>'`)
 
@@ -211,7 +213,7 @@ test('feedback reaches the platform, in the words it was said in', async () => {
 
     // The explicit app did not replace the one this session last opened.
     await agent.tool('feedback', { text: 'The board scrolls sideways.' })
-    let implicit = await letter(k, 'hello@yaks.app', 'scrolls sideways')
+    let implicit = await letter(k, FEEDBACK, 'scrolls sideways')
     assertStringIncludes(implicit.body, `app ${kitchen43}/board`)
 
     // In another MCP session the space still rides along, and the letter carries no
@@ -220,7 +222,7 @@ test('feedback reaches the platform, in the words it was said in', async () => {
       text: 'The sign-in code took four minutes to arrive.',
     })
     assertStringIncludes(plain, 'people who run yaks.app')
-    let second = await letter(k, 'hello@yaks.app', 'four minutes')
+    let second = await letter(k, FEEDBACK, 'four minutes')
     assertEquals(second.body.includes('/recipes/'), false)
     let reports = await meta(k).query(
       `.report&.created.by=${them.person}&?doc`,

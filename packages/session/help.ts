@@ -141,16 +141,49 @@ let handUp = async (
   }
 }
 
-// What a helper had taken, as the ids a reader looks them up by.
+// The task each item concerns, where one does: the task a knock is about or
+// a run's report comments on, else the one an `about` edge files about it
+// (a letter's, @yaks/mail).
+let concerns = async (g: G, held: Bundle[]): Promise<Map<Eid, Bundle>> => {
+  if (!g.vocab.comp('task')) return new Map()
+  let named = (b: Bundle) =>
+    str(comp(b, 'knock').about) || str(comp(b, 'comment').target)
+  let edges = g.vocab.comp('about') && held.length
+    ? await g.read(
+      line`.about&.edge.to=${held.map((b) => b.entity.eid)}&?edge`,
+    )
+    : []
+  let filed = new Map(
+    edges.map((e) => [str(comp(e, 'edge').to), str(comp(e, 'edge').from)]),
+  )
+  let of = (b: Bundle) => named(b) || filed.get(b.entity.eid) || ''
+  let ids = unique(held.map(of))
+  let tasks = new Map(
+    (ids.length ? await g.get(ids, ['task']) : [])
+      .filter((t) => t.task).map((t) => [t.entity.eid, t]),
+  )
+  return new Map(
+    held.filter((b) => tasks.has(of(b)))
+      .map((b) => [b.entity.eid, tasks.get(of(b))!]),
+  )
+}
+
+// What a helper had taken, as the ids a reader looks them up by, each with
+// the task it concerns.
 let taken = async (g: G, helper: Eid): Promise<string> => {
   let held = await g.read(and(
     present(ROUTINE),
     eq('notified.via', helper),
     every(),
   ))
+  let name = human(g.vocab)
+  let tasks = await concerns(g, held)
+  let said = (b: Bundle) => {
+    let task = tasks.get(b.entity.eid)
+    return name(b) + (task ? ` (${name(task)})` : '')
+  }
   return held.length
-    ? `${held.length} taken and maybe not handled: ` +
-      held.map(human(g.vocab)).join(', ')
+    ? `${held.length} taken and maybe not handled: ` + held.map(said).join(', ')
     : 'nothing taken'
 }
 

@@ -33,9 +33,9 @@ import { type Bundle, mint, minted } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { link as linked } from '@yaks/edge'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
-import { INTERNAL, OWNER, toPlatform } from './mail-config.ts'
-import { type Host, replyTo, url as hostUrl } from '@yaks/platform/host'
-import { isFleetAddress, isTestAddress } from '@yaks/platform/bots'
+import { FEEDBACK, OWNER, toPlatform } from './mail-config.ts'
+import { type Host, url as hostUrl } from '@yaks/platform/host'
+import { isFleetAddress } from '@yaks/platform/bots'
 import { REPO } from '@yaks/platform/names'
 import { SHORT } from '@yaks/id'
 import { type Directory, url } from './directory.ts'
@@ -110,8 +110,8 @@ export type Thread = {
 }
 
 /** The letter a message owes Shep: its subject, the lines under the
- * words, and where it goes when that is not the platform's public address
- * (`to`). */
+ * words, and where it goes when that is not the feedback address
+ * (mail-config.ts `FEEDBACK`): `to`. */
 export type Letter = { subject: string; lines: string[]; to?: string }
 
 export let appAddress = (space: Pick<Space, 'slug'>, app: Pick<App, 'slug'>) =>
@@ -174,7 +174,6 @@ let supportOf = (said: Said) => ({
 // keeps the thread's whole eid (@yaks/mail md.ts): the box that reads it holds
 // no platform row a shorter id could name.
 let letterRows = (
-  env: Host,
   thread: string,
   about: string,
   words: string,
@@ -185,7 +184,7 @@ let letterRows = (
     `thread \`${thread}\``,
     `answer: \`yak admin support ${thread} '<reply>' [--fix <id>] [--complete]\``,
   ]
-  return toPlatform(letter.to ?? replyTo(env), derived('letter', about), {
+  return toPlatform(letter.to ?? FEEDBACK, derived('letter', about), {
     subject: letter.subject,
     body: `${words.trim()}\n\n—\n${lines.join('\n')}`,
     about,
@@ -195,7 +194,6 @@ let letterRows = (
 /** The rows that open a thread, and the letter it owes unless `letter` is
  * null. */
 export let opening = (
-  env: Host,
   said: Said,
   where: Standing,
   letter: Letter | null,
@@ -217,7 +215,7 @@ export let opening = (
   }
   return [
     thread,
-    ...letter ? letterRows(env, eid, eid, said.words, letter) : [],
+    ...letter ? letterRows(eid, eid, said.words, letter) : [],
   ]
 }
 
@@ -225,7 +223,6 @@ export let opening = (
  * message reopens a thread the platform completed: whoever writes again is
  * not done, so it waits for Shep again (`waiting`, T-153274). */
 export let saying = (
-  env: Host,
   thread: string,
   said: Said,
   letter: Letter | null,
@@ -239,7 +236,7 @@ export let saying = (
       support: supportOf(said),
     },
     { entity: { eid: thread }, completed: null },
-    ...letter ? letterRows(env, thread, eid, said.words, letter) : [],
+    ...letter ? letterRows(thread, eid, said.words, letter) : [],
   ]
 }
 
@@ -469,13 +466,12 @@ let write = (store: Meta, rows: Bundle[], headers: Record<string, string>) =>
 /** Open a thread; its eid. `headers` vouch for the writer. */
 export let open = async (
   store: Meta,
-  env: Host,
   said: Said,
   where: Standing,
   letter: Letter | null,
   headers: Record<string, string>,
 ): Promise<string> => {
-  let rows = opening(env, said, where, letter)
+  let rows = opening(said, where, letter)
   await write(store, rows, headers)
   return rows[0].entity.eid
 }
@@ -483,13 +479,12 @@ export let open = async (
 /** Add a message from the thread's side; its eid. */
 export let say = async (
   store: Meta,
-  env: Host,
   thread: string,
   said: Said,
   letter: Letter | null,
   headers: Record<string, string>,
 ): Promise<string> => {
-  let rows = saying(env, thread, said, letter)
+  let rows = saying(thread, said, letter)
   await write(store, rows, headers)
   return rows[0].entity.eid
 }
@@ -652,24 +647,19 @@ export let lately = async (store: Meta, person: string): Promise<number> => {
 }
 
 /** Who said it, on the letter, and where the letter goes. A person's goes to
- * the platform's public address, which the box files as support work. The
- * platform's owner's goes to Shep ({@link owns}), as his own letters
- * do. A test account's (@yaks/platform/bots) goes to the platform's own
- * address (mail-config.ts `INTERNAL`), which only the box reads: the fleet's
- * own checks reach the agents that act on feedback, and no person's inbox.
- * Nobody signed in is said plainly, so a reader knows there is no address to
- * answer. */
+ * the feedback address (mail-config.ts `FEEDBACK`), which only the box reads
+ * and hands to Shep's own session, a test account's (@yaks/platform/bots)
+ * included, so the fleet's own checks travel the same way and reach no
+ * person's inbox. The platform's owner's goes to Shep ({@link owns}), as his
+ * own letters do. Nobody signed in is said plainly, so a reader knows there
+ * is no address to answer. */
 export let signer = async (
   dir: Pick<Directory, 'nameAt' | 'emailAt' | 'platform' | 'sitting'>,
   person: string | null | undefined,
 ) => {
   let by = person ? await dir.nameAt(person) : null
   let email = person ? await dir.emailAt(person) : null
-  let to = isTestAddress(email ?? '')
-    ? INTERNAL
-    : await owns(dir, person, email)
-    ? OWNER
-    : null
+  let to = await owns(dir, person, email) ? OWNER : null
   return {
     email,
     ...to ? { to } : {},
@@ -705,7 +695,6 @@ export let adding = async (
   ])
   return await say(
     store,
-    env,
     t.eid,
     said,
     {
