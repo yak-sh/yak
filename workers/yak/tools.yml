@@ -2344,20 +2344,21 @@ library_remove:
     also brings the document back within the store's history window. To replace a document with a newer copy, library_add with
     replaces instead.
 operator_settle:
-  title: Settle approvals nobody answered
+  title: Settle what your operator asked
   step:
-    doing: 'Settling approvals…'
-    done: 'Settled approvals'
+    doing: 'Settling what was asked…'
+    done: 'Settled what was asked'
     icon: check
   description: >-
-    Close approvals this space's Operator asked for that nobody answered, such
-    as one a test left behind: each leaves the Updates of everyone it was asked
-    of, nothing it would have done runs, and opening it says your note. Call
-    without ids to list the approvals waiting that you may settle, each with its
-    eid, what it asks, who asked and who may answer it. Then pass ids and note,
-    a sentence saying why each no longer waits. You settle those asked of you;
-    the platform's admin anyone's. To have the act done after all, ask the
-    Operator for it again.
+    Close what this space's Operator asked of people that nobody answered, such
+    as one a test left behind: an approval of an act, or an escalation of what
+    someone outside the space asked for. Each leaves the Updates of everyone it
+    was asked of, nothing it asked for runs, and opening it says your note.
+    Call without ids to list what waits that you may settle, each with its eid,
+    kind, what it asks and who may answer it. Then pass ids and note, a
+    sentence saying why each no longer waits. You settle what was asked of you;
+    the platform's admin anything. To have it done after all, ask the Operator
+    again.
 operator_stop:
   title: Stop an operator conversation
   step:

@@ -41,7 +41,7 @@ import {
 import type { Hearing, VoiceLine } from '@yaks/platform/operator-talk'
 import { refuse } from '@yaks/tools/arguments'
 import { remove } from '@yaks/platform/operator-remove'
-import { openApprovals, settle } from '@yaks/platform/operator-settle'
+import { settle, waitingFor } from '@yaks/platform/operator-settle'
 import { draftEid } from '@yaks/draft'
 import type { Carried } from './support-reply.ts'
 import { effectInvocation } from '@yaks/effects'
@@ -3344,35 +3344,30 @@ export let operatorRequest = async (
     }
     return Response.json({ removed: await remove(store, ids) })
   }
-  // Approvals nobody answered: with none named, those the person may
-  // settle (all, for the platform's admin); named, each settled with the
-  // note, so it leaves everyone's Updates and runs nothing.
+  // What the Operator asked of people and nobody answered (approvals and
+  // escalations): with none named, what the person may settle (all of it,
+  // for the platform's admin); named, each settled with the note, so it
+  // leaves everyone's Updates and nothing it asked runs.
   if (path == '/operator/settle') {
     let who = { person, administrative: access.administrative === true }
     let named = Array.isArray(args.ids) ? args.ids.map(String) : []
     if (!named.length) {
-      return Response.json({ open: await openApprovals(store.g, who) })
+      return Response.json({ open: await waitingFor(store.g, who) })
     }
     let reason = String(args.note ?? '').trim()
     if (!reason) {
       throw refuse(
         'arguments',
-        'Say in note why each approval no longer waits, for whoever opens it.',
+        'Say in note why each no longer waits, for whoever opens it.',
       )
     }
     let ids = await addressed(store.g, named)
-    let { settled, unknown } = await settle(
-      store.g,
-      spaceId,
-      ids,
-      reason,
-      who,
-    )
+    let { settled, unknown } = await settle(store.g, ids, reason, who)
     if (unknown.length) {
       return Response.json({
         message: `${
           unknown.join(', ')
-        } is not an approval waiting in this space that you may settle. Call operator_settle with this space and no ids to list those that are.`,
+        } names nothing waiting in this space that you may settle. Call operator_settle with this space and no ids to list those that are.`,
       }, { status: 404 })
     }
     return Response.json({ settled })

@@ -25,6 +25,7 @@ import {
 import { short } from '@yaks/id'
 import { meta } from './speaks.ts'
 import { rootOf } from '@yaks/platform/operator-root'
+import { settle, waitingFor } from '@yaks/platform/operator-settle'
 import { askOf, waiting } from './operator-approvals.ts'
 import { conversationOf } from './operator-host.ts'
 import { mailFrom } from '@yaks/platform/host'
@@ -972,4 +973,35 @@ test('a guest speaking from a chat account linked to nobody is sent, privately i
     body,
   )
   equal((sent.deliver as { to: string }).to, room)
+})
+
+test("the platform's admin settles an escalation nobody took up with a note, closing every copy of it", async () => {
+  let ctx = await operatorContext(env, held, space)
+  let { escalation } = JSON.parse(
+    String(
+      await escalate(store, ctx, space).run(
+        { say: 'A test asks for a separate unlisted app.' },
+        {
+          session: theirs,
+          call: { entity: { eid: crypto.randomUUID() } },
+          entries: [],
+        },
+      ),
+    ),
+  )
+  let copies = () =>
+    store.g.read(q`.operator_escalation.raised=${escalation}&*`)
+  let [one] = await copies()
+  let admin = { person: crypto.randomUUID(), administrative: true }
+  let listed = async (who: { person: string }) =>
+    (await waitingFor(store.g, who)).some((o) => o.eid == one.entity.eid)
+  equal([await listed(admin), await listed({ person })], [true, true])
+  let note = 'A test left this behind.'
+  let { settled } = await settle(store.g, [one.entity.eid], note, admin)
+  equal(settled.map((o) => o.kind), ['escalation'])
+  equal(
+    (await copies()).map((b) => (b.cancelled as { reason: string }).reason),
+    (await copies()).map(() => note),
+  )
+  equal(await listed(admin), false)
 })

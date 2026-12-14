@@ -387,7 +387,7 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
           type: 'array',
           items: { type: 'string' },
           description:
-            'The approvals to settle, by eid, as a call without ids lists them. Leave out to list them.',
+            'What to settle, by eid, as a call without ids lists them. Leave out to list them.',
         },
         note: str(
           'Why each no longer waits, said to whoever opens it. Needed with ids.',
