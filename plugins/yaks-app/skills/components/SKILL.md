@@ -931,9 +931,9 @@ The complete list of reserved names:
     phone_login phone_release phone_slow photo_copy photo_indexed
     photo_scanned photo_signature plan platform_news play_invite pool_pair
     portrait preview price pro_grant process product project proposed
-    provider provisional public_file published purge_pages push_loss
-    push_subscription quarantined question questions rating read reads
-    recalled recipient reconnecting ref referenced refund_failed
+    provider provisional public_file published purge_pages push_device
+    push_loss push_subscription quarantined question questions rating read
+    reads recalled recipient reconnecting ref referenced refund_failed
     refund_request refund_retry refund_sale refund_sent refusal
     refusal_report register_domain register_writes registration relationship
     release_remake release_view renew_domain_order renew_domains

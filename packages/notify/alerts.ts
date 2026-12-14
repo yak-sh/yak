@@ -10,9 +10,11 @@
 // here names a provider.
 import type { Bundle, Comp } from '@yaks/graph'
 import {
+  deviceEid,
+  isDevice,
   isSubscription,
-  type Subscription,
   subscriptionEid,
+  type Target,
   Unpushed,
 } from '@yaks/push'
 import { CallError } from '@yaks/tools/errors'
@@ -27,18 +29,18 @@ export type Way = Alerting | 'discord'
 /** Where one alert goes: the browsers allowed, a number agreed to, an
  * address, or their account on a chat platform (`D`, the host's). */
 export type Route<D = unknown> =
-  | { by: 'push'; to: Subscription[] }
+  | { by: 'push'; to: Target[] }
   | { by: 'text' | 'email'; to: string }
   | { by: 'discord'; to: D }
 
 /** What a route is read from, for one person: the way they chose, the
- * number they agreed to texts at, their address, and the browsers they
- * allowed, each with when. */
+ * number they agreed to texts at, their address, and the browsers and phone
+ * apps they allowed, each with when. */
 export type Reads = {
   alerts(person: string): Promise<Alerting | null>
   texting(person: string): Promise<{ number: string } | null>
   emailAt(person: string): Promise<string | null>
-  pushes(person: string): Promise<(Subscription & { since?: string })[]>
+  pushes(person: string): Promise<(Target & { since?: string })[]>
 }
 
 // What each choice falls back to when it is gone, in order.
@@ -73,7 +75,7 @@ export let routeOf = (
   chosen: Alerting | null,
   texting: { number: string } | null,
   email: string | null,
-  pushes: Subscription[] = [],
+  pushes: Target[] = [],
   except?: Way,
 ): Route<never> | null => {
   let wanted = chosen ?? (texting ? 'text' : 'email')
@@ -116,11 +118,7 @@ export let routeFor = async <D = never>(
     way == 'discord' ? chosen : way,
     texting,
     email,
-    before.map(({ endpoint, keys, declarative }) => ({
-      endpoint,
-      keys,
-      ...declarative ? { declarative } : {},
-    })),
+    before.map(({ since: _, ...target }) => target),
     except,
   )
 }
@@ -174,8 +172,10 @@ export let declinedRow = (person: string, at: string): Bundle => ({
 })
 
 /** The row keeping a browser `person` allowed notifications on, as the
- * page's `pushManager.subscribe` gave it. */
+ * page's `pushManager.subscribe` gave it, or a phone app, as its push
+ * registration gave it (`deviceRow`). */
 export let pushRow = (person: string, sub: unknown): Bundle => {
+  if (isDevice(sub)) return deviceRow(person, sub)
   if (!isSubscription(sub)) {
     throw new CallError(
       'arguments',
@@ -190,6 +190,39 @@ export let pushRow = (person: string, sub: unknown): Bundle => {
       p256dh: sub.keys.p256dh,
       auth: sub.keys.auth,
       declarative: sub.declarative === true,
+    },
+    push_loss: null,
+  }
+}
+
+/** The row keeping a phone app `person` allowed notifications on: its
+ * token as the app's push registration gave it, and which app it is. A
+ * phone saying it again on its next launch is the same row, its loss
+ * forgotten.
+ *
+ * ```ts
+ * import { equal, throws } from '@yaks/testing'
+ * import { deviceRow } from '@yaks/notify/alerts'
+ * let token = 'ExponentPushToken[abc]'
+ * equal(deviceRow('ana', { token, app: 'yaks-app 1.0' }).push_device, {
+ *   person: 'ana',
+ *   token,
+ *   app: 'yaks-app 1.0',
+ * })
+ * await throws(() => deviceRow('ana', { token: 'x' }))
+ * ```
+ */
+export let deviceRow = (person: string, said: unknown): Bundle => {
+  if (!isDevice(said)) {
+    throw new CallError('arguments', 'That phone gave no token to push to.')
+  }
+  let app = (said as { app?: unknown }).app
+  return {
+    entity: { eid: deviceEid(said.token) },
+    push_device: {
+      person,
+      token: said.token,
+      ...typeof app == 'string' && app ? { app: app.slice(0, 80) } : {},
     },
     push_loss: null,
   }
@@ -306,7 +339,7 @@ export type Note = Told & {
  * sent `words`, false where no phone can text yet, and throws where sending
  * failed; `email` gives back the rows that write the letter carrying it. */
 export type Senders<D> = {
-  push(to: Subscription[], note: Note): Promise<boolean>
+  push(to: Target[], note: Note): Promise<boolean>
   chat(to: D, words: string, note: Note): Promise<boolean>
   text(to: string, words: string, note: Note): Promise<boolean>
   email(to: string, note: Note): Promise<Bundle[]>

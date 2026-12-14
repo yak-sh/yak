@@ -21,7 +21,7 @@
  * @module
  */
 
-import type { Sheet } from './sheet.ts'
+import type { Sheet as Styles } from './sheet.ts'
 import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
@@ -62,7 +62,7 @@ export let description =
 /** A terminal prints the text as it is, the margin muted and indented under
  * it, a rule and a line not given dim, and a part a proposal takes out
  * struck through. */
-export let sheet = (c: Colors): Sheet => ({
+export let sheet = (c: Colors): Styles => ({
   Printed: { gap: true },
   Printed_Sheet: { gap: true },
   Printed_Part: { block: true },

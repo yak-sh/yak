@@ -20,7 +20,7 @@ import { chatPage, operatorAnswer, operatorBody } from './operator-page.ts'
 import { reachedApply } from './reached-writes.ts'
 import { endpoints } from './endpoints.ts'
 import { PER_SEGMENT } from './text-spend.ts'
-import { subscriptionEid, vapidKey } from '@yaks/push'
+import { EXPO, subscriptionEid, targetEid, vapidKey } from '@yaks/push'
 import { browser } from '@yaks/push/testing'
 import { chatPath } from '@yaks/platform/routes'
 
@@ -582,7 +582,7 @@ test('after the last Updates are read, Safari receives a visible dismissal witho
 })
 test('a browser that took back its subscription is dropped, and the rest still hear', () => {
   assertEquals([goneOnce, Object.keys(onPhone)], [['/laptop'], ['phone']])
-  assertEquals(left.map((b) => b.endpoint), [phone.subscription.endpoint])
+  assertEquals(left.map(targetEid), [targetEid(phone.subscription)])
   assertEquals(typeof (afterGone.row.delivered as { at: string }).at, 'string')
 })
 test('a permanent push loss leaves its status and one recovery email even when another device takes the Update', () => {
@@ -690,4 +690,46 @@ test('someone on Discord alone is written to there, else reached the usual way',
     await routeFor(dir, person, undefined, 'discord', 'discord', direct),
     usual,
   )
+})
+
+// A phone app the person allowed (the iOS shell, native/push.ts) is pushed
+// through Expo, beside their browsers, and dropped once Expo says the phone
+// no longer has it. Every other push service here takes what it is sent.
+test('a phone app is pushed what the Operator tells them, and its loss is told', async () => {
+  let token = 'ExponentPushToken[ana-phone]'
+  let expo: Record<string, unknown>[] = []
+  let ticket: object = { status: 'ok', id: 'r1' }
+  let was = globalThis.fetch
+  globalThis.fetch = async (input, init) => {
+    let request = new Request(input, init)
+    if (request.url != EXPO) return new Response(null, { status: 201 })
+    expo.push(await request.json())
+    return Response.json({ data: ticket })
+  }
+  try {
+    assertEquals((await page('push', { token: 'not a token' })).status, 400)
+    await page('push', { token, app: 'yaks-app 1.0.0' })
+    await page('push', { token, app: 'yaks-app 1.0.0' })
+    await page('alerts', { channel: 'push' })
+    let phones = async () =>
+      (await dir.pushes(person)).filter((t) => 'token' in t)
+    assertEquals((await phones()).length, 1)
+    let sent = await told('Shep finished the build.', undefined, 'Build')
+    assertEquals(sent.reaches, 'push')
+    let [message] = expo.splice(0)
+    assertEquals(message.to, token)
+    assertEquals(message.title, 'Build')
+    assertStringIncludes(String(message.body), 'Shep finished the build.')
+    assertStringIncludes(String((message.data as { url: string }).url), '/ana')
+    take(letters)
+    ticket = { status: 'error', details: { error: 'DeviceNotRegistered' } }
+    await told('The phone is gone.')
+    assertEquals(await phones(), [])
+    assertEquals(
+      take(letters).map((l) => l.subject),
+      ['Notifications stopped on one phone'],
+    )
+  } finally {
+    globalThis.fetch = was
+  }
 })

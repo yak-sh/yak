@@ -191,7 +191,7 @@ import { firstOf } from '@yaks/platform/routes'
 import { nameOf } from './names.ts'
 import type { Texting } from './operator-texts.ts'
 import type { Alerting } from '@yaks/notify/alerts'
-import type { Gone, Subscription } from '@yaks/push'
+import type { Gone, Target } from '@yaks/push'
 import type { Row as GrantRow } from './grant-rows.ts'
 import { principals, type Stamp, stampOf, writers } from './stamps.ts'
 import { agentName, instrumentEid } from '@yaks/platform/instrument'
@@ -804,6 +804,7 @@ export type Row = MeteredRow & {
     auth: string
     declarative?: boolean
   }
+  push_device?: { person: Id; token: string; app?: string }
   push_loss?: { person: Id; at: string; status: Gone }
   oauth_grant?: Omit<GrantRow, 'person'> & { person: Id }
   grants_listed?: { at: string }
@@ -5345,25 +5346,34 @@ export let directoryRows = (rows: {
         ...width ? { width } : {},
       }
     },
-    // The browsers this person allowed notifications on (@yaks/push), each
-    // as its `PushSubscription` gave it, and since when.
+    // The browsers and phone apps this person allowed notifications on
+    // (@yaks/push), each as its `PushSubscription` or its push token gave
+    // it, and since when.
     pushes: async (
       person: string,
-    ): Promise<(Subscription & { since?: string })[]> =>
-      (await theirs(
-        person,
-        line`.push_subscription.person=${person}&?created`,
-      ))
-        .flatMap(({ push_subscription: sub, created }) =>
+    ): Promise<(Target & { since?: string })[]> => {
+      let [browsers, phones] = await Promise.all([
+        theirs(person, line`.push_subscription.person=${person}&?created`),
+        theirs(person, line`.push_device.person=${person}&?created`),
+      ])
+      let since = (created?: { at?: string }) =>
+        created?.at ? { since: created.at } : {}
+      return [
+        ...browsers.flatMap(({ push_subscription: sub, created }) =>
           sub
             ? [{
               endpoint: sub.endpoint,
               keys: { p256dh: sub.p256dh, auth: sub.auth },
               ...sub.declarative ? { declarative: true } : {},
-              ...created?.at ? { since: created.at } : {},
+              ...since(created),
             }]
             : []
         ),
+        ...phones.flatMap(({ push_device: phone, created }) =>
+          phone ? [{ token: phone.token, ...since(created) }] : []
+        ),
+      ]
+    },
     // The status the service returned for a retired subscription, without
     // the endpoint or keys. Its own eid identifies the browser in Settings.
     pushLosses: async (

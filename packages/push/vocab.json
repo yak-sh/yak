@@ -42,6 +42,33 @@
         }
       }
     },
+    "push_device": {
+      "$id": "urn:uuid:a7fd6c33-b441-4e4e-806d-bea685bb8c03",
+      "component": true,
+      "type": "object",
+      "description": "a phone app that allowed notifications for its person: its token on Expo's push service, said again on every launch; removed when the service says the phone no longer has it",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:a99802d8-5fc7-4ba2-bd51-30a91251f99a",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "whose phone it is"
+        },
+        "token": {
+          "$id": "urn:uuid:e1709771-855b-432f-8c05-8dcf97a0720b",
+          "type": "string",
+          "identity": true,
+          "description": "the app's Expo push token, ExponentPushToken[…]; the eid is derived from it, so a phone registering again is one row"
+        },
+        "app": {
+          "$id": "urn:uuid:28255a5b-3afe-4842-99ab-f9263b96a8a5",
+          "type": "string",
+          "description": "the app and version that registered it, as its variant and build say, to tell phones apart in Settings"
+        }
+      },
+      "required": ["person", "token"]
+    },
     "push_loss": {
       "$id": "urn:uuid:da2f2dc6-6496-4579-89dd-809e0ada115d",
       "component": true,

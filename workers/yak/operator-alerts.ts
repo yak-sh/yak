@@ -29,10 +29,11 @@ import { Unreachable } from '@yaks/chat'
 import { Blocked } from '@yaks/phone'
 import { Unsent } from '@yaks/mail'
 import {
+  isDevice,
   type LostSubscription,
   pushAll,
-  type Subscription,
-  subscriptionEid,
+  type Target,
+  targetEid,
   Unpushed,
   type Vapid,
 } from '@yaks/push'
@@ -204,7 +205,14 @@ let senders = (
       env,
       dir,
       to,
-      (b) => b.declarative ? fallback : quietly(b.endpoint) ? usual : safari,
+      (b) =>
+        isDevice(b)
+          ? usual
+          : b.declarative
+          ? fallback
+          : quietly(b.endpoint)
+          ? usual
+          : safari,
       { person, space },
     )
   },
@@ -340,12 +348,16 @@ let lossNotice = async (
   space: Space,
   at: string,
   browser: string,
+  phone: boolean,
 ): Promise<Bundle[]> => {
   if (await dir.alerts(person) == 'updates') return []
-  let subject = 'Browser notifications stopped on one device'
   let settings = url(env, `${managePath('operator', space.slug)}#alerts`)
-  let body =
-    `Your browser's push service ended its subscription on one device. To turn notifications back on, open Settings on that device: ${settings}`
+  let subject = phone
+    ? 'Notifications stopped on one phone'
+    : 'Browser notifications stopped on one device'
+  let body = phone
+    ? `Your phone stopped taking notifications from ${space.operator}: the app was removed, or its notifications were turned off in the phone's Settings. Open the app on that phone to turn them back on.`
+    : `Your browser's push service ended its subscription on one device. To turn notifications back on, open Settings on that device: ${settings}`
   let to = await dir.emailAt(person)
   if (to) return platformLetter({ to, subject, body, about: browser }, env, at)
   let texting = await dir.texting(person)
@@ -359,32 +371,46 @@ let lossNotice = async (
     : []
 }
 
-// Commit the loss with its queued email or text. The subscription's keys
-// and person identify what we sent to. A concurrent loss or a replacement
-// subscription makes this write stale before it can queue another notice.
+// Commit the loss with its queued email or text. The subscription's keys,
+// or the phone's token, and person identify what we sent to. A concurrent
+// loss or a replacement subscription makes this write stale before it can
+// queue another notice.
 let lost = async (
   env: Env,
   dir: Directory,
   person: string,
   space: Space,
-  { subscription: { endpoint, keys }, status }: LostSubscription,
+  { subscription, status }: LostSubscription,
 ) => {
-  let browser = subscriptionEid(endpoint)
+  let browser = targetEid(subscription)
+  let phone = isDevice(subscription)
   let at = new Date().toISOString()
-  let notice = await lossNotice(env, dir, person, space, at, browser)
+  let notice = await lossNotice(env, dir, person, space, at, browser, phone)
   try {
     await dir.apply({
       entities: [{
         entity: { eid: browser },
-        push_subscription: null,
-        push_loss: { person, at, status },
-        $was: {
-          push_subscription: {
-            p256dh: token(keys.p256dh),
-            auth: token(keys.auth),
-            person: token(person),
+        ...isDevice(subscription)
+          ? {
+            push_device: null,
+            $was: {
+              push_device: {
+                token: token(subscription.token),
+                person: token(person),
+              },
+            },
+          }
+          : {
+            push_subscription: null,
+            $was: {
+              push_subscription: {
+                p256dh: token(subscription.keys.p256dh),
+                auth: token(subscription.keys.auth),
+                person: token(person),
+              },
+            },
           },
-        },
+        push_loss: { person, at, status },
       }, ...notice],
     }, KERNEL)
   } catch (error) {
@@ -392,13 +418,14 @@ let lost = async (
   }
 }
 
-/** Whether `payload` reached any of `browsers`. Record a subscription's
- * permanent loss and keep one the service refused temporarily. Refusals
- * come back when none took it, or when refreshing every browser. */
+/** Whether `payload` reached any of `browsers`, phone apps among them.
+ * Record a subscription's permanent loss and keep one the service refused
+ * temporarily. Refusals come back when none took it, or when refreshing
+ * every browser. */
 export let pushed = async (
   env: Env,
   dir: Directory,
-  browsers: Subscription[],
+  browsers: Target[],
   payload: Parameters<typeof pushAll>[1],
   { person, space, every = false }: {
     person: string
@@ -449,9 +476,11 @@ export let unalert = async (
   if (!notice) return
   let at = String(part(row, 'created')?.at ?? '')
   let channel = part(row, 'delivered')?.channel
-  let quiet = browsers.filter((b) => quietly(b.endpoint))
+  // A phone app is told the icon's count alone: it cannot be told to take a
+  // notification away.
+  let quiet = browsers.filter((b) => isDevice(b) || quietly(b.endpoint))
   let safari = browsers.filter((b) =>
-    !quietly(b.endpoint) && (!b.since || b.since <= at)
+    !isDevice(b) && !quietly(b.endpoint) && (!b.since || b.since <= at)
   )
   if (safari.length && (channel ?? await dir.alerts(to)) != 'push') safari = []
   if (!quiet.length && !safari.length) return
@@ -481,7 +510,7 @@ export let unalert = async (
       env,
       dir,
       [...quiet, ...safari],
-      (b) => quietly(b.endpoint) ? close : refresh,
+      (b) => isDevice(b) || quietly(b.endpoint) ? close : refresh,
       { person: to, space, every: true },
     )
   } catch (error) {

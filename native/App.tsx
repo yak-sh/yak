@@ -23,6 +23,7 @@ import { colors, Kit } from './kit.tsx'
 import { Operator } from './operator.tsx'
 import { nativeOf, type NativeView, viewAt } from '@yaks/native/remote'
 import { carried } from './remote.ts'
+import { look, spaceAt, usePush } from './push.ts'
 import { report, went } from './report.ts'
 import { shown } from './variants.ts'
 import {
@@ -255,6 +256,17 @@ let Shell = ({ all }: { all: Space[] }) => {
     setBrand(null)
     brandOf(space.slug).then(setBrand, report)
   }, [space.slug])
+  // A notification pressed opens its space's Operator, or the page it is
+  // about (their Updates) over it.
+  usePush(space, (url) => {
+    let at = spaceAt(url, all)
+    if (at) setSpace(at)
+    setTab('operator')
+    setOpen(new URL(url).pathname.endsWith('/updates') ? { url } : null)
+  })
+  useEffect(() => {
+    look(tab == 'operator' && !open ? space.slug : null)
+  }, [space.slug, tab, open])
   useEffect(() => {
     went(
       open

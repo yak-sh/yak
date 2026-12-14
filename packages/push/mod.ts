@@ -2,8 +2,22 @@
 // notifications, and sending a message to it. Each message is encrypted for
 // that one browser (RFC 8291, aes128gcm) and signed with the site's VAPID key
 // (RFC 8292), here and nowhere else; the push service the subscription names
-// carries it to the browser.
+// carries it to the browser. A phone app that allowed notifications is a
+// `Device`, pushed through Expo's push service (./device.ts); `pushAll` sends
+// one message to both.
 import { identityEid } from '@yaks/graph/identity'
+import { type Device, deviceEid, isDevice, sendDevice } from './device.ts'
+import { Unpushed } from './unpushed.ts'
+
+export {
+  type Device,
+  deviceEid,
+  EXPO,
+  isDevice,
+  type NativeMessage,
+  nativeOf,
+} from './device.ts'
+export { Unpushed } from './unpushed.ts'
 
 /** What a browser's `PushSubscription.toJSON()` holds: where to push, and
  * the browser's public key and secret a message is encrypted with. */
@@ -23,22 +37,9 @@ export type Pushed = 'sent' | 'gone'
 
 /** A push service's status for a subscription it no longer has. */
 export type Gone = 404 | 410
-export type LostSubscription = { subscription: Subscription; status: Gone }
-
-/** A push service refused a message for a reason other than a dead
- * subscription. A timeout, rate limit or service outage carries `retry`,
- * honoring Retry-After or waiting a second by default. */
-export class Unpushed extends Error {
-  status: number
-  retry?: { after: number }
-  constructor(status: number, why: string, after = 1000) {
-    super(`The push service answered ${status}${why ? `: ${why}` : ''}`)
-    this.status = status
-    if (status == 408 || status == 429 || status >= 500) {
-      this.retry = { after }
-    }
-  }
-}
+/** Where a push goes: a browser's subscription or a phone app's token. */
+export type Target = Subscription | Device
+export type LostSubscription = { subscription: Target; status: Gone }
 
 let enc = new TextEncoder()
 
@@ -112,6 +113,11 @@ export let isSubscription = (value: unknown): value is Subscription => {
  * endpoint, so a browser subscribing again is the same row. */
 export let subscriptionEid = (endpoint: string): string =>
   identityEid('push_subscription', [endpoint])
+
+/** The eid of the row a push target is kept on: a browser's subscription,
+ * or a phone app's device (./device.ts `deviceEid`). */
+export let targetEid = (target: Target): string =>
+  isDevice(target) ? deviceEid(target.token) : subscriptionEid(target.endpoint)
 
 // HKDF-SHA-256, extract and expand at once.
 let hkdf = async (
@@ -292,25 +298,29 @@ export let push = async (
 /** How one message pushed to several browsers went: those that took it,
  * those whose subscription is gone, and the first refusal of any other. */
 export type Spread = {
-  sent: Subscription[]
-  gone: Subscription[]
+  sent: Target[]
+  gone: Target[]
   losses?: LostSubscription[]
   refused?: Unpushed | Error
 }
 
-/** Push a shared or per-browser payload to `browsers` at once (`push`): which took it,
- * which are gone, and the first refusal, which a host retries or falls back
- * from when none took it. */
+/** Push a shared or per-target payload to `browsers` at once (`push`), a
+ * phone app's token through its own service (./device.ts `sendDevice`): which
+ * took it, which are gone, and the first refusal, which a host retries or
+ * falls back from when none took it. */
 export let pushAll = async (
-  browsers: Subscription[],
-  payload: string | ((browser: Subscription) => string),
+  browsers: Target[],
+  payload: string | ((browser: Target) => string),
   vapid: Vapid,
   send?: (request: Request) => Promise<Response>,
 ): Promise<Spread> => {
   let outcomes = await Promise.allSettled(
-    browsers.map((b) =>
-      sending(b, typeof payload == 'string' ? payload : payload(b), vapid, send)
-    ),
+    browsers.map((b) => {
+      let said = typeof payload == 'string' ? payload : payload(b)
+      return isDevice(b)
+        ? sendDevice(b, said, send)
+        : sending(b, said, vapid, send)
+    }),
   )
   let failed = outcomes.find((o) => o.status == 'rejected')
   let losses = browsers.flatMap((subscription, i) => {

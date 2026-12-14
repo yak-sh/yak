@@ -108,7 +108,7 @@ let words = async (person: string) =>
 
 // Where Ada is: on her Operator's page, watching each answer arrive, until
 // a test says she left (whereabouts.ts).
-let where = (state: 'here' | 'away') =>
+let where = (state: 'here' | 'background' | 'away') =>
   present(p.env, { person: ada, channel: 'operator', place: eid, state })
 await where('here')
 
@@ -827,6 +827,13 @@ test('a turn the person left before it ended is in their Updates with its answer
   await receive(store, { space: eid, person: ada, channel: 'chat' }, 'Book it')
   await service.drain()
   assertEquals(await said_('The hall is booked.'), [])
+  // A page left in a background tab is not looking: told, so it reaches
+  // their phone.
+  await where('background')
+  script.push(said('The chairs are ordered.'))
+  await receive(store, { space: eid, person: ada, channel: 'chat' }, 'Chairs')
+  await service.drain()
+  assertEquals((await said_('The chairs are ordered.')).length, 1)
   await where('away')
   script.push(said('Here is the picnic plan.'))
   await receive(

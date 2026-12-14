@@ -86,7 +86,7 @@ import type {
   Face,
   Grantee,
   McpPage,
-  Offered,
+  Offered as Offer,
   Service,
   Shown,
   Using,
@@ -1579,7 +1579,7 @@ let keyIn = (integrations: Shown[], one: Shown) =>
 // already holds. Its link opens the connection with its own controls.
 let offersOf = (c: Connections) => {
   let names = new Set(c.list.map((one) => one.integration))
-  return [c.asked, ...c.built].filter((i): i is Offered =>
+  return [c.asked, ...c.built].filter((i): i is Offer =>
     !!i && !names.has(i.name)
   )
 }
@@ -1659,7 +1659,7 @@ export let connectionsView = (
     'data-modal-close': '',
     autofocus: true,
   }
-  let offer = (i: Offered) =>
+  let offer = (i: Offer) =>
     h(Modal.Body, null, [
       h(Modal.Head, {
         title: `Connect ${i.face.title}`,

@@ -1891,11 +1891,12 @@ let quoted = (words: string) => {
 }
 
 /** A turn its people left before it ended: each person whose words from a
- * yaks.app page it answers (`WATCHED`, the inputs it was `given`) and who no
- * longer has this Operator's page open (@yaks/notify/whereabouts, the line
+ * yaks.app page it answers (`WATCHED`, the inputs it was `given`) and who is
+ * not looking at this Operator's page (@yaks/notify/whereabouts, the line
  * each turn is given) is told its answer in their Updates, from their newest
- * words it answered, so it opens there. Someone still on the page sees it
- * arrive, and is told nothing more. Their words are told once: a turn that
+ * words it answered, so it opens there and reaches their phone. Someone
+ * looking at the page sees it arrive, and is told nothing more; a page left
+ * in a background tab does not keep it from their phone. Their words are told once: a turn that
  * ends again on them (a quick word as it hands work to a helper, then what
  * came of it) says its newer answer in the same notice, unread again and
  * back from dismissal. */
@@ -1921,7 +1922,7 @@ let leftBy = async (
   if (!said.size) return []
   let { seen } = await import('./whereabouts.ts')
   let told = await Promise.all([...said].map(async ([person, input]) => {
-    if ((await seen(env, person, space))?.tab) return []
+    if ((await seen(env, person, space))?.tab == 'here') return []
     let words = String(comp(input, 'content')?.body ?? '')
     let notice = notification({
       to: person,

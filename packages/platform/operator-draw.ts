@@ -81,7 +81,7 @@ import { passes } from '@yaks/session/turn'
 import { spokenProse } from '@yaks/speech'
 import { type HelperLine, Helping, Work } from './operator-aside.ts'
 import { going } from './work-standing.ts'
-import type { Called } from './operator-docs.ts'
+import type { Called as Call } from './operator-docs.ts'
 import { type IconName, icons } from './icons.ts'
 import { PART } from '@yaks/persona/part'
 import { cameBy, sourceOf, sourceWords, unframe } from './operator-source.ts'
@@ -617,7 +617,7 @@ export type Seen = {
   files?: Record<string, Kept>
   /** each call, by the entry it began at (@yaks/platform/operator-docs
    * `callsOf`) */
-  calls?: Record<string, Called>
+  calls?: Record<string, Call>
   /** what models were told drawn whole, for a page with no script to
    * fetch it as it opens */
   whole?: boolean
@@ -1071,7 +1071,7 @@ type Heard = Beside & {
   opens?: string
   told?: Map<string, Told>
   files?: Record<string, Kept>
-  calls?: Record<string, Called>
+  calls?: Record<string, Call>
   roomNames?: Record<string, string>
 }
 
@@ -1104,7 +1104,7 @@ let lasted = (seconds: number) =>
 // Where a call began: a line saying what it was and how long it went on,
 // which opens the notes made of it (@yaks/platform/operator-docs), each a
 // doc of its own.
-let callLine = ({ via, seconds, notes }: Called): Said => {
+let callLine = ({ via, seconds, notes }: Call): Said => {
   let name = `${
     via == BROWSER_VOICE ? 'Voice call' : via ? `${via} call` : 'Call'
   }, ${lasted(seconds)}${notes.length ? ' · Notes' : ''}`
@@ -1459,7 +1459,7 @@ export type Lines = {
   /** the files of the lines they read, by eid */
   files?: Record<string, Kept>
   /** the calls that began at the lines they read, by eid */
-  calls?: Record<string, Called>
+  calls?: Record<string, Call>
   /** that a fault stopped it, and its fix takes it up again */
   stalled?: boolean
 }

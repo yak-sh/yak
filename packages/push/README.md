@@ -18,6 +18,12 @@ the subscription names carries the message to the browser.
   the push service returns 404 or 410. The loss record keeps the time and
   response status without the endpoint or keys.
 
+- `push_device{person, token, app}` is one phone app that allowed notifications
+  for `person`: its Expo push token (`ExponentPushToken[…]`) and which app and
+  version said it. Its eid is derived from `token` (`deviceEid`), so the app
+  saying it again on its next launch is the same row. A loss replaces it with
+  `push_loss`, as a browser's does.
+
 ## Sending
 
 ```ts
@@ -46,6 +52,20 @@ Pass one payload or a function that chooses one for each subscription. It
 answers which took it (`sent`), which are `gone`, the response statuses for each
 of those (`losses`), and the first refusal of any other, which a host retries or
 falls back from when none took it.
+
+## Phones
+
+A phone app is a `Device`, `{ token }`, and goes wherever a browser's
+subscription goes: `pushAll` takes both, and sends a device's message through
+Expo's push service (`EXPO`), which carries it to Apple's or Google's. The
+payload is the browser's (`said`, `declared`, `refreshed`, `closing`), read by
+`nativeOf` as the one notification a phone shows: its title, body, the icon's
+count, and `data{url, tag}`, where pressing it opens; a push that closes or
+quietly refreshes what a browser showed is only the count on a phone, which
+cannot take a notification away from afar. Expo answering `DeviceNotRegistered`
+is the device `gone` (410); any other refusal throws `Unpushed`, waiting where a
+rate limit or an outage says to. `isDevice(value)` says whether a value an app
+posted is a token a message can go to, and `targetEid` is the row of either.
 
 ## Notifications
 
