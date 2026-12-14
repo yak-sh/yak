@@ -787,6 +787,41 @@ test('a write to a draft nobody previewed builds its state before its first prev
   }
 })
 
+test('the platform admin previews its draft of an app in a space it holds no seat in', async () => {
+  let k = await fresh({}, (env) => {
+    outlasts(env)
+    let outlast = env.OUTLAST!
+    env.OUTLAST = {
+      idFromName: (name) => outlast.idFromName(name),
+      get: (id) => ({
+        ...outlast.get(id),
+        preparePreview: (work) => apart(() => buildPreview(env, work)),
+      }),
+    }
+  })
+  try {
+    let space = unique('preview-admin')
+    await seed(k, [{ slug: space, apps: ['site'] }])
+    let admin = connector(k, k.owner.cookie)
+    let scope = { space, app: 'site' }
+    let wrote = await admin.answer('app_files', {
+      ...scope,
+      path: 'index.html',
+      content: '<h1>Makeover</h1>',
+    })
+    let preview = await admin.answer('app_preview', {
+      ...scope,
+      draft: wrote.value?.draft,
+      screenshot: false,
+    })
+    let link = new URL(String(preview.value?.url))
+    let page = await k.at(link.host, link.pathname)
+    assertStringIncludes(await page.text(), '<h1>Makeover</h1>')
+  } finally {
+    await k.stop()
+  }
+})
+
 test('a burst of writes builds its draft once, after the last, and the preview after it compiles nothing', async () => {
   let time = clock(Date.now())
   let compiles = 0, warms = 0

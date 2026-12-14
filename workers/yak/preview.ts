@@ -36,6 +36,7 @@ import {
 } from './apps.ts'
 import {
   appStore,
+  type Directory,
   directory,
   type PreviewLink,
   releaseOf,
@@ -68,6 +69,7 @@ import { WAITED } from '@yaks/platform/operator-timing'
 import { firstPreview, toolDraft } from '@yaks/platform/draft-choice'
 import { mode, reads, writes } from '@yaks/member'
 import { ours } from './asking.ts'
+import { admin } from './tool.ts'
 import {
   type Compiled,
   compiled,
@@ -700,7 +702,12 @@ export let buildPreview = async (
   let timing = clock()
   let opening = timing.since()
   let dir = directoryAt(env)
-  let { space, app, role } = await dir.target(work.space, work.person, work.app)
+  let { space, app, role } = await targetOf(
+    dir,
+    work.space,
+    work.person,
+    work.app,
+  )
   if (!space || !app || space.trashed || app.trashed || !writes(role)) {
     throw refuse('missing', 'This preview is no longer available.')
   }
@@ -1801,6 +1808,22 @@ let directoryAt = (env: Env) =>
     time: env.CLOCK,
   })
 
+/** A preview's space and app with the role its person stands at there: their
+ * seat's, or an owner's for the platform's admin, who stands as one in every
+ * space without a seat (tool.ts `roleIn`). */
+let targetOf = async (
+  dir: Pick<Directory, 'target' | 'platform' | 'sitting'>,
+  space: string,
+  person: string,
+  app?: string,
+) => {
+  let found = await dir.target(space, person, app)
+  if (!found.space || writes(found.role)) return found
+  return await admin({ dir, person })
+    ? { ...found, role: 'owner' as const }
+    : found
+}
+
 // What a stored link opens, read as a ticket would be (`admits`): none for
 // one revoked.
 let ticketOf = (l: PreviewLink | null): Ticket | null =>
@@ -1824,7 +1847,7 @@ let target = async (req: Request, env: Env) => {
     : await opened<Ticket>('preview', aim.ticket!, env.SESSION_SECRET)
   if (!ticket) return null
   let [found, paired, rows, release] = await Promise.all([
-    dir.target(ticket.space, ticket.person, ticket.app),
+    targetOf(dir, ticket.space, ticket.person, ticket.app),
     ticket.screen ? screenAt(dir, ticket.screen) : null,
     dir.drafts({ eid: ticket.app } as App),
     ticket.version == null
