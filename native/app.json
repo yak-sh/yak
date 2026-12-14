@@ -14,7 +14,16 @@
     },
     "plugins": [
       "expo-status-bar",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-sqlite",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Send your photos and screenshots to your Operator.",
+          "cameraPermission": "Take a photo to send to your Operator."
+        }
+      ]
     ],
     "extra": {
       "eas": {

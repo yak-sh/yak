@@ -12,13 +12,33 @@ const strip = (isTSX) => [
   { isTSX, allowNamespaces: true, allowDeclareFields: true },
 ]
 
+// A type imported under the name of a value the module declares
+// (`import type { Called }` beside `let Called`, as TypeScript allows) is
+// gone before Babel reads the module's scope, which takes the two for one
+// name declared twice. A type import holds nothing at run time.
+const typeless = () => ({
+  parserOverride(code, opts, parse) {
+    const ast = parse(code, opts)
+    ast.program.body = ast.program.body.flatMap((s) => {
+      if (s.type != 'ImportDeclaration') return [s]
+      if (s.importKind == 'type') return []
+      const kept = s.specifiers.filter((p) => p.importKind != 'type')
+      if (kept.length == s.specifiers.length) return [s]
+      return kept.length ? [{ ...s, specifiers: kept }] : []
+    })
+    return ast
+  },
+})
+
+const ts = (isTSX) => (file) => !!file?.endsWith(isTSX ? '.tsx' : '.ts')
+
 module.exports = (api) => {
   api.cache(true)
   return {
     presets: ['babel-preset-expo'],
     overrides: [
-      { test: (file) => !!file?.endsWith('.ts'), plugins: [strip(false)] },
-      { test: (file) => !!file?.endsWith('.tsx'), plugins: [strip(true)] },
+      { test: ts(false), plugins: [typeless, strip(false)] },
+      { test: ts(true), plugins: [typeless, strip(true)] },
     ],
   }
 }

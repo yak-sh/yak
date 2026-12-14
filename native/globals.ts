@@ -1,13 +1,22 @@
 // What the packages reach for that a browser and Deno have and React Native's
 // Hermes may not: a URL that resolves an address against another as the WHATWG
 // says (React Native's own mangles `?query` against a page), @yaks/tui's
-// in-memory DOM's `Event` and a window to bubble events to, and ES2023's array
-// methods (@yaks/vocab sorts with `toSorted`).
+// in-memory DOM's `Event` and a window to bubble events to, ES2023's array
+// methods (@yaks/vocab sorts with `toSorted`), Web Crypto's `randomUUID` and
+// `getRandomValues` (a message's id, a draft's writer), and Web Storage's
+// `localStorage`, kept in SQLite (expo-sqlite), which a draft and a message
+// waiting to go are kept in.
 // Imported before anything else (index.ts), so a kit-built app's view, loaded
 // later, finds them too.
 import 'react-native-url-polyfill/auto'
+import 'expo-sqlite/localStorage/install'
+import { getRandomValues, randomUUID } from 'expo-crypto'
 
 let g = globalThis as Record<string, unknown>
+
+let crypto = (g.crypto ??= {}) as Record<string, unknown>
+crypto.randomUUID ??= randomUUID
+crypto.getRandomValues ??= getRandomValues
 
 // A global `dispatchEvent` takes only its own kind of event, so where the
 // event is ours, so is the window it bubbles to.

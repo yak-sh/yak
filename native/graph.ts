@@ -1,0 +1,108 @@
+// The phone's page graph: the one a yaks.app page holds (@yaks/platform
+// page-graph), over the same door (`REACH`), in which the person's
+// conversations with each Operator and their drafts are watched and written.
+// Its socket says where the phone's person is, as a browser tab says it
+// (@yaks/notify/tab): looking at an Operator while its conversation is on
+// screen with the app in front, and not otherwise, so a reply they watch
+// arrive is not also pushed to them, and one they are not watching is. Rows
+// are kept in memory only (`wireStash`); what the app shows at launch is the
+// conversation it kept (operator.tsx).
+import { AppState } from 'react-native'
+import NetInfo from '@react-native-community/netinfo'
+import { type Client, shared, wireStash } from '@yaks/client'
+import type { Page } from '@yaks/notify/tab'
+import { REACH, TAB_PERSON } from '@yaks/platform/names'
+import { PAGE_EPOCH } from '@yaks/platform/page-graph'
+import { operatorTalkWords } from '@yaks/platform/operator-talk'
+import { operatorDraftWords } from '@yaks/platform/operator-drafts'
+import { draftDoc } from '@yaks/draft/vocab'
+import { APEX } from './yaks.ts'
+import { report } from './report.ts'
+
+// Whether a conversation is on screen, and who hears that it changed.
+let shown = 0
+let hearing = new Map<string, Set<() => void>>()
+let tell = (...types: string[]) => {
+  for (let t of types) for (let f of hearing.get(t) ?? []) f()
+}
+let here = () => shown > 0 && AppState.currentState == 'active'
+AppState.addEventListener('change', (state) => {
+  tell('visibilitychange', here() ? 'focus' : 'blur')
+  if (state == 'active') back()
+})
+
+// The socket reopens at once when the network comes back, as a browser's
+// `online` tells it (@yaks/sync `Network`), and when the app comes back to
+// the front, where iOS may have closed it while the app slept.
+let back = () => dispatchEvent(new Event('online'))
+NetInfo.addEventListener((n) => n.isConnected && back())
+let on = (type: string, fn: () => void) =>
+  void hearing.set(type, (hearing.get(type) ?? new Set()).add(fn))
+let off = (type: string, fn: () => void) => void hearing.get(type)?.delete(fn)
+
+/** The phone as a tab: visible and focused while a conversation is on screen
+ * and the app is in front. */
+export let phonePage: Page = {
+  document: {
+    get visibilityState() {
+      return here() ? 'visible' : 'hidden'
+    },
+    hasFocus: here,
+    addEventListener: on,
+    removeEventListener: off,
+  },
+  addEventListener: on,
+  removeEventListener: off,
+  setInterval: (fn, ms) => setInterval(fn, ms),
+  clearInterval: (id) => clearInterval(id as number),
+}
+
+/** A conversation came on screen: the phone is looking until the answer is
+ * called. */
+export let looking = () => {
+  shown++
+  tell('visibilitychange', 'focus')
+  return () => {
+    shown--
+    tell('visibilitychange', 'blur')
+  }
+}
+
+/** `person`'s page graph, the one for every space they talk in. */
+export let phoneGraph = (person: string): Client =>
+  shared(
+    new URL(REACH, APEX).href,
+    [operatorTalkWords, draftDoc, operatorDraftWords],
+    {
+      vault: false,
+      wireVault: wireStash({ epoch: PAGE_EPOCH, rows: [] }),
+      epoch: PAGE_EPOCH,
+      headers: { [TAB_PERSON]: person },
+      // The door takes a socket from its own pages, as a browser's says.
+      connect: (url) => {
+        let at = new URL(url)
+        at.searchParams.set(TAB_PERSON, person)
+        let Socket = WebSocket as unknown as new (
+          url: string,
+          protocols: undefined,
+          options: { headers: Record<string, string> },
+        ) => WebSocket
+        return new Socket(at.href, undefined, { headers: { origin: APEX } })
+      },
+      outboxScope: `${REACH}:${person}`,
+      page: phonePage,
+      // A drop that stays (@yaks/sync `Dropped`) and a refusal are breaks; a
+      // phone with no network is not.
+      report: ({ error, refused, subscription }) => {
+        if (error && !(error instanceof TypeError)) report(error as Error)
+        if (refused) {
+          report(
+            Error(`The page graph refused ${subscription ?? 'a write'}`, {
+              cause: refused,
+            }),
+          )
+        }
+      },
+      failed: (e) => report(e as Error),
+    },
+  )

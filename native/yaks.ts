@@ -20,6 +20,10 @@ export type Space = { slug: string; title: string; role: string; apps: App[] }
 /** Nobody is signed in on this phone, or the session ran out. */
 export class SignedOut extends Error {}
 
+/** yaks.app refused the call, saying why: sending it again as it is will
+ * not change that. Any other failure reached nobody. */
+export class Refused extends Error {}
+
 let form = (fields: Record<string, string>) => ({
   method: 'POST',
   headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -69,9 +73,10 @@ export let tool = async <T>(name: string, args: object = {}): Promise<T> => {
     }),
   })
   if (r.status == 401) throw new SignedOut()
+  if (!r.ok) throw new Error(`yaks.app answered ${r.status}`)
   let { result, error } = await r.json()
   if (error || result?.isError) {
-    throw new Error(error?.message ?? result?.content?.[0]?.text)
+    throw new Refused(error?.message ?? result?.content?.[0]?.text)
   }
   let said = result.structuredContent?.result as { output?: { value: T } }[]
   return said.find((b) => b.output)!.output!.value
@@ -97,3 +102,36 @@ export let brandOf = async (slug: string): Promise<Brand | null> => {
     icon: src ? new URL(src, APEX).href : null,
   }
 }
+
+/** What a conversation on the person's own machine asks for: the machine
+ * alone, never a hosted model in its place (`machine-only`), which answers
+ * each whole turn with the agent standing there (on the box, Shep's native
+ * session; @yaks/harness `operator`). The model is named because the
+ * conversation tools take a provider only with one; it is the one the
+ * platform asks a machine for (workers/yak/config.ts `agents.machine`). */
+let MACHINE = { provider: 'machine-only', model: 'gpt-6.2-sol' }
+
+/** A conversation the person and their machine's agent hold in `space`,
+ * begun with `prompt` under the id `request`, which a retry repeats. */
+export let begin = (space: string, prompt: string, request: string) =>
+  tool<{ session: string }>('conversation_start', {
+    project: space,
+    prompt,
+    request,
+    ...MACHINE,
+  })
+
+/** More words in that conversation, under the id `request`. */
+export let carry = (
+  space: string,
+  session: string,
+  text: string,
+  request: string,
+) =>
+  tool<{ session: string }>('conversation_send', {
+    project: space,
+    session,
+    text,
+    request,
+    ...MACHINE,
+  })

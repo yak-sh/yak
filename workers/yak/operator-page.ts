@@ -938,9 +938,20 @@ export let operatorAnswer = async (
         status: 404,
       })
     }
+    // Who reads it, the space it is with, and where their draft for it is
+    // kept (@yaks/draft), as the page's own box types it (`talkPage`), so a
+    // box drawn elsewhere (the iOS shell's) follows the same conversation in
+    // its page graph and types the same draft.
     return Response.json({
       title: talked.title,
       task: talked.task,
+      ...who.person && !panel
+        ? {
+          person: who.person,
+          space: space.eid,
+          place: 'operator:' + (talked.begun || open),
+        }
+        : {},
       html: talked.html,
       ...talked.lines ? { lines: talked.lines, now: talked.now } : {},
       standing: talked.standing,

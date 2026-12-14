@@ -251,10 +251,17 @@ let Shell = ({ all }: { all: Space[] }) => {
   )
   let [tab, setTab] = useState<Tab>('operator')
   let [open, setOpen] = useState<Open>(null)
+  // The space's brand as read last, until it is read again.
+  let branded = `yaks:brand:${space.slug}`
   let [brand, setBrand] = useState<Brand | null>(null)
   useEffect(() => {
-    setBrand(null)
-    brandOf(space.slug).then(setBrand, report)
+    setBrand(JSON.parse(localStorage.getItem(branded) ?? 'null'))
+    brandOf(space.slug).then((got) => {
+      localStorage.setItem(branded, JSON.stringify(got))
+      setBrand(got)
+    }, (e) => {
+      if (!(e instanceof TypeError)) report(e)
+    })
   }, [space.slug])
   // A notification pressed opens its space's Operator, or the page it is
   // about (their Updates) over it.
@@ -278,12 +285,12 @@ let Shell = ({ all }: { all: Space[] }) => {
   let body = open
     ? 'app' in open ? <Opened app={open.app} /> : <Web url={open.url} />
     : tab == 'operator'
-    ? <Operator space={space} />
+    ? <Operator space={space} name={brand?.operator ?? 'Operator'} />
     : tab == 'apps'
     ? <Apps space={space} open={(app) => setOpen({ app })} />
     : <Pages space={space} open={(url) => setOpen({ url })} />
   let next = () => {
-    let i = all.indexOf(space)
+    let i = all.findIndex((s) => s.slug == space.slug)
     setSpace(all[(i + 1) % all.length])
     setOpen(null)
   }
@@ -330,12 +337,32 @@ let Shell = ({ all }: { all: Space[] }) => {
   )
 }
 
+// The spaces read last, kept on the phone, so the shell opens on them at once
+// and reads them again behind.
+let KEPT = 'yaks:spaces'
+let kept = (): Space[] | null => {
+  try {
+    return JSON.parse(localStorage.getItem(KEPT) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
 export default function App() {
-  let [all, setAll] = useState<Space[] | null | 'out'>(null)
+  let [all, setAll] = useState<Space[] | null | 'out'>(kept)
   let load = () =>
-    spaces().then((all) => setAll(shown(variant, all)), (e) => {
-      if (!(e instanceof SignedOut)) report(e)
-      setAll('out')
+    spaces().then((got) => {
+      let mine = shown(variant, got)
+      localStorage.setItem(KEPT, JSON.stringify(mine))
+      setAll(mine)
+    }, (e) => {
+      // Signed out, the card; with no network, what was kept stands.
+      if (e instanceof SignedOut) {
+        localStorage.removeItem(KEPT)
+        return setAll('out')
+      }
+      if (!(e instanceof TypeError)) report(e)
+      setAll((was) => was ?? 'out')
     })
   // A sign-in link opened in the shell, as it opens or while it runs, signs it
   // in as the link's own page would.

@@ -24,13 +24,33 @@ as their web pages in a web view holding the same session (D-148409).
   the app itself, so a deploy reaches the phone without a new shell. An app that
   names no view, or imports a package the shell does not carry, opens as its web
   page. `yak open` loads the same view the same way in a terminal.
-- `operator.tsx`: the space's Operator, drawn natively. It reads the person's
-  conversation from the chat page (`?talk=&lines=1`) and keeps it current over
-  the page's socket (`?live=1&lines=1`), which sends each line as the entries it
-  draws (packages/platform/operator-draw.ts `Lines`). Each line is drawn by the
-  drawing the web page uses, and painted by @yaks/native under that file's
-  `look`. Words typed in its box are posted to the chat page, as its own box
-  sends them.
+- `operator.tsx`: the space's Operator, drawn natively, and for an owner the
+  agent on their own machine beside it (on the box, Shep's native session),
+  begun and carried on with `conversation_start` and `conversation_send` on the
+  provider `machine-only`. Each conversation is read from its chat page
+  (`?talk=<open>&lines=1`), kept on the phone so the next launch draws it at
+  once, and followed in the phone's page graph (`live.ts`). Each line is drawn
+  by the drawing the web page uses (packages/platform/operator-draw.ts `Lines`)
+  and painted by @yaks/native under that file's `look`, one row of a list at a
+  time, the newest sixty first and more as the person scrolls up. The box is
+  iOS's own text view, outside the drawing, so a keystroke redraws nothing else,
+  and the reply as it is written is a text view of its own. Its words are the
+  person's draft in the Operator's store, the one the web page's box types
+  (`drafts.ts`). A message sent is kept on the phone until the Operator takes it
+  (`outbox.ts`), posted again under its own request id after a failure that
+  reached nobody and at once when the network or the app comes back, and shown
+  with the Operator's reason where it was refused, to send again or delete.
+  Photos, screenshots, a photo taken then and files from Files go with it
+  (`files.ts`), kept in the app's own files until it is taken; a file a line
+  links to opens in iOS's viewer, which shares or saves it.
+- `graph.ts`: the phone's page graph, over the door a yaks.app page's is
+  (`/manage/account/reach`), holding the conversations' rows and the drafts. Its
+  socket says where the person is, as a browser tab does: looking at an Operator
+  while its conversation is on screen with the app in front, so the Operator
+  pushes a reply only when they are not.
+- `live.ts`: one conversation kept current: read whole, then each step from its
+  row (@yaks/platform/operator-talk), read again when a reopened watch says it
+  moved or a step was skipped.
 - `kit.tsx`: the React Native host for @yaks/native's nodes.
 - `push.ts`: notifications. On every launch, whenever iOS hands the app a new
   token, and on each return to the foreground until yaks.app took it, the
@@ -47,11 +67,13 @@ as their web pages in a web view holding the same session (D-148409).
   caught, posted to the apex's report door as a platform page's is
   (workers/yak/page-report.ts) and tagged with the variant, its version, the EAS
   update it runs and the commit that update was published from (`app.config.ts`
-  stamps it): a view that throws, a view that would not load, the Operator's
-  socket shut for thirty seconds, an error or rejection nothing caught, and a
-  launch of the embedded bundle because an update crashed. A phone with no
-  network, and a refusal of the person's own input, are no break.
-- `globals.ts`: the `Event` and window @yaks/tui's DOM reaches for, which Hermes
+  stamps it): a view that throws, a view that would not load, the page graph's
+  socket shut for thirty seconds (@yaks/sync `Dropped`), a post of a message the
+  server failed, an error or rejection nothing caught, and a launch of the
+  embedded bundle because an update crashed. A phone with no network, and a
+  refusal of the person's own input, are no break.
+- `globals.ts`: the `Event` and window @yaks/tui's DOM reaches for, Web Crypto's
+  `randomUUID`, and Web Storage's `localStorage` (kept in SQLite), which Hermes
   lacks.
 - `metro.config.js`: resolves `@yaks/<name>/<path>` to the file
   `packages/<name>` exports there, and the shell's own React, React Native,
@@ -59,7 +81,9 @@ as their web pages in a web view holding the same session (D-148409).
 - `asset.ts`: `@yaks/api/asset` as the shell reads a package's file, by its web
   address, since a React Native bundle has no module loader for one.
 - `babel.config.js`: Expo's preset, with TypeScript stripped before the preset's
-  Flow stripping, which refuses the `declare` fields packages/ uses.
+  Flow stripping, which refuses the `declare` fields packages/ uses, and type
+  imports dropped as the module is parsed, since Babel takes one named as a
+  value of the module for a name declared twice.
 - `simulator.yaml`: the shell once through on an iOS simulator, signed in as
   checks, a screenshot of each screen:
   `gh workflow run ios-shell --ref <branch>` (.github/workflows/ios-shell.yml).
