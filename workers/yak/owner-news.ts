@@ -4,11 +4,14 @@
 // reaches them the way they chose (operator-alerts.ts). The people it is
 // about are read first, and news of a bot account is nobody's: nothing is
 // told. Nor is an owner told what they did themselves. A failure is
-// reported, and never fails what it tells of.
+// reported, and never fails what it tells of. Someone paying is told the
+// same way (`heard`), from wherever the payment is applied (billing.ts,
+// sell.ts).
 import { and, eq, every, list, stringify } from '@yaks/query'
 import { anybodys, type News, type Row } from '@yaks/platform/owner-news'
 import { isFleetAddress } from '@yaks/platform/bots'
-import { caught } from '@yaks/workerd/defects'
+import { background, caught } from '@yaks/workerd/defects'
+import { apart } from '@yaks/workerd/hops'
 import type { Telling } from '@yaks/platform/operator-updates'
 import type { Space } from '@yaks/platform/directory-types'
 import { directoryOf } from './directory.ts'
@@ -67,3 +70,16 @@ export let hear = async (
     caught(e, { request: 'owner news' })
   }
 }
+
+/**
+ * {@link hear}, after the request that made the news is answered: a
+ * payment's door says what it applied without waiting on the telling.
+ * `people` are those the news is about, the space's owners for its plan;
+ * none for a buyer known only by `whom`, the address they paid from.
+ */
+export let heard = (
+  env: Env,
+  people: string[],
+  of: (rows: Map<string, Row>) => News | null | Promise<News | null>,
+  whom?: string,
+) => background(apart(() => hear(env, people, of, whom ? { whom } : {})))

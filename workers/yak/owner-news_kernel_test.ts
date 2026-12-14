@@ -1,9 +1,21 @@
 // yaks.app's owners hear of people: a sign-up, an invitation sent and one
-// accepted, a friend asked and one accepted (owner-news.ts), each in the
-// `yak` space's Updates; and of a bot account, nothing.
+// accepted, a friend asked and one accepted, a plan paid for, renewed and
+// ended (owner-news.ts), each in the `yak` space's Updates; and of a bot
+// account, nothing.
 import { test } from '@yaks/testing'
 import { assert, assertStringIncludes } from '@std/assert'
-import { accepted, connector, kernel, signIn } from './probe.ts'
+import {
+  accepted,
+  apexPost,
+  connector,
+  kernel,
+  seed,
+  signIn,
+  tagged,
+  unique,
+  WEBHOOK_SECRET,
+} from './probe.ts'
+import { delivered, fakeSub } from '@yaks/stripe/testing'
 import { talkPath } from '@yaks/platform/routes'
 
 let k = await kernel()
@@ -51,4 +63,30 @@ test("a bot account's sign-up and invitation reach nobody", async () => {
   assert(!after.includes(friend), "the bot's invitation is told")
   assertStringIncludes(after, 'joined yaks.app')
   assert(after.length >= before.length)
+})
+
+test('a plan paid for, renewed and ended reaches the owner, with its price', async () => {
+  let slug = unique('payer')
+  let { eids } = await seed(k, [{ slug, apps: [] }])
+  let post = (type: string, sub: unknown, at: number) =>
+    delivered(apexPost(k), '/stripe/webhook', WEBHOOK_SECRET, type, sub, '', at)
+  let sub = fakeSub(tagged(eids[slug]))
+  let now = Math.floor(Date.now() / 1000)
+  await post('customer.subscription.updated', sub, now)
+  assertStringIncludes(
+    await heard(),
+    `started the Plus plan for ${slug}: $12 a month`,
+  )
+  let next = { ...sub, current_period_end: sub.current_period_end + 86400 * 30 }
+  await post('customer.subscription.updated', next, now + 1)
+  assertStringIncludes(await heard(), `renewed the Plus plan for ${slug}`)
+  await post('customer.subscription.deleted', {
+    ...next,
+    status: 'canceled',
+    ended_at: now + 2,
+  }, now + 2)
+  assertStringIncludes(
+    await heard(),
+    `The Plus plan for ${slug} ended; it is on the free plan.`,
+  )
 })

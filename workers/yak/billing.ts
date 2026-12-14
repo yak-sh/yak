@@ -114,6 +114,8 @@ import {
 import { boughtRenewal, choiceOf, paidReceipt } from './domain-renewal.ts'
 import { keepName } from './names.ts'
 import { meta } from './speaks.ts'
+import { heard as told } from './owner-news.ts'
+import * as news from '@yaks/platform/owner-news'
 
 // ---- the plan, derived from one subscription -----------------------------
 
@@ -951,6 +953,14 @@ export let renewalBought = async (env: Env, heard: Bought) => {
           price - due,
           heard.checkout,
         )
+        let owners = await dir.owners(space)
+        told(env, owners, (rows) =>
+          news.paid(
+            `renewal|${heard.checkout}`,
+            news.namedOf(rows.get(owners[0])!),
+            due,
+            `to renew ${purchase.order.name} (${space.slug})`,
+          ))
         return await settleRenewal(env, heard, 'renewal paid')
       } catch (error) {
         if (!(error instanceof Stale)) throw error
@@ -1002,6 +1012,14 @@ export let domainBought = async (env: Env, heard: Bought) => {
     if (e instanceof Stale && e.eid == eid) return 'already ordered'
     throw e
   }
+  let owners = await dir.owners(space)
+  told(env, owners, (rows) =>
+    news.paid(
+      `domain|${heard.checkout}`,
+      news.namedOf(rows.get(owners[0])!),
+      Number(heard.tags.cents) || 0,
+      `for ${name} (${space.slug})`,
+    ))
   return `${space.slug} bought ${name}`
 }
 
@@ -1164,10 +1182,21 @@ let follow = async (
   await stamp(env, {
     entities: [{ entity: { eid: space.eid }, plan: changed }],
   })
+  let owners = await dir.owners(space)
+  told(
+    env,
+    owners,
+    (rows) =>
+      news.planMoved(
+        space,
+        news.namedOf(rows.get(owners[0])!),
+        space.plan,
+        next,
+      ),
+  )
   // Counted with no request, for the space's owners: the provider's delivery
   // says nothing of the person who paid.
   if (bought(space.plan, next)) {
-    let owners = await dir.owners(space)
     step(env, 'paid', undefined, {
       who: await Promise.all(owners.map((p) => dir.emailAt(p))),
     })

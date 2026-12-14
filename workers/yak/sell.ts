@@ -60,6 +60,7 @@ import type {
   Seller as Shop,
   Settled,
   Shopped,
+  Term,
 } from '@yaks/host/payments'
 import * as dirPart from './directory.ts'
 import {
@@ -109,6 +110,8 @@ import {
 import { type Item, type Per, type Quote, unpacked } from '@yaks/host/payments'
 import { fee, rate } from '@yaks/platform/fee'
 import { priced, type Product, syncTerm } from '@yaks/platform/sales'
+import { heard as told } from './owner-news.ts'
+import * as news from '@yaks/platform/owner-news'
 import { Stale } from '@yaks/graph/errors'
 import { protectedSale } from './sale-private.ts'
 import {
@@ -968,12 +971,39 @@ export let apply = async (env: Env, heard: Shopped): Promise<string> => {
     if (!app || app.trashed || !heard.subscription) {
       return 'not an app subscription'
     }
-    return await syncTerm(
+    let term: Term | null | undefined
+    let did = await syncTerm(
       asApp(env, space, app),
       on,
       heard.subscription,
-      heard.term,
+      async () => term = await heard.term(),
     )
+    let where = { app: app.title || app.slug, space: space.slug }
+    let bill = heard.invoice
+    if (bill && bill.total > 0) {
+      told(env, [], () =>
+        news.paid(
+          `invoice|${bill.id}`,
+          { name: bill.name, who: bill.email || 'Someone' },
+          bill.total,
+          `for a subscription to ${where.app} in ${where.space}`,
+        ), bill.email)
+    }
+    if (term?.ending && !bill) {
+      let { ending } = term
+      let [row] = await asApp(env, space, app).query(
+        line`.order.subscription=${heard.subscription}`,
+      ) as { order?: { email?: string } }[]
+      let email = row?.order?.email ?? ''
+      told(env, [], () =>
+        news.cancelled(
+          heard.subscription,
+          { who: email || 'Someone' },
+          where,
+          ending,
+        ), email)
+    }
+    return did
   }
   if (heard.about == 'refund') {
     let refund = heard.refund
@@ -1249,6 +1279,24 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
   await store.apply(rows, writer).catch((e) => {
     if (!(e instanceof Stale)) throw e
   })
+  // A subscription's payments are heard as its invoices, the first among
+  // them (`apply`), so its checkout is not told twice.
+  if (!subscription && order.total_cents > 0) {
+    let what = items.map((i) =>
+      `${named.get(i.product) || 'Item'}${
+        i.options ? ` (${i.options})` : ''
+      } × ${i.qty}`
+    ).join(', ')
+    told(env, [], () =>
+      news.paid(
+        `sale|${order.session}`,
+        { name: o.name, who: order.email || 'Someone' },
+        order.total_cents,
+        `to ${app.title || app.slug} in ${space.slug}${
+          what ? `: ${what}` : ''
+        }`,
+      ), order.email)
+  }
   await term()
   return `${app.slug}: paid ${order.total_cents}`
 }
@@ -1274,7 +1322,12 @@ let settled = async (
   let store = asApp(env, space, app)
   let [row] = await store.query(line`.order.intent=${payment.id}`) as {
     entity: { eid: string }
-    order?: { status?: string; refunded_cents?: number }
+    order?: {
+      status?: string
+      refunded_cents?: number
+      total_cents?: number
+      email?: string
+    }
   }[]
   if (!row) return 'no order for that payment'
   if (payment.refunded != null && payment.total != null && payment.fee) {
@@ -1306,6 +1359,24 @@ let settled = async (
     entity: { eid: row.entity.eid },
     order: { status, ...(refundMoved ? { refunded_cents: refunded } : {}) },
   }])
+  // What this event gave back: what the refunds come to now past what the
+  // order held, or, from an event that names no sum, the rest of a whole one.
+  let was = row.order?.refunded_cents ?? 0
+  let back = refundMoved
+    ? refunded - was
+    : status == 'refunded'
+    ? (row.order?.total_cents ?? 0) - was
+    : 0
+  if (back > 0) {
+    let email = row.order?.email ?? ''
+    told(env, [], () =>
+      news.refunded(
+        `${payment.id}|${was + back}`,
+        { who: email || 'someone' },
+        back,
+        { app: app.title || app.slug, space: space.slug },
+      ), email)
+  }
   return `${app.slug}: ${status}`
 }
 
@@ -1701,6 +1772,16 @@ let gave = async (env: Env, space: Space, account: string, g: Given) => {
     },
     ...(g.email ? letterTo(g.email, derivedEid(`${eid}-letter`), letter) : []),
   ], { buyer: g.tags.buyer, via: g.tags.via }))
+  told(env, [], () =>
+    news.paid(
+      `gift|${eid}`,
+      { name: g.name, who: g.email || 'Someone' },
+      g.total,
+      `as a gift to ${g.tags.designation || fund.title} in ${
+        app.title || app.slug
+      } (${space.slug})${test ? ', a test' : ''}`,
+      monthly ? 'month' : null,
+    ), g.email)
   return `${app.slug}: gift ${g.total}`
 }
 
