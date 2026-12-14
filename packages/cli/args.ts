@@ -413,11 +413,14 @@ export let scanned = (
       }
       continue
     }
+    // Once a forwarding command has its positionals, a word naming one of
+    // them, or the forwarded field, is the receiving tool's own
+    // (`yak command app_install name=<published>`).
+    let theirs = (key: string) =>
+      !!forward &&
+      (key == forward || positional.includes(key) && given.has(key))
     if (!literal && (flag.startsWith('--') || flag.startsWith('-') && name)) {
-      let p = forward &&
-          (name == forward || positional.includes(name) && given.has(name))
-        ? undefined
-        : props[name]
+      let p = theirs(name) ? undefined : props[name]
       if (!p && forward) {
         spare.push(word)
         continue
@@ -451,7 +454,10 @@ export let scanned = (
       } else put(name, argv[++i])
       continue
     }
-    if (!literal && eq > 0 && Object.hasOwn(props, word.slice(0, eq))) {
+    if (
+      !literal && eq > 0 && Object.hasOwn(props, word.slice(0, eq)) &&
+      !theirs(word.slice(0, eq))
+    ) {
       put(word.slice(0, eq), word.slice(eq + 1))
       continue
     }

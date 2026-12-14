@@ -408,6 +408,11 @@ test('a forwarding grammar keeps remote words intact while taking its selector',
       args: ['space=yourname'],
     },
   )
+  // A tool's own name, once the command's is given, goes to the tool.
+  assertEquals(
+    await argsFor(forwarded, ['app_install', 'name=township', '--name', 'x']),
+    { name: 'app_install', args: ['name=township', '--name', 'x'] },
+  )
 })
 
 test('rest array words follow the declared item type', async () => {
