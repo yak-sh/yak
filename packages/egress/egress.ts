@@ -25,6 +25,10 @@
 // calls past it until the month turns. The count is written after the answer,
 // when the host's `defer` runs it, so no caller waits on it.
 //
+// What the service says of each credential a call carries is marked on its
+// connection once the call is answered (@yaks/connections `heard`): the marks
+// its Connections card reads as Connected or Not Connected.
+//
 // A request carrying no sentinel goes out as it came.
 
 import type { Bundle, Comp, Eid } from '@yaks/graph'
@@ -34,6 +38,7 @@ import {
   CONNECTION,
   credential,
   type Ctx,
+  heard,
   keyed,
   known,
   knownAll,
@@ -147,7 +152,7 @@ export let sentinelsIn = (
 
 // One connection a request's sentinel stands for, checked, with the value that
 // goes in its place and the link the app uses it through.
-type Hit = Grant & { eid: Eid; oauth: boolean; link: Eid }
+type Hit = Grant & { eid: Eid; oauth: boolean; link: Eid; connection: Bundle }
 
 let destination = (hosts: readonly string[], url: URL, name: string) => {
   if (url.username || url.password) {
@@ -222,7 +227,7 @@ let check = async (
     let field = Object.keys(r.sentinels).find((f) => r.sentinels[f] == sentinel)
     let value = await credential(c, eid, field)
     if (!value) throw new Refused(`${name} holds no credential`)
-    return { eid, sentinel, value, ...hit }
+    return { eid, sentinel, value, ...hit, connection: r.connection }
   }))
 }
 
@@ -354,13 +359,30 @@ export let forward = async (
   let hits = found.length ? await check(c, caller, found, month, url) : []
   let res = await sent(hits)
   count(c, hits, month)
-  if (res.status != 401 || !hits.some((h) => h.oauth)) return res
-  let again = await Promise.all(
-    hits.map(async (h) =>
-      h.oauth ? { ...h, value: await refresh(c, h.eid, h.value) ?? h.value } : h
-    ),
-  )
-  if (again.every((h, n) => h.value == hits[n].value)) return res
-  await res.body?.cancel()
-  return sent(again)
+  if (res.status == 401 && hits.some((h) => h.oauth)) {
+    let again = await Promise.all(
+      hits.map(async (h) =>
+        h.oauth
+          ? { ...h, value: await refresh(c, h.eid, h.value) ?? h.value }
+          : h
+      ),
+    )
+    if (again.some((h, n) => h.value != hits[n].value)) {
+      await res.body?.cancel()
+      res = await sent(again)
+    }
+  }
+  hear(c, hits, res)
+  return res
+}
+
+// What the service said of each credential the call carried, marked on its
+// connection after the answer (@yaks/connections `heard`). Its body is read
+// from a clone taken now, before the caller reads it.
+let hear = (c: Host, hits: readonly Hit[], res: Response) => {
+  let once = new Map(hits.map((h) => [h.eid, h.connection]))
+  for (let b of once.values()) {
+    let hearing = heard(c, b, res)
+    c.defer(() => hearing)
+  }
 }

@@ -28,6 +28,11 @@ let named = (title: string) => ({
   theirs: false,
   fields: [KEY],
 })
+// How a connection of `status` stands, as a page reads it of its marks.
+let stands = (status: string): Shown['standing'] => ({
+  state: status == 'connected' ? 'connected' : 'unconnected',
+  reason: '',
+})
 let CAL = {
   name: 'cal',
   title: 'Cal',
@@ -192,6 +197,7 @@ test('connections: the space’s ask of each person offers nothing to connect, a
           own,
           each: true,
           status: 'needed',
+          standing: stands('needed'),
           account: '',
           title: '',
           lacking: [],
@@ -254,6 +260,7 @@ test('connections: first a grid of cards, theirs on their own space and then the
     own,
     each: false,
     status: status as Status,
+    standing: stands(status),
     account: '',
     title: '',
     lacking: [],
@@ -395,6 +402,7 @@ let added = (status: 'needed' | 'connected', listed = false) => ({
   own: false,
   each: false,
   status,
+  standing: stands(status),
   account: '',
   title: '',
   lacking: [],

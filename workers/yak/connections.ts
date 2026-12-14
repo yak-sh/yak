@@ -106,6 +106,7 @@ import {
   opens,
   type Owners,
   type Path,
+  probe,
   PUBLISHED,
   type Read,
   recall,
@@ -113,6 +114,7 @@ import {
   settle,
   signsInWith,
   standIn,
+  standing,
   type Status,
   USES,
   using,
@@ -886,6 +888,7 @@ export let connectionsOf = async (
         own: c.owner == person,
         each: to.some((l) => comp(l, USES).each),
         status: (c.status ?? 'needed') as Status,
+        standing: standing(b, i),
         account: String(c.account ?? ''),
         title: String(c.title ?? ''),
         keyed: !i || keyed(i),
@@ -923,6 +926,23 @@ export let connectionsOf = async (
       }
     }),
   )
+  // A credential no call has tried yet is tried as its card is shown: its
+  // card says Connecting… until the service answers.
+  if (!at.readOnly) {
+    let c = ctxOf(env)
+    for (let one of shown) {
+      if (one.standing.state != 'connecting' || one.failed || one.saving) {
+        continue
+      }
+      background(
+        probe(c, one.eid).then(
+          () => {},
+          (error) =>
+            caught(error, { request: 'check connection', space: here.slug }),
+        ),
+      )
+    }
+  }
   // The one the page was opened to add, from a card's Connect or the
   // integration directory: a built one offered here, a custom one its owner
   // listed, or one the catalog offers here.

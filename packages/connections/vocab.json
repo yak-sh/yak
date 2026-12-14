@@ -469,6 +469,41 @@
         }
       }
     },
+    "answered": {
+      "$id": "urn:uuid:6b72c86d-a663-4b55-bc0d-b8f6672845a9",
+      "component": true,
+      "type": "object",
+      "description": "a mark on a connection whose service last took its credential: the newest call through it, or its integration's check, was answered rather than refused. A refusal takes it off, and a call that works puts it back",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:b600aa9e-e027-4902-8af7-3cfd41574d78",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when a call through it first worked again"
+        }
+      }
+    },
+    "refused": {
+      "$id": "urn:uuid:98aea072-a249-4722-bf20-90e55ae6a737",
+      "component": true,
+      "type": "object",
+      "description": "a mark on a connection whose service last refused its credential (401 or 403, or a grant it would not refresh), with the service's reason. A call that works takes it off",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:2fad9351-ad52-43e6-a1d7-89842cd70691",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the service refused it"
+        },
+        "reason": {
+          "$id": "urn:uuid:9457f8a7-4eb4-423d-9275-54a2cb95b24b",
+          "type": "string",
+          "description": "what the service said, as it said it: Request had invalid authentication credentials."
+        }
+      }
+    },
     "reconnecting": {
       "$id": "urn:uuid:1a5530c2-9805-40e4-851a-847c88df329a",
       "component": true,

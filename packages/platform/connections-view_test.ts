@@ -280,3 +280,34 @@ test('every connection card says which account it is and whose, and which is the
   equal(lines('old')[0], 'Grove’s · sign in again to show which account')
   equal(lines('weather')[0], 'Grove’s')
 })
+
+test('a card says Connected only once a call through it worked, and the service’s reason where it refused', () => {
+  let stands = (
+    eid: string,
+    standing: ReturnType<typeof shown>['standing'],
+  ) => ({ ...shown(eid), standing })
+  let list = [
+    stands('worked', { state: 'connected', reason: '' }),
+    stands('fresh', { state: 'connecting', reason: '' }),
+    stands('kept', { state: 'untried', reason: '' }),
+    stands('turned', { state: 'unconnected', reason: 'Invalid token.' }),
+    shown('asked', 'needed'),
+  ]
+  let root = page(undefined, connections({ list, open: 'c-turned' }))
+  let state = (name: string) =>
+    [...root.querySelectorAll('.Card-button')].find((c) =>
+      c.getAttribute('href')?.endsWith(name)
+    )?.querySelector('.State')?.textContent
+  equal(list.map((one) => state(one.integration)), [
+    'Connected',
+    'Connecting…',
+    'Not Tried Yet',
+    'Not Connected',
+    'Not Connected',
+  ])
+  equal(
+    root.querySelector('dialog .Modal_Body:not([hidden]) [role=alert]')
+      ?.textContent,
+    'turned said: Invalid token.',
+  )
+})

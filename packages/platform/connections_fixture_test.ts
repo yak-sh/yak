@@ -30,6 +30,10 @@ export let shown = (
   own: false,
   each: false,
   status,
+  standing: {
+    state: status == 'connected' ? 'connected' : 'unconnected',
+    reason: '',
+  },
   account: '',
   title: '',
   keyed: true,

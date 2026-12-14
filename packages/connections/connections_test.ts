@@ -604,6 +604,35 @@ test('a key kept before anyone uses it is sent nowhere, until its owner names it
   )
 })
 
+test('each call marks on its connection what the service said of its key', async () => {
+  let { g, c, needs } = await setup()
+  let eid = await needs({
+    app: undefined,
+    integration: 'TELNYX',
+    hosts: ['api.telnyx.example'],
+  })
+  await connect(c, eid, { key: 'kept' })
+  let answer = (status: number, body = '') => {
+    c.fetch = () => Promise.resolve(new Response(body || null, { status }))
+    return call(c, eid, new Request('https://api.telnyx.example/v2'))
+  }
+  let marks = async () => {
+    let b = await at(g, eid)
+    return { answered: !!b?.answered, refused: of(b, 'refused').reason }
+  }
+  assertEquals(await marks(), { answered: false, refused: undefined })
+  await answer(200)
+  assertEquals(await marks(), { answered: true, refused: undefined })
+  let res = await answer(403, '{"errors":[{"detail":"x"}],"message":"No."}')
+  assertEquals(await res.text(), '{"errors":[{"detail":"x"}],"message":"No."}')
+  assertEquals(await marks(), { answered: false, refused: 'No.' })
+  // An answer that says nothing of the key leaves the mark as it was.
+  await answer(500)
+  assertEquals(await marks(), { answered: false, refused: 'No.' })
+  await answer(204)
+  assertEquals(await marks(), { answered: true, refused: undefined })
+})
+
 // A custom integration made saying how to get its key, as its owner asked;
 // a second, for its owner to change.
 let ESV = { integration: 'esv', hosts: ['api.esv.org'] }

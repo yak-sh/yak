@@ -241,12 +241,20 @@ let noticed = (say?: string, no?: boolean) =>
     ? no ? h(ErrorNotice, null, say) : h(Notice, { role: 'status' }, say)
     : null
 
-// How a connection stands, as its head says it.
-let STATUS = {
-  needed: 'Needs connecting',
-  connected: 'Connected',
-  broken: 'Needs reconnecting',
+// How a connection stands, as its card and its head say it: from what its
+// service last said of its credential (@yaks/connections `standing`).
+let STANDING: Record<
+  Shown['standing']['state'],
+  [string, ('positive' | 'negative')?]
+> = {
+  connected: ['Connected', 'positive'],
+  connecting: ['Connecting…'],
+  untried: ['Not Tried Yet'],
+  unconnected: ['Not Connected', 'negative'],
 }
+
+let standsAs = (c: Pick<Shown, 'standing'>) =>
+  status(...STANDING[c.standing.state])
 
 // A button a connection's form sends: quiet unless it is the card's one
 // next step.
@@ -566,21 +574,23 @@ let connection = (
       sending(connecting ? signin : reconnect, true, false),
     )
     : null
-  let stands = ask ? status('Each person connects their own') : status(
-    login
-      ? c.status == 'needed'
+  let stands = ask ? status('Each person connects their own') : login
+    ? status(
+      c.status == 'needed'
         ? 'Needs sign-in details'
         : c.status == 'connected'
         ? 'Sign-in details saved'
-        : 'Needs new sign-in details'
-      : STATUS[c.status],
-    c.status == 'connected' ? 'positive' : 'negative',
-  )
+        : 'Needs new sign-in details',
+      c.status == 'connected' ? 'positive' : 'negative',
+    )
+    : standsAs(c)
   let notice = c.failed
     ? noticed(
       `${c.face.title} could not be connected. Try connecting again.`,
       true,
     )
+    : c.standing.reason
+    ? noticed(`${c.face.title} said: ${c.standing.reason}`, true)
     : c.saving
     ? noticed(sentence(c.saving))
     : null
@@ -1855,7 +1865,8 @@ export let connectionsView = (
   let integrations = integrationsOf(c)
   // What agents asked for and nobody connected: an app's ask, never the
   // space's side of an ask each person answers with their own.
-  let working = (one: Shown) => one.status == 'connected' && !one.failed
+  let working = (one: Shown) =>
+    !one.failed && one.standing.state != 'unconnected'
   let started = (one: Shown) => one.status == 'needed' && !one.own && !one.each
   let asks = integrations.filter((one) => started(one) && one.apps.length)
   let pending = integrations.filter((one) => started(one) && !one.apps.length)
@@ -1894,18 +1905,11 @@ export let connectionsView = (
         : one.face.tagline,
       keyOf(one),
       ofConnection(one),
-      status(
-        one.failed
-          ? 'Not saved'
-          : one.each && !one.own
-          ? 'Each person connects their own'
-          : STATUS[one.status],
-        one.each && !one.own
-          ? undefined
-          : one.status == 'connected' && !one.failed
-          ? 'positive'
-          : 'negative',
-      ),
+      one.failed
+        ? status('Not saved', 'negative')
+        : one.each && !one.own
+        ? status('Each person connects their own')
+        : standsAs(one),
       one.each && !one.own ? undefined : accountOf(one, spaceName),
     )
   let grid = (cards: Kids[]) => cards.length ? h(Cards, null, cards) : null

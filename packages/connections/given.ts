@@ -1,9 +1,12 @@
-// What follows a key given for a connection (`connection_given`, ./vocab.json):
-// once its new credential is sealed in the vault, its integration's `check` is
-// called, the key goes to each place the connection's `keep` names, through
-// the keeper the host lends under that name (@yaks/host/keepers), and the
-// tasks that ask for it are completed. This package names no keeper: where a
-// key goes is the ask's data, and how it gets there is the host's.
+// What follows a credential given for a connection (`connection_given`,
+// ./vocab.json): once its new key or grant is sealed in the vault, the marks
+// the old one's calls left come off, its integration's check is called and
+// marks what the service says (./answers.ts), the key goes to each place the
+// connection's `keep` names, through the keeper the host lends under that name
+// (@yaks/host/keepers), and the tasks that ask for it are completed. This
+// package names no keeper: where a key goes is the ask's data, and how it gets
+// there is the host's. A grant refreshed behind a connection that works is
+// sealed the same way, and is not checked again.
 //
 // A key the service refuses is the person's to give again: the connection is
 // marked `broken`, so the task's paste box shows once more, and the run ends
@@ -15,9 +18,10 @@ import type { Bundle, Comp, Eid } from '@yaks/graph'
 import type { Keeper, Place } from '@yaks/host/keepers'
 import { line } from '@yaks/query'
 import { reveal, type Vault } from '@yaks/secrets'
-import { call, type Ctx } from './connections.ts'
-import { known } from './integrations.ts'
-import { ASKS, CONNECTION } from './identity.ts'
+import { type Ctx, probe } from './connections.ts'
+import { keyed, known } from './integrations.ts'
+import { unheard } from './answers.ts'
+import { ANSWERED, ASKS, CONNECTION, REFUSED } from './identity.ts'
 
 /** What it needs of the host: its graph, its vault, and the keepers it lends. */
 export type Host = {
@@ -39,20 +43,16 @@ let keeperOf = (host: Host, place: Place): Keeper => {
   return keeper
 }
 
-/** Whether the service takes the key, by the integration's check; a key with
- * no check is taken as given. */
-let works = async (host: Host, eid: Eid, check?: string): Promise<boolean> => {
-  if (!check) return true
-  let [method, url] = check.split(' ')
-  let res = await call(
+/** Whether the service takes the credential, by the integration's check; one
+ * with no check is taken as given. */
+let works = async (host: Host, eid: Eid): Promise<boolean> => {
+  let res = await probe(
     { graph: host.graph, vault: host.vault, fetch: host.fetch },
     eid,
-    new Request(url, { method }),
   )
-  await res.body?.cancel()
-  if (res.ok) return true
+  if (!res || res.ok) return true
   if (res.status == 401 || res.status == 403) return false
-  throw new Error(`${check} answered ${res.status}`)
+  throw new Error(`the check of ${eid} answered ${res.status}`)
 }
 
 /** The handler: check, keep, then complete the asks. */
@@ -64,9 +64,15 @@ export let given = (host: Host): Handler => async (event, _tx, write) => {
   if (c.status != 'connected') return
   let keep = (c.keep ?? []) as Place[]
   let asks = await read(line`.edge.to=${eid}&.${ASKS}&.edge`)
-  if (!keep.length && !asks.length) return
   let i = await known(read, String(c.integration))
-  if (!await works(host, eid, i?.check)) {
+  // A refreshed grant behind a connection that works is not checked again.
+  let renewed = !!i && !keyed(i) && !!b[ANSWERED] && !b[REFUSED]
+  if (renewed && !keep.length && !asks.length) return
+  if (!renewed) {
+    let shed = unheard(b)
+    if (shed) await write([shed])
+  }
+  if (!await works(host, eid)) {
     await write([{ entity: { eid }, [CONNECTION]: { status: 'broken' } }])
     return
   }

@@ -138,6 +138,7 @@ let connectionPage = (open?: string) =>
         own: false,
         each: false,
         status: 'connected',
+        standing: { state: 'connected', reason: '' },
         account: '',
         title: '',
         lacking: [],

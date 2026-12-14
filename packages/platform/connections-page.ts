@@ -25,7 +25,7 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import type { VocabDoc } from '@yaks/vocab'
-import type { VisitorPolicy } from '@yaks/connections'
+import type { Standing, VisitorPolicy } from '@yaks/connections'
 import type { Tier } from './plans.ts'
 import type { Shown as RemoteServer } from '@yaks/connections/mcp'
 
@@ -125,6 +125,10 @@ export type Shown = {
    * the ask */
   each: boolean
   status: Status
+  /** how it stands with its service: whether a call through it worked, is
+   * about to be tried, or was refused and why (@yaks/connections
+   * `standing`) */
+  standing: Standing
   account: string
   /** what people call the account, where `account` is an id */
   title: string

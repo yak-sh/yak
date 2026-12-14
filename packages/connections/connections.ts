@@ -108,6 +108,7 @@ import {
   USES,
 } from './identity.ts'
 import { through } from './graph.ts'
+import { marksFor, probeOf, refusedFor } from './answers.ts'
 import { pasted } from './paste.ts'
 import { loginFields } from './field.ts'
 import { clientOf } from './clients.ts'
@@ -2260,6 +2261,7 @@ let marking = async (
     ) {
       await c.graph.apply([{
         ...stillHeld(connection),
+        ...refusedFor(connection, e.message),
         [CONNECTION]: { status: 'broken' satisfies Status },
       }])
     }
@@ -2460,7 +2462,8 @@ export let refresh = async (
 /** Send a request through a connection for the one who holds it, its
  * credential as the bearer: over https to a host its integration names, and
  * to no other, following no redirect. A service that refuses the access token
- * (401) is asked once more with a refreshed one. */
+ * (401) is asked once more with a refreshed one. What the service says of the
+ * credential is marked on the connection (./answers.ts). */
 export let call = async (
   c: Ctx,
   connection: Eid,
@@ -2476,13 +2479,49 @@ export let call = async (
       `${name} sends its credential to no ${url.host}`,
     )
   }
+  return sent(c, b, i, req)
+}
+
+/** Whether a connection's credential works, by its integration's check
+ * (./answers.ts `probeOf`), marking what the service said on it: undefined
+ * where the integration names no check. */
+export let probe = async (
+  c: Ctx,
+  connection: Eid,
+): Promise<Response | undefined> => {
+  let b = await held(c.graph.read, connection)
+  let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
+  let check = probeOf(i)
+  if (!i || !check) return undefined
+  let res = await sent(
+    c,
+    b,
+    i,
+    new Request(check.url, { method: check.method }),
+  )
+  await res.body?.cancel()
+  return res
+}
+
+// A request sent with the connection's credential as the bearer, once more
+// with a refreshed token where the service refused the one it holds, and its
+// answer marked on the connection.
+let sent = async (
+  c: Ctx,
+  b: Bundle,
+  i: Integration,
+  req: Request,
+): Promise<Response> => {
+  let connection = b.entity.eid
   let bearer = await credential(c, connection)
-  if (!bearer) throw new CallError('missing', `${name} holds no credential yet`)
+  if (!bearer) {
+    throw new CallError('missing', `${i.name} holds no credential yet`)
+  }
   let body = req.body ? await req.arrayBuffer() : undefined
   let send = (token: string) => {
     let headers = new Headers(req.headers)
     headers.set('authorization', `Bearer ${token}`)
-    return (c.fetch ?? fetch)(url, {
+    return (c.fetch ?? fetch)(req.url, {
       method: req.method,
       headers,
       body,
@@ -2490,11 +2529,26 @@ export let call = async (
     })
   }
   let res = await send(bearer)
-  if (res.status != 401 || keyed(i)) return res
-  let fresh = await refresh(c, connection, bearer)
-  if (!fresh || fresh == bearer) return res
-  await res.body?.cancel()
-  return send(fresh)
+  if (res.status == 401 && !keyed(i)) {
+    let fresh = await refresh(c, connection, bearer)
+    if (fresh && fresh != bearer) {
+      await res.body?.cancel()
+      res = await send(fresh)
+    }
+  }
+  await heard(c, b, res)
+  return res
+}
+
+/** Mark on a connection what its service said of its credential in `res`
+ * (./answers.ts), after the answer where the host keeps work alive. */
+export let heard = async (c: Ctx, b: Bundle, res: Response): Promise<void> => {
+  let marks = await marksFor(b, res)
+  if (!marks) return
+  let write =
+    (async () => await c.graph.apply([{ ...stillHeld(b), ...marks }]))()
+  if (c.detach) c.detach(write)
+  else await write
 }
 
 /** A selected account's bearer and optional website session, read privately

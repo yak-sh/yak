@@ -89,6 +89,16 @@ them.
   keeper's own place for the key. This package names no keeper; the box's `yak`
   host lends `1password` (`<vault>/<item>[/<field>]`), and @yaks/admin lends
   `worker` (`<script>/<NAME>`, a Worker secret).
+- `answered{at}` and `refused{at, reason}` are the marks the newest call through
+  a connection leaves (./answers.ts): its service took the credential, or turned
+  it away (a 401 or 403, or a grant it would not refresh) and said why. `call`,
+  the egress (@yaks/egress) and the check after each new key or sign-in
+  (`probe`: the integration's `check`, else a GET of its `userinfo`) write them,
+  and only when the service says something other than the mark already there.
+  `standing` computes from them how a connection stands, which its card says:
+  Connected once a call worked, Connecting… while a new credential waits on its
+  check, Not Tried Yet where there is no check and no call yet, and Not
+  Connected with no credential or the service's refusal.
 - `asks` is the relation on an @yaks/edge link from a task to the connection it
   asks a person for. The task shows the box the key is pasted in while the
   connection is `needed` or `broken`, and is completed once a key is given,

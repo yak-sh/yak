@@ -12,6 +12,10 @@ export let ASKS = 'asks'
 /** The mark on a connection whose brokered grant is held for the account
  * that approved it (@yaks/connections `settle`). */
 export let APPROVING = 'approving'
+/** The marks the newest call through a connection leaves: its service took
+ * the credential, or refused it (./answers.ts). */
+export let ANSWERED = 'answered'
+export let REFUSED = 'refused'
 
 /** An integration's entity: one name identifies one integration. */
 export let integrationEid = (name: string): Eid =>

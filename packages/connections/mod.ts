@@ -87,7 +87,15 @@ export {
   visitorPolicy,
   visitorsAllowed,
 } from './integrations.ts'
-export { CONNECTION, INTEGRATION, integrationEid, USES } from './identity.ts'
+export {
+  ANSWERED,
+  CONNECTION,
+  INTEGRATION,
+  integrationEid,
+  REFUSED,
+  USES,
+} from './identity.ts'
+export { probeOf, type Standing, standing } from './answers.ts'
 export { connectionHistory } from './history.ts'
 export { through } from './graph.ts'
 export { configuredConnections, configuredSignIns } from './sign-in.ts'
@@ -146,6 +154,7 @@ export {
   disconnect,
   envOf,
   type Given,
+  heard,
   keysOf,
   lacking,
   lapsedHold,
@@ -160,6 +169,7 @@ export {
   type Owners,
   type Path,
   pick,
+  probe,
   recall,
   redeemInstallation,
   refresh,
