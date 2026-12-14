@@ -621,6 +621,30 @@
         }
       }
     },
+    "relayed": {
+      "$id": "urn:uuid:6cd4388b-ac23-41ac-8c93-4351bbbf66c1",
+      "component": true,
+      "description": "On a session: one conversation a person holds with an assistant outside yaks.app (ChatGPT, Claude.ai, another MCP client), whose messages that assistant passed on with its connector calls as `person_said` (@yaks/platform/person-said). Its entries are the person's words, which the Operator's recall finds; nothing here answers them, and no turn starts for them.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:52358381-e24c-45c8-ab93-289ad364e32e",
+          "type": "string",
+          "ref": "person",
+          "death": "keep",
+          "description": "Whose conversation it is: the person signed in to the connector."
+        },
+        "agent": {
+          "$id": "urn:uuid:a3e72c01-2591-4e7d-98da-b45d60734d14",
+          "type": "string",
+          "description": "The assistant, by the name its client gave the connector."
+        },
+        "conversation": {
+          "$id": "urn:uuid:70dc87b0-a012-4bb6-bad8-6ddfd98a6da5",
+          "type": "string",
+          "description": "An opaque reference to the conversation, derived from the client's own (@yaks/platform/connected-activity `binding`)."
+        }
+      }
+    },
     "operator_memory": {
       "$id": "urn:uuid:d6e1657c-a356-4bd1-9f80-a14b25601e2a",
       "component": true,

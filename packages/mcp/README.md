@@ -354,6 +354,18 @@ assertEquals(translated('graph_apply', { change: [] }), { bundles: [] })
 New components automatically appear in `graph_schema`, and `graph_apply` writes
 them. A new component therefore does not require a new tool.
 
+## The person's own words
+
+An assistant in somebody else's client (ChatGPT, Claude.ai) is the only place
+the words of the person it works for exist: a server sees its tool calls, never
+what was said to it. A host that passes `personSaid(words, invocation)` lists
+every tool taking an optional `person_said` (`PERSON_SAID`), described as the
+person's newest message that led to the call, verbatim. A call's `person_said`
+is taken out of its arguments before the tool sees them, recorded or checked,
+and handed to `personSaid` beside the call's bundle (its `$actor` the identity
+the server authenticated), which the call never waits for; a failure goes to
+`report`. Without `personSaid` nothing is listed or taken.
+
 ## Authentication and write attribution
 
 `mcp({ authenticate })` calls `authenticate(request)` for each POST request. Its

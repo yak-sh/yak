@@ -359,6 +359,7 @@
     "./operator-activity": "./operator-activity.ts",
     "./operator-activity-view": "./operator-activity-view.ts",
     "./operator-owner": "./operator-owner.ts",
+    "./person-said": "./person-said.ts",
     "./operator-handoff": "./operator-handoff.ts",
     "./operator-memory": "./operator-memory.ts",
     "./operator-own": "./operator-own.ts",

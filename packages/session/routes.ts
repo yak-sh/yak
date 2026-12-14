@@ -13,6 +13,9 @@
 // RECALL ms. A prompt the harness
 // wrote, a background task's notification, recalls nothing.
 //
+// What the person said to an assistant somewhere else comes in here too
+// (`POST /session/said`, ./said.ts).
+//
 // `/yak:continue` is answered here, before the harness asks its model
 // anything (./continue.ts), and so is Claude Code's status line
 // (`POST /session/status`, ./statusline.ts).
@@ -31,6 +34,7 @@ import { promptContext } from './prompt.ts'
 import { RECALL, recall, type Recalling } from './recall.ts'
 import { carryOn, continued } from './continue.ts'
 import { statusLine } from './statusline.ts'
+import { saidRoute } from './said.ts'
 
 export { RECALL }
 
@@ -61,7 +65,7 @@ export let routes = (
   },
   { wait = RECALL }: { wait?: number } = {},
 ): Route[] => {
-  return [{
+  return [saidRoute(host), {
     method: 'POST',
     path: STATUS,
     handle: async (request) => {

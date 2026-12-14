@@ -32,8 +32,9 @@ const ASSIGNED = ['approval_ask', 'operator_escalation']
 
 /** What names its person as an owner, by the property that names them:
  * their conversations and the sessions working for them, their requests, the
- * wake-ups and subscriptions they set, the letters and texts sent for them,
- * the contacts they gave, what they were asked or told, and their drafts.
+ * conversations they hold with an assistant outside yaks.app, the wake-ups
+ * and subscriptions they set, the letters and texts sent for them, the
+ * contacts they gave, what they were asked or told, and their drafts.
  * A third value names the component carrying the property when it is separate. */
 export const OWNED: [string, string, string?][] = [
   ['operator_session', 'person'],
@@ -41,6 +42,8 @@ export const OWNED: [string, string, string?][] = [
   ['operator_request', 'person'],
   ['operator_watch', 'person'],
   ['operator_handoff', 'person'],
+  // What they said to an assistant outside yaks.app (./person-said.ts).
+  ['relayed', 'person'],
   ['wake', 'for'],
   // Retired, kept on a wake until contraction (./operator-vocab.ts).
   ['operator_ask', 'person'],

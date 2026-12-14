@@ -2726,6 +2726,13 @@ export let operatorRequest = async (
       : undefined
     return Response.json(await workOf(store, spaceId, person, everyone))
   }
+  // What the person said to an assistant outside yaks.app, passed on with
+  // its connector call: kept as their words, once, starting nothing
+  // (@yaks/platform/person-said).
+  if (path == '/operator/said') {
+    let { keepSaid, saidFrom } = await import('@yaks/platform/person-said')
+    return Response.json(await keepSaid(store.g, saidFrom(person, args)))
+  }
   await phoneTexts(store.g)
   await channeled(store.g, store.marks)
   let access = held

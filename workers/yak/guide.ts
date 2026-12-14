@@ -394,6 +394,15 @@ connects here; store_memory_recall finds the rest by what they are about,
 which saves the person saying a thing twice. A NOTES.md is about one app; a
 memory is kept for the whole space. Call guide with page memory.
 
+Every tool takes person_said: the person's newest message to you, verbatim,
+never your summary of it. Pass it on the first call that message leads to.
+What they say to you reaches yaks.app in no other way, so the next agent they
+talk to has never heard it. yaks.app keeps it as their words, once per
+message: in the space the call acts in (else their own space), where their
+Operator recalls it, and on their own machine where that space has a tunnel
+they own. Nothing answers it there and it starts no work. Call guide with
+page memory.
+
 An app can carry its own code too: a worker.js beside index.html handles
 every request that is not under /api/ before the files do, and any request it
 answers with 404 falls through to them, so it owns the routes it names and

@@ -82,7 +82,7 @@ import { connected, named, reaching, ROWS, searching } from './agent.ts'
 import { scope as queryScope } from '@yaks/platform/query-line'
 import { anonymous, asked, opened, READS, scope } from './anon.ts'
 import * as dirPart from './directory.ts'
-import type { App } from '@yaks/platform/directory-types'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { directory, url } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { ledger } from './ledger.ts'
@@ -93,6 +93,7 @@ import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
 import { agentCalled } from '@yaks/platform/agents'
 import {
   activity,
+  activityAgent,
   type ActivityApp,
   activityMachine,
   answerActivity,
@@ -114,6 +115,9 @@ import { connector } from './seo.ts'
 import { VERSION } from '@yaks/platform/running'
 import { names, picked, section, type Standing, standing } from './standing.ts'
 import { appAdminStanding, type Ctx, TOOLS } from './tools.ts'
+import { keeping } from '@yaks/platform/person-said'
+import { writes } from '@yaks/member'
+import type { Who } from './session.ts'
 import { tier } from '@yaks/graph/tools'
 import { VIEW_MIME } from '@yaks/tools/app-view'
 import {
@@ -128,7 +132,7 @@ import { type Clock, clock, timed } from './timing.ts'
 import { background, caught, failing } from '@yaks/workerd/defects'
 import { admitted, hearing } from './refusals.ts'
 import { isTestAddress } from '@yaks/platform/bots'
-import { apart, reporter } from './tool.ts'
+import { apart, defaultSpace, reporter, seatIn } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { inApp } from './attachment-core.ts'
 import { url as hostUrl } from '@yaks/platform/host'
@@ -587,6 +591,84 @@ let ahead = async (
   }
 }
 
+// The space a call acts in where it names one, by space or by an app only one
+// of the person's spaces holds, else their own, with their seat there: where
+// the words it passes on are kept, in a space they write in.
+let actsIn = async (ctx: Ctx, args: Record<string, unknown>) => {
+  let target = { ...args }
+  let named: Space | undefined
+  try {
+    apart(target)
+    if (typeof target.space == 'string' && target.space) {
+      named = (await seatIn(ctx, target.space))[0]?.space
+    } else if (typeof target.app == 'string' && target.app) {
+      let held = (await ctx.dir.holding(target.app, ctx.person))?.holding
+      if (held?.length == 1) named = held[0]
+    }
+  } catch {
+    // A space or app the call names wrongly is its tool's to refuse.
+  }
+  for (let space of [named, await defaultSpace(ctx)]) {
+    if (!space) continue
+    let role = await ctx.dir.role(space, ctx.person) as Who['role']
+    if (writes(role)) return { space, role }
+  }
+}
+
+// What the person said to the assistant making a call, passed on as
+// `person_said` (@yaks/mcp `Options.personSaid`): kept as their words in the
+// Operator store of the space the call acts in, and on their machine through
+// that space's tunnel where they own one (@yaks/platform/person-said). It
+// runs behind the call, which never waits on it.
+let hears = (ctx: Ctx, rpc: Rpc) => {
+  let who = ctx.who
+  let meta = rpc.params?._meta as Record<string, unknown> | undefined
+  let agent = activityAgent(who?.agent ?? '')
+  let heard = keeping<{ space: Space; role: Who['role'] }>({
+    person: ctx.person,
+    agent,
+    // The outside conversation, as Connected activity groups its calls.
+    conversation: binding(
+      ctx.person,
+      who?.connection ?? who?.grant ?? who?.agent ?? who?.via ?? '',
+      meta?.[CONVERSATION_META],
+      ctx.mcpSession,
+    ).group,
+    space: (args) => actsIn(ctx, args),
+    keep: async ({ space, role }, { agent, conversation, words }) => {
+      let { operatorDoor } = await import('./build-door.ts')
+      return await operatorDoor(
+        ctx.env,
+        space,
+        {
+          person: ctx.person,
+          role,
+          ...who?.agent ? { agent: who.agent } : {},
+        },
+        'said',
+        { agent, conversation, words },
+      )
+    },
+    // The yak CLI runs on the machine itself, whose own transcripts already
+    // hold what its person said there.
+    machine: async ({ space }) => {
+      if (who?.agent?.toLowerCase() == 'yak') return null
+      let { machine } = await import('./tunnel.ts')
+      return await machine(ctx.env, space.eid, ctx.person, {
+        caller: 'connector',
+        own: true,
+      })
+    },
+    report: (error) =>
+      caught(error, { request: 'POST /mcp person_said', agent }),
+  })
+  return (words: string, invocation: Invocation) => {
+    let work = heard(words, argsOf(invocation.call), invocation.started)
+    background(work)
+    return work
+  }
+}
+
 let retryAdvice =
   (ctx: Ctx) => async (call: Bundle, tool: string, refusal?: Refusal) => {
     let { env, person, who } = ctx
@@ -717,6 +799,8 @@ let door = async (
     // and the platform's answers this agent is owed (stream.ts `Reply`).
     handle: mcp({
       ...shared,
+      // The person's own words, which their assistant passes on with a call.
+      personSaid: ctx.person ? hears(ctx, rpc) : undefined,
       settled: observation &&
         ((invocation, result) =>
           observation.settled(invocation, result, reach)),

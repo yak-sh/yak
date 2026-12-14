@@ -4,7 +4,11 @@
  * draft spend under that same ID across sends. */
 export let operatorCall = (path: string, args: unknown) => {
   if (path == 'work') return { readOnly: true }
-  if (path == 'conversation' || path == 'tasks') return { replayable: true }
+  // The person's words an outside assistant passed on are kept once by
+  // their own eid (./person-said.ts).
+  if (path == 'conversation' || path == 'tasks' || path == 'said') {
+    return { replayable: true }
+  }
   let call = args as {
     request?: { channel?: unknown }
     options?: { id?: unknown }

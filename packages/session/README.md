@@ -1373,6 +1373,17 @@ moment, they write nothing, and neither does what the host writes beside them.
 `conversation_start` and `conversation_send` (@yaks/harness) give theirs this
 way, as yaks.app's Operator gives a person's requests.
 
+What the machine's person said to an assistant somewhere else (ChatGPT,
+Claude.ai) comes in at `POST /session/said` (`./said.ts`, among the routes),
+`{id, conversation, client, words}`, from the host that heard it (@yaks/mcp
+`Options.personSaid`) through the machine's tunnel as the person's own act. Only
+a request whose writer is the configured person is taken. Each outside
+conversation is a transcript of its own (`saidIn(conversation)`, titled "Said to
+<client>"), holding only their words as entries by them with
+`channel{name: 'connector'}`, each kept once by its id (`saidAs`). It wears no
+persona and nothing runs it; recall (@yaks/memory/earlier) finds the words as it
+finds anything the person typed here.
+
 ## Whose turn it is
 
 Whether a turn is the listener's is decided the same way for every channel, a
