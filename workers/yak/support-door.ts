@@ -46,8 +46,10 @@ let reader = (dir: Directory, env: Env) => {
   }
 }
 
-// One thread whole with who its person is, by name and address, so an answer
-// copied to the platform's owner names them (@yaks/admin support-copy.ts).
+// One thread whole with who its person is, by name and address, and whether
+// they are nobody's (@yaks/platform/bots `testIs`), so a conversation copied
+// to the platform's owner names them, and one of a test account is not copied
+// (@yaks/admin support-copy.ts).
 let shown = async (
   dir: Directory,
   show: (t: Thread) => Promise<object>,
@@ -55,7 +57,11 @@ let shown = async (
 ) => ({
   ...await show(t),
   who: t.person
-    ? { name: await dir.nameAt(t.person), email: await dir.emailAt(t.person) }
+    ? {
+      name: await dir.nameAt(t.person),
+      email: await dir.emailAt(t.person),
+      test: await dir.tested(t.person),
+    }
     : null,
 })
 

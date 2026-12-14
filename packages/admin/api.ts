@@ -629,13 +629,15 @@ export let setFreeSpaces = (
 export type SupportThread = {
   eid: string
   title: string
+  /** the words that opened it, whole */
+  words?: string
   link: string
   text: string
   app?: string | null
   appAddress?: string
   /** whose thread it is, by eid, and who that is: absent signed out */
   person?: string | null
-  who?: { name: string | null; email: string | null }
+  who?: { name: string | null; email: string | null; test?: boolean }
   completed: { at: string | null; by: string | null } | null
   messages?: {
     eid: string

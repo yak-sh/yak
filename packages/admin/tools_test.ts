@@ -383,20 +383,27 @@ test('support lists threads with their outcome and fixes, narrowed on request, a
   }
 })
 
-test("an answer is copied to the owner, one letter thread per person, once, and never the owner's own", async () => {
+test("each support conversation is copied to the owner as its own thread, both sides, once, and never the owner's own or a test account's", async () => {
   let copy = { copy: ['jeff@example.com'], copyFrom: 'support@box.test' }
-  let thread = (eid: string, email: string, ...words: string[]) => ({
+  let thread = (
+    eid: string,
+    email: string,
+    words: string,
+    said: [from: 'person' | 'platform', words: string][],
+    more: { completed?: boolean; test?: boolean } = {},
+  ) => ({
     eid,
-    title: 'It scrolls',
-    link: `L/${eid}`,
+    title: words.slice(0, 20),
+    words,
+    link: `https://y.test/${eid}`,
     text: 'T',
     person: `p-${email}`,
-    who: { name: 'Ann', email },
-    completed: null,
-    messages: words.map((w, i) => ({
+    who: { name: 'Ann Lee', email, test: more.test },
+    completed: more.completed ? { at: 'now', by: 'shep' } : null,
+    messages: said.map(([from, words], i) => ({
       eid: `${eid}m${i}`,
-      words: w,
-      from: 'platform',
+      words,
+      from,
       fixes: [],
     })),
   })
@@ -415,41 +422,81 @@ test("an answer is copied to the owner, one letter thread per person, once, and 
       }
       let letters = await host.graph.read('.mail ?doc ?deliver')
       let [jeff] = await host.graph.read('.email.address=jeff@example.com')
-      return letters.map((l) => {
-        ok((l.deliver as Comp).to == jeff.entity.eid)
-        equal((l.mail as Comp).from, 'support@box.test')
-        let before = letters.find((b) =>
-          b.entity.eid == (l.mail as Comp).reply_to
-        )
+      let said = (eid: unknown) => {
+        let l = letters.find((l) => l.entity.eid == eid)
+        return l && String((l.doc as Comp).body).replace(/\n\n\[Open.*$/, '')
+      }
+      // Each thread from its first letter, each letter answering the one
+      // before it.
+      return letters.filter((l) => !(l.mail as Comp).reply_to).map((first) => {
+        let thread = [first]
+        for (
+          let l;
+          (l = letters.find((l) =>
+            (l.mail as Comp).reply_to == thread.at(-1)!.entity.eid
+          ));
+        ) thread.push(l)
+        for (let l of thread) {
+          ok((l.deliver as Comp).to == jeff.entity.eid)
+          equal((l.mail as Comp).from, 'support@box.test')
+          equal((l.doc as Comp).title, (first.doc as Comp).title)
+          ok(String((l.doc as Comp).body).endsWith(')'))
+        }
         return [
-          (l.doc as Comp).title,
-          String((l.doc as Comp).body).split('\n\n')[1],
-          before && String((before.doc as Comp).body).split('\n\n')[1],
+          (first.doc as Comp).title,
+          ...thread.map((l) => said(l.entity.eid)),
         ]
       }).sort()
     } finally {
       await host.close()
     }
   }
-  let ann = 'ann@example.com', bo = 'bo@example.com'
+  let ann = 'ann@example.com', long = 'word '.repeat(80)
+  let t1 = 'The board scrolls sideways. On my phone.'
   equal(
     await copies(copy, [
-      [thread('t1', ann, 'Wrapped.'), { text: 'Wrapped.' }],
-      [thread('t1', ann, 'Wrapped.'), { text: 'Wrapped.' }],
-      [thread('t2', ann, 'Also this.'), { text: 'Also this.' }],
-      [thread('t3', bo, 'Hi Bo.'), { text: 'Hi Bo.', complete: true }],
-      [thread('t2', ann, 'Also this.'), { complete: true }],
-      [thread('t4', 'Jeff@example.com', 'Mine.'), { text: 'Mine.' }],
+      [thread('t1', ann, t1, [['platform', 'Fixed.']]), { text: 'Fixed.' }],
+      [thread('t1', ann, t1, [['platform', 'Fixed.']]), { text: 'Fixed.' }],
+      [
+        thread('t1', ann, t1, [['platform', 'Fixed.'], ['person', 'Still.'], [
+          'platform',
+          long,
+        ]], { completed: true }),
+        { text: long, complete: true },
+      ],
+      [
+        thread('t2', ann, `Mailbox\n${long}`, [], { completed: true }),
+        { complete: true },
+      ],
+      [thread('t3', 'Jeff@example.com', 'Mine.', [['platform', 'Ok.']]), {
+        text: 'Ok.',
+      }],
+      [
+        thread('t4', 'probe@bot.yak.sh', 'Test.', [['platform', 'Ok.']], {
+          test: true,
+        }),
+        { text: 'Ok.' },
+      ],
     ]),
     [
-      ['Support with Ann <ann@example.com>', 'Also this.', 'Wrapped.'],
-      ['Support with Ann <ann@example.com>', 'It is completed.', 'Also this.'],
-      ['Support with Ann <ann@example.com>', 'Wrapped.', undefined],
-      ['Support with Ann <bo@example.com>', 'Hi Bo.', undefined],
+      [
+        'Ann Lee: Mailbox',
+        `Ann: Mailbox ${'word '.repeat(57)}word…`,
+        'Settled.',
+      ],
+      [
+        'Ann Lee: The board scrolls sideways.',
+        'Ann: The board scrolls sideways. On my phone.',
+        'We answered: Fixed.\n\nStill open.',
+        'Ann: Still.',
+        `We answered: ${'word '.repeat(59)}word…\n\nSettled.`,
+      ],
     ],
   )
   equal(
-    await copies({}, [[thread('t1', ann, 'Wrapped.'), { text: 'Wrapped.' }]]),
+    await copies({}, [[thread('t1', ann, t1, [['platform', 'Fixed.']]), {
+      text: 'Fixed.',
+    }]]),
     [],
   )
 })
