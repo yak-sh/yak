@@ -149,13 +149,14 @@ let named = async (g: Graph, person: string, name?: string) => {
 
 // The filter line the person's own words are among: what they typed, the
 // comments they wrote, and the comments that quote them by name, each where
-// the vocabulary has the kind.
+// the vocabulary has the kind. It does not ask for what was written before
+// `before`: `quotes` keeps to that, and on the box `.created.at<` doubled the
+// read of 9,387 rows' ids that a prompt's 700 ms wait shares (T-7651).
 let theirs = (
   g: Graph,
-  { person, name, before, among }: {
+  { person, name, among }: {
     person: string
     name: string
-    before: string
     among?: Built
   },
 ): Built => {
@@ -177,7 +178,7 @@ let theirs = (
       ? [line`.comment .doc.body~=${name + ', '} .doc.body~=${', verbatim: '}`]
       : [],
   ]
-  return line`(.created.at<${before}) (${sub(joined(kinds, '|'))})`
+  return line`(${sub(joined(kinds, '|'))})`
 }
 
 // The rows among `line` nearest `words` in meaning and at least `floor`
@@ -479,7 +480,7 @@ export function bearing(
         g,
         meaning,
         words,
-        theirs(g, { person, name, before }),
+        theirs(g, { person, name }),
         floor,
       ),
       decided(g, words, before, meaning, Math.max(floor, FLOOR), false),
