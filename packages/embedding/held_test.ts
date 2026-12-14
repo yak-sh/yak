@@ -73,11 +73,14 @@ let read = (db: Statements): Statements => ({ ...db, ownership: 'shared' })
 let queries = Array.from({ length: 4 }, (_, i) => point(i))
 let screens = [
   undefined,
-  // a few
+  // a few, among them vectors written after the copy loaded
   render(select({
     cols: [col('id')],
     from: table('entity'),
-    where: among(col('id'), [3, 50, 97, 131, 188].map((n) => val(n))),
+    where: among(
+      col('id'),
+      [3, 12, 50, 97, 131, 188, N, N + 1].map((n) => val(n)),
+    ),
   })),
   // most
   render(select({

@@ -626,12 +626,24 @@ let standing = (
     ),
   )
 
+// The codes and scales of the vectors in these slots, side by side.
+let picked = (h: Held, slots: number[]) => {
+  let codes = new Int8Array(slots.length * h.dim)
+  let scales = new Float32Array(slots.length)
+  slots.forEach((i, k) => {
+    codes.set(h.codes.subarray(i * h.dim, (i + 1) * h.dim), k * h.dim)
+    scales[k] = h.scales[i]
+  })
+  return { codes, scales }
+}
+
 /**
- * The `limit` nearest to `query` in a copy, most similar first: every held
- * vector's codes scanned, what the dirty set names coded from its rows, the
- * best tested against the graph a few at a time until {@link RESCORE} of
- * them stand (reaching further while too few do), and those ranked by the
- * exact cosine of their stored vectors.
+ * The `limit` nearest to `query` in a copy, most similar first: the held
+ * vectors' codes scanned (only those a screen admits, where it admits few),
+ * what the dirty set names coded from its rows, the best tested against the
+ * graph a few at a time until {@link RESCORE} of them stand (reaching further
+ * while too few do), and those ranked by the exact cosine of their stored
+ * vectors.
  */
 export let ranked = (
   db: Statements,
@@ -643,22 +655,41 @@ export let ranked = (
   let fresh = h.shared
     ? new Map<number, Uint8Array | null>()
     : dirty(db, h.model)
+  let within = opts.within
+  // A screen that admits few is read whole first, and only what it admits is
+  // scored: asked of each candidate instead, it reads every row the
+  // candidate's test touches. A person's 7,228 earlier words among 316k
+  // vectors read whole in 87 ms, and asked of the 1,600 nearest took 0.6 s
+  // with the pages in memory and 7.9 s with them on disk. Scoring every code
+  // to keep the admitted few took ~190 ms at 467k vectors, and a prompt's
+  // recall asks three screens at once inside 700 ms (@yaks/session RECALL).
+  let admits = within && few(db, within, h.size + fresh.size)
+  if (admits) within = undefined
+  let slots = admits &&
+    [...admits].flatMap((owner) => {
+      let i = h.slot.get(owner)
+      return i == null || fresh.has(owner) ? [] : [i]
+    })
+  let size = slots ? slots.length : h.size
+  let { codes, scales } = slots ? picked(h, slots) : h
   let all = query.length == h.dim
-    ? scores(query, h.codes, h.scales, h.size)
-    : new Float64Array(h.size)
-  let owners = new Int32Array(h.size + fresh.size)
-  let sims = new Float64Array(h.size + fresh.size)
+    ? scores(query, codes, scales, size)
+    : new Float64Array(size)
+  let owners = new Int32Array(size + fresh.size)
+  let sims = new Float64Array(size + fresh.size)
   let count = 0
   let score = (owner: number, sim: number) => {
     if (owner == opts.without) return
     owners[count] = owner
     sims[count++] = sim
   }
-  for (let i = 0; i < h.size; i++) {
-    if (!fresh.has(h.ids[i])) score(h.ids[i], all[i])
+  for (let k = 0; k < size; k++) {
+    let owner = h.ids[slots ? slots[k] : k]
+    if (!fresh.has(owner)) score(owner, all[k])
   }
   let one = new Int8Array(h.dim), scale = new Float32Array(1)
   for (let [owner, vec] of fresh) {
+    if (admits && !admits.has(owner)) continue
     if (vec?.byteLength != h.dim * 4 || query.length != h.dim) continue
     scale[0] = code(floats(vec), one)
     score(owner, scores(query, one, scale, 1)[0])
@@ -677,17 +708,6 @@ export let ranked = (
   }
   let want = Math.max(RESCORE, opts.limit)
   let found: Near[] = []
-  let within = opts.within
-  // A screen that admits few is read whole first, and the ranking is only
-  // what it admits: asked of each candidate instead, it reads every row the
-  // candidate's test touches. A person's 7,228 earlier words among 316k
-  // vectors read whole in 87 ms, and asked of the 1,600 nearest took 0.6 s
-  // with the pages in memory and 7.9 s with them on disk.
-  let admits = within && few(db, within, owners.length)
-  if (admits) {
-    narrow(admits)
-    within = undefined
-  }
   for (let seen = 0, reach = want; found.length < want;) {
     let best = top(owners, sims, Math.min(reach, owners.length))
     if (best.length == seen) break
