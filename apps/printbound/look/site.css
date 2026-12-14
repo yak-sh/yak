@@ -113,7 +113,7 @@ a:hover {
   padding-inline: var(--pad);
 }
 
-/* The publisher's mark. The two leaves lift to meet the crescent. */
+/* PrintBound's book moth. */
 .Wordmark {
   display: inline-flex;
   flex-shrink: 0;
@@ -128,7 +128,7 @@ a:hover {
 .Wordmark_Mark {
   display: inline-flex;
 }
-.Wordmark_Mark svg {
+.Wordmark_Mark img {
   height: auto;
   overflow: visible;
 }
@@ -146,26 +146,12 @@ a:hover {
   letter-spacing: -.051em;
 }
 @media (prefers-reduced-motion:no-preference) {
-  .Wordmark .Leaves {
-    transform-origin: 36px 53px;
-    transition: transform .5s var(--ease);
+  .Wordmark_Mark img {
+    transition: transform .4s var(--ease), filter .4s ease;
   }
-  .Wordmark:is(:hover,:focus-visible) .Leaves {
-    transform: scale(1.06, 1.18);
-  }
-  .Wordmark:is(:hover,:focus-visible) :is(.North,.Dust) {
-    animation: lightUp .85s ease-in-out;
-    transform-box: fill-box;
-    transform-origin: center;
-  }
-  .Wordmark:is(:hover,:focus-visible) .Dust {
-    animation-delay: .13s;
-  }
-  @keyframes lightUp {
-    40% {
-      transform: translateY(-4px) scale(1.24);
-      filter: drop-shadow(0 0 4px #f9c358);
-    }
+  .Wordmark:is(:hover,:focus-visible) .Wordmark_Mark img {
+    transform: translateY(-3px) rotate(-5deg);
+    filter: drop-shadow(0 3px 6px #ffbe564d);
   }
 }
 
@@ -278,8 +264,8 @@ a:hover {
   .Wordmark {
     gap: .38rem;
   }
-  .Wordmark_Mark svg {
-    width: clamp(30px,9.7vw,43px);
+  .Wordmark_Mark img {
+    width: clamp(39px,12.8vw,54px);
   }
   .Wordmark_Text {
     font-size: clamp(1.19rem,5.85vw,1.6rem);
@@ -1079,3 +1065,4 @@ a:hover {
   gap: .5rem;
   font-size: var(--small);
 }
+
