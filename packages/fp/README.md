@@ -25,10 +25,11 @@ equal(tally('status')([{ status: 'open' }, { status: 'open' }]), { open: 2 })
 
 ## Exports
 
-| Export             | Provides                                                                                                                                                                                             |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/fp`         | All functions, `Fn` (a function of any shape), `Table` (see [Dispatch](#dispatch)), `Clock`, with `system` (see [Waits](#waits)), and `Kept`, `Hold` and `Scope` (see [Shared reads](#shared-reads)) |
-| `@yaks/fp/imports` | `importing`, `imported`, `watchImports`: observable module loading                                                                                                                                   |
+| Export              | Provides                                                                                                                                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/fp`          | All functions, `Fn` (a function of any shape), `Table` (see [Dispatch](#dispatch)), `Clock`, with `system` (see [Waits](#waits)), and `Kept`, `Hold` and `Scope` (see [Shared reads](#shared-reads)) |
+| `@yaks/fp/imports`  | `importing`, `imported`, `watchImports`: observable module loading                                                                                                                                   |
+| `@yaks/fp/progress` | `progress`: turn saved work markers and caller-provided messages into the status a person sees                                                                                                       |
 
 `@yaks/fp/imports` supplies the module-loading boundary: `importing(specifier)`
 notifies `watchImports(listener)` observers before delegating to the runtime,

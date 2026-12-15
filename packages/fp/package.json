@@ -4,10 +4,14 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
-    "./imports": "./imports.ts"
+    "./imports": "./imports.ts",
+    "./progress": "./progress.ts"
   },
   "runs": {
     ".": [
+      "browser"
+    ],
+    "./progress": [
       "browser"
     ]
   },

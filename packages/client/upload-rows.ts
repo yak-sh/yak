@@ -1,5 +1,5 @@
 import type { FileHash, Uploaded } from '@yaks/blob/browser'
-import { type Progress, progress } from '@yaks/effects/progress'
+import { type Progress, progress } from '@yaks/fp/progress'
 import type { Bundle, Eid } from '@yaks/graph'
 import type { PropSchema, VocabDoc } from '@yaks/vocab'
 

@@ -35,7 +35,6 @@
   "description": "Assembles a browser graph with server synchronization, reactive queries, and IndexedDB persistence for local components and retained server data.",
   "dependencies": {
     "@yaks/alias": "0.2.41",
-    "@yaks/effects": "0.2.41",
     "@yaks/fp": "0.2.41",
     "@yaks/graph": "0.2.41",
     "@yaks/match": "0.2.41",
