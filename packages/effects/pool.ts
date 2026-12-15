@@ -868,16 +868,33 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // The worker's wait between passes, which a wake cuts short.
   let nap: AbortController | undefined
   type Pass = { started: Promise<void>[]; more: boolean; progressed: boolean }
-  // In a single-owner store most alarm and deployment passes find an empty
-  // queue. The state index can answer that before planning eligibility for
-  // every handler or reading any of their fields.
-  let pendingHead = and(
-    eq(`${EFFECT}.state`, 'pending'),
-    window(1),
-    fields('entity.eid'),
-  )
-  let emptyQueue = async (g: Access): Promise<boolean> =>
-    !(await g.rows(pendingHead, { unordered: true })).length
+  // In a single-owner store most passes find no run but the ones this
+  // process has going: every alarm and deployment pass, and the last pass of
+  // each drain a commit nudges. The state index can answer that before
+  // planning eligibility for every handler or reading any of their fields.
+  // Nothing but a write to the pool's table owes another run, and a run
+  // ending here writes there, so while that table's token holds (@yaks/graph
+  // `revision`) and the same runs go on, the answer stands unread. Each
+  // graph's token is its own connection's.
+  let quiet = new WeakMap<Access, string>()
+  let emptyQueue = async (g: Access): Promise<boolean> => {
+    let live = [...running.keys()]
+    let token = await g.revision?.(EFFECT)
+    let key = token === undefined ? undefined : JSON.stringify([token, live])
+    if (key && quiet.get(g) === key) return true
+    let [other] = await g.rows(
+      and(
+        eq(`${EFFECT}.state`, 'pending'),
+        ...live.length ? [ne('entity.eid', list(...live))] : [],
+        window(1),
+        fields('entity.eid'),
+      ),
+      { unordered: true },
+    )
+    if (other || !key) quiet.delete(g)
+    else quiet.set(g, key)
+    return !other
+  }
 
   let due = async (g: Access, budget = page): Promise<Pass> => {
     let now = clock()

@@ -936,6 +936,7 @@ export let graph = (opts: Options): Graph => {
     in: (ns, reader) => views(ns, reader),
     extend: () => false,
     worn: (comp, prop) => storage.worn?.(comp, prop) ?? false,
+    revision: (comp) => storage.revision?.(comp),
     use: (plugin) => {
       plugins.push(plugin)
       reads.use(plugin)

@@ -410,6 +410,11 @@ export type Graph = {
   /** Whether a value of this property means its entity wears the
    * component (its storage's `worn`; no by default). */
   worn: (comp: string, prop: string) => boolean
+  /** A token that moves at least whenever a row of `comp` may have been
+   * added, changed or removed, or with every committed write where `comp` is
+   * left out ({@link Storage.revision}). Undefined where the storage keeps
+   * none: nothing can be known unchanged. */
+  revision: (comp?: string) => unknown | Promise<unknown>
   /** the adapter that stores the data */
   storage: Storage
   /** Detached reads of committed state, with whole component bundles and
@@ -542,6 +547,7 @@ export type GraphBranches = {
  * the bookkeeping it `book`s. */
 export type Access =
   & Pick<Graph, 'vocab' | 'read' | 'rows' | 'get' | 'outside' | 'book'>
+  & Partial<Pick<Graph, 'revision'>>
   & {
     /** Write data through the owning graph; local controls stay on Graph. */
     apply: (
@@ -2001,6 +2007,7 @@ export let graph = (opts: Options): Graph => {
       }
     },
     worn: (comp, prop) => storage.worn?.(comp, prop) ?? false,
+    revision: (comp) => storage.revision?.(comp),
     storage,
     get outside() {
       return transactionIn(committed, vocab, vocab)

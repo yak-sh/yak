@@ -388,8 +388,9 @@ export type Store = {
   branches?: Branches
   /** Matches evaluated against committed rows without a write transaction. */
   bindings?: Tx['bindings']
-  /** Current committed-data invalidation token, including external WAL writes. */
-  revision?: () => unknown
+  /** Current committed-data invalidation token, including external WAL
+   * writes; with `comp`, its table's (@yaks/graph `Storage.revision`). */
+  revision?: (comp?: string) => unknown
   /** The newest row of `comp`, which moves only when a row is added
    * (./watch.ts `newest`). */
   newest: (comp: string) => number
@@ -1618,7 +1619,14 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     checks: diagnostics(driver),
     migrations: migrations(driver),
     maintain: upkeep.work,
-    revision: () => revision(driver, 'data'),
+    // A component's own token is its table's: one this vocabulary keeps no
+    // table for answers the whole store's.
+    revision: (comp?: string) =>
+      revision(
+        driver,
+        'data',
+        comp != null && tables(vocab).includes(comp) ? comp : undefined,
+      ),
     newest: (comp: string) => newest(driver, vocab, comp),
     ...driver.watch
       ? {

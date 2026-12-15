@@ -126,7 +126,7 @@ export async function measure(
   // A lap's calls after sign-in, each named for the tool it calls.
   let app = 'notes'
   let calls: [Exclude<Operation, 'sign-in'>, Record<string, unknown>][] = [
-    ['app_new', { slug: app, title: 'Notes' }],
+    ['app_new', { slug: app, title: 'Notes', blank: true }],
     ['app_files', {
       app,
       op: 'write',

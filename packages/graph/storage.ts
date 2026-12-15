@@ -319,8 +319,11 @@ export type Storage = {
   reload?: (next: Vocab) => boolean
   /** A connection-local token invalidated by every committed data/schema
    * change, including other connections. Optional: read-result memoization
-   * must not survive a call when the store cannot prove this token. */
-  revision?: () => unknown | Promise<unknown>
+   * must not survive a call when the store cannot prove this token. With
+   * `comp`, one that moves at least whenever a row of that component may
+   * have been added, changed or removed: a store that cannot tell its
+   * components apart answers the whole token. */
+  revision?: (comp?: string) => unknown | Promise<unknown>
   /** A token that moves when an entity first wears `comp`, and not for any
    * other write: a watch for new rows of one component reads it rather than
    * {@link Storage.revision}, which every commit moves. Optional. */
@@ -403,7 +406,7 @@ export let lending = (
     read: (...args: Parameters<Storage['read']>) => by().read(...args),
     rows: (...args: Parameters<Storage['rows']>) => by().rows(...args),
     get: (...args: Parameters<Storage['get']>) => by().get(...args),
-    revision: () => by().revision?.(),
+    revision: (comp?: string) => by().revision?.(comp),
     ...read.newest ? { newest: (comp: string) => by().newest?.(comp) } : {},
     ...read.buried
       ? {

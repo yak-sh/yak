@@ -345,6 +345,7 @@ export let namespaceViews = (base: Graph): Graph['in'] => {
       },
       worn: (comp, prop) =>
         base.worn(into().comp(comp), into().prop(comp, prop)),
+      revision: (comp) => base.revision(comp && into().comp(comp)),
       address: (ids, kind, o) =>
         base.address(ids, kind && into().comp(kind), into().opts(o)),
       scope: (o) => out().opts(base.scope(into().opts(o)))!,

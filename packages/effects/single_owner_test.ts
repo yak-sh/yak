@@ -328,12 +328,13 @@ test('single owner live work and idle never renew claims or take presence duties
   await until(() => a.fx.running().some((r) => r.handler == 'post_note'))
   t = 1_000_000
   a.fx.wake()
-  // Wait for a pass, without sleeping: work's pending read marks the boundary.
-  let read = a.g.read
+  // Wait for a pass, without sleeping: its first look at the queue marks
+  // the boundary.
+  let rows = a.g.rows
   let passed = Promise.withResolvers<void>()
-  a.g.read = (...args) => {
+  a.g.rows = (...args) => {
     passed.resolve()
-    return read(...args)
+    return rows(...args)
   }
   await passed.promise
   signal.abort()

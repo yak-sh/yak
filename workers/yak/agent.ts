@@ -1115,6 +1115,7 @@ export let reaching = async (
     in: (ns, reader) => views(ns, reader),
     extend: () => false,
     worn: () => false,
+    revision: (comp) => storage.revision?.(comp),
     storage,
     outside: detached(storage),
     plugins,
