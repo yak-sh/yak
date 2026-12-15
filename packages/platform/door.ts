@@ -461,6 +461,14 @@ let SOMEONE = [
   'cookie',
 ]
 
+// Keep these classes coarse so the tracker never carries the authority itself.
+let admissionOf = (headers: Headers) => {
+  if (headers.has(BRANCH)) return 'draft'
+  if (headers.has('x-yak-kernel')) return 'kernel'
+  if (headers.has('x-yak-person')) return 'signed-in'
+  return SOMEONE.some((header) => headers.has(header)) ? 'scoped' : 'anonymous'
+}
+
 /// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe', { headers: { 'x-yak-release': '7' } }))?.url -> 'https://yaks.app/_kept/jeff%2Frecipes?q=.recipe&release=7&across='
 /// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe', { headers: { 'x-yak-person': 'p' } })) -> undefined
 /// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe&branch=1', { headers: { 'x-yak-branch': '2' } })) -> undefined
@@ -700,6 +708,7 @@ export let storeOf = (
           let tags = {
             request: `store ${path}`,
             store: name,
+            admission: admissionOf(req.headers),
             elapsed_ms: String(ms),
             headers_ms: headers == null ? undefined : String(headers),
           }
@@ -711,6 +720,7 @@ export let storeOf = (
             console.warn({
               message: STORE_TIMEOUT,
               occurrence: occurrence.entity.eid,
+              admission: tags.admission,
               elapsed_ms: tags.elapsed_ms,
               headers_ms: tags.headers_ms,
             })
@@ -762,6 +772,7 @@ export let storeOf = (
               {
                 request: `store ${path}`,
                 store: name,
+                admission: 'anonymous',
                 kept_age_ms: String(age),
               },
               { fault: STORE_KEPT, level: 'warning' },

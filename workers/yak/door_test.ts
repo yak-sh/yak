@@ -205,6 +205,7 @@ for (let headers of [false, true]) {
     assertEquals(logged.calls.map(({ args }) => args), [[{
       message: 'store graph timeout',
       occurrence: rows[0].entity.eid,
+      admission: 'anonymous',
       elapsed_ms: '10000',
       headers_ms: headers ? '200' : undefined,
     }]])
@@ -318,11 +319,14 @@ let pausing = async (headers: Record<string, string>) => {
     await time.advance(5_000)
     return await reading
   }, time)
-  let level = (row: Bundle) => (row.error as Comp | undefined)?.level
   return {
     status: answer.status,
     body: answer.ok ? await answer.json() : undefined,
-    levels: rows.filter((row) => row.error).map(level),
+    reports: rows.flatMap((row) => {
+      if (!row.error) return []
+      let { level, tags } = row.error as Comp
+      return [[level, (tags as Comp).admission]]
+    }),
   }
 }
 
@@ -330,11 +334,11 @@ test('a paused store answers a read anybody may make from its kept answer, with 
   assertEquals(await pausing({}), {
     status: 200,
     body: [{ title: 'Soup' }],
-    levels: ['warning'],
+    reports: [['warning', 'anonymous']],
   })
 })
 
 test("a paused store's signed-in read still waits out its deadline", async () => {
-  let { status, levels } = await pausing({ 'x-yak-person': 'ada' })
-  assertEquals([status, levels], [504, ['error']])
+  let { status, reports } = await pausing({ 'x-yak-person': 'ada' })
+  assertEquals([status, reports], [504, [['error', 'signed-in']]])
 })
