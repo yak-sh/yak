@@ -87,6 +87,26 @@ test('test selection names the declarations whose runtime code changed', async (
   equal(await named(before.replace('let b = 2', '')), { 'm.ts': ['b'] })
 })
 
+test('an edit to one named case keeps that case when its setup is unchanged', async () => {
+  let path = 'm_test.ts'
+  let setup = "import { test } from '@yaks/testing'\nlet fixture = 1"
+  let original = `${setup}\ntest('one', () => fixture)\ntest('two', () => 2)`
+  let after = original.replace('=> 2', '=> 3') + "\ntest('three', () => 4)"
+  let selected = async (text: string) =>
+    (await edits({
+      paths: [path],
+      at: 'HEAD',
+      run: () => Promise.resolve(original),
+      read: () => Promise.resolve(text),
+    }))[path].cases
+  equal(await selected(after), ['two', 'three'])
+  equal(await selected(after.replace('fixture = 1', 'fixture = 0')), undefined)
+  equal(
+    await selected(after.replace("\ntest('one', () => fixture)", '')),
+    undefined,
+  )
+})
+
 test('an import edit changes what says the names it binds', async () => {
   equal(await named(before.replace('./x.ts', './y.ts')), { 'm.ts': ['a'] })
   equal(await named(before.replace('{ x }', '{ y as x }')), { 'm.ts': ['a'] })

@@ -35,18 +35,19 @@ suite('sum', ({ it, equal }) => {
 ```
 
 From this repository, `deno task test` selects tests through the dependency
-graph and recorded reads. It keeps changed tests and their closest consumers,
-then uses what remains of the four-second budget for farther consumers. Main's
-CI runs every test the push reaches, with no budget (`--reached`). The closing
-line counts deferred files. It applies formatting to changed files, lints
-changed code, checks the public API of each changed package for slow types, and
-checks the types of the modules a change reaches, those changed, those importing
-one, and those of their package importing one however far, with their doc
-comment examples (`deno task check:types` alone); main CI checks every module
-after the push (`--all`). Paths and tags narrow a run while iterating; the
-finished change uses the no-path command to include its consumers. Tests run in
-process; page behavior uses linkedom, and terminal behavior uses @yaks/tui's
-`lay`. There are no browser tests or slow platform tier.
+graph and recorded reads. It keeps changed tests, down to individual cases where
+the file's setup is unchanged. Direct consumers get the larger share of the time
+budget, and farther consumers share the four-second budget. Main's CI runs every
+test the push reaches, with no budget (`--reached`). The closing line counts
+deferred files. It applies formatting to changed files, lints changed code,
+checks the public API of each changed package for slow types, and checks the
+types of the modules a change reaches, those changed, those importing one, and
+those of their package importing one however far, with their doc comment
+examples (`deno task check:types` alone); main CI checks every module after the
+push (`--all`). Paths and tags narrow a run while iterating; the finished change
+uses the no-path command to include its consumers. Tests run in process; page
+behavior uses linkedom, and terminal behavior uses @yaks/tui's `lay`. There are
+no browser tests or slow platform tier.
 
 ## Exports
 

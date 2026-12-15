@@ -121,7 +121,8 @@ let ranked = (
  * file or listing `SET` or more files read (`readers`), ranks nearest instead.
  * A test module kept only for naming edited code runs just the tests saying
  * it (`cases`, ./names.ts), where it can tell them apart.
- * Nearby and named consumers compete for the remaining time by expected cost.
+ * Given a consumer budget, direct consumers share it once changed files
+ * have been selected. Nearby consumers share the smaller optional budget.
  * A change to shared runtime dependencies also keeps a sample of their files.
  * A narrowed run with no `budget` (main's CI) keeps every file it reaches.
  * Given each path's package
@@ -143,9 +144,11 @@ export let choose = async (
     changed,
     listed = changed,
     budget,
+    consumerBudget,
     cost = () => 0,
     owner,
     edits,
+    changedCases = {},
     source = text,
     inspect = survey,
     parsed,
@@ -163,9 +166,11 @@ export let choose = async (
      * listing. */
     listed?: string[]
     budget?: number
+    consumerBudget?: number
     cost?: (file: string) => number
     owner?: (path: string) => string | undefined
     edits?: Record<string, string[]>
+    changedCases?: Record<string, string[]>
     source?: (path: string) => string | undefined
     inspect?: (paths: string[]) => Promise<Survey | undefined>
     parsed?: ReadonlyMap<string, Examples>
@@ -277,42 +282,67 @@ export let choose = async (
         }
       // A module edited only inside its declarations reaches the tests
       // naming them (`named`); any other change reaches every importer.
-      let direct = s.distance(
-        changed.filter((p) => !edits?.[p] || edits[p].includes('*')),
+      let wideEdits = changed.filter((p) =>
+        !edits?.[p] || edits[p].includes('*')
       )
+      let direct = s.distance(wideEdits)
+      let directSources = s.distance(wideEdits.filter((p) => !tested(p)))
       let dependency = s.distance(changed)
       let far = s.distance(changed, owner)
       let touched = new Set(changed)
       let count = readers(read)
       let directories = new Set((listed ?? []).map((file) => dirname(file)))
       let whole = (f: string) =>
-        touched.has(f) || direct(root(f)) <= 1 ||
+        (touched.has(f) ? directSources : direct)(root(f)) <= 1 ||
         reads(f)?.some((p, _, all) =>
           count(p) < SET &&
           (dependency(p) == 0 && alone(all, p) || directories.has(p))
         )
-      let required = new Set(
-        candidates.filter((f) => named.get(f) == 0 || whole(f)),
-      )
-      // A test module kept only for naming edited code runs the tests that
-      // say it, where it can tell them apart.
-      for (let f of required) {
-        if (named.get(f) != 0 || !tested(f) || whole(f)) continue
-        let said = cases(source(f) ?? '', words.get(f) ?? [])
-        if (said) some.set(f, said)
-      }
       let rank = (f: string) =>
         named.has(f) ? -1 / (1 + named.get(f)!) : (reads(f) ?? []).reduce(
           (nearest, path) => Math.min(nearest, dependency(path)),
           Math.min(far(f), far(root(f))),
         )
-      let left = budget
-      for (let f of required) {
-        if (!await unpassed(f)) continue
+      let use = (f: string) => {
         kept.add(f)
-        left -= cost(f)
+        if (!tested(f) || whole(f)) return
+        let edited = changedCases[f]
+        let namedCases = named.get(f) == 0
+          ? cases(source(f) ?? '', words.get(f) ?? [])
+          : undefined
+        // Unknown setup or uses of changed code need the whole file.
+        if (touched.has(f) && !edited || named.get(f) == 0 && !namedCases) {
+          return
+        }
+        let selected = [...new Set([...(edited ?? []), ...(namedCases ?? [])])]
+        if (selected.length) some.set(f, selected)
       }
-      let rest = candidates.filter((f) => !required.has(f))
+      let own = candidates.filter((f) => touched.has(f))
+      let consumers = candidates.filter((f) =>
+        !touched.has(f) && (named.get(f) == 0 || whole(f))
+      )
+      let run = new Set([...own, ...consumers])
+      let spent = 0
+      for (let f of own) {
+        if (!await unpassed(f)) continue
+        use(f)
+        spent += cost(f)
+      }
+      let remaining = consumerBudget == undefined
+        ? Infinity
+        : Math.max(budget, consumerBudget - spent)
+      for (let file of ranked(consumers, rank, cost)) {
+        if (!await unpassed(file.path)) continue
+        if (file.cost > remaining) {
+          beyond++
+          continue
+        }
+        use(file.path)
+        remaining -= file.cost
+        spent += file.cost
+      }
+      let left = budget - spent
+      let rest = candidates.filter((f) => !run.has(f))
       let sharedChanges = new Set(
         kinds.filter((k) =>
           s.reaches(also(k), changed, false, true) ||

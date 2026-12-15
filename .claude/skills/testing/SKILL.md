@@ -44,16 +44,14 @@ ability to see the platform_" (15ce9bf9). He would rather recover than gate
 breaks live, and a failure is fixed forward.
 
 Run `deno task test` without paths on your finished change, then land with
-`yak land`. Changed tests and examples, tests importing an edited
-declaration (directly or through a re-export), and direct consumers of a
-changed file whose edit reaches beyond its declarations (an import, a
-top-level statement, a non-code file) stay in the run even when they exceed
-the test budget. A test file kept only for importing an edited declaration
-runs just its cases that say it, directly or through the file's own helpers.
-An edit inside one function of a shared fixture keeps the
-tests naming it, and its other importers compete for the budget. Farther
-consumers share the remaining budget, with declaration matches and changed packages
-first. The command also checks the changed files. A package-only run can miss
+`yak land`. Changed tests and examples always enter selection. When a test
+file's setup stays the same, the run can select individual added or edited
+cases along with cases naming changed source. Direct consumers get the next
+share of the budget, including tests naming edited declarations through
+re-exports and tests reading a changed fixture. On a broad change those
+consumers can fill the remaining time. Farther consumers share a smaller
+budget, with declaration matches and changed packages first. The command
+also checks the changed files. A package-only run can miss
 a consumer outside that package. Main's CI runs every test the push
 reaches after the push, with no budget (`deno task test --reached`), and the
 closing line counts the consumers left to it. There is no
@@ -172,11 +170,12 @@ Cached passing dependencies can narrow execution further.
 On the box a run goes to yak-run-1, a GCE VM (the clone's `git config
 yak.machine`, bin/elsewhere.ts): your checkout as it stands is copied there, the
 run's output streams back, and its exit code is yours. Changed files are still
-formatted in your checkout. Scoped runs use the VM's measured memory headroom.
+formatted in your checkout. Runs use the runner slice's measured memory
+headroom and reserve room for recent starts.
 A scoped run can reuse one warm worktree under a lock held for the command's
 lifetime. A concurrent run gets its own worktree immediately. Each checkout
-has its own Deno compiler caches and shares dependency downloads. Full runs
-also reserve room for recent starts. Where the VM cannot be reached the run goes on
+has its own Deno compiler caches and shares dependency downloads. Where the
+VM cannot be reached the run goes on
 here, having said why. `YAK_MACHINE= deno task test` runs here on purpose.
 A run here takes the box's one local check slot, and one waiting for it says
 which process holds it. While the run works on the VM your own process sits

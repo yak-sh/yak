@@ -110,6 +110,24 @@ test('a direct test still runs when its estimated cost exceeds the entire budget
   equal(selected.beyond, 1)
 })
 
+test('a broad change keeps its edited tests and leaves excess direct consumers to CI', async () => {
+  let files = ['own_test.ts', 'direct_test.ts', 'expensive_test.ts']
+  let s = await importing(files)
+  let selected = (budget?: number) =>
+    choose(files, {
+      changed: ['a.ts', 'own_test.ts'],
+      all: true,
+      budget,
+      consumerBudget: 3,
+      cost: (f) => f == 'expensive_test.ts' ? 3 : 1,
+      inspect: () => Promise.resolve(s),
+    })
+  let local = await selected(1)
+  equal(local.run, files.slice(0, 2))
+  equal(local.beyond, 1)
+  equal((await selected()).run, files)
+})
+
 test('a test loading the change through a whole platform stays with the full suite', async () => {
   let url = (file: string) => new URL(file, `file://${Deno.cwd()}/`).href
   let module = (file: string, links: string[] = []) => ({
@@ -358,6 +376,28 @@ test('a file kept only for naming edited code runs the tests that say it', async
   })
   equal(run, files)
   equal(Object.fromEntries(cases), { 'page_test.ts': ['shows the page'] })
+})
+
+test('an edited test runs its changed cases and its cases naming changed source', async () => {
+  let files = ['page_test.ts']
+  let s = await importing(files)
+  let selected = await choose(files, {
+    changed: ['a.ts', 'page_test.ts'],
+    all: true,
+    budget: 0,
+    edits: { 'a.ts': ['render'] },
+    changedCases: { 'page_test.ts': ['edited'] },
+    source: () =>
+      [
+        "import { render } from './a.ts'",
+        "test('source changed', () => render())",
+        "test('edited', () => 1)",
+        "test('unaffected', () => 2)",
+      ].join('\n'),
+    inspect: () => Promise.resolve(s),
+  })
+  equal(selected.run, files)
+  equal(selected.cases.get(files[0]), ['edited', 'source changed'])
 })
 
 test('an edit inside one declaration of a shared module keeps only the direct tests naming it', async () => {

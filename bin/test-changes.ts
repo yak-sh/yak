@@ -67,14 +67,16 @@ export let edits = async (
     paths?: string[]
     read?: (path: string) => Promise<string>
   } = {},
-): Promise<Record<string, { names: string[]; bodies: boolean }>> => {
+): Promise<
+  Record<string, { names: string[]; bodies: boolean; cases?: string[] }>
+> => {
   let from = at ?? await base(run)
   let modules = (paths ?? await changes({ run, at: from })).filter((path) =>
     path == 'workers/yak/wrangler.toml' ||
-    /\.[mc]?[jt]sx?$/.test(path) && !tested(path)
+    /\.[mc]?[jt]sx?$/.test(path)
   )
   if (!modules.length) return {}
-  let { compared } = await import('./test-edits.ts')
+  let { changedCases, compared } = await import('./test-edits.ts')
   return Object.fromEntries(
     await Promise.all(modules.map(async (path) => {
       let [before, after] = await Promise.all([
@@ -83,7 +85,15 @@ export let edits = async (
       ])
       return [
         path,
-        before == undefined || after == undefined
+        tested(path)
+          ? {
+            names: ['*'],
+            bodies: false,
+            cases: before != undefined && after != undefined
+              ? changedCases(path, before, after)
+              : undefined,
+          }
+          : before == undefined || after == undefined
           ? { names: ['*'], bodies: false }
           : path.endsWith('.toml')
           ? { names: await configEdits(before, after), bodies: false }

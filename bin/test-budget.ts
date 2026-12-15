@@ -319,7 +319,7 @@ let seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`
 /// closing(1, { deno: { wall: 9, tests: [{ file: 'a', name: 'x', ms: 1, ok: false }] } }, 2)
 ///   -> 'FAILED | 0 passed | 1 failed: x (a) | 2 over budget'
 /// closing(0, {}, 0, 1000, 0, 4)
-///   -> 'ok | 0 passed | 0 failed | 4 farther consumers left to CI | 0 over budget (1.0s)'
+///   -> 'ok | 0 passed | 0 failed | 4 consumers left to CI | 0 over budget (1.0s)'
 /**
  * The run in one line: its verdict by its exit code, the tests that passed
  * and failed on every platform, the first few failures by name, those
@@ -353,7 +353,7 @@ export let closing = (
       failed ? `${failed} failed: ${named}` : '0 failed',
       ...sum('ignored') ? [`${sum('ignored')} ignored`] : [],
       ...unchanged ? [`${unchanged} unchanged since they passed`] : [],
-      ...beyond ? [`${beyond} farther consumers left to CI`] : [],
+      ...beyond ? [`${beyond} consumers left to CI`] : [],
       `${flagged} over budget`,
     ].join(' | ')
   }${ms == null ? '' : ` (${seconds(ms)})`}`

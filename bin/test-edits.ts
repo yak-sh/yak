@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import { importing } from '@yaks/testing/deps'
+import { isDeepStrictEqual } from 'node:util'
 
 // A statement is a declaration (`names`), an import binding names (`binds`),
 // or other top-level code.
@@ -147,4 +148,42 @@ export let compared = (path: string, was: string, now: string) => {
       JSON.stringify(outsideBodies(before)) ==
         JSON.stringify(outsideBodies(after)),
   }
+}
+
+let testCall = (statement: ts.Statement, file: ts.SourceFile) => {
+  if (!ts.isExpressionStatement(statement)) return
+  let call = statement.expression
+  if (!ts.isCallExpression(call)) return
+  let callee = call.expression.getText(file)
+  let [name] = call.arguments
+  if (
+    (callee == 'test' || callee == 'Deno.test') &&
+    name && ts.isStringLiteralLike(name)
+  ) return name.text
+}
+
+let testFile = (path: string, text: string) => {
+  let file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest)
+  let setup: string[] = []
+  let tests = new Map<string, string>()
+  for (let statement of file.statements) {
+    let name = testCall(statement, file)
+    if (name == undefined) setup.push(statement.getText(file))
+    else if (tests.has(name)) return
+    else tests.set(name, statement.getText(file))
+  }
+  return { setup, tests }
+}
+
+/** Changed and added named cases when the file's setup and existing case
+ * order still match. An ambiguous or removed case calls for the whole file. */
+export let changedCases = (path: string, before: string, after: string) => {
+  let was = testFile(path, before), now = testFile(path, after)
+  if (!was || !now || !isDeepStrictEqual(was.setup, now.setup)) return
+  let existing = [...now.tests.keys()].filter((name) => was.tests.has(name))
+  if (!isDeepStrictEqual([...was.tests.keys()], existing)) return
+  let changed = [...now.tests].filter(([name, text]) =>
+    was.tests.get(name) != text
+  ).map(([name]) => name)
+  return changed.length ? changed : undefined
 }

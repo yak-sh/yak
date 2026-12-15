@@ -3,16 +3,15 @@
 // caller to run it here.
 import { equal, ok, test, throws } from '@yaks/testing'
 import { localConnector } from '@yaks/machine/connectors'
-import { NEED } from '@yaks/machine/room'
+import { NEED, roomOf } from '@yaks/machine/room'
 import {
+  admit,
   elsewhere,
   type Git,
   git,
-  hasRoom,
   machine,
   prepare,
   readAgain,
-  ROOM,
   scoped,
   stage,
   work,
@@ -116,6 +115,10 @@ test('a scoped run reuses its checkout with a fresh patch and no leftover files'
   equal(await Deno.readTextFile(first + '/dependencies.log'), 'installed\n')
   await put(warm + '/leftover.txt', 'scratch')
   await put(`${home}/scoped-run/deno/compiled`, 'warm cache')
+  let runtime = `${warm}/.cache/deno-test-no-lazy-source-positions-gc`
+  await Deno.mkdir(runtime, { recursive: true })
+  await put(`${runtime}/v8_code_cache_v2`, 'runtime cache')
+  await put(`${warm}/.cache/leftover.txt`, 'unrelated cache')
 
   await machineHere.execute(stage('scoped-2', new Uint8Array()))
   let reused = (await machineHere.execute(scoped('scoped-2', from, 'pwd')))
@@ -126,7 +129,9 @@ test('a scoped run reuses its checkout with a fresh patch and no leftover files'
     await Deno.readTextFile(`${home}/scoped-run/deno/compiled`),
     'warm cache',
   )
+  equal(await Deno.readTextFile(`${runtime}/v8_code_cache_v2`), 'runtime cache')
   await throws(() => Deno.stat(reused + '/leftover.txt'))
+  await throws(() => Deno.stat(reused + '/.cache/leftover.txt'))
   await throws(() => Deno.stat(reused + '/untracked.bin'))
 })
 
@@ -155,18 +160,37 @@ test('YAK_MACHINE names the machine, even as here, before the clone does', async
   equal(await machine(config(), env()), undefined)
 })
 
-test('scoped work can start beside recent runs while measured memory has room', async () => {
-  let counts = (runs: number, pressure = 0) => ({
-    execute: (script: string) => {
-      let memory = Math.floor(runs * NEED.memory / 1024)
-      let reading = `MemAvailable: ${memory} kB\nsome avg10=${pressure}\n`
-      return Promise.resolve(reading + (script == ROOM ? '2\n' : ''))
-    },
-  })
-  equal(await hasRoom(counts(2.25), true), false)
-  equal(await hasRoom(counts(2.25), false), true)
-  equal(await hasRoom(counts(0.75), false), false)
-  equal(await hasRoom(counts(2.25, NEED.pressure), false), false)
+let withRoom =
+  (runs: number): NonNullable<Parameters<typeof admit>[2]> =>
+  async (transport) =>
+    roomOf(
+      await transport.execute(
+        `printf '%s\\n' 'MemAvailable: 99999999 kB' 'some avg10=0.00' 'SliceMemory: ${
+          Math.floor(runs * NEED.memory)
+        }'`,
+      ),
+    )
+
+test('a runner waits when the slice is short of room even if the host is free', async () => {
+  equal(await admit(machineHere, 'slice', withRoom(0.75)), false)
+  equal(await admit(machineHere, 'slice', withRoom(1.25)), true)
+  await Deno.remove(`${home}/runs/slice/reserved`)
+})
+
+test('concurrent runs reserve their startup room and abandoned claims expire', async () => {
+  let ids = ['start-1', 'start-2', 'start-3']
+  let results = await Promise.all(
+    ids.map((id) => admit(machineHere, id, withRoom(2.25))),
+  )
+  equal(results.filter(Boolean).length, 2)
+  equal(await admit(machineHere, 'later', withRoom(2.25)), false)
+  let expired = new Date(Date.now() - NEED.settle - 5_000)
+  await Promise.all(
+    ids.filter((_, i) => results[i]).map((id) =>
+      Deno.utime(`${home}/runs/${id}/reserved`, expired, expired)
+    ),
+  )
+  equal(await admit(machineHere, 'later', withRoom(2.25)), true)
 })
 
 test('a remote run receipt can be read after a dropped connection', async () => {
@@ -183,8 +207,10 @@ test('a remote run receipt can be read after a dropped connection', async () => 
 // machine has room, whatever this one has.
 let roomy = {
   execute: (script: string) =>
-    script == ROOM
-      ? Promise.resolve('MemAvailable: 99999999 kB\nsome avg10=0.00\n0\n')
+    script.includes("printf 'Reserved: ")
+      ? Promise.resolve(
+        'MemAvailable: 99999999 kB\nsome avg10=0.00\nReserved: 0\n',
+      )
       : machineHere.execute(script),
 }
 let fallback = async (connect: () => Promise<typeof roomy>) => {

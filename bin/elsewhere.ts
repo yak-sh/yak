@@ -14,8 +14,8 @@
 // run that grows past its cap is the one ended. What it prints comes back as
 // it prints it, and its exit code is the caller's.
 //
-// A run waits for the machine's measured headroom (@yaks/machine/room).
-// Full runs also reserve room for workloads that have only just started.
+// A run waits for its slice's measured headroom (@yaks/machine/room) and
+// reserves room while its workload is still growing.
 //
 // A run goes elsewhere when it can, and that is never why it fails: with no
 // machine named, or one that cannot be reached or cannot take the change, the
@@ -32,11 +32,12 @@ import {
   sshConnector,
 } from '@yaks/machine/connectors'
 import { executionWorkspace } from '@yaks/machine/execution'
-import { fits, NEED, room, roomOf, SCRIPT } from '@yaks/machine/room'
+import { fits, NEED, room } from '@yaks/machine/room'
 import { sleep } from '@yaks/fp'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
+import { applicationSlice } from '@yaks/process/isolate'
 import { processDoc } from '@yaks/process/vocab'
 
 /** Git's answer to `args` with `env` beside this process's, as bytes. */
@@ -156,7 +157,7 @@ cd "$tree"
 if test "$reuse" = 1; then
   previous=$(git write-tree)
   git checkout -q --force --detach ${quote(from)}
-  git clean -q -ffdx -e node_modules
+  git clean -q -ffdx -e node_modules -e '/.cache/deno-test-*/'
 fi
 if test -s "$run/work.diff"; then git apply --index --binary "$run/work.diff"; fi
 if test "$reuse" = 1 &&
@@ -222,31 +223,44 @@ export let command = (argv: string[], env: Record<string, string> = {}) =>
     ...argv.map(quote),
   ].join(' ')
 
-/**
- * The control script reading a machine's room (@yaks/machine/room), and last
- * how many runs began there within a run's settling time. Those have not
- * grown yet, so the machine's reading does not count them: they are what a
- * run arriving with others in a burst sees held.
- */
-export let ROOM = `${SCRIPT}
-find "$HOME/runs" -mindepth 1 -maxdepth 1 -type d ! -name .scoped -newermt "@$(($(date +%s) - ${
-  NEED.settle / 1000
-}))" 2>/dev/null | wc -l`
+// Sample headroom and claim it under the same lock, so simultaneous starts
+// see each other's reservations even before their memory use grows. An
+// abandoned reservation expires after the same settling time as a live one.
+let reserve = (id: string, reading: string) =>
+  `set -eu
+${place(id)}
+mkdir -p -- "$run"
+exec 9>"$HOME/runs/.admission.lock"
+flock 9
+(
+${reading}
+)
+held=$(find "$HOME/runs" -mindepth 2 -maxdepth 2 -name reserved ! -path "$run/reserved" -newermt "@$(($(date +%s) - ${
+    NEED.settle / 1000
+  }))" -printf . | wc -c)
+touch "$run/reserved"
+printf 'Reserved: %s\\n' "$held"`
 
-/// import { NEED } from '@yaks/machine/room'
-/// let reading = (recent: number, pressure = 0) =>
-///   `MemAvailable: ${Math.floor(2.25 * NEED.memory / 1024)} kB\nsome avg10=${pressure}\n${recent}\n`
-/// roomy(reading(1)) -> true
-/// roomy(reading(2)) -> false
-/// roomy(reading(0, NEED.pressure)) -> false
-/** Whether one more run fits, from what {@link ROOM} printed. */
-export let roomy = (out: string) =>
-  fits(roomOf(out), NEED, Number(out.trim().split('\n').at(-1)))
-
-/** Scoped work uses the machine's measured headroom. Full runs can grow for
- * minutes, so their admission still accounts for recently started runs. */
-export let hasRoom = async (transport: ComputerTransport, whole: boolean) =>
-  whole ? roomy(await transport.execute(ROOM)) : fits(await room(transport))
+/** Claim room in the managed slice, releasing the claim if it does not fit. */
+export let admit = async (
+  transport: ComputerTransport,
+  id: string,
+  read = room,
+): Promise<boolean> => {
+  let held = 0
+  let measured = await read({
+    execute: async (script) => {
+      let out = await transport.execute(reserve(id, script))
+      let last = out.lastIndexOf('\nReserved: ')
+      if (last < 0) throw new Error('Runner reservation count is missing')
+      held = Number(out.slice(last + '\nReserved: '.length))
+      return out.slice(0, last + 1)
+    },
+  }, applicationSlice)
+  if (fits(measured, NEED, held)) return true
+  await transport.execute(`${place(id)}\nrm -f -- "$run/reserved"`)
+  return false
+}
 
 /** Reconnect a status or output read. Reads can be replayed without starting
  * another run or advancing the output offset. */
@@ -285,7 +299,7 @@ export type Options = {
   env?: Record<string, string>
   /** the command's systemd scope properties, such as `MemoryMax=6G` */
   limits?: string[]
-  /** Whether to reserve headroom for other starts that are still growing. */
+  /** Whether to prepare a dedicated checkout for the whole repository. */
   whole?: boolean
   run?: Git
   connect?: (address: string) => Promise<ComputerTransport>
@@ -338,7 +352,7 @@ export let elsewhere = async (
     // A run waits for room there, as an agent waits for room here: the
     // machine slows down rather than falls over.
     let interval = whole ? 5_000 : 500
-    for (let n = 0; !await hasRoom(transport, whole); n++) {
+    for (let n = 0; !await admit(transport, id); n++) {
       if (n * interval % 60_000 == 0) {
         say(`elsewhere: ${address} has no room yet; waiting`)
       }

@@ -3,10 +3,9 @@
 // selects tests reached by branch and working changes. Changed tests, tests
 // naming edited code, direct consumers of other changes, tests that read a
 // changed file for itself, and tests listing a directory the change adds to or
-// removes from stay in the run. Nearby consumers, those reading a changed file
-// among a set (a bundle, the kit's stylesheets) first, share the rest of the
-// budget. Main's CI runs with `--reached`: every test the
-// push reaches, with no budget, so a farther consumer left out here runs there.
+// removes from get priority. A broad change spends its consumer budget on
+// the nearest of them. Main's CI runs with `--reached`: every test the
+// push reaches, with no budget, so a consumer left out here runs there.
 // Cached passes leave out tests already passed unchanged.
 // Paths narrow an explicit run.
 
@@ -437,10 +436,11 @@ export let RUNS = [
   rel(new URL('../workers/yak/runtime-resolve.ts', import.meta.url)),
 ]
 
-/** The test time available after checkout setup, selection and startup,
- * in milliseconds, including test loading. Required files can exceed this
- * budget. The rest of the change's consumers run in main's CI. */
+/** Time for nearby consumers, in milliseconds including test loading. */
 export let SECONDS = 4_000
+// A change keeps its own tests. Direct consumers use the rest of this time,
+// with at least SECONDS available even when the edited tests cost more.
+let CONSUMER_MS = 42_000
 
 /// expected({ 'a_test.ts': { x: 100, y: 5 } })('a_test.ts') -> 125
 /// expected({})('a_test.ts') -> 20
@@ -502,11 +502,14 @@ export let chosen = async (
   edited?: Record<string, string[]>,
   reached = false,
   entries?: string[],
+  changedCases?: Record<string, string[]>,
 ) =>
   await choose(files, {
     edits: edited,
     listed: entries,
     budget: reached ? undefined : SECONDS,
+    consumerBudget: changedCases == undefined ? undefined : CONSUMER_MS,
+    changedCases,
     cost: expected((await budget()).tests, took()),
     all,
     changed,
@@ -636,6 +639,13 @@ export let prepare = async (
     let declarations = compared && Object.fromEntries(
       Object.entries(compared).map(([path, { names }]) => [path, names]),
     )
+    let changedCases = !paths.length && !all && !reached
+      ? Object.fromEntries(
+        Object.entries(compared ?? {}).flatMap(([path, { cases }]) =>
+          cases ? [[path, cases]] : []
+        ),
+      )
+      : undefined
     let runtimeChanges = changed?.filter((path) =>
       !path.endsWith('.toml') || declarations?.[path]?.length !== 0
     )
@@ -650,6 +660,7 @@ export let prepare = async (
       declarations,
       reached,
       entries,
+      changedCases,
     )
     if (!inspected) snapshot.resolve(undefined)
     return { flags, paths, tags, files, keys, run, beyond, cases, ok }
