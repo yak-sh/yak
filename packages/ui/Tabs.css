@@ -34,21 +34,13 @@
   gap: 3px;
   overflow-wrap: normal;
 }
-@media (hover: hover) and (pointer: fine) {
-  .Tabs_Tab:hover:not(:active, :disabled, .Tabs-page > .Tabs_Tab-on) {
-    --press-tint: var(--hover);
-  }
-}
-.Tabs_Tab:active:not(:disabled, .Tabs-page > .Tabs_Tab-on) {
-  --press-tint: var(--pressed);
-}
-.Tabs_Tab-hover {
-  --press-tint: var(--hover);
-}
-.Tabs_Tab-on,
+:where(:not(.Tabs-page)) > .Tabs_Tab-on,
 .Tabs_Input:checked ~ .Tabs_Tab {
   color: var(--text);
   background-color: var(--soft);
+}
+.Tabs_Tab-on,
+.Tabs_Input:checked ~ .Tabs_Tab {
   border-color: var(--border2);
 }
 /* Raised like a superscript; the shift is paint only, so the line keeps

@@ -251,6 +251,8 @@ What moves:
   on the resting control so its colour, edge and shadow blend through a click
   into selection. Over a textured face, keep one gradient and change its
   `--press-tint` between `--hover` and `--pressed`. Swapping gradients flickers.
+- Page tabs and sidebar entries share `navigationTab` for selection, hover and
+  press feedback. Keep link colors and underlines off tabs even with an `href`.
 - Use the inset `Surface.Well` for text inputs and textareas. Focus draws a ring
   outside the well so its inner shadow stays visible. Selects and menu buttons
   share the raised `Surface.Press` with other buttons.

@@ -22,15 +22,28 @@
  */
 
 import type { Sheet } from './sheet.ts'
-import { createElement as h } from 'react'
-import { block, type Part } from './el.ts'
+import { createContext, createElement as h, useContext } from 'react'
+import { navigationTab } from './Surface.ts'
+import { block, type Part, type Props } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 
-/** A row of tabs. */
-export let Tabs: Part & Record<'Tab' | 'Badge', Part> = block('div', 'Tabs', {
-  Tab: 'button',
-  Badge: 'span',
-})
+let Row = block('div', 'Tabs', { Tab: 'button', Badge: 'span' })
+let PageTab = navigationTab(Row.Tab)
+let Face = createContext(Row.Tab)
+
+/** A row of tabs. Only page navigation needs a selection behind each tab. */
+export let Tabs: Part & Record<'Tab' | 'Badge', Part> = Object.assign(
+  (props: Props) =>
+    h(
+      Face.Provider,
+      { value: [props.mod].flat().includes('page') ? PageTab : Row.Tab },
+      h(Row, props),
+    ),
+  {
+    Tab: (props: Props) => h(useContext(Face), props),
+    Badge: Row.Badge,
+  },
+)
 
 /** Tabs holding their panels: the same block on a form's elements, the row
  * a fieldset, each tab the label of its radio. */

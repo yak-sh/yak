@@ -40,9 +40,7 @@
   padding: .45rem .6rem;
   border-color: transparent;
   background: transparent;
-  color: var(--text);
   font: inherit;
-  font-weight: 700;
   text-align: left;
 }
 /* Only a link or button is pressed; a row drawn as a link holds its own
@@ -53,12 +51,12 @@
 .SideNav_Link-on {
   z-index: 1;
 }
-.SideNav_Light {
+.SideNav_Link > .Surface_Selection {
   --tab-panel: var(--nav-panel);
   --tab-gap: 2px calc(-1.5 * var(--room)) 2px calc(100% - 1.5 * var(--room));
   border-radius: var(--radius) var(--nav-tip) var(--nav-tip) var(--radius);
 }
-.SideNav_Light::after {
+.SideNav_Link > .Surface_Selection::after {
   border-right-width: var(--nav-shut);
   border-radius: inherit;
 }
@@ -89,7 +87,7 @@
   }
 }
 @media (min-width: 701px) {
-  .SideNav_Edge .SideNav:not(.SideNav-rail) .SideNav_Light {
+  .SideNav_Edge .SideNav:not(.SideNav-rail) .SideNav_Link > .Surface_Selection {
     right: calc(-1 * (var(--nav-inset, 0px) + var(--nav-gap, 0px)));
   }
   .SideNav-rail {

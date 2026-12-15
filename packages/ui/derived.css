@@ -52,7 +52,7 @@
 :where(button, input:is([type='button'], [type='submit'], [type='reset']), select, a[href], summary, [role='link'][data-href], [role='button'], [role='tab'], [role='menuitem'], [role='option']) {
   transition: var(--press-transition);
 }
-:where(a[href], [role='link'][data-href]) {
+:where(a[href], [role='link'][data-href]):where(:not(.Tabs_Tab, .SideNav_Link, [role='tab'])) {
   color: var(--link);
   text-decoration-thickness: var(--link-underline, auto);
 

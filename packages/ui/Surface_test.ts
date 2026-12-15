@@ -4,6 +4,8 @@ import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { block } from './el.ts'
+import { SideNav } from './SideNav.ts'
+import { Tabs } from './Tabs.ts'
 import { Surface } from './Surface.ts'
 import { sheet, sheets } from './kit.ts'
 import { linen } from './linen.ts'
@@ -89,10 +91,7 @@ test('a component absent from the skin inherits its surface paint in a subset ki
 
 // Linkedom has no pointer. Match the emitted state selectors against a
 // button carrying the corresponding attributes, including nested rules.
-test('a press replaces hover until release and leaves unavailable actions alone', () => {
-  let action = document.querySelector('.Receipt_Action')!.cloneNode(
-    false,
-  ) as HTMLElement
+let statePaint = (action: Element, property: string) => {
   let paints = (
     state: 'hover' | 'active',
     list = cssRules,
@@ -111,9 +110,17 @@ test('a press replaces hover until release and leaves unavailable actions alone'
         return true
       }
       return selector.includes(':' + state) && !selector.includes('::') &&
-        !!style.getPropertyValue('background') &&
+        !!style.getPropertyValue(property) &&
         action.matches(selector.replace(/:(hover|active|disabled)\b/g, '[$1]'))
     })
+  return paints
+}
+
+test('a press replaces hover until release and leaves unavailable actions alone', () => {
+  let action = document.querySelector('.Receipt_Action')!.cloneNode(
+    false,
+  ) as HTMLElement
+  let paints = statePaint(action, 'background')
   action.setAttribute('hover', '')
   assert(paints('hover'))
   action.setAttribute('active', '')
@@ -128,5 +135,30 @@ test('a press replaces hover until release and leaves unavailable actions alone'
     assert(!paints('active'))
     action.removeAttribute('active')
     action.removeAttribute(attr)
+  }
+})
+
+test('navigation tabs brighten and press without the link underline', () => {
+  let link = { href: '/archive' }
+  let { document } = parseHTML(renderToString(
+    h(
+      'div',
+      {},
+      h('a', link, 'Archive'),
+      h(SideNav.Link, link, 'Archive'),
+      h(Tabs, { mod: 'page' }, h(Tabs.Tab, link, 'Archive')),
+    ),
+  ))
+  let [anchor, side, page] = document.querySelectorAll('a')
+  anchor.setAttribute('hover', '')
+  assert(statePaint(anchor, 'text-decoration-line')('hover'))
+  for (let tab of [side, page]) {
+    let paints = statePaint(tab, 'background-color')
+    tab.setAttribute('hover', '')
+    assert(!statePaint(tab, 'text-decoration-line')('hover'))
+    assert(paints('hover'))
+    tab.setAttribute('active', '')
+    assert(!paints('hover'))
+    assert(paints('active'))
   }
 })

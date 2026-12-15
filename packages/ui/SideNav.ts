@@ -31,12 +31,11 @@ import grid from 'lucide/dist/esm/icons/layout-grid.mjs'
 import users from 'lucide/dist/esm/icons/users.mjs'
 // @ts-types="./lucide.d.ts"
 import receipt from 'lucide/dist/esm/icons/receipt.mjs'
-import { block, el, type Part, type Props } from './el.ts'
+import { block, el, type Part } from './el.ts'
+import { navigationTab } from './Surface.ts'
 import { Icon } from './Icon.ts'
 import { Identity } from './Identity.ts'
 import type { Colors, Specimen } from './theme.ts'
-
-let Row = el('a', 'SideNav_Link')
 
 /** A side navigation. The light behind a link can lift and fade while
  * its contents and hit area stay in place. */
@@ -51,15 +50,7 @@ export let SideNav:
         Rule: 'hr',
         Edge: 'aside',
       }),
-      {
-        Link: ({ children, ...props }: Props) =>
-          h(
-            Row,
-            props,
-            h('span', { className: 'SideNav_Light', 'aria-hidden': 'true' }),
-            children,
-          ),
-      },
+      { Link: navigationTab(el('a', 'SideNav_Link')) },
     )
 
 export { selectSideLink } from './side-nav.ts'
@@ -71,7 +62,6 @@ export let description =
 /** A link is a line of its own; the one you are on stands out. */
 export let sheet = (c: Colors): Sheet => ({
   SideNav_Link: { block: true, fg: c.muted },
-  SideNav_Light: { hidden: true },
   'SideNav_Link-hover': { fg: c.text },
   'SideNav_Link-on': { fg: c.text, bold: true },
   SideNav_Note: { block: true, fg: c.muted },

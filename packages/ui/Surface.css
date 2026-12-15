@@ -32,6 +32,54 @@
   font: inherit;
 }
 
+/* A page tab and a sidebar entry have one set of inks and press states.
+   The skin draws the join on the selection behind the label. */
+:is(.SideNav_Link, .Tabs-page > .Tabs_Tab) {
+  position: relative;
+  isolation: isolate;
+  transition: var(--press-transition);
+  text-decoration: none;
+  color: var(--nav-ink, var(--muted));
+  font-weight: var(--nav-weight, inherit);
+
+  &:where(a, button):not(.SideNav_Link-on, .Tabs_Tab-on) {
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:active, :disabled) {
+        background-color: var(--hover);
+      }
+    }
+    &:active:not(:disabled) {
+      background-color: var(--pressed);
+    }
+  }
+  &:is(.SideNav_Link-hover, .Tabs_Tab-hover) {
+    background-color: var(--hover);
+  }
+  &:is(.SideNav_Link-on, .Tabs_Tab-on) {
+    color: var(--nav-current, var(--text));
+    font-weight: var(--nav-current-weight, 600);
+    & > .Surface_Selection {
+      opacity: 1;
+      translate: 0;
+    }
+  }
+}
+/* Only the selection reaches the page edge. The link underneath keeps
+   its rounded hover face, fading out as the selection rises over it. */
+.Surface_Selection {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--soft);
+  border-radius: inherit;
+  opacity: 0;
+  translate: 0 2px;
+  transition: var(--press-transition), opacity var(--motion-slow)
+    var(--ease-out),
+    translate var(--motion-slow) var(--ease-out);
+}
+
 /* Flat presses keep their own background and selection under the wash.
    A skin changes the same light and shade as for raised controls. */
 .Attachments_Picture-page,
@@ -51,6 +99,7 @@
 summary:is(.Setup_Line, .Setup_Head),
 :is(.Table_Heading-sorts, .Table_Toggle, .Table_Row-picks),
 .Table_Row-hover,
+:where(:not(.Tabs-page)) > .Tabs_Tab,
 .Tile-hover,
 .Tile:is(a, button, [data-href]) {
   transition: var(--press-transition);
@@ -63,6 +112,10 @@ summary:is(.Setup_Line, .Setup_Head),
   &:active:not(:disabled) {
     --press-tint: var(--pressed);
   }
+}
+
+:where(:not(.Tabs-page)) > .Tabs_Tab-hover {
+  --press-tint: var(--hover);
 }
 
 .Card_Frame {

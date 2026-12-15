@@ -31,9 +31,20 @@ export let Surface:
 export let tagged = (look: Part, tag: string): Part => ({ as, ...props }) =>
   h(look, { ...props, as: as ?? tag })
 
+/** Page and sidebar tabs keep the same hit area while the selection
+ * fades in behind their contents. */
+export let navigationTab = (part: Part): Part => ({ children, ...props }) =>
+  h(
+    part,
+    props,
+    h('span', { className: 'Surface_Selection', 'aria-hidden': 'true' }),
+    children,
+  )
+
 export let description =
   'Shared surfaces: flat, raised, pressed and inset. Pencil draws a thing: its outline and the rule between its parts, and the edge of a bar while content is scrolled under it. A fine line sits between like things.'
 export let sheet = (c: Colors): Sheet => ({
+  Surface_Selection: { hidden: true },
   Surface: { bg: c.card },
   Surface_Raised: { bg: c.card },
   Surface_Press: { fg: c.text, bg: c.card },

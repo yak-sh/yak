@@ -27,9 +27,6 @@
   list-style: none;
 }
 .SideNav_Link {
-  position: relative;
-  isolation: isolate;
-  transition: var(--press-transition);
   display: flex;
   align-items: center;
   gap: var(--half-gap);
@@ -37,21 +34,8 @@
   padding: var(--half-gap) var(--gap);
   border: 1px solid transparent;
   border-radius: var(--radius);
-  color: var(--muted);
-  text-decoration: none;
   -webkit-user-select: none; /* pressed, not read */
   user-select: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .SideNav_Link:where(a, button):not(.SideNav_Link-on):hover:not(:active, :disabled) {
-    background-color: var(--hover);
-  }
-}
-.SideNav_Link:where(a, button):not(.SideNav_Link-on):active:not(:disabled) {
-  background-color: var(--pressed);
-}
-.SideNav_Link.SideNav_Link-hover {
-  background-color: var(--hover);
 }
 /* The slot a link's icon sits centered in, one width whatever the icon, so
    every link's words start at one place. */
@@ -87,9 +71,7 @@
   text-overflow: ellipsis;
 }
 .SideNav_Link-on {
-  color: var(--text);
   border-color: var(--border2);
-  font-weight: 600;
 }
 /* The hover face stays equally clear of both sides of a group. */
 .SideNav_Edge .SideNav-column:not(.SideNav-alone) {
@@ -100,25 +82,6 @@
   width: calc(100% - 2 * var(--nav-gap));
   max-width: var(--nav-width, 100%);
   padding-inline: calc(.6rem - var(--nav-gap));
-}
-/* Only the selection reaches the page edge. The link underneath keeps
-   its rounded hover face, fading out as the selection rises over it. */
-.SideNav_Light {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--soft);
-  border-radius: inherit;
-  opacity: 0;
-  translate: 0 2px;
-  transition: var(--press-transition), opacity var(--motion-slow)
-    var(--ease-out),
-    translate var(--motion-slow) var(--ease-out);
-}
-.SideNav_Link-on > .SideNav_Light {
-  opacity: 1;
-  translate: 0;
 }
 .SideNav_Rule {
   margin: var(--half-gap) var(--gap);

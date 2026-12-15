@@ -5,25 +5,19 @@
   border-radius: var(--control-radius);
   font-size: 1rem;
   line-height: 1.35;
-  font-weight: 600;
 }
 
-.SideNav_Link-on {
-  color: var(--selection-ink);
-  font-weight: 750;
-}
-
-.SideNav_Light {
+.SideNav_Link > .Surface_Selection {
   background: var(--selection);
 }
-.SideNav_Link-on > .SideNav_Light {
+.SideNav_Link-on > .Surface_Selection {
   box-shadow: -3px 4px 7px -4px var(--shade);
 }
 
 .SideNav_Edge .SideNav-column:not(.SideNav-alone) {
   --nav-corner: var(--control-radius);
 
-  & .SideNav_Light {
+  & .Surface_Selection {
     right: calc(-1 * (var(--nav-gap) + var(--nav-inset, 0px)));
     border-radius: var(--control-radius) 0 0 var(--control-radius);
     clip-path: inset(-1rem 0 -1rem -1rem);
@@ -33,7 +27,7 @@
   .SideNav_Edge .SideNav-column.SideNav-rail:not(.SideNav-alone) {
     --nav-corner: 0px;
 
-    & .SideNav_Light {
+    & .Surface_Selection {
       right: 0;
       border-radius: inherit;
       clip-path: none;

@@ -91,12 +91,6 @@
   margin: 0;
   padding: .5rem .6rem;
   font-size: var(--small);
-  font-weight: 700;
-}
-.Tabs-page > .Tabs_Tab:not(.Tabs_Tab-on) {
-  color: var(--link);
-  text-decoration: underline;
-  text-underline-offset: .2em;
 }
 .Tabs-page > .Tabs_Tab-on {
   cursor: default;

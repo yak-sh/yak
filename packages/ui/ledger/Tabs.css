@@ -5,10 +5,13 @@
   border-bottom: 3px solid transparent;
   font-family: var(--mono);
 }
-.Tabs_Tab-on,
+:where(:not(.Tabs-page)) > .Tabs_Tab-on,
 .Tabs_Input:checked ~ .Tabs_Tab {
   color: var(--accent);
   background-color: var(--card);
+}
+.Tabs_Tab-on,
+.Tabs_Input:checked ~ .Tabs_Tab {
   border-color: var(--border2);
   border-bottom-color: var(--accent);
   border-bottom-style: double;

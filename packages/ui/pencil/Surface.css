@@ -1,5 +1,8 @@
 /* Pencil paint for every surface, independent of the parts a page wears. */
 :root {
+  --nav-ink: var(--text);
+  --nav-weight: 700;
+  --nav-current-weight: 700;
   /* The tile carries its own opacity so it can also paint scroll backgrounds. */
   --grain: url(paper.webp);
   --grain-opacity: 1;
@@ -68,7 +71,7 @@
 
 /* A tab outlines three sides. Its paper covers the panel rule between
    the two ends of that outline, whether the rule is across or down. */
-.SideNav_Light::after,
+.SideNav_Link > .Surface_Selection::after,
 .Tabs_Tab::after {
   content: '';
   position: absolute;
@@ -77,7 +80,7 @@
   filter: var(--drawn);
   pointer-events: none;
 }
-:is(.SideNav_Light, .Tabs_Tab-on, .Tabs_Input:checked ~ .Tabs_Tab) {
+:is(.Surface_Selection, :where(:not(.Tabs-page)) > .Tabs_Tab-on, .Tabs_Input:checked ~ .Tabs_Tab) {
   background: linear-gradient(var(--press-tint) 0 0),
     var(--tab-panel, var(--card-fill));
   color: var(--text);
