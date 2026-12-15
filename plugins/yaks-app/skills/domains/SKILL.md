@@ -54,10 +54,11 @@ existing `.yaks.app` address in the meantime.
 
 ## Buying a domain
 
-In your space’s settings, open **Domains** and search for a name or a few words.
-Results show availability, the price for the first year, and the registrar’s
-yearly renewal price. An agent can search with `domain_search(query)` and send
-you to the same Domains page.
+In your space’s settings, open **Domains**. **Search your domains** filters
+domains the space already owns. To check a new name, type a name or a few words
+under **Find a domain**. Results show availability, the price for the first
+year, and the registrar’s yearly renewal price. An agent can search with
+`domain_search(query)` and send you to the same Domains page.
 
 You pay Cloudflare’s price for the first year with no markup. The Pro plan and
 the Plus plan billed yearly cover up to $12 per year toward one domain renewal.

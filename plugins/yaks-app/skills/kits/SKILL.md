@@ -426,6 +426,11 @@ styles it needs.
 
 ## Parts for a list
 
+Place `Search` from `@yaks/ui/parts` directly below the page title. For a list
+already on the page, put `<Search label="Search apps" items="li" />` and the
+list in the same container. Call `searchLists(document)` from `@yaks/ux/search`
+once to filter the rows as the person types.
+
 A list read from the store is drawn through `Answer` from `@yaks/ux`, given
 `useAnswered(app, filter)`: it says `Loading…` until the store answers, draws
 `Empty` with what `empty` holds when it answered nothing, and an `ErrorNotice`
