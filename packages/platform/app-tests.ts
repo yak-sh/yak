@@ -296,12 +296,14 @@ export let ranSaid = ({ tests, passed, failed }: Run): string =>
   ].join('\n')
 
 /** The tests that failed, by name, as an app error says them. */
-export let failedSaid = ({ tests, failed }: Pick<Run, 'tests' | 'failed'>) =>
-  `${failed} of ${tests.length} tests failed: ${
-    tests.filter((t) => t.error).map((t) => testKey(t.path, t.name)).join(
-      ', ',
-    )
-  }`
+export let failedSaid = ({ tests, failed }: Pick<Run, 'tests' | 'failed'>) => {
+  let failedTests = tests.filter((test) => test.error)
+  return `${failed} of ${tests.length} tests failed: ${
+    failedTests.map((test) => testKey(test.path, test.name)).join(', ')
+  }` + failedTests.map(({ path, name, error }) =>
+    `\nFail ${testKey(path, name)}\n${error}`
+  ).join('')
+}
 
 /** The refusal of a release whose tests gate it and failed. */
 export let gateSaid = (version: number, run: Run): string =>

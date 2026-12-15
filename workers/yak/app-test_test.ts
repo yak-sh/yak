@@ -98,7 +98,7 @@ test('a deploy runs the tests and, by default, reports a failure as an app error
     match(await tested(out.value?.version), { passed: 0, failed: 1 })
     match(
       JSON.stringify(k.reported),
-      /1 of 1 tests failed: a_test.ts \/ breaks/,
+      /1 of 1 tests failed: a_test.ts \/ breaks\\nFail a_test.ts \/ breaks\\nError: nope/,
     )
   } finally {
     await k.stop()
