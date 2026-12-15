@@ -181,6 +181,47 @@ test('a push sends the version it read and remembers its deployed version', asyn
   assertEquals(seen, [1, 2])
 })
 
+test('a push releases the draft it listed even with no new writes', async () => {
+  let draft = crypto.randomUUID()
+  let p = platform({ mail: held('index.html') })
+  let ask: Ask = async (method, params) => {
+    let { name, arguments: args } = params as { name: string; arguments: Args }
+    if (name == 'app_deploy') assertEquals(args.draft, draft)
+    let out = await p.ask(method, params)
+    if (args.op == 'list') {
+      let { output } = (out as {
+        structuredContent: { result: { output: { value: Args } }[] }
+      }).structuredContent.result[0]
+      Object.assign(output.value, { draft, unreleased: true })
+    }
+    return out
+  }
+  await push(ask, [file('index.html')], { app: 'mail' })
+  assertEquals(p.deployed, ['mail'])
+})
+
+test('a push releases the draft its first write opened', async () => {
+  let draft = crypto.randomUUID()
+  let p = platform({ mail: held('old.js') })
+  let ask: Ask = async (method, params) => {
+    let { name, arguments: args } = params as { name: string; arguments: Args }
+    if (args.op == 'delete' || name == 'app_deploy') {
+      assertEquals(args.draft, draft)
+    }
+    let out = await p.ask(method, params)
+    if (args.files) {
+      let [row] = (out as {
+        structuredContent: { result: { output?: { value: Args } }[] }
+      }).structuredContent.result
+      row.output = { value: { draft } }
+    }
+    return out
+  }
+  await push(ask, [file('index.html')], { app: 'mail' })
+  assertEquals(p.held('mail'), ['index.html'])
+  assertEquals(p.deployed, ['mail'])
+})
+
 test('a release still running is asked for again until it says how it ended', async () => {
   let p = platform({ mail: held('index.html') }, '', 0, 2)
   let seen: number[] = []

@@ -310,6 +310,7 @@ let filesIn = (value: Record<string, unknown>) => {
     ])),
     unreleased: value.unreleased,
     version: value.version,
+    draft: typeof value.draft == 'string' ? value.draft : undefined,
     lockRemoved: typeof value.draft == 'string' &&
       Array.isArray(value.drafts) &&
       value.drafts.some((draft) =>
@@ -553,7 +554,13 @@ let pushing = async (
       }),
     )
     opts.progress?.({ phase: 'create', state: 'done' })
-    held = { held: new Map(), unreleased: true, version: 0, lockRemoved: false }
+    held = {
+      held: new Map(),
+      unreleased: true,
+      version: 0,
+      draft: undefined,
+      lockRemoved: false,
+    }
   } else {
     opts.progress?.({ phase: 'list', state: 'done', count: held.held.size })
   }
@@ -574,15 +581,22 @@ let pushing = async (
     ? opts.base
     : held.version
   if (base != opts.base) await opts.remember?.(base)
+  // app_files can select another author's lone draft, which an implicit
+  // app_deploy won't release. Keep the draft the list or first write names.
+  let staged = { ...at, ...held.draft ? { draft: held.draft } : {} }
+  let stage = async (args: Record<string, unknown>) => {
+    let out = valueOf(await reply(ask, 'app_files', { ...staged, ...args }))
+    if (typeof out?.draft == 'string') staged.draft = out.draft
+  }
   if (opts.make && local.some((f) => f.path == ON_RELEASE)) {
-    local = await made(ask, at, local, opts.make)
+    local = await made(ask, staged, local, opts.make)
   }
   local = local.filter((f) => f.path != ON_RELEASE)
   opts.progress?.({ phase: 'hash', state: 'start', count: local.length })
   let hashes = await Promise.all(local.map(shaOf))
   let checkout = opts.checkout
   let { carry, relock } = checkout
-    ? await changes(ask, at, local, hashes, held.held, checkout, opts)
+    ? await changes(ask, staged, local, hashes, held.held, checkout, opts)
     : { carry: [], relock: false }
   if (carry.length) {
     let written = await checkout?.write?.(carry)
@@ -639,7 +653,7 @@ let pushing = async (
       total: changed.length,
       batch: batch.length,
     })
-    await call(ask, 'app_files', { ...at, files: batch })
+    await stage({ files: batch })
     done += batch.length
     opts.progress?.({
       phase: 'upload',
@@ -658,7 +672,7 @@ let pushing = async (
       total: gone.length,
       path,
     })
-    await call(ask, 'app_files', { ...at, op: 'delete', path })
+    await stage({ op: 'delete', path })
     opts.progress?.({
       phase: 'delete',
       state: 'done',
@@ -678,7 +692,7 @@ let pushing = async (
   // A release that outlasts app_deploy's patience answers that it is still
   // running; the same call again waits for it and answers how it ended.
   let args = {
-    ...at,
+    ...staged,
     base,
     ...opts.confirm ? { confirm: true } : {},
     ...opts.message ? { message: opts.message } : {},
