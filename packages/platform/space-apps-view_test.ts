@@ -1,12 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import {
-  apps,
-  appsAt,
-  broke,
-  NAMES,
-  names,
-  page,
-} from './space-apps_fixture_test.ts'
+import { apps, appsAt, NAMES, names, page } from './space-apps_fixture_test.ts'
 
 let search = (at: HTMLElement) => at.querySelector('form[data-find-apps]')
 
@@ -48,18 +41,9 @@ test('an app changed by someone else says who, by the name its row carries', () 
   equal(meta[0].includes('by Grace'), true)
 })
 
-test('an app with breaks wears a badge that opens what broke, and what to ask', () => {
-  let at = page(appsAt(), apps(2), { a1: [broke('ark is not a function')] })
-  let badge = at.querySelector('.Badge[popovertarget]')
-  equal(badge?.textContent, '1 error')
-  let fix = at.querySelector(`#${badge!.getAttribute('popovertarget')}`)!
-  equal(fix.textContent!.includes('ark is not a function'), true)
-  equal(fix.textContent!.includes('Fix the errors in my Ark app'), true)
-})
-
 test('the connect card shows while no agent is connected, and neither way until that is known', () => {
   let card = (agents?: number) =>
-    page(appsAt(), apps(1), {}, agents).querySelector('[data-disconnected]')!
+    page(appsAt(), apps(1), agents).querySelector('[data-disconnected]')!
   equal(card(0).hasAttribute('hidden'), false)
   equal(card(2).hasAttribute('hidden'), true)
   equal(card().hasAttribute('hidden'), true)
@@ -69,7 +53,7 @@ test('the connect card shows while no agent is connected, and neither way until 
 test('with no app, the page says how to make the first, as an agent is connected or not', () => {
   let shown = (agents: number) =>
     [
-      ...page(appsAt(), [], {}, agents).querySelectorAll(
+      ...page(appsAt(), [], agents).querySelectorAll(
         '.Empty :is([data-connected], [data-disconnected]):not([hidden])',
       ),
     ].map((d) =>

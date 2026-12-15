@@ -1,20 +1,17 @@
 // The app library's Tile: one row of the kit's Rows, pressed anywhere to open
-// the app in a new tab. Its mark is the app's own icon, or its first letter
+// the app in this tab. Its mark is the app's own icon, or its first letter
 // where it drew none (apps.ts `unwritten`); under its name, a quiet line
 // says where it lives and when it last changed, and who changed it where that
-// was not the person looking, such as an agent writing for them. At the far side sit its open
-// errors, as a badge that opens them, a glyph for whether it is the space's
-// homepage and one for who may use it, each named in a tooltip, and the menu
-// of what else can be done with it: its ⋯, a right-click or a long press
+// was not the person looking, such as an agent writing for them.
+// Glyphs show who may use the app and whether it is the homepage.
+// Open the menu with ⋯, a right-click or a long press
 // (@yaks/ux/context-menu). What can be done with an app is `appActions`, the
-// one list its menu and its own link and badge are drawn from, wherever an
+// one list its menu and its own link are drawn from, wherever an
 // app is drawn (./app-actions.ts; the sidebar's apps too, ./side-parts.ts).
 //
 // Page context: `at`, the space's own address, on a page that is not there;
-// `host`, the space's own host, said before the app's path; `errors`, the
-// count of open ones its owner's dashboard shows, opened in the dialog
-// `fix-<slug>` beside the list (workers/yak desk-pages.ts `library`); `icon`, the picture
-// to wear instead of the app's own, for a viewer the app's own would be
+// `host`, the space's own host, said before the app's path;
+// `icon`, the picture to wear for a viewer the app's own would be
 // refused to (a private app, before they are in); `editor`, a ⋯ and its data
 // editor for someone who may open it; `manage`, where it is edited;
 // `rename` and `trash`, the dialogs that rename it and move it to the trash
@@ -29,7 +26,6 @@ import { type ComponentRenderer, render } from '@yaks/react'
 import { define } from '@yaks/render'
 import { loadVocab } from '@yaks/vocab'
 import { once } from '@yaks/fp'
-import { Badge } from '@yaks/ui/Badge'
 import { Icon } from '@yaks/ui/Icon'
 import { Rows } from '@yaks/ui/Rows'
 import { WARM } from '@yaks/ui/navigate'
@@ -51,7 +47,7 @@ import Lock from 'lucide/dist/esm/icons/lock.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Pencil from 'lucide/dist/esm/icons/pencil.mjs'
 import { appMarkImage, appWarmAt, type MarkedApp } from './routes.ts'
-import { appActions, type AppAround, appMenuId, fixId } from './app-actions.ts'
+import { appActions, type AppAround, appMenuId } from './app-actions.ts'
 
 /** When something was written, and by whom. */
 export type Stamp = { at: string; by: string | null }
@@ -80,7 +76,7 @@ let glyph = (of: IconNode, words: string) =>
     h(Icon, { of }),
   )
 
-export { appActions, type AppAround, appMenuId, fixId }
+export { appActions, type AppAround, appMenuId }
 
 export let app: ComponentRenderer = {
   view: 'Tile',
@@ -96,7 +92,6 @@ export let app: ComponentRenderer = {
     let at = `${ctx.at ?? ''}/${a.slug}`
     // The space's host, which its homepage opens at.
     let space = ctx.host || (ctx.at ? new URL(String(ctx.at)).host : '')
-    let errors = Number(ctx.errors ?? 0)
     let changed = (ctx.deployed ?? ctx.made) as Stamp | null | undefined
     let names = (ctx.writers ?? new Map()) as Writers
     let by = changed?.by && changed.by != ctx.me
@@ -150,25 +145,10 @@ export let app: ComponentRenderer = {
             : null,
           ctx.gallery ? ` · ${ctx.gallery}` : null,
         ),
+        ctx.repair
+          ? h(Rows.Meta, { role: 'status' }, String(ctx.repair))
+          : null,
       ),
-      ctx.manage || actions.errors
-        ? h(
-          Rows.Status,
-          { mod: 'count' },
-          actions.errors
-            ? h(
-              Badge,
-              {
-                ...actionProps(actions.errors),
-                'aria-label': actions.errors.label,
-                'data-tip': 'See what broke',
-              },
-              errors,
-              h(Rows.Unit, null, errors == 1 ? ' error' : ' errors'),
-            )
-            : null,
-        )
-        : null,
       h(
         Rows.Actions,
         { mod: 'compact' },

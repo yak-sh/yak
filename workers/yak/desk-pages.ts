@@ -184,7 +184,7 @@ export let library = (at: DeskPage, env: Host) => {
     view,
     at,
     appsView(view, {
-      apps: listedOf(rows, view.space.eid, rows),
+      apps: listedOf(rows, view.space.eid),
       agents: agentsOf(rows)?.length,
     }),
   )

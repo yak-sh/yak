@@ -3,11 +3,10 @@ import { Select } from '@yaks/ui/Select'
 import { matches } from '@yaks/ux/search'
 /**
  * A space's Apps page (`/manage/<space>/apps`), drawn from rows
- * (./space-apps.ts): the space's apps, one row each, every row opening its
- * app and the errors it has opening over the page; below them, the way to
- * connect an agent while none is; with no app, the way to make one. The server
- * draws it for the first paint, and the browser draws it again as the rows
- * move and as a person searches or orders the list
+ * (./space-apps.ts). Each row opens one app. The page offers to connect
+ * an agent when none is connected and to make the first app when the space
+ * has none. The server draws it for the first paint. The browser redraws it
+ * when rows move and as a person searches or orders the list
  * (./space-apps-browser.ts).
  *
  * @module
@@ -17,29 +16,20 @@ import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
-import { Modal } from '@yaks/ui/Modal'
 import { Rows } from '@yaks/ui/Rows'
-import { Time } from '@yaks/ui/Time'
-import { appTile, fixId } from './app-tile.ts'
+import { appTile } from './app-tile.ts'
 import {
-  copyable,
   dialog,
   empty,
   firstAsk,
   option,
   pasteLink,
   state,
-  status,
 } from './page-parts.ts'
-import { chatPath, managePath } from './routes.ts'
+import { managePath } from './routes.ts'
 import { aboutPath } from './space-switch.ts'
 import { PLATFORM_STORE } from './names.ts'
-import {
-  type Broken,
-  type Listed,
-  type Plain,
-  writersOf,
-} from './space-apps.ts'
+import { type Listed, type ListedApp, writersOf } from './space-apps.ts'
 
 /** What the Apps page says beside the rows: whose and which space's it is,
  * the space's host, the link an agent connects from, and what the list was
@@ -54,10 +44,10 @@ export type AppsView = {
   undoTrash?: { app: string; say: string }
 }
 
-/** The rows the page is drawn from: the apps, each with its open breaks, and
+/** The rows the page is drawn from: the apps and
  * how many agents the person connected, undefined until it is known. */
 export type AppsRows = {
-  apps: Broken[]
+  apps: ListedApp[]
   agents?: number
   /** A live refresh keeps the order already on screen. */
   order?: ReadonlyMap<string, number>
@@ -127,106 +117,6 @@ export let connectCard = (agents: number | undefined, link: string) =>
     },
     pasteLink(link),
   )
-
-let SHOWN = 5
-
-/** What the space's Operator made of one break, with the way to its
- * conversation in the Operator's chat app. */
-export let operated = (e: Plain, space: string) => {
-  let o = e.operator
-  if (!o) return null
-  let said = o.failed != null
-    ? `The Operator could not fix it. ${o.failed}`.trim()
-    : o.answer != null
-    ? `The Operator: ${o.answer}`
-    : o.waiting != null
-    ? `The Operator is waiting for more budget. ${o.waiting}`
-    : 'The Operator is fixing it.'
-  return h(
-    Rows.Meta,
-    null,
-    `${said} `,
-    h('a', { href: chatPath(space, e.fix) }, 'Read the repair report'),
-  )
-}
-
-/** What broke in an app, for its owner: each break as its line says it to
- * their assistant, how often and when last, and the one thing to do, which
- * is to ask that assistant. It is a dialog over the page, opened by the error
- * badge on the app's row (./app-tile.ts) with no script: a popover, which the
- * backdrop, the close button and Escape put away. */
-export let fixing = (a: Broken, space: string) => {
-  let errors = a.errors ?? []
-  let n = errors.length
-  let title = named(a)
-  let id = fixId(a.slug)
-  let shut = { popovertarget: id, popovertargetaction: 'hide', type: 'button' }
-  return h(
-    Modal,
-    {
-      as: 'div',
-      popover: '',
-      id,
-      role: 'dialog',
-      'aria-label': `What broke in ${title}`,
-    },
-    h(Modal.Backdrop, {
-      as: 'button',
-      ...shut,
-      tabIndex: -1,
-      'aria-label': 'Close',
-    }),
-    h(
-      Modal.Body,
-      { className: 'Fix' },
-      h(Modal.Head, {
-        title,
-        status: status(n == 1 ? '1 error' : `${n} errors`, 'negative'),
-        close: { ...shut, autofocus: true },
-      }),
-      h(
-        Rows,
-        { as: 'ul' },
-        errors.slice(0, SHOWN).map((e) =>
-          h(
-            Rows.Item,
-            { as: 'li' },
-            h(
-              Rows.Main,
-              null,
-              h('span', { className: 'Fix_Said' }, e.said || 'No message'),
-              h(
-                Rows.Meta,
-                null,
-                `${e.where ? `${e.where} · ` : ''}${
-                  e.times == 1 ? 'once' : `${e.times} times`
-                }`,
-                e.at
-                  ? [`, ${e.times == 1 ? '' : 'last '}`, h(Time, { at: e.at })]
-                  : null,
-              ),
-            ),
-            e.operator && h(Rows.Detail, { mod: 'plain' }, operated(e, space)),
-          )
-        ),
-      ),
-      n > SHOWN ? h(Rows.Meta, { as: 'p' }, `And ${n - SHOWN} more.`) : null,
-      h(
-        Form.Field,
-        null,
-        h(
-          Form.Label,
-          { as: 'p' },
-          `Ask your assistant to fix ${n == 1 ? 'it' : 'them'}`,
-        ),
-        copyable(
-          `Fix the errors in my ${title} app on yaks.app`,
-          `the request to fix ${title}`,
-        ),
-      ),
-    ),
-  )
-}
 
 let trashId = (app: Listed) => `trash-app-${app.eid}`
 
@@ -329,7 +219,7 @@ let listed = (view: AppsView, { apps, order }: AppsRows) => {
         shown.map((a) =>
           appTile(a, {
             at: `https://${view.host}`,
-            errors: a.errors?.length,
+            repair: a.repair,
             editor: true,
             manage: `${aboutPath(slug, a.slug)}#app`,
             trash: canTrash(view, a) ? trashId(a) : null,
@@ -351,7 +241,6 @@ let listed = (view: AppsView, { apps, order }: AppsRows) => {
       confirmTrash(a),
       rename(a),
     ]),
-    apps.filter((a) => a.errors?.length).map((a) => fixing(a, slug)),
   ]
 }
 

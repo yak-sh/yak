@@ -31,7 +31,7 @@ export let activeRepairs = async (
 ): Promise<string[]> => {
   if (!ids.length) return []
   let rows = await g.read(
-    line`.entity.eid=${ids} .operator_request.space=${space} .operator_request.channel=error .operator_request.session !failed !operator_answer .fields=operator_request.session`,
+    line`.entity.eid=${ids} .operator_request.space=${space} .operator_request.channel=error .operator_request.session.session.status=pending,running !failed !operator_answer .fields=operator_request.session`,
   )
   if (!rows.length) return []
   let sessions = rows.map((b) => String((b.operator_request as Comp).session))

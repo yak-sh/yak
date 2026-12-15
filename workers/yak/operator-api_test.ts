@@ -7,6 +7,7 @@
 import { clock, equal, test, until } from '@yaks/testing'
 import { updateCards, updatesIn } from '@yaks/platform/update-rows'
 import { operatorDrafts } from '@yaks/platform/operator-drafts'
+import { appRepairs } from '@yaks/platform/space-apps'
 import { operatorSettings } from '@yaks/platform/operator-settings'
 import { operatorTalk, stand, type Told } from '@yaks/platform/operator-talk'
 import { toolEid } from '@yaks/tools/result'
@@ -235,6 +236,32 @@ test('a person’s drafts are live on their page graph’s line, marked with the
   } finally {
     await door.close(mine.ws)
     await door.close(theirs.ws)
+  }
+})
+
+test('a repair signals status readers without sharing any request text', async () => {
+  let page = await socket(ada, appRepairs(space))
+  try {
+    let request = id()
+    await write([{
+      entity: { eid: request },
+      operator_request: {
+        channel: 'error',
+        space,
+        person: bea.person,
+        session: beas.root,
+      },
+      doc: { body: 'Diagnostics from Bea' },
+    }])
+    await until(() => page.length >= 2)
+    await write([{
+      entity: { eid: id() },
+      operator_answer: { request, text: 'Diagnostic report' },
+    }])
+    await until(() => page.length >= 3)
+    equal(page.flatMap((frame) => frame.bundles ?? []), [])
+  } finally {
+    await door.close(page.ws)
   }
 })
 

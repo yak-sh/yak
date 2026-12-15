@@ -106,31 +106,28 @@
         "title"
       ]
     },
-    "appBroken": {
-      "$id": "urn:uuid:bca0479a-4806-4860-9b12-d269ad383828",
+    "appRepair": {
+      "$id": "urn:uuid:838c2f37-7c82-4f94-ae3c-33ec9fb296d7",
       "component": true,
       "type": "object",
       "properties": {
         "space": {
-          "$id": "urn:uuid:618f1ed4-57b1-4fa0-bb22-023b51724a99",
+          "$id": "urn:uuid:585b1100-9d88-45ba-abdf-7a73a0b7ff1c",
           "type": "string"
         },
         "app": {
-          "$id": "urn:uuid:5d5e37ba-4300-4037-b35e-22cc143fb04d",
+          "$id": "urn:uuid:0bff050c-5221-4604-b56c-526ae2f9f14e",
           "type": "string"
         },
-        "errors": {
-          "$id": "urn:uuid:49688aaa-fb69-4851-9b19-d8c8df8d7784",
-          "type": "array",
-          "items": {
-            "type": "object"
-          }
+        "says": {
+          "$id": "urn:uuid:a1318f97-3b2d-4d88-9e83-30c665e792b3",
+          "type": "string"
         }
       },
       "required": [
         "space",
         "app",
-        "errors"
+        "says"
       ]
     }
   }

@@ -37,6 +37,7 @@ import {
   matchesAsked,
   matchesRow,
 } from '@yaks/platform/operator-matches'
+import { repairsSpace } from '@yaks/platform/space-apps'
 import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
 import { trialDoc } from '@yaks/trial/vocab'
 import { line } from '@yaks/query'
@@ -193,9 +194,36 @@ export let operatorApi = (
     },
     tags: { request: 'Operator matches' },
   })
-  // The breaks the Operator took up on its own and what it is on now, as a
-  // space's Dashboard draws them (@yaks/platform/dashboard): read again as
-  // a request is made or answered.
+  // A change to a repair prompts the page graph to read the viewer's
+  // status again. No request or diagnostic information crosses this socket.
+  let repairs = computed(store.g, {
+    affects: async (bundles) => {
+      if (
+        bundles.some((b) =>
+          (b.operator_request as { channel?: string } | undefined)?.channel ==
+            'error' ||
+          (b.session as { ended?: boolean } | undefined)?.ended ||
+          'stop' in b || 'failed' in b || 'provisional' in b
+        )
+      ) return true
+      // An ordinary chat answer needn't ask every open Dashboard to read
+      // the tracker. Only signal for the answers to a repair request.
+      let answered = bundles.flatMap((b) => {
+        let id = (b.operator_answer as { request?: string } | undefined)
+          ?.request
+        return id ? [id] : []
+      })
+      return !!answered.length && !!(await store.g.read(
+        line`.entity.eid=${answered} .operator_request.channel=error .limit=1 .fields=entity.eid`,
+      )).length
+    },
+    signals: () => true,
+    read: () => Promise.resolve([]),
+    hold,
+    clock,
+    tags: { request: 'App repairs' },
+  })
+  // The member's own requests in progress on the Dashboard.
   let fixes = computed(store.g, {
     affects: (bundles) =>
       bundles.some((b) =>
@@ -290,7 +318,12 @@ export let operatorApi = (
     matches,
     (asked) => matchesAsked(asked) != undefined,
   )
-  let shown = beside(theirs, fixes, (asked) => fixesSpace(asked) != undefined)
+  let active = beside(
+    theirs,
+    repairs,
+    (asked) => repairsSpace(asked) != undefined,
+  )
+  let shown = beside(active, fixes, (asked) => fixesSpace(asked) != undefined)
   let live = sockets(
     // Its chat pages' conversations, each socket carrying where its tab is
     // (build.ts).

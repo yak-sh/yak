@@ -1,13 +1,12 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { bindApps } from './space-apps-browser.ts'
-import { brokenApps, type Listed } from './space-apps.ts'
+import { appRepairs, type Listed, repairRows } from './space-apps.ts'
 import { AGENTS } from './agents.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import {
   apps,
   appsAt,
-  broke,
   lines,
   NAMES,
   names,
@@ -17,13 +16,10 @@ import {
 
 // The Apps page bound to a page graph holding `listed` and the rest, at an
 // address a search and an order are kept in.
-let bound = (
-  listed: Listed[],
-  ...rest: Parameters<typeof lines> extends [unknown, ...infer R] ? R : never
-) => {
-  let root = page(appsAt(), listed, ...rest)
+let bound = (listed: Listed[], agents?: number) => {
+  let root = page(appsAt(), listed, agents)
   let g = graph((b: Bundle[]) => Promise.resolve(b))
-  let held = lines(listed, ...rest)
+  let held = lines(listed, agents)
   for (let [line, rows] of held) g.set(line, rows)
   let set = (...next: Parameters<typeof lines>) => {
     for (let [line, rows] of lines(...next)) g.set(line, rows)
@@ -78,32 +74,45 @@ test('the app row and its Open and Edit data actions stay in this tab', () => {
   )
 })
 
-test('a break heard of shows its badge and what broke, and goes once fixed', () => {
-  let listed = apps(2)
-  let { root, set } = bound(listed)
-  equal(root.querySelector('.Badge'), null)
-  set(listed, { a0: [broke('kite is not a function')] })
-  equal(root.querySelector('.Badge')?.textContent, '1 error')
-  equal(
-    root.querySelector('#fix-kite')!.textContent!.includes(
-      'kite is not a function',
-    ),
-    true,
-  )
-  set(listed, {})
-  equal(root.querySelector('#fix-kite'), null)
+test('the Apps page ignores error reports left in a tab by an older page', () => {
+  let { root, g } = bound(apps(2))
+  let before = root.innerHTML
+  g.set(`.appBroken.space=${SPACE}`, [{
+    entity: { eid: 'report' },
+    appBroken: {
+      space: SPACE,
+      app: 'a0',
+      errors: [{ said: 'kite is not a function' }],
+    },
+  }])
+  equal(root.innerHTML == before, true)
+})
+
+test('the affected app shows its repair progressing and clearing without a reload', () => {
+  let { root, g } = bound(apps(2))
+  let read = () =>
+    [...root.querySelectorAll('#apps [role=status]')].map((s) => [
+      s.closest('li')?.querySelector('.Rows_Open')?.textContent,
+      s.textContent,
+    ])
+  for (let says of ['I’m fixing this.', 'Fixed.']) {
+    g.set(appRepairs(SPACE), repairRows('ada', SPACE, new Map([['a0', says]])))
+    equal(read(), [['Kite', says]])
+  }
+  g.set(appRepairs(SPACE), [])
+  equal(read(), [])
 })
 
 test('the connect card settles once the agents are known', () => {
   let { root, set } = bound(apps(1))
   let card = () => root.querySelector('[data-disconnected]')!
   equal(card().hasAttribute('data-unsettled'), true)
-  set(apps(1), {}, 0)
+  set(apps(1), 0)
   equal(
     [card().hasAttribute('hidden'), card().hasAttribute('data-unsettled')],
     [false, false],
   )
-  set(apps(1), {}, 1)
+  set(apps(1), 1)
   equal(card().hasAttribute('hidden'), true)
 })
 
@@ -122,7 +131,7 @@ test('a long list narrows as a person types and orders as they pick, and the add
 })
 
 test('the copy buttons show once the script that works them is here', () => {
-  let { root } = bound([], {}, 1)
+  let { root } = bound([], 1)
   let go = root.querySelector<HTMLElement>('.Copy_Go')!
   equal(go.hidden, false)
 })
@@ -131,7 +140,6 @@ test('until the apps are in, the page stays as the server drew it', () => {
   let root = page(appsAt(), apps(2))
   let g = graph((b: Bundle[]) => Promise.resolve(b))
   bindApps(root, g)
-  g.set(brokenApps(SPACE), [])
   g.set(AGENTS, [])
   equal(names(root), ['Ark', 'Kite'])
 })

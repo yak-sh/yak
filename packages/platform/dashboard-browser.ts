@@ -43,7 +43,7 @@ import {
   INSTALLED,
   VIEW_ATTR,
 } from './dashboard-view.ts'
-import { spaceApps, spaceAppsWords } from './space-apps.ts'
+import { appRepairs, spaceApps, spaceAppsWords } from './space-apps.ts'
 import { updateCards, updateOffers, updateWords } from './update-rows.ts'
 import { keepTurn } from './operator-timing-browser.ts'
 import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
@@ -114,6 +114,7 @@ export let dashboardLines = (eid: string): string[] => [
   suggestions(eid),
   updateCards(eid),
   updateOffers(eid),
+  appRepairs(eid),
 ]
 
 /** Keep the Dashboard `root` drawn from `graph`, and take its dismissals

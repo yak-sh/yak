@@ -2,7 +2,7 @@
  * A space's Apps page in the browser (D-475 step 5). The page is drawn from
  * the person's rows (./space-apps-view.ts), and here it is drawn again from
  * the tab's page graph as they move: an app made, renamed, deployed or trashed
- * elsewhere, a break, an agent connected. A long list narrows as a person
+ * elsewhere, an agent connected. A long list narrows as a person
  * types and orders as they pick, drawn again from the same rows, and the
  * address keeps what was asked, so a reload shows the same. Each copy button
  * puts its words on the clipboard.
@@ -20,7 +20,7 @@ import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { drawn, pageGraph } from './page-graph.ts'
 import { AGENTS, agentsOf, agentsWords } from './agents.ts'
 import {
-  brokenApps,
+  appRepairs,
   listedOf,
   spaceApps,
   spaceAppsWords,
@@ -56,7 +56,7 @@ export let bindApps = (
   let space = view.space.eid
   let watches = {
     apps: graph.watch(spaceApps(space)),
-    broken: graph.watch(brokenApps(space)),
+    repairs: graph.watch(appRepairs(space)),
     agents: graph.watch(AGENTS),
   }
   // Each watch settles independently. Keep the page's answer for each
@@ -80,7 +80,7 @@ export let bindApps = (
     next.append(fragment(
       root.ownerDocument,
       appsView(view, {
-        apps: listedOf(read(watches.apps), space, read(watches.broken)),
+        apps: listedOf(read(watches.apps), space, read(watches.repairs)),
         agents: agentsOf(read(watches.agents))?.length,
         order,
       }),

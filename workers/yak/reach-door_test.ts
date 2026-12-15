@@ -64,7 +64,7 @@ import {
   visitCounts,
   visitWords,
 } from '@yaks/platform/visit-counts'
-import { brokenApps, listedOf, spaceApps } from '@yaks/platform/space-apps'
+import { listedOf, spaceApps } from '@yaks/platform/space-apps'
 import { AGENTS, agentsOf, agentsWords } from '@yaks/platform/agents'
 import {
   allowancesLine,
@@ -1666,8 +1666,8 @@ test('an Apps page carries the rows it was drawn from and the script that draws 
   // seat in.
   equal(listed(await rowsOf(ada, spaceApps(space.eid))), ['lists', 'notes'])
   equal(await rowsOf(bea, spaceApps(space.eid)), [])
-  equal(await rowsOf(ada, brokenApps(space.eid)), [])
-  equal(await rowsOf(bea, brokenApps(space.eid)), [])
+  equal(await rowsOf(ada, `.appBroken.space=${space.eid}`), [])
+  equal(await rowsOf(bea, `.appBroken.space=${space.eid}`), [])
   equal(agentsOf(await rowsOf(ada, AGENTS)), [])
 })
 

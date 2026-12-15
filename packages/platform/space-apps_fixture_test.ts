@@ -5,15 +5,7 @@ import { parseHTML } from 'linkedom'
 import { drawnRows } from './page-graph.ts'
 import { type AppsView, appsView } from './space-apps-view.ts'
 import { AGENTS, agentsOf, agentsRow } from './agents.ts'
-import {
-  brokenApps,
-  brokenRows,
-  type Listed,
-  listedOf,
-  listedRows,
-  type Plain,
-  spaceApps,
-} from './space-apps.ts'
+import { type Listed, listedOf, listedRows, spaceApps } from './space-apps.ts'
 
 export let SPACE = 'space-ada'
 export let ADA = 'person-ada'
@@ -54,24 +46,13 @@ export let apps = (n: number): Listed[] =>
     },
   }))
 
-/** A break, as the dashboard says it. */
-export let broke = (said: string): Plain => ({
-  said,
-  where: 'page /',
-  times: 2,
-  at: '2026-11-20T00:00:00Z',
-  fix: `fix-${said}`,
-})
-
-/** Each line's rows in a page graph: the apps, what is broken in each, and
+/** Each line’s rows in a page graph, the apps and
  * how many agents Ada connected, none until known. */
 export let lines = (
   listed: Listed[],
-  broken: Record<string, Plain[]> = {},
   agents?: number,
 ): [string, Bundle[]][] => [
   [spaceApps(SPACE), listedRows(ADA, SPACE, listed)],
-  [brokenApps(SPACE), brokenRows(ADA, SPACE, new Map(Object.entries(broken)))],
   [
     AGENTS,
     agents == undefined ? [] : [
@@ -97,7 +78,7 @@ export let page = (
       'div',
       { 'data-view': 'apps', 'data-apps-view': JSON.stringify(view) },
       appsView(view, {
-        apps: listedOf(all, SPACE, all),
+        apps: listedOf(all, SPACE),
         agents: agentsOf(all)?.length,
       }),
       h(

@@ -150,6 +150,13 @@ for (
   })
 }
 
+test('a repair request stays with the Operator even when the member owns the session', async () => {
+  let listed = await read(ada, 'work')
+  assertEquals(JSON.stringify(listed.body).includes(repair), false)
+  assertEquals((await read(ada, 'conversation', { open: repair })).status, 404)
+  assertEquals((await read(ada, 'owns', { open: repair })).body.allowed, false)
+})
+
 test('a derived conversation id does not override its stored owner or space', async () => {
   assertEquals(
     (await read(bea, 'conversation', { open: rootOf(space, bea) })).status,
@@ -214,21 +221,25 @@ test('only a repair underway in the space counts, even for a different member', 
   let ids = [request, repair, unknown]
   let working = async () => (await read(bea, 'repairs', { ids })).body
   assertEquals(await working(), [])
-  let ask = crypto.randomUUID()
+  let ask = crypto.randomUUID(), session = crypto.randomUUID()
   let write = (rows: Bundle[]) => store.g.apply(rows, { trusted: true })
-  await write([{
-    entity: { eid: repair },
-    operator_request: { session: taskSession },
-  }])
+  await write([
+    { entity: { eid: session }, session: {} },
+    { entity: { eid: repair }, operator_request: { session } },
+    { entity: { eid: ask }, entry: { session }, ask: {} },
+  ])
   assertEquals(await working(), [repair])
   await write([{
     entity: { eid: ask },
-    entry: { session: taskSession },
-    ask: {},
     provisional: { resume_on: 'funds' },
   }])
   assertEquals(await working(), [])
-  await write([{ entity: { eid: ask }, provisional: null }])
+  await write([
+    { entity: { eid: ask }, provisional: null },
+    { entity: { eid: session }, session: { ended: true } },
+  ])
+  assertEquals(await working(), [])
+  await write([{ entity: { eid: session }, session: { ended: null } }])
   assertEquals(await working(), [repair])
   await write([{
     entity: { eid: crypto.randomUUID() },

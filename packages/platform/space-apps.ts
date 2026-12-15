@@ -6,9 +6,8 @@
  *   lists, with when it was made and last deployed and who did each, which
  *   the directory answers as a read of the person (yaks.app's side.ts), live,
  *   so an app made, renamed, deployed or trashed elsewhere shows at once.
- * - `appBroken{space, app, errors}`: what is broken in each app, read from
- *   the space's tracker with what its Operator made of each break. No store
- *   holds it, so the page graph's door reads it as the page asks.
+ * - `appRepair{space, app, says}` holds the Operator's status for a problem
+ *   this person encountered. It carries no diagnostic details.
  *
  * Whether an agent is connected is the person's agents' row (./agents.ts).
  *
@@ -23,21 +22,6 @@ import type { VocabDoc } from '@yaks/vocab'
 import type { Stamp, Writers } from './app-tile.ts'
 import type { MarkedApp } from './routes.ts'
 import spaceAppsJson from './vocab/space-apps.vocab.json' with { type: 'json' }
-
-/** The Operator's answer to a break, why it failed, or what it waits for. */
-export type Fixing = { answer?: string; failed?: string; waiting?: string }
-
-/** A break as its owner's dashboard shows it: what it said and where, in the
- * words its line says to their assistant, how often, when it last did, and
- * the Operator request its first occurrence started. */
-export type Plain = {
-  said: string
-  where: string
-  times: number
-  at: string
-  fix: string
-  operator?: Fixing
-}
 
 /** When something was written, by whom, and what they are called. */
 export type Named = Stamp & { name?: string }
@@ -56,11 +40,25 @@ export type Listed = MarkedApp & {
   deployed?: Named | null
 }
 
-/** An app and its open breaks, newest first. */
-export type Broken = Listed & { errors?: Plain[] }
+let REPAIRS = '.appRepair.space='
+
+/** Repair messages for the person reading the space’s app list. */
+export let appRepairs = (space: string): string => REPAIRS + space
+
+export let repairsSpace = (line: string): string | undefined =>
+  line.startsWith(REPAIRS) ? line.slice(REPAIRS.length) : undefined
+
+export let repairRows = (
+  person: string,
+  space: string,
+  messages: ReadonlyMap<string, string>,
+): Bundle[] =>
+  [...messages].map(([app, says]) => ({
+    entity: { eid: derivedEid(`app-repair|${person}|${app}`) },
+    appRepair: { space, app, says },
+  }))
 
 let APPS = '.spaceApp.space='
-let BROKEN = '.appBroken.space='
 
 /** The apps the Apps page of the space `eid` lists. */
 export let spaceApps = (eid: string): string => APPS + eid
@@ -68,13 +66,6 @@ export let spaceApps = (eid: string): string => APPS + eid
 /** The space a `spaceApps` line asks about, or undefined for another line. */
 export let listedSpace = (line: string): string | undefined =>
   line.startsWith(APPS) ? line.slice(APPS.length) : undefined
-
-/** What is broken in each app of the space `eid`. */
-export let brokenApps = (eid: string): string => BROKEN + eid
-
-/** The space a `brokenApps` line asks about, or undefined for another line. */
-export let brokenSpace = (line: string): string | undefined =>
-  line.startsWith(BROKEN) ? line.slice(BROKEN.length) : undefined
 
 export let spaceAppsWords: VocabDoc = spaceAppsJson as VocabDoc
 
@@ -95,40 +86,26 @@ export let listedRows = (
     spaceApp: drop({ space, app: eid, ...a }),
   }))
 
-/** What is broken in the apps of the space `space`, as `person`'s rows: one
- * an app with any open break. */
-export let brokenRows = (
-  person: string,
-  space: string,
-  broken: ReadonlyMap<string, Plain[]>,
-): Bundle[] =>
-  [...broken].filter(([, errors]) => errors.length).map(([app, errors]) => ({
-    entity: { eid: derivedEid(`app-broken|${person}|${app}`) },
-    appBroken: { space, app, errors },
-  }))
+/** An app with a message about a repair affecting the viewer, if any. */
+export type ListedApp = Listed & { repair?: string }
 
-/** The apps of `space` that `rows` hold, each with its open breaks from
- * `broken`. */
-export let listedOf = (
-  rows: Bundle[],
-  space: string,
-  broken: Bundle[] = [],
-): Broken[] => {
-  let errors = new Map(
-    broken.flatMap((r) => {
-      let b = r.appBroken as
-        | { space: string; app: string; errors: Plain[] }
-        | undefined
-      return b?.space == space ? [[b.app, b.errors] as const] : []
-    }),
-  )
+/** The apps of `space` that `rows` hold. */
+export let listedOf = (rows: Bundle[], space: string): ListedApp[] => {
+  let repairs = new Map<string, string>()
+  for (let row of rows) {
+    let r = row.appRepair as
+      | { space: string; app: string; says: string }
+      | undefined
+    if (r?.space == space) repairs.set(r.app, r.says)
+  }
   return rows.flatMap((r) => {
     let a = r.spaceApp as
       | (Omit<Listed, 'eid'> & { space: string; app: string })
       | undefined
     if (a?.space != space) return []
     let { space: _, app, ...rest } = a
-    return [drop({ eid: app, ...rest, errors: errors.get(app) })]
+    let repair = repairs.get(app)
+    return [{ eid: app, ...rest, ...repair ? { repair } : {} }]
   })
 }
 

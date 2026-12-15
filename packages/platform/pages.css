@@ -609,12 +609,6 @@
     max-width: 6rem;
     max-height: 6rem;
   }
-  .Fix_Said {
-    color: var(--text);
-    font-family: var(--mono);
-    font-size: var(--fine);
-    overflow-wrap: anywhere;
-  }
   .Desk_More {
     display: flex;
     flex-wrap: wrap;

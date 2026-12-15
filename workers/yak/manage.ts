@@ -100,8 +100,8 @@ import { codeAhead } from '@yaks/platform/referral'
 import { within } from '@yaks/fp'
 import { waitingCounts } from '@yaks/platform/update-waiting'
 import { waitingRows } from './updates.ts'
-import { listedRows } from '@yaks/platform/space-apps'
-import { brokenOf } from './apps-reads.ts'
+import { listedRows, repairRows } from '@yaks/platform/space-apps'
+import { repairStatus } from './app-errors.ts'
 import { agentsIn } from './agent-rows.ts'
 import {
   ACCOUNT,
@@ -1366,21 +1366,16 @@ let desk = async (
   ] = await Promise.all([
     import('./desk-pages.ts'),
     shelved,
-    // The rows a page drawn from the page graph's reads is drawn from,
-    // carried for its first paint: Apps' apps, as the directory answers them
-    // live, and what is broken in each, one read of the space's tracker, no
-    // app's store woken (apps-reads.ts); Visits' apps and their views
-    // (side.ts `visitsRows`); People's lines, as its view watches them
-    // (@yaks/platform/people-view); what Selling and Billing are drawn
-    // from (@yaks/platform/payment-rows); and the row Connections is drawn
-    // from, as its address asks it (connections.ts `connectionsRow`). New
-    // app is drawn from the agents alone (`agentsRow`).
+    // Carry the same rows for first paint that each page watches live.
+    // New app needs only the agents (`agentsRow`).
     view == 'apps'
       ? Promise.all([
         listedApps(dir, space, who).then((apps) =>
           listedRows(owner, space.eid, apps)
         ),
-        brokenOf(env, dir, space, who),
+        repairStatus(env, space, who).then((messages) =>
+          repairRows(owner, space.eid, messages)
+        ),
       ]).then((rows) => rows.flat())
       : view == 'visits'
       ? visitsRows(env, dir, owner, space.eid, q.has('bots')).then((r) => [

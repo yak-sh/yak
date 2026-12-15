@@ -173,21 +173,6 @@ test('app Tile says when it last changed, by whom where that was not the viewer,
   assert(one({}, { editor: true }).querySelector('.Menu_More'))
 })
 
-test('app Tile opens its errors from a badge and from its menu', () => {
-  assertEquals(
-    one({}, { editor: true }).querySelector('[popovertarget^="fix-"]'),
-    null,
-  )
-  for (let [n, words] of [[1, '1 error'], [3, '3 errors']] as const) {
-    let root = one({}, { errors: n, editor: true })
-    let opens = [
-      ...root.querySelectorAll('button[popovertarget="fix-recipes"]'),
-    ]
-    assertEquals(opens.map((b) => b.textContent), [words, `See ${words}`])
-    assertEquals(opens[0].className, 'Badge')
-  }
-})
-
 test('app Tile’s right-click menu, ⋯ and own link are one list of actions', () => {
   let root = one({}, {
     at: 'https://ada.yaks.app',
@@ -217,15 +202,17 @@ test('app Tile escapes every label and attribute once', () => {
   let text = '<script>"A&B\'s"</script>'
   let root = one(
     { slug: text, title: text, access: text, gallery: text },
-    { errors: 2, editor: true },
+    { rename: `rename-${text}`, editor: true },
   )
   assertEquals(
     root.querySelector('.Rows_Open')?.getAttribute('href'),
     `/${text}/`,
   )
   assertEquals(
-    root.querySelector('[popovertarget]')?.getAttribute('popovertarget'),
-    `fix-${text}`,
+    root.querySelector('[popovertarget^="rename-"]')?.getAttribute(
+      'popovertarget',
+    ),
+    `rename-${text}`,
   )
   assertEquals(
     root.querySelector('img')?.getAttribute('src'),

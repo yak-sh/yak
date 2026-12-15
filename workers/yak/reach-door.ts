@@ -17,9 +17,8 @@
 // visits (@yaks/platform/visit-counts) are in no store: they are read from
 // Cloudflare's analytics here, again each time the space's apps move.
 //
-// What no store holds, a space's Apps page's breaks (apps-reads.ts) and a
-// domain search's offers (space-pages.ts), is read as the page asks, and a
-// watch of it is answered once. The person's agents (agent-rows.ts) are read
+// Domain search offers and suggestions are read as the page asks, and
+// a watch of either is answered once. The person's agents are read
 // from their grants, and again each time the directory says those moved
 // (@yaks/platform/agents `GRANTS`).
 //
@@ -80,14 +79,14 @@ import {
   pickOf,
 } from '@yaks/platform/operator-matches'
 import { matchesOf } from './matches.ts'
-import { brokenSpace } from '@yaks/platform/space-apps'
 import {
   dismissing,
   type Fix,
   fixesSpace,
   fixRows,
 } from '@yaks/platform/dashboard'
-import { brokenOf } from './apps-reads.ts'
+import { repairRows, repairsSpace } from '@yaks/platform/space-apps'
+import { repairStatus } from './app-errors.ts'
 import { AGENTS, disconnecting, GRANTS } from '@yaks/platform/agents'
 import { agentsIn, disconnected } from './agent-rows.ts'
 import { paymentPart, paymentWrite } from '@yaks/platform/payment-rows'
@@ -247,9 +246,20 @@ let reading = (env: Env, dir: Directory, who: Who, person: string) => {
       return { space: day, read: () => visitDay(env, dir, person, day) }
     }
   }
+  let repairsOf = async (eid: string) => {
+    let seat = await seatIn(eid)
+    if (!seat) return []
+    let messages = await repairStatus(env, seat.space, {
+      ...who,
+      person,
+      role: seat.role,
+    })
+    return repairRows(person, eid, messages)
+  }
   // What the door reads as the page asks, once: what no store holds.
   let once = (line: string) =>
-    brokenSpace(line) != undefined || offersQuery(line) != undefined ||
+    // Older Apps tabs still ask for diagnostics. Return no rows.
+    line.startsWith('.appBroken.space=') || offersQuery(line) != undefined ||
     suggestedSpace(line) != undefined
   let readOnce = async (line: string): Promise<Bundle[]> => {
     let query = offersQuery(line)
@@ -258,14 +268,7 @@ let reading = (env: Env, dir: Directory, who: Who, person: string) => {
     if (suggesting != undefined) {
       return await suggestedRows(env, dir, person, suggesting)
     }
-    let seat = await seatIn(brokenSpace(line)!)
-    return seat
-      ? await brokenOf(env, dir, seat.space, {
-        ...who,
-        person,
-        role: seat.role,
-      })
-      : []
+    return []
   }
   // The person's seat in the space a Connections line asks about, when they
   // own it: the page is its owners' alone (apps.ts `manage`).
@@ -289,6 +292,7 @@ let reading = (env: Env, dir: Directory, who: Who, person: string) => {
     seatIn,
     settingsOf,
     visitsOf,
+    repairsOf,
     once,
     readOnce,
     owning,
@@ -329,6 +333,7 @@ export let reachDoor = async (
     seatIn,
     settingsOf,
     visitsOf,
+    repairsOf,
     once,
     readOnce,
     owning,
@@ -397,6 +402,8 @@ export let reachDoor = async (
     if (door == '/query' && req.method == 'GET') {
       let q = new URL(req.url).searchParams
       let line = q.get('q') ?? ''
+      let repairs = repairsSpace(line)
+      if (repairs != undefined) return Response.json(await repairsOf(repairs))
       let fixing = fixesSpace(line)
       if (fixing != undefined) {
         let seat = await seatIn(fixing)
@@ -491,7 +498,7 @@ export let reachDoor = async (
       if (bundles.length == 1 && bundles[0].appDraftAct) {
         let { actOnDraft } = await import('./app-draft-door.ts')
         return Response.json(
-          await actOnDraft({ ...caller, reopen, clock: c }, bundles[0]),
+          await actOnDraft({ ...caller, reopen, clock: c }, bundles[0], req),
         )
       }
       let agent = disconnecting(bundles)
@@ -703,8 +710,16 @@ let socketFor = (
   person: string,
 ): Response => {
   let url = new URL(req.url)
-  let { reach, seatIn, visitsOf, once, readOnce, owning, connectionsAt } =
-    reading(env, dir, who, person)
+  let {
+    reach,
+    seatIn,
+    visitsOf,
+    repairsOf,
+    once,
+    readOnce,
+    owning,
+    connectionsAt,
+  } = reading(env, dir, who, person)
   let stores: Promise<Reach[]> | undefined
   // The tab's lines at one store share one socket there: the directory
   // and each space's Operator see a socket per tab, not per line.
@@ -860,6 +875,16 @@ let socketFor = (
           return () => {
             closed = true
           }
+        }
+        // The tracker knows which problems this person encountered. A repair
+        // starting or finishing in the Operator store refreshes the message.
+        let repairs = repairsSpace(line)
+        if (repairs != undefined) {
+          return rereading(
+            () => repairsOf(repairs),
+            (moved) => operating(repairs, line, moved),
+            sink,
+          )
         }
         // The person's agents, which no store holds: read again each
         // time the directory says their grants moved.
