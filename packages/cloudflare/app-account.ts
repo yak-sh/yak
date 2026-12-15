@@ -81,10 +81,14 @@ export let relayAppAccount = async (
         method: request.method,
         headers,
         body: request.body,
-        redirect: 'error',
+        redirect: 'manual',
       },
     ),
   )
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel()
+    return refused('The Cloudflare app account API redirected its request', 502)
+  }
   let kept = new Headers()
   for (let name of ['content-type', 'retry-after']) {
     let value = response.headers.get(name)

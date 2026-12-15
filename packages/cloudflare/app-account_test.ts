@@ -51,3 +51,18 @@ test('the relay replaces caller authorization and removes reflected account cred
   equal(r.headers.get('authorization'), null)
   equal(await r.text(), 'the [redacted] is denied')
 })
+
+test('the relay returns an error when the account API redirects', async () => {
+  let r = await relayAppAccount(
+    { CF_ACCOUNT: 'acct' },
+    'credential',
+    namespace,
+    new Request(origin + '/r2/buckets'),
+    (input) => {
+      equal((input as Request).redirect, 'manual')
+      return Promise.resolve(Response.redirect('https://other.example', 307))
+    },
+  )
+  equal(r.status, 502)
+  equal(r.headers.get('location'), null)
+})
