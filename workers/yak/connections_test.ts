@@ -47,10 +47,10 @@ import {
   type Said,
   spaceKeeps,
 } from './connections.ts'
-import { call, TOOLS } from './tools.ts'
+import { TOOLS } from './tools.ts'
 import { operating } from './operator.ts'
-import { operatorMemory, operatorModel, overheard } from './operator-testing.ts'
-import { type Approval, digestOf } from './operator-approvals.ts'
+import { operatorMemory, operatorModel } from './operator-testing.ts'
+import { appConnections } from './connection-tools.ts'
 import { directory, over, storeName } from './directory.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { db, named, platform, preparedPlatform, signedInAs } from './testing.ts'
@@ -700,6 +700,7 @@ test('attaching a space connection is an owner tool, not an editor tool', async 
     { space: 'ada', app: 'notes', connection },
   )
   assertStringIncludes(String(answer.text), 'Only app members')
+  assertStringIncludes(String(answer.text), 'The credential stays in the vault')
   assertEquals(Object.keys(await envOf(ctxOf(s.p.env), app.eid)), ['WEATHER'])
   // Attached again under a new name, its code reads it by that name.
   await tool.run(
@@ -829,156 +830,102 @@ test('who outside the space a connection it keeps would reach through an app', a
   ])
 })
 
-let connectionApprovals = async (s: Awaited<ReturnType<typeof setup>>) => {
-  let store = operatorMemory()
-  let operator = operating(store, s.p.env, {
+// An Operator turn of the owner's, whose calls run at their word.
+let operatorOf = async (s: Awaited<ReturnType<typeof setup>>) => {
+  let operator = operating(operatorMemory(), s.p.env, {
     ...operatorModel(() => Promise.reject(new Error('No model call expected'))),
     directory: () => s.dir,
   })
-  let { run } = await operator.tools({ person: s.person }, s.space)
-  let asked = async () =>
-    (await store.g.read(line`.operator_approval`)).map((row) => ({
-      eid: row.entity.eid,
-      ask: row.operator_approval as Approval,
-    }))
-  // someone else's words, which every later call of the same run has heard
-  let hear = async () => run('graph_query', await overheard(store))
-  return { run, asked, hear, approve: operator.approve }
+  return (await operator.tools({ person: s.person }, s.space)).run
 }
 
-let keepKey = async (
+// Connections the space keeps, by their services, and the apps using each.
+let kept = async (
   s: Awaited<ReturnType<typeof setup>>,
-  integration: string,
+  uses: Record<string, string[]>,
 ) => {
-  await s.post({
-    do: 'add',
-    integration,
-    hosts: 'api.example.test',
-    key: 'test-key',
-  })
-  return (await s.shown()).list.find((one) => one.integration == integration)!
-    .eid
+  let eids = Object.fromEntries(
+    Object.keys(uses).map((name) => [name, crypto.randomUUID()]),
+  )
+  await s.at.apply([
+    ...Object.entries(eids).map(([integration, eid]) => ({
+      entity: { eid },
+      connection: { integration, owner: s.space.eid },
+    })),
+    ...Object.entries(uses).flatMap(([name, apps]) =>
+      apps.map((app) => ({ ...link(app, USES, eids[name]), [USES]: {} }))
+    ),
+  ] as Bundle[], KERNEL)
+  return eids
 }
 
 // What a call's words name of the space's connections.
 let naming = (said: string) =>
   ['Maps', 'Unused', 'Weather'].filter((name) => said.includes(name))
 
-test('Operator app invites and joins the owner asks for run, and their answers name the space connections already attached', async () => {
+// What an act widening an app says of them, asked or run, is
+// operator-approvals_test.ts's; which they are is `appConnections`'.
+test('an Operator turn names the space connections an app uses as it invites someone to it', async () => {
   let s = await setup()
   let app = await liveApp(s)
-  let approvals = await connectionApprovals(s)
-  let attach = async (integration: string) => {
-    let connection = await keepKey(s, integration)
-    let said = await approvals.run('connection_attach', {
-      app: app.slug,
-      connection,
-    })
-    assertStringIncludes(said, 'The credential stays in the vault')
-  }
-  await attach('Weather')
-  await attach('Maps')
-  await keepKey(s, 'Unused')
-  let invited = await approvals.run('member_add', {
+  await kept(s, { Weather: [app.eid], Unused: [] })
+  let run = await operatorOf(s)
+  let invited = await run('member_add', {
     app: app.slug,
     email: 'new@example.test',
   })
-  let opened = await approvals.run('app_set', {
-    app: app.slug,
-    join: { domain: 'example.test', role: 'viewer' },
-  })
-  assertEquals([naming(invited), naming(opened)], [
-    ['Maps', 'Weather'],
-    ['Maps', 'Weather'],
-  ])
-  assertEquals(await approvals.asked(), [])
+  assertEquals(naming(invited), ['Weather'])
   assertEquals((await s.at.query(line`.invite`)).length, 1)
-  assertEquals(!!(await s.dir.app(s.space, app.slug))!.join, true)
-  // After someone else's words, an invite waits, and its approval names them.
-  await approvals.hear()
-  let asked = await approvals.run('approval_request', {
-    tool: 'member_add',
-    args: { app: app.slug, email: 'other@example.test' },
-    say: 'Invite other@example.test',
-  })
-  assertStringIncludes(asked, 'Nothing has happened yet')
-  let [pending] = await approvals.asked()
-  assertEquals(naming(pending.ask.say), ['Maps', 'Weather'])
 })
 
-test('Operator updates a sandboxed copy with a space connection at the owner’s word, and after approval where asked', async () => {
+test('what a turn knows of an app a call names: the space connections it uses, which an update of a copy out of the sandbox opens to nobody new', async () => {
   let s = await setup()
-  let ctx = { env: s.p.env, dir: s.dir, person: s.person }
-  let publisher = { ...ctx, person: crypto.randomUUID() }
-  await call(publisher, 'space_new', { slug: 'publisher', title: 'Publisher' })
-  let source = { space: 'publisher', app: 'notes' }
-  await call(publisher, 'app_new', {
-    space: source.space,
-    slug: source.app,
-    title: 'Notes',
+  let notes = await liveApp(s)
+  await s.at.apply([{
+    entity: { eid: '$copy' },
+    doc: { title: 'Copy' },
+    app: {
+      slug: 'copy',
+      space: s.space.eid,
+      version: 0,
+      access: 'public',
+      store: 'ada/copy.a1',
+    },
+    installed: {
+      of: crypto.randomUUID(),
+      version: 1,
+      sandboxed: new Date().toISOString(),
+    },
+  }], KERNEL)
+  let copy = (await s.dir.app(s.space, 'copy'))!
+  let { Weather: weather } = await kept(s, {
+    Weather: [notes.eid, copy.eid],
+    Maps: [notes.eid],
+    Unused: [],
   })
-  let release = async (heading: string) => {
-    await call(publisher, 'app_files', {
-      ...source,
-      path: 'index.html',
-      content: `<h1>${heading}</h1>`,
-    })
-    await call(publisher, 'app_deploy', {
-      ...source,
-      message: 'Release the app with its connected services.',
-    })
-    await call(publisher, 'app_publish', {
-      ...source,
-      name: 'publisher-notes',
-    })
+  let { connections, ours, named } = appConnections({
+    env: s.p.env,
+    dir: s.dir,
+    person: s.person,
+  })
+  let cases: [Parameters<typeof connections>[1], string, string[]][] = [
+    ['member_add', 'notes', ['Maps', 'Weather']],
+    ['app_set', 'notes', ['Maps', 'Weather']],
+    ['app_update', 'notes', []],
+    ['app_update', 'copy', ['Weather']],
+    ['member_add', 'gone', []],
+  ]
+  for (let [tool, app, want] of cases) {
+    assertEquals(await connections({ app }, tool), want, `${tool} ${app}`)
   }
-  await release('First')
-  for (let app of ['linked', 'unlinked']) {
-    let target = { space: s.space.slug, app }
-    await call(ctx, 'app_install', {
-      space: target.space,
-      name: 'publisher-notes',
-      as: app,
-    })
-    await call(ctx, 'app_set', { ...target, sandboxed: true })
-  }
-  let installed = (app: string) => s.dir.app(s.space, app)
-  let copy = (await installed('linked'))!
-  let before = copy.installed!.version
-  await call(ctx, 'connection_attach', {
-    space: s.space.slug,
-    app: copy.slug,
-    connection: await keepKey(s, 'Weather'),
+  // Given to an app only the space reaches, the space's own reaches nobody
+  // outside it, and anyone else's is not the space's to give.
+  assertEquals(await ours(weather, 'notes'), [])
+  assertEquals(await ours(crypto.randomUUID(), 'notes'), null)
+  assertEquals(await named({ app: 'notes', connection: weather }), {
+    app: 'Notes',
+    service: 'Weather',
   })
-  await release('Second')
-  let approvals = await connectionApprovals(s)
-  await approvals.run('app_update', { app: 'unlinked' })
-  assertEquals((await approvals.asked()).length, 0)
-  assertEquals((await installed('unlinked'))!.installed!.version, before + 1)
-  await approvals.run('approval_request', {
-    tool: 'app_update',
-    args: { app: copy.slug },
-    say: 'Update the copy',
-  })
-  assertEquals((await installed(copy.slug))!.installed!.version, before)
-  let [pending] = await approvals.asked()
-  assertEquals(pending.ask.tool, 'app_update')
-  assertStringIncludes(pending.ask.say, 'Weather')
-  let approved = await approvals.approve(pending.eid, digestOf(pending.ask), {
-    press: true,
-    who: s.person,
-  })
-  assertEquals(approved.state, 'done')
-  assertEquals((await installed(copy.slug))!.installed!.version, before + 1)
-  assertEquals(Object.keys(await envOf(ctxOf(s.p.env), copy.eid)), ['WEATHER'])
-  // Asked for by the owner in a new call, which has heard no publisher's
-  // words yet, it runs at once and names the connection.
-  await release('Third')
-  let fresh = await connectionApprovals(s)
-  let said = await fresh.run('app_update', { app: copy.slug })
-  assertEquals(naming(said), ['Weather'])
-  assertEquals((await fresh.asked()).length, 0)
-  assertEquals((await installed(copy.slug))!.installed!.version, before + 2)
 })
 
 // Every act the page posts, and one app's link to a connection as each side

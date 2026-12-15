@@ -1089,6 +1089,66 @@ test('a connection the owner gives an app runs unasked, and its answer notes who
   )
 })
 
+test("an act widening an app names the space's connections it uses: asked, in its question; run at the owner's word, in its answer", async () => {
+  // The space's connections each app uses, as the turn reads them.
+  let uses: Record<string, string[]> = {
+    notes: ['Maps', 'Weather'],
+    copy: ['Weather'],
+    bare: [],
+  }
+  let [add, set, update, approval] = confirming(
+    [tool('member_add'), tool('app_set'), tool('app_update')],
+    (act) => Promise.resolve(`asked: ${act.say}`),
+    {
+      known,
+      role: 'owner',
+      connections: ({ app }) => Promise.resolve(uses[String(app)]),
+    },
+  )
+  // The owner's own words, with nobody else's in the turn; none at all is
+  // a turn that may be steered.
+  let entries = [{
+    entity: { eid: 'l1' },
+    entry: { session, seq: 1 },
+    content: { body: 'Invite her to Notes' },
+  }]
+  let own = { session, call: entries[0], entries }
+  let invite = { app: 'notes', email: 'new@x.com' }
+  let join = { app: 'notes', join: { domain: 'x.com', role: 'viewer' } }
+  let note = (app: string, both: string) =>
+    `ran\n\nNote: The app ${app} uses the space's ${both}, which everyone ` +
+    'it now reaches can call out through.'
+  let cases: [() => unknown, string][] = [
+    [() => add.run(invite, own), note('notes', 'Maps and Weather connections')],
+    [() => set.run(join, own), note('notes', 'Maps and Weather connections')],
+    [
+      () => update.run({ app: 'copy' }, own),
+      note('copy', 'Weather connection'),
+    ],
+    // An update opening none runs whoever's words asked for it.
+    [() => update.run({ app: 'bare' }), 'ran'],
+    [
+      () => update.run({ app: 'copy' }),
+      "asked: Update the sandboxed app copy to its publisher's code, with " +
+      "the app using the space's Weather connection",
+    ],
+    [
+      () =>
+        approval.run({
+          tool: 'member_add',
+          args: { ...invite, email: 'other@x.com' },
+          say: 'Invite other@x.com',
+        }),
+      'asked: Add other@x.com to the app notes as an editor, with the app ' +
+      "using the space's Maps and Weather connections",
+    ],
+    // Closing the app to joining, or a call naming no app, widens nothing.
+    [() => set.run({ app: 'notes', join: {} }, own), 'ran'],
+    [() => add.run({ email: 'new@x.com' }, own), 'ran'],
+  ]
+  for (let [said, want] of cases) equal(String(await said()), want)
+})
+
 test("the platform's admin settles a decision the Operator filed for someone, and it leaves their Updates", async () => {
   let question = 'Build township-draft for a test account?'
   let eid = crypto.randomUUID()

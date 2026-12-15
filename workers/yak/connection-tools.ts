@@ -22,8 +22,18 @@ import {
 import { edgeEid } from '@yaks/edge'
 import { url } from '@yaks/platform/host'
 import { reveal } from '@yaks/secrets'
-import { admin, APP, asCaller, inApp, inSpace, SPACE } from './tool.ts'
+import {
+  admin,
+  APP,
+  asCaller,
+  type Ctx,
+  inApp,
+  inSpace,
+  SPACE,
+} from './tool.ts'
 import { refuse, str, text } from '@yaks/tools/arguments'
+import { sandboxed } from '@yaks/platform/installs'
+import type { Turn } from './operator-approvals.ts'
 import { type Row, worded } from './tool-words.ts'
 import { serviceOffer } from './app-services.ts'
 import { declarationOf } from './declaration.ts'
@@ -34,11 +44,14 @@ import { vaulted } from '@yaks/platform/vault'
 import {
   barred,
   comp,
+  connectionNamed,
   ctxOf,
   EID,
   holdOf,
   lending,
+  outsiders,
   rebound,
+  spaceConnections,
 } from './connections.ts'
 
 // ---- the tools (T-38030) ---------------------------------------------------
@@ -540,3 +553,41 @@ let CONNECTIONS: Row[] = [
 
 /** The connector row for attaching a space's connected credential. */
 export let connectionTools = CONNECTIONS.map(worded)
+
+/** What a turn's approvals know of the app and connection a call names
+ * (operator-approvals.ts `Turn`), each app found as its tool finds it, by
+ * slug, eid, or space/slug: who outside the space a connection given to it
+ * would reach, how the person knows both, and the space's connections it
+ * already uses, which an act widening it opens further. An update of a copy
+ * out of the sandbox brings only code its space vets, so it opens none. */
+export let appConnections = (
+  ctx: Ctx,
+): Required<Pick<Turn, 'ours' | 'named' | 'connections'>> => ({
+  ours: async (connection, app, anyone) => {
+    let at = await inApp({ ...ctx }, { app })
+    return outsiders(ctx.env, at.space, connection, at.app.eid, anyone)
+  },
+  named: async (args) => {
+    let [{ app }, named] = await Promise.all([
+      inApp({ ...ctx }, { ...args }),
+      connectionNamed(ctx.env, String(args.connection)),
+    ])
+    return {
+      app: app.title || app.slug,
+      ...named ?? { service: String(args.connection) },
+    }
+  },
+  connections: async (args, tool) => {
+    let scope = { ...ctx }
+    let call = { ...args }
+    if (tool == 'member_add') {
+      let { space } = await inSpace(scope, call)
+      let app = await scope.dir.app(space, text(call.app, 'app'))
+      return app && !app.trashed ? spaceConnections(ctx.env, space, app) : []
+    }
+    let { space, app } = await inApp(scope, call)
+    return tool == 'app_update' && !sandboxed(app)
+      ? []
+      : spaceConnections(ctx.env, space, app)
+  },
+})

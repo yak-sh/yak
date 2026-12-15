@@ -164,8 +164,8 @@ import { connectedClients } from '@yaks/connections/mcp'
 import { decisionRelay, relayTools, waitingOn } from './operator-relay.ts'
 import { listsOf } from './operator-lists.ts'
 import { ledger } from './ledger.ts'
-import { admin, type Args, type Ctx, inApp, inSpace } from './tool.ts'
-import { refuse, text as argText } from '@yaks/tools/arguments'
+import { admin, type Args, type Ctx, inSpace } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import { transferEmail } from './app-transfer.ts'
 import { adminTools } from './operator-admin.ts'
 import { platformFault } from './unseen.ts'
@@ -319,8 +319,7 @@ import {
   topicOf,
 } from './operator-oracles.ts'
 import { attachmentKey } from '@yaks/platform/attachment-key'
-import { connectionNamed, outsiders, spaceConnections } from './connections.ts'
-import { sandboxed } from '@yaks/platform/installs'
+import { appConnections } from './connection-tools.ts'
 
 export { operatorContext } from './operator-context.ts'
 
@@ -3320,36 +3319,7 @@ export let operating = (
             }),
             ...came,
             place: space.title || space.slug,
-            // The app as the tool finds it: by slug, eid, or space/slug.
-            ours: async (connection, app, anyone) => {
-              let at = await inApp({ ...ctx }, { app })
-              return outsiders(env, at.space, connection, at.app.eid, anyone)
-            },
-            named: async (args) => {
-              let [{ app }, named] = await Promise.all([
-                inApp({ ...ctx }, { ...args }),
-                connectionNamed(env, String(args.connection)),
-              ])
-              return {
-                app: app.title || app.slug,
-                ...named ?? { service: String(args.connection) },
-              }
-            },
-            connections: async (args, tool) => {
-              let scope = { ...ctx }
-              let call = { ...args }
-              if (tool == 'member_add') {
-                let { space } = await inSpace(scope, call)
-                let app = await scope.dir.app(space, argText(call.app, 'app'))
-                return app && !app.trashed
-                  ? spaceConnections(env, space, app)
-                  : []
-              }
-              let { space, app } = await inApp(scope, call)
-              return tool == 'app_update' && !sandboxed(app)
-                ? []
-                : spaceConnections(env, space, app)
-            },
+            ...appConnections(ctx),
           },
         ))
         : tools
