@@ -44,6 +44,29 @@
   }
 }
 
+/* Link states belong to every skin, including those that replace base.css.
+   The underline makes a small lift in ink brightness easy to see. */
+:where(:root) {
+  --link-bright: color-mix(in srgb, var(--link), white 8%);
+}
+:where(a[href], [role='link'][data-href]) {
+  color: var(--link);
+  text-decoration-thickness: var(--link-underline, auto);
+
+  &:where(:focus-visible) {
+    color: var(--link-bright);
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:where(:hover:not(:active, [aria-disabled='true'])) {
+      color: var(--link-bright);
+      text-decoration-line: underline;
+      text-decoration-thickness: 2px;
+    }
+  }
+}
+
 /* The shared surface paint; a skin supplies its own values. */
 :where(:root) {
   --edge-width: 1px;

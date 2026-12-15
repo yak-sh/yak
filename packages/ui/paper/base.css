@@ -9,16 +9,12 @@
   --grain-opacity: .08;
 }
 
-/* A link is underlined finely, clear of its letters, and lights on the
-   pointer. */
-:where(a) {
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+/* A link's resting underline is fine and clear of its letters. */
+:where(:root) {
+  --link-underline: 1px;
 }
-@media (hover: hover) and (pointer: fine) {
-  :where(a:hover) {
-    text-decoration: underline;
-  }
+:where(a[href], [role='link'][data-href]) {
+  text-underline-offset: 3px;
 }
 
 /* Headings are set in the face's medium weight, drawn in tight. */

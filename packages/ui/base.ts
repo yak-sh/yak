@@ -2,7 +2,7 @@
  * The document's defaults, in a terminal: base.css's twin. @yaks/tui's
  * painter already knows what a heading, `strong` or `em` means, and what its
  * own widgets are without colour; this gives code, quotes and highlight.js's
- * syntax their colours, a bare anchor the link colour base.css gives one
+ * syntax their colours, a bare anchor the link colour derived.css gives one
  * (@yaks/tui paints it with `Link`), and the painter's widgets (tables,
  * scrollbars, panels, the text entry, a selected row) the theme's, the way
  * base.css gives a browser's scrollbars theirs.

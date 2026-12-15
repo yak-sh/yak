@@ -27,12 +27,6 @@
   color: var(--text);
 }
 
-/* Anchors wear the theme's link colour, visited or not: one look for a
-   link, whatever part it is in. */
-:where(a) {
-  color: var(--link);
-}
-
 /* A control is pressed, not read: clicking or tapping one never selects its
    words. */
 :where(button, summary, label, select, [role='button'], [role='tab'], [role='menuitem'], .Button) {
