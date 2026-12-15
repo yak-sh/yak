@@ -27,7 +27,7 @@ import type { Refusal } from '@yaks/tools'
 export { CallError as ToolError } from '@yaks/tools/errors'
 import { argsOf } from '@yaks/graph/call'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
-import { type Clock, sleep } from '@yaks/fp'
+import { after, type Clock } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { sha256, token } from '@yaks/graph/sha256'
 import { instructionsOf, toldRow } from './told.ts'
@@ -287,14 +287,6 @@ export type Tool = Declared & {
  * one. */
 export let PATIENCE = 10_000
 
-/** How long a call's answer waits for its Pending entry's write, in
- * milliseconds. A write that has not landed by then is reported, never
- * written after the answer, and the answer lands without it. */
-export let HELD = 5_000
-
-// Where a call's Pending write stands, and whether its answer stopped waiting.
-type Pending = { at: 'reading' | 'writing'; late: boolean }
-
 /** A model as one provider serves it: the adapter that asks, and the name
  * that provider knows the model by (`serves.name`). */
 export type Served = {
@@ -345,9 +337,6 @@ export type Deps = {
   /** How long a background call runs before it is given a Pending entry
    * ({@link PATIENCE} where absent). */
   patience?: number
-  /** How long a call's answer waits for its Pending entry's write
-   * ({@link HELD} where absent). */
-  held?: number
   observe?: (timing: WorkTiming) => void
   clock?: Clock
   streaming?: boolean
@@ -1994,79 +1983,69 @@ export let react = async (
         throw new CallError('tool', 'no such tool: ' + (c?.name ?? c?.to))
       },
     }
-    // A background call still running when its patience runs out is given a
-    // Pending entry, something new for the model to read. Only while the call
-    // is the newest reply's: a later request already sent it as pending. The
-    // call's answer waits for that write, so its Pending comes first, but
-    // only for HELD: a write that has not landed by then is reported where it
-    // stood, and the answer lands without it, so a call is never left running
-    // behind its own Pending.
+    // A Pending wakes the model while a tool is still running. The final
+    // answer never waits for that optional write. If the Pending had to wait
+    // for a writer, decide whether it still belongs once we have the lock.
     const patient = async (
       call: Bundle,
       tool: Tool,
       work: () => Promise<Told> | Told,
     ): Promise<Told> => {
       if (!call.tool_async || tool.waits) return work()
-      let wrote: Promise<boolean> | undefined
-      let pending: Pending = { at: 'reading', late: false }
-      let timer = setTimeout(() => {
-        wrote = outlasted(call, pending).then(() => true, (error) => {
-          deps.report?.(error, session, 'pending')
-          return true
-        })
-      }, deps.patience ?? PATIENCE)
+      let finished = false, deferred = false, started = false
+      let announce = () => {
+        if (started) return
+        started = true
+        void outlasted(
+          call,
+          () => finished || !!deps.signal?.aborted || !!deps.stopping?.aborted,
+        ).catch((error) => deps.report?.(error, session, 'pending'))
+      }
+      let timer = setTimeout(announce, deps.patience ?? PATIENCE)
       try {
         return await work()
       } catch (error) {
+        // A deferral ends this attempt, not the call.
+        deferred = error instanceof Busy && call.entity.eid == deferredCall
         if (
-          error instanceof Busy && call.entity.eid == deferredCall &&
+          deferred &&
           !entries.some((b) =>
             comp(b, 'tool_progress')?.call == call.entity.eid
           )
         ) {
           let since = Date.parse(String(comp(call, 'created')?.at))
-          if (now() - since >= (deps.patience ?? PATIENCE)) {
-            await outlasted(call, pending)
-          }
+          if (now() - since >= (deps.patience ?? PATIENCE)) announce()
         }
         throw error
       } finally {
+        finished = !deferred
         clearTimeout(timer)
-        let held = deps.held ?? HELD
-        let stop = new AbortController()
-        if (
-          wrote &&
-          !await Promise.race([
-            wrote,
-            sleep(held, stop.signal).then(() => false),
-          ])
-        ) {
-          pending.late = true
-          deps.report?.(
-            new Error(
-              `Pending entry for call ${call.entity.eid} not written within ` +
-                `${held} ms of its answer (${pending.at}); the answer lands ` +
-                'without it',
-            ),
-            session,
-            'pending',
-          )
-        }
-        stop.abort()
       }
     }
-    const outlasted = async (call: Bundle, pending: Pending) => {
-      let [newest] = await g.read(
-        query`.ask&.entry.session=${session} .order=-entry.seq .limit=1 .fields=entity.eid`,
-      )
-      if (newest?.entity.eid != comp(call, CALL)?.source || pending.late) {
-        return
-      }
-      pending.at = 'writing'
+    const outlasted = async (call: Bundle, finished: () => boolean) => {
+      if (finished()) return
+      let id = call.entity.eid
+      let source = comp(call, CALL)?.source
+      if (typeof source != 'string') return
       await g.apply([{
-        ...line({ tool_progress: { call: call.entity.eid } }, PENDING),
-        entity: { eid: derivedEid(`pending ${call.entity.eid}`) },
-      }], { trusted: true })
+        ...line({ tool_progress: { call: id } }, PENDING),
+        entity: { eid: derivedEid(`pending ${id}`) },
+      }], {
+        trusted: true,
+        when: (tx) =>
+          !finished() && after(
+            tx.read(
+              query`.ask&.entry.session=${session} .order=-entry.seq .limit=1 .fields=entity.eid`,
+            ),
+            ([newest]) =>
+              newest?.entity.eid == source && !finished() && after(
+                tx.read(
+                  query`.call&.entity.eid=${id}&!results .fields=entity.eid`,
+                ),
+                ([open]) => !!open && !finished(),
+              ),
+          ),
+      })
     }
     const { runner } = await import('@yaks/tools')
     const run = runner(g, {

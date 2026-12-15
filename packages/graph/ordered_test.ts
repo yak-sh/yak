@@ -190,6 +190,26 @@ await graphTests(async ({ test, store: storageFor, adapter }) => {
     })
   }
 
+  test('a conditional apply checks the starting rows and skips observers when false', async () => {
+    let observed = 0
+    let g = graph({
+      storage: await storageFor(books),
+      vocab: books,
+      plugins: [{
+        name: 'observer',
+        hooks: { effect: (bs) => (observed++, bs) },
+      }],
+    })
+    let put = (pages: number) =>
+      g.apply([{ entity: { eid: 'book' }, book: { pages } }], {
+        when: (tx) => after(tx.get(['book']), ([book]) => !book),
+      })
+    assertEquals((await put(3))[0]?.book, { pages: 3 })
+    assertEquals(await put(4), [])
+    assertEquals((await g.get(['book']))[0]?.book, { pages: 3 })
+    assertEquals(observed, 1)
+  })
+
   test('a host may defer effects; its clock is frozen before context leaves', async () => {
     let queued: (() => void | Promise<void>)[] = []
     let clocks = 0, observations = 0, active = true

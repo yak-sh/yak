@@ -244,6 +244,9 @@ export type ApplyOpts = {
   check?: boolean
   /** Hold observers until an enclosing transaction commits. */
   deferEffects?: (run: () => void | Promise<void>) => void
+  /** Local only: check the transaction's starting rows after preparation.
+   * If false, skip the write phases and observers and return no rows. */
+  when?: (tx: ReadTx) => boolean | Promise<boolean>
   /** Additional patches decided from the transaction's starting rows, before
    * authorization and preconditions. Like a rule's output, these use final
    * eids and need no normalization, minting or external preparation. */
@@ -267,6 +270,7 @@ let applyKeys = {
   now: true,
   check: true,
   deferEffects: true,
+  when: true,
   expand: true,
   receipt: true,
 } satisfies Record<keyof ApplyOpts, true>
@@ -280,7 +284,10 @@ export let applyOptions = (opts: ApplyOpts = {}, admission = false): void =>
 
 /** Data options for a write, also usable across a thread boundary.
  * Callbacks belong to a local graph. */
-export type WriteOpts = Omit<ApplyOpts, 'deferEffects' | 'expand' | 'receipt'>
+export type WriteOpts = Omit<
+  ApplyOpts,
+  'deferEffects' | 'when' | 'expand' | 'receipt'
+>
 
 /**
  * How a dry run leaves a transaction that has done all its work. The phases
@@ -1320,7 +1327,7 @@ export let graph = (opts: Options): Graph => {
       })
     }
     let inside = (bundles: Bundle[]): Bundle[] | Promise<Bundle[]> => {
-      checking = admission && !fallback && !o.expand &&
+      checking = admission && !fallback && !o.when && !o.expand &&
         !bundles.some((b) => b.$prune) &&
         certified(bundles)
       let transacting = (tx: Tx, bundles: Bundle[]) => {
@@ -1580,6 +1587,7 @@ export let graph = (opts: Options): Graph => {
             () => e.bundles,
           )
           : audited(bundles, e)
+      let skipped = false
       let committed: Bundle[] | Promise<Bundle[]>
       try {
         committed = timed(
@@ -1589,11 +1597,25 @@ export let graph = (opts: Options): Graph => {
               (begun) =>
                 storage.tx((tx) => {
                   begun()
-                  if (!o.expand) return transacting(tx, bundles)
-                  return after(
-                    expand(tx, bundles, o.expand),
-                    (all) => transacting(tx, all),
-                  )
+                  let write = () =>
+                    o.expand
+                      ? after(
+                        expand(tx, bundles, o.expand),
+                        (all) => transacting(tx, all),
+                      )
+                      : transacting(tx, bundles)
+                  return o.when
+                    ? after(
+                      o.when(
+                        transactionIn(tx, vocab, writeReading(o) ?? vocab),
+                      ),
+                      (yes) => {
+                        if (yes) return write()
+                        skipped = true
+                        return []
+                      },
+                    )
+                    : write()
                 }, { admission: checking, wait: false }),
               (ms) => sleep(ms, undefined, clock),
             ),
@@ -1602,7 +1624,7 @@ export let graph = (opts: Options): Graph => {
         return fell(e)
       }
       let observe = (b: Bundle[]) => {
-        if (checking) return b
+        if (checking || skipped) return b
         let defer = o.deferEffects ?? opts.deferEffects
         let watch = opts.observing ?? ((run) => run())
         let phase = () =>

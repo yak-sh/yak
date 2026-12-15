@@ -1,4 +1,4 @@
-import { test } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import { seedIdentities } from './testing.ts'
 // The runner's step over a fake model, on @yaks/ram: an input is asked, a tool
 // call is run, the transcript settles; a stop is obeyed; a fork reads its
@@ -3291,23 +3291,44 @@ test('an async call is answered by a Pending paired with it', () => {
   }])
 })
 
-// A call that outlasts its patience, answered once its Pending write started:
-// the write lands, or never settles. The answer lands either way, after any
-// Pending that landed, and a write left hanging is reported where it stood.
-let outlasting = async (lands: boolean) => {
+// Hold the Pending before its transaction, or after it commits while an
+// observer is still running. Neither wait belongs to the tool's answer.
+let outlasting = async (delay: 'before' | 'after') => {
   let g = world()
   let started = Promise.withResolvers<void>()
-  let stuck: Graph = Object.assign(Object.create(g), {
+  let release = Promise.withResolvers<void>()
+  let answer = Promise.withResolvers<void>()
+  let submitted = false
+  let pending: Promise<Bundle[]> | undefined
+  let held: Graph = Object.assign(Object.create(g), {
     apply: (bundles: Bundle[], o?: Parameters<Graph['apply']>[1]) => {
+      if (delay == 'before' && bundles.some((b) => b.result)) {
+        submitted = true
+        return answer.promise.then(() => g.apply(bundles, o))
+      }
       if (!bundles.some((b) => b.tool_progress)) return g.apply(bundles, o)
-      started.resolve()
-      return lands ? g.apply(bundles, o) : new Promise(() => {})
+      return pending = (async () => {
+        if (delay == 'before') {
+          started.resolve()
+          await release.promise
+        }
+        return await g.apply(bundles, o)
+      })()
     },
   })
-  let late = {
-    ...echo,
-    run: async () => (await started.promise, 'late answer'),
+  if (delay == 'after') {
+    g.use({
+      name: 'pending observer',
+      hooks: {
+        effect: (bundles) => {
+          if (!bundles.some((b) => b.tool_progress)) return bundles
+          started.resolve()
+          return release.promise.then(() => bundles)
+        },
+      },
+    })
   }
+  let late = { ...echo, run: async () => (await started.promise, 'the answer') }
   let deps: Deps = {
     model: scripted([calls(['held-c1', 'hi'])]).model,
     tools: [late],
@@ -3317,32 +3338,63 @@ let outlasting = async (lands: boolean) => {
   await react(g, ids.s, deps)
   let call = (await transcript(g, ids.s)).find((b) => b.call)!
   let reported: string[] = []
-  await react(stuck, ids.s, {
+  let finished = false
+  let run = react(held, ids.s, {
     ...deps,
     runCall: call.entity.eid,
     patience: 0,
-    held: 5,
     report: (e, _, phase) => reported.push(`${phase}: ${e}`),
-  })
+  }).then(() => finished = true)
+  try {
+    if (delay == 'before') {
+      await Promise.race([
+        run,
+        until(() => submitted, {
+          label: 'the final write to be submitted while Pending is held',
+        }),
+      ])
+      // Let the queued Pending reach the transaction first. The tool already
+      // finished, but the final result is not yet in the store to prove it.
+      release.resolve()
+      await pending
+      assertEquals(
+        (await transcript(g, ids.s)).filter((b) => b.tool_progress),
+        [],
+      )
+      answer.resolve()
+    }
+    await Promise.race([
+      run,
+      until(() => finished, {
+        label: 'the final answer to land',
+      }),
+    ])
+  } finally {
+    started.resolve()
+    release.resolve()
+    answer.resolve()
+    await run
+    await pending
+  }
   return {
-    kinds: (await transcript(g, ids.s)).flatMap((b) =>
-      b.tool_progress ? ['pending'] : b.result ? [textOf(b)] : []
+    words: (await transcript(g, ids.s)).flatMap((b) =>
+      b.tool_progress || b.result ? [textOf(b)] : []
     ),
-    reported: reported.map((r) => r.replace(/call \S+/, 'call c')),
+    reported,
   }
 }
 
-test("a call's answer comes after its Pending, and never waits on one that does not land", async () => {
-  assertEquals(await outlasting(true), {
-    kinds: ['pending', 'late answer'],
+test('a queued Pending is skipped if the call finished before it entered the transaction', async () => {
+  assertEquals(await outlasting('before'), {
+    words: ['the answer'],
     reported: [],
   })
-  assertEquals(await outlasting(false), {
-    kinds: ['late answer'],
-    reported: [
-      'pending: Error: Pending entry for call c not written within 5 ms of ' +
-      'its answer (writing); the answer lands without it',
-    ],
+})
+
+test('the answer follows an already committed Pending without waiting for its observers', async () => {
+  assertEquals(await outlasting('after'), {
+    words: [PENDING, 'the answer'],
+    reported: [],
   })
 })
 
