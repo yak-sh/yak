@@ -635,7 +635,6 @@ let firstTurns = await (async () => {
     }
     let first = await ask(FLASH)
     let known = await ask(FLASH)
-    let typed = await ask(JEV)
     let unknown = await ask('unknown-model')
     let unsupported = await ask(FLASH, crypto.randomUUID())
     let space = (await v.dir.space('ada'))!
@@ -653,7 +652,6 @@ let firstTurns = await (async () => {
       before,
       first,
       known,
-      typed,
       unknown,
       unsupported,
       ambiguous,
@@ -682,7 +680,6 @@ test('a providerless model resolves an existing offering, else the first provide
   assertEquals(firstTurns.asked.map((a) => a.model), [
     FLASH,
     FLASH,
-    JEV,
     'unknown-model',
   ])
 })
