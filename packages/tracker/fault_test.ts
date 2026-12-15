@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import { faultKey, normalize, stablePlace } from './fault.ts'
-import { capture } from './report.ts'
+import { broken, capture, thrown } from './report.ts'
 import { grouped } from './group.ts'
 import { title } from './model.ts'
 import type { Bundle } from '@yaks/graph'
@@ -158,6 +158,26 @@ let caught = (message: string, at: string) => {
   return capture(error, { sink: () => {}, during: { kind: 'request' } })[0]
 }
 let bugOf = (row: Bundle) => grouped(row, undefined, [])[1].entity.eid
+
+test('a browser resource failure follows its asset across releases', () => {
+  let failed = (url: string) => {
+    let [entry] = broken(JSON.stringify({
+      message: `failed to load script ${url}`,
+      mechanism: 'onerror',
+      url,
+    }))
+    let [error, context] = thrown(entry)
+    return bugOf(capture(error, { ...context, sink: () => {} })[0])
+  }
+  let friends = failed('https://yaks.app/_yak/_friends.2cbf9b4156.js')
+  equal(
+    failed('https://yaks.app/_yak/_friends.7464bbbc41.js?retry=2#load'),
+    friends,
+  )
+  ok(failed('https://yaks.app/_yak/_home.2cbf9b4156.js') != friends)
+  ok(failed('https://tasks.yak.sh/web/app.js') != friends)
+})
+
 test('a failure Cloudflare names by reference is one bug wherever it was caught', () => {
   let reset = (ref: string) =>
     'Internal error in Durable Object storage caused object to be reset; ' +

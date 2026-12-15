@@ -68,12 +68,29 @@ let head = (stack?: string | null): string => {
   return normalize(lines.find((l) => l.startsWith('at ')) ?? lines[0] ?? '')
 }
 
+// Resource errors raised before a module runs have no JavaScript frame.
+// Keep the entry's host and path, omitting the release hash of named assets.
+let resource = (message: string): string | undefined => {
+  let match = /^(?:Error: )?(failed to load [\w-]+) (https?:\/\/\S+)$/.exec(
+    message,
+  )
+  if (!match) return
+  let url = URL.parse(match[2])
+  if (!url) return
+  let path = stablePlace(url.pathname).replace(
+    /(\/_yak\/[^/]+)\.[0-9a-f]{10}(\.\w+)$/,
+    '$1$2',
+  )
+  return `${match[1]} ${url.host}${path}`
+}
+
 /**
  * The key one open bug is filed under: the broken entity's kind, the
  * normalized message, and the normalized top frame of the stack. A failure
  * Cloudflare names by its reference is the platform's, wherever our code
  * met it, so it keys without a frame: one storage reset caught by several
- * calls is one bug.
+ * calls is one bug. Browser resource reports key on the resource address
+ * without query parameters, fragments or the release hash of a named asset.
  *
  * ```ts
  * import { faultKey } from '@yaks/tracker'
@@ -87,6 +104,8 @@ export let faultKey = (
   message: string,
   stack?: string | null,
 ): string => {
+  let file = resource(message)
+  if (file) return `${kind}:${file}`
   let top = message.search(REFERENCE) < 0 ? head(stack) : ''
   return `${kind}:${normalize(message)}${top ? `@${top}` : ''}`
 }
