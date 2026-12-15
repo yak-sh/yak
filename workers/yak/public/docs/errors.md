@@ -254,7 +254,9 @@ The tracker starts the space's Operator on each distinct error in a release. A
 failed handoff retries automatically. The Operator uses the space's model budget
 to find the cause, repair the app and verify the fix. It reports platform
 failures with `platform_bug`. Read its work with `operator_read` before working
-on the same error.
+on the same error. Automatic repairs run separately from
+[background task review](wakes.md#background-task-review) and stay off the
+space’s Tasks page.
 
 A person who encounters a problem can see when the Operator is working on it and
 when the fix has been verified. Keep error details, counts, IDs and test output

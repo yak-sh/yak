@@ -278,13 +278,26 @@ turn:
     { tool: 'code_mode', args: { script: 'return await tools.yaks.graph_query({q: ".invoice"})' },
       every: '0 9 * * 6 America/Detroit' }
 
-Add `helper` with a brief to start a fresh helper after the call, including its
-outcome in the helper's input. `helper` alone schedules a helper each time;
-`say` alone wakes the conversation. `say` alongside a call gives the
-conversation its outcome. `wake_list` includes the latest ten run records for
-each active schedule; each run has a transcript and its result reaches the
-person's Updates. A failed call or helper also reaches the Operator's
-conversation and the platform tracker, even if a checking helper succeeds.
+With `helper` alone, each occurrence starts a fresh helper with its assignment
+and the scheduled time. If you also specify a tool, the helper receives the
+call's outcome. Use `say` to wake the conversation, optionally with the result
+of a tool call.
+
+`wake_list` includes the latest ten runs of each active schedule. Each run keeps
+its transcript. The Operator uses `notification_send` for results that need your
+attention. A failed call or helper also reaches the Operator's conversation and
+the platform tracker, even if a checking helper succeeds.
+
+## Background task review
+
+The Operator reviews open work on the space's Tasks page automatically. Tasks
+added on that page go straight to chat. The Operator groups other newly
+available tasks into one background request, including tasks whose prerequisites
+have just finished. Unchanged lists cost no model calls.
+
+The Operator checks what still needs doing, finishes work where possible and
+records a reason when closing an outdated request. Look in Activity for the
+report. Background turns also receive a brief with links to open tasks.
 
 ## The Operator's subscriptions
 
