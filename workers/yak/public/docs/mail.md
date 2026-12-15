@@ -357,6 +357,11 @@ the message. Read the updated status before offering another action. A wait can
 end with automatic retries stopped (`deliver.stopped`) or with a handoff
 (`deliver.tried`). Only the receipt confirms success.
 
+For email sent through the Operator's Gmail integration, `gmail_send` returns a
+saved letter id. The Operator can check `gmail_delivery(letter)` or withdraw a
+queued send with `gmail_unsend(letter)`. Check the returned status before saying
+the email went out or was withdrawn.
+
 ## Receiving email
 
 An email sent to the app's address is stored in the app's store as one entity:

@@ -181,6 +181,11 @@ each outgoing text. Withdrawing a queued text keeps its recipient and words as a
 draft. In a group send, each recipient has a separate outcome. A delay for one
 person leaves the others free to receive their texts.
 
+For the Operator's own `text_send` and `phone_send`, the Operator can check
+`text_status(id)` with the saved text id or request withdrawal with
+`text_status(id, unsend: true)`. The returned status says whether the text
+remains a draft or delivery already started.
+
 ## What a text costs
 
 Each text is paid from the space's one budget, the same dollars its models and
