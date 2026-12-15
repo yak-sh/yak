@@ -31,6 +31,7 @@ let RESETS = [
 let LIMITS = /exceeded its (CPU time|memory) limit/
 let STARVED = /\bSQLITE_NOMEM\b/
 let OPAQUE = /^internal error; reference = [a-z0-9]+$/i
+let LOOPED = 'Subrequest depth limit exceeded'
 
 let says = (e: unknown, words: string[]) =>
   e instanceof Error && words.some((said) => e.message.includes(said))
@@ -282,6 +283,30 @@ export let starved = (e: unknown): boolean =>
  */
 export let opaque = (e: unknown): e is Error =>
   e instanceof Error && OPAQUE.test(e.message)
+
+/**
+ * The runtime refused a call as too deep. An object makes every call at the
+ * depth of the newest request it is serving, not of the work that makes it
+ * (workerd io-context.h, `getCurrentIncomingRequest`). So the object's own
+ * work, an alarm's effect run, inherits the depth of whatever request is in
+ * flight beside it. When that request is one the object's own earlier call
+ * sent back into it, each step of a chain goes one round deeper. Tried again
+ * from a later alarm, with that request gone, the call is made at the
+ * object's own depth.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(looped(new Error('Subrequest depth limit exceeded. This request looped back into the Workers runtime too many times.')), true)
+ * assertEquals(looped(new Error('boot failed')), false)
+ * ```
+ */
+export let looped = (e: unknown): boolean =>
+  e instanceof Error && e.message.startsWith(LOOPED)
+
+/** How long a call refused as too deep ({@link looped}) waits before it is
+ * tried again: until the request whose depth it took has ended, which is the
+ * object's next alarm or so. */
+export let LOOPED_WAIT = 5_000
 
 /** A caller's streaks of refused calls (`refusals`): `answered` ends a
  * key's, `refused` answers the failure to report now, or null. */

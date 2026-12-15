@@ -53,7 +53,7 @@ import { APP_ROLES } from '@yaks/platform/app-authority'
 import type { Caller } from '@yaks/egress'
 import { sleep, system } from '@yaks/fp'
 import { before, readable, resending } from '@yaks/workerd/fetch'
-import { opaque } from '@yaks/durable-object/resets'
+import { looped, LOOPED_WAIT, opaque } from '@yaks/durable-object/resets'
 import {
   AppWorkerTimeout,
   type DispatchTiming,
@@ -82,6 +82,7 @@ import { FILED } from '@yaks/api/refuse'
 import { type Bound, type Config, metadata, WRAPPER } from './wrangler_app.ts'
 import { WORKER } from '@yaks/platform/files'
 import { refuse, rejected } from '@yaks/tools/arguments'
+import { Busy } from '@yaks/tools/errors'
 import { background, caught, refused, reported } from '@yaks/workerd/defects'
 import { modules } from '@yaks/esbuild'
 import { elapsed } from '@yaks/workerd/hops'
@@ -917,6 +918,11 @@ export let commandWorker = async (
     )
   } catch (e) {
     let error = e instanceof Error ? e : new Error(String(e))
+    // The runtime refused the call as too deep: it took the depth of a
+    // request in flight beside it (`looped`), and nothing reached the app.
+    // A run of the store's own puts it down and is run again later, at the
+    // store's own depth.
+    if (looped(error)) throw new Busy(error.message, LOOPED_WAIT)
     if (error instanceof AppWorkerTimeout) {
       if (opts.report) timeoutReport(error, () => opts.report!(req, error))
     } else await opts.report?.(req, error)

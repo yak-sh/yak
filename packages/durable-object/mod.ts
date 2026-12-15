@@ -139,6 +139,8 @@ export {
   jittered,
   killed,
   LOOK,
+  looped,
+  LOOPED_WAIT,
   moved,
   opaque,
   type Own,

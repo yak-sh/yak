@@ -273,6 +273,8 @@ import {
   type DurableSql,
   type DurableStorage,
   type Hibernation,
+  looped,
+  LOOPED_WAIT,
   opaque,
   profile,
   queryMemory,
@@ -2001,10 +2003,19 @@ export class Store extends Durable {
                 // The runtime's own internal error is outside this handler, so
                 // the pool tries it again and reports it only if it persists:
                 // a minute apart, so its tries outlast a deploy moving the
-                // objects it calls, which can refuse them for minutes.
-                throw opaque(e)
-                  ? Object.assign(e, { retry: { after: Store.RETRY } })
-                  : e
+                // objects it calls, which can refuse them for minutes. A call
+                // refused as too deep took the depth of a request in flight
+                // beside it (`looped`), and the next alarm makes it at the
+                // store's own.
+                if (opaque(e)) {
+                  throw Object.assign(e, { retry: { after: Store.RETRY } })
+                }
+                if (looped(e)) {
+                  throw Object.assign(e as Error, {
+                    retry: { after: LOOPED_WAIT },
+                  })
+                }
+                throw e
               }
             }), run),
         ]),
@@ -5566,7 +5577,11 @@ export class Store extends Durable {
   // below that request, so a step whose call comes back into this store as a
   // write, nudging the next step, would chain each step one level deeper
   // until the runtime refuses ("Subrequest depth limit exceeded"). The
-  // alarm's event is the store's own, at depth zero, whoever asked.
+  // alarm's event is the store's own, at depth zero, whoever asked. That
+  // holds only while no request is in flight beside it: the runtime makes an
+  // object's calls at the depth of the newest request it serves, so a batch
+  // running beside a step's write back into this store still goes deeper.
+  // Such a call is refused, and tried again from a later alarm (`looped`).
   #owedEffects = () => {
     if (this.#dormant || !this.#effectsReady || !this.#vocab.comp('effect')) {
       return
@@ -5724,9 +5739,11 @@ export class Store extends Durable {
           // A Lexicon that no longer holds what this store read (a restore
           // forgot it) is given the whole again.
           (whole) => read && !whole ? this.#reread(store) : undefined,
+          // One refused as too deep (`looped`) is read whole by the alarm,
+          // at the store's own depth.
           (e) => {
             for (let w of words) lexis.told.delete(w)
-            defect(e, { request: 'lexicon grow', store })
+            if (!looped(e)) defect(e, { request: 'lexicon grow', store })
             return this.#reread(store)
           },
         ),
@@ -5758,6 +5775,9 @@ export class Store extends Durable {
       this.#put('lexicon', lexis.fields)
     } catch (e) {
       if (stopped(e)) throw e
+      // Refused as too deep beside a request (`looped`), it is read again
+      // from the next alarm.
+      if (looped(e)) return void await this.#arm(this.#soon(), 'lexicon')
       defect(e, { request: 'lexicon read', store })
     }
   }
