@@ -3,7 +3,7 @@
  * from the kit once, as the deploy builds it: its markup (@yaks/ui
  * `Sidecar`, holding the edit tab, the person's friends and the Operator's
  * chat) and its look,
- * yaks.app's linen theme and the parts it holds, scoped to the shadow root
+ * yaks.app's Clover and the parts it holds, scoped to the shadow root
  * it stands in so the app's own sheets and its never meet.
  *
  * @module
@@ -16,7 +16,8 @@ import { item, pane, Sidecar, yak } from '@yaks/ui/Sidecar'
 import pencil from 'lucide/dist/esm/icons/pencil.mjs'
 // @ts-types="@yaks/ui/lucide"
 import message from 'lucide/dist/esm/icons/message-circle.mjs'
-import { kit, linen, stylesheet } from '@yaks/ui'
+import { clover, cloverSkin, kit, stylesheet } from '@yaks/ui'
+import { kitAssets } from './skin-assets.ts'
 import { CHAT } from './operator-corner.ts'
 import { DOCK, FRIENDS_TAB, friendsTab } from './friends-dock-view.ts'
 import { EDIT } from './app-sidecar.ts'
@@ -79,6 +80,7 @@ export let appSidecarView = () =>
 let OWN = `
 :host {
   all: initial !important;
+  color-scheme: light dark !important;
   visibility: inherit !important;
   display: block !important;
   pointer-events: none !important;
@@ -112,14 +114,17 @@ let WORN = [
   'Sidecar',
 ]
 
-/** The look: linen and the parts it holds, every sheet's `:root` the shadow
+/** The look: Clover and the parts it holds, every sheet's `:root` the shadow
  * root's host. */
 export let appSidecarCss = async () =>
-  ((await stylesheet({
-    kits: { base: Object.fromEntries(WORN.map((name) => [name, kit[name]])) },
-    theme: linen,
-  })) + OWN)
-    .replaceAll(':where(:root)', ':host')
+  kitAssets()(
+    await stylesheet({
+      kits: { base: Object.fromEntries(WORN.map((name) => [name, kit[name]])) },
+      theme: clover,
+      skin: cloverSkin,
+    }) + OWN,
+  )
+    .replaceAll(':where(:root)', ':where(:host)')
     .replaceAll(':root', ':host')
 
 /** The markup and the look, as the deploy writes them beside the side-car's

@@ -4,8 +4,8 @@
     "scheme": "yaks",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#272b35",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#fcf6ea",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {

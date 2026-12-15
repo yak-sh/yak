@@ -52,7 +52,7 @@ export let readAsset = async (path: string) => {
   // The kit's sheets, its guide's (named among the sources, made by `kit`),
   // and what they point at.
   let asset = APP_GUIDE_ASSETS.includes(path) ||
-      /^\/(_ui\.css$|_ui\/|_guide\.)/.test(path)
+      /^\/(_ui(?:-pencil)?\.css$|_ui\/|_guide\.)/.test(path)
     ? (await sheets()).get(path)
     : sources.get(path)
   if (asset?.file) return await file(asset.file)

@@ -12,14 +12,23 @@ import {
   Linking,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { WebView } from 'react-native-webview'
-import { colors, Kit } from './kit.tsx'
+import { Icon, Kit } from './kit.tsx'
+import { Appearance, styled, Text } from './appearance.tsx'
+import chat from 'lucide/dist/esm/icons/message-circle.mjs'
+import apps from 'lucide/dist/esm/icons/layout-grid.mjs'
+import settings from 'lucide/dist/esm/icons/settings-2.mjs'
+import right from 'lucide/dist/esm/icons/chevron-right.mjs'
+import down from 'lucide/dist/esm/icons/chevron-down.mjs'
+import bell from 'lucide/dist/esm/icons/bell.mjs'
+import plug from 'lucide/dist/esm/icons/plug.mjs'
+import people from 'lucide/dist/esm/icons/users.mjs'
+import gear from 'lucide/dist/esm/icons/settings.mjs'
 import { Operator } from './operator.tsx'
 import { nativeOf, type NativeView, viewAt } from '@yaks/native/remote'
 import { carried } from './remote.ts'
@@ -43,17 +52,20 @@ import {
 
 type Tab = 'operator' | 'apps' | 'space'
 
-let Web = ({ url }: { url: string }) => (
-  <WebView
-    source={{ uri: url }}
-    style={styles.page}
-    sharedCookiesEnabled
-    allowsInlineMediaPlayback
-    mediaPlaybackRequiresUserAction={false}
-    mediaCapturePermissionGrantType='grant'
-    allowsBackForwardNavigationGestures
-  />
-)
+let Web = ({ url }: { url: string }) => {
+  let { styles } = useStyles()
+  return (
+    <WebView
+      source={{ uri: url }}
+      style={styles.page}
+      sharedCookiesEnabled
+      allowsInlineMediaPlayback
+      mediaPlaybackRequiresUserAction={false}
+      mediaCapturePermissionGrantType='grant'
+      allowsBackForwardNavigationGestures
+    />
+  )
+}
 
 let Button = (
   { title, onPress, quiet }: {
@@ -61,20 +73,24 @@ let Button = (
     onPress: () => void
     quiet?: boolean
   },
-) => (
-  <Pressable
-    onPress={onPress}
-    style={({ pressed }) => [
-      quiet ? styles.quiet : styles.go,
-      { opacity: pressed ? 0.6 : 1 },
-    ]}
-  >
-    <Text style={quiet ? styles.quietText : styles.goText}>{title}</Text>
-  </Pressable>
-)
+) => {
+  let { styles } = useStyles()
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        quiet ? styles.quiet : styles.go,
+        { opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <Text style={quiet ? styles.quietText : styles.goText}>{title}</Text>
+    </Pressable>
+  )
+}
 
 // The sign-in card, as the web's: an address, then the code sent to it.
 let SignIn = ({ done }: { done: () => void }) => {
+  let { colors, styles } = useStyles()
   let [address, setAddress] = useState('')
   let [code, setCode] = useState('')
   let [sent, setSent] = useState(false)
@@ -109,7 +125,7 @@ let SignIn = ({ done }: { done: () => void }) => {
             value={code}
             onChangeText={setCode}
             placeholder='six digits'
-            placeholderTextColor={colors.dim}
+            placeholderTextColor={colors.muted}
             keyboardType='number-pad'
             textContentType='oneTimeCode'
             autoFocus
@@ -121,7 +137,7 @@ let SignIn = ({ done }: { done: () => void }) => {
             value={address}
             onChangeText={setAddress}
             placeholder='you@example.com'
-            placeholderTextColor={colors.dim}
+            placeholderTextColor={colors.muted}
             autoCapitalize='none'
             autoComplete='email'
             keyboardType='email-address'
@@ -158,59 +174,75 @@ let SignIn = ({ done }: { done: () => void }) => {
 
 let Apps = (
   { space, open }: { space: Space; open: (app: AppRow) => void },
-) => (
-  <FlatList
-    style={styles.page}
-    contentContainerStyle={{ padding: 16, gap: 8 }}
-    data={space.apps}
-    keyExtractor={(a) => a.slug}
-    renderItem={({ item }) => (
-      <Pressable
-        onPress={() => open(item)}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-      >
-        <Text style={styles.rowTitle}>{item.title}</Text>
-        <Text style={styles.rowSub}>
-          {item.access}
-        </Text>
-      </Pressable>
-    )}
-  />
-)
+) => {
+  let { colors, styles } = useStyles()
+  return (
+    <FlatList
+      style={styles.page}
+      contentContainerStyle={{ padding: 16, gap: 8 }}
+      data={space.apps}
+      keyExtractor={(a) => a.slug}
+      renderItem={({ item }) => (
+        <Pressable
+          onPress={() => open(item)}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <View style={styles.mark}>
+            <Text style={styles.markText}>{item.title.slice(0, 1)}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>{item.title}</Text>
+            <Text style={styles.rowSub}>{item.access}</Text>
+          </View>
+          <Icon of={right} color={colors.muted} size={16} />
+        </Pressable>
+      )}
+    />
+  )
+}
 
 let PAGES = [
-  ['Updates', 'updates'],
-  ['Connections', 'connections'],
-  ['People', 'people'],
-  ['Settings', 'settings'],
-]
+  ['Updates', 'updates', bell],
+  ['Connections', 'connections', plug],
+  ['People', 'people', people],
+  ['Settings', 'settings', gear],
+] as const
 
 let Pages = (
   { space, open }: { space: Space; open: (url: string) => void },
-) => (
-  <View style={[styles.page, { padding: 16, gap: 8 }]}>
-    {PAGES.map(([title, view]) => (
-      <Pressable
-        key={view}
-        onPress={() => open(`${APEX}/manage/${space.slug}/${view}`)}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-      >
-        <Text style={styles.rowTitle}>{title}</Text>
-      </Pressable>
-    ))}
-  </View>
-)
+) => {
+  let { colors, styles } = useStyles()
+  return (
+    <View style={[styles.page, { padding: 16, gap: 8 }]}>
+      {PAGES.map(([title, view, icon]) => (
+        <Pressable
+          key={view}
+          onPress={() => open(`${APEX}/manage/${space.slug}/${view}`)}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <View style={styles.mark}>
+            <Icon of={icon} color={colors.accent} />
+          </View>
+          <Text style={[styles.rowTitle, { flex: 1 }]}>{title}</Text>
+          <Icon of={right} color={colors.muted} size={16} />
+        </Pressable>
+      ))}
+    </View>
+  )
+}
 
-let tabs = (brand: Brand | null): [Tab, string][] => [
-  ['operator', brand?.operator ?? 'Operator'],
-  ['apps', 'Apps'],
-  ['space', 'Space'],
-]
+let tabs = (brand: Brand | null) =>
+  [
+    ['operator', brand?.operator ?? 'Operator', chat],
+    ['apps', 'Apps', apps],
+    ['space', 'Space', settings],
+  ] as const
 
 // An app, drawn natively when its page names a native view the shell can
 // load, and as its web page otherwise, or when the view opens one of its
 // pages there.
 let Opened = ({ app }: { app: AppRow }) => {
+  let { colors, styles } = useStyles()
   let [view, setView] = useState<NativeView | null | 'web'>(null)
   let [page, setPage] = useState<string | null>(null)
   useEffect(() => {
@@ -251,6 +283,7 @@ let OPENED = 'yaks:opened'
 let Shell = ({ all }: { all: Space[] }) => {
   // The space opened last, else where their own machine answers them, else
   // the first they own.
+  let { colors, styles } = useStyles()
   let [space, setSpace] = useState(() =>
     all.find((s) => s.slug == localStorage.getItem(OPENED)) ??
       all.find((s) => s.machine) ??
@@ -315,26 +348,30 @@ let Shell = ({ all }: { all: Space[] }) => {
           {brand?.icon && !open
             ? <Image source={{ uri: brand.icon }} style={styles.logo} />
             : null}
-          <Text style={styles.barTitle}>
-            {title}
-            {all.length > 1 && !open ? ' ⇄' : ''}
-          </Text>
+          <Text style={styles.barTitle} numberOfLines={1}>{title}</Text>
+          {all.length > 1 && !open
+            ? <Icon of={down} color={colors.muted} size={16} />
+            : null}
         </Pressable>
         <View style={{ width: 64 }} />
       </View>
       <View style={styles.page}>{body}</View>
       <View style={styles.tabs}>
-        {tabs(brand).map(([t, label]) => (
+        {tabs(brand).map(([t, label, icon]) => (
           <Pressable
             key={t}
-            style={styles.tab}
+            accessibilityRole='tab'
+            accessibilityState={{ selected: t == tab }}
+            style={[styles.tab, t == tab && styles.tabOn]}
             onPress={() => {
               setTab(t)
               setOpen(null)
             }}
           >
+            <Icon of={icon} color={t == tab ? colors.accent : colors.muted} />
             <Text
-              style={[styles.tabText, t == tab && { color: colors.accent }]}
+              numberOfLines={1}
+              style={[styles.tabText, t == tab && styles.tabTextOn]}
             >
               {label}
             </Text>
@@ -357,6 +394,15 @@ let kept = (): Space[] | null => {
 }
 
 export default function App() {
+  return (
+    <Appearance>
+      <Session />
+    </Appearance>
+  )
+}
+
+let Session = () => {
+  let { colors, styles } = useStyles()
   let [all, setAll] = useState<Space[] | null | 'out'>(kept)
   let load = () =>
     spaces().then((got) => {
@@ -386,7 +432,7 @@ export default function App() {
   }, [])
   return (
     <SafeAreaProvider>
-      <StatusBar style='light' />
+      <StatusBar style='auto' />
       {all == null
         ? (
           <View style={[styles.page, styles.center]}>
@@ -418,49 +464,92 @@ export default function App() {
   )
 }
 
-let styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  center: { justifyContent: 'center', alignItems: 'center' },
-  card: { width: '86%', gap: 14 },
-  h1: { fontSize: 32, fontWeight: '700', color: colors.heading },
-  p: { fontSize: 16, color: colors.muted },
-  input: {
-    fontSize: 18,
-    color: colors.text,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-  },
-  go: {
-    backgroundColor: colors.accent,
-    borderRadius: 10,
-    padding: 12,
-    alignItems: 'center',
-  },
-  goText: { color: colors.bg, fontSize: 17, fontWeight: '600' },
-  quiet: { padding: 8 },
-  quietText: { color: colors.accent, fontSize: 16 },
-  trouble: { color: colors.negative, fontSize: 15 },
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    height: 44,
-  },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  logo: { width: 24, height: 24, borderRadius: 6 },
-  barTitle: { color: colors.heading, fontSize: 17, fontWeight: '600' },
-  row: { backgroundColor: colors.card, borderRadius: 12, padding: 14, gap: 2 },
-  rowTitle: { color: colors.text, fontSize: 17, fontWeight: '500' },
-  rowSub: { color: colors.muted, fontSize: 13 },
-  tabs: {
-    flexDirection: 'row',
-    borderTopColor: colors.border,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 10 },
-  tabText: { color: colors.muted, fontSize: 15, fontWeight: '600' },
-})
+let useStyles = styled(({ colors, drawing: { classes }, font }) =>
+  StyleSheet.create({
+    page: { flex: 1 },
+    center: { justifyContent: 'center', alignItems: 'center' },
+    card: { width: '86%', gap: 14 },
+    h1: { fontSize: 32, fontWeight: '700', color: colors.heading },
+    p: { fontSize: 16, color: colors.muted },
+    input: {
+      ...classes.Field,
+      fontFamily: font,
+      fontSize: 18,
+      borderWidth: 1,
+      padding: 12,
+    },
+    go: {
+      ...classes.Button,
+      ...classes['Button-go'],
+      padding: 12,
+      alignItems: 'center',
+    },
+    goText: { color: colors.bg, fontSize: 17, fontWeight: '600' },
+    quiet: { padding: 8 },
+    quietText: { color: colors.accent, fontSize: 16 },
+    trouble: { color: colors.negative, fontSize: 15 },
+    bar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 8,
+      height: 50,
+      borderBottomColor: colors.border,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    brand: {
+      flexShrink: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    logo: { width: 24, height: 24, borderRadius: 6 },
+    barTitle: {
+      flexShrink: 1,
+      color: colors.heading,
+      fontSize: 19,
+      fontWeight: '700',
+    },
+    row: {
+      ...classes.Card,
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 14,
+    },
+    mark: {
+      width: 36,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.surface,
+      borderRadius: 10,
+    },
+    markText: { fontWeight: '700', fontSize: 19, color: colors.accent },
+    rowTitle: { color: colors.heading, fontSize: 17, fontWeight: '700' },
+    rowSub: { color: colors.muted, fontSize: 15 },
+    tabs: {
+      flexDirection: 'row',
+      gap: 10,
+      paddingTop: 7,
+      paddingHorizontal: 5,
+      borderTopColor: colors.border,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    tab: {
+      ...classes.Tabs_Tab,
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 6,
+      gap: 2,
+    },
+    tabOn: {
+      ...classes['Tabs_Tab-on'],
+      shadowColor: colors.text,
+      shadowOpacity: .1,
+      shadowRadius: 3,
+      shadowOffset: { width: 0, height: 1 },
+    },
+    tabText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+    tabTextOn: { color: colors.accent },
+  })
+)

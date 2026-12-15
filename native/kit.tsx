@@ -27,7 +27,6 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   TextInput,
   type TextInputProps,
   View,
@@ -46,9 +45,7 @@ import Svg, {
 } from 'react-native-svg'
 import { h } from 'preact'
 import {
-  type Colors,
   type Drawing,
-  look,
   mount,
   type Node,
   type Pick,
@@ -57,40 +54,9 @@ import {
 } from '@yaks/native'
 import { type NativeView, store } from '@yaks/native/remote'
 import type { App } from './yaks.ts'
+import { styled, Text, useDrawing } from './appearance.tsx'
+import type { IconNode } from 'lucide'
 import { report } from './report.ts'
-
-/** The phone's palette: yak.sh's gouache, on its dark floor. */
-export let colors: Colors = {
-  bg: '#272b35',
-  surface: '#33363f',
-  card: '#3b3e45',
-  border: '#434856',
-  border2: '#5e5f62',
-  text: '#ece4d4',
-  muted: '#cbc4b6',
-  dim: '#96918a',
-  accent: '#8cc5c3',
-  link: '#8cc5c3',
-  heading: '#ece4d4',
-  info: '#a19b90',
-  active: '#c4a070',
-  positive: '#8cc5c3',
-  negative: '#e5a888',
-  caution: '#e5a888',
-  special: '#cbc4b6',
-  number: '#c4a070',
-  literal: '#e5a888',
-  time: '#a19b90',
-  who: '#8cc5c3',
-  keyword: '#e5a888',
-  string: '#8cc5c3',
-  fn: '#faf6ee',
-  type: '#c4a070',
-  attr: '#cbc4b6',
-  hues: ['#8cc5c3', '#c4a070', '#a19b90', '#e5a888', '#cbc4b6', '#faf6ee'],
-}
-
-let looks = look(colors)
 
 /** What a drawing knows of the page it is on: the address its relative
  * links and pictures are read against, and how to open it on the web. */
@@ -237,9 +203,35 @@ let Drawn = ({ node }: { node: Drawing }) => {
   )
 }
 
+/** A Lucide mark, drawn with the kit's Icon stroke. */
+export let Icon = (
+  { of, color, size = 22 }: { of: IconNode; color: string; size?: number },
+) => {
+  let { drawing } = useStyles()
+  return (
+    <Drawn
+      node={{
+        kind: 'drawing',
+        key: 0,
+        style: { ...drawing.classes.Icon, color, width: size, height: size },
+        attrs: { viewBox: '0 0 24 24' },
+        shapes: of.map(([tag, attrs]) => ({
+          tag,
+          attrs: Object.fromEntries(
+            Object.entries(attrs).map(([k, v]) => [k, String(v)]),
+          ),
+          style: {},
+          shapes: [],
+        })),
+      }}
+    />
+  )
+}
+
 // What the shell cannot draw, said as such, with the app's page a press away.
 let Elsewhere = ({ words }: { words: string }) => {
   let { base, web } = useContext(Host)
+  let { styles } = useStyles()
   return (
     <Pressable
       onPress={web && (() => web(base))}
@@ -256,6 +248,7 @@ let Elsewhere = ({ words }: { words: string }) => {
 /** A painted node as React Native views. */
 export let Draw = ({ node }: { node: Node }) => {
   let { base } = useContext(Host)
+  let { colors, styles, font } = useStyles()
   switch (node.kind) {
     case 'text': {
       if (!node.press) {
@@ -275,10 +268,10 @@ export let Draw = ({ node }: { node: Node }) => {
             // An `autocomplete` iOS does not know is one it ignores.
             ...node.traits as TextInputProps
           }
-          style={node.style}
+          style={[{ fontFamily: font }, node.style]}
           value={node.value}
           placeholder={node.placeholder}
-          placeholderTextColor={colors.dim}
+          placeholderTextColor={colors.muted}
           multiline={node.lines}
           onChangeText={node.type}
           onSubmitEditing={node.submit}
@@ -372,15 +365,17 @@ export let Kit = (
     web: (url: string) => void
   },
 ) => {
+  let { colors, styles } = useStyles()
+  let { drawing, mounted } = useDrawing()
   let [node, setNode] = useState<Node | null>(null)
   // A pull mounts the view again, which reads its rows afresh.
   let [round, setRound] = useState(0)
   let [pulled, setPulled] = useState(false)
   useEffect(() => {
     let home = new URL(app.url)
-    return mount(
+    return mounted.current = mount(
       h(view, { store: store(`${app.url}api`) }),
-      looks,
+      drawing,
       (n) => {
         setNode(n)
         setPulled(false)
@@ -421,18 +416,20 @@ export let Kit = (
   )
 }
 
-let styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingBottom: 48 },
-  pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  elsewhere: {
-    borderColor: colors.border2,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderRadius: 14,
-    padding: 16,
-    gap: 6,
-  },
-  elsewhereText: { color: colors.muted, fontSize: 15 },
-  elsewhereGo: { color: colors.link, fontSize: 15, fontWeight: '600' },
-})
+let useStyles = styled(({ colors }) =>
+  StyleSheet.create({
+    page: { flex: 1, backgroundColor: colors.bg },
+    content: { paddingBottom: 48 },
+    pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    elsewhere: {
+      borderColor: colors.border2,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderRadius: 14,
+      padding: 16,
+      gap: 6,
+    },
+    elsewhereText: { color: colors.muted, fontSize: 15 },
+    elsewhereGo: { color: colors.link, fontSize: 15, fontWeight: '600' },
+  })
+)

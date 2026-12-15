@@ -9,6 +9,7 @@
     "./contents-markup": "./contents-markup.ts",
     "./copy-browser": "./copy-browser.ts",
     "./ui": "./ui.ts",
+    "./clover": "./clover.ts",
     "./chart": "./chart-marks.ts",
     "./parts": "./parts.ts",
     "./Badge": "./Badge.ts",

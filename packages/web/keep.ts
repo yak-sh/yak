@@ -66,7 +66,8 @@ export type Window = {
 }
 
 // A picture keeps the page underneath its overlays and omits invisible parts.
-let UNSEEN = `script, template, [hidden], [${TURNS}][inert], ${OVERLAYS}`
+let UNSEEN =
+  `script, template, [hidden], link[media="not all"], [${TURNS}][inert], ${OVERLAYS}`
 let CLOSED = `:is(${FOLDS})[open], [data-menu-trigger][aria-expanded=true]`
 
 // What a change to the page is: anything but what happens in a part nobody

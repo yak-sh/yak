@@ -596,6 +596,10 @@ test('a visitor signed out reads both style guides', async () => {
       [...doc.querySelectorAll('link[rel="stylesheet"]')]
         .map((l) => new URL(l.getAttribute('href')!).pathname)
 
+    assertEquals(sheets(guide), [
+      '/_guide.theme.clover.css',
+      '/_guide.skin.clover.css',
+    ])
     // Each theme and skin a tab offers dresses the page in its own sheets,
     // and every one answers.
     let dressed = parseHTML(

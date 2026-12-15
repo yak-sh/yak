@@ -5,6 +5,7 @@
   "exports": {
     "./reference-files": "./reference-files.ts",
     "./reference-probe": "./reference-probe.ts",
+    "./skin-assets": "./skin-assets.ts",
     "./site-assets": "./site-assets.ts",
     "./release-reads": "./release-reads.ts",
     "./directory-route": "./directory-route.ts",

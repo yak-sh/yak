@@ -1,0 +1,62 @@
+.SideNav_Link {
+  gap: .65rem;
+  padding: .55rem .6rem;
+  border: 0;
+  border-radius: var(--control-radius);
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .SideNav_Link:not(.SideNav_Link-on):hover {
+    background: var(--hover);
+  }
+}
+.SideNav_Link-hover {
+  background: var(--hover);
+}
+.SideNav_Link-on {
+  background: var(--selection);
+  color: var(--selection-ink);
+  font-weight: 750;
+}
+
+/* The selected tab reaches through the sidebar's inset to the panel.
+   Two quarters of the same fill curve out above and below the join. */
+.SideNav_Edge .SideNav-column {
+  --nav-corner: var(--control-radius);
+}
+.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Link-on {
+  position: relative;
+  width: auto;
+  margin-right: calc(-1 * var(--nav-inset, 0px));
+  padding-right: calc(.6rem + var(--nav-inset, 0px));
+  border-radius: var(--control-radius) 0 0 var(--control-radius);
+  background: var(--nav-panel, var(--floor-fill, var(--bg-fill)));
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    width: var(--nav-corner);
+    aspect-ratio: 1;
+    background: inherit;
+    mask: radial-gradient(circle at top left, transparent
+      calc(var(--nav-corner) - .5px), black var(--nav-corner));
+    pointer-events: none;
+  }
+  &::before {
+    bottom: 100%;
+  }
+  &::after {
+    top: 100%;
+    transform: scaleY(-1);
+  }
+}
+
+/* A phone reveals the same join as it slides the panel aside. */
+.Layer-under.SideNav_Edge ~ .Layer_Cover {
+  box-shadow: none;
+}

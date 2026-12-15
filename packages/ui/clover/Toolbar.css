@@ -1,0 +1,8 @@
+.Toolbar_Title {
+  font-size: 1.15rem;
+  font-weight: 750;
+  letter-spacing: -.018em;
+}
+.Toolbar:not(.Toolbar-plain, .Toolbar-compact) {
+  background: var(--bg-fill);
+}

@@ -1,0 +1,10 @@
+.Card_Head {
+  border-color: var(--border);
+  padding-block: .75rem;
+}
+.Card_Title {
+  letter-spacing: -.018em;
+}
+.Card-accent {
+  --edge-color: var(--accent);
+}

@@ -101,10 +101,11 @@ let { Label, Optional, Hint, Value, Line, Actions } = Form
  * note folded beside its send. */
 export let specimens = (): Specimen[] => [
   [
-    'Form, Field, Label, Optional, Hint, Line, Actions',
+    'Form, Field, Label, Optional, Hint, Line, Actions, Trap',
     h(
       Form,
       { onSubmit: (e: Event) => e.preventDefault() },
+      h(Form.Trap, { 'aria-hidden': true }, h('input', { tabIndex: -1 })),
       h(
         Form.Field,
         {},

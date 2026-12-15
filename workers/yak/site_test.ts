@@ -82,7 +82,14 @@ import {
 
 // Immutable public fixtures are loaded once, before any contract runs: a page
 // of the site as the deploy draws it (site/mod.ts), any other file as kept.
-let texts = new Map<string, string>()
+let texts = new Map<string, string>([
+  [
+    '_layout.css',
+    Deno.readTextFileSync(
+      new URL('../../packages/platform/home/layout.css', import.meta.url),
+    ),
+  ],
+])
 let read = (name: string): string => {
   if (!texts.has(name)) {
     texts.set(
@@ -294,10 +301,10 @@ test('every jump names a section on its own page', () => {
 })
 
 // Every part the pages wear (sheet-assets.ts WORN) has an example in the
-// style guide, in every element and variant the pencil skin draws it in (the
-// kit's own where pencil leaves it alone), and so has every component of the
+// style guide, in every element and variant the Clover skin draws it in (the
+// kit's own where Clover leaves it alone), and so has every component of the
 // site's own stylesheet. The guide shows the kit's parts by their own
-// specimens (@yaks/ui `Worn`), so a variant pencil draws and no specimen
+// specimens (@yaks/ui `Worn`), so a variant Clover draws and no specimen
 // shows is the kit's to add.
 let classes = (css: string) =>
   [...css.matchAll(/\.([A-Z][\w-]*)/g)].map((m) => m[1])
@@ -312,7 +319,7 @@ let drawn = async () =>
   )
 
 test('the style guide demonstrates every shared component', async () => {
-  let own = read('style.css').replace(/\/\*[\s\S]*?\*\//g, '')
+  let own = read('_layout.css').replace(/\/\*[\s\S]*?\*\//g, '')
     .split('@layer components {')[1].split('@layer sections {')[0]
   let components = new Set([...classes(own), ...await drawn()])
   let examples = new Set(
@@ -384,7 +391,7 @@ test('an older home release still offers the signed-in link', () => {
 // replaced — it sized the document and left the furniture around it at some
 // other width — so the mains carry the frame and nothing else.
 test('the frame is asked for on the body, above what it frames', () => {
-  let css = read('style.css')
+  let css = read('_layout.css')
   assertStringIncludes(css, '  .Top,\n  .Page,\n  .Foot {\n    width: min(')
   assert(!css.includes('.Top-home'), 'the header still has a width of its own')
   for (let page of branded) {

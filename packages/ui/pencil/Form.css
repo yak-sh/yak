@@ -51,6 +51,13 @@
   color: var(--dim);
 }
 /* One field and the button that sends it, on one line while they fit. */
+.Form_Trap {
+  position: absolute;
+  left: -100vw;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 .Form_Line {
   display: flex;
   flex-wrap: wrap;

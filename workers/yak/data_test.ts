@@ -221,7 +221,7 @@ for (let [origin, mount] of [[host, '/site'], [custom, '']]) {
     let sheet = new URL(href, at)
     assertEquals(sheet.origin, new URL(at).origin)
     let styles: string[] = []
-    let pencil: URL | undefined
+    let paper: URL | undefined
     let read = async (at: URL): Promise<void> => {
       let res = await get(at)
       assertEquals(res.status, 200, at.href)
@@ -230,21 +230,19 @@ for (let [origin, mount] of [[host, '/site'], [custom, '']]) {
       for (let [, href] of css.matchAll(/@import url\(['"]([^'"]+)['"]\)/g)) {
         await read(new URL(href, at))
       }
-      let drawn = css.match(/--drawn:\s*url\(['"]?([^'"\s)]+)/)?.[1]
-      if (drawn) pencil = new URL(drawn, at)
+      let texture = css.match(/--texture:\s*url\(['"]?([^'"\s)]+)/)?.[1]
+      if (texture) paper = new URL(texture, at)
     }
     await read(sheet)
-    assert(pencil)
-    assertEquals(pencil.origin, new URL(at).origin)
-    let svg = await get(pencil)
-    assertEquals(svg.status, 200)
-    assertStringIncludes(await svg.text(), '<filter id="line"')
+    assert(paper)
+    assertEquals(paper.origin, new URL(at).origin)
+    let linen = await get(paper)
+    assertEquals(linen.status, 200)
+    let header = new Uint8Array(await linen.arrayBuffer(), 8, 4)
+    assertEquals(new TextDecoder().decode(header), 'WEBP')
     let css = styles.join('\n')
-    assertStringIncludes(css, '--hatch:')
-    assertStringIncludes(css, '--hollow:')
-    assertStringIncludes(css, '--grain:')
-    assertStringIncludes(css, '--edge-filter: var(--drawn)')
-    assertStringIncludes(css, 'filter: var(--edge-filter)')
+    assertStringIncludes(css, '--bubble:')
+    assert(!css.includes('pencil.svg'))
     let p = page(them.cookie)
     await p.start()
     await p.go('#announcement/new')

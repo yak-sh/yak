@@ -198,6 +198,29 @@ export let specimens = (): Specimen[] => [
       ),
     ),
   ],
+  [
+    'Drop, Item-failed',
+    h(
+      Chosen,
+      {},
+      h(
+        Item,
+        { mod: 'failed' },
+        h(Drop.Name, {}, 'my-book.pdf'),
+        h(Drop.Size, {}, '48 MB'),
+        h(Drop.Note, {}, 'The upload failed. Try again.'),
+      ),
+    ),
+  ],
+  [
+    'Drop, Zone-folder',
+    h(
+      Zone,
+      { mod: 'folder' },
+      h(Drop.File, { type: 'file', multiple: true }),
+      h(Drop.Choose, {}, 'Choose a folder'),
+    ),
+  ],
   ['Drop, Zone-over', h(Drop, {}, zone('over'))],
   [
     'Drop, Zone-icon',

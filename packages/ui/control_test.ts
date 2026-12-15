@@ -37,22 +37,33 @@ let HEIGHTS = [
   'max-block-size',
 ]
 
+// A part that keeps its rendering across skins is parsed only once.
+let parsed = new Map<string, CSSRuleList>()
+let rulesFor = (css: string) => {
+  let list = parsed.get(css)
+  if (!list) {
+    let { document } = parseHTML(`<style>${css}</style>`)
+    list = document.querySelector('style')!.sheet!.cssRules
+    parsed.set(css, list)
+  }
+  return list
+}
+
 // The page a browser gets: the kit's stylesheet, in `skin`, over the rows,
 // under a fine or a coarse pointer.
 let page = async (
   skin: keyof typeof skins | undefined,
   pointer: keyof typeof want,
 ) => {
-  let css = (await sheets({
+  let css = await sheets({
     kits,
     theme: gouache,
     skin: skin ? skins[skin] : undefined,
-  }))
-    .map(([, css]) => css).join('\n')
+  })
   let body = [...rows.map(row), natives]
     .map((node) => `<section>${renderToString(node)}</section>`).join('')
   let { document } = parseHTML(
-    `<html data-yak-kit><head><style>${css}</style></head><body>${body}</body></html>`,
+    `<html data-yak-kit><body>${body}</body></html>`,
   )
   // Only the rules that say what is read here, each node matched once.
   let read = [
@@ -73,20 +84,25 @@ let page = async (
           : []
         : [rule]
     )
-  let rules = (flat(document.querySelector('style')!.sheet!.cssRules)
+  let rules = (css.flatMap(([, text]) => flat(rulesFor(text)))
     .filter((rule) => rule.type == 1) as CSSStyleRule[])
     .filter((rule) =>
       !/::|:(hover|active|focus|disabled)/.test(rule.selectorText) &&
-      read.some((property) => rule.style.getPropertyValue(property))
+      Array.from(rule.style).some((property) => read.includes(property))
     )
   let matched = new Map<Element, CSSStyleRule[]>()
-  let rulesOf = (node: Element) =>
-    matched.get(node) ??
-      matched.set(node, rules.filter((rule) => node.matches(rule.selectorText)))
-        .get(node)!
+  for (let rule of rules) {
+    for (let node of document.querySelectorAll(rule.selectorText)) {
+      let matches = matched.get(node) ?? []
+      matches.push(rule)
+      matched.set(node, matches)
+    }
+  }
   // What a node is given at rest: no pseudo-element, hover, focus or press.
   let given = (node: Element, property: string) => [
-    ...rulesOf(node).map((rule) => rule.style.getPropertyValue(property).trim())
+    ...(matched.get(node) ?? []).map((rule) =>
+      rule.style.getPropertyValue(property).trim()
+    )
       .filter(Boolean),
     ...[(node as HTMLElement).style?.getPropertyValue(property)]
       .filter(Boolean),

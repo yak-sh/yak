@@ -37,8 +37,15 @@
   let sidecar = new URL(api + 'api/_sidecar.js', document.baseURI).href
   withBody(() =>
     import(sidecar).then(({ appSidecar, look }) => {
-      let root = shade(host, look.css)
-      root.innerHTML = look.html
+      // Filters and textures share the page's origin. Home has the site
+      // files at its root, a hosted app under its mounted editor.
+      let files = new URL(
+        api === at ? at + '_web/assets/' : '/',
+        document.baseURI,
+      )
+      let css = look.css.replaceAll('url("_ui/', 'url("' + files.href + '_ui/')
+      let root = shade(host, css)
+      root.append(document.createRange().createContextualFragment(look.html))
       inCorner(host)
       appSidecar({ root, host, at, api, ask, report, version })
       drawn()

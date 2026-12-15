@@ -33,9 +33,9 @@ export let SHEETS = [...THEMES.map(themeSheet), ...SKINS.map(skinSheet)]
 export let answer = async (req: Request, env: Host): Promise<Response> => {
   let q = new URL(req.url).searchParams
   let html = await page(
-    q.get('theme') ?? undefined,
+    q.get('theme') ?? 'clover',
     q.get('scheme') ?? undefined,
-    q.get('skin') ?? undefined,
+    q.get('skin') ?? 'clover',
     UI,
     (_, theme, skin) =>
       [themeSheet(theme), skinSheet(skin)].map((name) =>

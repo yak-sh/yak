@@ -24,6 +24,8 @@ export type Colors = {
   surface: string
   /** a raised body */
   card: string
+  /** A message from the reader, where it has its own fill. */
+  bubble?: string
   border: string
   /** a stronger border */
   border2: string

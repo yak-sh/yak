@@ -61,6 +61,30 @@ test('a part paints as a box of words, its look from its tag and classes', async
   free()
 })
 
+test('a new look repaints a draft in place and stays on its next edit', async () => {
+  let Draft = () => {
+    let [value, change] = useState('')
+    return h(Field, {
+      value,
+      placeholder: 'Draft…',
+      onInput: (e: Event) => change((e.target as HTMLInputElement).value),
+    })
+  }
+  let { now, free } = await painted(h(Draft, {}))
+  let field = now()
+  if (field.kind != 'field') throw new Error('no draft')
+  field.type('Keep')
+  await settle()
+  free.wear({ tags: {}, classes: { Field: { color: 'clay' } } })
+  assertEquals(words(now()), '<Keep>')
+  assertEquals(now().style.color, 'clay')
+  field.type('Keep typing')
+  await settle()
+  assertEquals(words(now()), '<Keep typing>')
+  assertEquals(now().style.color, 'clay')
+  free()
+})
+
 test('a press, a field and a toggle deliver what the person did to the app', async () => {
   let App = () => {
     let [typed, setTyped] = useState('')

@@ -514,6 +514,10 @@ class Kept
   }
 }
 
+/** Call to unmount. A change of appearance repaints what is already on
+ * screen, retaining the view's state, including any text being edited. */
+export type Mounted = (() => void) & { wear: (next: Look) => void }
+
 /** Render a tree into the in-memory DOM and hand `drawn` its painted nodes
  * after every change, as a terminal repaints; the answer unmounts it. The
  * DOM is one per process, so one tree is mounted at a time. A tree that
@@ -528,7 +532,7 @@ export let mount = (
     fell?: (e: unknown) => void
     follow?: (href: string) => void
   } = {},
-): () => void => {
+): Mounted => {
   let { root, free } = install()
   let stop: (() => void) | undefined
   let fault: Web | null = null
@@ -537,19 +541,27 @@ export let mount = (
     fell(e)
     drawn(fault)
   }
-  onPaint(() => drawn(fault ?? paint(root, look)))
+  let repaint = () => drawn(fault ?? paint(root, look))
+  onPaint(repaint)
   onNavigate(follow)
   try {
     stop = draw(h(Kept, { fell: fall }, node), root as unknown as Element)
   } catch (e) {
     fall(e)
   }
-  return () => {
+  let unmount = () => {
     stop?.()
     onPaint(() => {})
     onNavigate(() => {})
     free()
   }
+  return Object.assign(unmount, {
+    wear(next: Look) {
+      if (next === look) return
+      look = next
+      repaint()
+    },
+  })
 }
 
 export { type Colors, look } from './look.ts'

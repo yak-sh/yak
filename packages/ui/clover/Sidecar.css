@@ -1,0 +1,6 @@
+.Sidecar_Capsule {
+  box-shadow: var(--press-shadow);
+}
+.Sidecar_Item:is([aria-selected='true'], [aria-pressed='true']) {
+  color: var(--action-ink, var(--bg));
+}

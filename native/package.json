@@ -7,12 +7,14 @@
     "export": "expo export --platform ios"
   },
   "dependencies": {
+    "@expo-google-fonts/nunito": "^0.4.2",
     "@preact/signals": "2.9.4",
     "@react-native-community/netinfo": "12.0.1",
     "expo": "~58.0.23",
     "expo-constants": "~58.0.15",
     "expo-crypto": "~58.0.9",
     "expo-file-system": "~58.0.18",
+    "expo-font": "~58.0.11",
     "expo-haptics": "~58.0.7",
     "expo-image-picker": "~58.0.10",
     "expo-notifications": "~58.1.11",

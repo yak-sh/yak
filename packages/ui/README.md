@@ -397,14 +397,13 @@ full-size muted line for an empty list or a count of items left out.
 A **theme** supplies a stylesheet defining custom properties and the same colors
 as values for terminal sheets (`Theme`). `Colors` names color roles: background,
 ink, links, headings, states, stored values and code syntax; `hues` holds six
-colors for `Chip`. `themes` names `gouache`, `everforest`, `rosepine` and
-`linen`; `gouache`, the colours of yak.sh's painted yak, is the default, and
-`linen`, warm linen and cream written in coffee, is yaks.app's. Browser themes
-offer light and dark schemes selected by `color-scheme`; terminal colors use the
-dark scheme. Gouache's light scheme is yak.sh's paper and ink, its dark scheme
-yak.sh's terminal windows, so a page that sets `color-scheme: dark` on one
-element paints that element dark. Themes also set fonts, spacing, reading
-measure, radius and shadow.
+colors for `Chip`. The themes are `gouache`, `everforest`, `rosepine`, `linen`
+and `clover`. Gouache is the default and Clover is yaks.app’s product theme.
+Browser themes offer light and dark schemes selected by `color-scheme`; terminal
+colors use the dark scheme. Gouache's light scheme is yak.sh's paper and ink,
+its dark scheme yak.sh's terminal windows, so a page that sets
+`color-scheme: dark` on one element paints that element dark. Themes also set
+fonts, spacing, reading measure, radius and shadow.
 
 The CSS custom properties use the same names as `Colors`:
 
@@ -451,10 +450,19 @@ document's defaults (`base`); `ledger` replaces Head and Tile with printed
 labels and ruled records, and lays its labels over Button and Tabs. Other pieces
 retain the kit's rendering.
 
+### Clover
+
+The [Clover guide](/ui?theme=clover&skin=clover) shows the `clover` theme and
+`cloverSkin` together. The skin paints linen behind smooth cards and raised
+buttons. The current sidebar tab joins the panel, continuing its texture. The
+native host uses the same skin with `cloverLight` or `clover.colors` (dark).
+`--bubble` and `Colors.bubble` give the reader’s messages a distinct background.
+
 ### Pencil and fine line
 
-`pencil`, yaks.app's skin, draws some lines by hand and leaves others fine.
-Which is which depends on what the line does, never on which page it is on:
+`pencil`, worn with `linen` on yaks.app's home page, draws some lines by hand
+and leaves others fine. Which is which depends on what the line does, never on
+which page it is on:
 
 - **Pencil draws a thing.** That covers the outline of anything a person sees as
   one object: a card, a panel, a popover, a menu, a dialog, a toast, a tip, a

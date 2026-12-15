@@ -110,8 +110,32 @@ export let ready = (
   doc.body.append(view)
   let assets: HTMLLinkElement[] = []
   let shown = () => !view.inert
-  let viewed = () =>
+  // The two views share a document but each supplies its own skin. Fetch
+  // the workspace sheet in the background without painting Home with it.
+  let homeSheets = [...doc.head.querySelectorAll<HTMLLinkElement>(
+    'link[rel=stylesheet]:not([media])',
+  )]
+  let sheets: HTMLLinkElement[] = []
+  let enable = (links: HTMLLinkElement[], active: boolean) => {
+    for (let link of links) {
+      if (active) link.removeAttribute('media')
+      else link.setAttribute('media', 'not all')
+    }
+  }
+  let firstView = true
+  let viewed = () => {
+    enable(homeSheets, !shown())
+    enable(sheets, shown())
+    if (shown() && firstView) {
+      firstView = false
+      for (
+        let pane of view.querySelectorAll<HTMLElement>(`[${SCROLL}="end"]`)
+      ) {
+        pane.scrollTop = pane.scrollHeight
+      }
+    }
     view.dispatchEvent(new win.Event('yak-viewed', { bubbles: true }))
+  }
   let visible = (workspace: boolean) => {
     if (view.inert == !workspace) return
     view.inert = !workspace
@@ -147,6 +171,7 @@ export let ready = (
     if (view.isConnected) doc.dispatchEvent(new win.Event(LEAVE))
     view.remove()
     home.removeAttribute(TURNS)
+    enable(homeSheets, true)
     for (let asset of assets) asset.remove()
     doc.body.removeAttribute('data-site-views')
     link.removeAttribute(READY)
@@ -202,9 +227,9 @@ export let ready = (
       link.href = new URL(asset.getAttribute('href')!, answered).href
       return link
     })
-    let styles = assets.filter((link) => link.rel == 'stylesheet').map((
-      sheet,
-    ) => loaded(sheet, 'load', sheet.href))
+    sheets = assets.filter((link) => link.rel == 'stylesheet')
+    enable(sheets, false)
+    let styles = sheets.map((sheet) => loaded(sheet, 'load', sheet.href))
     doc.head.append(...assets)
     await wait(Promise.all(styles), 'loading stylesheets')
     if (gone) return false
@@ -225,9 +250,6 @@ export let ready = (
       win.history.replaceState(null, '', path(at))
       doc.title = workspaceTitle
       viewed()
-    }
-    for (let pane of view.querySelectorAll<HTMLElement>(`[${SCROLL}="end"]`)) {
-      pane.scrollTop = pane.scrollHeight
     }
     return ran
   }

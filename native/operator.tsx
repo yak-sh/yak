@@ -19,24 +19,20 @@ import {
   Linking,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native'
 import NetInfo from '@react-native-community/netinfo'
 import { h, type VNode } from 'preact'
 import { useEffect as useSoon, useState as useHeld } from 'preact/hooks'
-import { Transcript } from '@yaks/ui'
-import { look, mount, type Node } from '@yaks/native'
+import { Transcript } from '@yaks/ui/parts'
+import { mount, type Node } from '@yaks/native'
 import { DatedRows } from '@yaks/ux/conversation'
-import {
-  drawLines,
-  type Lines,
-  look as talkLook,
-  put,
-} from '@yaks/platform/operator-draw'
+import { drawLines, type Lines, put } from '@yaks/platform/operator-draw'
 import { BROWSER_ZONE } from '@yaks/platform/local-time'
-import { colors, Draw, Host } from './kit.tsx'
+import { Draw, Host, Icon } from './kit.tsx'
+import { styled, Text, useDrawing } from './appearance.tsx'
+import plus from 'lucide/dist/esm/icons/plus.mjs'
 import { report } from './report.ts'
 import { APEX, MACHINE_MODEL, type Space } from './yaks.ts'
 import { following, type Read } from './live.ts'
@@ -50,11 +46,6 @@ import {
 import { draftsIn } from './drafts.ts'
 import { looking, phoneGraph } from './graph.ts'
 import * as files from './files.ts'
-
-let looks = (() => {
-  let kit = look(colors)
-  return { ...kit, classes: { ...kit.classes, ...talkLook(colors) } }
-})()
 
 /** The lines drawn at first, and how many more each reach back draws. */
 let WINDOW = 60
@@ -290,6 +281,8 @@ let Talk = (
     placeholder: string
   },
 ) => {
+  let { styles } = useStyles()
+  let { drawing, mounted } = useDrawing()
   let at = chatOf(space)
   let room = roomOf(space)
   // The conversation as read last, kept on the phone, drawn at once while
@@ -325,7 +318,7 @@ let Talk = (
   // The drawing, mounted once for the conversation, its rows handed to the
   // list each time it paints.
   useEffect(() =>
-    mount(
+    mounted.current = mount(
       h(Drawing, {
         lines,
         shown,
@@ -333,7 +326,7 @@ let Talk = (
         reread: () => follower.current?.reread(),
         fail,
       }),
-      looks,
+      drawing,
       (painted) => setRows(rowsOf(painted)),
       { fell: report, follow: follow(at) },
     ), [lines])
@@ -480,37 +473,40 @@ let Waiting = (
     again: () => void
     drop: () => void
   },
-) => (
-  <View style={styles.mine}>
-    <Text style={styles.mineText}>{letter.say}</Text>
-    {letter.files.length
-      ? (
-        <Text style={styles.mineNote}>
-          {letter.files.map((f) => f.name).join(', ')}
-        </Text>
-      )
-      : null}
-    {letter.refused
-      ? (
-        <View style={{ gap: 6 }}>
-          <Text style={styles.trouble}>{letter.refused}</Text>
-          <View style={styles.acts}>
-            <Pressable onPress={again}>
-              <Text style={styles.act}>Send again</Text>
-            </Pressable>
-            <Pressable onPress={drop}>
-              <Text style={styles.act}>Delete</Text>
-            </Pressable>
+) => {
+  let { styles } = useStyles()
+  return (
+    <View style={styles.mine}>
+      <Text style={styles.mineText}>{letter.say}</Text>
+      {letter.files.length
+        ? (
+          <Text style={styles.mineNote}>
+            {letter.files.map((f) => f.name).join(', ')}
+          </Text>
+        )
+        : null}
+      {letter.refused
+        ? (
+          <View style={{ gap: 6 }}>
+            <Text style={styles.trouble}>{letter.refused}</Text>
+            <View style={styles.acts}>
+              <Pressable onPress={again}>
+                <Text style={styles.act}>Send again</Text>
+              </Pressable>
+              <Pressable onPress={drop}>
+                <Text style={styles.act}>Delete</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
-      )
-      : (
-        <Text style={styles.mineNote}>
-          {online ? 'Sending…' : 'Waiting for the network'}
-        </Text>
-      )}
-  </View>
-)
+        )
+        : (
+          <Text style={styles.mineNote}>
+            {online ? 'Sending…' : 'Waiting for the network'}
+          </Text>
+        )}
+    </View>
+  )
+}
 
 // --- The box ---------------------------------------------------------------
 
@@ -525,6 +521,7 @@ let Box = (
     send: (say: string, files: Carried[], request: string) => void
   },
 ) => {
+  let { colors, styles } = useStyles()
   let drafts = useMemo(
     () =>
       mine
@@ -610,15 +607,19 @@ let Box = (
         )
         : null}
       <View style={styles.row}>
-        <Pressable onPress={attach} style={styles.plus} hitSlop={8}>
-          <Text style={styles.plusText}>＋</Text>
+        <Pressable
+          onPress={attach}
+          accessibilityLabel='Attach a file'
+          style={styles.plus}
+        >
+          <Icon of={plus} color={colors.accent} size={24} />
         </Pressable>
         <TextInput
           style={styles.field}
           value={words}
           onChangeText={type}
           placeholder={placeholder}
-          placeholderTextColor={colors.dim}
+          placeholderTextColor={colors.muted}
           multiline
           textAlignVertical='top'
         />
@@ -640,6 +641,7 @@ let Box = (
 export let Operator = (
   { space, name }: { space: Space; name: string },
 ) => {
+  let { styles } = useStyles()
   let room = roomOf(space)
   let [which, setWhich] = useState<Which>(() =>
     space.machine &&
@@ -715,74 +717,79 @@ export let Operator = (
   )
 }
 
-let styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingVertical: 12, paddingHorizontal: 16, gap: 14 },
-  foot: { gap: 10, paddingTop: 6 },
-  typing: { color: colors.text, fontSize: 16, lineHeight: 22 },
-  now: { color: colors.muted, fontSize: 14 },
-  trouble: { color: colors.negative, fontSize: 14 },
-  mine: {
-    alignSelf: 'flex-end',
-    maxWidth: '86%',
-    backgroundColor: colors.card,
-    borderRadius: 14,
-    padding: 10,
-    gap: 4,
-  },
-  mineText: { color: colors.text, fontSize: 16, lineHeight: 22 },
-  mineNote: { color: colors.dim, fontSize: 13 },
-  acts: { flexDirection: 'row', gap: 16 },
-  act: { color: colors.accent, fontSize: 15, fontWeight: '600' },
-  box: {
-    borderTopColor: colors.border,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 6,
-  },
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  field: {
-    flex: 1,
-    maxHeight: 140,
-    minHeight: 38,
-    fontSize: 17,
-    color: colors.text,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingTop: 9,
-    paddingBottom: 9,
-  },
-  plus: { paddingBottom: 6, paddingHorizontal: 4 },
-  plusText: { color: colors.accent, fontSize: 24 },
-  send: {
-    backgroundColor: colors.accent,
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-  },
-  sendText: { color: colors.bg, fontSize: 16, fontWeight: '600' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    maxWidth: 220,
-  },
-  chipText: { color: colors.text, fontSize: 13 },
-  switch: {
-    flexDirection: 'row',
-    margin: 8,
-    padding: 2,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-  },
-  side: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 8 },
-  sideOn: { backgroundColor: colors.card },
-  sideText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
-  sideTextOn: { color: colors.text },
-})
+let useStyles = styled(({ colors, drawing: { classes }, font }) =>
+  StyleSheet.create({
+    page: { flex: 1 },
+    content: { paddingVertical: 12, paddingHorizontal: 16, gap: 14 },
+    foot: { gap: 10, paddingTop: 6 },
+    typing: { color: colors.text, fontSize: 16, lineHeight: 22 },
+    now: { color: colors.muted, fontSize: 14 },
+    trouble: { color: colors.negative, fontSize: 14 },
+    mine: {
+      ...classes.Transcript_Bubble,
+      gap: 4,
+    },
+    mineText: { color: colors.text, fontSize: 16, lineHeight: 22 },
+    mineNote: { color: colors.muted, fontSize: 13 },
+    acts: { flexDirection: 'row', gap: 16 },
+    act: { color: colors.accent, fontSize: 15, fontWeight: '600' },
+    box: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      gap: 6,
+    },
+    row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+    field: {
+      flex: 1,
+      maxHeight: 140,
+      ...classes.Field,
+      minHeight: 44,
+      fontFamily: font,
+      fontSize: 16,
+      borderWidth: 1,
+      paddingHorizontal: 14,
+      paddingTop: 9,
+      paddingBottom: 9,
+    },
+    plus: {
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    send: {
+      ...classes.Button,
+      ...classes['Button-go'],
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+    },
+    sendText: { color: colors.bg, fontSize: 16, fontWeight: '600' },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    chip: {
+      backgroundColor: colors.card,
+      borderRadius: 12,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      maxWidth: 220,
+    },
+    chipText: { color: colors.text, fontSize: 13 },
+    switch: {
+      flexDirection: 'row',
+      margin: 8,
+      padding: 2,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+    },
+    side: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    sideOn: { backgroundColor: colors.card },
+    sideText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
+    sideTextOn: { color: colors.text },
+  })
+)

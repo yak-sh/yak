@@ -55,7 +55,19 @@ export let sheet = (c: Colors): Sheet => ({
   Loading_Mark: { hidden: true },
 })
 export let specimens = (): Specimen[] => [
-  ['Loading', h(Loading, { state: false })],
+  ['Loading, Words', h(Loading, { state: false }, h(Words, {}, 'Loading…'))],
+  [
+    'Loading, Failed',
+    h(
+      Loading,
+      { state: false },
+      h(
+        'span',
+        { className: 'Loading_Failed' },
+        'The files could not be loaded. Try again.',
+      ),
+    ),
+  ],
   ['Loading more', h(Loading, { state: false }, 'Loading more…')],
   [
     'Loading, Mark',

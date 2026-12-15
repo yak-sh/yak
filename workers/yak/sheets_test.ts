@@ -45,13 +45,18 @@ let blocking = (html: string) =>
   [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)]
     .map(([, href]) => href)
 
-for (let root of ['style.css', 'pages.css']) {
+for (let root of ['style.css', '_home.css', 'pages.css', '_style-guide.css']) {
+  let pencil = root == 'style.css' || root == '_home.css'
   test(`sheets: ${root} holds its imports in place and fetches no other sheet`, () => {
     let css = sheet(root)
     assert(!css.includes('@import'))
     assertStringIncludes(css, '--font:')
     assertMatch(css, /font-family:["']?Nunito["']?(?:[;}])/)
-    let order = ['@layer tokens,base', '--font:', ':where(html)::after']
+    let order = [
+      '@layer tokens,base',
+      '--font:',
+      pencil ? ':where(html)::after' : '--texture:',
+    ]
       .map((text) => css.indexOf(text))
     assert(order.every((at) => at >= 0))
     assertEquals(order, order.toSorted((a, b) => a - b))
@@ -59,8 +64,11 @@ for (let root of ['style.css', 'pages.css']) {
 
   test(`sheets: ${root} says every light-dark() pair again in halves`, () => {
     let css = sheet(root)
-    assertMatch(css, /--mine:\s*#f8e0c8[;}]/)
-    assertMatch(css, /--accent:\s*#a7c080[;}]/)
+    assertMatch(css, /--mine:\s*var\(--bubble-fill,\s*#f8e0c8\)/)
+    assertMatch(
+      css,
+      pencil ? /--accent:\s*#a7c080[;}]/ : /--accent:\s*#b4d995[;}]/,
+    )
     assertMatch(css, /@supports not\s*\(color:\s*light-dark\(/)
   })
 
@@ -72,7 +80,8 @@ for (let root of ['style.css', 'pages.css']) {
     for (let target of pointed) {
       assert(files.has(`_yak/${target.split('#')[0]}`), target)
     }
-    assertStringIncludes(sheet(root), '#line)')
+    assertEquals(sheet(root).includes('#line)'), pencil)
+    assertEquals(sheet(root).includes('--bubble:'), !pencil)
   })
 }
 
@@ -158,7 +167,8 @@ test('sheets: a mounted skin keeps content-named filters on a space or custom or
     assertEquals(res.status, 200)
     let css = await res.text()
     assertEquals(css, new TextDecoder().decode(files.get(names['pages.css'])!))
-    let drawn = css.match(/--drawn:\s*url\(['"]?([^'"\s)]+)/)![1]
+    let sheetPencil = new TextDecoder().decode(files.get(names['style.css'])!)
+    let drawn = sheetPencil.match(/--drawn:\s*url\(['"]?([^'"\s)]+)/)![1]
     let pencil = new URL(drawn, sheet)
     assertEquals(pencil.origin, origin)
     let svg = await get(pencil)

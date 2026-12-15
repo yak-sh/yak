@@ -7,7 +7,7 @@
    current link is a pencil box (every nav on a phone, and any page's that
    says so). */
 .SideNav {
-  --nav-panel: var(--card-fill);
+  --nav-panel: var(--floor-fill, var(--card-fill));
   --nav-edge: var(--graphite);
   --nav-shut: 0;
   --nav-tip: 0;
@@ -158,6 +158,9 @@
    its icon, its label kept for a screen reader and said by its title. A
    phone's row has its words, whatever the rail. */
 @media (min-width: 701px) {
+  .SideNav_Edge .SideNav {
+    margin-right: calc(-1 * var(--nav-inset, 0px));
+  }
   .SideNav-rail .SideNav_Link {
     justify-content: center;
     padding-inline: .6rem;

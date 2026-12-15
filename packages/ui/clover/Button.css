@@ -1,0 +1,51 @@
+:where(.Button) {
+  display: inline-flex;
+}
+.Button {
+  --button-ink: var(--text);
+  --button-line: var(--edge-color);
+  --button-fill: var(--card);
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  font: 700 var(--small)/1.2 var(--font);
+  text-decoration: none;
+  vertical-align: middle;
+  background: var(--button-fill);
+  border-radius: var(--control-radius);
+  box-shadow: var(--press-shadow);
+}
+.Button:not(.Button-round, .IconButton, .Button-quiet) {
+  padding-inline: var(--control-pad-inline, .8rem);
+}
+.Button-quiet {
+  --button-line: transparent;
+  --button-fill: transparent;
+  --button-ink: var(--accent);
+  box-shadow: none;
+}
+.Button-add {
+  --button-ink: var(--muted);
+  --button-line: var(--border2);
+}
+.Button-danger {
+  --button-ink: var(--negative);
+}
+.Button-go {
+  --button-fill: var(--accent);
+  --button-line: transparent;
+  --button-ink: var(--action-ink, var(--bg));
+}
+.Button-go.Button-danger {
+  --button-fill: var(--negative);
+}
+.Button[aria-pressed='true'] {
+  --button-fill: var(--selection);
+  --button-ink: var(--selection-ink);
+  --button-line: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .Button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--button-fill) 92%, var(--text));
+  }
+}

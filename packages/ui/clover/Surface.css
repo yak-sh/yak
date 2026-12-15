@@ -1,0 +1,49 @@
+/* The linen belongs to the page and sidebar. Cards and controls sit
+   above it, with a smooth face. */
+:root {
+  --texture: url(../pencil/paper.webp) 0 0 / 256px local;
+  --bg-fill: var(--texture), var(--bg);
+  --surface-fill: var(--texture), var(--surface);
+  --card-fill: var(--card);
+  --popover-background: var(--card-fill);
+  --selection: var(--card);
+  --selection-ink: var(--accent);
+  --control-radius: 10px;
+  --press-shade: var(--shade, color-mix(in srgb, var(--text) 16%, transparent));
+  --panel-shadow: 0 1px 2px var(--press-shade),
+    0 5px 14px -7px var(--press-shade);
+  --press-shadow: inset 0 1px #ffffff38, inset 0 -2px #341e0f1f,
+    0 1px 2px var(--press-shade);
+  --frame-shadow: var(--panel-shadow);
+  --frame-hover-shadow: var(--shadow);
+  --frame-hover-shift: translateY(-1px);
+  --press-down: translateY(1px);
+  --well: var(--card);
+  --hollow: inset 0 1px 3px light-dark(#5839120a, #0002);
+  --hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --edge-color: var(--border);
+  --stroke: 1px;
+  --room: 0px;
+  --graphite: var(--border);
+  --rule: linear-gradient(var(--border) 0 0);
+  --drawn: none;
+  accent-color: var(--accent);
+}
+:where(.Surface, .Card) {
+  box-shadow: var(--panel-shadow);
+}
+.Surface_Press,
+.Menu_Summary {
+  --edge-color: color-mix(in srgb, var(--border2) 42%, var(--border));
+  border-radius: var(--control-radius);
+  box-shadow: var(--press-shadow);
+}
+.Surface_Well {
+  border-color: var(--border2);
+  border-radius: var(--control-radius);
+}
+.Surface_Well:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}

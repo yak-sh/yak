@@ -1,0 +1,66 @@
+/* A warm linen ground under cream cards. The two schemes share their
+   palette with native views through clover.ts. */
+:root {
+  color-scheme: light dark;
+  --gap: 1rem;
+  --radius: 14px;
+  --measure: 38rem;
+  --font: 'Nunito', system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --size: 1.0625rem;
+  --small: .9375rem;
+  --control-height: 2.5rem;
+  --control-small: 2.125rem;
+  --tap: 2.125rem;
+  --shade: light-dark(#4a2b1029, #0006);
+  --shadow: 0 2px 5px -3px var(--shade), 0 12px 32px -8px var(--shade);
+
+  --bg: light-dark(#fcf6ea, #27221c);
+  --surface: light-dark(#f3ead9, #302a23);
+  --card: light-dark(#fffcf6, #3b3229);
+  --bubble: light-dark(#f6dec0, #51412d);
+  --bubble-fill: var(--bubble);
+  --border: light-dark(#e6d9c5, #514639);
+  --border2: light-dark(#bdaa91, #826e5c);
+  --text: light-dark(#493323, #f8ebd9);
+  --muted: light-dark(#755d49, #dac5ad);
+  --dim: light-dark(#c9b19c, #785b47);
+  --accent: light-dark(#3d703d, #b4d995);
+  --link: light-dark(#3d703d, #b4d995);
+  --heading: light-dark(#493323, #f8ebd9);
+  --action-ink: light-dark(#fffefa, #27221c);
+
+  --info: light-dark(#1f5fbf, #8cc0ff);
+  --active: light-dark(#b84a00, #ffa057);
+  --positive: light-dark(#4c773e, #a7c080);
+  --negative: light-dark(#c4231c, #ff6b5e);
+  --caution: light-dark(#b84a00, #ffa057);
+  --dot-active: light-dark(#f5b800, #ffcc33);
+  --presence-away: light-dark(#f5b800, #ffcc33);
+  --presence-offline: light-dark(#747170, #a4a09e);
+  --special: light-dark(#b52a6a, #ff8cc0);
+
+  --number: light-dark(#b84a00, #ffa057);
+  --literal: light-dark(#c4231c, #ff6b5e);
+  --time: light-dark(#1f5fbf, #8cc0ff);
+  --who: light-dark(#3d703d, #b4d995);
+  --keyword: light-dark(#c4231c, #ff6b5e);
+  --string: light-dark(#4c773e, #a7c080);
+  --fn: light-dark(#1f5fbf, #fffbf5);
+  --type: light-dark(#b84a00, #ffa057);
+  --attr: light-dark(#b52a6a, #ff8cc0);
+
+  --hue-0: light-dark(#4c773e, #a7c080);
+  --hue-1: light-dark(#b84a00, #ffa057);
+  --hue-2: light-dark(#1f5fbf, #8cc0ff);
+  --hue-3: light-dark(#c4231c, #ff6b5e);
+  --hue-4: light-dark(#b52a6a, #ff8cc0);
+  --hue-5: light-dark(#33493c, #f1e6d8);
+}
+@media (max-width: 700px), (pointer: coarse) {
+  :root {
+    --tap: 2.75rem;
+    --control-height: 2.75rem;
+    --control-small: 2.75rem;
+  }
+}

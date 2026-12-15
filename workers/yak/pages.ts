@@ -35,7 +35,7 @@ import { Time } from '@yaks/ui/parts'
 // The kernel's own pages, in the home page's voice (workers/yak/public): what
 // a person sees when there is nothing at an address, when an app broke, and
 // where they sign in. One shell, three sentences, and an optional card of
-// markup under them. Its parts are @yaks/ui's, drawn by the pencil skin
+// markup under them. Its parts are @yaks/ui's, drawn in Clover
 // (public/_ui.css), and the column and the dashboard's frame are
 // public/pages.css.
 // Errors are for the person's assistant to fix (D-32318 §Errors); the

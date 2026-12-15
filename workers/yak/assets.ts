@@ -29,6 +29,7 @@ import {
   homeFigures,
   homeScript,
   homeStyle,
+  layout,
   skyScript,
   skyStyle,
 } from '@yaks/platform/home/assets'
@@ -392,6 +393,16 @@ export let ASSETS: Asset[] = [
   { name: '_replay-view.js', bundle: of('@yaks/replay/view'), named: true },
   { name: '_replay-view.css', file: playerStyle, named: true },
   { name: '_home.css', file: homeStyle, named: true },
+  { name: '_layout.css', file: layout },
+  {
+    name: '_nunito.css',
+    file: new URL('../../packages/platform/nunito.css', import.meta.url),
+  },
+  {
+    name: '_style-guide.css',
+    body: () => "@import url('_ui.css');\n@import url('_layout.css');",
+    named: true,
+  },
   { name: '_home.js', bundle: homeScript, named: true },
   ...homeFigures,
   { name: 'sky.js', file: skyScript, named: true },

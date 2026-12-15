@@ -15,7 +15,7 @@ let WORKSPACE = `<html><head><title>Hazel · yaks.app</title>
 // frame it was drawn in (`drawn`), or a page it left for (`left`).
 let home = () => {
   let { document, window, Event } = parseHTML(
-    `<html><head><title>yaks.app</title></head><body><div data-site-home>` +
+    `<html><head><title>yaks.app</title><link rel="stylesheet" href="/home.css"></head><body><div data-site-home>` +
       `<a class="Nav_Open" href="/manage">Dashboard</a></div></body></html>`,
   )
   let address = new URL('https://yaks.app/')
@@ -113,7 +113,7 @@ let home = () => {
     asset.dispatchEvent(new Event('load'))
     return time.advance(0)
   }
-  let sheet = () => document.head.querySelector('link[rel=stylesheet]')!
+  let sheet = () => document.head.querySelector('link[href$="pages.css"]')!
   let answer = async (...args: Parameters<typeof respond>) => {
     await respond(...args)
     if (sheet()) await loaded(sheet())
@@ -162,8 +162,12 @@ test('a press before the signed-in page comes draws its frame in its own frame, 
 })
 
 test('the signed-in page waits unseen until a press shows it through the navigator', async () => {
-  let { press, answer, seen, measured, link, viewed } = home()
+  let { press, answer, seen, measured, link, viewed, document } = home()
+  let active = () =>
+    [...document.head.querySelectorAll('link[rel=stylesheet]:not([media])')]
+      .map((l) => l.getAttribute('href'))
   await answer(WORKSPACE)
+  assertEquals(active(), ['/home.css'])
   assertEquals(viewed, [])
   assertEquals(seen().workspace, false)
   assertEquals(seen().shows, 'The chat')
@@ -176,6 +180,13 @@ test('the signed-in page waits unseen until a press shows it through the navigat
   assertEquals(measured, ['drawn'])
   assertEquals(seen().address, '/ada')
   assertEquals(seen().title, 'Hazel · yaks.app')
+  assertEquals(active(), ['https://yaks.app/pages.css'])
+  let detail: Partial<Drawing> = { to: new URL('https://yaks.app/') }
+  document.dispatchEvent(
+    new document.defaultView!.CustomEvent(DRAW, { detail }),
+  )
+  detail.draw!()
+  assertEquals(active(), ['/home.css'])
 })
 
 test("the signed-in page's scripts run before the navigator takes its links", async () => {

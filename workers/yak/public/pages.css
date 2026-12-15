@@ -1,6 +1,6 @@
 /* The kernel's own pages (pages.ts `shell`): the centred column a sign-in,
    a notice or a drop is drawn in, and the dashboard's frame. Everything a
-   page holds is a part of @yaks/ui's kit, drawn by its pencil skin (_ui.css,
+   page holds is a part of @yaks/ui's kit, drawn in Clover (_ui.css,
    shown at /style-guide); this is only what no other page draws. */
 @import url('_ui.css');
 @import url('site.css');
@@ -16,7 +16,7 @@
     min-height: 100vh;
     display: grid;
     place-items: center;
-    background: var(--bg);
+    background: var(--bg-fill, var(--bg));
     color: var(--text);
     font: 400 var(--size)/1.6 var(--font);
     -webkit-font-smoothing: antialiased;
@@ -1249,6 +1249,12 @@
     flex: 1;
     padding-block: 1.5rem 2rem;
   }
+  .Talk_Column[data-conversation] {
+    display: grid;
+    align-content: start;
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(var(--gap) * 1.35);
+  }
   .Talk_Hello {
     padding-top: 18vh;
     text-align: center;
@@ -1706,7 +1712,7 @@
   }
   .Sidebar_Nav {
     flex: none;
-    margin-right: calc(-1 * var(--sidebar-padding));
+    --nav-inset: var(--sidebar-padding);
   }
   .Sidebar_Nav .SideNav_Link[hidden] {
     display: none;
@@ -1729,6 +1735,9 @@
       & [data-fit-list] {
         flex: 0 1 auto;
         min-height: 0;
+        /* The first and last tabs can curve past the fitted rows. */
+        padding-block: var(--nav-corner, 0px);
+        margin-block: calc(-1 * var(--nav-corner, 0px));
         overflow: visible clip;
       }
       &:has([data-fit-more]:not([hidden])) :is(.Sidebar_Space, .Sidebar_Section:has(> [data-fit-list]), [data-fit-list]) {
@@ -1856,11 +1865,6 @@
       padding-right: var(--sidebar-padding);
       border-radius: var(--radius) 0 0 var(--radius);
     }
-    /* The current tab opens into the page beside the side, so it is
-       filled with the frame's own fill for the page (Shell.css). */
-    .Sidebar_Nav {
-      --nav-panel: var(--floor-fill);
-    }
     .Sidebar-rail {
       --sidebar-padding: .5rem;
       width: 4.5rem;
@@ -1925,9 +1929,6 @@
     }
     .Sidebar:target {
       display: flex;
-    }
-    .Sidebar .Sidebar_Nav {
-      margin-right: 0;
     }
     .Sidebar_Scroll {
       --overlap: 0px;

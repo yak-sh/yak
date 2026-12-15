@@ -1,0 +1,7 @@
+body {
+  background: var(--bg-fill);
+  -webkit-font-smoothing: antialiased;
+}
+:where(h1, h2, h3) {
+  letter-spacing: -.018em;
+}

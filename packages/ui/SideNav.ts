@@ -14,8 +14,9 @@
  * space's members): a person's `Identity.Avatar` `small` in the mark, and
  * under the words a `SideNav.Note`, a quieter line cut to fit.
  * `SideNav.Edge` holds a whole sidebar when its edge must run past the
- * links; its navs share that edge. `SideNav-alone` leans against no panel,
- * such as links in a card: no edge, and its current link a closed box.
+ * links. Set `--nav-inset` to the gutter beside a `SideNav-column` so
+ * the current link can meet the panel. `SideNav-alone` leans against
+ * no panel, as in a card, and keeps the current link a closed box.
  *
  * @module
  */
@@ -93,6 +94,45 @@ let picture = {
  * pointer; links whose marks differ, an app's picture and line glyphs, their
  * words in one column; and a rail, the column collapsed to its icons. */
 export let specimens = (): Specimen[] => [
+  [
+    'SideNav-column, attached to a panel',
+    h(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          background: 'var(--surface-fill, var(--surface))',
+        },
+      },
+      h(
+        Edge,
+        {
+          style: {
+            padding: 'var(--half-gap)',
+            '--nav-inset': 'var(--half-gap)',
+          },
+        },
+        h(
+          SideNav,
+          { mod: 'column', 'aria-label': 'Workspace' },
+          h(Link, { href: '#SideNav' }, 'Apps'),
+          h(
+            Link,
+            { href: '#SideNav', mod: 'on', 'aria-current': 'page' },
+            'People',
+          ),
+          h(Link, { href: '#SideNav' }, 'Billing'),
+        ),
+      ),
+      h('div', {
+        style: {
+          flex: 1,
+          background: 'var(--bg-fill, var(--bg))',
+          padding: 'var(--gap)',
+        },
+      }, 'People'),
+    ),
+  ],
   [
     'SideNav, Edge, Link, Link-on, Link-hover, Rule',
     h(

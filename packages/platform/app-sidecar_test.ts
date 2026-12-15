@@ -16,4 +16,7 @@ test("an app's side-car holds the edit tab, friends, the Operator's chat nearest
   equal(!!document.querySelector('.Sidecar_Bar > .Sidecar_Yak'), true)
   // Its look is its shadow root's alone: no sheet of it reaches the page.
   equal([css.includes(':root'), css.includes('.Sidecar_Pill')], [false, true])
+  // The mounted editor can serve every texture on the app's own origin.
+  equal(css.includes('file://'), false)
+  equal(css.includes('url("_ui/'), true)
 })

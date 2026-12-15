@@ -1,0 +1,22 @@
+.Tabs {
+  gap: .2rem;
+}
+.Tabs_Tab {
+  font-size: var(--small);
+  padding: .35rem .65rem;
+  font-weight: 650;
+  border-radius: var(--control-radius);
+}
+.Tabs_Tab-on,
+.Tabs_Input:checked ~ .Tabs_Tab {
+  background: var(--selection);
+  border-color: var(--border);
+  color: var(--selection-ink);
+  font-weight: 750;
+  box-shadow: var(--panel-shadow);
+}
+@media (hover: hover) and (pointer: fine) {
+  .Tabs_Tab:not(.Tabs_Tab-on):hover {
+    background: var(--hover);
+  }
+}

@@ -22,8 +22,8 @@
  *   handed.
  * - `relative`: a moment in words, what a `Stamp` says.
  * - `themes`: every theme by name, `gouache` (the default), `everforest`,
- *   `rosepine` and `linen`, yaks.app's; `skins`, `paper` (the default),
- *   `ledger` and `pencil`, yaks.app's; `composition`, the kits in the
+ *   `rosepine`, `linen` and `clover`; `skins`, `paper` (the default),
+ *   `ledger`, `pencil` and `clover`; `composition`, the kits in the
  *   defaults; `stylesheet(composition)` dresses a browser (`sheets`, the
  *   same sheet by what each piece dresses), `sheet(composition)` a terminal
  *   and `native(composition)` a native host (kit.ts).
@@ -35,6 +35,7 @@
  */
 
 export * from './parts.ts'
+export { clover, cloverLight, cloverSkin } from './clover.ts'
 export { everforest } from './everforest.ts'
 export { gouache } from './gouache.ts'
 export { linen } from './linen.ts'

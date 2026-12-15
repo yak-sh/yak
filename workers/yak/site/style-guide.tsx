@@ -1,19 +1,7 @@
 /** @jsxImportSource react */
-import {
-  Button,
-  Card,
-  Chip,
-  Chips,
-  type Composition,
-  Form,
-  kits,
-  linen,
-  pencil,
-  Select,
-  Worn,
-} from '@yaks/ui'
+import { Button, Card, Chip, Chips, Form, kits, Select, Worn } from '@yaks/ui'
 import type { CSSProperties, ReactNode } from 'react'
-import { WORN } from '../sheet-assets.ts'
+import { WORN, worn } from '../sheet-assets.ts'
 import { UI_GUIDE } from '../kept-page.ts'
 import { attr, said, type Slots, text } from './copy.ts'
 import { Page, Yours } from './frame.tsx'
@@ -25,7 +13,7 @@ let Code = (
 
 // The kit as these pages wear it, and its parts but the document's defaults,
 // which are this page's own type.
-let drawn: Composition = { kits, theme: linen, skin: pencil }
+let drawn = { ...worn, kits }
 let PARTS = WORN.filter((part) => part != 'base')
 
 // The props of an element showing this page's snippet at `key`.
@@ -188,6 +176,7 @@ let classes = (...names: string[]): Slots =>
 export let StyleGuide = () => (
   <Page
     copy='style-guide'
+    sheet='_style-guide.css'
     path='/style-guide'
     kind='Guide'
     robots='noindex, follow'
@@ -232,8 +221,7 @@ export let StyleGuide = () => (
         {...say(
           'how-to.note',
           code({
-            linen: 'linen',
-            pencil: 'pencil',
+            clover: 'clover',
             ui: '_ui.css',
             site: 'site.css',
             pages: 'pages.css',
@@ -245,7 +233,7 @@ export let StyleGuide = () => (
         at='how-to'
         rules={{
           existing: {},
-          roles: code({ role: 'var(--text)', colour: '#523828' }),
+          roles: code({ role: 'var(--text)', colour: '#493323' }),
           variants: code({ variant: '.Chip-quiet', fill: '--chip-fill' }),
           layers: {},
         }}
@@ -256,7 +244,7 @@ export let StyleGuide = () => (
       <Rules
         at='voice'
         rules={{
-          pencil: {},
+          clover: {},
           selection: {},
           narrow: code({ measure: '--measure', wide: '--wide-measure' }),
           subject: {},
@@ -296,7 +284,7 @@ export let StyleGuide = () => (
     <Part id='theme-roles'>
       <p
         className='Note'
-        {...say('theme-roles.note', code({ linen: 'linen' }))}
+        {...say('theme-roles.note', code({ clover: 'clover' }))}
       />
       <ul className='Guide_Swatches'>
         {ROLES.map((role) => <Swatch key={role} token={role} />)}
@@ -376,14 +364,14 @@ export let StyleGuide = () => (
           <code className='Guide_Name'>--radius</code>{' '}
           <span className='Guide_Value' />
         </li>
-        <li className='Guide_Swatch' data-token='--lift'>
+        <li className='Guide_Swatch' data-token='--control-radius'>
           <Button
             as='span'
             mod='go'
             className='Guide_Chip'
             style={{ '--swatch': 'var(--accent)', borderColor: 'transparent' }}
           />{' '}
-          <code className='Guide_Name'>--lift</code>{' '}
+          <code className='Guide_Name'>--control-radius</code>{' '}
           <span className='Guide_Value' />
         </li>
       </ul>

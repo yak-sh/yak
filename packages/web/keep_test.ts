@@ -489,7 +489,7 @@ let whole = (cssText: string) => ({ cssText })
 
 test('a picture carries only the rules of its sheets that may match something in it', () => {
   let t = tab(
-    '<html><head><link rel="stylesheet" href="/_yak/pages.css"><link rel="stylesheet" href="https://elsewhere.example/a.css"></head>' +
+    '<html><head><link rel="stylesheet" href="/_yak/pages.css"><link rel="stylesheet" href="https://elsewhere.example/a.css"><link rel="stylesheet" media="not all" href="/_yak/home.css"></head>' +
       '<body><p class="row md:wide">Hi</p></body></html>',
   )
   let [ours, theirs] = t.document.querySelectorAll('link')

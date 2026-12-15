@@ -101,6 +101,7 @@ import * as tip from './Tip.ts'
 import * as time from './Time.ts'
 import * as turns from './Turns.ts'
 import * as value from './Value.ts'
+import { clover, cloverSkin } from './clover.ts'
 import { everforest } from './everforest.ts'
 import { gouache } from './gouache.ts'
 import { ledger } from './ledger.ts'
@@ -264,11 +265,13 @@ export let themes: Record<string, Theme> = {
   everforest,
   rosepine,
   linen,
+  clover,
 }
 export let skins: NonNullable<Contributions['skins']> = {
   paper,
   ledger,
   pencil,
+  clover: cloverSkin,
 }
 export let composition: Composition = { kits, theme: gouache, skin: paper }
 
