@@ -11,7 +11,7 @@ import type { Tools } from '@yaks/tools/declared'
 import { type Directory, releaseOf } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { background, caught } from '@yaks/workerd/defects'
-import { sharing } from './lib/shared.ts'
+import { inFlight, sharing } from './lib/shared.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 /** An app's words and commands as a release declared them, and the digest of
@@ -100,6 +100,75 @@ export let declarationOf = (
       ),
     HELD,
   ).then((text): Declaration => JSON.parse(text))
+}
+
+// Where the declarations one caller reaches are kept together, so an isolate
+// holding none of them reads one object rather than one per app: an
+// Operator's first turn on a fresh isolate read 93 through Files, a second
+// each, and its context took 2.2 s (T-7735). Each app's entry names the
+// declaration it was read at beside its text, so an app whose release moved
+// is read again alone. Like a caller's roster (standing.ts `rosterAt`), it
+// holds what apps declare, never what a person wrote.
+let gatheredAt = (holder: string) => `.declared/${holder}.json`
+type Gathered = Record<string, [at: string, text: string]>
+let gathering = {}
+
+/** Hold every declaration of `apps` in this isolate, reading the ones it
+ * lacks from the object kept for `holder` (a person's eid) and only the rest
+ * one by one, then keeping that object again behind the answer. A read that
+ * fails is left to the caller's own `declarationOf`, which says why. */
+export let declarationsFor = async (
+  env: DeclarationStorage,
+  apps: { space: Space; app: App }[],
+  holder?: string,
+): Promise<void> => {
+  let wanted = apps.flatMap(({ space, app }) => {
+    let release = releaseOf(app)
+    if (release == '0') return []
+    let own = prefix(space, app)
+    return [{ space, app, own, at: own + name(app, release) }]
+  })
+  let missing = wanted.filter((w) => !held.has(w.at))
+  // One declaration costs one read either way.
+  if (!holder || missing.length < 2) return
+  let { r2RawObjects } = await import('./lib/objects.ts')
+  let objects = r2RawObjects(env.BLOBS)
+  // The vocabulary and the roster ask at once in one turn: one read for both.
+  let was = await inFlight(gathering, holder, async (): Promise<Gathered> => {
+    try {
+      let bytes = await objects.read(gatheredAt(holder))
+      return bytes ? JSON.parse(new TextDecoder().decode(bytes)) : {}
+    } catch (e) {
+      caught(e, { request: 'declarations read' })
+      return {}
+    }
+  })
+  let unheld = missing.filter((w) => {
+    let entry = was[w.own]
+    if (entry?.[0] != w.at || typeof entry[1] != 'string') return true
+    hold(w.at, entry[1])
+    return false
+  })
+  if (!unheld.length) return
+  await Promise.allSettled(
+    unheld.map(({ space, app }) => declarationOf(env, space, app)),
+  )
+  // This caller's apps first, then those another of its reads named, as many
+  // as an isolate holds.
+  let now: Gathered = {}
+  for (let w of wanted) {
+    let text = held.get(w.at)
+    if (text != null) now[w.own] = [w.at, text]
+  }
+  for (let [own, entry] of Object.entries(was)) now[own] ??= entry
+  background(
+    objects.put(
+      gatheredAt(holder),
+      new TextEncoder().encode(
+        JSON.stringify(Object.fromEntries(Object.entries(now).slice(0, HELD))),
+      ),
+    ).catch((e) => caught(e, { request: 'declarations keep' })),
+  )
 }
 
 /** The manifest the serving version shipped, before its borrowed words were

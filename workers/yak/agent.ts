@@ -82,6 +82,7 @@ import {
 import { narrowed } from './lexicon.ts'
 import { queried } from './page-graph.ts'
 import { META_STORE, ranked, releaseOf } from './directory.ts'
+import { declarationsFor } from './declaration.ts'
 import { elapsed, wrote } from '@yaks/workerd/hops'
 import { sharing } from './lib/shared.ts'
 import { titling } from './session.ts'
@@ -836,6 +837,7 @@ let speaking = async (ctx: Ctx, apps: Reach[]): Promise<Vocab> => {
   // `kindsOf`).
   // The directory's vocabulary belongs to the directory, not an app's
   // declaration; the store applies its own vocabulary to the query.
+  await declarationsFor(ctx.env, apps, ctx.person || undefined)
   let said = await Promise.all(
     apps.map((r) => vocabAt(ctx.env, r.space, r.app)),
   )

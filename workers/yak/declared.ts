@@ -37,6 +37,7 @@ import { closestApps, platformSpace } from '@yaks/platform/names'
 import { based } from '@yaks/platform/woven'
 import { acting } from './apps.ts'
 import { commandAt, toolsOf } from './app-command.ts'
+import { declarationsFor } from './declaration.ts'
 export { toolsOf } from './app-command.ts'
 import { mayCall, schemaOf, type ToolDef } from '@yaks/tools/declared'
 import { legacyOptions } from '@yaks/vocab/tools'
@@ -640,6 +641,7 @@ export let commandListing = async (
   // Every app's declaration at once: one round trip for the reach, not one
   // per app (T-34986).
   let apps = picked(await reachable(actor), said)
+  await declarationsFor(ctx.env, apps, ctx.person || undefined)
   let tools = await Promise.all(
     apps.map(({ space, app }) => toolsOf(ctx.env, space, app)),
   )
@@ -773,6 +775,7 @@ export let listViews = async (ctx: Ctx) => {
   }[] = []
   let seen = new Set<string>()
   let apps = await reachable(ctx)
+  await declarationsFor(ctx.env, apps, ctx.person || undefined)
   let tools = await Promise.all(
     apps.map(({ space, app }) => toolsOf(ctx.env, space, app)),
   )
