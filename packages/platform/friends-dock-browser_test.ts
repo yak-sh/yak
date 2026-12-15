@@ -418,6 +418,8 @@ test('a friend’s email in Friends asks them, and a refusal says why', async ()
     )
     await flush()
     g.set(FRIENDS, friendRows(ME, FRIENDS_NOW))
+    // Search arrives above the email form with the list of friends.
+    equal(p.root.querySelector('[data-friend-ask]') === form, true)
     let result = {
       wrote: g.wrote.flat().map((b) => b.friendAsk),
       status: text(form.querySelector('[data-said]')),

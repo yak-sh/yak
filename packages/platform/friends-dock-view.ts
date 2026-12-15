@@ -250,7 +250,7 @@ let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
 let asking = (at: DockAt) =>
   h(
     Form,
-    { 'data-friend-ask': '' },
+    { 'data-friend-ask': '', 'data-key': 'friend-ask' },
     h(
       Form.Field,
       null,
