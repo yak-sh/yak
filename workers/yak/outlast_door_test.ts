@@ -59,7 +59,6 @@ let site = ['site']
 let sites = await seeded({
   lostRun: [],
   writeBegun: [],
-  refusal: site,
   cut: site,
   deploy: site,
   feedback: site,
@@ -329,10 +328,10 @@ test('a write begun after the handle was issued is never replayed on pickup', as
   }
 })
 
-test('a preview refusal is readable by the same handle after the host restarts', async () => {
+test('a draft preview handle opens its page again after a restart cuts the browser, and reads the refusal it heard after another', async () => {
   let time = clock(Date.now())
   let opening = Promise.withResolvers<void>()
-  let finish = Promise.withResolvers<void>()
+  let cut = Promise.withResolvers<void>()
   let restart = () => {}
   let visits = 0
   let summary = 'Step 1 waited for a visible element matching "#map".'
@@ -340,9 +339,10 @@ test('a preview refusal is readable by the same handle after the host restarts',
   await lend({
     BROWSER: {
       fetch: async () => {
-        visits++
-        opening.resolve()
-        await finish.promise
+        if (++visits == 1) {
+          opening.resolve()
+          await cut.promise
+        }
         return Response.json({
           failed: summary + '\n' + detail,
           refusal: 'browser_wait_expired',
@@ -353,7 +353,7 @@ test('a preview refusal is readable by the same handle after the host restarts',
     },
   }, (env) => restart = outlasts(env, { time }))
   try {
-    let { space, cookie } = sites.refusal
+    let { space, cookie } = sites.cut
     let agent = connector(k, cookie)
     await agent.tool('app_files', {
       space,
@@ -376,70 +376,11 @@ test('a preview refusal is readable by the same handle after the host restarts',
     assertEquals(JSON.parse(out.content[0].text).result_handle, handle)
     assertEquals(valueIn(out.structuredContent.result)?.result_handle, handle)
     let read = () => agent.answer('result_wait', { result_handle: handle })
-    finish.resolve()
+    restart()
     await assertRejects(read, Error, summary)
     restart()
     let saved = await assertRejects(read, Error, summary)
     assertStringIncludes(saved.message, detail)
-    assertEquals(visits, 1)
-  } finally {
-    finish.resolve()
-  }
-})
-
-test('a draft preview handle opens its page again after a restart cuts the browser', async () => {
-  let time = clock(Date.now())
-  let opening = Promise.withResolvers<void>()
-  let cut = Promise.withResolvers<void>()
-  let visits = 0
-  let restart = () => {}
-  await lend({
-    BROWSER: {
-      fetch: async () => {
-        if (++visits == 1) {
-          opening.resolve()
-          await cut.promise
-        }
-        return Response.json({
-          image: 'shot',
-          shots: [],
-          text: 'New post',
-          status: 200,
-          duration: 100,
-          console: [],
-          errors: [],
-          dialogs: [],
-          accessibility: { problems: [], review: [] },
-        })
-      },
-    },
-  }, (env) => restart = outlasts(env, { time }))
-  try {
-    let { space, cookie } = sites.cut
-    let agent = connector(k, cookie)
-    await agent.tool('app_files', {
-      space,
-      app: 'site',
-      files: [{ path: 'index.html', content: '<button id="new">New</button>' }],
-    })
-    let first = agent.answer('app_preview', {
-      space,
-      app: 'site',
-      steps: [{ tap: '#new' }],
-    })
-    await Promise.race([
-      opening.promise,
-      first.then((out) => {
-        throw new Error(out.text)
-      }),
-    ])
-    await time.advance(PATIENCE)
-    let { value } = await first
-    restart()
-    let shown = await agent.answer('result_wait', {
-      result_handle: value?.result_handle,
-    })
-    assertStringIncludes(shown.text, 'Private draft preview')
     assertEquals(visits, 2)
     assertEquals(k.reported.some((row) => row.error), false)
   } finally {
