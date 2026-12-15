@@ -85,7 +85,7 @@ keep SVG for icons, diagrams and what the person asked to have drawn.
 
 ## Motion
 
-Motion that answers what the person did is useful: a row that slides away when
+Motion that answers what the person did is useful: a row that fades when
 deleted, a panel that opens where it was pressed, a check mark when something
 saved. Motion nobody asked for (every section fading in on scroll, every card
 lifting on hover) slows the page and says nothing. Wrap animation in
@@ -100,6 +100,8 @@ off sees none.
   leaves, `--ease-spring` for a little character. They are `0s` for a person who
   turned motion off, so anything timed by them honors that already. A list
   marked `data-arrive` brings its rows in one after another.
+- Use the kit's opening and closing motion for menus and panels. Their
+  scrollbars reappear when motion settles, and their scroll position is kept.
 - By default, smooth-scroll to in-page links with
   `html { scroll-behavior: smooth }` and set `scroll-behavior: auto` under
   `@media (prefers-reduced-motion: reduce)`. Offset fixed headers with
