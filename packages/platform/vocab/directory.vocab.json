@@ -1902,7 +1902,7 @@
       "$id": "urn:uuid:5b2f7ef4-33f8-4bfa-a684-187d1107ab3c",
       "component": true,
       "type": "object",
-      "description": "A space's monthly dollar budget for models and voice, in place of its plan's. Written only by the platform's owner, and by a newcomer's start, whose budget is one build's and says so (`newcomer`) until keeping the space lifts the budget whole.",
+      "description": "A space's dollar budget for models and voice, in place of its plan's. Admin overrides renew monthly. A guest build (`newcomer`) gets this amount once, and any credit left carries across months until its owner verifies their address.",
       "properties": {
         "dollars": {
           "$id": "urn:uuid:2f07b963-5ba3-4749-9d5f-c39da1390db5",

@@ -14,12 +14,19 @@
 // owner sets one; Stripe cannot reach a loopback kernel, so the test signs each
 // delivery with that secret.
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertMatch } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertStringIncludes,
+} from '@std/assert'
 import { stub } from '@std/testing/mock'
 import { managePath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import {
   apexPost,
+  client,
+  connector,
   fresh,
   kernel,
   meta,
@@ -38,7 +45,7 @@ test(
     let k = await kernel()
     let jeff2 = unique('jeff2')
     try {
-      let { eids, person, email } = await seed(k, [{
+      let { eids, person, email, cookie } = await seed(k, [{
         slug: jeff2,
         apps: ['recipes'],
       }])
@@ -122,6 +129,27 @@ test(
       assertEquals(await post(updated, sub, now), 'unchanged')
       assertEquals(await plan(), paid, 'the row did not move')
 
+      let app = { space: jeff2, app: 'recipes' }
+      let host = `${jeff2}.yaks.app`
+      let agent = connector(k, cookie)
+      await agent.tool('app_deploy', app)
+      let recipes = client(k, host, app.app, cookie)
+      await recipes.applied([{
+        entity: { eid: '$recipe' },
+        doc: { title: 'Apple pie' },
+      }])
+      await agent.tool('app_files', {
+        ...app,
+        path: 'index.html',
+        content: '<h1>Draft recipes</h1>',
+      })
+      let late = { ...sub, status: 'past_due' }
+      assertEquals(await post(updated, late, now + 5), `${jeff2} is plus`)
+      assertEquals((await plan())?.status, 'past_due')
+      assertEquals((await k.dir.at(space))?.billable, false)
+      let unpaid = { ...sub, status: 'unpaid' }
+      assertEquals(await post(updated, unpaid, now + 10), `${jeff2} is free`)
+
       // ---- deleted, then the older updated. Stripe delivers out of order, and
       // the second of these was written before the cancellation: a system that
       // applied events as transitions would put this space back on Plus. The
@@ -135,6 +163,20 @@ test(
       assertEquals(dead?.tier, 'free')
       assertEquals(dead?.status, 'canceled')
       assertEquals(dead?.ending, new Date(endedAt * 1000).toISOString())
+
+      let page = await k.at(host, '/recipes/')
+      assertEquals(page.status, 200)
+      assertStringIncludes(await page.text(), '<h1>recipes</h1>')
+      let [recipe] = await recipes.get('.doc')
+      assertEquals((recipe.doc as { title: string }).title, 'Apple pie')
+      assertStringIncludes(
+        await agent.tool('app_files', {
+          ...app,
+          op: 'read',
+          path: 'index.html',
+        }),
+        'Draft recipes',
+      )
 
       assertEquals(await post(updated, sub, now), 'stale')
       assertEquals(await plan(), dead, 'a cancelled plan does not come back')

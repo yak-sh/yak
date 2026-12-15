@@ -37,7 +37,7 @@ export let gitSweep = async (
 }
 
 export let jobs: Record<string, Job> = {
-  // The trash sweep: what has sat in the trash past its time, erased.
+  // The trash sweep: abandonments with no person and unreferenced file pins.
   trash: (env, row) =>
     reporting(env, row, async (spent) => {
       let { collected } = await import('./erase.ts')

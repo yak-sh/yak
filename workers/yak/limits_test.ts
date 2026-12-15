@@ -61,6 +61,10 @@ test('one free space a person, and each space answers to its own allowances', as
       member: { space: old.eid, person: ada.person, role: 'owner' },
     }])
     assertStringIncludes(await make(), 'you own 2')
+    await meta(k).apply([{ entity: { eid: old.eid }, trashed: {} }])
+    assertEquals(await room(), capacity(1, 1, false))
+    await hers.tool('space_restore', { space: old.slug })
+    assertEquals(await room(), capacity(1, 2, false))
 
     // The letters: one free space has sent its month's hundred, so it may not
     // send another, and her other, at ninety-nine, still sends.

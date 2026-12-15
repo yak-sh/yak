@@ -15,7 +15,15 @@ import {
 import { parseHTML } from 'linkedom'
 import { cleanup, test } from '@yaks/testing'
 import type { Tool } from '@yaks/graph'
-import { authorizing, fresh, letters, mailed, pressPeople } from './probe.ts'
+import {
+  authorizing,
+  client,
+  connector,
+  fresh,
+  letters,
+  mailed,
+  pressPeople,
+} from './probe.ts'
 import type { Env } from './env.ts'
 import {
   atCeiling,
@@ -23,7 +31,12 @@ import {
   unaffordable,
   UNKEPT,
 } from '@yaks/platform/standing'
-import { limitOf } from '@yaks/platform/meter'
+import {
+  added,
+  left as creditLeft,
+  limitOf,
+  meterOf,
+} from '@yaks/platform/meter'
 import {
   BUILDING,
   confined,
@@ -32,7 +45,6 @@ import {
   FULL,
   KEEP,
   keep as keepNewcomer,
-  KEEPING,
   opened,
   PER_BUILD,
   PER_SOURCE,
@@ -276,19 +288,27 @@ let danaSeats = await k.dir.seats(dana, 'owner')
 let anaSeats = await k.dir.seats(ana, 'owner')
 let kept = (await k.dir.space(space.slug))!
 
-// Nobody keeps a third: the daily sweep leaves it its week, then trashes it.
+// A third stays with the browser that made it.
 let leaving = await build('A plant watering log', { ip: '203.0.113.9' })
 let left = spaceOf(leaving)
 let leaver = (await k.dir.owners((await k.dir.space(left))!))[0]
-let swept = async (after: number) => {
-  await collected(env, new Date(Date.now() + after))
-  let slugs = [left, space.slug, other.slug]
-  let rows = await Promise.all(slugs.map((s) => k.dir.space(s)))
-  return slugs.filter((_, i) => rows[i]?.trashed)
-}
-let hour = 3_600_000
-let inWeek = await swept(KEEPING - hour)
-let pastWeek = await swept(KEEPING + hour)
+let leavingCookie = cookieOf(leaving)
+let gardener = connector(k, leavingCookie)
+let plants = { space: left, app: 'plants' }
+await gardener.tool('app_new', {
+  space: left,
+  slug: plants.app,
+  title: 'Plants',
+  blank: true,
+})
+let writePlant = (content: string) =>
+  gardener.tool('app_files', { ...plants, path: 'index.html', content })
+await writePlant('<h1>Plant watering log</h1>')
+await gardener.tool('app_deploy', plants)
+let plantStore = client(k, `${left}.yaks.app`, plants.app, leavingCookie)
+await plantStore.applied([{ entity: { eid: '$fern' }, doc: { title: 'Fern' } }])
+await writePlant('<h1>Draft watering log</h1>')
+let day = 86_400_000
 
 // An agent checking the path keeps a fourth as a test account: the day counts
 // it, and the admin's page leaves it off unless asked for tests.
@@ -385,11 +405,17 @@ await (await signIn('/login/code', {
 await k.settled()
 let benSeats = await k.dir.seats(ben, 'owner')
 
-// Thirty days on the trash erases the third space, and its newcomer with it;
-// their browser, still signed in as them, is a stranger at the box again.
-let leaverBefore = await row(leaver)
-await collected(env, new Date(Date.now() + KEEPING + 31 * 24 * hour))
-let leaverAfter = await row(leaver)
+await collected(env, new Date(Date.now() + 40 * day))
+let garden = await k.dir.space(left)
+let gardenHome = await (await k.at(`${left}.yaks.app`, '/plants/', {
+  headers: plantStore.headers,
+})).text()
+let gardenRows = await plantStore.get('.doc')
+let gardenDraft = await gardener.tool('app_files', {
+  ...plants,
+  op: 'read',
+  path: 'index.html',
+})
 let anew = await build('A plant watering log, again', {
   ip: '203.0.113.10',
   cookie: cookieOf(leaving),
@@ -460,9 +486,13 @@ test("keeping into an account takes the newcomer's browser, and their row goes",
   assert(keptNewcomer[0].trashed)
 })
 
-test('an unkept newcomer and their trashed space survive time passing', () => {
-  assertEquals(leaverBefore.length, 1)
-  assertEquals(leaverAfter.length, 1)
+test('an idle guest build still serves its release, data and draft after the sweep', () => {
+  assert(garden && !garden.trashed)
+  assertStringIncludes(gardenHome, 'Plant watering log')
+  assertEquals(gardenRows.map((row) => (row.doc as { title: string }).title), [
+    'Fern',
+  ])
+  assertStringIncludes(gardenDraft, 'Draft watering log')
 })
 
 test('a retained newcomer can build again with their existing identity', async () => {
@@ -497,7 +527,7 @@ test("an address new here keeps the newcomer's identity and chat with fresh cred
   assertEquals(danaRow.newcomer, undefined)
   assertEquals(chatAfter.status, 200)
   assert(!chatAfterSaid.includes('Conversation unavailable'), chatAfterSaid)
-  assert(!chatAfterSaid.includes('Keep this app'), 'nothing left to keep')
+  assert(!chatAfterSaid.includes('Open this build on any device'))
 })
 
 test('a wrong code keeps the newcomer signed in to retry', () => {
@@ -549,7 +579,7 @@ test("an address with an account takes the newcomer's chat, signed in", () => {
   assertEquals(anaChat.status, 200)
   assert(!anaChatSaid.includes('Conversation unavailable'), anaChatSaid)
   assert(anaChatSaid.includes('A chore chart'), anaChatSaid)
-  assert(!anaChatSaid.includes('Keep this app'), 'nothing left to keep')
+  assert(!anaChatSaid.includes('Open this build on any device'))
 })
 
 test('an address new here keeps the space as its own, at its plan', async () => {
@@ -578,9 +608,21 @@ test("somebody with a space keeps a newcomer's beside it", async () => {
   assertEquals((await k.dir.own(ana)).slug, anas.slug)
 })
 
-test("a newcomer's space nobody kept goes to the trash a week after it opened", () => {
-  assertEquals(inWeek, [])
-  assertEquals(pastWeek, [left])
+test("a newcomer's build credit carries forward without renewing", () => {
+  let january = new Date('2026-01-31T23:59:59Z')
+  let february = new Date('2026-02-01T00:00:00Z')
+  let meter = (month: string, models: number, drawn: number) =>
+    meterOf({ meter: { month, models, drawn } })
+  let begun = {
+    ...space,
+    meter: meter('2026-01', PER_BUILD - 1, PER_BUILD - 1),
+  }
+  assertEquals(creditLeft(begun, january), 1)
+  assertEquals(creditLeft(begun, february), 1)
+  let spent = meterOf({
+    meter: added(begun.meter!, { month: '2026-02', models: 1 }),
+  })
+  assertEquals(creditLeft({ ...begun, meter: spent }, february), 0)
 })
 
 test('the same browser goes on building in the same space', () => {
@@ -674,7 +716,7 @@ test("the admin's Visitor builds page says today's builds against the day's, and
     said(row)['Spent this month'].replace(/^\$[\d.]+ of /, ''),
   ])
   assertEquals(rows.map((r) => r.slice(0, 3)), [
-    [left, 'in the trash', 'not yet'],
+    [left, '', 'not yet'],
     [other.slug, 'kept', 'ana'],
     [space.slug, 'kept', 'dana'],
   ])

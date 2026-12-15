@@ -75,7 +75,6 @@ import { dollars } from './numbers.ts'
 import { returnWork } from './number-release.ts'
 import { shown } from '@yaks/phone'
 import { caught } from '@yaks/workerd/defects'
-import { unkept } from './newcomer.ts'
 import { delivered, type Rows } from './trash.ts'
 import { eraseAppGit } from './gitobj.ts'
 import {
@@ -963,9 +962,9 @@ export let erased = async (
 // Kept at this public seam for callers that describe the trash schedule.
 export { DAILY } from './trash.ts'
 
-// The daily sweep only puts abandoned spaces in the trash. Time passing is
-// never permission to purge: apps, spaces, held numbers, visitor stores and
-// test accounts stay recoverable until their owner chooses permanent erasure.
+// The daily sweep trashes abandoned test and unowned spaces. Apps, spaces,
+// held numbers and visitor stores in the trash stay recoverable until an
+// owner chooses permanent erasure.
 let retitled = async (
   dir: Directory,
   rows: { eid: string; title: string }[],
@@ -987,20 +986,6 @@ export let collected = async (
   let more = () => {
     if (gone) console.log(`yak-trash: ${gone} trashed, and more to do`)
     return MORE
-  }
-  // A newcomer's budget is a month's (newcomer.ts `KEEPING`): trashed, the
-  // space spends nothing in the next one, and each one on its own, so one
-  // that will not go holds up none of the rest. Only spaces still out of the
-  // trash are read: one already in it is owed nothing more.
-  for (let { person, spaces } of await unkept(env, dir, now)) {
-    if (spent()) return more()
-    let who = { person, role: 'owner' as const }
-    for (let space of spaces) {
-      if (spent()) return more()
-      await trashSpace(env, dir, space, who)
-        .then(() => gone++)
-        .catch((why) => caught(why, { request: 'trash an unkept space' }))
-    }
   }
   let spaces = await dir.all()
   let idle = new Set(await abandoned(env, now))
@@ -1239,11 +1224,8 @@ let buried = async (env: Env, dir: Directory, person: string, who: Who) => {
 }
 
 /**
- * A newcomer (newcomer.ts) who holds nothing any more goes, as a closed
- * account does: once keeping moved their seats to whoever signed in
- * (newcomer.ts `keep`), or once their space was erased (`erase`). So the
- * daily sweep (newcomer.ts `unkept`) reads only newcomers still building.
- * Anybody else, or a newcomer with a seat left, is left alone.
+ * A newcomer leaves the roster once sign-in handed over all their seats
+ * (`newcomer.ts`), or after confirmed erasure of their last space.
  */
 export let vacated = async (
   _env: Env,

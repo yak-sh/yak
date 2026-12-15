@@ -428,7 +428,6 @@ import {
 } from '@yaks/platform/standing'
 import { ceilings, paid as paying, planName } from '@yaks/platform/plans'
 import {
-  free,
   monthOf,
   requestUnits,
   VISITOR_CALLS,
@@ -4547,11 +4546,8 @@ let told = (access: Access) =>
 // which would send half a sentence in somebody's name. Control characters go
 // because a letter is lines; markup cannot happen at all, since mail.ts
 // escapes the whole body into the html part.
-/** Refused where the caller already owns as many free spaces as they get:
- * their own allowance, else one person's (@yaks/platform/plans `freeSpaces`,
- * `SPACES`, T-131887). A space in the trash is on
- * its way out, so it does not count; one somebody else made and invited them
- * into is not theirs, and one on the Plus plan is paid for on its own. */
+/** Whether the caller has room to create a space under their free-space
+ * allowance (@yaks/platform/plans `freeSpaces`, `SPACES`, T-131887). */
 let roomFor = async (ctx: Ctx) => {
   let { held, allowed, canCreate } = await ctx.dir.spaceRoom(ctx.person)
   if (!canCreate) {
@@ -5372,7 +5368,6 @@ let OURS: Row[] = [
             `https://${spaceHost(ctx.env, space.slug)}/`,
         )
       }
-      if (free(space)) await roomFor(ctx)
       await untrashSpace(ctx.env, ctx.dir, space, who)
       return {
         text:

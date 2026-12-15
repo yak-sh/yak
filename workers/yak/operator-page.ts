@@ -2427,9 +2427,9 @@ let chatParts = async (
       // `landed`, newcomer.ts `keep`).
       newcomer
         ? keepCard({
-          title: 'Keep this app',
+          title: 'Open this build on any device',
           says:
-            "Give your email and we'll send you a code. The app and this chat become yours, free.",
+            "Add your email and we'll send you a sign-in code for this app and chat.",
           back: here,
           className: 'Talk_Keep',
         })

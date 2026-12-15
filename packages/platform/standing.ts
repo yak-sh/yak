@@ -582,9 +582,8 @@ export let sandboxBusy = (
 // lifts it is giving their email in the card above their chat (page-parts.ts
 // `keepCard`, newcomer.ts `keep`), not a plan they have no way to buy yet.
 export let UNKEPT: string =
-  `This free build has used what it can before you keep ` +
-  `it. Give your email in the card above this chat to keep this app and ` +
-  `keep building, free`
+  `You've used this guest build's credit. Your app and chat are still here. ` +
+  `Add your email above to keep building for free`
 
 /** What a paid plan includes each month for AI use. */
 export let aiUse = (tier: 'plus' | 'pro'): string =>

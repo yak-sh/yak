@@ -103,9 +103,8 @@ export type Metered = {
   // The GB of photos and files its owner lets it hold past its plan's
   // allowance (plans.ts `filesCeiling`), where they chose any.
   extraFiles?: number | null
-  // The space's monthly dollar budget for models and voice where the
-  // platform's owner set one (workers/yak budget.ts), in place of its plan's
-  // (`BUDGET`). Null on every space nobody has given one, which is almost all.
+  // An override in dollars for the space's model and voice budget. It renews
+  // monthly for an admin override and is one-time for a newcomer's build.
   budget: number | null
   // The platform's monthly Free plan allowance, where the owner set one.
   freeMonthly?: number | null
@@ -374,15 +373,16 @@ export let topUp = (
   Math.max(space.starter ?? STARTER, drawnBefore(space, now)) + dollars
 
 /** The dollars a space's models and voice may spend this month before its
- * use past the plan: the month the platform's owner set on it (budget.ts), else its
- * plan's, none while a trial gives it its plan (the trial's AI use is the
- * starter, D-476), and what is left of its starter. */
+ * use past the plan. A newcomer's one build carries its remaining credit
+ * across months. Other spaces have their monthly budget plus any starter. */
 export let budgetOf = (space: Metered, now: Date = new Date()): number =>
-  (space.budget ??
-    (space.trialing
-      ? 0
-      : monthlyBudget(space.tier, monthOf(now), space.freeMonthly))) +
-  starterOf(space, now)
+  space.newcomer
+    ? Math.max(0, (space.budget ?? 0) - drawnBefore(space, now))
+    : (space.budget ??
+      (space.trialing
+        ? 0
+        : monthlyBudget(space.tier, monthOf(now), space.freeMonthly))) +
+      starterOf(space, now)
 
 /** The dollars a space's models and voice may spend this month: its budget,
  * and past it its cap on use past the plan. A month that drew past a cap

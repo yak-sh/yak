@@ -3,7 +3,7 @@
 // Pressing Build it signs their browser in as a person with no address and no
 // number yet, gives them a space of their own like any sign-up (identity.ts
 // `settle`), and hands their words to its Operator, which builds the app
-// while they watch. Giving an address keeps it.
+// while they watch. Giving an address lets them return on another device.
 //
 // The spending is a pilot with caps said in dollars, all of them here:
 //
@@ -11,9 +11,8 @@
 // (its `budget`, with no starter), which @yaks/platform/meter `limitOf` and
 // model-spend.ts `reserved` hold it to like any space per day       DAILY
 // newcomers' spaces open a UTC day, across everybody, and PER_SOURCE from one
-// address, counted as each opens per space     once: a budget is a month's, so
-// a space nobody kept goes to the trash KEEPING after it opened (`unkept`),
-// before a new month could give it PER_BUILD again
+// address, counted as each opens. Each newcomer space gets its build budget
+// once, including when a build takes place across two months.
 //
 // So a day spends at most DAILY × PER_BUILD dollars, on the Operator's own
 // models (operator.ts `operatorChoice`). Until they give an address a
@@ -51,10 +50,9 @@ type Env = { STORE: Namespace }
 export let PER_BUILD = 5
 export { DAILY, PER_SOURCE } from '@yaks/platform/newcomer-builds'
 
-/** How long a newcomer's space waits to be kept. Past it the daily sweep
- * (erase.ts `collected`) puts the space in the trash, where it can be
- * restored for thirty days more and its Operator answers nothing. */
-export let KEEPING = 7 * 86_400_000
+// After verifying an address, a space's later apps can be independent of
+// the site that brought them here. Their existing previews keep their marks.
+let PREVIEW_WINDOW = 7 * 86_400_000
 
 /** Where the home page's box posts. */
 export let START = '/start'
@@ -119,7 +117,7 @@ export let REBUILDING =
 1. Reply at once in one line that you are reading their site, and fork to read it and build.
 2. Read the address with web_fetch before you write a line of the app. When that page lacks when they meet or what is coming up, read one or two more pages of the same site that it links to (its events or calendar page, its visit or contact page). Read nothing but their own site, and don't search the web.
 3. Make one app: a website for them, holding what their site says. Its name; where it is and how to reach it; when it meets (a church's service times, an office's hours); and what is on this week or coming up. Every fact on it is one you read on their site just now, in their words: nothing from what you remember of them or of places like theirs, and never an invented name, time, date or event. What the site did not say, leave out. You read their words, not their pictures, so link none of its images.
-4. What you build is a private preview: only they can open it, signed in, and every page of it says it was made on yaks.app and is not that site's own. It is never public until they show the site is theirs: once they have given their email, they attach their site's domain to this space (domain_attach, then domain_status until it is verified), and then it can be published at that domain. A space nobody keeps goes after seven days.
+4. What you build is a private preview: only they can open it, signed in, and every page of it says it was made on yaks.app and is not that site's own. To publish it, they verify the site's domain on the space (domain_attach, then domain_status). Their preview stays in their space while they are away. They can add an email to sign in on another device.
 5. Deploy as soon as the home page holds those things, so it is live fast, and check and tidy it after. Then tell them in two or three lines where to open it, what you carried over and what their site did not say, and ask what they would like changed.
 
 Build nothing when the page can't be read (it does not load, it refuses to be fetched, or it is empty without its scripts), or when it is not the site of the kind of organization they said (a church, when they said their church's). Say which in one plain sentence, in their words and not a tool's (“I couldn't open that address”, not that a fetch was refused), without blaming them, and ask them to say in their own words what they need, in the box under the chat. Their present site is only read: nothing you do changes it, and say so if they ask.`
@@ -129,7 +127,7 @@ Build nothing when the page can't be read (it does not load, it refuses to be fe
  * maybe not the person's who typed it, so what is built from it is a preview
  * until they show the address is theirs:
  *
- *   born        an app born in the space within KEEPING of the address
+ *   born        an app born while the build is a preview
  *               (`previewing`) is born private and wears `preview{site}`
  *               (tools.ts app_new, app_install), so only the space's own
  *               people open it; app_set keeps it private (HELD)
@@ -140,8 +138,6 @@ Build nothing when the page can't be read (it does not load, it refuses to be fe
  *               domain_attach and domain_status takes the mark off the space
  *               and its apps (`unveiled`, called by domains.ts `refresh`),
  *               and app_set may then publish it
- *   gone        a newcomer's space nobody kept goes to the trash KEEPING
- *               after it opened (`unkept`), previews and all
  *
  * The site a space's new apps preview at `now`, or null.
  *
@@ -150,16 +146,19 @@ Build nothing when the page can't be read (it does not load, it refuses to be fe
  * let at = '2026-11-10T00:00:00.000Z'
  * let preview = { site: 'https://grace.example/', at }
  * assertEquals(previewing({ preview }, new Date(at)), preview)
- * assertEquals(previewing({ preview }, new Date('2026-11-18T00:00:00Z')), null)
+ * let later = new Date('2026-11-18T00:00:00Z')
+ * assertEquals(previewing({ preview }, later), null)
+ * assertEquals(previewing({ preview, newcomer: true }, later), preview)
  * assertEquals(previewing({ preview: null }), null)
  * ```
  */
 export let previewing = (
-  space: Pick<Space, 'preview'>,
+  space: Pick<Space, 'preview' | 'newcomer'>,
   now = new Date(),
 ): Preview | null =>
   space.preview &&
-    now.getTime() - Date.parse(space.preview.at) < KEEPING
+    (space.newcomer ||
+      now.getTime() - Date.parse(space.preview.at) < PREVIEW_WINDOW)
     ? space.preview
     : null
 
@@ -385,8 +384,8 @@ export let counted = async (env: Env, source: string): Promise<boolean> => {
 }
 
 /** A newcomer's space, held to one build's dollars: its budget is PER_BUILD,
- * said to be a newcomer's so its refusals ask for their email (meter.ts
- * `unkept`), and it holds no starter. It is a visitor's build from now on,
+ * said to be a newcomer's so its refusals ask for their email and the
+ * budget does not renew, and it holds no starter. It stays a visitor's build,
  * kept or not (admin.ts). */
 export let oneBuild = (env: Env, space: Space, now = new Date()) =>
   stamp(env, {
@@ -493,23 +492,4 @@ export let keep = async (
   }
   let { vacated } = await import('./erase.ts')
   await vacated(env, dir, was, { person, role: 'owner' })
-}
-
-/**
- * The newcomers who came in more than KEEPING ago and still own a space out
- * of the trash, each with those spaces. Keeping moves a newcomer's owner
- * seats to whoever signed in (`keep`) and the newcomer goes, as they go when
- * their space is erased (erase.ts `vacated`), so a newcomer still here is
- * one nobody kept. One whose spaces are all in the trash is owed nothing.
- */
-export let unkept = async (env: Env, dir: Directory, now = new Date()) => {
-  let since = now.getTime() - KEEPING
-  let people = (await meta(env).query('.newcomer ?email ?phone') as Row[])
-    .filter((r) => newcomerIs(r) && Date.parse(r.newcomer!.at ?? '') <= since)
-    .map((r) => r.entity.eid)
-  let held = await dir.standing(people)
-  return people.flatMap((person) => {
-    let spaces = held.get(person)
-    return spaces ? [{ person, spaces }] : []
-  })
 }

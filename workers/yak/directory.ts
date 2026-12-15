@@ -5349,7 +5349,7 @@ export let directoryRows = (rows: {
       let role = meta && await self.role({ eid: meta.entity.eid }, person)
       return freeSpaces(role && meta.role_free_spaces?.[role])
     },
-    // The same capacity used for both creating and restoring free spaces.
+    // The capacity for creating free spaces.
     spaceRoom: async (person: string) => {
       let [owned, allowed] = await Promise.all([
         self.spaces(person, 'owner'),
@@ -5527,10 +5527,7 @@ export let directoryRows = (rows: {
     seats: async (person: string, role?: Role): Promise<Seat[]> =>
       await decided.seats(person, role),
     // The spaces out of the trash that each of these people owns, by person,
-    // the meta space left out: what the daily sweep asks of every newcomer
-    // past their keeping (newcomer.ts `unkept`). The spaces are asked first,
-    // so a day when every one of theirs is already in the trash costs one
-    // read that finds none, however many newcomers there have been.
+    // the meta space left out.
     standing: async (people: string[]): Promise<Map<string, Space[]>> => {
       let out = new Map<string, Space[]>()
       if (!people.length) return out
