@@ -372,12 +372,14 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
   }
 })
 
-// 12.5 cents of the space's allowance is left (`hosted`). The session has no
-// input, so no turn takes the ask up.
-for (let [dollars, claimed] of [[0.1, true], [0.2, false]] as const) {
+// 12.5 cents of the space's allowance is left (`hosted`), and a refused
+// claim holds none of it, so the quote that does not fit is asked first. The
+// session has no input, so no turn takes the ask up.
+let quoted = await hosted()
+for (let [dollars, claimed] of [[0.2, false], [0.1, true]] as const) {
   test(`a call its model prices, such as an image, is claimed at that quote only when it fits: $${dollars}`, async () => {
-    let { v, space } = await hosted()
-    cleanup(v.close)
+    let { v, space } = quoted
+    if (claimed) cleanup(v.close)
     let ask = crypto.randomUUID()
     let job = {
       call: ask,
