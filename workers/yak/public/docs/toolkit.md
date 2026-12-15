@@ -35,6 +35,10 @@ kit's parts are imported by name, `import { Button, Card } from '@yaks/ui'`;
 [UI Kits](https://yaks.app/docs/kits.md) says how a page wears them and which
 part draws which control.
 
+Use `app_test` to run [app tests](https://yaks.app/docs/code#app-tests) from a
+draft or the live files. `app_versions` lists an app's releases; `app_list`
+shows the apps you can reach.
+
 To inspect an app's store, a space owner calls `store_inspect`.
 `admin_store_inspect` is for platform admins and takes the same arguments.
 

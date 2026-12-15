@@ -347,6 +347,10 @@ follows a reference of yours, as it follows the platform's own
 takes bundles such as `{entity: {eid}}` with components, and the store checks
 their properties against its vocabulary.
 
+`.deploy` is a word of the platform's directory, not of an app's store. Use
+`app_versions(app: '<space>/<app>')` for the live version and release history,
+or `app_list()` if you need the app slug.
+
 A write or query naming a property that does not exist is refused, and the
 refusal lists the whole component, with each property's type as its schema
 declared it. Page requests to `./api/` endpoints and an agent's tools get the
