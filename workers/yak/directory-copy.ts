@@ -384,20 +384,24 @@ export let fenceTurns = (): FenceTurns => {
     // After a reset there may be no finish in flight. Repair the committed
     // revision before exposing it, including on a replay of a write receipt.
     let attempt = unlowered.get(revision)
-    let answered = false
     // Another request may lower the fence while its wake cannot reach this
     // request. Observe confirmation on this request's own clock too.
     let heard = waitFor(
-      () => answered || visible >= revision || null,
+      () => visible >= revision || null,
       LOWERED,
       { clock },
     )
-    return Promise.race([attempt?.promise ?? repair(), heard]).then((done) => {
+    // An attempted repair can end while a newer write owns the fence. Only
+    // proof of the revision or the full wait ends confirmation.
+    let finished = (attempt?.promise ?? repair()).then(() =>
+      visible >= revision ? true : heard
+    )
+    return Promise.race([finished, heard]).then((done) => {
       if (done === null && unlowered.get(revision) === attempt) {
         unlowered.delete(revision)
       }
       return visible >= revision
-    }).finally(() => answered = true)
+    })
   }
   let writing = () => {
     for (let turn of raising) if (!turn.gone()) return true

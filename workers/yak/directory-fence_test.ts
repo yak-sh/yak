@@ -267,6 +267,9 @@ let fixture = async (
     onSync: (fn: typeof beforeSync) => {
       beforeSync = fn
     },
+    restartPrimary: () => {
+      store = new Store(ctx, env, rules)
+    },
     restart: () => {
       core = new ServingCopy({ persistence })
       store = new Store(ctx, env, rules)
@@ -1473,6 +1476,46 @@ await proof(
       equal(committed, { access: 'private', epoch: String(initial + 1) })
       equal(afterBody, current)
       ok(afterBody.includes('"access":"private"'))
+    }
+  },
+)
+
+await proof(
+  'a read can see a later fence confirm the revision it read after restart',
+  async () => {
+    let time = clock()
+    let f = await fixture([], time)
+    let written = await f.live(patch)
+    await written.body?.cancel()
+    await f.settle()
+    f.restartPrimary()
+    let begun = resolvers<void>(), release = resolvers<void>()
+    f.onBegin(() => {
+      begun.resolve()
+      return release.promise
+    })
+    let writing = f.live([{ entity: { eid: 'app' }, doc: { title: 'After' } }])
+    await begun.promise
+    let answered = false
+    let reading = f.read().then((response) => {
+      answered = true
+      return response
+    })
+    await time.advance(0)
+    let early = answered
+    release.resolve()
+    let mutation = await writing
+    await mutation.body?.cancel()
+    await time.advance(5)
+    let read = await reading
+    let body = await read.text()
+    return () => {
+      equal(written.status, 200)
+      equal(early, false)
+      equal(read.status, 200)
+      equal(read.headers.get(EPOCH), String(f.initial + 1))
+      ok(body.includes('"access":"private"'))
+      equal(mutation.status, 200)
     }
   },
 )

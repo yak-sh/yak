@@ -6199,6 +6199,10 @@ export class Store extends Durable {
                     ),
                     {
                       request: 'directory serving fence',
+                      route: routeKind(request),
+                      method: request.method,
+                      revision: answer.headers.get(EPOCH) ??
+                        String(this.#committed()),
                     },
                   )
                   // The write receipt is already stored. Send a transport
