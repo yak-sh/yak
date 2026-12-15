@@ -2504,6 +2504,7 @@ export let storeApi = async (
       attempt ? `/ws?${SOCKET_ATTEMPT}=${attempt}` : '/ws',
       req,
       headers,
+      { readOnly: true },
     )
   }
   if (path == '/choose') {

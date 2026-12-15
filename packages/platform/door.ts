@@ -348,7 +348,7 @@ export let doorOf = (
   }, VOUCH)
 
 /** A POST that only reads may also be retried on opaque runtime failures. */
-export type FetchCall = Call & { readOnly?: boolean }
+export type FetchCall = Call
 
 /** A request factory, not a spent Request: every send gets its own body.
  * Each carries the caller's deploy (running.ts `stamp`). Named an `as`, each

@@ -132,6 +132,21 @@ test('a read whose body fails opaquely is sent again; a write is not', async () 
   assertEquals(write.ns.sent.length, 1)
 })
 
+test('an explicitly read-only call can resend an opaque transport failure', async () => {
+  let message = 'internal error; reference = abc123'
+  for (let failure of [new Error(message), said(message)]) {
+    let d = door([failure, 'ok'])
+    assertEquals(
+      await (await d.store('/ws', {}, {}, { readOnly: true })).text(),
+      'ok',
+    )
+    assertEquals(d.ns.gets.length, 2)
+  }
+  let write = door([new Error(message), 'retried'])
+  await assertRejects(() => write.store('/apply', post), Error, message)
+  assertEquals(write.ns.sent.length, 1)
+})
+
 test('a write is sent again under one key, kept when the caller names it', async () => {
   let keys = (d: ReturnType<typeof door>) =>
     d.ns.sent.map((s) => s.headers.get(IDEMPOTENCY))

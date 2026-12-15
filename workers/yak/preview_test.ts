@@ -1,4 +1,4 @@
-import { equal, ok, test, throws } from '@yaks/testing'
+import { clock, equal, ok, test, throws } from '@yaks/testing'
 import { appStore, releaseOf, storeName } from './directory.ts'
 import { declarationOf, keepDeclaration } from './declaration.ts'
 import { handler } from './kernel.ts'
@@ -138,7 +138,7 @@ for (let q of ['.draft_note%7C.draft_image', '(.draft_note%7C.draft_image)']) {
   })
 }
 
-test('preview forwards immutable WebSocket upgrades with their socket and private headers', async () => {
+test('preview recovers a failed WebSocket handshake and forwards its socket with private headers', async () => {
   let socket = {}
   let upgrade = Object.assign(new Response(null, { status: 101 }), {
     webSocket: socket,
@@ -146,23 +146,34 @@ test('preview forwards immutable WebSocket upgrades with their socket and privat
   Object.defineProperty(upgrade, 'headers', {
     value: Response.error().headers,
   })
+  let time = clock(Date.now())
+  let tries = 0
   let bindings = {
     ...env,
+    CLOCK: time,
     STORE: {
       ...env.STORE,
       get: (id: unknown) => ({
-        fetch: (req: Request) =>
-          new URL(req.url).pathname == '/ws'
-            ? Promise.resolve(upgrade)
-            : env.STORE.get(id).fetch(req),
+        fetch: (req: Request) => {
+          if (new URL(req.url).pathname != '/ws') {
+            return env.STORE.get(id).fetch(req)
+          }
+          return ++tries == 1
+            ? Promise.reject(new Error('internal error; reference = abc123'))
+            : Promise.resolve(upgrade)
+        },
       }),
     },
   }
-  let res = await preview(
+  let answer = preview(
     new Request(new URL('api/ws', url), { headers: { upgrade: 'websocket' } }),
     bindings,
   )
+  void answer.catch(() => {})
+  await time.advance(100)
+  let res = await answer
   equal(res.status, 101)
+  equal(tries, 2)
   equal((res as Response & { webSocket: unknown }).webSocket, socket)
   equal(res.headers.get('cache-control'), 'private, no-store')
   equal(res.headers.get('referrer-policy'), 'no-referrer')

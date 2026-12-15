@@ -66,8 +66,9 @@ export let stubOf = (ns: Namespace, name: string, hint?: string): Stub => {
   return hint ? ns.get(id, { locationHint: hint }) : ns.get(id)
 }
 
-/** A call's options: `replayable: false` says it must not be sent twice. */
-export type Call = { replayable?: boolean }
+/** A call's options. `replayable: false` permits one send. `readOnly: true`
+ * also permits retrying an opaque runtime failure before the answer arrives. */
+export type Call = { replayable?: boolean; readOnly?: boolean }
 
 /** A door onto one object: a path, its init and the headers this call sets,
  * answered by the object. An init that is a Request carries its method, body
@@ -486,7 +487,8 @@ export type Resend = {
  * An answer is read whole inside the retry, so a restart that cuts off its
  * body is sent again too; a stream is handed on as it comes. A caller that
  * reads the answer (`consume`) reads it inside the same retry, so a read
- * failing in the runtime's opaque words is sent again, and a write is not.
+ * failing in the runtime's opaque words is sent again. A call that hands off
+ * its answer can opt into the same retry with `readOnly: true`.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -510,15 +512,19 @@ export let resending = (door: Door, o: Resend = {}): Door => {
     let once = { [IDEMPOTENCY]: crypto.randomUUID(), ...headers }
     let method = init instanceof Request ? init.method : init.method ?? 'GET'
     let safe = method == 'GET' || method == 'HEAD'
+    let readOnly = options.readOnly === true
     let replayable = rebuildable(init) && options.replayable !== false
     let take = read ??
       ((r: Response) => (replayable ? received(r) : r) as T | Promise<T>)
-    let resent = (e: unknown) => unserved(e) || (!!read && safe && opaque(e))
+    let resent = (e: unknown) =>
+      unserved(e) || ((readOnly || !!read && safe) && opaque(e))
     let sent = retried(
       async () => {
         init.signal?.throwIfAborted()
         try {
-          return await take(await thrown(await door(path, init, once)))
+          return await take(
+            await thrown(await door(path, init, once), readOnly),
+          )
         } catch (e) {
           if (killed(e) || starved(e)) o.report?.(e, path)
           throw e
