@@ -16,11 +16,10 @@ guide:
 
 # Errors and Rollback
 
-No error is silently dropped. This page covers what a refused call returns and
-how a page shows it, what the error reporter in every page catches on its own,
-where an error is filed and how you are told about it once, `app_errors`,
-`app_versions` and `app_rollback`, and `feedback` for anything either of you has
-to say about the platform itself.
+This page covers what a refused call returns and how a page shows it, what the
+error reporter in every page catches on its own, where an error is filed and how
+you are told about it once, `app_errors`, `app_versions` and `app_rollback`, and
+`feedback` for anything either of you has to say about the platform itself.
 
 ## Refusals and error codes
 
@@ -240,6 +239,11 @@ when it happened, the request, the version the app was serving, the message and
 the stack. Page reports and worker failures go through the same intake, so a
 broken app store cannot lose its own report. Platform failures are filed in the
 platform tracker, not as errors in the person’s app.
+
+The yaks.app iPhone shell does not report Expo's caught connection-loss error.
+Older installs may still send it; the platform ignores that report if there is
+no HTTP answer and no existing occurrence to attach it to. Crashes, TLS errors
+and HTTP server errors still report.
 
 `app_errors` reads these occurrences. Reports from before the tracker keep their
 existing ids and archive arguments; the tool translates those ids through their
