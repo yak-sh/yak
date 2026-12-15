@@ -97,12 +97,25 @@ export let busy = (e: unknown): boolean => {
   let http = Number(status ?? statusCode)
   return BUSY.includes(bucketCode(e) ?? 0) ||
     retryable === true && message === 'Network connection lost.' ||
-    // workerd uses this fallback when the HTTP error has no CF-R2-Error
-    // header. Uploading the same numbered part can safely be sent again.
-    message === 'uploadPart: Unspecified error (0)' ||
+    // workerd's fallback when R2's HTTP error has no CF-R2-Error header, for
+    // any verb (`put: Unspecified error (0)`): R2 failed without saying why.
+    // Every call sent through `patient` can be sent again: a put of the same
+    // bytes, a numbered part, a read.
+    typeof message == 'string' &&
+      /^\w+: Unspecified error \(0\)$/.test(message) ||
     http >= 500 && http < 600 ||
     typeof message == 'string' &&
       /\b(?:HTTP|status(?: code)?)[: =]+5\d\d\b/i.test(message)
+}
+
+// R2's answer to a key it cannot name (over 1,024 bytes, say): no object was
+// ever kept there, so a read of one finds nothing rather than failing.
+let INVALID_NAME = 10020
+
+/** Nothing, where the key is one the bucket cannot name. */
+let unnamed = <T>(e: unknown, none: T): T => {
+  if (bucketCode(e) == INVALID_NAME) return none
+  throw e
 }
 
 /** A bucket that kept failing on its own side through every attempt. */
@@ -242,7 +255,7 @@ let load = (
         time,
       ),
     pause,
-  )
+  ).catch((e) => unnamed(e, null))
 
 // A stream can fail after GET answered. Resume at the first byte not yet
 // delivered, and require the same validator so two versions never mix. Read
@@ -357,6 +370,7 @@ let open = async (
   pause: Pause,
 ) => {
   let head = await patient(() => bucket.head(key), pause)
+    .catch((e) => unnamed(e, null))
   if (!head) return null
   return {
     size: head.size,
@@ -623,7 +637,9 @@ export let bucketObjects = (
   discard: Discard = discardNow,
   time: Clock = system,
 ): Objects => ({
-  has: async (key) => (await patient(() => bucket.head(key), pause)) != null,
+  has: async (key) =>
+    (await patient(() => bucket.head(key), pause)
+      .catch((e) => unnamed(e, null))) != null,
   put: async (key, bytes) => {
     if (!(bytes instanceof Uint8Array)) {
       return streaming(bucket, pause, discard)(key, bytes)

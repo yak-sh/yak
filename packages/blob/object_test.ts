@@ -220,6 +220,7 @@ for (
     ['an HTTP status', Object.assign(new Error('R2 down'), { status: 503 })],
     ['a statusCode', { statusCode: 500 }],
     ['an HTTP message', new Error('get: HTTP 502')],
+    ['an unspecified failure', new Error('put: Unspecified error (0)')],
   ] as const
 ) {
   test(`a bucket retries ${name} and throws the original cause if it stays down`, async () => {
@@ -236,6 +237,27 @@ for (
     ])
   })
 }
+
+test('a key the bucket cannot name holds nothing', async () => {
+  let bucket = fake()
+  let invalid = () =>
+    Promise.reject(
+      new Error('get: The specified object name is not valid. (10020)'),
+    )
+  bucket.get = invalid
+  bucket.head = invalid
+  let objects = bucketObjects(bucket, immediate)
+  let long = 'x'.repeat(2000)
+  assertEquals(
+    [
+      await objects.has(long),
+      await objects.read(long),
+      await objects.load(long),
+      await objects.open(long),
+    ],
+    [false, null, null, null],
+  )
+})
 
 test('bucket HEAD and range GET recover without changing the requested bytes', async () => {
   let bucket = fake()

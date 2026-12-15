@@ -95,10 +95,14 @@ let exchange = async (
       redirect: 'manual',
       signal: AbortSignal.timeout(30_000),
     })
-  } catch {
-    throw new ModelError('transport', 'Google OAuth token exchange failed', {
-      after: 0,
-    })
+  } catch (e) {
+    // Say why: a fetch Workers refuses outright (a redirect mode it lacks)
+    // reads the same as a dropped connection without its own words.
+    throw new ModelError(
+      'transport',
+      `Google OAuth token exchange failed: ${(e as Error)?.message ?? e}`,
+      { after: 0 },
+    )
   }
   if (!res.ok) {
     await res.body?.cancel()
