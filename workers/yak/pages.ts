@@ -373,7 +373,7 @@ ${
       : ''
   }${
     main.includes('data-side')
-      ? `<script src="${file('side.js')}" defer></script>`
+      ? `<script type="module" src="${module('side.js')}"></script>`
       : ''
   }${
     main.includes('data-note=')

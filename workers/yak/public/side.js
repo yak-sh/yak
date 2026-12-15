@@ -26,6 +26,7 @@ let folds = {
 }
 
 addEventListener('submit', async (e) => {
+  if (e.defaultPrevented) return
   let form = e.target.closest?.('form[data-side]')
   if (!form) return
   let name = Object.keys(folds).find((n) => form.querySelector(`[name=${n}]`))
