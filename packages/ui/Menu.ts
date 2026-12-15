@@ -243,6 +243,46 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
+    'Context menu with a scrollable list',
+    h(
+      'div',
+      null,
+      h(
+        Menu.More,
+        {
+          type: 'button',
+          popovertarget: 'guide-long-menu',
+          'aria-label': 'Open long menu',
+          'aria-haspopup': 'menu',
+          'data-tip': 'Open long menu',
+        },
+        '⋯',
+      ),
+      h(
+        Menu.Context,
+        {
+          id: 'guide-long-menu',
+          'aria-label': 'Project actions',
+          style: { '--menu-height': '10rem' },
+        },
+        [
+          'Open',
+          'Copy link',
+          'Rename',
+          'Duplicate',
+          'Download',
+          'Pin',
+          'Share',
+          'Move',
+          'Archive',
+        ].map(
+          (label) =>
+            h(Item, { key: label, type: 'button', role: 'menuitem' }, label),
+        ),
+      ),
+    ),
+  ],
+  [
     'Menu-float',
     h(
       Menu,

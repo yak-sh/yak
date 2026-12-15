@@ -103,6 +103,7 @@
     --nav-fade: 0s;
   }
   .SideNav_Edge[data-folding] {
+    --scrollbar-ink: 0%;
     --nav-fold: var(--motion-slow);
     --nav-fade: var(--motion-fast);
     transition: width var(--motion-slow) var(--ease-out);

@@ -270,6 +270,36 @@ export let specimens = (): Specimen[] => [
     ], spaces),
   ],
   [
+    'Space picker with a scrollable list',
+    h(
+      Menu.Fold,
+      { style: { maxInlineSize: '18rem', paddingBottom: '11rem' } },
+      h(
+        Select.Button,
+        { 'aria-label': 'Change sample space' },
+        h(Select.Value, {}, 'Jeff'),
+      ),
+      h(
+        Menu,
+        {
+          mod: 'below',
+          role: 'listbox',
+          className: 'Select_List',
+          'aria-label': 'Sample spaces',
+          style: { '--menu-height': '10rem' },
+        },
+        ['Jeff', 'Craft & Concept', 'Recipes', 'Studio', 'Workshop', 'Garden']
+          .map((name) =>
+            h(
+              Select.Option,
+              { key: name, 'aria-selected': name == 'Jeff' },
+              space(name, ''),
+            )
+          ),
+      ),
+    ),
+  ],
+  [
     'Select, closed, dark',
     h(
       'div',

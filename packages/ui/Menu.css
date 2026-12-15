@@ -8,9 +8,11 @@
   box-shadow: var(--raised-shadow);
 }
 .Menu_List {
+  --arrive-duration: var(--motion-fast);
+  --arrive-window: var(--motion);
   position: relative;
   display: grid;
-  max-height: min(34rem, 70vh);
+  max-height: min(var(--menu-height, 34rem), 70vh);
   padding: .35rem 0;
   border-radius: inherit;
   background: var(--card-fill, var(--card));
@@ -72,6 +74,17 @@
 .Menu_Fold[open] {
   z-index: var(--float, 100);
 }
+.Menu_Fold:has(> .Menu-below, > .Menu-popover) {
+  --scrollbar-ink: inherit;
+  animation: none;
+}
+.Menu_Fold:has(> .Menu-below, > .Menu-popover)::details-content {
+  transition: none;
+  animation: none;
+}
+.Menu_Fold:not([open]) > .Menu-below {
+  display: none;
+}
 .Menu_Summary {
   position: relative;
   padding: var(--half-gap) var(--gap);
@@ -127,12 +140,9 @@
 .Menu-end {
   transform-origin: top right;
 }
-.Menu_List > .Menu_Item {
-  animation-duration: var(--motion-fast);
-}
 .Menu-float .Menu_List,
 .Menu-popover .Menu_List {
-  max-height: calc(100dvh - 14px);
+  max-height: min(var(--menu-height, 100dvh), calc(100dvh - 14px));
 }
 .Menu_Trigger {
   appearance: none;

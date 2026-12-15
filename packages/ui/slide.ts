@@ -7,8 +7,8 @@ let token = (el: Element, name: string) =>
 let ms = (said: string) =>
   said.endsWith('ms') ? parseFloat(said) : parseFloat(said) * 1000
 
-/** Show a newly drawn view entering from the right, on the kit's --motion
- * and --ease-out; at once where the reader asked for less motion. */
+/** Reveal a newly drawn view from the right within its layout bounds, on
+ * the kit's motion tokens. A reader who asked for less motion sees it at once. */
 export let slideIn = (view: Element | null | undefined): void => {
   let win = view?.ownerDocument.defaultView
   if (
@@ -18,8 +18,8 @@ export let slideIn = (view: Element | null | undefined): void => {
     return
   }
   view.animate(
-    [{ transform: 'translateX(2rem)', opacity: .65 }, {
-      transform: 'none',
+    [{ clipPath: 'inset(0 0 0 min(2rem, 8%))', opacity: .65 }, {
+      clipPath: 'inset(0)',
       opacity: 1,
     }],
     {

@@ -1,6 +1,7 @@
 /* The frame owns scrolling, so a long card fits a phone and its backdrop
    stays behind it. The open attribute also works before script runs. */
 .Modal {
+  --arrive-window: var(--motion-slow);
   display: none;
   position: fixed;
   inset: 0;
@@ -32,35 +33,36 @@
    a phone's width it is a Layer, and slides up from the foot instead. */
 @media (min-width: 701px) {
   .Modal {
+    --scrollbar-ink: 0%;
     opacity: 0;
     transition: opacity var(--motion) var(--ease-in),
       display var(--motion) allow-discrete,
-      overlay var(--motion) allow-discrete;
+      overlay var(--motion) allow-discrete,
+      --scrollbar-ink var(--motion) step-start;
   }
   .Modal:is([open], :popover-open) {
+    --scrollbar-ink: inherit;
     opacity: 1;
     transition-duration: var(--motion-slow);
-    transition-timing-function: var(--ease-out);
+    transition-timing-function: var(--ease-out), ease, ease, step-end;
   }
   .Modal > .Modal_Body {
+    transform-origin: center bottom;
     scale: .96;
-    translate: 0 1rem;
-    transition: scale var(--motion) var(--ease-in),
-      translate var(--motion) var(--ease-in);
+    transition: scale var(--motion) var(--ease-in);
   }
   .Modal:is([open], :popover-open) > .Modal_Body {
     scale: none;
-    translate: none;
     transition-duration: var(--motion-slow);
     transition-timing-function: var(--ease-out);
   }
   @starting-style {
     .Modal:is([open], :popover-open) {
+      --scrollbar-ink: 0%;
       opacity: 0;
     }
     .Modal:is([open], :popover-open) > .Modal_Body {
       scale: .96;
-      translate: 0 1rem;
     }
   }
 }

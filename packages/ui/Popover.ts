@@ -40,10 +40,41 @@ export let specimens = (): Specimen[] => [
       {},
       h(
         'button',
-        { type: 'button', popoverTarget: 'specimen-popover' },
+        { type: 'button', popoverTarget: 'specimen-native-popover' },
         'Show details',
       ),
-      h('div', { id: 'specimen-popover', popover: 'auto' }, 'Nothing running'),
+      h(
+        'div',
+        { id: 'specimen-native-popover', popover: 'auto' },
+        'Nothing running',
+      ),
+    ),
+  ],
+  [
+    'Popover with a scrollable body',
+    h(
+      Popover,
+      null,
+      h(
+        Popover.Trigger,
+        { type: 'button', popoverTarget: 'specimen-popover' },
+        'Show activity',
+      ),
+      h(
+        Popover.Body,
+        { id: 'specimen-popover', popover: 'auto' },
+        h(
+          'div',
+          { style: { maxBlockSize: '5rem', overflow: 'auto' } },
+          [
+            'Created a draft',
+            'Edited the name',
+            'Added a page',
+            'Published the app',
+          ]
+            .map((line) => h('p', { key: line }, line)),
+        ),
+      ),
     ),
   ],
   [

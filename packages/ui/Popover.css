@@ -21,13 +21,17 @@
 }
 /* Its outline and what it is raised off are a raised surface's. */
 .Popover_Body {
+  --arrive-duration: var(--motion-fast);
+  --arrive-window: var(--motion);
   display: none;
   gap: .75rem;
   padding: var(--popover-padding, .5rem);
   background: var(--popover-background, var(--bg));
+  overflow: visible;
 }
 /* It comes out of its trigger as a menu does (Pop, derived.css). */
-.Popover[data-open] .Popover_Body {
+.Popover[data-open] .Popover_Body,
+.Popover_Body:popover-open {
   display: grid;
   transform-origin: top;
   animation: Pop var(--motion) var(--ease-out);

@@ -221,7 +221,10 @@ export let specimens = (): Specimen[] => [
     'Shell with a second Pane, AsideFold, AsideOpen, AsideClose',
     h(
       Shell,
-      { ...example('12rem'), id: 'shell-example' },
+      {
+        id: 'shell-example',
+        style: { ...example('12rem').style, contain: 'paint' },
+      },
       h(
         Main,
         {},

@@ -17,6 +17,11 @@
 .Layer_Shut {
   display: none;
 }
+@property --layer-reveal {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
 @media (max-width: 700px) {
   .Layer,
   .Layer_Cover {
@@ -54,7 +59,8 @@
     --layer-off: 0 100%;
     transition: translate var(--motion-slow) var(--ease-out),
       display var(--motion-slow) allow-discrete,
-      overlay var(--motion-slow) allow-discrete;
+      overlay var(--motion-slow) allow-discrete,
+      --scrollbar-ink var(--motion-slow) step-end;
   }
   .Layer-left {
     --layer-off: -100% 0;
@@ -66,19 +72,28 @@
     --layer-off: none;
   }
   .Layer:not(:target, :has(:target), [open], :popover-open) {
+    --scrollbar-ink: 0%;
     translate: var(--layer-off);
     transition-duration: var(--motion);
-    transition-timing-function: var(--ease-in);
+    transition-timing-function: var(--ease-in), ease, ease, step-start;
   }
   @starting-style {
     .Layer {
+      --scrollbar-ink: 0%;
       translate: var(--layer-off);
     }
   }
   .Layer-under ~ .Layer_Cover {
-    transition: translate var(--motion) var(--ease-in);
+    /* The cover stays visible at both ends. Its reveal is between 0 and 1
+       only while travelling, in either direction. */
+    --scrollbar-ink: calc(100% * (1 - sign(var(--layer-reveal) *
+      (1 - var(--layer-reveal)))));
+    transition: translate var(--motion) var(--ease-in),
+      --layer-reveal var(--motion) var(--ease-in);
   }
   .Layer-under:is(:target, :has(:target)) ~ .Layer_Cover {
-    transition: translate var(--motion-slow) var(--ease-out);
+    --layer-reveal: 1;
+    transition: translate var(--motion-slow) var(--ease-out),
+      --layer-reveal var(--motion-slow) var(--ease-out);
   }
 }

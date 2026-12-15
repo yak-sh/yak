@@ -1406,10 +1406,9 @@
      the current tab can cross the pencil line within its scrollport. */
   .Sidebar_Scroll {
     --overlap: calc(var(--stroke) + 6px);
-    /* Keep a permanent scrollbar on the outer edge, clear of the join.
+    /* Keep the scrollbar on the outer edge, clear of the join.
        Only the scrollport changes direction. */
     direction: rtl;
-    scrollbar-width: thin;
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -1417,10 +1416,6 @@
     margin-right: calc(-1 * var(--overlap));
     overflow: hidden auto;
     overscroll-behavior: contain;
-  }
-  /* Keep the scrollbar's space while the person folds the sidebar. */
-  .Sidebar[data-folding] .Sidebar_Scroll {
-    scrollbar-color: transparent transparent;
   }
   .Sidebar_Paper {
     direction: ltr;

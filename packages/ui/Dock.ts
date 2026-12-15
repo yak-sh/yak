@@ -102,7 +102,7 @@ let PEOPLE = [
 ]
 let friends = h(Rows, { as: 'ul' }, PEOPLE.slice(0, 2).map(row))
 let people = PEOPLE.map(row)
-let still = { position: 'relative', inset: 'auto', display: 'grid' } as const
+let still = { position: 'relative', inset: 'auto' } as const
 let addFriend = h(Button, { mod: 'quiet', type: 'button' }, 'Add a friend')
 
 // The panel as it was drawn before it wore the pencil rule: a
@@ -111,6 +111,7 @@ let hairline = '1px solid var(--border2)'
 let before = h(
   'section',
   {
+    open: true,
     className: 'Dock_Panel',
     style: {
       ...still,
@@ -134,7 +135,7 @@ let before = h(
 // head ruled off in pencil, the hairlines between friends fine.
 let after = h(
   Dock.Panel,
-  { style: { ...still, height: 'auto' } },
+  { open: true, style: { ...still, height: 'auto' } },
   h(Dock.Head, null, h(Dock.Title, null, 'Friends'), addFriend),
   h(Dock.Body, null, friends),
 )
@@ -165,7 +166,11 @@ let opening = h(
   ),
   h(
     Dock.Launcher,
-    { type: 'button', popovertarget: PANEL },
+    {
+      type: 'button',
+      popovertarget: PANEL,
+      style: { display: 'inline-flex' },
+    },
     h(
       Dock.Faces,
       null,
@@ -186,7 +191,7 @@ export let specimens = (): Specimen[] => [[
     { style: { position: 'relative', inset: 'auto' } },
     h(
       Dock.Panel,
-      { style: { position: 'relative', inset: 'auto', display: 'grid' } },
+      { open: true, style: still },
       h(
         Dock.Head,
         null,
@@ -214,7 +219,7 @@ export let specimens = (): Specimen[] => [[
   'Dock Panel, Foot',
   h(
     Dock.Panel,
-    { style: { position: 'relative', inset: 'auto', display: 'grid' } },
+    { open: true, style: still },
     h(Dock.Head, null, h(Dock.Title, null, 'Ann')),
     h(Dock.Body, null, 'Lunch?'),
     h(

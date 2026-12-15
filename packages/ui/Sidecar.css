@@ -53,8 +53,12 @@
     6px - .75rem - var(--sidecar-top, 4rem));
   display: grid;
   width: min(24rem, 100vw - 2 * var(--sidecar-edge));
+  overflow-x: clip;
+  overflow-clip-margin: 1rem;
 }
 .Sidecar_Pane {
+  --arrive-window: var(--motion-slow);
+  --pane-animation: Sidecar-rise var(--motion-slow) var(--ease-spring);
   grid-area: 1 / 1;
   align-self: end;
   display: flex;
@@ -66,7 +70,7 @@
   padding: 0;
   background: var(--card-fill, var(--card));
   transform-origin: var(--sidecar-from, 100%) 100%;
-  animation: Sidecar-rise var(--motion-slow) var(--ease-spring) both;
+  animation: var(--pane-animation);
 }
 .Sidecar_Pane[hidden] {
   display: none;
@@ -85,26 +89,31 @@
   overscroll-behavior: contain;
 }
 .Sidecar_Pane[data-going] {
+  --scrollbar-ink: 0%;
+  --pane-animation: Sidecar-sink var(--motion) var(--ease-in) forwards;
   pointer-events: none;
-  animation: Sidecar-sink var(--motion) var(--ease-in) forwards;
 }
 .Sidecar[data-slide='right'] .Sidecar_Pane:not([data-going]) {
-  animation: Sidecar-from-right var(--motion-slow) var(--ease-out) both;
+  --pane-animation: Sidecar-from-right var(--motion-slow) var(--ease-out);
 }
 .Sidecar[data-slide='left'] .Sidecar_Pane:not([data-going]) {
-  animation: Sidecar-from-left var(--motion-slow) var(--ease-out) both;
+  --pane-animation: Sidecar-from-left var(--motion-slow) var(--ease-out);
 }
 .Sidecar[data-slide='right'] .Sidecar_Pane[data-going] {
-  animation: Sidecar-to-left var(--motion-slow) var(--ease-out) forwards;
+  --pane-animation: Sidecar-to-left var(--motion-slow) var(--ease-out) forwards;
 }
 .Sidecar[data-slide='left'] .Sidecar_Pane[data-going] {
-  animation: Sidecar-to-right var(--motion-slow) var(--ease-out) forwards;
+  --pane-animation: Sidecar-to-right var(--motion-slow) var(--ease-out) forwards;
 }
 @keyframes Sidecar-rise {
   from {
+    --scrollbar-ink: 0%;
     opacity: 0;
     scale: .85;
     translate: 0 1rem;
+  }
+  to {
+    --scrollbar-ink: 0%;
   }
 }
 @keyframes Sidecar-sink {
@@ -116,14 +125,22 @@
 }
 @keyframes Sidecar-from-right {
   from {
+    --scrollbar-ink: 0%;
     opacity: 0;
     translate: 3rem 0;
+  }
+  to {
+    --scrollbar-ink: 0%;
   }
 }
 @keyframes Sidecar-from-left {
   from {
+    --scrollbar-ink: 0%;
     opacity: 0;
     translate: -3rem 0;
+  }
+  to {
+    --scrollbar-ink: 0%;
   }
 }
 @keyframes Sidecar-to-left {
@@ -323,7 +340,7 @@
 .Sidecar[data-editing] .Sidecar_Edit {
   display: flex;
   transform-origin: right center;
-  animation: Sidecar-rise var(--motion-slow) var(--ease-spring) both;
+  animation: Sidecar-rise var(--motion-slow) var(--ease-spring);
 }
 .Sidecar_Edit:empty {
   display: none;

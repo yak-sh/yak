@@ -153,6 +153,7 @@
   --motion: 200ms;
   --motion-slow: 280ms;
   --motion-stagger: 24ms;
+  --arrive-window: calc(var(--motion) + 7 * var(--motion-stagger));
   --ease-out: cubic-bezier(.2, .8, .2, 1);
   --ease-in: cubic-bezier(.8, 0, .8, .2);
   --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
@@ -172,23 +173,38 @@
   }
 }
 
+/* A moving surface and its scrollports keep their geometry and scroll
+   position. Only the scrollbar paint disappears until the surface settles. */
+@property --scrollbar-ink {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 100%;
+}
+@keyframes HideScrollbars {
+  from,
+  to {
+    --scrollbar-ink: 0%;
+  }
+}
+
 /* What changes as a person watches. A list marked data-arrive draws each
-   row it is given rising in, a beat after the one before (the first eight;
+   row it is given easing in, a beat after the one before (the first eight;
    the rest come with the eighth), whether the row is new or the list was
    just shown, so a panel opening fills row by row. Anything marked
-   data-leaving (@yaks/ux/motion `leave`) slides aside, fades and closes the
-   gap it leaves, before it is taken away. Both run on the motion tokens
+   data-leaving (@yaks/ui/motion `leave`) fades and closes the gap it leaves,
+   before it is taken away. The rows stay within their layout bounds, so
+   they never grow their parent's scrollable area. Both run on the motion tokens
    (above), so neither moves for a reader who asked for less motion. */
 @keyframes Arrive {
   from {
     opacity: 0;
-    translate: 0 .375rem;
+    scale: .98;
   }
 }
 @keyframes Leave {
   to {
     opacity: 0;
-    translate: .75rem 0;
+    scale: .98;
     block-size: 0;
     min-block-size: 0;
     padding-block: 0;
@@ -196,29 +212,37 @@
     border-block-width: 0;
   }
 }
+:where([data-arrive]) {
+  --arrive-beat: clamp(
+    0s,
+    calc((var(--arrive-window) - var(--arrive-duration, var(--motion))) / 7),
+    var(--motion-stagger)
+  );
+}
 :where([data-arrive] > *) {
-  animation: Arrive var(--motion) var(--ease-out) backwards;
+  animation: Arrive var(--arrive-duration, var(--motion)) var(--ease-out)
+    backwards;
 }
 :where([data-arrive] > :nth-child(2)) {
-  animation-delay: var(--motion-stagger);
+  animation-delay: var(--arrive-beat);
 }
 :where([data-arrive] > :nth-child(3)) {
-  animation-delay: calc(2 * var(--motion-stagger));
+  animation-delay: calc(2 * var(--arrive-beat));
 }
 :where([data-arrive] > :nth-child(4)) {
-  animation-delay: calc(3 * var(--motion-stagger));
+  animation-delay: calc(3 * var(--arrive-beat));
 }
 :where([data-arrive] > :nth-child(5)) {
-  animation-delay: calc(4 * var(--motion-stagger));
+  animation-delay: calc(4 * var(--arrive-beat));
 }
 :where([data-arrive] > :nth-child(6)) {
-  animation-delay: calc(5 * var(--motion-stagger));
+  animation-delay: calc(5 * var(--arrive-beat));
 }
 :where([data-arrive] > :nth-child(7)) {
-  animation-delay: calc(6 * var(--motion-stagger));
+  animation-delay: calc(6 * var(--arrive-beat));
 }
 :where([data-arrive] > :nth-child(n + 8)) {
-  animation-delay: calc(7 * var(--motion-stagger));
+  animation-delay: calc(7 * var(--arrive-beat));
 }
 /* Leaving outranks whatever else the part plays (a toast's Pop): it is the
    last thing it does. */
@@ -234,9 +258,13 @@
    (a check, a copy's tick) springs in: Done. */
 @keyframes Pop {
   from {
+    --scrollbar-ink: 0%;
     opacity: 0;
     scale: .96;
     translate: 0 var(--pop-rise, -.25rem);
+  }
+  to {
+    --scrollbar-ink: 0%;
   }
 }
 @keyframes Done {
@@ -252,9 +280,15 @@
    whose fold holds something floating (Menu_Fold) opens at once. */
 @keyframes Unfold {
   from,
-  99% {
+  to {
     overflow: clip;
   }
+}
+:where(details:not([open])) {
+  --scrollbar-ink: 0%;
+}
+:where(details[open]) {
+  animation: HideScrollbars var(--motion);
 }
 :where(details)::details-content {
   transition: block-size var(--motion) var(--ease-out),

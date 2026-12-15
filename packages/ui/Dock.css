@@ -65,6 +65,7 @@
    a raised surface's (Surface.css), and only its body scrolls, so nothing
    cuts them off. */
 .Dock_Panel {
+  --arrive-window: var(--motion-slow);
   position: fixed;
   inset: auto 1rem 4.25rem auto;
   box-sizing: border-box;
@@ -76,7 +77,7 @@
   background: var(--card-fill, var(--card));
   overflow: visible;
 }
-.Dock_Panel:popover-open {
+.Dock_Panel:is([open], :popover-open) {
   display: grid;
 }
 .Dock_Head {
@@ -126,6 +127,7 @@
     display: none;
   }
   .Dock_Panel {
+    --scrollbar-ink: 0%;
     transform-origin: bottom right;
     opacity: 0;
     scale: .9;
@@ -134,18 +136,21 @@
       scale var(--motion) var(--ease-in),
       translate var(--motion) var(--ease-in),
       display var(--motion) allow-discrete,
-      overlay var(--motion) allow-discrete;
+      overlay var(--motion) allow-discrete,
+      --scrollbar-ink var(--motion) step-start;
   }
-  .Dock_Panel:popover-open {
+  .Dock_Panel:is([open], :popover-open) {
+    --scrollbar-ink: inherit;
     opacity: 1;
     scale: none;
     translate: none;
     transition-duration: var(--motion-slow);
     transition-timing-function: var(--ease-out), var(--ease-spring),
-      var(--ease-spring);
+      var(--ease-spring), var(--ease-out), var(--ease-spring), step-end;
   }
   @starting-style {
     .Dock_Panel:popover-open {
+      --scrollbar-ink: 0%;
       opacity: 0;
       scale: .9;
       translate: 0 .75rem;

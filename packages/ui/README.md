@@ -224,16 +224,23 @@ Under `prefers-reduced-motion: reduce` every duration is `0s`, so a part that
 times its motion by the tokens holds still with no rule of its own. A new
 transition or animation reads these; a number of its own is a second timing.
 
+Opening and closing surfaces set the inherited `--scrollbar-ink` token to `0%`
+while they move. Scrollbars become visible again when the surface settles. The
+scrollport keeps its dimensions and scroll position. Set the token in the motion
+keyframes, as `Pop` does, or restore the inherited value at the end of a
+transition with `step-end`.
+
 What moves:
 
 - **Folds:** every `details` (`More`, `Setup`, `Disclosure`) opens to its height
-  and closes back, clipped only while it moves; chevrons turn with the spring.
-- **Lists:** a list marked `data-arrive` draws each row rising in, a beat after
-  the one before; a row marked `data-leaving` slides aside and closes its gap.
-  `morph` (@yaks/ui/navigate) plays a row's way out by itself when a redraw
-  drops it from a `data-arrive` list; elsewhere `leave(el)` from @yaks/ui/motion
-  plays it and answers when to take it away. Menu items and the Friends list are
-  `data-arrive`.
+  and closes back with clipping during motion. Floating menus use their own
+  opening animation. Chevrons turn with the spring.
+- **Lists:** a list marked `data-arrive` draws each row in a beat after the one
+  before. A row marked `data-leaving` fades and closes its gap. Both motions
+  stay inside the row's layout bounds. `morph` (@yaks/ui/navigate) plays a row's
+  way out by itself when a redraw drops it from a `data-arrive` list; elsewhere
+  `leave(el)` from @yaks/ui/motion plays it and answers when to take it away.
+  Menu items and the Friends list are `data-arrive`.
 - **What floats:** a floating `Menu`, a `Popover`'s body and a `Toast` come out
   of where they were asked for (`Pop`, its distance `--pop-rise`); a `Modal`
   dims the page and rises, and plays it backwards to close; the `Dock` panel

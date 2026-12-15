@@ -1,7 +1,7 @@
 /**
  * Motion a page waits on. Something taken away (a row removed, a toast
  * dismissed) first plays its way out: `leave` marks it `data-leaving`, which
- * derived.css slides aside, fades and closes the gap of on its motion tokens,
+ * derived.css fades and closes the gap on its motion tokens,
  * and answers once that has played, so the caller takes it away then. A
  * row a redraw drops from a list that changes as a person watches
  * (`data-arrive`) leaves this way by itself (./navigate.ts `morph`).
