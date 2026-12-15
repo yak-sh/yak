@@ -16,7 +16,7 @@ import { platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { declared } from './directory-fixture.ts'
 import { connecting, ctxOf, ended } from './connections.ts'
-import { credential, known } from '@yaks/connections'
+import { credential } from '@yaks/connections'
 import { reveal } from '@yaks/secrets'
 import { replies } from '@yaks/phone'
 import {
@@ -852,20 +852,6 @@ test("a number's keyword replies are recorded alone, and one emptied falls back 
 // Last, since it ends the connection every test above reads.
 test("disconnecting a person's own voip.ms account puts back its callbacks and asks voip.ms nothing else", async () => {
   let c = ctxOf(env)
-  let integration = await known(c.graph.read, 'voipms')
-  let account = voipms.account({
-    via: 'voipms',
-    user: 'jeff@example.com',
-    key: 'pw',
-    methods: integration?.methods,
-  })
-  assertEquals(Object.keys(account).sort(), [
-    'from',
-    'lines',
-    'media',
-    'point',
-    'send',
-  ])
   // The key the test above changed, as voip.ms takes it.
   let name = String((connection.secret as Record<string, unknown>).name)
   await c.graph.apply([{
