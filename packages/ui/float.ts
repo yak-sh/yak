@@ -161,7 +161,7 @@ export let tips = (
   clock: Clock = system,
 ): void => {
   if (!root) return
-  let doc = 'body' in root ? root : root.ownerDocument
+  let doc = 'host' in root ? root.ownerDocument : root
   let main = root == doc ? doc.body : root
   let marked = root as typeof root & { [tipped]?: true }
   if (!main || marked[tipped]) return
