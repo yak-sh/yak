@@ -504,8 +504,8 @@ directory, `trashed{at, by}` is a component on the app's entity.
 
 ## Full-text search
 
-A bare word is a full-text term over every doc — title and body — and the answer
-comes back ranked, best first:
+A bare word searches doc titles and bodies and other searchable properties. On a
+released app, the answer comes back ranked, best first:
 
     await readOnce('lemon')
     await search('lemon')                  // the same search
@@ -523,9 +523,12 @@ lets a page render search results directly. With a component named beside the
 word, the ordinary rule applies: `lemon&.recipe` returns recipes with no titles,
 `lemon&.recipe&?doc` returns both.
 
-`rank` is added to the row for a text query and is never stored. Its `snip`
-marks the match with `\x01` and `\x02` so a page can wrap it in its own markup;
-the store never returns HTML.
+`rank` is added to live search results and is never stored. Its `snip` marks the
+match with `\x01` and `\x02` so a page can wrap it in its own markup; the store
+never returns HTML.
+
+A draft preview searches its branch data, including draft edits, instead of the
+live index. Its results follow the query’s order, without ranks or snippets.
 
 Terms match whole tokens: `lemon` does not find `lemons`. A trailing `*`
 prefix-matches, and quotes make a phrase:
