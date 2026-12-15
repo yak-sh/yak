@@ -8,6 +8,7 @@
     "./vocab": "./vocab.ts",
     "./tools": "./tools.ts",
     "./lease": "./lease.ts",
+    "./progress": "./progress.ts",
     "./outage": "./outage.ts",
     "./views": "./views.ts"
   },
@@ -16,6 +17,9 @@
       "browser"
     ],
     "./vocab": [
+      "browser"
+    ],
+    "./progress": [
       "browser"
     ],
     "./views": [

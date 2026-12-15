@@ -534,6 +534,37 @@ equal(prepared, 2)
 equal(sent, 1)
 ```
 
+### Progress for a page
+
+Use `progress` from `@yaks/effects/progress` to describe a saved operation. Pass
+the outstanding run's `effect{state, waiting, next, error}` or the equivalent
+marks on the target. Use the provider receipt on that target for success. The
+pool removes finished runs, and the absence of a run alone cannot confirm
+delivery. The result includes only a state, the selected message and any next
+attempt time. Internal errors and dependency names stay with the worker.
+
+```ts
+import { progress } from '@yaks/effects/progress'
+import { equal } from '@yaks/testing'
+let next = new Date(1000).toISOString()
+let status = progress({ state: 'pending', next, error: '503' }, {
+  kept: 'Your draft is saved.',
+  pending: 'Sending your email.',
+  retrying: 'Mail is unavailable. We’ll try again.',
+  failed: 'Delivery is unconfirmed. Check Sent before sending again.',
+})
+equal(status, {
+  state: 'retrying',
+  message: 'Your draft is saved. Mail is unavailable. We’ll try again.',
+  next,
+})
+```
+
+For an independent read, `await part(read, report)` from the same module returns
+`{ ok: true, value }` or reports the error and returns `{ ok: false }`. This
+keeps an unavailable section distinct from an empty one. Read required data such
+as access grants separately.
+
 ### Attempts and retries
 
 An **attempt** is one start of a pooled handler (`Attempt`). A failure is due

@@ -123,6 +123,16 @@ Composed UI containers in M-39550.
 
 ## Error messages
 
+Keep the working parts of a page usable. Distinguish an unavailable list
+from an empty one. Show progress beside the affected item, including when
+the page reopens. From the saved work and its outstanding effect
+(`effects-and-rules`), say what was kept, which step is waiting on what,
+and who acts next. `progress` from `@yaks/effects/progress` selects the
+message from those facts. Offer Unsend while delivery can still be stopped,
+or a retry when the person can safely try again. A scheduled retry, a
+reported problem and a repair in progress are different promises. Send
+diagnostics to the tracker with `caught` from `@yaks/client/caught`.
+
 Use `ErrorNotice` from `@yaks/ui/parts` for a page failure. Put the same notice
 in `ErrorNotice.Slot` beside the action or inside its dialog to keep the page
 still when the action fails. Place the slot in a full-width row, or use

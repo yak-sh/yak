@@ -10,6 +10,15 @@ description: >
 
 # The yaks.app platform
 
+Design for partial success. Saving a draft can succeed while publishing
+waits. Commit each independent obligation with the work it follows
+(`effects-and-rules`) so it can resume after an outage. Keep authorization
+and required reads explicit. For independent extras, `part` from
+`@yaks/effects/progress` reports a failed read through the callback you
+supply and lets the rest of the page load. Show what survived, the dependency
+and the next action from the saved records (`ui-building`). Test a dependency
+going away, reopening the page and resuming without repeating a delivery.
+
 For a task changing a hosted yaks app, use its space's Operator on the box:
 
 ```sh

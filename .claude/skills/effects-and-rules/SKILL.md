@@ -71,6 +71,18 @@ its own output is what stops it matching (`+!shelf` above).
 
 ## Effects
 
+Expect each dependency to fail independently. Commit the person's work and
+what it owes together. Give each independent delivery its own run so a stuck
+one leaves the others free. Keep the provider receipt on the target and use
+the same operation id on replay. If delivery is uncertain, reconcile before
+sending again. A withdrawal and a worker claiming delivery can race, so make
+both conditional on the same unclaimed intent and keep the draft.
+
+The person can come back on another device. Read the target's receipt and
+the outstanding attempt there too. `progress` from `@yaks/effects/progress`
+turns those facts into a safe answer for the page (`ui-building`). Pool runs
+disappear on success, so a missing run alone proves nothing about delivery.
+
 An effect is declared in vocab.json with its triggers (`created`, `changed`
 with a component or `comp.prop`, `removed`, `match`), and its code is
 registered under the same name with `handle` (packages/effects/README.md, the
