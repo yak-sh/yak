@@ -8,9 +8,12 @@
 // And what those pages write there, done as the space's owner: the cap on
 // its use past the plan, an invoice asked for, its seller's account disconnected, and
 // a button that leaves for the provider's page, answered with where to go.
+import { part as readPart, type Progress } from '@yaks/effects/progress'
+import { invoicing } from '@yaks/platform/plan-invoice'
 import type { Bundle } from '@yaks/graph'
 import {
   billedRows,
+  missingRow,
   type Part,
   type PaymentAct,
   planRow,
@@ -54,17 +57,50 @@ export let ownedSpace = async (
     s.space.eid == eid && !s.space.trashed && s.role == 'owner'
   )?.space
 
+let report = (space: Space, request: string) => (error: unknown) =>
+  caught(error, { request, space: space.slug })
+
+export let invoiceProgress = async (
+  dir: Directory,
+  space: Space,
+): Promise<Progress | null> => {
+  let read = await readPart(
+    () => invoicing(dir, space.eid),
+    report(space, 'read invoice request'),
+  )
+  return read.ok ? read.value : {
+    state: 'failed',
+    message:
+      'We couldn’t check for a pending invoice. Reload Billing before making another purchase.',
+  }
+}
+
+export let donationAccountsFor = async (
+  dir: Directory,
+  space: Space,
+): Promise<Donations | null> => {
+  let read = await readPart(
+    () => donationsOf(dir, space, via),
+    report(space, 'read donation accounts'),
+  )
+  return read.ok ? read.value : null
+}
+
 /** The rows of `space` the page graph's `part` line holds. */
 export let paymentRead = async (
   env: Env,
   dir: Directory,
-  space: Space,
+  space: Space & { invoicing?: Progress | null },
   part: Exclude<Part, 'allowances'>,
-  donationAccounts?: Donations,
+  donationAccounts?: Donations | null,
 ): Promise<Bundle[]> => {
   let pay = await payments(env)
   if (part == 'planCard') {
+    let pending = space.invoicing === undefined
+      ? await invoiceProgress(dir, space)
+      : space.invoicing
     return [planRow(space.eid, {
+      ...pending ? { invoicing: pending } : {},
       ...planCard(pay.plans, space),
       provider: pay.name,
     })]
@@ -74,29 +110,54 @@ export let paymentRead = async (
     // cannot work is worse than no block.
     if (!pay.shops.on()) return []
     let [linked, fee, donations] = await Promise.all([
-      linkable(env, space),
-      space.seller?.house ? 0 : feeOf(dir, space),
-      donationAccounts ?? donationsOf(dir, space, via),
+      readPart(
+        () => linkable(env, space),
+        report(space, 'read seller linking'),
+      ),
+      readPart(
+        async () => space.seller?.house ? 0 : await feeOf(dir, space),
+        report(space, 'read seller fee'),
+      ),
+      donationAccounts === undefined
+        ? donationAccountsFor(dir, space)
+        : donationAccounts,
     ])
+    let missing = [
+      ...!linked.ok ? ['account linking'] : [],
+      ...!fee.ok ? ['selling fees'] : [],
+      ...!donations ? ['shared donation accounts'] : [],
+    ]
     let state = selling(space)
     let due = state == 'setup' ? space.seller?.due ?? [] : []
     return [sellingRow(space.eid, {
       state,
       house: !!space.seller?.house,
-      linkable: linked,
+      linkable: linked.ok && linked.value,
       ...due.length ? { due } : {},
       provider: pay.name,
       ...pay.shops.costs ? { costs: pay.shops.costs } : {},
-      fee,
-      donations,
+      ...fee.ok ? { fee: fee.value } : {},
+      ...donations ? { donations } : {},
+      ...missing.length
+        ? {
+          missing: `We couldn’t load ${
+            missing.join(', ')
+          }. Reload Selling to try again.`,
+        }
+        : {},
     })]
   }
-  // A read that fails is reported, and the page says only that it bills.
-  let payer = await billedTo(pay.plans, space).catch((e) => {
-    caught(e, { request: 'read billing customer', space: space.slug })
-    return null
-  })
-  return billedRows(space.eid, payer)
+  let payer = await readPart(
+    () => billedTo(pay.plans, space),
+    report(space, 'read billing customer'),
+  )
+  return payer.ok ? billedRows(space.eid, payer.value) : [
+    missingRow(
+      'billedTo',
+      space.eid,
+      `We couldn’t read your billing contact from ${pay.name}. Manage billing shows your receipts.`,
+    ),
+  ]
 }
 
 // What a refusal the billing doors answered says.

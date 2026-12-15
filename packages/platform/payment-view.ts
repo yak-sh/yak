@@ -76,7 +76,13 @@ import type {
 } from './payment-rows.ts'
 import { managePath } from './routes.ts'
 import type { Bundle } from '@yaks/graph'
-import { allowancesOf, payerOf, planOf, sellingOf } from './payment-rows.ts'
+import {
+  allowancesOf,
+  missingParts,
+  payerOf,
+  planOf,
+  sellingOf,
+} from './payment-rows.ts'
 
 /** What the page says beside the rows: whose it is, which page of which
  * space, the zone the space answers under, and what the page shows while a
@@ -95,6 +101,7 @@ export type PaymentRows = {
   selling?: Selling
   payer?: Payer
   allowances?: Allowances
+  missing?: string[]
 }
 
 /** What the rows of the space `space` a page graph holds draw; nothing until
@@ -108,6 +115,7 @@ export let paymentOf = (
     selling: sellingOf(rows),
     payer: payerOf(rows),
     allowances: allowancesOf(rows),
+    missing: missingParts(rows),
   }
 }
 
@@ -132,6 +140,9 @@ export let paymentView = (
   period?: Interval,
 ): Kids => [
   h(ErrorNotice, { 'data-payment-status': '' }),
+  ...rows.missing?.map((message) =>
+    h('p', { role: 'status', key: message }, message)
+  ) ?? [],
   view.view == 'selling' ? sellingPage(view, rows) : [
     planCard(view, rows.plan, rows.payer, period),
     rows.allowances ? allowances(view, rows.allowances) : null,
@@ -163,7 +174,7 @@ let leaving = (
 
 // A space waiting on its first invoice cannot start a second subscription.
 let canBuy = (plan: PlanCard) =>
-  !plan.awaiting &&
+  !plan.awaiting && !plan.invoicing &&
   (plan.trial ? !plan.subscribed : plan.tier == 'free' || !!plan.free)
 
 let portal = () => leaving('portal', 'Manage billing')
@@ -180,12 +191,12 @@ let planAction = (plan: PlanCard, tier: Tier, per: Interval, space: string) => {
   if (plan.known && tier == plan.tier) return portal()
   if (
     tier == 'pro' && plan.tier == 'plus' && plan.known && !canBuy(plan) &&
-    !plan.awaiting
+    !plan.awaiting && !plan.invoicing
   ) {
     return leaving('portal', `Switch to ${planName(tier)}`)
   }
   let label = tier == plan.tier ? 'Current plan' : 'Unavailable'
-  if (tier == 'free' && plan.known && !plan.awaiting) {
+  if (tier == 'free' && plan.known && !plan.awaiting && !plan.invoicing) {
     label = 'Free after cancellation'
   }
   return h(Button, { type: 'button', disabled: true }, label)
@@ -300,6 +311,16 @@ let planCard = (
         `You have ${planName('plus')} free through ${
           day(plan.free)
         }. Subscribe to keep it after that. Nothing is charged before then.`,
+      )
+      : null,
+    plan.invoicing && !plan.awaiting
+      ? h(
+        'p',
+        { role: 'status' },
+        plan.invoicing.message,
+        plan.invoicing.state == 'failed'
+          ? h('a', { href: 'mailto:hello@yaks.app' }, ' Email support')
+          : null,
       )
       : null,
     periods(per),
@@ -579,7 +600,7 @@ let sellingPage = (view: PaymentView, rows: PaymentRows) => {
     paymentAccount(view, at, rows.plan),
     at.donations ? donationAccounts(at.donations) : null,
     offered(at.provider),
-    at.costs ? costing(view, at, at.costs) : null,
+    at.costs && at.fee != null ? costing(view, at, at.costs, at.fee) : null,
   ]
 }
 
@@ -821,11 +842,12 @@ let costing = (
   view: PaymentView,
   at: Selling,
   costs: Costs,
+  fee: number,
 ) => {
   let by = at.provider
   let env = hostOf(view)
   // The house's sales are the platform's own, which pays itself nothing.
-  let bps = at.house ? 0 : at.fee
+  let bps = at.house ? 0 : fee
   let card = `${rate(costs.card.bps)} + ${small(costs.card.cents)}`
   let sale = kept(EXAMPLE, bps, costs.card)
   let line = (name: Kids, value: string) =>

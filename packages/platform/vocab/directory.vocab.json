@@ -6,6 +6,63 @@
   },
   "title": "directory",
   "$defs": {
+    "plan_invoice": {
+      "$id": "urn:uuid:db7142b7-4f34-414b-91b7-cc4289984fab",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "On a space, an owner\u2019s request for its yearly plan invoice. The provider key names the plan at submission.",
+      "properties": {
+        "key": {
+          "$id": "urn:uuid:69833022-4062-46bf-92a0-3bc2b502a81b",
+          "type": "string",
+          "stamped": true
+        },
+        "email": {
+          "$id": "urn:uuid:d8e4801e-d344-45e6-a625-b4a31c04ba01",
+          "type": "string",
+          "stamped": true
+        },
+        "name": {
+          "$id": "urn:uuid:7195eded-ae7e-4564-ab72-e817fce14e90",
+          "type": "string",
+          "stamped": true
+        },
+        "contact": {
+          "$id": "urn:uuid:d8e05a1e-5fda-4428-aa8a-ceec48c2d2aa",
+          "type": "string",
+          "stamped": true
+        }
+      }
+    },
+    "invoice_attempt": {
+      "$id": "urn:uuid:2efecba4-8020-41ea-a4b3-42e4eb937a93",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "An interrupted plan invoice. How many attempts have been made and when the next is due, if any.",
+      "properties": {
+        "count": {
+          "$id": "urn:uuid:7f23fef4-2bed-4e88-a26f-46835665b80f",
+          "type": "integer",
+          "stamped": true
+        },
+        "next": {
+          "$id": "urn:uuid:4c51431b-d816-4900-8251-e59ee9b2d3ed",
+          "type": "string",
+          "stamped": true
+        }
+      }
+    },
+    "issue_plan_invoice": {
+      "effect": true,
+      "created": [
+        "plan_invoice"
+      ],
+      "description": "Ask the payment provider for the saved yearly plan invoice."
+    },
     "history_pruned": {
       "$id": "urn:uuid:6a1d6da5-0be7-42fd-a0c1-d3953ebb3741",
       "component": true,

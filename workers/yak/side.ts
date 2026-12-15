@@ -83,9 +83,14 @@ import { offerRows, offersSpace } from '@yaks/platform/update-rows'
 import { offersIn } from './updates.ts'
 import { shelf } from './apps.ts'
 import { kernels } from '@yaks/platform/ladder'
-import { allowancesRow, paymentPart } from '@yaks/platform/payment-rows'
-import { donationsOf } from '@yaks/platform/donation-loans'
-import { provider, via as paymentProvider } from './payments.ts'
+import { part as readPart } from '@yaks/effects/progress'
+import {
+  allowancesRow,
+  missingRow,
+  paymentPart,
+} from '@yaks/platform/payment-rows'
+import { donationAccountsFor, invoiceProgress } from './payment-reads.ts'
+import { provider } from './payments.ts'
 import { draftedApp, draftedRow } from '@yaks/platform/app-canvas'
 import { withLegacy } from '@yaks/platform/draft-choice'
 import { movedRow, movedSpace } from '@yaks/platform/connections-page'
@@ -578,18 +583,36 @@ let paymentRows = async (
   if (!seat) return []
   let { space } = seat
   if (part == 'allowances') {
-    let { all } = shelf(await dir.live(space), { person, role: 'owner' })
-    return [allowancesRow(eid, {
-      limits: gauges(space, all.length),
-      budget: budget(await dir.withBudget(space)),
-      read: spent(space).at || null,
-    })]
+    let month = await readPart(
+      async () => {
+        let { all } = shelf(await dir.live(space), { person, role: 'owner' })
+        return allowancesRow(eid, {
+          limits: gauges(space, all.length),
+          budget: budget(await dir.withBudget(space)),
+          read: spent(space).at || null,
+        })
+      },
+      (error) =>
+        caught(error, { request: 'read billing usage', space: space.slug }),
+    )
+    return [
+      month.ok ? month.value : missingRow(
+        'allowances',
+        eid,
+        'We couldn’t load this month’s usage. Reload Billing to check your allowances.',
+      ),
+    ]
   }
   return [{
     entity: { eid },
-    paymentAccount: accountOf(space),
+    paymentAccount: {
+      ...accountOf(space),
+      ...part == 'planCard'
+        ? { invoicing: await invoiceProgress(dir, space) }
+        : {},
+    },
     ...(part == 'selling'
-      ? { donations: await donationsOf(dir, space, paymentProvider) }
+      ? { donations: await donationAccountsFor(dir, space) }
       : {}),
   }]
 }

@@ -6,7 +6,14 @@ import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { bindPayment, fill } from './payment-browser.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
-import { planLine, planRow, sellingLine, sellingRow } from './payment-rows.ts'
+import {
+  allowancesLine,
+  missingRow,
+  planLine,
+  planRow,
+  sellingLine,
+  sellingRow,
+} from './payment-rows.ts'
 import {
   fundsLater,
   type PaymentRows,
@@ -149,7 +156,7 @@ test('the cap joins the Save bar, and the invoice is asked for in its form', asy
   }]])
   equal(
     form.querySelector('[data-said]')!.textContent!.startsWith(
-      'The invoice reaches the address you gave',
+      'We saved your invoice request.',
     ),
     true,
   )
@@ -208,15 +215,13 @@ test('Selling puts its donation funds in place once they are read', async () => 
 test('Selling says when its donation funds cannot be read, and reports it', async () => {
   let doc = unread('/manage/ada/selling?funds=1')
   let reported: unknown[] = []
-  let report = (e: ErrorEvent) => (e.preventDefault(), reported.push(e.error))
-  addEventListener('error', report)
-  try {
-    await Promise.all(
-      fill(doc, () => Promise.resolve(new Response('', { status: 500 }))),
-    )
-  } finally {
-    removeEventListener('error', report)
-  }
+  await Promise.all(
+    fill(
+      doc,
+      () => Promise.resolve(new Response('', { status: 500 })),
+      (error) => reported.push(error),
+    ),
+  )
   equal(
     doc.querySelector('section')!.textContent,
     'Donation funds could not load. Reload the page to try again.',
@@ -224,4 +229,35 @@ test('Selling says when its donation funds cannot be read, and reports it', asyn
   equal(reported.map(String), [
     'Error: /manage/ada/selling?funds=1 answered 500',
   ])
+})
+
+test('an invoice being retried keeps its receipt visible and other purchases closed until confirmation', () => {
+  let { root, g } = bound()
+  let plan = {
+    tier: 'free' as const,
+    ends: '',
+    known: true,
+    sold: SOLD,
+    invoice: 60,
+  }
+  let message = 'Invoice saved. We’ll try again automatically.'
+  g.set(planLine(SPACE), [
+    planRow(SPACE, { ...plan, invoicing: { state: 'retrying', message } }),
+  ])
+  equal(root.textContent!.includes(message), true)
+  equal(root.querySelector('[data-door="checkout"], [data-invoice]'), null)
+  g.set(planLine(SPACE), [planRow(SPACE, { ...plan, awaiting: true })])
+  equal(root.textContent!.includes(message), false)
+  equal(root.textContent!.includes('Manage billing shows the invoice'), true)
+})
+
+test('the plan stays usable when usage cannot load and its warning clears on recovery', () => {
+  let { root, g } = bound()
+  let line = allowancesLine(SPACE)
+  let message = 'Usage is unavailable.'
+  g.set(line, [missingRow('allowances', SPACE, message)])
+  equal(root.textContent!.includes(message), true)
+  equal(!!root.querySelector('[data-door="checkout"]'), true)
+  g.set(line, [])
+  equal(root.textContent!.includes(message), false)
 })

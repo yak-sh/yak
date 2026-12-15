@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, test, tick } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { mountPayment } from './embedded-payment.ts'
 
@@ -11,6 +11,7 @@ test('payment details stay on the page when Stripe cannot load', async () => {
   `)
   let form = document.querySelector('form') as unknown as HTMLFormElement
   let unavailable = new Error('Stripe did not load.')
+  let errors: unknown[] = []
   let mounting = mountPayment(form, {
     clientSecret: 'test',
     publishableKey: 'test',
@@ -18,15 +19,19 @@ test('payment details stay on the page when Stripe cannot load', async () => {
     throw new Error('Unexpected payment')
   }, {
     load: () => Promise.reject(unavailable),
+    report: (error) => errors.push(error),
   })
   let submit = new Event('submit', { cancelable: true })
   form.dispatchEvent(submit)
   equal(submit.defaultPrevented, true)
   await mounting
   equal(
-    form.querySelector('[data-payment-status]')?.textContent,
-    unavailable.message,
+    form.querySelector('[data-payment-status]')?.textContent?.includes(
+      'No payment was submitted',
+    ),
+    true,
   )
+  equal(errors, [unavailable])
   equal(form.querySelector('button')?.disabled, true)
 })
 
@@ -128,3 +133,76 @@ test('the in-page form displays Stripe’s total and uses the checkout email', a
     })
   }
 })
+
+for (let interrupted of ['confirmation', 'receipt']) {
+  test(`a broken wallet leaves cards usable and a lost ${interrupted} cannot repeat a payment`, async () => {
+    let { document, Event } = parseHTML(`
+      <form>
+        <input name="name" value="Ticket Buyer"><input name="email">
+        <div data-payment-element></div><div data-wallets></div>
+        <p data-payment-status></p><button type="submit" disabled>Pay</button>
+      </form>
+    `)
+    let form = document.querySelector('form') as unknown as HTMLFormElement
+    let submitted = 0, faults: unknown[] = []
+    let button = form.querySelector('button')!
+    let status = form.querySelector('[data-payment-status]')!
+    let ok = () => Promise.resolve({ type: 'success' as const })
+    await mountPayment(
+      form,
+      { clientSecret: 'test', publishableKey: 'test' },
+      () => {
+        throw Error('receipt unavailable')
+      },
+      {
+        appearance: { theme: 'stripe' },
+        report: (error) => {
+          faults.push(error)
+        },
+        load: () =>
+          Promise.resolve(() => ({
+            initCheckoutElementsSdk: () => ({
+              on: () => {},
+              loadActions: () =>
+                Promise.resolve({
+                  type: 'success',
+                  actions: {
+                    getSession: () => ({
+                      email: null,
+                      total: { total: { amount: '$5' } },
+                    }),
+                    updateIndividualName: ok,
+                    confirm: () => {
+                      submitted++
+                      return interrupted == 'confirmation'
+                        ? Promise.reject(Error('connection lost'))
+                        : ok()
+                    },
+                  },
+                }),
+              createPaymentElement: () => ({
+                on: (type, fn) => {
+                  if (type == 'ready') fn(undefined as never)
+                },
+                mount: () => {},
+              }),
+              createExpressCheckoutElement: () => {
+                throw Error('wallet unavailable')
+              },
+            }),
+          })),
+      },
+    )
+    equal(button.disabled, false)
+    equal(status.textContent!.includes('card'), true)
+    let pay = () =>
+      form.dispatchEvent(new Event('submit', { cancelable: true }))
+    pay()
+    await tick()
+    equal(faults.length, 2)
+    equal(button.disabled, true)
+    equal(status.textContent!.includes('Do not pay again'), true)
+    pay()
+    equal(submitted, 1)
+  })
+}

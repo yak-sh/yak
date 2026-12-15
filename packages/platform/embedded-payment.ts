@@ -1,3 +1,5 @@
+import { caught } from '@yaks/client/caught'
+import { part } from '@yaks/effects/progress'
 import type { PaymentSession } from '@yaks/host/payments'
 import { BANK_FIRST, bankSavings, type GiftRates } from './gift-savings.ts'
 
@@ -118,7 +120,8 @@ export let giftSavingsAt = (api: URL, line: HTMLElement) => {
       if (latest != cents || !saved) return
       amount.textContent = dollars.format(saved / 100)
       line.hidden = false
-    } catch {
+    } catch (error) {
+      caught(error, 'read gift processing rates')
       rates = undefined
     }
   }
@@ -170,14 +173,16 @@ export let mountPayment = async (
     load?: () => Promise<Stripe>
     copy?: { failed?: string; processing?: string }
     bankFirst?: boolean
+    report?: typeof caught
   } = {},
 ): Promise<void> => {
   let cards = form.querySelector<HTMLElement>('[data-payment-element]')!
   let wallets = form.querySelector<HTMLElement>('[data-wallets]')!
   let status = form.querySelector<HTMLElement>('[data-payment-status]')!
   let submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
+  let report = options.report ?? caught
   let failed = options.copy?.failed ||
-    'Payment is unavailable. Please try again.'
+    'We couldn’t load the payment fields. No payment was submitted. Reload to try again.'
   let confirm: (() => void) | undefined
   form.addEventListener('submit', (event) => {
     event.preventDefault()
@@ -219,18 +224,34 @@ export let mountPayment = async (
     let active = false
     let entered = false
     let method: string | undefined
+    let walletNotice = ''
+    let retry = (message: string) => {
+      status.textContent = message
+      entered = false
+      submit.disabled = !active
+    }
     let pay = async (wallet?: unknown) => {
       if (entered) return
       entered = true
       submit.disabled = true
       status.textContent = options.copy?.processing || 'Processing payment…'
-      try {
-        let donor = name.value.trim()
-        if (!wallet) {
-          let result = await actions.updateIndividualName(donor)
-          if (result.type == 'error') throw new Error(result.error.message)
+      let donor = name.value.trim()
+      if (!wallet) {
+        let saved = await part(
+          () => actions.updateIndividualName(donor),
+          (error) => report(error, 'update checkout name'),
+        )
+        if (!saved.ok) {
+          return retry(
+            'We couldn’t save your name. No payment was submitted. Try again.',
+          )
         }
-        let result = await actions.confirm({
+        if (saved.value.type == 'error') return retry(saved.value.error.message)
+      }
+      // Once confirmation starts, a lost response or failed redirect
+      // must never invite another charge.
+      let result = await part(() =>
+        actions.confirm({
           redirect: 'if_required',
           ...(wallet
             ? { expressCheckoutConfirmEvent: wallet }
@@ -240,15 +261,20 @@ export let mountPayment = async (
           ...(!wallet && method == 'us_bank_account'
             ? { billingAddress: { name: donor, address: { country: 'US' } } }
             : {}),
-        })
-        if (result.type == 'error') throw new Error(result.error.message)
-        complete()
+        }), (error) => report(error, 'confirm payment'))
+      if (!result.ok) {
+        status.textContent =
+          'We lost contact with the payment provider. Do not pay again. Check your receipt or contact the seller to confirm payment.'
         return
-      } catch (error) {
-        status.textContent = error instanceof Error ? error.message : failed
       }
-      entered = false
-      submit.disabled = !active
+      if (result.value.type == 'error') return retry(result.value.error.message)
+      try {
+        await complete()
+      } catch (error) {
+        status.textContent =
+          'The provider accepted your payment, but the next page didn’t open. Do not pay again. Contact the seller if you need a receipt.'
+        report(error, 'open payment receipt')
+      }
     }
     let contact = { name: 'never', email: 'never' }
     let payment = checkout.createPaymentElement({
@@ -270,21 +296,32 @@ export let mountPayment = async (
     payment.on('ready', () => {
       active = true
       submit.disabled = entered
-      if (!entered) status.textContent = ''
+      if (!entered) status.textContent = walletNotice
     })
     payment.on('loaderror', ({ error }) => {
-      status.textContent = error.message || failed
+      active = false
+      submit.disabled = true
+      if (!entered) status.textContent = failed
+      report(error, 'load card fields')
     })
     payment.mount(cards)
-    let express = checkout.createExpressCheckoutElement()
-    express.on('ready', ({ availablePaymentMethods }) => {
-      wallets.hidden = !Object.values(availablePaymentMethods ?? {}).some(
-        Boolean,
-      )
-    })
-    express.on('confirm', (event) => void pay(event))
-    express.mount(wallets)
+    try {
+      let express = checkout.createExpressCheckoutElement()
+      express.on('ready', ({ availablePaymentMethods }) => {
+        wallets.hidden = !Object.values(availablePaymentMethods ?? {}).some(
+          Boolean,
+        )
+      })
+      express.on('confirm', (event) => void pay(event))
+      express.mount(wallets)
+    } catch (error) {
+      wallets.hidden = true
+      walletNotice = 'Digital wallets couldn’t load. You can still pay by card.'
+      if (active && !entered) status.textContent = walletNotice
+      report(error, 'load digital wallets')
+    }
   } catch (error) {
-    status.textContent = error instanceof Error ? error.message : failed
+    status.textContent = failed
+    report(error, 'load payment fields')
   }
 }

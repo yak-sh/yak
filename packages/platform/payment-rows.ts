@@ -21,6 +21,7 @@
  * @module
  */
 import type { Bundle } from '@yaks/graph'
+import type { Progress } from '@yaks/effects/progress'
 import type { Client } from '@yaks/client'
 import { derivedEid } from '@yaks/graph/identity'
 import { mint } from '@yaks/graph'
@@ -54,6 +55,8 @@ export type PlanCard = {
   invoice?: number
   /** whether its subscription is made and waits on its first payment */
   awaiting?: boolean
+  /** The saved request until its provider confirms the subscription. */
+  invoicing?: Progress
   /** its use past the plan, where its plan spends past its budget or it
    * has a cap: the hard monthly cap its owner set, what this month's use
    * past the budget is billed so far, what it will likely come to, and whether its
@@ -80,7 +83,8 @@ export type Selling = {
   provider: string
   costs?: Costs
   /** what the platform takes from each sale, in basis points */
-  fee: number
+  fee?: number
+  missing?: string
   donations?: Donations
 }
 
@@ -113,8 +117,7 @@ export let planLine = (space: string): string => lineOf('planCard', space)
  * sellers. */
 export let sellingLine = (space: string): string => lineOf('selling', space)
 
-/** Whom the space is billed to; none where nobody is, or the provider could
- * not be asked. */
+/** Whom the space is billed to, or the reason it could not be read. */
 export let billedLine = (space: string): string => lineOf('billedTo', space)
 
 /** The space's month against its allowances. */
@@ -143,6 +146,20 @@ let row = (part: Part, space: string, value: object): Bundle => ({
   [part]: { ...value, space },
 })
 
+/** A failed read stays on its own line until a successful refresh. */
+export let missingRow = (
+  part: 'allowances' | 'billedTo',
+  space: string,
+  missing: string,
+): Bundle => row(part, space, { missing })
+
+export let missingParts = (rows: Bundle[]): string[] =>
+  PARTS.flatMap((part) => {
+    let missing = (rows.find((r) => r[part])?.[part] as { missing?: string })
+      ?.missing
+    return missing ? [missing] : []
+  })
+
 /** The space's plan card, as a row. */
 export let planRow = (space: string, plan: PlanCard): Bundle =>
   row('planCard', space, plan)
@@ -163,7 +180,7 @@ let of = <T>(rows: Bundle[], part: Part): T | undefined => {
   let found = rows.find((r) => r[part])?.[part] as
     | (T & { space: string })
     | undefined
-  if (!found) return undefined
+  if (!found || part != 'selling' && 'missing' in found) return undefined
   let { space: _, ...rest } = found
   return rest as T
 }

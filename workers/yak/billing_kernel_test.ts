@@ -462,6 +462,7 @@ test('an invoiced plan starts when its invoice is paid, and stops past due', asy
     let asked = await ask()
     assertEquals(asked.status, 200, await asked.clone().text())
     await asked.body?.cancel()
+    await k.settled()
     let waiting = await plan()
     // A row with no tier is the free plan: nothing about it moved.
     assertEquals([waiting?.tier ?? 'free', waiting?.status], [

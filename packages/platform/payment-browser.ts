@@ -14,6 +14,7 @@
  *
  * @module
  */
+import { caught } from '@yaks/client/caught'
 import { inPage } from '@yaks/ui/in-page'
 import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
@@ -104,8 +105,8 @@ export let bindPayment = (
     allowances: watches.allowances?.value ?? [],
   })
   let lost = view.view == 'selling'
-    ? 'The selling request could not be completed. Try again.'
-    : 'The billing request could not be completed. Try again.'
+    ? 'We couldn’t confirm your account change. Reload Selling to check its status before trying again.'
+    : 'We couldn’t open the payment provider’s page. Check Billing before trying again.'
   let capped = async (body: FormData) => {
     try {
       await graph.mutate([{
@@ -247,13 +248,15 @@ export let bindPayment = (
       }])
       tell(
         form,
-        'The invoice reaches the address you gave within the hour. ' +
-          'The Pro plan starts when it is paid.',
+        'We saved your invoice request. Billing will show when it’s ready to pay.',
       )
     } catch (error) {
       tell(
         form,
-        actionFailure(error, 'The invoice could not be requested. Try again.'),
+        actionFailure(
+          error,
+          'We couldn’t confirm your invoice request. Check Billing before sending another request.',
+        ),
         true,
       )
     }
@@ -273,7 +276,11 @@ export let bindPayment = (
 /** Put Selling's donation funds in their place once they are read
  * (./payment-view.ts `fundsLater`); one that cannot be read says so, and is
  * reported. */
-export let fill = (doc: Document, get: typeof fetch = fetch): Promise<void>[] =>
+export let fill = (
+  doc: Document,
+  get: typeof fetch = fetch,
+  report: typeof caught = caught,
+): Promise<void>[] =>
   [...doc.querySelectorAll<HTMLElement>(`[${FUNDS_FROM}]`)].map(
     async (slot) => {
       let from = slot.getAttribute(FUNDS_FROM)!
@@ -292,7 +299,7 @@ export let fill = (doc: Document, get: typeof fetch = fetch): Promise<void>[] =>
           slot,
           'Donation funds could not load. Reload the page to try again.',
         )
-        reportError(error)
+        report(error, 'read donation funds')
       }
     },
   )

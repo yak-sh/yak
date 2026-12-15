@@ -63,6 +63,11 @@ import type {
   Subscription,
   Tags,
 } from '@yaks/host/payments'
+import {
+  invoiceKey,
+  invoicing,
+  requestInvoice,
+} from '@yaks/platform/plan-invoice'
 import { manageAt, planSettings } from '@yaks/platform/routes'
 import type { Payer, PlanCard, Want } from '@yaks/platform/payment-rows'
 import * as dirPart from './directory.ts'
@@ -277,6 +282,7 @@ let payerFor = async (
   lent: Plans,
   space: Space,
   email: string,
+  dir: Dir,
 ) => {
   if (space.plan?.customer) return space.plan.customer
   let customer = await lent.payer({
@@ -285,7 +291,7 @@ let payerFor = async (
     name: space.title,
     tags: tagsOf(env, space),
   })
-  await stamp(env, {
+  await dir.stamp({
     entities: [{ entity: { eid: space.eid }, plan: { customer } }],
   })
   // The row we just wrote, so the caller reads a space that knows its payer.
@@ -440,10 +446,12 @@ export let checkout = async (
       }; Manage billing changes it`,
     )
   }
+  let pending = await invoicing(dir, space.eid)
+  if (pending) return json(409, 'invoicing', pending.message)
   let email = await dir.emailAt(person) ?? ''
   try {
     let url = await lent.checkout({
-      payer: await payerFor(env, lent, space, email),
+      payer: await payerFor(env, lent, space, email, dir),
       tier: want.tier,
       per: want.per,
       done: `${planSettings(space.slug, env)}?paid=1`,
@@ -461,7 +469,7 @@ export let checkout = async (
     return json(
       502,
       'checkout_failed',
-      "we couldn't start that — it's been logged, try again in a minute",
+      'We couldn’t open checkout. Your plan hasn’t changed. Try opening checkout again.',
     )
   }
 }
@@ -489,12 +497,7 @@ export let badTo = (to: To) =>
       : null
     : 'The invoice needs an email address to go to'
 
-/** An invoiced plan asked for: the provider sends `to` a yearly invoice for
- * the Pro plan, payable by bank transfer or check, and the plan starts when
- * it is paid. The subscription made is written at once, awaiting, so a space
- * holds one and a second ask is refused until it ends. An error a person
- * reads where it is refused, as `setCap`. The key names the plan row the ask
- * saw, so a form sent twice at once makes one subscription. */
+/** Save the request in the directory before the provider is contacted. */
 export let invoice = async (env: Env, req: Request, space: Space, to: To) => {
   let person = await buyer(env, req)
   if (!person) return 'Sign in first'
@@ -517,13 +520,13 @@ export let invoice = async (env: Env, req: Request, space: Space, to: To) => {
   if (bad) return bad
   let email = await dir.emailAt(person) ?? ''
   try {
-    await invoicePlan(env, dir, space, lent, to, email)
-    step(env, 'checkout', req, { who: email })
-    return null
+    await dir.stamp({ entities: [requestInvoice(space, to, email)] })
   } catch (e) {
-    defect(e, { request: 'POST billing invoice' })
-    return "We couldn't send that invoice. It's been logged; try again in a minute"
+    if (!(e instanceof Stale)) throw e
+    return 'An invoice is already being prepared or your plan has changed. Check Billing before requesting another invoice.'
   }
+  step(env, 'checkout', req, { who: email })
+  return null
 }
 
 /** The invoiced-plan purchase shared by the Billing page and admin. */
@@ -536,8 +539,8 @@ export let invoicePlan = async (
   email: string,
   addOn?: RecurringAddOn,
 ) => {
-  let seen = space.plan
-  let payer = await payerFor(env, lent, space, email)
+  let key = invoiceKey(space)
+  let payer = await payerFor(env, lent, space, email, dir)
   let previous = addOn &&
     (await lent.subscriptions(payer)).find((sub) =>
       sub.tags.support_contract == addOn.key &&
@@ -553,7 +556,7 @@ export let invoicePlan = async (
       ...INVOICED,
       to,
       due: DUE,
-      key: `invoice|${space.eid}|${seen?.subscription ?? ''}|${seen?.at ?? ''}`,
+      key,
       tags: {
         ...tagsOf(env, space),
         ...addOn ? { support_contract: addOn.key } : {},
@@ -728,7 +731,7 @@ export let domainCheckout = async (
   if (!lent.on()) throw new Error('payments are not set up here')
   let back = manageAt(space.slug, 'domains', env)
   return await lent.once({
-    payer: await payerFor(env, lent, space, email),
+    payer: await payerFor(env, lent, space, email, dirOf(env)),
     name: `${order.name} · first year`,
     cents: order.cents,
     currency: CURRENCY,
@@ -814,7 +817,7 @@ export let buyDomain = async (
     return json(
       502,
       'checkout_failed',
-      "we couldn't start that — it's been logged, try again in a minute",
+      'We couldn’t open checkout for this domain. You haven’t placed an order. Try opening checkout again.',
     )
   }
 }
@@ -880,7 +883,7 @@ export let renewDomain = async (
   let charged = Math.max(cents, lent.minimum?.(CURRENCY) ?? 0)
   let extra = charged - cents
   let url = await lent.once({
-    payer: await payerFor(env, lent, space, email),
+    payer: await payerFor(env, lent, space, email, dir),
     name: `${name} · annual renewal${
       extra ? ` · ${price(extra)} refunded automatically` : ''
     }`,
@@ -1061,7 +1064,7 @@ export let portal = async (env: Env, req: Request, at?: Space) => {
     return json(
       502,
       'portal_failed',
-      "we couldn't open your billing page — it's been logged, try again in a minute",
+      'The payment provider didn’t open your billing page. Your plan and payment settings are unchanged. Try again.',
     )
   }
 }
@@ -1179,7 +1182,7 @@ let follow = async (
   }
   let changed = moved(space.plan, next)
   if (!Object.keys(changed).length) return 'unchanged'
-  await stamp(env, {
+  await dir.stamp({
     entities: [{ entity: { eid: space.eid }, plan: changed }],
   })
   let owners = await dir.owners(space)

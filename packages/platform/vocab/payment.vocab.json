@@ -53,6 +53,10 @@
         "provider": {
           "$id": "urn:uuid:5f266738-3074-4090-a2e8-f7a963d1d6a3",
           "type": "string"
+        },
+        "invoicing": {
+          "$id": "urn:uuid:2bea0cdf-9386-4540-8937-505e0888b663",
+          "type": "object"
         }
       },
       "required": [
@@ -104,6 +108,10 @@
         "donations": {
           "$id": "urn:uuid:37c0cf7c-414e-4f1d-8a1b-1fc9544db620",
           "type": "object"
+        },
+        "missing": {
+          "$id": "urn:uuid:3bdd3036-3b4e-4738-92ec-0e6a99e9607e",
+          "type": "string"
         }
       },
       "required": [
@@ -126,6 +134,10 @@
         },
         "name": {
           "$id": "urn:uuid:318a8f51-5a93-4732-8a0f-cbf8441a8133",
+          "type": "string"
+        },
+        "missing": {
+          "$id": "urn:uuid:68cc9b03-11ce-462c-b671-c542335d0401",
           "type": "string"
         }
       },
@@ -156,6 +168,10 @@
             "string",
             "null"
           ]
+        },
+        "missing": {
+          "$id": "urn:uuid:4ca893c1-42d9-47d4-9247-5ef4f904c3a2",
+          "type": "string"
         }
       },
       "required": [
