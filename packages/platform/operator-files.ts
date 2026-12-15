@@ -10,6 +10,7 @@ import type { Meta } from '@yaks/sqlite'
 import { type Attached, attachedTo, attachmentOf } from '@yaks/blob/attachment'
 import { and, eq, fields, list } from '@yaks/query/core'
 import type { Graph } from '@yaks/graph'
+import { calledFrom, given, reach, type ToolContext } from '@yaks/session'
 import { attachmentKey } from './attachment-key.ts'
 import { FILES } from './operator-file-marks.ts'
 import type { Space } from './directory-types.ts'
@@ -35,6 +36,9 @@ export type File = {
   text?: string
   captured?: string
 }
+
+/** The files a call can index after its request is known. */
+export type FileSource = (call: ToolContext) => Promise<File[]>
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -225,4 +229,52 @@ export let filesOf = async (
     if (files.length) out.set(line, { message: message!, files })
   }
   return out
+}
+
+/** The files indexed by an attachment copy call. A fork uses the request
+ * it took from its parent, even if a later request was in the same prefix.
+ * A message with no files can refer to the preceding file-bearing message. */
+export let filesForCall = async (
+  store: { g: Graph; marks?: Pick<Meta, 'get'> },
+  context: ToolContext,
+  request?: string,
+): Promise<Attached[]> => {
+  let source = comp(context.call, 'call')?.source
+  // A call made through the Operator's tools without a model ask reads its
+  // conversation as it stands. A recorded ask keeps its own prefix.
+  let entries = source || context.entries.some((b) => b.entry)
+    ? context.entries
+    : await reach(store.g, context.session, { call: true, bodies: false })
+  let { anchor } = calledFrom({ ...context, entries })
+  let through = source
+    ? entries.slice(0, anchor ? entries.indexOf(anchor) + 1 : 0)
+    : entries
+  let input = (b: Bundle) => given(b) && !b.prompt && !b.system && !b.delivery
+  let candidates = through.filter((b) =>
+    input(b) && (!request || comp(b, 'entry')?.session == context.session)
+  ).reverse()
+  if (request) {
+    let at = through.findIndex((b) => b.entity.eid == request)
+    let parent = at >= 0
+      ? through.slice(0, at + 1)
+      // The named request can be older than the transcript window.
+      : await store.g.get([request], [
+        'content',
+        'intake',
+        'output',
+        'notice',
+        'prompt',
+        'system',
+        'delivery',
+        'operator_files',
+      ])
+    candidates.push(...parent.filter(input).reverse())
+  }
+  let [current, ...earlier] = candidates
+  if (!current) return []
+  let sent = (await filesOf(store, [current])).get(current.entity.eid)
+  if (sent) return sent.files
+  let previous = await filesOf(store, earlier)
+  let last = earlier.find((b) => previous.has(b.entity.eid))
+  return last ? previous.get(last.entity.eid)!.files : []
 }

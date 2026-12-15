@@ -167,7 +167,10 @@ let forkStarted = (
   `Fork ${child} started for message ${request.entity.eid}` +
   (typeof title == 'string' ? ` (${title.trim()}).` : '.')
 
-let calledFrom = (ctx: ToolContext) => {
+/** The model ask that produced a call, and the last entry it read. */
+export let calledFrom = (
+  ctx: ToolContext,
+): { ask?: Bundle; anchor?: Bundle } => {
   let source = comp(ctx.call, 'call')?.source
   let ask = source
     ? ctx.entries.find((b) => b.entity.eid == source)

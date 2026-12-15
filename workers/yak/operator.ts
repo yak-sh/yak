@@ -231,7 +231,13 @@ import { HANDOFF, handoffNote } from '@yaks/platform/operator-handoff'
 import { handoffsTool } from './operator-handoff.ts'
 import { sessionSend } from './operator-send.ts'
 import { spacesTool } from './operator-staff.ts'
-import { attachedOf, type File } from '@yaks/platform/operator-files'
+import {
+  attachedOf,
+  type File,
+  filesForCall,
+  type FileSource,
+  keptOf,
+} from '@yaks/platform/operator-files'
 import {
   escalate,
   escalationAnswer,
@@ -349,7 +355,7 @@ export type Options = {
     person: string,
     via?: Calling['via'],
   ) => Promise<typeof fetch | null>
-  tools?: (ctx: Ctx, files: File[]) => Tool[]
+  tools?: (ctx: Ctx, files?: FileSource) => Tool[]
   // Told each time a session moved (a step landed, words were given), so a
   // page watching it hears at once (the Builder object's socket).
   tell?: (session: string, caption?: string) => void
@@ -3123,7 +3129,7 @@ export let operating = (
       workFor(session),
       taskOf(store, session),
       g.read(
-        q`.entity.eid=${session}&.fields=spawned.parent,fork.from,session.topic`,
+        q`.entity.eid=${session}&.fields=spawned.parent,fork.from,fork.request,session.topic`,
       ),
     ])
     let { space: at, here, ctx: context, apps, files, held: work } = working
@@ -3147,6 +3153,12 @@ export let operating = (
     connecting.catch(() => {})
     let space = await at
     if (work?.signup) return signupTools(env, space, here.person, work.signup)
+    let fork = comp(row, 'fork')
+    let request = (fork?.request ?? fork?.from) as string | undefined
+    let filesAt = files.length
+      ? async (call: ToolContext) =>
+        (await filesForCall(store, call, request)).map((f) => keptOf(space, f))
+      : undefined
     reached('working', space)
     // Only a writer's authenticated channels can reach personal accounts.
     let accounts = googleTools(env, here, space)
@@ -3429,7 +3441,7 @@ export let operating = (
         ...chat,
         ...api(false),
         ...holding(
-          options.tools?.(ctx, files) ?? [],
+          options.tools?.(ctx, filesAt) ?? [],
           (t) => !!t.readOnly,
           why,
         ),
@@ -3488,7 +3500,7 @@ export let operating = (
       ...chat,
       ...api(member),
       ...platform ? adminTools(env, whole) : [],
-      ...(options.tools?.(ctx, files) ?? []).filter((t) =>
+      ...(options.tools?.(ctx, filesAt) ?? []).filter((t) =>
         member || t.readOnly
       ),
       ...member && options.browsers

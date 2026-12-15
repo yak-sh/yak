@@ -30,7 +30,11 @@ import { type Put, smallObject, stage } from '@yaks/blob'
 import { sleep, system } from '@yaks/fp'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { SHOWN, shownCost } from './shown.ts'
-import { attachedOf, type File } from '@yaks/platform/operator-files'
+import {
+  attachedOf,
+  type File,
+  type FileSource,
+} from '@yaks/platform/operator-files'
 import { type Ctx, inApp } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import {
@@ -1709,8 +1713,8 @@ export let letterOf = async (store: Store, thread: string[]) => {
   return undefined
 }
 
-export let attachmentTools = (env: Env) => (ctx: Ctx, files: File[]): Tool[] =>
-  files.length
+export let attachmentTools = (env: Env) => (ctx: Ctx, files?: FileSource) =>
+  files
     ? [{
       name: 'operator_attachment',
       title: 'Copy an attachment into an app',
@@ -1720,14 +1724,14 @@ export let attachmentTools = (env: Env) => (ctx: Ctx, files: File[]): Tool[] =>
         icon: 'upload',
       },
       description:
-        "Copy a file the person sent (by its index in the request) into an app, where its text is extracted for the app's search. Answers blob, the id a row's file property takes (an app's `blob`, served at ./api/blob/<blob>), with the attachment eid, the url it is served at, its name, mime and bytes. The app's notes say which row it belongs on.",
+        "Copy a file from this request into an app by its zero-based index. On a follow-up without files, the index uses the preceding request that carried files. The app extracts its text for search. Answers blob, the id a row's file property takes (an app's `blob`, served at ./api/blob/<blob>), with the attachment eid, the url it is served at, its name, mime and bytes. The app's notes say which row it belongs on.",
       parameters: {
         type: 'object',
         properties: { index: { type: 'integer' }, app: { type: 'string' } },
         required: ['index', 'app'],
       },
       run: async (args, context) => {
-        let file = files[Number(args.index)]
+        let file = (await files(context!))[Number(args.index)]
         if (!file) {
           throw refuse(
             'arguments',
@@ -1762,7 +1766,7 @@ export let attachmentTools = (env: Env) => (ctx: Ctx, files: File[]): Tool[] =>
           bytes: file.size,
         })
       },
-    }]
+    }] satisfies Tool[]
     : []
 
 // The channels someone who does not write in the space arrives on: a letter
