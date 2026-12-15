@@ -148,31 +148,40 @@ test('a fixed app record turn resumes its own thread and answers the saved reque
   ])
 })
 
-test("a break's task a bug stopped is taken up in its own conversation, and its person told about the task", async () => {
+test('an interrupted app repair resumes privately with the same app and error', async () => {
   broken = true
-  let fix = crypto.randomUUID()
   let app = crypto.randomUUID()
+  let about = crypto.randomUUID()
+  let notices = () =>
+    store.g.read(q`.notification.to=${owner} .fields=entity.eid`)
+  let before = await notices()
   await run(async () => {
     await receive(
       store,
-      { space, person: owner, channel: 'error', app },
+      { space, person: owner, channel: 'error', app, about },
       'Fix this error in cookbook',
-      { id: fix },
     )
     await drain(store)
   })
-  let [{ fault }] = await stalled()
+  let [{ session, fault }] = await stalled()
   broken = false
-  await run(async () => {
-    await rerun(store, space, { faults: [fault], bug: 'b2', said })
+  let [retry] = await run(async () => {
+    let made = await rerun(store, space, { faults: [fault], bug: 'b2', said })
     await drain(store)
+    return made
   })
+  assertEquals(await notices(), before)
+  let [row] = await store.g.get([retry])
+  let request = row.operator_request as Comp
+  assertEquals([request.channel, request.app, request.about, request.session], [
+    'error',
+    app,
+    about,
+    session,
+  ])
+  assertStringIncludes(heard.at(-1)!, said.cause)
+  assertStringIncludes(heard.at(-1)!, 'Fix this error in cookbook')
   let task = breakTask(app)
-  let notes = await store.g.read(
-    q`.notification.about=${task}&.notification.to=${owner} .fields=doc`,
-  )
-  assertEquals(notes.length, 1)
-  assertStringIncludes(String((notes[0].doc as Comp).body), 'started again')
   assertEquals((await store.g.read(q`.contains .edge.from=${task}`)).length, 1)
 })
 

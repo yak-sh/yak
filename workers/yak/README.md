@@ -1662,11 +1662,10 @@ on its own once that bug is fixed (operator-rerun.ts). Its report names the
 space as whose stopped work it is (the tag `rerun`), and the conversation keeps
 the fault the report was filed under (`stalled{fault}`). The platform tracker's
 resolution of the bug (`bug_settle`) hands the space those faults through the
-kernel's `Reruns` entrypoint, and the space's Operator says to each conversation
-stalled on one again, on the `fixed` channel, in the task or conversation it
-stopped in, once for each bug. Its person is told in their Updates that it
-stopped on a yaks.app problem that is now fixed and ran again, with what came of
-it.
+kernel's `Reruns` entrypoint. The space's Operator resumes each stalled
+conversation once per bug. App repairs resume on the `error` channel in the same
+app task, without sending a member an update. Other conversations resume on the
+`fixed` channel and the person learns in Updates that work resumed.
 
 The Operator's model is a row, changed live with no deploy. The directory's base
 persona (operator-persona.ts `BASE`) names it by `using{provider, model}`,

@@ -7,14 +7,14 @@
  * report was filed under as `stalled{fault}`. The platform tracker's
  * resolution of the bug hands the space the faults its occurrences were
  * filed under (@yaks/tracker/effects `settle`), through the kernel's `Reruns`
- * entrypoint ({@link reruns}) to the space's Operator ({@link rerun}): each
- * conversation stalled on one is said to again, on the `fixed` channel, in
- * the task or conversation it stopped in, once for each bug. Its answer tells
- * the person so in their Updates (operator.ts `answered`). The rerun keeps
- * what made the stopped words wait for the person's tap: the conversation
- * keeps how they came and the number a tap goes to (operator.ts `carrying`),
- * and the `fixed` words, the platform's own, are `heard` where someone
- * else's steered the stopped turn (operator-approvals.ts `steering`).
+ * entrypoint ({@link reruns}) to the space's Operator ({@link rerun}).
+ * Each stalled conversation resumes once per bug. App repairs stay on their
+ * `error` channel with the same app and occurrence. Other conversations use
+ * `fixed`, which tells the person in Updates (operator.ts `answered`).
+ * The original approval requirements still apply. A conversation keeps its
+ * channel and confirmation number (operator.ts `carrying`). When someone
+ * else's words steered the stopped turn, the rerun is marked `heard` too
+ * (operator-approvals.ts `steering`).
  */
 import { line as q } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -33,11 +33,8 @@ let comp = (b: Bundle | undefined, name: string) =>
  * stopped work were filed under, the bug, and how it was fixed. */
 export type Rerun = { faults: string[]; bug: string; said?: Explanation }
 
-/** Take up again, in `space`'s Operator, each conversation stalled on one of
- * `faults`: a request on the `fixed` channel for the person whose
- * conversation it is, carrying on its task where it has one, named by the bug
- * and the conversation so a second hand-back of the same fix asks nothing.
- * The conversation is no longer stalled. Answers the requests it made. */
+/** Resume each conversation stalled on one of `faults` and return the new
+ * requests. Naming a request by the bug and conversation makes retries safe. */
 export let rerun = async (
   store: OperatorStore,
   space: string,
@@ -62,22 +59,28 @@ export let rerun = async (
       store.g.read(q`.contains .edge.to=${top}`),
       transcript(store.g, session),
     ])
-    let asked = comp(newest, 'operator_request')
+    let asked = newest?.operator_request as Request | undefined
     let task = comp(link, 'edge')?.from
     if (!had && asked?.person && asked.space == space) {
+      let repair = asked.channel == 'error'
       let request: Request = {
         space,
-        person: String(asked.person),
-        channel: 'fixed',
-        about: session,
+        person: asked.person,
+        ...repair
+          ? { channel: 'error', app: asked.app, about: asked.about }
+          : { channel: 'fixed', about: session },
         ...asked.resume == top ? { resume: top } : {},
         ...task ? { task: String(task) } : {},
         ...asked.administrative ? { administrative: true } : {},
       }
-      // The words are the platform's own: where someone else's steered the
-      // stopped turn, worked for its person (@yaks/session `steered`), they
-      // steer its rerun too.
-      await receive(store, request, said?.cause || 'It was not explained.', {
+      let cause = said?.cause || 'It was not explained.'
+      let text = repair
+        ? 'The platform problem that interrupted this repair is fixed. ' +
+          'Check what already ran and finish the repair. ' +
+          'Only contact the member if you need them to act. ' +
+          'The platform reported this cause. ' + cause
+        : cause
+      await receive(store, request, text, {
         id,
         title: 'Taken up again: yaks.app fixed what stopped it',
         heard: steered(lines, request.person),
