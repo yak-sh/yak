@@ -10,7 +10,8 @@
 #
 # Rerunning it is safe: it installs what is missing and changes what differs.
 # The VM gets what a test run uses and nothing else: git, Deno, Node and pnpm,
-# a C compiler for the pinned SQLite (bin/sqlite.ts), no service account and
+# a C compiler for the pinned SQLite (bin/sqlite.ts), zstd and rclone for
+# bin/backup's tests, which skip without them, no service account and
 # no keys but the box's, which logs in as `yak`, a user without sudo.
 #
 # A run is a `git worktree` of /home/yak/repo.git, a bare clone of the public
@@ -31,7 +32,8 @@ key=$1
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -yq git curl unzip sqlite3 ca-certificates jq build-essential
+apt-get install -yq git curl unzip sqlite3 ca-certificates jq build-essential \
+  zstd rclone
 [ "$(node --version 2>/dev/null | cut -d. -f1)" = "v$NODE" ] || {
   curl -fsSL https://deb.nodesource.com/setup_$NODE.x | bash -
   apt-get install -yq nodejs

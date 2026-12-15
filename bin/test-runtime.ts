@@ -3,12 +3,10 @@ import '../workers/yak/runtime-resolve.ts'
 // The Workers runtime's HTMLRewriter global, there before any file loads.
 import '../workers/yak/html-rewriter.ts'
 import { keys, offline } from '@yaks/testing/offline'
+import { SHARED } from './test-shared.ts'
 
 // Preloaded into each platform's runtime (bin/test.ts `runtime`): the runtime
 // runs on a module cache of its own, and what it starts runs on the run's.
-
-/** Set in a runtime's environment: the run's module cache. */
-export let SHARED = 'TASKS_TEST_DENO_DIR'
 
 // No test reaches an outside service, or holds a key that pays one; what a
 // test starts inherits the environment without them.

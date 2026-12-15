@@ -79,8 +79,8 @@ let { FACTS, survey, took } = await import('@yaks/testing/deps')
 let { own } = await import('@yaks/testing/own')
 let { runTestCommands } = await import('./phases.ts')
 let { budget, measure, OWN, read, say } = await import('./test-budget.ts')
-let { SHARED } = await import('./test-runtime.ts')
-let { library } = await import('./sqlite.ts')
+let { SHARED } = await import('./test-shared.ts')
+let { library, shell } = await import('./sqlite.ts')
 
 export let ROOTS = [
   'apps',
@@ -897,8 +897,9 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   Deno.env.set(RUN, String(Deno.pid))
   // The one SQLite every runtime of the run opens, on this box as on main's
   // gate (./sqlite.ts). Every file's key holds the library's bytes, so a file
-  // that passed on another SQLite runs again.
-  let sqlite = await library()
+  // that passed on another SQLite runs again. The pinned sqlite3 shell that
+  // bin/backup runs is built beside it, once a machine, not inside a test.
+  let [sqlite] = await Promise.all([library(), shell()])
   Deno.env.set('DENO_SQLITE_PATH', sqlite)
   let b = await budget()
   let from = Deno.args.find((a) => a.startsWith('--from='))?.slice(7)

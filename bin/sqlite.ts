@@ -27,7 +27,14 @@
 // calls to its own functions to the first one's: one built that way crashes in
 // sqlite3MallocInit on its first call.
 //
-//   deno run -A bin/sqlite.ts    # builds it when absent and says its path
+// The sqlite3 shell is built from the same source and options, plus what
+// SQLite's own shell build adds that the box needs: sqlite_dbpage, the pages
+// bin/backup streams a database from. Homebrew's shell is whatever its formula
+// last chose: 3.55.0 links its shared library, built without sqlite_dbpage,
+// and every night's backup failed from the day it was installed (T-7710).
+//
+//   deno run -A bin/sqlite.ts          # builds the library when absent, says its path
+//   deno run -A bin/sqlite.ts shell    # the same for the sqlite3 shell
 
 export let VERSION = '3.54.1'
 
@@ -64,9 +71,27 @@ export let OPTIONS = [
   ...Deno.build.os == 'linux' ? ['-DHAVE_FDATASYNC=1'] : [],
 )
 
+export let SHELL = ['-DSQLITE_ENABLE_DBPAGE_VTAB']
+
 let mac = Deno.build.os == 'darwin'
 let LINK = mac ? ['-dynamiclib'] : ['-shared', '-Wl,-Bsymbolic']
-let FILE = mac ? 'libsqlite3.dylib' : 'libsqlite3.so'
+
+// Each build: the file it makes, the members of the tarball it compiles, the
+// compiler's arguments, and what names its place, which for the library
+// stays what it was before the shell was built here.
+type Build = { file: string; members: string[]; cc: string[]; how: string[] }
+let LIBRARY: Build = {
+  file: mac ? 'libsqlite3.dylib' : 'libsqlite3.so',
+  members: ['sqlite3.c'],
+  cc: ['-fPIC', ...LINK, 'sqlite3.c', ...OPTIONS, '-lm'],
+  how: [...OPTIONS, ...LINK],
+}
+let SHELL_BUILD: Build = {
+  file: 'sqlite3',
+  members: ['sqlite3.c', 'sqlite3.h', 'shell.c'],
+  cc: ['shell.c', 'sqlite3.c', ...OPTIONS, ...SHELL, '-lm', '-lpthread'],
+  how: ['shell', ...OPTIONS, ...SHELL],
+}
 
 let hex = async (bytes: Uint8Array<ArrayBuffer>) =>
   Array.from(
@@ -74,12 +99,13 @@ let hex = async (bytes: Uint8Array<ArrayBuffer>) =>
     (b) => b.toString(16).padStart(2, '0'),
   ).join('')
 
-/** Where this build lives: its version and a digest of how it is built, so
- * a change to either is a library of its own. */
-export let place = async (
+/** Where a build lives: its version and a digest of how it is built, so
+ * a change to either is a build of its own. */
+let place = async (
+  build: Build,
   cache = Deno.env.get('XDG_CACHE_HOME') ?? `${Deno.env.get('HOME')}/.cache`,
 ) => {
-  let how = new TextEncoder().encode([SHA256, ...OPTIONS, ...LINK].join(' '))
+  let how = new TextEncoder().encode([SHA256, ...build.how].join(' '))
   return `${cache}/yak/sqlite/${VERSION}-${(await hex(how)).slice(0, 12)}`
 }
 
@@ -112,42 +138,52 @@ let source = async () => {
   throw new Error(`no source gave SQLite ${VERSION}:\n${failed.join('\n')}`)
 }
 
-// Fetch, check, unpack the amalgamation alone, compile, and put the library
-// in place by a rename, so a run that builds beside another finds it whole.
-let build = async (dir: string) => {
+// Fetch, check, unpack the members it compiles, compile, and put the file in
+// place by a rename, so a run that builds beside another finds it whole.
+let make = async (build: Build, dir: string) => {
   let work = `${dir}.${Deno.pid}`
   await Deno.mkdir(work, { recursive: true })
   try {
     await Deno.writeFile(`${work}/source.tar.gz`, await source())
-    let member = `${TARBALL.replace('.tar.gz', '')}/sqlite3.c`
+    let top = TARBALL.replace('.tar.gz', '')
     await run(
       'tar',
-      ['-xzf', 'source.tar.gz', '--strip-components=1', member],
+      [
+        '-xzf',
+        'source.tar.gz',
+        '--strip-components=1',
+        ...build.members.map((m) => `${top}/${m}`),
+      ],
       work,
     )
-    await run(
-      'cc',
-      ['-O2', '-fPIC', ...LINK, '-o', FILE, 'sqlite3.c', ...OPTIONS, '-lm'],
-      work,
-    )
+    await run('cc', ['-O2', '-o', build.file, ...build.cc], work)
     await Deno.mkdir(dir, { recursive: true })
-    await Deno.rename(`${work}/${FILE}`, `${dir}/${FILE}`)
+    await Deno.rename(`${work}/${build.file}`, `${dir}/${build.file}`)
   } finally {
     await Deno.remove(work, { recursive: true }).catch(() => {})
   }
 }
 
-/** The pinned library's path, built first when this machine has none. */
-export let library = async (cache?: string): Promise<string> => {
-  let dir = await place(cache)
-  let path = `${dir}/${FILE}`
+// A build's path, made first when this machine has none.
+let built = async (build: Build, cache?: string): Promise<string> => {
+  let dir = await place(build, cache)
+  let path = `${dir}/${build.file}`
   if (await Deno.stat(path).then(() => false, () => true)) {
     console.error(
-      `building SQLite ${VERSION} once, into ${dir}: about a minute`,
+      `building SQLite ${VERSION}'s ${build.file} once, into ${dir}: about a minute`,
     )
-    await build(dir)
+    await make(build, dir)
   }
   return path
 }
 
-if (import.meta.main) console.log(await library())
+/** The pinned library's path, built first when this machine has none. */
+export let library = (cache?: string): Promise<string> => built(LIBRARY, cache)
+
+/** The pinned sqlite3 shell's path, built first when this machine has none. */
+export let shell = (cache?: string): Promise<string> =>
+  built(SHELL_BUILD, cache)
+
+if (import.meta.main) {
+  console.log(await (Deno.args[0] == 'shell' ? shell() : library()))
+}

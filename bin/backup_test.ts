@@ -80,7 +80,8 @@ exec "$@"
 let supported = Deno.build.os == 'linux' && (await new Deno.Command('bash', {
   args: [
     '-c',
-    "command -v sqlite3 zstd rclone awk flock >/dev/null && sqlite3 :memory: 'select pgno from sqlite_dbpage limit 0'",
+    // `command -v a b` succeeds when any one is found: ask for each.
+    'for c in sqlite3 zstd rclone awk flock; do command -v "$c" >/dev/null || exit 1; done',
   ],
 }).output()).success
 

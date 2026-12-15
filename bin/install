@@ -19,6 +19,7 @@ bin="${DENO_INSTALL_ROOT:-$HOME/.deno}/bin"
 git -C "$root" config core.hooksPath .githooks
 "$root/bin/workspace-dependencies"
 deno run -A "$root/bin/sqlite.ts" >/dev/null
+deno run -A "$root/bin/sqlite.ts" shell >/dev/null
 mkdir -p "$bin"
 # The copied config a `deno install -g` of this CLI left behind.
 rm -rf "$bin/.yak"

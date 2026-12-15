@@ -84,6 +84,12 @@ config="${here%/*}/deno.json"
 if [ -z "${YAK_BACKUP_BOUND:-}" ]; then
   exec deno run -A --config "$config" "$here/backup-run.ts" "$@"
 fi
+# Every sqlite3 here, bin/copy-db's too, is the repository's pinned shell
+# (bin/sqlite.ts), never the machine's: the page stream reads sqlite_dbpage,
+# which a package manager's build can leave out, as Homebrew's 3.55.0 did.
+sqlite=$(deno run -q -A --config "$config" "$here/sqlite.ts" shell) ||
+  die "could not build the pinned sqlite3 shell"
+PATH="${sqlite%/*}:$PATH"
 
 data="${YAK_DATA:-$HOME/.yak}"
 failed_copies="${YAK_BACKUP_TRASH_DIR:-$data/trash/backups}"
