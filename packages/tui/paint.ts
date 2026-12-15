@@ -38,11 +38,11 @@ import { scrollbar } from './scrollbar.ts'
  */
 
 import { safe as strip, safeHref } from '@yaks/text'
-import type { TElement, TNode } from '@yaks/dom'
-import { doc, touch, TText } from '@yaks/dom'
+import { doc, TElement, type TNode, touch, TText } from '@yaks/dom'
 import { table } from './table.ts'
 import { type Track, tracks } from './grid.ts'
 import { graphics } from './graphics.ts'
+import { contentsHidden } from '@yaks/ui/container'
 import type { Sheet, Style } from '@yaks/ui/sheet'
 import { base, compose } from './theme.ts'
 import type { ImageSource } from './Image.ts'
@@ -218,10 +218,10 @@ let shut = (el: TElement) => {
     el.localName != 'summary'
 }
 
-// Whether an element shows; one its sheet hides, or a closed `details`, is
-// noted as hidden.
-let shows = (el: TElement, o: Style, c: Ctx) => {
-  let hid = o.hidden || shut(el)
+// Record hidden elements so they leave the paint and the focus order.
+let shows = (el: TElement, c: Ctx, o?: Style) => {
+  let hid = o?.hidden || el.hasAttribute('hidden') || shut(el) ||
+    contentsHidden(el)
   if (hid) c.hidden?.add(el)
   return !hid
 }
@@ -238,9 +238,9 @@ let inline = (n: TNode, st: Style, c: Ctx): Seg[] => {
     return text ? [{ text, style: st, owner: n.parentNode ?? undefined }] : []
   }
   let el = n as TElement
-  if (el.localName == 'br') return [{ text: '\n', style: st, owner: el }]
   let o = own(el, c.sheet)
-  if (!shows(el, o, c)) return []
+  if (!shows(el, c, o)) return []
+  if (el.localName == 'br') return [{ text: '\n', style: st, owner: el }]
   let s = inherit(st, o)
   if (o.glyph) return [{ text: o.glyph, style: s, owner: el }]
   let typed = el.attr('data-caret') != null && el.isContentEditable
@@ -280,7 +280,7 @@ let field = (el: TElement, s: Style, c: Ctx): Seg[] => {
     text ? [{ text, style, owner: el }] : []
   let mark = MARKS[type]
   if (mark) return seg(mark[el.attr('checked') == null ? 0 : 1], s)
-  if (!shows(el, { hidden: type == 'hidden' }, c)) return []
+  if (!shows(el, c, { hidden: type == 'hidden' })) return []
   let value = safe(
     el.isContentEditable ? el.textContent : el.attr('value') ?? '',
   )
@@ -325,6 +325,9 @@ let chosen = (el: TElement): string => {
 let kids = (el: TElement) =>
   el.childNodes.filter((n) => !(n instanceof TText)) as TElement[]
 
+let visible = (el: TElement, c: Ctx) =>
+  kids(el).filter((k) => shows(k, c, own(k, c.sheet)))
+
 let num = (el: TElement, k: string) => {
   let v = el.attr(k)
   return v == null || v === '' ? null : +v
@@ -349,8 +352,6 @@ let flow = (
   c: Ctx,
   o = own(el, c.sheet),
 ): Line[] => {
-  let wrapper = kids(el).length == 1 &&
-    !el.childNodes.some((n) => runs(n, c.sheet))
   let lines: Line[] = []
   let cur: Seg[] = []
   let flush = () => {
@@ -358,7 +359,7 @@ let flow = (
     cur = []
   }
   if (el.localName == 'tr') {
-    for (let [i, cell] of kids(el).entries()) {
+    for (let [i, cell] of visible(el, c).entries()) {
       if (i) cur.push({ text: ' | ', style: s })
       cur.push(...inline(cell, s, c))
     }
@@ -369,7 +370,7 @@ let flow = (
   if (el.localName == 'dl') {
     // A term and the description after it share a line, `term: description`,
     // as @yaks/text prints them.
-    for (let k of kids(el)) {
+    for (let k of visible(el, c)) {
       if (k.localName == 'dd' && cur.length) {
         cur.push({ text: ' ', style: s }, ...inline(k, s, c))
         flush()
@@ -413,7 +414,11 @@ let flow = (
   let previousParagraph = false
   let spaced = (c.spaced || o.spaced) &&
     !el.className.split(/\s+/).includes('Md_Code')
-  for (let n of el.childNodes) {
+  let children = el.childNodes.filter((n) =>
+    !(n instanceof TElement) || shows(n, c)
+  )
+  let wrapper = children.length == 1 && !runs(children[0], c.sheet)
+  for (let n of children) {
     // White space opening a line says nothing, as a browser collapses it: the
     // space a tree puts between two blocks for a plain-text reader is no line.
     if (n instanceof TText && !cur.length && !n.data.trim()) continue
@@ -448,7 +453,7 @@ let flow = (
 
 // Stack element children; `grow` children share whatever rows are left.
 let col = (el: TElement, s: Style, w: number, h: number | null, c: Ctx) => {
-  let all = kids(el)
+  let all = visible(el, c)
   let fixed = new Map<TElement, Line[]>()
   for (let k of all) {
     if (!grows(k, c.sheet)) fixed.set(k, lay(k, s, w, null, c))
@@ -483,7 +488,7 @@ let col = (el: TElement, s: Style, w: number, h: number | null, c: Ctx) => {
 // Under a grid, the grid's columns say how wide each is instead (`cells`).
 let row = (el: TElement, s: Style, w: number, h: number | null, c: Ctx) => {
   if (c.columns) return cells(el, s, w, h, c)
-  let all = kids(el).filter((k) => shows(k, own(k, c.sheet), c))
+  let all = visible(el, c)
   let fixed = all.map((k) => wide(k, c.sheet))
   let spare = w - fixed.reduce((n: number, v) => n + (v ?? 0), 0)
   let growers = fixed.filter((v) => v == null).length
@@ -514,13 +519,13 @@ let MEASURE = 1000
 
 // The rows under a grid, through whatever holds them (a head, a body), but
 // not into a row, or a grid of its own.
-let rowsUnder = (el: TElement, sheet: Sheet): TElement[] =>
-  kids(el).flatMap((k) =>
-    k.attr('row') != null || own(k, sheet).row
+let rowsUnder = (el: TElement, c: Ctx): TElement[] =>
+  visible(el, c).flatMap((k) =>
+    k.attr('row') != null || own(k, c.sheet).row
       ? [k]
-      : own(k, sheet).grid
+      : own(k, c.sheet).grid
       ? []
-      : rowsUnder(k, sheet)
+      : rowsUnder(k, c)
   )
 
 // Lay a grid out: measure every row's cells, column by column, give each
@@ -529,8 +534,8 @@ let rowsUnder = (el: TElement, sheet: Sheet): TElement[] =>
 let grid = (el: TElement, s: Style, w: number, h: number | null, c: Ctx) => {
   let free = { ...c, columns: undefined }
   let cols: Track[] = []
-  for (let r of rowsUnder(el, c.sheet)) {
-    kids(r).forEach((k, i) => {
+  for (let r of rowsUnder(el, c)) {
+    visible(r, c).forEach((k, i) => {
       let t = cols[i] ??= { content: 0 }
       let lines = layout(k, s, MEASURE, null, free)
       t.content = Math.max(
@@ -550,7 +555,7 @@ let grid = (el: TElement, s: Style, w: number, h: number | null, c: Ctx) => {
 let cells = (el: TElement, s: Style, w: number, h: number | null, c: Ctx) => {
   let widths = c.columns!
   let free = { ...c, columns: undefined }
-  let all = kids(el)
+  let all = visible(el, c)
   let laid = all.map((k, i) => owned(k, layout(k, s, widths[i] ?? 0, h, free)))
   let rows = h ?? Math.max(0, ...laid.map((l) => l.length))
   let gap: Seg = { text: ' '.repeat(GAP), style: s, decorative: true }
@@ -786,7 +791,7 @@ export let lay = (
   c: Ctx,
 ): Line[] => {
   let o = own(el, c.sheet)
-  if (!shows(el, o, c)) return []
+  if (!shows(el, c, o)) return []
   let boxed = viewports.has(el) || el.attr('scroll') != null ||
     num(el, 'width') != null || o.width != null ||
     el.attr('grow') != null || o.grow

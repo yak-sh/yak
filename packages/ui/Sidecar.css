@@ -54,9 +54,6 @@
   display: grid;
   width: min(24rem, 100vw - 2 * var(--sidecar-edge));
 }
-.Sidecar_Panes:not(:has(> .Sidecar_Pane:not([hidden]))) {
-  display: none;
-}
 .Sidecar_Pane {
   grid-area: 1 / 1;
   align-self: end;
@@ -148,10 +145,6 @@
   display: grid;
   justify-items: end;
 }
-.Sidecar_Toasts:empty {
-  display: none;
-}
-
 /* ---- The bar: the yak at the head of the pill ----------------------------
    One raised pill, the yak first and the tabs after it. Tucked, the tabs
    fold away and the pill closes round the yak into a circle: each tab

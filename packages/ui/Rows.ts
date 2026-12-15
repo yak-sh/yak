@@ -8,6 +8,8 @@
  * is kept but no longer live (archived), muted, its links too. `Rows-held`
  * holds its place, as tall as a handful of rows, before its rows arrive, so
  * what loads into it moves nothing after it.
+ * A list with no rows shows its `empty` content, if supplied. Otherwise it
+ * takes no space, except when `held` reserves it for rows still loading.
  *
  * `Rows-ordered` is a list put in order by dragging its rows: a row that can
  * be picked up says so under the pointer, and the row a dragged one would
@@ -30,7 +32,8 @@
 
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
-import { block, type Part } from './el.ts'
+import { withContents } from './container.ts'
+import { block, type Part, type Props } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Dot } from './Dot.ts'
 import { Tile } from './Tile.ts'
@@ -43,6 +46,30 @@ import { Menu } from './Menu.ts'
 import lock from 'lucide/dist/esm/icons/lock.mjs'
 // @ts-types="./lucide.d.ts"
 import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
+
+let parts = block(
+  'div',
+  'Rows',
+  {
+    Item: 'div',
+    More: 'div',
+    Note: 'p',
+    Kind: 'div',
+    Link: 'div',
+    Line: 'div',
+    Toggle: 'button',
+    Detail: 'div',
+    Main: 'div',
+    Name: 'strong',
+    Meta: 'span',
+    Actions: 'div',
+    Mark: 'img',
+    Open: 'a',
+    Form: 'form',
+  },
+)
+
+let list = withContents(parts)
 
 /** A list of rows. */
 export let Rows:
@@ -64,26 +91,13 @@ export let Rows:
     | 'Open'
     | 'Form',
     Part
-  > = block(
-    'div',
-    'Rows',
-    {
-      Item: 'div',
-      More: 'div',
-      Note: 'p',
-      Kind: 'div',
-      Link: 'div',
-      Line: 'div',
-      Toggle: 'button',
-      Detail: 'div',
-      Main: 'div',
-      Name: 'strong',
-      Meta: 'span',
-      Actions: 'div',
-      Mark: 'img',
-      Open: 'a',
-      Form: 'form',
-    },
+  > = Object.assign(
+    (props: Props) =>
+      h(list, {
+        empty: [props.mod].flat().includes('held') || undefined,
+        ...props,
+      }),
+    parts,
   )
 
 /** What it is, in a line. */
@@ -239,6 +253,17 @@ export let specimens = (): Specimen[] => [
       row('T-2', 'second'),
       h(More, {}, '48 more'),
     ),
+  ],
+  [
+    'Rows, empty',
+    h(Rows, {
+      as: 'ul',
+      empty: h(
+        Rows.Note,
+        null,
+        'No invoices. Create an invoice to see it here.',
+      ),
+    }),
   ],
   [
     'Rows, Item, Main, Name, Meta, Actions',

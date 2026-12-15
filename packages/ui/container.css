@@ -1,0 +1,11 @@
+/* Container bodies, aside from their own heading and empty state. An inner
+   container contributes its body or empty state. A hidden subtree contributes
+   neither. Keep the nodes mounted so the browser can reveal them on insertion. */
+[data-yak-container][hidden],
+:where([data-yak-container]):not([data-yak-container="present"]):not(:has(> [data-yak-empty]:not([hidden]), > :not([hidden], [data-yak-heading], script, style, template, [data-yak-container]:not([data-yak-container="present"])), > [data-yak-container] :not([hidden], [hidden] *, [data-yak-heading], [data-yak-heading] *, [data-yak-empty] *, script, style, template, [data-yak-container]:not([data-yak-container="present"])))) {
+  display: none !important;
+}
+
+:where([data-yak-container]):is([data-yak-container="present"], :has(> :not([hidden], [data-yak-heading], [data-yak-empty], script, style, template, [data-yak-container]:not([data-yak-container="present"])), > [data-yak-container] :not([hidden], [hidden] *, [data-yak-heading], [data-yak-heading] *, [data-yak-empty] *, script, style, template, [data-yak-container]:not([data-yak-container="present"])))) > [data-yak-empty] {
+  display: none !important;
+}

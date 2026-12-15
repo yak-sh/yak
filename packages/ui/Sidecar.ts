@@ -27,6 +27,7 @@
 import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { block, type Part } from './el.ts'
+import { withContents } from './container.ts'
 import { Badge } from './Badge.ts'
 import { Button } from './Button.ts'
 import { Dock } from './Dock.ts'
@@ -41,6 +42,25 @@ import listChecks from 'lucide/dist/esm/icons/list-checks.mjs'
 import pencil from 'lucide/dist/esm/icons/pencil.mjs'
 // @ts-types="./lucide.d.ts"
 import message from 'lucide/dist/esm/icons/message-circle.mjs'
+
+let Base = block('div', 'Sidecar', {
+  Panes: 'div',
+  Pane: tagged(Surface.Raised, 'section'),
+  Toasts: 'div',
+  Bar: Surface.Raised,
+  Pill: 'div',
+  Capsule: 'span',
+  Item: 'button',
+  Face: 'span',
+  Faces: 'span',
+  Of: 'span',
+  Unread: Dot,
+  Tip: 'span',
+  Edit: 'div',
+  Words: 'span',
+  Yak: 'button',
+  Mark: 'img',
+})
 
 /** The side-car, its pill of tabs, the yak beside it and the panes they
  * open. */
@@ -64,23 +84,10 @@ export let Sidecar:
     | 'Yak'
     | 'Mark',
     Part
-  > = block('div', 'Sidecar', {
-    Panes: 'div',
-    Pane: tagged(Surface.Raised, 'section'),
-    Toasts: 'div',
-    Bar: Surface.Raised,
-    Pill: 'div',
-    Capsule: 'span',
-    Item: 'button',
-    Face: 'span',
-    Faces: 'span',
-    Of: 'span',
-    Unread: Dot,
-    Tip: 'span',
-    Edit: 'div',
-    Words: 'span',
-    Yak: 'button',
-    Mark: 'img',
+  > = Object.assign(Base, {
+    Panes: withContents(Base.Panes),
+    Pane: withContents(Base.Pane),
+    Toasts: withContents(Base.Toasts),
   })
 
 /** What it is, in a line. */
@@ -194,12 +201,16 @@ let TABS: Tab[] = [
   },
 ]
 
+let paneWords = (words: string) =>
+  h('p', { style: { margin: 0, padding: '1rem' } }, words)
+
 let drawn = (
-  { open, tucked, editing, toast }: {
+  { open, tucked, editing, toast, empty }: {
     open?: string
     tucked?: boolean
     editing?: boolean
     toast?: boolean
+    empty?: string
   },
 ) =>
   h(
@@ -210,28 +221,27 @@ let drawn = (
       'data-tucked': tucked ? '' : undefined,
       'data-editing': editing ? '' : undefined,
     },
-    open
-      ? h(
-        Sidecar.Panes,
-        null,
-        h(
-          Sidecar.Pane,
-          { id: pane(open), mod: 'tall', 'data-pane': open, role: 'tabpanel' },
-          h(
-            'p',
-            { style: { margin: 0, padding: '1rem' } },
-            'What the tab opens',
-          ),
-        ),
-      )
-      : null,
-    toast
-      ? h(
-        Sidecar.Toasts,
-        null,
+    h(
+      Sidecar.Panes,
+      null,
+      open && h(
+        Sidecar.Pane,
+        {
+          id: pane(open),
+          mod: 'tall',
+          'data-pane': open,
+          role: 'tabpanel',
+          empty: empty && paneWords(empty),
+        },
+        empty ? null : paneWords('What the tab opens'),
+      ),
+    ),
+    h(
+      Sidecar.Toasts,
+      null,
+      toast &&
         h(Dock.Toast, { type: 'button' }, h('b', null, 'Ada'), ': Lunch?'),
-      )
-      : null,
+    ),
     h(
       Sidecar.Bar,
       null,
@@ -257,6 +267,10 @@ export let specimens = (): Specimen[] => [
   ['Sidecar', drawn({})],
   ['Sidecar, tucked', drawn({ tucked: true })],
   ['Sidecar, a pane open', drawn({ open: 'friends' })],
+  [
+    'Sidecar, an empty pane',
+    drawn({ open: 'friends', empty: 'No friends yet.' }),
+  ],
   ['Sidecar, editing', drawn({ editing: true })],
   ['Sidecar, a toast over the tabs', drawn({ toast: true })],
 ]

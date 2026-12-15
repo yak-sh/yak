@@ -268,9 +268,13 @@ export type PartProps = Omit<Said, 'notes'> & {
  * press and the notes left under it. */
 export let Part = (p: PartProps): JSX.Element => {
   let said = refusal(p.io, key(p.eid, p.heading))
+  let control = NoteButton(p)
   return h(
     Section,
-    { 'data-section': p.heading },
+    {
+      'data-section': p.heading,
+      empty: !!(p.note || said || p.act || control),
+    },
     h(
       Section.Title,
       {},
@@ -279,7 +283,7 @@ export let Part = (p: PartProps): JSX.Element => {
       p.note ? h(Section.Note, {}, p.note) : null,
       said ? h(Section.Note, { mod: 'refused' }, said) : null,
       p.act,
-      h(NoteButton, p),
+      control,
     ),
     p.sub ? h(Section.Sub, {}, p.sub) : null,
     h(Said, { ...p, notes: p.notes?.get(p.heading) }),

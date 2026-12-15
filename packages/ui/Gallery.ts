@@ -7,12 +7,14 @@
  * shows asks and growing to fill the line; `even` gives each figure a like
  * share of the line, at least 16rem, whatever it shows. A terminal stacks
  * them, each caption over its stage, the stage indented under it.
+ * A gallery with no figures can show `empty` content.
  *
  * @module
  */
 
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
+import { withContents } from './container.ts'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
@@ -20,15 +22,14 @@ import { Chip } from './Chip.ts'
 import { Dot } from './Dot.ts'
 
 /** A gallery. */
-export let Gallery: Part & Record<'Figure' | 'Caption' | 'Stage', Part> = block(
-  'div',
-  'Gallery',
-  {
-    Figure: 'figure',
-    Caption: 'figcaption',
-    Stage: 'div',
-  },
-)
+export let Gallery: Part & Record<'Figure' | 'Caption' | 'Stage', Part> =
+  withContents(
+    block('div', 'Gallery', {
+      Figure: 'figure',
+      Caption: 'figcaption',
+      Stage: 'div',
+    }),
+  )
 
 /** What it is, in a line. */
 export let description =

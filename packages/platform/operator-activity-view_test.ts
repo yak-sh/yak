@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
 import { equal, test } from '@yaks/testing'
+import { contentsHidden } from '@yaks/ui/container'
 import { ActivityLists } from './operator-activity-view.ts'
 import type { ActivityItem } from './operator-activity.ts'
 
@@ -30,6 +31,11 @@ let answer: ActivityItem = {
 
 test('an Activity row says what it found in a line, how it stands and when, and opens to its report drawn', () => {
   let page = drawn(answer)
+  equal(
+    [...page.querySelectorAll('.Card')].filter((card) => !contentsHidden(card))
+      .map((card) => card.querySelector('.Card_Title')?.textContent),
+    ['Activity'],
+  )
   let line = page.querySelector('.More_Summary')!
   equal(
     line.querySelector('.Rows_Name')!.textContent,

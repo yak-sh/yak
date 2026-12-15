@@ -4,30 +4,37 @@
  * whatever the caller shows of it (a `Gallery`, say). There is room between
  * entries, and more between groups. An entry or a group given an `id` is a
  * place a link can jump to; the entry jumped to lights its title.
+ * A catalog with no groups can show `empty` content.
  *
  * @module
  */
 
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
+import { withContents, withHeading } from './container.ts'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Chip } from './Chip.ts'
 
+let parts = block('div', 'Catalog', {
+  Group: 'section',
+  Heading: 'h2',
+  Entry: 'section',
+  Title: 'h3',
+  Sub: 'p',
+})
+
 /** A catalog. */
 export let Catalog:
   & Part
-  & Record<'Group' | 'Heading' | 'Entry' | 'Title' | 'Sub', Part> = block(
-    'div',
-    'Catalog',
-    {
-      Group: 'section',
-      Heading: 'h2',
-      Entry: 'section',
-      Title: 'h3',
-      Sub: 'p',
-    },
-  )
+  & Record<'Group' | 'Heading' | 'Entry' | 'Title' | 'Sub', Part> = Object
+    .assign(
+      withContents(parts),
+      {
+        Group: withContents(parts.Group),
+        Heading: withHeading(parts.Heading),
+      },
+    )
 
 /** What it is, in a line. */
 export let description =

@@ -365,13 +365,14 @@ let read = async (sheet: Stylesheet) => {
 /** What every theme derives the same way, dressed after the theme whatever
  * the parts: the half gap, the faint wash, the touch floor, the type scale. */
 let DERIVED = here('./derived.css')
+let CONTAINER = here('./container.css')
 
 // Each sheet a browser gets, by what it dresses: `theme` first (the theme,
 // and what every theme derives), then one rendering per part, the skin's
 // where it replaces one, the kit's otherwise, and whatever the skin lays over
 // it.
 let dressing = (c: Composition): [string, Stylesheet[]][] => [
-  ['theme', [c.theme.css, DERIVED]],
+  ['theme', [c.theme.css, DERIVED, CONTAINER]],
   ...pieces(c).map(({ name, part, skin }): [string, Stylesheet[]] => {
     let { css = part.css, over = [] } = skin ?? {}
     return [name, [css, ...[over].flat()]]

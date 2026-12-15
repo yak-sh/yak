@@ -2,7 +2,7 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { createElement as h, type ReactNode as ComponentChild } from 'react'
 import { useState } from 'react'
-import { Button, Card, Check, Field } from '@yaks/ui/parts'
+import { Button, Card, Check, Field, Rows, Stack } from '@yaks/ui/parts'
 import { kit } from '@yaks/ui'
 import {
   type Box,
@@ -59,6 +59,24 @@ test('a part paints as a box of words, its look from its tag and classes', async
   })
   assertEquals((card.children[1] as Text).style, { color: 'grey' })
   free()
+})
+
+test('empty containers disappear through the stack and native paints the applicable fallback', async () => {
+  let section = (title: string) =>
+    h(Card.Head, null, h(Card.Title, null, title))
+  let fallback = h('p', null, 'No tasks')
+  let { now, free } = await painted(h(
+    'main',
+    null,
+    h(Stack, null, h(Card, null, section('Helpers'), h(Rows, null))),
+    h(Card, { empty: fallback }, section('Tasks')),
+    h(Card, { empty: fallback }, section('Saved'), h('p', null, 'First task')),
+  ))
+  try {
+    assertEquals(words(now()), 'Tasks|No tasks|Saved|First task')
+  } finally {
+    free()
+  }
 })
 
 test('a new look repaints a draft in place and stays on its next edit', async () => {

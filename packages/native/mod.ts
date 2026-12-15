@@ -17,12 +17,13 @@
 
 import { Component, createElement as h, type ReactNode } from 'react'
 import { draw } from '@yaks/react/draw'
+import { contentsHidden } from '@yaks/ui/container'
 import {
   dispatch,
   install,
   onNavigate,
   onPaint,
-  type TElement,
+  TElement,
   type TNode,
   TText,
 } from '@yaks/dom'
@@ -208,6 +209,8 @@ let keyOf = (n: TNode) => {
 let elements = (n: TElement) =>
   n.childNodes.filter((c): c is TElement => !(c instanceof TText))
 
+let hidden = (el: TElement) => el.hasAttribute('hidden') || contentsHidden(el)
+
 let styleOf = (el: TElement, look: Look): Style =>
   Object.assign(
     {},
@@ -256,12 +259,14 @@ let worded = (el: TElement): boolean =>
   )
 
 let runs = (el: TElement, look: Look): Run[] =>
-  el.childNodes.map((c) =>
+  el.childNodes.flatMap<Run>((c) =>
     c instanceof TText
-      ? c.data
-      : (c as TElement).localName == 'br'
-      ? '\n'
-      : text(c as TElement, look, {})
+      ? [c.data]
+      : !(c instanceof TElement) || hidden(c)
+      ? []
+      : c.localName == 'br'
+      ? ['\n']
+      : [text(c, look, {})]
   )
 
 let text = (el: TElement, look: Look, around: Style): Text => ({
@@ -431,7 +436,7 @@ export let paint = (
 ): Node | null => {
   // A popover is closed until a press opens it, which a paint never is.
   if (
-    UNSEEN.has(el.localName) || el.hasAttribute('hidden') ||
+    UNSEEN.has(el.localName) || hidden(el) ||
     el.hasAttribute('popover')
   ) return null
   if (WEB.has(el.localName)) {

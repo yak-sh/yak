@@ -22,8 +22,7 @@ export let description = 'A heading over a run of cards that belong together.'
 /** A muted line of its own. */
 export let sheet = (c: Colors): Sheet => ({ Group: { fg: c.muted } })
 
-let card = (title: string) =>
-  h(Card, {}, h(Card.Head, {}, h(Card.Title, {}, title)))
+let card = (title: string) => h(Card, { title, empty: true })
 
 /** A heading over the two cards it names. */
 export let specimens = (): Specimen[] => [

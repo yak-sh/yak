@@ -2394,8 +2394,7 @@ let chatParts = async (
   let place = 'operator:' + (talked.begun || open)
   let reach = !talked.helper && !!beside.ways
   let happening = talked.aside ?? { turn: null, helpers: [] }
-  let work = talked.activity &&
-      (talked.activity.watching.length || talked.activity.activity.length)
+  let work = talked.activity
     ? h(ActivityLists, { data: talked.activity, space: space.slug })
     : null
   let agents = boxed && who.person && !who.visit && !talked.helper
@@ -3487,12 +3486,7 @@ let working = () => talk.working()
 let happening = ${script(now)}
 let aside = () => document.querySelector('[data-aside]')
 let shown = () => {
-  let a = aside()
-  if (!a) return
-  let helping = !!a.querySelector('[data-helping]').children.length
-  a.querySelector('[data-helpers]').hidden = !helping
-  let reach = !!a.querySelector('[data-reach]')
-  a.hidden = !helping && !reach && !happening.self
+  if (!aside()) return
   for (let glance of document.querySelectorAll('[data-glance]')) {
     let next = glanceDrawn(document, happening)
     glance.replaceWith(next)

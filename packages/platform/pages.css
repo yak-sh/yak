@@ -418,7 +418,8 @@
     align-items: center;
     gap: var(--half-gap);
   }
-  .Frame:not(:has(.Frame_AsideBody > :not([hidden]))) :is(.Frame_Aside, .Frame_AsideTools, .Frame_Grip) {
+  /* The tools sit in the toolbar, away from the aside whose contents they open. */
+  .Frame:not(:has(.Frame_AsideBody :not([hidden], .Frame_AsideBody [hidden] *, [data-yak-heading], [data-yak-heading] *, [data-yak-empty] *, script, style, template, [data-yak-container]:not([data-yak-container="present"])))) .Frame_AsideTools {
     display: none;
   }
   /* Beside the Operator's conversation, which keeps its reading width, the

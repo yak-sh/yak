@@ -99,6 +99,14 @@ moves onto it in the same change. packages/kernel/Comments.tsx is one that made
 the trip: its composer is the kit's `Composer` holding a `Field`, its words are
 @yaks/draft drafts, and it lives with the comments it draws.
 
+## Empty containers
+
+Use the kit's composed containers for sections of content that can be empty.
+Pass the body and give `empty` when the container should show an empty state.
+Header titles and actions describe the body. An empty body can collapse the
+container and the enclosing container with it. See Jeff's wording under
+Composed UI containers in M-39550.
+
 ## Error messages
 
 Use `ErrorNotice` from `@yaks/ui/parts` for a page failure. Put the same notice

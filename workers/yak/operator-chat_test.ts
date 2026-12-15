@@ -28,6 +28,7 @@ import { rootOf } from '@yaks/platform/operator-root'
 import { CONVERSATION } from '@yaks/platform/talk-views'
 import { asideDrawn } from '@yaks/platform/operator-rows'
 import { countAcross } from '@yaks/platform/side-browser'
+import { contentsHidden, withinHiddenContents } from '@yaks/ui/container'
 import { vapidKey } from '@yaks/push'
 import { toolEid } from '@yaks/tools/result'
 import { type Comp, identityEid } from '@yaks/graph'
@@ -484,12 +485,11 @@ test('the page lists every way to reach the Operator below its helpers, each one
     section.querySelector('#reach')?.textContent,
     `Contact ${space.operator}`,
   )
-  // Below the helpers, shown with none running, and not in the side.
-  assertEquals(
-    section.previousElementSibling?.hasAttribute('data-helpers'),
-    true,
-  )
-  assertEquals(section.closest('[data-aside]')?.hasAttribute('hidden'), false)
+  // Contact remains visible when there are no helpers to list.
+  let helpers = section.previousElementSibling!
+  assert(helpers.hasAttribute('data-helpers'))
+  assert(contentsHidden(helpers))
+  assert(!contentsHidden(section.closest('[data-aside]')!))
   assertEquals(
     document.querySelector('.Sidebar [data-reach], #side-reach'),
     null,
@@ -545,7 +545,7 @@ test('the Operator’s opening frame draws the pane its page keeps, and the page
     let body = document.querySelector('#aside .Frame_AsideBody')!
     return [
       ...[...body.querySelectorAll(':scope > *, :scope > * > *')]
-        .filter((el) => !el.closest('[hidden]'))
+        .filter((el) => !el.closest('[hidden]') && !withinHiddenContents(el))
         .map((el) => el.getAttribute('class') ?? el.localName),
       ...[...document.querySelectorAll('#ask .Composer_Tools > *')]
         .filter((el) => !el.hasAttribute('hidden'))
@@ -1157,6 +1157,7 @@ test('a helper’s page is zoomed in: one line in the bar, the way back out, its
     },
   )
   let fold = listed.querySelector('[data-helping] [data-fold]')!
+  assert(!contentsHidden(listed.querySelector('[data-helpers]')!))
   assertEquals(fold.hasAttribute('open'), false)
   assertEquals(
     fold.querySelector('[data-runs]')?.textContent,

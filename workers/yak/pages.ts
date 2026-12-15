@@ -1187,49 +1187,46 @@ export let pairing = (
       ),
       send('Pair this screen'),
     ),
-    at.screens.length
-      ? h(
-        Card,
-        null,
-        heading('Your screens'),
-        h(
-          Rows,
-          { as: 'ul' },
-          at.screens.map((s) =>
+    h(
+      Card,
+      { title: 'Your screens' },
+      h(
+        Rows,
+        { as: 'ul' },
+        at.screens.map((s) =>
+          h(
+            Rows.Item,
+            { as: 'li' },
             h(
-              Rows.Item,
-              { as: 'li' },
+              Rows.Main,
+              null,
+              h(Rows.Name, null, 'Screen'),
               h(
-                Rows.Main,
+                Rows.Meta,
                 null,
-                h(Rows.Name, null, 'Screen'),
-                h(
-                  Rows.Meta,
-                  null,
-                  s.at
-                    ? ['Paired ', h(Time, { at: s.paired })]
-                    : 'Waiting for the paired screen to show the draft',
-                ),
+                s.at
+                  ? ['Paired ', h(Time, { at: s.paired })]
+                  : 'Waiting for the paired screen to show the draft',
               ),
+            ),
+            h(
+              Rows.Actions,
+              null,
               h(
-                Rows.Actions,
-                null,
-                h(
-                  Form,
-                  {
-                    className: 'Rows_Form',
-                    method: 'post',
-                    action: '/tv/unpair',
-                  },
-                  held('screen', s.eid),
-                  h(Button, { type: 'submit' }, 'Unpair'),
-                ),
+                Form,
+                {
+                  className: 'Rows_Form',
+                  method: 'post',
+                  action: '/tv/unpair',
+                },
+                held('screen', s.eid),
+                h(Button, { type: 'submit' }, 'Unpair'),
               ),
-            )
-          ),
+            ),
+          )
         ),
-      )
-      : null,
+      ),
+    ),
     home(env),
   )
 

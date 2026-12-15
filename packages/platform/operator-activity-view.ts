@@ -72,14 +72,13 @@ let Row = ({ row, space }: { row: ActivityItem; space: string }) => {
 let list = (title: string, rows: ActivityItem[], space: string) =>
   h(
     Card,
-    { as: 'section', key: title },
-    h(Card.Head, null, h(Card.Title, null, title)),
+    { as: 'section', key: title, title },
     h(Rows, null, rows.map((row) => h(Row, { row, space, key: row.id }))),
   )
 
 export let ActivityLists = (
   { data, space }: { data: Activity; space: string },
 ) => [
-  data.watching.length ? list('Watching', data.watching, space) : null,
-  data.activity.length ? list('Activity', data.activity, space) : null,
+  list('Watching', data.watching, space),
+  list('Activity', data.activity, space),
 ]

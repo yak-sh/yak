@@ -68,15 +68,13 @@ let open = (agent: Agent) => {
 let listed = (agents: Agent[], pressed: Pressed) =>
   h(
     Card,
-    { hidden: !agents.length && !pressed.said },
-    heading('Connected agents'),
+    { title: 'Connected agents' },
     h(
       Rows,
       {
         as: 'ul',
         className: 'Agents',
         'aria-label': 'Connected agents',
-        hidden: !agents.length,
       },
       agents.map((agent) =>
         h(

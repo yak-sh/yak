@@ -15,7 +15,15 @@
 // it, the aside on its own page, and the admin's list of the Operator's work.
 import { createElement as h, type ReactNode as Node } from 'react'
 import { MarkdownInline } from '@yaks/markdown'
-import { Card, Dot, More, Popover, Rows } from '@yaks/ui/parts'
+import {
+  Card,
+  Dot,
+  el,
+  More,
+  Popover,
+  Rows,
+  withContents,
+} from '@yaks/ui/parts'
 import { going, Mark, type Standing, tone, word } from './work-standing.ts'
 import type { Doing } from './mascot.ts'
 
@@ -248,6 +256,8 @@ export let Glance = ({ aside }: { aside: Aside }) => {
   )
 }
 
+let AsideBody = withContents(el('div', 'Talk_Aside'))
+
 /** The aside: on a helper's page the helper's own row (`self`), which says
  * how it stands, when it began or ended, what it came to and its model;
  * then Helpers once a helper was started, and below them `reach`, the ways
@@ -258,13 +268,11 @@ export let Aside = (
   { aside, now, reach }: { aside: Aside; now: number; reach?: Node },
 ) =>
   h(
-    'div',
+    AsideBody,
     {
-      className: 'Talk_Aside',
       id: 'aside-now',
       'data-aside': '',
       'aria-label': 'What is happening now',
-      hidden: !aside.helpers.length && !aside.self && !reach,
     },
     aside.self
       ? h(
@@ -275,11 +283,7 @@ export let Aside = (
       : null,
     h(
       Card,
-      {
-        hidden: !aside.helpers.length,
-        'data-helpers': '',
-      },
-      h(Card.Head, null, h(Card.Title, null, 'Helpers')),
+      { title: 'Helpers', 'data-helpers': '' },
       h(
         Rows,
         { 'data-helping': '' },

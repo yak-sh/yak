@@ -12,23 +12,36 @@
  */
 
 import type { Sheet } from './sheet.ts'
-import { createElement as h } from 'react'
+import { createElement as h, type ReactNode } from 'react'
 import { block, type Part } from './el.ts'
+import { withContents, withHeading } from './container.ts'
 import type { Colors, Specimen } from './theme.ts'
 
-/** A section. */
-export let Section:
-  & Part
-  & Record<'Title' | 'Count' | 'Note' | 'Sub', Part> = block(
-    'section',
-    'Section',
-    {
-      Title: 'h2',
-      Count: 'span',
-      Note: 'span',
-      Sub: 'p',
-    },
+type SectionParts = Part & Record<'Title' | 'Count' | 'Note' | 'Sub', Part>
+
+let Parts: SectionParts = block(
+  'section',
+  'Section',
+  {
+    Title: 'h2',
+    Count: 'span',
+    Note: 'span',
+    Sub: 'p',
+  },
+)
+Parts.Title = withHeading(Parts.Title)
+
+let Body = withContents(Parts)
+let Titled: Part = ({ title, actions, children, ...props }) =>
+  title == null && actions == null ? h(Body, { ...props, children }) : h(
+    Body,
+    props,
+    h(Parts.Title, null, title as ReactNode, actions as ReactNode),
+    children,
   )
+
+/** A section with an optional title, actions, and empty state. */
+export let Section: SectionParts = Object.assign(Titled, Parts)
 
 /** What it is, in a line. */
 export let description =
@@ -79,7 +92,7 @@ export let specimens = (): Specimen[] => [
     'Section, Title, Note-refused',
     h(
       Section,
-      {},
+      { empty: true },
       h(Title, {}, 'Links', h(Note, { mod: 'refused' }, "no entity 'T-0'")),
     ),
   ],

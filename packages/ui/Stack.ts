@@ -6,10 +6,11 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { Card } from './Card.ts'
 import { el, type Part } from './el.ts'
+import { withContents } from './container.ts'
 import type { Specimen } from './theme.ts'
 
 /** A vertical layout for page sections. */
-export let Stack: Part = el('div', 'Stack')
+export let Stack: Part = withContents(el('div', 'Stack'))
 
 /** What it is, in a line. */
 export let description = 'A column of sections with the theme’s gap.'

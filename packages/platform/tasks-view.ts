@@ -74,8 +74,7 @@ let row = (space: string, item: TaskItem) => {
 let section = (space: string, title: string, items: TaskItem[]) =>
   h(
     Card,
-    { key: title },
-    h(Card.Head, null, h(Card.Title, { as: 'h2' }, title)),
+    { key: title, title },
     h(
       Rows,
       { as: 'ul' },
@@ -123,8 +122,8 @@ export let tasksView = (
     apps,
   )
   return [
-    needs.length ? section(space, 'Needs you', needs) : null,
-    goals.length ? section(space, 'Goals', goals) : null,
+    section(space, 'Needs you', needs),
+    section(space, 'Goals', goals),
     draft ? add(space, draft) : null,
     ...tasks.map(([title, tasks]) => section(space, title, tasks)),
     !needs.length && !tasks.length

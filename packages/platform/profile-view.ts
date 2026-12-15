@@ -197,14 +197,13 @@ let linkCard = (l: ChatLink) =>
 let passkeyCard = (passkeys: Key[]) =>
   h(
     Card,
-    null,
-    heading('Passkeys'),
+    { title: 'Passkeys' },
     h(
       'p',
       null,
       'Sign in with your fingerprint, face or screen lock instead of a code.',
     ),
-    passkeys.length ? h(Rows, null, passkeys.map(passkeyRow)) : null,
+    h(Rows, null, passkeys.map(passkeyRow)),
     h(
       Form,
       {

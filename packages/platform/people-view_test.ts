@@ -1,4 +1,5 @@
 import { equal, test } from '@yaks/testing'
+import { contentsHidden } from '@yaks/ui/container'
 import {
   DIARY,
   holder,
@@ -21,7 +22,9 @@ let menu = (li: Element) =>
 
 // Each card's title, and each of its rows: who, and the buttons beside them.
 let cards = (root: HTMLElement) =>
-  [...root.querySelectorAll('.Card')].filter((c) => !c.closest('[role=dialog]'))
+  [...root.querySelectorAll('.Card')].filter((c) =>
+    !c.closest('[role=dialog]') && !contentsHidden(c)
+  )
     .map((c) => [
       c.querySelector('.Card_Title')?.textContent,
       ...[...c.querySelectorAll('li')].map((li) =>
@@ -137,5 +140,10 @@ test('an Operator let in is listed with a Remove, and only spaces not already in
   equal(
     cards(alone).some((c) => c[0] == 'Operators from other spaces'),
     false,
+  )
+  let offering = page(watched({ spaces: spaces.slice(0, 2) })).root
+  equal(
+    cards(offering).find((c) => c[0] == 'Operators from other spaces'),
+    ['Operators from other spaces'],
   )
 })

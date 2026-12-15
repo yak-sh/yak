@@ -34,9 +34,31 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { Surface } from './Surface.ts'
 import { block, type Part } from './el.ts'
+import { withContents } from './container.ts'
 import { Field } from './Field.ts'
 import { layer } from './Layer.ts'
 import type { Colors, Specimen } from './theme.ts'
+
+let Base = block('div', 'Shell', {
+  Side: 'nav',
+  Brand: 'a',
+  Find: 'div',
+  Item: 'a',
+  Icon: 'span',
+  Glyph: 'svg',
+  Label: 'span',
+  Count: 'span',
+  Shade: 'button',
+  Main: 'div',
+  Bar: Surface.Bar,
+  Menu: 'span',
+  Title: 'div',
+  Tools: 'div',
+  Body: 'div',
+  Content: 'div',
+  Grip: 'div',
+  Aside: layer('aside', 'right'),
+})
 
 /** The frame. */
 export let Shell:
@@ -61,25 +83,8 @@ export let Shell:
     | 'Grip'
     | 'Aside',
     Part
-  > = block('div', 'Shell', {
-    Side: 'nav',
-    Brand: 'a',
-    Find: 'div',
-    Item: 'a',
-    Icon: 'span',
-    Glyph: 'svg',
-    Label: 'span',
-    Count: 'span',
-    Shade: 'button',
-    Main: 'div',
-    Bar: Surface.Bar,
-    Menu: 'span',
-    Title: 'div',
-    Tools: 'div',
-    Body: 'div',
-    Content: 'div',
-    Grip: 'div',
-    Aside: layer('aside', 'right'),
+  > = Object.assign(Base, {
+    Aside: withContents(Base.Aside),
   })
 
 /** What it is, in a line. */
@@ -128,7 +133,7 @@ let place = (label: string, on?: boolean | 'over', count?: string) =>
  * page what sits beside it, open and put away. */
 export let specimens = (): Specimen[] => [
   [
-    'Shell, variants',
+    'Shell, variants, empty Aside',
     h(
       Shell,
       { mod: ['open', 'sheet'], style: { height: '10rem' } },
@@ -145,6 +150,7 @@ export let specimens = (): Specimen[] => [
         ),
         h(Shell.Body, {}, h(Shell.Content, {}, 'The page content.')),
       ),
+      h(Shell.Aside, null),
     ),
   ],
   [

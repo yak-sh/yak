@@ -25,6 +25,7 @@
 import { createElement as h, type ReactNode as Kids } from 'react'
 import {
   Button,
+  el,
   Form,
   Head,
   Icon,
@@ -34,6 +35,7 @@ import {
   Skip,
   Stack,
   Toolbar,
+  withContents,
 } from '@yaks/ui/parts'
 import { ACCOUNT, ADMIN, MANAGE, managePath } from '@yaks/platform/routes'
 import { FRAME, TITLE } from '@yaks/ui/navigate'
@@ -47,6 +49,8 @@ import type { Across } from '@yaks/platform/side-parts'
 
 /** Where the aside is, which the bar's button opens where it has no room. */
 export let ASIDE = 'aside'
+
+let AsideBody = withContents(el('div', 'Frame_AsideBody'))
 
 /** What a page keeps at its right: its name in a sentence, what the bar's
  * button wears (its icon unless the page says more), the button's optional
@@ -340,8 +344,8 @@ export let frame = (at: {
               : undefined,
           },
           h(
-            'div',
-            { className: 'Frame_AsideBody', [OWN]: '' },
+            AsideBody,
+            { [OWN]: '' },
             at.aside.content,
           ),
         )

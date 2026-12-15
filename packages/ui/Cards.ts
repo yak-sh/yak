@@ -3,6 +3,7 @@
  * of services to connect, of apps, of anything a person scans across to pick
  * one. Each child is a cell, and they line up in rows the same height; on a
  * phone it is one column; `compact` fits smaller choices side by side. A terminal lists them, one under another.
+ * With no cards to show, the grid shows its `empty` content if supplied.
  *
  * @module
  */
@@ -11,11 +12,12 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { Button } from './Button.ts'
 import { Card } from './Card.ts'
+import { withContents } from './container.ts'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 /** Cards in a grid. */
-export let Cards: Part = block('div', 'Cards', {})
+export let Cards: Part = withContents(block('div', 'Cards', {}))
 
 /** What it is, in a line. */
 export let description =

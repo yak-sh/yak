@@ -4,6 +4,8 @@ import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { contents } from './Contents.ts'
+import { Card } from './Card.ts'
+import { Rows } from './Rows.ts'
 import { anchor, current, fill } from './contents-browser.ts'
 import { filled as served } from './contents-markup.ts'
 
@@ -99,6 +101,25 @@ test('a heading in a closed fold, a dialog or a template is not a section', () =
     ).links,
     ['#a A', '#d D', '#e E'],
   )
+})
+
+test('contents links to populated cards and skips collapsed cards and hidden fallbacks', () => {
+  let headings = renderToString(h(
+    'div',
+    null,
+    h(Card, { title: 'Helpers' }, h(Rows)),
+    h(Card, { title: 'Contact' }, h('p', null, 'Email or call.')),
+    h(Card, { title: 'Tasks', empty: h('p', null, 'No tasks yet.') }),
+    h(
+      Card,
+      { title: 'People', empty: h('h2', null, 'Nobody here') },
+      h(Rows, null, h(Rows.Item, null, 'Ada')),
+    ),
+  ))
+  assertEquals(filled(headings), {
+    links: ['#contact Contact', '#tasks Tasks', '#people People'],
+    hidden: false,
+  })
 })
 
 test('the section in view is the last whose heading has reached the top', () => {

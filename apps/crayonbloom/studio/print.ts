@@ -71,18 +71,12 @@ let Approve = ({ book, signed }: { book: Book; signed: boolean }) => {
   let choice = book.approval?.choice
   return h(
     Card,
-    {},
-    h(
-      Card.Head,
-      {},
-      h(
-        Card.Title,
-        {},
-        choice === APPROVE
-          ? 'Approved for print'
-          : 'Print it as the preview shows it?',
-      ),
-    ),
+    {
+      title: choice === APPROVE
+        ? 'Approved for print'
+        : 'Print it as the preview shows it?',
+      empty: choice === APPROVE,
+    },
     !signed
       ? h(
         Button,

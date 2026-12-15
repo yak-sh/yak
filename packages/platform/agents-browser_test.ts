@@ -1,6 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
+import { contentsHidden } from '@yaks/ui/container'
 import { bindAgents } from './agents-browser.ts'
 import { type Agent, AGENTS } from './agents.ts'
 import type { AgentsView } from './agents-view.ts'
@@ -54,13 +55,18 @@ let tick = () => new Promise((go) => setTimeout(go))
 
 test('an agent connected or disconnected elsewhere redraws the list without a reload', () => {
   let { root, g } = bound({ agents: [] })
+  let hidden = () =>
+    contentsHidden(root.querySelector('.Agents')!.closest('.Card')!)
   equal(seen(root).listed, [])
+  equal(hidden(), true)
   g.set(AGENTS, rows([CODE]))
   equal(seen(root).listed, ['Claude Code'])
   equal(seen(root).disconnected, ['hidden'])
+  equal(hidden(), false)
   g.set(AGENTS, rows([]))
   equal(seen(root).listed, [])
   equal(seen(root).disconnected, ['shown'])
+  equal(hidden(), true)
 })
 
 test('New app settles once the agents are in', () => {

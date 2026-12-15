@@ -15,6 +15,7 @@
 
 import { inPage } from './in-page.ts'
 import { anchor, type Entry, FEW, fresh, UNSHOWN } from './Contents.ts'
+import { withinHiddenContents } from './container.ts'
 import { leaving, PAGE } from './navigate.ts'
 
 export { anchor, FEW }
@@ -28,7 +29,9 @@ export let current = (passed: boolean[]): number =>
  * or one made from its words, unique on the page. */
 export let headings = (root: ParentNode, from: string): Entry[] => {
   let doc = (root as Node).ownerDocument ?? (root as Document)
-  return [...root.querySelectorAll(from)].filter((el) => !el.closest(UNSHOWN))
+  return [...root.querySelectorAll(from)].filter((el) =>
+    !el.closest(UNSHOWN) && !withinHiddenContents(el)
+  )
     .map((el) => {
       let label = el.textContent?.trim().replace(/\s+/g, ' ') ?? ''
       el.id ||= fresh(label, (id) => !!doc.getElementById(id))

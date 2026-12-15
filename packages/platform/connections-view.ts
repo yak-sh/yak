@@ -1075,7 +1075,12 @@ let card = (
     { key },
     h(
       Card,
-      { mod: 'button', ...actionProps(actions.open!), ...menuOf(menuId(key)) },
+      {
+        mod: 'button',
+        empty: true,
+        ...actionProps(actions.open!),
+        ...menuOf(menuId(key)),
+      },
       heading(face.title, { mark: logo(face, env), status: stands }),
       account
         ? h(Card.Sub, { className: 'Connection_Account' }, account)

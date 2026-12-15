@@ -25,10 +25,26 @@
 
 import { markup } from '@yaks/html'
 import { matches, parseDocument, select } from '@yaks/html/parse'
-import { textContent } from 'domutils'
+import { isTag, textContent } from 'domutils'
 import { contents, type Entry, fresh, UNSHOWN } from './Contents.ts'
+import { withinHiddenContents } from './container.ts'
 
 type Element = ReturnType<typeof select>[number]
+
+// Read visibility from the same tree the server already parsed for anchors.
+let parsed = (el: Element): NonNullable<
+  Parameters<typeof withinHiddenContents>[0]
+> => ({
+  localName: el.name,
+  get children() {
+    return el.children.filter(isTag).map(parsed)
+  },
+  get parentElement() {
+    return el.parent && isTag(el.parent) ? parsed(el.parent) : null
+  },
+  hasAttribute: (name) => Object.hasOwn(el.attribs, name),
+  getAttribute: (name) => el.attribs[name] ?? null,
+})
 
 // What is unshown or in an unshown thing, or a template's, which a browser
 // leaves out of its page.
@@ -60,7 +76,7 @@ export let filled = (html: string): string => {
     let from = nav.attribs['data-contents']
     if (!from) continue
     let entries: Entry[] = select(from, rootOf(nav) ?? doc)
-      .filter((el) => !matches(el, UNDER))
+      .filter((el) => !matches(el, UNDER) && !withinHiddenContents(parsed(el)))
       .map((el) => {
         let label = textContent(el).trim().replace(/\s+/g, ' ')
         if (!el.attribs.id) {

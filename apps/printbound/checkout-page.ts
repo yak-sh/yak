@@ -439,7 +439,7 @@ let Buy = ({ book, at, returned, asked, stage }: {
   asked: Asked
 }) => {
   if (book.status === 'refunded') {
-    return h(Card, {}, cardHead('Payment refunded'))
+    return h(Card, { title: 'Payment refunded', empty: true })
   }
   let cost = (cents: number) => money(cents, book.currency)
   let each = cost(extra(book.manifest.specification.id))

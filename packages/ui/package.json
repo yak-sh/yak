@@ -6,6 +6,7 @@
     ".": "./mod.ts",
     "./routes": "./routes.ts",
     "./contents": "./contents-browser.ts",
+    "./container": "./container.ts",
     "./contents-markup": "./contents-markup.ts",
     "./copy-browser": "./copy-browser.ts",
     "./ui": "./ui.ts",

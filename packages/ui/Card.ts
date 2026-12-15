@@ -14,6 +14,7 @@ import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { Surface } from './Surface.ts'
 import { Button } from './Button.ts'
 import { block, type Part } from './el.ts'
+import { withContents, withHeading } from './container.ts'
 import { State } from './State.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 
@@ -46,7 +47,19 @@ let Frame:
     Sub: 'p',
   })
 
-/** A card. */
+Frame.Head = withHeading(Frame.Head)
+
+let Body = withContents(Frame)
+let Panel: Part = ({ title, actions, children, ...props }) =>
+  title == null && actions == null ? h(Body, { ...props, children }) : h(
+    Body,
+    props,
+    heading(title as ReactNode, { actions: actions as ReactNode }),
+    children,
+  )
+
+/** A card with an optional title and actions. The body or its empty state
+ * makes the card visible. */
 export let Card:
   & Part
   & Record<
@@ -62,7 +75,7 @@ export let Card:
     | 'Form'
     | 'Sub',
     Part
-  > = Frame
+  > = Object.assign(Panel, Frame)
 
 /** A card's heading, with its mark and status beside the title. */
 export let heading = (
@@ -188,7 +201,7 @@ export let specimens = (): Specimen[] => [
       { style: { maxWidth: '13rem' } },
       h(
         Card,
-        {},
+        { empty: true },
         heading('Gmail mailbox', {
           mark: h(Mark, { 'aria-hidden': true }, '✉'),
           status: h(State, { mod: 'negative' }, 'Needs connecting'),
@@ -209,5 +222,21 @@ export let specimens = (): Specimen[] => [
   [
     'Card',
     h(Card, {}, h('p', null, 'What a card holds, a gap from what follows.')),
+  ],
+  [
+    'Card, empty body and visible sibling',
+    h(
+      'div',
+      null,
+      h(Card, { title: 'Helpers' }),
+      h(Card, { title: 'Contact' }, h(Sub, null, 'Email or call.')),
+    ),
+  ],
+  [
+    'Card, empty state',
+    h(Card, {
+      title: 'Helpers',
+      empty: h(Sub, null, 'Ask your Operator to start a helper.'),
+    }),
   ],
 ]

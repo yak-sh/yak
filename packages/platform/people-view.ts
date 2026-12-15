@@ -726,15 +726,12 @@ let operating = (at: PeopleView, rows: PeopleRows) => {
       said(),
     )
     : null
-  return items.length || form
-    ? h(
-      Card,
-      { key: 'operators' },
-      heading('Operators from other spaces'),
-      items.length ? h(Rows, { as: 'ul' }, items) : null,
-      form,
-    )
-    : null
+  return h(
+    Card,
+    { key: 'operators', title: 'Operators from other spaces' },
+    h(Rows, { as: 'ul' }, items),
+    form,
+  )
 }
 
 /** The People page of `at.space`, drawn from `rows`. */

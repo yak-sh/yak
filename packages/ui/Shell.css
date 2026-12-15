@@ -278,7 +278,8 @@
   user-select: none;
 }
 .Shell-shut .Shell_Grip,
-.Shell_Grip:has(+ .Shell_Aside[hidden]) {
+.Shell_Grip:has(+ .Shell_Aside[hidden]),
+.Shell:has(> .Shell_Aside[data-yak-container=""]):not(:has(> .Shell_Aside :not([hidden], [hidden] *, [data-yak-heading], [data-yak-heading] *, [data-yak-empty] *, script, style, template, [data-yak-container]:not([data-yak-container="present"])))) > .Shell_Grip {
   display: none;
 }
 @media (max-width: 68.75rem) {

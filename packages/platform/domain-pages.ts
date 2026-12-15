@@ -553,34 +553,31 @@ export let domainsPage = (
 }
 
 export let domainRenewals = (space: string, domains: Domain[]) =>
-  domains.length
-    ? h(
-      Card,
-      null,
-      heading('Domain renewals'),
-      h(
-        Rows,
-        { as: 'ul' },
-        domains.map((domain) =>
+  h(
+    Card,
+    { title: 'Domain renewals' },
+    h(
+      Rows,
+      { as: 'ul' },
+      domains.map((domain) =>
+        h(
+          Rows.Item,
+          { as: 'li' },
           h(
-            Rows.Item,
-            { as: 'li' },
+            Rows.Main,
+            null,
             h(
-              Rows.Main,
+              Rows.Name,
               null,
-              h(
-                Rows.Name,
-                null,
-                h('a', {
-                  href: `${managePath('domains', space)}#${
-                    encodeURIComponent(domain.name)
-                  }`,
-                }, domain.name),
-              ),
-              h(Rows.Meta, null, domain.renewal),
+              h('a', {
+                href: `${managePath('domains', space)}#${
+                  encodeURIComponent(domain.name)
+                }`,
+              }, domain.name),
             ),
-          )
-        ),
+            h(Rows.Meta, null, domain.renewal),
+          ),
+        )
       ),
-    )
-    : null
+    ),
+  )

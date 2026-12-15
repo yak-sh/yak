@@ -1,7 +1,10 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { TElement, TText } from '@yaks/dom'
+import { Card, Rows, Stack } from '@yaks/ui/parts'
+import { createElement as h } from 'react'
 import { ansi, ansiBackend, lay, type Line, screenful } from './paint.ts'
+import { mount } from './testing.ts'
 
 let el = (
   name: string,
@@ -319,6 +322,56 @@ test('a hidden style paints nothing and takes no room, inline, in a block or in 
     'nav page',
     '',
   ])
+})
+
+test('a hidden card leaves the layout until it is shown', () => {
+  let helper = el('section', { class: 'Card', hidden: '' }, 'Helpers')
+  let tree = el('root', {}, helper, el('section', { class: 'Card' }, 'Contact'))
+  let painted = () => seen(tree, 20, 2)
+  assertEquals(painted(), ['Contact', ''])
+  helper.removeAttribute('hidden')
+  assertEquals(painted(), ['Helpers', 'Contact'])
+})
+
+test('a hidden card takes no track in a grid or a growing column', () => {
+  let row = el(
+    'div',
+    { row: '' },
+    el('section', { hidden: '' }, 'Helpers'),
+    el('section', {}, 'Contact'),
+  )
+  let tree = el('div', { class: 'Grid' }, row)
+  let { lines } = screenful(tree, 20, 1, { Grid: { grid: true } })
+  assertEquals(words(lines), ['Contact'])
+
+  let col = el(
+    'div',
+    { col: '' },
+    el('section', { grow: '', hidden: '' }, 'Helpers'),
+    el('section', { grow: '' }, 'Contact'),
+    el('section', {}, 'Below'),
+  )
+  assertEquals(seen(col, 20, 4), ['Contact', '', '', 'Below'])
+})
+
+test('an empty card disappears with its stack and a card fallback still paints', async () => {
+  let title = (name: string) => h(Card.Head, null, h(Card.Title, null, name))
+  let { text, free } = await mount(() =>
+    h(
+      'main',
+      null,
+      h(Stack, null, h(Card, null, title('Helpers'), h(Rows, null))),
+      h(Card, { empty: h('p', null, 'No tasks') }, title('Tasks')),
+    )
+  )
+  try {
+    assertEquals(text().trim().split('\n').filter(Boolean), [
+      'Tasks',
+      'No tasks',
+    ])
+  } finally {
+    free()
+  }
 })
 
 test('a style becomes the escapes, and nothing else does', () => {
