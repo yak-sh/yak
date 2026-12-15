@@ -10,7 +10,7 @@ test("an app's side-car holds the edit tab, friends, the gift, the Operator's ch
   equal(tabs.map((t) => t.dataset.tip), [
     "Edit this page's words",
     'Friends',
-    'Add a friend',
+    'Invite a friend',
     'Chat with the Operator',
   ])
   equal(tabs[0].getAttribute('aria-pressed'), 'false')
