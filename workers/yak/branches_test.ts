@@ -4,6 +4,7 @@
 import { clock, equal, ok, test } from '@yaks/testing'
 import { requirements } from '@yaks/sqlite'
 import { driver } from '@yaks/durable-object'
+import { bounded } from '@yaks/durable-object/ceiling'
 import { ownedBy } from './directory-fixture.ts'
 import { directory, fetch as directoryFetch, storeName } from './directory.ts'
 import { doorOf } from '@yaks/platform/door'
@@ -134,6 +135,43 @@ test('a store with more live rows than one pass takes still makes its first bran
   equal(made.status, 201, JSON.stringify(body))
   let fork = await send(`/branches/${body.branch.id}/query`, { query: '.doc' })
   equal(titles((await fork.json()).rows), titles(rows))
+  await ctx.settled()
+})
+
+test('a first branch takes its store’s first versions whole, and tells no runaway', async () => {
+  let time = clock(Date.now())
+  let ctx = { ...state(), work: { seedRows: 8, seedPages: 1 } }
+  using _ = ctx.storage
+  // The test storage counts no rows; here each insert into a table of
+  // versions writes 600, so a page fits the mover's share of the window
+  // below and the first versions together pass it.
+  let { exec } = ctx.storage.sql
+  ctx.storage.sql.exec = (query, ...bindings) =>
+    Object.assign(exec(query, ...bindings), {
+      rowsRead: 0,
+      rowsWritten: /^\s*insert into "[^"]*\$versions"/i.test(query) ? 600 : 0,
+    })
+  let told: string[] = []
+  bounded(ctx.storage, {
+    windows: [{ ms: 60_000, read: 1e9, written: 1_000 }],
+    now: () => time.now(),
+    report: (e) => told.push(e.name),
+  })
+  let store = new Store(ctx, { CLOCK: time })
+  let at = doorOf((r) => store.fetch(r), 'branching/taken')
+  let send = (path: string, body: unknown) =>
+    at(path, { method: 'POST', body: JSON.stringify(body) }, KERNEL)
+  equal((await send('/vocab', {})).status, 200)
+  let rows = Array.from({ length: 9 }, (_, n) => ({
+    entity: { eid: crypto.randomUUID() },
+    doc: { title: `row ${n}` },
+  }))
+  equal((await send('/apply', rows)).status, 200)
+  let pending = send('/branches', {})
+  await time.advance(10_000)
+  let made = await pending
+  equal(made.status, 201, await made.text())
+  equal(told, [])
   await ctx.settled()
 })
 

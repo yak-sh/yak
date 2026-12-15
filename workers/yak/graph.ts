@@ -5038,24 +5038,27 @@ export class Store extends Durable {
   // yielded between them, then the alarm again for the rest. A page no window
   // could hold is taken, as a deploy's schema is. The versions are the
   // store's file, so the bytes it tells the directory count them.
-  // A branch's own request (`#seeded`) runs free (`#release`) and takes each
-  // page without waiting on a window its store already spent: a store past
-  // its rows still makes the branch its fix is tested on.
+  // A branch's own request (`#seeded`) takes each page (@yaks/durable-object
+  // `take`) without waiting on a window its store already spent: a store past
+  // its rows still makes the branch its fix is tested on. The first versions
+  // are the store's own size, once, so they never run away.
   #seeding = async (asked = false): Promise<number | null> => {
     if (!this.#versioned || !seeding(this.#sql)) return null
     let wait = 0
     let pages = this.#ctx.work?.seedPages ?? SEEDS
+    let taken = () =>
+      this.ceiling.take(() => this.#tx(() => this.#maintain(() => true)))
     for (let n = 0; n < pages && seeding(this.#sql); n++) {
       if (n) await yielded()
+      if (asked) {
+        taken()
+        continue
+      }
       let fits = (written: number) =>
         !(wait = this.ceiling.under(SHARE, written))
       if (!this.#tx(() => this.#maintain(fits))) {
-        if (wait == Infinity) {
-          this.ceiling.take(() => this.#tx(() => this.#maintain(() => true)))
-        } else if (asked) {
-          wait = 0
-          this.#tx(() => this.#maintain(() => true))
-        } else break
+        if (wait == Infinity) taken()
+        else break
       }
     }
     this.#tell()
