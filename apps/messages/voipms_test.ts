@@ -28,6 +28,7 @@ import {
   recipients,
   replyBundles,
   resendBundles,
+  unsend,
 } from './model.js'
 
 let FILES = [
@@ -256,9 +257,16 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
       delivered: [ana, bo].sort(),
       bounced: [dee],
       sending: [eve],
+      stopped: [],
+      unconfirmed: [],
+      withdrawn: [],
     })
     assertStringIncludes(first.bounced[0].text.reason, 'landline')
     assertStringIncludes(first.sending[0].text.reason, 'not answering')
+    let waiting = first.sending[0].text
+    await office.applied({ entities: [unsend(waiting)] })
+    let draft = reach(await picture(), waiting.broadcast).withdrawn
+    assertEquals(draft.map(({ text }) => text.body), [waiting.body])
 
     // Over 160 characters it is one picture message; past 2,048 it is not sent.
     delete faults[ten(DEE)]

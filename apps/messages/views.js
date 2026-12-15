@@ -68,7 +68,11 @@ export let inbox = (m, ui) => {
       ${avatar(c.name)}
       <span class="grow"><b class="row_Title">${c.name}</b><span class="snip">${
       c.last.out ? 'You: ' : ''
-    }${c.last.body}</span></span>
+    }${c.last.body}</span>${
+      c.last.out && c.last.state != 'delivered'
+        ? html`<span class="small">${state(c.last)}</span>`
+        : ''
+    }</span>
       <span class="when">${when(c.last.at, ui.now)}</span>
     </a>`
   return html`<h1>Inbox</h1>
@@ -90,14 +94,32 @@ export let inbox = (m, ui) => {
 
 // The line (voip.ms) reports a text accepted, not that a phone received it,
 // so a sent text is "Sent", never "Delivered".
-let state = (t) =>
-  t.state == 'delivered'
-    ? 'Sent'
-    : t.state == 'bounced'
-    ? html`<span class="bad">Not sent: ${t.reason}</span>`
-    : t.reason
-    ? `Waiting to try again: ${t.reason}`
-    : 'Sending…'
+let state = (t) => {
+  if (t.state == 'delivered') return 'Sent'
+  if (t.state == 'bounced') {
+    return html`<span class="bad">Not sent. ${t.reason}</span>`
+  }
+  return t.delivery.state == 'failed'
+    ? html`<span class="bad">${t.delivery.message}</span>`
+    : t.delivery.message
+}
+
+let action = (t, who) => {
+  if (!who.writes) return ''
+  if (t.delivery?.canWithdraw) {
+    return html`
+      <button class="Button" type="button" data-act="unsend"
+        data-id="${t.eid}">Unsend</button>
+    `
+  }
+  if (t.state == 'withdrawn' && t.number) {
+    return html`
+      <button class="Button" type="button" data-act="use"
+        data-id="${t.eid}">Use draft</button>
+    `
+  }
+  return ''
+}
 
 export let thread = (m, number, who, ui) => {
   let c = conversations(m).find((c) => c.number == number)
@@ -125,6 +147,7 @@ export let thread = (m, number, who, ui) => {
               : t.by || 'Automatic answer'} · ${state(t)}
           `
           : ''}</small>
+        ${action(t, who)}
       </div>
     `
   })
@@ -142,7 +165,6 @@ export let thread = (m, number, who, ui) => {
         <label for="reply-text" class="sr">Reply to ${c.name}</label>
         <textarea id="reply-text" name="body" rows="3" placeholder="Write a reply…"
           required></textarea>
-        <p class="Notice" role="status">${ui.replyStatus}</p>
         <div class="actions">
                 <button class="Button Button-go" type="submit">${icon(
                   'send',
@@ -248,6 +270,9 @@ let summary = (r) =>
     r.delivered.length && `${r.delivered.length} sent`,
     r.bounced.length && `${r.bounced.length} not sent`,
     r.sending.length && `${r.sending.length} sending`,
+    r.stopped.length && `${r.stopped.length} stopped`,
+    r.unconfirmed.length && `${r.unconfirmed.length} unconfirmed`,
+    r.withdrawn.length && plural(r.withdrawn.length, 'draft'),
     r.skipped.length && `${r.skipped.length} skipped`,
   ].filter(Boolean).join(' · ') || 'Nobody'
 
@@ -276,19 +301,20 @@ export let sent = (m, eid, who, ui) => {
     }<p class="empty">That message is not here.</p>`
   }
   let r = receipt(m, eid)
-  let retry = who.writes
-    ? (b.numbers ? retryRecipients(m, eid).length : r.bounced.length)
-    : 0
-  let person = (x, extra = '') =>
-    html`<li class="people_Person">${
-      x.person
-        ? html`<a href="inbox/${x.text.number}">${x.person.name}</a>`
-        : shown(x.text.number)
-    }${
-      b.numbers && x.person
-        ? html`<span class="muted small">${shown(x.text.number)}</span>`
-        : ''
-    }${extra}</li>`
+  let retry = who.writes ? retryRecipients(m, eid).length : 0
+  let person = (x) =>
+    html`
+      <li
+        class="people_Person"><span class="grow">${x.person
+          ? html`<a href="inbox/${x.text.number}">${x.person.name}</a>`
+          : shown(x.text.number)}${b.numbers && x.person
+          ? html`<span class="muted small">${shown(x.text.number)}</span>`
+          : ''}${x.text.state == 'delivered'
+          ? ''
+          : html`<span class="muted small">${
+            state(x.text)
+          }</span>`}</span>${action(x.text, who)}</li>
+    `
   let title = m.groups.has(b.group)
     ? `To the ${destination(m, b)} list`
     : b.numbers
@@ -297,26 +323,16 @@ export let sent = (m, eid, who, ui) => {
   return html`
     ${back('send', 'Send')}
         <h1>${title}</h1>
-        <p class="muted">${when(b.at, ui.now)}${b.by
-          ? ` · sent by ${b.by}`
-          : ''}</p>
+        <p class="muted">${when(b.at, ui.now)}${b.by ? ` · by ${b.by}` : ''}</p>
         <blockquote>${b.body}</blockquote>
-        <p class="tally">${summary(r)}</p>
-        <p class="Notice" role="status">${ui.resendStatus}</p>
+        <p class="tally" role="status">${summary(r)}</p>
         ${r.bounced.length
           ? html`
             <h2>Not sent</h2>
             ${retry
               ? html`<p class="muted">You can resend to recipients who still have consent.</p>`
               : ''}
-            <ul class="people">${r.bounced.map((x) =>
-              person(
-                x,
-                html`
-                  <span class="bad">${x.text.reason}</span>
-                `,
-              )
-            )}</ul>
+            <ul class="people">${r.bounced.map(person)}</ul>
             ${retry
               ? html`<p><button class="Button" type="button" data-act="again" data-id="${eid}">${
                 icon('send')
@@ -328,25 +344,20 @@ export let sent = (m, eid, who, ui) => {
               : ''}
           `
           : ''}
-        ${r.sending.length
-          ? html`
-            <h2>Sending</h2>
-            <ul class="people">${r.sending.map((x) =>
-              person(
-                x,
-                x.text.reason
-                  ? html`<span class="muted">${x.text.reason}</span>`
-                  : '',
-              )
-            )}</ul>
-          `
-          : ''}
-        ${r.delivered.length
-          ? html`
-            <h2>Sent</h2>
-            <ul class="people">${r.delivered.map((x) => person(x))}</ul>
-          `
-          : ''}
+        ${Object.entries({
+          stopped: 'Retries stopped',
+          unconfirmed: 'Unconfirmed',
+          sending: 'Sending',
+          withdrawn: 'Drafts',
+          delivered: 'Sent',
+        }).map(([key, heading]) =>
+          r[key].length
+            ? html`
+              <h2>${heading}</h2>
+              <ul class="people">${r[key].map(person)}</ul>
+            `
+            : ''
+        )}
         ${r.skipped.length
           ? html`
             <h2>Skipped</h2>

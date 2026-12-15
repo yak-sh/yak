@@ -236,9 +236,16 @@ test('a send that stopped short offers to send again to the people it missed', (
     copy: { broadcast: 'b1' },
     bounced: { at: '2026-11-02T10:01:00Z', reason: 'Send it again tomorrow.' },
   }
-  let d = drawn([missed], 'sent/b1')
+  let d = drawn([missed, {
+    entity: { eid: 'c2' },
+    sms_consent: { person: 'bo' },
+  }], 'sent/b1')
   assertEquals(text(d, '.tally'), ['1 sent · 1 not sent'])
   assertEquals(text(d, '[data-act=again]'), ['Send again to 1 person'])
+  assertEquals(
+    drawn([missed], 'sent/b1').querySelector('[data-act=again]'),
+    null,
+  )
   assertEquals(drawn([], 'sent/b1').querySelector('[data-act=again]'), null)
 })
 
@@ -266,6 +273,82 @@ test('a group send from a number with no 10DLC campaign warns that carriers bloc
     ...ui,
     line: { number: '+12694890000', campaign: null },
   })
+  assertEquals(
+    d.querySelector('[data-act=send]')?.hasAttribute('disabled'),
+    false,
+  )
+})
+
+let held = (deliver = {}, more = {}) => ({
+  entity: { eid: 'hold' },
+  doc: { body: 'We kept your place.' },
+  text: { to: '+12695550142' },
+  deliver: { to: 'ana', ...deliver },
+  created: { at: now.toISOString(), by: { name: 'Jeff' } },
+  ...more,
+})
+
+test('only an unclaimed text offers Unsend in the thread and broadcast receipt', () => {
+  let copy = { copy: { broadcast: 'b1' } }
+  let queue = held({ waiting: 'provider debugging details' }, copy)
+  for (let path of ['inbox/+12695550142', 'sent/b1']) {
+    let d = drawn([queue], path)
+    assertEquals(
+      d.querySelector('[data-act=unsend]')?.getAttribute('data-id'),
+      'hold',
+    )
+    assertStringIncludes(text(d, 'main')[0], 'try again')
+    assertEquals(
+      text(d, 'main')[0].includes('debugging'),
+      false,
+    )
+    let busy = drawn([held({ tried: now.toISOString() }, copy)], path)
+    assertEquals(busy.querySelector('[data-act=unsend]'), null)
+    let read = screen(gather([...rows, queue]), path, member, { now })
+    assertEquals(String(read.body).includes('data-act="unsend"'), false)
+  }
+})
+
+test('withdrawing one copy keeps a draft out of bulk retries', () => {
+  let d = drawn([held({}, {
+    text: { to: '+12695550143' },
+    deliver: { to: 'bo', withdrawn: now.toISOString() },
+    copy: { broadcast: 'b1' },
+  })], 'sent/b1')
+  assertEquals(text(d, '.tally'), ['1 sent · 1 draft'])
+  assertEquals(text(d, '[data-act=use]'), ['Use draft'])
+  assertEquals(d.querySelector('[data-act=again], [data-act=unsend]'), null)
+})
+
+test('an unresolved delivery never offers another send when checking stops', () => {
+  let at = now.toISOString()
+  let d = drawn([held({ tried: at, unsure: at }, {
+    bounced: { at, reason: 'No confirmation.' },
+    copy: { broadcast: 'b1' },
+  })], 'sent/b1')
+  assertEquals(text(d, '.tally'), ['1 unconfirmed'])
+  assertEquals(d.querySelector('[data-act=again], [data-act=unsend]'), null)
+})
+
+test('a stopped retry can become a draft without claiming another attempt is coming', () => {
+  let d = drawn(
+    [held({ stopped: now.toISOString(), waiting: 'outage' })],
+    'inbox/+12695550142',
+  )
+  let last = text(d, '.bubble.out').at(-1)!
+  assertStringIncludes(last, 'retries have stopped')
+  assertEquals(last.includes('try again'), false)
+  assertStringIncludes(last, 'Unsend')
+})
+
+test('missing registration information leaves the message and send control available', () => {
+  let d = at('send', office, {
+    confirm: 'prayer',
+    body: 'Please call.',
+    lineUnavailable: true,
+  })
+  assertStringIncludes(text(d, '.confirm .bad')[0], 'registration')
+  assertEquals(text(d, '.confirm blockquote'), ['Please call.'])
   assertEquals(
     d.querySelector('[data-act=send]')?.hasAttribute('disabled'),
     false,

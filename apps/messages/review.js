@@ -63,7 +63,12 @@ export let numberRow = ({ number, person, why }, action = '') =>
     </li>
   `
 
-export let confirm = (m, group, body, { now, line, numbers, sending }) => {
+export let confirm = (
+  m,
+  group,
+  body,
+  { now, line, lineUnavailable, numbers, sending },
+) => {
   let g = m.groups.get(group)
   let review = group == NUMBERS || g?.numbers
     ? numberReview(m, group, numbers)
@@ -108,7 +113,12 @@ export let confirm = (m, group, body, { now, line, numbers, sending }) => {
             plural(left.length, 'person', 'people')
           } won't get it: ${reasons.join(', ')}.</p>`
           : ''}
-        ${carriers(line)}
+        ${lineUnavailable
+          ? html`
+            <p
+              class="bad">We couldn’t check the church’s texting registration. Carriers may block group texts. Refresh to check again, or send now.</p>
+          `
+          : carriers(line)}
         ${limit(room(m, to.length, now), to.length)}
         ${long
           ? html`<p class="bad">This message is too long to send. Shorten it.</p>`

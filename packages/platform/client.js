@@ -585,7 +585,7 @@ export let store = (base, {
     client.close()
   }
   // Published pages use the app's JSON envelope and named-reference rows.
-  /** @type {(bundles: any, options?: { key?: string }) => Promise<any>} */
+  /** @type {(bundles: any, options?: { key?: string, server?: boolean }) => Promise<any>} */
   let apply = client.apply
   let edit = client.edit
   /** @type {(filter: string, draw: (rows: any) => void) => (() => void) & { ready: Promise<any> }} */

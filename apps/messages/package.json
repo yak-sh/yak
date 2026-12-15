@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@yaks/mail": "platform",
     "@yaks/ui": "platform"
   }
 }

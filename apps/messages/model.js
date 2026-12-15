@@ -3,6 +3,7 @@
 // received, and what each broadcast reached. Nothing here touches the page or
 // the store, so it is all tested in model_test.ts.
 
+import { deliveryProgress, withdraw } from '@yaks/mail/delivery'
 import { OPTED_OUT, parseNumbers, resolveNumbers } from './recipients.js'
 
 /** @typedef {Record<string, any>} Bundle */
@@ -120,7 +121,8 @@ const DAY = 86400000
  * does not count. The line's other uses (the Operator's) are not seen here. */
 export let usedToday = (m, now = new Date()) =>
   m.texts.filter((t) =>
-    t.out && t.state != 'bounced' && now - new Date(t.at) < DAY &&
+    t.out && !['bounced', 'withdrawn', 'stopped'].includes(t.state) &&
+    now - new Date(t.at) < DAY &&
     new Date(t.at) <= now
   ).length
 
@@ -236,11 +238,23 @@ export let gather = (rows) => {
   return m
 }
 
+// A carrier that didn't answer may have accepted the text. Even when the
+// search for a receipt ends, it is not a candidate for Send again.
+let outcome = ({ deliver, delivered, bounced }) => {
+  if (delivered) return 'delivered'
+  if (deliver?.withdrawn) return 'withdrawn'
+  if (deliver?.unsure && (bounced || deliver.stopped)) return 'unconfirmed'
+  if (bounced) return 'bounced'
+  if (deliver?.stopped) return 'stopped'
+  return deliver ? 'sending' : 'in'
+}
+
 // One text, sent or received, as the page reads it.
 let textOf = (r) => {
   // The platform's own answers (STOP, HELP) carry no `deliver`, only how
   // they went.
-  let out = !!(r.deliver || r.delivered || r.bounced)
+  let state = outcome(r)
+  let out = state != 'in'
   return {
     eid: eidOf(r),
     out,
@@ -250,13 +264,9 @@ let textOf = (r) => {
     number: out ? r.text.to || null : r.text.from || null,
     to: out ? ref(r.deliver?.to) : null,
     at: (out ? r.delivered?.at : r.text.at) || r.created?.at || '',
-    state: !out
-      ? 'in'
-      : r.bounced
-      ? 'bounced'
-      : r.delivered
-      ? 'delivered'
-      : 'sending',
+    state,
+    delivery: out ? deliveryProgress(r, 'the texting service') : null,
+    row: r,
     // Why it was not sent, or why it waits to be tried again.
     reason: r.bounced?.reason || r.deliver?.waiting || '',
     by: out ? r.created?.by?.name || null : null,
@@ -264,6 +274,9 @@ let textOf = (r) => {
     archived: !!r.archived,
   }
 }
+
+export let unsend = (text) =>
+  text?.delivery?.canWithdraw ? withdraw(text.row) : undefined
 
 /** Who said STOP and has not said START since, by number, with when. */
 export let stopped = (texts) => {
@@ -427,12 +440,18 @@ export let saveGroup = (m, broadcast, title) => {
   }
 }
 
-/** What a broadcast reached: delivered, not sent (with the reason), and still
- * sending. */
+/** What a broadcast reached. Only confirmed bounces enter bulk retries. */
 export let reach = (m, broadcast) => {
   let b = m.broadcasts.get(broadcast)
-  /** @type {{delivered: Bundle[], bounced: Bundle[], sending: Bundle[]}} */
-  let out = { delivered: [], bounced: [], sending: [] }
+  /** @type {Record<'delivered' | 'bounced' | 'sending' | 'stopped' | 'unconfirmed' | 'withdrawn', Bundle[]>} */
+  let out = {
+    delivered: [],
+    bounced: [],
+    sending: [],
+    stopped: [],
+    unconfirmed: [],
+    withdrawn: [],
+  }
   for (let t of b?.copies ?? []) {
     out[t.state].push({
       text: t,

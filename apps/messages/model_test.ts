@@ -281,6 +281,14 @@ test('the day’s room counts the last 24 hours of texts the line took, not thos
     ),
     sent('old', 'ana', { delivered: { at: at(30) } }),
     sent('refused', 'bo', { bounced: { at: at(1), reason: 'limit' } }),
+    sent('draft', 'bo', {
+      created: { at: at(1) },
+      deliver: { to: 'bo', withdrawn: at(1) },
+    }),
+    sent('stopped', 'bo', {
+      created: { at: at(1) },
+      deliver: { to: 'bo', stopped: at(1) },
+    }),
     sent('waiting', 'ana', { created: { at: at(1) } }),
   )
   assertEquals(room(m, 5, now), { used: 99, go: 1, over: 4 })

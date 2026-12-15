@@ -25,6 +25,7 @@ import {
   saveGroup,
   signed,
   size,
+  unsend,
 } from './model.js'
 import { theme } from './theme.js'
 
@@ -164,27 +165,24 @@ let send = act(async () => {
       return 'The message is kept. Try sending again in a moment.'
     }
     ui = { ...ui, confirm: null, body: '' }
-    announce('Sending now.')
     go(`sent/${eid}`)
   } finally {
     ui.sending = false
     draw()
   }
-}, 'The message could not be sent. Try again.')
+}, 'We couldn’t confirm the send. Check Sent before trying again.')
 
-let reply = act(async (number, body) => {
-  let c = conversations(m).find((c) => c.number == number)
-  if (!c || !body.trim()) return
-  ui.replyStatus = ''
-  draw()
-  let from = path()
-  if (!await spend(`reply:${number}`, replyBundles(m, c, body))) {
-    return 'The reply is kept. Try sending again in a moment.'
-  }
-  if (path() != from) return announce('Reply sent.')
-  ui.replyStatus = 'Reply sent.'
-  draw()
-}, 'The reply could not be sent. Try again.')
+let reply = act(
+  async (number, body) => {
+    let c = conversations(m).find((c) => c.number == number)
+    if (!c || !body.trim()) return
+    if (!await spend(`reply:${number}`, replyBundles(m, c, body))) {
+      return 'The reply is kept. Try sending again in a moment.'
+    }
+    announce('Reply saved. Check the conversation for delivery.')
+  },
+  'We couldn’t confirm the reply. Check this conversation before trying again.',
+)
 
 let acts = {
   done: act(async (number) => {
@@ -195,10 +193,43 @@ let acts = {
     let bundles = resendBundles(m, eid)
     if (!bundles.length) return
     await apply(bundles)
-    if (path() != `sent/${eid}`) return announce('Sending again.')
-    ui.resendStatus = 'Sending again.'
-    draw()
-  }, 'The message could not be sent again. Try again.'),
+    announce('Saved for another attempt. Check Sent for delivery.')
+  }, 'We couldn’t confirm the resend. Check Sent before trying again.'),
+  unsend: act(
+    async (eid) => {
+      let patch = unsend(m.texts.find((t) => t.eid == eid))
+      if (!patch) return 'This text is no longer waiting to send.'
+      // A carrier handoff can win the race. Only show a draft after acceptance.
+      await apply(patch, { server: true })
+      announce('Text unsent and kept as a draft.')
+    },
+    'We couldn’t confirm Unsend. Check this text’s delivery status before sending another.',
+  ),
+  use: act(async (eid) => {
+    let text = m.texts.find((t) => t.eid == eid)
+    if (text?.state != 'withdrawn' || !text.number) return
+    await desk.ready
+    let reply = path() == `inbox/${text.number}`
+    if (reply && m.stopped.has(text.number)) {
+      return 'This person has opted out. Your draft is still saved here.'
+    }
+    let place = reply ? `reply:${text.number}` : 'broadcast'
+    if (
+      desk.text(place) || !reply && desk.text('broadcast:numbers') &&
+        desk.text('broadcast:numbers') != text.number
+    ) {
+      return reply
+        ? 'You have another reply open. Finish it first. This text is still saved here.'
+        : 'Clear the message and phone numbers on Send first. This text is still saved here.'
+    }
+    desk.type(place, text.body)
+    if (!reply) {
+      ui.group = NUMBERS
+      desk.type('broadcast:numbers', text.number)
+      go('send')
+    }
+    document.getElementById(reply ? 'reply-text' : 'broadcast-text')?.focus()
+  }, 'This text is still saved here. Try opening the draft again.'),
   pick: (el) => {
     ui.group = el.value
   },
@@ -345,8 +376,6 @@ routes.start(({ path }) => {
     ...ui,
     words: null,
     confirm: null,
-    replyStatus: '',
-    resendStatus: '',
     numbersStatus: '',
   }
   draw(true)
@@ -354,12 +383,19 @@ routes.start(({ path }) => {
 
 // The church's number, and whether it is registered for group texts yet.
 fetch(new URL('api/line', base))
-  .then((r) => (r.ok ? r.json() : null))
+  .then((r) => {
+    if (!r.ok) throw new Error(`Reading the texting line failed (${r.status})`)
+    return r.json()
+  })
   .then((line) => {
     ui = { ...ui, line }
     draw()
   })
-  .catch((error) => globalThis.reportError?.(error))
+  .catch((error) => {
+    report(error)
+    ui.lineUnavailable = true
+    draw()
+  })
 
 for (let [k, filter] of Object.entries(FILTERS)) {
   subscribe(filter, (got) => {

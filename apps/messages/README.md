@@ -27,6 +27,11 @@ and keeps none of its own copy. What this app keeps sits on the same eids:
   `text{from, to, at}` with `doc{body}` and no author; answering a conversation
   marks its texts `archived`, and a new one brings it back.
 
+The conversation and the broadcast receipt read each copy’s progress through
+`@yaks/mail/delivery`. Before handoff, Unsend keeps the text and its recipient
+as a draft using the same preconditions as the sender. Use draft reopens it for
+review. Send again skips drafts and any text the carrier may have taken.
+
 JOIN, STOP and HELP are the platform's to answer, at once, in the words the
 church's campaign registered beside its number (@yaks/phone `keyword_replies`).
 Someone new who texts JOIN is kept as a `phone{number}` with their text as their
