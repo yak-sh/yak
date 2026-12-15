@@ -714,6 +714,9 @@ test('a rollback after a rollback returns to what was live', () => {
   assertEquals(deployedOver(all, moves, v(1)), undefined)
 })
 
+// What the vocabulary leaves unsaid is vocab.ts `unwritten`'s (vocab_test.ts),
+// and the missing icon installed-icons.ts `installWarning`'s
+// (app-icons_test.ts): each warning goes once it is said there.
 test('deploy keeps every break open until explicitly fixed', async () => {
   let space = unique('mend34')
   let { cookie } = await seed(k, [{ slug: space, apps: ['weather'] }])
@@ -743,67 +746,40 @@ test('deploy keeps every break open until explicitly fixed', async () => {
 
   // The page dies in someone's browser, on v1.
   await (await report('failed to load script /weather/app.js')).body?.cancel()
-  let open = await agent.tool('app_errors', app)
-  assertStringIncludes(open, 'weather v1: page /weather/ — failed to load')
-  assertStringIncludes(
-    await agent.tool('app_list', { space }),
-    '1 open error',
-  )
 
-  // Another dies before anyone is told.
-  await (await report('failed to load script /weather/w.css')).body?.cancel()
-
-  // Deploying a change cannot establish that either cause was fixed.
-  let words = (description?: string) =>
-    JSON.stringify({
-      $defs: {
-        reading: { description, properties: { at: { type: 'string' } } },
-      },
-    })
+  // Deploying a change cannot establish that the cause was fixed.
+  let words = JSON.stringify({
+    $defs: { reading: { properties: { at: { type: 'string' } } } },
+  })
   await agent.tool('app_files', {
     ...app,
     files: [
       { path: 'app.js', content: 'document.title = "W"' },
-      { path: 'vocab.json', content: words() },
+      { path: 'vocab.json', content: words },
     ],
   })
   let out = await agent.tool('app_deploy', app)
   assertMatch(out, /v2/)
   assert(!out.includes('closed'), out)
-  let stillOpen = await agent.tool('app_errors', app)
-  assertStringIncludes(stillOpen, 'failed to load script /weather/app.js')
-  assertStringIncludes(stillOpen, 'failed to load script /weather/w.css')
-  // Beside what broke, what the vocabulary leaves unsaid, until it is said.
-  assertStringIncludes(stillOpen, 'warning: no description yet: reading')
-  assertStringIncludes(stillOpen, 'warning: Add an app icon as icon.svg')
+  let open = await agent.tool('app_errors', app)
   assertStringIncludes(
-    await agent.tool('app_list', { space }),
-    '2 open errors',
+    open,
+    'weather v1: page /weather/ — failed to load script /weather/app.js',
   )
+  // Beside what broke, what the vocabulary leaves unsaid, until it is said.
+  assertStringIncludes(open, 'warning: no description yet: reading')
+  assertStringIncludes(open, 'warning: Add an app icon as icon.svg')
+  assertStringIncludes(await agent.tool('app_list', { space }), '1 open error')
 
   // New failures remain alongside the earlier versions' reports.
   await (await report('boom is not a function')).body?.cancel()
+  let both = await agent.tool('app_errors', app)
+  assertStringIncludes(both, 'weather v1: page /weather/ — failed to load')
   assertStringIncludes(
-    await agent.tool('app_errors', app),
+    both,
     'weather v2: page /weather/ — boom is not a function',
   )
-
-  await agent.tool('app_files', {
-    ...app,
-    files: [{
-      path: 'vocab.json',
-      content: words('A temperature taken, on the forecast page'),
-    }, {
-      path: 'icon.svg',
-      content: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">' +
-        '<rect width="1" height="1" fill="blue"/></svg>',
-    }],
-  })
-  await agent.tool('app_deploy', app)
-  let said = await agent.tool('app_errors', app)
-  assert(!said.includes('warning:'), said)
-  assertStringIncludes(said, 'weather v1: page /weather/ — failed to load')
-  assertStringIncludes(said, 'weather v2: page /weather/ — boom')
+  assertStringIncludes(await agent.tool('app_list', { space }), '2 open errors')
 })
 
 // Bug 2badcf95: a module importing a file nobody deployed broke /admin/ for

@@ -867,6 +867,20 @@ test('the components a manifest leaves undescribed are named', () => {
   )
 })
 
+test('a vocabulary that says what each word is leaves nothing to warn of', () => {
+  equal(
+    unwritten({
+      $defs: {
+        reading: {
+          description: 'A temperature taken, on the forecast page',
+          properties: { at: txt },
+        },
+      },
+    }),
+    [],
+  )
+})
+
 test('a reference or a flag with no description is warned of, a plain value not', () => {
   equal(
     unwritten({
