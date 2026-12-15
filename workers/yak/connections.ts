@@ -2197,7 +2197,6 @@ let confirming = async (
   ])
   let service = i?.title || name
   let { approveConnect } = await import('@yaks/platform/connections-view')
-  let { pathname, search } = new URL(req.url)
   return page(
     env,
     {
@@ -2208,7 +2207,7 @@ let confirming = async (
         'Connect it only if that was you, or you mean to give them your account.',
       headers: PRIVATE,
     },
-    approveConnect(pathname + search),
+    approveConnect(new URL(req.url)),
   )
 }
 
@@ -2328,7 +2327,6 @@ let approving = async (req: Request, env: Env): Promise<Response> => {
     })
   }
   let { approveConnect } = await import('@yaks/platform/connections-view')
-  let { pathname, search } = new URL(req.url)
   return page(
     env,
     {
@@ -2339,7 +2337,7 @@ let approving = async (req: Request, env: Env): Promise<Response> => {
         'only if that was you, or you mean to give them your account.',
       headers: PRIVATE,
     },
-    approveConnect(pathname + search),
+    approveConnect(new URL(req.url)),
   )
 }
 

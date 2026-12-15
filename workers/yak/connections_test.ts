@@ -70,6 +70,7 @@ import { logoDoor } from './catalog.ts'
 import { tallying } from '@yaks/workerd/hops'
 import type { Env } from './env.ts'
 import { parseHTML } from 'linkedom'
+import { sending } from '@yaks/ux/sending'
 
 let KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))
 let SECRET = 'a probe secret'
@@ -2064,6 +2065,7 @@ let brokered = async () => {
     nango,
     gmail,
     mailed,
+    opened,
     answer,
     lead,
     [Symbol.dispose]: () => (globalThis.fetch = real),
@@ -2138,6 +2140,58 @@ test('a Gmail connect held for its approver connects once that account confirms'
     'bob@example.com',
   ])
   assertEquals(s.nango.forgot, [])
+})
+
+test('a mailed connection approval shows progress while either answer is being sent', async () => {
+  using s = await brokered()
+  await s.post({ do: 'add', integration: 'gmail' })
+  s.nango.approved = 'bob@example.com'
+  await s.shown()
+  let [letter] = await s.mailed()
+  let link = /https:\S+/.exec(letter)![0]
+  let document = await s.opened(link)
+  assert(document.querySelector('script[src*="_sending"]'))
+  let form = document.querySelector<HTMLFormElement>('form')!
+  let win = document.defaultView
+  assert(win)
+  assertEquals(form.getAttribute('method'), 'post')
+  let address = new URL(link)
+  let sent: [string | null, string | undefined][] = []
+  form.submit = () =>
+    sent.push([
+      form.getAttribute('action'),
+      form.querySelector<HTMLInputElement>('input[name=answer]')?.value,
+    ])
+  sending(Object.create(win, {
+    location: { value: address },
+    requestAnimationFrame: { value: () => 0 },
+  }))
+
+  for (let answer of ['connect', 'decline']) {
+    let button = form.querySelector(`button[value=${answer}]`)
+    assert(button)
+    let submit = new win.Event('submit', { bubbles: true, cancelable: true })
+    Object.defineProperty(submit, 'submitter', { value: button })
+    form.dispatchEvent(submit)
+
+    assertEquals(sent.at(-1), [
+      address.pathname + address.search,
+      answer,
+    ])
+    assert(form.parentElement!.hasAttribute('hidden'))
+    assertEquals(
+      document.querySelector('.Loading[role=status]')?.textContent,
+      'Sending your answer…',
+    )
+
+    let back = new win.Event('pageshow')
+    Object.defineProperty(back, 'persisted', { value: true })
+    win.dispatchEvent(back)
+    assert(!form.parentElement!.hasAttribute('hidden'))
+    assertEquals(form.querySelector('input[name=answer]'), null)
+    assertEquals(document.querySelector('.Loading[role=status]'), null)
+  }
+  assertEquals(sent.length, 2)
 })
 
 test('a Gmail connect held for its approver past its day connects nothing by the mailed link', async () => {

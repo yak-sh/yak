@@ -124,6 +124,7 @@ export {
   type SubmitView,
   type Upload,
 } from './Submit.ts'
+export { SENT } from './sent-frame.ts'
 export { type Path, put as putValue, type Values } from './field-values.ts'
 
 export { drag, DRAGGED, dragged, drags } from './drag.ts'

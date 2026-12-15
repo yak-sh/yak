@@ -41,7 +41,7 @@ import { Rows } from '@yaks/ui/Rows'
 import { Search } from '@yaks/ui/Search'
 import { Section, Select, Stack } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
-import { Answer, Save } from '@yaks/ux'
+import { Answer, Save, SENT } from '@yaks/ux'
 import { matches } from '@yaks/ux/search'
 import {
   type Action,
@@ -215,19 +215,37 @@ export let installChoice = (
     h(Button, { type: 'submit' }, label),
   )
 
-/** The answers to a sign-in that came back to a browser other than the one
- * that began it, posted back to `action`, the return's own address. */
-export let approveConnect = (action: string): Kids =>
+/** Confirm or decline a connection, posting back to the page's own address.
+ * The broker and provider can take a while: show that the answer was sent
+ * without saying it succeeded until the server replies. */
+export let approveConnect = ({ pathname, search }: URL): Kids =>
   h(
-    ConnectionForm,
-    { method: 'post', action },
+    'div',
+    null,
     h(
-      Button,
-      { mod: 'go', type: 'submit', name: 'answer', value: 'connect' },
-      'Connect',
+      'template',
+      { [SENT]: pathname },
+      h(Loading, { state: false }, 'Sending your answer…'),
     ),
-    ' ',
-    h(Button, { type: 'submit', name: 'answer', value: 'decline' }, 'Decline'),
+    h(
+      'div',
+      null,
+      h(
+        ConnectionForm,
+        { method: 'post', action: pathname + search },
+        h(
+          Button,
+          { mod: 'go', type: 'submit', name: 'answer', value: 'connect' },
+          'Connect',
+        ),
+        ' ',
+        h(
+          Button,
+          { type: 'submit', name: 'answer', value: 'decline' },
+          'Decline',
+        ),
+      ),
+    ),
   )
 
 // A label for what may be left empty.
