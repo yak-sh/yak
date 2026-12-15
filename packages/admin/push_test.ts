@@ -244,6 +244,37 @@ test('a release still running is asked for again until it says how it ended', as
   assertEquals(seen, [1, 2])
 })
 
+test('a push waits for the release handle without making another deploy call', async () => {
+  let p = platform({ mail: held('old.js') })
+  let handle = 'pending release'
+  let calls: string[] = []
+  let args: unknown
+  let ask: Ask = (method, params) => {
+    let call = params as { name: string; arguments: Args }
+    if (call.name == 'app_deploy') {
+      assertEquals(calls, [])
+      calls.push(call.name)
+      args = params
+      return Promise.resolve({
+        structuredContent: {
+          result: [{
+            output: { value: { running: true, result_handle: handle } },
+          }],
+        },
+      })
+    }
+    if (call.name == 'result_wait') {
+      calls.push(call.name)
+      assertEquals(call.arguments, { result_handle: handle })
+      return p.ask(method, args)
+    }
+    return p.ask(method, params)
+  }
+  await push(ask, [file('index.html')], { app: 'mail' })
+  assertEquals(calls, ['app_deploy', 'result_wait'])
+  assertEquals(p.deployed, ['mail'])
+})
+
 test('a stale push keeps its base through a fresh list and explicit confirmation', async () => {
   let p = platform({ mail: held('index.html') })
   await push(p.ask, [file('index.html'), file('new.js')], { app: 'mail' })

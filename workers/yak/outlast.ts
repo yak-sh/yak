@@ -17,6 +17,7 @@
 // one nobody heard, once, in place of running again.
 import type { Bundle } from '@yaks/graph'
 import { mint } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import { type Clock, system } from '@yaks/fp'
 import { type Heard, KEPT, PATIENCE } from '@yaks/tools/outlast'
@@ -49,6 +50,7 @@ export type Asked = {
   /** Read this run's answer without starting any work. */
   pickup?: string
   run?: string
+  receipt?: string
 }
 
 type ToolRun = {
@@ -105,7 +107,16 @@ let heardFrom = async (
       throw error
     }
   }
-  let key = mint()
+  let { receipt, who } = asked
+  let key = receipt
+    ? derivedEid(JSON.stringify([
+      object,
+      receipt,
+      who?.via,
+      who?.instrument,
+      who?.connection ?? who?.grant,
+    ]))
+    : mint()
   let invoking = () =>
     send((stub) => {
       if (asked.pickup) return stub.call(next(), object)
@@ -127,7 +138,7 @@ let heardFrom = async (
     // The previous deploy's object still accepts the legacy call. Workerd
     // rejects the missing method before running any of the object's code.
     if (
-      sends != 1 || asked.pickup || !(error instanceof Error) ||
+      sends != 1 || asked.pickup || receipt || !(error instanceof Error) ||
       error.name != 'TypeError' ||
       error.message !=
         'The RPC receiver does not implement the method "invoke".'

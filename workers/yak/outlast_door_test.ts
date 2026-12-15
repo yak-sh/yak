@@ -3,6 +3,7 @@
 import { cleanup, type Clock, clock, test, until } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'
+import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
 import { texts } from '@yaks/tools'
 import { imagesIn, valueIn } from '@yaks/tools/value'
 import { connector, fresh, seed, unique } from './probe.ts'
@@ -61,6 +62,7 @@ let sites = await seeded({
   writeBegun: [],
   cut: site,
   deploy: site,
+  replayDeploy: site,
   feedback: site,
   recovers: site,
   admin: site,
@@ -414,6 +416,38 @@ test('app_deploy through the door runs in its caller’s object and answers its 
   assertEquals(names.filter((name) => name.includes('|app_deploy|')), [
     `${person}|app_deploy|`,
   ])
+})
+
+test('an app_deploy whose reply was lost returns its original release on resend', async () => {
+  await lend({}, (env) => outlasts(env))
+  let { space, cookie } = sites.replayDeploy
+  let key = mint()
+  let deploy = async (receipt: string) => {
+    let answer = await k.at(k.host, '/mcp', {
+      method: 'POST',
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+        [IDEMPOTENCY]: receipt,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'app_deploy',
+          arguments: { space, app: 'site', message: 'Release once' },
+        },
+      }),
+    })
+    assertEquals(answer.status, 200)
+    assertEquals(answer.headers.get(DEPLOY_RECEIPTS), '1')
+    let reply = await answer.json()
+    return valueIn(reply.result.structuredContent.result)?.version
+  }
+  assertEquals(await deploy(key), 1)
+  assertEquals(await deploy(key), 1)
+  assertEquals(await deploy(mint()), 2)
 })
 
 // An app_deploy is followed as an app_preview is: both run in the object,

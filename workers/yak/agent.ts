@@ -277,6 +277,7 @@ export let running =
               ...(call ? { call } : {}),
               ...(ctx.who ? { who: ctx.who } : {}),
               ...(session ? { mcpSession: session } : {}),
+              ...(ctx.receipt ? { receipt: ctx.receipt } : {}),
               ...operator ? { operator } : {},
               ...(patience == null ? {} : { patience }),
             },

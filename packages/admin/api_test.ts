@@ -17,6 +17,7 @@ import { mailDoc } from '@yaks/mail/vocab'
 import { CallError } from '@yaks/tools'
 import { lined } from '@yaks/platform/page-wire'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
 import { FORWARDED } from './forward.ts'
 import {
   acceptInvite,
@@ -123,13 +124,9 @@ test('admin query reaches the platform directory by its space or store name', as
       headers: init.headers,
       params: init.body ? JSON.parse(String(init.body)).params : null,
     })
-    return Promise.resolve({
-      status: 200,
-      ok: true,
-      json: () =>
-        Promise.resolve({ result: { structuredContent: { result: rows } } }),
-      text: () => Promise.resolve('[]'),
-    })
+    return Promise.resolve(Response.json({
+      result: { structuredContent: { result: rows } },
+    }))
   }) as typeof fetch
   try {
     for (let at of [PLATFORM_STORE.split('/')[0], PLATFORM_STORE]) {
@@ -543,6 +540,43 @@ for (
     }
   })
 }
+
+test('an interrupted deployment reply is requested with the same receipt only on connectors that keep it', async () => {
+  let real = globalThis.fetch, sleep = reconnect.sleep
+  reconnect.sleep = () => Promise.resolve()
+  try {
+    for (let supported of [true, false]) {
+      let ids: (string | null)[] = []
+      globalThis.fetch = ((_url: string, init: RequestInit) => {
+        let call = JSON.parse(String(init.body))
+        if (call.params.name == 'app_files') {
+          return Promise.resolve(Response.json({ result: {} }, {
+            headers: supported ? { [DEPLOY_RECEIPTS]: '1' } : {},
+          }))
+        }
+        ids.push(new Headers(init.headers).get(IDEMPOTENCY))
+        return Promise.resolve(
+          ids.length == 1
+            ? new Response('Admin forwarding failed', { status: 502 })
+            : Response.json({ result: { version: 42 } }),
+        )
+      }) as typeof fetch
+      let ask = rpc(through)
+      await ask('tools/call', { name: 'app_files', arguments: { op: 'list' } })
+      let deploy = () => ask('tools/call', { name: 'app_deploy' })
+      if (supported) {
+        assertEquals(await deploy(), { version: 42 })
+        assertEquals([ids.length, !!ids[0], ids[0] == ids[1]], [2, true, true])
+      } else {
+        await assertRejects(deploy, Error, '/mcp said 502')
+        assertEquals(ids, [null])
+      }
+    }
+  } finally {
+    globalThis.fetch = real
+    reconnect.sleep = sleep
+  }
+})
 
 // The platform's own failure page, as kernel.ts answers a defect.
 let oops = () =>

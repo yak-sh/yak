@@ -150,6 +150,8 @@ export type Ctx = {
   // (mcp.ts): a tool that `outlasts` runs in an object that finishes it after
   // this call has answered (outlast.ts).
   outlast?: true
+  /** The caller's stable receipt key on an outlasting connector request. */
+  receipt?: string
   /** The verified Operator scope an outlasting call must reopen. */
   operatorScope?: OperatorScope
   /** The only app an error-triggered Operator turn may roll back. */

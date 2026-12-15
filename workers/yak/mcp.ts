@@ -1,4 +1,6 @@
 import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
+import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
+import { minted as isEid } from '@yaks/graph/identity'
 import { type Refusal } from '@yaks/tools'
 import { digest } from '@yaks/graph/sha256'
 import { refusalSignature, STOP_RETRY } from '@yaks/platform/refusal-loop'
@@ -1180,6 +1182,9 @@ let answered = async (
   let dir = auth.space || auth.spaceEid
     ? narrowed(base, auth.space ?? undefined, auth.spaceEid)
     : base
+  let receipt = rpc.method == 'tools/call' && rpc.params?.name == 'app_deploy'
+    ? req.headers.get(IDEMPOTENCY) ?? ''
+    : ''
   // The person is active whatever the call does: an assistant's tool calls
   // are theirs (the directory's "last active", used.ts).
   let ctx: Ctx = {
@@ -1203,6 +1208,7 @@ let answered = async (
     ahead: (space, who) => foresee(env, space, who),
     // A connector gives a call about a minute; a release may take longer.
     outlast: true,
+    receipt: isEid(receipt) ? receipt : undefined,
   }
   // The session id, per the transport: minted at `initialize` and sent back by
   // the client on every later request. It names which of this person's streams
@@ -1242,6 +1248,7 @@ let answered = async (
     c,
   )
   if (rpc.method == 'tools/call' && auth.person) scheduleUse(env, auth.person)
+  if (env.OUTLAST) out.headers.set(DEPLOY_RECEIPTS, '1')
   if (rpc.method != 'initialize') return out
   // The list this client is about to cache, remembered for the session it is
   // caching it under: every later reply is compared against this. Nothing

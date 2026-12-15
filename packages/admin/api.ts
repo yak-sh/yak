@@ -23,6 +23,7 @@ import * as systemProcess from '@yaks/process/system'
 import { sleep } from '@yaks/fp'
 import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
 import { timed } from '@yaks/api/timing'
+import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
 import { brokerKey, type Registered, registration } from '@yaks/connections'
 
 import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
@@ -1072,12 +1073,21 @@ let readsFiles = (method: string, params: unknown) => {
 
 export let rpc = (session: string) => {
   let n = 0
+  let receipts = false
   return async (method: string, params: unknown = {}) => {
+    let name = method == 'tools/call'
+      ? (params as { name?: string } | null)?.name
+      : undefined
+    let receipt = receipts && name == 'app_deploy' ? mint() : null
     let r = await sent(apex('/mcp'), session, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        ...receipt ? { [IDEMPOTENCY]: receipt } : {},
+      },
       body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method, params }),
       replay: readsFiles(method, params),
+      rereads: !!receipt || name == 'result_wait',
     })
     if (r.status != 200) {
       let text = await r.text()
@@ -1097,6 +1107,7 @@ export let rpc = (session: string) => {
       throw new Error(message)
     }
     let reply = await r.json()
+    receipts = r.headers.get(DEPLOY_RECEIPTS) == '1'
     if (reply.error) {
       if (reply.error.code == -32602) {
         throw new CallError('mcp_request', reply.error.message)

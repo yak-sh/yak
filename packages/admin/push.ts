@@ -698,10 +698,14 @@ let pushing = async (
     ...opts.message ? { message: opts.message } : {},
   }
   let deployed = await reply(ask, 'app_deploy', args)
-  while (valueOf(deployed)?.running === true) {
-    deployed = await reply(ask, 'app_deploy', args)
-  }
   let value = valueOf(deployed)
+  while (value?.running === true) {
+    let handle = value.result_handle
+    deployed = typeof handle == 'string' && handle
+      ? await reply(ask, 'result_wait', { result_handle: handle })
+      : await reply(ask, 'app_deploy', args)
+    value = valueOf(deployed)
+  }
   if (
     typeof value?.deployed != 'boolean' ||
     typeof value.version != 'number' || !Number.isSafeInteger(value.version) ||
