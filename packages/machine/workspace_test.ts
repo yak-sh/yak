@@ -73,3 +73,30 @@ test('following a command passes on all it printed, in order, with its exit', as
   ok(late <= 1_000, `${late} ms late`)
   ok(looks <= 30, `${looks} looks`)
 })
+
+test('following an ended command drains its output across byte ranges', async () => {
+  let bytes = Uint8Array.of(0, 255, 1, 2, 3, 4), offsets: number[] = []
+  let printed: number[] = [], looks = 0
+  let p = await follow(
+    {
+      look: () => {
+        looks++
+        return Promise.resolve({ exit: { code: 7 } })
+      },
+      output: (_, from) => {
+        offsets.push(from)
+        return Promise.resolve(bytes.subarray(from, from + 2))
+      },
+    },
+    'p',
+    (chunk) => {
+      printed.push(...chunk)
+    },
+  )
+  equal([p?.exit?.code, looks, printed, offsets], [
+    7,
+    1,
+    Array.from(bytes),
+    [0, 2, 4, 6],
+  ])
+})

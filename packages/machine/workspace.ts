@@ -18,8 +18,8 @@ export type Workspace = {
   look(id: string): Promise<Proc | null>
   /** the last `n` lines it printed */
   tail(id: string, n: number): Promise<string[]>
-  /** retained output from byte `from` on, with stable offsets; empty for
-   * an id the machine does not know */
+  /** the next chunk of retained output from byte `from` on; empty at the
+   * end of available output or for an unknown id */
   output?: (id: string, from: number) => Promise<Uint8Array>
   /** asks it to end */
   kill(id: string, signal: 'SIGTERM' | 'SIGKILL'): Promise<void>
@@ -134,16 +134,19 @@ export let follow = async (
   { signal, sleep = nap }: Pick<SettleOpts, 'signal' | 'sleep'> = {},
 ): Promise<Proc | null> => {
   let at = 0, gap = m.poll ?? 100
+  let ended: Proc | undefined
   for (;;) {
     // Look first: what an ended process printed is all there by its exit.
-    let p = await m.look(id)
+    let p = ended ?? await m.look(id)
+    if (p?.exit) ended = p
     let bytes = await m.output(id, at)
     if (bytes.length) {
       at += bytes.length
       await write(bytes)
       gap = m.poll ?? 100
     }
-    if (!p || p.exit || signal?.aborted) return p
+    if (!p || signal?.aborted || (ended && !bytes.length)) return p
+    if (ended) continue
     await sleep(gap, signal)
     gap = Math.min(gap * 1.5, 1000)
   }

@@ -99,14 +99,13 @@ answers the retained output bytes from byte `from` on. A receipt keeps the first
 most the last 64 KiB when the output stream closes. It never rewrites bytes
 already read. The receipt drains the pipe throughout, so a command may continue
 and return its exit code after reaching the receipt's limit. Write large
-artifacts to workspace files when you need their full contents.
+artifacts to workspace files when you need their full contents. Output reads
+return at most 512 KiB per call, and `tail` reads lines from at most the last
+512 KiB. Both limits apply to older receipts too.
 
-`follow(workspace,
-id, write)`, exported at `@yaks/machine`, hands `write` each
-new stretch as it appears and answers the process once it ends: a terminal's
-view of a command on another computer. It looks as `settle` does, but at most a
-second apart, and again at once after output, so a run's last words arrive
-within a second of its end.
+`follow(workspace, id, write)`, exported at `@yaks/machine`, passes each new
+stretch to `write`. It drains the last chunks when the process ends before
+returning its status. It looks as `settle` does, but at most a second apart.
 
 ```ts
 import { equal } from '@yaks/testing'

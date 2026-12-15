@@ -46,6 +46,9 @@ let identity =
 owned() { local boot= start=; pid=; test -f "$d/pid" && test -f "$d/birth" || return 1; read -r pid < "$d/pid" || :; case "$pid" in ''|*[!0-9]*) return 1;; esac; { read -r boot && read -r start; } < "$d/birth" || return 1; test -n "$boot" && token "$pid" && test "$born" = "$boot
 $start"; }`
 
+// Old receipts can be much larger than this and a single line can fill one.
+let readBytes = 512 * 1024
+
 // Keep a stable prefix for byte-offset readers, then drain the rest for a
 // bounded tail. A command never loses its pipe because its receipt is full.
 let capture = `capture() {
@@ -218,7 +221,7 @@ fi`)
       let output = await transport.execute(
         `d=${
           quote(location(id))
-        }; if test -f "$d/output"; then tail -n ${n} -- "$d/output"; fi`,
+        }; if test -f "$d/output"; then tail -c ${readBytes} -- "$d/output" | tail -n ${n}; fi`,
       )
       return output ? output.replace(/\n$/, '').split('\n') : []
     },
@@ -230,7 +233,7 @@ fi`)
       let text = await transport.execute(
         `d=${quote(location(id))}; if test -f "$d/output"; then tail -c +${
           from + 1
-        } -- "$d/output" | base64; fi`,
+        } -- "$d/output" | head -c ${readBytes} | base64; fi`,
       )
       return unbase64(text)
     },
