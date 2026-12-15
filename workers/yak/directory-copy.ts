@@ -1,4 +1,5 @@
 import { cookieValue } from '@yaks/platform/token'
+import { FILED } from '@yaks/api/refuse'
 import { HOST_COOKIE } from './browser-cookie.ts'
 // The directory answers every read itself, and a copy of its answers stands in
 // when it stalls: publicDirectory for anonymous pages, signedDirectory for
@@ -666,7 +667,8 @@ export let servingDirectory = (
     : signedDirectory(direct, options.copy, options.time)
 }
 
-/** The real directory wins normally. Only a successful copy ends a stall. */
+/** The directory's successful answers and refusals stand. A kept answer can
+ * stand in for a stall or when the directory fails to answer. */
 export let publicDirectory = (
   via: Fetcher,
   copy: ServingCopyDoor | undefined,
@@ -684,36 +686,62 @@ export let publicDirectory = (
       headers.set(EPOCH, '1')
       let direct = reads.fetch(new Request(req, { headers }))
       return new Promise<Response>((resolve, reject) => {
+        type Kept = { body: string; revision?: number }
         let settled = false
         let cancel = () => {}
+        let looking: Promise<Kept | null> | undefined
+        let look = () =>
+          looking ??= Promise.resolve().then(() =>
+            copy.read
+              ? copy.read(key)
+              : copy.get(key).then((body) => body == null ? null : { body })
+          ).catch(() => null).finally(() => looking = undefined)
+        let stand = (answer: Kept | null) => {
+          if (settled || !answer || req.signal.aborted) return false
+          settled = true
+          cancel()
+          door.stale = true
+          used()
+          resolve(
+            new Response(answer.body, {
+              headers: answer.revision == null
+                ? {}
+                : { [EPOCH]: String(answer.revision) },
+            }),
+          )
+          return true
+        }
+        // A failure can arrive before the first scheduled look. Check once,
+        // within the head start, before handing that failure to the caller.
+        let recover = async () => {
+          if (settled || req.signal.aborted) return
+          late = true
+          stand(await within(look(), STALL, time))
+        }
         let ask = (after: number) => {
           cancel = time.after(after, () => {
+            if (settled || req.signal.aborted) return
             late = true
-            void (copy.read
-              ? copy.read(key)
-              : copy.get(key).then((body) =>
-                body == null ? null : { body, revision: undefined }
-              )).then((answer) => {
-                if (settled) return
-                if (answer == null) return ask(LOOK)
-                settled = true
-                door.stale = true
-                used()
-                resolve(
-                  new Response(answer.body, {
-                    headers: answer.revision == null
-                      ? {}
-                      : { [EPOCH]: String(answer.revision) },
-                  }),
-                )
-              }, () => !settled && ask(LOOK))
+            void look().then((answer) => {
+              if (!stand(answer) && !settled && !req.signal.aborted) ask(LOOK)
+            })
           })
         }
         ask(late ? 0 : STALL)
-        void direct.then((answer) => {
+        void direct.then(async (answer) => {
           cancel()
-          if (!settled) {
+          if (answer.status >= 500) {
+            await recover()
+            if (settled && !answer.headers.has(FILED)) {
+              defect(Error(`The public directory answered ${answer.status}`), {
+                request: 'public directory read',
+              }, { level: 'warning' })
+            }
+          }
+          let stood = settled
+          if (!stood) {
             settled = true
+            cancel()
             resolve(answer)
           }
           let epoch = answer.headers.get(EPOCH)
@@ -726,11 +754,20 @@ export let publicDirectory = (
               ).then(() => {}, () => {}),
             )
           }
-        }, (e) => {
+          if (stood) {
+            void answer.body?.cancel().catch(() => {})
+          }
+        }, async (e) => {
           cancel()
+          await recover()
           if (!settled) {
             settled = true
+            cancel()
             reject(e)
+          } else if (!req.signal.aborted) {
+            defect(e, { request: 'public directory read' }, {
+              level: 'warning',
+            })
           }
         })
       })

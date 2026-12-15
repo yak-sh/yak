@@ -103,6 +103,92 @@ test('directory deadline: cold and fenced copies do not shorten authoritative wa
     assertEquals(got, true)
   }
 })
+test('public directory serves kept rows when the primary transport fails', async () => {
+  for (let response of [null, new Response('unavailable', { status: 503 })]) {
+    let f = fixture()
+    f.state.put(0, 'page', 'public')
+    let door = publicDirectory(
+      {
+        fetch: () =>
+          response
+            ? Promise.resolve(response)
+            : Promise.reject(Error('directory transport failed')),
+      },
+      f.copy,
+      clock(),
+    )
+    let answer = await door.fetch(req())
+    assertEquals({ status: answer.status, body: await answer.text() }, {
+      status: 200,
+      body: 'public',
+    })
+    assertEquals(door.stale, true)
+  }
+})
+test('public directory preserves the primary failure when the copy has no rows', async () => {
+  let f = fixture()
+  let door = publicDirectory(
+    {
+      fetch: () =>
+        Promise.resolve(new Response('unavailable', { status: 503 })),
+    },
+    f.copy,
+    clock(),
+  )
+  let answer = await door.fetch(req())
+  assertEquals({ status: answer.status, body: await answer.text() }, {
+    status: 503,
+    body: 'unavailable',
+  })
+  let thrown = publicDirectory(
+    {
+      fetch: () => Promise.reject(Error('directory transport failed')),
+    },
+    f.copy,
+    clock(),
+  )
+  await assertRejects(
+    () => thrown.fetch(req()),
+    Error,
+    'directory transport failed',
+  )
+})
+test('public directory keeps a deliberate refusal even with warmed rows', async () => {
+  let f = fixture()
+  f.state.put(0, 'page', 'public')
+  let door = publicDirectory(
+    {
+      fetch: () => Promise.resolve(new Response('missing', { status: 404 })),
+    },
+    f.copy,
+    clock(),
+  )
+  let answer = await door.fetch(req())
+  assertEquals({
+    status: answer.status,
+    body: await answer.text(),
+    reads: f.reads(),
+  }, {
+    status: 404,
+    body: 'missing',
+    reads: 0,
+  })
+})
+test('public directory returns a primary failure within a bounded copy wait', async () => {
+  let f = fixture(), time = clock()
+  let door = publicDirectory(
+    {
+      fetch: () =>
+        Promise.resolve(new Response('unavailable', { status: 503 })),
+    },
+    { ...f.copy, get: () => new Promise(() => {}) },
+    time,
+  )
+  let reading = door.fetch(req())
+  await flush()
+  await time.advance(STALL)
+  assertEquals((await reading).status, 503)
+})
 test('directory deadline: a late directory result cannot refill a fenced revision', async () => {
   let f = fixture(), time = clock(), resolve!: (r: Response) => void
   let door = publicDirectory(
