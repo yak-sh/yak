@@ -171,7 +171,11 @@ let minter = (
       if (!held) throw new Unpointed([eid])
       if (held.length) throw new Error(`Archetype identity is occupied: ${eid}`)
     }
-    let owner = existing ?? run({ ...mintSql(eid), returning: [col('id')] })[0]
+    // A descriptor is minted pointed at the archetype of descriptors, but
+    // for that one, which points at itself once it has an id.
+    let target = eid == meta.eid ? undefined : mint(meta.eid)
+    let owner = existing ??
+      run({ ...mintSql(eid, undefined, target), returning: [col('id')] })[0]
     id = Number(owner.id)
     let list = JSON.stringify(cache.get(eid)!.descriptor)
     run({
@@ -184,9 +188,7 @@ let minter = (
     ids.set(eid, id)
     made.add(id)
     counts.archetypes++
-    // Register first, then recurse: meta points to itself.
-    let target = eid == meta.eid ? id : mint(meta.eid)
-    run(point(target, byId(id)))
+    if (existing || target == null) run(point(target ?? id, byId(id)))
     born.push({
       entity: { eid, archetype: meta.eid },
       archetype: { tables: list },

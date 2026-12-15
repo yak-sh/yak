@@ -410,6 +410,22 @@ test('a table is asked what it requires once while its columns stand', async () 
   assertEquals(await cost([{ entity: { eid: 'e' }, product: { price: 5 } }]), 0)
 })
 
+// A Durable Object's driver counts a write's rows with a statement of its
+// own (@yaks/durable-object `driver`'s `run`); a patch of one entity's row
+// counts it from what the write returns.
+test("a patch of one entity's row asks no count of the driver", async () => {
+  let d = mem(), counted = 0
+  d.run = (s) => (counted++, d.query(s).length)
+  let s = storage(d, shop)
+  s.install()
+  await write(s, [{ entity: { eid: 'a' }, product: { price: 1 } }])
+  await write(s, [{ entity: { eid: 'a' }, product: { price: 2 } }])
+  await write(s, [{ entity: { eid: 'a' }, doc: { title: 'A' } }])
+  assertEquals(counted, 0)
+  assertEquals(s.get(['a'])[0].product, { price: 2 })
+  assertEquals(s.get(['a'])[0].doc, { title: 'A' })
+})
+
 // A Durable Object's SQLite binds at most 100 parameters per statement, so a
 // write whose statements grow a parameter per entity fails at the 101st.
 test('a batch past 100 entities binds under the Durable Object limit', async () => {

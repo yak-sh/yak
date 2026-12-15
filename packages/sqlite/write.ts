@@ -1205,10 +1205,10 @@ export let patch = (
       }
       whole.later(eid, () => {
         let { first, fallback } = patchOne(vocab, eid, name, comp, resolve)
-        let changes = ran(driver, first)
+        let changes = ran(driver, first, true)
         // A write's own result avoids the absent INSERT when UPDATE hit. D1
         // still sends the complete plan atomically via patchSql; no read/merge.
-        if (fallback && !changes) changes = ran(driver, fallback())
+        if (fallback && !changes) changes = ran(driver, fallback(), true)
         else if (fallback) return
         if (changes) moved?.(eid, name, comp != null)
       })
@@ -1265,15 +1265,23 @@ export let patch = (
 }
 
 // How many rows a write changed: the driver's own count where it keeps one,
-// else the rows the statement returns. On a store with history a write runs
-// between the statements that keep its versions (./history.ts), those after it
-// made from the owners of the rows it returns, and the count is its own.
-let ran = (driver: Driver, w: Insert | Update | Delete): number => {
+// else the rows the statement returns. A write of one entity's row (`single`)
+// counts what it returns, the one row at most: a driver's own count can cost
+// a statement of its own (a Durable Object asks `changes()`). On a store with
+// history a write runs between the statements that keep its versions
+// (./history.ts), those after it made from the owners of the rows it returns,
+// and the count is its own.
+let ran = (
+  driver: Driver,
+  w: Insert | Update | Delete,
+  single = false,
+): number => {
   let { before, write: one, after } = kept(driver, w)
   for (let s of before) effect(driver, s)
   if (after) return owned(driver, one, after)
-  return driver.run?.(one) ??
-    driver.query({ ...one, returning: [col('entity')] }).length
+  return driver.run && !single
+    ? driver.run(one)
+    : driver.query({ ...one, returning: [col('entity')] }).length
 }
 
 // A write whose count nobody reads, kept the same way.

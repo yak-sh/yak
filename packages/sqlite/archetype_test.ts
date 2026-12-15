@@ -98,6 +98,25 @@ let setup = (extra: Plugin[] = []) => {
   return { driver, store, g, get }
 }
 
+test('archetype: a class a write settles is minted pointed at the archetype of descriptors', async () => {
+  let { store, driver, get } = setup()
+  let patch = (b: Bundle) => store.tx((tx) => tx.patch([b]))
+  await patch({ entity: { eid: 'a' }, doc: {} })
+  let pointed = 0, query = driver.query
+  driver.query = (s) => {
+    if (s.t == 'update' && s.table == 'entity') pointed++
+    return query(s)
+  }
+  await patch({ entity: { eid: 'b' }, task: {} })
+  // Only b is pointed, at a class born pointed.
+  assertEquals(pointed, 1)
+  assertEquals(
+    (await get(eidOf(['task']))).entity.archetype,
+    eidOf(['archetype']),
+  )
+  assertEquals((await get('b')).entity.archetype, eidOf(['task']))
+})
+
 test('archetype: non-opt-in schema adapters can reinstall over a legacy spine', () => {
   let d = mem()
   d.query(OLD_SPINE)
