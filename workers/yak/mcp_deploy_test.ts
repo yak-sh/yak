@@ -57,21 +57,20 @@ test('deploying a closed draft names its replacement and keeps it open for retry
   assertEquals(deployed.value?.draft, draft)
 })
 
+// Which references a vocabulary refuses, and that "detach" repairs one, is
+// validate.ts's (packages/vocab/validate_test.ts); here, that preview and
+// deploy both say it, at the file.
 test('a vocabulary refusal tells preview and deploy callers how to repair a reference', async () => {
   let space = unique('reference-death')
   let app = { space, app: 'loans' }
   let { cookie } = await seed(k, [{ slug: space, apps: [app.app] }])
   let agent = connector(k, cookie)
-  let reference = { type: 'string', ref: 'entity' }
-  let write = (item: object) =>
-    agent.tool('app_files', {
-      ...app,
-      files: [
-        { path: 'index.html', content: '<h1>Loans</h1>' },
-        { path: 'vocab.json', content: vocabFile({ loan: { item } }) },
-      ],
-    })
-  await write(reference)
+  let item = { type: 'string', ref: 'entity' }
+  await agent.tool('app_files', {
+    ...app,
+    path: 'vocab.json',
+    content: vocabFile({ loan: { item } }),
+  })
   for (
     let [tool, args] of [
       ['app_preview', { ...app, screenshot: false }],
@@ -88,10 +87,6 @@ test('a vocabulary refusal tells preview and deploy callers how to repair a refe
       'set "death": "detach" alongside "ref"',
     )
   }
-  await write({ ...reference, death: 'detach' })
-  await agent.tool('app_deploy', app)
-  let page = await k.at(`${space}.yaks.app`, '/loans/')
-  assertStringIncludes(await page.text(), '<h1>Loans</h1>')
 })
 
 test('a trashed app releases its component to another app in the space', async () => {
