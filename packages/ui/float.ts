@@ -176,46 +176,53 @@ export let tips = (
   let host: Element | null = null
   let cancel: (() => void) | undefined
   let drop: (() => void) | undefined
+  let sideOf = (node: Element) =>
+    doc.defaultView?.getComputedStyle?.(node).getPropertyValue('--tip-side')
+      ?.trim()
+  let follow = () => {
+    if (!host) return
+    let side = sideOf(host)
+    if (!host.isConnected || side == 'none') return hide()
+    place(tip, host.getBoundingClientRect(), side == 'right' ? side : 'above')
+  }
+  let describe = (node: Element, on: boolean) => {
+    let before = node.getAttribute('aria-describedby')
+    let ids = (before ?? '').split(' ').filter((id) => id && id != tip.id)
+    if (on) ids.push(tip.id)
+    let after = ids.join(' ') || null
+    if (before == after) return
+    if (after) node.setAttribute('aria-describedby', after)
+    else node.removeAttribute('aria-describedby')
+  }
   let hide = () => {
     drop?.()
     drop = undefined
     cancel?.()
     tip.remove()
-    if (host) {
-      let ids = (host.getAttribute('aria-describedby') ?? '').split(' ')
-        .filter((id) => id && id != tip.id)
-      if (ids.length) host.setAttribute('aria-describedby', ids.join(' '))
-      else host.removeAttribute('aria-describedby')
-    }
+    if (host) describe(host, false)
     host = null
   }
-  let show = (next: Element | null, wait?: number) => {
+  let paint = (node: Element) => {
+    let label = node.getAttribute('data-tip') ?? ''
+    if (tip.textContent != label) tip.textContent = label
+    describe(node, true)
+    follow()
+  }
+  let show = (next: Element | null, wait: number) => {
+    if (next == host) return
     hide()
     host = next
     if (!next) return
-    let put = () => {
-      if (host != next || !next.isConnected) return
-      let style = doc.defaultView?.getComputedStyle?.(next)
-      let side = () => style?.getPropertyValue('--tip-side').trim()
-      if (side() == 'none') return hide()
-      tip.textContent = next.getAttribute('data-tip') ?? ''
+    cancel = clock.after(wait, () => {
+      if (!host?.isConnected) return
+      if (sideOf(host) == 'none') return hide()
       // Stay in the dialog's or popover's accessible scope, then above it in
       // the top layer.
-      let layer = next.closest('dialog[open], [popover]') ?? main
+      let layer = host.closest('dialog[open], [popover]') ?? main
       layer.appendChild(tip)
       let close = openOverlay(tip, hide, { opener: null })
       tip.showPopover?.()
-      let ids = next.getAttribute('aria-describedby')
-      next.setAttribute(
-        'aria-describedby',
-        [ids, tip.id].filter(Boolean).join(' '),
-      )
-      let follow = () => {
-        let at = side()
-        if (!next.isConnected || at == 'none') return hide()
-        place(tip, next.getBoundingClientRect(), at == 'right' ? at : 'above')
-      }
-      follow()
+      paint(host)
       let unfollow = followViewport(doc, follow)
       // Scroll events inside a shadow tree stay in that tree.
       if (root != doc) root.addEventListener('scroll', follow, true)
@@ -224,27 +231,108 @@ export let tips = (
         unfollow()
         if (root != doc) root.removeEventListener('scroll', follow, true)
       }
-    }
-    if (wait == null) put()
-    else cancel = clock.after(wait, put)
+    })
   }
-  let target = (e: Event) =>
-    (e.target as Element)?.closest?.('[data-tip]:not([data-tip=""])') ?? null
-  root.addEventListener('pointerover', (event: Event) => {
+  let target = (node: EventTarget | null) =>
+    (node as Element)?.closest?.('[data-tip]:not([data-tip=""])') ?? null
+
+  let hover: { node: Element; x: number; y: number; steady: boolean } | null =
+    null
+  let dismissed: Element | null = null
+  let activated: Element | null = null
+  let Observer = doc.defaultView?.MutationObserver
+  // A redraw can replace the hovered button or rewrite its hint. Keep the
+  // same popover open and move its description to the element under the mouse.
+  let observer = Observer && new Observer((changes) => {
+    if (!hover) return
+    let { node, x, y } = hover
+    if (!node.isConnected) {
+      let next = target(root.elementFromPoint?.(x, y) ?? null)
+      if (!next) return point(null, x, y)
+      hover.node = next
+      if (activated == node) activated = next
+      if (dismissed == node) dismissed = next
+      if (host == node) {
+        describe(node, false)
+        host = next
+      }
+    } else if (
+      !changes.some((change) =>
+        change.target == node ||
+        change.attributeName == 'class' && change.target.contains(node)
+      )
+    ) return
+    if (host == hover.node && tip.isConnected) paint(host)
+  })
+  let point = (node: Element | null, x: number, y: number) => {
+    let previous = hover?.node
+    if (previous == node) return
+    if (dismissed == previous || dismissed == node) dismissed = null
+    if (node) {
+      hover = { node, x, y, steady: false }
+      observer?.observe(main, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['class', 'data-tip', 'aria-describedby'],
+      })
+      show(node, 300)
+    } else {
+      hover = null
+      observer?.disconnect()
+      if (host == previous) hide()
+    }
+  }
+  let pointer = (event: Event) => {
     let e = event as PointerEvent
     if (e.pointerType != 'mouse') return
-    let next = target(e)
-    if (next != host) show(next, 300)
-  })
-  root.addEventListener('pointerout', (event: Event) => {
-    let e = event as PointerEvent
-    if (
-      e.pointerType == 'mouse' && host &&
-      !host.contains(e.relatedTarget as Node)
-    ) {
-      hide()
+    let { clientX: x, clientY: y } = e
+    let still = hover?.x == x && hover?.y == y
+    // Press styling and redraws can dispatch out/over without moving the mouse.
+    if (hover?.steady && still && (e.type != 'pointerout' || e.relatedTarget)) {
+      return
     }
-  })
+    if (e.type != 'pointermove' || hover?.steady) {
+      point(target(e.type == 'pointerout' ? e.relatedTarget : e.target), x, y)
+    }
+    if (hover) {
+      hover.x = x
+      hover.y = y
+      hover.steady = false
+    }
+  }
+  for (let event of ['pointerover', 'pointerout', 'pointermove']) {
+    root.addEventListener(event, pointer)
+  }
+
+  let dismiss = (node: Element | null) => {
+    if (!node) return
+    dismissed = node
+    if (hover?.node == node) hover.steady = true
+    if (host == node) hide()
+  }
+  root.addEventListener('click', (e) => activated = target(e.target), true)
+  root.addEventListener('toggle', (event: Event) => {
+    let e = event as ToggleEvent
+    let layer = e.target as Element
+    if (layer == tip) return
+    if (layer.matches('details.Menu_Fold[open], details[data-menu][open]')) {
+      dismiss(target(layer.querySelector(':scope > summary')))
+    } else if (e.newState == 'open' && layer.matches('dialog, [popover]')) {
+      let source = target(e.source)
+      let invoker = [activated, hover?.node, host].find((node) =>
+        layer.id &&
+        ['popovertarget', 'commandfor'].some((name) =>
+          node?.getAttribute(name) == layer.id
+        )
+      )
+      dismiss(source ?? invoker ?? null)
+    }
+  }, true)
+  root.addEventListener('menu-open', (event: Event) => {
+    dismiss(target((event as CustomEvent<Element>).detail))
+  }, true)
+
   // Focus that a dialog or popover moves as it opens arrives while it is
   // still opening, when no other popover may open, and its microtasks run
   // before that is done; so the tip of what took focus opens in the next
@@ -252,14 +340,29 @@ export let tips = (
   // Focus a press gave shows no tip: a tap or click says what it pressed.
   let pressed = false
   root.addEventListener('focusin', (e) => {
-    if (!pressed) show(target(e), 0)
+    let node = target(e.target)
+    if (!pressed && node && node != dismissed) show(node, 0)
   })
-  root.addEventListener('focusout', hide)
-  // The keyboard can activate the control without moving focus away.
-  root.addEventListener('click', hide, true)
-  root.addEventListener('pointerdown', () => {
+  root.addEventListener('focusout', (event: Event) => {
+    let e = event as FocusEvent
+    if (
+      host && host != hover?.node && host == target(e.target) &&
+      host != target(e.relatedTarget)
+    ) hide()
+  })
+  root.addEventListener('pointerdown', (event: Event) => {
+    let e = event as PointerEvent
     pressed = true
-    hide()
+    if (hover && hover.node == target(e.target)) {
+      hover.steady = true
+      hover.x = e.clientX
+      hover.y = e.clientY
+    }
   }, true)
-  root.addEventListener('keydown', () => pressed = false, true)
+  root.addEventListener('keydown', (e: Event) => {
+    pressed = false
+    if ((e as KeyboardEvent).key == 'Tab' && dismissed != hover?.node) {
+      dismissed = null
+    }
+  }, true)
 }

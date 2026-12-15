@@ -134,8 +134,7 @@ test('an icon hint appears only while its label is folded', async () => {
   button.style.setProperty('--tip-side', 'right')
   assertEquals(await focus(), 'Hide')
   button.dispatchEvent(new Event('click', { bubbles: true }))
-  assertEquals(document.querySelector('[role=tooltip]'), null)
-  assertEquals(await focus(), 'Hide')
+  assertEquals(document.querySelector('[role=tooltip]')?.textContent, 'Hide')
   button.style.setProperty('--tip-side', 'none')
   view.dispatchEvent(new globalThis.Event('resize'))
   assertEquals(document.querySelector('[role=tooltip]'), null)
@@ -216,6 +215,80 @@ test('a kit tooltip appears after pointer hover and cancels when the pointer lea
   point('pointerout')
   await time.advance(300)
   assertEquals(document.querySelector('[role=tooltip]'), null)
+})
+
+let hovered = async (html?: string) => {
+  let { document, button, Event } = documentOf(html)
+  let time = clock()
+  let shown = () => document.querySelector('[role=tooltip]')
+  let fire = (node: Element, type: string, props = {}) =>
+    node.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), props))
+  let mouse = (
+    type: string,
+    node: Element = button,
+    x = 20,
+    relatedTarget: EventTarget | null = null,
+  ) =>
+    fire(node, type, {
+      pointerType: 'mouse',
+      clientX: x,
+      clientY: 30,
+      relatedTarget,
+    })
+  tips(document, time)
+  mouse('pointerover')
+  await time.advance(300)
+  return { document, button, time, fire, mouse, shown, tip: shown()! }
+}
+
+test('a hovered tooltip stays open through a click, focus changes and a redraw', async () => {
+  let { document, button, mouse, fire, tip, shown, time } = await hovered()
+  assertEquals(tip.textContent, 'Hide')
+  mouse('pointerdown')
+  fire(button, 'focusin')
+  fire(button, 'focusout')
+  mouse('pointerout', button, 20, document.body)
+  assertEquals(tip.isConnected, true)
+  mouse('pointerover')
+  fire(button, 'click')
+
+  let next = button.cloneNode(true) as HTMLElement
+  next.setAttribute('data-tip', 'Show')
+  next.removeAttribute('aria-describedby')
+  next.getBoundingClientRect = button.getBoundingClientRect
+  document.elementFromPoint = () => next
+  button.replaceWith(next)
+  await time.advance(0)
+  assertEquals(shown(), tip)
+  assertEquals(tip.textContent, 'Show')
+  assertEquals(next.getAttribute('aria-describedby'), 'yak-tip')
+  mouse('pointerout', next, 100, document.body)
+  assertEquals(shown(), null)
+})
+
+test('an opened popover dismisses the trigger tooltip until the mouse returns', async () => {
+  let { document, button, mouse, fire, time, shown } = await hovered(
+    '<button data-tip="More" popovertarget="menu">⋯</button><div popover id="menu"></div>',
+  )
+  let menu = document.getElementById('menu')!
+  mouse('pointerdown')
+  fire(button, 'click')
+  fire(menu, 'beforetoggle', { newState: 'open', source: button })
+  assertEquals(shown()?.textContent, 'More')
+  fire(menu, 'toggle', { newState: 'open' })
+  assertEquals(shown(), null)
+
+  fire(menu, 'toggle', { newState: 'closed' })
+  fire(button, 'keydown', { key: 'Escape' })
+  fire(button, 'focusin')
+  mouse('pointerover')
+  await time.advance(300)
+  assertEquals(shown(), null)
+
+  mouse('pointerout', button, 100, document.body)
+  mouse('pointerover')
+  await time.advance(300)
+  assertEquals(shown()?.textContent, 'More')
 })
 
 test("an icon button's label opens a kit tooltip in its shadow root", async () => {
