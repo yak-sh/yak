@@ -56,7 +56,7 @@ let fold = (at: NonNullable<Sidebar['fold']>) => {
       {
         type: 'submit',
         className: 'Sidebar_Folder',
-        title: said,
+        'data-tip': said,
         'aria-label': said,
         'aria-controls': 'menu',
         'aria-expanded': String(!at.collapsed),
@@ -114,7 +114,7 @@ export let Sidebar = (at: Sidebar) => {
               className: 'Sidebar_Back',
               href: at.back.href,
               [HOLD]: '',
-              title: `Back to ${at.back.name}`,
+              'data-tip': `Back to ${at.back.name}`,
               'aria-label': `Back to ${at.back.name}`,
             },
             glyph('chevron-left'),

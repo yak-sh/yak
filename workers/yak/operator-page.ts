@@ -37,7 +37,7 @@ import {
 } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import type { Staging } from '@yaks/web/stage'
-import { Button, Empty, Icon, Stack } from '@yaks/ui/parts'
+import { Button, Empty, Icon, IconButton, Stack } from '@yaks/ui/parts'
 import { WAS } from '@yaks/platform/operator-approval-card'
 import type { Env } from './env.ts'
 import {
@@ -1776,18 +1776,17 @@ let starts = (operator: string, apps: Beside['apps'] = []) =>
 // began or ended, what it came to, its model) is its aside's
 // (operator-aside.ts `Self`). The box's Stop stops it while it works, which
 // that conversation hears as the person's own (operator.ts `stop`).
-let backOut = (parent: HelperPage['parent']) =>
-  h(
-    Button,
-    {
-      href: parent.href,
-      className: 'Talk_Out',
-      mod: 'quiet',
-      'aria-label': `Back to ${parentName(parent)}`,
-      title: `Back to ${parentName(parent)}`,
-    },
-    h(Icon, { of: icons['arrow-left'] }),
-  )
+let backOut = (parent: HelperPage['parent']) => {
+  let label = `Back to ${parentName(parent)}`
+  return h(IconButton, {
+    href: parent.href,
+    className: 'Talk_Out',
+    mod: 'quiet',
+    of: icons['arrow-left'],
+    label,
+    'aria-label': label,
+  })
+}
 
 let helperTitle = (title: string, self?: HelperLine) =>
   self
@@ -3493,7 +3492,7 @@ let shown = () => {
     glance.replaceWith(next)
     let open = next.closest('[data-aside-open]')
     open?.setAttribute('aria-description', next.dataset.label)
-    open?.setAttribute('title', next.dataset.label)
+    open?.setAttribute('data-tip', next.dataset.label)
   }
 }
 // Work that will take a while is when the page offers an alert for when it

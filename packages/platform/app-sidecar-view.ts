@@ -114,7 +114,9 @@ let WORN = [
   'Dot',
   'Icon',
   'Identity',
+  'Overlay',
   'Sidecar',
+  'Tip',
 ]
 
 /** The chosen skin and the parts it holds, every sheet's `:root` the shadow

@@ -2,9 +2,13 @@
    raised off are a raised surface's. It never takes the pointer; where it
    floats is its host's business. */
 .Tip {
+  box-sizing: border-box;
+  inline-size: fit-content;
+  max-inline-size: min(36rem, calc(var(--float-viewport-width, 100vw) - 12px));
   white-space: normal;
   overflow-wrap: anywhere;
-  max-width: min(36rem, calc(100vw - 12px));
+  /* The native popover scrolls by default. Let the raised edge paint outside. */
+  overflow: visible;
   font: var(--small) var(--font);
   color: var(--text);
   background: var(--surface);
@@ -15,4 +19,5 @@
 .Tip[popover] {
   inset: auto;
   margin: 0;
+  max-block-size: none;
 }

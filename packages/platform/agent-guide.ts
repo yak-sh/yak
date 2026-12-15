@@ -61,6 +61,7 @@ export let chatgptFields = (env: Host) =>
             href: url(env, '/yaks-app.png'),
             download: 'yaks-app.png',
             'aria-label': 'Download the yaks.app icon',
+            'data-tip': 'Download the yaks.app icon',
           },
           h('img', {
             className: 'Connect_Image',

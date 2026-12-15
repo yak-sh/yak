@@ -100,7 +100,7 @@ export let fitList = (list: HTMLElement, win: Browser): () => void => {
 
   let expand = (open: boolean) => {
     more.setAttribute('aria-expanded', String(open))
-    label.textContent = more.title = open ? 'Less' : 'More'
+    label.textContent = more.dataset.tip = open ? 'Less' : 'More'
   }
   // A list drawn again (the side redrawn from its rows) is fitted before the
   // frame that would show it whole: what the fit itself changes is never

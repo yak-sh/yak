@@ -61,7 +61,7 @@ export let waysOf = async (
 type Press = {
   href: string
   label: string
-  title?: string
+  hint?: string
   icon?: IconName
   logo?: string
   fields?: Record<string, string>
@@ -86,14 +86,14 @@ let press = (p: Press) => {
         as: 'a',
         href: p.href,
         key: p.href,
-        title: p.title,
+        'data-tip': p.hint,
       },
       face,
     )
 }
 
 // Where the Operator is on a chat platform, said as what its button opens:
-// its title, under the platform's name.
+// its tooltip, under the platform's name.
 let opening = (p: Place) => {
   let at = p.room ? `#${p.room}` : p.server
   return at ? `Open ${at} in ${p.platform}` : `Open ${p.platform}`
@@ -123,7 +123,7 @@ let lines = (space: Space, ways: Ways, here: string) => {
       href: p.href,
       logo: p.logo,
       label: p.platform,
-      title: opening(p),
+      hint: opening(p),
     })),
     ...ways.unset.map((u): Press => ({
       href: enabling(

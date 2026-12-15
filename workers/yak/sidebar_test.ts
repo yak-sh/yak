@@ -57,7 +57,7 @@ for (let selected of items) {
     for (let link of document.querySelectorAll('.SideNav_Link')) {
       assert(link.closest('.SideNav-rail'))
       assertEquals(
-        link.getAttribute('title'),
+        link.getAttribute('data-tip'),
         link.querySelector('.SideNav_Label')?.textContent,
       )
     }

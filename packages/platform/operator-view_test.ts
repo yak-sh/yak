@@ -271,7 +271,7 @@ test("a call's turn draws the caller's words, whose phone mark opens the Operato
   assertEquals(texts('summary .Transcript_Bubble'), [])
   assertEquals(mark.localName, 'button')
   assertEquals(
-    mark.getAttribute('title'),
+    mark.getAttribute('data-tip'),
     'By phone: what the Operator did with it',
   )
   assertEquals(mark.getAttribute('aria-expanded'), 'false')

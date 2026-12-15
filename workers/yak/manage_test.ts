@@ -614,7 +614,7 @@ test('the side collapses to its icons on every settings page, and opens again', 
       let label = a.querySelector('.SideNav_Label')?.textContent
       assert(a.closest('.SideNav')!.classList.contains('SideNav-rail'), label)
       assert(a.querySelector('.Icon, img'), `${label} has an icon`)
-      assertEquals(a.getAttribute('title'), label)
+      assertEquals(a.getAttribute('data-tip'), label)
     }
     let button = page.querySelector('#menu .Sidebar_Folder')!
     assertEquals(button.getAttribute('aria-expanded'), 'false')

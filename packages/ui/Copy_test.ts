@@ -38,6 +38,8 @@ test('a copyable is in the mono face with a copy button in every skin', () => {
     assertEquals(said('.Copy_Text', 'font-family').at(-1), 'var(--mono)', name)
     let go = document.querySelector('button.Copy_Go')!
     assertEquals(go.getAttribute('aria-label'), 'Copy the link', name)
+    assertEquals(go.getAttribute('data-tip'), 'Copy the link', name)
+    assertEquals(go.hasAttribute('title'), false, name)
     assertEquals(go.querySelectorAll('svg.Icon').length, 2, name)
   }
 })

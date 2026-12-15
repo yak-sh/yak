@@ -1,6 +1,11 @@
 import { clock, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { assertEquals } from '@std/assert'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+// @ts-types="./lucide.d.ts"
+import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
+import { IconButton } from './IconButton.ts'
 import { place, tips } from './parts.ts'
 
 // Overlay placement is viewport geometry. The tiny element double keeps that
@@ -37,6 +42,17 @@ test('an overlay flips into the area left visible by a phone keyboard', () => {
   assertEquals(node.style.left, '16px')
   assertEquals(node.style.top, '276px')
   assertEquals(node.style.getPropertyValue('--float-space-below'), '18px')
+})
+
+test('a tooltip at the top right flips below and shifts into the visible viewport', () => {
+  let node = el(28)
+  Object.assign(node.ownerDocument.defaultView, {
+    visualViewport: { offsetLeft: 80, offsetTop: 40, width: 390, height: 420 },
+  })
+  place(node as unknown as HTMLElement, new DOMRect(440, 40, 20, 20), 'above')
+  assertEquals(node.style.left, '124px')
+  assertEquals(node.style.top, '64px')
+  assertEquals(node.style.getPropertyValue('--float-viewport-width'), '390px')
 })
 
 test("a field's suggestions sit flush with its start, sized to it", () => {
@@ -164,6 +180,29 @@ test('a kit tooltip appears after pointer hover and cancels when the pointer lea
   point('pointerout')
   await time.advance(300)
   assertEquals(document.querySelector('[role=tooltip]'), null)
+})
+
+test("an icon button's label opens a kit tooltip in its shadow root", async () => {
+  let { document, Event } = documentOf('<button></button><div id="side"></div>')
+  let side = document.querySelector('#side')!.attachShadow({ mode: 'open' })
+  side.innerHTML = `<section style="overflow:auto">${
+    renderToStaticMarkup(h(IconButton, { of: ellipsis, label: 'More' }))
+  }</section>`
+  let button = side.querySelector('button')!
+  button.getBoundingClientRect = () => new DOMRect(20, 30, 20, 20)
+  let time = clock()
+  tips(document, time)
+  tips(side, time)
+  assertEquals(button.hasAttribute('title'), false)
+  button.dispatchEvent(new Event('focusin', { bubbles: true }))
+  await time.advance(0)
+  let tip = side.querySelector('[role=tooltip]')!
+  assertEquals(tip.textContent, button.textContent)
+  assertEquals(tip.parentNode === side, true)
+  assertEquals(tip.getAttribute('popover'), 'manual')
+  assertEquals(button.getAttribute('aria-describedby'), tip.id)
+  button.dispatchEvent(new Event('focusout', { bubbles: true }))
+  assertEquals(side.querySelector('[role=tooltip]'), null)
 })
 
 test('focus a press gave shows no tip; focus the keyboard moves does', async () => {

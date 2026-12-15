@@ -42,7 +42,7 @@ addEventListener('submit', async (e) => {
   field.value = shut ? 'open' : fold.shut
   let button = form.querySelector('button')
   let said = fold.said(shut, form)
-  button.title = said
+  button.setAttribute('data-tip', said)
   button.setAttribute('aria-label', said)
   button.setAttribute('aria-expanded', String(!shut))
   let sent = await fetch(form.action, { method: 'POST', body })

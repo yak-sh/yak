@@ -85,12 +85,25 @@ export let specimens = (): Specimen[] => [
   ['Submit', h('input', { type: 'submit', value: 'Save changes' })],
   ['Button-add', h(Button, { type: 'button', mod: 'add' }, '+ component')],
   ['Button-danger', h(Button, { type: 'button', mod: 'danger' }, 'delete')],
-  ['Button-quiet', h(Button, { type: 'button', mod: 'quiet' }, '×')],
+  [
+    'Button-quiet',
+    h(Button, {
+      type: 'button',
+      mod: 'quiet',
+      'aria-label': 'Close',
+      'data-tip': 'Close',
+    }, '×'),
+  ],
   [
     'Button-round',
     h(
       Button,
-      { type: 'button', mod: 'round', 'aria-label': 'Add item' },
+      {
+        type: 'button',
+        mod: 'round',
+        'aria-label': 'Add item',
+        'data-tip': 'Add item',
+      },
       h(Icon, { of: plus }),
     ),
   ],

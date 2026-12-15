@@ -70,7 +70,9 @@
       let dot = document.createElement('button')
       dot.type = 'button'
       dot.className = 'Demo_Dot'
-      dot.setAttribute('aria-label', `Show ${named(slide)}`)
+      let label = `Show ${named(slide)}`
+      dot.setAttribute('aria-label', label)
+      dot.setAttribute('data-tip', label)
       dot.addEventListener('click', () => (stop(), go(i)))
       dots.append(dot)
     })

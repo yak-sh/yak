@@ -26,15 +26,14 @@ let SERVICES = [
 let In = (i: number) => ({ style: { '--i': i } })
 
 export let ServiceLogo = (
-  { slug, title }: { slug: string; title?: string },
+  { slug }: { slug: string },
 ) => (
   <img
     className='Home_Logo'
-    title={title}
     src={BRANDS.some((name) => name == slug)
       ? `/home-brands/${slug}.svg`
       : LOGOS + slug}
-    alt={title ?? ''}
+    alt=''
     width='23'
     height='23'
     loading='lazy'
@@ -52,8 +51,10 @@ export let Services = ({ short = false }: { short?: boolean }) => (
           type='button'
           className='Home_ServicePick'
           data-service-idea={name}
+          aria-label={short ? name : undefined}
+          data-tip={short ? name : undefined}
         >
-          {short ? <ServiceLogo slug={slug} title={name} /> : (
+          {short ? <ServiceLogo slug={slug} /> : (
             <>
               <ServiceLogo slug={slug} />
               <span>{name}</span>

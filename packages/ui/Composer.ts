@@ -123,13 +123,13 @@ export let sheet = (c: Colors): Sheet => ({
 let attach = (n = 'Add files') =>
   h(
     Composer.Attach,
-    { title: n },
+    { 'data-tip': n },
     h(Composer.Name, {}, n),
     h(Composer.File, { type: 'file', multiple: true }),
   )
 let voice = h(
   Composer.Voice,
-  { type: 'button', title: 'Start a voice call' },
+  { type: 'button', 'data-tip': 'Start a voice call' },
   h(Icon, { of: mic }),
   h(Composer.Name, {}, 'Voice'),
 )

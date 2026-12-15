@@ -41,6 +41,21 @@ export { type Align, place, placeAt } from './placement.ts'
 
 let moved = 'yak-float-move'
 
+let followViewport = (doc: Document, put: () => void) => {
+  let view = doc.defaultView
+  let visible = view?.visualViewport
+  view?.addEventListener('resize', put)
+  view?.addEventListener('scroll', put, { capture: true, passive: true })
+  visible?.addEventListener('resize', put)
+  visible?.addEventListener('scroll', put)
+  return () => {
+    view?.removeEventListener('resize', put)
+    view?.removeEventListener('scroll', put, true)
+    visible?.removeEventListener('resize', put)
+    visible?.removeEventListener('scroll', put)
+  }
+}
+
 /** `placeAt` as a hook: placed after mount, and again whenever the box
  * resizes, since a popover's height is not known until it renders. */
 export let usePlaceAt = (
@@ -109,24 +124,17 @@ export let Float: FunctionComponent<FloatProps> = (
     let parent = trigger?.closest('.Overlay')
     let layer = trigger?.closest('dialog[open], [popover]') ??
       document.body
-    let visible = el.ownerDocument.defaultView?.visualViewport
     layer.appendChild(el)
     let follow = () => put(el)
     let ro = resizes(el.ownerDocument.defaultView ?? globalThis, follow)
     ro.observe(el)
     if (trigger) ro.observe(trigger)
     parent?.addEventListener(moved, follow)
-    visible?.addEventListener('resize', follow)
-    visible?.addEventListener('scroll', follow)
-    addEventListener('resize', follow)
-    addEventListener('scroll', follow, { capture: true, passive: true })
+    let unfollow = followViewport(el.ownerDocument, follow)
     return () => {
       ro.disconnect()
       parent?.removeEventListener(moved, follow)
-      visible?.removeEventListener('resize', follow)
-      visible?.removeEventListener('scroll', follow)
-      removeEventListener('resize', follow)
-      removeEventListener('scroll', follow, true)
+      unfollow()
       el.remove()
     }
   }, [anchor, side, align])
@@ -143,17 +151,20 @@ export let Float: FunctionComponent<FloatProps> = (
 }
 
 // A page runs several independently bundled scripts, each of which may ask
-// for the tooltip: the document says it has one.
+// for the tooltip: the root says it has one.
 let tipped = Symbol.for('@yaks/ui/tips')
 
-/** One delegated kit tooltip per document, shown on hover or keyboard focus,
- * above its anchor and outside clipping ancestors. */
+/** One delegated kit tooltip per document or shadow root, shown on hover or
+ * keyboard focus, above its anchor and outside clipping ancestors. */
 export let tips = (
-  doc: Document = globalThis.document,
+  root: Document | ShadowRoot = globalThis.document,
   clock: Clock = system,
 ): void => {
-  let marked = doc as Document & { [tipped]?: true }
-  if (!doc?.body || marked[tipped]) return
+  if (!root) return
+  let doc = 'body' in root ? root : root.ownerDocument
+  let main = root == doc ? doc.body : root
+  let marked = root as typeof root & { [tipped]?: true }
+  if (!main || marked[tipped]) return
   marked[tipped] = true
 
   let tip = doc.createElement('div')
@@ -182,32 +193,43 @@ export let tips = (
     host = next
     if (!next) return
     let put = () => {
-      if (host != next) return
+      if (host != next || !next.isConnected) return
       tip.textContent = next.getAttribute('data-tip') ?? ''
       // Stay in the dialog's or popover's accessible scope, then above it in
       // the top layer.
-      let layer = next.closest('dialog[open], [popover]') ?? doc.body
+      let layer = next.closest('dialog[open], [popover]') ?? main
       layer.appendChild(tip)
-      drop = openOverlay(tip, hide, { opener: null })
+      let close = openOverlay(tip, hide, { opener: null })
       tip.showPopover?.()
       let ids = next.getAttribute('aria-describedby')
       next.setAttribute(
         'aria-describedby',
         [ids, tip.id].filter(Boolean).join(' '),
       )
-      place(tip, next.getBoundingClientRect(), 'above')
+      let follow = () => place(tip, next.getBoundingClientRect(), 'above')
+      follow()
+      let unfollow = followViewport(doc, follow)
+      // Scroll events inside a shadow tree stay in that tree.
+      if (root != doc) root.addEventListener('scroll', follow, true)
+      drop = () => {
+        close()
+        unfollow()
+        if (root != doc) root.removeEventListener('scroll', follow, true)
+      }
     }
     if (wait == null) put()
     else cancel = clock.after(wait, put)
   }
   let target = (e: Event) =>
-    (e.target as Element)?.closest?.('[data-tip]') ?? null
-  doc.addEventListener('pointerover', (e) => {
+    (e.target as Element)?.closest?.('[data-tip]:not([data-tip=""])') ?? null
+  root.addEventListener('pointerover', (event: Event) => {
+    let e = event as PointerEvent
     if (e.pointerType != 'mouse') return
     let next = target(e)
     if (next != host) show(next, 300)
   })
-  doc.addEventListener('pointerout', (e) => {
+  root.addEventListener('pointerout', (event: Event) => {
+    let e = event as PointerEvent
     if (
       e.pointerType == 'mouse' && host &&
       !host.contains(e.relatedTarget as Node)
@@ -221,13 +243,13 @@ export let tips = (
   // task, unless focus has left it by then (`hide` cancels it).
   // Focus a press gave shows no tip: a tap or click says what it pressed.
   let pressed = false
-  doc.addEventListener('focusin', (e) => {
+  root.addEventListener('focusin', (e) => {
     if (!pressed) show(target(e), 0)
   })
-  doc.addEventListener('focusout', hide)
-  doc.addEventListener('pointerdown', () => {
+  root.addEventListener('focusout', hide)
+  root.addEventListener('pointerdown', () => {
     pressed = true
     hide()
   }, true)
-  doc.addEventListener('keydown', () => pressed = false, true)
+  root.addEventListener('keydown', () => pressed = false, true)
 }

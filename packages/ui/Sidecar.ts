@@ -57,7 +57,6 @@ let Base = block('div', 'Sidecar', {
   Faces: 'span',
   Of: 'span',
   Unread: Dot,
-  Tip: 'span',
   Edit: 'div',
   Words: 'span',
   Yak: 'button',
@@ -80,7 +79,6 @@ export let Sidecar:
     | 'Faces'
     | 'Of'
     | 'Unread'
-    | 'Tip'
     | 'Edit'
     | 'Words'
     | 'Yak'
@@ -105,7 +103,6 @@ export let sheet = (c: Colors): Sheet => ({
   Sidecar_Pill: { row: true, spaced: true },
   Sidecar_Item: { row: true, fg: c.text },
   Sidecar_Of: { fg: c.muted, bold: true },
-  Sidecar_Tip: { hidden: true },
   Sidecar_Capsule: { hidden: true },
   Sidecar_Edit: { row: true, spaced: true },
 })
@@ -138,6 +135,7 @@ export let item = (
       type: 'button',
       'data-item': name,
       'aria-label': label,
+      'data-tip': label,
       ...mode ? { 'aria-pressed': String(on) } : {
         role: 'tab',
         'aria-selected': String(on),
@@ -147,7 +145,6 @@ export let item = (
     on && !mode ? h(Sidecar.Capsule, { 'aria-hidden': 'true' }) : null,
     h(Sidecar.Face, null, face),
     waits ?? null,
-    h(Sidecar.Tip, { 'aria-hidden': 'true' }, label),
   )
 
 /** The id of the pane a tab opens. */
@@ -162,6 +159,7 @@ export let yak = (src?: string, waits?: ReactNode): ReactNode =>
       type: 'button',
       'data-yak-button': '',
       'aria-label': 'yaks.app',
+      'data-tip': 'yaks.app',
       'aria-expanded': 'true',
     },
     h(Sidecar.Mark, { src: src || undefined, alt: '', width: 44, height: 44 }),

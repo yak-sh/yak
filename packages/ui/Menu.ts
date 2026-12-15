@@ -140,7 +140,11 @@ export let specimens = (): Specimen[] => [
       h(
         Menu.Fold,
         { open: true },
-        h(Menu.Summary, { mod: 'icon', 'aria-label': 'Actions' }, '⋯'),
+        h(Menu.Summary, {
+          mod: 'icon',
+          'aria-label': 'Actions',
+          'data-tip': 'Actions',
+        }, '⋯'),
         h(
           Menu,
           { mod: ['below', 'end'] },
@@ -160,7 +164,11 @@ export let specimens = (): Specimen[] => [
       h(
         Menu.Fold,
         {},
-        h(Menu.Summary, { mod: 'icon', 'aria-label': 'Actions' }, '⋯'),
+        h(Menu.Summary, {
+          mod: 'icon',
+          'aria-label': 'Actions',
+          'data-tip': 'Actions',
+        }, '⋯'),
         h(
           Menu,
           { mod: 'below' },
@@ -217,6 +225,7 @@ export let specimens = (): Specimen[] => [
         'aria-haspopup': 'menu',
         'aria-expanded': 'false',
         'aria-label': 'More for Recipe box',
+        'data-tip': 'More',
       }, '⋯'),
       h(
         Menu.Context,

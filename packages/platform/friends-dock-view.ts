@@ -34,6 +34,7 @@ import { Dock } from '@yaks/ui/Dock'
 import { Dot } from '@yaks/ui/Dot'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Icon } from '@yaks/ui/Icon'
+import { IconButton } from '@yaks/ui/parts'
 import { Identity } from '@yaks/ui/Identity'
 import { Loading } from '@yaks/ui/Loading'
 import { Modal } from '@yaks/ui/Modal'
@@ -132,7 +133,7 @@ export let dockTab = (
           here.slice(0, FACES).map((f) =>
             h(
               Identity.Avatar,
-              { key: f.person, person: f.person, title: f.name },
+              { key: f.person, person: f.person, 'data-tip': f.name },
               initial(f.name),
             )
           ),
@@ -156,9 +157,9 @@ export let friendsTab = () =>
       'aria-selected': 'false',
       'aria-controls': DOCK,
       'aria-label': 'Friends',
+      'data-tip': 'Friends',
     },
     h('span', { [FACE]: '', style: { display: 'contents' } }, dockTab().face),
-    h(Sidecar.Tip, { 'aria-hidden': 'true' }, 'Friends'),
   )
 
 /** The id of the menu of the friend `person`. */
@@ -361,17 +362,12 @@ let conversation = (
   return [
     h(Modal.Head, {
       as: Dock.Head,
-      leading: h(
-        Button,
-        {
-          mod: 'quiet',
-          type: 'button',
-          'data-dock-back': '',
-          title: 'All friends',
-          'aria-label': 'All friends',
-        },
-        glyph(ChevronLeft),
-      ),
+      leading: h(IconButton, {
+        of: ChevronLeft,
+        label: 'All friends',
+        mod: 'quiet',
+        'data-dock-back': '',
+      }),
       title: h(
         Identity,
         { as: 'span', className: 'Dock_Who' },

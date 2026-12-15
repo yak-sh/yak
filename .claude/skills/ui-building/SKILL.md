@@ -116,6 +116,13 @@ still when the action fails. Place the slot in a full-width row, or use
 edits available and tell them what failed and how to proceed. The kit guide
 shows both placements.
 
+## Control hints
+
+Use the kit's Tip for a control's hover and keyboard focus hint. Give an
+icon-only button an `IconButton` with a `label`. When a specialized control
+draws its own icon, give it an accessible name and use `data-tip` for its
+hint. Never use a native `title` attribute on a control.
+
 ## Forms
 
 Build every form with `Form` from `@yaks/ui`. Put each field in `Form.Field`,

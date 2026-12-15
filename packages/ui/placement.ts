@@ -32,7 +32,8 @@ export type Align = 'center' | 'start'
  * from its start, clamped into the viewport and flipped when only the other
  * side has room: a `Float`, and the tooltip. The overlay can cap its height
  * using the room available below the anchor (`--float-space-below`) and size
- * itself to the anchor (`--float-anchor-width`). */
+ * itself to the anchor (`--float-anchor-width`) or the visible viewport
+ * (`--float-viewport-width`). */
 export let place = (
   el: HTMLElement,
   rect: DOMRect,
@@ -47,6 +48,7 @@ export let place = (
     `${Math.max(0, Math.floor(frame.bottom - below - MARGIN))}px`,
   )
   el.style.setProperty('--float-anchor-width', `${Math.round(rect.width)}px`)
+  el.style.setProperty('--float-viewport-width', `${frame.width}px`)
   let w = el.offsetWidth
   let h = el.offsetHeight
   let left = clamp(

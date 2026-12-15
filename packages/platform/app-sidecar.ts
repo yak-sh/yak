@@ -17,6 +17,7 @@
  * @module
  */
 import { sidecar } from '@yaks/ux/sidecar'
+import { tips } from '@yaks/ui/parts'
 import { CHAT, operatorCorner } from './operator-corner.ts'
 import { friendsCorner } from './friends-corner.ts'
 import { FRIENDS_TAB } from './friends-pane.ts'
@@ -44,6 +45,7 @@ export let appSidecar = (o: Opening) => {
   let { root, host, at, api, ask } = o
   let doc = host.ownerDocument
   let win = doc.defaultView!
+  tips(root)
   let car = root.querySelector<HTMLElement>('.Sidecar')!
   let side = sidecar(car)
   let chat = car.querySelector<HTMLElement>(`[data-item="${CHAT}"]`)!

@@ -101,7 +101,7 @@ test('the side’s top keeps its words to one line, and the selector has no Chan
   )
   let back = document.querySelector('.Sidebar_Back')!
   assertEquals(
-    [back.getAttribute('aria-label'), back.getAttribute('title')],
+    [back.getAttribute('aria-label'), back.getAttribute('data-tip')],
     ['Back to Menno', 'Back to Menno'],
   )
   assertEquals(
@@ -115,7 +115,7 @@ test('the side’s top keeps its words to one line, and the selector has no Chan
     'Change space: Loch Lomond Allotments',
   )
   assertEquals(
-    pick.getAttribute('title'),
+    pick.getAttribute('data-tip'),
     'Change space: Loch Lomond Allotments',
   )
   assertEquals(pick.querySelector('.Select_Caret')?.textContent, '')

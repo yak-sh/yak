@@ -143,7 +143,12 @@ export let FRAMED = 'Framed'
 let menu = (updates?: Across) =>
   h(
     Button,
-    { className: 'Frame_Menu', href: '#menu', 'data-pane': '' },
+    {
+      className: 'Frame_Menu',
+      href: '#menu',
+      'data-pane': '',
+      'data-tip': 'Menu',
+    },
     h(Icon, { of: icons.menu }),
     h('span', { className: 'Frame_MenuWord' }, 'Menu'),
     updates ? acrossBadge(updates, undefined, 'corner') : null,
@@ -174,7 +179,7 @@ let toggle = (at: Aside) => {
       {
         type: 'submit',
         className: 'Frame_AsideFolder',
-        title: said,
+        'data-tip': said,
         'aria-label': said,
         'aria-controls': ASIDE,
         'aria-expanded': String(!at.shut),
@@ -200,7 +205,7 @@ let grip = (at: Aside) =>
     'aria-label': `Resize the ${at.label}`,
     'aria-controls': ASIDE,
     'aria-valuenow': at.width,
-    title: 'Drag to resize, double-click to reset',
+    'data-tip': 'Drag to resize, double-click to reset',
     'data-resize': 'left',
     'data-resize-action': managePath('profile'),
     'data-resize-name': 'aside_width',
@@ -218,7 +223,7 @@ let asideTools = (at: Aside) =>
         className: 'Frame_AsideOpen',
         'data-pane': '',
         'data-aside-open': '',
-        title: at.description ?? `Open the ${at.label}`,
+        'data-tip': at.description ?? `Open the ${at.label}`,
         'aria-label': `Open the ${at.label}`,
         'aria-description': at.description,
         'aria-controls': ASIDE,

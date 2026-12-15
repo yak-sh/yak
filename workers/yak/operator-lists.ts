@@ -405,7 +405,7 @@ let row = (
               mod: !i && 'go',
               name: 'choice',
               value: c.label,
-              title: c.description || undefined,
+              'data-tip': c.description || undefined,
             }, c.label)
           ),
         )

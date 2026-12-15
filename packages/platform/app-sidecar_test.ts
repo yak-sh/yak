@@ -7,6 +7,12 @@ test("an app's side-car holds the edit tab, friends, the gift, the Operator's ch
   let { document } = parseHTML(`<html><body>${html}</body></html>`)
   let tabs = [...document.querySelectorAll<HTMLElement>('.Sidecar_Item')]
   equal(tabs.map((t) => t.dataset.item), ['edit', 'friends', 'invite', 'chat'])
+  equal(tabs.map((t) => t.dataset.tip), [
+    "Edit this page's words",
+    'Friends',
+    'Add a friend',
+    'Chat with the Operator',
+  ])
   equal(tabs[0].getAttribute('aria-pressed'), 'false')
   for (
     let [name, panes] of [

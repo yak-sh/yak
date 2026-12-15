@@ -31,6 +31,7 @@ export let ErrorNotice: FunctionComponent<ErrorNoticeProps> & { Slot: Part } =
           type: 'button',
           mod: 'quiet',
           'aria-label': 'Dismiss error',
+          'data-tip': 'Dismiss error',
           'data-error-dismiss': '',
           hidden: !onDismiss,
           onClick: onDismiss,

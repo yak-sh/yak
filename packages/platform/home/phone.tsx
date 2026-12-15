@@ -126,6 +126,7 @@ export let Picks = ({ demos }: { demos: readonly Demo[] }) => (
       mod='quiet'
       className='Home_Pause'
       aria-label='Pause example rotation'
+      data-tip='Pause example rotation'
       data-pause=''
       hidden
     >

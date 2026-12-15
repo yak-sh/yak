@@ -1,4 +1,5 @@
 import { inPage } from '@yaks/ui/in-page'
+import { tips } from '@yaks/ui/parts'
 import { warmAhead } from '@yaks/ui/ahead'
 import { composing } from '@yaks/ux/composer'
 import { run } from './yak.js'
@@ -330,6 +331,7 @@ let mount = (root) => {
     let label = `${playing ? 'Pause' : 'Play'} example rotation`
     if (pause.getAttribute('aria-label') != label) {
       pause.setAttribute('aria-label', label)
+      pause.setAttribute('data-tip', label)
       pause.firstElementChild.textContent = playing ? 'Ⅱ' : '▶'
     }
     wait()
@@ -392,6 +394,7 @@ let mount = (root) => {
 // Warming and the hero's box come first: neither needs the story, and a
 // story that throws as it mounts must not leave the sign-in card cold.
 if (inPage()) {
+  tips(document)
   warmAhead(globalThis)
   // The hero's box sends on Enter, as a chat's does; Shift+Enter is a line.
   composing(document)

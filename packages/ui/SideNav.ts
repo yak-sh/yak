@@ -7,7 +7,7 @@
  * an app's picture), so every link's words start at one place. `SideNav-rail`
  * is the column collapsed to its icons: each label is still the link's
  * accessible text, only not shown, and the caller gives each link its label
- * as a `title` too, its tooltip. Where there is no room beside the page (a
+ * in `data-tip` for the kit tooltip. Where there is no room beside the page (a
  * phone) the column is a row that wraps, its words shown, rail or not;
  * `SideNav-column` stays a column at every width. The same links make a
  * list of people or things pressed to open them (yaks.app's friends, a
@@ -217,7 +217,7 @@ export let specimens = (): Specimen[] => [
             Link,
             {
               href: '#SideNav',
-              title: label,
+              'data-tip': label,
               mod: i == 0 && 'on',
               'aria-current': i == 0 ? 'page' : undefined,
             },

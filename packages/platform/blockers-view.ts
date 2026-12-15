@@ -207,10 +207,10 @@ export let setupTab = () =>
       'aria-selected': 'false',
       'aria-controls': pane(SETUP),
       'aria-label': 'Finish setting up',
+      'data-tip': 'Finish setting up',
     },
     h(Sidecar.Face, null, h(Icon, { of: listChecks })),
     h(Sidecar.Of, null),
-    h(Sidecar.Tip, { 'aria-hidden': 'true' }, 'Finish setting up'),
   )
 
 /** The Setup pane, shut and empty until the steps come. */

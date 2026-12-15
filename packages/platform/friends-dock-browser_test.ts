@@ -346,6 +346,9 @@ test('opening a friend draws the conversation in the same call, and reads theirs
     },
   )
   equal(d.document.querySelector('[data-item="friends"] .Badge'), null)
+  let back = d.root.querySelector('[data-dock-back]')!
+  equal(back.getAttribute('data-tip'), 'All friends')
+  equal(back.getAttribute('title'), null)
   d.press('[data-dock-back]')
   equal(d.lines(), [])
 })

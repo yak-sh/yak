@@ -155,8 +155,11 @@ export let Work = (
     { 'data-help': x.session, 'data-going': going(x) ? '' : undefined },
     h(
       Rows.Link,
-      x.href ? { as: 'a', href: x.href } : null,
-      h(Rows.Name, { mod: 'line', title: x.title }, title),
+      {
+        'data-tip': x.title,
+        ...x.href ? { as: 'a', href: x.href } : {},
+      },
+      h(Rows.Name, { mod: 'line' }, title),
       h(
         Rows.Meta,
         null,

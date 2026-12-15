@@ -612,7 +612,7 @@ let Bar = (
         i,
         href: `#part-${eid}`,
         share: cost(s.text) / Math.max(1, page.total),
-        title: `${page.io.id(s.b)} ${str(s.b, 'doc', 'title')}: ${
+        label: `${page.io.id(s.b)} ${str(s.b, 'doc', 'title')}: ${
           count(cost(s.text), 'token')
         }`,
         mod: waits.some((c) => c.words == null)
@@ -629,7 +629,7 @@ let Bar = (
         href: '#part-goals',
         share: cost(goals.lines.map((l) => l.text).join('\n')) /
           Math.max(1, page.total),
-        title: `Goals: ${count(goals.lines.length, 'line')}`,
+        label: `Goals: ${count(goals.lines.length, 'line')}`,
       })
       : null,
     reads
@@ -639,7 +639,7 @@ let Bar = (
         href: '#part-reads',
         share: cost(reads.lines.map((l) => l.text).join('\n')) /
           Math.max(1, page.total),
-        title: `Reads: ${count(reads.lines.length, 'title')}`,
+        label: `Reads: ${count(reads.lines.length, 'title')}`,
       })
       : null,
   )

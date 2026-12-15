@@ -109,8 +109,10 @@ export let column = (head: string, rows: Linked[]) =>
             null,
             h(
               Report.Label,
-              { title: r.name },
-              r.href ? h('a', { href: r.href }, r.name) : r.name,
+              { 'data-tip': r.href ? undefined : r.name },
+              r.href
+                ? h('a', { href: r.href, 'data-tip': r.name }, r.name)
+                : r.name,
             ),
             h(Report.Value, null, count(r.views)),
           )

@@ -140,6 +140,7 @@ export let Examples = (
         type='button'
         data-step='-1'
         {...attr('aria-label', 'home.examples.previous')}
+        {...attr('data-tip', 'home.examples.previous')}
       >
         ‹
       </Button>{' '}
@@ -149,6 +150,7 @@ export let Examples = (
         type='button'
         data-step='1'
         {...attr('aria-label', 'home.examples.next')}
+        {...attr('data-tip', 'home.examples.next')}
       >
         ›
       </Button>{' '}

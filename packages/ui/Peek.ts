@@ -50,8 +50,16 @@ export let specimens = (): Specimen[] => [
         h(
           Tabs,
           {},
-          h(Tabs.Tab, { type: 'button', 'aria-label': 'Open' }, '↗'),
-          h(Tabs.Tab, { type: 'button', 'aria-label': 'Close' }, '×'),
+          h(Tabs.Tab, {
+            type: 'button',
+            'aria-label': 'Open',
+            'data-tip': 'Open',
+          }, '↗'),
+          h(Tabs.Tab, {
+            type: 'button',
+            'aria-label': 'Close',
+            'data-tip': 'Close',
+          }, '×'),
         ),
       ),
       h(

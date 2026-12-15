@@ -1054,7 +1054,7 @@ let Called = ({ b, said, nodes }: Fold) => {
         {},
         h(DisclosureMark, {
           ...fold,
-          title: by,
+          'data-tip': by,
           'aria-label': by,
         }, h(Icon, { of: browser ? icons.mic : icons.phone })),
       ),
@@ -1194,7 +1194,7 @@ let brief = (b: Bundle): Said => ({
     said(b),
     h(
       Transcript.Via,
-      { title: BRIEF, 'aria-label': BRIEF, 'data-brief': '' },
+      { 'data-tip': BRIEF, 'aria-label': BRIEF, 'data-brief': '' },
       h(Icon, { of: icons['message-circle'] }),
     ),
   ),

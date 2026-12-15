@@ -201,7 +201,7 @@ let opens = (name: string, meta: string, fill: string, errors = 0) =>
         {},
         h(
           Menu.Summary,
-          { mod: 'icon', 'aria-label': `More for ${name}` },
+          { mod: 'icon', 'aria-label': `More for ${name}`, 'data-tip': 'More' },
           h(Icon, { of: ellipsis }),
         ),
         h(

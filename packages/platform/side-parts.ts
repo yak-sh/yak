@@ -127,7 +127,7 @@ export let link = (at: Item) => {
       href: at.submit ? undefined : at.href,
       as: at.submit ? 'button' : 'a',
       type: at.submit ? 'submit' : undefined,
-      title: at.label,
+      'data-tip': at.label,
       [NAMES]: at.names,
       [READY]: at.ready || undefined,
       [HOLD]: at.held != false && !(at.submit || at.target || at.app) ||
@@ -181,7 +181,7 @@ let more = () =>
       as: 'button',
       type: 'button',
       className: 'Sidebar_More',
-      title: 'More',
+      'data-tip': 'More',
       'aria-expanded': 'false',
       'data-fit-more': '',
       hidden: true,
@@ -299,7 +299,7 @@ export let choice = (
       make
         ? h(
           Identity.Add,
-          { href: make.href, title: make.label },
+          { href: make.href, 'data-tip': make.label },
           glyph(Plus),
           h('span', { className: 'Sidebar_Label' }, make.label),
         )
@@ -312,7 +312,7 @@ export let choice = (
     h(
       Select.Button,
       {
-        title: `Change space: ${named(here)}`,
+        'data-tip': `Change space: ${named(here)}`,
         'aria-label': `Change space: ${named(here)}`,
         'aria-haspopup': 'listbox',
       },

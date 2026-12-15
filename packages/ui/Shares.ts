@@ -2,11 +2,11 @@
  * A whole split into its shares, as one bar: each `Share` as wide as its part
  * of the whole, set as `share` (0 to 1), in order, one beside the next so
  * neighbours tell apart. Given an `href`, a share is a link to its part, and
- * its `title` says what it is. `Share-pending` is a share with a change
+ * its `label` names it and shows in its tooltip. `Share-pending` is a share with a change
  * waiting, `Share-gone` one a change takes out. In a browser the shares grow
  * in from the start, one a beat after another.
  *
- * `<Shares><Shares.Share share={0.4} href='#a' title='A, 400 tokens' /></Shares>`
+ * `<Shares><Shares.Share share={0.4} href='#a' label='A, 400 tokens' /></Shares>`
  *
  * @module
  */
@@ -20,10 +20,14 @@ let Base = block('div', 'Shares', { Share: 'a' })
 let Bit = Base.Share
 
 /** One share: its part of the whole, `share`, as its width. */
-let Share: FunctionComponent<Props & { share?: number; i?: number }> = (
-  { share = 0, i = 0, style, ...rest },
+let Share: FunctionComponent<
+  Props & { share?: number; i?: number; label?: string; title?: string }
+> = (
+  { share = 0, i = 0, label, title, style, ...rest },
 ) =>
   h(Bit, {
+    'aria-label': label ?? title,
+    'data-tip': label ?? title,
     ...rest,
     style: {
       ...style as Record<string, unknown>,
@@ -62,12 +66,12 @@ export let specimens = (): Specimen[] => [
         [0.25, 'M-31946', 'pending'],
         [0.15, 'M-17'],
         [0.1, 'Reads'],
-      ].map(([share, title, mod], i) =>
+      ].map(([share, label, mod], i) =>
         h(Share, {
           key: i,
           i,
           share: share as number,
-          title: title as string,
+          label: label as string,
           href: '#',
           mod: mod as string | undefined,
         })

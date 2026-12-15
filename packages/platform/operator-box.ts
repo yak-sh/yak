@@ -200,7 +200,9 @@ export let Ask = (
       ),
       before: h(
         Composer.Attach,
-        { title: 'Add files: choose, paste, or drop images or documents' },
+        {
+          'data-tip': 'Add files: choose, paste, or drop images or documents',
+        },
         h(Composer.Name, null, 'Add files'),
         h(Composer.File, {
           type: 'file',
@@ -217,7 +219,11 @@ export let Ask = (
       beside: voice && !to
         ? h(
           Composer.Voice,
-          { type: 'button', 'data-voice': '', title: 'Start a voice call' },
+          {
+            type: 'button',
+            'data-voice': '',
+            'data-tip': 'Start a voice call',
+          },
           h(Icon, { of: icons.mic }),
           h(Composer.Name, null, 'Voice'),
         )

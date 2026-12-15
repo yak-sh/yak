@@ -314,7 +314,7 @@ let didLine = (d: Did, href?: string) =>
           ' ',
           h(Badge, {
             mod: 'quiet',
-            title: `${d.times} times in a row`,
+            'data-tip': `${d.times} times in a row`,
           }, `×${d.times}`),
         ]
         : null,

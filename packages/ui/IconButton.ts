@@ -13,7 +13,7 @@ let Label = el('span', 'IconButton_Label')
 /** An icon control whose label also appears on hover and keyboard focus. */
 export let IconButton: FunctionComponent<
   Props & { of: IconProps['of']; label: string }
-> = ({ of, label, className, class: named, ...props }) => {
+> = ({ of, label, className, class: named, title: _title, ...props }) => {
   useEffect(() => tips(), [])
   return h(
     Button,

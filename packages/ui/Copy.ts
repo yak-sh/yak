@@ -30,8 +30,9 @@ export type CopyProps = Props & { what?: string; go?: Props }
 /** Words to copy, and the button that copies them. */
 export let Copy: FunctionComponent<CopyProps> = (
   { what, go, children, ...props },
-) =>
-  h(
+) => {
+  let label = what ? `Copy ${what}` : 'Copy'
+  return h(
     Box,
     props,
     h(Box.Text, null, children),
@@ -39,14 +40,15 @@ export let Copy: FunctionComponent<CopyProps> = (
       Box.Go,
       {
         type: 'button',
-        'aria-label': what ? `Copy ${what}` : 'Copy',
-        title: 'Copy',
+        'aria-label': label,
+        'data-tip': label,
         ...go,
       },
       h(Icon, { of: copy, className: 'Copy_Icon' }),
       h(Icon, { of: check, className: 'Copy_Icon Copy_Icon-done' }),
     ),
   )
+}
 
 /** What it is, in a line. */
 export let description =

@@ -44,7 +44,7 @@ let page = async (answers = true) => {
       [...document.querySelectorAll('#menu .SideNav')].map((n) =>
         n.classList.contains('SideNav-rail')
       ),
-    said: () => [button.getAttribute('aria-label'), button.title],
+    said: () => [button.getAttribute('aria-label'), button.dataset.tip],
     expanded: () => button.getAttribute('aria-expanded'),
   }
 }

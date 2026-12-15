@@ -498,7 +498,7 @@ test('the page lists every way to reach the Operator below its helpers, each one
     [...section.querySelectorAll('a')].map((a) => [
       a.textContent!.trim(),
       a.getAttribute('href'),
-      a.getAttribute('title'),
+      a.getAttribute('data-tip'),
     ]),
     [
       ['Email', 'mailto:clerk@yaks.app', null],

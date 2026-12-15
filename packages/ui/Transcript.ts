@@ -320,7 +320,11 @@ export let specimens = (): Specimen[] => [
             { mod: 'actions' },
             h(
               Menu.Trigger,
-              { type: 'button', 'aria-label': 'Entry actions' },
+              {
+                type: 'button',
+                'aria-label': 'Entry actions',
+                'data-tip': 'Entry actions',
+              },
               h(Icon, { of: ellipsis }),
             ),
           ),

@@ -62,6 +62,7 @@ let stepIn = (doc: Document, id: string) => {
   let action = field(node, 'action')
   let target = field<HTMLAnchorElement>(node, 'target')
   let result = field(node, 'result')
+  let summary = node.querySelector('summary')!
   let details = field(node, 'details')
   let tool = field(node, 'tool')
   let slot = field(node, 'viewer')
@@ -86,12 +87,12 @@ let stepIn = (doc: Document, id: string) => {
     let failed = stepFailure(step)
     let name = targetOf(step)
     time.dateTime = new Date(step.at).toISOString()
-    time.title = pretty(time.dateTime)
+    time.dataset.tip = pretty(time.dateTime)
     time.textContent = clock.format(step.at)
     action.textContent = step.summary
-    action.title = step.summary
+    action.dataset.tip = step.summary
     target.textContent = name ?? ''
-    target.title = name ?? ''
+    target.dataset.tip = name ?? ''
     target.hidden = !name
     if (name) target.href = href
     else target.removeAttribute('href')
@@ -100,10 +101,11 @@ let stepIn = (doc: Document, id: string) => {
     result.textContent = failed == 'refused'
       ? 'Refused'
       : said.replace(/^(\d+ rows?) returned$/, '$1')
-    result.title = said
+    result.dataset.tip = said
     result.hidden = !said
     tool.textContent = step.tool
     details.textContent = [step.summary, said].filter(Boolean).join(' · ')
+    summary.dataset.tip = details.textContent
     drawn = step
     outcome = said
   }
@@ -134,6 +136,7 @@ let foldIn = (doc: Document, draw: () => void) => {
   let name = field(node, 'name')
   let latest = field(node, 'latest')
   let age = field<HTMLTimeElement>(node, 'age')
+  let summary = node.querySelector('summary')!
   let at = 0, working = false
   let last: ActivityStep | undefined
   node.addEventListener('toggle', draw)
@@ -148,15 +151,16 @@ let foldIn = (doc: Document, draw: () => void) => {
       name.textContent = [activityAgent(step.agent), step.machine].filter(
         Boolean,
       ).join(' · ')
-      name.title = name.textContent
+      name.dataset.tip = name.textContent
       latest.textContent = [
         targetOf(step),
         stepFailure(step) ? stepOutcome(step, at) : step.summary,
       ]
         .filter(Boolean).join(' · ')
-      latest.title = latest.textContent
+      latest.dataset.tip = latest.textContent
+      summary.dataset.tip = latest.textContent
       age.dateTime = new Date(at).toISOString()
-      age.title = pretty(age.dateTime)
+      age.dataset.tip = pretty(age.dateTime)
     },
     tick(now: number) {
       node.toggleAttribute('data-idle', !working && at + RUNNING_AGE <= now)

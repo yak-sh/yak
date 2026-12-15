@@ -1,4 +1,5 @@
 import { inPage } from '@yaks/ui/in-page'
+import { tips } from '@yaks/ui/parts'
 import { overlays } from '@yaks/ui/overlays'
 /**
  * The friends dock in the browser (T-3528): the side-car's friends tab and
@@ -404,6 +405,7 @@ export let start = (
   doc: Document = document,
   docking: (person: string) => Docking = onPage(),
 ) => {
+  tips(doc)
   let held: { root: Element; stop: () => void } | undefined
   let each = () => {
     if (held && !held.root.isConnected) {
