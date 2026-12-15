@@ -6085,7 +6085,12 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
   )
   let stops = ends && !!driven &&
     ctx.crowded?.(driven, limit.n * FEW) !== false
-  if (driven && tested && !pending && !stops && ctx.sorts?.(driven, limit.n)) {
+  // A path seek already checks how many owners it reaches. Only reads
+  // without that road need a prefix of the whole component first.
+  if (
+    driven && tested && !sought && !pending && !stops &&
+    ctx.sorts?.(driven, limit.n)
+  ) {
     let few = lower(
       {
         kind: 'and',
@@ -6184,7 +6189,7 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
   // newest app was behind enough unrelated use marks to cost 464,173 reads
   // (bug 1a79ec0453).
   if (
-    driven && driven != comp && !backlink && (desc || order.last) &&
+    driven && driven != comp && !sought && !backlink && (desc || order.last) &&
     ctx.crowded?.(driven, PREFIX) === false &&
     column &&
     resolveField({ ...ctx, tables: new Set() }, path.join('.')).expr ==

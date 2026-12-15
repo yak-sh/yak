@@ -7,10 +7,10 @@ import { graph } from '@yaks/graph'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
 import { col, eq, lit } from '@yaks/sql'
 import { whole } from '@yaks/query'
-import { loadVocab } from '@yaks/vocab'
+import { labelStored, loadVocab } from '@yaks/vocab'
 import { equal, ok, test } from '@yaks/testing'
 import { storage } from './mod.ts'
-import { stepping } from './testing.ts'
+import { seed, stepping } from './testing.ts'
 
 let vocab = loadVocab([archetypeDoc, {
   $defs: {
@@ -94,5 +94,63 @@ test('a page bounded at the end of its walk reads the bound, not every owner', (
   ok(
     many.desc.steps < few.desc.steps * 1.5,
     `${few.desc.steps} then ${many.desc.steps} steps`,
+  )
+})
+
+let releaseVocab = labelStored(loadVocab([...vocab.docs, {
+  $defs: {
+    entity: { component: true, properties: { num: { type: 'number' } } },
+    deploy: {
+      component: true,
+      properties: { app: { type: 'string', ref: 'app' } },
+    },
+    created: {
+      component: true,
+      properties: { at: { type: 'number', index: true } },
+    },
+  },
+}]))
+
+let releases = async () => {
+  let { driver, steps } = stepping()
+  let store = storage(driver, releaseVocab, { number: true, counts: 'lazy' })
+  store.install()
+  seed(store, [
+    { entity: { eid: 'mine' }, space: {} },
+    { entity: { eid: 'other' }, space: {} },
+    { entity: { eid: 'site' }, app: { space: 'mine' } },
+    { entity: { eid: 'retired' }, app: { space: 'mine' }, trashed: {} },
+    { entity: { eid: 'unrelated' }, app: { space: 'other' } },
+    ...Array.from({ length: 3_000 }, (_, i) => ({
+      entity: { eid: `space-${i}`, num: i + 1 },
+      space: {},
+    })),
+    ...Array.from({ length: 400 }, (_, i) => ({
+      entity: { eid: `other-deploy-${i}`, num: i + 3_001 },
+      deploy: { app: 'unrelated' },
+      created: { at: i + 10 },
+    })),
+    ...['site', 'site', 'retired'].map((app, i) => ({
+      entity: { eid: `deploy-${i}`, num: i + 3_401 },
+      deploy: { app },
+      created: { at: i + 1 },
+    })),
+  ])
+  let g = graph({ vocab: releaseVocab, storage: store })
+  let start = steps()
+  let rows = await g.read(whole(
+    '.deploy.app.app.space=mine&!deploy.app.trashed&?created' +
+      '&.order=-created.at&.limit=40&.fields=deploy.app,created.at',
+  ))
+  return { eids: rows.map((r) => r.entity.eid), steps: steps() - start }
+}
+
+let spaceReleases = await releases()
+
+test("an ordered release page seeks the space's apps and skips trashed apps", () => {
+  equal(spaceReleases.eids, ['deploy-1', 'deploy-0'])
+  ok(
+    spaceReleases.steps < 2_000,
+    `read releases in ${spaceReleases.steps} steps`,
   )
 })
