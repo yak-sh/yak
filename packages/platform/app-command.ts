@@ -6,7 +6,7 @@ import { invoke, mayCall, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { CallError } from '@yaks/tools/errors'
 import { display } from '@yaks/tools/display'
 import { legacyOptions } from '@yaks/vocab/tools'
-import type { Bundle } from '@yaks/graph'
+import type { Actor, Bundle } from '@yaks/graph'
 
 /** Who runs a command: the person, their role in the app, and whether the
  * app's access lets them in at all (`reads`, default yes). A caller the app's
@@ -33,6 +33,25 @@ export type Caller = {
 export let admits = (tool: Pick<ToolDef, 'floor'>, who: Caller) =>
   mayCall(tool.floor, who.person, who.role) &&
   (who.reads !== false || tool.floor == 'person')
+
+/** Who an app's command runs as: the person the door vouched for (`vouched`),
+ * else the author stamped on the call, else the app itself, but only for a
+ * call nobody wrote, as a schedule's is. A model acts for the author of the
+ * turn's `input`, nobody included, so a signed-out turn's commands run as
+ * nobody, from a browser or not.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(runsAs('app', { by: 'ada' }, null, true), 'ada')
+ * assertEquals(runsAs('app', {}, null, false), 'app')
+ * ```
+ */
+export let runsAs = (
+  app: string,
+  actor: Actor | null | undefined,
+  vouched: string | null | undefined,
+  input: boolean,
+): string | null => vouched ?? actor?.by ?? (input || actor?.via ? null : app)
 
 /** A command's answer: what is said, and the value beside it. It is `heard`
  * unless its words are only the receipt of a write: the rows a query shows

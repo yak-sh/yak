@@ -585,7 +585,7 @@ import { tell as tellEids } from './eid-filter.ts'
 import { keeper } from '@yaks/platform/eid-keeper'
 import { added } from '@yaks/sqlite/meta'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
-import { commandReply } from '@yaks/platform/app-command'
+import { commandReply, runsAs } from '@yaks/platform/app-command'
 import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { connectionAccess } from './connection-access.ts'
 import {
@@ -3966,10 +3966,7 @@ export class Store extends Durable {
       }
     }
     let actor = instrumentActor(who(input ?? call))
-    // Only an unattributed scheduled call defaults to app authority.
-    // A model always acts for the author of its input, including nobody.
-    let person = this.#authority(actor)?.person ?? actor?.by ??
-      (input || actor?.via ? null : appId)
+    let person = runsAs(appId, actor, this.#authority(actor)?.person, !!input)
     let local = policy(g.storage, { ignore: this.#staleGrant })
     let standing = person == appId
       ? { role: 'editor' as const }

@@ -1,7 +1,7 @@
 // A worker command's HTTP answer as both human text and its existing data.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import { commandReply, workerReply } from './app-command.ts'
+import { commandReply, runsAs, workerReply } from './app-command.ts'
 
 test('JSON command answers show fields and keep their raw answer', async () => {
   let payload = { player: 'Elder Wren', level: 'tombsands', x: 27 }
@@ -59,4 +59,47 @@ test('a command refused its arguments names itself and its app', async () => {
     'add_guest in yourname/guests: title is required\n' +
       'It takes title: string, note?: string.',
   )
+})
+
+// A model's turn runs the app's commands as whoever wrote its input: nobody,
+// for a signed-out turn from a browser or not, so a command for people is
+// refused before the worker is asked. Only a call nobody wrote is the app's.
+test('a command for people is refused to a signed-out turn before its worker is asked', async () => {
+  let asks = [
+    [{ via: 'tab' }, true, null],
+    [{}, true, null],
+    [{ by: 'ada' }, true, 'ada'],
+    [{ via: 'tab' }, false, null],
+    [{}, false, 'vale'],
+  ] as const
+  assertEquals(
+    asks.map(([actor, input]) => runsAs('vale', actor, undefined, input)),
+    asks.map(([, , person]) => person),
+  )
+  assertEquals(runsAs('vale', { via: 'tab' }, 'bo', true), 'bo')
+  let asked: string[] = []
+  let none = () => Promise.reject(new Error('nothing reached'))
+  let spark = {
+    description: 'Find a new story idea.',
+    input: {},
+    floor: 'person' as const,
+    worker: '/service/spark',
+  }
+  let call = (person: string | null) =>
+    commandReply('ada/vale', { person, role: null }, 'spark', spark, {}, {
+      apply: none,
+      query: none,
+      worker: (path) => {
+        asked.push(path)
+        return Promise.resolve({ text: 'sparked', value: {} })
+      },
+    })
+  let refused = await assertRejects(() => call(null))
+  assertStringIncludes(
+    (refused as Error).message,
+    'spark requires the app person',
+  )
+  assertEquals(asked, [])
+  await call('vale')
+  assertEquals(asked, ['/service/spark'])
 })

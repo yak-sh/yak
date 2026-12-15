@@ -834,10 +834,12 @@ test('a model calls only the commands marked for it, as the person who asked', a
   assertEquals((mood.created as Comp).via, s)
 })
 
-let workerTurns = async (open = false) => {
+// Ada's private app, whose worker answers its `spark` command for people,
+// which its models may call, deployed once for the cases that ask it. Each
+// case takes the worker's calls and the model's calls its turn made.
+let sparking = await (async () => {
   let calls: unknown[] = []
   let manifest = {
-    ...open ? { models: 'open' } : {},
     $defs: {
       spark: {
         tool: true,
@@ -862,7 +864,7 @@ let workerTurns = async (open = false) => {
         : { response: '{"outputs":[]}' },
     {
       manifest,
-      access: open ? 'open' : 'private',
+      access: 'private',
       env: {
         DISPATCH: {
           get: () => ({
@@ -887,18 +889,19 @@ let workerTurns = async (open = false) => {
   }, { 'x-yak-role': 'owner' })
   let heard = async () => {
     await v.settled()
-    assertEquals(calls, [['/vale/service/spark', v.app.eid, {
+    assertEquals(calls.splice(0), [['/vale/service/spark', v.app.eid, {
       subject: 'forge',
     }]])
-    assert(JSON.stringify(v.asked[1].input).includes('songbird'))
+    let [, told] = v.asked.splice(0)
+    assert(JSON.stringify(told.input).includes('songbird'))
   }
-  return { v, calls, heard }
-}
+  return { v, heard }
+})()
 
 let spark = { tools: ['spark'] }
 
 test('a model hears the named worker command as the app that asked for its turn', async () => {
-  let { v, heard } = await workerTurns()
+  let { v, heard } = sparking
   let s = crypto.randomUUID()
   assertEquals(
     (await v.send('/apply', asking(s, FLASH, { sending: spark }), v.app.eid))
@@ -909,7 +912,7 @@ test('a model hears the named worker command as the app that asked for its turn'
 })
 
 test('a model builder can ask its own worker for a spark before answering', async () => {
-  let { v, heard } = await workerTurns()
+  let { v, heard } = sparking
   let launch = await v.send('/apply', [
     { entity: { eid: crypto.randomUUID() }, doc: { title: 'Source' } },
     {
@@ -931,21 +934,9 @@ test('a model builder can ask its own worker for a spark before answering', asyn
   await heard()
 })
 
-for (let browser of [true, false]) {
-  test(`a model cannot call a worker requiring a person for an anonymous turn ${browser ? 'with' : 'without'} a browser`, async () => {
-    let { v, calls } = await workerTurns(true)
-    let launch = await v.send(
-      '/apply',
-      asking(crypto.randomUUID(), FLASH, { sending: spark }),
-      null,
-      browser ? crypto.randomUUID() : undefined,
-    )
-    assertEquals(launch.status, 200, await launch.text())
-    await v.settled()
-    assertEquals(calls, [])
-    assert(JSON.stringify(v.asked[1].input).includes('requires the app person'))
-  })
-}
+// A signed-out turn's command runs as nobody, from a browser or not, and a
+// command for people is refused it before the worker is asked:
+// packages/platform/app-command_test.ts.
 
 test('a visitor asks an app for a turn only where it opens its models', async () => {
   let answer = () => ({
