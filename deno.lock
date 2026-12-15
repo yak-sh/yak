@@ -4578,6 +4578,7 @@
             "npm:@yaks/ui@0.2.41",
             "npm:@yaks/ux@0.2.41",
             "npm:@yaks/vocab@0.2.41",
+            "npm:fake-indexeddb@^6.2.2",
             "npm:jsdom@^26.1.0",
             "npm:linkedom@~0.18.12",
             "npm:preact@10.29.7",

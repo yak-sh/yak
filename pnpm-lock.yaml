@@ -2466,6 +2466,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.41
         version: link:../blob
+      '@yaks/client':
+        specifier: 0.2.41
+        version: link:../client
       '@yaks/effects':
         specifier: 0.2.41
         version: link:../effects
@@ -2491,9 +2494,6 @@ importers:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
     devDependencies:
-      '@yaks/client':
-        specifier: 0.2.41
-        version: link:../client
       '@yaks/doc':
         specifier: 0.2.41
         version: link:../doc
@@ -2524,6 +2524,9 @@ importers:
       '@yaks/tui':
         specifier: 0.2.41
         version: link:../tui
+      fake-indexeddb:
+        specifier: ^6.2.2
+        version: 6.2.7
       jsdom:
         specifier: ^26.1.0
         version: 26.1.0(supports-color@10.2.2)
