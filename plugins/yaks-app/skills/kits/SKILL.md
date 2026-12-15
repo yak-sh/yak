@@ -94,6 +94,7 @@ never writes its own scrolling, draft keeping or Enter handling:
 | A screen needs                                                     | Use                                                     |
 | ------------------------------------------------------------------ | ------------------------------------------------------- |
 | a form kept as a draft until the store saves it, saying why not    | `Submit` with `Fields` (the visitors' book below)       |
+| a native form that shows progress while the next page loads        | `@yaks/ux/sending`, with a `SENT` template if needed    |
 | a chat or log that stays at the newest line and draws earlier ones | `Conversation` from `@yaks/ux/conversation`             |
 | a box to write in whose words survive a reload and a failed send   | `Conversation.Box`, given the page's `drafts()`         |
 | a list that says loading, empty or could not load                  | `Answer` over `useAnswered(app, filter)`                |
@@ -107,6 +108,11 @@ never writes its own scrolling, draft keeping or Enter handling:
 The
 [@yaks/ux behavior lookup](https://github.com/yak-sh/yak/blob/main/packages/ux/README.md#behavior-lookup)
 lists the rest.
+
+Import `SENT` from `@yaks/ux` to mark a `template` with the form action’s
+pathname. On submit, `@yaks/ux/sending` replaces the template’s siblings with
+its contents while the browser sends the form. Use it for progress, not to say
+the server has accepted the submission.
 
 ## Empty containers
 
