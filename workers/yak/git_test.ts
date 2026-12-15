@@ -20,7 +20,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { treeEntries } from '@yaks/git'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -360,15 +360,22 @@ let asked = (env: Env) => {
   return queries
 }
 
-test('a cold draft reads its commit and the live commit together', async () => {
+test('a cold draft skips Git tree walks when its commits are indexed', async () => {
   let p = platform('a probe secret')
   let { env } = p
   let { app } = await standing(env)
-  let live = await deploy(p, app, 1, {
-    'index.html': 'live',
-    'keep.txt': 'keep from live',
-    'lib/a.js': 'shared subtree',
-  })
+  let live = await deploy(
+    p,
+    app,
+    1,
+    {
+      'index.html': 'live',
+      'keep.txt': 'keep from live',
+      'lib/a.js': 'shared subtree',
+    },
+    'live',
+    true,
+  )
   let commit = await headOf(env, app)
   assert(commit)
   let id = mint(), at = '2026-12-01T00:00:00Z'
@@ -386,9 +393,7 @@ test('a cold draft reads its commit and the live commit together', async () => {
     commit,
     live,
   )
-  // Use the same object store but none of the warmed commit manifests.
-  let cold = { ...env }
-  let queries = asked(cold)
+  let raw = r2RawObjects(env.BLOBS)
   let rows: Written[] = [{
     eid: mint(),
     draft: id,
@@ -399,33 +404,45 @@ test('a cold draft reads its commit and the live commit together', async () => {
     at,
     by: ADA,
   }]
-  let draft = await drafting(
-    r2Objects(env.BLOBS),
-    {
-      git: cold,
-      written: () => Promise.resolve(rows),
-    },
-    { ...app, commit },
-    {
-      eid: id,
-      base: 0,
-      by: ADA,
-      via: null,
-      at,
-      previewed: null,
-      branch: null,
-      commit: tip.sha,
-    },
-  )
-  assertEquals(draft.files, { ...live, 'index.html': edited })
-  assertEquals(draft.rows, rows)
-  assertEquals(draft.unreleased, true)
+  let read = async () => {
+    // Use the same object store but none of the warmed commit manifests.
+    let cold = { ...env }
+    let queries = asked(cold)
+    let draft = await drafting(
+      raw,
+      {
+        git: cold,
+        written: () => Promise.resolve(rows),
+      },
+      { ...app, commit },
+      {
+        eid: id,
+        base: 0,
+        by: ADA,
+        via: null,
+        at,
+        previewed: null,
+        branch: null,
+        commit: tip.sha,
+      },
+    )
+    assertEquals(draft.files, { ...live, 'index.html': edited })
+    assertEquals(draft.rows, rows)
+    assertEquals(draft.unreleased, true)
+    return queries
+  }
+  assertEquals(await read(), [])
+  // Commits from before the index still work. The first read walks their
+  // shared trees in a batch and saves each manifest for the next isolate.
+  await raw.delete([commit, tip.sha].map((sha) => BODY + 'manifest-' + sha))
+  let queries = await read()
   let roots = queries.filter((q) => q.includes('.gitobj.type=commit'))
   assertEquals(roots.length, 1)
   assertStringIncludes(roots[0], commit)
   assertStringIncludes(roots[0], tip.sha)
   // One query per tree level, not a walk for each commit.
   assertEquals(queries.length, 4)
+  assertEquals(await read(), [])
 })
 
 test('the next deploy follows the last one and moves the branch', async () => {

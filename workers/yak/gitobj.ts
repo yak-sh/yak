@@ -24,6 +24,7 @@ import {
   type Released,
   type Releases,
   type Repo,
+  storedManifests,
   storedPacks,
   treesRead,
   type Writes,
@@ -43,7 +44,7 @@ import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import type { Env } from './env.ts'
 import { changeNote, own, pins, same } from '@yaks/platform/versions'
-import { caught } from '@yaks/workerd/defects'
+import { background, caught, failing } from '@yaks/workerd/defects'
 import { writerName } from './stamps.ts'
 import { directoryPages } from '@yaks/platform/directory-pages'
 import {
@@ -72,6 +73,7 @@ export { MAIN, refEid }
  * more. {@link bodies} reads this space first.
  */
 export let BODY = 'git/'
+let MANIFEST = BODY + 'manifest-'
 
 /** Who the platform signs a commit as. The author is the person who deployed;
  * this is the machine that wrote it down. */
@@ -337,6 +339,18 @@ let manifests = recent<Manifest>()
 
 let recalled = manifests.get
 
+let manifestStore = (env: Bound) =>
+  env.BLOBS && storedManifests(r2RawObjects(env.BLOBS), MANIFEST)
+
+// The commit is already stored. Keeping its manifest is independent of
+// moving the ref, and only the Git tree is needed to rebuild the index.
+let keepManifest = (env: Bound, sha: string, files: Record<string, string>) => {
+  let stored = manifestStore(env)
+  if (stored) {
+    background(stored.put(sha, files).catch(failing('keep Git manifest')))
+  }
+}
+
 // Keep only path and hash metadata for recently used immutable snapshots.
 let remember = (
   env: Bound,
@@ -357,6 +371,7 @@ let remembered = (
 ) => {
   remember(env, root.commit.oid, files, root)
   remember(env, root.tree.oid, files)
+  keepManifest(env, root.commit.oid, files)
 }
 
 // The trees this isolate has read: a tree is its content, so listing one
@@ -401,11 +416,20 @@ export let atCommits = async (env: Bound, commits: string[]) => {
     else miss.push(commit)
   }
   if (!miss.length) return out
+  let stored = manifestStore(env)
+  let cold = (await Promise.all(miss.map(async (commit) => {
+    let files = await stored?.read(commit).catch(failing('read Git manifest'))
+    if (files) out.set(commit, remember(env, commit, files))
+    else return commit
+  }))).filter((commit) => commit != undefined)
+  if (!cold.length) return out
   let { objects, bytes } = objectsOf(env)
-  let roots = await commitTrees(objects, bytes, miss)
+  let roots = await commitTrees(objects, bytes, cold)
   let files = await atTrees(env, [...roots.values()])
   for (let [commit, root] of roots) {
-    out.set(commit, remember(env, commit, files.get(root)!))
+    let manifest = files.get(root)!
+    out.set(commit, remember(env, commit, manifest))
+    keepManifest(env, commit, manifest)
   }
   return out
 }
