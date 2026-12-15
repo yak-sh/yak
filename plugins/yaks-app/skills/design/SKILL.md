@@ -81,6 +81,8 @@ lifting on hover) slows the page and says nothing. Wrap animation in
 `@media (prefers-reduced-motion: no-preference)` so a person who turned motion
 off sees none.
 
+- Raised buttons brighten and lift on `:hover`, then darken and press down on
+  `:active`. Kit buttons do this in every skin, in light and dark mode.
 - Time motion with the kit's tokens: `--motion-fast` (120ms) for a press or a
   check, `--motion` (200ms) for a fold, a menu or a row, `--motion-slow` (280ms)
   for a dialog or panel; `--ease-out` for what arrives, `--ease-in` for what
