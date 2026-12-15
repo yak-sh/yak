@@ -107,7 +107,8 @@ let serving = async (env: Env) => {
     )
     if (!r.ok) {
       await r.body?.cancel()
-      throw new Error(`compiler catalog ${r.status}`)
+      let error = new Error(`compiler catalog ${r.status}`)
+      throw r.status >= 500 ? unsent('', error) : error
     }
     let text = await r.text()
     let catalog = JSON.parse(text) as Catalog

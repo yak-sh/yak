@@ -1190,7 +1190,7 @@ test('a compiler with no container free, out of reach, or cut off did not answer
   assertEquals((await s.served('main.ts')).body, '/* main.ts */')
 })
 
-test('a catalog from the other kernel of a deploy rolling out did not answer for now', async () => {
+test('an unavailable or mismatched compiler catalog leaves the deploy retryable', async () => {
   await using s = await scenario(compiles)
   await s.write({ 'index.html': PAGE, 'main.ts': 'let n: number = 1' })
   let assets = s.env.ASSETS
@@ -1204,12 +1204,24 @@ test('a catalog from the other kernel of a deploy rolling out did not answer for
     '/_compiler/packages.json': kernel('client-source-sha-3'),
     '/_compiler/toolkit.json': toolkits(kernel('client-source-sha-4')),
   }
+  let unavailable = true
   s.env.ASSETS = {
     fetch: (req: Request) => {
-      let body = served[new URL(req.url).pathname]
+      let path = new URL(req.url).pathname
+      if (unavailable && path == '/_compiler/packages.json') {
+        return Promise.resolve(new Response(null, { status: 500 }))
+      }
+      let body = served[path]
       return body ? Promise.resolve(Response.json(body)) : assets.fetch(req)
     },
   } as Env['ASSETS']
+  let failed = await assertRejects(
+    () => s.tool('app_deploy'),
+    Error,
+    'compiler catalog 500',
+  )
+  assert(unheard(failed), String(failed))
+  unavailable = false
   let e = await assertRejects(
     () => s.tool('app_deploy'),
     Error,
