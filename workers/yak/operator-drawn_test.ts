@@ -1,5 +1,5 @@
 // What a conversation's page reads of its lines (operator-host.ts `drawnOf`):
-// a call's answer without its value, and what each ask's model was told.
+// a call's completion without its answer, and what each ask's model was told.
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { toolEid } from '@yaks/tools/result'
@@ -39,9 +39,12 @@ await store.g.apply([
 ], { trusted: true })
 let read = await conversationOf(store, '/operator', root)
 
-test('a conversation draws a call’s answer without reading its value', () => {
-  equal(read.html.includes('Shown.'), true)
-  equal(JSON.stringify(read.lines()).includes('SCREENSHOT'), false)
+test('a conversation shows a completed call without exposing its answer or value', () => {
+  equal(read.html.includes('Used a tool'), true)
+  for (let view of [read.html, JSON.stringify(read.lines())]) {
+    equal(view.includes('Shown.'), false)
+    equal(view.includes('SCREENSHOT'), false)
+  }
 })
 
 test('a conversation reads what its helper was told, where it changes, for a page to draw as it opens', () => {
