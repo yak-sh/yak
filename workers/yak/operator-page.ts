@@ -1807,7 +1807,8 @@ let parentName = (parent: HelperPage['parent']) =>
 /** A conversation as its pages draw it, the chat app and the admin's: the
  * Builder object's drawing (`conversationOf`), or `empty` in its place. */
 export let column = (html: string, empty: Node = null) =>
-  h('div', {
+  h(Transcript.History, {
+    mod: 'flow',
     className: 'Talk_Column',
     'data-conversation': '',
     'aria-live': 'polite',

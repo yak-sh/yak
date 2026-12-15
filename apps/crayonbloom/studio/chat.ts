@@ -115,8 +115,8 @@ export let Write = (
         Desk.Talk,
         {},
         h(
-          Desk.History,
-          {},
+          Transcript.History,
+          { as: Desk.History },
           h(Conversation, {
             e,
             onChange: change,

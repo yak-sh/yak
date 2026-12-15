@@ -81,6 +81,7 @@
 }
 .Dock_Head {
   display: flex;
+  flex: none;
   align-items: center;
   gap: .5rem;
   min-width: 0;
@@ -90,7 +91,7 @@
   flex: 1;
   min-width: 0;
 }
-.Dock_Body {
+:where(.Dock_Body) {
   display: grid;
   align-content: start;
   gap: .75rem;
@@ -100,6 +101,7 @@
 }
 .Dock_Foot {
   display: grid;
+  flex: none;
   gap: .5rem;
   padding: .5rem .75rem .75rem;
 }

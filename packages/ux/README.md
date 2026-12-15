@@ -362,6 +362,12 @@ is not the reader's. Where the reader is, it keeps in an anchored list (below),
 so lines loading above, a picture or a fold sizing in and a reply streaming
 below never move what they were reading.
 
+In a pane with a set height, put `Conversation` inside the kit's
+`Transcript.History`, with `Conversation.Box` after it in a flex column. History
+fills the space above the box, places short conversations at its bottom, and
+scrolls longer ones. Use `mod: 'flow'` when the surrounding page already
+scrolls.
+
 Where it scrolls in a place of its own (`pane`) rather than the page, it holds
 the page to what a person sees (`fit`): it sets `--viewport-height` on the root
 from the visual viewport, which a frame takes its height from (@yaks/ui's

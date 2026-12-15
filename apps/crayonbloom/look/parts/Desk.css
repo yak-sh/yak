@@ -127,7 +127,6 @@
   max-width: 19rem;
 }
 .Desk_History {
-  overflow-y: auto;
   max-height: min(30rem, 44dvh);
   padding: 0.2rem;
   --mine: var(--mint);

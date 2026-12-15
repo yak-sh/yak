@@ -7,6 +7,8 @@ import { native as body } from './Body.ts'
  * Messages, their replies and the marks describing each entry. A message's
  * bubble stands at the right; one said by the other person in a
  * conversation between people (`Transcript_Entry-other`) at the left.
+ * History fills the space above a composer and scrolls from the oldest
+ * line to the newest. Use its flow variant when the surrounding page scrolls.
  *
  * @module
  */
@@ -40,6 +42,7 @@ let Newest: FunctionComponent<{ children?: ReactNode }> = (
 export let Transcript:
   & Part
   & Record<
+    | 'History'
     | 'Lines'
     | 'Row'
     | 'Content'
@@ -64,6 +67,7 @@ export let Transcript:
     | 'Error',
     Part
   > = block('div', 'Transcript', {
+    History: 'div',
     Lines: 'div',
     Row: 'div',
     Content: 'div',
@@ -136,6 +140,7 @@ export let description =
 /** The same parts in a terminal. */
 export let sheet = (c: Colors): Sheet => ({
   Transcript: { col: true, gap: true },
+  Transcript_History: { col: true },
   Transcript_Lines: { col: true, gap: true },
   Transcript_Bubble: { fg: c.text, bg: c.surface, wrap: true },
   Transcript_Meta: { fg: c.muted, row: true },

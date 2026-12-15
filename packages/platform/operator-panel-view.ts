@@ -8,6 +8,7 @@ import {
   Notice,
   State,
   Surface,
+  Transcript,
 } from '@yaks/ui/parts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
 import { LightboxShell } from '@yaks/ux/lightbox'
@@ -23,9 +24,6 @@ body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
    the box. */
 .OperatorPanel_Close { position: absolute; z-index: 1; top: .5rem; right: .5rem; }
 .OperatorPanel_History {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
   overscroll-behavior: contain;
   scroll-timeline: --under block;
   padding: .75rem var(--panel-gutter) 2.75rem;
@@ -144,7 +142,7 @@ export let panelView = (
       'data-panel-close': '',
     }),
     h(
-      'div',
+      Transcript.History,
       { className: 'OperatorPanel_History', id: 'panel-history' },
       panelProblem('connect', chat),
       // The box holds the drawing itself, as the page hydrates it.

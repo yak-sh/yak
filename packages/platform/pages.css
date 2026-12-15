@@ -1245,13 +1245,12 @@
     padding-inline: 1.25rem;
   }
   .Talk_Column {
-    flex: 1;
     padding-block: 1.5rem 2rem;
   }
+  .Talk_Column:not([data-conversation]) {
+    flex: 1;
+  }
   .Talk_Column[data-conversation] {
-    display: grid;
-    align-content: start;
-    grid-template-columns: minmax(0, 1fr);
     gap: calc(var(--gap) * 1.35);
   }
   .Talk_Hello {

@@ -63,16 +63,14 @@ let DisclosureSample = ({ open }: { open: boolean }): JSX.Element => {
   }, h('p', {}, 'The village is safe.'))
 }
 
-// A short conversation in the specimen's own page graph, with more lines
-// than it draws at first.
-let ConversationSample = (): JSX.Element => {
+// A conversation in the specimen's own page graph.
+let ConversationSample = ({ count }: { count: number }): JSX.Element => {
   let front = useMemo(
     () => client(loadVocab([uxDoc]), [], { vault: false, wireVault: false }),
     [],
   )
   let [row, setRow] = useState<Bundle>({
-    entity: { eid: conversationAt('guide', 'sample') },
-    Conversation: { take: 2 },
+    entity: { eid: conversationAt('guide', `sample-${count}`) },
   })
   useEffect(() => {
     front.mutate([row])
@@ -87,23 +85,32 @@ let ConversationSample = (): JSX.Element => {
     }
   }, [])
   // What is sent from its box joins it, and Stop ends what it is doing.
-  let [said, setSaid] = useState(() => [
-    h(Transcript.Bubble, {}, 'Can you find the recipe from last week?'),
-    h(Transcript.Reply, {}, 'It is the lentil soup, saved on Tuesday.'),
-    h(Transcript.Bubble, {}, 'Add it to Sunday.'),
-  ])
-  let [now, setNow] = useState('Writing…')
+  let [said, setSaid] = useState(() =>
+    Array.from(
+      { length: count },
+      (_, i) =>
+        i % 2 == 0
+          ? h(Transcript.Bubble, {}, 'Can you find the recipe from last week?')
+          : h(Transcript.Reply, {}, 'It is the lentil soup, saved on Tuesday.'),
+    )
+  )
+  let [now, setNow] = useState(count == 2 ? 'Writing…' : '')
   let drafts = useMemo(heldDrafts, [])
   return h(
     'div',
-    {},
-    h(Conversation, {
-      e: row,
-      onChange: (b) => void front.mutate([b]),
-      lines: said.map((node, i) => ({ id: `sample-${i}`, node })),
-      now,
-    }),
+    { style: { display: 'flex', flexDirection: 'column', height: '16rem' } },
+    h(
+      Transcript.History,
+      {},
+      h(Conversation, {
+        e: row,
+        onChange: (b) => void front.mutate([b]),
+        lines: said.map((node, i) => ({ id: `sample-${count}-${i}`, node })),
+        now: now || undefined,
+      }),
+    ),
     h(Conversation.Box, {
+      mod: 'inline',
       place: 'guide',
       drafts,
       session: 'sample',
@@ -309,10 +316,20 @@ export let kit: Kit = defineKit({
       description:
         'The lines of a conversation, followed at the newest until the reader scrolls up, and its box to write in',
       state: ['Conversation'],
-      specimens: () => [[
-        'Two lines drawn; press to draw the earlier one, or write and press Enter',
-        h('div', {}, h(ConversationSample, {})),
-      ]],
+      specimens: () => [
+        [
+          'Empty conversation',
+          h('div', {}, h(ConversationSample, { count: 0 })),
+        ],
+        [
+          'Short conversation',
+          h('div', {}, h(ConversationSample, { count: 2 })),
+        ],
+        [
+          'Scrollable conversation',
+          h('div', {}, h(ConversationSample, { count: 12 })),
+        ],
+      ],
     },
     Order: {
       Component: Order,

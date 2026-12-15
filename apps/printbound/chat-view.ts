@@ -238,8 +238,8 @@ export let Write = (
     Chat,
     {},
     h(
-      Chat.History,
-      {},
+      Transcript.History,
+      { as: Chat.History },
       h(Conversation, {
         e,
         onChange: change,

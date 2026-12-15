@@ -392,8 +392,8 @@ let conversation = (
         : null,
     }),
     h(
-      Dock.Body,
-      { 'data-dock-said': f.person },
+      Transcript.History,
+      { as: Dock.Body, 'data-dock-said': f.person },
       f.shared.length
         ? h(
           'details',
