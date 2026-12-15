@@ -1,5 +1,5 @@
-import { equal, test } from '@yaks/testing'
-import { deployDraftRefusal } from './draft-choice.ts'
+import { equal, test, throws } from '@yaks/testing'
+import { deployDraftRefusal, memberRelease } from './draft-choice.ts'
 
 let app: { slug: string; version: number | null } = {
   slug: 'notes',
@@ -59,4 +59,22 @@ test('a deploy naming a closed draft names its replacement and the call that rel
     'Choose which open draft to release and send its call:\n' +
       `${retry('d2')}\n${retry('d3')}`,
   )
+})
+
+test('a rollback shows the live version and leaves reporting to the release', async () => {
+  let reports = 0
+  await throws(
+    () =>
+      memberRelease(
+        'draft',
+        () => Promise.resolve({ value: { deployed: true, version: 3 } }),
+        () => Promise.resolve(2),
+        () => {
+          reports++
+          return Promise.resolve()
+        },
+      ),
+    'Version 2 is serving visitors.',
+  )
+  equal(reports, 0)
 })

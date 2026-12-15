@@ -41,7 +41,9 @@ import { type Part, parts } from './form.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Change } from './written.ts'
-import { releaseMessage } from './versions.ts'
+import { CallError } from '@yaks/tools/errors'
+import { releaseDraft } from './app-draft-door.ts'
+import { ReleaseRefusal } from '@yaks/platform/draft-choice'
 
 // How many bytes a drop's files may hold waiting on their puts at once
 // (tools.ts `pinning`). The isolate's 128 MB also holds the file being
@@ -184,12 +186,22 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
         401,
       )
   }
+  let form
   try {
-    let form = await received(
+    form = await received(
       req,
       r2RawObjects(env.BLOBS),
       FILES[space.tier ?? 'free'],
     )
+  } catch (e) {
+    caught(e, { request: 'read upload', space: space.slug })
+    return no(
+      e instanceof CallError
+        ? e.summary
+        : 'The upload did not finish. Please try again.',
+    )
+  }
+  try {
     if (!form.files.length) {
       return no('Pick a file first — a .zip of the app, or one index.html.')
     }
@@ -206,7 +218,9 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
           'starting with a letter or a digit.',
       )
     }
-    let message = releaseMessage(form.message)
+    if (!form.message?.trim()) {
+      return no('Describe what changed before releasing your app.')
+    }
     let ctx = { env, dir, person: who.person! }
     // A name nobody has taken is a new app; a name that is somebody's is an
     // update of it, which is what dropping the same zip twice means. app_new
@@ -222,23 +236,28 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     // The member guard again, and this time it is the tool's own: `inApp` is
     // what every write in tools.ts goes through.
     let it = await inApp(ctx, { space: space.slug, app: slug }, true)
-    let { paths } = await wrotePinned(env, space, it.app, it.who, form.files)
-    await call(ctx, 'app_deploy', { space: space.slug, app: slug, message })
-    // The version this drop became, read back rather than parsed out of the
-    // tool's sentence: the row is where a version lives.
-    let now = await dir.app(space, slug)
+    let { paths, draft } = await wrotePinned(
+      env,
+      space,
+      it.app,
+      it.who,
+      form.files,
+    )
+    let version = await releaseDraft(ctx, req, it, draft, form.message)
     return dropped({
       space: space.slug,
       slug,
-      url: now ? addressOf(space, now, env) : undefined,
-      version: now?.version ?? undefined,
+      url: addressOf(space, it.app, env),
+      version,
       files: paths,
     }, env)
   } catch (e) {
-    // Everything below here answers a sentence: unzip.ts writes one per
-    // refusal, and a tool's own no is already the words an agent would read.
-    // Anything else is ours, and the tracker hears it too.
+    if (e instanceof ReleaseRefusal) return no(e.message)
     caught(e, { request: 'POST /deploy', space: space.slug })
-    return no(e instanceof Error ? e.message : String(e))
+    return no(
+      e instanceof CallError && (e.code == 'space_full' || e.code == 'limit')
+        ? 'Free up space before uploading more files.'
+        : 'The upload could not be confirmed. Check your app before trying again.',
+    )
   }
 }

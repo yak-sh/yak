@@ -320,8 +320,8 @@ test('a save that fails after showing puts the page back, keeps the draft, and s
   ok(p.q('button').hasAttribute('data-yak-changed'))
   equal(
     p.shown(),
-    '1 change · Save · Discard · Not saved: the app is busy. ' +
-      'Your changes are kept. · Done',
+    '1 change · Save · Discard · The app is busy. Please try again. ' +
+      'Your changes are still in your draft. · Done',
   )
   equal(p.timed.map((t) => t.points[0].target), ['saved'])
   p.mode.stop()
@@ -395,10 +395,13 @@ test('a save that fails after Done restores the page and keeps the draft', async
   await stopped
   equal(p.q('button').textContent, 'Start')
   equal(p.drafts.text(place), 'Start cooking')
-  equal(p.shown(), 'Not saved: the app is busy. Your changes are kept.')
+  equal(
+    p.shown(),
+    'The app is busy. Please try again. Your changes are still in your draft.',
+  )
 })
 
-test('a refused save keeps every draft, and says why', async () => {
+test('a refused save keeps the draft without showing app diagnostics', async () => {
   let p = await load(BODY, {
     save: {
       status: 400,
@@ -413,8 +416,8 @@ test('a refused save keeps every draft, and says why', async () => {
   equal(p.drafts.text(placeOf('cta')), 'Start cooking')
   equal(
     p.shown(),
-    '1 change · Save · Discard · Not saved: copy.json is not JSON. ' +
-      'Your changes are kept. · Done',
+    '1 change · Save · Discard · The update could not be saved. ' +
+      'Your changes are still in your draft. · Done',
   )
   p.mode.stop()
 })

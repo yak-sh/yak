@@ -308,3 +308,68 @@ async <A extends App, D extends AppDraft>(
     next,
   )
 }
+
+/** A release result suitable for a member’s page. */
+export class ReleaseRefusal extends CallError {}
+
+/** A release from Upload or the app's Drafts tab. The Operator gets the
+ * diagnostic and the exact draft. A release can roll back before it answers,
+ * so the member sees the version that is still serving. */
+export let memberRelease = async (
+  draft: string | null,
+  deploy: () => Promise<{ value?: Record<string, unknown> }>,
+  current: () => Promise<number | null | undefined>,
+  report: (
+    failure: { request: string; message: string; stack?: string },
+  ) => Promise<void>,
+): Promise<number> => {
+  let { value } = await deploy().catch(async (error) => {
+    if (!(error instanceof CallError)) throw error
+    let { code } = error
+    if (code == 'access') {
+      throw new ReleaseRefusal(
+        code,
+        'You need permission to release this draft.',
+      )
+    }
+    if (code == 'missing' || code == 'stale') {
+      throw new ReleaseRefusal(
+        code,
+        'Check the latest drafts before releasing your changes.',
+      )
+    }
+    if (code == 'space_full') {
+      throw new ReleaseRefusal(
+        code,
+        'Free up space before releasing your changes.',
+      )
+    }
+    await report({
+      request: draft ? 'release draft ' + draft : 'app_deploy',
+      message: error.summary.split('\n', 1)[0],
+      stack: error.message,
+    })
+    throw new ReleaseRefusal(
+      code,
+      draft
+        ? 'The release stopped and your draft is still available.'
+        : 'The update could not be released.',
+    )
+  })
+  if (!value?.deployed || typeof value.version != 'number') {
+    throw new ReleaseRefusal(
+      'conflict',
+      'Review your draft alongside the latest release before trying again.',
+    )
+  }
+  let live = await current()
+  if (live != value.version) {
+    throw new ReleaseRefusal(
+      'conflict',
+      live
+        ? `The new version is no longer live. Version ${live} is serving visitors.`
+        : 'The new version is no longer live.',
+    )
+  }
+  return value.version
+}

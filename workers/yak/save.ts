@@ -40,6 +40,7 @@ import type { Who } from './session.ts'
 import { clock } from './timing.ts'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
+import { CallError } from '@yaks/tools/errors'
 import {
   fullAt,
   hashed,
@@ -61,16 +62,20 @@ import { served } from './written.ts'
  * nothing it was sent differed, and the keys it changed. */
 export type Saved = { version: number | null; keys: string[] }
 
-/** The snippets and lists of `sent` that change `text`, a copy file. A file
- * that is not one is refused, naming why, since Save cannot say where a key
- * goes. */
-export let changing = (text: string, sent: Record<string, Value>) => {
-  let copy
+/** A fault in the deployed app, independent of the member’s edit. */
+export class MalformedCopy extends CallError {}
+
+let deployedCopy = (text: string) => {
   try {
-    copy = parse(text)
+    return parse(text)
   } catch (e) {
-    throw refuse('arguments', (e as Error).message)
+    throw new MalformedCopy('arguments', (e as Error).message)
   }
+}
+
+/** The snippets and lists of `sent` that change the copy file. */
+export let changing = (text: string, sent: Record<string, Value>) => {
+  let copy = deployedCopy(text)
   return Object.keys(sent).filter((key) => !same(valueAt(copy, key), sent[key]))
 }
 
@@ -221,7 +226,7 @@ let editsOf = async (
   if (!keys.length) return { keys, texts: {} }
   let texts = { [path]: set(text, sent, path) }
   if (lang && config) {
-    let source = parse(await copyText(raw, live, COPY))
+    let source = deployedCopy(await copyText(raw, live, COPY))
     let seen = snippets(edition.source)
     let marks = new Map(Object.entries(config.languages[lang].sources ?? {}))
     for (let key of keys) {

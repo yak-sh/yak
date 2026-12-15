@@ -1,4 +1,8 @@
 import type { Bundle } from '@yaks/graph'
+import type { App, Space } from '@yaks/platform/directory-types'
+import { memberRelease } from '@yaks/platform/draft-choice'
+import { caught } from '@yaks/workerd/defects'
+import { noted } from './unseen.ts'
 import type { DraftAction } from '@yaks/platform/app-canvas'
 import { issued } from './preview.ts'
 import { type Ctx, inApp } from './tool.ts'
@@ -26,7 +30,36 @@ export let previewDraft = async (ctx: Ctx, q: URLSearchParams) => {
   })
 }
 
-export let actOnDraft = async (ctx: Ctx, bundle: Bundle) => {
+export let releaseDraft = (
+  ctx: Ctx,
+  request: Request,
+  { space, app }: { space: Space; app: App },
+  draft: string | null,
+  message?: string,
+) =>
+  memberRelease(
+    draft,
+    () =>
+      call({ ...ctx, memberRequest: request }, 'app_deploy', {
+        space: space.slug,
+        app: app.eid,
+        draft: draft ?? undefined,
+        message,
+      }),
+    async () => (await ctx.dir.appAt(app.eid))?.app.version,
+    (failure) =>
+      noted({ ...failure, mirror: false }, {
+        env: ctx.env,
+        space,
+        app,
+        request,
+        entrypoint: 'draft release',
+      }).catch((e) =>
+        caught(e, { request: 'report draft release', app: app.slug })
+      ),
+  )
+
+export let actOnDraft = async (ctx: Ctx, bundle: Bundle, request: Request) => {
   let { app, draft, act, message } = bundle.appDraftAct as Partial<DraftAction>
   if (
     typeof app != 'string' || typeof draft != 'string' ||
@@ -40,13 +73,8 @@ export let actOnDraft = async (ctx: Ctx, bundle: Bundle) => {
     await discardOpen(ctx, found.space, found.app, found.who, found.of)
     said = 'Draft discarded.'
   } else {
-    let out = await call(ctx, 'app_deploy', {
-      space: found.space.slug,
-      app,
-      draft,
-      message,
-    })
-    said = out.value?.deployed ? `Released v${out.value.version}.` : out.text
+    let version = await releaseDraft(ctx, request, found, draft, message)
+    said = `Released v${version}.`
   }
   return [{ entity: bundle.entity, appDraftActed: { said } }]
 }

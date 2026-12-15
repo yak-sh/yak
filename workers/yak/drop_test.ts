@@ -358,3 +358,40 @@ test('a drop many times what is held at once lands file by file', async () => {
   let first = streamedDrop.first()
   assert(first < body.length / 2, `the first put waited for ${first} bytes`)
 })
+
+test('a failed upload release keeps the draft diagnostics for its Operator', async () => {
+  let k = await kernel()
+  try {
+    let slug = unique('upload'), app = 'notes'
+    let { cookie, person } = await seed(k, [{ slug, apps: [app] }])
+    let out = await drops(
+      k,
+      `${slug}.yaks.app`,
+      await zip('notes.zip', [
+        {
+          path: 'index.html',
+          content: '<script src="./lost-module.js"></script>',
+        },
+      ]),
+      app,
+      cookie,
+    )
+    let page = await out.text()
+    assertEquals(out.status, 400)
+    assert(!page.includes('lost-module.js'), page)
+    let row = (await k.dir.app((await k.dir.space(slug))!, app))!
+    let [draft] = await k.dir.drafts(row)
+    assertEquals(draft.by, person)
+    let reports = k.reported.filter((r) =>
+      (r.during as { app?: string })?.app == row.eid
+    )
+    assertEquals(reports.length, 1)
+    let tags = (reports[0].error as { tags: Record<string, string> }).tags
+    assertEquals(tags.request, 'release draft ' + draft.eid)
+    assertEquals(tags.user_id, person)
+    assertStringIncludes(JSON.stringify(reports[0]), 'lost-module.js')
+    assert(!page.includes(draft.eid))
+  } finally {
+    await k.stop()
+  }
+})

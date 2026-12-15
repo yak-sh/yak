@@ -100,8 +100,7 @@ export let listOf = (text: string): string[] | null => {
 
 /** What a person says the Operator, from a page with nothing marked. */
 export let asking = (page: string) =>
-  `Move the words on ${page} into copy.json, marking each element with ` +
-  'data-copy, so I can change them on the page.'
+  `Let me edit the words on ${page} directly on the page.`
 
 /** How many changes a count is, as the panel says it. */
 export let counted = (n: number) => n == 1 ? '1 change' : `${n} changes`
@@ -130,6 +129,14 @@ export let savePoint = (ms: number, server: number) => ({
   ms,
   ...phases(ms, 0, server, 0),
 })
+
+class EditRefusal extends Error {}
+
+let problem = (e: unknown, fallback: string) => {
+  if (e instanceof EditRefusal) return e.message || fallback
+  globalThis.reportError?.(e)
+  return fallback
+}
 
 let EDITING = 'data-yak-editing'
 let CHANGED = 'data-yak-changed'
@@ -651,11 +658,21 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       // browser carries no more than 64 KB that way.
       keepalive: sent.length < 60_000,
     })
-    let out = await res.json().catch(() => null)
     if (!res.ok) {
-      throw new Error(out?.error?.message ?? `it answered ${res.status}`)
+      await res.body?.cancel()
+      throw new EditRefusal(
+        res.status == 401
+          ? 'Sign in again to edit this app.'
+          : res.status == 403
+          ? 'You need permission to edit this app.'
+          : res.status == 409
+          ? 'Reload to see the latest changes.'
+          : res.status == 503
+          ? 'The app is busy. Please try again.'
+          : '',
+      )
     }
-    return out
+    return await res.json()
   }
   let languages = doc.createElement('details')
   languages.className = 'More'
@@ -686,7 +703,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       said.textContent = 'Language published.'
       newLanguage.value = ''
     } catch (e) {
-      said.textContent = (e as Error).message
+      said.textContent = problem(e, 'The translation could not be published.')
     } finally {
       addLanguage.disabled = false
     }
@@ -706,7 +723,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let source = lang
     ? send(door(`copy?lang=${encodeURIComponent(base!)}`)).then(async (res) => {
       if (!res.ok || version != Number(res.headers.get('x-yak-copy-version'))) {
-        throw new Error('Reload to see the source text for this version.')
+        throw new EditRefusal('Reload to see the source text for this version.')
       }
       return parse(await res.text())
     }).catch((e: Error) => e)
@@ -740,7 +757,9 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
         ? 'Check this longer translation at phone width.'
         : ''
     } catch (e) {
-      if (selected == el) sourceText.textContent = (e as Error).message
+      if (selected == el) {
+        sourceText.textContent = problem(e, 'The original text is unavailable.')
+      }
     }
   }
   let sendNote = button('Send translation note', async () => {
@@ -760,7 +779,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       if (noteField.value == note) noteField.value = ''
       said.textContent = 'Translation note sent.'
     } catch (e) {
-      said.textContent = (e as Error).message
+      said.textContent = problem(e, 'The note could not be sent.')
     } finally {
       sendNote.disabled = false
     }
@@ -862,8 +881,8 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
         undo.hidden = !last
       } catch (e) {
         if (n == saves) last = null
-        said.textContent = `Not saved: ${(e as Error).message}. ` +
-          'Your changes are kept.'
+        said.textContent = problem(e, 'The update could not be saved.') +
+          ' Your changes are still in your draft.'
         if (closed && !panel.childNodes.length) panel.append(said)
       } finally {
         for (let place of places) {
@@ -897,7 +916,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
           'Your changes are drafts again.'
       } catch (e) {
         last = was
-        said.textContent = `Not taken back: ${(e as Error).message}`
+        said.textContent = problem(e, 'The update could not be undone.')
         if (closed && !panel.childNodes.length) panel.append(said)
       } finally {
         undo.disabled = false
