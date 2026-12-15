@@ -262,7 +262,7 @@ export type CliFacet = {
     string,
     (
       args: Record<string, unknown>,
-      context: Ctx,
+      context: Ctx & { report?: Host['report'] },
     ) => number | undefined | Promise<number | undefined>
   >
 }

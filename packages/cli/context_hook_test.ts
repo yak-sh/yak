@@ -6,12 +6,14 @@ import { TOOLS, YAK } from './main.ts'
 
 let dir = Deno.makeTempDirSync({ prefix: 'T-127094-hook-' })
 let config = `${dir}/yak.json`
+let spool = `${dir}/tracker`
 Deno.writeTextFileSync(
   config,
   JSON.stringify({
     db: dir,
     duties: false,
     plugins: ['@yaks/kernel', '@yaks/doc', '@yaks/session'],
+    tracker: { spool },
   }),
 )
 let transcript = `${dir}/transcript.jsonl`
@@ -59,6 +61,20 @@ let snapshot = async (payload: string, ...extra: string[]) => {
 let prompt = await snapshot(hook)
 let empty = await snapshot('{}')
 let invalid = await snapshot(hook, '--not-an-argument', 'x')
+let timedOut = await (async () => {
+  let key = 'YAK_PROMPT_HOOK_EXIT'
+  let prior = Deno.env.get(key)
+  Deno.env.set(key, '28')
+  try {
+    return await snapshot(hook)
+  } finally {
+    if (prior === undefined) Deno.env.delete(key)
+    else Deno.env.set(key, prior)
+  }
+})()
+let [report] = [...Deno.readDirSync(spool)].flatMap(({ name }) =>
+  JSON.parse(Deno.readTextFileSync(`${spool}/${name}`))
+)
 
 test('a local context hook succeeds without an openable graph', () => {
   equal(prompt.code, 0)
@@ -68,6 +84,23 @@ test('a local context hook succeeds without an openable graph', () => {
     prompt.said[0].endsWith('previous reply ended: 2026-10-17T18:00:00.000Z.'),
     true,
   )
+})
+
+test('a timed out prompt transport reports to the spool and keeps local timing', () => {
+  equal(timedOut.code, 0)
+  equal(timedOut.said.length, 1)
+  equal(
+    timedOut.said[0].endsWith(
+      'previous reply ended: 2026-10-17T18:00:00.000Z.',
+    ),
+    true,
+  )
+  equal(
+    report.exception.value,
+    'The prompt recall hook timed out before it received an HTTP answer',
+  )
+  equal(report.error.tags.step, 'prompt recall transport')
+  equal(report.error.tags.curl_exit, '28')
 })
 test('an empty local context hook never opens the configured graph', () => {
   equal(empty, { code: 0, said: [], errors: [] })

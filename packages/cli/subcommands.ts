@@ -50,7 +50,13 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
       let control = said.controls.find((v) => v.plugin == plugin)?.value
       if (control?.tools?.includes(declared.name)) {
         let cli = await subpath<CliFacet>(plugin, 'cli')
-        let code = await cli?.tools?.[declared.name]?.(args, c)
+        let code = await cli?.tools?.[declared.name]?.(args, {
+          ...c,
+          report: async (error, context) => {
+            let { reporter } = await import('./report.ts')
+            await reporter(config)(error, context)
+          },
+        })
         if (code !== undefined) return code
       }
       let code = await warm(c, config, declared, args)

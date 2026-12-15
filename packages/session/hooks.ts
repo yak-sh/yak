@@ -144,7 +144,9 @@ let relay = (door: string, fallback?: string, timeout?: number): Hook =>
       '--header "x-via: $via" ' +
       "--header 'content-type: application/json' --data-binary @- " +
       door + '); then printf \'%s\\n\' "$answer"; ' +
-      (fallback ? `else printf %s "$payload" | ${fallback} || true; fi` : 'fi'),
+      (fallback
+        ? `else hook_exit=$?; printf %s "$payload" | ${fallback} || true; fi`
+        : 'fi'),
     timeout,
   )
 
@@ -163,7 +165,13 @@ let entries = (
   return {
     SessionStart: [relay(word, `${yak} session context --hook -`)],
     SubagentStart: [relay(word, `${yak} session context --hook -`)],
-    UserPromptSubmit: [relay(word, `${yak} session context --hook -`, 5)],
+    UserPromptSubmit: [
+      relay(
+        word,
+        `YAK_PROMPT_HOOK_EXIT=$hook_exit ${yak} session context --hook -`,
+        5,
+      ),
+    ],
     PreToolUse: [send('mcp__.*')],
     PostToolUse: [send()],
     Stop: [send()],

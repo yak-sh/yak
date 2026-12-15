@@ -741,14 +741,14 @@ path. Start `yak serve` for the graph to answer the hooks and tool calls.
 | UserPromptSubmit            | `yak session context --hook -` | one timing line: prompt sent (or observed at hook time) and previous reply ended |
 | SessionEnd                  | `yak session wrap --hook -`    | releases the session's claims, except the task a managed run is parked on        |
 
-SessionStart, SubagentStart and SessionEnd first post their JSON input to
-`POST /session/hook` using a small shell/curl command. The server runs the same
-tool and renders the same answer as the CLI; start events return it in
-`hookSpecificOutput.additionalContext`. A failed request (including a server
-that is down) retries the command shown above with the original input. Partial
-HTTP responses are discarded before retrying, and a failed fallback exits
-successfully. Requests have a two-second limit and local connection attempts a
-100 ms limit.
+SessionStart, SubagentStart, UserPromptSubmit and SessionEnd first post their
+JSON input to `POST /session/hook` using a small shell/curl command. The server
+runs the same tool and renders the same answer as the CLI; start events return
+it in `hookSpecificOutput.additionalContext`. A failed request (including a
+server that is down) retries the command shown above with the original input.
+Partial HTTP responses are discarded before retrying, and a failed fallback
+exits successfully. Requests have a two-second limit and local connection
+attempts a 100 ms limit.
 
 Claude Code's
 [hook type support](https://code.claude.com/docs/en/hooks#prompt-based-hooks)
@@ -756,16 +756,17 @@ excludes SessionStart from HTTP hooks, though HTTP response JSON supports
 additionalContext. Keeping a command wrapper also gives all three lifecycle
 events their local fallback.
 
-UserPromptSubmit reads `transcript_path` locally and prints plain stdout, which
-Claude Code adds as context on exit 0. Its documented input has no sent
-timestamp: a matching queued submission (or `prompt_id` already in the
-transcript) supplies one; otherwise the line says **Prompt observed** at hook
-time, not an invented send time. The previous reply uses a main-thread assistant
-`end_turn` timestamp, never a tool call or a subagent. Reads are bounded to the
-last 1 MiB; unavailable times say `unknown`. A missing/unreadable transcript or
-unavailable graph means no context. The hook suppresses errors, exits
-successfully and has a two-second ceiling; it never blocks a prompt. See Claude
-Code's
+When the prompt hook falls back, its CLI reports transport failures, including
+the curl deadline, to the configured tracker spool. It reads `transcript_path`
+locally and prints plain stdout, which Claude Code adds as context on exit 0.
+Its documented input has no sent timestamp: a matching queued submission (or
+`prompt_id` already in the transcript) supplies one; otherwise the line says
+**Prompt observed** at hook time, not an invented send time. The previous reply
+uses a main-thread assistant `end_turn` timestamp, never a tool call or a
+subagent. Reads are bounded to the last 1 MiB; unavailable times say `unknown`.
+A missing/unreadable transcript or unavailable graph means the hook can add only
+the timing it can read. The fallback exits successfully and Claude Code gives
+the whole hook five seconds. See Claude Code's
 [hook input and output reference](https://code.claude.com/docs/en/hooks#userpromptsubmit).
 
 It also writes a PostToolUse HTTP hook posting each tool call to the server's
