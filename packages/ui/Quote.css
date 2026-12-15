@@ -47,7 +47,14 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-a.Quote:hover .Quote_Text,
+@media (hover: hover) and (pointer: fine) {
+  a.Quote:hover:not(:active) .Quote_Text {
+    background-image: var(--hover-fill);
+  }
+}
 a.Quote:focus-visible .Quote_Text {
-  background: color-mix(in srgb, var(--text) 10%, transparent);
+  background-image: var(--hover-fill);
+}
+a.Quote:active .Quote_Text {
+  background-image: var(--pressed-fill);
 }

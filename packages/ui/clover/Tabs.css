@@ -15,8 +15,3 @@
   font-weight: 750;
   box-shadow: var(--panel-shadow);
 }
-@media (hover: hover) and (pointer: fine) {
-  .Tabs_Tab:not(.Tabs_Tab-on):hover {
-    background: var(--hover);
-  }
-}

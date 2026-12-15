@@ -73,12 +73,15 @@
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .Tabs_Tab:hover {
-    color: var(--text);
+  .Tabs_Tab:hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
 }
+.Tabs_Tab:active:not(:disabled) {
+  background-image: var(--pressed-fill);
+}
 .Tabs_Tab-hover {
-  color: var(--text);
+  background-image: var(--hover-fill);
 }
 .Tabs_Panel {
   order: 1;

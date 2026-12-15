@@ -89,7 +89,6 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .Card_Link:hover {
-    color: var(--link);
     text-decoration: underline;
   }
 }
@@ -137,7 +136,6 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .Card-button:hover:not(:active, :disabled, [aria-busy='true'], [aria-pressed='true']) {
-    transform: translateY(-2px);
     box-shadow: var(--shadow);
   }
 }

@@ -51,15 +51,6 @@
 .SideNav_Link:where(a, button) {
   cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) {
-  .SideNav_Link:where(a, button):hover:not(.SideNav_Link-on) {
-    background: color-mix(in srgb, var(--card) 60%, transparent);
-  }
-}
-.SideNav_Link-hover:not(.SideNav_Link-on) {
-  color: var(--text);
-  background: color-mix(in srgb, var(--card) 60%, transparent);
-}
 .SideNav_Link-on {
   background: var(--nav-panel);
   color: var(--text);

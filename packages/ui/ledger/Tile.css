@@ -1,6 +1,4 @@
 /* Ledger keeps the tile's shared parts and variants, adding a printed rule. */
-@import '../Tile.css';
-
 .Tile {
   border-bottom: 1px dashed var(--border);
 }

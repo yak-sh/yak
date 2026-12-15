@@ -1,8 +1,8 @@
 /**
  * A select: one choice among several, shown in a box as tall as every
  * control beside it (--control-height), its words at the start and its caret (a
- * chevron up and down) at the end. It is pressed like a button, and opens a
- * list of its choices, the kit's `Menu`.
+ * chevron up and down) at the end. It shares a text field's inset surface
+ * and opens a list of its choices, the kit's `Menu`.
  *
  * `<Select name value onChange>` holds a native `<select>` (`Select_Native`)
  * given every prop but the box's own (`mod`, `className`, `style`), and its
@@ -31,16 +31,16 @@ import { Icon } from './Icon.ts'
 import { IconButton } from './IconButton.ts'
 import { Identity } from './Identity.ts'
 import { Menu } from './Menu.ts'
-import { Surface } from './Surface.ts'
+import { bare, Surface, well } from './Surface.ts'
 import { block, el, type Part, type Props } from './el.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen, Style } from './theme.ts'
 
-let Box = block(Surface.Press, 'Select', {
+let Box = block(Surface.Well, 'Select', {
   Native: 'select',
   Caret: 'span',
   Value: 'span',
 })
-let Press = el(Surface.Press, 'Select_Button')
+let Summary = el(Surface.Well, 'Select_Button')
 
 /** The caret every Select ends in. */
 let caret = () =>
@@ -65,7 +65,7 @@ export let Select:
       {
         /** A Select's box as a fold's summary: what is chosen, and the caret. */
         Button: ({ children, ...props }: Props) =>
-          h(Press, { as: 'summary', ...props }, children, caret()),
+          h(Summary, { as: 'summary', ...props }, children, caret()),
         /** The list a Select opens: one choice to a row. */
         List: (props: Props) =>
           h(Menu.Popover, {
@@ -99,6 +99,13 @@ export let sheet = (c: Colors): Sheet => ({
   Select: { fg: c.text },
   Select_Button: { fg: c.text },
   Select_Caret: { hidden: true },
+})
+
+/** Native selects and menu triggers are both input wells. */
+export let native = (c: Colors, edge?: Style): Native => ({
+  Select: { ...well(c), ...edge },
+  Select_Button: { ...well(c), ...edge },
+  'Select-bare': bare,
 })
 
 let options = (...words: string[]) =>

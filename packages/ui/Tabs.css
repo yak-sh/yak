@@ -34,12 +34,15 @@
   overflow-wrap: normal;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Tabs_Tab:hover {
-    color: var(--text); /* the face alone answers the pointer: no fill */
+  .Tabs_Tab:hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
 }
+.Tabs_Tab:active:not(:disabled) {
+  background-image: var(--pressed-fill);
+}
 .Tabs_Tab-hover {
-  color: var(--text); /* the face alone answers the pointer: no fill */
+  background-image: var(--hover-fill);
 }
 .Tabs_Tab-on,
 .Tabs_Input:checked ~ .Tabs_Tab {

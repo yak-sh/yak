@@ -16,11 +16,9 @@ import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
 import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
-import { IconButton } from '@yaks/ui/parts'
+import { Chip, Chips, Pills } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { MarkdownInline } from '@yaks/markdown'
-// @ts-types="@yaks/ui/lucide"
-import x from 'lucide/dist/esm/icons/x.mjs'
 import type { Bundle } from '@yaks/graph'
 import {
   type Did,
@@ -197,16 +195,14 @@ let appsPart = (view: DashboardView, { apps, pending }: Opening) =>
 // box; and its dismissal.
 let suggestion = (view: DashboardView, s: Suggestion) =>
   h(
-    'span',
-    { className: 'Dash_Suggest', key: s.name },
+    Chip,
+    { mod: 'suggestion', className: 'Dash_Suggest', key: s.name },
     h('a', {
       href: `${view.chat}?${new URLSearchParams({ say: s.ask })}`,
       'data-ask': s.ask,
     }, s.says),
-    h(IconButton, {
-      of: x,
+    h(Pills.Remove, {
       label: `Dismiss: ${s.says}`,
-      mod: 'quiet',
       'data-dismiss': s.name,
     }),
   )
@@ -491,7 +487,7 @@ export let dashboardSuggestions = (
 ): Kids =>
   all.length
     ? h(
-      'div',
+      Chips,
       { className: 'Dash_Suggests' },
       h('span', { className: 'Dash_SuggestLead' }, 'Try'),
       all.map((s) => suggestion(view, s)),

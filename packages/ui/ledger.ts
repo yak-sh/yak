@@ -28,7 +28,7 @@ export let ledger: Skin = {
     }),
   },
   Tile: {
-    css: at('./ledger/Tile.css'),
+    over: at('./ledger/Tile.css'),
     sheet: (c) => ({ ...tiles(c), Tile_Title: { fg: c.text, bold: true } }),
   },
 }

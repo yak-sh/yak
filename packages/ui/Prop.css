@@ -14,9 +14,12 @@
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Prop-live > .Prop_Val:hover {
-    border-bottom-color: var(--dim);
+  :is(.Prop-live > .Prop_Val, .Prop_Hand, .Prop_Tab, .Prop_Row):hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
+}
+:is(.Prop-live > .Prop_Val, .Prop_Hand, .Prop_Tab, .Prop_Row):active:not(:disabled) {
+  background-image: var(--pressed-fill);
 }
 .Prop_Val-nil {
   color: var(--dim);
@@ -32,11 +35,6 @@
   background: none;
   border: 0;
   padding: 0;
-}
-@media (hover: hover) and (pointer: fine) {
-  .Prop_Hand:hover {
-    color: var(--text);
-  }
 }
 .Prop_Hand-empty {
   opacity: 0.6;
@@ -74,12 +72,6 @@
   cursor: pointer;
   min-height: var(--tap);
 }
-@media (hover: hover) and (pointer: fine) {
-  .Prop_Tab:hover {
-    background: var(--soft);
-    color: var(--text);
-  }
-}
 .Prop_Tab-on {
   background: var(--soft);
   color: var(--text);
@@ -90,11 +82,6 @@
   border-radius: var(--radius);
   overflow: hidden;
   text-overflow: ellipsis;
-}
-@media (hover: hover) and (pointer: fine) {
-  .Prop_Row:hover {
-    background: var(--soft);
-  }
 }
 .Prop_Row-none {
   color: var(--muted);

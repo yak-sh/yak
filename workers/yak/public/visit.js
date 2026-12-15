@@ -31,26 +31,31 @@ p {
 }
 small { font-size: 12px; opacity: 0.8 }
 a {
+  --face: #4c773e;
   display: inline-block;
   margin-left: 6px;
   padding: 2px 10px;
   border-radius: 999px;
-  background: #4c773e;
+  background: var(--face);
   color: #fff;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
 }
 @media (hover: hover) and (pointer: fine) {
-  a:hover { background: #3d6232 }
+  a:hover:not(:active) {
+    background: color-mix(in srgb, var(--face), white 6%);
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.2);
+  }
+}
+a:active {
+  background: color-mix(in srgb, var(--face), black 10%);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.2);
 }
 a:focus-visible { outline: 2px solid #4c773e; outline-offset: 2px }
 @media (prefers-color-scheme: dark) {
   p { border-color: #4d3d34; background: #2b231f; color: #f1e6d8 }
-  a { background: #a7c080; color: #1d1a17 }
-  @media (hover: hover) and (pointer: fine) {
-    a:hover { background: #bcd298 }
-  }
+  a { --face: #a7c080; color: #1d1a17 }
   a:focus-visible { outline-color: #a7c080 }
 }`
   // Read while this script runs: afterwards there is no current script.

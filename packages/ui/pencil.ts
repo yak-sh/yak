@@ -4,6 +4,8 @@
  * component-specific details. */
 import { native as buttons } from './Button.ts'
 import { native as cards } from './Card.ts'
+import { native as fields } from './Field.ts'
+import { native as selects } from './Select.ts'
 import { beside, type Colors, type Skin } from './theme.ts'
 
 let at = beside(import.meta.url)
@@ -12,13 +14,6 @@ let edge = (c: Colors) => ({
   borderRadius: 4,
   borderColor: c.text,
   borderWidth: 1.5,
-})
-
-let well = (c: Colors) => ({
-  ...edge(c),
-  color: c.text,
-  backgroundColor: c.surface,
-  boxShadow: 'inset 0 2px 3px #24190f33',
 })
 
 export let pencil: Skin = {
@@ -35,16 +30,9 @@ export let pencil: Skin = {
   Body: { over: at('./pencil/Body.css') },
   Field: {
     css: at('./pencil/Field.css'),
-    native: (c) => ({
-      Field: well(c),
-      'Field-bare': {
-        borderWidth: 0,
-        backgroundColor: 'transparent',
-        boxShadow: 'none',
-      },
-    }),
+    native: (c) => fields(c, edge(c)),
   },
-  Select: { native: (c) => ({ Select: well(c) }) },
+  Select: { native: (c) => selects(c, edge(c)) },
   At: { css: at('./pencil/At.css') },
   Check: { css: at('./pencil/Check.css') },
   Form: { css: at('./pencil/Form.css') },
@@ -72,7 +60,7 @@ export let pencil: Skin = {
       'Button-round': { borderRadius: 99 },
     }),
   },
-  Chip: { css: at('./pencil/Chip.css') },
+  Chip: { over: at('./pencil/Chip.css') },
   Chips: { css: at('./pencil/Chips.css') },
   Address: { over: at('./pencil/Address.css') },
   Copy: { css: at('./pencil/Copy.css') },

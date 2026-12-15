@@ -3,10 +3,6 @@
 :is(.Field, :where([data-yak-kit]) :where(select:not(.Select_Native), textarea, input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset']))) {
   font: inherit;
   color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  outline: 0;
   padding: 4px var(--half-gap);
   resize: none;
   cursor: text;
@@ -15,11 +11,6 @@
 
   &::placeholder {
     color: var(--muted);
-  }
-  &:focus {
-    border-color: var(--accent);
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
   }
   :where([data-yak-kit]) &[aria-invalid='true'] {
     border-color: var(--negative);

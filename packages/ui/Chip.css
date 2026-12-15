@@ -6,16 +6,25 @@
   font-size: var(--small);
   white-space: nowrap;
   color: var(--hue);
-  background: color-mix(in srgb, var(--hue) 12%, transparent);
+  --chip-fill: color-mix(in srgb, var(--hue) 12%, transparent);
+  background: var(--chip-fill);
   border-radius: calc(var(--radius) - 2px);
   padding: 0 4px;
   text-decoration: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  a.Chip:hover,
-  .Chip[data-href]:hover {
+  .Chip:is(a, [data-href]):hover:not(:active),
+  .Chip-suggestion:has(> a:hover:not(:active))::before {
+    background: var(--hover-fill), var(--chip-fill);
+  }
+  .Chip:is(a, [data-href]):hover,
+  .Chip-suggestion > a:hover {
     text-decoration: underline;
   }
+}
+.Chip:is(a, [data-href]):active,
+.Chip-suggestion:has(> a:active)::before {
+  background: var(--pressed-fill), var(--chip-fill);
 }
 .Chip-0 {
   --hue: var(--hue-0);
@@ -38,7 +47,7 @@
 /* only a possibility: absent, or not added yet */
 .Chip-ghost {
   --hue: var(--dim);
-  background: none;
+  --chip-fill: transparent;
   outline: 1px dashed var(--border2);
   outline-offset: -1px;
 }
@@ -46,7 +55,7 @@
 .Chip-quiet {
   --hue: var(--muted);
   font-family: inherit;
-  background: none;
+  --chip-fill: transparent;
 }
 /* a label in the accent, on a place the accent tints */
 .Chip-accent {
@@ -61,4 +70,49 @@
   margin-left: var(--half-gap);
   color: var(--muted);
   font-size: 0.85em;
+}
+
+/* A suggestion and its separate dismissal. On touch screens the hit areas
+   extend above and below the dashed edge. */
+.Chip.Chip-suggestion {
+  --chip-fill: transparent;
+  --control-height: 1.6rem;
+  --tap: 0px;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  font: 400 min(.875rem, var(--small))/1.3 var(--font);
+  color: var(--muted);
+}
+.Chip-suggestion::before {
+  content: '';
+  position: absolute;
+  inset: auto 0;
+  z-index: -1;
+  height: var(--control-height);
+  border: 1px dashed var(--border);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.Chip-suggestion > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: max(var(--control-height), var(--tap));
+  padding-inline: .6rem .2rem;
+  white-space: nowrap;
+  text-decoration: none;
+  color: inherit;
+}
+.Chip-suggestion > a:last-child {
+  padding-inline-end: .6rem;
+}
+@media (pointer: coarse) {
+  .Chip.Chip-suggestion {
+    --tap: 2.75rem;
+  }
 }

@@ -58,11 +58,22 @@
   --press-wash: white;
   --press-down-wash: black;
   --press-wash-weight: 10%;
-  --press-shift: translateY(-1px);
-  --press-down: translateY(1px);
-  --hover: var(--soft);
-  --well: var(--surface);
-  --hollow: none;
+  --press-hover-shadow: 0 2px 4px #0002;
+  --press-down-shadow: inset 0 1px 3px #0003;
+  /* A transparent row can use the colour directly. Lay the gradient over
+     a coloured face to preserve its fill and selection. */
+  --hover: color-mix(in srgb, var(--press-wash) var(--press-wash-weight),
+    transparent);
+  --pressed: color-mix(in srgb, var(--press-down-wash) var(--press-wash-weight),
+    transparent);
+  --hover-fill: linear-gradient(var(--hover) 0 0);
+  --pressed-fill: linear-gradient(var(--pressed) 0 0);
+  /* Fields sit below the card. Light catches the top of a button and
+     leaves a shadow just inside the top of a well. */
+  --well: light-dark(color-mix(in srgb, var(--card), var(--border) 52%),
+    var(--bg));
+  --hollow: inset 0 2px 4px light-dark(
+    color-mix(in srgb, var(--text) 20%, transparent), #0007);
 }
 
 /* Motion: how long a change takes and how it eases, the same in every theme.

@@ -75,9 +75,12 @@
   text-decoration: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Shell_Item:hover {
-    background: var(--soft);
+  .Shell_Item:hover:not(:active) {
+    background: var(--hover);
   }
+}
+.Shell_Item:active {
+  background: var(--pressed);
 }
 .Shell_Item-on {
   background: color-mix(in srgb, var(--text) 10%, transparent);

@@ -34,15 +34,15 @@
   padding-left: var(--gap);
 }
 @media (hover: hover) and (pointer: fine) {
-  .Index_Head:hover,
-  .Index_Item:hover {
-    background: var(--soft);
-    color: var(--text);
+  :is(.Index_Head, .Index_Item):hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
 }
+:is(.Index_Head, .Index_Item):active:not(:disabled) {
+  background-image: var(--pressed-fill);
+}
 .Index_Item-hover {
-  background: var(--soft);
-  color: var(--text);
+  background-image: var(--hover-fill);
 }
 .Index_Head-on,
 .Index_Item-on {

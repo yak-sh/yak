@@ -107,7 +107,6 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .Card_Link:hover {
-    color: var(--accent);
     text-decoration: underline;
   }
 }

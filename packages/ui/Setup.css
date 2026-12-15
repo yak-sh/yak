@@ -94,11 +94,12 @@ summary.Setup_Line::after {
 /* A row that opens brightens under the pointer, as a press does
    (Surface.css). */
 @media (hover: hover) and (pointer: fine) {
-  summary.Setup_Line:hover,
-  summary.Setup_Head:hover {
-    background: color-mix(in srgb, var(--card-fill, var(--card)),
-      var(--press-wash) var(--press-wash-weight));
+  summary:is(.Setup_Line, .Setup_Head):hover:not(:active) {
+    background-image: var(--hover-fill);
   }
+}
+summary:is(.Setup_Line, .Setup_Head):active {
+  background-image: var(--pressed-fill);
 }
 /* The check a done step wears where its logo was, a logo's size. */
 .Setup_Check {

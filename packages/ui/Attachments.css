@@ -52,8 +52,13 @@ a.Attachments_Picture .Attachments_Image {
   text-decoration: none;
   cursor: zoom-in;
 }
-.Attachments_Picture-page:hover {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .Attachments_Picture-page:hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
+  }
+}
+.Attachments_Picture-page:active:not(:disabled) {
+  background-image: var(--pressed-fill);
 }
 .Attachments_Picture-page .Attachments_Image {
   display: none;

@@ -169,7 +169,7 @@
 }
 
 /* A tab: its face, what waits on it, and its name under the pointer. Its
-   size never changes as the pointer rests on it, only its ink. */
+   size never changes as the pointer rests on it, only its fill. */
 .Sidecar_Item {
   position: relative;
   z-index: 1;
@@ -212,9 +212,12 @@
   display: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Sidecar_Item:hover {
-    color: var(--accent);
+  .Sidecar_Item:hover:not(:active) {
+    background: var(--hover);
   }
+}
+.Sidecar_Item:active {
+  background: var(--pressed);
 }
 .Sidecar_Item:focus-visible,
 .Sidecar_Yak:focus-visible {

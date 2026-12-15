@@ -23,9 +23,12 @@
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Drop_Zone:hover {
-    --pencil: var(--accent);
+  .Drop_Zone:hover:not(:active, :has(.Drop_File:disabled)) {
+    background-image: var(--hover-fill);
   }
+}
+.Drop_Zone:active:not(:has(.Drop_File:disabled)) {
+  background-image: var(--pressed-fill);
 }
 .Drop_Zone:has(.Drop_File:focus-visible) {
   --pencil: var(--accent);

@@ -76,16 +76,13 @@
   --button-ink: var(--muted);
   --pencil-style: dashed;
 }
-@media (hover: hover) and (pointer: fine) {
-  .Button-add:hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
-    --button-ink: var(--text);
-  }
-}
 .Button-danger {
   --button-ink: var(--negative);
 }
 /* the one to press, where a sheet offers one */
 .Button-go {
+  /* Lighter ink on the accent needs more contrast than a plain face. */
+  --press-brighten: 4%;
   --button-ink: var(--bg);
   --button-line: var(--accent);
   --button-fill: var(--accent);
@@ -93,6 +90,8 @@
 }
 /* a glyph that waits for the pointer */
 .Button-quiet {
+  --press-hover-shadow: none;
+  --press-down-shadow: none;
   --button-ink: var(--muted);
   --pencil: transparent;
   padding: 0 4px;
@@ -101,13 +100,6 @@
 :where([data-yak-kit]) .Button-quiet {
   --button-line: transparent;
 }
-@media (hover: hover) and (pointer: fine) {
-  .Button-quiet:hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
-    --button-ink: var(--text);
-  }
-}
-@media (hover: hover) and (pointer: fine) {
-  .Button-quiet.Button-danger:hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
-    --button-ink: var(--negative);
-  }
+.Button-quiet.Button-danger {
+  --button-ink: var(--negative);
 }

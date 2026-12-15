@@ -23,10 +23,12 @@
   user-select: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Pills_Item:hover {
-    color: var(--text);
-    background: var(--hover);
+  .Pills_Item:hover:not(:active, :has(> .Pills_Input:disabled, > .Pills_Remove)) {
+    background-image: var(--hover-fill);
   }
+}
+.Pills_Item:active:not(:has(> .Pills_Input:disabled, > .Pills_Remove)) {
+  background-image: var(--pressed-fill);
 }
 .Pills_Item-on,
 .Pills_Item:has(> .Pills_Input:checked) {
@@ -63,6 +65,8 @@
 }
 .Pills_Remove.IconButton {
   --lift: 0px;
+  --press-hover-shadow: none;
+  --press-down-shadow: none;
   box-sizing: border-box;
   width: 1.6rem;
   height: 1.6rem;
@@ -81,10 +85,13 @@
 .Pills_Remove.IconButton::after {
   content: none;
 }
-.Pills_Remove.IconButton:is(:hover, :focus-visible) {
-  background: var(--hover);
-  color: var(--text);
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  .Pills_Remove.IconButton:hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
+  }
+}
+.Pills_Remove.IconButton:active:not(:disabled) {
+  background-image: var(--pressed-fill);
 }
 .Pills_Remove.IconButton:focus-visible {
   outline: 2px solid var(--accent);

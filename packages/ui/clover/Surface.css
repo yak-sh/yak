@@ -15,11 +15,8 @@
   --press-shadow: inset 0 1px #ffffff38, inset 0 -2px #341e0f1f,
     0 1px 2px var(--press-shade);
   --frame-shadow: var(--panel-shadow);
-  --frame-hover-shadow: var(--shadow);
-  --frame-hover-shift: translateY(-1px);
-  --well: var(--card);
-  --hollow: inset 0 1px 3px light-dark(#5839120a, #0002);
-  --hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --press-hover-shadow: inset 0 1px #ffffff50, inset 0 -2px #341e0f1f,
+    0 3px 5px var(--press-shade);
   --edge-color: var(--border);
   --stroke: 1px;
   --room: 0px;
@@ -40,9 +37,4 @@
 .Surface_Well {
   border-color: var(--border2);
   border-radius: var(--control-radius);
-}
-.Surface_Well:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  border-color: var(--accent);
 }

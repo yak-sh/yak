@@ -213,7 +213,10 @@
   border: 1px solid var(--bg); /* a seam of floor around the thumb */
 }
 @media (hover: hover) and (pointer: fine) {
-  *::-webkit-scrollbar-thumb:hover {
-    background: var(--accent);
+  *::-webkit-scrollbar-thumb:hover:not(:active) {
+    background-image: var(--hover-fill);
   }
+}
+*::-webkit-scrollbar-thumb:active {
+  background-image: var(--pressed-fill);
 }

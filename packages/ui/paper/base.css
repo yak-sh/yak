@@ -17,7 +17,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   :where(a:hover) {
-    color: var(--accent);
+    text-decoration: underline;
   }
 }
 

@@ -1,14 +1,5 @@
 .Field:not(.Field-bare) {
   padding-inline: .75rem;
-  background: var(--well);
-  border-color: var(--border2);
-  border-radius: var(--control-radius);
-  box-shadow: var(--hollow);
-}
-.Field:not(.Field-bare):focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  border-color: var(--accent);
 }
 .Field[aria-invalid='true'] {
   border-color: var(--negative);

@@ -8,31 +8,31 @@
   font-weight: 600;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .SideNav_Link:not(.SideNav_Link-on):hover {
-    background: var(--hover);
-  }
-}
-.SideNav_Link-hover {
-  background: var(--hover);
-}
 .SideNav_Link-on {
   background: var(--selection);
   color: var(--selection-ink);
   font-weight: 750;
 }
 
-/* The selected tab reaches through the sidebar's inset to the panel.
-   Two quarters of the same fill curve out above and below the join. */
+/* Every link meets the panel but leaves a strip of the sidebar on its
+   left. Keep the marks aligned and the hit area still as a tab lights up. */
 .SideNav_Edge .SideNav-column {
   --nav-corner: var(--control-radius);
 }
-.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Link-on {
-  position: relative;
+.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Link {
+  --nav-gap: .375rem;
   width: auto;
+  margin-left: var(--nav-gap);
+  padding-left: calc(.6rem - var(--nav-gap));
   margin-right: calc(-1 * var(--nav-inset, 0px));
   padding-right: calc(.6rem + var(--nav-inset, 0px));
   border-radius: var(--control-radius) 0 0 var(--control-radius);
+  --hover-fill: linear-gradient(to right, var(--hover),
+    light-dark(color-mix(in srgb, var(--press-wash) 40%, transparent), var(--hover)));
+}
+/* Two quarters of the same fill curve out above and below the join. */
+.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Link-on {
+  position: relative;
   background: var(--nav-panel, var(--floor-fill, var(--bg-fill)));
 
   &::before,

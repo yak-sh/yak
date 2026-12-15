@@ -23,9 +23,12 @@
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  :is(button, a).Badge:hover {
-    background: color-mix(in srgb, var(--negative), var(--text) 18%);
+  :is(button, a).Badge:hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
+}
+:is(button, a).Badge:active:not(:disabled) {
+  background-image: var(--pressed-fill);
 }
 :is(button, a).Badge:focus-visible {
   outline: 2px solid var(--negative);

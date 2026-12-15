@@ -1,14 +1,5 @@
-@media (hover: hover) and (pointer: fine) {
-  .Menu_Item:hover {
-    background: var(--hover);
-  }
-}
-.Menu_Item-hover,
-.Menu_Item:focus-visible {
-  background: var(--hover);
-}
 .Menu_Item[aria-current='true'] {
-  background: color-mix(in srgb, var(--card), var(--accent) 12%);
+  background-color: color-mix(in srgb, var(--card), var(--accent) 12%);
 }
 
 .Menu_Rule {

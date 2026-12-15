@@ -18,9 +18,12 @@
   border-radius: var(--radius);
 }
 @media (hover: hover) and (pointer: fine) {
-  .Body-typed:hover {
-    background: var(--soft);
+  .Body-typed:hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
+}
+.Body-typed:active:not(:disabled) {
+  background-image: var(--pressed-fill);
 }
 /* A document's source: its lines kept and wrapped at the measure, every
    character where it stands, smaller, in the face of what is typed. */

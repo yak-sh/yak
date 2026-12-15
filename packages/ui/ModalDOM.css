@@ -18,6 +18,11 @@
   color: inherit;
   cursor: pointer;
 }
-.Modal-dom .Modal_Close:hover {
-  background: var(--hover, color-mix(in srgb, currentColor 8%, transparent));
+@media (hover: hover) and (pointer: fine) {
+  .Modal-dom .Modal_Close:hover:not(:active) {
+    background: var(--hover, #ffffff1a);
+  }
+}
+.Modal-dom .Modal_Close:active {
+  background: var(--pressed, #0000001a);
 }

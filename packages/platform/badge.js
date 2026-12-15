@@ -24,11 +24,12 @@
   :host { display: none !important }
 }
 a {
+  --face: #fffbf5;
   display: block;
   padding: 5px 9px;
   border: 1px solid #e3d3bf;
   border-radius: 999px;
-  background: #fffbf5;
+  background: var(--face);
   color: #523828;
   box-shadow: 0 1px 3px rgb(82 56 40 / 0.18);
   font: 500 11px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -40,7 +41,14 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 @media (hover: hover) and (pointer: fine) {
-  a:hover { border-color: #c9b19c }
+  :host(:not([byline])) a:hover:not(:active) {
+    background: color-mix(in srgb, var(--face), white 10%);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.24);
+  }
+}
+:host(:not([byline])) a:active {
+  background: color-mix(in srgb, var(--face), black 10%);
+  box-shadow: none;
 }
 a:focus-visible { outline: 2px solid #4c773e; outline-offset: 2px }
 b { font-weight: 800 }
@@ -60,13 +68,10 @@ b { font-weight: 800 }
 :host([byline]) b { font-weight: 600 }
 @media (prefers-color-scheme: dark) {
   a {
+    --face: #2b231f;
     border-color: #4d3d34;
-    background: #2b231f;
     color: #f1e6d8;
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    a:hover { border-color: #785b47 }
   }
   a:focus-visible { outline-color: #a7c080 }
 }`

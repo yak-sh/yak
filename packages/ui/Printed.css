@@ -147,9 +147,12 @@
   transform: rotate(90deg);
 }
 @media (hover: hover) and (pointer: fine) {
-  .Printed_Line:hover {
-    background-color: var(--hover, var(--soft));
+  .Printed_Line:hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
+}
+.Printed_Line:active:not(:disabled) {
+  background-image: var(--pressed-fill);
 }
 .Printed_Peek {
   display: grid;

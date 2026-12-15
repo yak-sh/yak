@@ -1,7 +1,7 @@
 /* A select: one choice among several in a box as tall as every control
    (Surface.css), its words at the start and its caret at the end, the
-   switcher's chevron a pad in from the edge. It is a press (Surface.Press
-   paints it), and it stays pressed in while its list is open. */
+   switcher's chevron a pad in from the edge. It shares the field's well,
+   including while its list is open. */
 .Select,
 .Select_Button {
   position: relative;
@@ -75,20 +75,28 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.Select:has(> .Select_Native:focus-visible) {
+/* A select answers the pointer without moving out of its well. */
+:is(.Select:not(.Select-bare), .Select_Button, [data-yak-kit] select:not(.Select_Native)):not(:disabled, :has(> .Select_Native:disabled)) {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:active) {
+      background: var(--hover-fill), var(--well);
+    }
+  }
+  &:active {
+    background: var(--pressed-fill), var(--well);
+  }
+}
+.Select-bare:has(> .Select_Native:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .Select[data-open],
 .Menu_Fold[open] > .Select_Button {
-  --lift: var(--raised-down-lift, var(--raised-lift));
-  transform: var(--press-down);
+  border-color: var(--accent);
 }
 .Select:has(> .Select_Native:disabled) {
-  --lift: 0px;
   opacity: .55;
   cursor: not-allowed;
-  transform: none;
 }
 /* With no edge or fill, inside a part already drawn: the words and the
    caret alone. */
@@ -97,11 +105,6 @@
   background: none;
   box-shadow: none;
   filter: none;
-  transform: none;
-}
-.Select-bare::before,
-.Select-bare::after {
-  content: none;
 }
 .Select-bare > .Select_Native {
   padding-block: 0;

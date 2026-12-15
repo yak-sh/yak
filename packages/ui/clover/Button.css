@@ -32,6 +32,7 @@
   --button-ink: var(--negative);
 }
 .Button-go {
+  --press-brighten: var(--press-wash-weight);
   --button-fill: var(--accent);
   --button-line: transparent;
   --button-ink: var(--action-ink, var(--bg));

@@ -416,9 +416,13 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .Nav_Link:hover {
-      color: var(--text);
+    .Nav_Link:hover:not(:active) {
+      background: var(--hover);
+      text-decoration: underline;
     }
+  }
+  .Nav_Link:active {
+    background: var(--pressed);
   }
   .Nav_Link[aria-current='page'] {
     color: var(--text);

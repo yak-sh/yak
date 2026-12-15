@@ -387,7 +387,8 @@
     display: flex;
     flex-direction: column;
     gap: .75rem;
-    padding: var(--shell-aside-padding-top, calc(1rem + env(safe-area-inset-top, 0px)))
+    padding: var(--shell-aside-padding-top, calc(1rem + env(safe-area-inset-top,
+      0px)))
       max(1rem, env(safe-area-inset-right, 0px))
       calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;
   }
@@ -740,9 +741,12 @@
     padding: .85rem 1.25rem;
   }
   @media (hover: hover) and (pointer: fine) {
-    .Directory_Row:hover {
-      background: color-mix(in srgb, var(--bg), var(--card) 55%);
+    .Directory_Row:hover:not(:active) {
+      background: var(--hover);
     }
+  }
+  .Directory_Row:active {
+    background: var(--pressed);
   }
   .Directory_Who {
     display: grid;
@@ -967,7 +971,6 @@
     }
   }
   .Dash_App {
-    --frame-hover-fill: var(--soft);
     position: relative;
     display: grid;
     justify-items: center;
@@ -1009,8 +1012,6 @@
     line-height: 1.2;
   }
   .Dash_Suggests {
-    display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: .4rem;
   }
@@ -1034,19 +1035,6 @@
     font-size: var(--small);
     color: var(--muted);
     margin-right: .2rem;
-  }
-  .Dash_Suggest {
-    display: inline-flex;
-    align-items: center;
-    gap: .15rem;
-    border: 1px dashed var(--border2);
-    border-radius: 999px;
-    padding: .15rem .25rem .15rem .7rem;
-    font-size: var(--small);
-    background: var(--bg);
-  }
-  .Dash_Suggest a {
-    text-decoration: none;
   }
   .Dash_Panel {
     padding: 1rem;

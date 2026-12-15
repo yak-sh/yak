@@ -2,6 +2,8 @@
 import { native as buttons } from './Button.ts'
 import { native as cards } from './Card.ts'
 import { inks } from './inks.ts'
+import { native as fields } from './Field.ts'
+import { native as selects } from './Select.ts'
 import { native as transcript } from './Transcript.ts'
 import { beside, type Colors, type Skin, type Theme } from './theme.ts'
 
@@ -34,6 +36,10 @@ export let clover: Theme = {
 
 let radius = 14
 let control = 10
+let edge = (c: Colors) => ({
+  borderRadius: control,
+  borderColor: c.border2,
+})
 
 export let cloverSkin: Skin = {
   base: { over: at('./clover/base.css') },
@@ -69,25 +75,9 @@ export let cloverSkin: Skin = {
   },
   Field: {
     over: at('./clover/Field.css'),
-    native: (c) => ({
-      Field: {
-        color: c.text,
-        borderRadius: control,
-        borderColor: c.border2,
-        backgroundColor: c.card,
-      },
-      'Field-bare': { borderWidth: 0, backgroundColor: 'transparent' },
-    }),
+    native: (c) => fields(c, edge(c)),
   },
-  Select: {
-    native: (c) => ({
-      Select: {
-        borderRadius: control,
-        borderColor: c.border,
-        backgroundColor: c.card,
-      },
-    }),
-  },
+  Select: { native: (c) => selects(c, edge(c)) },
   Card: {
     over: at('./clover/Card.css'),
     native: (c) => {

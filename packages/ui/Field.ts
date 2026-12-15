@@ -27,11 +27,11 @@ import {
   useMemo,
   useRef,
 } from 'react'
-import { Surface } from './Surface.ts'
+import { bare, Surface, well } from './Surface.ts'
 import { Select } from './Select.ts'
 import { FileDrop, type FileDropProps } from './Drop.ts'
 import { el, type Part, type Props } from './el.ts'
-import type { Colors, Native, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen, Style } from './theme.ts'
 
 let name = 'Field'
 let Input: Part = el(Surface.Well, name)
@@ -220,9 +220,9 @@ export let sheet = (c: Colors): Sheet => ({
 })
 
 /** A field on a phone types in the text's ink. */
-export let native = (c: Colors): Native => ({
-  Field: { color: c.text },
-  'Field-bare': { color: c.text },
+export let native = (c: Colors, edge?: Style): Native => ({
+  Field: { ...well(c), ...edge },
+  'Field-bare': bare,
 })
 
 /** Empty, typed in, typed in with the caret shown, bare, and a file. */
@@ -237,6 +237,22 @@ export let specimens = (): Specimen[] => [
       placeholder: 'Filter by status…',
       value: '.task.status=open',
       'aria-label': 'Filter by status',
+    }),
+  ],
+  [
+    'Field, focus',
+    h(Field, {
+      placeholder: 'Filter by status…',
+      'aria-label': 'Filter by status',
+      'data-example': 'focus',
+    }),
+  ],
+  [
+    'Field, lines',
+    h(Field, {
+      lines: true,
+      placeholder: 'Write a note…',
+      'aria-label': 'Note',
     }),
   ],
   [

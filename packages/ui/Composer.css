@@ -129,10 +129,12 @@
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Composer_Attach:hover,
-  .Composer_Voice:hover {
-    color: var(--text);
+  :is(.Composer_Attach, .Composer_Voice):hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
+}
+:is(.Composer_Attach, .Composer_Voice):active:not(:disabled) {
+  background-image: var(--pressed-fill);
 }
 .Composer_Name {
   position: absolute;

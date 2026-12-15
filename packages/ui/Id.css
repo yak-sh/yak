@@ -10,12 +10,10 @@
 @media (hover: hover) and (pointer: fine) {
   .Id:hover {
     text-decoration: underline;
-    color: var(--text);
   }
 }
 .Id-hover {
   text-decoration: underline;
-  color: var(--text);
 }
 /* what it names is out of service: present, struck, half there */
 .Id-retired {

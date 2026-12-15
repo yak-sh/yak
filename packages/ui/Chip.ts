@@ -7,7 +7,8 @@
  * person copies (a URL), `Chip-accent` a label in the accent, on a place the
  * accent tints (a helper's band), and a `Chip.Tag` inside one says what it is a
  * kind of. Given an `href` a chip is a link (el.ts). A row of them is
- * `Chips`.
+ * `Chips`. A `Chip-suggestion` holds a link to try something and an
+ * optional `Pills.Remove` to dismiss it.
  *
  * @module
  */
@@ -15,6 +16,7 @@
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
+import { Pills } from './Pills.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 /** A name, as a token, and what it is a kind of. */
@@ -53,6 +55,19 @@ export let specimens = (): Specimen[] => [
         i ? ' ' : '',
         h(Chip, { mod: String(i) }, name),
       ]),
+    ),
+  ],
+  [
+    'Chip-suggestion',
+    h(Chip, { mod: 'suggestion' }, h('a', { href: '#Chip' }, 'Add a recipe')),
+  ],
+  [
+    'Chip-suggestion, dismissible',
+    h(
+      Chip,
+      { mod: 'suggestion' },
+      h('a', { href: '#Chip' }, 'Invite a friend'),
+      h(Pills.Remove, { label: 'Dismiss Invite a friend' }),
     ),
   ],
   ['Chip-ghost', h(Chip, { mod: 'ghost' }, '+ memory')],

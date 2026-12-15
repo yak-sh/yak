@@ -207,11 +207,12 @@ What moves:
   `Shell.Pane` for a third column that needs the aside to fold away sooner. Use
   `AsideFold` for the desktop toggle and `AsideOpen` and `AsideClose` for the
   overlay links.
-- In every skin, `:hover` brightens a button and lifts a raised face. `:active`
-  darkens the face and presses it down, even while the pointer remains over it.
-  Keep both changes relative to the button's resting fill in light and dark
-  mode. The Button and IconButton specimens show these states beside the
-  selected state.
+- In every skin, `:hover` brightens pressable surfaces. `:active` darkens them
+  even while the pointer remains over them. Raised controls change shadow depth
+  so the clickable area stays still. Use `--hover-fill` and `--pressed-fill`
+  over the resting background to keep its texture.
+- Fields, text areas and selects share the inset `Surface.Well`. Focus draws a
+  ring outside the well so its inner shadow stays visible.
 - The menu icon turns ⋯ to ⋮ as its menu opens. Check marks spring in when a
   check is selected or a copy succeeds (`Done`).
 
@@ -241,7 +242,7 @@ and a toast to replay. Each plays with no script, so it is judged there.
 | `Choices`     | a raised surface; `List` (what scrolls), `Item`, `Text` (body face), `Note`                                                                                                            | `code` (its words in the code face), `Item-on` (the picked one), `Item-hover`                                                                             |
 | `Button`      | a press                                                                                                                                                                                | `add`, `danger`, `go` (the one to press), `quiet`                                                                                                         |
 | `Copy`        | words to paste elsewhere, in the mono face, and a `Button` wearing `Copy_Go`, a copy glyph, that copies them (`what` names them)                                                       | `copied` (a check in the glyph's place)                                                                                                                   |
-| `Chip`        | `Tag`: a name, as a token, and what it is a kind of                                                                                                                                    | hues `0` to `5`, `ghost`, `quiet` (a label that steps back), `code` (words to copy)                                                                       |
+| `Chip`        | `Tag`: a name, as a token, and what it is a kind of                                                                                                                                    | hues `0` to `5`, `ghost`, `quiet`, `code`, `suggestion` (a link with an optional `Pills.Remove`)                                                          |
 | `Chips`       | a row of chips that wraps                                                                                                                                                              |                                                                                                                                                           |
 | `Address`     | `Name`: a web address, the name in it set apart                                                                                                                                        |                                                                                                                                                           |
 | `Icon`        | a glyph in lines, drawn from a Lucide icon's nodes (`of`)                                                                                                                              |                                                                                                                                                           |

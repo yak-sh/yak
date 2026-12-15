@@ -44,10 +44,12 @@
   cursor: grab;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Palette_Page:hover {
-    color: var(--text);
-    background: var(--soft);
+  .Palette_Page:hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
+}
+.Palette_Page:active:not(:disabled) {
+  background-image: var(--pressed-fill);
 }
 /* A kind's section label. The demoted variant (mail, comment) carries a
    divider so the navigational sections read as the palette's top. */

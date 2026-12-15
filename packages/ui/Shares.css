@@ -3,7 +3,7 @@
    of the accent so two beside each other tell apart. A share with a change
    waiting is the caution colour; one a change takes out is hatched. On load
    the shares grow in from the start, a beat apart; under the pointer one
-   stands a little taller. */
+   brightens. */
 .Shares {
   display: flex;
   gap: 2px;
@@ -23,8 +23,7 @@
   transform-origin: left center;
   animation: shares-grow var(--motion-slow) var(--ease-out) both;
   animation-delay: calc(var(--i, 0) * var(--motion-stagger));
-  transition: transform var(--motion-fast) var(--ease-out),
-    filter var(--motion-fast) var(--ease-out);
+  transition: filter var(--motion-fast) var(--ease-out);
 }
 .Shares_Share:nth-child(even) {
   background: color-mix(in srgb, var(--accent) 55%, var(--bg));
@@ -42,10 +41,12 @@
   );
 }
 @media (hover: hover) and (pointer: fine) {
-  .Shares_Share:hover {
-    transform: scaleY(1.35);
+  .Shares_Share:hover:not(:active) {
     filter: brightness(1.1);
   }
+}
+.Shares_Share:active {
+  filter: brightness(.9);
 }
 .Shares_Share:focus-visible {
   outline: 2px solid var(--text);

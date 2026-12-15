@@ -29,18 +29,15 @@
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  a.Tile:hover,
-  .Tile[data-href]:hover {
-    background-color: var(--soft);
+  .Tile:is(a, button, [data-href]):hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
 }
-@media (hover: hover) and (pointer: fine) {
-  :where(button.Tile):hover {
-    background-color: color-mix(in srgb, var(--soft) 50%, transparent);
-  }
+.Tile:is(a, button, [data-href]):active:not(:disabled) {
+  background-image: var(--pressed-fill);
 }
 .Tile-hover {
-  background-color: color-mix(in srgb, var(--soft) 50%, transparent);
+  background-image: var(--hover-fill);
 }
 .Tile-on {
   background-color: var(--soft);

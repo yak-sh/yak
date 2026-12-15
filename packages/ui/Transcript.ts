@@ -171,6 +171,31 @@ let PAGE =
 
 /** A complete example. */
 export let specimens = (): Specimen[] => [
+  ...[false, true].map((flow): Specimen => [
+    flow
+      ? 'Transcript.History, page scroll'
+      : 'Transcript.History, pane scroll',
+    h(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          height: '8rem',
+          overflow: 'auto',
+        },
+      },
+      h(
+        Transcript.History,
+        { mod: flow && 'flow' },
+        h(
+          Transcript,
+          {},
+          h(Transcript.Entry, {}, h(Transcript.Bubble, {}, 'See you there.')),
+        ),
+      ),
+    ),
+  ]),
   [
     'Transcript, steps',
     h(

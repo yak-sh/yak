@@ -21,9 +21,12 @@
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Drop_Zone:hover {
-    border-color: var(--accent);
+  .Drop_Zone:hover:not(:active, :has(.Drop_File:disabled)) {
+    background-image: var(--hover-fill);
   }
+}
+.Drop_Zone:active:not(:has(.Drop_File:disabled)) {
+  background-image: var(--pressed-fill);
 }
 .Drop_Zone:has(.Drop_File:focus-visible) {
   border-color: var(--accent);
@@ -164,9 +167,12 @@
     cursor: pointer;
   }
   @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      border-color: var(--accent);
+    &:hover:not(:active, :disabled) {
+      background-image: var(--hover-fill);
     }
+  }
+  &:active:not(:disabled) {
+    background-image: var(--pressed-fill);
   }
   &:focus-visible {
     border-color: var(--accent);

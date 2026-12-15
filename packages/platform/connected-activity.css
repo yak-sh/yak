@@ -132,9 +132,13 @@
     font-weight: 700;
   }
 
-  .ConnectedCall_Summary:hover,
-  .ConnectedConversation_Summary:hover {
-    background: var(--hover);
+  @media (hover: hover) and (pointer: fine) {
+    :is(.ConnectedCall_Summary, .ConnectedConversation_Summary):hover:not(:active) {
+      background: var(--hover);
+    }
+  }
+  :is(.ConnectedCall_Summary, .ConnectedConversation_Summary):active {
+    background: var(--pressed);
   }
 
   .ConnectedCall_Body {

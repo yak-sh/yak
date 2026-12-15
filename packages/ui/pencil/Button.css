@@ -2,8 +2,8 @@
    offset copy of it would show past its right and bottom edges, and its
    outline drawn in pencil on ::after (--pencil, --pencil-style: each part
    starts from a solid graphite line, so none takes the line of a box it sits
-   in). A hover lifts the button off the hatch and a press slides it onto it;
-   the hatch stays put. It stands as tall as every control (Surface.css),
+   in). The hatch grows on hover and recedes on press, leaving the button
+   in place. It stands as tall as every control (Surface.css),
    padded by --control-pad-inline, which a part that holds a row of them
    re-points.
 
@@ -34,6 +34,8 @@
   cursor: pointer;
 }
 .Button-go {
+  /* Lighter ink on the accent needs more contrast than a plain face. */
+  --press-brighten: 4%;
   --button-fill: var(--accent);
   --button-ink: var(--bg);
 }
@@ -66,11 +68,6 @@
 .Button-add {
   --pencil-style: dashed;
   --button-ink: var(--muted);
-}
-@media (hover: hover) and (pointer: fine) {
-  .Button-add:hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
-    --button-ink: var(--text);
-  }
 }
 .Button-danger {
   --button-ink: var(--negative);

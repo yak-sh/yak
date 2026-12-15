@@ -32,22 +32,28 @@
 }
 
 .Card_Frame {
-  background: var(--frame-fill, var(--card-fill, var(--card)));
+  --frame-rest: var(--frame-fill, var(--card-fill, var(--card)));
+  background: var(--frame-rest);
   border: var(--frame-border, 1px solid var(--border));
   border-radius: var(--frame-radius, var(--radius));
   box-shadow: var(--frame-shadow, none);
 }
+/* Raise the shadow, leaving the edges of the link in place. A wash over
+   the resting fill preserves a skin's texture as well as its colour. */
 .Card_Frame-link {
   color: inherit;
   text-decoration: none;
+  transition: box-shadow var(--motion-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  .Card_Frame-link:hover {
-    --frame-fill-on: var(--frame-hover-fill, var(--frame-fill));
-    background: var(--frame-fill-on, var(--card-fill, var(--card)));
-    box-shadow: var(--frame-hover-shadow, var(--frame-shadow, none));
-    transform: var(--frame-hover-shift, none);
+  .Card_Frame-link:hover:not(:active) {
+    background: var(--hover-fill), var(--frame-rest);
+    box-shadow: var(--shadow);
   }
+}
+.Card_Frame-link:active {
+  background: var(--pressed-fill), var(--frame-rest);
+  box-shadow: none;
 }
 :is(.Surface_Raised, .Surface_Press, .Menu, .Menu_Summary, .Button, .Card-button) {
   --lift: var(--raised-lift);
@@ -66,6 +72,7 @@
   inset: -1px;
   border-radius: inherit;
   box-shadow: var(--lift) var(--lift) 0 var(--raised-ink);
+  transition: box-shadow var(--motion-fast) var(--ease-out);
   mask: var(--raised-hatch) var(--lift) var(--lift) no-clip;
   pointer-events: none;
 }
@@ -90,11 +97,11 @@
 :where(.Surface_Press, .Button, .Card-button, .Menu_Summary, [data-yak-kit] :is(button:not(.Modal_Backdrop, .Tabs_Tab, .Sidecar_Item, .Sidecar_Yak, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
   --press-face: var(--button-fill, var(--card));
   --press-hover-fill: color-mix(in srgb, var(--press-face),
-    var(--press-wash) var(--press-wash-weight));
+    var(--press-wash) var(--press-brighten, var(--press-wash-weight)));
   --press-down-fill: color-mix(in srgb, var(--press-face),
     var(--press-down-wash) var(--press-wash-weight));
-  transition: transform var(--motion-fast) var(--ease-out),
-    scale var(--motion) var(--ease-spring),
+  /* The shadow changes depth. The pointer target stays in place. */
+  transition: box-shadow var(--motion-fast) var(--ease-out),
     background-color var(--motion-fast) var(--ease-out);
 
   /* Native controls also need a known resting colour to mix from. */
@@ -103,30 +110,27 @@
   }
   &.Button[data-example='hover'] {
     --lift: var(--raised-hover-lift, var(--raised-lift));
-    transform: var(--press-shift);
+    box-shadow: var(--press-hover-shadow);
     background: var(--press-hover-fill);
   }
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:active, :disabled, [aria-busy='true'], [aria-pressed='true']) {
       --lift: var(--raised-hover-lift, var(--raised-lift));
-      transform: var(--press-shift);
+      box-shadow: var(--press-hover-shadow);
       background: var(--press-hover-fill);
     }
   }
   &:active:not(:disabled, [aria-busy='true'], [aria-pressed='true']),
   &.Button[data-example='active'] {
     --lift: var(--raised-down-lift, var(--raised-lift));
-    transform: var(--press-down);
+    box-shadow: var(--press-down-shadow);
     background: var(--press-down-fill);
-    &:where(.Surface_Press, .Button) {
-      scale: .97;
-    }
   }
 }
 :is(.Surface_Press, .Button)[aria-pressed='true'],
 :is(.Menu_Fold)[open] > :is(.Menu_Summary) {
   --lift: var(--raised-down-lift, var(--raised-lift));
-  transform: var(--press-down);
+  box-shadow: var(--press-down-shadow);
 }
 /* Busy keeps its full ink as it waits for an answer. */
 :is(.Surface_Press, .Button)[aria-busy='true'] {
@@ -165,7 +169,9 @@
 :is(textarea.Field, :where([data-yak-kit]) textarea):not(.Field-bare) {
   min-block-size: max(var(--control-height), var(--tap));
 }
-:where(.Surface_Well, .Field) {
+/* A select's wrapper owns the well, leaving its native control clear.
+   The focus ring goes outside it, keeping the inner shadow in place. */
+:where(.Surface_Well, .Field, [data-yak-kit] :is(select:not(.Select_Native), textarea, input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset']))) {
   border: var(--edge-width) solid var(--edge-color);
   border-radius: var(--radius);
   background: var(--well);
@@ -173,11 +179,11 @@
   color: var(--text);
   font: inherit;
   filter: var(--well-filter);
-}
-:where(.Surface_Well, .Field):focus-visible {
-  outline: 0;
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent), var(--hollow);
+  &:is(:focus-within, [data-example='focus']):not(.Field-bare, .Select-bare) {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
 }
 
 /* A surface's head and foot, ruled off from what it holds: the rule is one

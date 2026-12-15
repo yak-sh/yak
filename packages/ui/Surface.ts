@@ -2,7 +2,7 @@
  * its skin's surface, edge and interaction without knowing that skin. */
 import { createElement as h } from 'react'
 import { el, type Part } from './el.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Specimen, Style } from './theme.ts'
 import type { Sheet } from './sheet.ts'
 
 /** A flat surface, an elevated surface, a press and an input well, and the
@@ -39,6 +39,18 @@ export let sheet = (c: Colors): Sheet => ({
   Surface_Press: { fg: c.text, bg: c.card },
   Surface_Well: { fg: c.text, bg: c.surface },
 })
+
+/** Fields and choices share a recessed face on native screens too. */
+export let well = (c: Colors): Style => ({
+  color: c.text,
+  backgroundColor: c.surface,
+  boxShadow: 'inset 0 2px 4px #24190f33',
+})
+export let bare: Style = {
+  borderWidth: 0,
+  backgroundColor: 'transparent',
+  boxShadow: 'none',
+}
 
 /** The primitives beside one another, without a component-specific skin. */
 export let specimens = (): Specimen[] => [

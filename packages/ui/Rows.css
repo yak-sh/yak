@@ -51,10 +51,12 @@
   border-radius: var(--radius);
 }
 @media (hover: hover) and (pointer: fine) {
-  .Rows_Link:hover,
-  .Rows_Item > .More-row > .More_Summary:hover {
-    background: var(--soft);
+  :is(.Rows_Link, .Rows_Toggle, .Rows_Item:has(.Rows_Open), .Rows_Item > .More-row > .More_Summary):hover:not(:active, :disabled) {
+    background-image: var(--hover-fill);
   }
+}
+:is(.Rows_Link, .Rows_Toggle, .Rows_Item:has(.Rows_Open), .Rows_Item > .More-row > .More_Summary):active:not(:disabled) {
+  background-image: var(--pressed-fill);
 }
 .Rows_Link:focus-visible,
 .Rows_Item > .More-row > .More_Summary:focus-visible {
@@ -129,12 +131,6 @@
   padding: 0 4px;
   min-height: var(--tap);
   cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) {
-  .Rows_Toggle:hover {
-    color: var(--text);
-    background: var(--soft);
-  }
 }
 .Rows_Toggle:focus-visible {
   outline: 2px solid var(--accent);
@@ -243,11 +239,6 @@
 .Rows_Item:has(.Rows_Open) {
   position: relative;
   flex-wrap: nowrap;
-}
-@media (hover: hover) and (pointer: fine) {
-  .Rows_Item:has(.Rows_Open):hover {
-    background: var(--hover, var(--soft));
-  }
 }
 .Rows_Open {
   color: inherit;
