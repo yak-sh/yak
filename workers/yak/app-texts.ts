@@ -85,17 +85,22 @@ export let appTexter = (
     let asked = { to: text.to, text: text.text, ...(from ? { from } : {}) }
     return { at, from, phone, paid, asked }
   }
+  // The line's texter, paid from the space's budget when the platform pays
+  // for the line: a send held and charged, a late-found one charged.
+  let paying = async (text: Text) => {
+    let { at, from, phone, paid, asked } = await route(text)
+    return { from, asked, phone: paid ? charged(env, at, phone) : phone }
+  }
   return {
     send: async (text) => {
-      let { at, from, phone, paid, asked } = await route(text)
-      let receipt = await (paid ? charged(env, at, phone) : phone).send(asked)
-        .catch((error) => {
-          throw unpaid(error) ? new Undeliverable(error.message) : error
-        })
+      let { from, phone, asked } = await paying(text)
+      let receipt = await phone.send(asked).catch((error) => {
+        throw unpaid(error) ? new Undeliverable(error.message) : error
+      })
       return { ...receipt, ...(from ? { from } : {}) }
     },
     went: async (text, since) => {
-      let { from, phone, asked } = await route(text)
+      let { from, phone, asked } = await paying(text)
       let receipt = await phone.went?.(asked, since) ?? null
       return receipt && { ...receipt, ...(from ? { from } : {}) }
     },

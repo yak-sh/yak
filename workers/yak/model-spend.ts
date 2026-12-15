@@ -459,19 +459,32 @@ export let onHold = async <T>(
   } finally {
     await hold.settle(Math.min(cost, most))
     if (cost > most) {
-      await stamp(env, {
-        entities: [{
-          entity: { eid: space.eid },
-          spend: {
-            month: monthOf(new Date()),
-            [what]: cost - most,
-            ...source ? { source } : {},
-            ...person ? { person } : {},
-          },
-        }],
-      })
+      await charge(env, space, cost - most, what, { source, person })
     }
   }
+}
+
+/** Count `dollars` already spent on `space`'s budget, with no hold and no
+ * refusal, because it is already spent: a call that cost more than its hold,
+ * or a text found sent after its provider did not answer. */
+export let charge = async (
+  env: Env,
+  space: Space,
+  dollars: number,
+  what: Kind,
+  { source, person }: Pick<Paying, 'source' | 'person'> = {},
+) => {
+  await stamp(env, {
+    entities: [{
+      entity: { eid: space.eid },
+      spend: {
+        month: monthOf(new Date()),
+        [what]: dollars,
+        ...source ? { source } : {},
+        ...person ? { person } : {},
+      },
+    }],
+  })
 }
 
 // How many times a hold refused for the budget is quoted again on a fresh

@@ -13,7 +13,7 @@ import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { onHold } from './model-spend.ts'
+import { charge, onHold } from './model-spend.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 /** Dollars a segment of a text costs a space: Telnyx's US rate, $0.004 a
@@ -65,8 +65,10 @@ export let unpaid = (error: unknown) =>
  * `texter`, its texts paid from `space`'s budget: each held before it goes,
  * refused in the directory's own transaction when the budget cannot pay it
  * (model-spend.ts `onHold`), which rejects as a `limit` refusal in words for
- * the person, and charged once it went. Its dollars are kept under `person`,
- * the one whose work the texts are, if one is.
+ * the person, and charged once it went. A send its provider did not answer
+ * (@yaks/host/senders `Unsure`) is charged nothing then, and is charged when
+ * `went` finds it sent, never refused: it already went. Its dollars are kept
+ * under `person`, the one whose work the texts are, if one is.
  */
 export let charged = (
   env: Env,
@@ -87,4 +89,15 @@ export let charged = (
         : e
     })
   },
+  ...texter.went
+    ? {
+      went: async (text, since) => {
+        let receipt = await texter.went!(text, since)
+        if (receipt) {
+          await charge(env, space, sentCost(text), 'texts', { person })
+        }
+        return receipt
+      },
+    }
+    : {},
 })
