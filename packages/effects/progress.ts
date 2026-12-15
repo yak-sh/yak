@@ -55,7 +55,7 @@ export type Part<T> = { ok: true; value: T } | { ok: false }
 /** Read one independent part of a response. The caller owns reporting with
  * the context of that read. Required reads like authorization stay outside. */
 export let part = async <T>(
-  read: () => Promise<T>,
+  read: () => T | Promise<T>,
   report: (error: unknown) => unknown,
 ): Promise<Part<T>> => {
   try {

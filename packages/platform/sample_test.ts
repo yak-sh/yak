@@ -34,7 +34,7 @@ let fixture = async () => {
     ...sampleOrder({ person: 'author' }),
   }])
   let withdraw = () => write([{ entity, ...sampleOrder(null) }])
-  let pass = async (prepare?: () => Promise<unknown>) => {
+  let pass = async (prepare?: () => unknown) => {
     let worker = effects(vocab, {
       clock: time,
       singleOwner: true,

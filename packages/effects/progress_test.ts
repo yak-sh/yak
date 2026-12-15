@@ -51,7 +51,7 @@ test('a failed part reports locally and leaves successful empty reads intact', a
   let report = (cause: unknown) => reports.push(cause)
   equal(
     await Promise.all([
-      part(() => Promise.resolve([]), report),
+      part(() => [], report),
       part(() => Promise.reject(error), report),
       part(() => {
         throw error

@@ -17,7 +17,7 @@ export let appLabels = (apps?: ChatApps): ChatApps | undefined =>
 /** An unavailable label or progress read leaves the conversation usable. */
 export let chatPart = async <T>(
   name: string,
-  read: () => Promise<T>,
+  read: () => T | Promise<T>,
   otherwise: T,
 ): Promise<T> => {
   let result = await readPart(
@@ -69,7 +69,7 @@ export let intakeFailure = (
 /** The most recent run for each request, read only for messages that have
  * not reached a conversation. Never send raw effect data to the page. */
 export let intakeRuns = async (g: Graph, ids: string[]) => {
-  let rows = await chatPart('intake progress', async () =>
+  let rows = await chatPart('intake progress', () =>
     g.read(
       line`.effect.target=${ids}&.effect.handler=operator_receive&.fields=effect.target,effect.state,effect.next,effect.waiting&.order=effect.at`,
     ), [])
@@ -86,7 +86,7 @@ export let arrivingLines = async (g: Graph, requests: Bundle[]) => {
   let [answers, current] = await Promise.all([
     chatPart(
       'intake answers',
-      async () =>
+      () =>
         g.read(
           line`.operator_answer.request=${ids}&.fields=operator_answer.request,operator_answer.text,refusal.code&.order=created.at`,
         ),

@@ -499,7 +499,10 @@ export let mountTalk = (
   // `FOLD_RETRY`) asks for its fold again.
   box.addEventListener('click', async (event) => {
     let target = event.target as Element | null
-    let button = target?.closest<HTMLButtonElement>?.('[data-intake-retry]')
+    let button = target?.closest?.('[data-intake-retry]') as
+      | HTMLButtonElement
+      | null
+      | undefined
     if (button && retry && !button.disabled) {
       button.disabled = true
       button.textContent = 'Retrying…'
