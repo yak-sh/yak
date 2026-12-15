@@ -1378,12 +1378,16 @@ test('the front keeps one kernel hop while an app page reaches its deadline', as
   assertEquals(f.forwarded.length, 1)
 })
 
-test('a redirect the server spends past its budget is filed by its page', async () => {
-  let filed = async (ms: number, status = 303) => {
+test("a platform page's redirect the server spends past its budget is filed by its page, and an app's is not", async () => {
+  let filed = async (
+    ms: number,
+    status = 303,
+    at = 'https://yaks.app/login?return=x',
+  ) => {
     let time = clock(), answer = Promise.withResolvers<Response>()
     let f = front(() => page(), () => answer.promise)
     f.env.CLOCK = time
-    let result = f.go('https://yaks.app/login?return=x', signedIn)
+    let result = f.go(at, signedIn)
     await time.advance(ms)
     answer.resolve(new Response(null, { status, headers: { location: '/' } }))
     assertEquals((await result).status, status)
@@ -1397,4 +1401,5 @@ test('a redirect the server spends past its budget is filed by its page', async 
   assertEquals(await filed(1500), [['warning', 'slow redirect|login']])
   assertEquals(await filed(2500, 302), [['error', 'slow redirect|login']])
   assertEquals(await filed(2500, 200), [])
+  assertEquals(await filed(2500, 307, 'https://ada.yaks.app/recipes/a.png'), [])
 })

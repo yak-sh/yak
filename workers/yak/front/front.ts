@@ -509,11 +509,16 @@ let report = (
   )
 }
 
-// A redirect is a decision, so its answer should leave at once: the edge's
-// own 303 for a signed-out Manage visit takes 2 ms. Its time is judged here,
-// where it is known, because the browser's open timing cannot tell a hop's
-// answer from its first connection (@yaks/platform/interaction-report
-// `requestOffset`). Past the budget it is slow, and past twice it a bug.
+// A platform page's redirect is a decision, so its answer should leave at
+// once: the edge's own 303 for a signed-out Manage visit takes 2 ms. Its time
+// is judged here, where it is known, because the browser's open timing cannot
+// tell a hop's answer from its first connection
+// (@yaks/platform/interaction-report `requestOffset`). Past the budget it is
+// slow, and past twice it a bug, which names the stages the answer said it
+// spent. An app's redirect is not judged: it is an answer of the app's whole
+// path (its site, route, release and worker), as long as any of its pages,
+// and none of those is held to this budget. 70 of them filed one bug when a
+// cold custom domain's moved image took 2.2 s (T-7711).
 export let REDIRECT_BUDGET = 1000
 let REDIRECTS = new Set([301, 302, 303, 307, 308])
 
@@ -524,10 +529,12 @@ export let slowRedirect = (
   env: FrontEnv,
   ctx: Lent,
 ) => {
-  if (!REDIRECTS.has(res.status) || ms <= REDIRECT_BUDGET) return
-  let page = hostOf(req, env) == apex(env)
-    ? pageKind(new URL(req.url).pathname)
-    : 'app'
+  if (
+    !REDIRECTS.has(res.status) || ms <= REDIRECT_BUDGET ||
+    hostOf(req, env) != apex(env)
+  ) return
+  let page = pageKind(new URL(req.url).pathname)
+  let timing = res.headers.get('server-timing')
   let source = origin(
     env.WORKER_NAME ?? 'yak-front',
     env.CF_VERSION_METADATA?.id,
@@ -550,6 +557,7 @@ export let slowRedirect = (
         status: res.status,
         ms,
         budget: REDIRECT_BUDGET,
+        ...timing ? { timing } : {},
       },
     },
   ))
