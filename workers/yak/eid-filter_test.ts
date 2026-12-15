@@ -5,7 +5,7 @@ import { type Bundle, mint, sha256 } from '@yaks/graph'
 import { aliasEid } from '@yaks/alias'
 import { toBase64 } from '@yaks/fp'
 import { holding, type Published } from './eid-filter.ts'
-import { keeper, type Kept } from '@yaks/platform/eid-keeper'
+import { keeper, type Kept, REMAKE } from '@yaks/platform/eid-keeper'
 import {
   FILL,
   filterBackfill,
@@ -23,27 +23,35 @@ let store = (kept: Kept | null = null) => {
   let bytes = new Map<string, Uint8Array>()
   // What runs while the bytes are kept, as a write landing then would.
   let during = () => {}, packs = true
-  let behind: (() => Promise<unknown>)[] = []
-  let k = keeper({
-    added: () => eids.length,
-    eids: () => eids,
-    kept: () => kept,
-    keep: (next) => void (kept = next),
-    put: (key, b) =>
-      refusals-- > 0
-        ? Promise.reject(new Error('put: internal error (10001)'))
-        : (bytes.set(key, b), during(), Promise.resolve()),
-    tell: (f) => (told.push(f), Promise.resolve(packs)),
-    now: () => 0,
-    sleep: () => Promise.resolve(),
-    behind: (work) => void behind.push(work),
-    report: (error) => void reported.push(error),
-  })
+  let now = 0
+  let due: ReturnType<Parameters<typeof keeper>[0]['pending']> = null
+  let alarm: number | null = null
+  let make = () =>
+    keeper({
+      added: () => eids.length,
+      eids: () => eids,
+      kept: () => kept,
+      keep: (next) => void (kept = next),
+      put: (key, b) =>
+        refusals-- > 0
+          ? Promise.reject(new Error('put: internal error (10001)'))
+          : (bytes.set(key, b), during(), Promise.resolve()),
+      tell: (f) => (told.push(f), Promise.resolve(packs)),
+      now: () => now,
+      pending: () => due,
+      plan: (work) => void (due = work),
+      arm: (at) => (alarm = at, Promise.resolve()),
+      sleep: () => Promise.resolve(),
+      behind: (work) => void work(),
+      report: (error) => void reported.push(error),
+    })
   let named = () => bytes.get(`eids/${told.at(-1)?.filter}`)
   return {
-    k,
+    k: make(),
+    restart: make,
+    alarm: () => alarm,
+    time: (at: number) => void (now = at),
     told,
-    behind,
     bytes,
     packs: (able: boolean) => void (packs = able),
     gain: (eid: string) => void eids.push(eid),
@@ -60,12 +68,18 @@ test('a filter the bucket would not keep is made again, and told only if it stay
   let s = store()
   s.refuse(2)
   await s.k.after(true)
-  await s.behind.shift()!()
+  for (let at of [0, REMAKE, 2 * REMAKE]) {
+    s.time(at)
+    await s.k.work()
+  }
   assertEquals([s.holds('a'), s.reported.length], [true, 0])
   let t = store()
   t.refuse(3)
   await t.k.after(true)
-  await t.behind.shift()!()
+  for (let at of [0, REMAKE, 2 * REMAKE]) {
+    t.time(at)
+    await t.k.work()
+  }
   assertEquals([t.holds('a'), t.reported.length], [false, 1])
 })
 
@@ -93,18 +107,30 @@ test('a store tells a filter only while it holds every eid it has', async () => 
   assertEquals([s.holds('c'), s.holds('d')], [true, true])
 })
 
-// After a write the store takes back a filter it outgrew before answering,
-// and makes it again behind the answer, at most once a REMAKE.
-test('a store makes its filter again behind a write, at most once a while', async () => {
+test('a write that withdraws a filter leaves its rebuild owed after a restart', async () => {
   let s = store()
   await s.k.after(true)
-  assertEquals(s.behind.length, 1)
-  await s.behind.shift()!()
+  assertEquals(s.alarm(), 0)
+  assertEquals(await s.k.work(), null)
   assertEquals(s.holds('a'), true)
-  await s.k.after(false)
+
+  s.time(1)
   s.gain('b')
-  await s.k.after(true)
-  assertEquals([s.told.at(-1), s.behind.length], [null, 0])
+  // A socket writes during the cooldown. No later request arrives.
+  await s.k.after(true, false)
+  assertEquals(s.told.at(-1), null)
+  assertEquals(s.alarm(), REMAKE)
+
+  let restarted = s.restart()
+  assertEquals(await restarted.work(), REMAKE)
+  assertEquals(s.holds('b'), false)
+  s.time(REMAKE)
+  assertEquals(await restarted.work(), null)
+  assertEquals([s.holds('a'), s.holds('b'), s.holds('missing')], [
+    true,
+    true,
+    false,
+  ])
 })
 
 // A filter made the way filters were made before still holds every eid, so

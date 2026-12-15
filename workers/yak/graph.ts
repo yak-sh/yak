@@ -926,6 +926,7 @@ type Word =
   | 'directory-revision'
   // The eid filter this store last made and told (eid-filter.ts `Kept`).
   | 'eids'
+  | 'eids-remake'
   | 'regional-route-leases'
   | 'rewind'
   // The serving copy the directory fences (directory-copy.ts `handover`).
@@ -4695,6 +4696,10 @@ export class Store extends Durable {
       this.#vectors.run()
       return this.#vectors.retry()
     }),
+    eidFilter: this.#own(
+      () => this.#eids.work(),
+      () => this.#keepsEids() && !this.#refused,
+    ),
     moves: this.#own(() => this.#moving(), () => true),
     credentialDrafts: this.#own(this.#migrateCredentialDrafts),
     lexicon: this.#own(async () => {
@@ -5856,6 +5861,9 @@ export class Store extends Durable {
         .map((r) => String(r.eid)),
     kept: () => JSON.parse(this.#get('eids') ?? 'null'),
     keep: (k) => this.#put('eids', JSON.stringify(k)),
+    pending: () => JSON.parse(this.#get('eids-remake') ?? 'null'),
+    plan: (work) => this.#put('eids-remake', JSON.stringify(work)),
+    arm: (at) => this.#arm(at, 'eid filter'),
     put: async (key, bytes) => void await this.#bind.BLOBS!.put(key, bytes),
     tell: (filter) =>
       tellEids(
@@ -6019,8 +6027,8 @@ export class Store extends Durable {
             let slow = this.#slow(request)
             try {
               let answer = await this.#fetch(request)
-              // Its filter is made again behind a read or a write of its
-              // rows, never behind the platform's own bookkeeping.
+              // A read or write can arrange the filter's first publication.
+              // Any write that withdraws one leaves a rebuild on the alarm.
               let path = new URL(request.url).pathname
               await this.#eidsAfter(
                 request.method != 'GET' && request.method != 'HEAD',

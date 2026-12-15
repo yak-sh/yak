@@ -16,7 +16,10 @@ export type Kept = Published & {
   told: boolean
   form?: number
   packed?: true
+  madeAt?: number
 }
+
+type Pending = { at: number; failures: number }
 
 /** What a store keeps its filter with. */
 export type Keeping = {
@@ -32,6 +35,10 @@ export type Keeping = {
   tell: (filter: Published | null) => Promise<boolean>
   now: () => number
   sleep: (ms: number) => Promise<void>
+  /** Work owed even if this instance stops or no request follows. */
+  pending: () => Pending | null
+  plan: (work: Pending | null) => void
+  arm: (at: number) => Promise<void>
   /** runs work behind the answer */
   behind: (work: () => Promise<unknown>) => void
   report: (error: unknown, request: string) => void
@@ -42,13 +49,11 @@ export type Keeping = {
 export let REMAKE = 30_000
 
 export type Keeper = {
-  /** After an answer or a run that may have written: the directory told no
-   * filter where it names one this store has outgrown, before the answer
-   * leaves, and, behind a request's answer (`remake`), the filter made again,
-   * at most once a `REMAKE`: a clock's tick or a socket's message asks the
-   * directory nothing it need not. A read changes nothing, and asks nothing
-   * once a check found the filter current. */
+  /** Withdraw an outgrown filter before the write answers, and leave a
+   * durable rebuild on the alarm. A current filter needs no rebuild. */
   after: (wrote: boolean, remake?: boolean) => Promise<void>
+  /** Rebuild the filter when the alarm rings. Answers the next instant owed. */
+  work: () => Promise<number | null>
   moved: () => Promise<boolean>
   made: () => Promise<boolean>
   forgot: () => Promise<void>
@@ -68,86 +73,98 @@ export let keeper = (io: Keeping): Keeper => {
     last = run.catch(() => {})
     return run
   }
-  // Whether the directory names a filter holding every eid here, as this
-  // incarnation last found it, and when it last made one again.
-  let current = false, made = -Infinity
+  let current = false
+  let make = async () => {
+    let at = io.added(), k = io.kept()
+    let same = k && k.at == at && k.form == FORM ? k : null
+    if (same?.told && same.packed) return true
+    let next: Published
+    if (same && (same.packed || same.inline != null)) {
+      let { filter, inline } = same
+      next = { filter, inline }
+    } else {
+      let bytes = eidFilter(io.eids())
+      let filter = sha256(bytes)
+      next = {
+        filter,
+        inline: bytes.length <= INLINE ? toBase64(bytes) : '',
+      }
+      // Keep the bucket copy for readers on the older version.
+      if (k?.filter != filter) await io.put(filterKey(filter), bytes)
+    }
+    // An eid gained while the bytes were kept leaves the filter short:
+    // it is told only once nothing has moved since it was made.
+    let told = io.added() == at
+    let packed = told && await io.tell(next)
+    io.keep({
+      ...next,
+      at,
+      told,
+      form: FORM,
+      madeAt: io.now(),
+      ...packed ? { packed: true } : {},
+    })
+    return packed
+  }
+  let owed = () =>
+    turn(async () => {
+      if (current || io.pending()) return
+      let last = io.kept()?.madeAt
+      let at = last == null ? io.now() : Math.max(io.now(), last + REMAKE)
+      await io.arm(at)
+      io.plan({ at, failures: 0 })
+    })
+  let retry = (failures: number) => {
+    let at = io.now() + REMAKE
+    io.plan({ at, failures })
+    return at
+  }
   let kept: Keeper = {
     after: async (wrote, remake = true) => {
-      if (wrote || !current) {
-        // What the directory did not hear is said again behind the answer.
-        let told = (tries: number): Promise<boolean | null> =>
-          kept.moved().catch(async (error) => {
-            io.report(error, 'eid filter moved')
-            if (!tries) return null
-            await io.sleep(1000)
-            return told(tries - 1)
-          })
-        let now = await told(0)
-        if (now == null) io.behind(() => told(3))
-        current = !!now
-      }
-      if (!remake || current || io.now() - made < REMAKE) return
-      made = io.now()
-      // Behind the answer, a filter that could not be kept (the bucket busy
-      // past its own patience) is made again a REMAKE later, and told as a
-      // failure only once that has not worked either.
-      let remade = (tries: number): Promise<void> =>
-        kept.made().then(
-          (now) => void (current = now),
-          async (error) => {
-            if (!tries) return io.report(error, 'eid filter')
-            await io.sleep(REMAKE)
-            return remade(tries - 1)
-          },
-        )
-      io.behind(() => remade(2))
+      if (!wrote && current) return
+      let before = wrote ? io.kept() : null
+      let withdrew = before?.told && before.at != io.added()
+      // What the directory did not hear is said again behind the answer.
+      let told = (tries: number): Promise<boolean | null> =>
+        kept.moved().catch(async (error) => {
+          io.report(error, 'eid filter moved')
+          if (!tries) return null
+          await io.sleep(1000)
+          return told(tries - 1)
+        })
+      if (await told(0) == null) io.behind(() => told(3))
+      if (!current && (remake || withdrew)) await owed()
     },
+    work: () =>
+      turn(async () => {
+        let due = io.pending()
+        if (!due || due.at > io.now()) return due?.at ?? null
+        try {
+          current = await make()
+          if (!current) return retry(0)
+        } catch (error) {
+          if (due.failures < 2) return retry(due.failures + 1)
+          io.report(error, 'eid filter')
+        }
+        io.plan(null)
+        return null
+      }),
     moved: () =>
       turn(async () => {
         let k = io.kept()
-        if (!k?.told) return false
-        if (k.at == io.added()) return k.form == FORM && !!k.packed
+        if (!k?.told) return current = false
+        if (k.at == io.added()) return current = k.form == FORM && !!k.packed
         await io.tell(null)
         io.keep({ ...k, told: false })
-        return false
+        return current = false
       }),
-    made: () =>
-      turn(async () => {
-        let at = io.added(), k = io.kept()
-        let same = k && k.at == at && k.form == FORM ? k : null
-        if (same?.told && same.packed) return true
-        let next: Published
-        if (same && (same.packed || same.inline != null)) {
-          let { filter, inline } = same
-          next = { filter, inline }
-        } else {
-          let bytes = eidFilter(io.eids())
-          let filter = sha256(bytes)
-          next = {
-            filter,
-            inline: bytes.length <= INLINE ? toBase64(bytes) : '',
-          }
-          // Keep the bucket copy for readers on the older version.
-          if (k?.filter != filter) await io.put(filterKey(filter), bytes)
-        }
-        // An eid gained while the bytes were kept leaves the filter short:
-        // it is told only once nothing has moved since it was made.
-        let told = io.added() == at
-        let packed = told && await io.tell(next)
-        io.keep({
-          ...next,
-          at,
-          told,
-          form: FORM,
-          ...packed ? { packed: true } : {},
-        })
-        return packed
-      }),
+    made: () => turn(async () => current = await make()),
     /** The directory told no filter, whatever this store believed it told:
      * for a store whose rows are about to be put back as they were. */
     forgot: () =>
       turn(async () => {
         await io.tell(null)
+        current = false
         let k = io.kept()
         if (k) io.keep({ ...k, told: false })
       }),
