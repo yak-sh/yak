@@ -40,10 +40,11 @@ import {
 } from './probe.ts'
 import { spaceRobots } from './seo.ts'
 
-// What the cases read, made once for the file by the first that asks: one
-// owner, and a space of each case's own, so that no case reads another's
-// writes. A space and its apps are most of what a case would otherwise cost.
-let build = async () => {
+// What the cases read, made once as the file loads: one owner, and a space of
+// each case's own, so that no case reads another's writes. A space and its
+// apps are most of what a case would otherwise cost, and made by the first
+// case they would be timed as that case's.
+let world = await (async () => {
   let k = await kernel()
   let at = {
     shown: unique('shown'),
@@ -77,9 +78,7 @@ let build = async () => {
     access: 'private',
   })
   return { k, at, them, agent }
-}
-let built: ReturnType<typeof build> | undefined
-let world = () => built ??= build()
+})()
 
 // What the browser would ask for, given a page and a URL written in it: the
 // page's `<base href>` resolved against the address it was served at.
@@ -91,7 +90,7 @@ let resolves = (page: string, at: string, href: string) => {
 }
 
 test('a space with no front page lists what you may open', async () => {
-  let { k, at: { shown: jeff21, bare: bare21Space }, them } = await world()
+  let { k, at: { shown: jeff21, bare: bare21Space }, them } = world
   let at = (cookie?: string) =>
     k.at(`${jeff21}.yaks.app`, '/', {
       redirect: 'manual',
@@ -180,7 +179,7 @@ test('a space with no front page lists what you may open', async () => {
 
 // Asking for a new app and setting up an agent are separate destinations.
 test('management separates app creation from agent setup', async () => {
-  let { k, at: { bare: bare22Space }, them: { cookie } } = await world()
+  let { k, at: { bare: bare22Space }, them: { cookie } } = world
   let at = (view: Parameters<typeof managePath>[0]) =>
     k.at('yaks.app', managePath(view, bare22Space), { headers: { cookie } })
   let library = await (await at('apps')).text()
@@ -212,7 +211,7 @@ test('management separates app creation from agent setup', async () => {
 // The New app screen is a shortcut into the person's Operator conversation:
 // its form, posted as the browser posts it, lands there.
 test("the New app screen's words open the person's conversation", async () => {
-  let { k, at: { bare: space }, them: { cookie } } = await world()
+  let { k, at: { bare: space }, them: { cookie } } = world
   let page = await (await k.at('yaks.app', managePath('new', space), {
     headers: { cookie },
   })).text()
@@ -233,7 +232,7 @@ test("the New app screen's words open the person's conversation", async () => {
 })
 
 test('Settings and the app page move the front page and restore the dashboard', async () => {
-  let { k, at: { homing: slug }, them } = await world()
+  let { k, at: { homing: slug }, them } = world
   let at = managePath('settings', slug)
   let here = (await k.dir.space(slug))!
   let space = here.eid
@@ -283,7 +282,7 @@ test('Settings and the app page move the front page and restore the dashboard', 
 })
 
 test('the front page is served at the space root', async () => {
-  let { k, at: { front: jeff23 }, agent } = await world()
+  let { k, at: { front: jeff23 }, agent } = world
   await agent.tool('app_set', { space: jeff23, app: 'site', home: true })
   // A page written the way a site is: a relative image and stylesheet, and
   // a relative link to a place that is no file.
@@ -445,7 +444,7 @@ test('the front page is served at the space root', async () => {
 // sit, the space with every app in it, and the rows of a page's own, by the
 // walk to the space's address.
 test("a space whose apps have no robots file answers the platform's", async () => {
-  let { k, at, agent } = await world()
+  let { k, at, agent } = world
   let robots = async (space: string) => {
     let r = await k.at(`${space}.yaks.app`, '/robots.txt')
     return [r.status, await r.text()]
@@ -468,7 +467,7 @@ test("a space whose apps have no robots file answers the platform's", async () =
 })
 
 test('the Operator landing sends its editor while the Builder is still reading the conversation', async () => {
-  let { k, at: { trips: slug }, them: { cookie } } = await world()
+  let { k, at: { trips: slug }, them: { cookie } } = world
   let builder = k.builder((await k.dir.space(slug))!.eid)
   let original = builder.fetch
   let conversation = Promise.withResolvers<void>()
@@ -506,7 +505,7 @@ test('the Operator landing sends its editor while the Builder is still reading t
 })
 
 test('the dashboard sends its frame while every Builder is still reading Updates', async () => {
-  let { k, at: { trips, reached }, them: { cookie } } = await world()
+  let { k, at: { trips, reached }, them: { cookie } } = world
   let held = Promise.withResolvers<void>()
   let counts: string[] = []
   let builders = await Promise.all([trips, reached].map(async (slug) => {
@@ -544,7 +543,7 @@ test('the dashboard sends its frame while every Builder is still reading Updates
 })
 
 test('a dashboard page reads the directory in one trip', async () => {
-  let { k, at: { trips: slug, reached: other }, them, agent } = await world()
+  let { k, at: { trips: slug, reached: other }, them, agent } = world
   let { cookie } = them
   // Somebody else invited to the space and to an app, and another space's
   // Operator let in, so the People page and the Operator's settings have rows
@@ -690,7 +689,7 @@ test('a dashboard page reads the directory in one trip', async () => {
 // A space with no front page answers its bare address from the one read that
 // routed it: its listing to a stranger, and its owner sent to its Dashboard.
 test("a space's listing reads the directory in one trip", async () => {
-  let { k, at: { shown: slug }, them: { cookie } } = await world()
+  let { k, at: { shown: slug }, them: { cookie } } = world
   for (let headers of [{}, { cookie }] as Record<string, string>[]) {
     await k.settled()
     let page = await k.at(`${slug}.yaks.app`, '/', {
@@ -712,7 +711,7 @@ test("a space's listing reads the directory in one trip", async () => {
 })
 
 test('the selector tells an editor they are a member of the shared space', async () => {
-  let { k, at: { whose: slug }, them, agent } = await world()
+  let { k, at: { whose: slug }, them, agent } = world
   let guest = await signIn(k)
   await agent.tool('member_add', {
     space: slug,
