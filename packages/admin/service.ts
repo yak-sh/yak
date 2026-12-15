@@ -39,8 +39,9 @@ import { checkout } from './checkout.ts'
 import { lookup } from 'node:dns/promises'
 import { account } from './account.ts'
 import { rpc, zone } from './api.ts'
-import { homeOf, push, sentTexts, type Target, versions } from './push.ts'
+import { homeOf, push, sentTexts, versions } from './push.ts'
 import { making } from './make.ts'
+import { type Release, RELEASED } from './released.ts'
 import {
   blobs,
   carrying,
@@ -155,94 +156,10 @@ export type Options = {
   copyFrom?: string
 }
 
-/** The source and destination of an app release. */
-export type Release = {
-  dir: string
-  app: string
-  space: string
-  as?: string
-  links?: string[]
-  keep?: string[]
-  /** who may use the app when the release makes it; an app keeps its own */
-  access?: Target['access']
-}
+export { type Release, RELEASED }
 
 /** A carry was prepared from files main has since changed. */
 export class ReleaseSourceMoved extends Error {}
-
-let repoApps = (space: string, apps: string[], as?: string): Release[] =>
-  apps.map((app) => ({ dir: `apps/${app}`, app, space, as }))
-
-/** The apps whose files are maintained in this repo. */
-export let RELEASED: Release[] = [
-  { dir: 'apps/home', app: 'home', space: 'yak' },
-  ...repoApps('yak', ['home-preview']),
-  { dir: 'apps/back-office', app: 'back-office', space: 'yak' },
-  {
-    dir: 'apps/yak-sh',
-    app: 'yak-sh',
-    space: 'jeff',
-    as: 'jeff@yak.sh',
-    links: [
-      'packages/ui/gouache.css',
-      'packages/ui/derived.css',
-      'packages/ui/paper/base.css',
-      ...['Icon', 'Button', 'Copy', 'Tabs'].map((p) => `packages/ui/${p}.css`),
-    ],
-  },
-  ...repoApps('jeff', [
-    'bot',
-    'yak-sh-v2',
-    'housebook',
-    'hypermerge',
-    'ladders',
-    'middleware-engines',
-    'orbits',
-    'settlement',
-    'sound',
-    'voiced-video',
-  ], 'jeff@yak.sh'),
-  {
-    dir: 'apps/stream-desk',
-    app: 'stream-desk',
-    space: 'jeff',
-    as: 'jeff@yak.sh',
-    access: 'private',
-  },
-  ...repoApps('yourname', [
-    'church-website',
-    'guestbook',
-    'handouts',
-    'holdfast',
-    'housebook',
-    'packing',
-    'practice',
-    'signbook',
-    'vale',
-    'village-tasks',
-  ]),
-  {
-    dir: 'apps/recipes',
-    app: 'recipes',
-    space: 'yourname',
-    keep: ['seed.json'],
-  },
-  {
-    dir: 'apps/messages',
-    app: 'messages',
-    space: 'locustgrove',
-    as: 'jeff@yak.sh',
-    links: ['packages/phone/recipients.js'],
-  },
-  {
-    dir: 'apps/allfornothing',
-    app: 'site',
-    space: 'allfornothing',
-    as: 'jeff@yak.sh',
-  },
-  ...repoApps('crayonbloom', ['crayonbloom'], 'jeff@yak.sh'),
-  ...repoApps('printbound', ['printbound']),
-]
 
 /** A commit's first deployment: its sha, when it went live (ms), and the
  * version it served. */

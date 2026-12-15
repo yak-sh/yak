@@ -4,7 +4,7 @@
 import { RELEASE_MESSAGE } from '@yaks/platform/versions'
 import * as fs from '@yaks/file/io'
 import { checkout } from './checkout.ts'
-import { basename, dirname, isAbsolute, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import { mint } from '@yaks/graph'
@@ -121,6 +121,7 @@ import {
   versions,
 } from './push.ts'
 import { making } from './make.ts'
+import { registered } from './released.ts'
 import { fileHistory, saveCarried, workingSource } from './git-files.ts'
 import { errors, tail } from './logs.ts'
 import { observe } from './observed.ts'
@@ -1225,9 +1226,18 @@ export let runs = (
         )
       }
       let dir = String(a.dir).replace(/\/+$/, '')
+      let run = (args: string[], cwd: string) => git(cwd, args, host.stopping)
+      let source = await workingSource(dir, run)
+      // An app this repository keeps goes to the app and space it is released
+      // to, never to whichever space the account would pick on its own.
+      let kept = source &&
+        registered(
+          relative(source.root, await fs.realPath(dir)),
+          word(a, 'app'),
+        )
       let to = {
-        app: word(a, 'app') ?? dir.slice(dir.lastIndexOf('/') + 1),
-        space: word(a, 'space'),
+        app: word(a, 'app') ?? kept?.app ?? dir.slice(dir.lastIndexOf('/') + 1),
+        space: word(a, 'space') ?? kept?.space,
         title: word(a, 'title'),
         access: word(a, 'access') as Target['access'],
       }
@@ -1245,8 +1255,6 @@ export let runs = (
           to.app,
         ]),
       )
-      let run = (args: string[], cwd: string) => git(cwd, args, host.stopping)
-      let source = await workingSource(dir, run)
       let lines = await push(rpc(at.bearer), files, to, {
         ...known,
         message,
