@@ -11,8 +11,19 @@ export type Part = Omit<TurnPart, keyof Turn | 'at' | 'commit' | 'budget'> & {
 }
 
 // Initial budgets from the hosted Operator baseline on Jeff's spaces.
+/** The first word is timed in the person's browser, from sending their words
+ * to the reply's first words on the page: their network, the platform's
+ * work and the model's time to think and speak, which alone took 1.3 to 3 s
+ * of the first words past this budget in December 2026 (T-7711). Past it, a
+ * first word is a warning, which the digest's chart counts and which opens
+ * no bug; the platform's own part before the model is held to
+ * {@link CONTEXT}. */
 export let FIRST_WORD = 2200
 export let TOOL = 2000
+/** The platform's own work before a step asks its model: the transcript,
+ * the context the host reads beside it and the notes that follow the
+ * person's words in. Typically 100 to 300 ms. */
+export let CONTEXT = 2000
 // A rollback is a release, as a deploy is (tools.ts `released`).
 let TOOL_BUDGETS: Readonly<Record<string, number>> = {
   // A release's own work beside its compile: reading what serves, staging
@@ -34,6 +45,8 @@ let TOOL_BUDGETS: Readonly<Record<string, number>> = {
 export let budgetOf = ({ phase, name }: Part): number | undefined =>
   phase == 'first word'
     ? FIRST_WORD
+    : phase == 'context'
+    ? CONTEXT
     : phase == 'tool' || phase == 'fork start'
     ? (name && Object.hasOwn(TOOL_BUDGETS, name) ? TOOL_BUDGETS[name] : TOOL)
     : undefined
@@ -182,7 +195,7 @@ export let turnRows = (
       at: new Date(at + part.ms).toISOString(),
       eid: derivedEid(seed),
       during: { entity: turn.turn, kind: 'operator turn' },
-      level: 'error',
+      level: part.phase == 'first word' ? 'warning' : 'error',
       fault: `operator turn|${what}`,
       tags: {
         trace: `/admin/operator-timings?turn=${turn.turn}`,

@@ -18,18 +18,23 @@ import { durable } from '../../packages/durable-object/testing.ts'
 // An embedder that puts the memory .62 from the person's message, as near as
 // yaks.app's model puts a paraphrase: past its floor for memories (embedding.ts
 // `FLOORS`), short of the floor @yaks/memory measured on the box's model.
+// Words whose embedding is held until `late` releases it.
+let SLOW = 'Do my veggies want water slowly?'
+let late = Promise.withResolvers<void>()
+let vector = (text: string) =>
+  new Float32Array(
+    /veggies|kelp/.test(text) && !/rainwater/.test(text)
+      ? [.62, Math.sqrt(1 - .62 ** 2), 0]
+      : /rainwater/.test(text)
+      ? [0, 1, 0]
+      : /tomatoes/.test(text)
+      ? [1, 0, 0]
+      : [0, 0, 1],
+  )
 let meaning: Embedder = {
   model: 'subject-3',
   embed: (text) =>
-    new Float32Array(
-      /veggies|kelp/.test(text) && !/rainwater/.test(text)
-        ? [.62, Math.sqrt(1 - .62 ** 2), 0]
-        : /rainwater/.test(text)
-        ? [0, 1, 0]
-        : /tomatoes/.test(text)
-        ? [1, 0, 0]
-        : [0, 0, 1],
-    ),
+    text == SLOW ? late.promise.then(() => vector(text)) : vector(text),
 }
 
 let { env } = platform('operator-meaning')
@@ -55,6 +60,8 @@ let service = operatorService(
   { person, role: 'owner' as const, space: eid },
   operatorModel((req) => {
     asked.push(req)
+    // The held embedding is released once a step has asked without it.
+    if (promptOf(req).includes(SLOW)) late.resolve()
     let last = req.items.at(-1)
     let save = last?.kind == 'user' &&
       last.text.includes('Remember these facts.')
@@ -83,12 +90,18 @@ let PRIVATE = 'Bea uses rainwater on her veggies'
 let PERSONAL = 'Bea fertilizes her tomatoes with kelp'
 let SHARED = 'The space’s garden grows tomatoes behind the library'
 let bea = crypto.randomUUID(), beas = crypto.randomUUID()
+let cal = crypto.randomUUID()
 await dir.apply({
   entities: [
     { entity: { eid: bea }, person: {}, doc: { title: 'Bea' } },
     {
       entity: { eid: crypto.randomUUID() },
       member: { person: bea, space: eid, role: 'editor' },
+    },
+    { entity: { eid: cal }, person: {}, doc: { title: 'Cal' } },
+    {
+      entity: { eid: crypto.randomUUID() },
+      member: { person: cal, space: eid, role: 'editor' },
     },
   ],
 }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
@@ -144,17 +157,24 @@ await receive(
 await service.drain()
 let replied = promptOf(asked.at(-1)!)
 
+// Notes slow to follow the words in: the step answers without them, and they
+// land in the transcript for the next.
+let notes = () => store.g.read('.prompt.source="operator:earlier"&*')
+let holding = (rows: Awaited<ReturnType<typeof notes>>, text: string) =>
+  rows.filter((row) => JSON.stringify(row.content).includes(text)).length
+let before = await notes()
+await chat(cal, SLOW)
+let unheld = promptOf(asked.at(-1)!)
+let landed = holding(await notes(), SHARED) - holding(before, SHARED)
+await store.vectors!.work()
+
 test('a memory worded unlike the message reaches its turn by meaning', () => {
   equal(turn.includes('Nearest memories and decisions'), true)
   equal(turn.includes(KEPT), true)
 })
-test('a memory recalled again appears once in the model context', async () => {
+test('a memory recalled again appears once in the model context', () => {
   equal(again.split(KEPT).length - 1, 1)
-  let notes = await store.g.read('.prompt.source="operator:earlier"&*')
-  equal(
-    notes.filter((row) => JSON.stringify(row.content).includes(KEPT)).length,
-    2,
-  )
+  equal(holding(before, KEPT), 2)
 })
 test("auto-recall leaves out another person's private memories", () => {
   equal(turn.includes(PRIVATE), false)
@@ -229,4 +249,10 @@ for (let w; (w = alone.vectors!.work());) await w
 
 test('a store no session names a space for waits to embed, then drains', () => {
   equal([waited, alone.vectors!.owes()], [true, false])
+})
+
+test('notes slow to follow the words in do not hold the step that answers them', () => {
+  equal(unheld.includes(SLOW), true)
+  equal(unheld.includes(SHARED), false)
+  equal(landed, 1)
 })

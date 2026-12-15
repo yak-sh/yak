@@ -1880,6 +1880,19 @@ let HOSTED =
 // the Operator's page stays open.
 let WATCHED = new Set(['chat', 'update'])
 
+// How long a step waits beside its context for the notes that follow the
+// person's words in (the runner's `arriving`): about as long as the context
+// takes to read.
+let NOTES_WAIT = 800
+// What a promise settles to within `ms`, else `otherwise`.
+let within = <T>(work: Promise<T>, ms: number, otherwise: T): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([
+    work,
+    new Promise<T>((ok) => timer = setTimeout(() => ok(otherwise), ms)),
+  ]).finally(() => clearTimeout(timer))
+}
+
 // What a subject quotes of the words a turn answered: their first line, cut
 // short at a word.
 let SUBJECT = 80
@@ -3672,13 +3685,16 @@ export let operating = (
         return meterLine(rest)
       }
     },
-    // The notes following the words this step answers (`arrive`), once.
+    // The notes following the words this step answers (`arrive`), once,
+    // as far as they arrive within NOTES_WAIT. Later ones land in the
+    // transcript all the same, where the next step reads them: the words'
+    // embedding held a first word back 1.8 s (T-7711).
     arriving: async (session, entries) => {
       let held = arrivals.get(session)
       let input = await held?.input
       if (!held || !entries.some((b) => b.entity.eid == input)) return []
       if (arrivals.get(session) == held) arrivals.delete(session)
-      return reached('notes_arrived', await held.rows)
+      return reached('notes_arrived', await within(held.rows, NOTES_WAIT, []))
     },
     turnItems: async ({ session, background }) => {
       reached('turn_items_start', null)

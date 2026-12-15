@@ -1,5 +1,5 @@
 import { line } from '@yaks/query'
-import { equal, ok, test } from '@yaks/testing'
+import { equal, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import {
@@ -19,7 +19,9 @@ let turn = { turn: crypto.randomUUID(), space: crypto.randomUUID() }
 let at = Date.parse('2026-12-02T12:00:00Z')
 let parts = [
   turnRows(turn, { at, phase: 'wake store', ms: 85 }),
+  // Past its budget, a first word is a warning: no bug.
   turnRows(turn, { at, phase: 'first word', ms: 3000, name: 'acknowledgment' }),
+  turnRows(turn, { at, phase: 'context', ms: 2500 }),
   turnRows(turn, { at, phase: 'fork start', ms: 35, name: 'fork' }),
   turnRows(turn, {
     at,
@@ -80,20 +82,25 @@ await tracker.drain()
 
 test('turn parts can be read as one trace and only over-budget parts file bugs', async () => {
   let rows = await tracker.graph.read(line`.turn_part.turn=${turn.turn} *`)
-  equal(rows.length, 7)
+  equal(rows.length, 8)
   let model = rows.find((row) => (row.turn_part as Comp).phase == 'model')!
   equal((model.turn_part as Comp).cached, 1000)
   let bugs = await tracker.bugs()
-  equal(bugs.length, 2)
-  for (let row of bugs) {
-    let bug = row.bug as Comp
-    equal(bug.hits, 1)
-    ok(String((row.doc as Comp).title).includes('Slow turn'))
-  }
+  equal(
+    bugs.map((row) => String((row.doc as Comp).title)).sort(),
+    [
+      'Slow turn: context took 2500 ms (budget 2000 ms)',
+      'Slow turn: tool read_open took 2500 ms (budget 2000 ms)',
+    ],
+  )
+  for (let row of bugs) equal((row.bug as Comp).hits, 1)
   let errors = await tracker.graph.read(
     line`.during.entity=${turn.turn} .error *`,
   )
-  equal(errors.length, 2)
+  equal(
+    errors.map((row) => (row.error as Comp).level).sort(),
+    ['error', 'error', 'warning'],
+  )
   let tool = rows.find((row) => (row.turn_part as Comp).phase == 'tool')!
   let slow = errors.find((row) =>
     (row.error as Comp).fault == 'operator turn|tool read_open'
