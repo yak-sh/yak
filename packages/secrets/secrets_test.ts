@@ -334,6 +334,33 @@ test('a vault read a write waits on is tried again when it fails retryably', asy
   assertEquals(reported, [])
 })
 
+test('one vault lookup opens a batch of new and rotated secret writes', async () => {
+  let base = ramVault(), reads: string[][] = []
+  let { g } = setup({
+    ...base,
+    read: (eid) => (reads.push([eid]), base.read(eid)),
+    readMany: (eids) => {
+      reads.push([...eids])
+      return new Map(eids.flatMap((eid) => {
+        let value = base.read(eid)
+        return value ? [[eid, { status: 'fulfilled' as const, value }]] : []
+      }))
+    },
+  })
+  await g.apply([sealed('A', 'first')])
+  let prior = base.read(secretEid('A'))?.handle
+  reads.length = 0
+  await g.apply([sealed('A', 'second'), sealed('B', 'new')])
+  assertEquals(reads.length, 1)
+  assert(reads[0].includes(secretEid('A')))
+  assert(reads[0].includes(secretEid('B')))
+  assertEquals(base.read(secretEid('A'))?.handle, prior)
+  assertEquals([await reveal(base, 'A'), await reveal(base, 'B')], [
+    'second',
+    'new',
+  ])
+})
+
 let rehearsed = setup()
 await rehearsed.g.apply([sealed('A', 'one')])
 await rehearsed.g.apply([sealed('A', 'two'), sealed('B', 'three')], {

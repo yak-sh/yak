@@ -120,6 +120,11 @@ let inside = (called: unknown): [string, Eid[]][] => {
 let writes = (b: Bundle): boolean =>
   plain(b[SECRET]) != null || inside(args(b)).length > 0
 
+let addresses = (b: Bundle): Eid[] => [
+  ...plain(b[SECRET]) != null || obj(b[SECRET])?.value == SET ? whose(b) : [],
+  ...inside(args(b)).flatMap(([, eids]) => eids),
+]
+
 /** Whether a batch carries a secret's value — in a `secret`, or inside a
  * call's arguments — which only the vault may keep. A host that writes a
  * batch down before applying it (a write log) keeps none that does. */
@@ -197,10 +202,11 @@ export let secrets = (
   // one this process gave it moments ago, or a new one. The vault is asked
   // before anything commits, so a read it calls retryable is tried again
   // rather than refusing the write that carries the value.
-  let handleOf = (eids: Eid[]): string | Promise<string> =>
+  type Reader = Pick<Vault, 'read'>
+  let handleOf = (eids: Eid[], source: Reader): string | Promise<string> =>
     !eids.length
       ? handle()
-      : after(tried(() => keptAt(vault, eids), clock), (kept) => {
+      : after(tried(() => keptAt(source, eids), clock), (kept) => {
         let h = kept?.handle ?? eids.map((eid) =>
           minted.get(eid)?.handle
         ).find(Boolean) ?? handle()
@@ -210,8 +216,12 @@ export let secrets = (
         return h
       })
 
-  let hold = async (value: string, eids: Eid[]): Promise<string> => {
-    let h = await handleOf(eids)
+  let hold = async (
+    value: string,
+    eids: Eid[],
+    source: Reader,
+  ): Promise<string> => {
+    let h = await handleOf(eids, source)
     waiting.set(h, { value, eids, until: clock.now() + HOLD_MS })
     return h
   }
@@ -225,41 +235,42 @@ export let secrets = (
       (!held.eids.length || whose(b).some((eid) => held.eids.includes(eid)))
   }
 
-  let hide = (b: Bundle): Bundle | Promise<Bundle> => {
+  let hide = (b: Bundle, source: Reader): Bundle | Promise<Bundle> => {
     let own = plain(b[SECRET])
     if (obj(b[SECRET])?.value == SET) {
-      return after(handleOf(whose(b)), (value) =>
+      return after(handleOf(whose(b), source), (value) =>
         hide({
           ...b,
           [SECRET]: { ...obj(b[SECRET]), value },
-        }))
+        }, source))
     }
     let called = args(b)
     let found = inside(called)
     let mark = own != null || behind(b)
     if (!mark && !found.length) return b
     let asked = own == null ? found : [[own, whose(b)] as const, ...found]
-    return Promise.all(asked.map(([value, eid]) => hold(value, eid))).then(
-      (hs) => {
-        let i = own == null ? 0 : 1
-        return {
-          ...b,
-          ...own == null
-            ? {}
-            : { [SECRET]: { ...obj(b[SECRET]), value: hs[0] } },
-          ...!found.length ? {} : {
-            call: {
-              ...obj(b.call),
-              args: walk(called, () => hs[i++]),
+    return Promise.all(asked.map(([value, eids]) => hold(value, eids, source)))
+      .then(
+        (hs) => {
+          let i = own == null ? 0 : 1
+          return {
+            ...b,
+            ...own == null
+              ? {}
+              : { [SECRET]: { ...obj(b[SECRET]), value: hs[0] } },
+            ...!found.length ? {} : {
+              call: {
+                ...obj(b.call),
+                args: walk(called, () => hs[i++]),
+              },
             },
-          },
-          // The graph keeps the handle and the vault the value, so a new
-          // value behind a handle the graph already holds is still a write
-          // (`$touch`, @yaks/graph unchanged.ts): the seal reads it.
-          ...mark ? { [PROVISIONAL]: { note: SAVING }, $touch: true } : {},
-        }
-      },
-    )
+            // The graph keeps the handle and the vault the value, so a new
+            // value behind a handle the graph already holds is still a write
+            // (`$touch`, @yaks/graph unchanged.ts): the seal reads it.
+            ...mark ? { [PROVISIONAL]: { note: SAVING }, $touch: true } : {},
+          }
+        },
+      )
   }
 
   return {
@@ -294,11 +305,12 @@ export let secrets = (
             writes(b) || behind(b) || obj(b[SECRET])?.value == SET
           )
         ) return bundles
-        return each(
-          bundles,
-          [] as Bundle[],
-          (out, b) => after(hide(b), (one) => [...out, one]),
-        )
+        return after(reading(vault, bundles, clock), (source) =>
+          each(
+            bundles,
+            [] as Bundle[],
+            (out, b) => after(hide(b, source), (one) => [...out, one]),
+          ))
       },
     },
   }
@@ -353,6 +365,25 @@ let tried = <T>(
       return after(again(err), () => pause(n, clock).then(() => attempt(n + 1)))
     })
   return attempt(1)
+}
+
+// A hosted vault can fetch the batch's existing handles in one trip while
+// the directory holds its write turn. Apply still gives the addresses of
+// each secret their usual priority, including its legacy address.
+let reading = (vault: Vault, bundles: Bundle[], clock: Clock) => {
+  if (!vault.readMany) return vault
+  let eids = [...new Set(bundles.flatMap(addresses))]
+  if (eids.length < 2) return vault
+  return after(tried(() => vault.readMany!(eids), clock), (rows) => ({
+    read: (eid: Eid) => {
+      let row = rows.get(eid)
+      if (row?.status == 'rejected') {
+        if (retryable(row.reason)) return vault.read(eid)
+        throw row.reason
+      }
+      return row?.value
+    },
+  }))
 }
 
 /**
