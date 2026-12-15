@@ -227,7 +227,18 @@ let reading = (env: Env, dir: Directory, who: Who, person: string) => {
       { ...who, role: seat.role },
       set,
     )
-    return settingsRow(seat.space.eid, wearing(now))
+    let [{ offered }, { keyed }] = await Promise.all([
+      import('./speech.ts'),
+      import('./platform-keys.ts'),
+    ])
+    let { setup: { voice, pace }, voices, paces } = offered(
+      await keyed(env),
+      now,
+    )
+    return settingsRow(seat.space.eid, {
+      ...wearing(now),
+      offer: { setup: { voice, pace }, voices, paces },
+    })
   }
   // Visits, which no store holds: the space a visits line asks of, and its
   // rows, read of the apps there the person may open.

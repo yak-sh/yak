@@ -89,7 +89,10 @@ export let page = (
 
 /** Each line's rows in a page graph, from `rows`. */
 export let lines = (rows = operatorRows()): [string, Bundle[]][] => [
-  [operatorSettings(SPACE), [settingsRow(SPACE, rows.settings)]],
+  [
+    operatorSettings(SPACE),
+    rows.settings ? [settingsRow(SPACE, rows.settings)] : [],
+  ],
   [ALERTING, [alertingRow(ADA, rows.alerting)]],
   [TEXTING, textingRows(ADA, rows.texting)],
   [ACCOUNT, [

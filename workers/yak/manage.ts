@@ -1399,7 +1399,13 @@ let desk = async (
     pickable(dir, owner),
     view == 'operator'
       ? import('./operator-page.ts').then((part) =>
-        part.operatorBody(env, space, who, dir)
+        part.operatorBody(
+          env,
+          space,
+          who,
+          dir,
+          req.method == 'POST' || q.get('settings') == 'full',
+        )
       )
       : undefined,
     payments(env),

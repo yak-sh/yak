@@ -32,7 +32,8 @@ import { CONSENT } from './consent.ts'
 import { chatPath, enabling } from './routes.ts'
 import { labeled, said } from './page-parts.ts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
-import type { Alerting, Settings, Texting } from './operator-settings.ts'
+import { Loading } from '@yaks/ui/Loading'
+import type { Alerting, ReadSettings, Texting } from './operator-settings.ts'
 
 /** A space the Operator also works in, and the role it has there. */
 export type Elsewhere = { slug: string; title: string; role: string }
@@ -82,14 +83,14 @@ export type OperatorView = {
   sub?: string | null
   from?: string
   call?: string
-  offer: Omit<Offer, 'setup'> & { setup: Offer['setup'] }
+  offer?: Offer
   key: string | null
   chats: ChatOffer[]
 }
 
 /** The rows the page is drawn from. */
 export type OperatorRows = {
-  settings: Settings
+  settings?: ReadSettings
   alerting: Alerting
   texting: Texting | null
   email: string | null
@@ -217,13 +218,13 @@ let about = (view: OperatorView, operator: string) =>
 // The voice card's choices, the ones picked now being the settings', where
 // offered: a voice the platform's model cannot speak in is not, and the one
 // it gave way to is picked.
-let voiceOffer = (view: OperatorView, s: Settings): Offer => ({
-  ...view.offer,
+let voiceOffer = (offer: Offer, s: ReadSettings): Offer => ({
+  ...offer,
   setup: {
-    voice: view.offer.voices.some((v) => v.id == s.voice)
+    voice: offer.voices.some((v) => v.id == s.voice)
       ? s.voice!
-      : view.offer.setup.voice,
-    pace: s.voice_speed ?? view.offer.setup.pace,
+      : offer.setup.voice,
+    pace: s.voice_speed ?? offer.setup.pace,
   },
 })
 
@@ -584,20 +585,31 @@ export let chatCard = (
 
 /** The Operator settings page: `view`, drawn from `rows`. */
 export let operatorSettingsView = (view: OperatorView, rows: OperatorRows) => {
-  let operator = rows.settings.name || view.operator
+  let { settings } = rows
+  let operator = settings?.name || view.operator
+  let offer = settings?.offer ?? view.offer
   let { at } = view
   return h(
     Fragment,
     null,
     h(ErrorNotice, { 'data-operator-status': '' }),
     about(view, operator),
-    setting(at, 'name', h(NameCard, { name: operator })),
-    setting(
+    settings ? setting(at, 'name', h(NameCard, { name: operator })) : h(
+      Fragment,
+      null,
+      h(Loading, { state: 'conversation' }, 'Loading name and voice…'),
+      h(
+        'noscript',
+        null,
+        h('a', { href: `${at}?settings=full` }, 'Open name and voice settings'),
+      ),
+    ),
+    settings && offer && setting(
       at,
       'voice',
       h(VoiceCard, {
         name: operator,
-        offer: voiceOffer(view, rows.settings),
+        offer: voiceOffer(offer, settings),
         sample: (id) => `${at}?sample=${id}`,
       }),
       said('', false, 'reserved'),

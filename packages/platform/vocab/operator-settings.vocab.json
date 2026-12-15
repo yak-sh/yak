@@ -24,6 +24,11 @@
             "null"
           ]
         },
+        "offer": {
+          "$id": "urn:uuid:a1c623e8-ef4f-40cd-977a-9480d6be0484",
+          "type": "object",
+          "description": "the voices and paces the platform offers for these settings"
+        },
         "voice_speed": {
           "$id": "urn:uuid:0d689c63-a09e-40d9-95e9-a12745050710",
           "type": [

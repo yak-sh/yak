@@ -17,6 +17,7 @@
  */
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import type { Offer } from '@yaks/speech/ui'
 import type { VocabDoc } from '@yaks/vocab'
 import operatorSettingsJson from './vocab/operator-settings.vocab.json' with {
   type: 'json',
@@ -32,6 +33,9 @@ export type Settings = {
   voice?: string | null
   voice_speed?: string | null
 }
+
+/** Settings read with the choices the platform can speak in. */
+export type ReadSettings = Settings & { offer?: Offer }
 
 /** How the person is told something away from the page: the way they chose,
  * if any, the way an alert goes now, and the count and eids of the browsers
@@ -78,7 +82,7 @@ export let alertingEid = (person: string): string =>
   derivedEid(`alerting|${person}`)
 
 /** The Operator's settings in the space `space`, as a row. */
-export let settingsRow = (space: string, settings: Settings): Bundle => ({
+export let settingsRow = (space: string, settings: ReadSettings): Bundle => ({
   entity: { eid: settingsEid(space) },
   operatorSettings: { ...settings, space },
 })
@@ -100,9 +104,9 @@ export let textingRows = (person: string, texting: Texting | null): Bundle[] =>
     : []
 
 /** The settings `rows` hold, if any. */
-export let settingsOf = (rows: Bundle[]): Settings | undefined => {
+export let settingsOf = (rows: Bundle[]): ReadSettings | undefined => {
   let row = rows.find((r) => r.operatorSettings)?.operatorSettings as
-    | (Settings & { space: string })
+    | (ReadSettings & { space: string })
     | undefined
   if (!row) return undefined
   let { space: _, ...settings } = row

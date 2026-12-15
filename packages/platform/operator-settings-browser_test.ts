@@ -64,6 +64,29 @@ let wrote = (g: ReturnType<typeof bound>['g']) =>
     )
   )
 
+test('directory preferences can be saved before the persona answers', async () => {
+  let { root, g, save } = bound({
+    view: operatorView({ offer: undefined }),
+    rows: operatorRows({ settings: undefined }),
+  })
+  equal(root.querySelector('form#name'), null)
+  equal(root.querySelector('form#voice'), null)
+  await save('alerts', { channel: 'email' })
+  equal(wrote(g), [[{
+    eid: alertingEid(ADA),
+    alerting: { channel: 'email' },
+  }]])
+  g.set(operatorSettings(SPACE), [settingsRow(SPACE, {
+    name: 'Iris',
+    offer: operatorView().offer,
+  })])
+  equal(
+    root.querySelector<HTMLInputElement>('form#name [name=name]')?.value,
+    'Iris',
+  )
+  equal(!!root.querySelector('form#voice'), true)
+})
+
 test('a name saved goes to the Operator as its settings, and the page goes by the name the graph holds', async () => {
   let { root, g, save } = bound()
   await save('name', { name: 'Caleb' })

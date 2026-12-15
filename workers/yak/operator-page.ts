@@ -1256,20 +1256,23 @@ export let conversationOf = async (
 // The Operator's settings, which the dashboard draws beside its side like
 // every other page (pages.ts `desk`), drawn from the rows the browser draws
 // it again from (@yaks/platform/operator-settings-view), which the page
-// carries for its first paint (`data-view`): what the page's door answers
-// of them (reach-door.ts), read here the same way.
+// carries for its first paint (`data-view`). The normal dashboard leaves
+// the space's persona to the browser's page graph so a paused Builder
+// cannot hold the directory-backed preferences. The full page serves
+// the same controls to a browser without scripts.
 export let operatorBody = async (
   env: Env,
   seen: Space,
   who: Who,
   dir = directoryOf(env.STORE),
+  full = true,
 ) => {
   let at = managePath('operator', seen.slug)
   let person = who.person ?? ''
   let [
     { offered },
     { operatorSettingsView },
-    space,
+    settings,
     { pa, beyond },
     phone,
     platform,
@@ -1281,7 +1284,7 @@ export let operatorBody = async (
   ] = await Promise.all([
     import('./speech.ts'),
     import('@yaks/platform/operator-settings-view'),
-    settingsAt(env, seen, who),
+    full ? settingsAt(env, seen, who) : undefined,
     reachOf(dir, walkTo(seen.slug, seen.eid), person),
     phoneAddress(env, seen.sender),
     phoneAddress(env),
@@ -1300,10 +1303,11 @@ export let operatorBody = async (
         },
       )
       : Promise.resolve([]),
-    keyed(env),
+    full ? keyed(env) : env,
   ])
+  let space = settings ?? seen
   let rows = [
-    settingsRow(space.eid, wearing(space)),
+    ...settings ? [settingsRow(space.eid, wearing(settings))] : [],
     ...alerting,
     ...texting,
     ...account,
@@ -1324,7 +1328,7 @@ export let operatorBody = async (
     sub: subdomainMail(env, space),
     from: phone?.number,
     call: platform?.calling ? platform.number : undefined,
-    offer: offered(keys, space),
+    ...settings && { offer: offered(keys, settings) },
     key: pushKey(env),
     chats: chats.map(({ platform, bot, user, kept, servers }) => ({
       platform: {
@@ -1351,7 +1355,7 @@ export let operatorBody = async (
         'data-operator-view': JSON.stringify(view),
       },
       operatorSettingsView(view, {
-        settings: settingsOf(rows)!,
+        settings: settingsOf(rows),
         alerting: alertingOf(rows)!,
         texting: textingOf(rows),
         email: accountOf(rows)?.email || null,

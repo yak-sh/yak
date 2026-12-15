@@ -73,7 +73,7 @@ let rowsOf = (held: Held): OperatorRows | undefined => {
   let settings = settingsOf(held.settings)
   let alerting = alertingOf(held.alerting)
   let account = accountOf(held.account)
-  if (!settings || !alerting || !account) return undefined
+  if (!alerting || !account) return undefined
   return {
     settings,
     alerting,
@@ -82,8 +82,7 @@ let rowsOf = (held: Held): OperatorRows | undefined => {
   }
 }
 
-/** Draw `root` again from the rows its graph holds; nothing until each is
- * in. */
+/** Draw `root` again as the directory preferences and persona settings arrive. */
 export let drawSettings = (
   root: HTMLElement,
   view: OperatorView,
