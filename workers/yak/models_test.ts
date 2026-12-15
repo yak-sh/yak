@@ -938,13 +938,21 @@ test('a model builder can ask its own worker for a spark before answering', asyn
 // command for people is refused it before the worker is asked:
 // packages/platform/app-command_test.ts.
 
+// Who reads a visitor's transcript and who adds to it, and kept transcripts'
+// readers, are checked in packages/platform/app-session-access_test.ts; here
+// a visitor's turn is answered where they read it, and nobody else reads it.
 test('a visitor asks an app for a turn only where it opens its models', async () => {
   let answer = () => ({
     response: 'hello',
     usage: { prompt_tokens: 1_000, completion_tokens: 100 },
   })
+  // A member's transcript, which a visitor may not add a line to: after an
+  // entry with `using` every line in it asks for a turn.
+  let theirs = (rows: Bundle[]) => [
+    rows[0],
+    { ...rows[1], using: undefined },
+  ]
   let shut = await vale(answer, { access: 'open' })
-  await shut.dir.stamp({ entities: [{ entity: { eid: BOB }, person: {} }] })
   let refused = await shut.send(
     '/apply',
     asking(crypto.randomUUID(), FLASH),
@@ -952,10 +960,11 @@ test('a visitor asks an app for a turn only where it opens its models', async ()
   )
   assertEquals(refused.status, 403)
   assertEquals(shut.asked.length, 0)
-  // Nor by a plain line in a member's transcript, whose `using` is in force.
   let ada = crypto.randomUUID()
-  await shut.send('/apply', asking(ada, FLASH))
-  await shut.landed(`.entry.session=${ada}&.output&*`)
+  assertEquals(
+    (await shut.send('/apply', theirs(asking(ada, FLASH)))).status,
+    200,
+  )
   assertEquals((await shut.send('/apply', line(ada), null)).status, 403)
 
   let open = await vale(answer, {
@@ -1004,7 +1013,6 @@ test('a visitor asks an app for a turn only where it opens its models', async ()
   }
   let query = (line: string, cookie: string) =>
     get(`query?q=${encodeURIComponent(line)}`, cookie)
-  let own = await browser(guest)
   let editor = await signedIn(BOB)
   let watch = async (cookie: string) => {
     let undo = installPair()
@@ -1029,17 +1037,13 @@ test('a visitor asks an app for a turn only where it opens its models', async ()
       undo()
     }
   }
-  assertEquals((await query(outputs, own)).map(said), ['hello', 'hello'])
-  assertEquals((await watch(own)).map(said), ['hello', 'hello'])
-  for (let cookie of [editor, await browser(other)]) {
-    assertEquals(await query(outputs, cookie), [])
-    assertEquals(await watch(cookie), [])
-    assertEquals(await query(`.entity.eid=${s}&.session&*`, cookie), [])
-    assertEquals(await query(`.entry.session=${s}&.count`, cookie), {
-      count: 0,
-    })
+  for (
+    let [cookie, seen] of [[await browser(guest), 2], [editor, 0]] as const
+  ) {
+    assertEquals((await query(outputs, cookie)).length, seen)
+    assertEquals((await watch(cookie)).length, seen)
   }
-  assertEquals((await open.send('/apply', line(s))).status, 403)
+  assertEquals(await query(outputs, await browser(other)), [])
   assertAlmostEquals((await open.spent()).meter!.models, paid * 2)
   assertEquals(
     (await open.kernel('/apply', [
@@ -1049,57 +1053,12 @@ test('a visitor asks an app for a turn only where it opens its models', async ()
   )
   assertEquals(await get(`trash?eid=${s}`, editor), [])
   // Opened models are a visitor's to ask in their own transcript only.
-  await open.send('/apply', asking(ada, FLASH))
+  await open.send('/apply', theirs(asking(ada, FLASH)))
   assertEquals((await sent(line(ada))).status, 403)
   assertEquals(
     (await open.read(`.entity.eid=${ada}&.session`, null, guest)).length,
     1,
   )
-})
-
-test('kept visitor transcripts use their creator, and separately shared excerpts stay readable', async () => {
-  let v = await vale(() => ({}), {
-    access: 'open',
-    manifest: { models: 'open' },
-  })
-  let guest = crypto.randomUUID(), other = crypto.randomUUID()
-  let session = crypto.randomUUID(), entry = crypto.randomUUID()
-  let browserSession = crypto.randomUUID()
-  let excerpt = crypto.randomUUID()
-  assertEquals(
-    (await v.kernel('/apply?stamp=0', [
-      { entity: { eid: session }, session: {}, created: { by: BOB } },
-      { entity: { eid: browserSession }, session: {}, created: { via: guest } },
-      {
-        entity: { eid: entry },
-        entry: { session },
-        content: { body: 'A kept question' },
-      },
-    ])).status,
-    200,
-  )
-  let query = `.entity.eid=${entry}&*`
-  assertEquals((await v.read(query, BOB)).map(said), ['A kept question'])
-  let browserQuery = `.entity.eid=${browserSession}&.session`
-  assertEquals((await v.read(browserQuery, null, guest)).length, 1)
-  assertEquals(await v.read(browserQuery, null, other), [])
-  assertEquals(await v.read(query), [])
-  assertEquals(await v.read(query, null, guest), [])
-  assertEquals(
-    (await v.send(
-      '/apply',
-      [{
-        entity: { eid: excerpt },
-        doc: { body: 'An excerpt offered for sharing' },
-      }],
-      null,
-      guest,
-    )).status,
-    200,
-  )
-  assertEquals((await v.read(`.entity.eid=${excerpt}&.doc&*`))[0].doc, {
-    body: 'An excerpt offered for sharing',
-  })
 })
 
 // T-144737: what visitors spend together is a share of the space's month,
