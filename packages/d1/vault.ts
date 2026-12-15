@@ -66,6 +66,9 @@ export type D1Vault = {
     eids: readonly string[],
   ) => Promise<Map<string, PromiseSettledResult<Sealed>>>
   seal: (eid: string, sealed: Sealed) => Promise<void>
+  sealMany: (
+    entries: readonly (readonly [string, Sealed])[],
+  ) => Promise<PromiseSettledResult<void>[]>
   drop: (eid: string) => Promise<void>
   trash: () => Promise<Trashed[]>
   past: (id: string) => Promise<Sealed | undefined>
@@ -213,15 +216,23 @@ let removed = (from: string, id: string, fresh?: Expr): Delete => ({
 // Commit a receipt with the change, even when there was nothing to archive.
 // A resend must skip the entire change, including after a different writer
 // has changed or removed the active value in the meantime.
-let writing = (change: (fresh: Expr) => Stmt[]): Stmt[] => {
+let writeReceipt = (change: (fresh: Expr) => Stmt[]): Stmt[] => {
   let k = val(crypto.randomUUID())
   let now = Date.now()
   return [
-    { t: 'delete', from: WRITES, where: lt(col('at'), val(now - KEEP_WRITES)) },
     ...change(not(present(WRITES, k))),
     { t: 'insert', into: WRITES, rows: [[k, val(now)]], upsert: [{}] },
   ]
 }
+
+let expireWrites = (): Delete => ({
+  t: 'delete',
+  from: WRITES,
+  where: lt(col('at'), val(Date.now() - KEEP_WRITES)),
+})
+let writing = (
+  change: (fresh: Expr) => Stmt[],
+): Stmt[] => [expireWrites(), ...writeReceipt(change)]
 
 let base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 let unbase64 = (text: string) =>
@@ -325,6 +336,13 @@ export let d1Vault = <S extends Prepared<S>>(
   let salt: Uint8Array | undefined
   // One lock per key within this isolate (@yaks/fp `locks`).
   let held = locks()
+  let sealing = async (eid: string, secret: Sealed) => {
+    let value = await seal(eid, JSON.stringify(secret))
+    return writeReceipt((
+      fresh,
+    ) => [archived(eid, fresh), put(eid, value, true, fresh)])
+  }
+  let storing = (plans: Stmt[]) => run([expireWrites(), ...plans])
   return {
     // Two isolates asking at once each offer one; the first written wins and
     // both read it back.
@@ -350,12 +368,44 @@ export let d1Vault = <S extends Prepared<S>>(
       return found
     },
     seal: async (eid, sealed) => {
-      let value = await seal(eid, JSON.stringify(sealed))
-      await run(
-        writing((
-          fresh,
-        ) => [archived(eid, fresh), put(eid, value, true, fresh)]),
+      await storing(await sealing(eid, sealed))
+    },
+    sealMany: async (entries) => {
+      let encrypted = await Promise.allSettled(
+        entries.map(([eid, secret]) => sealing(eid, secret)),
       )
+      let ready = encrypted.flatMap((r) =>
+        r.status == 'fulfilled' ? r.value : []
+      )
+      let receipt: PromiseSettledResult<void> = {
+        status: 'fulfilled',
+        value: undefined,
+      }
+      try {
+        if (ready.length) await storing(ready)
+      } catch (reason) {
+        // An individual statement may have refused an otherwise valid batch.
+        // Ask each key on its existing receipt to recover the failing key's
+        // own outcome. A transient transport failure already spent its retry
+        // window and returns the same failure for each key in that request.
+        if (!transient(reason)) {
+          let results: PromiseSettledResult<void>[] = []
+          for (let r of encrypted) {
+            results.push(
+              r.status == 'rejected' ? r : await storing(r.value).then(
+                () => receipt,
+                (reason): PromiseRejectedResult => ({
+                  status: 'rejected',
+                  reason,
+                }),
+              ),
+            )
+          }
+          return results
+        }
+        receipt = { status: 'rejected', reason }
+      }
+      return encrypted.map((r) => r.status == 'rejected' ? r : receipt)
     },
     drop: async (eid) => {
       await run(

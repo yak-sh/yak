@@ -53,7 +53,7 @@ import { isOpRef } from './ref.ts'
 import { secretEids } from './sealed.ts'
 import { found as keptAt } from './reveal.ts'
 import { handle, isHandle } from './sentinel.ts'
-import type { Vault } from './vault.ts'
+import type { Sealed, Vault } from './vault.ts'
 import { concealedBundles, concealedRows } from './reads.ts'
 
 export let SECRET = 'secret'
@@ -409,6 +409,37 @@ let sealing = (
   going: Going,
 ): Hook => {
   let { waiting, minted } = holding(vault)
+  let take = (
+    handle: string,
+    held: NonNullable<ReturnType<typeof waiting.get>>,
+    name?: string,
+  ): Sealed => {
+    waiting.delete(handle)
+    for (let address of held.eids) minted.delete(address)
+    return {
+      ...name ? { name } : {},
+      handle,
+      ...isOpRef(held.value) ? { op: held.value } : { value: held.value },
+    }
+  }
+  let trying = (err: unknown) => ({
+    [PROVISIONAL]: { note: 'Saving the key, trying again' },
+    content: { body: `saving the key, trying again: ${told(err)}` },
+  })
+  let failed = (err: unknown) => ({
+    [PROVISIONAL]: null,
+    failed: { reason: `the key could not be saved: ${told(err)}` },
+    content: null,
+  })
+  let saved = (b?: Bundle) => ({
+    [PROVISIONAL]: null,
+    ...b?.failed ? { failed: null } : {},
+    ...b?.content ? { content: null } : {},
+  })
+  let marked = (eid: Eid, fields: Omit<Bundle, 'entity'>) => ({
+    ...fields,
+    entity: { eid },
+  })
   let seal = (eid: Eid, comp: Record<string, unknown>, tx: Tx) => {
     let h = comp.value
     let held = typeof h == 'string' ? waiting.get(h) : undefined
@@ -423,27 +454,14 @@ let sealing = (
       })
     }
     if (held.eids.length && !held.eids.includes(eid)) return
-    waiting.delete(h as string)
-    for (let address of held.eids) minted.delete(address)
-    let kept = isOpRef(held.value) ? { op: held.value } : { value: held.value }
+    let kept = take(h as string, held)
     let name = comp.name
     let put = (named?: string) =>
-      vault.seal(eid, {
-        ...named ? { name: named } : {},
-        handle: h as string,
-        ...kept,
-      })
-    let mark = (said: Bundle) => write([{ ...said, entity: { eid } }])
+      vault.seal(eid, { ...kept, ...named ? { name: named } : {} })
+    let mark = (fields: Omit<Bundle, 'entity'>) => write([marked(eid, fields)])
     // Sealed: the mark comes off, and with it any failure an earlier try, or
     // an earlier write, left on this secret.
-    let sealed = () =>
-      after(tx.get([eid]), ([b]) =>
-        mark({
-          entity: { eid },
-          [PROVISIONAL]: null,
-          ...b?.failed ? { failed: null } : {},
-          ...b?.content ? { content: null } : {},
-        }))
+    let sealed = () => after(tx.get([eid]), ([b]) => mark(saved(b)))
     return settle(
       () =>
         tried(
@@ -452,22 +470,12 @@ let sealing = (
               ? put(name)
               : after(vault.read(eid), (was) => put(was?.name)),
           clock,
-          (err) =>
-            mark({
-              entity: { eid },
-              [PROVISIONAL]: { note: 'Saving the key, trying again' },
-              content: { body: `saving the key, trying again: ${told(err)}` },
-            }),
+          (err) => mark(trying(err)),
         ),
       sealed,
       (err) =>
         after(
-          mark({
-            entity: { eid },
-            [PROVISIONAL]: null,
-            failed: { reason: `the key could not be saved: ${told(err)}` },
-            content: null,
-          }),
+          mark(failed(err)),
           () => {
             throw err
           },
@@ -478,8 +486,102 @@ let sealing = (
     minted.delete(eid)
     return tried(() => vault.drop(eid), clock)
   }
+
+  // Keep the ordered path for deletes, restores and writes that must look up
+  // a name, and for two writes that can refer to the same kept value.
+  let independent = (bundles: Bundle[], dropping?: Set<Eid>) => {
+    let entries = new Map<Eid, [string, string]>()
+    let handles = new Set<string>()
+    let names = new Set<string>()
+    for (let b of bundles) {
+      let eid = b.entity.eid
+      if (dead(b) || b[SECRET] === null) {
+        if (dropping?.has(eid)) return
+        continue
+      }
+      let comp = obj(b[SECRET])
+      if (!comp) continue
+      let { value, name } = comp
+      if (typeof value != 'string' || typeof name != 'string') return
+      let held = waiting.get(value)
+      if (
+        !held || held.eids.length && !held.eids.includes(eid) ||
+        handles.has(value) || names.has(name) || entries.has(eid)
+      ) return
+      entries.set(eid, [value, name])
+      handles.add(value)
+      names.add(name)
+    }
+    if (entries.size > 1) {
+      return [...entries].map(([eid, [handle, name]]) =>
+        [eid, take(handle, waiting.get(handle)!, name)] as const
+      )
+    }
+  }
+
+  let many = async (entries: readonly (readonly [Eid, Sealed])[], tx: Tx) => {
+    let rejected = (reason: unknown): PromiseRejectedResult => ({
+      status: 'rejected',
+      reason,
+    })
+    let confirmed: PromiseFulfilledResult<void> = {
+      status: 'fulfilled',
+      value: undefined,
+    }
+    let sealed = await settle(
+      () =>
+        tried(
+          () => vault.sealMany!(entries),
+          clock,
+          (err) => write(entries.map(([eid]) => marked(eid, trying(err)))),
+        ),
+      (r) => r,
+      (err) => entries.map(() => rejected(err)),
+    )
+    let final = await Promise.all(sealed.map((r, i) => {
+      if (r.status == 'fulfilled' || !retryable(r.reason)) return r
+      let [eid, value] = entries[i]
+      let first = true
+      return settle<void, PromiseSettledResult<void>>(
+        () =>
+          tried(
+            () => {
+              if (first) {
+                first = false
+                throw r.reason
+              }
+              return vault.seal(eid, value)
+            },
+            clock,
+            (err) => write([marked(eid, trying(err))]),
+          ),
+        () => confirmed,
+        rejected,
+      )
+    }))
+    let eids = entries.map(([eid]) => eid)
+    let current = new Map((await tx.get(eids)).map((b) => [b.entity.eid, b]))
+    await write(final.map((r, i) => {
+      let eid = eids[i]
+      return marked(
+        eid,
+        r.status == 'fulfilled' ? saved(current.get(eid)) : failed(r.reason),
+      )
+    }))
+    let errors = [
+      ...new Set(
+        final.flatMap((r) => r.status == 'rejected' ? [r.reason] : []),
+      ),
+    ]
+    if (errors.length == 1) throw errors[0]
+    if (errors.length > 1) {
+      throw new AggregateError(errors, 'Some keys could not be saved')
+    }
+  }
   return (bundles, tx, _err, context) => {
     let held = context?.transaction && going.get(context.transaction)
+    let entries = vault.sealMany && independent(bundles, held)
+    if (entries) return many(entries, tx).then(() => bundles)
     return after(
       each(bundles, null as unknown, (_, b) => {
         let eid = b.entity.eid

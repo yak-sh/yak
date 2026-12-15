@@ -58,7 +58,11 @@ let baseline: {
   revision: number
 } | undefined
 
-let fixture = async (rules: Rule[] = [], time?: Clock, vault = false) => {
+let fixture = async (
+  rules: Rule[] = [],
+  time?: Clock,
+  vault?: ReturnType<typeof d1>,
+) => {
   let from = time ? undefined : baseline
   let saved = structuredClone(from?.copy)
   let persistence = {
@@ -121,7 +125,7 @@ let fixture = async (rules: Rule[] = [], time?: Clock, vault = false) => {
     CLOCK: time,
     STORE_TRACING: 'off',
     ...vault && {
-      VAULT: d1(),
+      VAULT: vault,
       VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
     },
     SERVING_COPY: { idFromName: (name: string) => name, get: () => rpc },
@@ -288,33 +292,52 @@ let refusal = async (run: () => Promise<unknown>) => {
 let patch = [{ entity: { eid: 'app' }, app: { access: 'private' } }]
 
 await proof(
-  'confirming a sealed credential needs only the original write fence',
+  'confirming two sealed credentials needs one vault batch and one write fence',
   async () => {
-    let f = await fixture([], undefined, true)
-    let name = `test-credential-${crypto.randomUUID()}`
-    let eid = secretEid(name)
-    let answer = await f.live([{
-      entity: { eid },
-      secret: { name, value: 'test-value' },
-    }])
+    let db = d1(), batches = 0
+    let counted: typeof db = {
+      ...db,
+      batch: (statements) => (batches++, db.batch(statements)),
+    }
+    let f = await fixture([], undefined, counted)
+    let vault = vaultOf(f.env)
+    await vault.read('warm')
+    let before = batches
+    let names = Array.from(
+      { length: 2 },
+      () => `test-credential-${crypto.randomUUID()}`,
+    )
+    let answer = await f.live(names.map((name, i) => ({
+      entity: { eid: secretEid(name) },
+      secret: { name, value: `test-value-${i}` },
+    })))
     if (!answer.ok) throw new Error(await answer.text())
     await answer.body?.cancel()
-    let [row] = await f.at.query(line`.entity.eid=${eid}&.secret&?provisional`)
-    let saved = await vaultOf(f.env).read(eid)
-    let fences = f.begins.length
+    let marks = await Promise.all(names.map(async (name) => {
+      let eid = secretEid(name)
+      let [row] = await f.at.query(
+        line`.entity.eid=${eid}&.secret&?provisional`,
+      )
+      return {
+        handle: row?.secret,
+        provisional: row?.provisional,
+        value: (await vault.read(eid))?.value,
+      }
+    }))
+    let cost = { fences: f.begins.length, batches: batches - before }
     return () =>
       equal({
         status: answer.status,
-        handle: row?.secret,
-        provisional: row?.provisional,
-        value: saved?.value,
-        fences,
+        marks,
+        cost,
       }, {
         status: 200,
-        handle: { name, value: '[set]' },
-        provisional: undefined,
-        value: 'test-value',
-        fences: 1,
+        marks: names.map((name, i) => ({
+          handle: { name, value: '[set]' },
+          provisional: undefined,
+          value: `test-value-${i}`,
+        })),
+        cost: { fences: 1, batches: 1 },
       })
   },
 )

@@ -50,6 +50,11 @@ export type Vault = {
     eids: readonly Eid[],
   ) => Maybe<Map<Eid, PromiseSettledResult<Sealed>>>
   seal: (eid: Eid, sealed: Sealed) => Maybe<void>
+  /** Seal independent credentials in one trip when the vault can. Results
+   * follow input order, with one outcome per credential. */
+  sealMany?: (
+    entries: readonly (readonly [Eid, Sealed])[],
+  ) => Maybe<PromiseSettledResult<void>[]>
   /** Retain the current value in trash, then remove it from active reads. */
   drop: (eid: Eid) => Maybe<void>
   /** Retained versions, newest first, with no credential values. */

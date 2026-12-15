@@ -427,6 +427,40 @@ test('a failure the vault calls retryable is provisional, tried again until it s
   assertEquals(reported, [])
 })
 
+test('a named seal batch keeps each key’s retry and failure outcome', async () => {
+  let time = clock(), base = ramVault(), retried: string[] = []
+  let refused = new Error('vault refused this key')
+  let { g, reported } = setup({
+    ...base,
+    seal: (eid, value) => {
+      retried.push(eid)
+      base.seal(eid, value)
+    },
+    sealMany: () => [
+      { status: 'rejected', reason: transient() },
+      { status: 'rejected', reason: refused },
+    ],
+  }, time)
+  let writing = g.apply([sealed('A', 'recovered'), sealed('B', 'refused')])
+  await until(time.pending)
+  assertEquals((await whole(g, 'A'))?.provisional, {
+    note: 'Saving the key, trying again',
+  })
+  await time.advance(2_000)
+  await writing
+  assertEquals(retried, [secretEid('A')])
+  assertEquals((await whole(g, 'A'))?.provisional, undefined)
+  let b = await whole(g, 'B')
+  assertEquals(b?.provisional, undefined)
+  assertEquals(
+    (b?.failed as Record<string, unknown>)?.reason,
+    'the key could not be saved: vault refused this key',
+  )
+  assertEquals(await reveal(base, 'A'), 'recovered')
+  assertEquals(await reveal(base, 'B'), undefined)
+  assertEquals(reported, [refused])
+})
+
 let terminalSeal = await (async () => {
   let { g, vault, reported } = setup(failing(new Error('no such table')))
   await g.apply([sealed('A', 'one')])

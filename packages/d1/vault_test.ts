@@ -114,6 +114,50 @@ test('a secret sealed through the graph is ciphertext in D1', async () => {
   assertEquals(await vault.all(), [])
 })
 
+test('a graph commit acknowledges both named secrets after one vault batch', async () => {
+  let db = d1()
+  let arrived = Promise.withResolvers<void>(),
+    release = Promise.withResolvers<void>()
+  let batches = 0, holding = false
+  let { g, vault } = setup({
+    ...db,
+    batch: async (stmts) => {
+      if (holding) {
+        batches++
+        arrived.resolve()
+        await release.promise
+      }
+      return db.batch(stmts)
+    },
+  })
+  await vault.read('warm')
+  holding = true
+  let get = () => g.get([secretEid('A'), secretEid('B')], ['provisional'])
+  let answered = false
+  let writing = Promise.resolve(
+    g.apply([sealed('A', 'first'), sealed('B', 'second')]),
+  )
+    .then(() => answered = true)
+  try {
+    await arrived.promise
+    assertEquals((await get()).map((b) => b.provisional), [
+      { note: 'saving the key' },
+      { note: 'saving the key' },
+    ])
+    assertEquals(answered, false)
+    assertEquals(await vault.all(), [])
+  } finally {
+    release.resolve()
+    await writing
+  }
+  assertEquals(batches, 1)
+  assertEquals((await get()).map((b) => b.provisional), [undefined, undefined])
+  assertEquals([await reveal(vault, 'A'), await reveal(vault, 'B')], [
+    'first',
+    'second',
+  ])
+})
+
 test('the salt is made once, and opens only under its key', async () => {
   let db = d1()
   let k = await key()
@@ -282,6 +326,66 @@ test('a lost reply to a vault write keeps one archive and preserves a later rota
     'third',
     'second',
   ])
+})
+
+test('a lost vault batch reply cannot repeat either key’s rotation', async () => {
+  let db = d1(), k = await key(), time = clock()
+  let other = d1Vault(db, k)
+  let afterCommit: (() => Promise<void>) | undefined
+  let vault = d1Vault(
+    {
+      ...db,
+      batch: async (statements) => {
+        let answer = await db.batch(statements)
+        if (afterCommit) {
+          let later = afterCommit
+          afterCommit = undefined
+          await later()
+          throw lost()
+        }
+        return answer
+      },
+    },
+    k,
+    time,
+  )
+  let entries = (value: string) =>
+    ['first', 'second'].map((eid) => [eid, { handle: eid, value }] as const)
+  await vault.sealMany(entries('original'))
+  afterCommit = () => other.seal('first', { handle: 'first', value: 'later' })
+  let saving = vault.sealMany(entries('rotation'))
+  await until(time.pending)
+  await time.advance(100)
+  assertEquals((await saving).map((r) => r.status), ['fulfilled', 'fulfilled'])
+  assertEquals((await vault.read('first'))?.value, 'later')
+  assertEquals((await vault.read('second'))?.value, 'rotation')
+  assertEquals((await vault.trash()).map((t) => t.eid).sort(), [
+    'first',
+    'first',
+    'second',
+  ])
+})
+
+test('a rejected vault statement leaves its independent peer saved', async () => {
+  let db = d1()
+  let vault = d1Vault({
+    ...db,
+    batch: (statements) =>
+      db.batch(
+        statements.map((s) =>
+          s.params.includes('refused')
+            ? db.prepare('select * from no_such_table')
+            : s
+        ),
+      ),
+  }, key())
+  let results = await vault.sealMany([
+    ['kept', { handle: 'one', value: 'first' }],
+    ['refused', { handle: 'two', value: 'second' }],
+  ])
+  assertEquals(results.map((r) => r.status), ['fulfilled', 'rejected'])
+  assertEquals((await vault.read('kept'))?.value, 'first')
+  assertEquals(await vault.read('refused'), undefined)
 })
 
 test('D1 retains rotations and dropped credentials, restoring and purging only chosen versions', async () => {
