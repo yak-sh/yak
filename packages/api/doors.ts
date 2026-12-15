@@ -436,7 +436,8 @@ export let applier = (o: Applying): Applier => {
         let out = o.log.applying(
           request,
           mark,
-          () => writer.apply(batch, options),
+          batch,
+          (bundles) => writer.apply(bundles, options),
         )
         if (out instanceof Response) return out
         applied = await out

@@ -197,17 +197,23 @@ export type Mark = number | Receipt | null
 
 /** A host's hook into its graph's commits, and the one apply it names a
  * write for. */
+type ApplyBatch = (bundles: Bundle[]) => Bundle[] | Promise<Bundle[]>
+
 export type Landing = {
   plugin: Plugin
-  during: <T>(mark: Mark, apply: () => T) => T
+  during: (
+    mark: Mark,
+    bundles: Bundle[],
+    apply: ApplyBatch,
+  ) => Promise<Bundle[]>
 }
 
 /** The hook that completes a write in the transaction that commits its
  * batch: a kept write leaves the log, or stays `applied` with its answer
  * (`landed`), and a live keyed request's receipt is inserted (`received`). A
- * resend cannot see one without the other. `during` names the write for the
- * one synchronous `apply()` it wraps; every other batch (an effect's, a
- * tick's, one applied after an await) finds none named.
+ * resend cannot see one without the other. `during` marks the batch before
+ * it prepares or waits for a serving fence. Authorization binds that mark
+ * to its transaction, and later effect batches carry no mark.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -225,23 +231,48 @@ export type Landing = {
  * let g = graph({ vocab, storage: ram(vocab), plugins: [hook.plugin] })
  * let sent = new Request('http://store/apply', { method: 'POST', body: '[]' })
  * let seq = keep(db, sent, '[]')
- * await hook.during(seq, () => g.apply([{ entity: { eid: 'a' }, doc: { title: 'A' } }]))
+ * await hook.during(seq, [{ entity: { eid: 'a' }, doc: { title: 'A' } }], g.apply)
  * equal(next(db), null)
  * ```
  */
 export let landing = (log: Beside): Landing => {
-  let at: Mark = null
+  let receipt = '$apiLanding'
+  let pending = new Map<string, { mark: Exclude<Mark, null>; empty: boolean }>()
+  let writes = new WeakMap<object, Exclude<Mark, null>>()
   let plugin: Plugin = {
     name: '@yaks/api/log',
+    requests: [receipt],
     // Logging follows a successful write and adds no admission refusal.
     admission: () => true,
+    authorize: (bundles, _tx, _error, context) => {
+      let marked = bundles.find((b) => receipt in b)
+      if (!marked) return bundles
+      let key = marked[receipt]
+      let held = typeof key == 'string' ? pending.get(key) : undefined
+      if (!held || !context?.transaction) {
+        throw new Refused('invalid API receipt capability')
+      }
+      if (typeof held.mark != 'number') {
+        let { request } = held.mark
+        let key = request.headers.get(IDEMPOTENCY)
+        let was = key && first(log.db, key, request)
+        if (was && was.state == 'applied') {
+          throw new Replay(decode(log.vocab, JSON.parse(was.answer)))
+        }
+      }
+      writes.set(context.transaction, held.mark)
+      let { [receipt]: _key, ...row } = marked
+      return bundles.flatMap((b) =>
+        b !== marked ? [b] : held.empty ? [] : [row as Bundle]
+      )
+    },
     hooks: {
-      commit: (bundles) => {
+      commit: (bundles, _tx, _error, context) => {
+        let at = context?.transaction && writes.get(context.transaction)
         if (at != null) {
           let answer = () => published(log.vocab, bundles)
           if (typeof at == 'number') landed(log.db, at, answer, log.now)
           else logged(log.db, at, answer, log.now)
-          at = null
         }
         return bundles
       },
@@ -249,12 +280,27 @@ export let landing = (log: Beside): Landing => {
   }
   return {
     plugin,
-    during: <T>(mark: Mark, apply: () => T): T => {
-      at = mark
+    during: async (mark, bundles, apply) => {
+      if (bundles.some((b) => receipt in b)) {
+        throw new Refused('invalid API receipt capability')
+      }
+      if (mark == null) return await apply(bundles)
+      let key = crypto.randomUUID()
+      pending.set(key, { mark, empty: !bundles.length })
       try {
-        return apply()
+        let marked = bundles.length
+          ? [{ ...bundles[0], [receipt]: key }, ...bundles.slice(1)]
+          : [{
+            entity: { eid: crypto.randomUUID() },
+            $quiet: true,
+            [receipt]: key,
+          }]
+        return await apply(marked)
+      } catch (error) {
+        if (error instanceof Replay) return error.answer
+        throw error
       } finally {
-        at = null
+        pending.delete(key)
       }
     },
   }
@@ -349,11 +395,16 @@ export type Door = Replays & {
     text: string,
     check?: boolean,
   ) => Promise<Request | Response>
-  /** A batch's commit around the host's one synchronous `apply()`, the
+  /** A batch's commit around the host's one `apply()`, the
    * write it lands named to `plugin` for exactly that call: a live keyed
    * write is looked for once more right before it, and one already in the
    * log is told what that one was told. */
-  applying: <T>(request: Request, mark: Mark, apply: () => T) => T | Response
+  applying: (
+    request: Request,
+    mark: Mark,
+    bundles: Bundle[],
+    apply: ApplyBatch,
+  ) => Promise<Bundle[]> | Response
 }
 
 // A JSON answer's headers, for one the write log kept as text.
@@ -734,14 +785,14 @@ export let door = (host: Host): Door => {
         : null
       return answer ? host.answer(request, answer) : request
     },
-    applying<T>(request: Request, mark: Mark, apply: () => T): T | Response {
+    applying(request, mark, bundles, apply) {
       if (mark != null && typeof mark != 'number') {
         let key = mark.request.headers.get(IDEMPOTENCY)
         let was = key ? first(host.db, key, request) : null
         if (was?.state == 'applied') return new Response(was.answer, JSONED)
         if (was) return parked(was.seq, was.why, was.audit)
       }
-      return during(mark, apply)
+      return during(mark, bundles, apply)
     },
     settle,
     mend,

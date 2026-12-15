@@ -23,6 +23,7 @@ import {
   system,
   type Turn,
   turns,
+  waitFor,
   within,
 } from '@yaks/fp'
 import { setImmediate } from 'node:timers'
@@ -311,8 +312,8 @@ export class Unfenced extends Error {
 // stood past PAUSED answers from the revision before it (serving-copy.ts).
 // That is what keeps reads answering when the runtime stops running the
 // directory for minutes (T-7724). The wait is one trip to the copy beside
-// the directory, and is bounded by LOWERED: a write whose request ended never
-// comes back to lower its fence, and must not hold every answer after it.
+// the directory. The wait is bounded by LOWERED. If the copy has not
+// confirmed, the directory cannot answer at the new revision.
 
 /** One directory object's fenced writes: `fenced` takes a turn and a fence
  * for a write, `released` ends one at its commit, and `mend` lowers a fence
@@ -330,8 +331,14 @@ export type FenceTurns = {
   committed(revision: number): void
   mend(copy: ServingCopyDoor, committed: () => number): Promise<void>
   /** Once the copy has lowered every fence committed so far, or LOWERED has
-   * passed; nothing to wait for when none is up. */
+   * passed. Strict app copies already discarded the old revision at begin. */
   lowered(clock?: Clock): Promise<void> | undefined
+  /** Confirm that the directory's copy cannot answer from before revision. */
+  confirmed(
+    revision: number,
+    repair: () => Promise<void>,
+    clock?: Clock,
+  ): boolean | Promise<boolean>
 }
 
 /** How long an answer waits for the copy to lower a committed fence. */
@@ -354,18 +361,43 @@ export let fenceTurns = (): FenceTurns => {
     number,
     Resolvers<void> & { finish?: () => void }
   >()
-  let down = (revision: number) => {
+  let forget = (revision: number) => {
     for (let [at, { resolve }] of unlowered) {
       if (at > revision) continue
       resolve()
       unlowered.delete(at)
     }
   }
+  let visible = 0
+  let down = (revision: number) => {
+    visible = Math.max(revision, visible)
+    forget(revision)
+  }
   let lowered = (clock: Clock = system) => {
     if (!unlowered.size) return
     let up = [...unlowered.values()].map((r) => r.promise)
     let top = Math.max(...unlowered.keys())
-    return within(Promise.all(up), LOWERED, clock).then(() => down(top))
+    return within(Promise.all(up), LOWERED, clock).then(() => forget(top))
+  }
+  let confirmed: FenceTurns['confirmed'] = (revision, repair, clock) => {
+    if (visible >= revision) return true
+    // After a reset there may be no finish in flight. Repair the committed
+    // revision before exposing it, including on a replay of a write receipt.
+    let attempt = unlowered.get(revision)
+    let answered = false
+    // Another request may lower the fence while its wake cannot reach this
+    // request. Observe confirmation on this request's own clock too.
+    let heard = waitFor(
+      () => answered || visible >= revision || null,
+      LOWERED,
+      { clock },
+    )
+    return Promise.race([attempt?.promise ?? repair(), heard]).then((done) => {
+      if (done === null && unlowered.get(revision) === attempt) {
+        unlowered.delete(revision)
+      }
+      return visible >= revision
+    }).finally(() => answered = true)
   }
   let writing = () => {
     for (let turn of raising) if (!turn.gone()) return true
@@ -394,7 +426,11 @@ export let fenceTurns = (): FenceTurns => {
       let revision = await copy.revision?.()
       if (revision == null || writing()) return
       let at = committed()
-      if (await copy.settle?.(revision, at)) down(at)
+      if (!await copy.settle?.(revision, at)) return
+      // During a deploy, an older copy can settle a forward repair without
+      // moving its revision. Confirm that the repair took before relying on it.
+      if (at > revision && (await copy.revision?.() ?? -1) < at) return
+      down(at)
     } catch (e) {
       if (!moving(e)) defect(e, { request: 'serving fence mend' })
     }
@@ -423,19 +459,29 @@ export let fenceTurns = (): FenceTurns => {
         let revision: number
         let finish = once(() =>
           background(
-            apart(() =>
-              lower(copy, revision, readCommitted, wait, mend)
-                .finally(() => down(revision))
-            ),
+            apart(async () => {
+              try {
+                if (await lower(copy, revision, readCommitted, wait, mend)) {
+                  down(revision)
+                }
+              } finally {
+                let attempt = unlowered.get(revision)
+                attempt?.resolve()
+                unlowered.delete(revision)
+              }
+            }),
           )
         )
         try {
+          let floor = 0
           revision = await retried(
-            () => copy.begin(readCommitted()),
+            () => copy.begin(floor = readCommitted()),
             true,
             moving,
             wait,
           )
+          // A later fence drops standing answers older than its commit floor.
+          down(floor)
           held.set(revision, { turn, activity, finish })
         } finally {
           raising.delete(turn)
@@ -463,7 +509,7 @@ export let fenceTurns = (): FenceTurns => {
     }
   }
 
-  return { fenced, released, committed, mend, lowered }
+  return { fenced, released, committed, mend, lowered, confirmed }
 }
 
 let lower = async (
@@ -475,13 +521,14 @@ let lower = async (
 ) => {
   try {
     // A copy at another revision is held by a newer write, or restarted.
-    if (!await retried(() => copy.finish(revision), true, moving, wait)) {
-      await mend(copy, committed)
+    if (await retried(() => copy.finish(revision), true, moving, wait)) {
+      return true
     }
   } catch (e) {
     if (!moving(e)) defect(e, { request: 'serving fence finish' })
-    await mend(copy, committed)
   }
+  await mend(copy, committed)
+  return false
 }
 
 // What the runtime fails a call into the copy with while a deploy moves it.

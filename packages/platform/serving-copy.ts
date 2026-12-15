@@ -129,12 +129,16 @@ export class ServingCopy {
     this.#revision = revision
     this.#blocked = true
     this.#clear()
+    this.#cover(revision)
+    return this.#revision
+  }
+
+  #cover(revision: number): void {
     if (revision > this.#ceiling) {
       let ceiling = Math.min(revision + LEASE, RETIRED)
       this.options.persistence.write({ ceiling })
       this.#ceiling = ceiling
     }
-    return this.#revision
   }
 
   /** Only the latest mutation may unblock; bodies are filled separately. */
@@ -155,6 +159,14 @@ export class ServingCopy {
    */
   settle(revision: number, committed: number): boolean {
     if (revision !== this.#revision || this.#retired) return false
+    if (committed > revision) {
+      this.#blocked = true
+      this.#standing = null
+      this.#clear()
+      this.#cover(committed)
+      this.#revision = committed
+      return this.finish(committed)
+    }
     // An open copy at another revision than the directory's committed one
     // serves nothing a read can confirm: it moves to the committed revision.
     if (!this.#blocked) {
@@ -163,7 +175,7 @@ export class ServingCopy {
       this.#revision = committed
       return true
     }
-    if (committed >= revision) return this.finish(revision)
+    if (committed === revision) return this.finish(revision)
     // Rolled back to the revision its answers stood aside at: they stand.
     let standing = this.#standing
     this.#standing = null

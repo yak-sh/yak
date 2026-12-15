@@ -27,6 +27,7 @@ import {
   fenceTurns,
   FORMER,
   handover,
+  LOWERED,
   MEND_PATH,
   READS,
   readsAnswer,
@@ -313,7 +314,15 @@ import {
   type Sleeper,
   sleeper,
 } from '@yaks/embedding'
-import { after, type Clock, isPromise, sleep, system, together } from '@yaks/fp'
+import {
+  after,
+  type Clock,
+  isPromise,
+  sleep,
+  system,
+  together,
+  within,
+} from '@yaks/fp'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { setImmediate } from 'node:timers'
 import {
@@ -501,6 +510,7 @@ import type { Role } from '@yaks/platform/directory-types'
 import { monthOf, rowDollars } from '@yaks/platform/meter'
 import type { Payer } from '@yaks/durable-object/ceiling'
 import { beside, computed, type Reached, reached } from '@yaks/api/reached'
+import { FILED } from '@yaks/api/refuse'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Mark, type Stamp, type Standing } from '@yaks/platform/mover'
 import { borrows, withBorrowedDocs } from '@yaks/reach'
@@ -513,6 +523,7 @@ import {
   bound,
   caught,
   defect,
+  filed,
   invocationKey,
   refusing,
   stopped,
@@ -6175,9 +6186,40 @@ export class Store extends Durable {
                 request.method != 'GET' && request.method != 'HEAD',
                 path == '/query' || path == '/apply',
               )
-              // Nobody hears of a revision before the serving copy has
-              // lowered its fence there (directory-copy.ts `lowered`).
-              await this.#turns.lowered(clockOf(this.#time))
+              if (this.#name() == PLATFORM_STORE && this.#bind.SERVING_COPY) {
+                let url = new URL(request.url)
+                if (
+                  answer.status < 500 && !mending(request, url) &&
+                  !await this.#confirmedDirectory(answer.headers.get(EPOCH))
+                ) {
+                  void answer.body?.cancel()
+                  let occurrence = filed(
+                    new Error(
+                      'The directory copy did not confirm the revision',
+                    ),
+                    {
+                      request: 'directory serving fence',
+                    },
+                  )
+                  // The write receipt is already stored. Send a transport
+                  // failure, so clients keep the write pending instead of
+                  // treating it as a refusal or sending a different mutation.
+                  return new Response(
+                    request.method == 'GET' || request.method == 'HEAD'
+                      ? 'The directory is taking longer than usual. Try again shortly.'
+                      : 'The Store has not confirmed the write. Check its state before trying again.',
+                    {
+                      status: 504,
+                      headers: {
+                        'cache-control': 'no-store',
+                        ...occurrence ? { [FILED]: '1' } : {},
+                      },
+                    },
+                  )
+                }
+              } else {
+                await this.#turns.lowered(clockOf(this.#time))
+              }
               return await this.#unskewed(request, answer)
             } finally {
               forget?.()
@@ -8121,7 +8163,13 @@ export class Store extends Durable {
         await this.#asked(new Request(line, { headers: request.headers })),
       )
     }
-    return await readsAnswer(answers)
+    let response = await readsAnswer(answers)
+    let revision = Math.max(
+      0,
+      ...answers.map((answer) => Number(answer.headers.get(EPOCH))),
+    )
+    response.headers.set(EPOCH, String(revision))
+    return response
   }
 
   // `/query`, watched as @yaks/api watches its own doors (`served`): a
@@ -8160,6 +8208,7 @@ export class Store extends Durable {
       this.#ctx.waitUntil?.(
         apart(async () => {
           await yielded()
+          if (!await this.#confirmedDirectory(revision)) return
           let body = await snapshot.text()
           if (
             regionalPageRows(JSON.parse(body) as DirectoryRow[], space, app)
@@ -8232,14 +8281,26 @@ export class Store extends Durable {
   // and 31 of them sent 31 `revision` and `settle` calls to the copy at once,
   // which kept every one waiting 670-750 ms (T-4201). `mend` never throws.
   #mending: Promise<void> | null = null
-  #mend = (copy: ServingCopyDoor): Promise<void> =>
-    this.#copyClosed
-      ? Promise.resolve()
-      : (this.#mending ??= this.#turns.mend(copy, this.#committed).finally(
-        () => {
-          this.#mending = null
-        },
-      ))
+  #mend = (copy: ServingCopyDoor): Promise<void> => {
+    if (this.#copyClosed) return Promise.resolve()
+    if (this.#mending) return this.#mending
+    let work = this.#turns.mend(copy, this.#committed)
+    if (this.#name() == PLATFORM_STORE) {
+      // A request may leave without its RPC returning. The next request can
+      // send a repair of its own after that wait lapses.
+      work = within(work, LOWERED, clockOf(this.#time)).then(() => {})
+    }
+    return this.#mending = work.finally(() => this.#mending = null)
+  }
+
+  #confirmedDirectory(revision: string | null) {
+    let copy = this.#copy()
+    return !copy || this.#turns.confirmed(
+      revision == null ? this.#committed() : Number(revision),
+      () => this.#mend(copy),
+      clockOf(this.#time),
+    )
+  }
 
   #directoryRead = queryCache(
     () => revision(this.#sql, 'data'),

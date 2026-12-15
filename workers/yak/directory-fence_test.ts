@@ -32,17 +32,19 @@ import { installPair } from '../../packages/workerd/testing.ts'
 import {
   COPY,
   EPOCH,
+  LOOK,
   LOWERED,
   MEND_PATH,
   type ServingCopyDoor,
   signedDirectory,
 } from './directory-copy.ts'
-import { fetch as directoryFetch } from './directory.ts'
+import { fetch as directoryFetch, over, seeding } from './directory.ts'
 import type { Env } from './env.ts'
 import { shapeOf, Store } from './graph.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import type { Rule } from './mover.ts'
 import {
+  PAUSED,
   ServingCopy,
   type ServingCopyState,
   ServingCopyUnavailable,
@@ -71,7 +73,7 @@ let fixture = async (
       saved = next
     },
   }
-  let core = new ServingCopy({ persistence })
+  let core = new ServingCopy({ persistence, clock: time })
   if (from) ok(core.settle(core.revision, from.revision))
   let begins: number[] = [], finishes: number[] = []
   // Each fence raised and each transaction opened, in order.
@@ -102,6 +104,8 @@ let fixture = async (
       Promise.resolve(core.settle(revision, committed)),
     put: (...args) => Promise.resolve().then(() => core.put(...args)),
     get: (key) => Promise.resolve().then(() => core.get(key)),
+    read: (key) => Promise.resolve().then(() => core.read(key)),
+    valid: (revision) => Promise.resolve(core.valid(revision)),
   }
   let ctx = state(PLATFORM_STORE, from?.open ?? true)
   cleanup(async () => {
@@ -135,7 +139,11 @@ let fixture = async (
     },
   } as Partial<Env>
   store = new Store(ctx, env, from ? rules : [])
-  let at = metaOf(doorOf((req) => store.fetch(req), PLATFORM_STORE))
+  let keys: (string | null)[] = []
+  let at = metaOf(doorOf((req) => {
+    if (req.method == 'POST') keys.push(req.headers.get(IDEMPOTENCY))
+    return store.fetch(req)
+  }, PLATFORM_STORE))
   let read = (mend = false) =>
     store.fetch(
       new Request(`http://store/query?q=.app${mend ? '&mend=1' : ''}`, {
@@ -191,6 +199,7 @@ let fixture = async (
   begins.length = finishes.length = 0
   return {
     at,
+    keys,
     env,
     committed: () => ({
       access: db(ctx).query(select({ from: table('app') }))[0].access,
@@ -1331,30 +1340,59 @@ await proof('a failed begin RPC prevents the directory mutation', async () => {
 // (serving-copy.ts). A finish that never comes holds answers LOWERED at most.
 let held = async (time?: Clock) => {
   let f = await fixture([], time)
+  await seeding(f.at)
+  await f.settle()
+  let before = await f.read()
+  let initial = Number(before.headers.get(EPOCH)), body = await before.text()
+  ok(f.core().put(initial, '.app', body))
+  f.begins.length = f.finishes.length = f.keys.length = 0
   let finishing = resolvers<void>(), release = resolvers<void>()
   f.onFinish(() => {
     finishing.resolve()
     return release.promise
   })
-  let answered = false
-  let applied = f.at.apply(patch, KERNEL).then(() => answered = true)
+  let answered = false, key = crypto.randomUUID()
+  let relay = over(f.at)
+  let send = () =>
+    relay(
+      new Request('http://directory/apply', {
+        method: 'POST',
+        headers: { [IDEMPOTENCY]: key, ...KERNEL },
+        body: JSON.stringify({ entities: patch }),
+      }),
+    )
+  let applied = send().then((response) => {
+    answered = true
+    return response
+  })
   await finishing.promise
-  return { f, applied, release: release.resolve, answered: () => answered }
+  return {
+    f,
+    key,
+    initial,
+    body,
+    applied,
+    send,
+    release: release.resolve,
+    answered: () => answered,
+  }
 }
 
 await proof(
   'a committed write is answered once its fence is lowered',
   async () => {
-    let { f, applied, release, answered } = await held()
+    let { f, initial, applied, release, answered } = await held()
     await new Promise((r) => setTimeout(r, 10))
     let early = answered()
     release()
-    await applied
+    let answer = await applied
+    await answer.body?.cancel()
     await f.settle()
     return () => {
       equal(early, false)
-      equal(f.finishes, [f.initial + 1])
-      ok(f.core().valid(f.initial + 1))
+      equal(answer.status, 200)
+      equal(f.finishes, [initial + 1])
+      ok(f.core().valid(initial + 1))
     }
   },
 )
@@ -1392,20 +1430,49 @@ await proof(
 )
 
 await proof(
-  'a fence never lowered holds an answer LOWERED at most',
+  'an unconfirmed privacy change is never acknowledged before a paused read',
   async () => {
     let time = clock()
-    let { f, applied, release, answered } = await held(time)
+    let { f, key, initial, body: before, applied, send, release, answered } =
+      await held(time)
     await time.advance(LOWERED - 1)
     let early = answered()
     await time.advance(1)
-    await applied
-    let read = await f.read()
+    let response = await applied
+    let message = await response.text()
+    let directory = signedDirectory(
+      { fetch: () => new Promise(() => {}) },
+      f.env.SERVING_COPY!.get(f.env.SERVING_COPY!.idFromName(COPY)),
+      time,
+    )
+    let pending = directory.fetch(new Request('http://directory/query?q=.app'))
+    await time.advance(PAUSED + LOOK)
+    let old = await pending
+    let body = await old.text()
     release()
     await f.settle()
+    let replayed = await send()
+    let receipt = await replayed.json()
+    let committed = f.committed()
+    await f.settle()
+    let read = await f.read()
+    let current = await read.text()
+    ok(f.core().put(Number(read.headers.get(EPOCH)), '.app', current))
+    let next = directory.fetch(new Request('http://directory/query?q=.app'))
+    await time.advance(0)
+    let after = await next
+    let afterBody = await after.text()
     return () => {
       equal(early, false)
-      equal(read.headers.get(EPOCH), String(f.initial + 1))
+      equal(response.status, 504)
+      ok(message.includes('has not confirmed the write'))
+      equal(body, before)
+      equal(replayed.status, 200)
+      equal(receipt[0].app.access, 'private')
+      equal(f.keys, [key, key])
+      equal(committed, { access: 'private', epoch: String(initial + 1) })
+      equal(afterBody, current)
+      ok(afterBody.includes('"access":"private"'))
     }
   },
 )

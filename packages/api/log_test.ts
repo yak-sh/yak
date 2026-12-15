@@ -49,7 +49,7 @@ let host = () => {
     commit: async (request, mark) => {
       let body = JSON.parse(await request.text()) as Bundle[]
       applied.push((body[0].doc as { title: string }).title)
-      let out = log.applying(request, mark, () => g.apply(body))
+      let out = log.applying(request, mark, body, g.apply)
       return out instanceof Response ? out : Response.json(await out)
     },
     authorize: () => Promise.resolve(),

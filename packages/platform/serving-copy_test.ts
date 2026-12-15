@@ -253,6 +253,14 @@ test('serving copy: settle finishes a committed fence, rewinds a rolled-back one
   equal(copy.settle(k, n), false)
   equal(copy.valid(n), false)
   equal(restart().valid(k + 1), false)
+  let ahead = k + 2
+  ok(copy.settle(k + 1, ahead))
+  equal(copy.current(k + 1), false)
+  equal(copy.current(ahead), true)
+  let behind = fixture({ ceiling: 2 })
+  ok(behind.copy.settle(2, 3))
+  ok(behind.copy.current(3))
+  equal(behind.restart().publish(2, 'old', 'body'), false)
 })
 
 test('serving copy: a retired copy answers nobody and no fence lowers it', () => {

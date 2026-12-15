@@ -154,7 +154,12 @@ import type {
 } from '@yaks/platform/domain-transfer'
 import { type Fetcher, STATIC_QUERY } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
-import { type Door, type Namespace, received } from '@yaks/durable-object/door'
+import {
+  type Door,
+  IDEMPOTENCY,
+  type Namespace,
+  received,
+} from '@yaks/durable-object/door'
 import {
   PLATFORM_SPACE,
   PLATFORM_STORE,
@@ -1083,7 +1088,7 @@ export let part = (store: Meta) => ({
   apply: async (bundles: Bundle[], headers: Record<string, string> = {}) => {
     await seeding(store)
     let admitted = Object.fromEntries(
-      [...VOUCH, 'x-yak-kernel']
+      [...VOUCH, 'x-yak-kernel', IDEMPOTENCY]
         .filter((name) =>
           headers[name] &&
           (name != 'x-yak-kernel' || headers[name] == '1')
@@ -1167,6 +1172,8 @@ export let over = (store: Meta) => {
       try {
         let sent = await req.json() as { entities?: Bundle[] }
         let headers = forwarded(req)
+        let key = req.headers.get(IDEMPOTENCY)
+        if (key) headers[IDEMPOTENCY] = key
         if (req.headers.get('x-yak-kernel') == '1') {
           headers['x-yak-kernel'] = '1'
         }
