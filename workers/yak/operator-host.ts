@@ -3069,6 +3069,11 @@ export let operatorRequest = async (
         status: 404,
       })
   }
+  if (path == '/operator/repairs') {
+    let { activeRepairs } = await import('@yaks/platform/operator-wait')
+    let ids = Array.isArray(args.ids) ? args.ids.map(String) : []
+    return Response.json(await activeRepairs(store.g, spaceId, ids))
+  }
   if (path == '/operator/fixes') {
     return Response.json(await fixesIn(store, person ?? ''))
   }

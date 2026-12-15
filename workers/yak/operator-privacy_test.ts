@@ -210,6 +210,33 @@ test('the Dashboard shows only the member’s own pending requests, excluding au
   assertEquals((await read(bea, 'fixes')).body, [])
 })
 
+test('only a repair underway in the space counts, even for a different member', async () => {
+  let ids = [request, repair, unknown]
+  let working = async () => (await read(bea, 'repairs', { ids })).body
+  assertEquals(await working(), [])
+  let ask = crypto.randomUUID()
+  let write = (rows: Bundle[]) => store.g.apply(rows, { trusted: true })
+  await write([{
+    entity: { eid: repair },
+    operator_request: { session: taskSession },
+  }])
+  assertEquals(await working(), [repair])
+  await write([{
+    entity: { eid: ask },
+    entry: { session: taskSession },
+    ask: {},
+    provisional: { resume_on: 'funds' },
+  }])
+  assertEquals(await working(), [])
+  await write([{ entity: { eid: ask }, provisional: null }])
+  assertEquals(await working(), [repair])
+  await write([{
+    entity: { eid: crypto.randomUUID() },
+    operator_answer: { request: repair, text: secret },
+  }])
+  assertEquals(await working(), [])
+})
+
 let draft = (
   person: string,
   open: string,
