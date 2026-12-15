@@ -1,7 +1,6 @@
 // A release through the connector's door runs in the object it may outlast
 // its caller in (outlast.ts), as the caller, and answers what it released.
 import { cleanup, clock, test, until } from '@yaks/testing'
-import { system } from '@yaks/fp'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'
 import { texts } from '@yaks/tools'
@@ -10,13 +9,11 @@ import { connector, fresh, seed, unique } from './probe.ts'
 import { HELLO } from './mcp-probe.ts'
 import { sugared } from './agent.ts'
 import { operatorContext } from './operator.ts'
-import { Outlast } from './outlast-object.ts'
+import { outlasts, reset } from './outlast-testing.ts'
 import { PATIENCE } from '@yaks/tools/outlast'
 import { previewWait } from '@yaks/platform/routes'
-import type { Outlasts } from './outlast.ts'
 import { resultTools } from './result-tools.ts'
 import { recompileRelease, TOOLS } from './tools.ts'
-import { durable } from '../../packages/durable-object/testing.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import type { Env } from './env.ts'
 import { compiled as compiledFile, strip } from '@yaks/esbuild/strip'
@@ -26,7 +23,6 @@ import { buildPreview } from './preview.ts'
 import { RECORD, SETTLE } from '@yaks/platform/preview'
 import { decode, META } from '@yaks/platform/release-index'
 import { apart } from '@yaks/workerd/hops'
-import { crossed } from '../../packages/durable-object/testing.ts'
 
 // One kernel for the file. A case lends the kernel's bindings what it needs,
 // and they are put back as it ends; what the kernel reported before it began
@@ -46,78 +42,6 @@ let lend = async (bindings: Partial<Env>, prepare?: (env: Env) => void) => {
   })
 }
 
-let outlasts = (
-  env: Env,
-  named?: (key: string) => void,
-  time?: Env['CLOCK'],
-  invoke?: (
-    send: () => ReturnType<Outlast['invoke']>,
-    key: string,
-  ) => ReturnType<Outlast['invoke']>,
-) => {
-  let objects = new Map<string, Outlast>()
-  let stores = new Map<string, ReturnType<typeof durable>>()
-  env.OUTLAST = {
-    idFromName: (name) => (named?.(name), name),
-    get: (id) => {
-      let name = id as string
-      if (!objects.has(name)) {
-        let storage = stores.get(name) ?? durable()
-        stores.set(name, storage)
-        let ctx = {
-          storage,
-          acceptWebSocket() {},
-          getWebSockets: () => [],
-        }
-        let object = new Outlast(ctx, env, time)
-        objects.set(name, object)
-        if (name.startsWith('preview:')) {
-          let timer = time ?? system
-          let set = storage.setAlarm, clear = storage.deleteAlarm
-          let ring = async (at: number) => {
-            if (objects.get(name) != object || await storage.getAlarm() != at) {
-              return
-            }
-            await clear()
-            await object.alarm()
-          }
-          storage.setAlarm = async (at) => {
-            await set(at)
-            if (at <= timer.now()) queueMicrotask(() => void ring(at))
-            else timer.after(at - timer.now(), () => void ring(at))
-          }
-        }
-      }
-      let object = objects.get(name)!
-      return {
-        call: (asked, key) => object.call(asked, key),
-        invokeOperator: (target, key, asked) =>
-          object.invokeOperator(target, key, asked),
-        effect: (attempt) => object.effect(attempt),
-        preparePreview: (work, wait, after) =>
-          object.preparePreview(work, wait, after),
-        invoke: (target, key, asked) => {
-          let send = () => object.invoke(target, key, asked)
-          return invoke ? invoke(send, key) : send()
-        },
-      }
-    },
-  } satisfies Outlasts
-  return (matches: (name: string) => boolean = () => true) => {
-    for (let [name, storage] of stores) {
-      if (!matches(name)) continue
-      stores.set(name, storage.checkpoint()())
-      objects.delete(name)
-    }
-  }
-}
-
-let reset = () =>
-  crossed(Object.assign(
-    Error('Durable Object reset because its code was updated.'),
-    { remote: true, retryable: true },
-  ))
-
 let scriptOf =
   (agent: ReturnType<typeof connector>) => async (script: string) => {
     let out = await agent.call('tools/call', {
@@ -128,117 +52,71 @@ let scriptOf =
     return out.structuredContent
   }
 
-test('the gateway sends an interrupted code_mode call to the replacement object', async () => {
+// A script whose object is replaced under it once it began a write is never
+// run again: the gateway sends the same key to the object made in its place,
+// which says the write may have happened. How the door and object answer a
+// call cut before its effect, or a reply lost once its run ended, is
+// outlast-object_test.ts's.
+test('the gateway does not repeat a code_mode write after losing its run', async () => {
   let time = clock(Date.now())
-  let running = Promise.withResolvers<void>()
+  let committed = Promise.withResolvers<void>()
   let dropped = Promise.withResolvers<never>()
   let finished = Promise.withResolvers<void>()
   let keys: string[] = []
   let runs = 0
   let restart = () => {}
   await lend({ ESBUILD: compiler() }, (env) => {
-    restart = outlasts(env, undefined, time, (send, key) => {
-      keys.push(key)
-      return keys.length == 1 ? Promise.race([send(), dropped.promise]) : send()
+    restart = outlasts(env, {
+      time,
+      invoke: (send, key) => {
+        keys.push(key)
+        let reply = send()
+        return keys.length == 1 ? Promise.race([reply, dropped.promise]) : reply
+      },
     })
     env.CODE_MODE = async (...args) => {
-      if (++runs == 1) {
-        running.resolve()
-        await finished.promise
-      }
-      return await evaluate(args[0], args[1], args[2])
+      runs++
+      let answer = await evaluate(args[0], args[1], args[2])
+      committed.resolve()
+      await finished.promise
+      return answer
     }
   })
   try {
-    let agent = connector(k, k.owner.cookie)
-    let answer = scriptOf(agent)('return 42')
+    let space = unique('outlast')
+    let { cookie } = await seed(k, [{ slug: space, apps: [] }])
+    let agent = connector(k, cookie)
+    let answer = scriptOf(agent)(
+      `let result = await tools.yaks.app_new({
+        space: ${JSON.stringify(space)}, slug: 'kept', title: 'Kept'
+      })
+      if (result.isError) throw Error(JSON.stringify(result));
+      return 'created'`,
+    )
+    let checked = assertRejects(
+      () => answer,
+      Error,
+      'Check what changed before asking again',
+    )
     await Promise.race([
-      running.promise,
-      answer.then((r) => {
-        throw Error(JSON.stringify(r))
+      committed.promise,
+      checked.then(() => {
+        throw Error('The gateway answered before the reset')
       }),
     ])
     restart()
     dropped.reject(reset())
-    assertEquals((await answer).value, 42)
-    assertEquals(runs, 2)
+    await checked
+    assertEquals(runs, 1)
     assertEquals(keys, [keys[0], keys[0]])
+    assertStringIncludes(
+      (await agent.answer('app_list', { space })).text,
+      'kept',
+    )
   } finally {
     finished.resolve()
   }
 })
-
-for (let lost of ['reply', 'run']) {
-  test(`the gateway does not repeat a code_mode write after losing its ${lost}`, async () => {
-    let time = clock(Date.now())
-    let committed = Promise.withResolvers<void>()
-    let dropped = Promise.withResolvers<never>()
-    let finished = Promise.withResolvers<void>()
-    let keys: string[] = []
-    let runs = 0
-    let restart = () => {}
-    await lend({ ESBUILD: compiler() }, (env) => {
-      restart = outlasts(env, undefined, time, (send, key) => {
-        keys.push(key)
-        let reply = send()
-        if (keys.length != 1) return reply
-        if (lost == 'run') return Promise.race([reply, dropped.promise])
-        return reply.then(() => {
-          restart()
-          committed.resolve()
-          throw reset()
-        })
-      })
-      env.CODE_MODE = async (...args) => {
-        runs++
-        let answer = await evaluate(args[0], args[1], args[2])
-        if (lost == 'run') {
-          committed.resolve()
-          await finished.promise
-        }
-        return answer
-      }
-    })
-    try {
-      let space = unique('outlast')
-      let { cookie } = await seed(k, [{ slug: space, apps: [] }])
-      let agent = connector(k, cookie)
-      let answer = scriptOf(agent)(
-        `let result = await tools.yaks.app_new({
-          space: ${JSON.stringify(space)}, slug: 'kept', title: 'Kept'
-        })
-        if (result.isError) throw Error(JSON.stringify(result));
-        return 'created'`,
-      )
-      let checked = lost == 'run'
-        ? assertRejects(
-          () => answer,
-          Error,
-          'Check what changed before asking again',
-        )
-        : answer.then((r) => assertEquals(r.value, 'created'))
-      await Promise.race([
-        committed.promise,
-        checked.then(() => {
-          throw Error('The gateway answered before the reset')
-        }),
-      ])
-      if (lost == 'run') {
-        restart()
-        dropped.reject(reset())
-      }
-      await checked
-      assertEquals(runs, 1)
-      assertEquals(keys, [keys[0], keys[0]])
-      assertStringIncludes(
-        (await agent.answer('app_list', { space })).text,
-        'kept',
-      )
-    } finally {
-      finished.resolve()
-    }
-  })
-}
 
 test('a code_mode result handle waits for the original invocation', async () => {
   let time = clock(Date.now())
@@ -247,7 +125,7 @@ test('a code_mode result handle waits for the original invocation', async () => 
   let runs = 0
   let restart = () => {}
   await lend({ ESBUILD: compiler() }, (env) => {
-    restart = outlasts(env, undefined, time)
+    restart = outlasts(env, { time })
     env.CODE_MODE = async (...args) => {
       runs++
       started.resolve()
@@ -302,7 +180,7 @@ test('concurrent result_wait calls share a read restarted on the same handle', a
   let runs = 0
   let restart = () => {}
   await lend({ ESBUILD: compiler() }, (env) => {
-    restart = outlasts(env, undefined, time)
+    restart = outlasts(env, { time })
     env.CODE_MODE = async (...args) => {
       if (++runs == 1) {
         entered.resolve()
@@ -368,7 +246,7 @@ test('a write begun after the handle was issued is never replayed on pickup', as
   let runs = 0
   let restart = () => {}
   await lend({ ESBUILD: compiler() }, (env) => {
-    restart = outlasts(env, undefined, time)
+    restart = outlasts(env, { time })
     env.CODE_MODE = async (...args) => {
       runs++
       entered.resolve()
@@ -440,7 +318,7 @@ test('a preview refusal is readable by the same handle after the host restarts',
         }, { status: 400 })
       },
     },
-  }, (env) => restart = outlasts(env, undefined, time))
+  }, (env) => restart = outlasts(env, { time }))
   try {
     let space = unique('outlast')
     let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
@@ -503,7 +381,7 @@ test('a draft preview handle opens its page again after a restart cuts the brows
         })
       },
     },
-  }, (env) => restart = outlasts(env, undefined, time))
+  }, (env) => restart = outlasts(env, { time }))
   try {
     let space = unique('outlast')
     let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
@@ -538,33 +416,24 @@ test('a draft preview handle opens its page again after a restart cuts the brows
   }
 })
 
-test('app_deploy through the door runs in its caller’s object, each set of arguments a run of its own, and answers its release', async () => {
-  let keys: string[] = []
-  await lend({}, (env) => outlasts(env, (key) => keys.push(key)))
-  let space = unique('outlast')
-  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
-  let agent = connector(k, cookie)
-  let release = async (content: string, args: object) => {
-    await agent.tool('app_files', {
-      space,
-      app: 'site',
-      files: [{ path: 'index.html', content }],
-    })
-    return JSON.stringify(
-      await agent.tool('app_deploy', { space, app: 'site', ...args }),
-    )
-  }
-  assertStringIncludes(await release('<h1>Site</h1>', {}), `${space}/site v1`)
-  // Another release's arguments are a run of their own, never the first's.
-  assertStringIncludes(
-    await release('<h1>Two</h1>', { message: 'Two' }),
-    `deployed ${space}/site v2`,
+// That each set of arguments is a run of its own in the caller's one object
+// for the tool is outlast-object_test.ts's, on a stand-in for app_deploy.
+test('app_deploy through the door runs in its caller’s object and answers its release', async () => {
+  let names: string[] = []
+  await lend(
+    {},
+    (env) => outlasts(env, { named: (name) => void names.push(name) }),
   )
-  // Both runs were kept in the caller's one app_deploy object, so the
-  // second found it made.
-  let deploys = keys.filter((key) => key.includes('|app_deploy|'))
-  assertEquals(deploys.length, 2)
-  assertEquals(deploys[0], deploys[1])
+  let space = unique('outlast')
+  let { cookie, person } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let agent = connector(k, cookie)
+  assertStringIncludes(
+    await agent.tool('app_deploy', { space, app: 'site' }),
+    `deployed ${space}/site v1`,
+  )
+  assertEquals(names.filter((name) => name.includes('|app_deploy|')), [
+    `${person}|app_deploy|`,
+  ])
 })
 
 test('feedback keeps the last app opened by app_new, outlasting deploy and outlasting preview', async () => {
@@ -630,7 +499,7 @@ test('an app_deploy handle recovers the committed release after a restart', asyn
         },
       }),
     },
-  }, (env) => restart = outlasts(env, undefined, time))
+  }, (env) => restart = outlasts(env, { time }))
   try {
     let space = unique('outlast')
     let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
@@ -817,7 +686,7 @@ test('a burst of writes builds its draft once, after the last, and the preview a
   let compiles = 0, warms = 0
   let asks: string[] = []
   await lend({}, (env) => {
-    outlasts(env, undefined, time)
+    outlasts(env, { time })
     let outlast = env.OUTLAST!
     env.OUTLAST = {
       idFromName: (name) => outlast.idFromName(name),
@@ -1141,12 +1010,15 @@ test('a draft preview handle resumes preparation after a restart', async () => {
   let replaced = false
   let restart: ReturnType<typeof outlasts>
   await lend({}, (env) => {
-    restart = outlasts(env, (name) => {
-      if (name.includes('|app_preview|')) previewing = true
-      if (!name.startsWith('preview:')) return
-      if (previewing) asked.resolve()
-      if (replaced) resumed.resolve()
-    }, time)
+    restart = outlasts(env, {
+      named: (name) => {
+        if (name.includes('|app_preview|')) previewing = true
+        if (!name.startsWith('preview:')) return
+        if (previewing) asked.resolve()
+        if (replaced) resumed.resolve()
+      },
+      time,
+    })
     let assets = env.ASSETS
     env.ASSETS = {
       fetch: (req) =>
@@ -1341,7 +1213,7 @@ test('a sandbox command handle recovers its process without launching it twice',
   let restart: ReturnType<typeof outlasts>
   let paused = false
   await lend({}, (env) => {
-    restart = outlasts(env, undefined, time)
+    restart = outlasts(env, { time })
     env.WORKBENCH = {
       ...WORKBENCH,
       get: (id) => {
@@ -1414,7 +1286,7 @@ test('parallel Operator previews return handles and keep each viewport and scree
     },
   }, (env) => {
     bindings = env
-    outlasts(env, undefined, time)
+    outlasts(env, { time })
   })
   try {
     let space = unique('outlast')
@@ -1494,7 +1366,7 @@ test('a private preview link reports preparation while draft files build', async
   let paged = false
   await lend({}, (env) => {
     bindings = env
-    outlasts(env, undefined, time)
+    outlasts(env, { time })
     let outlast = env.OUTLAST!
     env.OUTLAST = {
       idFromName: (name) => outlast.idFromName(name),
@@ -1625,7 +1497,7 @@ test('sandbox_wait and sandbox_exec report progress and resume after workbench p
   } | undefined
   let lookups = 0
   await lend({}, (env) => {
-    outlasts(env, undefined, time)
+    outlasts(env, { time })
     env.WORKBENCH = {
       ...WORKBENCH,
       get: (id) => {

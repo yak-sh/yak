@@ -54,20 +54,22 @@ let replaying = (tool: Tool | undefined) =>
     ? 'repeat'
     : undefined
 
+type Options = {
+  script?: ScriptRun
+  beforeEffect?: () => Promise<void>
+  recover?: boolean
+  /** When the object took the call, so the time its receipt and run
+   * records took before the run is a stage (`outlast_entered`). */
+  entered?: number
+}
+
 let ran = async (
   env: Env,
+  t: Tool | undefined,
   asked: Asked,
   doing: (step: string) => void,
-  options: {
-    script?: ScriptRun
-    beforeEffect?: () => Promise<void>
-    recover?: boolean
-    /** When the object took the call, so the time its receipt and run
-     * records took before the run is a stage (`outlast_entered`). */
-    entered?: number
-  } = {},
+  options: Options = {},
 ): Promise<Ended> => {
-  let t = toolNamed(asked.tool)
   if (!t && asked.tool != 'code_mode') {
     return { refused: { code: 'missing', text: `no tool ${asked.tool}` } }
   }
@@ -193,8 +195,14 @@ export class Outlast extends Durable {
   #calls: (object: string) => Calls<Replay>
   #receipts: ReturnType<typeof receipting>
   #env: Env
+  #tool: (name: string) => Tool | undefined
   #preview: Previews | undefined
-  constructor(ctx: State, env: Env, time: Clock | undefined = env.CLOCK) {
+  constructor(
+    ctx: State,
+    env: Env,
+    time: Clock | undefined = env.CLOCK,
+    tool: (name: string) => Tool | undefined = toolNamed,
+  ) {
     super(ctx, {
       report: (e, entry) => caught(e, { request: `outlast ${entry}` }),
       open: () =>
@@ -244,6 +252,7 @@ export class Outlast extends Durable {
       time?.now,
     )
     this.#env = env
+    this.#tool = tool
     let preparing = async () => {
       if (this.#preview) return this.#preview
       let { buildPreview, failedPreview, retryPreview } = await import(
@@ -302,12 +311,16 @@ export class Outlast extends Durable {
     return this.enter('effect', () => this.#receipts.effect(attempt))
   }
 
+  #ran(asked: Asked, doing: (step: string) => void, options?: Options) {
+    return ran(this.#env, this.#tool(asked.tool), asked, doing, options)
+  }
+
   #script({ object, asked }: Replay): Run {
     return (doing, before) =>
       this.#receipts.within(
         before,
         (id) =>
-          ran(this.#env, asked, doing, {
+          this.#ran(asked, doing, {
             script: { attempt: { object, id }, before },
           }),
       )
@@ -328,8 +341,8 @@ export class Outlast extends Durable {
         before,
       )
     }
-    let tool = toolNamed(asked.tool)
-    let run: Run = (doing) => ran(this.#env, asked, doing, { entered })
+    let tool = this.#tool(asked.tool)
+    let run: Run = (doing) => this.#ran(asked, doing, { entered })
     let mode = replaying(tool)
     if (mode == 'repeat') {
       return this.#calls(object)(run, asked.patience, replay)
@@ -337,7 +350,7 @@ export class Outlast extends Durable {
     if (mode == 'preparation') {
       return this.#calls(object)(
         (doing, beforeEffect) =>
-          ran(this.#env, asked, doing, { beforeEffect, entered }),
+          this.#ran(asked, doing, { beforeEffect, entered }),
         asked.patience,
         replay,
         before,
@@ -358,15 +371,14 @@ export class Outlast extends Durable {
     if (asked.tool == 'code_mode') {
       return changed ? undefined : this.#script({ ...replay, asked })
     }
-    let tool = toolNamed(asked.tool)
+    let tool = this.#tool(asked.tool)
     let mode = replaying(tool)
-    if (mode == 'repeat') return (doing) => ran(this.#env, asked, doing)
+    if (mode == 'repeat') return (doing) => this.#ran(asked, doing)
     if (mode == 'preparation' && !changed) {
-      return (doing, beforeEffect) =>
-        ran(this.#env, asked, doing, { beforeEffect })
+      return (doing, beforeEffect) => this.#ran(asked, doing, { beforeEffect })
     }
     if (changed && tool?.recover) {
-      return (doing) => ran(this.#env, asked, doing, { recover: true })
+      return (doing) => this.#ran(asked, doing, { recover: true })
     }
   }
 
@@ -384,7 +396,7 @@ export class Outlast extends Durable {
             asked.run,
             (replay, changed) => this.#resume(replay, asked.who, changed),
           )
-          : calls((doing) => ran(this.#env, asked, doing), asked.patience),
+          : calls((doing) => this.#ran(asked, doing), asked.patience),
     )
   }
 }
