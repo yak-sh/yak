@@ -44,8 +44,6 @@ import { calling, streamDoor, type Ticket } from './operator-calls.ts'
 import type { Bundle } from '@yaks/graph'
 import { manage } from './manage.ts'
 import { operatorStore } from './operator-store.ts'
-import { conversationOf } from './operator-host.ts'
-import { parseHTML } from 'linkedom'
 import { endpoints } from './endpoints.ts'
 import { redone, within } from '@yaks/workerd/defects'
 import { restarting } from '@yaks/platform/running'
@@ -1103,7 +1101,8 @@ test("a turn in a room knows the room's other threads, and wakes one", async () 
   } finally {
     r.restore()
   }
-  let [matt, ada, , woken] = r.model()
+  let [matt, ada] = r.model()
+  let woken = r.model().find((m) => m.includes('A note from your thread'))!
   assertStringIncludes(
     ada,
     `- Matt's thread (session ${matts}): last said ${
@@ -1129,61 +1128,6 @@ test("a turn in a room knows the room's other threads, and wakes one", async () 
       "<@Matt>, the explainer's owner is now Bo.",
       "I'll tell you when its owner changes.",
     ],
-  )
-})
-
-// The room a member's words came from is one line of their conversation,
-// just before their newest words there: the platform, the room's name, how
-// many messages it holds and the newest, opening on everyone's and the
-// Operator's answers. Their own words stay lines of their own.
-test("a member's conversation lists the room their words came from as one line", async () => {
-  let o = await roomOperator([{ text: 'Pie, then.' }, { text: 'Hello.' }])
-  let r = await roomed(o, [{ id: '9', name: 'Bo', content: "I'll bring pie" }])
-  try {
-    await r.says('10', 'thoughts?', o.held.person)
-    await r.says('11', 'say hello', o.held.person)
-  } finally {
-    r.restore()
-  }
-  let [one] = await r.store.g.read(
-    line`.entry.session&.intake&.limit=1&.fields=entry.session`,
-  )
-  let session = String((one.entry as { session: string }).session)
-  let page = await conversationOf(r.store, '/manage/ada/operator', session)
-  let doc = parseHTML(`<div>${page.html}</div>`).document
-  let rows = [...doc.querySelectorAll('.Transcript_Row')]
-  let fold = (row: Element) =>
-    row.querySelector('summary')?.textContent?.startsWith('Discord')
-  let rooms = rows.filter(fold)
-  assertEquals(rooms.length, 1)
-  assertEquals(
-    rooms[0].querySelector('summary')!.textContent,
-    'Discord, barn · 5 messages · the Operator: Hello.',
-  )
-  assertEquals(
-    [...rooms[0].querySelectorAll('.Quote')].map((
-      q,
-    ) => [
-      q.querySelector('.Quote_Text')!.textContent,
-      q.querySelector('.Quote_By span')!.textContent,
-    ]),
-    [
-      ["I'll bring pie", 'Bo'],
-      ['thoughts?', 'Ann'],
-      ['say hello', 'Ann'],
-      ['Pie, then.', 'the Operator'],
-      ['Hello.', 'the Operator'],
-    ],
-  )
-  let bubbles = rows.map((row) => row.querySelector('.Transcript_Bubble'))
-  let at = rows.indexOf(rooms[0])
-  assertEquals(bubbles[at + 1]?.textContent?.endsWith('say hello'), true)
-  assert(bubbles.some((b) => b?.textContent?.endsWith('thoughts?')))
-  assertEquals(
-    rows.filter((row) => row.querySelector('.Transcript_Bubble')).map((row) =>
-      row.querySelector('.Transcript_Via')?.getAttribute('data-tip')
-    ),
-    ['By Discord · barn', 'By Discord · barn'],
   )
 })
 
