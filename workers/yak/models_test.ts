@@ -333,14 +333,9 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
     assertEquals(cost.cost, { dollars: 0.125, reported: true })
     let [built] = await v.read(`.entity.eid=${build} .fields=build.cost`)
     assertEquals((built.build as Comp).cost, 0.125)
-    let blocked = crypto.randomUUID()
-    await v.send('/apply', asking(blocked, SEED))
-    await quiet()
-    let [error] = await v.landed(`.entry.session=${blocked}&.refusal&*`)
-    assertEquals((error.refusal as Comp).code, 'limit')
-    assertEquals(dispatched.length, 0)
-    assertEquals(v.asked.length, 0)
-    assertEquals((await v.spent()).meter!.models, MONTH)
+    // The receipt spent the space's month: a hold past it is refused
+    // (model-spend_test.ts), and a hosted ask so refused says so, `limit`
+    // ('a connected hosted model refuses unbounded speech...').
     assert(
       !JSON.stringify(await v.read(`.entry.session=${session}&*`))
         .includes(key),
@@ -371,6 +366,7 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
     })
     await assertRejects(() => host.grants(job))
     assertEquals(dispatched.length, 0)
+    assertEquals(v.asked.length, 0)
   } finally {
     globalThis.fetch = original
   }
