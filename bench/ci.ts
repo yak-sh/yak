@@ -10,13 +10,12 @@
  * check failed before the tests ran) does not clear its blame, so a commit
  * that only came after it failed is never blamed for it, and a later report
  * names the run it first failed in. A run's failures report under the fault
- * of the commit each was blamed on, so a workflow that stays red adds hits to
- * its open bugs, and each new breakage is a bug of its own, however long main
- * stays red. The
- * report names the session that landed the commit and the task it was for,
- * from the box's `commit{target}` row and its `created.via`, as the failure's
- * `during{session, entity}`: heal sends the bug to that session while it is at
- * work, else to a fixer on that task.
+ * of the commit each was blamed on, so each red run of a workflow that stays
+ * red adds a hit to its open bugs, and each new breakage is a bug of its own,
+ * however long main stays red. The report names the session that landed the
+ * commit and the task it was for, from the box's `commit{target}` row and its
+ * `created.via`, as the failure's `during{session, entity}`: heal sends the
+ * bug to that session while it is at work, else to a fixer on that task.
  *
  * What each failure was blamed on is kept between passes, with the newest red
  * run, since a red streak outlasts the runs GitHub lists at once when main
@@ -84,8 +83,9 @@ export type Report = (
   blamed: Blamed,
 ) => Promise<Blamed>
 
-/** Reports new failures since the latest success, oldest first, and repeats
- * the current failure until fixed. `runs` answers a workflow's newest
+/** Reports each red run since the latest success once, oldest first, so a
+ * bug's hits count the red runs it failed in, never the passes that saw
+ * them. `runs` answers a workflow's newest
  * finished runs. A listing whose newest run is older than the newest seen is
  * not main's present (GitHub answers so at times) and reports nothing. A
  * workflow whose runs or logs cannot be read this pass keeps its state, so
@@ -111,7 +111,7 @@ export let watch = async (
       )
       let failures = rows.slice(0, green < 0 ? rows.length : green)
         .filter((r) => r.conclusion == 'failure')
-      let fresh = failures.filter((r, i) => i == 0 || r.databaseId > since)
+      let fresh = failures.filter((r) => r.databaseId > since)
       let kept = red[workflow]
       let current = kept &&
         (green < 0 || kept.last.databaseId > rows[green].databaseId)

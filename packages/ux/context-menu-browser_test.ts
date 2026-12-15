@@ -131,7 +131,7 @@ test('closing gives the focus to the item, not back to what held it before', () 
 })
 
 test('a menu not on the page is asked for as it is wanted, then opened', () => {
-  let { document, window, Event, CustomEvent } = parseHTML(
+  let { document, window, Event } = parseHTML(
     `<html><body><a href="/recipes/" ${ITEM}="menu-recipes">Recipes</a></body></html>`,
   )
   Object.assign(window, { innerWidth: 1000, innerHeight: 800 })
@@ -150,7 +150,6 @@ test('a menu not on the page is asked for as it is wanted, then opened', () => {
       showPopover: () => void (shown = true),
     })
   })
-  Object.assign(globalThis, { CustomEvent })
   contextMenus(document as unknown as Document, clock().after)
   let click = () =>
     document.querySelector('a')!.dispatchEvent(

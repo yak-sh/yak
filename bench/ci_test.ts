@@ -63,13 +63,9 @@ test('a newer success suppresses older failures in the same poll', async () => {
   equal(await play([['red', 'ok', 'cancelled', 'skipped']]), [])
 })
 
-test('main staying red is reported on every poll until a success', async () => {
-  equal(await play([['red'], [], ['cancelled', 'skipped'], ['ok'], []]), [
-    1,
-    1,
-    1,
-  ])
-  equal(await play([['red', 'red'], [], ['ok', 'red'], []]), [1, 2, 2, 4, 4])
+test('each red run is reported once, however many polls see it', async () => {
+  equal(await play([['red'], [], ['cancelled', 'skipped'], ['ok'], []]), [1])
+  equal(await play([['red', 'red'], [], ['ok', 'red'], []]), [1, 2, 4])
 })
 
 test('a success in one workflow does not suppress another workflow failing', async () => {

@@ -105,6 +105,7 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
     let id = item.getAttribute(ITEM) ?? ''
     let menu = doc.getElementById(id)
     if (menu || !id) return menu
+    let { CustomEvent } = doc.defaultView ?? globalThis
     item.dispatchEvent(new CustomEvent(WANTED, { bubbles: true, detail: id }))
     return doc.getElementById(id)
   }
