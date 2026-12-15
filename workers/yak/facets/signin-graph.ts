@@ -73,6 +73,7 @@ type Guess = {
 // How somebody arrives, by a guess that opened or by an `$arrive`.
 type Arriving = Pick<Guess, 'newcomer' | 'via' | 'session' | 'arrived'> & {
   name?: string
+  letter?: string
 }
 
 // Every wrong guess a line reads: an address's, or a network's (signin.ts
@@ -116,9 +117,9 @@ let arrival = (
   address: string,
   eid: string,
   at: string,
-  { newcomer, via = 'code', session, name, arrived }: Arriving,
+  { newcomer, via = 'code', session, name, arrived, letter }: Arriving,
 ): Bundle[] | Promise<Bundle[]> =>
-  after(tx.read(personLine(address, !!arrived)), ([found]) =>
+  after(tx.read(personLine(address, !!arrived || !!letter)), ([found]) =>
     after(
       newcomer ? tx.read(line`.entity.eid=${newcomer}`) : [],
       ([row]) => {
@@ -144,27 +145,41 @@ let arrival = (
             : {},
         }
         return after(
-          taken ? ending(tx, person.entity.eid) : [],
-          (cancelled) =>
+          letter && !who?.signed_in && !who?.arrived
+            ? tx.get([letter], ['signup_source'])
+            : [],
+          ([proof]) =>
             after(
-              inside(tx).landing(
-                person.entity.eid,
-                handed ? undefined : { ...who, ...person } as unknown as Row,
-              ),
-              (home) =>
+              taken ? ending(tx, person.entity.eid) : [],
+              (cancelled) =>
                 after(
-                  session
-                    ? tx.read(
-                      line`.entity.eid=${instrumentEid(session.via)}&.browser`,
-                    )
-                    : [],
-                  (browser) => [
-                    person,
-                    ...session ? [sessionRow(session, person.entity.eid)] : [],
-                    ...home,
-                    ...cancelled,
-                    ...browser,
-                  ],
+                  inside(tx).landing(
+                    person.entity.eid,
+                    handed
+                      ? undefined
+                      : { ...who, ...person } as unknown as Row,
+                  ),
+                  (home) =>
+                    after(
+                      session
+                        ? tx.read(
+                          line`.entity.eid=${
+                            instrumentEid(session.via)
+                          }&.browser`,
+                        )
+                        : [],
+                      (browser) => [
+                        proof?.signup_source
+                          ? { ...person, signup_source: proof.signup_source }
+                          : person,
+                        ...session
+                          ? [sessionRow(session, person.entity.eid)]
+                          : [],
+                        ...home,
+                        ...cancelled,
+                        ...browser,
+                      ],
+                    ),
                 ),
             ),
         )
@@ -283,8 +298,8 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [{
                       ? !r.signin.browser || r.signin.browser == g.browser
                       : r.signin.code == g.code)
                   )
-                  let tried = guessed(scoped, g.code, now)
-                  let opened = tried.some((w) => w.tombstone)
+                  let { writes: tried, matches } = guessed(scoped, g.code, now)
+                  let opened = matches.length > 0
                   let wrote = held && tried.length
                     ? [
                       ...tried,
@@ -295,13 +310,16 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [{
                   if (g.person) {
                     return after(consent(), (agreed) => [...wrote, ...agreed])
                   }
+                  // A typed code can coincide with another code at the same
+                  // address. Both sign in as before, with no source inferred.
+                  let letter = matches.length == 1 && matches[0].signin.letter
                   return after(
                     arrival(
                       tx,
                       address,
                       b.entity.eid,
                       new Date(now).toISOString(),
-                      g,
+                      { ...g, letter: letter ? idOf(letter) : undefined },
                     ),
                     (
                       [who, ...home],

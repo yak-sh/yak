@@ -14,19 +14,23 @@ import { arrived as textArrived, DISCLOSURE } from './operator-texts.ts'
 import { endpoints } from './endpoints.ts'
 import { codeOf } from './referral.ts'
 import type { Env, Inbound } from './env.ts'
+import { fetch as identity } from './identity.ts'
+import { meta } from './speaks.ts'
+import { line } from '@yaks/query'
 
 // A stranger signs up by sending one letter to the sign-up address
 // (D-136811): its domain vouches for them, and they are a person with their
 // own space, whose Operator answers in the letter's thread (T-138776).
-let { env } = platform('signup')
+let { env } = platform('signup', { MAIL_VIA: 'binding' })
 let dir = directoryOf(env.STORE)
 
 type Letter = Parameters<Binding['send']>[0]
 let letters: Letter[] = []
+let sent = 0
 env.MAIL = {
   send: (letter) => {
     letters.push(letter)
-    return Promise.resolve({ messageId: `sent-${letters.length}` })
+    return Promise.resolve({ messageId: `sent-${++sent}` })
   },
 } satisfies Binding
 
@@ -74,7 +78,7 @@ let drained = () => Promise.all([...services.values()].map((s) => s.drain()))
 // domain's verdict in the receiving MTA's header.
 let letter = (
   from: string,
-  { id = crypto.randomUUID() as string, vouched = true } = {},
+  { id = crypto.randomUUID() as string, vouched = true, reply = '' } = {},
 ): Inbound => {
   let address = from.match(/<(.+)>/)?.[1] ?? from
   let domain = address.split('@')[1]
@@ -88,6 +92,7 @@ let letter = (
       ? `mx.cloudflare.net; dmarc=pass header.from=${domain}; dkim=pass`
       : `mx.cloudflare.net; dmarc=fail header.from=${domain}; dkim=fail`,
   })
+  if (reply) headers.set('In-Reply-To', `<${reply}>`)
   return {
     from: address,
     to: 'Signup@Yaks.App',
@@ -204,6 +209,62 @@ test('a letter its domain does not vouch for, or from a machine, signs nobody up
   ])
   assertStringIncludes(refused[0].message, 'signed nobody up')
   assertEquals(operators, 1)
+})
+
+let developer = 'developer@example.com'
+let card = await identity(
+  new globalThis.Request('https://yaks.app/login', {
+    method: 'POST',
+    headers: { origin: 'https://yak.sh' },
+    body: new URLSearchParams({ address: developer }),
+  }),
+  env,
+)
+let codeCard = await card.text()
+assertEquals(card.status, 200)
+let devLetter = `sent-${sent}`
+assertEquals(
+  letters.at(-1)?.to,
+  developer,
+  codeCard.match(/never left: [^<]*/)?.[0],
+)
+
+let fromLetter = async (address: string, reply?: string) => {
+  await arrived(await reading(letter(address, { reply }), env), env)
+  await drained()
+  let person = (await dir.personAt(address))!
+  let [row] = await meta(env).query(
+    line`.entity.eid=${person}&.person&?signup_source`,
+  )
+  return { person, source: row.signup_source, prompt: asked.at(-1)! }
+}
+let wrongRecipient = await fromLetter('different@example.com', devLetter)
+let direct = await fromLetter('unthreaded@example.com')
+let followed = await fromLetter(developer, devLetter)
+let repeated = await fromLetter(developer, devLetter)
+
+test('a verified reply carries the yak.sh source and opens developer guidance for the first answer', async () => {
+  assertEquals(followed.source, { source: 'yak.sh' })
+  let first = followed.prompt.items.at(-1)
+  assertMatch(
+    first?.kind == 'user' ? first.text : '',
+    /Signed up from yak\.sh\. .*By email, signing up/,
+  )
+  assertMatch(
+    JSON.stringify(followed.prompt.turnContext),
+    /Install yak.+deno run -A jsr:@yaks\/cli\/install.+yak auth yaks\.app.+connector.+first app/,
+  )
+  assertEquals((await dir.referral(followed.person))?.inviter, jeff)
+  let next = repeated.prompt.items.at(-1)
+  assertMatch(next?.kind == 'user' ? next.text : '', /By email \(letter /)
+  assertEquals(
+    next?.kind == 'user' && next.text.includes('Signed up from yak.sh'),
+    false,
+  )
+})
+
+test('a different recipient or a standalone letter cannot inherit the yak.sh source', () => {
+  assertEquals([wrongRecipient.source, direct.source], [undefined, undefined])
 })
 
 // A stranger signs up by texting the platform's number, once that is switched

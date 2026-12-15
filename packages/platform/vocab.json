@@ -1218,6 +1218,14 @@
           "stamped": true,
           "description": "who asked: a mac of the network the request came from (signin.ts `visitor`), so codes and texts per visitor are counted by the hour (signin.ts `asked`, `mayText`)"
         },
+        "letter": {
+          "$id": "urn:uuid:0524971b-6b45-45cf-86f3-26f82df524a0",
+          "type": "string",
+          "ref": "mail",
+          "death": "keep",
+          "stamped": true,
+          "description": "The sign-in letter carrying the verified signup source."
+        },
         "code": {
           "$id": "urn:uuid:2413ac83-75f9-42db-accb-c40ef6bfa5a0",
           "type": "string",

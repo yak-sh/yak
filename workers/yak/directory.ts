@@ -714,6 +714,7 @@ export type Row = MeteredRow & {
     assistant?: string
     inviter?: Id | null
   }
+  signup_source?: { source: string }
   visitor_build?: { at?: string }
   // An outreach trial (outreach.ts) and the letters it wrote.
   outreach_trial?: { changelog?: string; provider?: string; model?: string }

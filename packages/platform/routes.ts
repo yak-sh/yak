@@ -1333,7 +1333,8 @@ export let QUERY_PASS = 'x-yak-query-pass'
 // The pages of ours at other addresses that ask the sign-in door for a code
 // (D-138669): yak.sh's "Get set up on yaks.app" section posts the address
 // typed there, and gets the letter any sign-in gets (signin.ts `codeLetter`).
-export let ASKERS = ['yak.sh']
+export const YAK_SH = 'yak.sh'
+export let ASKERS = [YAK_SH]
 
 // Whether a request's `Origin` is one of {@link ASKERS}.
 let asker = (origin: string | null): boolean => {

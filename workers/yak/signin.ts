@@ -93,6 +93,7 @@ export type Signin = {
     person?: string
     space?: string
     browser?: string
+    letter?: string
     code: string
     expires: string
     tries: number
@@ -319,24 +320,25 @@ export let asked = (
  *   signin: { email: 'a@b.c', code, tries,
  *     expires: new Date(now + 60_000).toISOString() },
  * })
- * assertEquals(guessed([row('a', 'right')], 'right', now), [
+ * assertEquals(guessed([row('a', 'right')], 'right', now).writes, [
  *   { entity: { eid: 'a' }, tombstone: {} },
  * ])
- * let [wrong] = guessed([row('a', 'right')], 'wrong', now)
+ * let [wrong] = guessed([row('a', 'right')], 'wrong', now).writes
  * assertEquals(wrong.signin, { tries: 1 })
- * assertEquals(guessed([row('a', 'right', TRIES)], 'right', now), [])
+ * assertEquals(guessed([row('a', 'right', TRIES)], 'right', now).writes, [])
  * ```
  */
-export let guessed = (rows: Signin[], want: string, now: number): Bundle[] => {
+export let guessed = (rows: Signin[], want: string, now: number) => {
   let live = rows.filter((r) => open(r, now))
-  if (live.some((r) => r.signin.code == want)) {
-    return rows.map((r) => bury(r.entity.eid))
-  }
-  return live.map((r) => ({
-    entity: { eid: r.entity.eid },
-    signin: { tries: (r.signin.tries ?? 0) + 1 },
-    $was: { signin: { tries: counted(r.signin.tries) } },
-  }))
+  let matches = live.filter((r) => r.signin.code == want)
+  let writes: Bundle[] = matches.length
+    ? rows.map((r) => bury(r.entity.eid))
+    : live.map((r) => ({
+      entity: { eid: r.entity.eid },
+      signin: { tries: (r.signin.tries ?? 0) + 1 },
+      $was: { signin: { tries: counted(r.signin.tries) } },
+    }))
+  return { writes, matches }
 }
 
 /** A typed code that matched none of an address's open codes, kept for the
@@ -501,7 +503,7 @@ export let lodge = async (
   address: string,
   ask: Ask,
   from = '',
-  scope?: SigninScope,
+  scope?: SigninScope & { letter?: string },
   letters: Bundle[] = [],
 ): Promise<string | null> => {
   let code = {

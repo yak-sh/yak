@@ -45,6 +45,8 @@ import { chatPath, dashboardPath, managePath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { settingsEid as spaceEid } from '@yaks/platform/space-pages'
 import { type Agent, AGENTS, agentsOf } from '@yaks/platform/agents'
+import { meta as directoryMeta } from './speaks.ts'
+import { line } from '@yaks/query'
 
 // Styling and attribute order do not change the sign-in form's contract.
 let emailCard = async (r: Response) => {
@@ -86,6 +88,70 @@ let form = async (
   }
   return res
 }
+
+let signupProof = async () => {
+  let env!: import('./env.ts').Env
+  let k = await fresh({}, (e) => {
+    env = e
+  })
+  let ask = async (email: string, yakSh = true) => {
+    let r = await k.at('yaks.app', '/login', {
+      method: 'POST',
+      headers: yakSh
+        ? { origin: 'https://yak.sh', 'sec-fetch-site': 'cross-site' }
+        : { referer: 'https://yak.sh/', origin: 'https://yaks.app' },
+      body: new URLSearchParams({ address: email, source: 'yak.sh' }),
+    })
+    equal(r.status, 200)
+    if (yakSh) equal(r.headers.get('access-control-allow-origin'), '*')
+    await r.text()
+    let cookie = r.headers.getSetCookie().find((c) =>
+      c.startsWith(`${COOKIE}=`)
+    )?.split(';')[0]
+    return {
+      body: (await letter(k, email, 'sign in with one click')).body,
+      cookie,
+    }
+  }
+  let proof = async (email: string, byLink: boolean, yakSh = true) => {
+    let { body, cookie } = await ask(email, yakSh)
+    let fields: Record<string, string> = byLink
+      ? {
+        t: new URL(/https:\/\/\S+\/login\/link\?t=\S+/.exec(body)![0])
+          .searchParams.get('t')!,
+      }
+      : { email, code: /Your sign-in code is (\d{6})/.exec(body)![1] }
+    let r = await form(
+      k,
+      byLink ? '/login/link' : '/login/code',
+      fields,
+      byLink ? undefined : cookie,
+    )
+    equal(r.status, 303)
+    ok(r.headers.get('set-cookie')?.startsWith(`${COOKIE}=`))
+    await r.body?.cancel()
+    let person = (await k.dir.personAt(email))!
+    let [row] = await directoryMeta(env).query(
+      line`.entity.eid=${person}&.person&?signup_source`,
+    )
+    return row.signup_source
+  }
+  return { proof }
+}
+
+let signup = await signupProof()
+let typedSource = await signup.proof('yak-typed@example.com', false)
+let linkSource = await signup.proof('yak-link@example.com', true)
+let referrerOnly = await signup.proof('yak-referrer@example.com', false, false)
+let returningSource = await signup.proof('yak-referrer@example.com', true)
+
+test('the typed code and link keep the source of the verified yak.sh letter', () => {
+  equal([typedSource, linkSource], [{ source: 'yak.sh' }, { source: 'yak.sh' }])
+})
+
+test('a referrer and form field cannot set the signup source, and a returning sign-in cannot add it', () => {
+  equal([referrerOnly, returningSource], [undefined, undefined])
+})
 
 // The agent case owns real OAuth grants seeded before timing reads and revocation.
 let agentGrants = await (async () => {

@@ -190,6 +190,7 @@ import {
   type Failed,
 } from './signin-pages.ts'
 import {
+  askable,
   chatPath,
   dashboardPath,
   hostOf,
@@ -203,6 +204,7 @@ import {
   PASSKEY_ADD_OPTIONS,
   PASSKEY_OPTIONS,
   PASSKEY_REMOVE,
+  YAK_SH,
 } from '@yaks/platform/routes'
 import * as passkeys from '@yaks/platform/passkeys'
 import { woken } from './build-door.ts'
@@ -958,8 +960,17 @@ let send = async (
       )
     )
     let browser = (await session)?.via
+    let letter = letters.find((b) => b.deliver)
+    let source = req.headers.get('origin')
+    if (
+      letter && source == `https://${YAK_SH}` &&
+      askable(req.method, new URL(req.url).pathname, source)
+    ) {
+      letter.signup_source = { source: YAK_SH }
+    }
     kept = !!await lodge(meta(env), secret(env), address, ask, o.from, {
       browser,
+      ...letter?.signup_source ? { letter: letter.entity.eid } : {},
     }, letters)
     if (!kept) return null
     step(env, 'code_sent', req, { who: address })
@@ -971,11 +982,10 @@ let send = async (
       })
       return null
     }
-    let letter = letters.find((b) => b.deliver)!.entity.eid
     // The directory's pool sends it as the write commits; its bounce is read
     // back for a few seconds, which a letter that left or bounced has always
     // had. The pool reported a bounce that was not the address's own.
-    let bounced = await bounce(meta(env), letter, env.CLOCK)
+    let bounced = await bounce(meta(env), letter!.entity.eid, env.CLOCK)
     return bounced && {
       why: bounced.refused ? NO_MAILBOX : bounced.reason,
       told: !bounced.refused,
@@ -1010,6 +1020,7 @@ export let joined = async (
   email: string,
   name?: string,
   said = '',
+  sourceOfReply?: () => Promise<string | undefined>,
 ) => {
   let back = await met(env, email)
   let person = await personOf(
@@ -1021,10 +1032,12 @@ export let joined = async (
   await invitedBy(env, person, wordsBy(said))
   // Somebody with a space of their own is writing in, not signing up.
   if (!back) {
-    await arrivedBy(env, person, 'email')
+    await arrivedBy(env, person, 'email', undefined, {
+      source: await sourceOfReply?.(),
+    })
     await heardJoin(env, person)
   }
-  return { person, space: await settle(env, person) }
+  return { person, space: await settle(env, person), signup: !back }
 }
 
 // Where a sign-up came from (arrivals.ts `welcomed`): a report rather than a
@@ -1034,9 +1047,14 @@ let arrivedBy = (
   person: string,
   door: Door,
   req?: Request,
-  more?: Parameters<typeof arrivedOf>[2],
+  more?: Parameters<typeof arrivedOf>[2] & { source?: string },
 ) =>
-  welcomed(env, person, arrivedOf(req ? arrival(req) : null, door, more))
+  welcomed(
+    env,
+    person,
+    arrivedOf(req ? arrival(req) : null, door, more),
+    more?.source,
+  )
     .then(() => {}, (e) => caught(e, { request: 'arrived' }))
 
 /**

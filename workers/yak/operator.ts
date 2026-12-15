@@ -16,7 +16,7 @@ import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
 import { RECALL_SOURCE } from '@yaks/platform/operator-recall'
 import { recallParts } from '@yaks/memory/earlier'
 import { type Host, mailFrom, url as hostUrl } from '@yaks/platform/host'
-import { chatPath } from '@yaks/platform/routes'
+import { chatPath, YAK_SH } from '@yaks/platform/routes'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { planned, share } from '@yaks/platform/standing'
@@ -4326,6 +4326,21 @@ export let operating = (
     return selected
   }
 
+  let signupFrom = async (session: string, held: Asker, space: Space) => {
+    let [earlier] = await g.read(
+      q`.entry.session=${session} .created.by=${held.person} .intake !system !notice !heard .limit=1 .fields=entity.eid`,
+    )
+    if (earlier) return
+    let [row] = await meta(env).query(
+      q`.entity.eid=${held.person} .person .signup_source.source=${YAK_SH}`,
+    )
+    if (!row) return
+    let seats = await dir().seats(held.person, 'owner')
+    if (seats.some((seat) => seat.own && seat.space.eid == space.eid)) {
+      return YAK_SH
+    }
+  }
+
   // Where words for a person go, ready for the session bus to take them in
   // (@yaks/session `take`): their one conversation, begun where it has not
   // been, or the one a sign-up by text has; the model chosen for them; and
@@ -4366,6 +4381,12 @@ export let operating = (
         let channel = words.channel?.name
         let theirs = words.by == held.person && !o.signup && !words.system &&
           !UNASKED.has(channel ?? '')
+        let signup = theirs && !words.with?.heard && !o.resume
+          ? signupFrom(session, held, space).catch((error) => {
+            caught(error, { request: 'operator signup source' })
+            return undefined
+          })
+          : undefined
         let { embed, share } = theirs || o.signup
           ? textEmbedding(space, said)
           : { embed: null, share: sharingText(said) }
@@ -4387,14 +4408,14 @@ export let operating = (
             )
             : none,
           theirs || o.signup
-            ? prepared.then(() =>
-              readsBeside(session, said, space, !!o.signup, embed)
+            ? Promise.all([prepared, signup]).then(([, source]) =>
+              readsBeside(session, said, space, !!o.signup || !!source, embed)
             )
               .then((b) => reached('admit_reads', b))
             : none,
         ]).then((n) => n.flat())
         notes.catch(() => {})
-        let [selected, carried, inherited = []] = await Promise.all([
+        let [selected, carried, inherited = [], source] = await Promise.all([
           using,
           carrying(
             session,
@@ -4410,10 +4431,17 @@ export let operating = (
             !o.signup && !o.resume,
           ).then((b) => reached('admit_carried', b)),
           more,
+          signup,
         ])
+        let framed = source
+          ? channelOf(
+            channel ?? 'chat',
+            `Signed up from ${source}. ${words.channel?.framing ?? ''}`,
+          )
+          : words.channel
         let taking = take(
           g,
-          { ...words, using: selected },
+          { ...words, channel: framed, using: selected },
           [carried, ...inherited],
           { trusted: true },
         )

@@ -15,6 +15,7 @@
 //                (identity.ts `joined`, `textedIn`), with no browser to say
 //                more
 import type { Bundle } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
 import { and, eq, every, list, stringify } from '@yaks/query'
 import { line } from '@yaks/query'
 import type { Arrived } from './arrival.ts'
@@ -30,11 +31,31 @@ type Env = { STORE: Namespace }
 
 /** Keep where `person` came from, unless something already says: a person
  * arrives once, by the first door they came in by. */
-export let welcomed = async (env: Env, person: string, arrived: Arrived) => {
+export let welcomed = async (
+  env: Env,
+  person: string,
+  arrived: Arrived,
+  source?: string,
+) => {
   let store = meta(env)
-  let [row] = await store.query(line`.entity.eid=${person}&.person&?arrived`)
+  let [row] = await store.query(
+    line`.entity.eid=${person}&.person&?arrived&?signed_in`,
+  )
   if (!row || row.arrived) return
-  await store.apply([{ entity: { eid: person }, arrived } as Bundle], KERNEL)
+  try {
+    await store.apply([{
+      entity: { eid: person },
+      arrived,
+      ...source && !row.signed_in
+        ? {
+          signup_source: { source },
+          $was: { arrived: { at: null }, signed_in: { at: null } },
+        }
+        : {},
+    } as Bundle], KERNEL)
+  } catch (error) {
+    if (!(error instanceof Stale)) throw error
+  }
 }
 
 /** One person who signed up, where they came from, and who they are: their

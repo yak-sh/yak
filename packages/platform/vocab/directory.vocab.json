@@ -2149,6 +2149,20 @@
         }
       }
     },
+    "signup_source": {
+      "$id": "urn:uuid:9f3caa30-b029-4767-b203-655258ea7164",
+      "component": true,
+      "type": "object",
+      "description": "The site that requested a sign-in letter, kept on the letter and recorded on the person when that letter signs them up.",
+      "properties": {
+        "source": {
+          "$id": "urn:uuid:f964af4c-64c2-4bf0-9faa-e97c865d8066",
+          "type": "string",
+          "stamped": true,
+          "description": "The site whose approved sign-in door requested the letter."
+        }
+      }
+    },
     "arrived": {
       "$id": "urn:uuid:9bd90cf9-8dc8-44f4-a12d-4bfdbeff0d2a",
       "description": "Where a person came from when they signed up: the door, and the page, campaign, app, assistant or inviter that brought them. Written once, by the kernel, the first time they come in by any door, and never moved after. Somebody invited by another's code is that `referral`'s to say.",

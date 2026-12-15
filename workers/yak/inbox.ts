@@ -57,7 +57,7 @@ import type { Incoming } from '@yaks/host/senders'
 import { link } from '@yaks/edge'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { and, eq, every, list, stringify } from '@yaks/query'
+import { and, eq, every, line, list, stringify } from '@yaks/query'
 import { author, inbound, messageId, own } from '@yaks/mail'
 import { automated } from '@yaks/mail/answers'
 import { writes } from '@yaks/member'
@@ -350,13 +350,13 @@ let signingUp = async (
       } instead.`,
     )
   }
-  let { joined, met } = await import('./identity.ts')
-  let back = await met(env, from)
-  let { person, space } = await joined(
+  let { joined } = await import('./identity.ts')
+  let { person, space, signup } = await joined(
     env,
     from,
     mail.name?.trim(),
     `${mail.headers.get('subject') ?? ''}\n${spoken(mail)}`,
+    () => signupReply(mail, env, from),
   )
   return await asked(
     mail,
@@ -365,7 +365,7 @@ let signingUp = async (
     '/operator/receive',
     { 'x-yak-person': person },
     { verified: true },
-    back ? {} : { signup: true },
+    { signup },
   )
 }
 
@@ -438,6 +438,22 @@ let threadOf = (m: Incoming) =>
     ...(m.headers.get('in-reply-to') ?? '').split(/\s+/),
     ...(m.headers.get('references') ?? '').split(/\s+/).reverse(),
   ].map((id) => id.replace(/[<>]/g, '').trim()).filter(Boolean)
+
+// Only a vouched reply from the recipient of this sign-in letter can carry
+// its source. The existing Message-ID keeps replies valid after code expiry.
+let signupReply = async (mail: Incoming, env: Env, from: string) => {
+  let [id] = threadOf(mail)
+  if (!id) return
+  try {
+    let [letter] = await meta(env).query(
+      line`.mail.message_id=${id}&.mail.to=${from}&.delivered&.signup_source`,
+    ) as { signup_source?: { source: string } }[]
+    return letter?.signup_source?.source
+  } catch (error) {
+    let { caught } = await import('@yaks/workerd/defects')
+    caught(error, { request: 'signup reply source' })
+  }
+}
 
 // A reply to a letter the Operator wrote for a person (operator-channels.ts
 // `mailSend`), authenticated as the address it went to: the kernel brings it
