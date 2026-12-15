@@ -122,8 +122,7 @@ export type Answered = { answer: unknown; statements: number; rows: number }
 /** What a run needs of its host: the compiler, the branch the tests write
  * on, and the Worker each file runs in. */
 export type Doors = {
-  /** The suite's module compiled from `ENTRY`; a refusal of the app's own
-   * code is every file's failure. */
+  /** The suite's module compiled from `ENTRY`. */
   compile(entry: string): Promise<string>
   /** A branch of the app's store, a call to it and the way to drop it,
    * already warm: the work of its first read is no test's. */
@@ -168,12 +167,21 @@ let REFUSED = 'A test store call takes a query or bundles'
 export let runSuite = async (suite: string[], doors: Doors): Promise<Run> => {
   let compiled = doors.compile(testEntry(suite))
   let branched = suite.map(() => doors.branch())
-  // None waits on another; whichever fails first answers.
-  compiled.catch(() => {})
+  // Branches start alongside compilation and may fail before it finishes.
   for (let branch of branched) branch.catch(() => {})
   let statements = 0, rows = 0
   let each: Record<string, number> = {}
-  let results: TestResult[][] = []
+  let summary = (tests: TestResult[]) => {
+    let failed = tests.filter((test) => test.error).length
+    return {
+      tests,
+      passed: tests.length - failed,
+      failed,
+      statements,
+      rows,
+      each,
+    }
+  }
   let bridgeOf = (
     path: string,
     store: Awaited<ReturnType<Doors['branch']>>,
@@ -191,24 +199,26 @@ export let runSuite = async (suite: string[], doors: Doors): Promise<Run> => {
     },
   })
   try {
-    let code = await compiled.then(
-      (code) => ({ code }),
-      (error) => {
-        if (doors.fatal(error)) throw error
-        return { error }
-      },
-    )
-    results = await Promise.all(suite.map(async (path, i) => {
-      if ('error' in code) {
-        return [{ path, name: path, error: message(code.error) }]
-      }
+    let code: string
+    try {
+      code = await compiled
+    } catch (error) {
+      if (doors.fatal(error)) throw error
+      // Compilation belongs to the whole suite. No file ran or failed on its own.
+      return summary([{
+        path: ENTRY,
+        name: 'Tests could not compile',
+        error: message(error).replaceAll(ENTRY, 'The test suite'),
+      }])
+    }
+    let results = await Promise.all(suite.map(async (path, i) => {
       let store = await branched[i]
       doors.doing?.(path)
       try {
         return JSON.parse(
           await doors.run({
             'script.js': testProgram(path, 'tests.js'),
-            'tests.js': code.code,
+            'tests.js': code,
           }, bridgeOf(path, store)),
         ) as TestResult[]
       } catch (error) {
@@ -216,21 +226,12 @@ export let runSuite = async (suite: string[], doors: Doors): Promise<Run> => {
         return [{ path, name: path, error: message(error) }]
       }
     }))
+    return summary(results.flat())
   } finally {
     await Promise.all(branched.map(async (branched) => {
       let branch = await branched.catch(() => undefined)
       if (branch) await branch.drop()
     }))
-  }
-  let tests = results.flat()
-  let failed = tests.filter((test) => test.error).length
-  return {
-    tests,
-    passed: tests.length - failed,
-    failed,
-    statements,
-    rows,
-    each,
   }
 }
 
@@ -290,23 +291,30 @@ export let passing = (run: Pick<Run, 'tests' | 'each'>) =>
     }),
   )
 
+let label = ({ path, name }: TestResult) =>
+  path == ENTRY ? name : path == name ? path : testKey(path, name)
+
+let detail = (test: TestResult) =>
+  test.path == ENTRY
+    ? `${test.name}.\n${test.error}`
+    : test.error
+    ? `Fail ${label(test)}\n${test.error}`
+    : `Pass ${label(test)}`
+
 /** A run said for the agent that asked for it, a line a test. */
 export let ranSaid = ({ tests, passed, failed }: Run): string =>
   [
     `${passed} passed, ${failed} failed.`,
-    ...tests.map(({ path, name, error }) =>
-      error ? `Fail ${path} / ${name}\n${error}` : `Pass ${path} / ${name}`
-    ),
+    ...tests.map(detail),
   ].join('\n')
 
-/** The tests that failed, by name, as an app error says them. */
+/** One cause for the Operator. The tracker keeps the full run in the stack. */
 export let failedSaid = ({ tests, failed }: Pick<Run, 'tests' | 'failed'>) => {
-  let failedTests = tests.filter((test) => test.error)
-  return `${failed} of ${tests.length} tests failed: ${
-    failedTests.map((test) => testKey(test.path, test.name)).join(', ')
-  }` + failedTests.map(({ path, name, error }) =>
-    `\nFail ${testKey(path, name)}\n${error}`
-  ).join('')
+  let first = tests.find((test) => test.error)
+  if (!first) return ''
+  let count = failed > 1 ? `${failed} tests failed. First failure: ` : ''
+  let line = (count + label(first) + ': ' + first.error).split('\n', 1)[0]
+  return line.length > 240 ? line.slice(0, 239) + '…' : line
 }
 
 /** The refusal of a release whose tests gate it and failed. */
@@ -333,6 +341,4 @@ export let landedSaid = (
   `\ntests: ${run.passed} passed, ${run.failed} failed in ${run.ms} ms ` +
   `(${run.statements} SQL statements)` +
   (skipped ? ', not waited on (skip_gate)' : '') +
-  run.tests.filter((t) => t.error).map(({ path, name, error }) =>
-    `\nFail ${path} / ${name}\n${error}`
-  ).join('')
+  run.tests.filter((t) => t.error).map((t) => `\n${detail(t)}`).join('')

@@ -143,8 +143,9 @@ export let compiledName = (entry: string): string =>
   entry.replace(/\.(?:ts|tsx|jsx|mts|cts|cjs)$/, '.js')
 
 /** The specifiers still imported by a compiled module. */
-let imports = (code: string) =>
-  parse(code)[0].map((i) => i.n).filter((n): n is string => !!n)
+let imports = (code: string) => [
+  ...new Set(parse(code)[0].flatMap((i) => i.n ? [i.n] : [])),
+]
 
 // A package the lock can be read from: its own package.json's dependencies.
 let needs = (fs: npm.Files) => (name: string) => {
@@ -237,7 +238,7 @@ let unlinked = (ask: Ask, main: string, catalog: Catalog) => (spec: string) => {
     )
     return hit
       ? `imports ${spec}. Add "${name}": "platform" to package.json dependencies and keep the @yaks/ import. A page's import map only applies to page scripts.`
-      : `imports ${spec}, which is unavailable to apps. Use an @yaks/ module exposed to apps or replace this import. A page's import map only applies to page scripts.`
+      : `imports ${spec}, which is unavailable to apps. Replace this import.`
   }
   if (name) {
     return `imports ${spec}, which is not installed: name ${name} in ` +
