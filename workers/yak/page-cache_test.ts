@@ -9,11 +9,12 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import type { Env } from './env.ts'
 import { owed } from './facets/pages-graph.ts'
-import { asked, keep, unkept } from './page-cache.ts'
+import { asked, data, keep, unkept } from './page-cache.ts'
 import { keepable, kept, passed, visitor } from '@yaks/platform/kept'
 import { clock } from './timing.ts'
 import { within } from '@yaks/workerd/defects'
 import { WAKE } from '@yaks/platform/door'
+import { seal, sign } from '@yaks/platform/token'
 import { dataset } from './testing.ts'
 
 let space = { eid: 's', slug: 'ada', store: 'ada.5e1f00' }
@@ -69,6 +70,67 @@ let gateway = (origin: (visitor: Request) => Response, counting = false) => {
     ) => asked(new Request(url, init), env, clock(), session),
   }
 }
+
+test('a stalled public identity fill lets the gateway serve the browser directly', async () => {
+  let time = testClock()
+  let asked = Promise.withResolvers<Request>()
+  let fill = Promise.withResolvers<Response>()
+  let calls = 0
+  let env = {
+    CLOCK: time,
+    SESSION_SECRET: 'public reads test',
+    SITE: {
+      fetch: (req: Request) => {
+        calls++
+        asked.resolve(req)
+        return fill.promise
+      },
+    },
+  } as unknown as Env
+  let via = crypto.randomUUID(), exp = Math.floor(Date.now() / 1000) + 60
+  let read = (token: string, draw: (req: Request) => Promise<Response>) =>
+    data(
+      new Request('https://ada.yaks.app/cookbook/api/me', {
+        headers: { cookie: `yak_session=${token}` },
+      }),
+      env,
+      clock(),
+      draw,
+    )
+  let browser = await seal('browser', { via, exp }, env.SESSION_SECRET!)
+  let direct = 0
+  let first = read(browser, (req) => {
+    direct++
+    assertEquals(req.headers.get('cookie'), `yak_session=${browser}`)
+    return Promise.resolve(Response.json({ person: null }))
+  })
+  try {
+    let siteRequest = await Promise.race([
+      asked.promise,
+      first.then(() => null),
+    ])
+    assert(siteRequest)
+    assertEquals(siteRequest.headers.get('cookie'), null)
+    assertEquals(direct, 0)
+    await time.advance(2_000)
+    assertEquals(direct, 1)
+    assertEquals(await (await first).json(), { person: null })
+  } finally {
+    fill.resolve(passed())
+    await first
+  }
+  let person = crypto.randomUUID()
+  let signed = await sign(
+    { person, space: null, via, exp },
+    env.SESSION_SECRET!,
+  )
+  let answer = await read(
+    signed,
+    () => Promise.resolve(Response.json({ person })),
+  )
+  assertEquals(await answer.json(), { person })
+  assertEquals(calls, 1)
+})
 
 test('an open app is kept as a public one is', () => {
   for (let access of ['public', 'open'] as const) {

@@ -2911,11 +2911,10 @@ let appFetch = (
     let res = await browsing(
       req,
       env,
-      async (r) =>
-        (!siteChecked && dataAtEdge(r, path)
-          ? await edgeData(r, env, c)
-          : null) ??
-          await answer(r, c, req, siteChecked),
+      (r) =>
+        siteChecked
+          ? answer(r, c, req, true)
+          : edgeData(r, env, c, (r) => answer(r, c, req, false)),
       remember,
     )
     return timed(

@@ -51,7 +51,8 @@ import { scheduleUse, wake } from './used.ts'
 import { seen, viewed } from './views.ts'
 import { browserOf } from './session.ts'
 import { possiblePerson } from './directory-copy.ts'
-import { caught } from '@yaks/workerd/defects'
+import { background, caught } from '@yaks/workerd/defects'
+import { readWithFallback } from '@yaks/workerd/fetch'
 import { FRONT_VIEW, isView } from './view-point.ts'
 
 /** What a page of an app owes as the gateway answers it: its count
@@ -167,31 +168,52 @@ export let asked = (
     )
     : Promise.resolve(null)
 
-/** A first visit still gets its usual browser seal from the gateway. The
- * public read can come from Site while the gateway issues that seal. */
-export let data = async (req: Request, env: Env, c: Clock) => {
+// A cold Site fill can wait on a directory that has stopped answering.
+// The gateway's own directory route can answer from its serving copy.
+let DATA_STALL = 2_000
+
+/** Give Site a head start on public data while the gateway issues the
+ * browser seal. A held fill cannot keep the gateway from serving the read. */
+export let data = async (
+  req: Request,
+  env: Env,
+  c: Clock,
+  draw: (req: Request) => Promise<Response>,
+): Promise<Response> => {
   let host = hostOf(req, env), path = new URL(req.url).pathname
+  let site = env.SITE
   if (
-    !env.SITE || !env.SESSION_SECRET || host == apex(env) ||
+    !site || !env.SESSION_SECRET || host == apex(env) ||
     platform(host, path, env) || spaceDoor(path) || !dataAtEdge(req, path) ||
     possiblePerson(req)
-  ) return null
+  ) return await draw(req)
   let browser = await browserOf(req, env.SESSION_SECRET, env)
-  if (!browser) return null
-  return await askedOf(
-    req,
-    env.SITE,
-    host,
-    req.headers.get(MOUNT),
-    c,
-    (_res, at) => {
-      if (publicRead(path) == 'query') scheduleUse(env, at.app)
-    },
-    null,
-    undefined,
-    { browser: { via: browser.via, apex: apex(env) } },
-  ).catch((error) => {
-    caught(error, { request: 'Site public read', path })
-    return null
-  })
+  if (!browser) return await draw(req)
+  let { response } = await readWithFallback(
+    (signal) =>
+      askedOf(
+        req,
+        site,
+        host,
+        req.headers.get(MOUNT),
+        c,
+        (_res, at) => {
+          if (publicRead(path) == 'query') scheduleUse(env, at.app)
+        },
+        null,
+        signal,
+        { browser: { via: browser.via, apex: apex(env) } },
+      ).catch((error) => {
+        if (!signal.aborted) {
+          caught(error, { request: 'Site public read', path })
+        }
+        return null
+      }),
+    (signal) => draw(new Request(req, { signal })),
+    DATA_STALL,
+    req.signal,
+    background,
+    env.CLOCK,
+  )
+  return response
 }
