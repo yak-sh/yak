@@ -899,6 +899,7 @@ export let editOf = (space: Space, app: App, env: Host, who: Who) =>
 /** The address the edit mode uses for the Operator and its app chat panel. */
 export let cornerOf = (space: Space, app: App, env: Host, who: Who) => ({
   edit: editOf(space, app, env, who),
+  ...who.skin ? { skin: who.skin } : {},
 })
 
 /** What the corner of the app at `at` offers the person `req`'s session
@@ -915,7 +916,7 @@ export let cornerAt = async (
     } | null
   >,
 ) => {
-  let none = { edit: null }
+  let none = { edit: null, skin: undefined }
   let person = await sessionPerson(req, env)
   if (!person) return none
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
@@ -938,7 +939,7 @@ export let cornerAt = async (
     space.eid,
     dir,
   )
-  return cornerOf(space, app, env, who)
+  return cornerOf(space, app, env, { ...who, skin: page.skin })
 }
 
 /** Site shares a page drawn without a seat check among strangers. */
@@ -3344,6 +3345,9 @@ let appAccess = async (
     let changed = writeOwnerRefusal(req, who.person)
     if (changed) return changed
   }
+  if (person && who.person == person && routing.skin) {
+    who = { ...who, skin: routing.skin }
+  }
   if (path.startsWith('/api/') && !itsApp(who, app)) {
     if (person && who.person == person) who = { ...who, title: routing.title }
     let browsers = browserClaims(routing, person, who)
@@ -4029,6 +4033,7 @@ let served = async (
       env,
       at || '/',
       editor(env, {
+        skin: who.skin,
         app: app.title || app.slug,
         at,
         words: (await declarationOf(env, space, app)).vocab,

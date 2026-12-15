@@ -62,6 +62,7 @@ import {
   SIGNED_IN,
   signedInRows,
 } from '@yaks/platform/account-rows'
+import { skin } from '@yaks/platform/skins'
 import { invitation } from './referral.ts'
 import { passkeysOf } from '@yaks/platform/passkeys'
 import { friendList, friendsOf, messagesOf } from './friends.ts'
@@ -195,15 +196,17 @@ export let personRows = async (
   env: Env,
 ): Promise<Bundle[]> => {
   if (line == ACCOUNT) {
-    let [name, email, hidden] = await Promise.all([
+    let [name, email, hidden, panes] = await Promise.all([
       dir.nameAt(person),
       dir.emailAt(person),
       dir.presenceHidden(person),
+      dir.panes(person),
     ])
     return [accountRow(person, {
       name: name ?? '',
       email: email ?? '',
       hidden,
+      skin: skin(panes.skin),
     })]
   }
   if (line == SIGNED_IN) {

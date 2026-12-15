@@ -6,12 +6,8 @@
 import {
   appGuide,
   buttonStylesheet,
-  clover,
-  cloverSkin,
   type Composition,
   kit as parts,
-  linen,
-  pencil,
   sheets,
   stylesheet,
 } from '@yaks/ui'
@@ -30,10 +26,8 @@ import {
   UI as GUIDE,
 } from './ui-guide.ts'
 import type { Asset } from '@yaks/web/assets'
-import { kitAssets } from '@yaks/platform/skin-assets'
-
-/** The kit's sheet among the sources. */
-export let UI = '_ui.css'
+import { kitSheet, SKINS as choices } from '@yaks/platform/skins'
+import { kitAssets, productSkin } from '@yaks/platform/skin-assets'
 
 /** The kit's parts yaks.app's pages wear, in the order their sheets go,
  * which settles a tie, the order controls.css had them in: rows before the
@@ -115,8 +109,7 @@ export let WORN = [
 /** What yaks.app wears of the kit. */
 export let worn: Composition = {
   kits: { base: Object.fromEntries(WORN.map((name) => [name, parts[name]])) },
-  theme: clover,
-  skin: cloverSkin,
+  ...productSkin(),
 }
 
 /** The site's kit stylesheets, by part. */
@@ -168,7 +161,16 @@ export let kit = async (): Promise<Asset[]> => {
       body: () => `@layer tokens, base, components, sections;\n${css}\n`,
     }
   }
-  let home = await sheets({ ...worn, theme: linen, skin: pencil })
+  let variants = await Promise.all(
+    choices.map(async ({ name }, i) =>
+      layered(
+        kitSheet(name),
+        i
+          ? await sheets({ kits: worn.kits, ...productSkin(name) })
+          : wornSheets,
+      )
+    ),
+  )
   let buttons = await buttonStylesheet()
   let appGuideSheet = filed(await stylesheet(appGuide))
   let guides = (await guide()).map(([name, sheet]) => {
@@ -184,8 +186,7 @@ export let kit = async (): Promise<Asset[]> => {
       name: '_tabs.css',
       file: new URL(import.meta.resolve('@yaks/ui/Tabs.css')),
     },
-    layered(UI, wornSheets),
-    layered('_ui-pencil.css', home),
+    ...variants,
     {
       name: APP_SHELL_CSS.slice(1),
       file: new URL(import.meta.resolve('@yaks/ui/AppShell.css')),

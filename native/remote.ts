@@ -6,7 +6,7 @@ import * as preact from 'preact'
 import * as hooks from 'preact/hooks'
 import * as react from 'preact/compat'
 import * as jsx from 'preact/jsx-runtime'
-import * as ui from '@yaks/ui'
+import * as ui from '@yaks/ui/parts'
 import type { Carried } from '@yaks/native/remote'
 
 export let carried: Carried = {
@@ -15,4 +15,5 @@ export let carried: Carried = {
   react,
   'react/jsx-runtime': jsx,
   '@yaks/ui': ui,
+  '@yaks/ui/parts': ui,
 }

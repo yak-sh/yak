@@ -9,7 +9,7 @@
     /* Paints of yaks.app's own pages: the person's bubble and the
        assistant's, and the ground of an embedded app's preview, which
        matches the app in either scheme. */
-    --mine: var(--bubble-fill, light-dark(#f8e0c8, #4e3b32)); /* blush; ember */
+    --mine: var(--bubble-fill);
     --theirs: light-dark(#e5eef5, #34404a); /* sky; dusk */
     --preview: #33493c; /* forest */
 

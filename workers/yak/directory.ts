@@ -794,6 +794,7 @@ export type Row = MeteredRow & {
   pool_pair?: { number: string; to: string; app: Id }
   sms_consent?: { person: Id; consent: string; at: string; space?: Id }
   operator_alerts?: { channel?: Alerting | null; declined?: string | null }
+  desk_skin?: { name?: string | null }
   desk_sidebar?: { collapsed?: boolean | null }
   desk_aside?: { shut?: boolean | null; width?: number | null }
   dismissed_suggestions?: { keys?: string[] | null }
@@ -3373,7 +3374,7 @@ export let directoryRows = (rows: {
             line`|(.invite.to.space.slug=${slug}&.invite.person=${person})`,
             line`|(.invite.to.app.space.space.slug=${slug}&.invite.person=${person})`,
             line`|(.browser.by=${person})`,
-            line`|(.entity.eid=${person}&?doc&?email)`,
+            line`|(.entity.eid=${person}&?doc&?email&?desk_skin)`,
           ],
           ...over
             ? [
@@ -3427,6 +3428,7 @@ export let directoryRows = (rows: {
       let said: Page & {
         browsers?: string[]
         title?: string | null
+        skin?: string
         releaseViews?: NonNullable<Row['release_view']>[]
       } = page
       if (views) {
@@ -3445,6 +3447,7 @@ export let directoryRows = (rows: {
         said = {
           ...said,
           title: callerName(caller),
+          ...caller?.desk_skin?.name ? { skin: caller.desk_skin.name } : {},
           browsers: rows.filter((row) =>
             row.browser?.by && idOf(row.browser.by) == person
           ).map((row) => instrumentEid(row.entity.eid)),
@@ -5354,6 +5357,7 @@ export let directoryRows = (rows: {
       let row = await one(line`.entity.eid=${person}`)
       let width = row?.desk_aside?.width
       return {
+        ...row?.desk_skin?.name ? { skin: row.desk_skin.name } : {},
         collapsed: !!row?.desk_sidebar?.collapsed,
         shut: !!row?.desk_aside?.shut,
         ...width ? { width } : {},

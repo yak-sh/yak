@@ -564,4 +564,4 @@ export let mount = (
   })
 }
 
-export { type Colors, look } from './look.ts'
+export { type Colors, drawing } from './look.ts'

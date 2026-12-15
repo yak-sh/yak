@@ -111,6 +111,7 @@ export let tasksPage = async (
       status: draft?.error ? 400 : 200,
       headers: PRIVATE,
       layout: FRAMED,
+      skin: beside?.panes?.skin,
     },
     deskFrame({
       sidebar: talkSide(env, space, who, beside!, {

@@ -3,7 +3,8 @@
   "version": "0.2.41",
   "type": "module",
   "exports": {
-    ".": "./mod.ts",
+    ".": "./index.ts",
+    "./paint": "./mod.ts",
     "./remote": "./remote.ts"
   },
   "license": "Apache-2.0",

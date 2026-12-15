@@ -7,29 +7,56 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react'
 import {
-  ImageBackground,
+  AppState,
+  Image,
   StyleSheet,
   Text as Label,
   type TextProps,
   useColorScheme,
+  View,
 } from 'react-native'
 import { useFonts } from 'expo-font'
 import { Nunito_400Regular } from '@expo-google-fonts/nunito/400Regular'
 import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold'
-import { type Colors, look, type Mounted } from '@yaks/native'
-import { clover, cloverLight, cloverSkin, kits } from '@yaks/ui'
+import NetInfo from '@react-native-community/netinfo'
+import { drawing, type Mounted } from '@yaks/native/paint'
+import { keptSkin, skinReader } from './skin.ts'
+import { APEX } from './yaks.ts'
 import { report } from './report.ts'
 
-let paint = (colors: Colors) => ({
-  colors,
-  drawing: look(colors, { kits, theme: clover, skin: cloverSkin }),
+// A first launch with no saved skin can still show the sign-in card and
+// errors while the network is away.
+let plain = (bg: string, text: string) => ({
+  colors: {
+    bg,
+    text,
+    heading: text,
+    muted: text,
+    dim: text,
+    literal: text,
+    link: text,
+    accent: text,
+    negative: text,
+    border: text,
+    border2: text,
+    surface: bg,
+    card: bg,
+  },
+  classes: {
+    'Button-go': { backgroundColor: text },
+    Field: { color: text, borderColor: text },
+  },
 })
-let light = paint(cloverLight), dark = paint(clover.colors)
+let light = plain('white', 'black')
+let dark = plain('black', 'white')
 let Palette = createContext({
-  ...light,
+  colors: light.colors,
+  drawing: drawing(light.colors, light.classes),
   font: undefined as string | undefined,
+  refresh: () => {},
 })
 
 export let Appearance = ({ children }: { children: ReactNode }) => {
@@ -41,19 +68,52 @@ export let Appearance = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (error) report(error)
   }, [error])
-  let value = useMemo(() => ({
-    ...scheme === 'dark' ? dark : light,
-    font: loaded ? 'Nunito' : undefined,
-  }), [scheme, loaded])
+  let [skin, wear] = useState(() => {
+    try {
+      return keptSkin(localStorage)
+    } catch (e) {
+      report(e)
+      return null
+    }
+  })
+  let refresh = useMemo(() => {
+    let check = skinReader(APEX, localStorage, wear)
+    return () => {
+      check().catch(report)
+    }
+  }, [])
+  useEffect(() => {
+    let state = AppState.addEventListener('change', (state) => {
+      if (state == 'active') refresh()
+    })
+    // Also called on subscription, including the first launch.
+    let off = NetInfo.addEventListener((n) => n.isConnected && refresh())
+    return () => {
+      state.remove()
+      off()
+    }
+  }, [refresh])
+  let value = useMemo(() => {
+    let { colors, classes } = scheme == 'dark'
+      ? skin?.dark ?? dark
+      : skin?.light ?? light
+    return {
+      colors,
+      drawing: drawing(colors, classes),
+      font: loaded ? 'Nunito' : undefined,
+      refresh,
+    }
+  }, [scheme, skin, loaded, refresh])
   return (
     <Palette.Provider value={value}>
-      <ImageBackground
-        source={require('../packages/ui/pencil/paper.webp')}
-        resizeMode='repeat'
-        style={{ flex: 1, backgroundColor: value.colors.bg }}
-      >
+      <View style={{ flex: 1, backgroundColor: value.colors.bg }}>
+        <Image
+          source={require('../packages/ui/pencil/paper.webp')}
+          resizeMode='repeat'
+          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
+        />
         {children}
-      </ImageBackground>
+      </View>
     </Palette.Provider>
   )
 }

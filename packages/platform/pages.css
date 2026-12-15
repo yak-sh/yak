@@ -1,8 +1,6 @@
 /* The kernel's own pages (pages.ts `shell`): the centred column a sign-in,
    a notice or a drop is drawn in, and the dashboard's frame. Everything a
-   page holds is a part of @yaks/ui's kit, drawn in Clover (_ui.css,
-   shown at /style-guide); this is only what no other page draws. */
-@import url('_ui.css');
+   page holds is a part of @yaks/ui's kit, drawn in the person's skin. */
 @import url('site.css');
 @import url('_connected-activity.css');
 

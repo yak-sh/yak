@@ -47,6 +47,7 @@ export type Who = {
   person: string | null
   /** Display name, when it arrived with this person’s routing snapshot. */
   title?: string | null
+  skin?: string
   /** Earlier guest instruments this person claimed, freshly read from the directory. */
   browsers?: string[]
   /** The writer credited for work authorized by this person. */

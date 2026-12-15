@@ -38,7 +38,7 @@ export * from './parts.ts'
 export { clover, cloverLight, cloverSkin } from './clover.ts'
 export { everforest } from './everforest.ts'
 export { gouache } from './gouache.ts'
-export { linen } from './linen.ts'
+export { linen, linenLight } from './linen.ts'
 export { rosepine } from './rosepine.ts'
 export {
   addresses,

@@ -7,16 +7,29 @@
  * @module
  */
 
-import { type Colors, type Composition, composition, native } from '@yaks/ui'
+import type { Colors, Native } from '@yaks/ui'
 import type { Look } from './mod.ts'
 
 export type { Colors }
 
-/** The native look over a theme's colours, of the parts in `at`'s kits as
- * its skin wears them, @yaks/ui's own composition by default. A
- * white-labelled app themes it with data: its colours, and the composition
- * it wears. */
-export let look = (c: Colors, at: Composition = composition): Look => ({
+/** Turn the chosen skin's colours and class entries into a look. The host
+ * needs no kit registry when those entries come over the wire. */
+export let drawing = (
+  c: Pick<
+    Colors,
+    | 'bg'
+    | 'heading'
+    | 'text'
+    | 'link'
+    | 'literal'
+    | 'muted'
+    | 'dim'
+    | 'accent'
+    | 'border'
+    | 'surface'
+  >,
+  classes: Native,
+): Look => ({
   tags: {
     root: { flex: 1, backgroundColor: c.bg },
     main: { padding: 16, gap: 16 },
@@ -77,5 +90,5 @@ export let look = (c: Colors, at: Composition = composition): Look => ({
       paddingHorizontal: 12,
     },
   },
-  classes: native({ ...at, theme: { ...at.theme, colors: c } }),
+  classes,
 })

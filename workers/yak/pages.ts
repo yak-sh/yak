@@ -37,7 +37,7 @@ import { Time } from '@yaks/ui/parts'
 // where they sign in. One shell, three sentences, and an optional card of
 // markup under them. Its parts are @yaks/ui's, drawn in Clover
 // (public/_ui.css), and the column and the dashboard's frame are
-// public/pages.css.
+// @yaks/platform's pages.css.
 // Errors are for the person's assistant to fix (D-32318 §Errors); the
 // dashboard marks the app they broke in and says what to ask it.
 //
@@ -84,6 +84,7 @@ import {
 
 import { versionOf } from '@yaks/platform/running'
 
+import { pageSheet, SKINS } from '@yaks/platform/skins'
 import { asset, links, preloads, styleHint } from './sheets.ts'
 import { FRAMED } from './frame.ts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
@@ -159,10 +160,12 @@ let documented = (
   layout = '',
   head = '',
   later?: Staging,
-  assets?: string,
-  preview?: Preview,
-  dates = true,
+  { assets, preview, dates = true, skin }: Pick<
+    Said,
+    'assets' | 'preview' | 'dates' | 'skin'
+  > = {},
 ) => {
+  let sheet = pageSheet(skin)
   let main = filled(drawn)
   let file = (name: string) => asset(env, name, undefined, assets)
   // The page's module scripts, whose chunks it preloads.
@@ -192,7 +195,12 @@ ${importMap(file)}${
 <title>${preview ? esc(preview.title) : `${title} · yaks.app`}</title>
 ${previewTags(env, preview ?? { title: `${unesc(title)} · yaks.app` })}
 ${
-    links(env, 'pages.css', {
+    links(env, sheet, {
+      skins: framed
+        ? Object.fromEntries(
+          SKINS.map(({ name }) => [name, file(pageSheet(name))]),
+        )
+        : undefined,
       base: assets,
       favicon: !head.includes('rel="icon"'),
     })
@@ -394,7 +402,7 @@ ${
     ...build ? { [BUILD_HEADER]: build } : {},
     ...headers,
   })
-  responseHeaders.append('link', styleHint(file('pages.css')))
+  responseHeaders.append('link', styleHint(file(sheet)))
   return staged(open, close, later, { status, headers: responseHeaders })
 }
 
@@ -403,6 +411,7 @@ ${
  * provisioning page's `Retry-After`, the dashboard's no-store), the class
  * its body wears, and tags for its head beside the platform's own. */
 export type Said = {
+  skin?: string
   title: string
   preview?: Preview
   lead?: Kids
@@ -443,12 +452,13 @@ export let page = (env: Host, at: Said, ...parts: Kids[]) =>
     at.later && {
       contents: at.later.then((later) => markup(onSite(env, later))),
     },
-    at.assets,
-    at.preview ?? {
-      title: `${at.title} · yaks.app`,
-      description: typeof at.lead == 'string' ? at.lead : undefined,
+    {
+      ...at,
+      preview: at.preview ?? {
+        title: `${at.title} · yaks.app`,
+        description: typeof at.lead == 'string' ? at.lead : undefined,
+      },
     },
-    at.dates,
   )
 
 /** The same page written as markup, for the pages that still are (admin.ts,
@@ -462,7 +472,7 @@ export let shell = (
   headers: Record<string, string> = {},
   layout = '',
   head = '',
-  later?: Staging,
+  { later, skin }: { later?: Staging; skin?: string } = {},
 ) =>
   documented(
     env,
@@ -473,6 +483,7 @@ export let shell = (
     layout,
     head,
     later,
+    { skin },
   )
 
 export let lost = (env: Host = {}) =>
@@ -807,7 +818,13 @@ export let about = (f: Face) => {
  * and the files it takes, handed to the script as data. */
 export let editor = (
   env: Host,
-  at: { app: string; at: string; words: VocabDoc; version: string },
+  at: {
+    app: string
+    at: string
+    words: VocabDoc
+    version: string
+    skin?: string
+  },
 ) =>
   page(
     env,
@@ -818,6 +835,7 @@ export let editor = (
         'x-robots-tag': 'noindex',
       },
       layout: 'Data',
+      skin: at.skin,
       assets: `${at.at}/_web/assets/`,
     },
     h(

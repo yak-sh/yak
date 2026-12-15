@@ -547,6 +547,7 @@ export let desk = (
         },
       },
       layout: FRAMED,
+      skin: at.panes?.skin,
     },
     deskFrame({
       sidebar: deskSide(at, view, env, !!inspection),

@@ -22,6 +22,7 @@ import {
   SCROLL,
   TURNS,
 } from './picture.ts'
+import { SKIN_CHANGE } from '@yaks/ui/skins'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
 import { changedAt } from '@yaks/ui/interaction'
 import type { Snapshot } from './worker.ts'
@@ -497,6 +498,10 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
   if (win.document.readyState == 'complete') start()
   else win.addEventListener('load', start)
   win.document.addEventListener(PAGE, seed)
+  win.document.addEventListener(
+    SKIN_CHANGE,
+    () => workers.controller?.postMessage(SKIN_CHANGE),
+  )
   win.document.addEventListener(RECOVER, (event) => {
     let worker = workers.controller
     let root = win.document.documentElement

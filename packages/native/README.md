@@ -44,7 +44,8 @@ let unmount = mount(h(App, {}), look(colors), (node) => draw(node))
 `mount(tree, look, drawn, { fell, follow })` renders the tree and calls `drawn`
 with its painted nodes after every change, as a terminal repaints; `fell` hears
 what a broken tree threw, and `follow` is given each pressed link no listener
-took. The DOM is one per process, so one tree is mounted at a time.
+took. Call `unmount.wear(anotherLook)` to repaint the same mounted tree, keeping
+the view's state. The DOM is one per process, so one tree is mounted at a time.
 `paint(element, look)` paints one element without mounting.
 
 A node's style is its tag's defaults merged with the native style of each class
@@ -64,3 +65,8 @@ tags' defaults, and each class's style, which every @yaks/ui part carries beside
 its terminal `sheet` (`native`). The composition's kits and skin, @yaks/ui's own
 by default, say which parts and how they are worn, so a white-labelled app
 themes the look with data alone.
+
+A host that receives the selected skin's colours and class styles as data
+imports `mount` and `drawing` from `@yaks/native/paint`. It builds its look with
+`drawing(colors, classes)`, keeping the registry of themes and skins out of its
+bundle.

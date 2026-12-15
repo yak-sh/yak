@@ -28,9 +28,14 @@ export let refusal = (error: unknown, unreached: string): string => {
 
 /** What a settings form holding `body` makes of `account`. */
 export let accountFrom = (account: Account, body: FormData): AccountWrite => ({
-  ...account,
+  name: account.name,
+  email: account.email,
+  hidden: account.hidden,
   ...body.has('name') ? { name: String(body.get('name')) } : {},
   ...body.has('presence') ? { hidden: body.get('presence') == 'hidden' } : {},
+  ...body.has('skin') && body.get('skin') != account.skin
+    ? { skin: String(body.get('skin')) }
+    : {},
   ...body.has('first') ? { first: String(body.get('first')) } : {},
 })
 

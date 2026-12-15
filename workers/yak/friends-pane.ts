@@ -9,6 +9,7 @@ import {
   friendsPaneCss,
   friendsPaneView,
 } from '@yaks/platform/friends-pane-view'
+import { directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
 import { asset } from './sheets.ts'
 import { page } from './pages.ts'
@@ -32,6 +33,9 @@ export let answerFriendsPane = async (
     {
       title: 'Friends',
       layout: FRIENDS_PANE_LAYOUT,
+      skin: claims
+        ? (await directoryAt(env).panes(claims.person)).skin
+        : undefined,
       dates: false,
       head: `<style>${friendsPaneCss}</style>
 <script type="module" src="${asset(env, '_friends-pane.js')}"></script>`,

@@ -20,3 +20,10 @@ test("an app's side-car holds the edit tab, friends, the Operator's chat nearest
   equal(css.includes('file://'), false)
   equal(css.includes('url("_ui/'), true)
 })
+
+test('each side-car wears just the chosen skin and serves its files beside the app', async () => {
+  let { css } = await appSidecarLook('pencil')
+  equal(css.includes('file://'), false)
+  equal(css.includes('pencil.svg#line'), true)
+  equal((await appSidecarLook()).css.includes('pencil.svg'), false)
+})

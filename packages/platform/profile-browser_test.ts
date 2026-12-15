@@ -167,6 +167,32 @@ test('until its account is in, the Profile page stays as the server drew it', ()
   equal(root.innerHTML, before)
 })
 
+test('Profile saves the selected skin and follows changes in another tab', async () => {
+  let { root } = page()
+  let g = held()
+  let doc = root.ownerDocument
+  let link = doc.createElement('link')
+  link.rel = 'stylesheet'
+  link.dataset.skins = JSON.stringify({
+    clover: '/clover.css',
+    pencil: '/pencil.css',
+  })
+  link.href = '/clover.css'
+  doc.head.append(link)
+  let picked = () => [
+    root.querySelector('[name=skin] option[selected]')?.textContent,
+    link.getAttribute('href'),
+  ]
+  equal(picked(), ['Clover', '/clover.css'])
+  bindProfile(root, g)
+  await saveOf(root)(body({ skin: 'pencil' }))
+  equal((g.wrote[0][0].account as Account).skin, 'pencil')
+  g.set(ACCOUNT, [accountRow(ADA, { ...ada, skin: 'pencil' })])
+  equal(picked(), ['Pencil', '/pencil.css'])
+  g.set(ACCOUNT, [accountRow(ADA, ada)])
+  equal(picked(), ['Clover', '/clover.css'])
+})
+
 test('the Save bar writes the whole account through the page graph', async () => {
   let { root } = page()
   let g = held()

@@ -3,6 +3,7 @@ import { assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { keep, snapshot, type Window } from './keep.ts'
 import { BUILD, KEPT, LIVE, OWN, picture, SCROLL } from './picture.ts'
+import { SKIN_CHANGE, wearSkin } from '@yaks/ui/skins'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
 
 // A page in a browser with a worker, and what it sent the worker.
@@ -15,13 +16,16 @@ let tab = (
   let { document, window } = parseHTML(html)
   let sent: { keep: string; html: string; shell?: string; build?: string }[] =
     []
+  let events: string[] = []
+  let controller = {
+    postMessage: (message: string | typeof sent[number]) =>
+      typeof message == 'string' ? events.push(message) : sent.push(message),
+  }
   let registered: string[] = []
   let shown = 'visible'
   let workers = {
     register: (at: string) => (registered.push(at), Promise.resolve()),
-    controller: controlled
-      ? { postMessage: (said: never) => sent.push(said) }
-      : null,
+    controller: controlled ? controller : null,
     addEventListener: window.addEventListener.bind(window),
   }
   Object.defineProperty(document, 'visibilityState', { get: () => shown })
@@ -87,13 +91,14 @@ let tab = (
     for (let [id, run] of timers) timers.delete(id), run()
   }
   let claim = () => {
-    workers.controller = { postMessage: (said: never) => sent.push(said) }
+    workers.controller = controller
     window.dispatchEvent(new window.Event('controllerchange'))
   }
   return {
     document,
     win,
     sent,
+    events,
     registered,
     hide,
     show,
@@ -109,6 +114,16 @@ let tab = (
     },
   }
 }
+
+test('a changed skin asks the worker to drop stale pictures once', () => {
+  let t = tab(
+    `<html><head><link rel="stylesheet" href="one.css" data-skins='{"one":"one.css","two":"two.css"}'></head></html>`,
+  )
+  wearSkin('one', t.document)
+  wearSkin('two', t.document)
+  wearSkin('two', t.document)
+  assertEquals(t.events, [SKIN_CHANGE])
+})
 
 test('a live view registers the worker and sends nothing as Back changes its address', () => {
   let t = tab(`<html><body><p ${LIVE}="">Private details</p></body></html>`)

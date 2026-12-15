@@ -357,7 +357,7 @@ export let native = (c: Colors): Native => ({
   Transcript_Bubble: {
     alignSelf: 'flex-end',
     maxWidth: '85%',
-    backgroundColor: c.surface,
+    backgroundColor: c.bubble ?? c.surface,
     borderRadius: 18,
     paddingVertical: 8,
     paddingHorizontal: 14,

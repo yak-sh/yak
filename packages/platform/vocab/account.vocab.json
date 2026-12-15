@@ -18,6 +18,11 @@
           "$id": "urn:uuid:a9677c9a-a687-4ca8-b0e1-d7dd0524f2f7",
           "type": "boolean"
         },
+        "skin": {
+          "$id": "urn:uuid:71f66612-bfa3-46cf-9bb2-8b37b84c3146",
+          "type": "string",
+          "description": "The skin the person chose in Profile."
+        },
         "first": {
           "$id": "urn:uuid:02171342-8a20-412c-8e55-0f338d529a66",
           "type": "string"

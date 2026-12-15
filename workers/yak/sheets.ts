@@ -138,14 +138,27 @@ let brand = (html: string, file: (name: string) => string) => {
 export let links = (
   env: Host,
   sheet: string,
-  { names = NAMES, base, reported = false, favicon = true, beforeSheet = '' }: {
+  {
+    names = NAMES,
+    base,
+    reported = false,
+    favicon = true,
+    beforeSheet = '',
+    skins,
+  }: {
     names?: typeof NAMES
     base?: string
     reported?: boolean
     favicon?: boolean
     beforeSheet?: string
+    skins?: Record<string, string>
   } = {},
 ) => {
+  // The active link stays when laying a held page over this one. Its
+  // server-rendered choice may predate a change made on Profile.
+  let choices = skins
+    ? ` data-key="skin" data-kept data-skins="${esc(JSON.stringify(skins))}"`
+    : ''
   let at = (name: string) => asset(env, name, names, base)
   let reporter = reportTag(
     at('report.js'),
@@ -176,7 +189,7 @@ ${icon}
 <link rel="preload" href="${at(FONT)}" as="font" type="font/woff2" crossorigin>
 ${beforeSheet ? beforeSheet + '\n' : ''}<link rel="stylesheet" href="${
     at(sheet)
-  }">`
+  }"${choices}>`
 }
 
 // The platform's scripts an app's page is woven (page-script.ts), the

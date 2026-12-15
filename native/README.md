@@ -17,13 +17,21 @@ as their web pages in a web view holding the same session (D-148409).
 - `App.tsx`: sign-in, the three tabs, and what each opens, under the space's
   brand: its name, its Operator's name and its logo, from the space's web
   manifest (`yaks.ts` `brandOf`).
+- `appearance.tsx` and `skin.ts` dress the shell, Operator and kit views
+  together. Space → Profile opens the web account setting. The shell reads
+  `account{skin}` on launch, sign-in, return from Manage, reconnect and
+  foreground. It downloads the chosen skin's colours and native class styles
+  from yaks.app and keeps its light and dark appearances together on the phone.
+  System appearance changes work offline. Before the first download, sign-in and
+  errors use black and white.
 - `yaks.ts`: the doors it asks yaks.app at, the ones a browser uses: the sign-in
   card's posts and the connector's tools at `/mcp`.
-- `remote.ts`: the packages the shell carries (`preact`, `preact/hooks`,
-  `@yaks/ui`) for a kit-built app's view, which `@yaks/native/remote` loads from
-  the app itself, so a deploy reaches the phone without a new shell. An app that
-  names no view, or imports a package the shell does not carry, opens as its web
-  page. `yak open` loads the same view the same way in a terminal.
+- `remote.ts`: the packages the shell carries (`preact`, `preact/hooks`, the
+  parts of `@yaks/ui`) for a kit-built app's view, which `@yaks/native/remote`
+  loads from the app itself, so a deploy reaches the phone without a new shell.
+  An app that names no view, or imports a package the shell does not carry,
+  opens as its web page. `yak open` loads the same view the same way in a
+  terminal.
 - `operator.tsx`: the space's Operator, drawn natively, and where the person's
   own machine answers them (`app_list` marks the space `machine`) the agent on
   it beside it (on the box, Shep's native session), its messages and their files
@@ -33,8 +41,8 @@ as their web pages in a web view holding the same session (D-148409).
   conversation is read from its chat page (`?talk=<open>&lines=1`), kept on the
   phone so the next launch draws it at once, and followed in the phone's page
   graph (`live.ts`). Each line is drawn by the drawing the web page uses
-  (packages/platform/operator-draw.ts `Lines`) and painted by @yaks/native under
-  that file's `look`, one row of a list at a time, the newest sixty first and
+  (packages/platform/operator-draw.ts `Lines`) and painted by @yaks/native in
+  the person's skin, one row of a list at a time, the newest sixty first and
   more as the person scrolls up. The box is iOS's own text view, outside the
   drawing, so a keystroke redraws nothing else, and the reply as it is written
   is a text view of its own. Its words are the person's draft in the Operator's

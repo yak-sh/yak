@@ -28,6 +28,7 @@ import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { openScript } from '@yaks/platform/open-script'
 import { EARLY_REPORT } from '@yaks/platform/early-report'
 import { holdProgram } from '@yaks/platform/hold'
+import { sidecarScript } from './skins.ts'
 import { SEEN } from '@yaks/platform/ladder'
 
 type Assets = { fetch: (req: Request) => Promise<Response> }
@@ -56,6 +57,7 @@ export type Scripts = {
   byline?: string
   draft?: string
   edit?: string | null
+  skin?: string
   /** Where the app's own `api/` is for this browser, where it is not under
    * the mount (@yaks/platform/routes `API_AT`): the release listener's and
    * the pencil's doors. */
@@ -116,7 +118,8 @@ export let pageScript = async (
   assets: Assets,
   at: string,
   version: number,
-  { badge, draft, bar, preview, byline, edit, api, files, referral }: Scripts,
+  { badge, draft, bar, preview, byline, edit, skin, api, files, referral }:
+    Scripts,
   failed: (error: unknown) => void,
   share: <K, T>(
     kept: Kept<K, T>,
@@ -170,6 +173,7 @@ export let pageScript = async (
     if (edit) {
       worn.push([pencil, {
         'data-yak-edit': edit,
+        'data-yak-sidecar': sidecarScript(skin),
         'data-yak-interaction': timings,
         ...doors,
       }])

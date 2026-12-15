@@ -28,6 +28,7 @@ import down from 'lucide/dist/esm/icons/chevron-down.mjs'
 import bell from 'lucide/dist/esm/icons/bell.mjs'
 import plug from 'lucide/dist/esm/icons/plug.mjs'
 import people from 'lucide/dist/esm/icons/users.mjs'
+import person from 'lucide/dist/esm/icons/user.mjs'
 import gear from 'lucide/dist/esm/icons/settings.mjs'
 import { Operator } from './operator.tsx'
 import { nativeOf, type NativeView, viewAt } from '@yaks/native/remote'
@@ -53,7 +54,11 @@ import {
 type Tab = 'operator' | 'apps' | 'space'
 
 let Web = ({ url }: { url: string }) => {
-  let { styles } = useStyles()
+  let { styles, refresh } = useStyles()
+  useEffect(() => url.startsWith(`${APEX}/manage/`) ? refresh : undefined, [
+    url,
+    refresh,
+  ])
   return (
     <WebView
       source={{ uri: url }}
@@ -201,12 +206,14 @@ let Apps = (
   )
 }
 
-let PAGES = [
-  ['Updates', 'updates', bell],
-  ['Connections', 'connections', plug],
-  ['People', 'people', people],
-  ['Settings', 'settings', gear],
-] as const
+let pages = (space: Space) =>
+  [
+    ['Updates', `${space.slug}/updates`, bell],
+    ['Connections', `${space.slug}/connections`, plug],
+    ['People', `${space.slug}/people`, people],
+    ['Settings', `${space.slug}/settings`, gear],
+    ['Profile', 'account/profile', person],
+  ] as const
 
 let Pages = (
   { space, open }: { space: Space; open: (url: string) => void },
@@ -214,10 +221,10 @@ let Pages = (
   let { colors, styles } = useStyles()
   return (
     <View style={[styles.page, { padding: 16, gap: 8 }]}>
-      {PAGES.map(([title, view, icon]) => (
+      {pages(space).map(([title, view, icon]) => (
         <Pressable
           key={view}
-          onPress={() => open(`${APEX}/manage/${space.slug}/${view}`)}
+          onPress={() => open(`${APEX}/manage/${view}`)}
           style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
         >
           <View style={styles.mark}>
@@ -402,7 +409,7 @@ export default function App() {
 }
 
 let Session = () => {
-  let { colors, styles } = useStyles()
+  let { colors, styles, refresh } = useStyles()
   let [all, setAll] = useState<Space[] | null | 'out'>(kept)
   let load = () =>
     spaces().then((got) => {
@@ -418,12 +425,16 @@ let Session = () => {
       if (!(e instanceof TypeError)) report(e)
       setAll((was) => was ?? 'out')
     })
+  let signedIn = () => {
+    refresh()
+    return load()
+  }
   // A sign-in link opened in the shell, as it opens or while it runs, signs it
   // in as the link's own page would.
   useEffect(() => {
     let opened = (url: string | null) => {
       let pass = url && passIn(url)
-      if (pass) follow(pass).then(load, report)
+      if (pass) follow(pass).then(signedIn, report)
     }
     load()
     Linking.getInitialURL().then(opened, report)
@@ -447,7 +458,7 @@ let Session = () => {
               style={[styles.page, styles.center]}
               behavior='padding'
             >
-              <SignIn done={load} />
+              <SignIn done={signedIn} />
             </KeyboardAvoidingView>
           </SafeAreaView>
         )

@@ -1618,7 +1618,7 @@ let talkPage = (
     { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex' },
     FRAMED,
     installable(space) + (page.chat ? chatPreloads(env) : ''),
-    rest,
+    { later: rest, skin: beside.panes?.skin },
   )
 }
 
@@ -2158,6 +2158,7 @@ mountPanel(${
     },
     'OperatorPanel',
     `<style>${panelStyles}</style>` + chatPreloads(env),
+    { skin: who.skin },
   )
 }
 

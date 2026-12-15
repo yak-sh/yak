@@ -14,6 +14,7 @@
  * @module
  */
 import { inPage } from '@yaks/ui/in-page'
+import { wearSkin } from '@yaks/ui/skins'
 import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
@@ -35,6 +36,7 @@ import { refusal, savesAccount, tell } from './account-browser.ts'
 import { pageGraph } from './page-graph.ts'
 import { type ProfileView, profileView } from './profile-view.ts'
 import { pickedOf, SIDE_SPACES, sideWords } from './side-rows.ts'
+import { skin } from './skins.ts'
 
 /** The Profile view. */
 export let VIEW = '[data-view="profile"]'
@@ -57,6 +59,7 @@ export let drawProfile = (
 ): void => {
   let account = accountOf(rows.account)
   if (!account) return
+  wearSkin(skin(account.skin), root.ownerDocument)
   let next = root.cloneNode(false) as HTMLElement
   next.append(
     fragment(

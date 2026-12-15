@@ -450,6 +450,23 @@ document's defaults (`base`); `ledger` replaces Head and Tile with printed
 labels and ruled records, and lays its labels over Button and Tabs. Other pieces
 retain the kit's rendering.
 
+### Offering a choice of skins
+
+Build each composition separately with `stylesheet`. Link the chosen sheet
+before your own CSS. Only its URL belongs in `href`. Put the other URLs in
+`data-skins` so a change in settings can reuse that link.
+
+```html
+<link rel="stylesheet" href="dawn.css"
+  data-skins='{"dawn":"dawn.css","dusk":"dusk.css"}'>
+```
+
+Import `skinChoice` and `wearSkin` from `@yaks/ui/skins`. The first takes a
+nonempty list of choices with a `name` and a saved name, returning the match or
+the first choice. Use it to pick the initial sheet. When a person changes their
+preference, call `wearSkin(name)`. The link stays in place, and the page keeps
+forms and focus. Neither helper imports the kit registry.
+
 ### Clover
 
 The [Clover guide](/ui?theme=clover&skin=clover) shows the `clover` theme and
@@ -459,6 +476,11 @@ native host uses the same skin with `cloverLight` or `clover.colors` (dark).
 `--bubble` and `Colors.bubble` give the reader’s messages a distinct background.
 
 ### Pencil and fine line
+
+The [Pencil guide](/ui?theme=linen&skin=pencil) shows `pencil` with `linen`. The
+native host uses the same skin with `linenLight` or `linen.colors` (dark).
+Native controls use graphite outlines and offset shadows in place of the
+browser’s filters and hatching.
 
 `pencil`, worn with `linen` on yaks.app's home page, draws some lines by hand
 and leaves others fine. Which is which depends on what the line does, never on

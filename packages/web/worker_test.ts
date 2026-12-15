@@ -489,6 +489,23 @@ test('a pushed opening takes the fresh page at its address without the push mark
   equal(w.asked, ['/checks'])
 })
 
+test('a skin change drops the pictures and shell while keeping page data and the current build', async () => {
+  let w = worker(2, { shelled: () => true })
+  let databases = [...w.databases()]
+  w.site.set('/checks', page('now'))
+  w.site.set('/other', page('other'))
+  await w.told({ built: 'v2' })
+  await w.leave('/checks', page('old'), Date.now(), page('old shell'), 'v2')
+  await w.told('yak-skin-change')
+  equal(w.databases(), databases)
+  equal(await w.open('/checks'), page('now'))
+  equal(await w.open('/other'), page('other'))
+  await w.leave('/checks', page('an old build'), Date.now(), undefined, 'v1')
+  equal(await w.open('/checks'), page('now'))
+  await w.leave('/checks', page('new look'), Date.now(), undefined, 'v2')
+  equal((await w.open('/checks'))?.includes('new look'), true)
+})
+
 test('signing out forgets every kept page and page graph, and a page loaded before it keeps nothing after', async () => {
   let w = worker()
   w.site.set('/checks', page('now'))

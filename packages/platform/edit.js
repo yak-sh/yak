@@ -34,7 +34,8 @@
   }
   // Read against the page: this script is served from the platform, and an
   // import from it reads a relative address against its own.
-  let sidecar = new URL(api + 'api/_sidecar.js', document.baseURI).href
+  let file = script?.dataset.yakSidecar || '_sidecar.js'
+  let sidecar = new URL(api + 'api/' + file, document.baseURI).href
   withBody(() =>
     import(sidecar).then(({ appSidecar, look }) => {
       // Filters and textures share the page's origin. Home has the site

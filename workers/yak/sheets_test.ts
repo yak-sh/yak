@@ -10,6 +10,9 @@ import { test } from '@yaks/testing'
 import { fresh, kernel } from './probe.ts'
 import type { Env } from './env.ts'
 import { lost } from './pages.ts'
+import { desk } from './desk-pages.ts'
+import { wearSkin } from '@yaks/ui/skins'
+import { swap } from '@yaks/ui/navigate'
 import { page as gallery } from './gallery.ts'
 import { WHO } from '@yaks/platform/site-nav'
 import { parseHTML } from 'linkedom'
@@ -45,8 +48,17 @@ let blocking = (html: string) =>
   [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)]
     .map(([, href]) => href)
 
-for (let root of ['style.css', '_home.css', 'pages.css', '_style-guide.css']) {
-  let pencil = root == 'style.css' || root == '_home.css'
+for (
+  let root of [
+    'style.css',
+    '_home.css',
+    'pages.css',
+    '_pages-pencil.css',
+    '_style-guide.css',
+  ]
+) {
+  let pencil = root == 'style.css' || root == '_home.css' ||
+    root == '_pages-pencil.css'
   test(`sheets: ${root} holds its imports in place and fetches no other sheet`, () => {
     let css = sheet(root)
     assert(!css.includes('@import'))
@@ -64,7 +76,10 @@ for (let root of ['style.css', '_home.css', 'pages.css', '_style-guide.css']) {
 
   test(`sheets: ${root} says every light-dark() pair again in halves`, () => {
     let css = sheet(root)
-    assertMatch(css, /--mine:\s*var\(--bubble-fill,\s*#f8e0c8\)/)
+    assertMatch(
+      css,
+      pencil ? /--bubble:\s*#f8e0c8[;}]/ : /--bubble:\s*#f6dec0[;}]/,
+    )
     assertMatch(
       css,
       pencil ? /--accent:\s*#a7c080[;}]/ : /--accent:\s*#b4d995[;}]/,
@@ -81,9 +96,30 @@ for (let root of ['style.css', '_home.css', 'pages.css', '_style-guide.css']) {
       assert(files.has(`_yak/${target.split('#')[0]}`), target)
     }
     assertEquals(sheet(root).includes('#line)'), pencil)
-    assertEquals(sheet(root).includes('--bubble:'), !pencil)
   })
 }
+
+test('a framed page loads and preloads just the chosen skin and keeps a change over a cached navigation', async () => {
+  let frame = async (skin?: string) => {
+    let res = desk({
+      space: 'ada',
+      apps: [],
+      panes: { collapsed: false, shut: false, skin },
+    })
+    let html = await res.text()
+    let file = skin === 'pencil' ? '_pages-pencil.css' : 'pages.css'
+    let url = asset({}, file)
+    assertEquals(blocking(html), [url])
+    assertEquals(res.headers.get('link'), `<${url}>; rel=preload; as=style`)
+    return parseHTML(html).document
+  }
+  let page = await frame()
+  let cached = await frame('retired')
+  await frame('pencil')
+  wearSkin('pencil', page)
+  swap(page, cached, new Set(), () => {}, 'https://yaks.app/')
+  assertEquals(blocking(page.head.innerHTML), [asset({}, '_pages-pencil.css')])
+})
 
 test('sheets: a head names one sheet, on this site, with the font preloaded', () => {
   let env = { APEX: 'yaks.fyi' }
@@ -154,9 +190,9 @@ test('sheets: a mounted skin keeps content-named filters on a space or custom or
       ['https://recipes.example', '/_web/assets/'],
     ]
   ) {
-    let head = links({}, 'pages.css', { names, base: mount })
+    let head = links({}, '_pages-pencil.css', { names, base: mount })
     let sheet = new URL(blocking(head)[0], origin)
-    assertEquals(sheet.pathname, mount + names['pages.css'])
+    assertEquals(sheet.pathname, mount + names['_pages-pencil.css'])
     let get = (at: URL) =>
       dataAsset(
         new Request(at),
@@ -166,9 +202,11 @@ test('sheets: a mounted skin keeps content-named filters on a space or custom or
     let res = await get(sheet)
     assertEquals(res.status, 200)
     let css = await res.text()
-    assertEquals(css, new TextDecoder().decode(files.get(names['pages.css'])!))
-    let sheetPencil = new TextDecoder().decode(files.get(names['style.css'])!)
-    let drawn = sheetPencil.match(/--drawn:\s*url\(['"]?([^'"\s)]+)/)![1]
+    assertEquals(
+      css,
+      new TextDecoder().decode(files.get(names['_pages-pencil.css'])!),
+    )
+    let drawn = css.match(/--drawn:\s*url\(['"]?([^'"\s)]+)/)![1]
     let pencil = new URL(drawn, sheet)
     assertEquals(pencil.origin, origin)
     let svg = await get(pencil)

@@ -1,5 +1,4 @@
 .Transcript_Bubble {
-  background: var(--mine, var(--bubble, var(--surface)));
   border-radius: var(--radius) var(--radius) 5px var(--radius);
 }
 .Transcript_Entry-other > .Transcript_Bubble {

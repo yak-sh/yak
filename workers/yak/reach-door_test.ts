@@ -73,7 +73,9 @@ import {
   planOf,
 } from '@yaks/platform/payment-rows'
 import type { AppsView } from '@yaks/platform/space-apps-view'
-import { managePath } from '@yaks/platform/routes'
+import { chatPath, managePath, talkPath } from '@yaks/platform/routes'
+import { paneUrl } from '@yaks/platform/friends-pane'
+import { pageSheet, sidecarScript } from '@yaks/platform/skins'
 import {
   binnedOf,
   domainOffers,
@@ -635,6 +637,63 @@ test('a tab reads its space’s Connections and presses its buttons through the 
   equal(pageOf(await rowsOf(admin, line))?.list.map((c) => c.eid), [rain])
   let pressed = await press(admin, { do: 'disconnect', connection: rain })
   equal(actedOf(pressed.body), { say: 'Disconnected.' })
+})
+
+test('a skin follows its person between Profile, the workspace and an app', async () => {
+  await connector(k, ada.cookie).tool('app_deploy', {
+    space: 'adas',
+    app: 'lists',
+  })
+  let frame = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' }
+  let page = async (path: string, host = 'adas.yaks.app', headers = {}) => {
+    let response = await k.at(host, path, {
+      headers: { cookie: ada.cookie, ...headers },
+    })
+    let { document } = parseHTML(await response.text())
+    return { document, preload: response.headers.get('link') }
+  }
+  let chosen = async (who: Tab) => accountOf(await rowsOf(who, ACCOUNT))?.skin
+  let change = async (skin: string) => {
+    let answer = await wrote(ada, [{
+      entity: { eid: accountEid(ada.person) },
+      account: { skin },
+    }])
+    equal(accountOf(answer.body)?.skin, skin)
+    equal(await chosen(ada), skin)
+    let app = await page('/lists/')
+    equal(
+      app.document.querySelector<HTMLElement>('[data-yak-sidecar]')?.dataset
+        .yakSidecar,
+      sidecarScript(skin),
+    )
+    let profile = await page(managePath('profile'), k.host)
+    let editor = await page('/lists/_web/data')
+    let friends = new URL(paneUrl(`https://${k.host}`, 'https://adas.yaks.app'))
+    let opening = await k.at('adas.yaks.app', '/lists/api/operator/panel', {
+      headers: { cookie: ada.cookie, ...frame },
+      redirect: 'manual',
+    })
+    let panel = new URL(opening.headers.get('location')!)
+    let tabs = await Promise.all([
+      page(chatPath('adas'), k.host),
+      page(talkPath('dashboard', 'adas'), k.host),
+      page(managePath('settings', 'adas'), k.host),
+      page(talkPath('updates', 'adas'), k.host),
+      page(talkPath('updates'), k.host),
+      page(friends.pathname + friends.search, k.host, frame),
+      page(panel.pathname + panel.search, panel.host, frame),
+    ])
+    for (let { document, preload } of [profile, editor, ...tabs]) {
+      let styles = [...document.querySelectorAll('link[rel=stylesheet]')]
+        .map((link) => link.getAttribute('href')!)
+      equal(styles.map((url) => url.split('/').at(-1)), [pageSheet(skin)])
+      equal(preload, `<${styles[0]}>; rel=preload; as=style`)
+    }
+  }
+  equal(await chosen(ada), 'clover')
+  await change('pencil')
+  equal(await chosen(bea), 'clover')
+  await change('clover')
 })
 
 test('a tab writes its person’s account, messages and asks through the door, and only theirs', async () => {

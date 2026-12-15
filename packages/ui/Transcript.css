@@ -37,7 +37,7 @@
   margin: 0 0 0 auto;
   padding: .6rem 1rem;
   border-radius: 1.1rem;
-  background: var(--mine, var(--surface));
+  background: var(--mine, var(--bubble-fill, var(--surface)));
   color: var(--text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

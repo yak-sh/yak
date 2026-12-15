@@ -24,6 +24,18 @@ let lines = [
   appDrafted('that'),
 ]
 
+test("a skin choice refreshes only that person's account", () => {
+  let changes = personChanges([
+    { entity: { eid: 'ada' }, desk_skin: { name: 'pencil' } },
+  ])
+  let refreshed = (person: string) =>
+    lines.filter((line) =>
+      changes.affects(line, new Set(), { owners: new Set(), person })
+    )
+  equal(refreshed('ada'), [ACCOUNT])
+  equal(refreshed('bea'), [])
+})
+
 test('a release that closes a draft refreshes its app and space listings', () => {
   let change = personChanges([
     {

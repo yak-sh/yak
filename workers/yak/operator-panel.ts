@@ -197,9 +197,10 @@ export let answerPanel = async (
   if (!ticket || ticket.exp <= Date.now() / 1000) return problem('restore', 401)
   let dir = directoryAt(env)
   let lent = !ticket.app
-  let [{ space, app, role }, signed] = await Promise.all([
+  let [{ space, app, role }, signed, panes] = await Promise.all([
     dir.target(ticket.space, ticket.person, ticket.app),
     held(env, ticket, dir),
+    opening ? dir.panes(ticket.person) : undefined,
   ])
   if (!signed) return problem('signin', 401)
   if (
@@ -208,6 +209,7 @@ export let answerPanel = async (
   ) return problem('connect')
   let who: Who = {
     person: ticket.person,
+    skin: panes?.skin,
     role: role ?? null,
     via: instrumentEid(ticket.via),
     session: sessionId(ticket),

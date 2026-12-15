@@ -57,6 +57,7 @@
  *
  * @module
  */
+import { sidecarScript, SKINS } from './skins.ts'
 import { CLIENT_MODULES } from './client-modules.ts'
 import { EDIT_CLIENT } from './edit-client-path.ts'
 import { UPLOAD_CLIENT } from './upload-client-path.ts'
@@ -538,7 +539,7 @@ export let CLIENT: string[] = [
   '/_outbox.js',
   '/_wire.js',
   '/_edit.js',
-  '/_sidecar.js',
+  ...SKINS.map(({ name }) => '/' + sidecarScript(name)),
   '/_operator-page-image.js',
 ]
 

@@ -69,7 +69,7 @@ a.Attachments_Picture .Attachments_Image {
   max-width: 16rem;
   padding: .35rem .75rem .35rem .35rem;
   border-radius: .75rem;
-  background: var(--mine, var(--surface));
+  background: var(--mine, var(--bubble-fill, var(--surface)));
   color: var(--text);
   text-decoration: none;
 }

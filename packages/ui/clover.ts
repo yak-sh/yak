@@ -1,35 +1,11 @@
 /** Clover. A linen ground, quiet cards and softly raised controls. */
 import { native as buttons } from './Button.ts'
 import { native as cards } from './Card.ts'
+import { inks } from './inks.ts'
 import { native as transcript } from './Transcript.ts'
 import { beside, type Colors, type Skin, type Theme } from './theme.ts'
 
 let at = beside(import.meta.url)
-
-let inks = (text: string, accent: string, hues: Colors['hues']) => {
-  let [positive, active, info, negative, special] = hues
-  return {
-    text,
-    accent,
-    hues,
-    positive,
-    active,
-    info,
-    negative,
-    special,
-    heading: text,
-    link: accent,
-    who: accent,
-    number: active,
-    caution: active,
-    type: active,
-    literal: negative,
-    keyword: negative,
-    string: positive,
-    time: info,
-    attr: special,
-  }
-}
 
 export let cloverLight: Colors = {
   bg: '#fcf6ea',
@@ -39,16 +15,7 @@ export let cloverLight: Colors = {
   border: '#e6d9c5',
   border2: '#bdaa91',
   muted: '#755d49',
-  dim: '#c9b19c',
-  fn: '#1f5fbf',
-  ...inks('#493323', '#3d703d', [
-    '#4c773e',
-    '#b84a00',
-    '#1f5fbf',
-    '#c4231c',
-    '#b52a6a',
-    '#33493c',
-  ]),
+  ...inks('light', '#493323', '#3d703d'),
 }
 
 export let clover: Theme = {
@@ -61,16 +28,7 @@ export let clover: Theme = {
     border: '#514639',
     border2: '#826e5c',
     muted: '#dac5ad',
-    dim: '#785b47',
-    fn: '#fffbf5',
-    ...inks('#f8ebd9', '#b4d995', [
-      '#a7c080',
-      '#ffa057',
-      '#8cc0ff',
-      '#ff6b5e',
-      '#ff8cc0',
-      '#f1e6d8',
-    ]),
+    ...inks('dark', '#f8ebd9', '#b4d995'),
   },
 }
 
@@ -153,7 +111,6 @@ export let cloverSkin: Skin = {
         ...look,
         Transcript_Bubble: {
           ...look.Transcript_Bubble,
-          backgroundColor: c.bubble ?? c.surface,
           borderRadius: radius,
           borderBottomRightRadius: 5,
           paddingVertical: 11,

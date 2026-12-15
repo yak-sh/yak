@@ -62,6 +62,7 @@
     "./contributions": "./contributions.ts",
     "./guide": "./guide.ts",
     "./history": "./history.ts",
+    "./skins": "./skins.ts",
     "./sheet": "./sheet.ts",
     "./slide": "./slide.ts",
     "./motion": "./motion.ts",
@@ -98,6 +99,9 @@
       "browser"
     ],
     "./wear": [
+      "browser"
+    ],
+    "./skins": [
       "browser"
     ],
     "./stock": [

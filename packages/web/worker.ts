@@ -48,6 +48,7 @@
  *
  * @module
  */
+import { SKIN_CHANGE } from '@yaks/ui/skins'
 import { type Clock, system } from '@yaks/fp'
 import {
   BUILD_HEADER,
@@ -412,6 +413,17 @@ export let keeping = (
     )
   }
   let swept: Promise<unknown> | undefined
+  // A different skin invalidates the pictures and their shared shell.
+  // Keep file caches, build and sign-out stamps, page graphs and reports.
+  let clearPictures = async () => {
+    if (!pictures) return
+    let pages = await caches.open(PAGES)
+    await Promise.all(
+      (await pages.keys()).filter((r) => !marks.includes(r.url)).map((r) =>
+        pages.delete(r)
+      ),
+    )
+  }
   let forget = async () => {
     asked.clear()
     let { databases } = opts
@@ -783,6 +795,13 @@ export let keeping = (
     }
   })
   scope.addEventListener('message', (e) => {
+    if (e.data === SKIN_CHANGE) {
+      return e.waitUntil(
+        clearPictures().catch((error) =>
+          tell(error, 'The worker could not clear pictures after a skin change')
+        ),
+      )
+    }
     let said = e.data as Partial<Snapshot> | null
     let failed = (e.data as { [NETWORK]?: unknown } | null)?.[NETWORK]
     if (typeof failed == 'string') {

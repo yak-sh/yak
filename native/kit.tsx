@@ -51,7 +51,7 @@ import {
   type Pick,
   type Run,
   type Shape,
-} from '@yaks/native'
+} from '@yaks/native/paint'
 import { type NativeView, store } from '@yaks/native/remote'
 import type { App } from './yaks.ts'
 import { styled, Text, useDrawing } from './appearance.tsx'

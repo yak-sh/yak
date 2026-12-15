@@ -1,6 +1,6 @@
 /**
  * The rows the signed-in person's own pages draw from (D-475 step 3): their
- * account, `account{name, email, hidden}`, each browser signed in as them,
+ * account, `account{name, email, hidden, skin}`, each browser signed in as them,
  * `signedIn{agent, place, at}`, each passkey they sign in with,
  * `ownPasskey{agent, used}`, each confirmed friend, `befriended{…}`,
  * online first, each app of someone else's they may open, `sharedApp{rank,
@@ -14,7 +14,7 @@
  * its door (reach-door.ts), as it does the side's (./side-rows.ts).
  *
  * The person changes them through the page graph: an `account` row written
- * with a new name, `hidden` or `first` (the slug of a space they own, which
+ * with a new name, `skin`, `hidden` or `first` (the slug of a space they own, which
  * `/manage` opens) is that change; a `signOut{session}` row signs out one
  * browser, or with `session: 'all'` every one; a `friendMessage{to, words}`
  * row is a message sent, its eid the message's own, so the row it shows as
@@ -59,7 +59,12 @@ export let FRIEND_MESSAGES = '.friendMessage'
 export let HELD_MESSAGES = 200
 
 /** The person's account as their pages say it. */
-export type Account = { name: string; email: string; hidden: boolean }
+export type Account = {
+  name: string
+  email: string
+  hidden: boolean
+  skin?: string
+}
 
 /** What `account` takes beside the account itself: the space `/manage`
  * opens first. */

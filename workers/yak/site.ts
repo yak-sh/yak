@@ -12,6 +12,7 @@ import { copyOf } from './directory-copy.ts'
 // app serves (page-cache.ts, @yaks/platform/kept), keyed by the address it
 // answers. The uncached gateway sends only canonical,
 // uncredentialed requests here.
+import { sidecarScript } from '@yaks/platform/skins'
 import { cornerAt, edged } from './apps.ts'
 import {
   isGuide,
@@ -163,11 +164,12 @@ export let pencil = async (
   req: Request,
   env: Env,
 ): Promise<Record<string, string> | null> => {
-  let { edit } = await cornerAt(req, env, homeTarget)
+  let { edit, skin } = await cornerAt(req, env, homeTarget)
   return edit
     ? {
       'data-yak-at': '/',
       'data-yak-edit': edit,
+      'data-yak-sidecar': sidecarScript(skin),
       'data-yak-api': HOME_API,
       'data-yak-interaction': INTERACTION_PATH,
     }

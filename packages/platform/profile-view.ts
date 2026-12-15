@@ -1,7 +1,6 @@
-import { Select } from '@yaks/ui/parts'
 /**
  * The Profile page (Your account), drawn from the person's rows
- * (./account-rows.ts, ./side-rows.ts): their name, their email, "Show when
+ * (./account-rows.ts, ./side-rows.ts): their name, their email, their skin, "Show when
  * I'm online" and the space `/manage` opens first, saved through the page's
  * Save bar; the passkeys they sign in with, each removed on its own, and a
  * button that adds one (./passkeys.ts); the chat platforms they linked their
@@ -17,6 +16,7 @@ import { Card } from '@yaks/ui/Card'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Rows } from '@yaks/ui/Rows'
+import { Select } from '@yaks/ui/Select'
 import { Time } from '@yaks/ui/Time'
 import type { Account, ChatLink, OwnPasskey, SignedIn } from './account-rows.ts'
 import { showing } from './friends-view.ts'
@@ -38,6 +38,7 @@ import {
 } from './routes.ts'
 import type { Picked } from './side-rows.ts'
 import { browserName } from './signed-in.ts'
+import { skin, SKINS } from './skins.ts'
 
 /** What the Profile page says about itself beside the rows: whose it is, the
  * zone its spaces answer under, and the browser it is open in. */
@@ -67,6 +68,7 @@ export let profileView = (
   passkeys: Key[] = [],
 ): Kids[] => {
   let mine = spaces.filter((s) => s.owner)
+  let chosen = skin(account.skin)
   let first = mine.find((s) => s.own)?.slug ?? ''
   return [
     saving(
@@ -94,6 +96,18 @@ export let profileView = (
             null,
             h(Form.Label, { as: 'p' }, 'Email'),
             h('p', null, account.email),
+          ),
+          labeled(
+            'your-skin',
+            'Skin',
+            h(
+              Select,
+              { id: 'your-skin', name: 'skin' },
+              SKINS.map(({ name, label }) =>
+                option(name, label, name == chosen)
+              ),
+            ),
+            'How yaks.app looks on the web and in the iOS app.',
           ),
           showing(account.hidden, 'profile'),
           mine.length > 1

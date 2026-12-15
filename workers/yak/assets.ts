@@ -34,6 +34,14 @@ import {
   skyStyle,
 } from '@yaks/platform/home/assets'
 import { playerStyle } from '@yaks/replay/assets'
+import {
+  kitSheet,
+  nativeSkin,
+  pageSheet,
+  sidecarScript,
+  SKINS,
+} from '@yaks/platform/skins'
+import { nativeLooks } from '@yaks/platform/skin-assets'
 import { kit } from './sheet-assets.ts'
 import { SHEETS } from './ui-guide.ts'
 import { pageDocs } from './operator-words.ts'
@@ -136,13 +144,16 @@ export let ASSETS: Asset[] = [
   cornerPiece('edit.js'),
   // Edit mode on an app's page, loaded by its pencil.
   { name: '_edit.js', bundle: of('@yaks/platform/edit-mode') },
-  // The side-car on an app's page (edit.js loads it), with its look drawn
-  // from the kit as the deploy builds it.
-  {
-    name: '_sidecar.js',
+  // Each native download and each hosted side-car carries one skin.
+  ...SKINS.map(({ name }): Asset => ({
+    name: nativeSkin(name),
+    body: () => JSON.stringify(nativeLooks(name)),
+  })),
+  ...SKINS.map(({ name }): Asset => ({
+    name: sidecarScript(name),
     body: async (signal) => {
       let code = await make({
-        name: '_sidecar.js',
+        name: sidecarScript(name),
         bundle: of('@yaks/platform/app-sidecar'),
       }, signal)
       let { appSidecarLook } = await import('@yaks/platform/app-sidecar-view')
@@ -150,10 +161,10 @@ export let ASSETS: Asset[] = [
         ? code
         : new TextDecoder().decode(code as Uint8Array)
       return `${text}\nexport let look = ${
-        JSON.stringify(await appSidecarLook())
+        JSON.stringify(await appSidecarLook(name))
       };\n`
     },
-  },
+  })),
   {
     name: '_operator-page-image.js',
     bundle: of('@yaks/platform/operator-page-image'),
@@ -412,7 +423,17 @@ export let ASSETS: Asset[] = [
     name: '_connected-activity.css',
     file: here('../../packages/platform/connected-activity.css'),
   },
-  ...['style.css', 'pages.css'].map((name) => ({ name, named: true })),
+  { name: 'style.css', named: true },
+  {
+    name: '_pages-layout.css',
+    file: here('../../packages/platform/pages.css'),
+  },
+  ...SKINS.map(({ name }) => ({
+    name: pageSheet(name),
+    named: true,
+    body: () =>
+      `@import url('${kitSheet(name)}');\n@import url('_pages-layout.css');`,
+  })),
   // The kit's own guide's sheets, drawn with the kit's (sheet-assets.ts).
   ...SHEETS.map((name) => ({ name, named: true })),
   ...[

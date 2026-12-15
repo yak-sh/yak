@@ -723,6 +723,7 @@ export let uses = (c: Figures, now = new Date()): Map<string, Uses> => {
 // figures are counted from (`gather`), what each row uses, the names a row
 // points at by, and how many each list holds.
 type Reading = {
+  skin?: string
   env: Host
   census: Census
   counts: Counts
@@ -1266,6 +1267,8 @@ let desk = (
     })),
     { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex' },
     FRAMED,
+    '',
+    { skin: d.skin },
   )
 }
 
@@ -2573,10 +2576,11 @@ export let answer = async (
   let q = asked.searchParams.get('q') ?? ''
   let after = asked.searchParams.get('after') ?? ''
   let ready = await indexed(dir)
-  let [counts, at] = await c.time('directory_read', () =>
+  let [counts, at, panes] = await c.time('directory_read', () =>
     Promise.all([
       countsOf(dir, tests, ready),
       shownAt(dir, rest, tests, q, after, ready),
+      dir.panes(who),
     ]))
   let census = await c.time(
     'directory_gather',
@@ -2586,6 +2590,7 @@ export let answer = async (
     'directory_summary',
     () => read(env, census, tests, counts, ready),
   )
+  d.skin = panes.skin
   if (isList(rest)) {
     return c.measure('render', () => list(d, rest, q, at.found!))
   }

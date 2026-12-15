@@ -17,7 +17,13 @@ import type { UsedCredit } from '@yaks/domains'
 /** How a person keeps the panes of their pages (frame.ts): the side
  * collapsed to its icons (`desk_sidebar{collapsed}`), and what sits at the
  * right put away and how wide they dragged it (`desk_aside{shut, width}`). */
-export type Panes = { collapsed: boolean; shut: boolean; width?: number }
+export type Panes = {
+  collapsed: boolean
+  shut: boolean
+  width?: number
+  /** The skin the person chose for these pages. */
+  skin?: string
+}
 
 /** What a space pays and what the payment provider knows about it. The whole
  * row, because the webhook reads every property of it to decide whether an

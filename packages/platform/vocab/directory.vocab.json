@@ -1186,6 +1186,18 @@
       },
       "$comment": "admin_spaces with a role, plans.ts `freeSpaces`; the default is `SPACES`."
     },
+    "desk_skin": {
+      "$id": "urn:uuid:03f7204b-1fda-406c-af64-f34dfa065430",
+      "component": true,
+      "type": "object",
+      "description": "The skin a person chose for their yaks.app pages and native app.",
+      "properties": {
+        "name": {
+          "$id": "urn:uuid:d7cea5e9-43e5-4f02-97b4-ba0f892a7fc3",
+          "type": "string"
+        }
+      }
+    },
     "desk_sidebar": {
       "$id": "urn:uuid:914a61e4-3c6a-4d59-ac86-2c8d121a4233",
       "component": true,

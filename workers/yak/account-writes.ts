@@ -1,6 +1,6 @@
 // What the person writes to their own pages through the tab's page graph
 // (@yaks/platform/account-rows), done here as the person: their account's
-// name, whether friends see when they are online and the space `/manage`
+// name, skin, whether friends see when they are online and the space `/manage`
 // opens first, a browser signed out, a message to a friend or one read, a
 // friend asked by their sign-in email, answered with the friends now
 // listed, the one asked among them, and a friend removed, answered with the
@@ -17,6 +17,7 @@ import {
   type AccountWrite,
   FRIENDS,
 } from '@yaks/platform/account-rows'
+import { skin } from '@yaks/platform/skins'
 import { CallError } from '@yaks/tools/errors'
 import { browsers, end, endAll } from './browser-sessions.ts'
 import type { Directory } from './directory.ts'
@@ -68,6 +69,14 @@ export let accountApply = async (
       }
       if (said.hidden !== undefined) {
         await hidePresence(dir, { person, role: 'owner' }, person, said.hidden)
+      }
+      if (said.skin !== undefined) {
+        await dir.apply({
+          entities: [{
+            entity: { eid: person },
+            desk_skin: { name: skin(said.skin) },
+          }],
+        }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
       }
       if (said.first) await openFirst(dir, person, said.first)
       answered.push(...await personRows(dir, person, ACCOUNT, env))

@@ -19,7 +19,7 @@
 import { type Bundle, dead, type ReadOpts, type ReadTx } from '@yaks/graph'
 import { after } from '@yaks/fp'
 import { appsSpace, sideLine } from './side-rows.ts'
-import { accountLine, CHAT_LINKS, FRIENDS } from './account-rows.ts'
+import { ACCOUNT, accountLine, CHAT_LINKS, FRIENDS } from './account-rows.ts'
 import { UPDATE_WAITING } from './update-waiting.ts'
 import { offersSpace } from './update-rows.ts'
 import { reachedLine } from './operator-settings.ts'
@@ -256,6 +256,10 @@ export let personChanges = (bundles: Bundle[]) => {
       spaces: ReadonlySet<string | null>,
       scope?: { owners: ReadonlySet<string>; person?: string | null },
     ) => {
+      if (
+        line == ACCOUNT &&
+        relevant.some((b) => b.entity.eid == scope?.person && 'desk_skin' in b)
+      ) return true
       let draft = draftedApp(line)
       if (draft != undefined) return relevant.some((b) => draftMoved(b, draft))
       let space = releaseSpace(line)

@@ -3,6 +3,37 @@
 import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import {
+  clover,
+  cloverLight,
+  cloverSkin,
+  type Colors,
+  kits,
+  linen,
+  linenLight,
+  native,
+  pencil,
+} from '@yaks/ui'
+import { skin } from './skins.ts'
+
+let looks = {
+  clover: { theme: clover, skin: cloverSkin, light: cloverLight },
+  pencil: { theme: linen, skin: pencil, light: linenLight },
+}
+
+export let productSkin = (name?: string | null) => looks[skin(name)]
+
+/** The phone receives just its skin, with both system appearances so a
+ * change between light and dark works offline. */
+export let nativeLooks = (name: string) => {
+  let { theme, skin, light } = productSkin(name)
+  let appearance = (colors: Colors) => ({
+    colors,
+    classes: native({ kits, theme: { ...theme, colors }, skin }),
+  })
+  return { light: appearance(light), dark: appearance(theme.colors) }
+}
+
 let repo = fileURLToPath(new URL('../../', import.meta.url))
 let files = /url\("(file:\/\/[^"#]+)(#[^"]*)?"\)/g
 
