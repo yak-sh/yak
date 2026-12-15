@@ -123,9 +123,16 @@ test('a component and a kind are read from their rows, not a scan of entities', 
     (_, i) => `k${letter(i / 26 | 0)}${letter(i % 26)}`,
   )
   let vocab = loadVocab({
-    $defs: Object.fromEntries(
-      kinds.map((k) => [k, { component: true, type: 'object', kind: true }]),
-    ),
+    $defs: {
+      ...Object.fromEntries(
+        kinds.map((k) => [k, { component: true, type: 'object', kind: true }]),
+      ),
+      label: {
+        component: true,
+        type: 'object',
+        properties: { name: { type: 'string', index: true } },
+      },
+    },
   })
   let [first, last] = [kinds[0], kinds.at(-1)!]
   let driver = mem()
@@ -133,7 +140,7 @@ test('a component and a kind are read from their rows, not a scan of entities', 
   s.install()
   s.tx((tx) => {
     tx.patch([
-      { entity: { eid: 'only' }, [last]: {} },
+      { entity: { eid: 'only' }, [last]: {}, label: { name: 'picked' } },
       { entity: { eid: 'both' }, [last]: {}, [first]: {} },
       { entity: { eid: 'other' }, [first]: {} },
       { entity: { eid: 'bare' } },
@@ -147,13 +154,14 @@ test('a component and a kind are read from their rows, not a scan of entities', 
   assertEquals(eids(`.kind=${last}`), ['only'])
   // A statement bound beside the store names every kind's table.
   s.raise()
-  let selection = screen(parse(`.kind=${last}`), vocab)!
+  let selection = screen(parse(`.kind=${last} .label.name=picked`), vocab)!
   let members = driver.query(select({
     cols: [col('eid', 'entity')],
     from: table('entity'),
     where: member(selection, col('id', 'entity')),
   }))
   assertEquals(members, [{ eid: 'only' }])
+  assertEquals(driver.query(selection).length, 1)
   for (let q of [`.${last}`, `.kind=${last}`]) {
     let plan = driver.query({
       t: 'explain query plan',

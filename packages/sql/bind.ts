@@ -1972,10 +1972,11 @@ let kindScope = (ctx: Ctx, value: string): Cond => {
   )
   let lone = rivals.filter((r) => r.length == 1).map(([c]) => c)
   let several = rivals.filter((r) => r.length > 1)
-  // Each earlier kind is a set to be outside of. A correlated screen has
-  // one owner in hand, so probe its components without joining every rival.
-  let row = ctx.correlated ? { ...ctx, owner: ctx.d.ownerKey('entity') } : ctx
-  let wears = (c: string) => owned(row, c)
+  // Each earlier kind is a set to be outside of. When the query already
+  // has an owner or a driving component, probe the row without joining
+  // every rival.
+  let wears = (c: string) =>
+    ctx.correlated || ctx.present ? probed(ctx, c) : owned(ctx, c)
   let shape = byArchetype(ctx, { all: mine, none: lone }) ??
     and(
       ...mine.map(wears),
