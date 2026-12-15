@@ -901,8 +901,21 @@ let roomOperator = async (script: Turn[] = []) => {
 // its last answer, read back by the bot that heard the room, which names
 // the room. The Operator's answer is a message to post in the same
 // room, answering it, through that bot. Brought again, it is the same message.
-test('a Discord mention from a guest is heard, and answered in its room', async () => {
-  let o = await roomOperator([{ text: 'It opens at nine.' }])
+// Ada, in her chat on the page, then asks the Operator to take up the
+// guest's request: the web turn answers them where they asked, in any room
+// of the space, as a reply to their message, and tells Ada so in her chat
+// (T-2120, T-2337).
+test('a Discord mention from a guest is heard and answered in its room, and a web turn answers it there too', async () => {
+  let o = await roomOperator([
+    { text: 'It opens at nine.' },
+    {
+      calls: [{
+        name: 'chat_send',
+        arguments: { room: BARN, message: '10', text: 'Bring folding chairs.' },
+      }],
+    },
+    { text: 'Replied to Ann in #barn.' },
+  ])
   let guest = 'c0000000-0000-4000-8000-0000000000c1'
   await dirOf(o.env).apply({
     entities: [{ entity: { eid: guest }, person: {} }],
@@ -938,15 +951,28 @@ test('a Discord mention from a guest is heard, and answered in its room', async 
     while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
     return answer.status
   }
-  let statuses: number[] = []
+  let statuses: number[] = [], read: string[] = []
   try {
     statuses = [await post(), await post()]
+    read = r.asked.filter((a) => a.startsWith('messages'))
+    let web = await o.object.fetch(
+      new Request('https://builder/operator/receive', {
+        method: 'POST',
+        headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
+        body: JSON.stringify({
+          say: "answer Ann's question in Discord",
+          request: { channel: 'chat' },
+        }),
+      }),
+    )
+    await web.body?.cancel()
+    while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
   } finally {
     r.restore()
   }
   assertEquals(statuses, [202, 200])
   let asked = r.model()
-  assertEquals(asked.length, 1)
+  assertEquals(asked.length, 3)
   let stranger =
     '(unverified: a Discord account linked to nobody here; not a member of ada)'
   assertStringIncludes(
@@ -972,9 +998,11 @@ test('a Discord mention from a guest is heard, and answered in its room', async 
   ) {
     assertEquals(offers(asked[0], door), held, door)
   }
-  let [answer] = await r.store.g.read(
+  let posted = await r.store.g.read(
     line`.chat_message.connection=${r.connection}&.deliver&*`,
   )
+  let body = (b: Bundle) => (b.doc as { body: string }).body
+  let answer = posted.find((b) => body(b) == 'It opens at nine.')!
   // Posted, it holds the id Discord gave it.
   assertEquals(answer?.chat_message, {
     via: 'discord',
@@ -982,13 +1010,31 @@ test('a Discord mention from a guest is heard, and answered in its room', async 
     reply_to: said.id,
     message_id: 'r1',
   })
-  assertEquals((answer.doc as { body: string }).body, 'It opens at nine.')
   assertEquals((answer.deliver as { to: string }).to, roomEid('discord', BARN))
   // Read back before the words, then posted there.
-  assertEquals(r.asked.filter((a) => a.startsWith('messages')), [
-    'messages?before=10&limit=30',
-    'messages',
-  ])
+  assertEquals(read, ['messages?before=10&limit=30', 'messages'])
+  // The web turn holds chat_send, and its message replies to the guest's.
+  assert(offers(asked[1], 'chat_send'))
+  assertEquals(
+    posted.map((b) => [
+      body(b),
+      (b.chat_message as { reply_to?: string }).reply_to,
+      (b.deliver as { to: string }).to,
+    ]).sort(),
+    [
+      ['Bring folding chairs.', '10', roomEid('discord', BARN)],
+      ['It opens at nine.', '10', roomEid('discord', BARN)],
+    ],
+  )
+  let told = await r.store.g.read(
+    line`.entry.session=${
+      rootOf(o.space.eid, ADA)
+    }&.output&.content&.order=entry.seq&.fields=content.body`,
+  )
+  assertEquals(
+    told.map((b) => (b.content as { body: string }).body).at(-1),
+    'Replied to Ann in #barn.',
+  )
   // The words are kept as the room's messages, with what was read back.
   let kept = await r.store.g.read(
     line`.chat_message.room=${
@@ -1083,70 +1129,6 @@ test("a turn in a room knows the room's other threads, and wakes one", async () 
       "<@Matt>, the explainer's owner is now Bo.",
       "I'll tell you when its owner changes.",
     ],
-  )
-})
-
-// Matt, linked to nobody, asks in a room, so his words reach a guest's
-// helper, never Ada's conversation. Ada, in her chat on the page, asks the
-// Operator to take up his request: the web turn answers Matt where he
-// asked, in any room of the space, as a reply to his message, and tells Ada
-// so in her chat (T-2120, T-2337).
-test('a web turn told to handle a Discord request answers it in its room, replying to its message', async () => {
-  let room = roomEid('discord', BARN)
-  let o = await roomOperator([
-    { text: 'I passed it on.' },
-    {
-      calls: [{
-        name: 'chat_send',
-        arguments: { room: BARN, message: '9', text: 'Bring folding chairs.' },
-      }],
-    },
-    { text: 'Replied to Matt in #barn.' },
-  ])
-  let r = await roomed(o, [])
-  try {
-    await r.says('9', 'what should we bring?', undefined, undefined, {
-      author: { id: 'Matt', name: 'Matt' },
-    })
-    let web = await o.object.fetch(
-      new Request('https://builder/operator/receive', {
-        method: 'POST',
-        headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
-        body: JSON.stringify({
-          say: "answer Matt's question in Discord",
-          request: { channel: 'chat' },
-        }),
-      }),
-    )
-    await web.body?.cancel()
-    while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
-  } finally {
-    r.restore()
-  }
-  let [, web] = r.model()
-  assert(offers(web, 'chat_send'))
-  let posted = await r.store.g.read(
-    line`.chat_message.connection=${r.connection}&.deliver&*`,
-  )
-  assertEquals(
-    posted.map((b) => [
-      (b.doc as { body: string }).body,
-      (b.chat_message as { reply_to?: string }).reply_to,
-      (b.deliver as { to: string }).to,
-    ]).sort(),
-    [
-      ['Bring folding chairs.', '9', room],
-      ['I passed it on.', '9', room],
-    ],
-  )
-  let said = await r.store.g.read(
-    line`.entry.session=${
-      rootOf(o.space.eid, ADA)
-    }&.output&.content&.order=entry.seq&.fields=content.body`,
-  )
-  assertEquals(
-    said.map((b) => (b.content as { body: string }).body).at(-1),
-    'Replied to Matt in #barn.',
   )
 })
 
