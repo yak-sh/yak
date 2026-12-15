@@ -133,7 +133,6 @@ import {
 } from '@yaks/session/conversation'
 
 import { type Fix, summary } from '@yaks/platform/dashboard'
-import { fundsWaits } from '@yaks/platform/operator-wait'
 
 type Store = OperatorStore
 let roomsBy = async (store: Store, entries: Bundle[]) => {
@@ -862,43 +861,27 @@ let requested = async (store: Store, query: Line = REQUESTS) =>
 // longer, and it is one that will not be answered.
 let WORKING = 60 * 60_000
 
-/** What a space's Dashboard says its Operator did (@yaks/platform/dashboard
- * `Fix`), newest first: each break it took up on its own (unseen.ts `fix`),
- * which every member who writes in the space sees, with the first of what
- * it said of it; and the request it is on now, a break or `person`'s own. */
+/** The person's pending requests for the Dashboard. Automatic repairs are
+ * the Operator's own work, even when run under this person's standing. */
 export let fixesIn = async (
   store: Store,
   person: string,
   now = Date.now(),
-): Promise<Fix[]> =>
-  (await requested(store)).flatMap((row): Fix[] => {
-    let asked = comp(row, 'operator_request') as
-      | { channel?: string; app?: string; person?: string }
-      | undefined
-    let at = String(comp(row, 'created')?.at ?? '')
-    let text = comp(row, 'operator_answer')?.text
-    let failed = !!row.failed
-    let working = text == null && !failed &&
-      now - Date.parse(at) < WORKING
-    if (asked?.channel == 'error') {
-      return text == null && !working && !failed ? [] : [{
-        request: row.entity.eid,
-        app: asked.app,
-        at,
-        ...text != null ? { said: summary(String(text)) } : {},
-        ...failed ? { failed } : {},
-        ...working ? { working } : {},
-      }]
-    }
-    return working && asked?.person == person
-      ? [{
-        request: row.entity.eid,
-        at,
-        working,
-        asked: summary(String(comp(row, 'doc')?.body ?? '')),
-      }]
-      : []
-  })
+): Promise<Fix[]> => {
+  let since = new Date(now - WORKING).toISOString()
+  let rows = await requested(
+    store,
+    q`.operator_request.person=${person} .operator_request.channel!=error !failed .created.at>${since} ?doc .order=-created.at .limit=100`,
+  )
+  return rows.flatMap((row): Fix[] =>
+    row.operator_answer ? [] : [{
+      request: row.entity.eid,
+      at: String(comp(row, 'created')!.at),
+      working: true,
+      asked: summary(String(comp(row, 'doc')?.body ?? '')),
+    }]
+  )
+}
 
 // What the chat app opens a session by: the task holding it, or the session
 // itself when it is a person's conversation or a helper of one.
@@ -2709,7 +2692,6 @@ export let operatorRequest = async (
   path: string,
   args: Record<string, unknown>,
   armed: () => Promise<void> | undefined,
-  kernel = false,
   threaded = false,
 ): Promise<Response | null> => {
   let { person, space: spaceId } = held
@@ -3087,40 +3069,6 @@ export let operatorRequest = async (
         status: 404,
       })
   }
-  if (path == '/operator/requests') {
-    let ids = Array.isArray(args.ids) ? args.ids.map(String) : []
-    let visible: Bundle[] = []
-    let accepted: Bundle[] = []
-    for (let row of ids.length ? await store.g.get(ids) : []) {
-      let request = comp(row, 'operator_request')
-      if (!request) continue
-      if (await own(row.entity.eid)) {
-        visible.push(row)
-      } else if (
-        kernel && request.channel == 'error' && request.space == spaceId
-      ) {
-        // The Apps dashboard needs to know the break was taken up. Its
-        // conversation and answer still belong to the person it ran for.
-        accepted.push({ entity: { eid: row.entity.eid } })
-      }
-    }
-    let rows = await answering(store, visible)
-    let session = (row: Bundle) => {
-      let request = comp(row, 'operator_request')
-      return request?.channel == 'error' && !row.operator_answer && !row.failed
-        ? String(request.session ?? '')
-        : ''
-    }
-    let waits = await fundsWaits(store.g, rows.map(session).filter(Boolean))
-    return Response.json([
-      ...accepted,
-      ...rows.map((row) => {
-        let waiting = waits.get(session(row))
-        return waiting ? { ...row, waiting } : row
-      }),
-    ])
-  }
-  // What the space's Dashboard says it did (`fixesIn`).
   if (path == '/operator/fixes') {
     return Response.json(await fixesIn(store, person ?? ''))
   }

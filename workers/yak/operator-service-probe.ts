@@ -39,9 +39,6 @@ export let operators: Env['BUILDER'] = {
       if (req.method == 'POST' && path == '/operator/settings') {
         return Promise.resolve(Response.json({}))
       }
-      if (req.method == 'POST' && path == '/operator/requests') {
-        return Promise.resolve(Response.json([]))
-      }
       throw new Error(
         `Unhandled Operator service fixture: ${req.method} ${path}`,
       )

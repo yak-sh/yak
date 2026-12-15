@@ -56,21 +56,9 @@
           "$id": "urn:uuid:d2c5170c-dd5b-4ad7-9654-457087a89851",
           "type": "string"
         },
-        "app": {
-          "$id": "urn:uuid:352ddee5-ad2a-4ef1-95a0-f363343f9952",
-          "type": "string"
-        },
         "at": {
           "$id": "urn:uuid:ee1c762f-c195-42d0-9328-7938bf5ca7b4",
           "type": "string"
-        },
-        "said": {
-          "$id": "urn:uuid:efe31a86-1ac6-4338-9d14-1b7b47e48a3f",
-          "type": "string"
-        },
-        "failed": {
-          "$id": "urn:uuid:c4a32f51-93a5-4648-9f6f-4a04f12df0e6",
-          "type": "boolean"
         },
         "working": {
           "$id": "urn:uuid:8aad6566-4eca-43c4-a5e6-a8902ffd6256",

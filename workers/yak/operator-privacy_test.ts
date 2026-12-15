@@ -185,11 +185,6 @@ test('request and transcript doors hide other people’s requests and tasks', as
     await read(bea, 'request', { id: request }),
     await read(bea, 'request', { id: unknown }),
   )
-  assertEquals(
-    (await read(bea, 'requests', { ids: [request, pending, repair, unknown] }))
-      .body,
-    [],
-  )
   assertEquals((await read(bea, 'messages')).body, [])
   assertEquals((await read(bea, 'work')).body, [])
   assertEquals((await read(bea, 'read')).body, {
@@ -206,16 +201,13 @@ test('request and transcript doors hide other people’s requests and tasks', as
   }
 })
 
-test('the Apps dashboard can tell an error was taken up privately', async () => {
-  let response = await operatorRequest(
-    operator,
-    who(bea),
-    '/operator/requests',
-    { ids: [request, repair, unknown] },
-    () => undefined,
-    true,
+test('the Dashboard shows only the member’s own pending requests, excluding automatic repairs', async () => {
+  let rows = (await read(ada, 'fixes')).body
+  assertEquals(
+    rows.map((r: { request: string }) => r.request).sort(),
+    [pending, request].sort(),
   )
-  assertEquals(await response!.json(), [{ entity: { eid: repair } }])
+  assertEquals((await read(bea, 'fixes')).body, [])
 })
 
 let draft = (

@@ -2,9 +2,8 @@
  * A space's Dashboard (T-3702), the view at its own address, yaks.app/<space>:
  * its apps to open, most opened first; a box to ask its Operator for something
  * new, with what the space could use next to try in it; the person's invite
- * to give a friend; what its agents did
- * lately, each line opening what it made (a fix its conversation, a release its
- * version's page, ./version-view.ts); and its Updates. It is drawn from rows (./dashboard.ts), by the
+ * to give a friend, recent releases by agents, each opening its version’s
+ * page, and Updates. It is drawn from rows (./dashboard.ts), by the
  * server for the first paint and by the browser as they move
  * (./dashboard-browser.ts).
  *
@@ -30,19 +29,12 @@ import {
   suggestionsOf,
   summary,
   worked,
-  workingOf,
 } from './dashboard.ts'
 import { INVITE_CODE } from './site-nav.ts'
 import { INVITE_PANE } from './invite-view.ts'
-import { type Broken, listedOf } from './space-apps.ts'
+import { type ListedApp, listedOf } from './space-apps.ts'
 import { type Update, updateAnchor, updatesIn } from './update-rows.ts'
-import {
-  appMarkImage,
-  chatPath,
-  managePath,
-  versionPath,
-  windowPath,
-} from './routes.ts'
+import { appMarkImage, managePath, versionPath, windowPath } from './routes.ts'
 
 /** What the Dashboard says beside its rows: whose it is, its space, where
  * its apps answer (`at`), and its Operator's chat and Updates. */
@@ -65,7 +57,7 @@ export type Dashboard = {
   /** its rows are not in yet: it draws its frame, and says nothing is
    * there only once they are */
   pending?: boolean
-  apps: Broken[]
+  apps: ListedApp[]
   did: Did[]
   working?: string
   suggestions: Suggestion[]
@@ -75,7 +67,7 @@ export type Dashboard = {
 type Opening = Pick<Dashboard, 'pending' | 'apps' | 'suggestions'>
 
 // Most opened first, then by name.
-let opened = (a: Broken, b: Broken) =>
+let opened = (a: ListedApp, b: ListedApp) =>
   (b.visits ?? 0) - (a.visits ?? 0) ||
   (a.title || a.slug).localeCompare(b.title || b.slug)
 
@@ -99,21 +91,16 @@ export let dashboardOf = (
   let { eid, operator } = view.space
   let opening = dashboardOpening(view, rows, pending)
   let titles = new Map(opening.apps.map((a) => [a.eid, a.title || a.slug]))
-  let fixes = fixesOf(rows, eid)
-  let now = workingOf(fixes)
+  let now = fixesOf(rows, eid).find((f) => f.working && f.asked)
   return {
     ...opening,
-    did: worked(operator, releasesOf(rows, eid), fixes, titles),
-    working: now?.app
-      ? `fixing a break in ${titles.get(now.app) ?? 'an app'}`
-      : now?.asked
-      ? `“${now.asked}”`
-      : undefined,
+    did: worked(operator, releasesOf(rows, eid), titles),
+    working: now ? `“${now.asked}”` : undefined,
     updates: updatesIn(rows, eid),
   }
 }
 
-let opens = (a: Broken) =>
+let opens = (a: ListedApp) =>
   a.installed
     ? 'From the gallery'
     : a.visits
@@ -131,7 +118,7 @@ export let INSTALLED = 'data-installed-href'
 // name, and how often it was opened; a press opens it to use. A home-screen
 // yaks.app opens it alone in its own window (`INSTALLED`), as its own
 // address would open in a sheet over that window.
-let tile = (view: DashboardView, a: Broken, first: boolean) => {
+let tile = (view: DashboardView, a: ListedApp, first: boolean) => {
   let path = a.home ? '' : `${a.slug}/`
   let mark = appMarkImage(`${view.at}/${a.slug}`, a, first)
   return h(
@@ -152,6 +139,9 @@ let tile = (view: DashboardView, a: Broken, first: boolean) => {
     ),
     h('span', { className: 'Dash_AppName' }, a.title || a.slug),
     h('span', { className: 'Dash_AppSub' }, opens(a)),
+    a.repair
+      ? h('span', { className: 'Dash_AppSub', role: 'status' }, a.repair)
+      : null,
   )
 }
 
@@ -280,15 +270,13 @@ let invitePart = () => {
   )
 }
 
-// Where a line of Recent work leads: a fix to the conversation it was worked
-// in, a release to its version's page; none for an app no longer listed.
+// Each release opens its version’s page while the app is listed.
 let opening = (
   view: DashboardView,
   slugs: Map<string, string>,
   o?: Opens,
 ) => {
   if (!o) return undefined
-  if ('request' in o) return chatPath(view.space.slug, o.request)
   let slug = slugs.get(o.app)
   return slug && versionPath(view.space.slug, slug, o.version)
 }
@@ -306,13 +294,6 @@ let didLine = (d: Did, href?: string) => {
         null,
         href ? h(Rows.Open, { href }, title) : title,
       ),
-      d.said
-        ? h(
-          Rows.Meta,
-          null,
-          h(MarkdownInline, { source: d.said, flat: true }),
-        )
-        : null,
     ),
     h(
       Rows.Status,

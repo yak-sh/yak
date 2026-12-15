@@ -797,7 +797,6 @@ export class Builder extends Durable {
         path,
         args,
         () => this.#arming,
-        request.headers.get('x-yak-kernel') == '1',
         threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
       )
     if (path == '/operator/conversation') {

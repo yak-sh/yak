@@ -30,7 +30,7 @@ import { fragment } from '@yaks/html/dom'
 import { drawnRows } from './page-graph.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import { managePath } from './routes.ts'
-import { listedRows, spaceApps } from './space-apps.ts'
+import { appRepairs, listedRows, repairRows, spaceApps } from './space-apps.ts'
 import { updateCards, updateOffers, updateRows } from './update-rows.ts'
 
 let SPACE = 'space-ada'
@@ -68,12 +68,11 @@ let work = workRows(ADA, SPACE, [
 ])
 let fixes = fixRows(ADA, SPACE, [
   {
-    request: 'q',
-    app: 'p',
-    at: '2026-11-26T09:00:00Z',
-    said: 'Saves **wait** now.',
+    request: 'w',
+    asked: 'Add the team captain.',
+    at: '2026-11-26T10:00:00Z',
+    working: true,
   },
-  { request: 'w', app: 'r', at: '2026-11-26T10:00:00Z', working: true },
 ])
 let offered = suggestionRows(ADA, SPACE, [
   {
@@ -167,14 +166,12 @@ test('the Dashboard draws its apps most opened first, what its agents did, its s
       ['https://ada.yaks.test/notes/', '_self'],
     ],
   )
-  equal(texts('.Dash_Now'), ['Working now: fixing a break in Roster'])
+  equal(texts('.Dash_Now'), ['Working now: “Add the team captain.”'])
   equal(texts('.Dash_Work .Rows_Name'), [
-    'Hazel fixed a break in Packing List',
     'Claude Code updated Roster',
     'yak made Packing List',
   ])
   equal(texts('.Dash_Work .Badge'), ['×2'])
-  equal(texts('.Dash_Work .Rows_Meta'), ['Saves wait now.'])
   equal(
     [...root.querySelectorAll('.Dash_Suggest a')].map((a) =>
       a.getAttribute('href')
@@ -204,13 +201,26 @@ test('the Dashboard draws its apps most opened first, what its agents did, its s
   equal(texts('#dash-updates .Badge'), ['1'])
 })
 
-test('each line of Recent work opens what it made: a fix its conversation, a release its newest version', () => {
+test('a repair updates the affected Dashboard tile without changing its link or opens', () => {
+  let { g, root } = bound()
+  for (let says of ['I’m fixing this.', 'Fixed.']) {
+    g.set(appRepairs(SPACE), repairRows(ADA, SPACE, new Map([['r', says]])))
+    let notices = [...root.querySelectorAll('.Dash_App [role=status]')]
+    equal(
+      notices.map((n) => [n.closest('a')?.getAttribute('href'), n.textContent]),
+      [['https://ada.yaks.test/roster/', says]],
+    )
+    equal(notices[0].closest('a')!.textContent!.includes('41 opens'), true)
+  }
+})
+
+test('each line of Recent work opens its newest release', () => {
   let { root } = bound()
   equal(
     [...root.querySelectorAll('.Dash_Work .Rows_Open')].map((a) =>
       a.getAttribute('href')
     ),
-    ['/ada/operator/q', '/ada/versions/roster/5', '/ada/versions/packing/1'],
+    ['/ada/versions/roster/5', '/ada/versions/packing/1'],
   )
 })
 

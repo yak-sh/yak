@@ -9,10 +9,8 @@
  *   writing for a person (Claude Code through the connector, yak in a
  *   terminal), never a person's own. The directory answers it as a read of
  *   the person, read again as the space's apps are released;
- * - `operatorFix{space, request, app, at, said, failed, working, asked}`:
- *   each break its Operator took up on its own (yaks.app's unseen.ts `fix`)
- *   with what it said of it, and what it is working on now. The space's
- *   Operator store answers it as a live read of the person;
+ * - `operatorFix{space, request, at, working, asked}`: the person's own
+ *   requests in progress, read live from the space's Operator store;
  * - `suggestion{space, rank, name, says, ask, app}`: what the space
  *   could use and doesn't yet, picked from {@link FEATURES} by its facts
  *   (`Uses`), each said about one of its apps. The directory answers it;
@@ -40,7 +38,7 @@ export let agentWork = (eid: string): string => WORK + eid
 export let workSpace = (line: string): string | undefined =>
   line.startsWith(WORK) ? line.slice(WORK.length) : undefined
 
-/** The breaks the Operator of the space `eid` took up, and what it works on. */
+/** The person’s requests in progress in the space `eid`. */
 export let operatorFixes = (eid: string): string => FIXES + eid
 
 /** The space an `operatorFixes` line asks about, or undefined for another
@@ -100,18 +98,13 @@ export let releasesOf = (rows: Bundle[], space: string): Release[] =>
     .map(({ space: _, ...r }: Release & { space?: string }) => r)
     .sort((a, b) => b.at.localeCompare(a.at))
 
-/** A request the Operator took: a break in `app` it took up on its own,
- * when, what it said of it, and whether it could not finish; or `working`,
- * one it is on now, with the words it was `asked` where they are the
- * person's own. */
+/** A request of the person looking, still with their Operator. The wire
+ * name stays the same for open tabs. */
 export type Fix = {
   request: string
-  app?: string
   at: string
-  said?: string
-  failed?: boolean
-  working?: boolean
-  asked?: string
+  working: true
+  asked: string
 }
 
 /** `fixes` in the space `space`, as `person`'s rows. */
@@ -121,14 +114,14 @@ export let fixRows = (person: string, space: string, fixes: Fix[]): Bundle[] =>
     operatorFix: drop({ space, ...f }),
   }))
 
-/** The fixes of the space `space` that `rows` hold, newest first. */
+/** The pending requests in the space `space` that `rows` hold, newest first. */
 export let fixesOf = (rows: Bundle[], space: string): Fix[] =>
   held<Fix>(rows, 'operatorFix', space)
     .map(({ space: _, ...f }: Fix & { space?: string }) => f)
     .sort((a, b) => b.at.localeCompare(a.at))
 
-/** The first sentence of `text`, the Markdown an agent wrote, at most
- * about `most` characters: what a line of Recent work says of it.
+/** The first sentence of `text`, in Markdown, at most
+ * about `most` characters: what a Dashboard line says of it.
  *
  * ```ts
  * import { summary } from '@yaks/platform/dashboard'
@@ -150,35 +143,21 @@ export let summary = (text: string, most = 140): string => {
     : sentence.slice(0, sentence.lastIndexOf(' ', most - 1)).trimEnd() + '…'
 }
 
-/** What a line of Recent work opens: the conversation a fix was worked in,
- * by its `request`, or the version of the app a release put out, by the
- * app's eid. */
-export type Opens = { request: string } | { app: string; version: number }
+/** The version a line of Recent work opens. */
+export type Opens = { app: string; version: number }
 
-/** One line of Recent work: who did what (`does`) to which app, when, what
- * it said of it, whether it could not finish, how many times running it did
- * the same, and what it opens: the newest of those times. */
+/** A line of Recent work groups consecutive releases of one app by one agent. */
 export type Did = {
   who: string
   does: string
   app?: string
   at: string
-  said?: string
-  failed?: boolean
   times: number
   opens?: Opens
 }
 
-// What a fix is said as, by how it went.
-let fixed = (f: Fix) =>
-  f.failed ? 'couldn’t fix a break in' : 'fixed a break in'
-
 /**
- * Recent work in a space, newest first, at most `count` lines: each fix its
- * Operator (`operator`) made on its own, and each release an agent put out,
- * a release the Operator made while fixing a break left to the fix it was
- * part of, and the same thing done again in a row counted once (`times`).
- * The app's titles come from `titles`, by eid.
+ * Recent releases in a space, newest first, at most `count` lines.
  *
  * ```ts
  * import { worked } from '@yaks/platform/dashboard'
@@ -189,11 +168,9 @@ let fixed = (f: Fix) =>
  *     { app: 'r', version: 4, at: '2026-11-20T10:00:00Z', by: 's', name: 'Hazel', operator: true },
  *     { app: 'r', version: 3, at: '2026-11-19T10:00:00Z', by: 'a', name: 'Claude Code' },
  *     { app: 'r', version: 2, at: '2026-11-18T10:00:00Z', by: 'a', name: 'Claude Code' },
- *   ], [
- *     { request: 'q', app: 'r', at: '2026-11-20T09:59:00Z', said: 'Saves wait now.' },
  *   ], titles).map((d) => [d.who, d.does, d.app, d.times, d.opens]),
  *   [
- *     ['Hazel', 'fixed a break in', 'Roster', 1, { request: 'q' }],
+ *     ['Hazel', 'updated', 'Roster', 1, { app: 'r', version: 4 }],
  *     ['Claude Code', 'updated', 'Roster', 2, { app: 'r', version: 3 }],
  *   ],
  * )
@@ -202,52 +179,26 @@ let fixed = (f: Fix) =>
 export let worked = (
   operator: string,
   releases: Release[],
-  fixes: Fix[],
   titles: ReadonlyMap<string, string>,
   count = 6,
 ): Did[] => {
-  let done = fixes.filter((f) => !f.working)
-  // The release a fix put out falls in the hour after the break was taken.
-  let during = (r: Release) =>
-    r.operator && done.some((f) =>
-      f.app == r.app && r.at >= f.at &&
-      Date.parse(r.at) - Date.parse(f.at) < 60 * 60_000
-    )
-  let lines: Did[] = [
-    ...done.map((f) => ({
-      who: operator,
-      does: fixed(f),
-      app: f.app && titles.get(f.app),
-      at: f.at,
-      said: f.said,
-      failed: f.failed,
-      times: 1,
-      opens: { request: f.request },
-    })),
-    ...releases.filter((r) => !during(r)).map((r) => ({
-      who: r.operator ? operator : r.name,
-      does: r.version == 1 ? 'made' : 'updated',
-      app: titles.get(r.app),
-      at: r.at,
-      times: 1,
-      ...r.version == null ? {} : { opens: { app: r.app, version: r.version } },
-    })),
-  ].filter((d) => d.app).sort((a, b) => b.at.localeCompare(a.at))
+  let lines: Did[] = releases.map((r) => ({
+    who: r.operator ? operator : r.name,
+    does: r.version == 1 ? 'made' : 'updated',
+    app: titles.get(r.app),
+    at: r.at,
+    times: 1,
+    ...r.version == null ? {} : { opens: { app: r.app, version: r.version } },
+  })).filter((d) => d.app).sort((a, b) => b.at.localeCompare(a.at))
   let grouped: Did[] = []
   for (let d of lines) {
     let last = grouped.at(-1)
     if (last && last.who == d.who && last.does == d.does && last.app == d.app) {
       last.times++
-      last.said ??= d.said
     } else grouped.push({ ...d })
   }
   return grouped.slice(0, count)
 }
-
-/** What the Operator is on now, where it is on something: the newest
- * request it holds unanswered. */
-export let workingOf = (fixes: Fix[]): Fix | undefined =>
-  fixes.find((f) => f.working)
 
 /** What a space already uses, as its rows say. */
 export type Uses = {
