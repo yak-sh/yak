@@ -1040,11 +1040,19 @@ onPark.leave()
 let backOnRoad = await load(stash, false, road)
 await backOnRoad.heard()
 let roadShown = backOnRoad.say.value
+// Stop pressed in its box, and where the page posted.
+posted.length = 0
+backOnRoad.press(backOnRoad.document.querySelector('#ask .Composer_Stop')!)
+await until(() => posted.length)
+let stopped = [...posted]
 backOnRoad.leave()
 
 let fresh = await load(stash)
 await fresh.heard()
 let freshFocused = fresh.focused
+// A browser with no microphone audio API, as linkedom is.
+let voiceHidden = fresh.document.querySelector('[data-voice]')!
+  .hasAttribute('hidden')
 fresh.leave()
 
 test('each Operator conversation keeps its own draft', async () => {
@@ -1146,14 +1154,8 @@ test('sending before the draft save lands spends the words in every tab', async 
   }
 })
 
-test('Stop in the box stops the conversation it shows', async () => {
-  let page = await load(storage(), false, park)
-  await page.heard()
-  posted.length = 0
-  page.press(page.document.querySelector('#ask .Composer_Stop')!)
-  await until(() => posted.length)
-  assertEquals(posted, [new URL(base).pathname + '?stop=1'])
-  page.leave()
+test('Stop in the box stops the conversation it shows', () => {
+  assertEquals(stopped, [new URL(base).pathname + '?stop=1'])
 })
 
 test('the app beside the chat loads again when the Operator changes it, and only then', async () => {
@@ -1166,13 +1168,8 @@ test('the app beside the chat loads again when the Operator changes it, and only
   page.leave()
 })
 
-test('the voice control stays hidden when the browser has no microphone audio API', async () => {
-  let page = await load(storage())
-  assertEquals(
-    page.document.querySelector('[data-voice]')!.hasAttribute('hidden'),
-    true,
-  )
-  page.leave()
+test('the voice control stays hidden when the browser has no microphone audio API', () => {
+  assertEquals(voiceHidden, true)
 })
 
 test('a chat with no app beside it stays as it is when the Operator changes one', async () => {
