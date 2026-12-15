@@ -28,6 +28,11 @@ the apps a visitor may open; `app_list` reports which app is the front page, if
 any. Only an owner may change it, since everyone given the space's address lands
 there.
 
+**Search everywhere.** On yaks.app, press Cmd-K on Mac or Ctrl-K on Windows and
+Linux. You can also press `/` when you're outside a field. Type an app name, a
+setting, or words from a task or conversation. Use the arrow keys to pick a
+result and Enter to open it. Escape closes search.
+
 **Finding and opening apps.** <https://yaks.app/manage> is the dashboard. Your
 account's pages are at `/manage/account/<page>`: your profile, your agents, and
 apps shared with you. Each space's pages are at `/manage/<space>/<page>`: its

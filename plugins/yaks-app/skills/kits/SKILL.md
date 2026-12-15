@@ -102,6 +102,7 @@ never writes its own scrolling, draft keeping or Enter handling:
 | a fold that remembers being open                                   | `Disclosure`                                            |
 | rows put in order by dragging                                      | `Order`                                                 |
 | a table sorted by a column                                         | `Sort` from `@yaks/ux/sort` over `Table`                |
+| keyboard search across pages                                       | `jump` and `palette` from the search modules below      |
 | several values picked by typing                                    | `TokenPicker` from `@yaks/ux/token-picker`              |
 | files dropped, picked or pasted, uploaded with resume              | [`bindUploads`](./files.md#uploading-files-from-a-page) |
 
@@ -445,6 +446,14 @@ before tabs and actions. On narrow screens the field expands from a search icon
 when focused. For a list with `id="apps"`, use
 `<Search label="Search apps" controls="apps" items="li" />` and call
 `searchLists(document)` from `@yaks/ux/search` once to filter as you type.
+
+For
+[search across pages](https://github.com/yak-sh/yak/blob/main/packages/ux/README.md#search-across-pages),
+give `jump` from `@yaks/ux/jump` a source from each page or plugin. Use `list()`
+for links you can filter locally and `find(query, signal)` for full-text search.
+Each source should return only destinations the person can open. Pass
+`jump(sources)` to `palette` from `@yaks/ux/palette` as its second argument,
+after `document`.
 
 A list read from the store is drawn through `Answer` from `@yaks/ux`, given
 `useAnswered(app, filter)`: it says `Loading…` until the store answers, draws
