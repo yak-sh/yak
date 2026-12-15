@@ -447,6 +447,8 @@ export let KEPT_WAIT = 5_000
 let SOMEONE = [
   'x-yak-person',
   'x-yak-actor',
+  'x-yak-via',
+  'x-yak-browsers',
   'x-yak-role',
   APP_ROLES,
   'x-yak-administrative',
@@ -469,7 +471,7 @@ let admissionOf = (headers: Headers) => {
   return SOMEONE.some((header) => headers.has(header)) ? 'scoped' : 'anonymous'
 }
 
-/// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe', { headers: { 'x-yak-release': '7' } }))?.url -> 'https://yaks.app/_kept/jeff%2Frecipes?q=.recipe&release=7&across='
+/// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe', { headers: { 'x-yak-release': '7' } }))?.url -> 'https://yaks.app/_kept/public/jeff%2Frecipes?q=.recipe&release=7&across='
 /// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe', { headers: { 'x-yak-person': 'p' } })) -> undefined
 /// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe&branch=1', { headers: { 'x-yak-branch': '2' } })) -> undefined
 /** Where the answer to a read of store `name` is kept (`storeOf`'s `kept`),
@@ -482,7 +484,8 @@ export let keptKey = (name: string, req: Request): Request | undefined => {
   let url = new URL(req.url)
   if (req.method != 'GET' || url.pathname != '/query') return
   if ([...SOMEONE, BRANCH].some((header) => req.headers.has(header))) return
-  let key = new URL(`https://yaks.app/_kept/${encodeURIComponent(name)}`)
+  // The former keys could hold answers to a browser instrument's queries.
+  let key = new URL(`https://yaks.app/_kept/public/${encodeURIComponent(name)}`)
   key.search = url.search
   key.searchParams.set('release', req.headers.get('x-yak-release') ?? '')
   key.searchParams.set('across', req.headers.get(ACROSS) ?? '')
