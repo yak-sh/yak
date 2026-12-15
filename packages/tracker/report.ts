@@ -7,6 +7,7 @@ import { minted } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
 import { comp, type Crumb, type Level, str } from './model.ts'
 import { faultOf, rerunOf } from './fault.ts'
+import { iosFetchLost } from './transport.ts'
 export { faultOf, normalize } from './fault.ts'
 export type { Crumb } from './model.ts'
 
@@ -556,6 +557,8 @@ export let meant = (_answer: string, status: number): boolean =>
  * somebody meant (default {@link meant}) is the page working, not a break,
  * and so is a fetch of the page's own origin that had no answer, which an older
  * reporter, in a tab left open or a copy reopened from the cache, still sends.
+ * An installed iOS shell can likewise report a caught fetch disconnect; the
+ * door does not file it as a break.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -651,6 +654,12 @@ export let broken = (
     // rejection, and those are breaks.
     if (!filed && refusal(String(b.answer ?? ''), Number(b.status))) return []
     if ((b.filed && !filed) || unanswered(b)) return []
+    // Installed shells may still report a caught iOS fetch disconnect. An
+    // HTTP answer, or the trail for a known failure, is not a disconnect.
+    if (
+      r.type === 'shell' && !filed && b.status == null && b.answer == null &&
+      iosFetchLost(b.message, b.mechanism)
+    ) return []
     let message = saying(b)
     if (!message) return []
     // The page it broke on, which the reporter names apart from `url`, the
@@ -800,7 +809,11 @@ export type Filing = {
   flooding?: () => boolean
   /** the release being served, for a break whose page named none: an older
    * reporter's, or the browser's own Reporting API's */
-  serving?: () => number | null | undefined | Promise<number | null | undefined>
+  serving?: () =>
+    | number
+    | null
+    | undefined
+    | Promise<number | null | undefined>
   /** the source (`utm_source`) an agent's check names in a page's address:
    * its breaks are filed even from a verified bot's render */
   check?: string
@@ -875,7 +888,11 @@ export let door =
       if (!breaks.length) return new Response(null, { status: 204 })
     }
     if (filing.flooding?.()) {
-      return no(429, 'too_many_reports', 'too many breaks reported this minute')
+      return no(
+        429,
+        'too_many_reports',
+        'too many breaks reported this minute',
+      )
     }
     let version = breaks.some((b) => b.version == null)
       ? await filing.serving?.() ?? null

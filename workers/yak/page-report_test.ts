@@ -485,6 +485,25 @@ test('the iOS shell is filed from no page, tagged as it says, at its commit', as
   equal(await shell({ update: 'u1' }), [])
 })
 
+test('the platform report door drops an older iOS shell’s caught disconnect, not its crash', async () => {
+  let shell = (mechanism: string) =>
+    filed(
+      new Blob([JSON.stringify({
+        type: 'shell',
+        message: 'fetch failed: The network connection was lost.',
+        stack: 'Error: The network connection was lost.',
+        cause: 'Details: {}',
+        mechanism,
+        page: 'https://yaks.app/manage/ada/operator',
+        tags: { variant: 'yaks-app', runtime: 'exposdk:58.0.0' },
+      })]),
+      { 'user-agent': 'Expo/1017901 CFNetwork/3896.200.61 Darwin/27.2.0' },
+    )
+  equal(await shell('catch'), [])
+  let [crash] = await shell('onerror')
+  equal((crash.exception as Comp).mechanism, 'onerror')
+})
+
 test('a page that does not break sends nothing', async () => {
   equal((await ran('<script>let fine = 1</script>')).sent, [])
 })

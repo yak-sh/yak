@@ -9,6 +9,7 @@
 // input, are no break.
 import Constants from 'expo-constants'
 import * as Updates from 'expo-updates'
+import { iosFetchLost } from '@yaks/tracker/transport'
 import { APEX, variant } from './yaks.ts'
 
 type Mechanism = 'catch' | 'onerror' | 'onunhandledrejection'
@@ -62,10 +63,11 @@ let causes = (e: unknown) => {
   return out.join('\nCaused by: ').slice(0, 4000)
 }
 
-// React Native's words for a fetch that had no answer: the phone offline, or
-// the server away, which is seen by its own reporting.
-let unanswered = (e: unknown) =>
-  e instanceof TypeError && e.message == 'Network request failed'
+// React Native's fetch and Expo's iOS fetch reject in different words.
+let unanswered = (e: unknown, mechanism: Mechanism) =>
+  e instanceof Error &&
+  (e instanceof TypeError && e.message == 'Network request failed' ||
+    iosFetchLost(e.message, mechanism))
 
 // A view that throws on every render must not become a write loop.
 let sent = 0
@@ -77,7 +79,7 @@ export let report = (
   mechanism: Mechanism = 'catch',
 ): Promise<void> => {
   console.warn(e)
-  if (unanswered(e) || sent++ >= 20) return Promise.resolve()
+  if (unanswered(e, mechanism) || sent++ >= 20) return Promise.resolve()
   let message = (e instanceof Error ? e.message : String(e)).slice(0, 4000)
   let cause = causes(e)
   let body = JSON.stringify({

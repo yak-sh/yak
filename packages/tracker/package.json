@@ -9,6 +9,7 @@
     "./resolution": "./resolution.ts",
     "./intake": "./intake.ts",
     "./report": "./report.ts",
+    "./transport": "./transport.ts",
     "./page": "./page.js",
     "./script": "./script.ts",
     "./effects": "./effects.ts",
@@ -39,6 +40,9 @@
       "browser"
     ],
     "./report": [
+      "browser"
+    ],
+    "./transport": [
       "browser"
     ],
     "./views": [

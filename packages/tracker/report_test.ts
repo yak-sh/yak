@@ -74,6 +74,37 @@ test('a failure with an answer or off the page is still filed', () => {
   equal(filed({ message: '500 /flavors/api/query: boom', status: 500 }), 1)
   equal(filed({ message: '/a/api/query: signal timed out' }), 1)
 })
+
+test('old iOS shells do not file caught fetch disconnects as bugs', () => {
+  let lost = {
+    type: 'shell',
+    message: 'fetch failed: The network connection was lost.',
+    stack: 'Error: The network connection was lost.',
+    cause: 'Details: {}',
+    mechanism: 'catch',
+    page: 'https://yaks.app/manage/ada/operator',
+    tags: { variant: 'yaks-app', runtime: 'exposdk:58.0.0' },
+  }
+  equal(filed(lost), 0)
+  equal(filed({ ...lost, status: 502 }), 1)
+  equal(filed({ ...lost, answer: 'Bad gateway' }), 1)
+  equal(filed({ ...lost, mechanism: 'onerror' }), 1)
+  equal(filed({ ...lost, mechanism: 'onunhandledrejection' }), 1)
+  let occurrence = mint()
+  let [trail] = broken(JSON.stringify({
+    ...lost,
+    filed: occurrence,
+    breadcrumbs: [crumb('navigation', lost.page)],
+  }))
+  equal(trail.filed, occurrence)
+  equal(filed({ ...lost, type: 'page' }), 1)
+  equal(
+    filed({ ...lost, message: 'fetch failed: The certificate has expired.' }),
+    1,
+  )
+  equal(filed({ ...lost, message: 'Network connection lost.' }), 1)
+})
+
 test('a tool refusing bad input does not report a failure', async () => {
   let error = await throws(() =>
     mail().mail_send({
