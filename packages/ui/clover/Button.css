@@ -44,8 +44,3 @@
   --button-ink: var(--selection-ink);
   --button-line: var(--accent);
 }
-@media (hover: hover) and (pointer: fine) {
-  .Button:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--button-fill) 92%, var(--text));
-  }
-}

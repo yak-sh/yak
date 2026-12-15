@@ -4,7 +4,8 @@
   border-width: 1px 1px 3px;
   font-family: var(--mono);
   font-weight: 600;
-  background: var(--card);
+  --press-face: var(--button-fill, var(--card));
+  background: var(--press-face);
 }
 .Button::after {
   border-width: 1px 1px 3px;
@@ -14,6 +15,7 @@
   outline-offset: 2px;
 }
 .Button-quiet {
+  --press-face: transparent;
   border-color: transparent;
   background: none;
 }

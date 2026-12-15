@@ -49,28 +49,18 @@ let { document } = parseHTML(
 )
 let cssRules = [...document.querySelector('style')!.sheet!.cssRules]
 let rules = cssRules.filter((rule) => rule.type == 1) as CSSStyleRule[]
-let fine = cssRules.filter((rule): rule is CSSMediaRule =>
-  rule.type == 4 &&
-  (rule as CSSMediaRule).media.mediaText == '(hover: hover) and (pointer: fine)'
-).flatMap((rule) => [...rule.cssRules]) as CSSStyleRule[]
 // Read declarations through the emitted selector, so this fails when a new
 // class falls outside the shared drawing rule. This does not render pixels.
-let matching = (part: string, property: string, pseudo = '', from = rules) => {
+let matching = (part: string, property: string, pseudo = '') => {
   let node = document.querySelector(part)!
-  pseudo = pseudo.replaceAll("'", '"')
-  return from.filter((rule) =>
-    !rule.selectorText.slice(0, pseudo ? -pseudo.length : undefined).includes(
-      '::',
-    ) &&
-    !/:(hover|active|focus-visible|disabled)/.test(
-      rule.selectorText.slice(0, pseudo ? -pseudo.length : undefined),
-    ) &&
-    rule.selectorText.endsWith(pseudo) &&
-    rule.style.getPropertyValue(property) &&
-    node.matches(
-      pseudo ? rule.selectorText.slice(0, -pseudo.length) : rule.selectorText,
-    )
-  )
+  return rules.filter(({ selectorText, style }) => {
+    if (!selectorText.endsWith(pseudo) || !style.getPropertyValue(property)) {
+      return false
+    }
+    let selector = selectorText.slice(0, selectorText.length - pseudo.length)
+    return !/::|:(hover|active|focus-visible|disabled)/.test(selector) &&
+      node.matches(selector)
+  })
 }
 
 test('a component absent from the skin inherits its surface paint in a subset kit', () => {
@@ -86,14 +76,6 @@ test('a component absent from the skin inherits its surface paint in a subset ki
       .map((rule) => rule.style.getPropertyValue('border-radius')),
     ['inherit'],
   )
-  assert(
-    matching(
-      '.Receipt_Action',
-      'background',
-      ":hover:not(:disabled, [aria-pressed='true'])",
-      fine,
-    ).length,
-  )
   assert(matching('.Receipt_Choices', 'box-shadow').length)
   assert(matching('.Receipt_Value', 'box-shadow').length)
   let tokens = rules.find((rule) =>
@@ -103,4 +85,48 @@ test('a component absent from the skin inherits its surface paint in a subset ki
   assertEquals(tokens.style.getPropertyValue('--raised-hatch'), 'var(--hatch)')
   assert(sheet(composition).Surface_Press)
   assert(sheet(composition).Surface_Well)
+})
+
+// Linkedom has no pointer. Match the emitted state selectors against a
+// button carrying the corresponding attributes, including nested rules.
+test('a press replaces hover until release and leaves unavailable actions alone', () => {
+  let action = document.querySelector('.Receipt_Action')!.cloneNode(
+    false,
+  ) as HTMLElement
+  let paints = (
+    state: 'hover' | 'active',
+    list = cssRules,
+    parent = '',
+  ): boolean =>
+    list.some((rule) => {
+      if (rule.type == 4) {
+        let media = rule as CSSMediaRule
+        return media.media.mediaText == '(hover: hover) and (pointer: fine)' &&
+          paints(state, [...media.cssRules], parent)
+      }
+      if (rule.type != 1) return false
+      let { selectorText, style, cssRules: children } = rule as CSSStyleRule
+      let selector = selectorText.replaceAll('&', parent)
+      if (children?.length && paints(state, [...children], selector)) {
+        return true
+      }
+      return selector.includes(':' + state) && !selector.includes('::') &&
+        !!style.getPropertyValue('background') &&
+        action.matches(selector.replace(/:(hover|active|disabled)\b/g, '[$1]'))
+    })
+  action.setAttribute('hover', '')
+  assert(paints('hover'))
+  action.setAttribute('active', '')
+  assert(!paints('hover'))
+  assert(paints('active'))
+  action.removeAttribute('active')
+  assert(paints('hover'))
+  for (let attr of ['disabled', 'aria-busy', 'aria-pressed']) {
+    action.setAttribute(attr, 'true')
+    assert(!paints('hover'))
+    action.setAttribute('active', '')
+    assert(!paints('active'))
+    action.removeAttribute('active')
+    action.removeAttribute(attr)
+  }
 })

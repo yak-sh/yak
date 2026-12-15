@@ -43,6 +43,10 @@ export let specimens = (): Specimen[] => [
     h(IconButton, { of: plus, label: 'Add item', 'data-example': 'hover' }),
   ],
   [
+    'Active',
+    h(IconButton, { of: plus, label: 'Add item', 'data-example': 'active' }),
+  ],
+  [
     'Keyboard focus',
     h(IconButton, { of: plus, label: 'Add item', 'data-example': 'focus' }),
   ],

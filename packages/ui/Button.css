@@ -8,6 +8,7 @@
   --button-outline: var(--button-line);
   --button-color: var(--button-ink);
   --raised-shadow: none;
+  --press-face: var(--button-fill, transparent);
 
   &.Button {
     --button-color: var(--ink);
@@ -47,12 +48,6 @@
   &[hidden] {
     display: none;
   }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      background: var(--soft);
-      --button-fill: var(--soft);
-    }
-  }
   &:disabled {
     opacity: 0.5;
     cursor: default;
@@ -66,9 +61,6 @@
     --button-line: var(--accent);
     --button-fill: color-mix(in srgb, var(--accent) 15%, var(--bg));
     --button-ink: var(--text);
-  }
-  :where(.KitGuide) &[data-example='hover'] {
-    --button-fill: var(--soft);
   }
 }
 /* A .Button's words and border are its --ink and --line, which an app's skin
@@ -85,7 +77,7 @@
   --pencil-style: dashed;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Button-add:hover {
+  .Button-add:hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
     --button-ink: var(--text);
   }
 }
@@ -99,12 +91,6 @@
   --button-fill: var(--accent);
   background: var(--accent);
 }
-@media (hover: hover) and (pointer: fine) {
-  .Button-go:hover {
-    background: color-mix(in srgb, var(--accent) 85%, var(--text));
-    --button-fill: color-mix(in srgb, var(--accent) 85%, var(--text));
-  }
-}
 /* a glyph that waits for the pointer */
 .Button-quiet {
   --button-ink: var(--muted);
@@ -116,12 +102,12 @@
   --button-line: transparent;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Button-quiet:hover {
+  .Button-quiet:hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
     --button-ink: var(--text);
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .Button-quiet.Button-danger:hover {
+  .Button-quiet.Button-danger:hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
     --button-ink: var(--negative);
   }
 }

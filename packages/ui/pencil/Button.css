@@ -68,7 +68,7 @@
   --button-ink: var(--muted);
 }
 @media (hover: hover) and (pointer: fine) {
-  .Button-add:hover {
+  .Button-add:hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
     --button-ink: var(--text);
   }
 }

@@ -135,7 +135,7 @@
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Card-button:hover {
+  .Card-button:hover:not(:active, :disabled, [aria-busy='true'], [aria-pressed='true']) {
     transform: translateY(-2px);
     box-shadow: var(--shadow);
   }

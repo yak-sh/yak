@@ -17,7 +17,6 @@
   --frame-shadow: var(--panel-shadow);
   --frame-hover-shadow: var(--shadow);
   --frame-hover-shift: translateY(-1px);
-  --press-down: translateY(1px);
   --well: var(--card);
   --hollow: inset 0 1px 3px light-dark(#5839120a, #0002);
   --hover: color-mix(in srgb, var(--text) 5%, transparent);

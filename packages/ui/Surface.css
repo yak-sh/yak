@@ -87,29 +87,51 @@
 :is(.Surface_Press) {
   cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) {
-  :where(.Surface_Press, .Button, .Card-button, .Menu_Summary):hover:not(:disabled, [aria-pressed='true']) {
+:where(.Surface_Press, .Button, .Card-button, .Menu_Summary, [data-yak-kit] :is(button:not(.Modal_Backdrop, .Tabs_Tab, .Sidecar_Item, .Sidecar_Yak, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
+  --press-face: var(--button-fill, var(--card));
+  --press-hover-fill: color-mix(in srgb, var(--press-face),
+    var(--press-wash) var(--press-wash-weight));
+  --press-down-fill: color-mix(in srgb, var(--press-face),
+    var(--press-down-wash) var(--press-wash-weight));
+  transition: transform var(--motion-fast) var(--ease-out),
+    scale var(--motion) var(--ease-spring),
+    background-color var(--motion-fast) var(--ease-out);
+
+  /* Native controls also need a known resting colour to mix from. */
+  &:where(button, input) {
+    background: var(--press-face);
+  }
+  &.Button[data-example='hover'] {
     --lift: var(--raised-hover-lift, var(--raised-lift));
     transform: var(--press-shift);
-    background: color-mix(in srgb, var(--button-fill, var(--card)),
-      var(--press-wash) var(--press-wash-weight));
+    background: var(--press-hover-fill);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:active, :disabled, [aria-busy='true'], [aria-pressed='true']) {
+      --lift: var(--raised-hover-lift, var(--raised-lift));
+      transform: var(--press-shift);
+      background: var(--press-hover-fill);
+    }
+  }
+  &:active:not(:disabled, [aria-busy='true'], [aria-pressed='true']),
+  &.Button[data-example='active'] {
+    --lift: var(--raised-down-lift, var(--raised-lift));
+    transform: var(--press-down);
+    background: var(--press-down-fill);
+    &:where(.Surface_Press, .Button) {
+      scale: .97;
+    }
   }
 }
-:where(.Surface_Press, .Button, .Card-button, .Menu_Summary):active:not(:disabled),
 :is(.Surface_Press, .Button)[aria-pressed='true'],
 :is(.Menu_Fold)[open] > :is(.Menu_Summary) {
   --lift: var(--raised-down-lift, var(--raised-lift));
   transform: var(--press-down);
 }
-/* A press gives under the finger and springs back when let go, and its
-   wash and shift come and go on the same beat (derived.css's motion). */
-:where(.Surface_Press, .Button, .Card-button, .Menu_Summary) {
-  transition: transform var(--motion-fast) var(--ease-out),
-    scale var(--motion) var(--ease-spring),
-    background-color var(--motion-fast) var(--ease-out);
-}
-:where(.Surface_Press, .Button):active:not(:disabled) {
-  scale: .97;
+/* Busy keeps its full ink as it waits for an answer. */
+:is(.Surface_Press, .Button)[aria-busy='true'] {
+  cursor: progress;
+  pointer-events: none;
 }
 :is(.Surface_Press, .Button):disabled {
   --lift: 0px;

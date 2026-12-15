@@ -29,8 +29,6 @@
   --raised-down-lift: 1.5px;
   --press-shift: translate(-1px, -1px);
   --press-down: translate(2.5px, 2.5px);
-  --press-wash: white;
-  --press-wash-weight: 10%;
   --hover: var(--well);
 
   --graphite: color-mix(in srgb, var(--text) 88%, transparent);

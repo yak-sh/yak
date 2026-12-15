@@ -66,14 +66,25 @@ export let native = (c: Colors): Native => ({
   'Button-quiet': { color: c.muted, paddingHorizontal: 6 },
 })
 
+// Hold the same action in each state so the guide shows how its face moves.
+let states = (label: string, text: string, mod?: string): Specimen[] => {
+  let sample = (state?: string) =>
+    h(Button, { type: 'button', mod, 'data-example': state }, text)
+  return [
+    [label, sample()],
+    [label + ' hover', sample('hover')],
+    [label + ' active', sample('active')],
+  ]
+}
+
 /** Every variant. */
 export let specimens = (): Specimen[] => [
-  ['Button', h(Button, { type: 'button' }, 'send')],
+  ...states('Button', 'Send'),
+  ...states('Button-go', 'Save', 'go'),
   ['Native button', h('button', { type: 'button' }, 'Send')],
   ['Submit', h('input', { type: 'submit', value: 'Save changes' })],
   ['Button-add', h(Button, { type: 'button', mod: 'add' }, '+ component')],
   ['Button-danger', h(Button, { type: 'button', mod: 'danger' }, 'delete')],
-  ['Button-go', h(Button, { type: 'button', mod: 'go' }, 'save')],
   ['Button-quiet', h(Button, { type: 'button', mod: 'quiet' }, '×')],
   [
     'Button-round',
@@ -88,7 +99,6 @@ export let specimens = (): Specimen[] => [
     h(Button, { type: 'button' }, h(Icon, { of: plus }), 'Add item'),
   ],
   ['Long label', h(Button, { type: 'button' }, 'Add another item to the list')],
-  ['Hover', h(Button, { type: 'button', 'data-example': 'hover' }, 'Send')],
   [
     'Keyboard focus',
     h(Button, { type: 'button', 'data-example': 'focus' }, 'Send'),

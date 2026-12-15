@@ -201,9 +201,13 @@ What moves:
   dims the page and rises, and plays it backwards to close; the `Dock` panel
   grows out of its launcher with a spring. At a phone's width a `Layer` slides
   from its edge instead.
-- **Presses and checks:** a press gives under the finger and springs back; the
-  glyph-alone menu button turns ⋯ to ⋮ as its menu opens; a check's tick and a
-  copy's tick spring in (`Done`).
+- In every skin, `:hover` brightens a button and lifts a raised face. `:active`
+  darkens the face and presses it down, even while the pointer remains over it.
+  Keep both changes relative to the button's resting fill in light and dark
+  mode. The Button and IconButton specimens show these states beside the
+  selected state.
+- The menu icon turns ⋯ to ⋮ as its menu opens. Check marks spring in when a
+  check is selected or a copy succeeds (`Done`).
 
 The style guide shows each: the timings and a list arriving and leaving under
 base, a fold to open, the menu button, a dialog and the Friends panel to open,
